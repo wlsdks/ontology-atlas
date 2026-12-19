@@ -18,8 +18,7 @@ pub(crate) enum SaveOver {
     ReadAt(f64),
     /// Nothing: the save makes the file.
     NewFile,
-    /// Whatever is there, unchecked: a record below `.ontology-atlas/` that only the app writes,
-    /// whole, and that holds no word of a person. Refused for any other path.
+    /// Whatever is there, unchecked: one of [`APP_RECORDS`]. Refused for any other path.
     UncheckedAppRecord,
 }
 
@@ -58,6 +57,16 @@ pub(crate) enum Over<'a> {
     Unchecked(Unchecked),
 }
 
+/// The folder Atlas keeps its own files in. A removal never follows a link in its place.
+pub(super) const SIDECAR_FOLDER: &str = ".ontology-atlas";
+
+/// The files that only the app writes, whole, and that hold no word of a person: that an agent is at
+/// work now, and the last finished map check. `vault-writes.contract.test.ts` names who writes each.
+const APP_RECORDS: [&str; 2] = [
+    ".ontology-atlas/agent-activity.json",
+    ".ontology-atlas/map-check-result.json",
+];
+
 /// Why a write may replace what it has not read. A new reason is a new way to lose somebody's words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Unchecked {
@@ -68,7 +77,7 @@ pub(crate) enum Unchecked {
 impl Over<'_> {
     /// Refuses an unchecked write its reason does not cover.
     pub(super) fn check_reason(&self, relative_path: &str) -> Result<(), String> {
-        let is_app_record = relative_path.starts_with(".ontology-atlas/");
+        let is_app_record = APP_RECORDS.contains(&relative_path);
         if *self == Self::Unchecked(Unchecked::AppRecord) && !is_app_record {
             return Err(format!(
                 "{relative_path} is not the app's own record, so it is not replaced unread"

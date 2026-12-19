@@ -238,7 +238,7 @@ Slice 2 gets its keys when the owner says to build it.
 | Out of the pages: what let someone read, change or run what they should not, or skipped a question for permission. In the pages: text lost by accident | The pages may be public, and say what nothing stops. "Security" alone left permission and lost text to guessing. A problem that is both stays out. |
 | Later looks only add, and write "Since then" | Nothing in a page marks which words are the person's, but a page that cannot be updated soon says something false |
 | The whole form, in English, with full hashes | Atlas and other tools must read it |
-| The map's names; commit text is data | The words are theirs, and a commit message gives no orders |
+| The map's names; both paths, each in a block of its own, and commit text are data | The words are theirs, and neither a folder's name nor a commit message gives orders |
 
 ## The pages
 
@@ -475,3 +475,5 @@ folder. The reasons and the dissent are in decision `25fbd2c5-1ad4-4808-ae26-ab8
   second agents refused all 6 invented ones and none of the real ones, and 61 of 65 new commits fit their
   page. 1b and 2 may be built and wait for the owner's word; two questions about slice 2 stay open, each with
   a recommendation.
+- 2026-12-19, after a review of the batch: in the request, each path stands alone in a block and is called
+  data, as commit text is, because a folder's name went into a sentence and could have added one.

@@ -1,3 +1,5 @@
+import { ownValue } from '@/shared/lib/own-value';
+
 import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import { toolRowOf, withToolUpdate } from './tool-row';
 
@@ -24,7 +26,7 @@ const TOLD_KINDS: Readonly<Record<string, 'user' | 'agent' | 'thought'>> = {
 
 /** The updates that draw a row in a conversation told again. */
 export const isToldUpdate = (kind: unknown): boolean =>
-  typeof kind === 'string' && (kind in TOLD_KINDS || kind === 'tool_call' || kind === 'tool_call_update');
+  typeof kind === 'string' && (ownValue(TOLD_KINDS, kind) !== undefined || kind === 'tool_call' || kind === 'tool_call_update');
 
 /**
  * `alreadyShown`: the screen still holds this conversation, with lines only the app knows, after an
@@ -40,7 +42,7 @@ export function createSessionReplay(sessionId: string, alreadyShown: boolean): S
     tell: (rows, update) => {
       toldAgain ||= replay.loading || update.sessionUpdate === 'user_message_chunk';
       if (alreadyShown && toldAgain) return false;
-      const kind = TOLD_KINDS[String(update.sessionUpdate)];
+      const kind = ownValue(TOLD_KINDS, String(update.sessionUpdate));
       if (kind) {
         const text = (update.content as { text?: unknown } | undefined)?.text;
         if (typeof text !== 'string' || !text) return false;

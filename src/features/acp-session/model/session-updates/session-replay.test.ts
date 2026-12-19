@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { AcpEvent } from '../conversation/acp-events';
 import { CLAUDE_HISTORY, CODEX_HISTORY } from '@/tests/fixtures/acp-session-load';
-import { createSessionReplay } from './session-replay';
+import { createSessionReplay, isToldUpdate } from './session-replay';
 
 const told = (updates: readonly Record<string, unknown>[], alreadyShown = false) => {
   const replay = createSessionReplay('s-1', alreadyShown);
@@ -46,6 +46,13 @@ describe('a conversation its agent tells again', () => {
       words('user_message_chunk', 'From the file I have open.', 'u-1'),
       words('user_message_chunk', 'Never mind.', 'u-2'),
     ]))).toEqual(['user: What takes money?\nFrom the file I have open.', 'user: Never mind.']);
+  });
+
+  it('draws nothing for a kind of update that only names something every object has', () => {
+    for (const kind of ['constructor', 'toString', '__proto__']) {
+      expect(isToldUpdate(kind), kind).toBe(false);
+      expect(told([words(kind, 'Not a line of the conversation.')]), kind).toEqual([]);
+    }
   });
 
   it('is not told twice on a screen that still holds it, whether before the answer or after', () => {

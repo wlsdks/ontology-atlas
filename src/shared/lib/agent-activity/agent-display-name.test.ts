@@ -15,6 +15,7 @@ describe('agentDisplayName', () => {
 
   it('keeps the name an unknown agent announced for itself', () => {
     expect(agentDisplayName('my-review-agent')).toBe('my-review-agent');
+    expect(agentDisplayName('constructor')).toBe('constructor');
   });
 
   it('never invents a name for an empty one', () => {

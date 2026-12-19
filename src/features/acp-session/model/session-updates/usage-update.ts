@@ -1,4 +1,5 @@
 import type { ContextFigures, CostFigures, LimitFigures, LimitWindow, UsageReport } from '@/entities/agent-usage';
+import { ownValue } from '@/shared/lib/own-value';
 
 /**
  * Reads ACP `usage_update`: `used` and `size` from every adapter, a session `cost` at a turn's
@@ -71,9 +72,7 @@ function readRateLimit(info: unknown): UsageReport['limits'] {
     if (figures) limits[window] = figures;
   }
   const { rateLimitType } = info;
-  const limiting = typeof rateLimitType === 'string' && Object.hasOwn(WINDOW_OF_RATE_LIMIT_TYPE, rateLimitType)
-    ? WINDOW_OF_RATE_LIMIT_TYPE[rateLimitType]
-    : undefined;
+  const limiting = typeof rateLimitType === 'string' ? ownValue(WINDOW_OF_RATE_LIMIT_TYPE, rateLimitType) : undefined;
   if (limiting && !limits[limiting]) {
     const figures = readWindow(info);
     if (figures) limits[limiting] = figures;

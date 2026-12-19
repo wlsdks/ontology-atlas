@@ -7,6 +7,7 @@ import { HarnessDriftDiff, HarnessDriftSummary } from './HarnessDriftDiff';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from '@/shared/lib/cn';
+import { quotedLine } from '@/shared/lib/agent-request/data-block';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { Button, Disclosure } from '@/shared/ui';
 
@@ -205,8 +206,8 @@ function copyTarget(path: string): string {
 
 function fixRequestText(request: FixRequest, t: TranslateFn): string {
   return request.kind === 'hook-missing'
-    ? t('loop.askAgentHookMissing', { script: request.script, config: request.config, event: request.event, line: request.line })
-    : t('loop.askAgentCodexCap', { path: request.path, size: formatBytes(request.bytes) });
+    ? t('loop.askAgentHookMissing', { script: quotedLine(request.script), config: quotedLine(request.config), event: request.event, line: quotedLine(request.line) })
+    : t('loop.askAgentCodexCap', { path: quotedLine(request.path), size: formatBytes(request.bytes) });
 }
 
 /** The fix request leads when there is one; copying the path then steps back to a quiet button. */

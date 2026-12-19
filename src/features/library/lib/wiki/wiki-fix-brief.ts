@@ -1,4 +1,5 @@
 import { withAnswerLanguage } from "@/i18n/answer-language";
+import { oneLine, quotedLine } from "@/shared/lib/agent-request/data-block";
 import { WIKI_DIR, WIKI_SOURCES_DIR } from "@/shared/lib/library/wiki-page-schema";
 
 /** One structural finding as the validator hands it over. */
@@ -25,13 +26,13 @@ function composeWikiShapeFixBrief({
   locale: string;
   vaultRoot: string;
 }): string {
-  const file = `${page}.md`;
+  const file = quotedLine(`${page}.md`);
   const lines = findings.map(
-    (finding) => `- ${finding.code}${finding.line ? `:${finding.line}` : ""} — ${finding.message}`,
+    (finding) => `- ${finding.code}${finding.line ? `:${finding.line}` : ""} — ${oneLine(finding.message)}`,
   );
   if (locale === "ko") {
     return [
-      `폴더: ${vaultRoot}`,
+      `폴더: ${quotedLine(vaultRoot)}`,
       `고칠 문서: ${file}`,
       "",
       `점검이 찾은 것 (\`validate_wiki\` 가 같은 코드를 낸다):`,
@@ -49,7 +50,7 @@ function composeWikiShapeFixBrief({
     ].join("\n");
   }
   return [
-    `Folder: ${vaultRoot}`,
+    `Folder: ${quotedLine(vaultRoot)}`,
     `Page to fix: ${file}`,
     "",
     "What the check found (`validate_wiki` reports the same codes):",

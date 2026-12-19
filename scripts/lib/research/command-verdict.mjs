@@ -1,6 +1,5 @@
-// Judges a shell command for `.claude/hooks/block-refused-source.sh`. For every agent: a program
-// that fetches the web may not name a refused host. For the web-researcher: only the commands listed
-// here run at all, because it reads pages whose text may try to give orders.
+// Judges a shell command of any agent for `.claude/hooks/block-refused-source.sh`: a program that
+// fetches the web may not name a refused host. The web-researcher's shell is `researcher-shell.mjs`.
 
 import { OVERRULE_VARIABLE, overruledPages, plain, refusedHostsIn, sourceList } from './source-verdict.mjs';
 import { simpleCommands } from './shell-words.mjs';
@@ -97,73 +96,4 @@ export function refusedFetch(command, { env = process.env, list = sourceList } =
     // Literals put together in a program: "x" + ".com".
     ...reaching.map((piece) => piece.replace(/["'`]\s*\+?\s*["'`]/g, '')),
   ].join('\n'), list)[0] ?? null;
-}
-
-const GIT_READS = new Set(['log', 'show', 'diff', 'status', 'grep', 'ls-files', 'ls-tree', 'blame', 'rev-parse', 'cat-file', 'shortlog', 'describe', 'merge-base']);
-const GH_READS = /^(?:api|search (?:repos|code|issues|prs|commits)|(?:repo|release|issue|pr) (?:view|list)|pr diff)\b/;
-const PNPM_READS = new Set(['research:check', 'research:overlap', 'decisions:find']);
-const READS = new Set(['cd', 'pwd', 'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'egrep', 'fgrep', 'rg', 'find', 'sort', 'uniq', 'cut', 'tr', 'jq', 'diff', 'comm', 'stat', 'file', 'date', 'echo', 'printf', 'basename', 'dirname', 'realpath', 'test', '[', 'true', 'mkdir', 'tee', 'sleep']);
-/** Options that make a reading program write a file or start another program. */
-const TURNS_INTO_WRITE = {
-  find: /^-(?:exec|execdir|ok|okdir|delete|fprint|fprintf|fls|fprint0)$/,
-  sort: /^(?:-[a-zA-Z]*o.*|--output.*|--compress-program.*)$/,
-  rg: /^--(?:pre|hostname-bin)(?:=|$)/,
-  git: /^(?:-c.*|--output.*|--ext-diff|--textconv|-O.*|--open-files-in-pager.*|--exec-path.*|--config-env.*)$/,
-  date: /^(?:-s|--set.*)$/,
-};
-const inScratch = (file) => /^(?:\/private)?\/(?:tmp|var\/folders)\/./.test(file) && !file.split('/').includes('..');
-
-function ghProblem(words) {
-  if (!GH_READS.test(words.slice(1, 3).join(' '))) return '`gh` may only read here: `gh api <path>`, `gh search`, `gh repo view`, and `view` or `list` of an issue, pull request or release';
-  if (words[1] !== 'api') return null;
-  for (let i = 2; i < words.length; i += 1) {
-    if (/^(?:-[fF]|--field|--raw-field|--input)/.test(words[i])) return '`gh api` with a field or input sends data; put read parameters in the path';
-    const method = /^(?:-X|--method)=?(.*)$/.exec(words[i]);
-    if (method && (method[1] || words[i + 1] || '').toUpperCase() !== 'GET') return '`gh api` may only GET';
-  }
-  return null;
-}
-
-/** Why the web-researcher may not run this command, or null when every part of it only reads. */
-export function researcherProblem(command) {
-  // A short name for a scratch folder (`D=/tmp/notes`) is read in place; any other variable is refused.
-  const folders = new Map();
-  const filled = (word) => word.replace(/\$(?:\{(\w+)\}|(\w+))/g, (whole, braced, bare) => folders.get(braced ?? bare) ?? whole);
-  for (const { words: given, redirects: raw, substitutions } of simpleCommands(command)) {
-    const words = given.map(filled);
-    const redirects = raw.map(({ operator, target }) => ({ operator, target: filled(target) }));
-    if (substitutions > 0) return 'a command inside `$(...)`, backticks or `<(...)` is not judged, so it does not run; use its result in a second call';
-    for (const { operator, target } of redirects) {
-      if (!operator.startsWith('>') && !operator.startsWith('&>')) continue;
-      if (target === '/dev/null' || (operator === '>&' && /^\d$/.test(target)) || inScratch(target)) continue;
-      return `it writes to ${target}; notes go under the session scratchpad, given by its full address`;
-    }
-    if (words[0] === 'for' || ['done', 'fi', '}', 'esac'].includes(words[0])) continue;
-    const own = words.slice(words.findIndex((word) => !/^(?:do|then|else|if|while|until|!|\{)$/.test(word)));
-    if (own.length === 0) continue;
-    const [program] = own;
-    const folder = own.length === 1 && /^([A-Z]|[a-z]+|DIR|OUT|NOTES|SCRATCH)=(.+)$/.exec(program);
-    if (folder && inScratch(folder[2])) {
-      folders.set(folder[1], folder[2]);
-      continue;
-    }
-    if (ASSIGNMENT.test(program)) return 'it sets a variable, which can change what a program does; give the full address instead';
-    if (own.length === 2 && own[1] === '--version' && /^(?:git|gh|node|pnpm|claude)$/.test(program)) continue;
-    const turns = own.slice(1).find((word) => TURNS_INTO_WRITE[program]?.test(word));
-    if (turns) return `\`${program} ${turns}\` writes a file or starts another program`;
-    if (['mkdir', 'tee'].includes(program) && !own.slice(1).every((word) => word.startsWith('-') || inScratch(word))) return `\`${program}\` may only write under the session scratchpad, given by its full address`;
-    if (program === 'gh') {
-      const problem = ghProblem(own);
-      if (problem) return problem;
-    } else if (program === 'git') {
-      const verb = own.slice(1).filter((word, index, all) => !word.startsWith('-') && all[index - 1] !== '-C')[0];
-      if (!GIT_READS.has(verb)) return `\`git ${verb ?? ''}\` is not one of the reading commands`;
-    } else if (program === 'pnpm') {
-      const verb = own.slice(1).find((word) => !['-s', '--silent', 'run'].includes(word));
-      if (!PNPM_READS.has(verb)) return `\`pnpm ${verb ?? ''}\` is not one of its scripts (${[...PNPM_READS].join(', ')})`;
-    } else if (program === 'sed') {
-      if (own[1] !== '-n' || own.length > 4 || !/^[\d,$]+p$/.test(own[2] ?? '')) return '`sed` may only print lines: `sed -n 10,20p <file>`';
-    } else if (!READS.has(program)) return `\`${program}\` is not on its list; web pages are read with WebFetch`;
-  }
-  return null;
 }

@@ -1,3 +1,5 @@
+import { ownValue } from '@/shared/lib/own-value';
+
 /**
  * Activity logs retain the exact client/runtime identifier for audit. The UI
  * uses the product name a person recognizes; storage remains byte-for-byte raw.
@@ -17,5 +19,5 @@ const KNOWN_AGENT_NAMES: Readonly<Record<string, string>> = {
 export function agentDisplayName(raw: string | null | undefined): string | null {
   const trimmed = raw?.trim();
   if (!trimmed) return null;
-  return KNOWN_AGENT_NAMES[trimmed.toLowerCase()] ?? trimmed;
+  return ownValue(KNOWN_AGENT_NAMES, trimmed.toLowerCase()) ?? trimmed;
 }

@@ -80,13 +80,14 @@ describe('a save of the page', () => {
     expect(disk.text('log.md')).toBe('theirs');
   });
 
-  it('replaces only its own records without reading them', async () => {
-    const disk = openAppDisk({ '.ontology-atlas/beat.json': 'older', 'note.md': '# Old' });
+  it('replaces only its own two records without reading them', async () => {
+    const disk = openAppDisk({ '.ontology-atlas/agent-activity.json': 'older', '.ontology-atlas/connectors.json': 'theirs', 'note.md': '# Old' });
     const sidecar = await disk.folder.getDirectoryHandle('.ontology-atlas');
-    await writeAppRecord(sidecar, 'beat.json', 'newer');
-    expect(disk.text('.ontology-atlas/beat.json')).toBe('newer');
-    await removeAppRecord(sidecar, 'beat.json');
-    expect(disk.paths()).toEqual(['note.md']);
+    await writeAppRecord(sidecar, 'agent-activity.json', 'newer');
+    expect(disk.text('.ontology-atlas/agent-activity.json')).toBe('newer');
+    await removeAppRecord(sidecar, 'agent-activity.json');
+    await expect(writeAppRecord(sidecar, 'connectors.json', 'x')).rejects.toThrow();
+    expect(disk.text('.ontology-atlas/connectors.json')).toBe('theirs');
     await expect(writeAppRecord(disk.folder, 'note.md', 'x')).rejects.toThrow();
     expect(disk.text('note.md')).toBe('# Old');
   });

@@ -14,7 +14,7 @@ export const ERROR_COPY_KEY: Record<TurnErrorCode, string> = {
 };
 
 export function isTurnErrorCode(code: string): code is TurnErrorCode {
-  return code in ERROR_COPY_KEY;
+  return Object.hasOwn(ERROR_COPY_KEY, code);
 }
 
 /** A key the provider refused or a model that runs elsewhere is repaired in Agents → Models; the rest by asking again. */

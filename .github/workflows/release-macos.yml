@@ -357,6 +357,8 @@ jobs:
     timeout-minutes: 6
     env:
       RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
+    outputs:
+      signed_sha256sums: ${{ steps.signed.outputs.sha256sums }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -415,6 +417,14 @@ jobs:
           NOTARYTOOL_KEY_PATH="$NOTARY_KEY" node scripts/desktop-release/sign-macos-mcp-program.mjs \
             "$RUNNER_TEMP/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin"
           codesign -dv --verbose=2 "$RUNNER_TEMP/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin" 2>&1 | grep -E 'flags=.*runtime|Authority=Developer ID Application'
+
+      # A job output, which only this job writes: `stage-macos` requires the uploaded program to match it.
+      - name: Report the digest of the signed Intel macOS MCP program
+        id: signed
+        run: |
+          cd "$RUNNER_TEMP/mcp-program"
+          digests="$(shasum -a 256 ontology-atlas-mcp-x86_64-apple-darwin)"
+          printf 'sha256sums<<SHA256SUMS\n%s\nSHA256SUMS\n' "$digests" >> "$GITHUB_OUTPUT"
 
       - name: Upload the signed Intel macOS MCP program
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -479,6 +489,8 @@ jobs:
     env:
       TAURI_ARCH: aarch64
       RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
+    outputs:
+      signed_sha256sums: ${{ steps.signed.outputs.sha256sums }}
 
     steps:
       - name: Checkout
@@ -614,6 +626,14 @@ jobs:
       # silently lost its symbols looks exactly like one that kept them, so it fails here instead.
       - name: Stage release assets
         run: node scripts/download/stage-macos-release-assets.mjs --arch="${TAURI_ARCH}" --require-dsym
+
+      # A job output, which only this job writes: `stage-macos` requires the uploaded files to match it.
+      - name: Report the digests of the signed release assets
+        id: signed
+        run: |
+          cd release-upload
+          digests="$(shasum -a 256 -- *)"
+          printf 'sha256sums<<SHA256SUMS\n%s\nSHA256SUMS\n' "$digests" >> "$GITHUB_OUTPUT"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -814,20 +834,26 @@ jobs:
           name: ontology-atlas-mcp-program-macos-x64-signed
           path: .tmp/mcp-programs/macos-x64
 
-      # Any job of this run can replace an artifact; a job's output only that job writes. The Linux
-      # packages and the macOS app are compared the same way where they are signed.
-      - name: Require the Windows installer and the MCP programs take-release-files verified
+      # Any job of this run can replace an artifact; a job's output only that job writes. So each file is
+      # compared with what `take-release-files` verified or a signing job signed. The Linux packages
+      # follow below, with the checksums and signatures `sign-linux` wrote.
+      - name: Require the macOS and Windows files and the MCP programs their jobs reported
         env:
+          MACOS_SHA256SUMS: ${{ needs.sign-macos.outputs.signed_sha256sums }}
+          MACOS_MCP_SHA256SUMS: ${{ needs.sign-macos-mcp-program.outputs.signed_sha256sums }}
           WINDOWS_SHA256SUMS: ${{ needs.take-release-files.outputs.windows_sha256sums }}
           WINDOWS_MCP_SHA256SUMS: ${{ needs.take-release-files.outputs.windows_mcp_sha256sums }}
           LINUX_MCP_SHA256SUMS: ${{ needs.take-release-files.outputs.linux_mcp_sha256sums }}
         run: |
           set -euo pipefail
           require() {
-            [[ "$(printf '%s\n' "$3" | grep -cE '^[0-9a-f]{64}  ontology-atlas')" == "$2" ]] || { echo "take-release-files reported no $2 digests for $1" >&2; exit 1; }
+            [[ "$(printf '%s\n' "$3" | grep -cE '^[0-9a-f]{64}  [Oo]ntology-[Aa]tlas')" == "$2" ]] || { echo "no job reported $2 digests for $1" >&2; exit 1; }
             (cd "$1" && printf '%s\n' "$3" | shasum -a 256 --check --strict)
-            [[ "$(find "$1" -type f | wc -l | tr -d ' ')" == "$2" ]] || { echo "$1 holds a file take-release-files did not verify" >&2; exit 1; }
+            [[ "$(find "$1" -type f | wc -l | tr -d ' ')" == "$2" ]] || { echo "$1 holds a file no job reported" >&2; exit 1; }
           }
+          # The DMG, its checksum, the updater archive, its signature and the symbols.
+          require release-assets/ontology-atlas-macos-aarch64 5 "$MACOS_SHA256SUMS"
+          require .tmp/mcp-programs/macos-x64 1 "$MACOS_MCP_SHA256SUMS"
           require release-assets/windows 2 "$WINDOWS_SHA256SUMS"
           require .tmp/mcp-programs/windows 1 "$WINDOWS_MCP_SHA256SUMS"
           require .tmp/mcp-programs/linux 2 "$LINUX_MCP_SHA256SUMS"

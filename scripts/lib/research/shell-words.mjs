@@ -4,6 +4,11 @@
 const OPERATOR = /^(?:\|\||&&|;;|\|&|&>>|&>|>>|<<<|<<-?|>\||[<>]&|<>|[|&;<>\n])/;
 const REDIRECTS = new Set(['>', '>>', '&>', '&>>', '>|', '<>', '<', '<<<', '>&', '<&']);
 
+/** In `live`: a character the shell takes as it stands, because it was quoted or escaped. */
+export const QUOTED = '\0';
+/** In `live`: a `$` inside double quotes, which is replaced but not split into words. */
+export const QUOTED_DOLLAR = '"';
+
 /** The text of a `$(...)` or `<(...)` that opens just before `from`, and where it ends; quotes and here-documents hide a bracket. */
 function enclosed(text, from) {
   let depth = 1;
@@ -28,29 +33,56 @@ function enclosed(text, from) {
 }
 
 /**
- * `[{ words, redirects: [{ operator, target }], input, substitutions }]` in order, where `input` is
- * the text of its here-documents. The commands inside `$(...)`, backticks and `<(...)` follow as
- * commands of their own; `substitutions` counts them on the command that holds them.
+ * `[{ words, live, redirects: [{ operator, target, live }], input, expandsInput, substitutions, before, after }]`
+ * in order. `input` is the text of its here-documents, and `expandsInput` says the shell still
+ * replaces parts of one. `before` and `after` are the operators it stands between. Each `live` is as
+ * long as its word and shows what the shell still acts on: the character itself where it stood
+ * unquoted, else one of the two marks above. The commands inside `$(...)`, backticks and `<(...)`
+ * follow as commands of their own; `substitutions` counts them on the command that holds them.
  */
 export function simpleCommands(text) {
   const commands = [];
   const inner = [];
-  let command = { words: [], redirects: [], input: '', substitutions: 0 };
+  const fresh = (before) => ({ words: [], live: [], redirects: [], input: '', expandsInput: false, substitutions: 0, before, after: '' });
+  let command = fresh('');
   let word = null;
+  let live = '';
+  let quoted = false;
   let redirect = null;
   const waiting = [];
+  const add = (piece, marks = piece) => {
+    word = `${word ?? ''}${piece}`;
+    live += marks;
+  };
+  const addQuoted = (piece) => {
+    add(piece, QUOTED.repeat(piece.length));
+    quoted = true;
+  };
+  const clearWord = () => {
+    word = null;
+    live = '';
+    quoted = false;
+  };
   const endWord = () => {
     if (word === null) return;
-    if (redirect?.startsWith('<<') && redirect !== '<<<') waiting.push({ end: word, dash: redirect === '<<-', command });
-    else if (redirect) command.redirects.push({ operator: redirect, target: word });
-    else command.words.push(word);
-    word = null;
+    if (redirect?.startsWith('<<') && redirect !== '<<<') {
+      waiting.push({ end: word, dash: redirect === '<<-', command });
+      if (!quoted) command.expandsInput = true;
+    } else if (redirect) command.redirects.push({ operator: redirect, target: word, live });
+    else {
+      command.words.push(word);
+      command.live.push(live);
+    }
+    clearWord();
     redirect = null;
   };
-  const endCommand = () => {
+  const endCommand = (operator) => {
     endWord();
-    if (command.words.length > 0 || command.redirects.length > 0) commands.push(command);
-    command = { words: [], redirects: [], input: '', substitutions: 0 };
+    command.after = operator;
+    const empty = command.words.length === 0 && command.redirects.length === 0;
+    if (!empty) commands.push(command);
+    // A blank line does not change what the next command follows.
+    command = fresh(empty && operator === '\n' ? command.before : operator);
   };
   const substitute = (body) => {
     command.substitutions += 1;
@@ -62,7 +94,7 @@ export function simpleCommands(text) {
     if (text.startsWith('$(', i)) {
       const part = enclosed(text, i + 2);
       substitute(part.inner);
-      word = `${word ?? ''}$(${part.inner})`;
+      add(`$(${part.inner})`);
       i = part.end;
       return true;
     }
@@ -70,7 +102,7 @@ export function simpleCommands(text) {
       const end = text.indexOf('`', i + 1);
       const body = text.slice(i + 1, end === -1 ? undefined : end);
       substitute(body);
-      word = `${word ?? ''}\`${body}\``;
+      add(`\`${body}\``);
       i = end === -1 ? text.length : end + 1;
       return true;
     }
@@ -79,23 +111,29 @@ export function simpleCommands(text) {
   while (i < text.length) {
     const char = text[i];
     if (char === '\\') {
-      if (text[i + 1] !== '\n') word = `${word ?? ''}${text[i + 1] ?? ''}`;
+      if (text[i + 1] !== '\n') addQuoted(text[i + 1] ?? '');
       i += 2;
-    } else if (char === "'" || text.startsWith("$'", i)) {
-      const from = char === "'" ? i + 1 : i + 2;
-      const end = text.indexOf("'", from);
-      word = `${word ?? ''}${text.slice(from, end === -1 ? undefined : end)}`;
+    } else if (text.startsWith("$'", i)) {
+      // Here a backslash escapes, the closing quote too: `$'a\'b'` is one string. Its first
+      // character is marked as a live `$`, since the shell still turns `\x2d` into another one.
+      const [body] = /^(?:\\[^]|[^'\\])*/.exec(text.slice(i + 2));
+      add(body, body && `$${QUOTED.repeat(body.length - 1)}`);
+      quoted = true;
+      i += body.length + 3;
+    } else if (char === "'") {
+      const end = text.indexOf("'", i + 1);
+      addQuoted(text.slice(i + 1, end === -1 ? undefined : end));
       i = end === -1 ? text.length : end + 1;
     } else if (char === '"') {
-      word ??= '';
+      addQuoted('');
       i += 1;
       while (i < text.length && text[i] !== '"') {
         if (text[i] === '\\') {
           // Inside double quotes a backslash stays unless it escapes one of these.
-          word += text[i + 1] === '\n' ? '' : /[$`"\\]/.test(text[i + 1] ?? '') ? text[i + 1] : text.slice(i, i + 2);
+          addQuoted(text[i + 1] === '\n' ? '' : /[$`"\\]/.test(text[i + 1] ?? '') ? text[i + 1] : text.slice(i, i + 2));
           i += 2;
         } else if (!expansion()) {
-          word += text[i];
+          add(text[i], text[i] === '$' ? QUOTED_DOLLAR : QUOTED);
           i += 1;
         }
       }
@@ -105,7 +143,7 @@ export function simpleCommands(text) {
     } else if ((char === '<' || char === '>') && text[i + 1] === '(') {
       const part = enclosed(text, i + 2);
       substitute(part.inner);
-      word = `${word ?? ''}${char}(${part.inner})`;
+      add(`${char}(${part.inner})`);
       i = part.end;
     } else if (char === '#' && word === null) {
       while (i < text.length && text[i] !== '\n') i += 1;
@@ -113,19 +151,19 @@ export function simpleCommands(text) {
       endWord();
       i += 1;
     } else if ((char === '(' || char === ')') && redirect === null) {
-      endCommand();
+      endCommand(char);
       i += 1;
     } else if (OPERATOR.test(text.slice(i, i + 3))) {
       const operator = OPERATOR.exec(text.slice(i, i + 3))[0];
       // `2>file`: the digit is a file descriptor, not a word.
-      if (/^\d+$/.test(word ?? '') && /^[<>]/.test(operator)) word = null;
+      if (/^\d+$/.test(word ?? '') && /^[<>]/.test(operator)) clearWord();
       i += operator.length;
       if (operator === '<<' || operator === '<<-' || REDIRECTS.has(operator)) {
         endWord();
         redirect = operator;
         continue;
       }
-      endCommand();
+      endCommand(operator);
       if (operator !== '\n') continue;
       for (const { end, dash, command: owner } of waiting.splice(0)) {
         while (i < text.length) {
@@ -137,10 +175,10 @@ export function simpleCommands(text) {
         }
       }
     } else {
-      word = `${word ?? ''}${char}`;
+      add(char);
       i += 1;
     }
   }
-  endCommand();
+  endCommand('');
   return [...commands, ...inner];
 }
