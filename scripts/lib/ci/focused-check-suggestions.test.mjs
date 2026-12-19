@@ -25,7 +25,7 @@ const DEAD_CODE_COMMAND = 'pnpm knip';
 const COMMENT_REFS_COMMAND = 'pnpm docs:comment-refs';
 // Removing the last reader of a token or a message is a source change, so every source path gets it.
 const UNREAD_COMMAND =
-  'pnpm exec vitest run tests/contract/design-tokens/unread-token.contract.test.ts tests/contract/messages/unread-message-keys.contract.test.ts';
+  'pnpm exec vitest run tests/contract/design-tokens/unread-token.contract.test.ts tests/contract/messages/unread-message-keys.contract.test.ts tests/contract/brand/unplayed-mascot-rows.contract.test.ts';
 
 function commandNames(result) {
   return result.commands.map((row) => row.command);

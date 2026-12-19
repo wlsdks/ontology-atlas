@@ -1,16 +1,18 @@
 /**
- * Draws the cast clips a Work status room plays beyond its own rows: the tool clips while it works, the
+ * Draws the cast clips made for a Work status room beyond its own rows: the tool clips while it works, the
  * emotions it shows for what it observed, and the conversations two tools in one room have. Each is one grey
- * strip; the room dresses it at run time with its Moru's palette and head piece
- * (`src/widgets/work-tracks/model/cast-strip.ts`), so no strip is shipped per character.
+ * strip, and the JSON beside them holds each character's palette and head piece, so a room can dress a strip
+ * at run time instead of holding one per character.
  *
  * A conversation is redrawn for the room: the two stand where a room's pair stands (120px apart, both facing
  * the screen), the one in front turns to the other first and back at the end, so the clip opens and closes on
  * the pair's own neutral poses.
  *
- *   pnpm brand:room-clips    writes public/brand/moru-room-<clip>.png and public/brand/moru-room-clips.json
+ *   pnpm brand:room-clips    writes git-ignored output/moru-cast/room/moru-room-<clip>.png and moru-room-clips.json
+ *
+ * No screen plays one, so none ships; a screen that does takes its file into `public/brand/`.
  */
-import { writeFile, readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderClip, timeline } from './moru-cast/scene.mjs';
@@ -78,6 +80,7 @@ export async function buildRoomClips() {
   const rest = crownOf(neutral, N);
   const out = { cell: N, rest, clips: {}, cast: {} };
   let bytes = 0;
+  await mkdir(previewPath('room'), { recursive: true });
   const write = async (id, r, kind) => {
     const W = r.W, n = r.frames.length, strip = Buffer.alloc(W * n * H * 4);
     r.frames.forEach((frame, f) => {
@@ -86,7 +89,7 @@ export async function buildRoomClips() {
     });
     const png = await sharp(strip, { raw: { width: W * n, height: H, channels: 4 } }).png({ compressionLevel: 9 }).toBuffer();
     const name = `moru-room-${id}.png`;
-    await writeFile(join(REPO, 'public/brand', name), png);
+    await writeFile(previewPath('room', name), png);
     bytes += png.length;
     // Where each actor carries its head on each pose, and which way it faces, so the room can set its head piece there.
     const actors = r.clip.actors.map(actor => ({
@@ -123,7 +126,7 @@ export async function buildRoomClips() {
   for (const [character, { body, belly, pieces }] of Object.entries(CAST)) {
     out.cast[character] = { body, belly, pieces: pieces.map(([sprite, x, y]) => ({ x, y, w: sprite.w, h: sprite.h, data: sprite.data.map(c => c ?? '').join(',') })) };
   }
-  await writeFile(join(REPO, 'public/brand/moru-room-clips.json'), JSON.stringify(out));
+  await writeFile(previewPath('room', 'moru-room-clips.json'), JSON.stringify(out));
   console.log(`[moru] room clips: ${Object.keys(out.clips).length} strips, ${bytes} bytes`);
 }
 

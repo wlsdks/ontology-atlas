@@ -23,9 +23,9 @@ export const rules = [
   {
     order: 94,
     command:
-      'pnpm exec vitest run tests/contract/design-tokens/unread-token.contract.test.ts tests/contract/messages/unread-message-keys.contract.test.ts',
-    reason: 'source, styles or copy changed — a token or message whose last reader went is refused, and no import leads to either check',
-    matches: [/^src\/(?!.*\.test\.tsx?$).+\.(?:tsx?|css)$/, /^app\/(?:globals|styles\/[^/]+)\.css$/, /^messages\/[^/]+\/[^/]+\.json$/],
+      'pnpm exec vitest run tests/contract/design-tokens/unread-token.contract.test.ts tests/contract/messages/unread-message-keys.contract.test.ts tests/contract/brand/unplayed-mascot-rows.contract.test.ts',
+    reason: 'source, styles or copy changed — a token, message or mascot row whose last reader went is refused, and no import leads to these checks',
+    matches: [/^public\/brand\/mascot-[^/]+\.png$/, /^src\/(?!.*\.test\.tsx?$).+\.(?:tsx?|css)$/, /^app\/(?:globals|styles\/[^/]+)\.css$/, /^messages\/[^/]+\/[^/]+\.json$/],
   },
   {
     order: 100,

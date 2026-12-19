@@ -235,7 +235,8 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **What we do.** `unread-rust-code` reads the workspace as text, without comments, test-only items
   and re-exports, and refuses a public item that only its definition names. An item kept public for
   the tests is listed with what they do with it, and an entry goes with its item. The same file
-  refuses a dependency its crate never names; `unread-fixtures` does it for `tests/fixtures/`.
+  refuses a dependency its crate never names; `unread-fixtures` does it for `tests/fixtures/`, and
+  `unplayed-mascot-rows` for the mascot pictures, whose address the code builds from a row's name.
 - **How the first sweep went further.** On a copy of the workspace every public function and constant
   no other crate names was narrowed to `pub(crate)`, and `cargo check` then listed what is dead. It
   took a minute and follows real calls. Repeat it for a large cleanup; it is too slow for each change.
