@@ -52,7 +52,10 @@ cannot animate the current control.
 **Question desk (2026-09-27, recomposed 2026-11-20).** With nothing selected in Wiki, the reader pane
 asks a question and searches locally only after a press. One document-width column
 is top aligned: the title line, the field, the folder's search scope, then the
-person's own trail or the results. The field keeps the same place before a question,
+person's own trail or the results. The question, its results and a finished report
+stay with their folder for the app session (`kept-desk-state.ts`): leaving the Library
+for another screen and coming back draws them again, and a report filed meanwhile is
+not offered twice. Nothing of it is written to disk. The field keeps the same place before a question,
 with results, after Show more and under a report. Before a question the desk lists up
 to three saved questions (newest first, a state badge only when cited sources changed
 or are missing) and up to five wiki pages by the day the folder lists for them, with

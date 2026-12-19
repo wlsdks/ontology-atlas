@@ -109,7 +109,15 @@ function fixture(hash = currentHash, listedMtime = 10) {
   return { doc, raw, source };
 }
 
-function Desk({ hash = currentHash, scope = 'folder-a', listedMtime = 10, includeWiki = true, extraPages = [], extraSources = [], visible = true, agentReady = true, dockOpen = false, locale = 'en', onSummarize = () => {}, onInvalidateReport = () => {}, report = null, onFileReport = null, onOpenSource = () => {}, onOpenWiki = () => {} }: {
+/** A folder of its own for each test: the desk keeps what a folder's held for the app session. */
+let folder = '';
+let folders = 0;
+beforeEach(() => {
+  folders += 1;
+  folder = `folder-${folders}`;
+});
+
+function Desk({ hash = currentHash, scope = folder, listedMtime = 10, includeWiki = true, extraPages = [], extraSources = [], visible = true, agentReady = true, dockOpen = false, locale = 'en', onSummarize = () => {}, onInvalidateReport = () => {}, report = null, onFileReport = null, onOpenSource = () => {}, onOpenWiki = () => {} }: {
   hash?: string; scope?: string; listedMtime?: number; includeWiki?: boolean; extraPages?: Array<{ doc: VaultDoc; raw: string }>; extraSources?: string[];
   visible?: boolean; agentReady?: boolean; dockOpen?: boolean; locale?: 'en' | 'ko';
   onSummarize?: (request: QuestionDeskReportRequest) => void;
@@ -261,7 +269,7 @@ describe('Library question desk transfer boundary', () => {
     rendered.unmount();
 
     mocks.meaning = { state: 'ok', failure: null, hits: [{ path, lineStart: 2, lineEnd: 2, heading: 'Refund handling', score: 0.8 }], staleDropped: 0, filesReady: 2, filesTotal: 2, busy: false };
-    render(<Desk onSummarize={onSummarize} />);
+    render(<Desk scope="another-folder" onSummarize={onSummarize} />);
     await search();
     openCoverage();
     expect(screen.getByTestId('question-desk-coverage-info-popover')).toHaveTextContent(byMeaning);

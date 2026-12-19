@@ -24,7 +24,7 @@ describe('Library turn presentation belongs to the actual opening request', () =
 });
 
 describe('filed-answer ownership across later turns', () => {
-  const answer = (generation: number): RetainedLibraryAnswer => ({ generation, question: `Question ${generation}`, text: `Answer ${generation}`, askedOn: null });
+  const answer = (turn: number): RetainedLibraryAnswer => ({ question: `Question ${turn}`, text: `Answer ${turn}`, askedOn: null });
 
   it('a delayed A write cannot clear answer B or a newer answer object', async () => {
     const a = answer(1);
@@ -43,11 +43,11 @@ describe('filed-answer ownership across later turns', () => {
   it.each(['during', 'after'] as const)('Undo A %s B removes no B offer and resurrects no A offer', async (phase) => {
     const a = answer(1);
     const b = answer(2);
-    let generation = 1;
+    let laterTurn = false;
     let current: RetainedLibraryAnswer | null = null;
     let finish!: () => void;
-    const deletion = new Promise<void>((resolve) => { finish = resolve; }).then(() => { current = restoreFiledAnswer(current, a, generation); });
-    generation = 2;
+    const deletion = new Promise<void>((resolve) => { finish = resolve; }).then(() => { current = restoreFiledAnswer(current, a, laterTurn); });
+    laterTurn = true;
     current = phase === 'after' ? b : null;
     finish();
     await deletion;
@@ -56,7 +56,7 @@ describe('filed-answer ownership across later turns', () => {
 
   it('Undo restores the same answer only if no later turn started', () => {
     const a = answer(1);
-    expect(restoreFiledAnswer(null, a, 1)).toBe(a);
+    expect(restoreFiledAnswer(null, a, false)).toBe(a);
     expect(clearFiledAnswer(a, a)).toBeNull();
   });
 });
@@ -88,8 +88,8 @@ describe('a retried ask belongs to its request', () => {
 });
 
 describe('which filing the dock offers', () => {
-  const typed: RetainedLibraryAnswer = { generation: 1, question: 'Q', text: 'A', askedOn: null };
-  const summary: RetainedLibraryAnswer = { ...typed, generation: 2, origin: 'question-report' };
+  const typed: RetainedLibraryAnswer = { question: 'Q', text: 'A', askedOn: null };
+  const summary: RetainedLibraryAnswer = { ...typed, origin: 'question-report' };
 
   it('offers nothing without an answer, and files a typed answer as itself', () => {
     expect(answerFilingKind(null, null, 'folder')).toBeNull();
