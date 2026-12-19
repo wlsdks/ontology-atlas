@@ -688,6 +688,7 @@ export function runSuggestFocusedChecks({
   stdout = process.stdout,
   stderr = process.stderr,
   spawn = spawnSync,
+  exists = existsSync,
   siteDataRefusal = readSiteDataRefusal,
   testReach = readTestReach,
   quarantine: registry = undefined,
@@ -713,8 +714,12 @@ export function runSuggestFocusedChecks({
     if (also.some((command) => command === '')) throw new Error('--also needs a command, such as --also="pnpm knip"');
     if (!run && (fresh || keepGoing || also.length > 0)) throw new Error('--keep-going, --fresh and --also apply to --run');
     const explicit = pathArgs.length > 0 || deletedArgs.length > 0;
-    let paths = explicit ? pathArgs : changedPathsFromGit({ cwd, spawn });
-    let deletedPaths = explicit ? deletedArgs : deletedPathsFromGit({ cwd, spawn });
+    // Asked what a plan would need, a path may name a file nobody wrote yet. To run the checks, a path
+    // without a file is a deleted one out of a list of changes, and a linter or a test run fails on it.
+    const gone = run ? pathArgs.filter((path) => !exists(resolve(cwd, path))) : [];
+    let paths = explicit ? pathArgs.filter((path) => !gone.includes(path)) : changedPathsFromGit({ cwd, spawn });
+    let deletedPaths = explicit ? [...deletedArgs, ...gone] : deletedPathsFromGit({ cwd, spawn });
+    if (gone.length > 0) stdout.write(`[focused-checks] no such file, so read as deleted: ${gone.join(', ')}\n`);
     let scope = explicit ? '' : 'the working tree';
     if (!explicit && paths.length === 0 && deletedPaths.length === 0) {
       const branch = branchRangePathsFromGit({ cwd, spawn });
@@ -786,8 +791,8 @@ builds, the Windows Rust lint, the MCP comparison, program size and desktop
 readiness), knip and the test:mcp suites to the one run of integration:pr;
 per-file gates, related Vitest files, every contract test, typecheck and the
 touched crates' tests and clippy still run. --deleted names a path that is gone, so the
-rules it matches still count and no file tool opens it. Prefix a path beginning
-with a dash with ./.
+rules it matches still count and no file tool opens it; with --run, a named path
+that has no file is read the same way. Prefix a path beginning with a dash with ./.
 
 --run orders the checks (last run's failures, fast static checks, tests, slow
 builds), runs Vitest and node --test files of the same flags in one process, and
