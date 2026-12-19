@@ -1,3 +1,5 @@
+import { ownValue } from '@/shared/lib/own-value';
+
 import type { AcpTurnRequest, AcpTurnRequestAction } from '../ui/chat-panel/chat-panel-props';
 
 interface RequestFacts {
@@ -26,7 +28,7 @@ function folderRelative(path: string, vaultRoot: string | null): string {
 export function turnRequestOf(request: RequestFacts, vaultRoot: string | null): AcpTurnRequest {
   const title = request.title?.trim() || null;
   if (request.reviewKind === 'ontology-write') return { action: 'ontology', target: title };
-  const action = ACTION_BY_KIND[request.toolKind?.trim().toLowerCase() ?? ''] ?? 'unknown';
+  const action = ownValue(ACTION_BY_KIND, request.toolKind?.trim().toLowerCase() ?? '') ?? 'unknown';
   if (action === 'unknown' || action === 'execute') return { action, target: title };
   return { action, target: request.filePath ? folderRelative(request.filePath, vaultRoot) : title };
 }
