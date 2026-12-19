@@ -87,15 +87,18 @@ the one whose next step costs a day or less and could end it.
 2. **[What the agent decided for you](what-the-agent-decided-for-you.md).** The trial is one
    instruction and two weeks of reading. It also belongs nearest to what Atlas is for: a settled
    choice becomes part of the map.
-3. **[Build the same thing once](build-once-across-worktrees.md).** Large and measured, but others
+3. **[Atlas in the meeting](atlas-in-the-meeting.md).** Next: a pencil mark for each question about the
+   project in five real meetings. It costs nothing and can end it. What it is really missing, answers from
+   the map, the decisions and Git together, would serve more than meetings.
+4. **[Build the same thing once](build-once-across-worktrees.md).** Large and measured, but others
    solve much of it. Next: turn on one free tool here and ask five people. One part is worth doing
    whatever happens: the planned clean-up must show the space that really comes back.
-4. **[Trouble the agent never mentioned](trouble-the-agent-never-mentioned.md).** Small, because
+5. **[Trouble the agent never mentioned](trouble-the-agent-never-mentioned.md).** Small, because
    Improve exists. It waits for a count over 30 days of our own sessions.
-5. **[Rules and checks that still earn their place](rules-and-checks-that-earn-their-place.md).**
+6. **[Rules and checks that still earn their place](rules-and-checks-that-earn-their-place.md).**
    Last, because published studies say that the effect of one rule is usually too small to see.
 
-The first and the fifth are two ends of one thing: a check comes in when a problem got past, and goes
+The first and the sixth are two ends of one thing: a check comes in when a problem got past, and goes
 out when it no longer stops anything. If both survive, build them as one.
 
 **Looked at the same day and not written:**
