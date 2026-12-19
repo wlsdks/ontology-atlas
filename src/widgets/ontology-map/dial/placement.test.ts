@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import en from "../../../../messages/en/mapDial.json";
 import ko from "../../../../messages/ko/mapDial.json";
 import { capabilityTierRead, createDialPlacement, dialPlacementLine } from "./placement";
-import type { DialDomain, DialMemory, DialModel } from "./dial-shapes";
+import type { DialDomain, DialModel } from "./dial-shapes";
 
 function model(dependents: Record<string, number>): DialModel {
   const domains: DialDomain[] = Object.keys(dependents).map((id) => ({ id, label: id, capabilityIds: [], directElementIds: [], elementCount: 0 }));
@@ -13,13 +13,6 @@ function model(dependents: Record<string, number>): DialModel {
     projectId: "project", projectLabel: "P", domains, domainById: new Map(domains.map((d) => [d.id, d])),
     capabilityById: new Map(), domainOf: new Map(), capabilityOf: new Map(), flows: [],
     capabilityDependencies: [], capabilityRelates: [], conceptRelations: [], orphanIds: [], dependents: new Map(Object.entries(dependents)),
-  };
-}
-
-function memoryOf(steps: Record<string, number>): DialMemory {
-  return {
-    order: Object.keys(steps), radiusByStep: new Map(),
-    angleById: new Map(Object.entries(steps).map(([id, step]) => [id, { step, angle: 0 }])), itemOrder: new Map(),
   };
 }
 
@@ -41,31 +34,31 @@ describe("dial placement", () => {
 
   it("places nothing before the capability tier on a first open", () => {
     const p = createDialPlacement();
-    const step = p.next({ model: model({ a: 0 }), reading: true, capabilityTierRead: false, memory: null });
+    const step = p.next({ model: model({ a: 0 }), reading: true, capabilityTierRead: false, placedBefore: false });
     expect(step.state).toBe("reading");
     expect(step.model.domains).toEqual([]);
   });
 
-  it("starts provisional at the first domain when a ring record exists, at the remembered step", () => {
+  it("starts provisional at the first domain when the folder was placed before", () => {
     const p = createDialPlacement();
-    const step = p.next({ model: model({ a: 0 }), reading: true, capabilityTierRead: false, memory: memoryOf({ a: 2 }) });
+    const step = p.next({ model: model({ a: 0 }), reading: true, capabilityTierRead: false, placedBefore: true });
     expect(step.state).toBe("provisional");
-    expect(step.held).toBe(1);
-    expect(step.model.dependents.get("a")).toBe(4);
+    expect(step.held).toBe(0);
+    expect(step.model.domains.map((d) => d.id)).toEqual(["a"]);
   });
 
   it("holds ring changes while reading and applies them in one event at the end", () => {
     const p = createDialPlacement();
-    p.next({ model: model({ a: 0, b: 2 }), reading: true, capabilityTierRead: true, memory: null });
-    const mid = p.next({ model: model({ a: 5, b: 2 }), reading: true, capabilityTierRead: true, memory: null });
+    p.next({ model: model({ a: 0, b: 2 }), reading: true, capabilityTierRead: true, placedBefore: false });
+    const mid = p.next({ model: model({ a: 5, b: 2 }), reading: true, capabilityTierRead: true, placedBefore: false });
     expect(mid).toMatchObject({ state: "provisional", held: 1, released: false });
     expect(mid.model.dependents.get("a")).toBe(0);
-    const end = p.next({ model: model({ a: 9, b: 8 }), reading: false, capabilityTierRead: true, memory: null });
+    const end = p.next({ model: model({ a: 9, b: 8 }), reading: false, capabilityTierRead: true, placedBefore: false });
     expect(end).toMatchObject({ state: "settled", held: 2, released: true });
     expect(end.model.dependents.get("a")).toBe(9);
-    const rebuilt = p.next({ model: model({ a: 9, b: 8 }), reading: false, capabilityTierRead: true, memory: null });
+    const rebuilt = p.next({ model: model({ a: 9, b: 8 }), reading: false, capabilityTierRead: true, placedBefore: false });
     expect(rebuilt).toMatchObject({ state: "settled", held: 2, released: false });
-    expect(p.next({ model: model({ a: 9, b: 8 }), reading: true, capabilityTierRead: true, memory: null }).held).toBe(0);
+    expect(p.next({ model: model({ a: 9, b: 8 }), reading: true, capabilityTierRead: true, placedBefore: false }).held).toBe(0);
   });
 
   it.each([["en", en], ["ko", ko]] as const)("%s reading line: the loader's counts, never a percentage", (locale, messages) => {
