@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 
 import { buildOntologyChangeSet } from '@/entities/knowledge-graph';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { EXIT_WINDOW_MS, useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { MOTION } from '@/shared/motion';
 
@@ -35,6 +36,7 @@ export function usePermissionReview({
 
   const [declinedToolIds, setDeclinedToolIds] = useState<ReadonlySet<string>>(() => new Set());
 
+  const focusIntent = useFocusIntent();
   const [composerFocusRequest, setComposerFocusRequest] = useState(0);
   const requestComposerFocus = useCallback(() => setComposerFocusRequest((count) => count + 1), []);
   const noteVerdict = useCallback(
@@ -81,7 +83,7 @@ export function usePermissionReview({
     setAnswerHold((count) => count + 1);
     setDeferredPermission(null);
     setDraft((existing) => existing.trim() ? `${existing}\n\n${correction}` : correction);
-    window.requestAnimationFrame(() => inputRef.current?.focus());
+    focusIntent.focus(inputRef);
   };
   /** Stopping the turn leaves its open question unanswered rather than refused. */
   const dropPending = () => {
