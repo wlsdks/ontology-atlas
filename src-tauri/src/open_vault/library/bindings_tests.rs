@@ -14,6 +14,8 @@ use folder_answers::library::{
 };
 use ts_rs::{Config, TS};
 
+use crate::library::file_hashing::FILES_PER_HASH_CALL_MAX;
+
 const BINDINGS: &str = "src/shared/lib/open-vault/library-protocol.ts";
 const WRITE_ENV: &str = "LIBRARY_WRITE_BINDINGS";
 
@@ -65,6 +67,9 @@ fn generated_bindings() -> String {
         declaration::<AlikeFolders>(&config),
         declaration::<PickedGroups>(&config),
         declaration::<RoundCheck>(&config),
+        format!(
+            "/** The most files one `hash_vault_files` call names; a longer list goes in several. */\nexport const FILES_PER_HASH_CALL_MAX = {FILES_PER_HASH_CALL_MAX};\n"
+        ),
     ]
     .join("\n")
     .lines()

@@ -1,3 +1,5 @@
+import { FILES_PER_HASH_CALL_MAX } from '@/shared/lib/open-vault/library-protocol';
+
 import { getTauriInvoke } from './tauri-vault-runtime';
 
 /** Native so a 20 MB scan never crosses IPC to produce 64 characters; the web uses `crypto.subtle`. */
@@ -12,9 +14,6 @@ export async function nativeVaultFileHashes(
   return out;
 }
 
-/** The most files one call hashes: the app reads every byte of each before it answers. */
-export const VAULT_HASHES_PER_CALL = 256;
-
 /** Every asked path with its sha256, or `null` for a file the app could not open. A longer list goes in several calls, one after another. */
 export async function nativeVaultFileHashResults(
   rootPath: string,
@@ -23,10 +22,10 @@ export async function nativeVaultFileHashResults(
   const invoke = getTauriInvoke();
   if (!invoke) return null;
   const hashes = new Map<string, string | null>();
-  for (let start = 0; start < relativePaths.length; start += VAULT_HASHES_PER_CALL) {
+  for (let start = 0; start < relativePaths.length; start += FILES_PER_HASH_CALL_MAX) {
     const rows = await invoke<Array<{ relativePath: string; sha256: string | null }>>(
       'hash_vault_files',
-      { rootPath, relativePaths: relativePaths.slice(start, start + VAULT_HASHES_PER_CALL) },
+      { rootPath, relativePaths: relativePaths.slice(start, start + FILES_PER_HASH_CALL_MAX) },
     );
     for (const row of rows) hashes.set(row.relativePath, row.sha256 || null);
   }

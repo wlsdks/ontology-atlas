@@ -13,3 +13,20 @@ fn copy_hashing_keeps_the_recorded_sha256_across_chunks() {
     assert_eq!(length, 200_000);
     assert_eq!(copied, input);
 }
+
+#[test]
+fn a_call_names_no_more_files_than_its_limit() {
+    let folder = tempfile::tempdir().unwrap();
+    let hash = |count| {
+        let root = folder.path().to_string_lossy().into_owned();
+        hash_vault_files(root, vec!["gone.md".to_string(); count])
+    };
+    assert_eq!(
+        hash(FILES_PER_HASH_CALL_MAX).unwrap().len(),
+        FILES_PER_HASH_CALL_MAX
+    );
+    assert_eq!(
+        hash(FILES_PER_HASH_CALL_MAX + 1).err().unwrap(),
+        TOO_MANY_FILES
+    );
+}

@@ -434,10 +434,9 @@ checked: number, stalePages: Array<string>,
  */
 staleSources: Array<string>,
 /**
- * The pages that do not keep the contract.
- */
-offTemplate: Array<string>,
-/**
  * Sources no page cites. Reported, never acted on by a round.
  */
 notCompiled: number, };
+
+/** The most files one `hash_vault_files` call names; a longer list goes in several. */
+export const FILES_PER_HASH_CALL_MAX = 256;

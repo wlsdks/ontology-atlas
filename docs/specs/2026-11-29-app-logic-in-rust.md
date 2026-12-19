@@ -953,8 +953,10 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   is built, so it keeps that reader instead of asking `site-data` (N5 is closed this way). Slice
   6's eleven modules are the only open rows, and the ledger's contract names them.
 - 2026-12-19: a fourth pool, `open-vault-folder`, opens a folder, applies its saves and prepares the
-  Organization screen's writes; the read pool works out questions only, so however many a screen
-  asks, no save waits for one. A question that names notes names at most 64
-  (`NOTES_PER_QUESTION_MAX`) and is refused past that; the page asks a longer list in parts. A
-  round's pages are read after the Library is let go, and at most 256 files are hashed per call.
-  The review list still reads every approved note at each revision, on the search pool.
+  Organization screen's writes; the read pool works out questions only, so however many of them a
+  screen asks, none of that waits for one. An approval and a table of contents still ask the search
+  pool for what they write first. A question that names notes names at most 64
+  (`NOTES_PER_QUESTION_MAX`) and a hash call at most 256 files (`FILES_PER_HASH_CALL_MAX`), each
+  refused past that; the page asks a longer list in parts. A round no longer reads the pages it
+  watches: what it made of them was shown nowhere. The review list still reads every approved note
+  at each revision, on the search pool.

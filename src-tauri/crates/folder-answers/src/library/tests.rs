@@ -553,10 +553,6 @@ fn a_round_judges_the_pages_it_watches_from_its_own_hashes() {
         names(&check.stale_sources),
         ["sources/plan.md", "sources/terms.md"]
     );
-    assert_eq!(
-        names(&check.off_template),
-        ["wiki/legal/terms", "wiki/plan"]
-    );
     let (check, _) = round(RoundScope {
         paths: vec!["wiki/legal".to_string()],
         ..whole.clone()
