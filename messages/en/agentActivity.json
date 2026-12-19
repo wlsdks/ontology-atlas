@@ -68,6 +68,7 @@
   "todoEmptyRepair": "See whether the folder has anything to fix",
   "resultsEmpty": "No finished work yet.",
   "historyEmpty": "Nothing on record yet.",
+  "activityLogUnreadable": "Could not read the agent activity log, so work may be missing here.",
   "askSentence": "{agent} is asking for permission",
   "askSentenceUnknown": "The agent is asking for permission",
   "askDoor": "Review",

@@ -1,14 +1,9 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { readStoredText } from "./browser-storage";
 
 function readLocalStorageBoolean(key: string, fallback: boolean): boolean {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const saved = window.localStorage.getItem(key);
-    if (saved === null) return fallback;
-    return saved === "1";
-  } catch {
-    return fallback;
-  }
+  const saved = readStoredText(key);
+  return saved === null ? fallback : saved === "1";
 }
 
 export function useLocalStorageBoolean(

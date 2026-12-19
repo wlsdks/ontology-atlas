@@ -1,3 +1,4 @@
+import { readStoredJson, removeStoredText, writeStoredJson } from "@/shared/lib/preferences/preference-storage/browser-storage";
 /**
  * One-way signal from the settings sheet to the map's conversation panel, joined by a window event
  * because the shell owns one and the map the other.
@@ -54,14 +55,7 @@ export function queueAgentChatIntent(
   mode: AgentChatIntentMode = 'send',
 ): void {
   if (typeof window === 'undefined') return;
-  try {
-    window.sessionStorage.setItem(
-      AGENT_CHAT_INTENT_QUEUE_KEY,
-      JSON.stringify({ runtimeId, prompt, vaultRoot, mode } satisfies AgentChatIntentDetail),
-    );
-  } catch {
-    // Navigation still proceeds. The map will simply have no queued request.
-  }
+  writeStoredJson(AGENT_CHAT_INTENT_QUEUE_KEY, { runtimeId, prompt, vaultRoot, mode } satisfies AgentChatIntentDetail, 'session');
 }
 
 export interface QueuedAgentChatIntent {
@@ -77,33 +71,24 @@ const textOrNull = (value: unknown): string | null =>
 /** Returns `undefined` when no valid queued request exists. Always clears the slot. */
 export function consumeQueuedAgentChatIntent(): QueuedAgentChatIntent | undefined {
   if (typeof window === 'undefined') return undefined;
-  let raw: string | null = null;
-  try {
-    raw = window.sessionStorage.getItem(AGENT_CHAT_INTENT_QUEUE_KEY);
-    window.sessionStorage.removeItem(AGENT_CHAT_INTENT_QUEUE_KEY);
-  } catch {
-    return undefined;
-  }
-  if (!raw) return undefined;
-  try {
-    const parsed = JSON.parse(raw) as Partial<AgentChatIntentDetail>;
-    const runtimeId =
-      typeof parsed.runtimeId === 'string' && parsed.runtimeId.length > 0 ? parsed.runtimeId : null;
-    const prompt =
-      typeof parsed.prompt === 'string' && parsed.prompt.trim() ? parsed.prompt : null;
-    /* One is enough: a runner alone opens the dock, a task alone opens it on whatever is connected. */
-    if (!runtimeId && !prompt) return undefined;
-    return {
-      runtimeId,
-      // A malformed or absent prompt degrades to an ordinary open rather than failing the whole
-      // request — the door's first promise is the conversation, the sentence is the convenience.
-      prompt,
-      vaultRoot: textOrNull(parsed.vaultRoot),
-      mode: modeOf(parsed.mode),
-    };
-  } catch {
-    return undefined;
-  }
+  const stored = readStoredJson(AGENT_CHAT_INTENT_QUEUE_KEY, 'session');
+  removeStoredText(AGENT_CHAT_INTENT_QUEUE_KEY, 'session');
+  if (!stored || typeof stored !== 'object') return undefined;
+  const parsed = stored as Partial<AgentChatIntentDetail>;
+  const runtimeId =
+    typeof parsed.runtimeId === 'string' && parsed.runtimeId.length > 0 ? parsed.runtimeId : null;
+  const prompt =
+    typeof parsed.prompt === 'string' && parsed.prompt.trim() ? parsed.prompt : null;
+  /* One is enough: a runner alone opens the dock, a task alone opens it on whatever is connected. */
+  if (!runtimeId && !prompt) return undefined;
+  return {
+    runtimeId,
+    // A malformed or absent prompt degrades to an ordinary open rather than failing the whole
+    // request — the door's first promise is the conversation, the sentence is the convenience.
+    prompt,
+    vaultRoot: textOrNull(parsed.vaultRoot),
+    mode: modeOf(parsed.mode),
+  };
 }
 
 export function subscribeAgentChatIntent(

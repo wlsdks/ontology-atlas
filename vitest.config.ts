@@ -85,6 +85,7 @@ const domUnitFiles = [
   'src/shared/lib/preferences/map-view-preferences.test.ts',
   'src/shared/lib/preferences/organization-seat-preference.test.ts',
   'src/shared/lib/preferences/preference-storage-keys.test.ts',
+  'src/shared/lib/preferences/preference-storage/browser-storage.test.ts',
   'src/shared/lib/preferences/preference-storage/define-preference.test.ts',
   'src/shared/lib/preferences/preference-storage/preference-change-event.test.ts',
   'src/shared/lib/preferences/preference-storage/stored-snapshot.test.ts',

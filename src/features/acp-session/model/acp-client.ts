@@ -57,6 +57,17 @@ interface PendingCall {
 
 const METHOD_NOT_FOUND = -32601;
 
+/** An error the agent answered, with its JSON-RPC code; the message stays the error object as sent. */
+export class AcpRpcError extends Error {
+  readonly code: number | null;
+  constructor(error: unknown) {
+    super(JSON.stringify(error));
+    this.name = 'AcpRpcError';
+    const code = (error as { code?: unknown } | null)?.code;
+    this.code = typeof code === 'number' ? code : null;
+  }
+}
+
 export interface AcpClient {
   initialize(): Promise<Record<string, unknown>>;
   newSession(params: {
@@ -66,6 +77,7 @@ export interface AcpClient {
   }): Promise<{ sessionId: string; choices: AcpSessionChoices }>;
   prompt(sessionId: string, blocks: unknown[]): Promise<{ stopReason?: string }>;
   cancel(sessionId: string): Promise<void>;
+  /** `[]` when the agent offers no listing; rejects when it offers one and the read failed. */
   listSessions(cwd: string): Promise<AcpSessionSummary[]>;
   loadSession(params: {
     sessionId: string;
@@ -259,7 +271,7 @@ export function createAcpClient(
     if (!waiting) return;
     pending.delete(id);
     if (message.error) {
-      waiting.reject(new Error(JSON.stringify(message.error)));
+      waiting.reject(new AcpRpcError(message.error));
       return;
     }
     waiting.resolve(asRecord(message.result));
@@ -333,13 +345,13 @@ export function createAcpClient(
       write({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId } });
     },
     listSessions: async (cwd) => {
-      let result: Record<string, unknown>;
       try {
-        result = await call('session/list', { cwd });
-      } catch {
-        return [];
+        return readSessionSummaries(await call('session/list', { cwd }), cwd);
+      } catch (error) {
+        // An agent that offers no listing has no past conversations to show; any other failure is the caller's to word.
+        if (error instanceof AcpRpcError && error.code === METHOD_NOT_FOUND) return [];
+        throw error;
       }
-      return readSessionSummaries(result, cwd);
     },
     loadSession: async (params) => {
       correlation.clear();

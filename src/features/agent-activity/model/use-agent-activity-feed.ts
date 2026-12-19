@@ -44,6 +44,7 @@ import {
   type AgentWorkProjection,
 } from './agent-work-projection';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import { activityEntriesOf } from '@/shared/lib/agent-activity/agent-activity-log';
 
 /**
  * One derivation for "what is happening in my folder": the status chip and the bell read the same one, or one says "working" while the other is silent.
@@ -90,6 +91,8 @@ export interface AgentActivityFeed {
   lastTargetUnnamed: boolean;
   notifications: AgentNotification[];
   sessions: AgentWorkSession[];
+  /** The activity log is there but could not be read: `sessions` is empty for a failure, not for a quiet folder. */
+  activityLogUnreadable: boolean;
   workReceipts: AcpWorkReceipt[];
   unreadCount: number;
   readAt: number;
@@ -119,7 +122,7 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
   const [liveEvents, setLiveEvents] = useState<readonly AgentNotification[]>([]);
 
   const sessions = useMemo(
-    () => deriveAgentWorkSessions(agentActivityLog ?? [], nowMs),
+    () => deriveAgentWorkSessions(activityEntriesOf(agentActivityLog), nowMs),
     [agentActivityLog, nowMs],
   );
   const work = useMemo(
@@ -248,11 +251,8 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
   }, [vaultScope]);
 
   const markAllRead = useCallback(() => {
-    try {
-      writeReadAt(vaultScope, Date.now());
-    } catch {
-      // Even if storing is blocked, the event marks it read for the current session.
-    }
+    // Even if storing is refused, the event marks it read for the current session.
+    writeReadAt(vaultScope, Date.now());
     window.dispatchEvent(new CustomEvent(READ_AT_EVENT));
   }, [vaultScope]);
 
@@ -267,6 +267,7 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
     lastTargetUnnamed: lastAt !== null && lastNode === null,
     notifications: notificationsEnabled ? notifications : [],
     sessions,
+    activityLogUnreadable: agentActivityLog?.kind === 'unreadable',
     workReceipts: acpWorkReceipts ?? [],
     unreadCount: notificationsEnabled ? countUnread(notifications, readAt) : 0,
     readAt,

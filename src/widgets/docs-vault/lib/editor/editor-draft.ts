@@ -1,3 +1,10 @@
+import {
+  parseStoredJson,
+  readStoredText,
+  removeStoredText,
+  writeStoredJson,
+} from '@/shared/lib/preferences/preference-storage/browser-storage';
+
 export interface EditorDraft {
   slug: string;
   content: string;
@@ -18,22 +25,19 @@ export function draftStorageKey(vaultScope: string, slug: string) {
 
 /** A stored draft is trusted only when it names this slug and every field has its type. */
 export function parseEditorDraft(raw: string, slug: string): EditorDraft | null {
-  try {
-    const parsed = JSON.parse(raw) as Partial<EditorDraft>;
-    if (
-      parsed.slug !== slug ||
-      typeof parsed.content !== 'string' ||
-      typeof parsed.diskContent !== 'string' ||
-      (parsed.diskMtime !== undefined &&
-        typeof parsed.diskMtime !== 'number') ||
-      typeof parsed.updatedAt !== 'number'
-    ) {
-      return null;
-    }
-    return parsed as EditorDraft;
-  } catch {
+  const parsed = parseStoredJson(raw) as Partial<EditorDraft> | null | undefined;
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    parsed.slug !== slug ||
+    typeof parsed.content !== 'string' ||
+    typeof parsed.diskContent !== 'string' ||
+    (parsed.diskMtime !== undefined && typeof parsed.diskMtime !== 'number') ||
+    typeof parsed.updatedAt !== 'number'
+  ) {
     return null;
   }
+  return parsed as EditorDraft;
 }
 
 const listeners = new Set<() => void>();
@@ -54,32 +58,19 @@ export function subscribeEditorDrafts(listener: () => void): () => void {
 
 export function readEditorDraft(vaultScope: string, slug: string): EditorDraft | null {
   if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(draftStorageKey(vaultScope, slug));
-    if (!raw) return null;
-    return parseEditorDraft(raw, slug);
-  } catch {
-    return null;
-  }
+  const raw = readStoredText(draftStorageKey(vaultScope, slug));
+  return raw ? parseEditorDraft(raw, slug) : null;
 }
 
 export function writeEditorDraft(vaultScope: string, draft: EditorDraft) {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(draftStorageKey(vaultScope, draft.slug), JSON.stringify(draft));
-  } catch {
-    // localStorage may be unavailable in privacy modes. Disk save still works.
-  }
+  writeStoredJson(draftStorageKey(vaultScope, draft.slug), draft);
   draftsChanged();
 }
 
 export function clearEditorDraft(vaultScope: string, slug: string) {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(draftStorageKey(vaultScope, slug));
-  } catch {
-    // no-op
-  }
+  removeStoredText(draftStorageKey(vaultScope, slug));
   draftsChanged();
 }
 

@@ -18,6 +18,7 @@ import { parseAtlasToolCall } from '../tool-calls/atlas-tool-call';
 import { presentationRelationKey, presentationRelationKeysForGraphEdge } from '../map-presentation/presentation-trace';
 import { architectureResultRows, fullBodyResultRows } from '../tool-calls/tool-output-evidence';
 import type { AcpTurnCompletion, AcpTurnStart } from '../use-acp-session';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 export interface AnalysisGraphSnapshot {
   nodes: ReadonlyArray<{ id: string; title: string; kind: string; uid?: string | null }>;
@@ -86,7 +87,10 @@ async function currentAnalysisBasis(context: AnalysisCaptureContext, slugs: read
       const parsed = await readNoteText(markdown);
       if (parsed.diagnostics.length) continue;
       documents.push({ slug, digest: await analysisDigest({ frontmatter: parsed.frontmatter, body: parsed.body }) });
-    } catch { }
+    } catch (error) {
+      // An unreadable note is no evidence, as one with diagnostics is not; the log says which failed.
+      reportWebviewError('unhandledrejection', error);
+    }
   }
   return { graphHash: await analysisGraphDigest(context.graph), sourceFingerprint: context.sourceFingerprint, profileHash: context.profileHash, documents };
 }

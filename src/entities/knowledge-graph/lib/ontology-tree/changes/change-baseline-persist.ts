@@ -1,5 +1,6 @@
 import type { ChangeBaseline, FirstChangeBaseline } from "@/shared/lib/open-vault/graph-protocol";
 import type { KnowledgeGraphNode } from "../../../model";
+import { parseStoredJson } from "@/shared/lib/preferences/preference-storage/browser-storage";
 
 /** What a stored baseline may be read as, and the content-overlap guard deciding whether it is restored. Pure. */
 
@@ -13,13 +14,8 @@ const isStringPairArray = (value: unknown): value is [string, string][] =>
   value.every((pair) => Array.isArray(pair) && typeof pair[0] === "string" && typeof pair[1] === "string");
 
 function parsedOf(raw: string | null): Record<string, unknown> | null {
-  if (!raw) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
+  const parsed = raw ? parseStoredJson(raw) : undefined;
+  return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
 }
 
 /** Null on any shape mismatch, so corrupt or unknown payloads are ignored. */

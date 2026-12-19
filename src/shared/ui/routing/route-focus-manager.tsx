@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
+import { readStoredJson, removeStoredText, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 const ROUTE_FOCUS_INTENT_KEY = 'ontology-atlas:route-focus-intent';
 const ROUTE_FOCUS_INTENT_MAX_AGE_MS = 10_000;
@@ -50,38 +51,22 @@ export function rememberRouteFocusIntent(pathname: string) {
     surfacePath: normalizeRouteSurfacePath(pathname),
     createdAt: Date.now(),
   };
-  try {
-    window.sessionStorage.setItem(ROUTE_FOCUS_INTENT_KEY, JSON.stringify(intent));
-  } catch {
-    // sessionStorage unavailable — a persistent AppShell transition still works.
-  }
+  writeStoredJson(ROUTE_FOCUS_INTENT_KEY, intent, 'session');
 }
 
 function consumeRouteFocusIntent(surfacePath: string): boolean {
-  try {
-    const raw = window.sessionStorage.getItem(ROUTE_FOCUS_INTENT_KEY);
-    if (!raw) return false;
-    const intent = JSON.parse(raw) as Partial<RouteFocusIntent>;
-    const age = Date.now() - Number(intent.createdAt);
-    if (
-      !Number.isFinite(age) ||
-      age < 0 ||
-      age > ROUTE_FOCUS_INTENT_MAX_AGE_MS
-    ) {
-      window.sessionStorage.removeItem(ROUTE_FOCUS_INTENT_KEY);
-      return false;
-    }
-    if (intent.surfacePath !== surfacePath) return false;
-    window.sessionStorage.removeItem(ROUTE_FOCUS_INTENT_KEY);
-    return true;
-  } catch {
-    try {
-      window.sessionStorage.removeItem(ROUTE_FOCUS_INTENT_KEY);
-    } catch {
-      // sessionStorage unavailable — no intent remains to clean up.
-    }
+  const stored = readStoredJson(ROUTE_FOCUS_INTENT_KEY, 'session');
+  if (stored === undefined) return false;
+  const intent: Partial<RouteFocusIntent> =
+    stored !== null && typeof stored === "object" ? stored : {};
+  const age = Date.now() - Number(intent.createdAt);
+  if (!Number.isFinite(age) || age < 0 || age > ROUTE_FOCUS_INTENT_MAX_AGE_MS) {
+    removeStoredText(ROUTE_FOCUS_INTENT_KEY, 'session');
     return false;
   }
+  if (intent.surfacePath !== surfacePath) return false;
+  removeStoredText(ROUTE_FOCUS_INTENT_KEY, 'session');
+  return true;
 }
 
 /**

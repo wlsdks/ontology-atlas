@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { readStoredText, writeStoredText } from "./browser-storage";
 
 export const PREFERENCE_CHANGE_EVENT = "ontology-atlas:preference-change";
 
@@ -24,25 +25,13 @@ export function definePreference<V extends string>({
   const resolve = (saved: string | null): V =>
     values.includes(saved as V) ? (saved as V) : fallback;
 
-  const read = (): V => {
-    if (typeof window === "undefined") return fallback;
-    try {
-      return resolve(window.localStorage.getItem(key));
-    } catch {
-      return fallback;
-    }
-  };
+  const read = (): V => resolve(readStoredText(key));
 
   const write = (value: V): void => {
     if (typeof window === "undefined") return;
     const announce = () =>
       window.dispatchEvent(new CustomEvent(PREFERENCE_CHANGE_EVENT, { detail: { key } }));
-    try {
-      window.localStorage.setItem(key, value);
-    } catch {
-      announce();
-      return;
-    }
+    writeStoredText(key, value);
     announce();
   };
 

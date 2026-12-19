@@ -15,6 +15,25 @@ export interface AgentActivityEntry {
   why: string | null;
 }
 
+/**
+ * What reading the log answered. `absent` (no agent has written yet) and `unreadable` (the file is
+ * there but the read failed) both have no entries, and only the second may say "could not read":
+ * an empty list alone would claim the folder has no agent activity.
+ */
+export type AgentActivityLogRead =
+  | { kind: "read"; entries: AgentActivityEntry[] }
+  | { kind: "absent" }
+  | { kind: "unreadable" };
+
+export const ABSENT_AGENT_ACTIVITY_LOG: AgentActivityLogRead = Object.freeze({ kind: "absent" });
+
+const NO_ENTRIES: AgentActivityEntry[] = [];
+
+/** The entries a read holds; none for an absent or unreadable log, which the caller tells apart by `kind`. */
+export function activityEntriesOf(read: AgentActivityLogRead | null | undefined): AgentActivityEntry[] {
+  return read?.kind === "read" ? read.entries : NO_ENTRIES;
+}
+
 export function parseAgentActivityLog(raw: string, { limit = 100 }: { limit?: number } = {}): AgentActivityEntry[] {
   const entries: AgentActivityEntry[] = [];
   for (const line of raw.split("\n")) {

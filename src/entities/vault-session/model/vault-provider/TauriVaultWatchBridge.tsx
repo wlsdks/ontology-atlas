@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { parseVaultChangeBatch } from "@/shared/lib/vault-folder/vault-change-batch";
 import { useLocalVaultActions, useLocalVaultState } from "./local-vault-context";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 /** How often the watcher is asked for again; Rust answers with the one it has unless that one failed. */
 const RESTART_CHECK_MS = 60_000;
@@ -38,8 +39,9 @@ export function TauriVaultWatchBridge() {
         });
         if (cancelled) un();
         else unlisten = un;
-      } catch {
-        /* The slow poll and focus checks still keep the folder current. */
+      } catch (error) {
+        // The slow poll and focus checks still keep the folder current; the log says why it is slower.
+        reportWebviewError("unhandledrejection", error);
       }
     };
     const startAgain = () => {

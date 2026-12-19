@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { readOnOff, writeOnOff } from "./preference-storage/on-off-preference";
 import { notifyPreferenceChange, subscribeToPreferenceChange } from "./preference-storage/preference-change-event";
 import { createStoredSnapshot } from "./preference-storage/stored-snapshot";
+import { readStoredJson, removeStoredText, writeStoredJson } from "./preference-storage/browser-storage";
 
 /**
  * On by default, unlike the opt-in frame meter: an agent editing the folder is a fact, not a diagnostic,
@@ -49,26 +50,14 @@ export function useAgentNotificationsEnabled(): boolean {
 const EMPTY_MUTED: ReadonlySet<string> = new Set();
 
 function readMutedAgentNotificationKinds(): ReadonlySet<string> {
-  if (typeof window === "undefined") return EMPTY_MUTED;
-  try {
-    const saved = window.localStorage.getItem(AGENT_NOTIFICATION_KINDS_KEY);
-    if (!saved) return EMPTY_MUTED;
-    const parsed: unknown = JSON.parse(saved);
-    return Array.isArray(parsed)
-      ? new Set(parsed.filter((item): item is string => typeof item === "string"))
-      : EMPTY_MUTED;
-  } catch {
-    return EMPTY_MUTED;
-  }
+  const parsed = readStoredJson(AGENT_NOTIFICATION_KINDS_KEY);
+  return Array.isArray(parsed)
+    ? new Set(parsed.filter((item): item is string => typeof item === "string"))
+    : EMPTY_MUTED;
 }
 
 export function writeMutedAgentNotificationKinds(kinds: ReadonlySet<string>): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(AGENT_NOTIFICATION_KINDS_KEY, JSON.stringify([...kinds].sort()));
-  } catch {
-    // Storage blocked; the event still updates this session.
-  }
+  writeStoredJson(AGENT_NOTIFICATION_KINDS_KEY, [...kinds].sort());
   notifyPreferenceChange();
 }
 
@@ -125,12 +114,7 @@ export function writeAgentAttention(setting: AgentAttentionSetting, value: boole
 
 /** Drops the stored choice, so a later change of default reaches this person too. */
 export function resetAgentAttention(setting: AgentAttentionSetting): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.removeItem(AGENT_ATTENTION_KEYS[setting]);
-  } catch {
-    // Storage blocked; the event still updates this session.
-  }
+  removeStoredText(AGENT_ATTENTION_KEYS[setting]);
   notifyPreferenceChange();
 }
 

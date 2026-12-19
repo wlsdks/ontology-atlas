@@ -278,3 +278,30 @@ describe('time taken: nothing under 1 second is said, and long times follow one 
     );
   });
 });
+
+describe('an activity log that could not be read', () => {
+  const unreadable = { ...feed, activityLogUnreadable: true } as AgentActivityFeed;
+  const panel = (next: BellInbox, withFeed: AgentActivityFeed) =>
+    render(
+      <IntlProvider locale="en" messages={enMessages}>
+        <AgentInboxPanel inbox={next} feed={withFeed} />
+      </IntlProvider>,
+    );
+
+  it('says it could not read instead of "nothing on record", and above rows that did arrive', () => {
+    const { unmount } = panel({ todos: [], results: [], history: [], unreadResults: 0 }, unreadable);
+    fireEvent.click(screen.getByRole('tab', { name: /History/ }));
+    expect(screen.getByTestId('agent-inbox-history-empty')).toHaveTextContent(enMessages.agentActivity.activityLogUnreadable);
+    unmount();
+
+    panel(inbox, unreadable);
+    expect(screen.getByTestId('agent-inbox-log-unreadable')).toHaveTextContent(enMessages.agentActivity.activityLogUnreadable);
+  });
+
+  it('keeps the quiet sentence when the log was read', () => {
+    panel({ todos: [], results: [], history: [], unreadResults: 0 }, feed);
+    fireEvent.click(screen.getByRole('tab', { name: /History/ }));
+    expect(screen.getByTestId('agent-inbox-history-empty')).toHaveTextContent(enMessages.agentActivity.historyEmpty);
+    expect(screen.queryByTestId('agent-inbox-log-unreadable')).toBeNull();
+  });
+});

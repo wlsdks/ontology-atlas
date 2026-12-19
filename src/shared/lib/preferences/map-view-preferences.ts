@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import type { MapLayoutView } from "../map-canvas/map-layout-morph-store";
 import { readOnOff, writeOnOff } from "./preference-storage/on-off-preference";
 import { notifyPreferenceChange, subscribeToPreferenceChange } from "./preference-storage/preference-change-event";
+import { readStoredText, removeStoredText, writeStoredText } from "./preference-storage/browser-storage";
 
 const VIEW_3D_KEY = "atlas.appearance.view3d";
 
@@ -75,11 +76,7 @@ const NEURAL_ARRANGEMENT = "coupling";
 
 function readNeuralArrangement(): boolean {
   if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(MAP_ARRANGEMENT_KEY) === NEURAL_ARRANGEMENT;
-  } catch {
-    return false;
-  }
+  return readStoredText(MAP_ARRANGEMENT_KEY) === NEURAL_ARRANGEMENT;
 }
 
 export function writeMapView(view: MapLayoutView): void {
@@ -91,19 +88,11 @@ export function writeMapView(view: MapLayoutView): void {
     [VIEW_3D_KEY, neural ? "on" : "off"],
   ];
   for (const [key, value] of writes) {
-    let unchanged = false;
-    try {
-      unchanged = window.localStorage.getItem(key) === value;
-    } catch {}
-    if (!unchanged) {
-      try {
-        window.localStorage.setItem(key, value);
-      } catch {}
-    }
+    if (readStoredText(key) !== value) writeStoredText(key, value);
   }
   const removed = neural ? RETIRED_MAP_VIEW_KEYS : [...RETIRED_MAP_VIEW_KEYS, MAP_ARRANGEMENT_KEY];
   for (const key of removed) {
-    try { window.localStorage.removeItem(key); } catch {}
+    removeStoredText(key);
   }
   notifyPreferenceChange();
 }
