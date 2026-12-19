@@ -181,7 +181,7 @@ from the English and Korean; nobody fluent has read them.
 | `notLooked` | Path, before the first look | Not looked yet |
 | `kinds` | Path, after it | {count, plural, one {# kind} other {# kinds}} |
 | `before.title` | Before the first look | What do the checks here keep missing? |
-| `before.body` | Under it | An agent looks through the last two months, groups what went wrong for the same reason, and lists each time it happened. |
+| `before.body` | Under it; `{since}` is the last look, or two months ago | An agent looks through the history since {since}, groups what went wrong for the same reason, and lists each time it happened. |
 | `find` | Primary button | Find what the checks missed |
 | `findCost` | Under the button | It uses your {agent} plan and can take more than ten minutes. |
 | `send.title` | Detail heading, before the first look | What happens when you press |

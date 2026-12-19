@@ -676,7 +676,7 @@
       "kinds": "{count, plural, one {# kind} other {# kinds}}",
       "before": {
         "title": "What do the checks here keep missing?",
-        "body": "An agent looks through the last two months, groups what went wrong for the same reason, and lists each time it happened."
+        "body": "An agent looks through the history since {since}, groups what went wrong for the same reason, and lists each time it happened."
       },
       "find": "Find what the checks missed",
       "again": "Look again",
