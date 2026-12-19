@@ -24,7 +24,8 @@ grep -H -E '^(title|status|description):' docs/ideas/*.md
 
 There is no written list on purpose. A list kept by hand goes stale, and two branches that each add
 an idea would both change it. `title`, `status`, `date` and `description` are there so that a
-generated list can be added when the folder is too long to read.
+generated list can be added when the folder is too long to read. The order at the end of this page is
+an opinion with a date, not the list.
 
 ## The states
 
@@ -73,3 +74,38 @@ spec.
 - **Untouched for three months.** Read it again: test it, or drop it.
 
 Who decides: the owner. An agent may write, test and recommend.
+
+## The order to try them in
+
+One planner's opinion on 2026-12-19, not a decision. Rewrite it when a test comes back. The rule: first
+the one whose next step costs a day or less and could end it.
+
+1. **[Where a problem should have been stopped](where-a-problem-should-have-stopped.md).** It has the
+   most evidence, and what it found hurts people: 74 of 95 problems were in a published release. Next:
+   compare it with one pasted paragraph. If the paragraph is as good, there is no screen to build.
+2. **[What the agent decided for you](what-the-agent-decided-for-you.md).** The trial is one
+   instruction and two weeks of reading. It also belongs nearest to what Atlas is for: a settled
+   choice becomes part of the map.
+3. **[Build the same thing once](build-once-across-worktrees.md).** Large and measured, but others
+   solve much of it. Next: turn on one free tool here and ask five people. One part is worth doing
+   whatever happens: the planned clean-up must show the space that really comes back.
+4. **[Trouble the agent never mentioned](trouble-the-agent-never-mentioned.md).** Small, because
+   Improve exists. It waits for a count over 30 days of our own sessions.
+5. **[Rules and checks that still earn their place](rules-and-checks-that-earn-their-place.md).**
+   Last, because published studies say that the effect of one rule is usually too small to see.
+
+The first and the fifth are two ends of one thing: a check comes in when a problem got past, and goes
+out when it no longer stops anything. If both survive, build them as one.
+
+**Looked at the same day and not written:**
+
+- *Rehearse undo before a night of agents.* Testing that our own undo works is our job, not the
+  person's. What Atlas cannot put back, such as a message sent, a rehearsal on a copy cannot show
+  ([talk](https://ai.engineer/code/2026/talks/online-undo-button), 11 Nov 2026).
+- *Two notes disagree.* Organization already shows accounts that differ, side by side
+  (`docs/features/deliverables.md`). If the code map needs it, extend that.
+- *Shade the parts of the map you no longer know.* Only 1.8% of the files changed here are on the map
+  (`docs/specs/2026-11-27-when-people-cannot-keep-up.md`), so nearly every change would leave it
+  unshaded and look safe. Look again when the map covers most changes. The worry is real: in one
+  study agents made 54 students faster and left them understanding less
+  ([July 2026](https://arxiv.org/abs/2607.26375); abstract).
