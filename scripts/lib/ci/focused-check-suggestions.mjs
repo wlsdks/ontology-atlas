@@ -4,6 +4,8 @@ import { posix } from 'node:path';
 import { isSupportedSourcePath } from '../../quality/source-language/source-paths.mjs';
 import { readTestReach } from '../import-graph/test-reach.mjs';
 import { RUST_LINT_COMMAND, rustCrateTestRow } from '../check-rules/desktop.mjs';
+import { commandName } from '../heavy-slots.mjs';
+import { leftForIntegration } from './check-steps.mjs';
 import { rustReadersOf } from './rust-named-paths.mjs';
 
 /**
@@ -448,22 +450,14 @@ function rulesToSuggestions(rules, paths, commentOnly = new Set()) {
 }
 
 /**
- * The lanes a parallel slice leaves to the lead's one run on the integration tree, chosen by cost:
- * the full contract sweep, knip, typecheck, a production build and the MCP suites each take tens of
- * seconds to minutes over the whole tree. Per-file gates stay with the slice.
+ * Keeps the slice's own commands; the rest (`leftForIntegration`) are returned as `deferred` for
+ * the lead's one run on the integration tree.
  */
-const REPO_WIDE_COMMAND = /^pnpm (?:test:contracts|knip|build|test:mcp:[\w:-]+)(?:\s|$)/;
-
-function isSliceCommand(command) {
-  return !REPO_WIDE_COMMAND.test(command);
-}
-
-/** Keeps the slice's own commands; the rest are returned as `deferred` for the integration tree. */
 export function sliceOnlySuggestions(suggestions) {
   return {
     ...suggestions,
-    commands: suggestions.commands.filter((row) => isSliceCommand(row.command)),
-    deferred: suggestions.commands.filter((row) => !isSliceCommand(row.command)),
+    commands: suggestions.commands.filter((row) => !leftForIntegration(row.command)),
+    deferred: suggestions.commands.filter((row) => leftForIntegration(row.command)),
     escalations: [],
   };
 }
@@ -489,7 +483,8 @@ export function formatFocusedCheckSuggestions({ paths = [], commands = [], escal
     lines.push('Run these before broad lint/build/test; escalate only when the change risk requires it.');
   }
   if (deferred.length > 0) {
-    lines.push(`--slice: ${deferred.length} repo-wide check(s) left for the lead's run on the integration tree.`);
+    const names = [...new Set(deferred.map((row) => commandName(row.command)))];
+    lines.push(`--slice: ${deferred.length} slow or repo-wide check(s) left for the integration tree: ${names.join(', ')}.`);
   }
   if (escalations.length > 0) {
     lines.push('Escalate when needed:');

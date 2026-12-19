@@ -14,12 +14,14 @@ once. A single task does not use this; it is one branch, one draft and one
   `pnpm pr:land`, which makes a merge commit. Never squash, rebase-merge,
   `git merge --squash`, `git rebase` a slice onto the integration branch, or
   cherry-pick a slice's commits in place of merging it.
-- **Slices check only themselves.** A slice runs
-  `pnpm checks:changed -- --run --slice`: every check its files select except
-  the costly repo-wide lanes (`pnpm test:contracts`, `pnpm knip`,
-  `pnpm build` and the `test:mcp` suites), which run once, on
-  the integration tree, in step 3. The Rust lane runs only when `src-tauri/**`
-  changed.
+- **Slow checks run once.** A worker runs `pnpm checks:changed -- --run --slice`
+  once, when the work is finished: static checks, related Vitest files, and the
+  tests and clippy of the crates it touched. After a small fix it reruns only what
+  failed. The slow steps (browser specs, builds, `pnpm test:contracts`, the
+  Windows Rust lint, the MCP comparison, program size, desktop readiness),
+  `pnpm knip` and the `test:mcp` suites run once, in step 3. A worker may run by
+  name a browser spec that proves its own behaviour. Once its slice is merged it
+  does not run slice checks again.
 - **Merge as each returns.** Do not hold slices for the end; a conflict is
   cheapest while that slice is fresh.
 - **Delete only what `main` holds.** A branch name goes only after
@@ -46,8 +48,8 @@ the integration worktree:
 
     pnpm integration:add <slice branch>
 
-It merges with `--no-ff` and runs that slice's `--slice` checks on the merged
-tree. It does not push: the branch is pushed once, in step 3. On a conflict it stops with the files listed and the merge in
+It merges with `--no-ff` and runs the same light `--slice` checks on the merged
+tree, no slow step among them. It does not push: the branch is pushed once, in step 3. On a conflict it stops with the files listed and the merge in
 progress. Resolve each by intent, never with a blanket `--ours` or `--theirs`:
 a hunk one side only reworded takes the other side's code and re-applies the
 wording; a hunk where both sides changed behaviour goes back to an author.
@@ -70,9 +72,10 @@ After the last slice, in the integration worktree:
     pnpm integration:pr -- --title="<type>: <what it does>" [--notes=<file>]
 
 It merges `origin/main` (stopping on a conflict the same way; resolve, commit,
-run it again), runs `pnpm checks:changed -- --run` on every path in
-`git diff --name-only origin/main...HEAD`, then `pnpm test:contracts`,
-`pnpm knip` and `pnpm typecheck` once, pushes, and opens one draft into `main`
+run it again), runs every check the whole change selects, once:
+`pnpm checks:changed -- --run` on every path changed since `origin/main`, deleted
+ones included, with `pnpm test:contracts`, `pnpm knip` and `pnpm typecheck` added. This
+is the only local run of the slow steps. Then it pushes, and opens one draft into `main`
 (or updates the open one). The body lists each component as branch @ head sha,
 a `### Conflicts` section naming each file that conflicted and the merge commit
 that resolved it, and the lanes that passed. `--notes` adds your summary and

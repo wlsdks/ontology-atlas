@@ -28,10 +28,17 @@ Escalate to `pnpm test:run`, `pnpm lint`, `pnpm build`, broad Playwright, or
 desktop packaging when a failure, shared contract, routing, configuration,
 release surface, or user workflow requires it. Keep required CI unchanged.
 
-A slice of parallel work runs `pnpm checks:changed -- --run --slice`: every
-check its files select except the costly repo-wide lanes (`pnpm test:contracts`,
-`pnpm knip`, `pnpm typecheck`, `pnpm build`, the `test:mcp` suites), which the
-lead runs once on the integration tree before its pull request.
+A worker on a slice of parallel work runs `pnpm checks:changed -- --run --slice`
+once, when the work is finished: static checks, related Vitest files, and the
+tests and clippy of the crates it touched. After a small fix it reruns only what
+failed; after the lead has merged the slice it does not run slice checks again.
+The run names in one line what it leaves out: every slow step (browser specs,
+builds, `test:contracts`, the Windows Rust lint, the MCP comparison, the program
+size, desktop readiness), `knip` and the `test:mcp` suites
+(`leftForIntegration` in `scripts/lib/ci/check-steps.mjs`). A worker may run by
+name a browser spec that proves its own behaviour. `pnpm integration:add` runs
+the same light checks on the merged tree, and `pnpm integration:pr` runs every
+check once on the whole change, the slow ones included.
 
 `--run` orders the checks (the generators `docs-vault:build` and
 `messages:build`, then the last run's failures, fast static checks, tests, and
@@ -354,7 +361,7 @@ What each contributor command answers, sorted by command.
 | `pnpm build:site` | The site folder alone: data, type check, `vite build --mode site`, the prerender, then the download page's first-load budget (what `deploy-pages.yml` builds) |
 | `pnpm build:unless-built` | `pnpm build`, skipped when the app folder and the site folder were built from exactly the current inputs; fails without writing the reuse stamp if inputs change during the build |
 | `pnpm bundle:plan` · `pnpm bundle:prune` | Plan a merge and its trial conflicts, then delete every branch (local and origin, also origin-only), `worktree-agent-*` twin and worktree whose head `git merge-base --is-ancestor` finds in `origin/main` (a squashed or cherry-picked copy keeps it), close open drafts, and run `git worktree prune` and `git fetch --prune` (`/merge`, `/integrate`) |
-| `pnpm checks:changed` | Which gates this change needs; `-- --run` runs them ordered and batched, skipping steps that passed on the same inputs (`--fresh` ignores the records, `--keep-going` reports every failure, `--also=<command>` adds one) and, before the first browser spec or Vitest file whose imports reach the program's staleness check (`siteDataRefusal`), builds the `site-data` program once when it is missing or older than its sources; `--slice` leaves `test:contracts`, `knip`, `build` and the `test:mcp` suites to the integration tree |
+| `pnpm checks:changed` | Which gates this change needs; `-- --run` runs them ordered and batched, skipping steps that passed on the same inputs (`--fresh` ignores the records, `--keep-going` reports every failure, `--also=<command>` adds one, `--deleted=<path>` names a path that is gone) and, before the first browser spec or Vitest file whose imports reach the program's staleness check (`siteDataRefusal`), builds the `site-data` program once when it is missing or older than its sources; `--slice` leaves the slow steps, `knip` and the `test:mcp` suites to `integration:pr` and names them |
 | `pnpm ci:programs` | Rewrites `.github/check-programs.yml`, which tells Harness › Checks what each script a Git hook or workflow calls checks: a CI lane's checks from the planner over the full plan plus the rule rows it passes on as written, and a hand table in `scripts/ci/check-programs.mjs` for every other script (it runs nothing, it is the check, or the check it hands the hook). Fails on a `node scripts/…` call in a workflow or `.githooks/pre-push` that no entry declares, or a table row nothing calls |
 | `pnpm ci:programs:check` | Fails when `.github/check-programs.yml` differs from what `pnpm ci:programs` would write; CI's gates lane runs it, and `node --test scripts/ci/check-programs.test.mjs` runs before a push whenever one of its inputs changes |
 | `pnpm conflicts:resolve` | Merges `origin/main` (`-- --onto=<ref>`) into this branch without committing: generated files go to their generator, a text conflict to [mergiraf](https://mergiraf.org) when it is on PATH or in `ATLAS_MERGIRAF` (optional, external, GPL-3.0) and its answer keeps every line of both sides, and the rest into one packet in the Git folder, each hunk with what both sides did to the merge base and the commits behind it. `--dry-run` merges nothing. `-- --check`, after your edits and before the commit, exits 1 on a line a side wrote that the result lacks; `"--dropped=<file>:<reason>"` accepts one and prints the line for the commit body |
@@ -382,7 +389,7 @@ What each contributor command answers, sorted by command.
 | `pnpm harness:seed-ledger -- --repo=<repository>` | Seeds `tests/fixtures/harness-improve-ledger/four-weeks.json` into the app data folder's Harness Improve store for that repository, every `atMs` and `*AtMs` moved by whole days so its latest moment falls within the last day; refuses to overwrite an existing history without `--replace`; for recording the verdict moment in the installed app ([spec](specs/2026-11-27-harness-self-improvement.md), criterion 1) |
 | `pnpm harness:tokens -- --since=<date>` | Where Claude Code tokens went per agent type, from local transcripts, and which runs broke the compaction window or turn caps ([budget](engineering/agent-effort.md#token-budget)) |
 | `pnpm heavy:who` | Who holds this computer's heavy slots now: per slot, the command's name, the worktree's folder name, the process and how long; a holder whose process is gone or whose lock is free is listed as stale (see "Heavy slots" under Default gate) |
-| `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head), stop on a conflict with its files listed, run `pnpm checks:changed -- --run --slice --keep-going` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
+| `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head), stop on a conflict with its files listed, run the light `pnpm checks:changed -- --run --slice --keep-going` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
 | `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run --keep-going` on every path the branch changed with `pnpm test:contracts`, `pnpm knip` and `pnpm typecheck` added once (`--also`), report every failure, push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
 | `pnpm integration:prune -- [<integration branch>] [--apply]` | After the integration pull request merged: the integration branch and every component it merged, through `pnpm bundle:prune`, deleted only when `git merge-base --is-ancestor` puts the head in `origin/main`; exits 1 and names each branch kept |
 | `pnpm integration:start <topic>` | Create `integration/<topic>-<yyyy-mm-dd>` from `origin/main` in `.claude/worktrees/integration-<topic>`, push it, and install that worktree offline; no CI runs |

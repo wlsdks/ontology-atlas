@@ -174,7 +174,7 @@ describe('the checks runner', () => {
     const run = (heavySlots) => {
       const ran = [];
       runFocusedChecks({
-        commands: commands.map((command) => ({ command })), scripts: {}, store: null, heavySlots,
+        commands: commands.map((command) => ({ command })), scripts: {}, store: null, heavySlots, siteDataRefusal: () => null,
         stdout: quiet, spawn(command) { ran.push(command); return { status: 0 }; },
       });
       return ran;
