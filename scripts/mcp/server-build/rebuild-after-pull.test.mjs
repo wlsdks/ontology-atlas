@@ -3,10 +3,11 @@
 // whether the launcher's marker was there while it ran.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 
 const repository = path.resolve(import.meta.dirname, '..', '..', '..');
 const ENTRIES = [
@@ -94,19 +95,13 @@ function mergeChange({ root, env, git, quiet }, files) {
 /** The hook's one line when it starts a build; it prints it before Git returns, so its absence is final. */
 const STARTED = /\[mcp\] The MCP server's sources changed; building it in the background/;
 
-/** Resolves once `check()` holds, rechecking whenever a file under `folder` changes. */
-function whenTrue(check, folder) {
-  return new Promise((resolve) => {
-    const watcher = watch(folder, { recursive: true }, () => {
-      if (!check()) return;
-      watcher.close();
-      resolve();
-    });
-    if (check()) {
-      watcher.close();
-      resolve();
-    }
-  });
+/** Resolves once `check()` holds. It looks by itself: macOS can drop the last file event, and a wait on events then never ends. */
+async function whenTrue(check) {
+  const deadline = Date.now() + 60_000;
+  while (!check()) {
+    assert.ok(Date.now() < deadline, 'the build in the background did not finish within a minute');
+    await setTimeout(50);
+  }
 }
 
 test('a merge that changes a crate the server is built from starts the build in the background', async (t) => {
@@ -117,7 +112,7 @@ test('a merge that changes a crate the server is built from starts the build in 
   const ran = path.join(checkout.root, 'build-ran.txt');
   const marker = path.join(checkout.root, 'src-tauri', 'binaries', '.ontology-atlas-mcp-build.json');
   // The stub writes its file while the marker stands; the marker goes when the build ends.
-  await whenTrue(() => existsSync(ran) && !existsSync(marker), checkout.root);
+  await whenTrue(() => existsSync(ran) && !existsSync(marker));
   assert.deepEqual(JSON.parse(readFileSync(ran, 'utf8')), { marker: true }, 'the launcher could see the build running');
   assert.ok(existsSync(path.join(checkout.root, '.git', 'mcp-server-build.log')), 'the log is in the Git folder');
 });
