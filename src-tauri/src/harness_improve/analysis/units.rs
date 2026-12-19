@@ -64,7 +64,7 @@ pub(super) fn units<'a>(rows: &[&'a SessionRow], kind: Kind) -> Vec<Unit<'a>> {
             .collect(),
         Kind::WideSubagent => rows
             .iter()
-            .filter(|row| row.subagent)
+            .filter(|row| row.subagent && !row.teammate)
             .map(|row| unit(kind, &[*row]))
             .collect(),
         _ => {
