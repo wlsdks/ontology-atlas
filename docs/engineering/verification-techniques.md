@@ -107,7 +107,9 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **What we do.** `--use-angle=metal` on a Mac outside CI (`playwright.config.ts`).
 - **Measured.** Six map specs, two runs each way in turn: processor time 326 and 326 s, then 228 and
   213 s; elapsed 248 and 253 s, then 243 and 233 s; all 18 tests passed each time.
-- **Can miss.** A picture that differs between a Mac and CI. The release run is CI's.
+- **Can miss.** A picture that differs between a Mac and CI. The release run is CI's. With the chip
+  Neural draws through WebGL and without it on canvas 2D, so a spec that reads Neural's pixels or
+  strokes names its painter (`?neuralgl=off` or `=force`).
 
 ### Map motion is played on a simulated clock, without a browser
 
