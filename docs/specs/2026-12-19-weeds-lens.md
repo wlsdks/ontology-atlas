@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: map
 date: 2026-12-19
-decisions: []
+decisions: [ba95a928-0f7f-40d1-bca4-d2818d51c997]
 ---
 
 # Workarounds on the map (weeds lens), first slice
@@ -129,7 +129,7 @@ briefs, never the one that made the fix.
 4. When they press `fix`, Atlas creates a worktree on a new branch from the checked-out commit and
    opens the agent dock there with its brief sent (the places; change what makes the wait
    necessary; a helper is not a fix; add a check that fails on the old code): `run.working`,
-   `run.meanwhile`. Edits there apply without a card; commands follow the owner question.
+   `run.meanwhile`. Edits and commands there apply without a card (decision ba95a928).
 5. When the turn ends, Atlas recounts the worktree; a fresh conversation runs the changed checks
    on the base and on the fix (`run.checking`).
 6. When all three conditions hold: `result.fixed`, `result.beforeAfter` with the old number struck
@@ -254,7 +254,8 @@ the catalogue values only.
    off-map rows rank with mapped ones, `offMapShare` says the share, `putOnMap` makes them places.
 3. **The fix loop costs too much**: cards per command, minutes and spend stop a second press. In
    this slice: the brief targets the most copied shape at its root, so one run removes many; the
-   owner question settles commands. Probe: cards and minutes per fix.
+   commands inside the fix worktree need no card (decision ba95a928). Probe: cards and minutes
+   per fix.
 
 ## Experiment plan
 
@@ -272,21 +273,21 @@ Each two-week window changes one thing and its result goes into Revisions.
 ## Later
 
 1. Verification depth lens, once claims carry checks (direction slice 4).
-2. Commands without cards in the fix worktree, if the owner answers no and cards per fix exceed two.
-3. Hand over lens (mock B), once depth, trend and correction history exist.
-4. More languages, when a second repository asks.
-5. A local visit counter, when walks show return visits matter and a decision allows it.
+2. Hand over lens (mock B), once depth, trend and correction history exist.
+3. More languages, when a second repository asks.
+4. A local visit counter, when walks show return visits matter and a decision allows it.
 
-## Owner question
+## Owner answer
 
-Inside the worktree Atlas makes for one fix, may the agent run commands (tests, lint) without a
-card? Yes: one press is one press. No: the press starts everything and each command asks. Until
-answered, commands ask; edits in that worktree apply without a card, because deleting the
-worktree is their undo, as in-folder Markdown applies while undo is ready. Reverse by restoring the
-card for those edits.
+Inside the worktree Atlas makes for one fix, edits and commands (tests, lint) apply without a card;
+commands run sandboxed with the network denied and writes confined to the worktree. Push, merge,
+anything outside the worktree and any change in the checked-out folder still ask. Deleting the
+worktree is the undo. The owner answered yes on 2026-12-19 (decision ba95a928).
 
 ## Revisions
 
 - 2026-12-19: first draft from the owner's choice of direction A, the design review's mockups and
   verdict, the lead's two corrections (worst places stand out; what disappeared is visible) and
   the 2026-12-19 timer audit.
+- 2026-12-19: the owner answered yes; commands in the fix worktree run without a card, sandboxed
+  (decision ba95a928).

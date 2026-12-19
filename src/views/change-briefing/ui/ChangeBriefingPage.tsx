@@ -7,6 +7,7 @@ import type { SchedulesRunnerValue } from '@/features/library-rounds';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import type { ReviewSearch } from '@/shared/lib/navigation/screen-searches';
@@ -114,6 +115,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const [datesOpen, setDatesOpen] = useState(false);
   const [coverageSeat, setCoverageSeat] = useState<HTMLDivElement | null>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const intent = useFocusIntent();
   const modesRef = useRef<HTMLDivElement>(null);
   const mixedEntryRef = useRef<HTMLButtonElement>(null);
   const mixedHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -258,7 +260,10 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     if (next === mode) return;
     setPositions({ ...positions, [mode]: mainRef.current?.scrollTop ?? 0 });
     setMode(next);
-    requestAnimationFrame(() => { if (mainRef.current) mainRef.current.scrollTop = positions[next] ?? 0; });
+    intent.step(() => {
+      if (mainRef.current) mainRef.current.scrollTop = positions[next] ?? 0;
+      return true;
+    });
   }
   function changeSection(next: BriefingSection) {
     if (next !== 'files') setFileOrigin(null);
@@ -271,7 +276,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     setReturnToExplanation(false);
     setSection('files');
     changeMode('code');
-    requestAnimationFrame(() => mainRef.current?.querySelector<HTMLElement>('[data-origin-files-heading]')?.focus());
+    intent.focus(() => mainRef.current?.querySelector<HTMLElement>('[data-origin-files-heading]'));
   }
   function returnToOriginal() {
     const origin = activeFileOrigin;
@@ -279,9 +284,10 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     setFileOrigin(null);
     setSection(origin.kind);
     changeMode('summary');
-    requestAnimationFrame(() => {
+    intent.step(() => {
       if (origin.element?.isConnected && !origin.element.closest('[hidden]')) origin.element.focus();
       else modesRef.current?.querySelector<HTMLElement>(`[data-testid="briefing-${origin.kind}"]`)?.focus({ preventScroll: true });
+      return true;
     });
   }
   function openCode() {
@@ -289,7 +295,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     setReturnToExplanation(true);
     setSection('files');
     changeMode('code');
-    requestAnimationFrame(() => { codeHeadingRef.current?.focus(); codeHeadingRef.current?.scrollIntoView({ block: 'start' }); });
+    intent.focus(codeHeadingRef, { scroll: { block: 'start' } });
   }
   function closeCode() {
     const origin = codeOrigin.current;
@@ -297,9 +303,10 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     changeMode(origin?.mode === 'sources' ? 'sources' : 'summary');
     codeOrigin.current = null;
     setReturnToExplanation(false);
-    requestAnimationFrame(() => {
+    intent.step(() => {
       if (origin?.element?.isConnected && !origin.element.closest('[hidden]')) origin.element.focus();
       else modesRef.current?.querySelector<HTMLElement>('[data-testid="briefing-source-browser"]')?.focus();
+      return true;
     });
   }
   function refreshCode() {
@@ -314,14 +321,14 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     setSelection({ scope: scopeKey, group: id, area: area ?? null, path: null });
     setShowNarrowFiles(false);
     setRows({ files: fileLimits.current.get(JSON.stringify([scopeKey, id, area ?? ''])) ?? 40, net: 40 });
-    requestAnimationFrame(() => { evidenceRef.current?.focus(); evidenceRef.current?.scrollIntoView({ block: 'start' }); });
+    intent.focus(evidenceRef, { scroll: { block: 'start' } });
   }
   function back() {
     if (!current) return;
     const target = entryRef.current ?? (current.area ? 'area:' + current.area : current.group);
     const group = current.group;
     setSelection(null);
-    requestAnimationFrame(() => (groupRefs.current.get(target) ?? groupRefs.current.get(group))?.focus());
+    intent.focus(() => groupRefs.current.get(target) ?? groupRefs.current.get(group));
   }
   function chooseArea(area: string | null) {
     if (!selected) return;
@@ -350,7 +357,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     fileScrollPositions.current.set(queryKey, 0);
     const list = filesRef.current?.querySelector<HTMLElement>('[data-testid="briefing-file-list"]');
     if (list) list.scrollTop = 0;
-    if (!query && index >= 0) requestAnimationFrame(revealSelectedFile);
+    if (!query && index >= 0) intent.step(() => { revealSelectedFile(); return true; });
   }
   function choosePath(path: string, direction?: 'previous' | 'next') {
     if (!data || !selected) return;
@@ -363,12 +370,13 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       setRows({ ...rows, files: limit });
     }
     setSelection({ scope: scopeKey, group: selected.id, area: current?.area ?? null, path });
-    requestAnimationFrame(() => {
+    intent.step(() => {
       revealSelectedFile();
       const action = direction ? patchRef.current?.querySelector<HTMLButtonElement>(`[data-file-direction="${direction}"]`) : null;
       if (action && !action.disabled) action.focus({ preventScroll: true });
       else patchRef.current?.focus({ preventScroll: true });
       patchRef.current?.scrollIntoView({ block: 'start' });
+      return true;
     });
   }
   function openFilePicker() {
@@ -378,11 +386,12 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     writeArrivalMemory('source-briefing:file-limits', fileLimits.current);
     setRows({ ...rows, files: limit });
     setShowNarrowFiles(true);
-    requestAnimationFrame(() => {
+    intent.step(() => {
       const selectedFile = filesRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
       (selectedFile ?? filesRef.current?.querySelector<HTMLElement>('button') ?? filesRef.current?.querySelector<HTMLElement>('input[type="search"]'))?.focus({ preventScroll: true });
       selectedFile?.scrollIntoView({ block: 'center' });
       if (!selectedFile) filesRef.current?.scrollIntoView({ block: 'start' });
+      return true;
     });
   }
   function showMore(kind: keyof typeof rows, event: MouseEvent<HTMLButtonElement>) {
@@ -393,7 +402,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       writeArrivalMemory('source-briefing:file-limits', fileLimits.current);
     }
     setRows({ ...rows, [kind]: rows[kind] + 40 });
-    requestAnimationFrame(() => container?.querySelectorAll<HTMLElement>('[data-control="row"]')[before]?.focus({ preventScroll: true }));
+    intent.focus(() => container?.querySelectorAll<HTMLElement>('[data-control="row"]')[before], { preventScroll: true });
   }
   const validData = data && (data.status === 'measured' || data.status === 'partial');
   /* While the folder's work tree is asked for, the bound read's `no-source` is not the answer yet. */
@@ -437,23 +446,24 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     if (activeDigestOrigin && section === 'commits') return returnToChange();
     setDigestOrigin(null);
     setView('digest');
-    requestAnimationFrame(() => originalsButtonRef.current?.focus({ preventScroll: true }));
+    intent.focus(originalsButtonRef, { preventScroll: true });
   }
   function openChange(commit: BriefingCommit) {
     setDigestOrigin({ scope: scopeKey, hash: commit.hash, list: document.activeElement?.closest('[data-digest-list]')?.getAttribute('data-digest-list') ?? null });
     setSection('commits');
     setCommitExplain(false);
     openOriginals();
-    requestAnimationFrame(() => mainRef.current?.querySelector<HTMLElement>('[data-commit-reader]')?.focus({ preventScroll: true }));
+    intent.focus(() => mainRef.current?.querySelector<HTMLElement>('[data-commit-reader]'), { preventScroll: true });
   }
   function returnToChange() {
     const origin = digestOrigin;
     setDigestOrigin(null);
     setView('digest');
-    requestAnimationFrame(() => {
+    intent.step(() => {
       const row = origin && digestRef.current?.querySelector<HTMLElement>(`${origin.list ? `[data-digest-list="${CSS.escape(origin.list)}"] ` : ''}[data-change-hash="${CSS.escape(origin.hash)}"]`);
       (row ?? originalsButtonRef.current)?.focus({ preventScroll: true });
       row?.scrollIntoView({ block: 'nearest' });
+      return true;
     });
   }
   const activeDigestOrigin = digestOrigin?.scope === scopeKey ? digestOrigin : null;
@@ -588,8 +598,8 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
           { value: 'prs', label: review('prTab'), testId: 'briefing-prs' },
           { value: 'commits', label: review('commitsTab'), testId: 'briefing-commits' },
           { value: 'files', label: review('filesTab'), testId: 'briefing-source-browser' },
-        ]} /> : <Button variant="ghost" size="sm" onClick={() => { changeSection('prs'); requestAnimationFrame(() => mixedEntryRef.current?.focus({ preventScroll: true })); }}>{review('backToPrs')}</Button>}
-        {validData && data.commits.length > 0 && section !== 'mixed' && <Button variant="ghost" size="sm" data-testid="briefing-mixed" ref={mixedEntryRef} onClick={() => { setMixedStarted(true); changeSection('mixed'); requestAnimationFrame(() => mixedHeadingRef.current?.focus({ preventScroll: true })); }}>{review('previousCombined')}</Button>}
+        ]} /> : <Button variant="ghost" size="sm" onClick={() => { changeSection('prs'); intent.focus(mixedEntryRef, { preventScroll: true }); }}>{review('backToPrs')}</Button>}
+        {validData && data.commits.length > 0 && section !== 'mixed' && <Button variant="ghost" size="sm" data-testid="briefing-mixed" ref={mixedEntryRef} onClick={() => { setMixedStarted(true); changeSection('mixed'); intent.focus(mixedHeadingRef, { preventScroll: true }); }}>{review('previousCombined')}</Button>}
         <div hidden={!(section === 'mixed' || (section === 'commits' && commitExplain))} ref={setCoverageSeat} />
       </div>
       {publicRead && section !== 'prs' && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('prLoading')}</p><Button variant="outline" size="sm" onClick={() => publicRead.abort()}>{git('stop')}</Button></div>}
