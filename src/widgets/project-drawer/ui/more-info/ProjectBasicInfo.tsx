@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useTranslations } from "use-intl";
-import { ProjectMetaGrid, type Project, type ProjectImpactMode } from "@/entities/project";
-import { CopyProjectLinkButton } from "@/features/project-share";
+import type { FolderProject } from "@/entities/docs-vault";
+import { ProjectMetaGrid, type ProjectImpactMode } from "@/entities/project";
+import { CopyFilePathButton } from "@/features/project-share";
 import { useTaxonomy } from "@/features/taxonomy";
 import { EXIT_TRANSITION, MOTION, useExitLockout } from "@/shared/motion";
 import { cn } from "@/shared/lib/cn";
@@ -24,7 +25,7 @@ export function ProjectBasicInfo({
   impactMode,
   onChangeImpactMode,
 }: {
-  project: Project;
+  project: FolderProject;
   model: ProjectDrawerModel;
   impactMode: ProjectImpactMode;
   onChangeImpactMode: (mode: ProjectImpactMode) => void;
@@ -143,9 +144,9 @@ export function ProjectBasicInfo({
       )}
 
       <div className="mt-3">
-        <CopyProjectLinkButton
-          slug={project.slug}
-          testId="project-drawer-copy-link"
+        <CopyFilePathButton
+          path={`${project.noteSlug}.md`}
+          testId="project-drawer-copy-path"
           className="h-10 w-full justify-center"
         />
       </div>

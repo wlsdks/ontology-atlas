@@ -1,8 +1,6 @@
 {
   "freshOn": "Recently updated",
   "freshOff": "Stale",
-  "copyLink": "Copy concept link",
-  "copyLinkCopied": "Copied the concept link",
   "close": "Close",
   "groups": {
     "containsTitle": "Contains",

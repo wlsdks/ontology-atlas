@@ -23,14 +23,17 @@ import { findSimilarOpenVaultTitle } from '@/shared/lib/open-vault/tauri-open-va
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 import {
+  editMovedText,
   editorSlug,
   type FrontmatterUpdateValue,
   type NewNodeRequest,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
+import { useSaveTextFile } from '@/features/save-text-file';
 import { useToast } from '@/shared/ui';
 import {
   bodyStartOffset,
+  moveEditorDraft,
   PINNED_DOCS_STORAGE_PREFIX,
   RECENT_DOCS_STORAGE_PREFIX,
 } from '@/widgets/docs-vault';
@@ -54,6 +57,9 @@ export interface RenameDocTarget {
   title: string;
   referrerCount: number;
 }
+
+/** A table of contents made before, with the blank line that follows it. */
+const OLD_TOC = /<!-- toc:start -->[\s\S]*?<!-- toc:end -->(?:\r?\n){0,2}/;
 
 export const NEW_DOC_KINDS = ['domain', 'capability', 'element', 'document'] as const;
 export type NewDocKind = (typeof NEW_DOC_KINDS)[number];
@@ -160,6 +166,7 @@ export function useDocWriteActions({
   const locale = useLocale();
   const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
+  const saveTextFile = useSaveTextFile();
   const askOpenFolder = useAskOpenFolder();
   const failureSentence = useFailureSentence();
   const tExample = useTranslations('firstRun.example');
@@ -208,6 +215,10 @@ export function useDocWriteActions({
       }
       const report = await writeTouching([fromSlug, toSlug], () =>
         localVault.renameDoc(fromSlug, toSlug, { rewriteBacklinks: true, ...options }),
+      );
+      // Before the address moves: the document it opens reads its draft once.
+      await moveEditorDraft(recentKey, fromSlug, toSlug, (text) =>
+        editMovedText(text, fromSlug, toSlug, options.frontmatterUpdates),
       );
       writeAddress({ slug: toSlug });
       setRecentSlugs((list) => {
@@ -384,7 +395,12 @@ export function useDocWriteActions({
       const { notes } = await askOpenFolder((at) => askValidation(at, { type: 'noteDetails', slugs: [selectedSlug] }));
       const file = await fh.getFile();
       const raw = await readStrictUtf8Text(file, `${selectedSlug}.md`);
-      const headings = (notes[0]?.headings ?? []).filter((h) => h.depth >= 2 && h.depth <= 3);
+      const oldToc = OLD_TOC.exec(raw)?.[0] ?? '';
+      const listed = (notes[0]?.headings ?? []).filter((h) => h.depth >= 2 && h.depth <= 3);
+      // The old table's own title is no heading of the document.
+      const ownTitle = /^## (.+?)\s*$/m.exec(oldToc)?.[1];
+      const ownAt = listed.findIndex((h) => h.depth === 2 && h.text === ownTitle);
+      const headings = listed.filter((_, index) => index !== ownAt);
       if (headings.length === 0) {
         toast.show(t('dialog.noHeadings'), 'info');
         return;
@@ -401,10 +417,7 @@ export function useDocWriteActions({
         '<!-- toc:end -->',
       ].join('\n');
       const insertAfter = bodyStartOffset(raw);
-      const stripped = raw.replace(
-        /<!-- toc:start -->[\s\S]*?<!-- toc:end -->\n?/,
-        '',
-      );
+      const stripped = raw.replace(oldToc, '');
       // `insertAfter` is not adjusted for the stripped block; safe while the toc sits at the top.
       const head = stripped.slice(0, insertAfter);
       const body = stripped.slice(insertAfter);
@@ -429,18 +442,11 @@ export function useDocWriteActions({
       toast.show(t('dialog.notRendered'), 'info');
       return;
     }
-    const html = buildDocsVaultPopoutHtml(doc.title, article.outerHTML);
-    const blob = new Blob([html], { type: 'text/html' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const safeName = doc.slug.replace(/\//g, '-');
-    a.href = url;
-    a.download = `${safeName}.html`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, [selectedSlug, manifest, t, toast]);
+    void saveTextFile({
+      fileName: `${doc.slug.replace(/\//g, '-')}.html`,
+      text: buildDocsVaultPopoutHtml(doc.title, article.outerHTML),
+    });
+  }, [selectedSlug, manifest, saveTextFile, t, toast]);
 
   const domainOptions = useMemo(
     () =>

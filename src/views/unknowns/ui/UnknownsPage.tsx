@@ -31,6 +31,7 @@ import { useChatWidth } from '@/widgets/acp-chat-panel';
 
 import { buildAnswerRequest, type AnswerSubject } from '../lib/answer-request';
 import { buildSettleRequest } from '../lib/settle-request';
+import { answerDraftKey, hasUnsentAnswer, type AnswerDrafts } from '../model/answer-drafts';
 import { binFirstRows, type BinFirstRow } from '../model/bin-first-rows';
 import { conceptDomains, type DomainEntry } from '../model/concept-domains';
 import { conceptLabels, labelOf } from '../model/concept-labels';
@@ -242,8 +243,9 @@ export function UnknownsPage({ frame }: { frame: UnknownsTabFrame }) {
   const [sentKeys, setSentKeys] = useState<readonly string[]>([]);
   // The lines of the settle turn this page started, until it ends: the node counts them as reached.
   const [inFlight, setInFlight] = useState<{ rootPath: string; rows: readonly RecordedUnknown[] } | null>(null);
-  const [answerDraft, setAnswerDraft] = useState<{ key: string; text: string } | null>(null);
-  useUnsavedText((answerDraft?.text ?? '').trim() !== '');
+  // Each question keeps its own half-written answer, so starting a second one loses nothing of the first.
+  const [answerDrafts, setAnswerDrafts] = useState<AnswerDrafts>({});
+  useUnsavedText(hasUnsentAnswer(answerDrafts, rootPath, rows));
   const startingRef = useRef(starting);
   const rowsRef = useRef(rows);
   const openRootRef = useRef(rootPath);
@@ -293,8 +295,8 @@ export function UnknownsPage({ frame }: { frame: UnknownsTabFrame }) {
     if (pending) {
       startingRef.current = null;
       setStarting(null);
-      const answeredKey = pending.answered ? unknownKey(pending.answered) : null;
-      if (answeredKey !== null) setAnswerDraft((draft) => (draft?.key === answeredKey ? null : draft));
+      const answeredKey = pending.answered ? answerDraftKey(pending.rootPath, pending.answered) : null;
+      if (answeredKey !== null) setAnswerDrafts(({ [answeredKey]: _sent, ...others }) => others);
     }
     const before = rowsRef.current;
     const startedIn = start.vaultRoot;
@@ -536,8 +538,8 @@ export function UnknownsPage({ frame }: { frame: UnknownsTabFrame }) {
                       siblings={siblings}
                       unreadPlace={unreadPlace}
                       today={todayStamp()}
-                      answer={answerDraft?.key === currentKey ? answerDraft.text : ''}
-                      onAnswerChange={(text) => setAnswerDraft({ key: unknownKey(selected), text })}
+                      answer={answerDrafts[answerDraftKey(rootPath, selected)] ?? ''}
+                      onAnswerChange={(text) => setAnswerDrafts((drafts) => ({ ...drafts, [answerDraftKey(rootPath, selected)]: text }))}
                       answerBlockedReason={blockedReason}
                       answerElsewhere={answerElsewhere}
                       onAnswer={(typed, subject, today) => startAnswer(selected, typed, subject, today)}

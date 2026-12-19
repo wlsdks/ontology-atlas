@@ -230,37 +230,7 @@ const SECTIONS: ShortcutSection[] = [
       { keys: ["↑", "↓", "↵", "Esc"], labelKey: "moveExecuteClose" },
       { keys: [k("scroll")], labelKey: "scrollHeading" },
       { keys: [k("click")], labelKey: "clickToc" },
-    ],
-  },
-  {
-    titleKey: "docsGraph",
-    surface: "docs",
-    rows: [
-      { keys: [k("click")], labelKey: "clickGraphNode" },
-      { keys: [k("drag")], labelKey: "dragGraphNode" },
-      { keys: [k("hover")], labelKey: "hoverNeighbor" },
-      { keys: [k("fullNeighbor")], labelKey: "toggleFullNeighbor" },
-      { keys: [k("pillView")], labelKey: "togglePillView" },
-    ],
-  },
-  {
-    titleKey: "docsSource",
-    surface: "docs",
-    rows: [
-      { keys: [k("server")], labelKey: "serverBundle" },
-      { keys: [k("local")], labelKey: "localVault" },
-      { keys: ["↻"], labelKey: "manualRefresh" },
-      { keys: [k("focus")], labelKey: "focusRefresh" },
-    ],
-  },
-  {
-    titleKey: "docsActions",
-    surface: "docs",
-    rows: [
-      { keys: ["⭐"], labelKey: "pinDoc" },
-      { keys: ["🔗"], labelKey: "copyDocUrl" },
-      { keys: ["#"], labelKey: "tagFilter" },
-      { keys: [k("modeToggle")], labelKey: "modeToggle" },
+      { keys: [k("click")], labelKey: "tagFilter" },
     ],
   },
 ];

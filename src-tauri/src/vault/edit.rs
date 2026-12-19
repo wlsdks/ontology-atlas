@@ -699,6 +699,19 @@ pub(crate) fn vault_edit_text(text: String, updates: Vec<KeyUpdate>) -> Result<S
     Ok(editor_edit_frontmatter(&text, &changes))
 }
 
+/// An unsaved draft of a note that moved, with what the move wrote into the note itself: its declared
+/// address and `updates`. The draft then still says which text it was made from.
+#[tauri::command(async)]
+pub(crate) fn vault_edit_moved_text(
+    text: String,
+    old_slug: String,
+    new_slug: String,
+    updates: Vec<KeyUpdate>,
+) -> String {
+    let changes: Vec<KeyChange> = updates.iter().map(KeyUpdate::change).collect();
+    editor_moved_self(&text, &old_slug, &new_slug, &changes)
+}
+
 /// A text a screen holds with its description edited: its `description:` key when one is written,
 /// else its first paragraph. The text as it was when nothing changes.
 #[tauri::command(async)]

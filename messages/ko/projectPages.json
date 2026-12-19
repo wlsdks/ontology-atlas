@@ -147,7 +147,6 @@
     "titleNew": "새 프로젝트",
     "titleDuplicate": "복제본 만들기 · {name}",
     "dirtyBadge": "저장 안 됨",
-    "openPublicAria": "상세 화면을 새 탭에서 보기",
     "openPublicLabel": "상세 화면 보기",
     "duplicateLabel": "복제",
     "savedNotice": "방금 저장했어요. 이 화면에서 계속 다듬거나 상세 화면 보기로 바로 결과를 확인할 수 있어요.",

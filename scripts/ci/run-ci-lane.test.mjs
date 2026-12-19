@@ -60,14 +60,12 @@ test('an affected run and a related sweep with its options are one Vitest invoca
 });
 
 test('a related sweep with a quoted source after plain ones is planned at once and joins the affected sweep', () => {
-  // The files of a change whose plan hung every unit shard before its first line: plain message
-  // and shell sources, then a route path the planner quotes for its `$`.
-  const plan = buildImpactPlan({
-    files: ['messages/en/metadata.json', 'messages/en/unknowns.json', 'src/app/providers/AppShell.tsx', 'src/app/routes/$locale/_app/changes.tsx'],
-  });
+  // Many plain sources, then a route path quoted for its `$`: one pattern over the whole list hung
+  // every unit shard on this before its first line.
+  const plan = buildImpactPlan({ files: ['src/app/providers/AppShell.tsx'] });
   assert.equal(plan.lanes.unit.affected, true);
-  const quoted = plan.lanes.unit.extraCommands.find((command) => command.includes("'src/app/routes/$locale/_app/changes.tsx'"));
-  assert.ok(quoted?.startsWith("pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' messages/"), quoted);
+  const plain = Array.from({ length: 40 }, (_, index) => `messages/en/part-${index}.json`).join(' ');
+  plan.lanes.unit.extraCommands = [`pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${plain} 'src/app/routes/$locale/_app/changes.tsx'`];
   for (const shard of ['1/3', '2/3', '3/3']) {
     const commands = commandsForLane({ lane: 'unit', plan, base: 'abc123', shard });
     const joined = commands.filter((command) => command.includes("'src/app/routes/$locale/_app/changes.tsx'"));

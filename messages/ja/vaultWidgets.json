@@ -110,10 +110,10 @@
     "imageMissing": "このフォルダに画像がありません：{src}",
     "remoteImage": "{host}上の画像は読み込んでいないため、このページを読んでも{host}には何も伝わりません。",
     "remoteImageOpen": "{host}で開く",
-    "anchorCopiedAria": "セクションのリンクをコピーしました",
-    "anchorCopyAria": "このセクションへのリンクをコピー",
+    "anchorCopiedAria": "セクションのパスをコピーしました",
+    "anchorCopyAria": "このセクションのファイルのパスをコピー",
     "anchorCopiedTitle": "コピーしました",
-    "anchorCopyTitle": "セクションのリンクをコピー"
+    "anchorCopyTitle": "このセクションのファイルのパスをコピー"
   },
   "editor": {
     "loadFailed": "ファイルを読み込めませんでした",
@@ -297,7 +297,6 @@
       "closeTooltip": "文書情報を閉じる",
       "edit": "編集",
       "copied": "コピーしました",
-      "copyLink": "リンクをコピー",
       "print": "印刷",
       "railLabel": "目次",
       "railAria": "この文書のセクション"

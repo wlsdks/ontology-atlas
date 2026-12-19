@@ -534,3 +534,60 @@ describe('DocsVaultEditor', () => {
   });
 
 });
+
+describe('DocsVaultEditor - the list a typed @ opens', () => {
+  const target: VaultDoc = {
+    ...doc,
+    slug: 'capabilities/mcp-server',
+    path: 'capabilities/mcp-server.md',
+    title: 'MCP server',
+    frontmatter: { kind: 'capability', title: 'MCP server', display_ko: '도구 서버' },
+  };
+  const editor = () => screen.getByLabelText('마크다운 편집기') as HTMLTextAreaElement;
+  const listShown = () => screen.queryByText(/Esc 닫기/) !== null;
+
+  async function typeMention(text: string) {
+    render(
+      <DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} allDocs={[doc, target]} getDocContent={async () => 'Body '} onSave={vi.fn()} onClose={vi.fn()} />,
+    );
+    await screen.findByDisplayValue('Body');
+    const value = `Body ${text}`;
+    fireEvent.change(editor(), { target: { value, selectionStart: value.length, selectionEnd: value.length } });
+    fireEvent.keyUp(editor(), { key: text.at(-1) });
+  }
+  const press = (key: string) => {
+    fireEvent.keyDown(editor(), { key });
+    fireEvent.keyUp(editor(), { key });
+  };
+
+  it('stays closed after Escape is pressed and released, and while the same word is typed on', async () => {
+    await typeMention('@mc');
+    expect(listShown()).toBe(true);
+    press('Escape');
+    await waitFor(() => expect(listShown()).toBe(false));
+    fireEvent.change(editor(), { target: { value: 'Body @mcp', selectionStart: 9, selectionEnd: 9 } });
+    fireEvent.keyUp(editor(), { key: 'p' });
+    expect(listShown()).toBe(false);
+  });
+
+  it('opens again for a new @ after one was dismissed', async () => {
+    await typeMention('@mc');
+    press('Escape');
+    await waitFor(() => expect(listShown()).toBe(false));
+    const next = 'Body @mc and @mc';
+    fireEvent.change(editor(), { target: { value: next, selectionStart: next.length, selectionEnd: next.length } });
+    expect(listShown()).toBe(true);
+  });
+
+  it('shows only the relations once Enter picked a document', async () => {
+    await typeMention('@mc');
+    press('Enter');
+    await waitFor(() => expect(listShown()).toBe(false));
+    expect(screen.getByText(koMessages.vaultWidgets.editor.mentionRelationLabel.split('{')[0].trim(), { exact: false })).toBeInTheDocument();
+  });
+
+  it('finds a document by the name it is listed under in the person\'s language', async () => {
+    await typeMention('@도구');
+    expect(screen.getByRole('button', { name: /도구 서버/ })).toBeInTheDocument();
+  });
+});

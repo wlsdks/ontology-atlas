@@ -147,6 +147,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A file's times are trusted only on disks that really keep them](reliability/file-times-are-trusted-only-where-disks-keep-them.md): correct on every disk; on such a disk 10,000 files reopen in 575 ms, not 23 (2026-11-19)
 - [One press of Escape closes one thing](reliability/one-escape-closes-one-thing.md): one shared rule in place of 35 separate listeners; eight places that closed too much are fixed (2026-12-19)
 - [Sorting and questions work the same on every computer](reliability/text-rules-and-dialogs-do-not-depend-on-the-computer.md): 75 sorts and case changes now name their language; a Delete that never asked works again (2026-12-19)
+- [Unsaved words stay, or Atlas asks before they go](reliability/unsaved-words-stay-or-atlas-asks.md): not measured; four ways to lose typed or finished text without a word are closed (2026-12-19)
 
 ## Ways of working
 

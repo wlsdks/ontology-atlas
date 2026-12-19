@@ -449,8 +449,12 @@
       color: #111;
       background: #fff;
     }
-    [data-docs-viewer] a {
-      color: #1a1a1a;
+    /* The screen's light inks name their own colour on every element, so the page's is not inherited. */
+    [data-docs-viewer] * {
+      color: inherit !important;
+      background-color: transparent !important;
+      border-color: #999 !important;
+      box-shadow: none !important;
     }
 
     html[data-print-scope="question-desk"],

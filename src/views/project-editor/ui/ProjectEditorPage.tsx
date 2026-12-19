@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { addressOfText, screenPathOf } from "@/shared/lib/navigation/app-address";
 import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
-import { ArrowLeft, ArrowUpRight, CopyPlus } from "lucide-react";
+import { ArrowLeft, CopyPlus, Eye } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useLocale, useTranslations } from "use-intl";
 import { ProjectForm } from "@/features/project-edit";
@@ -288,12 +288,9 @@ function EditorContent({
               {mode === "edit" && slug && publicProjectAddress && (
                 <Link
                   {...publicProjectAddress}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={t("openPublicAria")}
                   className={controlClass({ shape: "chip", size: "lg", className: "h-9 gap-2 border-[color:var(--color-indigo-a24)] bg-[color:var(--color-indigo-a08)] hover:border-[color:var(--color-indigo-brand)] hover:bg-[color:var(--color-indigo-a12)]" })}
                 >
-                  <ArrowUpRight size={ICON_SIZE.md} />
+                  <Eye size={ICON_SIZE.md} aria-hidden />
                   {t("openPublicLabel")}
                 </Link>
               )}

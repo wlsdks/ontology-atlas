@@ -110,10 +110,10 @@
     "imageMissing": "폴더에 이미지 없음: {src}",
     "remoteImage": "{host}에 있는 이미지라 불러오지 않았어요. 이 페이지를 읽어도 {host}에는 아무것도 가지 않아요.",
     "remoteImageOpen": "{host}에서 열기",
-    "anchorCopiedAria": "섹션 링크 복사됨",
-    "anchorCopyAria": "이 섹션으로 오는 링크 복사",
+    "anchorCopiedAria": "섹션 경로 복사됨",
+    "anchorCopyAria": "이 섹션의 파일 경로 복사",
     "anchorCopiedTitle": "복사됨",
-    "anchorCopyTitle": "섹션 링크 복사"
+    "anchorCopyTitle": "이 섹션의 파일 경로 복사"
   },
   "editor": {
     "loadFailed": "파일을 불러오지 못했어요",
@@ -297,7 +297,6 @@
       "closeTooltip": "문서 정보 닫기",
       "edit": "편집",
       "copied": "복사됨",
-      "copyLink": "링크 복사",
       "print": "인쇄",
       "railLabel": "목차",
       "railAria": "이 문서의 섹션 목록"

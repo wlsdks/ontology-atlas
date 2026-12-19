@@ -147,7 +147,6 @@
     "titleNew": "New project",
     "titleDuplicate": "Make duplicate · {name}",
     "dirtyBadge": "Unsaved",
-    "openPublicAria": "Open the detail page in a new tab",
     "openPublicLabel": "View detail page",
     "duplicateLabel": "Duplicate",
     "savedNotice": "Just saved. You can keep refining here, or open the detail page to verify the result immediately.",
