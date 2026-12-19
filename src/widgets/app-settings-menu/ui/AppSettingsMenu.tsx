@@ -7,6 +7,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { cn } from '@/shared/lib/cn';
 import { OPEN_SETTINGS_EVENT, useSurfaceRequest, useSurfacesCloseRequest } from '@/shared/lib/keyboard/surface-requests';
 import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { CloseButton } from '@/shared/ui/controls/close-button';
@@ -166,9 +167,10 @@ export function AppSettingsMenu({
   const paneRef = useRef<HTMLDivElement | null>(null);
   const scrimPressRef = useRef(false);
   const navRef = useRef<HTMLElement | null>(null);
+  const focusIntent = useFocusIntent();
   const closePanel = (returnFocus = true) => {
     setOpen(false);
-    if (returnFocus) window.setTimeout(() => triggerRef.current?.focus(), 0);
+    if (returnFocus) focusIntent.focus(triggerRef);
   };
   const panelRef = useDialogFocusTrap<HTMLDivElement>({
     open,

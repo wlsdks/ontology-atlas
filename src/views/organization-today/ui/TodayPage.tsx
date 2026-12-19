@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useLocale } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
@@ -74,6 +75,7 @@ export function TodayPage() {
   const openRisk = openIndex >= 0 && today ? today.risks[openIndex] ?? null : null;
   const leadOpenRef = useRef<HTMLButtonElement | null>(null);
   const rowsRef = useRef<HTMLElement | null>(null);
+  const focusIntent = useFocusIntent();
   const claims = useClaimsRead(readRoot, openRisk !== null, vault.manifest);
 
   const open = useCallback((index: number) => {
@@ -84,12 +86,11 @@ export function TodayPage() {
   const close = useCallback(() => {
     const index = openIndex;
     setOpenKey(null);
-    window.requestAnimationFrame(() => {
-      // A calm day draws no row per risk: its one line of risks takes the focus back.
-      const row = (index === 0 ? null : rowsRef.current?.querySelector<HTMLElement>(`[data-testid="today-risk-row"][data-index="${index}"]`)) ?? leadOpenRef.current;
-      row?.focus();
-    });
-  }, [openIndex]);
+    // A calm day draws no row per risk: its one line of risks takes the focus back.
+    focusIntent.focus(() =>
+      (index === 0 ? null : rowsRef.current?.querySelector<HTMLElement>(`[data-testid="today-risk-row"][data-index="${index}"]`)) ?? leadOpenRef.current,
+    );
+  }, [focusIntent, openIndex]);
   const closeOnEscape = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Escape' || !openRisk || event.defaultPrevented) return;
     event.stopPropagation();

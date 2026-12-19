@@ -27,8 +27,8 @@ export function BrandCompanion({ labels, context = 'folder', stilled = false }: 
   const { open: menuOpen, setOpen: setMenuOpen, ref: menuRef } = useDismissibleMenu();
   const bindMenuItem = useCallback((node: HTMLButtonElement | null) => {
     menuItem.current = node;
-    // Surface may mount after the open effect's first frame. Focus the actual
-    // mounted item too, so keyboard context menus do not leave focus behind.
+    // The item takes focus as the menu opens: it mounts then, or, still mounted while the menu
+    // closed, it is bound again because this callback changes with `menuOpen`.
     if (node && menuOpen) node.focus({ preventScroll: true });
   }, [menuOpen]);
   const [paused, setPaused] = useState(false);
@@ -42,12 +42,6 @@ export function BrandCompanion({ labels, context = 'folder', stilled = false }: 
     intent.current = { paused: paused || stilled, held: hovered || focused || menuOpen };
     playback.current?.update();
   }, [paused, stilled, hovered, focused, menuOpen]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const frame = requestAnimationFrame(() => menuItem.current?.focus({ preventScroll: true }));
-    return () => cancelAnimationFrame(frame);
-  }, [menuOpen]);
 
   useEffect(() => {
     const image = ref.current, reactionImage = reactionRef.current;
