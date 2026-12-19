@@ -178,6 +178,19 @@ export type OrganizationSearch = ScreenSearch<typeof organizationFields>;
 
 export const organizationSearch = screenSearch(organizationFields);
 
+const unknownsFields = {
+  line: anyText,
+};
+
+/**
+ * Unknowns' query: `line`, one item's key (`<slug>:<line>`, a reservation's `<slug>:raised`) to
+ * select and scroll to on arrival (a For you question row). The page reads it once and drops it; a
+ * line the folder does not hold is ignored and the arrival rule selects as before.
+ */
+export type UnknownsSearch = ScreenSearch<typeof unknownsFields>;
+
+export const unknownsSearch = screenSearch(unknownsFields);
+
 const measuresFields = {
   goal: organizationDocumentSlug,
   measure: anyText,

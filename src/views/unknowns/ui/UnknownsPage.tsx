@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
 import { ontologyOfManifest, useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import {
   turnScreen,
@@ -17,13 +18,14 @@ import {
 } from '@/features/work-run';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
+import type { UnknownsSearch } from '@/shared/lib/navigation/screen-searches';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 import { buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
@@ -104,7 +106,7 @@ interface StartingRequest {
 }
 
 /** What the folder's concept documents record as unknown, and the agent turns that settle it. */
-export function UnknownsPage() {
+export function UnknownsPage({ search = {} }: { search?: UnknownsSearch } = {}) {
   const t = useTranslations('unknowns');
   const tSwitch = useTranslations('vaultSwitch');
   const tConnect = useTranslations('agentConnect');
@@ -186,6 +188,21 @@ export function UnknownsPage() {
     setEmptyPick(null);
     setSelectedKey(unknownKey(first));
   }, [rows]);
+  // For you names one question on arrival (`?line=<slug>:<line>`): selected once the rows hold it (the
+  // list scrolls a selection into view), then dropped from the address, so a reload keeps it free.
+  const replaceSearch = useReplaceSearch<UnknownsSearch>();
+  const arrivingLine = search.line && listIndex.position.has(search.line) ? search.line : null;
+  const arrivalStamp = arrivingLine ? `${rootPath ?? ''}\u0000${arrivingLine}` : null;
+  const [arrivedLine, setArrivedLine] = useState<string | null>(null);
+  if (arrivalStamp && arrivingLine && arrivedLine !== arrivalStamp) {
+    setArrivedLine(arrivalStamp);
+    setEmptyPick(null);
+    setSelectedKey(arrivingLine);
+  }
+  useEffect(() => {
+    if (!arrivingLine) return;
+    replaceSearch((previous) => ({ ...previous, line: undefined }));
+  }, [arrivingLine, replaceSearch]);
   const reserved = useMemo(() => reservedDocuments(rows), [rows]);
   // The set is held for the app session; the page renders again when a turn adds to it.
   const [, noteRowsSetAside] = useReducer((count: number) => count + 1, 0);
