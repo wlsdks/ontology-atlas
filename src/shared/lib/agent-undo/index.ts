@@ -14,5 +14,6 @@ export {
   undoAgentChanges,
   type UndoChangedGroup,
   type UndoConversationChanges,
+  type UndoHeldBack,
   type UndoOutcome,
 } from './tauri-agent-undo';

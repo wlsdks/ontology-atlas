@@ -22,10 +22,14 @@ Before an agent turn starts, the app copies the folder's Markdown and its two
 binding files into its own data folder (`src-tauri/crates/agent-undo`). After
 the turn, the conversation shows **Changed this conversation**: each write group
 the turn made, with Undo per group and for the whole conversation. A group goes
-back whole, so a rename takes its referrers with it. A group holding a file the
-person edited afterwards is refused, and their edit stays. An undo that stopped
-partway says so, and pressing Undo again finishes it. Undo waits while a turn
-runs. When the copy could not be taken, the conversation says why. For the
+back whole, so a rename takes its referrers with it. A group holding a file that
+changed afterwards is refused, the file stays, and the panel says what changed
+it: an edit, or a later write in the list, which is undone first. A rename of
+letter case alone is refused for that reason where the disk ignores case. An
+undo that stopped partway says so, and **Finish undo** on that write puts back
+the rest. When Atlas closed during a turn, the conversation says that what no
+write lists cannot be undone here, and names the files that changed without
+saying who changed them. Undo waits while a turn runs. When the copy could not be taken, the conversation says why. For the
 API-key agent this replaces the Git checkpoint checkbox, which never took a
 checkpoint.
 

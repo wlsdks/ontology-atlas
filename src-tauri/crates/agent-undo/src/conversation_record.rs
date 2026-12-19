@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::cut_short_turn::CutShortTurn;
 use crate::vault_scan::VaultScan;
 
 /// One file of a write group: its hash before the group and after it, `None` where the file did
@@ -50,6 +51,9 @@ pub(crate) struct ConversationRecord {
     /// The number of the latest turn that recorded a group.
     pub(crate) turns: u32,
     pub(crate) groups: Vec<WriteGroup>,
+    /// The latest turn the app's end cut short with writes no group lists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) cut_short: Option<CutShortTurn>,
 }
 
 impl ConversationRecord {
@@ -59,6 +63,7 @@ impl ConversationRecord {
             updated_at_ms: 0,
             turns: 0,
             groups: Vec::new(),
+            cut_short: None,
         }
     }
 
