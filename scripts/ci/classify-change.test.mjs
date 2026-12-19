@@ -597,6 +597,7 @@ test('token, toc, and package gates reach the PRs that touch their inputs', () =
     'tests/e2e/design-audits/hover-contrast.spec.ts',
     'tests/e2e/design-audits/overflow-sweep.spec.ts',
     'tests/e2e/design-audits/responsive-overflow-audit.spec.ts',
+    'tests/e2e/site/website-page-fit.spec.ts',
   ]);
   assert.equal(part.lanes.e2e.webSurface, true);
 

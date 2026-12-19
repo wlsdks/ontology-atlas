@@ -103,3 +103,6 @@ was compared with, what was measured, what it can miss, its source and its licen
   every route.
 - 2026-12-19: item 8 built for the four Flat motion specs (browser time 220 s to 45 s, eleven planted
   faults caught), and item 6 built as a share of the cores and a lower priority for each heavy step.
+- 2026-12-19: the page of named states is not built. The language sweep takes 23 s, not the recorded 390,
+  and arriving on a real screen without a reload costs 0.19 s. The contrast, hover, accessibility,
+  focus and width sweeps walk one open folder instead: 155 s of test time, then 72.

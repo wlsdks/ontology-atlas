@@ -24,6 +24,17 @@ export const rules = [
     ],
   },
   {
+    order: 5209,
+    command: 'pnpm exec playwright test tests/e2e/site/website-page-fit.spec.ts',
+    reason: "the website's own pages, their copy or a style they wear changed",
+    matches: [
+      /^src\/views\/download\/ui\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w-]+\.tsx$/,
+      /^src\/app\/providers\/GatewayShell\.tsx$/,
+      /^messages\/[a-z]{2}\/(?:download|gatewayNav|footer)\.json$/,
+      /^app\/styles\/(?:gateway|site|lang-cjk|base-responsive|base-foundation|tokens)\.css$/,
+    ],
+  },
+  {
     order: 5212,
     command: 'pnpm exec playwright test tests/e2e/git/git-track-geometry.spec.ts',
     reason: 'the Git workbench at the window floor or its sync track changed',

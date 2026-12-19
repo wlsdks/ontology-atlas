@@ -29,11 +29,10 @@ export async function openRouteInAppAtBrowserZoom(page: Page, route: string): Pr
   await page.goto(route, { waitUntil: "domcontentloaded" });
 }
 
-/** The four routes both specs sweep. */
+/** The app routes both specs sweep; `site/website-page-fit.spec.ts` reads the website's pages, which the app folder lacks. */
 export const TEXT_ZOOM_ROUTES = [
   "/ko/docs/?guides=off",
   "/ko/topology/?guides=off",
-  "/ko/download/",
   "/ko/library/?guides=off",
 ] as const;
 
