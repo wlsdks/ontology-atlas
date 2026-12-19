@@ -335,6 +335,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `vault-edit` | rule | vault | `src-tauri/crates/vault-edit` |
 | `vault-validation` | rule | vault | `src-tauri/crates/vault-validation` |
 | `wiki-pages` | rule | library | `src-tauri/crates/wiki-pages` |
+| `workaround-count` | rule | connected-source | `src-tauri/crates/workaround-count` |
 | `worktree-conflicts` | rule | repository | `src-tauri/crates/worktree-conflicts` |
 | `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |
 | `ontology-atlas` | program | shell | `src-tauri` |

@@ -14,6 +14,7 @@ use std::io::Write;
 use tauri::{Manager, RunEvent};
 
 mod acp;
+mod acp_terminal;
 mod agent_attention;
 mod agent_files;
 mod agent_setup;
@@ -66,6 +67,7 @@ mod vault;
 mod vault_agent_tools;
 mod webview_verify;
 mod work_status;
+mod workarounds;
 
 use acp::runtime::AcpInstallProgressState;
 use acp::session::{AcpSessions, terminate_all_acp_sessions};
@@ -265,6 +267,10 @@ pub fn run() {
         .manage(git::kept_dates::KeptDates::default())
         .manage(source_search::SourceSearches::default())
         .manage(open_vault::search::desk::QuestionDesks::default())
+        .manage(workarounds::count::CountCache::default())
+        .manage(workarounds::fix_worktree::FixStarts::default())
+        .manage(workarounds::fix_check::FixVerdicts::default())
+        .manage(acp_terminal::AcpTerminals::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
@@ -393,6 +399,11 @@ pub fn run() {
             acp::session::acp_stop,
             acp::session::acp_permission_verdict,
             acp::session::acp_command_verdict,
+            acp_terminal::acp_terminal_create,
+            acp_terminal::acp_terminal_output,
+            acp_terminal::acp_terminal_wait,
+            acp_terminal::acp_terminal_kill,
+            acp_terminal::acp_terminal_release,
             acp::task_baseline::acp_task_baseline_capture,
             vault::location::pick_vault_directory,
             app_shell::save_text_file::save_text_file,
@@ -414,6 +425,14 @@ pub fn run() {
             harness_improve::runtime::commands::harness_improve_set_retention,
             harness_improve::runtime::commands::harness_improve_delete_history,
             harness_conflicts::harness_conflicts_read,
+            workarounds::workarounds_read,
+            workarounds::workarounds_fix_start,
+            workarounds::workarounds_fix_list,
+            workarounds::workarounds_fix_check_prepare,
+            workarounds::workarounds_fix_judge,
+            workarounds::workarounds_fix_discard,
+            workarounds::workarounds_fix_remove,
+            workarounds::workarounds_map_folder_brief,
             harness_scopes::read_harness_scopes,
             harness_scopes::pick_harness_scope_file,
             project_source::inspect_project_source,

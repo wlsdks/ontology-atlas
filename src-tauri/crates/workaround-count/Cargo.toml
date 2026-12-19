@@ -1,0 +1,28 @@
+[package]
+name = "workaround-count"
+version = "0.1.0"
+description = "Workarounds in TypeScript and JavaScript source: which line is one, the concept or folder that owns it, the places ranked, and whether a fix removed them"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "connected-source"
+
+[lib]
+doctest = false
+
+[dependencies]
+# The report as the page reads it, field for field.
+serde = { version = "1", features = ["derive"] }
+# The shapes counted are rows of `shapes.json`, read once.
+serde_json = "1.0.157"
+# A workaround is read from a syntax tree, never from lines of text; the same grammars
+# `source-scan` already links.
+tree-sitter = "0.27.2"
+tree-sitter-typescript = "0.23.2"
+
+[lints]
+workspace = true
