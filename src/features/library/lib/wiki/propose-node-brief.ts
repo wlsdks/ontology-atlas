@@ -1,4 +1,5 @@
 import { withAnswerLanguage } from "@/i18n/answer-language";
+import { oneLine, quotedLine } from "@/shared/lib/agent-request/data-block";
 import type { LintNodeCandidate } from "./lint-brief";
 import { WIKI_DIR } from "@/shared/lib/library/wiki-page-schema";
 
@@ -21,14 +22,14 @@ const KIND_LINE: Record<string, string> = {
 };
 
 function composeProposeNodeBrief({ candidate, locale, vaultRoot }: ProposeNodeBriefInput): string {
-  const pages = candidate.pages.length > 0 ? candidate.pages.map((slug) => `- ${slug}.md`).join("\n") : "- (the report named no pages)";
+  const pages = candidate.pages.length > 0 ? candidate.pages.map((slug) => `- ${quotedLine(`${slug}.md`)}`).join("\n") : "- (the report named no pages)";
   if (locale === "ko") {
     return [
-      `"${candidate.name}" 을(를) 이 폴더의 온톨로지 노드로 제안해 줘.`,
+      `${quotedLine(candidate.name)} 을(를) 이 폴더의 온톨로지 노드로 제안해 줘.`,
       "",
-      `폴더: ${vaultRoot}`,
+      `폴더: ${quotedLine(vaultRoot)}`,
       "",
-      `위키 점검이 이 이름을 문서 없는 이름으로 찾았어${candidate.why ? `: ${candidate.why}` : "."}`,
+      `위키 점검이 이 이름을 문서 없는 이름으로 찾았어${candidate.why ? `: ${oneLine(candidate.why)}` : "."}`,
       `보고된 종류: ${candidate.kind}`,
       "이 이름이 나오는 위키 문서:",
       pages,
@@ -44,11 +45,11 @@ function composeProposeNodeBrief({ candidate, locale, vaultRoot }: ProposeNodeBr
     ].join("\n");
   }
   return [
-    `Propose "${candidate.name}" as an ontology node in this folder.`,
+    `Propose ${quotedLine(candidate.name)} as an ontology node in this folder.`,
     "",
-    `Folder: ${vaultRoot}`,
+    `Folder: ${quotedLine(vaultRoot)}`,
     "",
-    `Check-the-wiki found this name with no page of its own${candidate.why ? `: ${candidate.why}` : "."}`,
+    `Check-the-wiki found this name with no page of its own${candidate.why ? `: ${oneLine(candidate.why)}` : "."}`,
     `Reported kind: ${KIND_LINE[candidate.kind] ?? candidate.kind}`,
     "Wiki pages that carry the name:",
     pages,

@@ -1,4 +1,5 @@
 import { DEFAULT_SERVICE_ROUND_LIMIT, type RoundPlaceService } from '@/entities/library-round';
+import { quotedLine } from '@/shared/lib/agent-request/data-block';
 
 /**
  * The one agent turn a service pass spends: refresh known documents, look for new ones, write
@@ -37,7 +38,7 @@ export function buildServiceRoundBrief({
   now,
 }: ServiceRoundBriefInput): string {
   const fetchedAt = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
-  const known = knownSources.length > 0 ? knownSources.map((path) => `- ${path}`).join('\n') : '- (none yet)';
+  const known = knownSources.length > 0 ? knownSources.map((path) => `- ${quotedLine(path)}`).join('\n') : '- (none yet)';
   const named = places.map((place) => servicePlaceSentence(place));
   const servers = places.map((place) => `"${place.connectorName}"`).join(', ');
   const lookLines = places.map((place, index) => {
@@ -54,7 +55,7 @@ export function buildServiceRoundBrief({
       : '';
 
   const lines = [
-    `This is an unattended Library round reading ${named.join(' and ')}, using the MCP servers attached as ${servers}. Nobody is at the screen; do not ask questions, and do not wait for an answer. Every path below is relative to ${vaultRoot}.`,
+    `This is an unattended Library round reading ${named.join(' and ')}, using the MCP servers attached as ${servers}. Nobody is at the screen; do not ask questions, and do not wait for an answer. Every path below is relative to ${quotedLine(vaultRoot)}.`,
     '',
     `1. Refresh what is already here. For each file listed below, read its frontmatter source_url, fetch the current version from the service it came from, and compare the body with the file. If the body differs, overwrite that file with the current body, keep its heading and frontmatter, and set fetched_at to ${fetchedAt}. If it is unchanged, leave the file untouched. If a document no longer exists at its address, leave the file as it is and say so in your reply.`,
     known,

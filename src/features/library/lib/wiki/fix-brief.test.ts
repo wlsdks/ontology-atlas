@@ -7,7 +7,7 @@ describe("buildFixBrief", () => {
 
   it("names the pages and holds the writer to both values with both citations", () => {
     const brief = buildFixBrief({ finding, locale: "en", vaultRoot: "/v/atlas" });
-    expect(brief).toContain("Pages to fix: wiki/charter.md, wiki/risk-register.md");
+    expect(brief).toContain("Pages to fix: `wiki/charter.md`, `wiki/risk-register.md`");
     expect(brief).toContain("two pages disagree on a value. Budget 240,000 vs 210,000.");
     expect(brief).toContain("do not pick a side");
     expect(brief).toContain("Touch no file outside those pages.");

@@ -8,6 +8,6 @@ export function visibleLine(text: string): string {
 }
 
 /** Lines for the clipboard: each one visible, one a line. */
-export function copyText(lines: readonly string[]): string {
+export function visibleLines(lines: readonly string[]): string {
   return lines.map(visibleLine).join('\n');
 }

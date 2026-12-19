@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { LibraryWikiPage, LibrarySourceRow } from "@/entities/docs-vault";
 
-import { isLocallyReadableWikiSlug, oneLine, selectBriefPages } from "./compile-brief-pages";
+import { isLocallyReadableWikiSlug, selectBriefPages } from "./compile-brief-pages";
 
 const page = (slug: string, compiledAt: string | null, sourcePaths: string[] = []): LibraryWikiPage => ({
   slug,
@@ -14,16 +14,6 @@ const page = (slug: string, compiledAt: string | null, sourcePaths: string[] = [
 const target = (path: string, reviewPages: string[] = []) => ({ path, reviewPages }) as unknown as LibrarySourceRow;
 const NOW = Date.parse("2026-11-22T00:00:00Z");
 const BIG_BUDGET = 1_000_000;
-
-describe("oneLine", () => {
-  it("turns line breaks, control characters and bidirectional overrides into spaces", () => {
-    expect(oneLine("a\nb\r\nc‮d\u0007e")).toBe("a b c d e");
-  });
-
-  it("keeps ordinary text, including Hangul, as it is", () => {
-    expect(oneLine("위키 page")).toBe("위키 page");
-  });
-});
 
 describe("isLocallyReadableWikiSlug", () => {
   it("accepts a plain page under wiki/", () => {
