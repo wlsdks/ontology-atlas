@@ -504,10 +504,6 @@
       "seconds": 94.757,
       "tests": 10
     },
-    "map/neural/map-neural-turn-selected.spec.ts": {
-      "seconds": 23.88,
-      "tests": 1
-    },
     "map/panels/concept-panel-first-screen.spec.ts": {
       "seconds": 97.653,
       "tests": 10
