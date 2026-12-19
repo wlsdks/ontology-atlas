@@ -59,6 +59,8 @@ interface Dependencies {
   lastActiveMsRef: RefObject<number>;
   overviewFitRef: RefObject<"full" | "spine">;
   spotlightIdsRef: RefObject<ReadonlySet<string> | null>;
+  /** While a lens with ranked concepts is open, the concepts the spotlight fit frames instead of the spotlight. */
+  lensFitIdsRef: RefObject<ReadonlySet<string> | null>;
   runSpotlightFitRef: RefObject<(() => boolean) | null>;
   clusteredIdsRef: RefObject<ReadonlySet<string>>;
   cameraTokens: <T extends { safeInsetLeft: number; safeInsetRight: number; }>(tokens: T) => T;
@@ -112,6 +114,7 @@ export function useTopologyCameraNavigation({
   lastActiveMsRef,
   overviewFitRef,
   spotlightIdsRef,
+  lensFitIdsRef,
   runSpotlightFitRef, clusteredIdsRef,
   cameraTokens,
   overviewScaleRef,
@@ -152,8 +155,10 @@ export function useTopologyCameraNavigation({
    * Returns `true` on success. "Not ready" lets the caller record debt; "nothing to fit" ends there.
    */
   const spotlightFitImplementation = (motion: SpotlightMotion = "tween"): boolean => {
-    const ids = spotlightIdsRef.current;
-    if (ids === null || ids.size === 0 || !spotlightRevealsHidden(mapLensKindRef.current, ids.size)) return true; // No debt to record.
+    const lensIds = lensFitIdsRef.current;
+    const lensFit = lensIds !== null && lensIds.size > 0;
+    const ids = lensFit ? lensIds : spotlightIdsRef.current;
+    if (ids === null || ids.size === 0 || (!lensFit && !spotlightRevealsHidden(mapLensKindRef.current, ids.size))) return true; // No debt to record.
     const tokens = readOntologyMapTokensOrNull();
     const world = worldRef.current;
     const { width, height } = viewportRef.current;
@@ -178,7 +183,7 @@ export function useTopologyCameraNavigation({
     // A path is read against the ring it sits in; fitting only its endpoints crops the rest of the
     // spine. The ring is as drawn: a hub folded behind a crowded parent counts only if the path
     // runs through it.
-    if (mapLensKindRef.current === "path") {
+    if (!lensFit && mapLensKindRef.current === "path") {
       const spine = computeDrawnSpineBounds(world, tokens, expandedParentsRef.current);
       if (spine.minX < minX) minX = spine.minX;
       if (spine.minY < minY) minY = spine.minY;
