@@ -28,6 +28,8 @@ const MONDAYS = ["2026-09-28", "2026-10-05", "2026-10-12", "2026-10-19", "2026-1
 const OFF_MAP: PlaceId = "folder:src/legacy/checkout-glue";
 const COUNTS = [21, 14, 9, 6];
 
+const slugOf = (id: PlaceId) => id.slice(id.indexOf(":") + 1).replace(/[^a-z0-9]+/gi, "-");
+
 function place(id: PlaceId, count: number, rank: WorkaroundPlace["rank"]): WorkaroundPlace {
   const conceptId = id.startsWith("concept:") ? id.slice("concept:".length) : null;
   const file = `src/${conceptId ?? "legacy/checkout-glue"}/index.ts`;
@@ -38,7 +40,7 @@ function place(id: PlaceId, count: number, rank: WorkaroundPlace["rank"]): Worka
     count,
     countEightWeeksAgo: null,
     rank,
-    shapes: [{ shape: "focusLater", count, example: { shape: "focusLater", file, line: 12, text: "requestAnimationFrame(() => input.focus());" } }],
+    shapes: [{ shape: "focusLater", count, example: { shape: "focusLater", file, line: 12, text: "requestAnimationFrame(() => input.focus());" }, fixBranch: `atlas/fix-focusLater-${slugOf(id)}` }],
     files: [{ file, count }],
   };
 }

@@ -3,6 +3,8 @@ export {
   type AcpMapIntent,
   type AcpOntologyRelationPreview,
 } from './ui/AcpChatPanel';
+export type { AcpTurnEnd } from './ui/chat-panel/turn/use-turn-end';
+export type { OpeningRequest } from './ui/chat-panel/chat-panel-props';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
 export { keptAwayRuntimeId, keptWaitingRuntimeId } from './model/kept-panels';
 export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';

@@ -1,0 +1,123 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { FixVerdict } from '@/shared/lib/workarounds';
+
+const bridge = vi.hoisted(() => ({
+  startWorkaroundFix: vi.fn(),
+  prepareWorkaroundFixCheck: vi.fn(),
+  judgeWorkaroundFix: vi.fn(),
+  discardWorkaroundFix: vi.fn(),
+}));
+vi.mock('@/shared/lib/workarounds', () => bridge);
+
+import { createFixRunsStore } from './fix-runs';
+
+const FIX = 'atlas/fix-focusLater-cart';
+const LINE = 'ATLAS-CHECK-RESULT {"check":"pnpm vitest run a.test.ts","old":"fail","new":"pass"}';
+const FIXED: FixVerdict = { kind: 'fixed', before: 21, after: 9, removed: [], check: 'pnpm vitest run a.test.ts' };
+
+function started() {
+  bridge.startWorkaroundFix.mockResolvedValue({ fixId: FIX, branch: FIX, worktree: '/w/fix', baseCommit: 'c1', brief: 'Fix it.' });
+  bridge.prepareWorkaroundFixCheck.mockResolvedValue({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: ['a.test.ts'], brief: 'Check it.' });
+  bridge.judgeWorkaroundFix.mockResolvedValue(FIXED);
+  bridge.discardWorkaroundFix.mockResolvedValue(undefined);
+  const onFixesChanged = vi.fn();
+  const store = createFixRunsStore({ onFixesChanged, now: () => 0 });
+  return { store, onFixesChanged, run: () => store.read().runs[0]! };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('a fix run', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('briefs the fixing conversation in the worktree, checks in a fresh one on the base, and holds Rust’s verdict', async () => {
+    const { store, onFixesChanged, run } = started();
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    expect(run()).toMatchObject({ phase: 'working', branch: FIX, conversations: { fixing: { cwd: '/w/fix', request: { text: 'Fix it.' } } } });
+    expect(store.read().shown).toEqual({ fixId: FIX, stage: 'fixing' });
+
+    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: 'Done.' });
+    await settle();
+    expect(run()).toMatchObject({ phase: 'checking', check: 'a.test.ts', conversations: { checking: { cwd: '/w/base', request: { text: 'Check it.' } } } });
+    expect(store.read().shown).toEqual({ fixId: FIX, stage: 'checking' });
+
+    store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: `Ran both.\n\`${LINE}\`` });
+    await settle();
+    expect(bridge.judgeWorkaroundFix).toHaveBeenCalledWith(FIX, LINE);
+    expect(run()).toMatchObject({ phase: 'result', verdict: FIXED });
+    expect(onFixesChanged).toHaveBeenCalledTimes(2);
+  });
+
+  it('judges a branch that changed no check file without a checking conversation', async () => {
+    const { store, run } = started();
+    bridge.prepareWorkaroundFixCheck.mockResolvedValue({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: [], brief: '' });
+    bridge.judgeWorkaroundFix.mockResolvedValue({ kind: 'noCheck' });
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    await settle();
+    expect(bridge.judgeWorkaroundFix).toHaveBeenCalledWith(FIX, null);
+    expect(run().conversations.checking).toBeUndefined();
+    expect(run().verdict).toEqual({ kind: 'noCheck' });
+  });
+
+  it('counts a check conversation that ends without answering as not run', async () => {
+    const { store, run } = started();
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    await settle();
+    store.turnEnded(FIX, 'checking', { ended: 'stopped', agentText: '' });
+    expect(run().verdict).toEqual({ kind: 'notRun', reason: 'noReport' });
+    expect(bridge.judgeWorkaroundFix).not.toHaveBeenCalled();
+  });
+
+  it('discards the worktree when the agent exits before taking the brief', async () => {
+    const { store, run } = started();
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    store.turnEnded(FIX, 'fixing', { ended: 'failed', agentText: '' });
+    expect(run()).toMatchObject({ phase: 'startFailed', reason: 'agent-exited' });
+    expect(bridge.discardWorkaroundFix).toHaveBeenCalledWith(FIX);
+  });
+
+  it('stops a fix that failed mid-turn, keeping its worktree, and sends a sentence back to the same conversation', async () => {
+    const { store, run } = started();
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    store.requestSent(FIX, 'fixing', run().conversations.fixing!.request!.nonce);
+    store.turnEnded(FIX, 'fixing', { ended: 'failed', agentText: '' });
+    expect(run().phase).toBe('stopped');
+    expect(bridge.discardWorkaroundFix).not.toHaveBeenCalled();
+
+    store.sendBack(FIX, 'Keep the API.');
+    expect(run()).toMatchObject({ phase: 'working', conversations: { fixing: { cwd: '/w/fix', request: { text: 'Keep the API.' } } } });
+  });
+
+  it('says why a start failed, and leaves a fix already running to Git’s list', async () => {
+    const { store, run, onFixesChanged } = started();
+    bridge.startWorkaroundFix.mockRejectedValueOnce('worktree-failed');
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    expect(run()).toMatchObject({ phase: 'startFailed', reason: 'worktree-failed', branch: '' });
+
+    bridge.startWorkaroundFix.mockRejectedValueOnce('already-running');
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    expect(store.read().runs).toEqual([]);
+    expect(onFixesChanged).toHaveBeenCalledTimes(2);
+  });
+
+  it('checks a fix Git listed again, and forgets one whose worktree went', async () => {
+    const { store, run } = started();
+    store.checkAgain(FIX, { placeId: 'concept:cart', shape: 'focusLater', agent: 'Agent' });
+    await settle();
+    expect(run()).toMatchObject({ phase: 'checking', branch: FIX });
+    store.forget(FIX);
+    expect(store.read()).toEqual({ runs: [], shown: null });
+  });
+
+  it('stops both conversations through the dock’s Stop', async () => {
+    const { store } = started();
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    const stop = vi.fn();
+    store.stopChanged(FIX, 'fixing', stop);
+    store.stop(FIX);
+    expect(stop).toHaveBeenCalledOnce();
+  });
+});

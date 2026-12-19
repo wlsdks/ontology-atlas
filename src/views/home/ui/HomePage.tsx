@@ -53,6 +53,7 @@ import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controll
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
+import { useShownFixConversation } from "@/features/workarounds-fix";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { WorkaroundsLens } from "@/widgets/workarounds-lens";
 import { useHomeWorkbenchController } from "../model/use-home-workbench-controller";
@@ -421,18 +422,23 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     () => new Map((ontologyInsight?.nodes ?? []).map((node) => [node.id, node.display ?? node.title])),
     [ontologyInsight],
   );
+  // A fix's conversation seated in the dock opens the dock, as a press on a fix asks.
+  const shownFixKey = useShownFixConversation()?.conversation.key ?? null;
+  useEffect(() => {
+    if (shownFixKey) openCodingAgent();
+  }, [shownFixKey, openCodingAgent]);
   const workaroundsLens = useWorkaroundsLens({
     routeLens: routeState.lens,
     setRouteState,
     vaultRoot: gitVaultPath,
     conceptName: (conceptId) => conceptNames.get(conceptId),
-    agentRuntime: acpRuntime,
+    agentLabel: acpRuntime?.label ?? null,
     sendToAgent: (text) => {
       if (!gitVaultPath) return;
       acpRuntimeController.setAgentOpeningRequest({ text, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
       openCodingAgent();
     },
-    fixLoop: null,
+    openDock: openCodingAgent,
     onFailed: (error) => toast.show(failureSentence(error, t('widgetError.body')).sentence, "error"),
     keysBlocked: {
       createNodeOpen: topologyAuthoring.createNodeOpen,
