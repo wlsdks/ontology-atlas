@@ -402,7 +402,8 @@ The layout comes first because it is the longest wait and its proof (goldens) is
     picture.** Its concepts start spread over the domain's whole ring, where many started on one
     point and were pushed apart one pair at a time. Their spacing stays within about 2 %.
 46. **When Rust gives no cloud, the map says the arrangement failed** and offers Arrange again, in
-    the words the flat map already uses. The flat map stays and works.
+    the words the flat map already uses. Before a first cloud the flat map stays and works; after
+    one, the last cloud stays, without the concepts added since.
 47. **Opening a concept waits for Rust's answer,** and one that fails is drawn as a tree.
 48. **A map without a domain whose arrangement passes 10 s is refused** with the same notice. On a
     first open no map stands behind it. No folder under 20,000 files reached it when measured.
