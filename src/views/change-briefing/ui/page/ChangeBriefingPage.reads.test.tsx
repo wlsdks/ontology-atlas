@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const range = () => screen.getByTestId('briefing-range');
 
 describe('Changes page reads', () => {
-  it.each(['partial', 'empty', 'stale', 'no-history'])('keeps the period usable when the evidence is %s', async (mode) => {
+  it.each(['partial', 'empty', 'stale', 'git-refused', 'not-repository'])('keeps the period usable when the evidence is %s', async (mode) => {
     const page = await openChanges();
     await openOriginals();
     fireEvent.click(screen.getByTestId('briefing-source-browser'));

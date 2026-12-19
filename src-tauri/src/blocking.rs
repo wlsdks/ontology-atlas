@@ -88,6 +88,18 @@ where
     .map_err(|error| error.to_string())?
 }
 
+/// Starts `work` on the blocking pool for nobody to await: the last work of a quit, which [`drain`]
+/// gives its bounded time. Refused, like any other, once the app is closing.
+pub(crate) fn start_blocking(work: impl FnOnce() + Send + 'static) {
+    let Ok(ticket) = Ticket::take(in_flight()) else {
+        return;
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ticket = ticket;
+        work();
+    });
+}
+
 /// Refuses new work, then waits up to `limit` for running work. Returns how many were still
 /// running when the wait ended, so the caller can log an exit that cut work short.
 pub(crate) fn drain(limit: Duration) -> usize {

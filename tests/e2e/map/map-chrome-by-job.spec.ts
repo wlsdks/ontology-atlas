@@ -127,6 +127,9 @@ async function openCrowdedMap(page: Page, locale: string, width: number, height:
 
 async function expectRestingChrome(page: Page, label: string, width: number) {
   await waitForAnimationsDone(page.getByTestId("map-command-bar"));
+  // A surface still fading in has no box yet; the ones compared below all stand first.
+  await expect.poll(async () => (await chromeBoxes(page)).map((box) => box.name), { message: `${label}: the resting chrome has not arrived` })
+    .toEqual(expect.arrayContaining(["command bar", "agent surface", "legend", "camera group"]));
   const boxes = await expectNoOverlap(page, label);
   // The keys settle once the map has drawn its lines. A wide window then has room for the fact; in
   // the smallest one the keys may take it, and then the folder popover says it.

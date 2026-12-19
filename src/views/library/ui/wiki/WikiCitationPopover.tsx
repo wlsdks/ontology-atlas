@@ -4,6 +4,7 @@ import type { useTranslations } from "use-intl";
 import { FileText, FolderOpen } from "lucide-react";
 
 import { passageLabelFor, passageLabelText } from "@/features/library";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import type { SourceUnit } from "@/shared/lib/library/source-text-client";
 import { useSourceFailureReason } from "@/shared/lib/library/use-source-failure-reason";
 import { cn } from "@/shared/lib/cn";
@@ -179,26 +180,17 @@ function CitationPanel({ entry, onClose, onShown, onExited, rootPath, recordedHa
     };
   }, [open, place]);
 
-  /* A layout effect: an Escape pressed right after the citation must not reach the reader. */
-  useLayoutEffect(() => {
+  useEscapeLayer({ open, onEscape: () => onClose(id, true) });
+  useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      // The reader closes its page on Escape; a citation being read or shown takes the press first.
-      event.preventDefault();
-      event.stopPropagation();
-      onClose(id, true);
-    };
     const onDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (panelRef.current?.contains(target) || button.contains(target)) return;
       const focusable = target instanceof Element && target.closest("button, a, input, textarea, select, [tabindex]");
       onClose(id, !focusable);
     };
-    window.addEventListener("keydown", onKey, true);
     window.addEventListener("mousedown", onDown);
     return () => {
-      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("mousedown", onDown);
     };
   }, [button, id, onClose, open]);

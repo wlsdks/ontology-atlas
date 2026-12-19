@@ -19,11 +19,17 @@ export interface UndoTurnBegun {
 
 export type UndoFileChange = 'created' | 'modified' | 'deleted';
 
+/**
+ * Why a file keeps its group from being put back: it was edited since, a later write of the same
+ * conversation changed it too, or only the letter case of its name changed and this disk opens the
+ * file under both spellings.
+ */
+export type UndoHeldBack = 'edited' | 'laterWrite' | 'letterCase';
+
 export interface UndoChangedFile {
   path: string;
   change: UndoFileChange;
-  /** The file no longer holds what the turn left, so its group is not put back. */
-  editedSince: boolean;
+  heldBack: UndoHeldBack | null;
 }
 
 /** The files one write changed together; Undo puts all of them back or none. */
@@ -31,6 +37,8 @@ export interface UndoChangedGroup {
   id: string;
   turn: number;
   undone: boolean;
+  /** An undo of it was cut short: some files may be back and the rest not. Undo again finishes it. */
+  undoUnfinished: boolean;
   files: UndoChangedFile[];
 }
 
@@ -40,11 +48,16 @@ export interface UndoConversationChanges {
   groups: UndoChangedGroup[];
   /** The last turn's final scan failed; its changes join the list when the next turn starts. */
   unrecorded: boolean;
+  /**
+   * The app closed during a turn of this conversation, and files changed after its last listed write:
+   * by the agent or by anyone else, nobody can tell. No names when the folder could not be read.
+   */
+  cutShort: { changed: string[] } | null;
 }
 
 export interface UndoOutcome {
   restored: string[];
-  refused: { id: string; edited: string[] }[];
+  refused: { id: string; files: { path: string; reason: UndoHeldBack }[] }[];
   changes: UndoConversationChanges;
 }
 

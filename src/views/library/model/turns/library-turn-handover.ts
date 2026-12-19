@@ -21,6 +21,8 @@ export interface LibraryTurnPage<Answer, Report, Activity> {
   check: { current: boolean };
   outliving: { current: boolean };
   reportEpoch: { current: number };
+  /** Whether this page is still mounted: a typed answer stands only in a conversation still open. */
+  shown: { current: boolean };
   setTurnRunning: Dispatch<SetStateAction<boolean>>;
   setCompileRunning: Dispatch<SetStateAction<boolean>>;
   setLibraryWorkActivity: Dispatch<SetStateAction<Activity>>;

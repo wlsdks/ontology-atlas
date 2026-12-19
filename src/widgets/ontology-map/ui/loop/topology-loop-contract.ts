@@ -11,7 +11,7 @@ import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-clien
 import type { RadialLayoutSource } from "../../model/layout/layout";
 import type { MapModelSource } from "../../model/map-model";
 import type { DialFrameSummary } from "../../dial/frame/frame";
-import type { DialEvidence, DialLabels, DialMemory } from "../../dial/dial-shapes";
+import type { DialEvidence, DialLabels } from "../../dial/dial-shapes";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
 import type { NeuralImpact } from "../../model/dome-view/neural/impact-spread";
 import type { SelectionSource } from "../../model/camera/flat-selection-camera";
@@ -231,7 +231,7 @@ export interface UseTopologyLoopArgs {
   /** The person's selection's impact, which Flat lights beyond the selection's own lines and Neural spreads through. */
   selectionImpact?: NeuralImpact | null;
   onFlatDialChange?: (state: FlatDialState) => void;
-  flatRingMemory?: FlatRingMemoryStore | null;
+  flatPlacedStore?: FlatPlacedStore | null;
   loadProgress?: { read: number; total: number;
     } | null;
   placingTierRead?: boolean;
@@ -253,9 +253,9 @@ export interface FlatDialState {
   summary?: DialFrameSummary | null;
 }
 
-export interface FlatRingMemoryStore {
-  current(): DialMemory | null;
-  write(next: DialMemory): void;
+export interface FlatPlacedStore {
+  placedBefore(): boolean;
+  markPlaced(): void;
 }
 
 export interface FlatDialFrameProps {

@@ -7,11 +7,17 @@ import {
   projectToFrontmatter,
   type FolderProject,
   type VaultDoc,
+  type VaultManifest,
   writtenDescription,
 } from '@/entities/docs-vault';
 import type { ProjectInput } from '@/entities/project';
 import type { DataSourceMode } from '@/shared/lib/vault-folder/data-source-mode';
 import { editDescription, keyUpdatesOf, type NewNodeRequest } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
+
+/** The time of the version of a note the page shows, which an edit or a deletion of it states. */
+function seenTimeOf(manifest: VaultManifest | null, slug: string): number | undefined {
+  return manifest?.docs.find((doc) => doc.slug === slug)?.mtime;
+}
 
 /** A project the person creates, made in Rust at the address the form chose. */
 function newProjectRequest(input: ProjectInput): NewNodeRequest {
@@ -111,10 +117,7 @@ export function useProjectMutations(): ProjectMutations {
         delete fm.name;
         fm.title = input.name;
       }
-      const expectedMtime =
-        existing?.mtime ??
-        vault.manifest?.docs.find((doc) => doc.slug === slug)?.mtime;
-      await vault.updateFrontmatter(slug, fm, { expectedMtime });
+      await vault.updateFrontmatter(slug, fm, { expectedMtime: seenTimeOf(vault.manifest, slug) });
     },
     [mode, vault],
   );
@@ -185,7 +188,7 @@ export function useProjectMutations(): ProjectMutations {
       const existing = found?.doc;
       const path = existing?.slug ?? `projects/${slug}`;
       if (!vault.fileHandles.has(path)) return;
-      await vault.deleteDoc(path);
+      await vault.deleteDoc(path, { expectedMtime: seenTimeOf(vault.manifest, path) });
     },
     [mode, vault],
   );

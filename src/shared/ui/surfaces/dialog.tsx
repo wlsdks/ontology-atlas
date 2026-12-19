@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import { mergeRefs } from "@/shared/lib/merge-refs";
 import { useSurfacesCloseRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
+import { answerEscapeInLayer } from "@/shared/lib/overlays/escape-layers";
 import { useDialogFocusTrap } from "@/shared/lib/overlays/use-dialog-focus-trap";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import {
@@ -131,6 +132,7 @@ export function Dialog({
             aria-label={ariaLabel}
             tabIndex={-1}
             data-testid={testId}
+            onKeyDown={answerEscapeInLayer}
             data-overlay-spring="true"
             {...transientSurface("sheet")}
             // No ring on programmatic container focus.

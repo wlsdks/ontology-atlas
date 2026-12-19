@@ -4,7 +4,7 @@ import { planUndo } from "./manual-write-undo";
 
 describe("undo of a manual write", () => {
   it("removes a file the write created", () => {
-    expect(planUndo({ id: 1, folder: "local:a", slug: "domains/a", before: null, after: "new" }, "new")).toEqual({ action: "delete" });
+    expect(planUndo({ id: 1, folder: "local:a", slug: "domains/a", before: null, after: "new" }, "new")).toEqual({ action: "delete", written: "new" });
   });
 
   it("brings back a file the write deleted", () => {
@@ -18,6 +18,7 @@ describe("undo of a manual write", () => {
     expect(planUndo({ id: 1, folder: "local:a", slug: "domains/a", before: "old", after: "new" }, "new")).toEqual({
       action: "save",
       content: "old",
+      written: "new",
     });
   });
 

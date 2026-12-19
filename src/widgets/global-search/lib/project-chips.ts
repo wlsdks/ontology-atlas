@@ -1,5 +1,6 @@
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { Project } from "@/entities/project";
+import { nameOrder } from "@/shared/lib/locale-text/text-order";
 
 export interface ProjectChip {
   slug: string;
@@ -15,6 +16,7 @@ const PROJECT_ID_PREFIX = "project:";
 export function buildProjectChips(
   projects: readonly Project[] | undefined,
   nodes: readonly KnowledgeGraphNode[],
+  locale: string,
 ): ProjectChip[] {
   const ontologyFreq = new Map<string, number>();
   for (const node of nodes) {
@@ -37,7 +39,7 @@ export function buildProjectChips(
         const fa = ontologyFreq.get(a.slug) ?? 0;
         const fb = ontologyFreq.get(b.slug) ?? 0;
         if (fa !== fb) return fb - fa;
-        return chipName(a).localeCompare(chipName(b), "ko");
+        return nameOrder(locale)(chipName(a), chipName(b));
       })
       .map((project) => ({ slug: project.slug, label: chipName(project) }));
   }

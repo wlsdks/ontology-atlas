@@ -58,18 +58,12 @@ export const ASK_ROW_FRAMES = {
 export type AskMotion = keyof typeof ASK_ROW_FRAMES;
 
 /**
- * What Moru does in a Work status room, one row per state the room can show. None claims
- * progress or the content of a commit; they run at the catalogue's slower beat, as play does.
+ * The room rows the work stage plays: a spell at the monitor or the desk, and the way to it. None
+ * claims progress; they run at the catalogue's slower beat, as play does.
  */
 export const ROOM_ROW_FRAMES = {
   'desk-type': 32,
   'monitor-read': 24,
-  'nod-off': 32,
-  'heads-up': 32,
-  sigh: 24,
-  'crate-send': 32,
-  'lever-pull': 24,
-  'merge-cheer': 32,
   galumph: 24,
   'galumph-left': 24,
   'settle-in': 32,

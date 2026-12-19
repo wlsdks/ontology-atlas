@@ -15,12 +15,13 @@ export function formatFullDetailHandoffChain(
    */
   options: { documented?: boolean; kind?: string } = {},
 ): string {
+  const named = JSON.stringify(slug);
   const first = options.documented === false
-    ? `add_concepts({concepts:[{slug:"${slug}", kind:"${options.kind ?? "element"}"}]})`
-    : `get_concepts({slugs:["${slug}"]})`;
+    ? `add_concepts({concepts:[{slug:${named}, kind:${JSON.stringify(options.kind ?? "element")}}]})`
+    : `get_concepts({slugs:[${named}]})`;
   return [
     first,
-    `find_backlinks({slug:"${slug}"})`,
-    `query_ontology({operation:"reachability", slug:"${slug}", direction:"outgoing", depth:${maxDepth}})`,
+    `find_backlinks({slug:${named}})`,
+    `query_ontology({operation:"reachability", slug:${named}, direction:"outgoing", depth:${maxDepth}})`,
   ].join(" → ");
 }

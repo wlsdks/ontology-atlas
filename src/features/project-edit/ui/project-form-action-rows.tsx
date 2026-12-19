@@ -1,8 +1,8 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
-import { Button } from "@/shared/ui";
+import { Button, Dialog } from "@/shared/ui";
 
 type SubmitBehavior = "stay" | "return";
 
@@ -136,16 +136,20 @@ export function EditSaveBand({
   );
 }
 
+/** Asks before deleting in the app's own dialog: the installed app's webview never shows `window.confirm`. */
 export function DangerRow({
+  projectName,
   submitting,
   deleting,
   onDelete,
 }: {
+  projectName: string;
   submitting: boolean;
   deleting: boolean;
   onDelete: () => void;
 }) {
   const t = useTranslations("settings.projectForm");
+  const [asking, setAsking] = useState(false);
   return (
     <div
       data-testid="project-danger-row"
@@ -163,12 +167,47 @@ export function DangerRow({
         data-testid="project-delete"
         type="button"
         variant="outline"
-        onClick={onDelete}
+        onClick={() => setAsking(true)}
         disabled={deleting || submitting}
         className="ml-auto shrink-0 border-[color:var(--color-border-soft)] text-[color:var(--color-danger-text)] hover:border-[color:var(--color-danger-a50)]"
       >
         {deleting ? t("actions.deleting") : t("actions.delete")}
       </Button>
+      <Dialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        role="alertdialog"
+        labelledBy="project-delete-title"
+        testId="project-delete-dialog"
+        initialFocus="container"
+      >
+        <h2
+          id="project-delete-title"
+          className="break-keep text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
+        >
+          {t("actions.deleteConfirm", { name: projectName })}
+        </h2>
+        <p className="mt-2 break-keep text-label leading-prose text-[color:var(--color-text-secondary)]">
+          {t("actions.deleteConfirmBody")}
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button type="button" variant="ghost" data-testid="project-delete-cancel" onClick={() => setAsking(false)}>
+            {t("actions.cancel")}
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            data-confirm-step
+            data-testid="project-delete-confirm"
+            onClick={() => {
+              setAsking(false);
+              onDelete();
+            }}
+          >
+            {t("actions.delete")}
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

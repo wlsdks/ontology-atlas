@@ -31,6 +31,7 @@ describe('says what it is about to do', () => {
 
   it('**says it does not know** what it does not know; guessing read would err on the most dangerous side', () => {
     expect(permissionIntent('something-new')).toBe('unknown');
+    expect(permissionIntent('constructor')).toBe('unknown');
     expect(permissionIntent(null)).toBe('unknown');
     expect(permissionIntent(undefined)).toBe('unknown');
     expect(permissionIntent('')).toBe('unknown');

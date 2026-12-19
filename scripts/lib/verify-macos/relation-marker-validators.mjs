@@ -52,17 +52,6 @@ export function markerText(markers, key) {
 }
 
 
-export function extractBackdropAlpha(background) {
-  const value = String(background || "");
-  const alpha = Number(
-    value.match(/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([0-9.]+)\s*\)/)?.[1] ||
-    value.match(/\/\s*([0-9.]+)\s*\)/)?.[1] ||
-    "0",
-  );
-  return Number.isFinite(alpha) ? alpha : null;
-}
-
-
 export function evidenceRoute(href) {
   try {
     const url = new URL(href);

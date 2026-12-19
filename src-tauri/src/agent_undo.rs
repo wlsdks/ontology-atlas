@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 use agent_undo::{ConversationChanges, TurnBegun, UndoOutcome, UndoStore, VaultWriter};
 
 use crate::blocking::run_blocking;
+use crate::vault::save_over::Over;
 use crate::vault::scope::{canonical_root, normalize_relative_path};
 use crate::vault::write::{
     ensure_vault_directory_blocking, remove_vault_entry_blocking, vault_path_exists_blocking,
@@ -75,6 +76,12 @@ pub(crate) fn end_open_turns() {
     }
 }
 
+/// Neither does a quit: what the agent wrote since its last group closed would be in no list and
+/// behind no Undo after the next launch. The scan runs within the exit's bounded wait.
+pub(crate) fn end_open_turns_on_exit() {
+    crate::blocking::start_blocking(end_open_turns);
+}
+
 /// Puts files back through the person's confined writer, byte for byte and with the mode the
 /// file had: a note saved in another encoding comes back as it was.
 struct PersonWriter {
@@ -82,18 +89,34 @@ struct PersonWriter {
 }
 
 impl VaultWriter for PersonWriter {
-    fn write(&self, path: &str, bytes: &[u8], mode: Option<u32>) -> Result<(), String> {
+    fn write(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        mode: Option<u32>,
+        replaces: Option<&[u8]>,
+    ) -> Result<(), String> {
         if let Some((folder, _)) = path.rsplit_once('/') {
             ensure_vault_directory_blocking(self.root_path.clone(), folder.to_string())?;
         }
-        write_vault_bytes_blocking(self.root_path.clone(), path.to_string(), bytes, mode)
+        write_vault_bytes_blocking(
+            self.root_path.clone(),
+            path.to_string(),
+            bytes,
+            mode,
+            replaces.map_or(Over::NewFile, Over::Bytes),
+        )
     }
 
-    fn remove(&self, path: &str) -> Result<(), String> {
+    fn remove(&self, path: &str, replaces: &[u8]) -> Result<(), String> {
         if !vault_path_exists_blocking(self.root_path.clone(), path.to_string(), "file".into())? {
             return Ok(());
         }
-        remove_vault_entry_blocking(self.root_path.clone(), path.to_string(), None)
+        remove_vault_entry_blocking(
+            self.root_path.clone(),
+            path.to_string(),
+            Over::Bytes(replaces),
+        )
     }
 }
 
@@ -275,6 +298,7 @@ mod tests {
                 "notes/latin.md",
                 &[0x63, 0x61, 0x66, 0xe9, 0x0a],
                 Some(0o600),
+                None,
             )
             .unwrap();
         let path = vault.join("notes/latin.md");
@@ -285,6 +309,35 @@ mod tests {
         assert_eq!(
             std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
             0o600
+        );
+    }
+
+    /// A save another program made after the undo looked at the file is kept: the write is refused
+    /// unless the file holds what it was told it replaces.
+    #[test]
+    fn the_person_s_writer_leaves_a_file_that_is_not_what_it_replaces() {
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let vault = std::fs::canonicalize(base_temp.path()).unwrap();
+        std::fs::write(vault.join("a.md"), "saved meanwhile\n").unwrap();
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        let writer = PersonWriter {
+            root_path: vault.to_string_lossy().into_owned(),
+        };
+        for replaces in [Some(&b"the agent's\n"[..]), None] {
+            writer
+                .write("a.md", b"before\n", None, replaces)
+                .unwrap_err();
+            assert_eq!(
+                std::fs::read_to_string(vault.join("a.md")).unwrap(),
+                "saved meanwhile\n"
+            );
+        }
+        writer
+            .write("a.md", b"before\n", None, Some(b"saved meanwhile\n"))
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(vault.join("a.md")).unwrap(),
+            "before\n"
         );
     }
 
@@ -306,6 +359,7 @@ mod tests {
                 root_path.clone(),
                 "a.md".into(),
                 "the person's\n".into(),
+                Over::Bytes(b"before\n"),
             )
         })
         .unwrap();

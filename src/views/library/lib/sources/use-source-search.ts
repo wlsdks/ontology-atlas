@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { passageLabelFor, type PassageLabel } from '@/features/library';
 import { closeSourceSearch, searchSourceUnits, type FoundSource } from '@/shared/lib/library/source-text-client';
@@ -53,15 +53,18 @@ interface SourceSearchHit {
 export interface SourceSearchState {
   /**
    * `idle` — nothing typed, nothing read. `reading` — files are still arriving, so a
-   * count is provisional. `ready` — every file within the cap has been read.
+   * count is provisional. `ready` — every file within the cap has been read. `refused` —
+   * the app did not finish reading, so a file outside `read` was never looked into.
    */
-  phase: 'idle' | 'reading' | 'ready';
+  phase: 'idle' | 'reading' | 'ready' | 'refused';
   /** The first matching unit per source path, for the rows that matched. */
   hits: ReadonlyMap<string, SourceSearchHit>;
   /** Units that matched, across every file — the passage half of the matches line. */
   passageCount: number;
   /** True when the file or byte cap kept files out of this search. */
   capped: boolean;
+  /** Files whose text was not read, a PDF among them: a word in them was not looked for. */
+  unreadCount: number;
   /** How many files this search is allowed to read at all. */
   plannedCount: number;
   /**
@@ -88,6 +91,7 @@ const IDLE: SourceSearchState = {
   hits: EMPTY_HITS,
   passageCount: 0,
   capped: false,
+  unreadCount: 0,
   plannedCount: 0,
   readCount: 0,
   read: EMPTY_READ,
@@ -105,7 +109,9 @@ interface Answer {
   question: object;
   read: ReadonlySet<string>;
   hits: ReadonlyMap<string, SourceSearchHit>;
+  unread: ReadonlySet<string>;
   capped: boolean;
+  refused: boolean;
 }
 
 function hitFor(path: string, { matches, unit }: FoundSource): SourceSearchHit {
@@ -128,7 +134,7 @@ export function useSourceSearch({
   /** The trimmed, lower-cased query. Empty means nothing has been typed. */
   needle: string;
   enabled: boolean;
-}): SourceSearchState {
+}): SourceSearchState & { askAgain: () => void } {
   const active = enabled && needle.length > 0;
 
   /*
@@ -166,6 +172,11 @@ export function useSourceSearch({
    * does not blink the list; a file whose version left the plan leaves it at once.
    */
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const askAgain = useCallback(() => {
+    setAnswer(null);
+    setAttempt((previous) => previous + 1);
+  }, []);
   if (!active && answer) setAnswer(null);
 
   useEffect(() => {
@@ -178,7 +189,7 @@ export function useSourceSearch({
     if (!active || rootPath === null || planned.length === 0) return;
     let wanted = true;
     const question = {};
-    const land = (read: readonly PlannedRead[], found: readonly FoundSource[], reply?: { capped: boolean }) => {
+    const land = (read: readonly PlannedRead[], found: readonly FoundSource[], reply?: { capped: boolean; unread: readonly number[] }) => {
       if (!wanted) return;
       const landed = found.flatMap((hit) => {
         const file = planned[hit.file];
@@ -190,7 +201,9 @@ export function useSourceSearch({
           question,
           read: new Set([...(before?.read ?? []), ...read.map((file) => file.stamp)]),
           hits: new Map([...(before?.hits ?? []), ...landed]),
+          unread: new Set(reply?.unread.flatMap((file) => planned[file]?.stamp ?? [])),
           capped: reply?.capped ?? before?.capped ?? false,
+          refused: false,
         };
       });
     };
@@ -198,38 +211,46 @@ export function useSourceSearch({
       land(read.flatMap((file) => planned[file] ?? []), hits),
     ).then(
       (reply) => land(planned, reply.hits, reply),
-      // A folder that cannot be searched counts as read with nothing, as a file that cannot be read does.
-      () => land(planned, [], { capped: false }),
+      () => {
+        if (!wanted) return;
+        setAnswer((current) =>
+          current?.question === question ? { ...current, refused: true } : { question, read: new Set(), hits: new Map(), unread: new Set(), capped: false, refused: true },
+        );
+      },
     );
     return () => {
       wanted = false;
     };
     // `plannedKey` stands for `planned`: the same paths at the same mtimes are the same work.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, needle, plannedKey, rootPath]);
+  }, [active, needle, plannedKey, rootPath, attempt]);
 
   return useMemo(() => {
-    if (!active) return IDLE;
+    if (!active) return { ...IDLE, askAgain };
     const hits = new Map<string, SourceSearchHit>();
     const read = new Set<string>();
     let passageCount = 0;
+    let unreadCount = 0;
     for (const file of planned) {
       // Without an opened folder no file can be read.
       if (rootPath !== null && !answer?.read.has(file.stamp)) continue;
       read.add(file.path);
+      if (answer?.unread.has(file.stamp)) unreadCount += 1;
       const hit = answer?.hits.get(file.stamp);
       if (!hit) continue;
       passageCount += hit.matches;
       hits.set(file.path, hit);
     }
     return {
-      phase: read.size < planned.length ? 'reading' : 'ready',
+      phase: answer?.refused ? 'refused' : read.size < planned.length ? 'reading' : 'ready',
       hits,
       passageCount,
       capped: capped || (answer?.capped ?? false),
+      unreadCount,
       plannedCount: planned.length,
       readCount: read.size,
       read,
+      askAgain,
     };
-  }, [active, answer, capped, planned, rootPath]);
+  }, [active, answer, askAgain, capped, planned, rootPath]);
 }

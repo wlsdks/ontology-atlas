@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useFormatter, useTranslations } from 'use-intl';
 import { Bell } from 'lucide-react';
 
+import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Link } from '@/shared/ui/routing/link';
 import { topologyFocusAddress } from '@/entities/project';
 import { CHROME_SEGMENT_COUNT_CLASS, ChromeDivider, ChromeGroup, ChromeSegment } from '@/shared/ui/controls/chrome-group';
@@ -139,24 +140,17 @@ export function AgentActivityChip({
   );
 
   // The transient-surface contract (same as the settings gear and the trail): a self-closing anchored
-  // popover with no dim, owning its own Escape so it does not double-fire with the global Esc ladder.
+  // popover with no dim.
+  useEscapeLayer({ open, onEscape: () => close(true) });
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: MouseEvent) => {
       if (rootRef.current?.contains(event.target as Node)) return;
       close(false);
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-    };
     document.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [open, close]);
 

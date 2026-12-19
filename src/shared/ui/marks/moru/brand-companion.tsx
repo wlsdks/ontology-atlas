@@ -116,9 +116,7 @@ export function BrandCompanion({ labels, context = 'folder', stilled = false }: 
         disabled={reducedMotion}
         onClick={() => { setPaused(value => !value); setMenuOpen(false); actor.current?.focus({ preventScroll: true }); }}
         onKeyDown={event => {
-          if (event.key === 'Escape') {
-            event.preventDefault(); event.stopPropagation(); setMenuOpen(false); actor.current?.focus({ preventScroll: true });
-          } else if (event.key === 'Tab') setMenuOpen(false);
+          if (event.key === 'Tab') setMenuOpen(false);
           else if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) event.preventDefault();
         }}>
         {labels[reducedMotion ? 'still' : paused ? 'resume' : 'pause']}

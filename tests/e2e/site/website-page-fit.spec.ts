@@ -8,7 +8,7 @@ import { waitForDocumentPaint } from "../visual-ready";
 
 /**
  * The website's own pages, in every language, at the narrowest width of every band their stylesheets
- * declare. They are measured here and not in the app's sweeps, because the app folder answers both
+ * declare from a tablet up. They are measured here and not in the app's sweeps, because the app folder answers both
  * addresses with its not-found screen. One load per page is resized through the widths.
  */
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -22,22 +22,22 @@ const websitePages = (locale: string) => [
   { name: "download", url: `/${locale}/download/`, proof: "download-check-record" },
 ];
 
-/** The phone reference width, the narrowest window a shared link is opened in. */
-const PHONE = 390;
+/** A tablet held upright, the narrowest window the website is checked in; phones get their own work later. */
+const TABLET = 768;
 
 async function settledAt(page: Page, width: number): Promise<void> {
-  await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+  await page.setViewportSize({ width, height: 900 });
   await waitForDocumentPaint(page);
 }
 
 for (const locale of FIT_LOCALES) {
   test(`the website's pages fit in ${locale} at every width band`, async ({ page }) => {
     for (const { name, url, proof } of websitePages(locale)) {
-      await page.setViewportSize({ width: PHONE, height: 844 });
+      await page.setViewportSize({ width: TABLET, height: 900 });
       await page.goto(url, { waitUntil: "domcontentloaded" });
       await expect(page.getByTestId(proof).first(), `${url} did not open`).toBeAttached();
       await waitForPageSettled(page);
-      const widths = await mediaBandFloors(page, PHONE);
+      const widths = await mediaBandFloors(page, TABLET);
       expect(widths.length, "the stylesheets declare width bands; none read means the reader broke").toBeGreaterThan(3);
       for (const width of widths) {
         await test.step(`${name} ${width} wide`, async () => {

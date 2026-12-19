@@ -19,7 +19,7 @@ export interface MapStatedRelation {
 /** The model a reply holds; what each list says is stated on `MapModel` in `map-model/src/model.rs`. */
 export interface MapModelReply {
   project: string | null;
-  domains: { id: string; elementCount: number; dependents: number; ownLinks: number; capabilities: string[]; elements: string[] }[];
+  domains: { id: string; capabilityCount: number; elementCount: number; dependents: number; ownLinks: number; capabilities: string[]; elements: string[] }[];
   capabilities: { id: string; domain: string; needsAcross: number; usedAcross: number; elements: string[] }[];
   flows: { a: string; b: string; ab: number; ba: number }[];
   dependencies: { from: string; to: string }[];
@@ -56,7 +56,7 @@ export function decodeMapModelReply(bytes: Uint8Array, ids: readonly string[]): 
   read.head(MODEL_VIEW);
   const reply: MapModelReply = {
     project: read.flag() ? id() : null,
-    domains: list(24, () => ({ id: id(), elementCount: read.u32(), dependents: read.u32(), ownLinks: read.u32(), capabilities: named(), elements: named() })),
+    domains: list(28, () => ({ id: id(), capabilityCount: read.u32(), elementCount: read.u32(), dependents: read.u32(), ownLinks: read.u32(), capabilities: named(), elements: named() })),
     capabilities: list(20, () => ({ id: id(), domain: id(), needsAcross: read.u32(), usedAcross: read.u32(), elements: named() })),
     flows: list(16, () => ({ a: id(), b: id(), ab: read.u32(), ba: read.u32() })),
     dependencies: list(8, () => ({ from: id(), to: id() })),

@@ -29,6 +29,17 @@ pub(crate) fn validate_vault_dir(vault_path: &str) -> Result<PathBuf, String> {
     Ok(canonical)
 }
 
+/// What to call a read Git refused: `git-refused` when one of `folders` holds a `.git`, which is
+/// then a repository Git cannot read, and `not-repository` when none does. Neither says that a
+/// repository is empty.
+pub(crate) fn refusal_status<'a>(mut folders: impl Iterator<Item = &'a Path>) -> &'static str {
+    if folders.any(|folder| fs::symlink_metadata(folder.join(".git")).is_ok()) {
+        "git-refused"
+    } else {
+        "not-repository"
+    }
+}
+
 pub(super) struct GitRun {
     pub(super) success: bool,
     pub(super) stdout: String,

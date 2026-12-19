@@ -34,7 +34,7 @@ function createFakeVaultHandle(options: { readOnly?: boolean } = {}) {
   const fileHandle = (path: string) => ({
     getFile: async () => {
       if (!files.has(path)) throw new DOMException('not found', 'NotFoundError');
-      return { text: async () => files.get(path)! };
+      return new File([files.get(path)!], 'file');
     },
     createWritable: async () => {
       assertWritable();

@@ -1,7 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import type { AcpClient } from '../acp-client';
-import type { AcpEvent } from '../conversation/acp-events';
+import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import { GATED_SESSION_MODE } from '../runtime-wiring/runtime-gate';
 import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
 import { vaultWriteConsentOn } from '../runtime-wiring/vault-mcp-server';
@@ -11,6 +11,7 @@ import { rememberOfferedModels, rememberedModel } from '../session-choices/remem
 import { preferredConversationModel, readAgentDefaults } from '@/shared/lib/preferences/agent-default-preferences';
 import { latestSession, orderSessionsByRecency } from '../session-recency';
 import type { AcpSessionSummary } from '../session-summaries';
+import { createSessionReplay, type SessionReplay } from '../session-updates/session-replay';
 
 export interface SessionOpening {
   client: AcpClient;
@@ -28,6 +29,9 @@ export interface SessionOpening {
   idleStoppedSessionIdRef: RefObject<string | null>;
   systemPromptAppendixRef: RefObject<string | null>;
   sessionIdRef: RefObject<string | null>;
+  /** The conversation the rows on the screen belong to; it outlives a stop, as they do. */
+  shownSessionIdRef: RefObject<string | null>;
+  replayRef: RefObject<SessionReplay | null>;
   sessionConsentRef: RefObject<boolean>;
   latestUserRequestRef: RefObject<string | null>;
   setSessions: Dispatch<SetStateAction<AcpSessionSummary[]>>;
@@ -46,6 +50,9 @@ export function keptModelToApply(choices: AcpSessionChoices, keptModelId: string
   if (keptModelId === null || keptModelId === choices.currentModelId) return null;
   return choices.models.some((model) => model.id === keptModelId) ? keptModelId : null;
 }
+
+/** The one line this start may already have put on the screen, before its conversation opened. */
+const isGateOff = (event: AcpEvent) => event.kind === 'notice' && event.text === 'gate-off';
 
 /**
  * Resumes or creates the conversation on a client that has finished its handshake, then applies
@@ -70,6 +77,8 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     idleStoppedSessionIdRef,
     systemPromptAppendixRef,
     sessionIdRef,
+    shownSessionIdRef,
+    replayRef,
     sessionConsentRef,
     latestUserRequestRef,
     setSessions,
@@ -87,10 +96,13 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     }
   }
   let session: { sessionId: string; choices: AcpSessionChoices } | null = null;
-  if (resumeIdRef.current) {
+  const resumeId = resumeIdRef.current;
+  const replay = resumeId ? createSessionReplay(resumeId, shownSessionIdRef.current === resumeId) : null;
+  replayRef.current = replay;
+  if (resumeId && replay) {
     try {
       session = await client.loadSession({
-        sessionId: resumeIdRef.current,
+        sessionId: resumeId,
         cwd: vaultRoot,
         mcpServers,
         appendSystemPrompt: sessionSystemPrompt(hasVaultMcp, locale, systemPromptAppendixRef.current),
@@ -98,7 +110,15 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     } catch {
       keepDiagnostic('resume-failed');
     }
+    // The stop that superseded this start may have named another conversation to resume.
+    if (isStale()) return null;
     resumeIdRef.current = null;
+    replay.loading = false;
+  }
+  if (replay && !session && replay.rows.length > 0) {
+    // What came stands before the new conversation opens, so it stands even when that fails too.
+    replay.rows.push({ kind: 'notice', id: nextEventId(), text: 'replay-cut-short' });
+    updateEvents((previous) => [...replay.rows, ...previous.filter(isGateOff)]);
   }
   session ??= await client.newSession({
     cwd: vaultRoot,
@@ -110,7 +130,12 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     latestUserRequestRef.current = null;
   }
   idleStoppedSessionIdRef.current = null;
+  if (session.sessionId !== replay?.sessionId) replayRef.current = null;
+  else if (shownSessionIdRef.current !== session.sessionId) {
+    updateEvents((previous) => [...replay.rows, ...previous.filter(isGateOff)]);
+  }
   sessionIdRef.current = session.sessionId;
+  shownSessionIdRef.current = session.sessionId;
   sessionConsentRef.current = vaultWriteConsentOn(mcpServers);
 
   let choices = session.choices;

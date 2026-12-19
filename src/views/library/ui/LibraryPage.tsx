@@ -276,7 +276,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const agentDoor = nativeVaultRootPath !== null && (agent.route === "unavailable" || agent.route === "local");
   const { readerRef, paneBodyRef } = useLibraryFocus({
     selected, setSelected, homeSurface,
-    answerComparisonOpen, skipReaderFocusRef, placeSwitchFocusRef, indexSegment, agent, sources, workActivity,
+    answerComparisonOpen, skipReaderFocusRef, placeSwitchFocusRef, indexSegment, sources, workActivity,
   });
   const templateProblems = useWikiTemplateProblems({
     t, locale, toast, nativeVaultRootPath, turnRunning, choose, busy, model, agent, reader, turns,

@@ -74,13 +74,14 @@ describe('useVaultDocWrites in the installed app', () => {
   it('moves a note through Rust and reports a referrer it could not write', async () => {
     installInvokeCalls(tauriApiMock, ({ command, args }) => {
       if (command !== 'vault_edit_rename') throw new Error(`unexpected command: ${command}`);
-      expect(args).toMatchObject({ rootPath: '/vault', oldSlug: 'elements/a', newSlug: 'capabilities/a', moveReferrers: true, preview: false });
+      expect(args).toMatchObject({ rootPath: '/vault', oldSlug: 'elements/a', newSlug: 'capabilities/a', moveReferrers: true, of: { seenAt: 3 } });
       return { written: ['capabilities/a'], referrers: [{ slug: 'domains/d', moved: [], kept: [], failed: true }] };
     });
     const { result, load } = renderWrites();
     let report: Awaited<ReturnType<typeof result.current.renameDoc>> | undefined;
     await act(async () => {
       report = await result.current.renameDoc('elements/a', 'capabilities/a', {
+        expectedMtime: 3,
         frontmatterUpdates: { kind: 'capability' },
         rewriteBacklinks: true,
       });
@@ -92,7 +93,7 @@ describe('useVaultDocWrites in the installed app', () => {
   it('previews a kind change without writing, marking or reloading anything', async () => {
     installInvokeCalls(tauriApiMock, ({ command, args }) => {
       expect(command).toBe('vault_edit_frontmatter');
-      expect(args).toMatchObject({ slug: 'elements/a', moveReferrers: true, preview: true });
+      expect(args).toMatchObject({ slug: 'elements/a', moveReferrers: true, of: 'preview' });
       return { written: [], referrers: [{ slug: 'domains/d', moved: [{ reference: 'elements/a', from: 'elements', to: 'capabilities' }], kept: [], failed: false }] };
     });
     const { result, load } = renderWrites();

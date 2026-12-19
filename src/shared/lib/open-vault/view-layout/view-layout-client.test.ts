@@ -63,7 +63,7 @@ describe('the layouts of the hex board', () => {
     expect(board.tiles.map((tile) => [nodes[tile.concept]!.id, tile.kind, tile.domain])).toEqual([
       ['project:가게', 'project', -1], ['domain:d', 'domain', 1], ['capability:a', 'capability', 1], ['capability:나', 'capability', 1],
     ]);
-    expect(board.regions).toEqual([{ domain: 1, firstCapability: 2, capabilityCount: 2, elementCount: 0 }]);
+    expect(board.regions).toEqual([{ domain: 1, firstCapability: 2, capabilityTiles: 2, capabilityCount: 2, elementCount: 0 }]);
     expect(Object.keys(board.record.cells)).toEqual(['capability:a', 'capability:나']);
     for (const tile of board.tiles.slice(2)) expect(board.record.cells[nodes[tile.concept]!.id]).toEqual([tile.q, tile.r]);
     expect(board.lattice.terminalsOf.map((of) => of.length)).toEqual([6, 6, 6, 6]);

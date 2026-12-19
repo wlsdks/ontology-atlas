@@ -1,5 +1,6 @@
 import { withAnswerLanguage } from "@/i18n/answer-language";
 import type { LibraryWikiPage } from "@/entities/docs-vault";
+import { oneLine, quotedLine } from "@/shared/lib/agent-request/data-block";
 import { WIKI_DIR, WIKI_SOURCES_DIR } from "@/shared/lib/library/wiki-page-schema";
 
 /**
@@ -22,7 +23,7 @@ function pageLines(pages: readonly LibraryWikiPage[]): string {
   return pages
     .map((page) => {
       const cites = page.sourcePaths.length > 0 ? ` — ${page.sourcePaths.join(", ")}` : "";
-      return `- ${page.slug}.md — ${page.title}${cites}`;
+      return oneLine(`- ${page.slug}.md — ${page.title}${cites}`);
     })
     .join("\n");
 }
@@ -34,7 +35,7 @@ function findingLines(
   const rows: string[] = [];
   for (const [slug, problems] of findings ?? []) {
     for (const problem of problems) {
-      rows.push(`- ${slug}.md — ${problem.code}${problem.line ? `:${problem.line}` : ""} — ${problem.message}`);
+      rows.push(oneLine(`- ${slug}.md — ${problem.code}${problem.line ? `:${problem.line}` : ""} — ${problem.message}`));
     }
   }
   if (rows.length === 0) return [];
@@ -52,7 +53,7 @@ function composeLintBrief({ pages, locale, vaultRoot, findings }: LintBriefInput
     return [
       "이 폴더의 위키를 읽고, 문서끼리 어긋나는 값·나중 문서가 바꿔 놓은 주장·빠진 연결·문서 없는 이름을 목록으로 돌려줘. 파일은 하나도 고치지 않아.",
       "",
-      `폴더: ${vaultRoot}`,
+      `폴더: ${quotedLine(vaultRoot)}`,
       "",
       `\`${WIKI_DIR}/\` 아래 문서를 전부 읽어 (\`_template.md\` 는 빼). \`${WIKI_SOURCES_DIR}/\` 는 열지 마: 판단 대상은 문서야. 보고만 하고 아무 파일도 고치지 마.`,
       "",
@@ -84,7 +85,7 @@ function composeLintBrief({ pages, locale, vaultRoot, findings }: LintBriefInput
   return [
     "Read the wiki in this folder and come back with a list: values two pages disagree on, claims a later page replaced, missing links, and names with no page of their own. No file is edited.",
     "",
-    `Folder: ${vaultRoot}`,
+    `Folder: ${quotedLine(vaultRoot)}`,
     "",
     `Read every page under \`${WIKI_DIR}/\` (skip \`_template.md\`). Do not open \`${WIKI_SOURCES_DIR}/\`: the pages are what you are judging. Report, and modify no file.`,
     "",

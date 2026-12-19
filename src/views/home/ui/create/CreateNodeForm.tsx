@@ -3,8 +3,10 @@ import { useTranslations } from "use-intl";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
+import { mergeRefs } from "@/shared/lib/merge-refs";
 import { askOnSnapshot } from "@/shared/lib/open-vault/ask-on-snapshot";
 import { replyIsCurrent } from "@/shared/lib/open-vault/reply-is-current";
 import { nextRequestNumber } from "@/shared/lib/open-vault/request-number";
@@ -98,6 +100,7 @@ export function CreateNodeForm({
   const headingId = useId();
   const kindId = useId();
   const titleRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLElement | null>(null);
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<CreateNodeKind>(defaultKind);
   const [parent, setParent] = useState(defaultParent);
@@ -114,9 +117,9 @@ export function CreateNodeForm({
   const similar = useSimilarConcept(title, kind);
   const parentMatches = useMemo(() => {
     if (parentQuery === null) return [];
-    const needle = parentQuery.trim().toLocaleLowerCase();
+    const needle = parentQuery.trim().toLowerCase();
     return parentOptions
-      .filter((option) => !needle || option.label.toLocaleLowerCase().includes(needle))
+      .filter((option) => !needle || option.label.toLowerCase().includes(needle))
       .slice(0, PARENT_MATCHES_SHOWN);
   }, [parentOptions, parentQuery]);
 
@@ -153,14 +156,16 @@ export function CreateNodeForm({
     setParentQuery(null);
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
+  useEscapeLayer({
+    open: true,
+    onEscape: () => {
       if (parentQuery !== null) setParentQuery(null);
       else onClose();
-      return;
-    }
+    },
+    within: [formRef],
+  });
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Enter" || isImeComposing(event)) return;
     const target = event.target as HTMLElement;
     if (target.tagName !== "INPUT") return;
@@ -174,7 +179,7 @@ export function CreateNodeForm({
 
   return (
     <section
-      ref={rootRef}
+      ref={mergeRefs(formRef, rootRef)}
       aria-labelledby={headingId}
       data-testid="create-node-form"
       data-surface-role="beside-map-composer"

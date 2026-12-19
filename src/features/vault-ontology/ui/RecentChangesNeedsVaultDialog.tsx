@@ -11,6 +11,8 @@ import {
   SHEET_SETTLED,
   useExitLockout,
 } from '@/shared/motion';
+import { mergeRefs } from '@/shared/lib/merge-refs';
+import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap';
 import { Button, CloseButton } from '@/shared/ui';
 
 export interface RecentChangesNeedsVaultDialogProps {
@@ -33,29 +35,10 @@ export function RecentChangesNeedsVaultDialog({
   const { ref: scrimLockoutRef, onAnimationStart: scrimLockoutOnAnimationStart } = useExitLockout<HTMLDivElement>();
   const { ref: dialogLockoutRef, onAnimationStart: dialogLockoutOnAnimationStart } = useExitLockout<HTMLDivElement>();
 
-  // The latest `onClose` without re-running the open effect, which would steal focus back.
-  const onCloseRef = useRef(onClose);
+  const dialogRef = useDialogFocusTrap<HTMLElement>({ open, onEscape: onClose });
   useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    // Every close returns focus to the control that opened it, or it falls to BODY.
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     // On open, focus goes to **the next action** — that is this surface's only job.
-    primaryRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onCloseRef.current();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      if (opener && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
-    };
+    if (open) primaryRef.current?.focus();
   }, [open]);
 
   return (
@@ -74,7 +57,8 @@ export function RecentChangesNeedsVaultDialog({
           className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--color-backdrop-medium)] p-6"
         >
           <motion.section
-            ref={dialogLockoutRef}
+            ref={mergeRefs(dialogRef, dialogLockoutRef)}
+            tabIndex={-1}
             onAnimationStart={dialogLockoutOnAnimationStart}
             initial={SHEET_RISE}
             animate={SHEET_SETTLED}
@@ -86,7 +70,7 @@ export function RecentChangesNeedsVaultDialog({
             aria-modal="true"
             aria-label={t('title')}
             data-testid="recent-changes-needs-vault-dialog"
-            className="w-full max-w-[var(--dialog-w-sm)] rounded-[var(--radius-panel)] border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)]"
+            className="w-full max-w-[var(--dialog-w-sm)] rounded-[var(--radius-panel)] focus:outline-none border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)]"
           >
             <header className="flex items-start justify-between gap-3 border-b border-[color:var(--color-border-soft)] px-5 py-4">
               <div>

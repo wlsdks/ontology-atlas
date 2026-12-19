@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { badgeClass } from "@/shared/ui/badge-class";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
@@ -347,15 +348,12 @@ function SearchPaletteDialog({
     };
   }, []);
 
+  useEscapeLayer({ open: true, onEscape: onClose });
+
   useLayoutEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (isImeComposing(e)) return;
       if (e.key !== 'Enter') setEnterFor(null);
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-        return;
-      }
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setPickedByPerson(true);
@@ -384,7 +382,7 @@ function SearchPaletteDialog({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [activeRow, rows.length, onClose, openRow, pickedByPerson, failure, search, input]);
+  }, [activeRow, rows.length, openRow, pickedByPerson, failure, search, input]);
 
   const handleQueryChange = (next: string) => {
     setQuery(next);
@@ -632,9 +630,9 @@ function SearchPaletteDialog({
             </div>
           ) : null}
           {failure ? (
-            <div data-testid="project-search-failed" className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+            <div data-testid="project-search-failed" data-code={failure.code} className="flex flex-col items-center gap-3 px-4 py-8 text-center">
               <p className="text-body-lg text-[color:var(--color-text-secondary)]">
-                {t('searchFailed', { code: failure.code })}
+                {t('searchFailed')}
               </p>
               <button
                 type="button"
@@ -812,7 +810,7 @@ function SearchPaletteDialog({
         {/* The one live region: the failure, the named wait, then the answered count or sentence. */}
         <p role="status" data-testid="project-search-status" className="sr-only">
           {failure
-            ? t('searchFailed', { code: failure.code })
+            ? t('searchFailed')
             : waitShown
               ? t('searching')
               : search.behind

@@ -11,7 +11,7 @@ interface Landed { read: number[]; hits: unknown[] }
 interface Asked {
   request: { rootPath: string; needle: string; paths: string[] };
   progress: (landed: Landed) => Promise<void>;
-  reply: (hits: unknown[], capped?: boolean) => Promise<void>;
+  reply: (hits: unknown[], capped?: boolean, unread?: number[]) => Promise<void>;
   fail: (code: string) => Promise<void>;
 }
 
@@ -32,7 +32,7 @@ beforeEach(() => {
       asked.push({
         request,
         progress: (landed) => act(async () => onProgress(landed)),
-        reply: (hits, capped = false) => act(async () => resolve({ hits, capped })),
+        reply: (hits, capped = false, unread = []) => act(async () => resolve({ hits, capped, unread })),
         fail: (code) => act(async () => reject(code)),
       });
     });
@@ -131,11 +131,14 @@ it("never asks for a Markdown source, which the vault index searches, and asks f
   expect(result.current.plannedCount).toBe(2);
 });
 
-it("counts files as read with nothing when the folder cannot be searched, and says so once", async () => {
+it("counts no file as read when the folder cannot be searched, and asks again only on request", async () => {
   const { result } = open({ needle: "match" });
   await asked[0]!.fail("vault-root-not-granted");
-  expect(result.current).toMatchObject({ phase: "ready", readCount: 2, passageCount: 0, capped: false });
+  expect(result.current).toMatchObject({ phase: "refused", readCount: 0, passageCount: 0, capped: false });
   expect(asked).toHaveLength(1);
+  act(() => result.current.askAgain());
+  expect(result.current.phase).toBe("reading");
+  expect(asked).toHaveLength(2);
 });
 
 it("reads nothing without an opened folder, and is done at once", () => {

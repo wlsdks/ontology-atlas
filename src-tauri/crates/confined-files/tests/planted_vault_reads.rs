@@ -8,7 +8,9 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use confined_files::{AtomicWrite, SlugError, VAULT_SOURCES_DIR, VaultRoot, write_atomically};
+use confined_files::{
+    AtomicWrite, Expectation, SlugError, VAULT_SOURCES_DIR, VaultRoot, write_atomically,
+};
 
 struct Planted {
     _directory: tempfile::TempDir,
@@ -69,7 +71,7 @@ fn a_write_never_touches_a_link_target() {
     let confined = planted.root.read_path("domains/new").expect("new file");
     fs::create_dir_all(planted.root.path().join("domains")).expect("domains");
     let writable = planted.root.writable(&confined).expect("writable");
-    write_atomically(&writable, "x", &AtomicWrite::default()).expect("write");
+    write_atomically(&writable, "x", Expectation::Absent, &AtomicWrite::default()).expect("write");
     assert_eq!(fs::read_to_string(&outside).expect("outside"), "untouched");
 }
 

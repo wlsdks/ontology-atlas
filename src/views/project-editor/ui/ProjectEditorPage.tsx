@@ -1,10 +1,11 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useState } from "react";
 import { PAGE_FRAME_FORM, PAGE_LEDE, PAGE_TITLE } from "@/shared/ui/tokens/page-frame";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
-import { addressOfText, screenPathOf, type AppAddress } from "@/shared/lib/navigation/app-address";
+import { addressOfText, screenPathOf } from "@/shared/lib/navigation/app-address";
+import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
-import { ArrowLeft, ArrowUpRight, CopyPlus } from "lucide-react";
+import { ArrowLeft, CopyPlus, Eye } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useLocale, useTranslations } from "use-intl";
 import { ProjectForm } from "@/features/project-edit";
@@ -22,7 +23,7 @@ import {
   type ProjectInput,
 } from "@/entities/project";
 import { useDocumentTitle } from "@/shared/lib/public-pages/use-document-title";
-import { Button, Dialog, controlClass, useToast } from "@/shared/ui";
+import { controlClass, useToast } from "@/shared/ui";
 import { PageHeaderBar } from "@/shared/ui/layout/page-header-bar";
 
 interface Props {
@@ -36,6 +37,9 @@ interface Props {
 }
 
 const DEFAULT_RETURN_TO = "/projects/";
+
+/** Query keys that put another project, or a blank one, in this editor's place. */
+const REPLACED_BY = ["slug", "mode", "from", "category", "status"] as const;
 
 const MAP_RETURN = /^\/(?:topology\/?)?(?:[?#]|$)/;
 
@@ -86,16 +90,9 @@ function EditorContent({
   const projectName = project ? projectDisplayName(project, locale) : undefined;
   const { projects: allProjects, loaded: projectsLoaded } = useProjects();
   const [isDirty, setIsDirty] = useState(false);
+  const releaseUnsaved = useUnsavedText(isDirty, REPLACED_BY);
   const [loading, setLoading] = useState(Boolean(targetSlug));
   const [loadError, setLoadError] = useState<string | null>(null);
-
-  const [pendingAddress, setPendingAddress] = useState<AppAddress | null>(null);
-
-  /** Unsaved edits ask before the move; the dialog below carries it out. */
-  const leaveTo = (address: AppAddress) => {
-    if (isDirty) setPendingAddress(address);
-    else void navigate(address);
-  };
 
   useEffect(() => {
     if (!targetSlug) return;
@@ -128,6 +125,7 @@ function EditorContent({
       if (mode === "create") {
         await projectMutations.createProject(input);
         if (options.behavior === "stay") {
+          releaseUnsaved();
           toast.show(t("createdToast", { name: input.name }), "success");
           const detailAddress = projectDetailAddress(input.slug);
           navigateWithCrossfade(screenPathOf(detailAddress), () => void navigate({ ...detailAddress, replace: true }));
@@ -144,6 +142,7 @@ function EditorContent({
         label: t("openPublicLabel"),
         onClick: () => void navigate(projectDetailAddress(input.slug)),
       });
+      releaseUnsaved();
       void navigate(returnAddress);
     } catch (error) {
       if (error instanceof VaultConflictError) {
@@ -160,32 +159,12 @@ function EditorContent({
   const handleDelete = async () => {
     if (!slug) return;
     await projectMutations.deleteProject(slug);
+    releaseUnsaved();
     toast.show(t("deleteToast"), "success");
     void navigate(returnAddress);
   };
 
-  const handleCancel = () => leaveTo(returnAddress);
-
-  const handleNavigateWithGuard = (
-    event: MouseEvent<HTMLAnchorElement>,
-    address: AppAddress,
-  ) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-    event.preventDefault();
-    leaveTo(address);
-  };
-
-  useEffect(() => {
-    if (!isDirty) return;
-
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [isDirty]);
+  const handleCancel = () => void navigate(returnAddress);
 
   if (loading) {
     return (
@@ -268,7 +247,6 @@ function EditorContent({
         <Link
           {...returnAddress}
           data-testid="project-editor-back-link"
-          onClick={(event) => handleNavigateWithGuard(event, returnAddress)}
           className={controlClass({
             shape: "link",
             size: "lg",
@@ -310,12 +288,9 @@ function EditorContent({
               {mode === "edit" && slug && publicProjectAddress && (
                 <Link
                   {...publicProjectAddress}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={t("openPublicAria")}
                   className={controlClass({ shape: "chip", size: "lg", className: "h-9 gap-2 border-[color:var(--color-indigo-a24)] bg-[color:var(--color-indigo-a08)] hover:border-[color:var(--color-indigo-brand)] hover:bg-[color:var(--color-indigo-a12)]" })}
                 >
-                  <ArrowUpRight size={ICON_SIZE.md} />
+                  <Eye size={ICON_SIZE.md} aria-hidden />
                   {t("openPublicLabel")}
                 </Link>
               )}
@@ -324,12 +299,6 @@ function EditorContent({
                   to="/$locale/project/new/"
                   search={{ from: slug, returnTo: safeReturnTo }}
                   data-testid="project-editor-duplicate"
-                  onClick={(event) =>
-                    handleNavigateWithGuard(event, {
-                      to: "/$locale/project/new/",
-                      search: { from: slug, returnTo: safeReturnTo },
-                    })
-                  }
                   className={controlClass({ shape: "chip", size: "lg", className: "h-9 gap-2 border-[color:var(--color-divider)] hover:border-[color:var(--color-indigo-brand)] hover:bg-[color:var(--color-overlay-1)]" })}
                 >
                   <CopyPlus size={ICON_SIZE.md} />
@@ -372,20 +341,6 @@ function EditorContent({
         </section>
       </div>
       </main>
-      <Dialog open={pendingAddress !== null} onClose={() => setPendingAddress(null)} labelledBy="project-discard-title" size="sm" testId="project-discard-dialog">
-        <h2 id="project-discard-title" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('discardTitle')}</h2>
-        <p className="mt-3 text-body text-[color:var(--color-text-secondary)]">{t('confirmDiscardChanges')}</p>
-        <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" onClick={() => setPendingAddress(null)}>{t('keepEditing')}</Button>
-          <Button variant="primary" onClick={() => {
-            if (pendingAddress === null) return;
-            const address = pendingAddress;
-            setPendingAddress(null);
-            setIsDirty(false);
-            void navigate(address);
-          }}>{t('discardAndLeave')}</Button>
-        </div>
-      </Dialog>
     </div>
   );
 }

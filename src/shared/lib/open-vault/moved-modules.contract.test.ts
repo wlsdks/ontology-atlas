@@ -22,6 +22,8 @@ interface MovedModule {
 }
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..', '..');
+/** Named here, since the paths come from the list: a changed file runs the tests that name its folder. */
+const SOURCES = 'src';
 const modules = movedModules.modules as MovedModule[];
 const onDisk = (module: MovedModule) => existsSync(join(repoRoot, module.path));
 
@@ -30,7 +32,7 @@ describe('modules moving to Rust', () => {
     expect(new Set(modules.map((module) => module.path)).size).toBe(modules.length);
     expect(modules.length).toBe(154);
     for (const module of modules) {
-      expect(module.path, module.path).toMatch(/^src\/.+\.ts$/);
+      expect(module.path, module.path).toMatch(new RegExp(`^${SOURCES}/.+\\.ts$`));
       expect([1, 2, 3, 4, 5, 6], module.path).toContain(module.slice);
       expect(['move', 'duplicate', 'stays'], module.path).toContain(module.verdict);
     }

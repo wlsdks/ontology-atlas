@@ -45,7 +45,7 @@ export function component(number, extra = {}) {
  */
 const MAIN = 'main'.padEnd(40, '0');
 
-export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], ownRuns = () => [], jobs = () => 0, runJobs = () => null, mainHead = () => MAIN, mainConflicts = new Set(), releaseRuns = () => [], bump = () => null, sharedTests = () => ({ state: 'empty', count: 0, command: null, detail: 'no test reaches both sides' }) } = {}) {
+export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], ownRuns = () => [], jobs = () => 0, runJobs = () => null, mainHead = () => MAIN, mainConflicts = new Set(), releaseRuns = () => [], bump = () => null, sharedTests = () => ({ state: 'passed', count: 0, command: 'pnpm exec vitest run tests/contract', detail: 'every command exited 0' }) } = {}) {
   const calls = [];
   const events = [];
   let clock = Date.parse('2026-09-26T10:00:00Z');

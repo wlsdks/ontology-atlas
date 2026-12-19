@@ -24,27 +24,43 @@ export function pickGuardedRuntime(detected: DetectedRuntimes, defaultRuntime: s
   return picked ? { id: picked.id, label: picked.label } : null;
 }
 
-/** The same two-step scan the Library runs: the fast pass names tools on disk, only the login probe makes `ready`. */
-export function useGuardedAcpRuntime(rootPath: string | null): GuardedAcpRuntime | null {
-  const [runtime, setRuntime] = useState<GuardedAcpRuntime | null>(null);
+/** What the scan found out; `unknown` when it failed, or could not tell whether a guarded tool is signed in. */
+export type GuardedRuntimeScan = { status: "checking" | "unknown" | "none" } | { status: "ready"; runtime: GuardedAcpRuntime };
+
+const CHECKING: GuardedRuntimeScan = { status: "checking" };
+
+function scanOf(detected: DetectedRuntimes, defaultRuntime: string): GuardedRuntimeScan {
+  const runtime = pickGuardedRuntime(detected, defaultRuntime);
+  if (runtime) return { status: "ready", runtime };
+  const untold = (detected ?? []).some(
+    (candidate) => (candidate.state === "login-unknown" || candidate.state === "cli-unknown") && isGuardedRuntime(candidate.id, candidate.isolated),
+  );
+  return { status: untold ? "unknown" : "none" };
+}
+
+/** The same two-step scan the Library runs: the fast pass names tools on disk, only the login probe settles it. */
+export function useGuardedAcpRuntime(rootPath: string | null): GuardedRuntimeScan {
+  const [scan, setScan] = useState<GuardedRuntimeScan>(CHECKING);
   const defaultRuntime = useAgentDefaults().automations.runtime;
   useEffect(() => {
     let cancelled = false;
-    const apply = (detected: DetectedRuntimes) => {
-      if (!cancelled) setRuntime(pickGuardedRuntime(detected, defaultRuntime));
+    const apply = (detected: DetectedRuntimes, settled: boolean) => {
+      if (cancelled) return;
+      const next = scanOf(detected, defaultRuntime);
+      setScan(settled || next.status === "ready" ? next : CHECKING);
     };
     void detectAcpRuntimes()
       .then((fast) => {
-        apply(fast);
+        apply(fast, false);
         return detectAcpRuntimes({ probeLogin: true });
       })
-      .then(apply)
+      .then((probed) => apply(probed, true))
       .catch(() => {
-        if (!cancelled) setRuntime(null);
+        if (!cancelled) setScan({ status: "unknown" });
       });
     return () => {
       cancelled = true;
     };
   }, [defaultRuntime, rootPath]);
-  return runtime;
+  return scan;
 }

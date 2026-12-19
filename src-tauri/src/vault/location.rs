@@ -9,9 +9,12 @@ use std::path::PathBuf;
 /// Not `async`: `NSOpenPanel` must run on the macOS main thread with its own modal
 /// loop, so moving it to a worker would break it.
 #[tauri::command]
-pub(crate) fn pick_vault_directory(dialog_title: Option<String>) -> Result<Option<String>, String> {
-    let title = dialog_title.as_deref().unwrap_or("Open ontology folder");
-    let Some(picked) = rfd::FileDialog::new().set_title(title).pick_folder() else {
+pub(crate) fn pick_vault_directory(dialog_title: String) -> Result<Option<String>, String> {
+    // The window's title comes from the screen, which knows the reader's language.
+    let Some(picked) = rfd::FileDialog::new()
+        .set_title(&dialog_title)
+        .pick_folder()
+    else {
         return Ok(None);
     };
     // Judge the real location after symlinks (`/tmp` vs `/private/tmp`); fall back to

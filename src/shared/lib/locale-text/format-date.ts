@@ -13,6 +13,14 @@ export function formatDate(input: Date | string | null | undefined): string {
 }
 
 /**
+ * A day a person wrote (`2026-12-19`), held as its midnight in Greenwich: that day in every
+ * timezone, where the local one west of Greenwich would be the day before.
+ */
+export function formatWrittenDay(date: Date): string {
+  return date.toISOString().slice(0, 10).replaceAll('-', '.');
+}
+
+/**
  * The local calendar day as `YYYY-MM-DD`, for names a person files by date; `toISOString` would
  * give the UTC day, so an answer saved at 08:00 in Seoul would carry yesterday's date. Invalid
  * input returns an empty string.

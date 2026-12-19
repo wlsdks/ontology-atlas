@@ -664,6 +664,12 @@
       "reason": "The Windows Rust lint asks the system rustup whether the pinned toolchain has the Windows target, to name the install command instead of failing inside cargo.",
       "consumer": "scripts/ci/lint-rust-windows.mjs",
       "witness": "rustup"
+    },
+    {
+      "key": "scripts:runtime:binaries:scripts/worktrees/seed-rust-crates.mjs:xattr",
+      "reason": "macOS supplies xattr; the seeding script marks a cloned crate folder as left out of Time Machine, on a Mac only.",
+      "consumer": "scripts/worktrees/seed-rust-crates.mjs",
+      "witness": "xattr"
     }
   ]
 }

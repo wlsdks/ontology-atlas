@@ -60,6 +60,9 @@ const CJK_TOUCHES_LATIN = new RegExp(`[${HAN_KANA}][A-Za-z0-9{<]|[A-Za-z0-9}>][$
 const ASCII_PUNCTUATION_AFTER_CJK = new RegExp(`[${HAN_KANA}][,.!?:;]`, 'u');
 const FORBIDDEN_DASH = /—|--/;
 
+/** A full stop, or the argument in brackets: the message speaks to a person, and a bare label does not. */
+const SENTENCE_MARK = /[.。!?！？](?=\s|$)|[(（]\{\w*code\}[)）]/iu;
+
 export const TYPOGRAPHY_RULES = {
   ja: [
     ['an ASCII space between Japanese and a Latin letter, digit or argument', (s) => LATIN_AFTER_CJK.test(s) || LATIN_BEFORE_CJK.test(s)],
@@ -167,6 +170,12 @@ export function checkEntry(entry) {
     for (const branch of branches) {
       if (/^=\d+$/.test(branch) || branch === 'other' || categories.includes(branch)) continue;
       fail('plural', `plural "${arg}" has branch "${branch}", not a ${locale} category (${categories.join(', ')})`);
+    }
+  }
+
+  for (const arg of analysis.plain) {
+    if (/code$/i.test(arg) && SENTENCE_MARK.test(text)) {
+      fail('code', `prints {${arg}} in a sentence; give each code its own words (messages failures) and keep the code in data-code: ${text.slice(0, 60)}`);
     }
   }
 

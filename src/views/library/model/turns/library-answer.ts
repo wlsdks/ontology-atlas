@@ -1,7 +1,6 @@
 import type { LibraryAgentOpeningRequest, QuestionDeskReportRequest } from "./library-turn-requests";
 
 export interface RetainedLibraryAnswer {
-  generation: number;
   question: string;
   text: string;
   askedOn: string | null;
@@ -38,8 +37,8 @@ export function clearFiledAnswer(current: RetainedLibraryAnswer | null, filed: R
 }
 
 /** Undo puts the filed answer back only if no later turn started and nothing else is on offer. */
-export function restoreFiledAnswer(current: RetainedLibraryAnswer | null, filed: RetainedLibraryAnswer, generation: number): RetainedLibraryAnswer | null {
-  return generation === filed.generation && current === null ? filed : current;
+export function restoreFiledAnswer(current: RetainedLibraryAnswer | null, filed: RetainedLibraryAnswer, laterTurn: boolean): RetainedLibraryAnswer | null {
+  return !laterTurn && current === null ? filed : current;
 }
 
 /**

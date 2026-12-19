@@ -18,6 +18,7 @@ import { GIT_HOOK_PLACES, initialStageId, PATH_MARKS, PATH_STAGES } from './path
 import { classifyCommand, shellCommands, usesCommand, type CommandContext } from './shell-commands';
 import { jobWhen, workflowPlaces, type ReadableWorkflow } from './stage-placement';
 import { workflowFacts, type WorkflowFacts } from './workflow-facts';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 
 /**
  * The Checks path from the files the scan read: Git hooks, workflows, check scripts, agent hook
@@ -124,7 +125,7 @@ export function buildChecksPath(input: ChecksPathInput): ChecksPath {
   ]);
 
   const workflows = [...input.workflowTexts]
-    .sort(([left], [right]) => left.localeCompare(right))
+    .sort(([left], [right]) => compareText(left, right))
     .map(([path, text]) => workflowFacts(path, text, { commands: commandsOf, uses: usesCommand }));
   const readable = workflows.filter((workflow): workflow is ReadableWorkflow => workflow.readable);
   const unreadable = workflows.filter((workflow) => !workflow.readable).map((workflow) => workflowRow(workflow, 'unreadable', null));

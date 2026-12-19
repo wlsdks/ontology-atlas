@@ -144,7 +144,7 @@ export interface AgentSessionsRead {
 }
 
 export interface WorkStatusSnapshot {
-  status: 'ready' | 'ungranted' | 'unreadable' | 'no-history' | 'git-missing';
+  status: 'ready' | 'ungranted' | 'unreadable' | 'git-refused' | 'not-repository' | 'git-missing';
   root: string;
   repository: string;
   host: string | null;

@@ -9,6 +9,7 @@ import { replyIsCurrent } from '@/shared/lib/open-vault/reply-is-current';
 import { nextRequestNumber } from '@/shared/lib/open-vault/request-number';
 import { rankOpenVaultDocuments } from '@/shared/lib/open-vault/tauri-open-vault';
 import { useHeldAnswer, type HeldAnswer } from '@/shared/lib/open-vault/use-held-answer';
+import type { TextSearch } from '@/shared/lib/vault-folder/vault-index/text-search';
 import { documentBodiesOf, documentMatchesOf, keptDocumentsOf, type DocumentMatch } from './document-rows';
 import type { TextSearchHits } from './use-vault-text-search';
 
@@ -47,6 +48,23 @@ const answeredFor = (held: HeldAnswer<AnsweredRows> | null, query: string | null
 const NO_MATCHES: DocumentMatch[] = [];
 
 /**
+ * What the rows say of the query as typed: `asking` while any part of it is unanswered, `refused`
+ * when the names could not be ranked, and otherwise what became of the text inside documents.
+ */
+export type DocumentsSearched = { kind: 'asking' } | { kind: 'refused' } | { kind: 'named'; text: Exclude<TextSearch, { kind: 'asking' }> };
+
+const ASKING: DocumentsSearched = { kind: 'asking' };
+const REFUSED: DocumentsSearched = { kind: 'refused' };
+
+function searchedOf(query: string, names: HeldAnswer<AnsweredRows> | null, bodies: HeldAnswer<AnsweredRows> | null, asksBodies: boolean, text: TextSearch): DocumentsSearched {
+  const settledNames = names?.input === query ? names.status : null;
+  if (settledNames === null || text.kind === 'asking' || (asksBodies && bodies === null)) return ASKING;
+  if (settledNames === 'failed') return REFUSED;
+  // The index found files and the app could not read them into the ranking.
+  return { kind: 'named', text: asksBodies && bodies?.status === 'failed' ? { kind: 'refused' } : text };
+}
+
+/**
  * The documents palette's rows for `query` among `listed`, ranked by Rust over the open folder's
  * snapshot. Names answer first; once the folder's index has found files, Rust reads them and ranks
  * again with their text, which the page never holds. Each kind cancels only its own older request,
@@ -56,11 +74,13 @@ export function useDocumentRows({
   query,
   listed,
   textHits,
+  text,
 }: {
   query: string;
   listed: readonly VaultDoc[];
   textHits: TextSearchHits | undefined;
-}): DocumentMatch[] {
+  text: TextSearch;
+}): { matches: DocumentMatch[]; searched: DocumentsSearched; askAgain: () => void } {
   const { insight } = useOntologyInsight();
   const revisionState = useOpenVaultRevisionState(insight);
   const folderScope = useVaultSessionIdentityScope();
@@ -85,11 +105,12 @@ export function useDocumentRows({
   const bodiesInput = asked === null || bodies === null ? null : JSON.stringify([query, bodies.documents]);
   const withBodies = useHeldAnswer({ input: bodiesInput, scope: folderScope, ask: askBodies, refusal, beforeAskAgain });
 
-  return (
+  const matches =
     answeredFor(withBodies.held, query) ??
     answeredFor(names.held, query) ??
     answeredFor(withBodies.held, null) ??
     answeredFor(names.held, null) ??
-    NO_MATCHES
-  );
+    NO_MATCHES;
+  const currentBodies = withBodies.held?.input === bodiesInput ? withBodies.held : null;
+  return { matches, searched: searchedOf(query, names.held, currentBodies, bodiesInput !== null, text), askAgain: names.askAgain };
 }

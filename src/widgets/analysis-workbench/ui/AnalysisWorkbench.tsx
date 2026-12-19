@@ -6,6 +6,7 @@ import { analysisArchiveWritable, appendAnalysisRecord, serializeAnalysisRecord 
 import type { AnalysisCaptureContext, AnalysisSaveState } from '@/features/acp-session';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
+import { useSaveTextFile } from '@/features/save-text-file';
 import { Chip, Disclosure, useToast } from '@/shared/ui';
 import { ConversationHeader, subjectKindMessageKey } from '@/shared/ui/agent-dock/conversation-header';
 
@@ -38,6 +39,7 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   takesFocusOnOpen?: boolean;
 }) {
   const t = useTranslations('analysisWorkbench');
+  const saveTextFile = useSaveTextFile();
   const tKinds = useTranslations('kinds');
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -90,11 +92,7 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
       .then(() => setSaveState?.({ ...state, status: 'saved', error: null }))
       .catch((failure: unknown) => setError({ sentence: t('save.error'), detail: failure instanceof Error ? failure.message : String(failure) }));
   }
-  function exportMarkdown(markdown: string, id: string) {
-    const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown' }));
-    const anchor = document.createElement('a'); anchor.href = url; anchor.download = `${id}.md`; anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  const exportMarkdown = (text: string, id: string) => void saveTextFile({ fileName: `${id}.md`, text });
 
   /* A named conversation subject outranks the selection's kind; a kind replaces the plain eyebrow. */
   const subjectKind = contextKind && !conversationLabel ? contextKind : null;

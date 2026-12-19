@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { useTranslations } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { useVaultIdentityScope, type LocalVaultActions } from "@/entities/vault-session";
 import type { LibrarySourceRow, VaultManifest } from "@/entities/docs-vault";
 import {
@@ -18,6 +18,7 @@ import {
 import type { SourceCandidate, SourceDiscoveryReport } from "@/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import { discoverTauriSourceCandidates, revealTauriSourcesFolder } from "@/shared/lib/vault-folder/native-vault/tauri-library-sources";
 import { revealTauriVaultFile } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
+import { nameOrder } from "@/shared/lib/locale-text/text-order";
 import { useToast } from "@/shared/ui";
 import { hostFileManager } from "./file-manager";
 
@@ -33,14 +34,14 @@ function splitByRoot(candidates: readonly SourceCandidate[], openRoot: string) {
 }
 
 /** The first folder each file sits in below the open folder; a file at its top counts under its name. */
-function folderCounts(candidates: readonly SourceCandidate[], folderName: string) {
+function folderCounts(candidates: readonly SourceCandidate[], folderName: string, locale: string) {
   const counts = new Map<string, number>();
   for (const candidate of candidates) {
     const slash = candidate.relativePath.indexOf("/");
     const folder = slash < 0 ? folderName : candidate.relativePath.slice(0, slash).normalize("NFC");
     counts.set(folder, (counts.get(folder) ?? 0) + 1);
   }
-  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || nameOrder(locale)(a.name, b.name));
 }
 
 export function useLibrarySources({
@@ -100,13 +101,14 @@ export function useLibrarySources({
     setDiscovery({ ...report, candidates: fresh });
   }, [handle, manifest, nativeVaultRootPath, vaultScope]);
 
+  const locale = useLocale();
   const found = useMemo(() => {
     const { inFolder, elsewhere } = splitByRoot(discovery?.candidates ?? [], openRoot);
     const inFolderSummary: FoundInFolderSummary | null = inFolder.length > 0
-      ? { count: inFolder.length, truncated: discovery?.truncated ?? false, folders: folderCounts(inFolder, handle?.name ?? "") }
+      ? { count: inFolder.length, truncated: discovery?.truncated ?? false, folders: folderCounts(inFolder, handle?.name ?? "", locale) }
       : null;
     return { inFolder, elsewhere, inFolderSummary };
-  }, [discovery, handle, openRoot]);
+  }, [discovery, handle, locale, openRoot]);
 
   const handleFindDocuments = useCallback(() => {
     toast.dismiss();

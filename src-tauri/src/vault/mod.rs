@@ -1,3 +1,5 @@
+#[cfg(test)]
+pub(crate) mod another_writer;
 pub(crate) mod create;
 pub(crate) mod edit;
 pub(crate) mod for_you;
@@ -10,6 +12,7 @@ pub(crate) mod note_texts;
 pub(crate) mod read;
 pub(crate) mod recorded_unknowns;
 mod remove_entry;
+pub(crate) mod save_over;
 pub(crate) mod scope;
 pub(crate) mod temporary_files;
 pub(crate) mod vectors;
@@ -20,6 +23,7 @@ pub(crate) mod write;
 #[cfg(test)]
 mod vault_scope_tests {
     use super::read::read_vault_text_file;
+    use super::save_over::Over;
     use super::scope::canonical_root;
     #[cfg(unix)]
     use super::scope::resolve_existing_inside;
@@ -52,11 +56,12 @@ mod vault_scope_tests {
             home_path.clone(),
             "planted.md".into(),
             "x".into(),
+            Over::NewFile,
         ));
         refused(remove_vault_entry(
             home_path.clone(),
             ".ssh/id_rsa".into(),
-            None,
+            Over::Bytes(b"fixture, not a key"),
         ));
         refused(list_vault_directory(home_path.clone(), String::new(), None, None).map(|_| ()));
         refused(crate::git::validate_vault_dir(&home_path).map(|_| ()));

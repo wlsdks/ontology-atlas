@@ -50,7 +50,7 @@ describe('tauri vault location', () => {
       throw new Error(`unexpected command: ${command}`);
     });
 
-    await expect(pickTauriVaultDirectory()).resolves.toBeNull();
+    await expect(pickTauriVaultDirectory('Open a folder')).resolves.toBeNull();
   });
 
   it('opens the selected vault root in Finder through the native command', async () => {

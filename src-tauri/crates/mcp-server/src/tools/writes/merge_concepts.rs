@@ -213,7 +213,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         &from.raw,
         from.modified,
     ));
-    permit.apply_requiring_revisions(
+    permit.apply(
         entries,
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;

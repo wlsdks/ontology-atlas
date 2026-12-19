@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
+import { useEscapeLayer } from "./escape-layers";
+
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -42,7 +44,7 @@ interface UseDialogFocusTrapOptions {
   trapTab?: boolean;
 }
 
-/** Modal focus contract shared by product overlays: focus moves in on open, Tab/Shift+Tab stay inside, Escape is optionally consumed, and the exact opener gets focus back on close. */
+/** Modal focus contract shared by product overlays: focus moves in on open, Tab/Shift+Tab stay inside, Escape is optionally answered as a layer (`escape-layers.ts`), and the exact opener gets focus back on close. */
 export function useDialogFocusTrap<T extends HTMLElement>({
   open,
   onEscape,
@@ -52,16 +54,12 @@ export function useDialogFocusTrap<T extends HTMLElement>({
 }: UseDialogFocusTrapOptions): RefObject<T | null> {
   const containerRef = useRef<T | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-  const onEscapeRef = useRef(onEscape);
 
-  useLayoutEffect(() => {
-    onEscapeRef.current = onEscape;
-  }, [onEscape]);
+  useEscapeLayer({ open: open && onEscape !== undefined, onEscape: () => onEscape?.(), within: [containerRef] });
 
   /*
-   * A layout effect, so focus and Escape move in with the commit that shows the surface. A passive
-   * effect runs after the paint: a key pressed between the two went to the opener, and the panel
-   * behind closed along with the dialog.
+   * A layout effect, so focus moves in with the commit that shows the surface. A passive effect
+   * runs after the paint: a key pressed between the two went to the opener.
    */
   useLayoutEffect(() => {
     if (!open) return undefined;
@@ -95,12 +93,6 @@ export function useDialogFocusTrap<T extends HTMLElement>({
     if (trapTab) openTabTraps.push(trapId);
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && onEscapeRef.current) {
-        event.preventDefault();
-        event.stopPropagation();
-        onEscapeRef.current();
-        return;
-      }
       if (event.key !== "Tab" || !trapTab || event.defaultPrevented) return;
       if (openTabTraps.at(-1) !== trapId) return;
 

@@ -129,17 +129,6 @@ fn ensure_private_temporary(file: &fs::File, stage: &str) -> std::io::Result<()>
     Ok(())
 }
 
-pub(crate) fn write_entry_atomically(
-    parent: &fs::File,
-    file_name: &std::ffi::CStr,
-    contents: &str,
-    create_mode: libc::mode_t,
-) -> Result<(), String> {
-    write_entry_atomically_with(parent, file_name, create_mode, |file| {
-        file.write_all(contents.as_bytes())
-    })
-}
-
 pub(crate) fn read_entry_text(
     parent: &fs::File,
     file_name: &std::ffi::CStr,
@@ -266,16 +255,8 @@ fn flush_folder_after_publish(parent: &fs::File, what: &str) {
 }
 
 /// Not `fs::write`: the open parent FD, `O_NOFOLLOW` and atomic rename are the protections.
-/// Windows uses `resolve_write_target_inside` in `library/source_copy.rs`.
-pub(crate) fn write_entry_atomically_with<T>(
-    parent: &fs::File,
-    file_name: &std::ffi::CStr,
-    create_mode: libc::mode_t,
-    fill: impl FnOnce(&mut fs::File) -> std::io::Result<T>,
-) -> Result<T, String> {
-    write_entry_atomically_with_guard(parent, file_name, create_mode, fill, || Ok(()))
-}
-
+/// `before_publish` runs right before the rename and refuses a name that no longer holds what the
+/// write was made from. Windows uses `resolve_write_target_inside` in `library/source_copy.rs`.
 pub(crate) fn write_entry_atomically_with_guard<T>(
     parent: &fs::File,
     file_name: &std::ffi::CStr,
@@ -369,7 +350,14 @@ mod tests {
         // The already-open parent FD must hold the original directory after the rename.
         fs::rename(vault.join(".codex"), &original_parent).unwrap();
         symlink(&outside, vault.join(".codex")).unwrap();
-        write_entry_atomically(&parent, &file_name, "inside", 0o600).unwrap();
+        write_entry_atomically_with_guard(
+            &parent,
+            &file_name,
+            0o600,
+            |file| file.write_all(b"inside"),
+            || Ok(()),
+        )
+        .unwrap();
 
         assert!(!outside.join("config.toml").exists());
         assert_eq!(

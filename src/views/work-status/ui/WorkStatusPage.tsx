@@ -2,7 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useTranslations } from 'use-intl';
-import { FolderGit2 } from 'lucide-react';
+import { FolderGit2, RefreshCw } from 'lucide-react';
 import { useHarnessConflicts } from '@/entities/harness-conflicts';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { useHarnessRepository } from '@/features/harness-report';
@@ -181,7 +181,11 @@ export function WorkStatusPage() {
   if (status === 'unreadable') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="unreadable" title={t('unreadable', { repo: folder })} body={t('unreadableBody')} action={chooseAgain} />);
   }
-  if (status === 'no-history') {
+  if (status === 'git-refused') {
+    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')}
+      action={{ label: t('readAgain'), onClick: () => setReadAttempt(attempt => attempt + 1), icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' }} />);
+  }
+  if (status === 'not-repository') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />);
   }
 

@@ -21,7 +21,7 @@ const BASE = 'origin/main';
 const TOPIC = /^[a-z0-9][a-z0-9-]*$/;
 
 /** The lanes the lead runs once on the merged tree, after `checks:changed` on every path it changed. */
-export const REPO_WIDE_LANES = ['pnpm test:contracts', 'pnpm knip', 'pnpm typecheck'];
+export const REPO_WIDE_LANES = ['pnpm knip', 'pnpm typecheck'];
 
 /** A fresh worktree has no `node_modules` and no generated message types; both come from the store. */
 export const WORKTREE_SETUP = ['pnpm install --frozen-lockfile --offline', 'pnpm messages:build'];

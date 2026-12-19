@@ -12,6 +12,7 @@ import { OpenVaultCta } from "@/features/docs-vault-local";
 import { useTypingShortcuts } from "@/shared/lib/keyboard/use-typing-shortcut";
 import { useClaimShellKey } from "@/shared/lib/keyboard/shell-key-claims";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
+import { quotedLine } from "@/shared/lib/agent-request/data-block";
 import { MOTION } from "@/shared/motion";
 import {
   Button,
@@ -367,8 +368,9 @@ export function ProjectDetailPage({
       stalePaths: evidenceMeasured ? evidence.stalePaths : NO_STALE_PATHS,
       undefinedSlugs: conceptGaps.definition,
       domainNameById,
+      locale,
     });
-    const changed = buildProjectChanged(recentChanges.reading ? [] : recentChanges.rows, insightNodes, project.slug);
+    const changed = buildProjectChanged(recentChanges.reading ? [] : recentChanges.rows, insightNodes, project.slug, locale);
     const relatesGraphSlugs = findRelatesGraphProjectSlugs(insightNodes, insightEdges, project.slug);
     const connectedProjects = buildConnectedProjects(project, related, relatesGraphSlugs);
 
@@ -412,7 +414,7 @@ export function ProjectDetailPage({
     const documentAddress = docsVaultAddress({ slug: projectDoc?.slug });
     const briefIsStructured = splitProjectBrief(dedupedBodyContent).sections.length > 0;
     const projectName = displayName ?? project.name;
-    const buildPrompt = t("emptyBuildPrompt", { slug: project.slug });
+    const buildPrompt = t("emptyBuildPrompt", { slug: quotedLine(project.slug) });
     const destinations: ProjectMenuItem[] = [
       ...(hasLibrary
         ? [{ label: t("surfaceOpenLibrary"), icon: <Library size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-library-link", address: { to: "/$locale/library/" } as const }]
@@ -470,9 +472,10 @@ export function ProjectDetailPage({
               fullEditAddress={projectEditAddress(project.slug, { returnTo: projectReturnTo })}
               projectReturnTo={projectReturnTo}
               documentAddress={documentAddress}
+              filePath={`${project.noteSlug}.md`}
               handoffSnippet={buildAgentHandoffSnippet(project.slug)}
               brief={{
-                prompt: t("briefPrompt", { slug: project.slug, doc: projectDoc?.path ?? `${project.slug}.md` }),
+                prompt: t("briefPrompt", { slug: quotedLine(project.slug), argument: JSON.stringify(project.slug), doc: quotedLine(projectDoc?.path ?? `${project.slug}.md`) }),
                 explanation:
                   agent.route === "agent"
                     ? t("briefAskAgent")

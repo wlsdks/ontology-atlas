@@ -25,16 +25,18 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: mocks.push }) };
 });
 
+const ran = (...entries: RoundPassEntry[]) => ({ status: 'read' as const, entries });
+
 function runner(overrides: Partial<SchedulesRunnerValue> = {}): SchedulesRunnerValue {
   return {
     storeStatus: 'ok',
     state: { v: 1, rounds: [] },
     rounds: [],
-    ledger: [],
+    ledger: { status: 'read', entries: [] },
     running: null,
-    agentReady: true,
+    agent: 'ready',
     agentLabel: 'Claude',
-    connectors: [],
+    services: { status: 'read', rows: [] },
     revision: 1,
     notAllowedHere: new Set(),
     changedSinceAllowed: new Set(),
@@ -161,7 +163,7 @@ describe('Automations manager', () => {
       summary: 'Review only · one source binding gap',
       trigger: 'clock',
     };
-    renderPage(runner({ rounds: [round], state: { v: 1, rounds: [round] }, ledger: [entry] }));
+    renderPage(runner({ rounds: [round], state: { v: 1, rounds: [round] }, ledger: ran(entry) }));
 
     const row = screen.getByTestId('automation-ontology-1');
     expect(row).toHaveTextContent(en.automations.outcome.reviewed);
@@ -310,7 +312,7 @@ describe('Automations manager', () => {
     const first: RoundRecord = { id: 'first', kind: 'consistency', name: 'First check', enabled: true, onStale: 'mark',
       cadence: { every: 'hour' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T14:00:00Z' };
     const ledger = [pass({ id: 'p-first', roundId: 'first' }), pass({ id: 'p-second', roundId: 'second' })];
-    renderPage(runner({ rounds: [first, { ...first, id: 'second', name: 'Second check' }], ledger }));
+    renderPage(runner({ rounds: [first, { ...first, id: 'second', name: 'Second check' }], ledger: ran(...ledger) }));
     expect(screen.getByTestId('automation-second')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('automation-first')).toHaveAttribute('aria-selected', 'false');
     const history = screen.getByTestId('automations-run-ledger');
@@ -336,10 +338,10 @@ describe('Automations manager', () => {
     const docs: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
       cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
     const asleep = pass({ id: 'sleep', roundId: undefined, outcome: 'asleep' });
-    const view = renderPage(runner({ rounds: [docs], ledger: [asleep, pass({ id: 'review', kind: 'ontology' })] }));
+    const view = renderPage(runner({ rounds: [docs], ledger: ran(asleep, pass({ id: 'review', kind: 'ontology' })) }));
     expect(screen.queryByTestId('automations-run-ledger')).toBeNull();
     view.unmount();
-    renderPage(runner({ rounds: [docs], ledger: [asleep, pass({ id: 'held', roundId: 'docs' })] }));
+    renderPage(runner({ rounds: [docs], ledger: ran(asleep, pass({ id: 'held', roundId: 'docs' })) }));
     const history = screen.getByTestId('automations-run-ledger');
     expect(within(history).getByRole('heading', { level: 2 })).toHaveTextContent(en.automations.historyTitle);
     expect(within(history).getByTestId('round-ledger-pass-held')).toBeInTheDocument();
@@ -353,11 +355,11 @@ describe('Automations manager', () => {
     const failed: RoundPassEntry = { v: 1, id: 'err', roundId: round.id, roundName: round.name, kind: 'consistency',
       startedAt: '2026-09-25T15:08:00Z', endedAt: '2026-09-25T15:08:01Z', outcome: 'failed', checked: 0, stale: [],
       written: [], refused: [], called: [], agentTurns: 0, summary: 'No such file or directory (os error 2)', trigger: 'clock' };
-    const view = renderPage(runner({ rounds: [round], ledger: [failed] }));
+    const view = renderPage(runner({ rounds: [round], ledger: ran(failed) }));
     expect(screen.getByTestId('automation-summary'))
       .toHaveTextContent(en.automations.failedError.replace('{detail}', 'No such file or directory (os error 2)'));
     view.unmount();
-    renderPage(runner({ rounds: [round], ledger: [{ ...failed, summary: 'no-manifest' }] }));
+    renderPage(runner({ rounds: [round], ledger: ran({ ...failed, summary: 'no-manifest' }) }));
     expect(screen.getByTestId('automation-summary')).toHaveTextContent(en.automations.failedFolderNotRead);
   });
 
@@ -372,7 +374,7 @@ describe('Automations manager', () => {
         { path: 'wiki/plan.md', reason: 'not-draft', action: 'restored', copy: '.ontology-atlas/undone/undo/wiki/plan.md' },
         { path: 'wiki/theirs.md', reason: 'not-draft', action: 'left' },
       ] };
-    renderPage(runner({ rounds: [round], ledger: [putBack] }));
+    renderPage(runner({ rounds: [round], ledger: ran(putBack) }));
     const summary = screen.getByTestId('automation-summary');
     expect(summary).toHaveTextContent([
       en.automations.undone.restored.replace('{page}', 'wiki/plan.md'),
@@ -446,7 +448,7 @@ describe('Automations manager', () => {
     const entry: RoundPassEntry = { v: 1, id: 'no-agent', roundId: round.id, roundName: round.name, kind: 'ontology',
       startedAt: '2026-09-25T10:00:00Z', endedAt: '2026-09-25T10:00:00Z', outcome: 'failed', checked: 0, stale: [],
       written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'manual', note: 'no-agent' };
-    renderPage(runner({ rounds: [round], ledger: [entry] }));
+    renderPage(runner({ rounds: [round], ledger: ran(entry) }));
     expect(within(screen.getByTestId('automations-last-run')).getByRole('link', { name: en.automations.openAgents }))
       .toHaveAttribute('href', '/agents/');
   });
@@ -484,7 +486,7 @@ describe('Automations manager', () => {
       outcome: 'reviewed', checked: 0, stale: [], written: [], refused: [], called: [], agentTurns: 1,
       summary: 'Finding 0', trigger: 'clock' };
     const ledger = Array.from({ length: 12 }, (_, index) => ({ ...entry, id: `run-${index}`, summary: `Finding ${index}` }));
-    renderPage(runner({ rounds: [round], ledger }));
+    renderPage(runner({ rounds: [round], ledger: ran(...ledger) }));
     const history = screen.getByTestId('automations-history');
     const runs = within(history).getAllByRole('listitem');
     expect(runs).toHaveLength(10);
@@ -502,7 +504,7 @@ describe('Automations manager', () => {
     const entry: RoundPassEntry = { v: 1, id: 'no-agent', roundId: round.id, roundName: round.name, kind: 'consistency',
       startedAt: '2026-09-25T15:08:00Z', endedAt: '2026-09-25T15:08:01Z', outcome: 'stale', checked: 4, stale: ['wiki/budget'],
       written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'manual', note: 'no-agent' };
-    renderPage(runner({ rounds: [round], ledger: [entry] }));
+    renderPage(runner({ rounds: [round], ledger: ran(entry) }));
     expect(screen.getByTestId('automation-summary')).toHaveTextContent('Checked 4 documents.');
     expect(screen.getByTestId('round-ledger-pass-no-agent')).toHaveTextContent(en.library.rounds.ledger.noAgent);
   });
@@ -518,7 +520,7 @@ describe('Automations manager', () => {
       { ...base, id: 'turn-failed', note: undefined, endedAt: '2026-09-25T12:00:00Z' },
       { ...base, id: 'no-agent', note: 'no-agent', agentTurns: 0, endedAt: '2026-09-25T14:00:00Z' },
     ];
-    renderPage(runner({ rounds: [round], ledger }));
+    renderPage(runner({ rounds: [round], ledger: ran(...ledger) }));
     expect(screen.getByTestId('automation-summary')).toHaveTextContent(en.automations.noAgentReview);
     const last = screen.getByTestId('automations-last-run');
     expect(last).toHaveTextContent(en.automations.noAgentReview);

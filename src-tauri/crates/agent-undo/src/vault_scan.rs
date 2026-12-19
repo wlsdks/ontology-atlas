@@ -130,7 +130,8 @@ pub(crate) fn scan(
             continue;
         };
         match previous.files.get(&relative) {
-            Some(known) if known.stands_for(stamp) => {
+            // A copy the store lost is read and kept again, or an undo would have nothing to put back.
+            Some(known) if known.stands_for(stamp) && store.keeps(&known.hash) => {
                 files.insert(relative, known.clone());
             }
             _ => to_read.push(relative),
@@ -140,6 +141,13 @@ pub(crate) fn scan(
     let workers = std::thread::available_parallelism()
         .map_or(1, usize::from)
         .min(READ_THREADS);
+    // One order of the store's writes, so a planted fault meets the same one each time.
+    #[cfg(test)]
+    let workers = if confined_files::fault_points::FaultRun::watches(root) {
+        1
+    } else {
+        workers
+    };
     let share = to_read.len().div_ceil(workers).max(1);
     let read = std::thread::scope(|scope| {
         let running: Vec<_> = to_read

@@ -59,7 +59,8 @@ interface WindowOpen {
 }
 
 /** @internal — mount through `LocalVaultProvider`, read through `useLocalVaultState` and `useLocalVaultActions`; one instance keeps IDB rehydration, the open Rust holds and sidecar reads from running per consumer. */
-export function useLocalVaultInternal() {
+/** `pickerTitle` heads the system window of `open`; `LocalVaultProvider` gives it in the reader's language. */
+export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: string } = {}) {
   // Start 'idle' on both server and client, so hydration matches.
   const [state, setState] = useState<State>(() => emptyState('idle'));
   const stateRef = useLatestRef(state);
@@ -570,7 +571,7 @@ export function useLocalVaultInternal() {
     openRecent,
     forgetRecent,
     close,
-  } = useVaultChoice(core);
+  } = useVaultChoice({ ...core, pickerTitle });
 
   return {
     status: state.status,

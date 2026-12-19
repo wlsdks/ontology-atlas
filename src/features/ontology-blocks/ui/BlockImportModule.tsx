@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
+import { useMemo, useReducer, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { PackageOpen } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -10,7 +10,9 @@ import {
   SHEET_SETTLED,
   useExitLockout,
 } from '@/shared/motion';
+import { mergeRefs } from "@/shared/lib/merge-refs";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
+import { useDialogFocusTrap } from "@/shared/lib/overlays/use-dialog-focus-trap";
 import { isPickerAbort } from "@/shared/lib/failures/picker-abort";
 import { pickTauriVaultDirectory } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
@@ -150,15 +152,11 @@ export function BlockImportModule({
   const open = preview !== null;
   useBodyScrollLock(open);
 
-  useEffect(() => {
-    if (!open) return;
-    const handler = (event: KeyboardEvent) => {
-      // Never while writes are in flight, or an import is hidden mid-write.
-      if (event.key === "Escape" && !busy) dispatchImportUi({ type: "close-preview" });
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, busy]);
+  // Never while writes are in flight, or an import is hidden mid-write.
+  const closePreview = () => {
+    if (!busy) dispatchImportUi({ type: "close-preview" });
+  };
+  const previewRef = useDialogFocusTrap<HTMLElement>({ open, onEscape: closePreview });
 
   const pickBlockFolder = async () => {
     if (!vaultLoaded) return;
@@ -200,7 +198,7 @@ export function BlockImportModule({
     setBusy(true);
     setDialogError(false);
     /* All writes land or none do: a failure deletes exactly what this loop created, so a retry applies cleanly. */
-    const landed: string[] = [];
+    const landed: { slug: string; content: string }[] = [];
     try {
       for (let i = 0; i < plan.writes.length; i += 1) {
         const write = plan.writes[i];
@@ -208,13 +206,13 @@ export function BlockImportModule({
         await createDoc(write.slug, write.content, {
           skipRefresh: i < plan.writes.length - 1,
         });
-        landed.push(write.slug);
+        landed.push(write);
       }
       dispatchImportUi({ type: "complete-import", text: t("importDone", { count: plan.writes.length }) });
     } catch {
-      for (const slug of landed.reverse()) {
+      for (const { slug, content } of landed.reverse()) {
         try {
-          await deleteDoc(slug);
+          await deleteDoc(slug, { expectedText: content });
         } catch {
           // Best effort — the error row below still tells the user to check.
         }
@@ -298,12 +296,11 @@ export function BlockImportModule({
             exit={{ opacity: 0, transition: EXIT_TRANSITION }}
             transition={MOTION.base}
             className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--color-backdrop-medium)] p-6"
-            onClick={() => {
-              if (!busy) dispatchImportUi({ type: "close-preview" });
-            }}
+            onClick={closePreview}
           >
             <motion.section
-              ref={blockImportDialogLockoutRef}
+              ref={mergeRefs(previewRef, blockImportDialogLockoutRef)}
+              tabIndex={-1}
               onAnimationStart={blockImportDialogLockoutOnAnimationStart}
               initial={SHEET_RISE}
               animate={SHEET_SETTLED}
@@ -315,7 +312,7 @@ export function BlockImportModule({
               aria-modal="true"
               aria-label={t("dialogAria")}
               data-testid="block-import-dialog"
-              className="flex max-h-[calc(100vh-3rem)] w-full max-w-[var(--dialog-w-sm)] flex-col overflow-hidden rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)]"
+              className="flex max-h-[calc(100vh-3rem)] w-full max-w-[var(--dialog-w-sm)] flex-col overflow-hidden rounded-panel focus:outline-none border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)]"
             >
               <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[color:var(--color-border-soft)] px-5 py-4">
                 <div className="min-w-0">
@@ -336,9 +333,7 @@ export function BlockImportModule({
                 <CloseButton
                   label={t("closeAria")}
                   disabled={busy}
-                  onClick={() => {
-                    if (!busy) dispatchImportUi({ type: "close-preview" });
-                  }}
+                  onClick={closePreview}
                   data-testid="block-import-close"
                 />
               </header>
@@ -452,9 +447,7 @@ export function BlockImportModule({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => {
-                    if (!busy) dispatchImportUi({ type: "close-preview" });
-                  }}
+                  onClick={closePreview}
                   data-testid="block-import-cancel"
                   className={controlClass({
                     shape: "segment",

@@ -207,6 +207,8 @@ enum Request {
     VaultEditText(vault_edit::TextAsked),
     #[serde(rename = "vault_edit_check_text")]
     VaultEditCheckText(vault_edit::CheckTextAsked),
+    #[serde(rename = "vault_edit_moved_text")]
+    VaultEditMovedText(vault_edit::MovedTextAsked),
     #[serde(rename = "vault_edit_description")]
     VaultEditDescription(vault_edit::DescriptionAsked),
     #[serde(rename = "vault_edit_evidence_mark")]
@@ -433,6 +435,7 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         Ok(Request::VaultEditSlug(asked)) => answered(vault_edit::slug(asked)),
         Ok(Request::VaultEditText(asked)) => answered(vault_edit::text(asked)),
         Ok(Request::VaultEditCheckText(asked)) => answered(vault_edit::check_text(asked)),
+        Ok(Request::VaultEditMovedText(asked)) => answered(vault_edit::moved_text(asked)),
         Ok(Request::VaultEditDescription(asked)) => answered(vault_edit::description(asked)),
         Ok(Request::VaultEditEvidenceMark(asked)) => answered(vault_edit::evidence_mark(asked)),
         Ok(Request::VaultEditPatchPreview(asked)) => answered(vault_edit::patch_preview(asked)),

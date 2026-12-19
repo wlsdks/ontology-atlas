@@ -60,11 +60,11 @@ export function eligibleRelationTargets<T extends RelationTargetCandidate>(
   relation: MeaningEditRelation,
   query: string,
 ): T[] {
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = query.trim().toLowerCase();
   return candidates.filter(
     (candidate) =>
       candidate.id !== source.id &&
       relationTargetAllowed(relation, source.kind, candidate.kind) &&
-      (!needle || candidate.names.some((name) => name.toLocaleLowerCase().includes(needle))),
+      (!needle || candidate.names.some((name) => name.toLowerCase().includes(needle))),
   );
 }

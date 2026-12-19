@@ -296,19 +296,19 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     // that: a guard on the replaced file says nothing of it.
     let left = guard.answered(Revision::of(next_text.as_bytes()));
     let mut entries: Vec<PlanEntry> = Vec::new();
-    let target_entry =
-        PlanEntry::write(target_path.clone(), next_text).as_open_as(source_path.as_path());
-    entries.push(match &target {
-        Some(target) => entered(target_entry, &target.raw, target.modified),
-        None => target_entry.expecting_absent(),
-    });
+    let moved = PlanEntry::write(target_path.clone(), next_text);
+    let moved = match &target {
+        Some(target) => entered(moved, &target.raw, target.modified),
+        None => moved.expecting_absent(),
+    };
+    entries.push(moved.as_open_as(source_path.as_path()));
     entries.extend(rewrite_entries(permit, &view, &plan, &[])?);
     entries.push(entered(
         PlanEntry::delete(source_path.clone()),
         &source.raw,
         source.modified,
     ));
-    permit.apply_requiring_revisions(
+    permit.apply(
         entries,
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
@@ -660,13 +660,13 @@ fn change_kind(permit: &Permit<'_>, call: KindChange) -> Result<WriteDone, ToolE
     }
     let left = call.guard.answered(Revision::of(next_text.as_bytes()));
     let mut entries: Vec<PlanEntry> = Vec::new();
-    let write_entry =
-        PlanEntry::write(target_path.clone(), next_text).as_open_as(source_path.as_path());
-    entries.push(if source_path == target_path {
-        entered(write_entry, &source.raw, source.modified)
+    let written = PlanEntry::write(target_path.clone(), next_text);
+    let written = if source_path == target_path {
+        entered(written, &source.raw, source.modified)
     } else {
-        write_entry.expecting_absent()
-    });
+        written.expecting_absent()
+    };
+    entries.push(written.as_open_as(source_path.as_path()));
     entries.extend(rewrite_entries(permit, &view, &plan, &[])?);
     if source_path != target_path {
         entries.push(entered(
@@ -675,7 +675,7 @@ fn change_kind(permit: &Permit<'_>, call: KindChange) -> Result<WriteDone, ToolE
             source.modified,
         ));
     }
-    permit.apply_requiring_revisions(
+    permit.apply(
         entries,
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;

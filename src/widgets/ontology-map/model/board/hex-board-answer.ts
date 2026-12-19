@@ -37,12 +37,13 @@ export function readHexBoard(nodes: MapNodes, reply: HexLayoutReply): HexBoard {
       tiles,
       byId: new Map(tiles.map((tile) => [tile.id, tile] as const)),
       occupied: new Map(tiles.map((tile) => [hexKey(tile.q, tile.r), tile.id] as const)),
-      regions: reply.regions.map(({ domain, firstCapability, capabilityCount, elementCount }) => {
-        const capabilities = tiles.slice(firstCapability, firstCapability + capabilityCount);
+      regions: reply.regions.map(({ domain, firstCapability, capabilityTiles, capabilityCount, elementCount }) => {
+        const capabilities = tiles.slice(firstCapability, firstCapability + capabilityTiles);
         return {
           domainId: tileIds[domain]!,
           cells: [tiles[domain]!, ...capabilities].map(({ q, r }) => [q, r] as const),
           capabilityIds: capabilities.map((tile) => tile.id),
+          capabilityCount,
           elementCount,
         };
       }),

@@ -25,14 +25,15 @@ function MeaningRow({ rootPath }: { rootPath: string }) {
   const status = useVectorStatus(rootPath);
   const [outcome, setOutcome] = useState<Outcome>(null);
 
-  const vectorsBytes = status?.vectorsBytes ?? 0;
   const caption = outcome === 'failed'
     ? t('meaningFailed')
     : outcome === 'deleted'
       ? t('meaningDeleted')
-      : vectorsBytes === 0
-        ? t('empty')
-        : t('meaningSize', { size: formatSize(vectorsBytes, locale) });
+      : status === null
+        ? t('sizeNotYet')
+        : status.vectorsBytes === 0
+          ? t('empty')
+          : t('meaningSize', { size: formatSize(status.vectorsBytes, locale) });
   const deleteMeaning = async () => {
     setOutcome((await removeVectors(rootPath)) ? 'deleted' : 'failed');
   };
@@ -45,7 +46,7 @@ function MeaningRow({ rootPath }: { rootPath: string }) {
       caption={caption}
       captionTone={outcome === 'failed' ? 'danger' : 'neutral'}
       control={
-        vectorsBytes > 0 ? (
+        status !== null && status.vectorsBytes > 0 ? (
           <ArmedChip label={t('delete')} armedLabel={t('deleteArmed')} onConfirm={deleteMeaning} testId="app-settings-vector-delete" />
         ) : null
       }
@@ -122,7 +123,7 @@ export function StoredHereSettings() {
   const { handle } = useLocalVaultState('handle');
   const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
   const indexSwitch = vaultIndexPreference.use();
-  const { status, show: showStatus } = useVaultIndexStatus(rootPath);
+  const { read, show: showStatus } = useVaultIndexStatus(rootPath);
   const [outcome, setOutcome] = useState<Outcome>(null);
 
   const refresh = async () => showStatus(await vaultIndexStatus(rootPath).catch(() => null));
@@ -153,18 +154,23 @@ export function StoredHereSettings() {
   };
 
   const thisFolder = rootPath !== null;
-  const shownBytes = (thisFolder ? status?.sizeBytes : status?.allBytes) ?? 0;
+  const sizeOf = () => {
+    if (read.kind !== 'read') return t(read.kind === 'reading' ? 'sizeReading' : 'sizeUnread');
+    const { status } = read;
+    const bytes = thisFolder ? status.sizeBytes : status.allBytes;
+    if (bytes === 0) return t('empty');
+    const size = formatStoredBytes(bytes, locale);
+    return thisFolder ? t('sizeThisFolder', { size }) : t('sizeAllFolders', { size, count: status.vaults });
+  };
+  // After a failed read something may be stored, so Delete stays.
+  const mayHold = read.kind === 'failed' || (read.kind === 'read' && (thisFolder ? read.status.sizeBytes : read.status.allBytes) > 0);
   const sizeCaption = outcome === 'failed'
     ? t('failed')
     : !on
       ? t('offCaption')
       : outcome === 'deleted'
         ? t(thisFolder ? 'deletedThisFolder' : 'deletedAll')
-        : shownBytes === 0
-          ? t('empty')
-          : thisFolder
-            ? t('sizeThisFolder', { size: formatStoredBytes(shownBytes, locale) })
-            : t('sizeAllFolders', { size: formatStoredBytes(shownBytes, locale), count: status?.vaults ?? 0 });
+        : sizeOf();
 
   return (
     <SettingsGroup label={t('title')} testId="app-settings-privacy-stored-here">
@@ -193,7 +199,7 @@ export function StoredHereSettings() {
         caption={sizeCaption}
         captionTone={outcome === 'failed' ? 'danger' : 'neutral'}
         control={
-          on && shownBytes > 0 ? (
+          on && mayHold ? (
             <ArmedChip
               label={t('delete')}
               armedLabel={t('deleteArmed')}

@@ -113,10 +113,11 @@ describe('the one id two commands share by assertion, not by a package script bo
     assert.deepEqual(push, ['src/a.spec.ts', 'src/a.spec.tsx', 'src/a.test.ts', 'src/a.test.tsx']);
     assert.deepEqual(excludes(vitestCommand(['src/a.test.ts'])).sort(), ['**/*.perf.test.*', 'tests/contract/**']);
 
-    const unit = { mode: 'affected', affected: true, knip: false, contract: 'skip', contractFiles: [], extraCommands: [] };
+    const unit = { mode: 'affected', affected: true, knip: false, extraCommands: [] };
     const lane = commandsForLane({ lane: 'unit', plan: { lanes: { unit } }, base: sha, shard: '1/1' });
-    assert.equal(lane.length, 1, lane.join('\n'));
+    assert.equal(lane.length, 2, lane.join('\n'));
     assert.match(lane[0], /^pnpm exec vitest run --changed=/);
+    assert.match(lane[1], /^pnpm exec vitest run tests\/contract /);
     assert.deepEqual(excludes(lane[0]), ['tests/contract/**']);
     // Perf files belong to the `perf` project alone, so naming every other project leaves them out.
     assert.deepEqual(projects(lane[0]).sort(), [...SWEPT_VITEST_PROJECTS].sort());

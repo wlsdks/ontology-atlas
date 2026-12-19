@@ -1,27 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   searchVaultIndex,
   vaultIndexPreference,
   type VaultIndexHit,
+  type VaultIndexState,
   type VaultIndexStatus,
 } from './tauri-vault-index';
+import type { TextSearch } from './text-search';
 import { useVaultIndexStatus } from './use-vault-index-status';
 
 const QUERY_SETTLE_MS = 120;
 /** While the first build runs, an open query asks again every this many newly indexed files. */
 const BUILD_STEP_FILES = 2000;
 
-interface Answer {
+interface Settled {
   query: string;
-  hits: VaultIndexHit[];
+  /** The state the index answered in; `null` when it refused. */
+  index: VaultIndexState | null;
 }
+
+const NOT_ASKED: TextSearch = { kind: 'not-asked' };
+const ASKING: TextSearch = { kind: 'asking' };
+const REFUSED: TextSearch = { kind: 'refused' };
 
 /**
  * The one way a screen searches inside documents: the installed app's index, asked again when the
  * query settles, as the first build grows, and after each pass that indexed an edit. On the web, with
  * no folder, or when `enabled` is false, `hits` is undefined and `status` null; callers then match
- * titles, summaries and tags only. `settling` is true until the index answers or refuses the query as
- * typed, so a caller does not say nothing matches before it has been asked.
+ * titles, summaries and tags only. `text` says what became of the query as typed, and `askAgain`
+ * sends it once more.
  */
 export function useVaultIndexHits({
   rootPath,
@@ -33,12 +40,14 @@ export function useVaultIndexHits({
   query: string;
   limit: number;
   enabled?: boolean;
-}): { hits: VaultIndexHit[] | undefined; answeredQuery: string | null; status: VaultIndexStatus | null; settling: boolean } {
+}): { hits: VaultIndexHit[] | undefined; status: VaultIndexStatus | null; text: TextSearch; askAgain: () => void } {
   const indexSwitch = vaultIndexPreference.use();
   const active = enabled && rootPath !== null;
-  const { status, changes, show: showStatus } = useVaultIndexStatus(rootPath, active);
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [settledQuery, setSettledQuery] = useState<string | null>(null);
+  const { read, changes, show: showStatus } = useVaultIndexStatus(rootPath, active);
+  const status = read.kind === 'read' ? read.status : null;
+  const [hits, setHits] = useState<VaultIndexHit[] | undefined>(undefined);
+  const [settled, setSettled] = useState<Settled | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const building = status?.state === 'building' || status?.state === 'absent';
   const buildStep = building ? Math.floor((status?.indexed ?? 0) / BUILD_STEP_FILES) : -1;
   const trimmed = query.trim();
@@ -46,30 +55,27 @@ export function useVaultIndexHits({
   useEffect(() => {
     if (!active || rootPath === null || trimmed === '') return;
     let cancelled = false;
-    const timer = setTimeout(() => {
-      void searchVaultIndex(rootPath, trimmed, limit).then(
-        (next) => {
-          if (cancelled) return;
-          setSettledQuery(trimmed);
-          if (next === null) return;
-          showStatus(next.status);
-          setAnswer({ query: trimmed, hits: next.hits });
-        },
-        () => {
-          if (cancelled) return;
-          // The index did not answer this query: the hits of the one before are not its answer.
-          setSettledQuery(trimmed);
-          setAnswer(null);
-        },
-      );
+    const timer = setTimeout(async () => {
+      const next = await searchVaultIndex(rootPath, trimmed, limit).catch(() => null);
+      if (cancelled) return;
+      // A refused search found nothing out: the hits of the query before it go too.
+      setHits(next?.hits);
+      setSettled({ query: trimmed, index: next?.status?.state ?? null });
+      if (next) showStatus(next.status);
     }, QUERY_SETTLE_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [active, rootPath, trimmed, limit, buildStep, changes, indexSwitch, showStatus]);
+  }, [active, rootPath, trimmed, limit, buildStep, changes, indexSwitch, attempt, showStatus]);
 
-  // The previous answer stays while the next query settles, so lists do not flicker.
-  const shown = active && trimmed !== '' ? answer : null;
-  return { hits: shown?.hits, answeredQuery: shown?.query ?? null, status, settling: active && trimmed !== '' && settledQuery !== trimmed };
+  const askAgain = useCallback(() => {
+    setSettled(null);
+    setAttempt((previous) => previous + 1);
+  }, []);
+
+  if (!active || trimmed === '') return { hits: undefined, status, text: NOT_ASKED, askAgain };
+  // The previous answer's hits stay while the next query settles, so lists do not flicker.
+  if (settled?.query !== trimmed) return { hits, status, text: ASKING, askAgain };
+  return { hits, status, text: settled.index === null ? REFUSED : { kind: 'answered', index: settled.index }, askAgain };
 }

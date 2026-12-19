@@ -218,8 +218,8 @@ export function ProjectForm({
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
-  // Browsers show a generic message whatever `returnValue` says; in-app Link navigation
-  // is not covered here.
+  // Browsers show a generic message whatever `returnValue` says. A move inside the app is asked about
+  // by the page, which hears `onDirtyChange`.
   useEffect(() => {
     if (!isDirty) return;
     const handler = (event: BeforeUnloadEvent) => {
@@ -319,7 +319,6 @@ export function ProjectForm({
 
   const handleDelete = async () => {
     if (!onDelete) return;
-    if (!confirm(t("actions.deleteConfirm", { name: values.name }))) return;
     setDeleting(true);
     try {
       await onDelete();
@@ -568,7 +567,7 @@ export function ProjectForm({
       </FormSection>
 
       {onDelete && (
-        <DangerRow submitting={submitting} deleting={deleting} onDelete={handleDelete} />
+        <DangerRow projectName={values.name} submitting={submitting} deleting={deleting} onDelete={handleDelete} />
       )}
     </form>
   );

@@ -5,6 +5,7 @@ import type { DocumentCollection } from '@/shared/lib/open-vault/validation-prot
 import type { useDocsVaultAddress } from './use-docs-vault-url';
 import type { useDocsVaultFolder } from './use-docs-vault-folder';
 import type { useDocTabs } from './use-doc-tabs';
+import type { useQuerySlugVerdict } from './use-query-slug-verdict';
 import type { useVaultManifest } from './use-vault-manifest';
 
 export function useDocCollection({
@@ -12,6 +13,7 @@ export function useDocCollection({
   vault,
   src,
   tabs,
+  appTouchedSlugsRef,
   documentScope,
   initialCollection,
   setActiveTag,
@@ -20,6 +22,7 @@ export function useDocCollection({
   vault: ReturnType<typeof useVaultManifest>;
   src: ReturnType<typeof useDocsVaultFolder>;
   tabs: ReturnType<typeof useDocTabs>;
+  appTouchedSlugsRef: ReturnType<typeof useQuerySlugVerdict>['appTouchedSlugsRef'];
   documentScope: 'all' | 'ontology';
   initialCollection: DocumentCollection;
   setActiveTag: (tag: string | null) => void;
@@ -159,6 +162,9 @@ export function useDocCollection({
     if (!openDocTabsHydrated || pendingRestoredActiveSlug) return;
     if (selectedDoc) return;
     if (!vaultScopeSettled) return;
+    // The app is moving this document: its new address is on the way, and opening another one here
+    // would win over it.
+    if (selectedSlug && appTouchedSlugsRef.current.has(selectedSlug)) return;
 
     const candidates = [
       ...collectionPinnedSlugs,
@@ -175,7 +181,7 @@ export function useDocCollection({
     if (!nextSlug) return;
 
     writeAddress({ slug: nextSlug });
-  }, [collectionDocSlugs, collectionDocs, collectionPinnedSlugs, collectionRecentSlugs, firstReadableSlug, openDocTabsHydrated, pendingRestoredActiveSlug, selectedDoc, vaultScopeSettled, writeAddress]);
+  }, [collectionDocSlugs, collectionDocs, collectionPinnedSlugs, collectionRecentSlugs, firstReadableSlug, openDocTabsHydrated, pendingRestoredActiveSlug, selectedDoc, selectedSlug, vaultScopeSettled, writeAddress, appTouchedSlugsRef]);
 
   /** A document outside the concept documents; one saved since the lists were made is not judged yet. */
   const opensElsewhere = useCallback(
