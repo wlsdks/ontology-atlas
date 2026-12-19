@@ -217,14 +217,14 @@ and the near-title check before a create) asks Rust and draws only its answer,
 holding the last answer's rows until the next arrives (`use-held-answer.ts`).
 The WebView keeps one copy of the Hangul rule for the two callers that are not
 folder-sized: the mark inside a row already on screen and the settings list.
-`docs/specs/2026-11-29-app-logic-in-rust.md` moves what is left, the Neural
-and tree layouts, to the crates the MCP server uses and to two new ones, `map-layout` and
-`name-match`, behind one typed command surface (`src-tauri/src/open_vault/`),
-and deletes each TypeScript copy as it moves (decision
+`docs/specs/2026-11-29-app-logic-in-rust.md` moved this work to the crates the
+MCP server uses and to two new ones, `map-layout` and `name-match`, behind one
+typed command surface (`src-tauri/src/open_vault/`), and deleted each TypeScript
+copy as it moved (decision
 `docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
 
-The map's model and its Flat and Hex layouts are made in Rust from the folder
-the app holds. The page names the folder and its revision
+The map's model and every layout (Flat, Hex, Neural, and the branches of an
+opened concept) are made in Rust from the folder the app holds. The page names the folder and its revision
 (`src/shared/lib/open-vault/view-layout/map-graph.ts`); only while the folder is
 still being read does the request carry the concepts and relations read so far.
 The world build first asks `open_vault_layout` for the model (`map-model`: which
