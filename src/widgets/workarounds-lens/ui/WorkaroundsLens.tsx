@@ -104,7 +104,8 @@ export function WorkaroundsLens(props: WorkaroundsLensProps) {
         <div
           className={cn(
             LENS_PANEL_FRAME,
-            'pointer-events-auto absolute bottom-[var(--topology-index-inset)] left-1/2 -translate-x-1/2 px-[var(--map-panel-pad)]',
+            // One chrome row above the map's bottom row, as expanded INDEX ends: the camera group keeps the row.
+            'pointer-events-auto absolute bottom-[calc(var(--topology-relation-legend-bottom-inset)_+_var(--topology-index-legend-reserve))] left-1/2 -translate-x-1/2 px-[var(--map-panel-pad)]',
             calm
               ? 'w-[min(720px,calc(100%_-_2*var(--topology-index-width)_-_4*var(--topology-index-inset)))] py-4'
               : 'w-[min(560px,calc(100%_-_2*var(--topology-index-width)_-_4*var(--topology-index-inset)))] py-3',
