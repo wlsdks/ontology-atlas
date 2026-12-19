@@ -198,6 +198,30 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **Compared with.** One step at a time, refused: two at once finish 8 to 14 % more a minute.
 - **Can miss.** A test that fails only under a full machine; CI runs without the limit.
 
+### Release files are built before the tag and taken by their signed provenance
+
+- **Problem.** v2.17.5 took 80 minutes from dispatch to publication (run 50382102373). Its macOS app
+  waited 16.6 minutes for a machine and built for 29, all after the tag, from files the version branch
+  had held for an hour.
+- **What we do.** `pnpm desktop:release-prepare` builds them on the version branch. The release takes a
+  file only when the built commit has its exact Git tree, which names every source, lock file,
+  toolchain pin and workflow, and when GitHub's signed record names the workflow, commit and run that
+  built it. A build job may report only the files it builds, checked before anything is signed. The
+  release also counts green manual CI runs on that tree, and the Windows installer is built once.
+- **Measured.** On v2.17.5's real installer, `gh attestation verify` accepted the right commit and
+  refused another commit, another workflow and one changed byte. 17 planted mismatches in the taking
+  script, 6 in what the build jobs report and 28 in the workflows are refused. **Expected**, until a release has used it: 10 to 13
+  minutes from dispatch to publication without the approval.
+- **Compared with.** A build cache in the release, refused: any job on `main` can write one. Equal
+  commits, refused: the merge commit is new every time. Thin link-time optimisation in place
+  of fat, left for its own decision because it changes the shipped program: on an M-series Mac with
+  four compile jobs the app took 504 s in place of 681 and grew from 52.1 to 55.2 MB, the MCP program
+  59 s in place of 129 and from 18.9 to 20.1 MB (2026-12-19, one run each; speed not measured).
+- **Can miss.** A build step that downloads something unpinned can differ between two builds of one
+  tree, as it could between two releases. One more merge after the preparation wastes it.
+- **Source.** [SLSA build provenance](https://slsa.dev/spec/v1.0/provenance),
+  [GitHub artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations).
+
 ### No doc-test build where there is no doc-test
 
 - **Problem.** After the Rust tests, each job compiled every library again for `cargo test --doc`

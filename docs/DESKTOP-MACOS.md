@@ -111,8 +111,9 @@ pnpm desktop:release-preflight            # local pre-tag gate; its steps are th
   app folder once, route-smoke it, bundle that same folder, sign the `.app`, repack the updater archive, package the DMG,
   sign the DMG (`desktop:sign:dmg`), notarize and staple,
   `desktop:verify-release-dmg`, then install-smoke the final DMG. The release
-  workflow runs `--phase=build` in `build-macos`, a job that references no
-  secret, and hands the unsigned bundle as a tar archive to `sign-macos`, which
+  runs `--phase=build` in `build-macos` (`build-release-files.yml`), a job that
+  references no secret, and hands the unsigned bundle as a tar archive, through
+  `take-release-files`, to `sign-macos`, which
   checks its digest, imports the certificate and runs `--phase=sign`. The
   bundle the build produced is still executed there (the MCP exact-case probe
   and the install smoke). A signing or notarization failure reruns only that
@@ -159,9 +160,9 @@ A release tag has one of two shapes, read by `scripts/lib/release-tag.mjs`:
 suffix (`-rc.1`, `-beta.0`, `-beta.1.2`, build metadata). Version files say
 `X.Y.Z` on a beta; only the tag carries `-beta.N`, because promotion publishes
 the beta's bytes unchanged as `vX.Y.Z` and the updater compares versions.
-A stable `latest.json` therefore says `X.Y.Z+<12-hex commit>`: a release build
-embeds its commit (`ATLAS_BUILD_COMMIT`), and the app offers an equal version
-only when the commits differ (`src-tauri/src/update_offer.rs`), so someone on
+A stable `latest.json` therefore says `X.Y.Z+<12-hex Git tree>`: a release build
+embeds its source tree (`ATLAS_BUILD_TREE`), and the app offers an equal version
+only when the trees differ (`src-tauri/src/update_offer.rs`), so someone on
 an earlier beta of that version is offered the stable. The update card shows
 `X.Y.Z` alone.
 
@@ -193,7 +194,7 @@ accepts one. The app checks the feed automatically
 (`src/features/app-update/model/use-app-update.ts`).
 
 A stable release publishes only over a whole green browser run on its own commit:
-`pnpm desktop:release-browser-gate -- --sha=<commit>` passes only when the newest
+`pnpm desktop:release-browser-gate -- --sha=<commit> [--tree=<tree>]` passes only when the newest
 finished `e2e.yml` run there, among push, schedule and manual runs, ran the
 whole suite and passed, and refuses a running, red, partial, expired or absent
 run with the dispatch command. A whole run is titled `Browser suite: whole run`,
@@ -208,6 +209,16 @@ from `main`; pushing a tag alone starts nothing. An unprivileged admission job
 checks `workflow_dispatch`, `refs/heads/main`, and that the tag resolves to the
 current `main` head; later jobs pin that admitted SHA and recheck it before
 signing, draft creation, and publication.
+
+The unsigned files come from a second workflow,
+`.github/workflows/build-release-files.yml`, which can finish before the tag
+(step 2). `take-release-files` is the one door they pass: it requires a run of
+that workflow on this release's exact Git tree, in the release's history with
+only merge commits after it, and for every file an attestation GitHub signed
+for that workflow, commit and run over the whole list of files. Before signing,
+`bind-release-digests` lets each build job name only the files it builds. It verifies files the release builds itself
+the same way. Files that fail are never signed; a release that finds no
+prepared run builds them, which takes about 40 minutes longer.
 
 Three paths use it. **Beta, then promotion**: cut `vX.Y.Z-beta.N`, install it by
 hand, then promote the same bytes to `vX.Y.Z` (steps 1 to 3, then step 7).
@@ -242,7 +253,19 @@ tag and dispatch within 15 minutes. A beta of a version `main` already carries
 is covered only from its dispatch. To land a fix a failing run needs, cancel
 that run first.
 
+Prepare the version branch as soon as it contains all of `main` and its own last
+commit is pushed. This starts, on the branch, the release files, a full-set
+`checks.yml`, the Windows and Linux checks and the whole browser suite; the
+slowest takes about 40 minutes. It refuses a branch that lacks commits of
+`main`, and starts nothing until the release facts and the ACP registry pass
+the checks that admission repeats on the tag; they read your checkout, which
+must hold the branch as pushed. The release then takes the files and counts those runs, because the
+merge commit holds the same Git tree. Land nothing between the preparation and
+the version branch: one more merge changes the tree, and the release builds
+everything again. Prepared files are kept three days.
+
 ```bash
+pnpm desktop:release-prepare -- --ref=<version branch>   # then land it with pnpm pr:land
 pnpm desktop:release-preflight
 git fetch origin main --tags
 git tag <tag> origin/main
@@ -251,7 +274,7 @@ pnpm desktop:release-source -- --mode=admit --tag=<tag> --sha="$(git rev-parse o
 ```
 
 **3. Dispatch and watch.** This first starts, on the tag, the CI runs the release
-waits for and the commit lacks: a full-set `checks.yml`, `windows-beta-check.yml`
+waits for and the commit's tree lacks: a full-set `checks.yml`, `windows-beta-check.yml`
 and `linux-check.yml`. A failed one is left for you, with its rerun command. Then
 it dispatches with `--ref main`, starts the whole
 browser suite (`e2e.yml`) on the tag, waits for the exact `workflow_dispatch`
@@ -264,7 +287,8 @@ pnpm desktop:release-run -- --tag=<tag> --ref=main
 ```
 
 The run builds, signs, notarizes, and install-smokes the Apple Silicon macOS app
-(Intel builds stopped after v1.5.0), builds the Windows x64 installer, and builds, smokes and
+(Intel builds stopped after v1.5.0) after `smoke-macos` has seen the map render in the
+unsigned one, builds the Windows x64 installer and opens the map in it, and builds, smokes and
 signs the Linux x64 `.deb`, `.rpm` and AppImage (see Linux packages below). Each lane writes DMG filename, size, and
 SHA-256 to the step summary. The run also ships the MCP bundle and lists the
 server in the official MCP Registry (the `list-mcp-registry` job), so a
@@ -362,9 +386,9 @@ above it, no release holding `vX.Y.Z`, the browser gate on that commit, and curr
 `stage-promotion` runs `pnpm desktop:release-promote -- --from=vX.Y.Z-beta.N
 --mode=stage`: it downloads every beta asset, checks each against the SHA-256
 GitHub recorded and its `.sha256` sibling, builds `latest.json` pinned to
-`vX.Y.Z` with the beta's commit in its version, creates the draft from exactly
+`vX.Y.Z` with the beta's source tree in its version, creates the draft from exactly
 those files, and runs `desktop:verify-download -- --allow-draft
---require-updater --commit=<sha>`. No job builds or
+--require-updater --tree=<tree>`. No job builds or
 signs. `publish-promotion` waits for the `release` approval, pins both tags
 again, compares the draft's digests with the beta's (`--mode=verify`),
 publishes, pins both tags once more, and verifies. The watcher then starts the MCP Registry listing
@@ -513,12 +537,12 @@ existing installs off from updates.
 
 The unsigned Windows x64 beta is an NSIS installer built by
 `pnpm desktop:build:windows`. The user-facing `.exe` comes only from the
-`build-windows` job in `release-macos.yml`.
-`.github/workflows/windows-beta-check.yml` is an early-warning build on pull
+`build-windows` job in `build-release-files.yml`.
+To check an installer alone, dispatch that workflow on your branch.
+`.github/workflows/windows-beta-check.yml` is the early warning on pull
 requests and `main` pushes that touch native paths (Rust, bundled MCP, binary
-and staging scripts, the workflows); it runs `pnpm desktop:check`,
-`pnpm mcp:build-binary`, `pnpm test:desktop:bridge`, and an NSIS build without
-updater artifacts.
+and staging scripts, the workflows); it tests and lints Rust and builds no
+installer.
 
 `.github/workflows/windows-signing-check.yml` is a manual run on `main` that
 proves the SignPath setup: it builds the installer, has SignPath sign it under
@@ -543,7 +567,8 @@ signature was intact and the installer installed the app.
 
 ## Linux packages
 
-Three jobs in `release-macos.yml` make the Linux x64 `.deb`, `.rpm` and AppImage,
+Three jobs make the Linux x64 `.deb`, `.rpm` and AppImage, the first two in
+`build-release-files.yml` and the last in `release-macos.yml`,
 split like the macOS build and signature (records (63), (64) and (65) in
 `docs/DECISIONS.md`):
 
@@ -629,6 +654,11 @@ that version; a press shows the command again.
 | Admission fails: release facts | The previous release's facts PR has not landed; land it or `pnpm desktop:release-run -- --tag=<previous tag> --refresh-only` |
 | Admission fails: ACP registry | Refresh drift with `pnpm acp:registry` and land it |
 | Admission fails: tag not at `main` head | Merge first, retag, redispatch |
+| `take-release-files` fails because GitHub did not answer | Rerun the job: it has already asked three times, and nothing is proven against the files |
+| `take-release-files` names a mismatch | Do not rerun over it: delete the `build-release-files.yml` run it names, then dispatch the release again so it builds new files |
+| `bind-release-digests` refuses a report | A build job named a file it does not build. Read that job's log before running anything again |
+| `smoke-macos` fails | Rerun that job alone. If it fails again, read its log: "document is hidden" is about the runner's display, anything else about the app. A signed copy can be opened with `pnpm desktop:verify-app` |
+| The release builds its files although they were prepared | `find-release-files` prints why each run was passed over: another merge changed the tree, the run failed, or its files were older than three days |
 | Release slot check fails | A Release already exists for the tag; use the next version |
 | `desktop:verify-download` hits the API rate limit | Set `GITHUB_TOKEN` or `GH_TOKEN` |
 | `desktop:verify-download` reports a missing Release | The tag produced no run; dispatch `release-macos.yml` |

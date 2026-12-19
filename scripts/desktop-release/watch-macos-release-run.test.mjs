@@ -54,6 +54,10 @@ if (args[0] === "run" && args[1] === "list" && args.includes("e2e.yml")) {
   out(scenario.browserRuns ?? []);
   process.exit(0);
 }
+if (args[0] === "api" && String(args[1] ?? "").includes("/runs?event=workflow_dispatch")) {
+  out({ workflow_runs: Object.entries(scenario.treeRuns ?? {}).filter(([file]) => args[1].includes("/" + file + "/")).map(([, run]) => run) });
+  process.exit(0);
+}
 if (args[0] === "api" && String(args[1] ?? "").includes("/artifacts")) {
   out((scenario.browserArtifacts ?? []).join("\\n"));
   process.exit(0);
@@ -116,13 +120,14 @@ process.exit(2);
   return binPath;
 }
 
-function runReleaseRun(fakeGhPath, args = ["--tag=v0.1.0", `--sha=${admittedSha}`, "--attempts=2", "--interval-ms=1"]) {
+function runReleaseRun(fakeGhPath, args = ["--tag=v0.1.0", `--sha=${admittedSha}`, "--attempts=2", "--interval-ms=1"], env = {}) {
   return spawnSync(process.execPath, ["scripts/desktop-release/watch-macos-release-run.mjs", ...args], {
     cwd: process.cwd(),
     encoding: "utf8",
     env: {
       ...process.env,
       OATLAS_GH_BIN: fakeGhPath,
+      ...env,
     },
   });
 }
@@ -339,5 +344,27 @@ test("refuses a tag outside the two shapes and a promotion that does not match i
       assert.match(result.stderr, message);
     }
     assert.deepEqual(calls(), []);
+  });
+});
+
+test("desktop release run starts nothing the version branch already ran on the tag's tree", () => {
+  const tree = "c".repeat(40);
+  const prepared = (display_title) => ({
+    id: 9, event: "workflow_dispatch", status: "completed", conclusion: "success", created_at: "2026-12-19T10:00:00Z", display_title,
+    head_sha: "b".repeat(40), head_commit: { tree_id: tree }, head_repository: { full_name: "wlsdks/ontology-atlas" },
+  });
+  const treeRuns = {
+    "checks.yml": prepared("Checks: full set"),
+    "windows-beta-check.yml": prepared("Windows"),
+    "linux-check.yml": prepared("Linux"),
+    "e2e.yml": prepared("Browser suite: whole run"),
+  };
+  withFakeGh({ treeRuns }, (fakeGhPath, calls) => {
+    const git = `${fakeGhPath}-git`;
+    writeFileSync(git, `#!/bin/sh\necho ${tree}\n`);
+    chmodSync(git, 0o755);
+    const result = runReleaseRun(fakeGhPath, undefined, { OATLAS_GIT_BIN: git });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(calls().filter((line) => line.startsWith("workflow run")).map((line) => line.split(" ")[2]), ["release-macos.yml"]);
   });
 });

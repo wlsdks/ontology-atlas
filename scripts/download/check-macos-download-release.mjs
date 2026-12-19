@@ -10,7 +10,7 @@ import {
 } from "../desktop-release/build-updater-manifest.mjs";
 import { LAST_INTEL_VERSION, isAfterLastIntel } from "../lib/last-intel-release.mjs";
 import {
-  UPDATER_COMMIT_LENGTH,
+  UPDATER_TREE_LENGTH,
   isReleaseTag,
   parseReleaseTag,
   splitUpdaterManifestVersion,
@@ -27,7 +27,7 @@ const MACOS_UPDATER_PLATFORMS = ["darwin-aarch64"];
 const MAX_DOWNLOAD_HASH_BYTES = 2 * 1024 * 1024 * 1024;
 
 function printHelp() {
-  console.log(`Usage: pnpm desktop:verify-download [--repo=${DEFAULT_REPO}] [--tag=vX.Y.Z] [--allow-draft] [--require-updater [--commit=SHA]]
+  console.log(`Usage: pnpm desktop:verify-download [--repo=${DEFAULT_REPO}] [--tag=vX.Y.Z] [--allow-draft] [--require-updater [--tree=SHA]]
        pnpm desktop:verify-download -- --tag=vX.Y.Z-beta.N --beta [--allow-draft]
 
 Verifies that a public GitHub Release exposes a reachable Apple Silicon
@@ -40,7 +40,7 @@ checks that every platform URL points at an archive (and .sig) that actually
 exists in this release, that the platforms are exactly darwin-aarch64 plus,
 for a release with the Linux packages, linux-x86_64-appimage,
 linux-x86_64-deb and linux-x86_64-rpm, and that its version is the release's X.Y.Z, with
---commit also that it ends +<the commit's first ${UPDATER_COMMIT_LENGTH} hex digits>. Draft releases are never accepted because the
+--tree also that it ends +<the release tree's first ${UPDATER_TREE_LENGTH} hex digits>. Draft releases are never accepted because the
 hosted landing page cannot serve them as a real user download unless
 --allow-draft is explicitly passed for the pre-publish CI gate.
 A release GitHub marks as a pre-release is always refused.
@@ -59,7 +59,7 @@ function parseArgs(argv) {
     allowDraft: false,
     requireUpdater: false,
     beta: false,
-    commit: null,
+    tree: null,
   };
 
   for (const arg of argv) {
@@ -90,8 +90,8 @@ function parseArgs(argv) {
       options.tag = arg.slice("--tag=".length).trim();
       continue;
     }
-    if (arg.startsWith("--commit=")) {
-      options.commit = arg.slice("--commit=".length).trim();
+    if (arg.startsWith("--tree=")) {
+      options.tree = arg.slice("--tree=".length).trim();
       continue;
     }
     fail(`unknown argument: ${arg}`);
@@ -103,9 +103,9 @@ function parseArgs(argv) {
   if (options.tag !== null && options.tag.length === 0) {
     fail("--tag must not be empty.");
   }
-  if (options.commit !== null) {
-    if (!options.requireUpdater) fail("--commit checks latest.json, so it needs --require-updater.");
-    if (!/^[0-9a-f]{40}$/.test(options.commit)) fail(`--commit must be a full lowercase 40-hex commit, got ${options.commit}.`);
+  if (options.tree !== null) {
+    if (!options.requireUpdater) fail("--tree checks latest.json, so it needs --require-updater.");
+    if (!/^[0-9a-f]{40}$/.test(options.tree)) fail(`--tree must be a full lowercase 40-hex tree, got ${options.tree}.`);
   }
   if (options.beta) {
     if (options.requireUpdater) {
@@ -674,11 +674,11 @@ async function verifyUpdaterManifest() {
   if (manifestVersion.version !== releaseVersion) {
     fail(`latest.json says version ${manifest.version}, not ${release.tag_name}'s ${releaseVersion}.`);
   }
-  if (options.commit !== null) {
-    const expected = `${releaseVersion}+${options.commit.slice(0, UPDATER_COMMIT_LENGTH)}`;
+  if (options.tree !== null) {
+    const expected = `${releaseVersion}+${options.tree.slice(0, UPDATER_TREE_LENGTH)}`;
     if (manifest.version !== expected) {
       fail(
-        `latest.json says version ${manifest.version}, not ${expected}: without the release commit an app built from another commit of ${releaseVersion}, such as an earlier beta, is never offered this release.`,
+        `latest.json says version ${manifest.version}, not ${expected}: without the release's source tree an app built from other source of ${releaseVersion}, such as an earlier beta, is never offered this release.`,
       );
     }
   }

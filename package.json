@@ -53,6 +53,7 @@
     "desktop:release-tag": "node scripts/desktop-release/check-macos-release-tag.mjs",
     "desktop:release-slot": "node scripts/desktop-release/check-macos-release-slot.mjs",
     "desktop:release-github": "node scripts/desktop-release/check-macos-release-github.mjs",
+    "desktop:release-prepare": "node scripts/desktop-release/release-files/prepare-release.mjs",
     "desktop:release-run": "node scripts/desktop-release/watch-macos-release-run.mjs",
     "desktop:release-promote": "node scripts/desktop-release/promote-beta-release.mjs",
     "desktop:release-browser-gate": "node scripts/desktop-release/check-release-browser-gate.mjs",

@@ -112,3 +112,7 @@ was compared with, what was measured, what it can miss, its source and its licen
 - 2026-12-19: the page of named states is not built. The language sweep takes 23 s, not the recorded 390,
   and arriving on a real screen without a reload costs 0.19 s. The contrast, hover, accessibility,
   focus and width sweeps walk one open folder instead: 155 s of test time, then 72.
+- 2026-12-19: item 9 built, not yet run on GitHub. Equality is the Git tree, not the commit, and each
+  file carries an attestation the release checks. The tag also counts green manual runs of the same
+  tree. v2.17.5 took 80 min from dispatch to publication; a prepared release is estimated at 10 to 13
+  plus the approval, from that run's own step times.
