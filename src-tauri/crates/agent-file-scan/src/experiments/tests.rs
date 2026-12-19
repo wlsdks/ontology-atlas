@@ -205,7 +205,7 @@ fn mutual_follow_ups_each_mark_their_own_record() {
 #[test]
 fn the_list_carries_no_record_text() {
     let answer_for = |filler: usize| {
-        let candidates = (0..1_000)
+        let candidates: Vec<Candidate> = (0..1_000)
             .map(|index| {
                 let body = format!("BODY-{index} {}", "word ".repeat(filler));
                 text(
@@ -299,4 +299,28 @@ fn only_markdown_files_other_than_the_readme_are_candidates() {
     ] {
         assert!(!is_candidate_name(name), "{name}");
     }
+}
+
+/// A record at the size cap holding tens of thousands of distinct links reads in linear time:
+/// every Harness reading lists up to 2,000 such files, opened or not.
+#[test]
+fn a_long_distinct_list_reads_in_linear_time() {
+    let mut links = String::new();
+    let mut count = 0;
+    while links.len() < RECORD_MAX_BYTES as usize - 2_048 {
+        links.push_str(&format!("  - l{count}\n"));
+        count += 1;
+    }
+    assert!(
+        count > 24_000,
+        "the list is as long as the cap allows: {count}"
+    );
+    let file = record("2026-01-01", &format!("links:\n{links}"), "Body.");
+    assert!(file.len() as u64 <= RECORD_MAX_BYTES);
+    let started = std::time::Instant::now();
+    let answer = project_records([text("2026-01-01-long.md", &file)], 0);
+    let took = started.elapsed();
+    assert_eq!(answer.records[0].links.len(), count);
+    // Linear is a few milliseconds even unoptimized; the quadratic dedup it replaces took over 600.
+    assert!(took.as_millis() < 250, "one record took {took:?}");
 }

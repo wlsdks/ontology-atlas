@@ -40,8 +40,6 @@ pub enum CandidateText {
     Text(String),
     /// Its first [`TOO_LARGE_HEAD_BYTES`]; the rest is never read.
     TooLarge { head: String },
-    /// It turned into a link, or went, between the listing and the read.
-    Changed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,7 +114,6 @@ pub enum NotReadReason {
     NoDate,
     NewerFormat,
     TooLarge,
-    Changed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -151,8 +148,13 @@ pub struct ExperimentText {
     pub follow_ups: Vec<FollowUp>,
 }
 
-/// The list from what a reading got of each candidate. O(the candidates' bytes).
-pub fn project_records(candidates: Vec<Candidate>, more_not_read: usize) -> ExperimentRecords {
+/// The list from what a reading got of each candidate, newest name first. Each candidate is read
+/// and parsed in turn and its text dropped before the next is read, so the peak holds one text.
+/// O(the candidates' bytes).
+pub fn project_records(
+    candidates: impl IntoIterator<Item = Candidate>,
+    more_not_read: usize,
+) -> ExperimentRecords {
     let mut parsed = Vec::new();
     let mut not_read = Vec::new();
     for Candidate { name, text } in candidates {
@@ -163,10 +165,6 @@ pub fn project_records(candidates: Vec<Candidate>, more_not_read: usize) -> Expe
                 value: None,
             },
             CandidateText::TooLarge { .. } => Outcome::Undeclared,
-            CandidateText::Changed => Outcome::NotRead {
-                reason: NotReadReason::Changed,
-                value: None,
-            },
         };
         match read {
             Outcome::Undeclared => {}

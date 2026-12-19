@@ -120,7 +120,7 @@ cites: Array<string>, citedBy: Array<string>, };
 /**
  * Why a declared record was not read.
  */
-export type NotReadReason = "unparsed" | "noDate" | "newerFormat" | "tooLarge" | "changed";
+export type NotReadReason = "unparsed" | "noDate" | "newerFormat" | "tooLarge";
 
 export type RecordNotRead = { file: string, reason: NotReadReason,
 /**

@@ -1,7 +1,7 @@
 //! One file of `docs/experiments` read as an `experiment-record/v1` record
 //! (`docs/contracts/experiment-records.md`): whether it declares itself, and its fields if it does.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use answer_format::whitespace::trim;
 use vault_document::frontmatter::{
@@ -123,10 +123,12 @@ fn texts_of(value: Option<&Value>) -> Vec<String> {
         Some(Value::Text(text)) => vec![text.clone()],
         _ => Vec::new(),
     };
-    let mut kept: Vec<String> = Vec::new();
+    // The set beside the list keeps a long list linear: a record may write tens of thousands.
+    let mut seen: HashSet<String> = HashSet::with_capacity(items.len());
+    let mut kept: Vec<String> = Vec::with_capacity(items.len());
     for item in items {
         let item = trim(&item).to_string();
-        if !item.is_empty() && !kept.contains(&item) {
+        if !item.is_empty() && seen.insert(item.clone()) {
             kept.push(item);
         }
     }

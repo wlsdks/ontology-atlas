@@ -185,6 +185,13 @@ pub(crate) fn list_directory(
 
 pub(crate) fn read_text(root: &Path, relative_path: &str) -> Result<HarnessSourceText, String> {
     let target = resolve_inside(root, relative_path, Want::Read)?;
+    // An experiment file's text leaves only through `read_experiment_text`, which first checks that
+    // the file declares itself a record; this general read would send any `.md` there.
+    if target.class == ReadClass::ExperimentRecord
+        || read_class(relative_path) == ReadClass::ExperimentRecord
+    {
+        return Err("harness-path-not-allowed".into());
+    }
     let file = read::read_bounded_text(root, &target.relative)?;
     Ok(HarnessSourceText {
         text: agent_file_scan::project(target.class, &file.text),

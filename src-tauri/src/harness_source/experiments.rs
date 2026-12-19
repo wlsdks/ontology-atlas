@@ -70,21 +70,34 @@ fn newest_names(root: &Path) -> Result<Option<(Vec<String>, usize)>, String> {
 }
 
 /// What a reading gets of one candidate; `None` for a file it may not or cannot read, which sends
-/// nothing, not even its name.
+/// nothing, not even its name. A file that changes under the read is read once more; changed
+/// again, it is silent too, because no text says it is a record and its name must not leave.
 fn read_candidate(root: &Path, name: &str) -> Option<CandidateText> {
+    match read_candidate_once(root, name) {
+        Err(Changed) => read_candidate_once(root, name).ok().flatten(),
+        Ok(read) => read,
+    }
+}
+
+/// The file turned into a link, or went, between resolving it and reading it.
+struct Changed;
+
+fn read_candidate_once(root: &Path, name: &str) -> Result<Option<CandidateText>, Changed> {
     let path = format!("{EXPERIMENTS_FOLDER}/{name}");
-    let target = resolve_inside(root, &path, Want::Read).ok()?;
+    let Ok(target) = resolve_inside(root, &path, Want::Read) else {
+        return Ok(None);
+    };
     if relative_text(&target.relative).as_deref() != Some(path.as_str()) {
-        return None;
+        return Ok(None);
     }
     let head = u64::try_from(TOO_LARGE_HEAD_BYTES).unwrap_or(u64::MAX);
     match read_up_to(root, &target.relative, RECORD_MAX_BYTES, head) {
-        Ok(read) if read.over => Some(CandidateText::TooLarge {
+        Ok(read) if read.over => Ok(Some(CandidateText::TooLarge {
             head: String::from_utf8_lossy(&read.bytes).into_owned(),
-        }),
-        Ok(read) => text_of(read.bytes).ok().map(CandidateText::Text),
-        Err(code) if code == "harness-path-changed" => Some(CandidateText::Changed),
-        Err(_) => None,
+        })),
+        Ok(read) => Ok(text_of(read.bytes).ok().map(CandidateText::Text)),
+        Err(code) if code == "harness-path-changed" => Err(Changed),
+        Err(_) => Ok(None),
     }
 }
 
@@ -94,13 +107,11 @@ pub(crate) fn read_experiment_records(root: &Path) -> Result<ExperimentRecords, 
     let Some((names, more_not_read)) = newest_names(root)? else {
         return Ok(ExperimentRecords::default());
     };
-    let candidates = names
-        .into_iter()
-        .filter_map(|name| {
-            let text = read_candidate(root, &name)?;
-            Some(Candidate { name, text })
-        })
-        .collect();
+    // Lazy: each file is read as the projection reaches it and dropped once parsed.
+    let candidates = names.into_iter().filter_map(|name| {
+        let text = read_candidate(root, &name)?;
+        Some(Candidate { name, text })
+    });
     Ok(project_records(candidates, more_not_read))
 }
 

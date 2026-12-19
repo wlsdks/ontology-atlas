@@ -72,19 +72,16 @@ fn candidates(files: &BTreeMap<String, String>) -> (Vec<(String, &String)>, usiz
 /// `read_harness_experiments`, by the projection the app's command calls. O(the records' bytes).
 pub(super) fn answer_experiments(asked: ExperimentsAsked) -> ExperimentRecords {
     let (found, more) = candidates(&asked.files);
-    let read = found
-        .into_iter()
-        .map(|(name, text)| {
-            let text = if text.len() as u64 > RECORD_MAX_BYTES {
-                CandidateText::TooLarge {
-                    head: text.chars().take(4096).collect(),
-                }
-            } else {
-                CandidateText::Text(text.clone())
-            };
-            Candidate { name, text }
-        })
-        .collect();
+    let read = found.into_iter().map(|(name, text)| {
+        let text = if text.len() as u64 > RECORD_MAX_BYTES {
+            CandidateText::TooLarge {
+                head: text.chars().take(4096).collect(),
+            }
+        } else {
+            CandidateText::Text(text.clone())
+        };
+        Candidate { name, text }
+    });
     project_records(read, more)
 }
 

@@ -245,6 +245,37 @@ fn reads_this_repositorys_experiment_posts() {
     assert_eq!(marked, followed);
 }
 
+/// The general harness read sends no experiment file's text, declared or not, by its own path or
+/// through a rule file linked to it: only the Experiments read, which checks the declaration, does.
+#[test]
+fn the_general_read_refuses_every_experiment_file() {
+    let f = Fixture::new();
+    let _scope = f.grant();
+    f.put(
+        "docs/experiments/2026-01-01-note.md",
+        "PLANTED-UNDECLARED\n",
+    );
+    f.put(
+        "docs/experiments/2026-01-02-record.md",
+        declared("2026-01-02", "Body."),
+    );
+    link(
+        f.repo.join("docs/experiments/2026-01-01-note.md"),
+        &f.repo.join(".claude/rules/note.md"),
+    );
+    let root = root_of(&f);
+    for path in [
+        "docs/experiments/2026-01-01-note.md",
+        "docs/experiments/2026-01-02-record.md",
+        ".claude/rules/note.md",
+    ] {
+        let refused = read_text(&root, path).err();
+        assert!(refused.is_some(), "{path} was read");
+        assert!(!format!("{refused:?}").contains("PLANTED"), "{path}");
+    }
+    assert!(read_experiment_text(&root, "2026-01-02-record.md").is_ok());
+}
+
 /// Criterion 7: the pass reads and never writes.
 #[test]
 fn the_experiments_pass_never_writes_anything() {
