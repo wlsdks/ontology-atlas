@@ -91,6 +91,8 @@ describe('the documents palette while the text inside documents has not been sea
     await act(async () => {});
     expect(screen.queryByText(palette.noBodySearchTitle)).not.toBeInTheDocument();
     expect(screen.queryByText(palette.noBodySearchHint)).not.toBeInTheDocument();
+    // Heard as it is read: without the second half the live region says there is nothing.
+    expect(screen.getByRole('status')).toHaveTextContent(en.searchWidgets.reach.refused);
   });
 
   it('does not say the word is nowhere after the ranking itself failed', async () => {

@@ -483,16 +483,16 @@ export function DocsVaultUnifiedPalette({
     inputRef.current?.focus({ preventScroll: true });
   };
 
-  // A polite live region announces the count only while a query is present; the empty default view
+  // A polite live region announces the count, or the note an empty list shows, only while a query is present; the empty default view
   // stays silent on first open.
   const resultAnnouncement =
     query.trim() === ''
       ? ''
       : rows.length > 0
         ? t('resultsAnnounce', { count: rows.length })
-        : isDocSearchZero && searched.kind === 'refused'
-          ? tReach('failed')
-          : isDocSearchZero && emptyNote === null
+        : emptyNote !== null
+          ? [emptyNote.title, emptyNote.hint].filter(Boolean).join('. ')
+          : isDocSearchZero
             ? waitNamed ? tReach('searching') : ''
             : t('noMatches');
 
