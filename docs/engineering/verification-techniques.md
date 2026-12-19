@@ -33,54 +33,6 @@ the idea comes from. Those that shorten a release stand in `release/` beside it.
 [The list](../improvements/INDEX.md) gives one line for each. Add a new one there, with its licence
 in the table below.
 
-### A new worktree starts with the third-party crates another one compiled
-
-- **Problem.** Agents make worktrees by the dozen, and each compiled every third-party crate again
-  before it reached our own code.
-- **What we do.** The `post-checkout` hook runs `scripts/worktrees/seed-rust-crates.mjs` when
-  `git worktree add` makes a folder. It clones, copy on write, the packages `Cargo.lock` takes from a
-  registry, from the worktree that has the most of them and was built by the same compiler. Cargo's
-  own locks are held while that worktree is read, and the clone appears in one rename or not at all.
-- **Measured.** The whole workspace's test build, three alternated pairs on a busy Mac: processor time
-  633, 596 and 660 s from empty, 411, 432 and 459 s seeded, a third less each time. The wait was 110,
-  211 and 134 s, then 60, 57 and 172 s; the last pair shows what other work does to one run (load 15
-  to 54, 2026-12-19). The hook adds 3 to 5 s with load up
-  to 41; once, with two builds starting beside it, 13 s.
-- **Proved.** `pnpm worktrees:prove-seeding` plants a fault in a workspace crate of a donor and builds
-  it after the other worktrees were checked out, seeds one, and deletes the donor. The seeded worktree
-  and an empty one each passed the same 4,245 tests and built the app's program (2026-12-19).
-- **Compared with.** Cloning the whole folder: Cargo 1.100 judges a workspace crate by modification
-  times, reported nothing to build and ran the donor's code. One shared folder, refused below. The
-  release build of the `site-data` program, left out: over four alternated pairs its processor time fell
-  from a median of 264 to 205 s, and the wait did not, because the final link of the whole program as
-  one unit decides it.
-- **Can miss.** A build script that writes its own folder into its output in a form we do not see. We
-  leave out every script run whose output holds that path, which today is `tauri`'s list of permission
-  files. A build that fails on a path of another worktree is the sign: delete `src-tauri/target`, and
-  set `OATLAS_SEED_WORKTREES=0` until it is understood.
-- **Source.** The idea is [Next.js](https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopackSeedCacheFromWorktree)
-  seeding a worktree's cache and [mbx](https://github.com/jdx/mr-boxington) (MIT) reusing Cargo's output
-  across worktrees; no code was taken. Why workspace crates stay out: Cargo issues
-  [16642](https://github.com/rust-lang/cargo/issues/16642) and
-  [17312](https://github.com/rust-lang/cargo/issues/17312).
-
-### Build output goes when nothing uses it, not when it is old
-
-- **Problem.** A worktree's build folder reaches 5 to 70 GB, because Cargo keeps every unit it ever
-  built. Cargo does not record that it used one either, and macOS does not update a file's access time
-  on each read, so deleting by age removes the crates every build still depends on.
-- **What we do.** `pnpm worktrees:prune-builds` keeps what was built in the last seven days and, through
-  the fingerprints Cargo writes, everything that was built against. It lists the rest and removes it
-  only with `--apply`, under Cargo's locks, and only in this clone's worktrees.
-- **Measured.** The main checkout, 70 GB: 1,000 folders with 19.4 GB are listed in 9 s. Tried on a
-  worktree whose units were all dated 18 days back before one build: 1,504 of 1,671 went, and the next
-  build compiled nothing (2026-12-19).
-- **Compared with.** `cargo clean`, which makes the next build a cold one; Cargo's own collector, which
-  covers its download cache and not a build folder.
-- **Can miss.** A worktree nobody built for a week is emptied, and its next build is a cold one. Space
-  that cloned files share returns only when the last copy goes, so the disk may gain less than listed.
-- **Source.** Cargo, [build cache](https://doc.rust-lang.org/cargo/reference/build-cache.html).
-
 ## Next
 
 | Technique | Why it waits | Idea from |
