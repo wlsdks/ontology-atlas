@@ -25,6 +25,7 @@ import {
 } from '../lib/docs/doc-types.mjs';
 import { collectMarkdownLinks, collectProseDocRefs, isExternalTarget } from '../lib/docs/doc-links.mjs';
 import { parseFrontmatter } from '../lib/frontmatter-codec.mjs';
+import { improvementsIndexProblems } from './improvements-index.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -341,6 +342,7 @@ export function run(root = ROOT) {
   }
   problems.push(...contractBumpProblems(docs, root));
   problems.push(...citationProblems(root));
+  problems.push(...improvementsIndexProblems(root));
   return { checked: files.length, problems };
 }
 

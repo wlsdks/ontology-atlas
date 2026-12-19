@@ -38,6 +38,7 @@ or a test that parses them pins their path.
 | `contracts/` | on-disk formats and their boundaries | yes |
 | `design/` | design rules beyond `DESIGN-SYSTEM.md` | yes |
 | `engineering/` | build, deploy, stack and testability | yes |
+| `improvements/` | what we made faster, lighter or more reliable and how, one file each ([list](improvements/INDEX.md)) | no |
 | `specs/` | dated feature design specs | yes |
 | `ontology/` | the project's dogfood ontology vault | yes |
 | `records/` | decision, change, release and pilot fragments | `records/README.md` only |
