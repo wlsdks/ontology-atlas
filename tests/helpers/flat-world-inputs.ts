@@ -18,7 +18,7 @@ const graph = resolveFlatGraphTokens((v) => css.get(v) ?? "");
 const dialTokens = resolveDialTokens((v) => (v === "--map-panel-text-primary" ? "#f4f4f8" : css.get(v) ?? ""));
 const labels: DialLabels = {
   units: (c, e) => `${c} capabilities · ${e} elements`, stale: (n) => `${n} stale`, orphans: (n) => `${n} unplaced`, more: (n) => `+${n}`,
-  ring: () => "", reading: () => "", settling: () => "", linksShown: () => "",
+  reading: () => "", settling: () => "", linksShown: () => "",
 };
 
 /** The map tokens a world build reads. */

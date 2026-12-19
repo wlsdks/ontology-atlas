@@ -87,7 +87,6 @@ describe("branch overview", () => {
     const model = modelOf(dogfood.nodes, dogfood.edges);
     const scene = branchDialOf(model, tokens);
     expect(scene.branches).toBe(true);
-    expect(scene.rings).toHaveLength(0);
     const project = scene.positions.get(model.projectId!)!;
     expect(project.x).toBe((scene.extent.minX + scene.extent.maxX) / 2);
     expect(project.y).toBeLessThan(Math.min(...scene.clusters.flatMap((c) => c.items.map((it) => it.y))) - tokens.pitch * 2);
@@ -125,7 +124,6 @@ describe("scalable branch overview", () => {
       const model = modelOf(graph.nodes, graph.edges);
       const scene = branchDialOf(model, tokens);
       expect(scene.branches).toBe(true);
-      expect(scene.rings).toEqual([]);
       expect([...scene.positions.keys()].sort()).toEqual(graph.nodes.map((n) => n.id).sort());
       expect(new Set([...scene.positions.values()].map((p) => `${p.x}:${p.y}`)).size).toBe(scene.positions.size);
       expect(scene.branchPreviewRows).toBe(model.domains.length > 12 ? 1 : 2);

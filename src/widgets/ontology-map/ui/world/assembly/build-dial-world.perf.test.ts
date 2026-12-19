@@ -66,7 +66,7 @@ function cssValues(): Map<string, string> {
 const TOKENS = resolveFlatGraphTokens((v) => cssValues().get(v) ?? "");
 const LABELS: DialLabels = {
   units: (c, e) => `${c} capabilities · ${e} elements`, stale: (n) => `${n} stale`, orphans: (n) => `${n} unplaced`, more: (n) => `+${n}`,
-  ring: () => "", reading: () => "", settling: () => "", linksShown: () => "",
+  reading: () => "", settling: () => "", linksShown: () => "",
 };
 const measureText = (text: string, font: string) => text.length * (Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) || 12) * 0.6;
 

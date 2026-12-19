@@ -17,14 +17,13 @@ export interface LabelInks {
   needs: string;
   usedBy: string;
   orphans: string;
-  ring: string;
   element: string;
   halo: string;
 }
 
 export interface Circle { x: number; y: number; r: number }
 
-export interface ExtraTextMark extends Omit<TextMark, "role"> { role: "ring" | "element"; halo: number | null }
+export interface ExtraTextMark extends Omit<TextMark, "role"> { role: "element"; halo: number | null }
 
 export interface LabelMarksOut extends Pick<DialMarks, "texts"> { extraTexts: ExtraTextMark[] }
 
@@ -78,13 +77,6 @@ const HUB_CLEAR_PX = 14;
 const NAME_STEPS_PX = [0, 9, 18];
 const HUB_NAME_STEPS_PX = [...NAME_STEPS_PX, 27, 36];
 const REST_REACH_PX = 48;
-const RING_OFFSETS = [0, 0.18, -0.18, 0.36, -0.36, 0.6, -0.6, 0.9, -0.9];
-const CIRCLE_SLOTS = 36;
-const RING_TRIES = [
-  ...RING_OFFSETS,
-  ...Array.from({ length: CIRCLE_SLOTS }, (_, i) => ((i + 1) * 2 * Math.PI) / CIRCLE_SLOTS - Math.PI).sort((a, b) => Math.abs(a) - Math.abs(b) || a - b),
-];
-
 export function overlaps(a: Box, b: Box): boolean {
   return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
 }
@@ -449,36 +441,6 @@ function domainNames(ctx: Ctx): void {
   }
 }
 
-function ringLabels(ctx: Ctx): void {
-  const { input } = ctx;
-  const { labels, scene } = input;
-  if (!labels || scene.rings.length === 0) return;
-  const ls = input.tokens.labelScale;
-  const font = scaledLabelFont("element", ls);
-  const fontPx = scaledLabelFontSize("element", ls);
-  const centre = input.toScreen(0, 0);
-  for (const ring of scene.rings) {
-    const text = labels.ring(ring.min, ring.max);
-    const width = input.measureText(text, font);
-    const tries = RING_TRIES.map((da) => {
-      const a = scene.axisAngle + da;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      const align: CanvasTextAlign = ca < -0.3 ? "right" : ca > 0.3 ? "left" : "center";
-      const x = centre.x + ca * ring.radius * input.scale + (align === "right" ? -4 : align === "left" ? 4 : 0);
-      const y = centre.y + sa * ring.radius * input.scale - fontPx * 0.9;
-      return { x, y, align, box: textBox(width, x, y, align, fontPx, 2) };
-    });
-    const key = `ring:${ring.step}`;
-    const pick = pickOnce(ctx, key, tries, (t) => free(ctx, t.box) && !crossesBox(input.lines, t.box));
-    if (pick < 0) continue;
-    const { x, y, align, box } = tries[pick]!;
-    ctx.out.extraTexts.push({ id: null, role: "ring", text, x, y, align, font, ink: input.ink(input.inks.ring), box, parts: null, halo: input.ink(input.inks.halo) });
-    ctx.held.set(key, pick);
-    claim(ctx, box);
-  }
-}
-
 function orphanCaption(ctx: Ctx): void {
   const { input } = ctx;
   const { scene, labels } = input;
@@ -584,7 +546,6 @@ export function buildLabelMarks(input: LabelMarksInput, out: LabelMarksOut): voi
   projectName(ctx);
   if (input.hub) marks.push(circleBox(input.hub, HUB_CLEAR_PX));
   domainNames(ctx);
-  ringLabels(ctx);
   orphanCaption(ctx);
   capabilityNames(ctx);
   elementNames(ctx);

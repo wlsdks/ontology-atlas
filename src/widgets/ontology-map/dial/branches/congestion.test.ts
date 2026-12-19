@@ -35,7 +35,6 @@ const LABELS: DialLabels = {
   stale: (n) => `${n} stale`,
   orphans: (n) => `${n} ${n === 1 ? "element belongs" : "elements belong"} to no domain`,
   more: (n) => `+${n} more`,
-  ring: (min, max) => (max === null ? `used by ${min}+` : `used by ${min}–${max}`),
   reading: (r, t) => `${r} of ${t}`,
   settling: () => "settling",
   linksShown: (s, t) => `${s} of ${t} links`,

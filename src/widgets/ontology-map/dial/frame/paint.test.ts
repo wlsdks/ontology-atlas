@@ -9,7 +9,7 @@ import { resolveDialAttention } from "../dial-model";
 import { mixOver, resolveDialInks } from "../ink";
 import { branchDialOf } from "@/tests/helpers/radial-layouts";
 import { buildDialMarks, emptyDialFrameMarks, type DialMarksInput } from "./marks";
-import { knockoutRects, paintDialMarks } from "./paint";
+import { paintDialMarks } from "./paint";
 import { resolveDialDisclosure } from "./disclosure";
 import { resolveDialTokens } from "../tokens";
 import type { DialLabels, DialModel, DialScene } from "../dial-shapes";
@@ -29,7 +29,7 @@ const MAP = {
 
 const LABELS: DialLabels = {
   units: (c, e) => `${c} capabilities · ${e} elements`, stale: (n) => `${n} stale`, orphans: (n) => `${n} loose`, more: (n) => `+${n} more`,
-  ring: (min, max) => (max === null ? `${min}+ depend on these` : `${min}–${max} depend on these`), reading: (r, t) => `${r}/${t}`, settling: () => "settling", linksShown: (s, t) => `${s} of ${t}`,
+  reading: (r, t) => `${r}/${t}`, settling: () => "settling", linksShown: (s, t) => `${s} of ${t}`,
 };
 
 const DRAW_CALLS = new Set(["fill", "stroke", "fillText", "strokeText", "fillRect", "strokeRect", "drawImage"]);
@@ -101,8 +101,8 @@ const W = 1512;
 const H = 900;
 
 function frame(model: DialModel, focusId: string | null, zoom = 1) {
-  // A dial without its branch grammar, on one ring.
-  const scene: DialScene = { ...branchDialOf(model, TOKENS), branches: false, rings: [{ step: 0, min: 0, max: null, radius: 400 }] };
+  // A dial without its branch grammar.
+  const scene: DialScene = { ...branchDialOf(model, TOKENS), branches: false };
   const e = scene.extent;
   const scale = Math.min(W / (e.maxX - e.minX), H / (e.maxY - e.minY)) * 0.9 * zoom;
   const cx = (e.minX + e.maxX) / 2;
@@ -138,7 +138,7 @@ describe("paintDialMarks", () => {
     expect(draws).toBeLessThanOrEqual(40 + 14 * D);
   });
 
-  it("paints every plate as one path under the rings", () => {
+  it("paints every plate as one path under everything else", () => {
     const { calls, marks } = frame(big, null);
     expect(marks.plates.length).toBeGreaterThan(1);
     const arcs = calls.findIndex((c) => c.name === "arc");
@@ -148,36 +148,10 @@ describe("paintDialMarks", () => {
     expect(plateArcs).toBe(marks.plates.length);
     expect(calls.slice(0, firstFill).filter((c) => c.name === "beginPath")).toHaveLength(1);
     expect(firstStroke).toBe(firstFill + 1);
-    const ringArc = calls.findIndex((c, i) => i > firstStroke && c.name === "arc");
-    expect(ringArc).toBeGreaterThan(firstStroke);
   });
 
-  it("knocks overlapping and repeated boxes out once, so no overlap is drawn back in", () => {
-    const name = { minX: 20, minY: 20, maxX: 80, maxY: 40 };
-    const units = { minX: 30.4, minY: 36, maxX: 70, maxY: 56 };
-    const count = { minX: 20, minY: 70, maxX: 80, maxY: 80 };
-    const rects = knockoutRects([name, units, count, { ...count }]);
-    const cover = (x: number, y: number) => rects.filter((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h).length;
-    for (let x = 0; x < 100; x += 1) {
-      for (let y = 0; y < 100; y += 1) {
-        const inside = [name, units, count].some((b) => x >= Math.floor(b.minX) && x < Math.ceil(b.maxX) && y >= Math.floor(b.minY) && y < Math.ceil(b.maxY));
-        expect(cover(x + 0.5, y + 0.5)).toBe(inside ? 1 : 0);
-      }
-    }
-  });
-
-  it("stops the rings at every name and count box, and strokes every name in the ground", () => {
+  it("strokes every name in the ground", () => {
     const { calls, marks } = frame(big, "d0", 1);
-    const clip = calls.findIndex((c) => c.name === "clip");
-    expect(calls[clip]!.args).toEqual(["evenodd"]);
-    const opened = calls.slice(0, clip).findLastIndex((c) => c.name === "beginPath");
-    const rects = calls.slice(opened, clip).filter((c) => c.name === "rect").slice(1).map((c) => c.args as number[]);
-    for (const m of [...marks.texts, ...marks.extraTexts, ...marks.numerals]) {
-      const cx = (m.box.minX + m.box.maxX) / 2;
-      const cy = (m.box.minY + m.box.maxY) / 2;
-      expect(rects.filter(([x, y, w, h]) => cx >= x! && cx < x! + w! && cy >= y! && cy < y! + h!)).toHaveLength(1);
-    }
-    expect(calls.findIndex((c, i) => i > clip && c.name === "arc")).toBeGreaterThan(clip);
     const ground = mixOver(MAP.canvasBgNear, MAP.canvasBgNear);
     for (const t of marks.texts.filter((m) => m.parts === null)) {
       expect(calls.some((c) => c.name === "strokeText" && c.args[0] === t.text && c.strokeStyle === ground)).toBe(true);

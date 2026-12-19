@@ -40,7 +40,7 @@ const MAP = {
 } as unknown as OntologyMapTokens;
 const LABELS: DialLabels = {
     units: (c, e) => `${c} capabilities · ${e} elements`, stale: (n) => `${n} stale`, orphans: (n) => `${n} loose`, more: (n) => `+${n} more`,
-    ring: (min, max) => (max === null ? `${min}+` : `${min}–${max}`), reading: (r, t) => `${r}/${t}`, settling: () => "settling", linksShown: (s, t) => `${s} of ${t}`,
+    reading: (r, t) => `${r}/${t}`, settling: () => "settling", linksShown: (s, t) => `${s} of ${t}`,
 };
 function recordingContext(): CanvasRenderingContext2D {
     const state: Record<string, unknown> = { globalCompositeOperation: "source-over", globalAlpha: 1, font: "10px sans-serif", lineWidth: 1 };
@@ -288,13 +288,12 @@ describe("frame registry", () => {
         expect(dialLightFrame()).toBeNull();
         expect(describeLastDialFrame(W, H)).toBeNull();
     });
-    it("describes the last frame with rings, disclosure, budget and placement", () => {
+    it("describes the last frame with disclosure, budget and placement", () => {
         const model = modelOf();
         const input = frameInput(model);
         paintDialFrame(input);
         const probe = describeLastDialFrame(W, H)!;
         expect(probe.owns).toBe(true);
-        expect(probe.rings).toEqual(input.dial.scene.rings);
         expect(probe.disclosure.capAlpha).toBeGreaterThanOrEqual(0);
         expect(probe.budget.total).toBe(probe.flows.filter((f) => !f.relatesOnly).length);
         expect(probe.flows.filter((f) => f.drawn).length).toBeGreaterThan(0);

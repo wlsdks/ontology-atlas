@@ -100,7 +100,6 @@ const LABELS: DialLabels = {
   stale: (n) => `${n} stale`,
   orphans: (n) => `${n} unplaced`,
   more: (n) => `+${n}`,
-  ring: () => "",
   reading: () => "",
   settling: () => "",
   linksShown: () => "",

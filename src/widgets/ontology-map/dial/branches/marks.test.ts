@@ -12,7 +12,7 @@ import { resolveDialTokens } from "../tokens";
 import { applyBranchMemberAction } from "./member-disclosure";
 import { crossesBox, overlaps } from "../label-marks";
 import { pickDial, pickDialAction } from "../pick";
-import { dialOverviewBounds, dialOverviewPad } from "../fit";
+import { dialOverviewPad } from "../fit";
 import { computeOverviewCameraTarget } from "../../ui/camera/target/fit-targets";
 
 const css = readFileSync("app/styles/map-dial-tokens.css", "utf8");
@@ -40,7 +40,7 @@ function frame(focus: string | null, scale = 2, longName = false, domains = 3, c
   const scene = branchDialOf(model, tokens);
   const width = fitWidth ?? 3600;
   const height = fitWidth === 1040 ? 720 : fitWidth === 1920 ? 1080 : 1800;
-  const camera = fitWidth ? computeOverviewCameraTarget(dialOverviewBounds(scene), width, height, {
+  const camera = fitWidth ? computeOverviewCameraTarget(scene.extent, width, height, {
     cameraScaleMax: 10, cameraScaleMin: 0.01, cameraSmallGraphScaleMax: 10, overviewEntryRatio: 0.95,
     safeInsetLeft: 322, safeInsetRight: 64, safeInsetTop: 164, safeInsetBottom: 96,
   } as OntologyMapTokens, nodes.length, { padPx: dialOverviewPad(scene, model, null, (s) => s.length * 7, tokens) }) : null;
@@ -203,7 +203,7 @@ describe("branch reading", () => {
     const { input } = frame(null, 0.4, false, 9, 8);
     input.labels = {
       units: () => "역량 8 · 요소 6", more: (n) => `+${n}`,
-      stale: (n) => `${n} stale`, orphans: (n) => `${n} unassigned`, ring: (min) => `${min}+`,
+      stale: (n) => `${n} stale`, orphans: (n) => `${n} unassigned`,
       reading: (read, total) => `${read}/${total}`, settling: () => "settling", linksShown: (shown, total) => `${shown}/${total}`,
     };
     const out = emptyDialFrameMarks();

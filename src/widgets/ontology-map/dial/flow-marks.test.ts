@@ -61,9 +61,9 @@ function sceneOf(model: DialModel): DialScene {
   const itemById = new Map<string, DialItem>();
   for (const c of clusters) for (const it of c.items) itemById.set(it.id, it);
   return {
-    order: model.domains.map((d) => d.id), rings: [{ step: 1, min: 2, max: 3, radius: RING }, { step: 0, min: 0, max: 1, radius: RING }],
+    order: model.domains.map((d) => d.id),
     clusters, clusterByDomain: new Map(clusters.map((c) => [c.domainId, c])), itemById,
-    orphans: { ids: [], centre: { x: 0, y: 0 }, pitch: 1, radius: 0 }, axisAngle: 0, extent: { minX: -RING, minY: -RING, maxX: RING, maxY: RING },
+    orphans: { ids: [], centre: { x: 0, y: 0 }, pitch: 1, radius: 0 }, extent: { minX: -RING, minY: -RING, maxX: RING, maxY: RING },
     positions, medianElementPitch: 8, memory: { order: [], radiusByStep: new Map(), angleById: new Map(), itemOrder: new Map() },
   };
 }
@@ -71,7 +71,7 @@ function sceneOf(model: DialModel): DialScene {
 const WIDE: Box = { minX: 0, minY: 0, maxX: 1000, maxY: 800 };
 
 function marks(): DialMarks {
-  return { inks: [], strips: [], discs: [], squares: [], ticks: [], rails: [], glyphs: [], texts: [], numerals: [], leaders: [] };
+  return { inks: [], strips: [], discs: [], squares: [], ticks: [], glyphs: [], texts: [], numerals: [], leaders: [] };
 }
 
 function run(model: DialModel, over: Partial<FlowMarksInput> & { focusId?: string } = {}) {

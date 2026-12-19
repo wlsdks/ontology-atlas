@@ -20,7 +20,6 @@ import type {
   DialModel,
   DialOwnershipInput,
   DialProbe,
-  DialRing,
   DialScene,
   DialTokens,
   Point,
@@ -98,7 +97,6 @@ interface LastFrame {
   freeRect: Box;
   origin: Point;
   scale: number;
-  rings: DialRing[];
   clusters: readonly ClusterProbe[];
   placement: { state: DialPlacementState; held: number;
     };
@@ -133,7 +131,6 @@ function resetMarks(m: DialFrameMarks): void {
   m.discs.length = 0;
   m.squares.length = 0;
   m.ticks.length = 0;
-  m.rails.length = 0;
   m.glyphs.length = 0;
   m.texts.length = 0;
   m.numerals.length = 0;
@@ -200,7 +197,7 @@ export function paintDialFrame(input: DialFrameInput): DialFrameResult {
     result, flows: built.flows, ledger: built.ledger, elementSquares: built.elementSquares,
     disclosure: { capAlpha: disclosure.capAlpha, elementsAlpha: disclosure.elementsAlpha, entered: disclosure.entered, resolved: disclosure.resolved },
     zoomRatio: input.zoomRatio, domainAppear: input.domainAppear, freeRect: { ...input.freeRect }, origin: input.toScreen(0, 0), scale: input.scale,
-    rings: scene.rings, clusters: clusterProbesOf(scene), placement: { state: placement.state, held: placement.held },
+    clusters: clusterProbesOf(scene), placement: { state: placement.state, held: placement.held },
     concepts: dialConceptTotal(model), domains: model.domains.length, lineKinds: FLAT_LINE_BITS.rest, drawnAt: input.now,
   };
   return result;
@@ -215,7 +212,7 @@ export function recordDialFrame(input: DialFrameInput, result: DialFrameResult, 
     result, flows, ledger: null, elementSquares: 0,
     disclosure: { capAlpha: 1, elementsAlpha: result.tier === "element" ? 1 : 0, entered: null, resolved: true },
     zoomRatio: input.zoomRatio, domainAppear: input.domainAppear, freeRect: { ...input.freeRect }, origin: input.toScreen(0, 0), scale: input.scale,
-    rings: scene.rings, clusters: clusterProbesOf(scene), placement: { state: placement.state, held: placement.held },
+    clusters: clusterProbesOf(scene), placement: { state: placement.state, held: placement.held },
     concepts: dialConceptTotal(model), domains: model.domains.length, lineKinds, drawnAt: input.now,
   };
 }
@@ -470,7 +467,6 @@ export function describeLastDialFrame(viewportWidth: number, viewportHeight: num
             drawn: drawn.has(l.key), widthPx: widthByKey.get(l.key) ?? 0, numeral: numeralByKey.get(l.key) ?? null,
         })),
         clusters: last.clusters.map((c) => ({ domainId: c.domainId, step: c.step, chip: { x: origin.x + c.chip.x * scale, y: origin.y + c.chip.y * scale }, capabilityIds: c.capabilityIds })),
-        rings: last.rings,
         disclosure: { capAlpha: disclosure.capAlpha, elementsAlpha: disclosure.elementsAlpha, enteredDomain: disclosure.entered, resolved: disclosure.resolved },
         budget: flows.budget,
         stubs: flows.stubs,
