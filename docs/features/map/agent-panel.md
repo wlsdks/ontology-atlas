@@ -124,6 +124,30 @@ before: nothing reaches a provider or folder the sheet did not name. While a
 turn runs the other answerers stay listed with "after this turn" and cannot be
 picked; on the coding-agent dock its own tools and models stay as before.
 
+#### Fix sessions (2026-12-20, desktop app only)
+A fix the map's workarounds lens starts ([map](README.md#workarounds)) runs
+in a coding agent conversation opened in that fix's own worktree, in Atlas's
+data folder on a new `atlas/fix-` branch, with Atlas's brief as its first
+message. Under the same setting that lets vault writes apply (Ask before every
+write off, not plan mode, not a read-only turn), two things
+apply without a card, and only for this session (decisions ba95a928 and
+f55ccb98): an edit whose path the Rust check places inside the fix's worktree
+or its check worktree, leaving the transcript line "Applied without review";
+and a command through Atlas's MCP tool `run_in_fix_worktree`, which Atlas's
+server lists only in a fix session. That tool runs the command in Atlas's
+macOS sandbox (`fix-sandbox`): no network, writes only in the fix's folders and
+its own Git object store, nothing under the home folder readable but the fix,
+its repository's `.git` and the toolchains; `git push`, `pull`, `merge`,
+`remote`, `fetch` and `gh` are refused there. The brief tells the agent to use
+it, since Claude's and Codex's adapters run shell commands in their own process:
+such a command, and any edit or command outside the fix, still waits for a
+card, and push and merge stay the person's. With Ask before every write on,
+every edit and command asks as before. The check of a fix is a second, fresh
+conversation briefed by Atlas in a worktree of the base commit holding the
+fix's added checks; it reports one `ATLAS-CHECK-RESULT` line, and the one
+that made the fix never judges it. Discarding the fix ends its commands and
+takes these allowances away at once.
+
 #### Agent Panel — From What to Say First to Next Steps (2026-07-27, Desktop App Only)
 - **The map's dock is the conversation alone** (2026-12-02). The agent tile is
   the map toolbar's one door to it, and a selected concept's panel carries
