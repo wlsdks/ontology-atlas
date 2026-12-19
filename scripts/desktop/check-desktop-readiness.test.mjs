@@ -185,7 +185,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
     result.stdout,
     // Check the marker, not the sentence, so better copy is not blocked by the gate
     // (`.claude/rules/documentation.md`).
-  /✓ the shortcut and open-label copy name the folder they open/,
+  /✓ the open label names the folder it opens/,
   );
   assert.match(
     result.stdout,
