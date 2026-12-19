@@ -197,6 +197,7 @@ export function DangerRow({
           <Button
             type="button"
             variant="danger"
+            data-confirm-step
             data-testid="project-delete-confirm"
             onClick={() => {
               setAsking(false);

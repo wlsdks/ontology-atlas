@@ -808,6 +808,8 @@ const eslintConfig = defineConfig([
       'text-locale/names-its-locale': 'error',
       // The installed app's webview shows no native dialog and answers no; use Dialog (src/shared/ui/surfaces/dialog.tsx).
       'no-alert': 'error',
+      // `no-alert` follows the bare name, `window` and `globalThis`, but not `self`.
+      'no-restricted-properties': ['error', ...['alert', 'confirm', 'prompt'].map((property) => ({ object: 'self', property }))],
     },
   },
   {

@@ -9,13 +9,15 @@ const eslint = new ESLint({ cwd: path.resolve(__dirname, "../../..") });
 async function refusedLines(code: string, filePath: string): Promise<number[]> {
   const [result] = await eslint.lintText(code, { filePath });
   return result.messages
-    .filter((message) => message.ruleId === "no-alert" || message.ruleId === "text-locale/names-its-locale")
+    .filter((message) => ["no-alert", "no-restricted-properties", "text-locale/names-its-locale"].includes(message.ruleId ?? ""))
     .map((message) => message.line);
 }
 
 const PLANTED = [
   "export const ask = (name: string) => confirm(name);",
   "export const tell = (name: string) => window.alert(name);",
+  "export const read = (name: string) => globalThis.prompt(name);",
+  "export const worker = (name: string) => self.confirm(name);",
   "export const order = (a: string, b: string) => a.localeCompare(b);",
   "export const fold = (a: string) => a.trim().toLocaleLowerCase();",
   "export const loud = (a?: string) => a?.toLocaleUpperCase();",
@@ -28,7 +30,7 @@ const ALLOWED = [
 it.each(["src/views/home/lib/planted.ts", "src/widgets/ontology-map/planted.tsx", "src/entities/analysis-record/model/planted.mts"])(
   "refuses a native dialog and text read in the computer's language in %s",
   async (file) => {
-    expect(await refusedLines(PLANTED, file)).toEqual([1, 2, 3, 4, 5]);
+    expect(await refusedLines(PLANTED, file)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(await refusedLines(ALLOWED, file)).toEqual([]);
   },
 );

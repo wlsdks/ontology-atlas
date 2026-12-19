@@ -77,7 +77,13 @@ describe("ProjectForm danger row", () => {
 
     fireEvent.click(screen.getByTestId("project-delete"));
     expect(screen.getByRole("alertdialog")).toHaveTextContent("ontology-atlas");
+    expect(screen.getByRole("alertdialog")).toHaveFocus();
     fireEvent.click(screen.getByTestId("project-delete-cancel"));
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+
+    fireEvent.click(screen.getByTestId("project-delete"));
+    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(onDelete).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByTestId("project-delete"));
