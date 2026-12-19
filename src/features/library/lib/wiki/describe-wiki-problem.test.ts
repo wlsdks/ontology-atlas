@@ -131,19 +131,21 @@ describe("describeWikiProblem — a name is a thing, not an address", () => {
 });
 
 describe("describeWikiProblem — a key the catalogue has not learned yet", () => {
-  it("degrades to the validator's English rather than a lookup path", () => {
+  const GENERAL = ko.library.wiki.problem["page-not-in-format"];
+
+  it("says it in general words, never the validator's English or a lookup path", () => {
     const words = describeWikiProblem(
       { code: "future-code", message: "Something new.", detail: { key: "not-yet" } },
       translator("ko"),
     );
-    expect(words.sentence).toBe("Something new.");
-    expect(words.action).toBeNull();
+    expect(words.sentence).toBe(GENERAL.what);
+    expect(words.action).toBe(GENERAL.do);
     expect(words.targets).toEqual([]);
   });
 
-  it("degrades the same way with no detail at all", () => {
+  it("does the same with no detail at all", () => {
     const words = describeWikiProblem({ code: "legacy", message: "Older." }, translator("ko"));
-    expect(words.sentence).toBe("Older.");
+    expect(words.sentence).toBe(GENERAL.what);
   });
 });
 

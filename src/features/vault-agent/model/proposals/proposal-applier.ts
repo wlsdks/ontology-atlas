@@ -22,7 +22,8 @@ export interface VaultWritePort {
 export type ApplyOutcome =
   | { status: 'applied'; snapshotSha: string | null; writtenPaths: string[] }
   | { status: 'conflict'; conflictedPaths: string[] }
-  | { status: 'failed'; message: string; writtenPaths: string[]; snapshotSha: string | null; refreshError?: string };
+  /** `error` is what stopped it; the screen says it in its own words. */
+  | { status: 'failed'; error: unknown; writtenPaths: string[]; snapshotSha: string | null; refreshError?: string };
 
 function slugOf(path: string): string {
   return path.replace(/\.md$/, '');
@@ -76,11 +77,11 @@ export async function applyProposal(
     return { status: 'applied', snapshotSha: null, writtenPaths: [] };
   }
   if (selected.some(proposalChangesCompetencyQualification)) {
-    return { status: 'failed', message: SOURCE_BACKED_COMPETENCY_MESSAGE, writtenPaths: [], snapshotSha: null };
+    return { status: 'failed', error: SOURCE_BACKED_COMPETENCY_MESSAGE, writtenPaths: [], snapshotSha: null };
   }
   const plan = planProposalFiles(proposal.changes);
   if (plan.conflict) {
-    return { status: 'failed', message: selectionConflictMessage(plan.conflict), writtenPaths: [], snapshotSha: null };
+    return { status: 'failed', error: selectionConflictMessage(plan.conflict), writtenPaths: [], snapshotSha: null };
   }
 
   const conflicted: string[] = [];
@@ -104,7 +105,7 @@ export async function applyProposal(
       snapshotSha = await port.snapshot(options.snapshotLabel);
     } catch (error) {
     // Writing after failing to create a save point makes the promise "this can be undone" false.
-      return { status: 'failed', message: String(error), writtenPaths: [], snapshotSha: null };
+      return { status: 'failed', error, writtenPaths: [], snapshotSha: null };
     }
   }
 
@@ -127,14 +128,14 @@ export async function applyProposal(
     } catch (reloadError) {
       refreshError = String(reloadError);
     }
-    return { status: 'failed', message: String(error), writtenPaths: written, snapshotSha,
+    return { status: 'failed', error, writtenPaths: written, snapshotSha,
       ...(refreshError ? { refreshError } : {}) };
   }
 
   try {
     await port.refresh();
   } catch (error) {
-    return { status: 'failed', message: String(error), writtenPaths: written, snapshotSha };
+    return { status: 'failed', error, writtenPaths: written, snapshotSha };
   }
   return { status: 'applied', snapshotSha, writtenPaths: written };
 }

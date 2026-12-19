@@ -58,10 +58,12 @@ describe('local Compile that wrote nothing, on a Korean screen', () => {
       card: {
         writableCount: 0, refusedCount: 1, proposal: null,
         rows: [{ path: 'wiki/records.md', title: 'Records', ok: false, replaces: false, sections: [], citationCount: 0, sourcesRead: [], sourcesTruncated: [], sourcesUnreadable: [], page: null,
-          problems: [{ code: 'uncited-fact', message: 'Every bullet under `## Facts` ends in at least one citation (`[[src:sources/<file>#p3]]`). This one does not: "Capacity is 18".' }] }],
+          problems: [{ code: 'uncited-fact', message: 'Every bullet under `## Facts` ends in at least one citation (`[[src:sources/<file>#p3]]`). This one does not: "Capacity is 18".',
+            detail: { key: 'uncited-line', values: { text: 'Capacity is 18' } } }] }],
       },
     });
     const row = screen.getByTestId('library-local-compile-row');
+    expect(row).toHaveTextContent('근거 없이 쓴 문장이 있어요: 「Capacity is 18」');
     expect(row).not.toHaveTextContent('uncited-fact');
     expect(row).not.toHaveTextContent('Every bullet');
   });

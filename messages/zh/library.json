@@ -459,7 +459,8 @@
     "fileAnswer": "保存到 Wiki",
     "fileAnswerTooltip": "把上一个答案写成 wiki/answers/ 下的 Wiki 页面。所引用的来源即为它的出处，并与其他页面接受同样的格式检查。",
     "fileAnswerDone": "已保存为 {page}。",
-    "fileAnswerRejected": "未保存：答案不符合页面格式（{code}）。请要求附上引用后重新提问。",
+    "fileAnswerRejected": "未保存。{reason}",
+    "fileAnswerFailed": "未能保存。请确认可以写入此文件夹，然后重新保存。",
     "findingKind": {
       "disagreement": "矛盾",
       "superseded": "较新的原文不同",
@@ -591,6 +592,46 @@
         "do": "把根据同一份来源撰写的页面互相链接起来。",
         "short": "另有 {count} 个页面与 {page} 使用同一份来源，但互不链接",
         "shortDo": "把同一份来源的页面互相链接起来"
+      },
+      "uncited-line": {
+        "what": "有一句没有依据：“{text}”",
+        "do": "注明它出自来源的哪一处；如果无法确认，就移到 Not in sources 章节。"
+      },
+      "page-not-namable": {
+        "what": "此页面没有可用作文件名的名称。",
+        "do": "请起一个简短的名称。"
+      },
+      "citation-source-not-read": {
+        "what": "引用了没有读过的来源：{path}",
+        "do": "请先读取该来源，或去掉那一句。"
+      },
+      "citation-place-missing": {
+        "what": "在 {path} 中找不到所引用的位置（{anchor}）。",
+        "do": "请打开来源，重新确认位置。"
+      },
+      "no-source-read": {
+        "what": "没有引用任何读过的来源。",
+        "do": "请引用来源后重新编写。"
+      },
+      "page-changed-meanwhile": {
+        "what": "编写期间，原有页面被修改或删除了。",
+        "do": "请先查看现在的页面，再重新编写。"
+      },
+      "page-read-incomplete": {
+        "what": "没有读完原有页面，因此不能替换它。",
+        "do": "请重新编写。"
+      },
+      "page-not-in-format": {
+        "what": "此页面有不符合 Wiki 页面格式的地方。",
+        "do": "请检查五个章节和文件顶部的信息块。"
+      },
+      "no-cited-fact": {
+        "what": "答案没有说明出自来源的哪一处。",
+        "do": "请要求附上引用后重新提问。"
+      },
+      "page-not-judged": {
+        "what": "应用没能检查它是否符合 Wiki 页面格式。",
+        "do": "请重新保存。"
       }
     }
   },
@@ -765,11 +806,25 @@
     "deny": "拒绝",
     "applying": "正在写入…",
     "written": "已写入：{paths}",
-    "failed": "未能完成写入。{reason}",
+    "failed": "页面没有写完。{reason}",
+    "runnerSaid": "模型运行器的答复：{detail}",
+    "refreshFailed": "无法重新读取文件夹：{reason}。重试前请检查已保存的文件。",
+    "failure": {
+      "network-failed": "没能连接到这台电脑上的模型运行器。请确认它正在运行，然后重试。",
+      "timed-out": "模型没有在时限内答复。请选择更快的模型，或重试。",
+      "rate-limited": "模型运行器现在不再接受请求。请稍后重试。",
+      "rejected": "模型运行器拒绝了请求。请在“智能体 → 模型”中检查连接。",
+      "audit-blocked": "无法写入记录，因此没有发送。请确认可以写入此文件夹。",
+      "cloud-model": "此模型在 Ollama 的服务器上运行，而不是在这台电脑上，因此没有发送。请在“智能体 → 模型”中选择安装在这台电脑上的模型。",
+      "cloud-model-unconfirmed": "运行器没有确认此模型在这台电脑上运行，因此没有发送。请重试，或选择其他模型。",
+      "provider-refused": "模型拒绝回答。请选择其他模型后重试。",
+      "failed": "过程中出现了问题。请重试。",
+      "page-changed": "查看期间有页面发生了变化，因此没有覆盖：{paths}。请根据现在的页面重新编写。",
+      "write": "没能保存页面。请确认可以写入此文件夹，然后重试。"
+    },
     "noSnapshot": "不会自动创建提交。",
     "nothing": "已结束，但没有提出任何页面。",
-    "partialWrites": "失败前已确认保存的文件：{paths}。",
-    "refreshFailed": "无法重新读取文件夹：{reason}。重试前请检查已保存的文件。"
+    "partialWrites": "失败前已确认保存的文件：{paths}。"
   },
   "ask": {
     "title": "就所选段落询问智能体",
@@ -821,6 +876,8 @@
     "nothing": "来源和页面中都没有与“{needle}”匹配的内容。请换个词试试。",
     "nothingByName": "名称、摘要和标签中没有“{needle}”。",
     "sourcesUnread": "没能读取来源内容，只按名称查找。",
+    "nothingInRead": "在已读取的来源和页面中，没有与“{needle}”匹配的内容。",
+    "unread": "有 {count, number} 个来源无法读取，只按名称搜索。",
     "showPages": "显示 {count} 个 Wiki 页面",
     "showSources": "显示 {count} 份来源",
     "reading": "正在读取来源 <count> · {read, number}/{total, number}</count>",

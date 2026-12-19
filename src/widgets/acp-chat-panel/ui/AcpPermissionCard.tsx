@@ -7,7 +7,7 @@ import {
   ontologyChangeHeadline,
   OntologyChangeReview,
 } from '@/features/ontology-change-review';
-import { buildOntologyChangeSet, type OntologyChangeSet } from '@/entities/knowledge-graph';
+import { buildOntologyChangeSet, useRelationVocabulary, type OntologyChangeSet } from '@/entities/knowledge-graph';
 
 import { cn } from '@/shared/lib/cn';
 import type { AskMotion } from '@/shared/ui/marks/moru/moru-rows';
@@ -53,6 +53,7 @@ export function AcpPermissionCard({
 }) {
   const t = useTranslations('acpChat.permission');
   const tChange = useTranslations('ontologyChangeReview');
+  const relationName = useRelationVocabulary();
   const { request, resolve } = pending;
   const reviewStateKey = `${typeof request.requestId}:${String(request.requestId)}:${request.toolCallId ?? ''}`;
   const review = useTaskReviewState(reviewStateKey);
@@ -96,7 +97,7 @@ export function AcpPermissionCard({
   const rejectOnce = request.options.find((o) => o.kind === 'reject_once');
   const allowAlways = request.options.find((o) => o.kind === 'allow_always');
   const activeReviewItem = changeSet?.items[activeItemIndex ?? 0] ?? changeSet?.items[0] ?? null;
-  const summary = summarizeProposal(activeReviewItem);
+  const summary = summarizeProposal(activeReviewItem, { relation: relationName, relationNotes: tChange('fieldName.relation_notes') });
   const coverageLine = summary.coverage === 'incomplete'
     ? t('taskReview.incomplete', {
         inspected: summary.visibleMeaningUnits.length,

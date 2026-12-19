@@ -56,7 +56,7 @@ const folder = {
     getFileHandle: async (name: string) => {
       const held = env.files[name];
       if (held === undefined) throw notFound();
-      return { getFile: async () => { if (held instanceof Error) throw held; return { text: async () => held, lastModified: 1 }; } };
+      return { getFile: async () => { if (held instanceof Error) throw held; return { text: async () => held, arrayBuffer: async () => new TextEncoder().encode(held).buffer, lastModified: 1 }; } };
     },
   }),
 } as unknown as FileSystemDirectoryHandle;

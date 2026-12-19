@@ -1,5 +1,6 @@
 import type { useTranslations } from "use-intl";
 
+import { copyFailureWord } from "../lib/sources/copy-failure-word";
 import type { SourceCopyJob, SourceCopySkipReason } from "../lib/sources/add-sources";
 import { controlClass } from "@/shared/ui/control-class";
 
@@ -19,28 +20,6 @@ export function skippedByReason(job: SourceCopyJob): { reason: SourceCopySkipRea
 
 export function skippedTotal(job: SourceCopyJob): number {
   return skippedByReason(job).reduce((sum, row) => sum + row.count, 0);
-}
-
-/** Reason codes the copy reports, in the words the failed line uses; the rest read as `other`. */
-const FAILURE_WORDS: Record<string, FailureWord> = {
-  "source-changed-since-offered": "sourceChanged",
-  "source-missing": "sourceMissing",
-  "source-unreadable": "sourceUnreadable",
-  "source-not-offered": "notOffered",
-  "import-destination-not-a-folder": "destination",
-  "import-destination-unwritable": "destination",
-  "permission-denied": "permission",
-  "disk-full": "diskFull",
-  "file-name-conflict-limit": "nameLimit",
-  "unusable-file-name": "unusableName",
-  "import-already-running": "busy",
-};
-type FailureWord =
-  | "sourceChanged" | "sourceMissing" | "sourceUnreadable" | "notOffered" | "destination"
-  | "permission" | "diskFull" | "nameLimit" | "unusableName" | "busy" | "other";
-
-function failureWord(reason: string | null): FailureWord {
-  return (reason && FAILURE_WORDS[reason]) || "other";
 }
 
 /**
@@ -95,7 +74,7 @@ export function SourceCopyLine({
       ) : null}
       {!copying && job.failed.length > 0 ? (
         <div data-testid="library-copy-failed" className="flex flex-col gap-1 text-[color:var(--color-danger-text)]">
-          <p>{t("start.drop.failed", { count: job.failed.length, reason: t(`drop.failureReasons.${failureWord(job.failureReason)}`) })}</p>
+          <p>{t("start.drop.failed", { count: job.failed.length, reason: t(`drop.failureReasons.${copyFailureWord(job.failureReason)}`) })}</p>
           {failedNames.length > 0 ? (
             <p className="text-label [overflow-wrap:anywhere]">
               {t("start.drop.failedNames", {

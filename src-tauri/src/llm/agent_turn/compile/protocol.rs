@@ -84,12 +84,18 @@ pub(crate) struct PageSnapshot {
     pub mtime: i64,
 }
 
-/// What keeps a proposed page from being written.
+/// What keeps a proposed page from being written: `message` is the sentence the model reads, and
+/// `detail` names the one in `wiki.problem` a person reads, with its pieces.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(TS))]
 pub(crate) struct ProposalProblem {
     pub code: String,
     pub message: String,
+    #[cfg_attr(
+        test,
+        ts(type = "{ key: string, values?: { [key in string]: string } }")
+    )]
+    pub detail: wiki_pages::Detail,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

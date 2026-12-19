@@ -11,5 +11,14 @@
   "answer-draft-invalid": "The agent's draft cannot become a new version. Ask again for one body with its citations.",
   "answer-revision-exists": "A page already exists at that address, so nothing was overwritten. Open it in the Wiki to see what is there.",
   "answer-turn-incomplete": "The refresh did not finish. The previous answer is unchanged. Ask again when you are ready.",
-  "not-utf8": "This file is not UTF-8, so it cannot be edited here. Saving it would replace the characters it cannot decode."
+  "not-utf8": "This file is not UTF-8, so it cannot be edited here. Saving it would replace the characters it cannot decode.",
+  "git-no-commit": "This repository has no commit yet. Make the first commit in Git, then try again.",
+  "git-detached-head": "This repository is on no branch now. Switch to a branch, then try again.",
+  "git-merge-open": "A merge in this repository is not finished. Finish or cancel it in Git, then try again.",
+  "git-cherry-pick-open": "A cherry-pick in this repository is not finished. Finish or cancel it in Git, then try again.",
+  "git-revert-open": "A revert in this repository is not finished. Finish or cancel it in Git, then try again.",
+  "git-rebase-open": "A rebase in this repository is not finished. Finish or cancel it in Git, then try again.",
+  "git-bisect-open": "A bisect in this repository is not finished. Finish it in Git, then try again.",
+  "git-not-a-repository": "This folder is not in a Git repository, so no commit can be made. Start Git in it, then try again.",
+  "git-not-ready": "Git cannot make a commit in this repository right now. Check it in Git, then try again."
 }

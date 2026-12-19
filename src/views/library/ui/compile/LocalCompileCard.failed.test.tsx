@@ -40,3 +40,25 @@ it.each(['network-failed', 'timed-out', 'rate-limited', 'rejected', 'audit-block
     expect(card).not.toHaveTextContent(/[a-z]{3,} [a-z]{3,}/i);
     expect(card).not.toHaveTextContent(code);
   });
+
+it('quotes what the runner answered apart from its own sentence', async () => {
+  turn.run.mockResolvedValue({ kind: 'failed', code: 'failed', detail: 'model requires more system memory' });
+  render(<IntlProvider locale="ko" messages={ko} timeZone="UTC"><Card /></IntlProvider>);
+  fireEvent.click(screen.getByText('run'));
+  const card = await screen.findByTestId('library-local-compile-failed');
+  expect(card.querySelector('p')).toHaveTextContent(ko.library.localCompile.failure.failed);
+  expect(card.querySelector('p')).not.toHaveTextContent('memory');
+  expect(screen.getByTestId('library-local-compile-runner-said')).toHaveTextContent('model requires more system memory');
+});
+
+it.each([
+  ['a lost permission', 'permission denied (os error 13)', ko.failures['permission-denied']],
+  ['a refusal nothing here knows', 'request-too-large: 262144', ko.library.localCompile.failure.failed],
+])('says %s in words', async (_, error, words) => {
+  turn.run.mockRejectedValue(error);
+  render(<IntlProvider locale="ko" messages={ko} timeZone="UTC"><Card /></IntlProvider>);
+  fireEvent.click(screen.getByText('run'));
+  const card = await screen.findByTestId('library-local-compile-failed');
+  expect(card).toHaveTextContent(words);
+  expect(card).not.toHaveTextContent(/os error|too-large/);
+});

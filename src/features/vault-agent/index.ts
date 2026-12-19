@@ -19,7 +19,7 @@ export { buildSystemPrompt } from './model/system-prompt';
 export { formatScreenContextBlock } from './model/screen-context';
 /* Compile's public surface is deliberately small. */
 export { opensLocally, selectLocalCompileTargets, useLocalCompile } from './model/compile/use-local-compile';
-export type { LocalCompileSession } from './model/compile/use-local-compile';
+export type { LocalCompileFailure, LocalCompileSession } from './model/compile/use-local-compile';
 export type { CompileCardRow } from './model/compile/compile-consent-card';
 export { PARSER_SOURCE_FORMATS } from './model/compile/compile-turn-protocol';
 export { AGENT_ROUND_CAP } from '@/shared/lib/llm-connection/agent-turn-protocol';
