@@ -9,8 +9,8 @@ export type InstallLinkNotice =
 
 /**
  * What the person is told about an arriving install link: a refusal with its reason, or the
- * variable names whose values were dropped because a link never carries a secret. A clean link
- * says nothing.
+ * variable names whose values were dropped because a link never carries a secret. Any link that opens
+ * the form is named in the form itself, where the person decides, so a clean one adds nothing here.
  */
 export function installLinkNotice(
   arrival: McpInstallLinkResult | null,

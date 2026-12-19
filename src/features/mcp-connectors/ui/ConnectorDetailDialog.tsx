@@ -5,7 +5,7 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { CloseButton, Dialog, ServiceMark, resolveServiceMark } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
-import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import { INSTALL_LINK_ORIGIN, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 
 import { connectorDestination, markSubject, whatRuns } from '../model/connector-summary';
 import { VariableFields } from './VariableFields';
@@ -87,6 +87,14 @@ export function ConnectorDetailDialog({
                 ? t('rowTransfer', { destination: connectorDestination(connector) })
                 : t('rowTransferStdio')}
             </p>
+            {connector.origin === INSTALL_LINK_ORIGIN ? (
+              <p
+                data-testid={`${testIdPrefix}-detail-from-link`}
+                className="mt-1 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]"
+              >
+                {t('fromLink')}
+              </p>
+            ) : null}
           </div>
 
           <VariableFields
