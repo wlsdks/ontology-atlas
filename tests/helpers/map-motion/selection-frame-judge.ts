@@ -58,10 +58,19 @@ function crossesBox(s: Strip, b: Box): boolean {
 const crossedNames = (dial: DialProbe, lit: ReadonlySet<string>, lines: readonly Strip[]) =>
   dial.texts.filter((t) => t.id !== null && lit.has(t.id) && !t.backed).flatMap((t) => lines.filter((s) => crossesBox(s, t.box)).map((s) => `line ${s.flowKey} runs through ${t.role}:${t.id}`));
 
+const HUB_LINES = /^(needs|neededBy|relates|broader):/;
+
+/** The names a selected hub lights, on no backing, that one of its lines runs through. */
+export function hubNamesCrossed(dial: DialProbe, id: string): string[] {
+  const lines = dial.strips.filter((s) => HUB_LINES.test(s.flowKey));
+  const { domainId } = dial.clusters.find((c) => c.capabilityIds.includes(id))!;
+  return crossedNames(dial, new Set([domainId, ...farEndsOf(lines)]), lines);
+}
+
 /** A selected hub with its domain and five neighbours named inside the free map, clear of lines and of one another. */
 export function hubFrameFaults(dial: DialProbe, id: string, zoomWhenPressed: number, tokens: FrameTokens): string[] {
   const { domainId, capabilityIds } = dial.clusters.find((c) => c.capabilityIds.includes(id))!;
-  const lines = dial.strips.filter((s) => /^(needs|neededBy|relates|broader):/.test(s.flowKey));
+  const lines = dial.strips.filter((s) => HUB_LINES.test(s.flowKey));
   const farEnds = farEndsOf(lines);
   const inDomain = new Set([id, domainId, ...[...farEnds].filter((end) => capabilityIds.includes(end))]);
   const faults = inDomain.size === HUB_PICTURE ? [] : [`${inDomain.size} concepts lit in the domain, not ${HUB_PICTURE}`];
@@ -69,7 +78,7 @@ export function hubFrameFaults(dial: DialProbe, id: string, zoomWhenPressed: num
   const named = dial.texts.filter((t) => t.id !== null && inDomain.has(t.id));
   for (const of of inDomain) if (!named.some((t) => t.id === of)) faults.push(`${of} is not named`);
   for (const t of named) if (outsideBy(dial.freeRect, t.box, tokens.margin)) faults.push(`${t.role}:${t.id} leaves the free map's margin`);
-  faults.push(...crossedNames(dial, new Set([domainId, ...farEnds]), lines));
+  faults.push(...hubNamesCrossed(dial, id));
   named.forEach((t, i) => named.slice(i + 1).forEach((u) => { if (u.id !== t.id && overlaps(t.box, u.box)) faults.push(`${t.role}:${t.id} on ${u.role}:${u.id}`); }));
 
   if (dial.zoomRatio > zoomWhenPressed * tokens.selectZoomMax + 1e-6) faults.push(`zooms in from ${zoomWhenPressed} to ${dial.zoomRatio}, past ${tokens.selectZoomMax} times`);

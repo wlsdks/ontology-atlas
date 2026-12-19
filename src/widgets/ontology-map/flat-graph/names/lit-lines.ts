@@ -1,6 +1,6 @@
 import type { Box } from "../../dial/dial-shapes";
 import type { GraphLine } from "../attention";
-import { arcPathInto, emptyArcPath, litLineTrimsInto } from "../marks";
+import { arcPathInto, emptyArcPath, litLineTrimsInto, type ArcPath } from "../marks";
 import type { FlatGraphLayout, FlatGraphPaintTokens } from "../flat-graph-shapes";
 import type { PlacedName } from "./placed-name";
 
@@ -40,24 +40,42 @@ export function leaderSegment(n: PlacedName, markRadius: number, padPx: number):
   return { x0: (n.dx / reach) * markRadius, y0: (n.dy / reach) * markRadius, x1: n.dx - Math.sign(n.dx) * padPx, y1: n.dy };
 }
 
-/** Liang–Barsky: whether the segment from (x0, y0) to (x1, y1) enters `b`. */
+/** Whether the segment from (x0, y0) to (x1, y1) enters `b`, by the share of it inside each pair of edges. O(1), allocates nothing. */
 export function segmentCrossesBox(x0: number, y0: number, x1: number, y1: number, b: Box): boolean {
-  let enter = 0;
-  let leave = 1;
   const dx = x1 - x0;
   const dy = y1 - y0;
-  const edges: [number, number][] = [[-dx, x0 - b.minX], [dx, b.maxX - x0], [-dy, y0 - b.minY], [dy, b.maxY - y0]];
-  for (const [p, q] of edges) {
-    if (p === 0) {
-      if (q < 0) return false;
-      continue;
-    }
-    const r = q / p;
-    if (p < 0) enter = Math.max(enter, r);
-    else leave = Math.min(leave, r);
-    if (enter > leave) return false;
+  let enter = 0;
+  let leave = 1;
+  if (dx !== 0) {
+    const low = (b.minX - x0) / dx;
+    const high = (b.maxX - x0) / dx;
+    enter = Math.max(enter, Math.min(low, high));
+    leave = Math.min(leave, Math.max(low, high));
+  } else if (x0 < b.minX || x0 > b.maxX) return false;
+  if (dy !== 0) {
+    const low = (b.minY - y0) / dy;
+    const high = (b.maxY - y0) / dy;
+    enter = Math.max(enter, Math.min(low, high));
+    leave = Math.min(leave, Math.max(low, high));
+  } else if (y0 < b.minY || y0 > b.maxY) return false;
+  return enter <= leave;
+}
+
+/** Whether the quadratic `path` runs through `b`: O(1) where its hull stands clear, else O(LINE_SAMPLES). */
+export function arcCrossesBox({ a, c, b: end }: ArcPath, b: Box): boolean {
+  if (Math.max(a.x, c.x, end.x) < b.minX || Math.min(a.x, c.x, end.x) > b.maxX || Math.max(a.y, c.y, end.y) < b.minY || Math.min(a.y, c.y, end.y) > b.maxY) return false;
+  let x0 = a.x;
+  let y0 = a.y;
+  for (let k = 1; k <= LINE_SAMPLES; k += 1) {
+    const t = k / LINE_SAMPLES;
+    const u = 1 - t;
+    const x1 = u * u * a.x + 2 * u * t * c.x + t * t * end.x;
+    const y1 = u * u * a.y + 2 * u * t * c.y + t * t * end.y;
+    if (segmentCrossesBox(x0, y0, x1, y1, b)) return true;
+    x0 = x1;
+    y0 = y1;
   }
-  return true;
+  return false;
 }
 
 /** Whether any lit line runs through `b`: O(lines × LINE_SAMPLES). */
