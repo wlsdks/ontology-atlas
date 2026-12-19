@@ -75,6 +75,12 @@ pub(crate) fn end_open_turns() {
     }
 }
 
+/// Neither does a quit: what the agent wrote since its last group closed would be in no list and
+/// behind no Undo after the next launch. The scan runs within the exit's bounded wait.
+pub(crate) fn end_open_turns_on_exit() {
+    crate::blocking::start_blocking(end_open_turns);
+}
+
 /// Puts files back through the person's confined writer, byte for byte and with the mode the
 /// file had: a note saved in another encoding comes back as it was.
 struct PersonWriter {

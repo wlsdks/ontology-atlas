@@ -470,6 +470,25 @@ fn mixed(states: &[Folder]) -> Folder {
     folder
 }
 
+/// Quitting the app ends the open turn, so what the agent wrote since its last group closed is
+/// still listed and undone after the next launch.
+#[test]
+fn a_quit_during_a_turn_keeps_the_undo_of_its_last_write() {
+    let place = Place::new();
+    let store = place.store();
+    let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
+    place.first_write();
+    store.close_group(CONVERSATION, &turn, false).unwrap();
+    place.second_write();
+    UndoStore::end_open_turns(&place.stores);
+
+    let store = place.relaunched();
+    assert_eq!(store.changes(CONVERSATION).unwrap().groups.len(), 2);
+    let outcome = place.undo(&store).unwrap();
+    assert!(outcome.refused.is_empty(), "{:?}", outcome.refused);
+    assert_eq!(place.folder(), before());
+}
+
 /// Recording what a turn wrote is cut short, at the close of its first write and on through its end. No
 /// note moves. While the app lives every write is still undone; after a death only whole writes are
 /// listed, and what is listed goes back whole.
