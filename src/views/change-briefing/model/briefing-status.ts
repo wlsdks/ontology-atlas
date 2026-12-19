@@ -1,7 +1,7 @@
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
 import type { ReleaseReading } from './use-release-reading';
 
-export type BriefingStatus = 'invalidRange' | 'readError' | 'loading' | 'stale' | 'noHistory' | 'noCommits' | 'noSource' | 'sourceUngranted' | 'sourceUnavailable' | 'empty' | 'noTags';
+export type BriefingStatus = 'invalidRange' | 'readError' | 'loading' | 'stale' | 'gitRefused' | 'notRepository' | 'noCommits' | 'noSource' | 'sourceUngranted' | 'sourceUnavailable' | 'empty' | 'noTags';
 
 /** What the Changes page states instead of commits, or null when it shows them; each answer names its own cause. */
 export function briefingStatus({ root, hasRange, error, loading, data }: { root: string | null; hasRange: boolean; error: boolean; loading: boolean; data: Pick<ChangeBriefing, 'status' | 'commits'> | null }): BriefingStatus | null {
@@ -11,7 +11,8 @@ export function briefingStatus({ root, hasRange, error, loading, data }: { root:
   if (loading) return 'loading';
   switch (data?.status) {
     case 'stale': return 'stale';
-    case 'no-history': return 'noHistory';
+    case 'git-refused': return 'gitRefused';
+    case 'not-repository': return 'notRepository';
     case 'no-commits': return 'noCommits';
     case 'no-source': return 'noSource';
     case 'ungranted': return 'sourceUngranted';
@@ -34,12 +35,14 @@ export function releaseStatus(root: string | null, { list, listError, span, span
   return list.tags.length ? 'loading' : 'noTags';
 }
 
-/** Statuses a person settles by choosing the code folder: none connected, its grant lost, or unreadable. */
-export const needsSourceChoice = (status: BriefingStatus | null): boolean => status === 'noSource' || status === 'sourceUngranted' || status === 'sourceUnavailable';
+/** Statuses a person settles by choosing the code folder: none connected, its grant lost, unreadable, or no repository. */
+export const needsSourceChoice = (status: BriefingStatus | null): boolean =>
+  status === 'noSource' || status === 'sourceUngranted' || status === 'sourceUnavailable' || status === 'notRepository';
 
 /** Statuses where a read was attempted and failed: the digest shows them as one centred stage with its way forward. */
-export const isReadFailure = (status: BriefingStatus | null): status is 'readError' | 'stale' | 'sourceUnavailable' =>
-  status === 'readError' || status === 'stale' || status === 'sourceUnavailable';
+const READ_FAILURES = ['readError', 'stale', 'gitRefused', 'notRepository', 'sourceUnavailable'] as const;
+export const isReadFailure = (status: BriefingStatus | null): status is (typeof READ_FAILURES)[number] =>
+  status !== null && (READ_FAILURES as readonly BriefingStatus[]).includes(status);
 
 /**
  * What a partial read says above the digest: how many of the newest changes it counted when a

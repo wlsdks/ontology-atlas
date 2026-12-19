@@ -39,8 +39,8 @@
       "scopeFallback": "this map"
     },
     "searching": "Searching…",
-    "searchFailed": "Search could not run ({code}). Your files are unchanged.",
-    "projectsFailed": "Projects could not be searched ({code}). Your files are unchanged.",
+    "searchFailed": "Search could not run. Your files are unchanged.",
+    "projectsFailed": "Projects could not be searched. Your files are unchanged.",
     "searchAgain": "Search again"
   },
   "projectSearch": {
@@ -82,8 +82,20 @@
     "footerResults": "{count, plural, one {# result} other {# results}}",
     "footerRecent": "Latest 10 items",
     "searching": "Searching…",
-    "searchFailed": "Search could not run ({code}). Your files are unchanged.",
+    "searchFailed": "Search could not run. Your files are unchanged.",
     "searchAgain": "Search again"
+  },
+  "reach": {
+    "searching": "Searching…",
+    "failed": "The search did not run. Your files are unchanged.",
+    "again": "Search again",
+    "refused": "The text inside documents could not be searched. Search again.",
+    "off": "The text inside documents was not searched. Turn on the search index in Settings › Privacy · data to include it.",
+    "building": "Indexing is still under way, so only part of the text was searched. Search again when it finishes.",
+    "partial": "The text was searched too, except in documents past the app's reading limit.",
+    "paused": "The text inside documents was not searched because the search index was deleted. Open this folder again to rebuild it.",
+    "unavailable": "The text inside documents was not searched because the search index could not be opened on this computer. Restart the app and search again.",
+    "unreadable": "The text inside documents was not searched because this folder could not be read. Check the folder's permission."
   },
   "shortcuts": {
     "dialogAriaLabel": "Keyboard shortcuts",

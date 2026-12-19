@@ -228,7 +228,7 @@
     "sidebar": {
       "treeSearchCount": "結果{count}件",
       "treeSearching": "検索中…",
-      "treeSearchFailed": "検索できませんでした ({code})。検索せずに一覧を表示しています。",
+      "treeSearchFailed": "検索できませんでした。検索せずに一覧を表示しています。",
       "treeSearchAgain": "もう一度検索",
       "searchLabel": "文書を検索",
       "searchPlaceholder": "名前またはパスで検索",

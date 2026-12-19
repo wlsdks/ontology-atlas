@@ -1,3 +1,4 @@
+import type { TextSearch } from "@/shared/lib/vault-folder/vault-index/text-search";
 import { useState, type ComponentProps } from "react";
 import { act, fireEvent, render as rtlRender, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
@@ -117,11 +118,11 @@ async function typeAndSettle(value: string) {
   await caughtUp();
 }
 
-const indexHits = vi.hoisted(() => ({ value: undefined as { path: string; rank: number }[] | undefined, roots: [] as (string | null)[], settling: false }));
+const indexHits = vi.hoisted(() => ({ value: undefined as { path: string; rank: number }[] | undefined, roots: [] as (string | null)[], text: { kind: "answered", index: "ready" } as TextSearch }));
 vi.mock("@/shared/lib/vault-folder/vault-index/use-vault-index-hits", () => ({
   useVaultIndexHits: ({ rootPath, query }: { rootPath: string | null; query: string }) => {
     indexHits.roots.push(rootPath);
-    return { hits: rootPath && query.trim() ? indexHits.value : undefined, answeredQuery: query, status: null, settling: indexHits.settling };
+    return { hits: rootPath && query.trim() ? indexHits.value : undefined, status: null, text: indexHits.text, askAgain: () => {} };
   },
 }));
 
@@ -840,7 +841,7 @@ describe("GlobalSearch over document text", () => {
   afterEach(() => {
     indexHits.value = undefined;
     indexHits.roots = [];
-    indexHits.settling = false;
+    indexHits.text = { kind: "answered", index: "ready" };
   });
 
   const undoNodes = [
@@ -876,16 +877,28 @@ describe("GlobalSearch over document text", () => {
   });
 
   it("says nothing matches only once the documents have been searched", async () => {
-    indexHits.settling = true;
+    indexHits.text = { kind: "asking" };
     render(<Search open onOpenChange={() => {}} nodes={undoNodes} onSelectNode={() => {}} textSearchRoot="/vault" />);
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "approval" } });
     await caughtUp();
     expect(screen.queryByText(/approval/)).toBeNull();
 
-    indexHits.settling = false;
+    indexHits.text = { kind: "answered", index: "ready" };
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "approval card" } });
     await caughtUp();
     expect(screen.getAllByText(/approval card/).length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["refused", { kind: "refused" }],
+    ["off", { kind: "answered", index: "off" }],
+    ["building", { kind: "answered", index: "absent" }],
+  ] as const)("says the documents were not all searched when the index is %s", async (words, text) => {
+    indexHits.text = text;
+    render(<Search open onOpenChange={() => {}} nodes={undoNodes} onSelectNode={() => {}} textSearchRoot="/vault" />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "approval card" } });
+    await caughtUp();
+    expect(screen.getByTestId("global-search-status")).toHaveTextContent(enMessages.searchWidgets.reach[words]);
   });
 
   it("keeps the last finished answer on screen while a longer query settles, instead of blinking", async () => {
@@ -895,7 +908,7 @@ describe("GlobalSearch over document text", () => {
     await caughtUp();
     expect(screen.getAllByText(/zebra/).length).toBeGreaterThan(0);
 
-    indexHits.settling = true;
+    indexHits.text = { kind: "asking" };
     fireEvent.change(field, { target: { value: "zebra cr" } });
     await caughtUp();
     expect(screen.getAllByText(/"zebra"/).length).toBeGreaterThan(0);
@@ -1055,7 +1068,7 @@ describe("GlobalSearch while Rust answers", () => {
   it("keeps the concept rows when only the projects fail, says so, and asks both again", async () => {
     answering.projectsFailWith = "search-failed";
     const copy = enMessages.searchWidgets.globalSearch;
-    const sentence = copy.projectsFailed.replace("{code}", "search-failed");
+    const sentence = copy.projectsFailed;
     const storefront = [project({ slug: "storefront", name: "Online Store" })];
     const concepts = [node({ id: "capability:store", title: "Store orders", kind: "capability" })];
     render(<Search open onOpenChange={() => {}} nodes={concepts} onSelectNode={() => {}} projects={storefront} onSelectProject={() => {}} />);
@@ -1077,7 +1090,7 @@ describe("GlobalSearch while Rust answers", () => {
     expect(screen.queryByTestId("global-search-projects-failed")).toBeNull();
   });
 
-  it("holds a failure with its code until the next answer, keeps document rows, and asks once per input", async () => {
+  it("says a failure in words until the next answer, keeps document rows, and asks once per input", async () => {
     indexHits.value = [{ path: "capabilities/checkout.md", rank: 0 }];
     const withDocument = [node({ id: "capability:checkout", title: "Checkout", agentSlug: "capabilities/checkout" })];
     render(<Search open onOpenChange={() => {}} nodes={withDocument} onSelectNode={() => {}} textSearchRoot="/vault" />);
@@ -1086,12 +1099,15 @@ describe("GlobalSearch while Rust answers", () => {
     answering.failWith = "search-failed";
     fireEvent.change(searchField(), { target: { value: "pay" } });
 
-    expect(await screen.findByTestId("global-search-failed")).toHaveTextContent("search-failed");
+    const failed = await screen.findByTestId("global-search-failed");
+    expect(failed).toHaveAttribute("data-code", "search-failed");
+    expect(failed).toHaveTextContent(copy.searchFailed);
+    expect(failed).not.toHaveTextContent("search-failed");
     expect(answering.searches.length).toBe(before + 1);
     expect(screen.getByTestId("global-search-text-group")).toHaveTextContent("Checkout");
     expect(document.querySelector('[cmdk-group]:not([data-testid="global-search-text-group"]) [cmdk-item]')).toBeNull();
     expect(screen.getAllByRole("status")).toHaveLength(1);
-    expect(status()).toHaveTextContent("search-failed");
+    expect(status()).toHaveTextContent(copy.searchFailed);
 
     answering.failWith = null;
     answering.hold = true;
@@ -1115,7 +1131,8 @@ describe("GlobalSearch while Rust answers", () => {
         revisionState={{ status: "refused", code: "snapshot-refused", resendSnapshot }}
       />,
     );
-    expect(screen.getByTestId("global-search-failed")).toHaveTextContent("snapshot-refused");
+    expect(screen.getByTestId("global-search-failed")).toHaveAttribute("data-code", "snapshot-refused");
+    expect(screen.getByTestId("global-search-failed")).not.toHaveTextContent("snapshot-refused");
     expect(answering.searches).toHaveLength(0);
     const again = screen.getByTestId("global-search-again");
     again.focus();

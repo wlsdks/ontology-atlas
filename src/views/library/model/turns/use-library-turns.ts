@@ -19,6 +19,7 @@ import {
   buildProposeNodeBrief,
   describeCompileTurn,
   describeLintTurn,
+  describeWikiProblem,
   planQuestionDeskReportFile,
   questionDeskReportFileCurrent,
   buildFixBrief,
@@ -207,7 +208,8 @@ export function useLibraryTurns({
     try {
       let page = await judgeAnswerPage(nativeVaultRootPath, buildAnswerPage(input), input.knownSources);
       if (page.problems.length > 0) {
-        const refusal = t("wiki.fileAnswerRejected", { code: page.problems[0]!.code });
+        const { sentence, action } = describeWikiProblem(page.problems[0]!, t);
+        const refusal = t("wiki.fileAnswerRejected", { reason: action ? `${sentence} ${action}` : sentence });
         FILED_ANSWERS.delete(filed);
         setFileAnswerNote(refusal);
         toast.show(refusal, "error");
@@ -261,7 +263,7 @@ export function useLibraryTurns({
     } catch (err) {
       if (reservedSelfWrite) unmarkSelfWrite(reservedSelfWrite);
       FILED_ANSWERS.delete(filed);
-      const refusal = failureSentence(err, t("wiki.fileAnswerRejected", { code: "write" })).sentence;
+      const refusal = failureSentence(err, t("wiki.fileAnswerFailed")).sentence;
       setFileAnswerNote(refusal);
       toast.show(refusal, "error");
     } finally {

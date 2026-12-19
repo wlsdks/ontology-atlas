@@ -11,6 +11,7 @@ routes: []
 ### Search palettes (separate by design)
 - **`⌘K` `SearchPalette`** — a project page's own palette: projects ranked by Rust on the global palette's ladder (`open_vault_rank_projects`) + top vault docs match (3) + recent (5) + Layer filter (All / Hub / Node)
 - **`⌘K` `MountedGlobalSearch`** — ontology nodes + projects unified (`cmdk`-based, kind/project filter chips, virtualized). The map mounts its own (a pick selects on the canvas); every other screen with the rail gets the shell's (`ShellKeyboardSurfaces`, 2026-09-26), mounted on the first ⌘K. Only the map's mount (`onMap`) calls itself "Search this map"; elsewhere the dialog is named for what it searches ("Search concepts"; a project is one), and its empty state and footer name the loaded project, or "this folder" when there are several. Shift is accepted and changes nothing, so the shortcut sheet lists ⌘K once. The ontology documents workspace keeps ⌘K for its unified palette.
+- **A search that failed** says so and that the files are unchanged, with Search again. The failure's code stands only in `data-code`, here as in the map's list, the documents tree and the notice of a map that could not be arranged.
 - Both palettes share keyboard: `↑↓` navigate · `↵` select · `Esc` close. A project palette accepts these keys from its first visible mount, including Escape during its opening motion.
 
 **The documents palette searches inside every document in the installed app** (2026-11-19).
@@ -23,13 +24,14 @@ Latin letters to Hangul, such as `MCP` written against a Korean noun, matches as
 While the first build runs, a line under the field counts it up ("Indexing 12,400 of
 50,000 documents") and the results so far are shown; when the index is off, deleted,
 cannot be opened, or the folder cannot be read, the same line says search covers titles,
-summaries and tags only, and past the app's 100,000-file or 12-level limit it says how
+summaries and tags only; a search the index refused says the text inside documents could not be
+searched, on screen and to a screen reader, and offers Search again; and past the app's 100,000-file or 12-level limit it says how
 many documents it searches inside. The map's and the shell's `⌘K` ask the same index: concepts whose
 document holds the words but whose name, id and summary do not follow the other results in
 their own group, at most eight, and Enter opens the first when nothing else matched; the palette says nothing matches only after the index answered, and keeps that sentence while a longer query is searched. The
 Library's wiki list asks it too, so a page
 is found by its text there too, and so is a Markdown file under `sources/`; the Library's
-source search reads only the other formats (PDF, CSV, DOCX and the like), so no Markdown
+source search reads only the other formats (CSV, DOCX and the like; a PDF's text is not read), so no Markdown
 file is searched twice. Without the index a Markdown source matches by its name. Settings › Privacy · data, "Stored on this computer",
 says the index holds file paths and modified times, each document's words with their
 positions, so its text can be read back by anyone who can read the account's cache folder,

@@ -10,7 +10,7 @@ const facts = (over: Partial<HistorySourceFacts>): HistorySourceFacts => ({
 
 describe("historySource", () => {
   it("reads the project's binding first, while it reads and whatever it answers but no binding", () => {
-    for (const readStatus of [undefined, "measured", "partial", "ungranted", "stale", "no-history", "unreadable"] as const) {
+    for (const readStatus of [undefined, "measured", "partial", "ungranted", "stale", "git-refused", "not-repository", "unreadable"] as const) {
       expect(historySource(facts({ readStatus }))).toEqual({ kind: "bound", vault: VAULT, project: "shop" });
     }
   });
@@ -21,7 +21,7 @@ describe("historySource", () => {
   });
 
   it("keeps the work tree after it is settled, whatever its own read answers", () => {
-    for (const readStatus of [undefined, "measured", "no-history"] as const) {
+    for (const readStatus of [undefined, "measured", "git-refused", "not-repository"] as const) {
       expect(historySource(facts({ readStatus, enclosing: REPO }))).toEqual({ kind: "enclosing", root: REPO });
     }
   });

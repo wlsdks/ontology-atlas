@@ -2,6 +2,7 @@ import type { useTranslations } from 'use-intl';
 
 import type { useToast } from '@/shared/ui';
 
+import { copyFailureWord } from '../lib/sources/copy-failure-word';
 import { summarizeAddSources, type AddSourcesOutcome, type SourceCopyJob } from '../lib/sources/add-sources';
 
 interface SourceToasts {
@@ -20,9 +21,9 @@ export function reportAddedSources(outcome: AddSourcesOutcome, { t, toast }: Sou
   if (failed > 0) toast.show(t('sources.failed', { count: failed }), 'error');
 }
 
-/** An Add files that failed as a whole, with the reason the copy gave. */
+/** An Add files that failed as a whole, with the reason in the words a failed copy's line uses. */
 export function reportAddSourcesFailure(error: unknown, { t, toast }: SourceToasts): void {
-  toast.show(t('sources.failedReason', { reason: error instanceof Error ? error.message : String(error) }), 'error');
+  toast.show(t('sources.failedReason', { reason: t(`drop.failureReasons.${copyFailureWord(error)}`) }), 'error');
 }
 
 /** What a finished drop or Copy all says once its last file lands; skips and failures stay on its line. */

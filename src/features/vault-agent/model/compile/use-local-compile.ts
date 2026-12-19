@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isListedWikiPage, type LibrarySourceRow } from "@/entities/docs-vault";
-import { useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { useLocalVault, useVaultSessionIdentityScope, VaultConflictError } from "@/entities/vault-session";
+import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type { TurnErrorCode } from "@/shared/lib/llm-connection/agent-turn-protocol";
-import { llmChatErrorMessage } from "@/shared/lib/llm-connection/tauri-llm";
 
 import { buildCompileConsentCard, type CompileConsentCard } from "./compile-consent-card";
-import { COMPILE_SOURCES_PER_TURN, READABLE_SOURCE_FORMATS, type CompileTurnEnd } from "./compile-turn-protocol";
+import { COMPILE_SOURCES_PER_TURN, READABLE_SOURCE_FORMATS } from "./compile-turn-protocol";
 import { runCompileTurn } from "./run-compile-turn";
 import { applyProposal } from "../proposals/proposal-applier";
 import type { ToolCallRecord } from "../turn-view";
@@ -18,14 +18,22 @@ import type { ToolCallRecord } from "../turn-view";
 
 type LocalCompileStatus = "idle" | "running" | "waiting" | "applying" | "written" | "failed";
 
+/** Why a turn or its writing stopped. The card says it in the reader's words; nothing here is a sentence. */
+export type LocalCompileFailure =
+  /** `detail` is the runner's own answer, quoted apart from the card's sentence. */
+  | { kind: "turn"; code: TurnErrorCode; detail: string | null }
+  | { kind: "page-changed"; paths: readonly string[] }
+  | { kind: "thrown"; during: "turn" | "write"; error: unknown };
+
 export interface LocalCompileSession {
   status: LocalCompileStatus;
   /** Transient vault identity captured when this compile turn started, never the later current vault. */
   originVaultScope: string | null;
   turn: { id: string } | null;
   card: CompileConsentCard | null;
-  errorMessage: string | null;
-  refreshErrorMessage: string | null;
+  failure: LocalCompileFailure | null;
+  /** The folder could not be read again after the writing stopped. */
+  refreshFailed: boolean;
   writtenPaths: string[];
   targets: string[];
   /** A structured tool snapshot for the Library's bounded activity overlay. */
@@ -79,8 +87,8 @@ export function useLocalCompile({
   const [originVaultScope, setOriginVaultScope] = useState<string | null>(null);
   const [turn, setTurn] = useState<LocalCompileSession["turn"]>(null);
   const [card, setCard] = useState<CompileConsentCard | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [refreshErrorMessage, setRefreshErrorMessage] = useState<string | null>(null);
+  const [failure, setFailure] = useState<LocalCompileFailure | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [writtenPaths, setWrittenPaths] = useState<string[]>([]);
   const [toolActivity, setToolActivity] = useState<LocalCompileSession["toolActivity"]>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -124,8 +132,8 @@ export function useLocalCompile({
       setOriginVaultScope(vaultSessionScope);
       setStatus("running");
       setCard(null);
-      setErrorMessage(null);
-      setRefreshErrorMessage(null);
+      setFailure(null);
+      setRefreshFailed(false);
       setWrittenPaths([]);
       setToolActivity(null);
 
@@ -163,13 +171,13 @@ export function useLocalCompile({
         });
 
         if (controller.signal.aborted) return;
-        if (!end) throw new Error("desktop_bridge_unavailable");
+        if (!end) throw codedFailure("app-required");
         if (end.kind === "cancelled") {
           setStatus("idle");
           return;
         }
         if (end.kind === "failed") {
-          setErrorMessage(failureMessage(end));
+          setFailure({ kind: "turn", code: end.code, detail: end.detail });
           setStatus("failed");
           return;
         }
@@ -184,7 +192,7 @@ export function useLocalCompile({
         setStatus("waiting");
       } catch (error) {
         if (controller.signal.aborted) return;
-        setErrorMessage(llmChatErrorMessage(error));
+        setFailure({ kind: "thrown", during: "turn", error });
         setStatus("failed");
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
@@ -208,7 +216,7 @@ export function useLocalCompile({
           const slug = file.path.replace(/\.md$/, "");
           const current = await readExistingPage(slug);
           if (!current || current.text !== file.before || current.mtime !== change.expectedMtime) {
-            setErrorMessage(file.path);
+            setFailure({ kind: "page-changed", paths: [file.path] });
             setStatus("failed");
             return;
           }
@@ -216,7 +224,7 @@ export function useLocalCompile({
         }
       }
     } catch (error) {
-      setErrorMessage(llmChatErrorMessage(error));
+      setFailure({ kind: "thrown", during: "write", error });
       setStatus("failed");
       return;
     }
@@ -238,39 +246,24 @@ export function useLocalCompile({
     }
     if (outcome.status === "failed") {
       setWrittenPaths(outcome.writtenPaths);
-      setRefreshErrorMessage(outcome.refreshError ?? null);
+      setRefreshFailed(outcome.refreshError !== undefined);
     }
-    setErrorMessage(
-      outcome.status === "conflict"
-        ? `${outcome.conflictedPaths.join(", ")}`
-        : outcome.message,
-    );
+    const changed = outcome.status === "conflict"
+      ? outcome.conflictedPaths
+      : outcome.error instanceof VaultConflictError ? [`${outcome.error.slug}.md`] : null;
+    setFailure(changed
+      ? { kind: "page-changed", paths: changed }
+      : { kind: "thrown", during: "write", error: outcome.status === "failed" ? outcome.error : null });
     setStatus("failed");
   }, [card, readExistingPage, status, vault]);
 
   const dismiss = useCallback(() => {
     setCard(null);
-    setErrorMessage(null);
-    setRefreshErrorMessage(null);
+    setFailure(null);
+    setRefreshFailed(false);
     setWrittenPaths([]);
     setStatus("idle");
   }, []);
 
-  return { status, originVaultScope, turn, card, errorMessage, refreshErrorMessage, writtenPaths, targets, toolActivity, run, allow, dismiss, stop };
-}
-
-const COMPILE_FAILURES: Record<TurnErrorCode, string> = {
-  "network-failed": "The runner could not be reached.",
-  "timed-out": "The runner took too long to answer.",
-  "rate-limited": "The runner refused another request just now.",
-  rejected: "The runner rejected the request.",
-  "audit-blocked": "The audit log could not be written, so nothing was sent.",
-  "cloud-model": "This model runs on Ollama's servers, so nothing was sent.",
-  "cloud-model-unconfirmed": "The runner did not confirm the model runs on this computer, so nothing was sent.",
-  "provider-refused": "The runner refused to answer.",
-  failed: "The turn failed.",
-};
-
-function failureMessage({ code, detail }: Extract<CompileTurnEnd, { kind: "failed" }>): string {
-  return detail === null ? COMPILE_FAILURES[code] : `${COMPILE_FAILURES[code]} (${detail})`;
+  return { status, originVaultScope, turn, card, failure, refreshFailed, writtenPaths, targets, toolActivity, run, allow, dismiss, stop };
 }

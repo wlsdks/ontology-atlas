@@ -26,7 +26,8 @@ use worktrees::WorktreeRow;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkStatusSnapshot {
-    /// `ready`, or why nothing was read: `ungranted`, `unreadable`, `no-history`, `git-missing`.
+    /// `ready`, or why nothing was read: `ungranted`, `unreadable`, `not-repository`,
+    /// `git-refused`, `git-missing`.
     status: String,
     /// The repository's top folder; the page watches it through `work_status_fingerprint`.
     root: String,

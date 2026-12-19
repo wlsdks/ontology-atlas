@@ -21,7 +21,12 @@ const textSearch = vi.hoisted(() => ({
 }));
 
 vi.mock('../lib/use-vault-text-search', () => ({
-  useVaultTextSearch: () => ({ hits: textSearch.hits, status: textSearch.status }),
+  useVaultTextSearch: () => ({
+    hits: textSearch.hits,
+    status: textSearch.status,
+    text: textSearch.status ? { kind: 'answered', index: textSearch.status.state } : { kind: 'not-asked' },
+    askAgain: () => {},
+  }),
 }));
 vi.mock('@/features/vault-ontology', () => ({
   useOntologyInsight: () => ({ insight: null, error: null }),
@@ -137,13 +142,13 @@ describe('DocsVaultUnifiedPalette body search results', () => {
     expect(onDocSelect).toHaveBeenCalledWith('beta', 'deterministic');
   });
 
-  it('says every document was searched only when the index is ready', () => {
+  it('says every document was searched only when the index is ready', async () => {
     const palette = koMessages.vaultWidgets.palette;
     const { unmount } = renderPalette({ initialQuery: 'zzz-no-match', status: indexStatus('ready', 2, 2) });
-    expect(screen.getByText(palette.noBodySearchHint)).toBeInTheDocument();
+    expect(await screen.findByText(palette.noBodySearchHint)).toBeInTheDocument();
     unmount();
     renderPalette({ initialQuery: 'zzz-no-match' });
-    expect(screen.getByText(palette.noTitleSearchHint)).toBeInTheDocument();
+    expect(await screen.findByText(palette.noTitleSearchHint)).toBeInTheDocument();
   });
 
   it('counts the build up in a status line and names why search covers titles only', () => {
@@ -158,18 +163,18 @@ describe('DocsVaultUnifiedPalette body search results', () => {
     expect(screen.getByText(lines.off)).toBeInTheDocument();
   });
 
-  it('says when the index covers only part of the folder, and when the folder could not be read', () => {
+  it('says when the index covers only part of the folder, and when the folder could not be read', async () => {
     const palette = koMessages.vaultWidgets.palette;
     const { unmount } = renderPalette({ initialQuery: 'zzz-no-match', status: indexStatus('partial', 100_000, 100_000) });
     const line = screen.getByTestId('docs-palette-index-status');
     expect(line).toHaveAttribute('data-state', 'partial');
     expect(line.textContent).toMatch(/100,000/);
-    expect(screen.getByText(palette.noPartialSearchHint)).toBeInTheDocument();
+    expect(await screen.findByText(palette.noPartialSearchHint)).toBeInTheDocument();
     expect(screen.queryByText(palette.noBodySearchHint)).not.toBeInTheDocument();
     unmount();
     renderPalette({ initialQuery: 'zzz-no-match', status: indexStatus('unreadable') });
     expect(screen.getByText(palette.indexStatus.unreadable)).toBeInTheDocument();
-    expect(screen.getByText(palette.noTitleSearchHint)).toBeInTheDocument();
+    expect(await screen.findByText(palette.noTitleSearchHint)).toBeInTheDocument();
   });
 
   it('shows no status line once the index is ready, or on the web', () => {

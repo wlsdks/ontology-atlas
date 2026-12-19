@@ -36,6 +36,9 @@ function Harness({
   );
 }
 
+/** What a finding nothing has words for yet reads as. */
+const GENERAL = ko.library.wiki.problem["page-not-in-format"].what;
+
 function renderPanel(
   problems: WikiTemplateProblem[],
   locale: "ko" | "en" = "ko",
@@ -186,23 +189,23 @@ describe("WikiTemplateProblems — the sentence is in the reader's language", ()
   });
 
   /*
-   * A finding the validator grows before this file learns about it must degrade to the
-   * English sentence, never to a raw `library.wiki.problem.…` lookup path on screen.
+   * A finding the validator grows before this file learns about it must degrade to a general
+   * sentence in the reader's language, never to the English message or a raw `library.wiki.problem.…` lookup path on screen.
    */
-  it("falls back to the validator's message when the finding has no localised retelling", () => {
+  it("says a finding with no retelling in general words, and keeps the validator's message in the technical information", () => {
     renderPanel([
       { code: "future-code", message: "Something new the validator found.", detail: { key: "not-translated-yet" } },
     ]);
     const row = screen.getByTestId("library-wiki-problem");
-    expect(row.textContent).toContain("Something new the validator found.");
+    expect(row.textContent).toContain(GENERAL);
+    expect(row.textContent).not.toContain("Something new");
     expect(row.textContent).not.toContain("wiki.problem");
+    expect(openTechnical("library-wiki-problems").textContent).toContain("Something new the validator found.");
   });
 
-  it("falls back the same way when a finding carries no detail at all", () => {
+  it("does the same for a finding that carries no detail at all", () => {
     renderPanel([{ code: "legacy", message: "An older finding with no pieces." }]);
-    expect(screen.getByTestId("library-wiki-problem").textContent).toContain(
-      "An older finding with no pieces.",
-    );
+    expect(screen.getByTestId("library-wiki-problem").textContent).toContain(GENERAL);
   });
 });
 

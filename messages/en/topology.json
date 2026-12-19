@@ -256,7 +256,7 @@
     "searchPlaceholder": "Find concepts in the list",
     "searchMatches": "Matching concepts",
     "searching": "Searching…",
-    "searchFailed": "Search could not run ({code}). The list is shown without it.",
+    "searchFailed": "Search could not run. The list is shown without it.",
     "searchAgain": "Search again",
     "censusConcepts": "concepts",
     "sourceDocumentsReading": "reading {read} of {total, plural, one {# document} other {# documents}}",

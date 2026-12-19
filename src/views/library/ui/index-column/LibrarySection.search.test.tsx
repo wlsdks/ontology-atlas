@@ -14,7 +14,7 @@ import { LibrarySection } from "./LibrarySection";
 
 const index = vi.hoisted(() => ({ hits: undefined as Array<{ path: string; rank: number }> | undefined }));
 vi.mock("@/shared/lib/vault-folder/vault-index/use-vault-index-hits", () => ({
-  useVaultIndexHits: () => ({ hits: index.hits, answeredQuery: null, status: null }),
+  useVaultIndexHits: () => ({ hits: index.hits, status: null, text: { kind: "answered", index: "ready" }, askAgain: () => {} }),
 }));
 
 /**
@@ -84,7 +84,7 @@ function renderWith({ files, ...props }: Parameters<typeof Harness>[0] & { files
     const answers = paths.map((path, file) => ({ file, found: files.get(path) }));
     const read = answers.filter(({ found }) => found !== "never read");
     const hits = needle === NEEDLE ? read.flatMap(({ file, found }) => (typeof found === "object" ? [{ file, ...found }] : [])) : [];
-    if (read.length === paths.length) return { hits, capped: false };
+    if (read.length === paths.length) return { hits, capped: false, unread: [] };
     onProgress({ read: read.map(({ file }) => file), hits });
     return new Promise(() => {});
   });

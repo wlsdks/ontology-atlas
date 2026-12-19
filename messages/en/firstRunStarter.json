@@ -6,6 +6,7 @@
   "buildFromCodeLabel": "Build ontology from code",
   "buildFromCodeHint": "Get a first map without approving file by file. Pick a code folder and Atlas shows where it will create the atlas folder; your coding agent then reads the code and writes the map in one run. Undo takes back any change, or turn on Ask before every write in Settings to approve each write first.",
   "buildFromCodeBusy": "Opening the folder…",
+  "projectPickerTitle": "Choose your project folder",
   "createLabel": "Create a new folder",
   "createBusy": "Writing starter structure…",
   "closeLabel": "Close",

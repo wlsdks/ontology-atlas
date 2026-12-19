@@ -209,6 +209,9 @@
   },
   "notRepository": "{folder} is not a Git repository",
   "notRepositoryBody": "Choose the folder that holds your project's .git.",
+  "gitRefused": "Git could not read {repo}",
+  "gitRefusedBody": "Run git status in that folder to see why. Once that is settled, read it again.",
+  "readAgain": "Read again",
   "header": {
     "waiting": "{count} waiting for you",
     "sameFolder": "{count} in one folder",

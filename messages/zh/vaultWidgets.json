@@ -228,7 +228,7 @@
     "sidebar": {
       "treeSearchCount": "{count} 条结果",
       "treeSearching": "正在搜索…",
-      "treeSearchFailed": "无法搜索（{code}）。列表按未搜索的样子显示。",
+      "treeSearchFailed": "无法搜索。列表按未搜索的样子显示。",
       "treeSearchAgain": "重新搜索",
       "searchLabel": "搜索文档",
       "searchPlaceholder": "按名称或路径查找",

@@ -31,14 +31,15 @@ export function vaultRootRejectionReason(error: unknown): string | null {
   return text.slice(at + VAULT_ROOT_REJECTED_PREFIX.length).trim() || null;
 }
 
+/** `dialogTitle` heads the system window, so the caller gives it in the reader's language. */
 export async function pickTauriVaultDirectory(
-  dialogTitle?: string,
+  dialogTitle: string,
 ): Promise<FileSystemDirectoryHandle | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
   const rootPath = await invoke<string | null>(
     'pick_vault_directory',
-    dialogTitle ? { dialogTitle } : undefined,
+    { dialogTitle },
   );
   return rootPath ? createTauriVaultHandle(rootPath) : null;
 }

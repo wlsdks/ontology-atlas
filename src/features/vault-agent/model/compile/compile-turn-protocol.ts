@@ -71,9 +71,10 @@ export type PageSnapshot = { text: string,
 mtime: number, };
 
 /**
- * What keeps a proposed page from being written.
+ * What keeps a proposed page from being written: `message` is the sentence the model reads, and
+ * `detail` names the one in `wiki.problem` a person reads, with its pieces.
  */
-export type ProposalProblem = { code: string, message: string, };
+export type ProposalProblem = { code: string, message: string, detail: { key: string, values?: { [key in string]: string } }, };
 
 export type ProposalSection = { name: string, entries: number, };
 
