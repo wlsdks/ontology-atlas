@@ -333,6 +333,52 @@ fn an_undo_cut_short_anywhere_is_finished_by_the_next_press() {
     });
 }
 
+/// The snapshot a turn starts with is cut short. It touches no note, and the next turn undoes whole.
+#[test]
+fn a_snapshot_cut_short_anywhere_leaves_the_next_turn_its_undo() {
+    let before = before();
+    every_operation(|name, fault, at| {
+        let place = Place::new();
+        let store = place.store();
+        let mut wrong = Vec::new();
+        let run = FaultRun::under(&place.root, at, fault());
+        let begun = store.begin_turn(CONVERSATION, false);
+        let reached = run.reached();
+        drop(run);
+        if place.folder() != before {
+            wrong.push("the snapshot changed a note".to_string());
+        }
+        let store = if name == "dies" {
+            place.relaunched()
+        } else {
+            store
+        };
+        drop(begun);
+        let turn = match store.begin_turn(CONVERSATION, false) {
+            Ok(begun) => begun.turn_id,
+            Err(error) => return (reached, vec![format!("the next turn has no undo: {error}")]),
+        };
+        place.first_write();
+        store.close_group(CONVERSATION, &turn, false).unwrap();
+        place.second_write();
+        store.end_turn(CONVERSATION, &turn, false).unwrap();
+        // A copy kept in this launch must still be there for the next one.
+        let store = place.relaunched();
+        match place.undo(&store) {
+            Err(error) => wrong.push(format!("its undo failed: {error}")),
+            Ok(outcome) if !outcome.refused.is_empty() => {
+                wrong.push(format!("its undo was refused: {:?}", outcome.refused));
+            }
+            Ok(_) => {}
+        }
+        let left = differences(&place.folder(), &before);
+        if !left.is_empty() {
+            wrong.push(format!("never put back: {left:?}"));
+        }
+        (reached, wrong)
+    });
+}
+
 /// Another program saves a file at any one moment of an undo. Its words are never written over, the
 /// write that holds the file is refused whole and the file named. The one gap a file system leaves
 /// is the operation that moves the file itself, between its check and its rename or removal.
@@ -422,6 +468,186 @@ fn mixed(states: &[Folder]) -> Folder {
         folder.remove(path);
     }
     folder
+}
+
+/// Recording what a turn wrote is cut short, at the close of its first write and on through its end. No
+/// note moves. While the app lives every write is still undone; after a death only whole writes are
+/// listed, and what is listed goes back whole.
+#[test]
+fn recording_a_turn_cut_short_anywhere_lists_whole_writes_only() {
+    let before = before();
+    let (_, after) = after_writes();
+    let never_listed = std::cell::Cell::new(0);
+    every_operation(|name, fault, at| {
+        let place = Place::new();
+        let store = place.store();
+        let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
+        let mut wrong = Vec::new();
+        let run = FaultRun::under(&place.root, at, fault());
+        place.first_write();
+        let _ = store.close_group(CONVERSATION, &turn, false);
+        place.second_write();
+        let _ = store.end_turn(CONVERSATION, &turn, false);
+        let reached = run.reached();
+        drop(run);
+        if place.folder() != after {
+            wrong.push("recording changed a note".to_string());
+        }
+        let store = if name == "dies" {
+            place.relaunched()
+        } else {
+            store
+        };
+        let changes = store.changes(CONVERSATION).unwrap();
+        if changes.groups.is_empty() && !changes.unrecorded {
+            never_listed.set(never_listed.get() + 1);
+            if name != "dies" {
+                wrong.push("nothing listed and not said so".to_string());
+            }
+            return (reached, wrong);
+        }
+        // The next turn's snapshot, then an undo of everything the list holds.
+        match place.undo(&store) {
+            Err(error) => wrong.push(format!("undo failed: {error}")),
+            Ok(outcome) => {
+                let folder = place.folder();
+                let whole = outcome.refused.is_empty() && folder == before;
+                // A death between the two records: the second write is in no list, and the first is
+                // held back because a file of it changed again.
+                let held_back = outcome.restored.is_empty() && folder == after;
+                if !(whole || (name == "dies" && held_back)) {
+                    wrong.push(format!("left {:?}", differences(&folder, &before)));
+                }
+            }
+        }
+        (reached, wrong)
+    });
+    assert!(never_listed.get() > 0, "a death before the first record");
+}
+
+/// Sweeping copies no record names is cut short: every copy a record still names is found, in this
+/// launch and the next.
+#[test]
+fn a_sweep_cut_short_anywhere_keeps_every_copy_a_record_names() {
+    let before = before();
+    every_operation(|name, fault, at| {
+        let place = Place::new();
+        // A conversation past its days, whose copies the sweep drops.
+        let old = place.store();
+        let turn = old.begin_turn("forgotten", false).unwrap().turn_id;
+        place.put("left alone.md", "passing words\n");
+        old.end_turn("forgotten", &turn, false).unwrap();
+        place.put("left alone.md", "the person's own\n");
+        let store = place.store().with_retention(-1, u64::MAX);
+        let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
+        place.first_write();
+        store.close_group(CONVERSATION, &turn, false).unwrap();
+        place.second_write();
+        let mut wrong = Vec::new();
+        let run = FaultRun::under(&place.root, at, fault());
+        let ended = store.end_turn(CONVERSATION, &turn, false);
+        let reached = run.reached();
+        drop(run);
+        let store = if name == "dies" {
+            place.relaunched()
+        } else {
+            store
+        };
+        let listed = store.changes(CONVERSATION).unwrap();
+        let recorded = listed.groups.len() == 2 || listed.unrecorded;
+        match place.undo(&store) {
+            Err(error) => wrong.push(format!("undo failed after {ended:?}: {error}")),
+            Ok(outcome) if recorded => {
+                if !outcome.refused.is_empty() || place.folder() != before {
+                    wrong.push(format!("left {:?}", differences(&place.folder(), &before)));
+                }
+            }
+            Ok(_) => {}
+        }
+        (reached, wrong)
+    });
+}
+
+/// The store lost a copy whose file has not changed since: the snapshot of the next turn keeps it
+/// again, or that turn would have no undo for the file although it was told it has.
+#[test]
+fn a_copy_the_store_lost_is_kept_again_by_the_next_snapshot() {
+    let place = Place::new();
+    let store = place.store();
+    // Read once after its time has settled, so the next scan trusts the stamp and reads nothing.
+    let long_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    for (path, _) in BEFORE {
+        let file = fs::File::options()
+            .write(true)
+            .open(place.vault.join(path))
+            .unwrap();
+        file.set_modified(long_ago).unwrap();
+    }
+    let first = store.begin_turn("first", false).unwrap();
+    store.end_turn("first", &first.turn_id, false).unwrap();
+    let index = place
+        .stores
+        .join(vault_index::vault_key(&place.vault))
+        .join("content/index.txt");
+    let text = fs::read_to_string(&index).unwrap();
+    let lost = crate::content_store::content_hash(b"the person's first words\n");
+    let kept: String = text
+        .split_inclusive('\n')
+        .filter(|line| !line.starts_with(&lost))
+        .collect();
+    assert_ne!(kept, text);
+    fs::write(&index, kept).unwrap();
+
+    let store = place.relaunched();
+    let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
+    place.first_write();
+    store.end_turn(CONVERSATION, &turn, false).unwrap();
+    place.undo(&store).unwrap();
+    assert_eq!(place.folder(), before());
+}
+
+/// A sweep that could not delete every older pack still finds the copies it moved.
+#[test]
+fn a_sweep_that_leaves_an_older_pack_finds_what_it_moved() {
+    use crate::content_store::{ContentStore, content_hash};
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let copies: Vec<(String, &[u8])> = [&b"one\n"[..], b"two\n", b"dropped\n"]
+        .into_iter()
+        .map(|bytes| (content_hash(bytes), bytes))
+        .collect();
+    for (pack, (hash, bytes)) in copies.iter().enumerate() {
+        fs::write(root.join(format!("{pack:08}.pack")), b"").unwrap();
+        ContentStore::open(root.clone()).put(hash, bytes).unwrap();
+    }
+    let keep: std::collections::HashSet<&str> = copies
+        .iter()
+        .take(2)
+        .map(|(hash, _)| hash.as_str())
+        .collect();
+    for at in 0.. {
+        let place = tempfile::tempdir().unwrap();
+        let place = fs::canonicalize(place.path()).unwrap();
+        for entry in fs::read_dir(&root).unwrap().flatten() {
+            fs::copy(entry.path(), place.join(entry.file_name())).unwrap();
+        }
+        let store = ContentStore::open(place.clone());
+        let run = FaultRun::under(&place, at, Fault::Fails);
+        let swept = store.sweep(&keep);
+        let reached = run.reached();
+        drop(run);
+        for (hash, bytes) in copies.iter().take(2) {
+            let held = store.get(hash);
+            assert_eq!(
+                held.ok().as_deref(),
+                Some(*bytes),
+                "failed at {at} ({reached:?}), {swept:?}"
+            );
+        }
+        if reached.is_none() {
+            break;
+        }
+    }
 }
 
 /// Two presses at once put each write back once, and neither is told a file was edited.

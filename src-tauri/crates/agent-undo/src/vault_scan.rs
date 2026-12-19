@@ -130,7 +130,8 @@ pub(crate) fn scan(
             continue;
         };
         match previous.files.get(&relative) {
-            Some(known) if known.stands_for(stamp) => {
+            // A copy the store lost is read and kept again, or an undo would have nothing to put back.
+            Some(known) if known.stands_for(stamp) && store.keeps(&known.hash) => {
                 files.insert(relative, known.clone());
             }
             _ => to_read.push(relative),

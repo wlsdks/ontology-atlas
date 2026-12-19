@@ -78,6 +78,18 @@ fn read_index(path: &Path) -> HashMap<String, Location> {
         .collect()
 }
 
+/// Whether the file at `path` is empty or ends with a line break.
+fn ends_its_last_line(path: &Path) -> io::Result<bool> {
+    let mut file = File::open(path)?;
+    if file.metadata()?.len() == 0 {
+        return Ok(true);
+    }
+    file.seek(SeekFrom::End(-1))?;
+    let mut last = [0];
+    file.read_exact(&mut last)?;
+    Ok(last == *b"\n")
+}
+
 impl ContentStore {
     pub(crate) fn open(dir: PathBuf) -> Self {
         let index = read_index(&dir.join(INDEX_FILE));
@@ -139,7 +151,12 @@ impl ContentStore {
             };
             let file = open_to_append(&path)?;
             let end = file.metadata()?.len();
-            let index = open_to_append(&self.dir.join(INDEX_FILE))?;
+            let index_path = self.dir.join(INDEX_FILE);
+            let mut index = open_to_append(&index_path)?;
+            // A line a crash or a full disk cut short would swallow the next one.
+            if !ends_its_last_line(&index_path)? {
+                write_whole(&mut index, b"\n", &self.dir)?;
+            }
             packs.appender = Some(Appender {
                 pack,
                 file,
@@ -159,8 +176,20 @@ impl ContentStore {
         if packs.index.contains_key(hash) {
             return Ok(0);
         }
+        let appended = self.append(&mut packs, hash, bytes);
+        if appended.is_err() {
+            // A full disk may have taken part of the copy or of its line, so where the next one
+            // starts is measured again instead of remembered.
+            packs.appender = None;
+        }
+        let location = appended?;
+        packs.index.insert(hash.to_string(), location);
+        Ok(location.length)
+    }
+
+    fn append(&self, packs: &mut Packs, hash: &str, bytes: &[u8]) -> io::Result<Location> {
         let length = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
-        let appender = self.appender(&mut packs, length)?;
+        let appender = self.appender(packs, length)?;
         write_whole(&mut appender.file, bytes, &self.dir)?;
         let location = Location {
             pack: appender.pack,
@@ -174,8 +203,7 @@ impl ContentStore {
             location.pack, location.offset, location.length
         );
         write_whole(&mut appender.index, line.as_bytes(), &self.dir)?;
-        packs.index.insert(hash.to_string(), location);
-        Ok(length)
+        Ok(location)
     }
 
     /// Puts every copy appended so far, then the index lines naming them, on the disk. A scan or
@@ -215,6 +243,11 @@ impl ContentStore {
                 Err(UndoError::CopyDamaged)
             }
         }
+    }
+
+    /// Whether a copy is kept under `hash`, as far as the index knows.
+    pub(crate) fn keeps(&self, hash: &str) -> bool {
+        self.packs().index.contains_key(hash)
     }
 
     /// How many bytes the copy under `hash` takes, `None` when none is kept.
@@ -268,6 +301,9 @@ impl ContentStore {
         }
         flush(&path, || file.sync_all())?;
         write_durably(&self.dir.join(INDEX_FILE), index_text.as_bytes())?;
+        // Before the older packs go: one that cannot be deleted must not leave this launch looking for
+        // copies in those that were.
+        packs.index = index;
         for entry in fs::read_dir(&self.dir)?.flatten() {
             let name = entry.file_name();
             let older = name
@@ -279,7 +315,6 @@ impl ContentStore {
                 perform(Operation::Remove, &older, || fs::remove_file(&older))?;
             }
         }
-        packs.index = index;
         Ok(dropped)
     }
 
