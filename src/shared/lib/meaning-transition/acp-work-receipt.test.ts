@@ -111,6 +111,16 @@ describe('ACP work receipts', () => {
     ]);
   });
 
+  it('refuses to append when the receipts cannot be read, instead of writing over them', async () => {
+    const createWritable = vi.fn();
+    const fileHandle = { getFile: async () => ({ text: async () => { throw new Error('read refused'); } }), createWritable };
+    const root = {
+      getDirectoryHandle: async () => ({ getFileHandle: async () => fileHandle }),
+    } as unknown as FileSystemDirectoryHandle;
+    await expect(createVaultAcpWorkReceiptStore(root).append(receipt())).rejects.toThrow('read refused');
+    expect(createWritable).not.toHaveBeenCalled();
+  });
+
   it('serializes concurrent snapshots in call order instead of losing the result', async () => {
     let text = '';
     let releaseFirst: () => void = () => undefined;

@@ -82,10 +82,8 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
   const refreshVault = vault.refresh;
   const handleAcpWorkReceipt = useCallback((receipt: AcpWorkReceipt) => {
     if (!acpWorkReceiptStore) return;
-    void acpWorkReceiptStore
-      .append(receipt)
-      .then(() => refreshVault())
-      .catch(() => { });
+    // Nothing waits on the receipt; a refused append reaches the app log rather than nowhere.
+    void acpWorkReceiptStore.append(receipt).then(() => refreshVault());
   }, [acpWorkReceiptStore, refreshVault]);
   // A ref, since the frame changes per tool call and the close handler reads it without re-render.
   // Null between turns.
@@ -113,14 +111,15 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
       if (!store) return;
       const agent = acpHeartbeatAgentName(acpRuntimeId);
       if (!activity || !agent) {
-        void store.clear().catch(() => { });
+        void store.clear();
         return;
       }
       // Read at the turn, not held in the server list: a list that changed when a press began
       // would restart the session under its first request.
       const run = gitVaultPath ? folderMappingRun(workRuns.read(), gitVaultPath) : null;
       const mapAnalysisId = run && isMappingActive(run) ? mappingAnalysisId(run) : null;
-      void store.write(buildAcpTurnHeartbeat({ agent, at: new Date(), activity, mapAnalysisId })).catch(() => { });
+      // The heartbeat is for other readers of the folder; a refused write reaches the app log.
+      void store.write(buildAcpTurnHeartbeat({ agent, at: new Date(), activity, mapAnalysisId }));
     },
     [acpHeartbeatStore, acpRuntimeId, gitVaultPath, setAcpTurnActivityFrame],
   );
