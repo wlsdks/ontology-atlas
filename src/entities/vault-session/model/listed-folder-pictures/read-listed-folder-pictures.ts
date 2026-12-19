@@ -3,7 +3,6 @@ import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { ListedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
 import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
 import { readVaultMapSummary } from '@/shared/lib/vault-folder/map-summary';
-import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 export interface ListedFolderPictureRun {
   /** The listed folders as they are now: a removal or a picture written meanwhile is seen. */
