@@ -33,7 +33,9 @@ export function ImproveHeaderActions({ improve }: { improve: HarnessImprove }) {
   if (load.status !== 'ready' || load.state.status.kind === 'unsupported') return null;
   const { read, status } = load.state;
   // A refused change says so; the read after it shows the setting the app kept.
-  const refusedPress = () => toast.show(t('action.refused'), 'warning');
+  const refusedPress = () => {
+    toast.show(t('action.refused'), 'warning');
+  };
   const write = (action: Promise<void>) => void action.catch(refusedPress).finally(actions.reload);
   const choose = (next: string) => {
     if (next === OFF) return write(setHarnessImproveEnabled(false));

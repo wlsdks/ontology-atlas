@@ -178,7 +178,9 @@ function ImproveBody({
   };
   // A press the app refused says so; the state the hook reads again shows what did happen.
   const toast = useToast();
-  const refusedPress = () => toast.show(t('action.refused'), 'warning');
+  const refusedPress = () => {
+    toast.show(t('action.refused'), 'warning');
+  };
   const checkNow = () => void actions.checkNow().catch(refusedPress);
 
   const keep = (proposal: HarnessImproveProposal) =>
