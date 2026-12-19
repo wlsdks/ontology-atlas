@@ -86,6 +86,7 @@ impl Session {
             size: text.len() as u64,
             changed_at_ms: T0 + DAY_MS,
             subagent: false,
+            teammate: false,
         };
         read_from(text.as_bytes(), &file, &key(3), SALT, None, &mut || true)
             .unwrap_or_else(|_| panic!("the session reads"))

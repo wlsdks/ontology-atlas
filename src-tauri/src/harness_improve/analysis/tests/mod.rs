@@ -37,6 +37,7 @@ pub(super) fn read(name: &str) -> SessionRow {
         path,
         changed_at_ms: T0 + DAY_MS,
         subagent: name.contains("/subagents/"),
+        teammate: false,
     };
     let fs = RecordingConfigFs::new();
     super::read_session(&fs, &file, &key(7), SALT).expect("fixture reads")
@@ -56,6 +57,7 @@ pub(super) fn row(session8: &str, started_at_ms: u64) -> SessionRow {
         id_hash: format!("hash-{session8}"),
         session8: session8.to_owned(),
         subagent: false,
+        teammate: false,
         size: 1_000,
         changed_at_ms: started_at_ms + 3_600_000,
         started_at_ms,
