@@ -21,9 +21,9 @@ whether it was right.
 
 ## Numbers
 
-Every number names its source: a run log, a transcript path, a pull request, a
-script's output or a facts file from the brief. Never invent a figure or round
-one without saying so. Report disagreeing sources side by side. Mark one-shot
+Every number names its source: a run log, a transcript, named without its
+path, a pull request, a script's output or a facts file from the brief. Never
+invent a figure or round one without saying so. Report disagreeing sources side by side. Mark one-shot
 or thin evidence in "What it does not show".
 
 ## Boundaries

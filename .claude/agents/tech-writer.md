@@ -30,8 +30,8 @@ you record what was measured and what followed.
 ## Numbers
 
 - Every number traces to a source you name in the post: a run log, a
-  transcript path, a pull request, a script's output, or a facts file from the
-  brief. A figure with no source stays out.
+  transcript, named without its path, a pull request, a script's output, or a
+  facts file from the brief. A figure with no source stays out.
 - Never invent a figure, and never round one without saying so (`~`, "about").
   When two sources disagree, report both and say the post does not resolve
   them.
