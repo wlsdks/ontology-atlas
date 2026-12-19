@@ -8,6 +8,7 @@
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use tauri_plugin_deep_link::DeepLinkExt;
 
 use crate::MAIN_WINDOW_LABEL;
 
@@ -110,6 +111,28 @@ pub(crate) fn parse_install_deep_link(raw: &str) -> Result<String, DeepLinkRefus
         return Err(DeepLinkRefusal::PayloadCharacter(character));
     }
     Ok(payload.to_string())
+}
+
+/// Hands `answer` every address the system opens the app with. The plugin announces the one that
+/// started the app before any listener of ours can stand, so it is read once the listener does.
+#[cfg(desktop)]
+pub(crate) fn follow_deep_links<R: Runtime>(
+    app: &AppHandle<R>,
+    answer: impl Fn(&str) + Clone + Send + Sync + 'static,
+) {
+    let while_running = answer.clone();
+    app.deep_link().on_open_url(move |event| {
+        for url in event.urls() {
+            while_running(url.as_str());
+        }
+    });
+    match app.deep_link().get_current() {
+        Ok(started_by) => started_by
+            .iter()
+            .flatten()
+            .for_each(|url| answer(url.as_str())),
+        Err(error) => log::warn!("deep link: the link that started the app is unread: {error}"),
+    }
 }
 
 /// The address of the connector form a pressed link opens, as text without the language. Only the
@@ -363,6 +386,78 @@ mod tests {
                 MAX_INSTALL_PAYLOAD_BYTES + 1
             ))
         );
+    }
+
+    /// The real plugin, as the app's builder sets it up, and the addresses the app answered.
+    struct OpenedApp {
+        app: tauri::App<tauri::test::MockRuntime>,
+        plugin: Box<dyn tauri::plugin::Plugin<tauri::test::MockRuntime>>,
+        answered: std::sync::Arc<Mutex<Vec<String>>>,
+    }
+
+    impl OpenedApp {
+        fn new() -> Self {
+            let app = tauri::test::mock_app();
+            let mut plugin: Box<dyn tauri::plugin::Plugin<_>> =
+                Box::new(tauri_plugin_deep_link::init());
+            let config = serde_json::json!({ "desktop": { "schemes": ["ontology-atlas"] } });
+            plugin.initialize(app.handle(), config).unwrap();
+            Self {
+                app,
+                plugin,
+                answered: Default::default(),
+            }
+        }
+
+        /// The system opening `url` with the app, the way each platform tells the plugin.
+        fn system_opens(&mut self, url: &str) {
+            #[cfg(target_os = "macos")]
+            {
+                let urls = vec![url.parse().unwrap()];
+                let event = tauri::RunEvent::Opened { urls };
+                self.plugin.on_event(self.app.handle(), &event);
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                let _ = &self.plugin;
+                let arguments = ["ontology-atlas", url];
+                self.app.deep_link().handle_cli_arguments(arguments.iter());
+            }
+        }
+
+        fn follow(&self) {
+            let answered = std::sync::Arc::clone(&self.answered);
+            follow_deep_links(self.app.handle(), move |url| {
+                answered.lock().unwrap().push(url.to_string());
+            });
+        }
+
+        fn answered(&self) -> Vec<String> {
+            self.answered.lock().unwrap().clone()
+        }
+    }
+
+    #[test]
+    fn the_link_that_started_the_app_is_answered_once() {
+        let mut opened = OpenedApp::new();
+        opened.system_opens("ontology-atlas://mcp?install=e30");
+        opened.follow();
+        assert_eq!(opened.answered(), ["ontology-atlas://mcp?install=e30"]);
+    }
+
+    #[test]
+    fn a_link_pressed_while_the_app_runs_is_answered_once() {
+        let mut opened = OpenedApp::new();
+        opened.follow();
+        assert!(opened.answered().is_empty());
+        opened.system_opens("ontology-atlas://mcp?install=e31");
+        assert_eq!(opened.answered(), ["ontology-atlas://mcp?install=e31"]);
+    }
+
+    /// `run` needs a live event loop, so the call is pinned in its code.
+    #[test]
+    fn the_app_follows_its_links_at_start() {
+        assert!(include_str!("../lib.rs").contains("follow_deep_links(app.handle(), "));
     }
 
     fn mock_window() -> tauri::WebviewWindow<tauri::test::MockRuntime> {

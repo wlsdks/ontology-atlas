@@ -72,6 +72,8 @@ use acp::session::{AcpSessions, terminate_all_acp_sessions};
 #[cfg(desktop)]
 use app_shell::answer_deep_link;
 use app_shell::app_log::{QuietStderr, install_panic_logger};
+#[cfg(desktop)]
+use app_shell::deep_link::follow_deep_links;
 #[cfg(target_os = "macos")]
 use app_shell::open_file_limit::raise_open_file_limit;
 use app_shell::title_bar::place_main_window_buttons;
@@ -313,16 +315,10 @@ pub fn run() {
                 install_native_tray(app)?;
             }
 
-            // Before anything slow: the plugin holds a cold-start link only until a handler exists.
             #[cfg(desktop)]
             {
-                use tauri_plugin_deep_link::DeepLinkExt;
-                let deep_link_app = app.handle().clone();
-                app.deep_link().on_open_url(move |event| {
-                    for url in event.urls() {
-                        answer_deep_link(&deep_link_app, url.as_str());
-                    }
-                });
+                let answering = app.handle().clone();
+                follow_deep_links(app.handle(), move |url| answer_deep_link(&answering, url));
             }
 
             // Without the version a log cannot be matched to its build.
