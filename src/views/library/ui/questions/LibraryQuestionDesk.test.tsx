@@ -630,6 +630,17 @@ describe('Library question desk transfer boundary', () => {
     expect(mocks.status).not.toHaveBeenCalled();
   });
 
+  it('says the folder could not be read for a question instead of leaving the last list as its answer', async () => {
+    render(<Desk agentReady={false} />);
+    await search();
+    rust.invoke.mockImplementation(async () => {
+      throw new Error('folder unreadable');
+    });
+    fireEvent.change(screen.getByTestId('question-desk-input'), { target: { value: 'Who approves a refund?' } });
+    fireEvent.click(screen.getByTestId('question-desk-search'));
+    expect(await screen.findByTestId('question-desk-failed')).toHaveTextContent(en.library.questionDesk.failed);
+  });
+
   it('keeps local source review usable when no agent is connected', async () => {
     const onOpenSource = vi.fn();
     render(<Desk agentReady={false} onOpenSource={onOpenSource} />);

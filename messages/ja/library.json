@@ -152,6 +152,7 @@
     "questionLabel": "質問",
     "questionPlaceholder": "知りたい決定やルールは何ですか？",
     "folderScope": "このフォルダのWikiページ{pages, number}件と資料{sources, number}件を検索します",
+    "failed": "この質問に答えるためのフォルダを読み取れませんでした。下の内容はこの質問の答えではありません。もう一度質問してください。",
     "originalsTitle": "まず資料を読む",
     "readOriginal": "読む",
     "originalMeta": "{format} · {size} · Wikiページ{pages, number}件が引用",

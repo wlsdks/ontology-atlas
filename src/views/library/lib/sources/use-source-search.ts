@@ -170,8 +170,11 @@ export function useSourceSearch({
 
   useEffect(() => {
     if (!active || rootPath === null) return;
-    // What it kept belongs to this search of this folder.
-    return () => void closeSourceSearch().catch(() => {});
+    // What it kept belongs to this search of this folder. Nothing waits on the close; a refused one
+    // reaches the app log.
+    return () => {
+      void closeSourceSearch();
+    };
   }, [active, rootPath, vaultScope]);
 
   useEffect(() => {

@@ -152,6 +152,7 @@
     "questionLabel": "Your question",
     "questionPlaceholder": "Which decision or rule do you want to understand?",
     "folderScope": "Search {pages, plural, one {# wiki page} other {# wiki pages}} and {sources, plural, one {# source} other {# sources}} in this folder",
+    "failed": "Atlas could not read this folder to answer that question, so nothing below answers it. Ask again.",
     "originalsTitle": "Start with a source",
     "readOriginal": "Read",
     "originalMeta": "{format} · {size} · Cited by {pages, plural, one {# wiki page} other {# wiki pages}}",

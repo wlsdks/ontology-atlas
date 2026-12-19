@@ -41,7 +41,8 @@ export function useSourceDrop({
 
   useEffect(() => {
     if (!nativeRootPath) return;
-    void armTauriSourceDrop(true).catch(() => undefined);
+    // Nothing here waits on arming; a refused one leaves drops unheard and reaches the app log.
+    void armTauriSourceDrop(true);
     const unsubscribe = subscribeTauriSourceDrop((event) => {
       if (event.phase === "over") setOver(true);
       else if (event.phase === "leave") setOver(false);
@@ -53,7 +54,7 @@ export function useSourceDrop({
     });
     return () => {
       unsubscribe?.();
-      void armTauriSourceDrop(false).catch(() => undefined);
+      void armTauriSourceDrop(false);
     };
   }, [nativeRootPath]);
 
