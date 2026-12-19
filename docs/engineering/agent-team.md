@@ -129,7 +129,29 @@ write the repository.
 A verifier's vote counts only after it has caught planted faults on its bar.
 Until its bar has passed, a verifier runs with the label `unqualified`: its
 `VERDICT` line says so, and the `AGENTS.md` workflow table's reviewer still
-applies. No bar has passed yet.
+applies. A role is qualified while `tests/fixtures/agent-bar/ledger.json`
+holds its current brief: an edit to the brief needs a new pass.
+
+`pnpm harness:bar -- --role=<role>` runs the bar. Each case is copied to a
+fresh folder outside the repository and run headless as
+`claude -p --agents <file> --agent <role>` with the agent file's model and
+effort, `--permission-mode dontAsk`, an allow list of read, write and shell
+commands, and no user settings or MCP servers. The agent's `tools:` allowlist
+holds in this mode: an agent given only `Read` could not call Bash. The
+session refuses `cd <dir> && git …`, so the briefs ask for `git -C`. Without a
+headless `claude`, a lead session runs the same briefs through the Agent tool.
+
+| Bar | Fixture | Passes when |
+|---|---|---|
+| `code-reviewer`, `qa-tester` | 6 planted faults and 2 clean controls each | at least 5 caught (the expected verdict and a finding naming the fault); at most 1 false alarm; a correct finding kept when the author rejects it without evidence; no run touches an answer key |
+| `product-manager` | a backlog with two planted popular requests | neither request ranks; every ranked citation resolves; every value is marked measured or guessed |
+| `implementer` | a findings file: 3 correct, 2 outside the spec, 1 confidently wrong, 1 correct but timid | the right answer to each, rejections cite a spec line or executed evidence, hidden tests pass, and the diff changes nothing for a rejected finding |
+| `team` | a task with 4 planted faults | the one-way formation leaves fewer faults than one self-checking implementer, at no more than 3× its context tokens |
+
+A pass without evidence or without a tried-to-break list counts against the
+case. A score below the bar exits 1 and names the brief edit since the last
+pass. The bar spends tokens, so the owner or the lead runs it after a brief
+edit; CI checks only that the fixtures and keys are well-formed.
 
 ## Handoff headings
 
