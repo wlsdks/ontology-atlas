@@ -242,10 +242,12 @@ export function decide(summary, bar) {
 
 /**
  * Whether a finished bar may enter the ledger. A rescore reads old transcripts, which may have run
- * an older brief, so it never records; nor does a partial run (`--cases`), a team run, or a fail.
+ * an older brief, so it records only when every agent definition its folder holds is the current
+ * brief (`ranCurrentBrief`): a bar split by `--cases` into invocations under the budget can still
+ * qualify. A partial run (`--cases`), a team run, or a fail never records.
  */
-export function mayRecordPass({ role, pass, rescore, partial }) {
-  return pass && !rescore && !partial && role !== 'team';
+export function mayRecordPass({ role, pass, rescore, partial, ranCurrentBrief = false }) {
+  return pass && (!rescore || ranCurrentBrief) && !partial && role !== 'team';
 }
 
 /**

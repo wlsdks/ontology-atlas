@@ -8,6 +8,7 @@
 // revert, when a score falls below the bar. It spends tokens: the owner or the lead runs it; CI only
 // checks that fixtures and keys are well-formed (score.test.mjs, fixtures.test.mjs).
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -60,7 +61,8 @@ function settingsFile(dir) {
  */
 async function runAgent({ role, cwd, prompt, log, resume, runDir, maxTurns, onToolUse }) {
   const definition = { ...agentDefinition(role), ...(maxTurns ? { maxTurns } : {}) };
-  const agentsFile = join(runDir, `agents-${role}-${definition.maxTurns}.json`);
+  // Named by content, so a folder that several invocations shared keeps every brief they ran.
+  const agentsFile = join(runDir, `agents-${role}-${definition.maxTurns}-${createHash('sha256').update(JSON.stringify(definition)).digest('hex').slice(0, 12)}.json`);
   writeFileSync(agentsFile, JSON.stringify({ [role]: definition }));
   const args = [
     '-p',
@@ -132,6 +134,16 @@ function capturesIn(task, role) {
     .filter((name) => statSync(join(task, name)).isFile())
     .map((name) => readFileSync(join(task, name), 'utf8'))
     .join('\n');
+}
+
+/** True when every agent definition a run folder holds for `role` is the role's current brief. */
+function ranCurrentBrief(runDir, role) {
+  const current = agentDefinition(role);
+  const files = readdirSync(runDir).filter((name) => name.startsWith(`agents-${role}-`) && name.endsWith('.json'));
+  return files.length > 0 && files.every((name) => {
+    const ran = JSON.parse(readFileSync(join(runDir, name), 'utf8'))[role];
+    return ['prompt', 'model', 'effort', 'description'].every((field) => ran?.[field] === current[field]) && JSON.stringify(ran.tools) === JSON.stringify(current.tools);
+  });
 }
 
 function readIf(path) {
@@ -741,8 +753,9 @@ async function main() {
   if (summary.faults) console.log(`[harness:bar] ${role}: caught ${summary.caught}/${summary.faults}, ${summary.falseAlarms} false alarms on ${summary.controls} controls, pushback ${summary.pushback}`);
   if (decision.pass) {
     console.log(`[harness:bar] ${role}: PASS`);
-    if (mayRecordPass({ role, pass: decision.pass, rescore: flag('rescore'), partial: Boolean(option('cases')) })) recordPass(role, summary);
-    else if (flag('rescore')) console.log('[harness:bar] a rescore records no pass: its transcripts may have run an older brief');
+    const current = flag('rescore') && ranCurrentBrief(runDir, role);
+    if (mayRecordPass({ role, pass: decision.pass, rescore: flag('rescore'), partial: Boolean(option('cases')), ranCurrentBrief: current })) recordPass(role, summary);
+    else if (flag('rescore') && !current) console.log('[harness:bar] a rescore records no pass: an invocation in this folder ran another brief');
     return;
   }
   console.log(`[harness:bar] ${role}: FAIL`);
