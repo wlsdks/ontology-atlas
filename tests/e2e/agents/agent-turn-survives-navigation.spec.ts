@@ -62,3 +62,34 @@ test('a conversation at rest is not kept running after its screen is left', asyn
   await expect(page).toHaveURL(/\/library\//);
   await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(0);
 });
+
+test('a conversation at rest comes back with its question, its step and its answer', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 982 });
+  await seedFirstRunSeen(page);
+  const harness = await installLibraryWorkHarness(page, { listsConversations: true });
+  await openFolderFromFirstRun(page, 'en');
+  await page.goto('/en/topology/?guides=off');
+
+  await openMapChat(page);
+  const chat = page.getByTestId('acp-chat-panel');
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await chat.getByRole('textbox').fill('Which pages went stale?');
+  await page.getByTestId('acp-chat-send').click();
+  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await harness.read(page);
+  await harness.answer(page, 'Two pages went stale.');
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+
+  await page.getByTestId('app-nav-rail-item-library').click();
+  await expect(page).toHaveURL(/\/library\//);
+  await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(0);
+  await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
+  await expect(page).toHaveURL(/\/topology\//);
+  await openMapChat(page);
+
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chat.locator('[data-acp-entry="user"]')).toHaveText('Which pages went stale?');
+  await expect(chat.locator('[data-acp-entry="tool"]')).toHaveAttribute('data-tool-outcome', 'unfinished');
+  await expect(chat.locator('[data-acp-entry="agent"]')).toHaveText('Two pages went stale.');
+  await expect(chat.locator('[data-tool-phase="running"]')).toHaveCount(0);
+});
