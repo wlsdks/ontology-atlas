@@ -3,7 +3,6 @@ import path from "node:path";
 import { ESLint } from "eslint";
 import { expect, it } from "vitest";
 
-const LINT_TIMEOUT_MS = 30_000;
 const eslint = new ESLint({ cwd: path.resolve(__dirname, "../../..") });
 
 /** The lines the two rules refuse when `code` stands in a file of `src/`. */
@@ -32,5 +31,4 @@ it.each(["src/views/home/lib/planted.ts", "src/widgets/ontology-map/planted.tsx"
     expect(await refusedLines(PLANTED, file)).toEqual([1, 2, 3, 4, 5]);
     expect(await refusedLines(ALLOWED, file)).toEqual([]);
   },
-  LINT_TIMEOUT_MS,
 );
