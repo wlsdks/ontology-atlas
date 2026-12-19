@@ -1,0 +1,102 @@
+{
+  "heading": "{count} 项中有 {on} 项跳过询问",
+  "unresolved": "{count, plural, other {# 项未能完整读取}}",
+  "lead": "Atlas 只从你的文件中读取这 {count} 项设置，不会更改其中任何一项。标志、你在会话中切换的模式，或组织下发的策略都可能改变它们。",
+  "reading": "正在读取设置",
+  "builtIn": "内置默认值",
+  "notSet": "未设置",
+  "name": {
+    "mode": "启动时的权限模式",
+    "sandbox": "沙箱中的命令",
+    "projectMcp": "此仓库的 MCP 服务器",
+    "inbound": "来自你其他会话的消息"
+  },
+  "value": {
+    "mode": {
+      "manual": "Manual",
+      "acceptEdits": "Accept edits",
+      "plan": "Plan",
+      "auto": "Auto",
+      "dontAsk": "Don't ask",
+      "bypassPermissions": "Bypass permissions"
+    },
+    "sandbox": {
+      "on": "在沙箱中不询问直接运行",
+      "noEffect": "无效：沙箱已关闭",
+      "off": "照常询问"
+    },
+    "projectMcp": {
+      "on": "不询问直接连接",
+      "off": "每个新服务器都询问"
+    },
+    "inbound": {
+      "accept": "不询问直接送达",
+      "hold": "暂留：只显示通知",
+      "refuse": "拒绝"
+    }
+  },
+  "unset": {
+    "mode": "Auto：自 v2.1.283 起终端中的内置模式",
+    "sandbox": "自 v2.1.324 起照常询问",
+    "projectMcp": "每个新服务器都询问",
+    "inbound": "此会话询问权限时不询问直接送达；跳过权限时为你暂留"
+  },
+  "bypassWarning": {
+    "skipped": "Bypass permissions 警告：已由 {scope} 跳过",
+    "shown": "Bypass permissions 警告：启动前显示"
+  },
+  "assumesTrusted": "按你已在 Claude Code 中信任此文件夹来读取。如果没有信任：{value}。",
+  "unknownValue": {
+    "held": "“{value}”不是 Claude Code 认识的值，因此会暂留消息",
+    "refused": "组织设置中的“{value}”不是 Claude Code 认识的值，因此会拒绝消息",
+    "other": "“{value}”不是 Claude Code 文档中的值"
+  },
+  "ignoredHere": {
+    "projectMode": "此处被忽略：Claude Code v2.1.257 及更高版本只从你的用户设置或组织设置中采用 Auto 和 Bypass permissions",
+    "notStricter": "此处被忽略：此仓库的值只有在更严格时才生效",
+    "projectFile": "此处被忽略：Claude Code 不会从此仓库的设置中读取此项"
+  },
+  "leftOut": "Atlas 无法读取 {file}（{reason}），所以此值可能不完整。修复后请按“重新读取文件”。",
+  "homes": {
+    "agree": "{scope} · {count} 个设置文件夹",
+    "differ": "各设置文件夹不同",
+    "list": "{count, plural, other {# 个设置文件夹}}",
+    "which": "会话使用其终端在 CLAUDE_CONFIG_DIR 中指定的设置文件夹，否则使用 ~/.claude。Atlas 无法得知正在运行的会话用的是哪一个。",
+    "capped": "{count, plural, other {还有 # 个终端配置未读取}}；Atlas 最多读取 16 个。",
+    "onlyDefault": "Atlas 只读取了 ~/.claude。要添加其他设置文件夹，请使用“显示其他设置文件”。"
+  },
+  "label": {
+    "setting": "设置",
+    "decidedBy": "决定来源",
+    "files": "读取的文件",
+    "rule": "选择方式",
+    "effect": "效果",
+    "unseen": "看不到的",
+    "changed": "修改时间"
+  },
+  "unseen": "这是新终端会话启动时的值。Atlas 只读取文件：看不到标志、在运行中的会话里切换的模式、环境变量，或组织在没有文件的情况下下发的策略。VS Code、桌面应用和后台会话读取其中部分文件的方式不同。规则依据 {date} 的文档。",
+  "effect": {
+    "mode": {
+      "auto": "不再询问，由分类器代替你的回答批准 shell 命令和网络请求。",
+      "acceptEdits": "不再询问，工作文件夹中的文件编辑和常见文件命令会立即运行。",
+      "bypassPermissions": "不再询问，几乎所有工具调用都会立即运行，包括写入 .git 和 .claude。",
+      "manual": "大多数编辑、命令和网络请求都会等待你的回答。",
+      "plan": "Claude 只读取和探索；编辑要等你批准计划。",
+      "dontAsk": "需要询问的调用会被拒绝；你允许的工具照常运行。"
+    },
+    "bypassWarning": "跳过时，被要求跳过权限的会话启动时不显示警告对话框。",
+    "sandbox": {
+      "on": "不再询问，大多数沙箱内的 Bash 命令会运行，并可以更改沙箱允许写入的文件夹中的文件。",
+      "off": "沙箱命令按照你的规则和模式等待你的回答。"
+    },
+    "projectMcp": {
+      "on": "不再询问，此仓库 .mcp.json 中的所有服务器都会连接，包括之后的提交添加的服务器。",
+      "off": ".mcp.json 中的每个新服务器都会等待你的批准。"
+    },
+    "inbound": {
+      "delivered": "不再询问，来自你其他会话的消息会在此开始一轮；这一轮遵循此会话的权限设置。",
+      "held": "消息作为通知等待，在你批准前不会做任何事。",
+      "refused": "来自你其他会话的消息会被丢弃。"
+    }
+  }
+}

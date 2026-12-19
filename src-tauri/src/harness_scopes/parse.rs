@@ -1,7 +1,9 @@
 //! Allow-listed shapes of a settings file. A field these structs do not name is skipped by serde
 //! without being kept, so `env`, `apiKeyHelper`, an `http` hook's address and headers, a prompt and
-//! permission-rule text cannot reach a returned value.
+//! permission-rule text cannot reach a returned value. The settings a session can skip asking by
+//! are read here too, into `skip_asking::fields`.
 
+use super::skip_asking::fields::{DisableWord, Inbound, ModeWord, Named, SkipFields};
 use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -98,6 +100,17 @@ struct PermissionLists {
     allow: Option<Lenient<Counted>>,
     deny: Option<Lenient<Counted>>,
     ask: Option<Lenient<Counted>>,
+    #[serde(rename = "defaultMode")]
+    default_mode: Option<Lenient<Named<ModeWord>>>,
+    #[serde(rename = "disableAutoMode")]
+    disable_auto_mode: Option<Lenient<Named<DisableWord>>>,
+}
+
+#[derive(Deserialize)]
+struct SandboxSwitches {
+    enabled: Option<Lenient<bool>>,
+    #[serde(rename = "autoAllowBashIfSandboxed")]
+    auto_allow_sandboxed: Option<Lenient<bool>>,
 }
 
 #[derive(Deserialize)]
@@ -108,6 +121,15 @@ struct ClaudeSettingsDocument {
     #[serde(rename = "allowManagedHooksOnly")]
     allow_managed_hooks_only: Option<Lenient<bool>>,
     permissions: Option<Lenient<PermissionLists>>,
+    #[serde(rename = "disableAutoMode")]
+    disable_auto_mode: Option<Lenient<Named<DisableWord>>>,
+    #[serde(rename = "skipDangerousModePermissionPrompt")]
+    skip_bypass_prompt: Option<Lenient<bool>>,
+    sandbox: Option<Lenient<SandboxSwitches>>,
+    #[serde(rename = "enableAllProjectMcpServers")]
+    project_mcp: Option<Lenient<bool>>,
+    #[serde(rename = "crossSessionInbound")]
+    inbound: Option<Lenient<Named<Inbound>>>,
 }
 
 #[derive(Deserialize)]
@@ -179,6 +201,7 @@ pub(super) struct ParsedSettings {
     pub disable_all_hooks: Option<bool>,
     pub allow_managed_hooks_only: Option<bool>,
     pub permission_counts: Option<PermissionCounts>,
+    pub skip: SkipFields,
 }
 
 /// `None` when the text is not a JSON object of this shape. The parser's error is dropped
@@ -186,18 +209,50 @@ pub(super) struct ParsedSettings {
 pub(super) fn parse_claude_settings(bytes: &[u8]) -> Option<ParsedSettings> {
     let document: ClaudeSettingsDocument = serde_json::from_slice(json_object(bytes)?).ok()?;
     let flat = flatten_hooks(known(document.hooks), CLAUDE_CODE_EVENTS);
+    let (permission_counts, default_mode, nested_disable) = match known(document.permissions) {
+        Some(lists) => (
+            Some(PermissionCounts {
+                allow: known(lists.allow).map_or(0, |list| list.0),
+                deny: known(lists.deny).map_or(0, |list| list.0),
+                ask: known(lists.ask).map_or(0, |list| list.0),
+            }),
+            known(lists.default_mode),
+            known(lists.disable_auto_mode),
+        ),
+        None => (None, None, None),
+    };
+    let (sandbox_enabled, auto_allow_sandboxed) = known(document.sandbox)
+        .map(|sandbox| (known(sandbox.enabled), known(sandbox.auto_allow_sandboxed)))
+        .unwrap_or_default();
+    let skip = SkipFields {
+        default_mode,
+        disable_auto_mode: either_disables(known(document.disable_auto_mode), nested_disable),
+        skip_bypass_prompt: known(document.skip_bypass_prompt),
+        sandbox_enabled,
+        auto_allow_sandboxed,
+        project_mcp: known(document.project_mcp),
+        inbound: known(document.inbound),
+    };
     Some(ParsedSettings {
         hooks: flat.hooks,
         hooks_truncated: flat.truncated,
         unknown_events: flat.unknown_events,
         disable_all_hooks: known(document.disable_all_hooks),
         allow_managed_hooks_only: known(document.allow_managed_hooks_only),
-        permission_counts: known(document.permissions).map(|lists| PermissionCounts {
-            allow: known(lists.allow).map_or(0, |list| list.0),
-            deny: known(lists.deny).map_or(0, |list| list.0),
-            ask: known(lists.ask).map_or(0, |list| list.0),
-        }),
+        permission_counts,
+        skip,
     })
+}
+
+/// Both spellings of `disableAutoMode` are valid, so either one's documented value is enough.
+fn either_disables(
+    top: Option<Named<DisableWord>>,
+    nested: Option<Named<DisableWord>>,
+) -> Option<Named<DisableWord>> {
+    match (top, nested) {
+        (Some(Named::Known(word)), _) | (_, Some(Named::Known(word))) => Some(Named::Known(word)),
+        (top, nested) => top.or(nested),
+    }
 }
 
 pub(super) fn parse_codex_hooks(bytes: &[u8]) -> Option<ParsedSettings> {

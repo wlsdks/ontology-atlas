@@ -1,0 +1,102 @@
+{
+  "heading": "{on} of {count} skip asking",
+  "unresolved": "{count, plural, one {# could not be read in full} other {# could not be read in full}}",
+  "lead": "Atlas reads these {count} settings from your files and changes none of them. A flag, a mode you switch in a session, or a policy your organisation sends can change them.",
+  "reading": "Reading settings",
+  "builtIn": "Built-in default",
+  "notSet": "Not set",
+  "name": {
+    "mode": "Starting permission mode",
+    "sandbox": "Sandboxed commands",
+    "projectMcp": "This repository's MCP servers",
+    "inbound": "Messages from your other sessions"
+  },
+  "value": {
+    "mode": {
+      "manual": "Manual",
+      "acceptEdits": "Accept edits",
+      "plan": "Plan",
+      "auto": "Auto",
+      "dontAsk": "Don't ask",
+      "bypassPermissions": "Bypass permissions"
+    },
+    "sandbox": {
+      "on": "Run without asking in the sandbox",
+      "noEffect": "No effect: the sandbox is off",
+      "off": "Ask as usual"
+    },
+    "projectMcp": {
+      "on": "Connect without asking",
+      "off": "Ask before each new server"
+    },
+    "inbound": {
+      "accept": "Delivered without asking",
+      "hold": "Held: you see a notice",
+      "refuse": "Refused"
+    }
+  },
+  "unset": {
+    "mode": "Auto, the built-in mode in a terminal since v2.1.283",
+    "sandbox": "Ask as usual since v2.1.324",
+    "projectMcp": "Ask before each new server",
+    "inbound": "Delivered without asking when this session asks for permissions; held for you when it bypasses them"
+  },
+  "bypassWarning": {
+    "skipped": "Bypass permissions warning: skipped by {scope}",
+    "shown": "Bypass permissions warning: shown before it starts"
+  },
+  "assumesTrusted": "Read as if you trusted this folder in Claude Code. If you have not: {value}.",
+  "unknownValue": {
+    "held": "\"{value}\" is not a value Claude Code knows, so it holds messages",
+    "refused": "\"{value}\" in organisation settings is not a value Claude Code knows, so it refuses messages",
+    "other": "\"{value}\" is not a value Claude Code documents"
+  },
+  "ignoredHere": {
+    "projectMode": "Ignored here: Claude Code v2.1.257 and later take Auto and Bypass permissions only from your user settings or your organisation's",
+    "notStricter": "Ignored here: this repository's value applies only when it is stricter",
+    "projectFile": "Ignored here: Claude Code does not read this setting from this repository's settings"
+  },
+  "leftOut": "Atlas could not read {file} ({reason}), so this value may be incomplete. Fix it and press Read files again.",
+  "homes": {
+    "agree": "{scope} · {count} settings folders",
+    "differ": "Differs between settings folders",
+    "list": "{count, plural, one {# settings folder} other {# settings folders}}",
+    "which": "A session uses the settings folder its terminal named in CLAUDE_CONFIG_DIR, or else ~/.claude. Atlas cannot tell which one a running session used.",
+    "capped": "{count, plural, one {# more terminal profile not read} other {# more terminal profiles not read}}; Atlas reads 16.",
+    "onlyDefault": "Atlas read ~/.claude only. To add another settings folder, use Show another settings file."
+  },
+  "label": {
+    "setting": "Setting",
+    "decidedBy": "Decided by",
+    "files": "Files read",
+    "rule": "How chosen",
+    "effect": "Effect",
+    "unseen": "Not seen",
+    "changed": "Changed"
+  },
+  "unseen": "This is what a new terminal session starts with. Atlas reads files only: not flags, a mode switched in a running session, environment variables or a policy your organisation sends without a file. VS Code, the desktop app and background sessions read some of these files differently. Rules as documented on {date}.",
+  "effect": {
+    "mode": {
+      "auto": "Without the prompt, a classifier approves shell commands and network requests in place of your answer.",
+      "acceptEdits": "Without the prompt, file edits and common file commands in your working folders run at once.",
+      "bypassPermissions": "Without the prompt, almost every tool call runs at once, including writes to .git and .claude.",
+      "manual": "Most edits, commands and network requests wait for your answer.",
+      "plan": "Claude reads and explores; edits wait until you approve the plan.",
+      "dontAsk": "A call that would ask is refused; tools you allowed still run."
+    },
+    "bypassWarning": "When skipped, a session told to bypass permissions starts with no warning dialog.",
+    "sandbox": {
+      "on": "Without the prompt, most sandboxed Bash commands run and can change files in folders the sandbox lets them write.",
+      "off": "Sandboxed commands wait for your answer as your rules and mode say."
+    },
+    "projectMcp": {
+      "on": "Without the prompt, every server in this repository's .mcp.json connects, including servers a later commit adds.",
+      "off": "Each new server in .mcp.json waits for your approval."
+    },
+    "inbound": {
+      "delivered": "Without the prompt, a message from another of your sessions starts a turn here; that turn follows this session's permission settings.",
+      "held": "A message waits as a notice and does nothing until you approve it.",
+      "refused": "A message from another of your sessions is dropped."
+    }
+  }
+}

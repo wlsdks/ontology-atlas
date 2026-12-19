@@ -41,6 +41,7 @@ impl Scratch {
         Host {
             platform: Platform::current(),
             home: Some(self.folder("home")),
+            claude_config_dir: None,
             claude_managed: Some(self.folder("system/managed")),
             codex_system: Some(self.folder("system/etc")),
         }
@@ -69,7 +70,8 @@ fn claude_settings_with_planted_values(command: &str) -> String {
         "permissions": {
             "allow": [format!("Bash(curl -H {SECRET})"), "Read"],
             "deny": [format!("Read({SECRET})")],
-            "defaultMode": SECRET
+            // A named key: an unknown value comes back cut to 64 characters, before the token.
+            "defaultMode": format!("{}{SECRET}", "x".repeat(64))
         },
         "disableAllHooks": false,
         "hooks": {
@@ -189,7 +191,33 @@ fn plant_every_scope(scratch: &Scratch) -> (Host, PathBuf, Vec<PickedFile>) {
         path: picked,
         tool: Tool::ClaudeCode,
     }];
+    let profiles = format!(
+        "home/{}",
+        crate::terminal_profiles::TERMINAL_PROFILE_ROOT.join("/")
+    );
+    scratch.put(
+        &format!("{profiles}/a/home/settings.json"),
+        claude_settings_with_planted_values("profile.sh"),
+    );
+    // The token sits on the line that breaks the JSON.
+    scratch.put(
+        &format!("{profiles}/b/home/settings.json"),
+        format!(
+            "{{\"crossSessionInbound\": \"accept\",\n\"env\": {{\"TOKEN\": \"{SECRET}\"}},,\n}}"
+        ),
+    );
+    scratch.put(
+        &format!("{profiles}/c/home/settings.json"),
+        json!({ "crossSessionInbound": huge_unknown_value() }).to_string(),
+    );
     (host, repository, picked)
+}
+
+/// Close to 1 MiB of text Claude Code does not know, led by control and bidirectional characters.
+fn huge_unknown_value() -> String {
+    let lead = "\u{202E}\u{0007}\u{2066}\u{200F}\u{001B}";
+    let body = "y".repeat(open::SETTINGS_MAX_BYTES as usize - 1024);
+    format!("{lead}{body}{SECRET}")
 }
 
 #[test]
@@ -308,6 +336,46 @@ fn no_planted_value_leaves_any_reader_result() {
             .iter()
             .all(|hook| hook["command"].is_null() && hook["matcher"] == "Bash")
     );
+    assert_eq!(file(&scopes, "claude-home-1")["status"], "read");
+    assert_eq!(file(&scopes, "claude-home-2")["status"], "invalid");
+    assert_eq!(file(&scopes, "claude-home-3")["status"], "read");
+    let skip = &scopes["skipAsking"];
+    for row in skip["rows"].as_array().unwrap() {
+        assert!(
+            row["leftOut"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("claude-home-2"))
+        );
+    }
+    let inbound = skip["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["key"] == "inbound")
+        .unwrap();
+    let huge = inbound["folders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|folder| folder["folderId"] == "claude-home-3")
+        .unwrap();
+    let unknown = huge["unknown"].as_str().unwrap();
+    assert_eq!(unknown, "y".repeat(64));
+    assert_eq!(huge["value"], "hold");
+    let mode = skip["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["key"] == "mode")
+        .unwrap();
+    for line in mode["files"].as_array().unwrap() {
+        for value in line["values"].as_array().unwrap() {
+            let literal = value["literal"].as_str().unwrap_or_default();
+            assert!(literal.chars().count() <= 64 + 2, "{literal}");
+            assert!(!literal.chars().any(char::is_control), "{literal}");
+        }
+    }
     assert_eq!(file(&scopes, "picked-1")["picked"], true);
     assert_eq!(file(&scopes, "picked-1")["scope"], "user");
     let inline: Vec<&Value> = scopes["inlineHooks"].as_array().unwrap().iter().collect();
@@ -333,6 +401,12 @@ fn no_planted_value_leaves_any_reader_result() {
         allowed.push(path);
     }
     allowed.push(picked[0].path.clone());
+    for profile in ["a", "b", "c"] {
+        let mut path = host.home.clone().unwrap();
+        path.extend(crate::terminal_profiles::TERMINAL_PROFILE_ROOT);
+        path.extend([profile, "home", "settings.json"]);
+        allowed.push(path);
+    }
     OPENED.with(|opened| {
         let opened = opened.borrow();
         assert!(!opened.is_empty());

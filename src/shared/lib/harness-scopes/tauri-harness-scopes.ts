@@ -3,7 +3,8 @@
  * constant list of files plus files the person picked, and returns only hook entries, two switches
  * and permission-rule counts; no `env` value, helper, `http` address or header, prompt or rule
  * text crosses this bridge. The same read carries one file from the repository's common Git folder,
- * `atlas-push-times.tsv`, as text: nothing else there is read. A browser cannot read a home or dot
+ * `atlas-push-times.tsv`, as text: nothing else there is read. It also carries Guardrails' settings
+ * that skip asking (`skipAsking`), which Rust reads and resolves; this side only draws them. A browser cannot read a home or dot
  * folder, so on the web both calls return `null` without invoking.
  */
 import { invoke, isTauri } from '@tauri-apps/api/core';
@@ -41,7 +42,11 @@ export interface ScopePermissionCounts {
 }
 
 export interface ScopeFile {
-  /** `claude-user`, `codex-project`, …, or `picked-<n>` for a file the person picked. */
+  /**
+   * `claude-user`, `codex-project`, …, `claude-home-<n>` for a Claude Code settings folder beside
+   * `~/.claude` (the app's `CLAUDE_CONFIG_DIR`, a terminal profile), or `picked-<n>` for a file the
+   * person picked.
+   */
   id: string;
   tool: ScopeTool;
   scope: ScopeName;
@@ -91,6 +96,71 @@ export interface ScopePushTimes {
   text: string | null;
 }
 
+export type SkipRowKey = 'mode' | 'sandbox' | 'projectMcp' | 'inbound';
+export type SkipIgnored = 'projectMode' | 'notStricter' | 'projectFile';
+export type SkipUnknown = 'held' | 'refused' | 'other';
+
+export interface SkipSource {
+  scope: ScopeName;
+  fileId: string;
+}
+
+/** One row's answer for one settings folder, as Rust resolved it. */
+export interface SkipFolderAnswer {
+  /** The folder's User file id; `null` when no home folder is known. */
+  folderId: string | null;
+  /** The row's own value word (`auto`, `noEffect`, `hold`, …). */
+  value: string;
+  /** The built-in default decides it. */
+  unset: boolean;
+  /** At most 64 characters of an unknown value that decided it, controls removed. */
+  unknown: string | null;
+  source: SkipSource | null;
+  skips: boolean;
+  /** The mode row only: which file skips the bypass-permissions warning, if one does. */
+  bypassWarning?: { skippedBy: SkipSource | null };
+  /** The MCP row only: the untrusted folder's value, when it differs. */
+  untrusted?: string;
+}
+
+export interface SkipFileLine {
+  fileId: string;
+  /** Each key the row reads, with the value as JSON spells it, or `null` when not set. */
+  values: { field: string; literal: string | null }[];
+  ignored: SkipIgnored[];
+  unknown: SkipUnknown | null;
+}
+
+export interface SkipRow {
+  key: SkipRowKey;
+  fields: string[];
+  /** The documentation page the rule was read from. */
+  docs: string;
+  /** The precedence the row names, highest first. */
+  order: ScopeName[];
+  /** Any folder lets a session skip asking by it. */
+  skips: boolean;
+  /** Every folder resolves to the same value from the same kind of source. */
+  agree: boolean;
+  folders: SkipFolderAnswer[];
+  files: SkipFileLine[];
+  /** Ids of files the row needed that are invalid or unreadable. */
+  leftOut: string[];
+}
+
+export interface SkipAsking {
+  /** Every Claude Code settings folder read; `id` is its User file's id in `files`. */
+  folders: { id: string; path: string }[];
+  /** Terminal-profile homes past the 16 Atlas reads. */
+  homesNotRead: number;
+  count: number;
+  on: number;
+  unresolved: number;
+  /** The date the rules were read from the documentation, `YYYY-MM-DD`. */
+  rulesReadOn: string;
+  rows: SkipRow[];
+}
+
 export interface HarnessScopes {
   platform: ScopePlatform;
   /** The connected folder's absolute path. */
@@ -106,6 +176,8 @@ export interface HarnessScopes {
   localFileGit: { tracked: boolean; ignored: boolean } | null;
   /** The record Checks › Push reads; a reply without it draws no Push times. */
   pushTimes?: ScopePushTimes;
+  /** Guardrails' settings that skip asking; a reply without it draws no such group. */
+  skipAsking?: SkipAsking;
 }
 
 export type PickRefusal = 'name' | 'link' | 'not-a-file' | 'in-repository' | 'too-many' | 'unreadable';

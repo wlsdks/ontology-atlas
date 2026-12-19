@@ -536,7 +536,9 @@ folder and reads only its own `.md` files, refusing links):
 Improve (`improve`, below), then one tab per step of the agent's loop
 (`docs/records/decisions/2026-11-15-harness-follows-the-agent-loop-c52ae218-e053-4eb6-8d45-84efad283ff1.md`):
 Context (`context`: instruction files, rules, skills by directory, subagents, MCP and config files,
-ignore files, context hooks), Guardrails (`guardrails`: permission rules, blocking hooks) and
+ignore files, context hooks), Guardrails (`guardrails`: in the app first Claude Code's settings that
+skip asking, resolved in `src-tauri/src/harness_scopes/skip_asking/` and drawn by
+`HarnessSkipAsking.tsx`; then permission rules, blocking hooks) and
 Checks (`checks`: hooks after an action, check scripts, Git hooks, CI workflows). A plain address
 arrives on Improve when it is drawn and its last check read something, on Context otherwise
 (`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes
