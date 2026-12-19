@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OFF_VECTOR_STATUS, prepareVectors, vectorStatus } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
-import { afterJob, prepare, resume, useVectorStatus } from './vector-store';
+import { afterJob, prepare, resume, useDownloadRate, useVectorStatus } from './vector-store';
 
 const events = vi.hoisted(() => ({
   send: null as ((event: import('@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors').VectorStatusEvent) => void) | null,
@@ -111,5 +111,41 @@ describe('waiting for a folder job to end', () => {
     events.send!({ rootPath, status: { ...ready } });
     await waiting;
     expect(ended).toBe(true);
+  });
+});
+
+describe('the speed of a model download', () => {
+  const downloading = (doneBytes: number, checking = false) =>
+    ({ ...OFF_VECTOR_STATUS, phase: 'modelDownloading' as const, model: { doneBytes, totalBytes: 100_000_000, checking } });
+
+  it('is measured from the counts as they arrive, and says nothing once no byte came for five seconds', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const { result } = renderHook(() => useDownloadRate(rootPath));
+      act(() => events.send!({ rootPath, status: downloading(0) }));
+      act(() => vi.advanceTimersByTime(4000));
+      act(() => events.send!({ rootPath, status: downloading(16_000_000) }));
+      expect(result.current).toBe(4_000_000);
+      act(() => events.send!({ rootPath, status: downloading(16_000_000) }));
+      act(() => vi.advanceTimersByTime(4999));
+      expect(result.current).toBe(4_000_000);
+      act(() => vi.advanceTimersByTime(1));
+      expect(result.current).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('measures nothing while a kept download is checked, which is the disk\'s speed', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const { result } = renderHook(() => useDownloadRate(rootPath));
+      act(() => events.send!({ rootPath, status: downloading(0, true) }));
+      act(() => vi.advanceTimersByTime(4000));
+      act(() => events.send!({ rootPath, status: downloading(16_000_000, true) }));
+      expect(result.current).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

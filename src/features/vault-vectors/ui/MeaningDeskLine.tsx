@@ -12,7 +12,7 @@ import { usePacedValue } from '../lib/use-paced-value';
 import { deskSentence } from '../model/sentence/desk-sentence';
 import { deskLine, type DeskLine, type DeskLineAction, type DeskProgress } from '../model/desk-line';
 import { useSearchFailure, withSearchFailure } from '../model/search-failure';
-import { resume, stop, useVectorStatus, useVectorStatusArrived } from '../model/vector-store';
+import { resume, stop, useDownloadRate, useVectorStatus, useVectorStatusArrived } from '../model/vector-store';
 import { useVectorRunStage } from '../model/stage/desk-stage-presence';
 import { useFinishedInView } from '../model/stage/use-finished-in-view';
 import { BUILTIN_MODEL_NAME } from '../model/model-choices';
@@ -59,6 +59,7 @@ export function MeaningDeskLine({
   const searchFailure = useSearchFailure(rootPath);
   const status = withSearchFailure(useVectorStatus(rootPath), searchFailure);
   const stage = useVectorRunStage(rootPath);
+  const downloadRate = useDownloadRate(rootPath);
   const source = vaultVectorSource.use(rootPath)?.source ?? null;
   const [dialogOpen, setDialogOpen] = useState(false);
   const [guided, setGuided] = useState(false);
@@ -208,6 +209,7 @@ export function MeaningDeskLine({
             stage={shownStage}
             done={running ? null : finished}
             download={status?.phase === 'modelDownloading' ? status.model : null}
+            rate={downloadRate}
             measure={ring?.measure ?? null}
             facts={<div data-testid="meaning-desk-facts" className={rowClass}>{sentenceRow}{modelChip}</div>}
             onAsk={ask}
