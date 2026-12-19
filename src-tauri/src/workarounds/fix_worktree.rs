@@ -4,8 +4,9 @@
 //! settings on it naming the place and the shape, and the worktree `git worktree list` shows.
 //!
 //! Atlas deletes only what it made: a branch named `atlas/fix-…` carrying its settings, and the
-//! worktree Git records for it at the exact folder Atlas chose. A worktree moved or deleted by hand
-//! is `worktree-gone`, and then nothing is deleted.
+//! worktree Git records for it at the exact folder Atlas chose, with its check worktree beside it
+//! (`<branch-leaf>-base`) when Git records that one detached or on an `atlas/fix-` branch. A
+//! worktree moved or deleted by hand is `worktree-gone`, and then nothing is deleted.
 
 mod names;
 mod repository;
@@ -265,7 +266,7 @@ pub(crate) fn located(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Re
     Ok(fix)
 }
 
-/// Deletes the fix's worktree, with whatever it holds, and then its branch.
+/// Deletes the fix's check worktree and its own, with whatever they hold, and then its branch.
 pub(super) fn discard_in(
     starts: &FixStarts,
     fixes_root: &Path,
@@ -289,7 +290,16 @@ pub(super) fn remove_in(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> 
     Ok(())
 }
 
+/// Deletes the fix's check worktree first, with the copied checks it holds, then the fix's own.
 fn delete(fix: &Fix, force: bool) -> Result<(), String> {
+    if let Some(base) = repository::check_worktree(fix)? {
+        let base = base.to_string_lossy();
+        git_ok(
+            &fix.repo_root,
+            &["worktree", "remove", "--force", &base],
+            "remove-base",
+        )?;
+    }
     let path = fix.worktree.to_string_lossy();
     let mut remove = vec!["worktree", "remove"];
     if force {

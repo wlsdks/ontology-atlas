@@ -13,6 +13,8 @@ use super::failed;
 use super::names::{BRANCH_PREFIX, is_fix_branch, leaf};
 
 /// The settings that mark a branch as a fix Atlas started; `git branch -D` drops them with it.
+/// They live in the repository's config rather than a file in the app's data folder because they
+/// must survive a restart and must go exactly when the branch goes, which `git branch -D` does.
 pub(super) const PLACE_KEY: &str = "atlas-fix-place";
 pub(super) const SHAPE_KEY: &str = "atlas-fix-shape";
 pub(super) const BASE_KEY: &str = "atlas-fix-base";
@@ -175,25 +177,61 @@ fn fix_settings(repo_root: &Path) -> Result<HashMap<String, HashMap<String, Stri
     Ok(settings)
 }
 
-/// The path of each branch's worktree, from `git worktree list --porcelain -z`.
-fn worktree_paths(repo_root: &Path) -> Result<HashMap<String, PathBuf>, String> {
+/// One entry of `git worktree list --porcelain -z`.
+struct Recorded {
+    path: PathBuf,
+    branch: Option<String>,
+    detached: bool,
+}
+
+fn recorded_worktrees(repo_root: &Path) -> Result<Vec<Recorded>, String> {
     let out = git_ok(
         repo_root,
         &["worktree", "list", "--porcelain", "-z"],
         "worktree-list",
     )?;
-    let mut paths = HashMap::new();
-    let mut path: Option<PathBuf> = None;
+    let mut entries: Vec<Recorded> = Vec::new();
     for field in out.split('\0') {
         if let Some(value) = field.strip_prefix("worktree ") {
-            path = Some(PathBuf::from(value));
-        } else if let Some(branch) = field.strip_prefix("branch refs/heads/") {
-            if let Some(path) = path.take() {
-                paths.insert(branch.to_string(), path);
+            entries.push(Recorded {
+                path: PathBuf::from(value),
+                branch: None,
+                detached: false,
+            });
+        } else if let Some(entry) = entries.last_mut() {
+            if let Some(branch) = field.strip_prefix("branch refs/heads/") {
+                entry.branch = Some(branch.to_string());
+            } else if field == "detached" {
+                entry.detached = true;
             }
-        } else if field.is_empty() {
-            path = None;
         }
     }
-    Ok(paths)
+    Ok(entries)
+}
+
+/// The path of each branch's worktree.
+fn worktree_paths(repo_root: &Path) -> Result<HashMap<String, PathBuf>, String> {
+    Ok(recorded_worktrees(repo_root)?
+        .into_iter()
+        .filter_map(|entry| Some((entry.branch?, entry.path)))
+        .collect())
+}
+
+/// The fix's check worktree (`<leaf>-base`, beside it), when Atlas may delete it: Git records a
+/// worktree at exactly that path, detached or on an `atlas/fix-` branch, and it is a real folder
+/// there. Anything else at that path is left alone.
+pub(super) fn check_worktree(fix: &Fix) -> Result<Option<PathBuf>, String> {
+    let Some(name) = fix.worktree.file_name() else {
+        return Ok(None);
+    };
+    let mut base_name = name.to_os_string();
+    base_name.push("-base");
+    let base = fix.worktree.with_file_name(base_name);
+    let deletable = recorded_worktrees(&fix.repo_root)?
+        .into_iter()
+        .any(|entry| {
+            let ours = entry.detached || entry.branch.as_deref().is_some_and(is_fix_branch);
+            ours && worktree_in_place(&base, Some(&entry.path))
+        });
+    Ok(deletable.then_some(base))
 }
