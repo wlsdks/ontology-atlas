@@ -67,8 +67,9 @@ export async function readListedFolderPictures(run: ListedFolderPictureRun): Pro
       await run.record(next, { ...read.contents, mapSummary: read.mapSummary });
       if (run.stopped()) return;
       await run.refresh();
-    } catch {
-      /* The row keeps its placeholder; the folder's next open writes its picture. */
+    } catch (error) {
+      // The row keeps its placeholder; the folder's next open writes its picture.
+      reportWebviewError('unhandledrejection', error);
     }
   }
 }

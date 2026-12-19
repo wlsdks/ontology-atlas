@@ -1,24 +1,16 @@
 import { BELL_TABS, type BellTab } from './bell-inbox';
+import { readStoredText, writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 const TAB_STORAGE_KEY = 'atlas.agentActivity.tab';
 
 export function readStoredTab(): BellTab | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(TAB_STORAGE_KEY);
-    return BELL_TABS.find((tab) => tab === raw) ?? null;
-  } catch {
-    return null;
-  }
+  const raw = readStoredText(TAB_STORAGE_KEY);
+  return BELL_TABS.find((tab) => tab === raw) ?? null;
 }
 
 export function writeStoredTab(tab: BellTab): void {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(TAB_STORAGE_KEY, tab);
-  } catch {
-    // Private mode — the tab is still remembered for this session by React state.
-  }
+  writeStoredText(TAB_STORAGE_KEY, tab);
 }
 
 /**

@@ -38,7 +38,7 @@ vi.mock('use-intl', () => ({
 // The watcher reads the open folder's log and identity; this panel test opens no folder.
 vi.mock('@/entities/vault-session', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/entities/vault-session')>(),
-  useLocalVaultState: () => ({ agentActivityLog: [], handle: null }),
+  useLocalVaultState: () => ({ agentActivityLog: { kind: 'absent' }, handle: null }),
   useVaultSessionIdentityScope: () => 'local:launch',
 }));
 

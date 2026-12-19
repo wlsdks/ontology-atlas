@@ -1,29 +1,15 @@
 import { VaultConflictError } from "@/entities/vault-session";
+import { readStoredText, writeStoredText } from "@/shared/lib/preferences/preference-storage/browser-storage";
 
 export const DOCS_VAULT_LIST_COLLAPSED_KEY = "demo:docs-vault:list-collapsed";
 
 export function readStoredListCollapsed(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    const v = window.localStorage.getItem(DOCS_VAULT_LIST_COLLAPSED_KEY);
-    if (v === "1") return true;
-    if (v === "0") return false;
-  } catch {
-    /* private mode — skip */
-  }
-  return false;
+  return readStoredText(DOCS_VAULT_LIST_COLLAPSED_KEY) === "1";
 }
 
 export function storeListCollapsed(collapsed: boolean) {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(
-      DOCS_VAULT_LIST_COLLAPSED_KEY,
-      collapsed ? "1" : "0",
-    );
-  } catch {
-    /* private mode — skip */
-  }
+  writeStoredText(DOCS_VAULT_LIST_COLLAPSED_KEY, collapsed ? "1" : "0");
 }
 
 export function shouldShowDogfoodVaultHint({

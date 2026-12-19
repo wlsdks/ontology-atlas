@@ -200,6 +200,7 @@ export function AcpChatPanelBody({
     pending,
     approvedOntologyWrite,
     sessions,
+    sessionsUnreadable,
     choices,
     reportedPlan,
     writesWithoutCard,
@@ -910,7 +911,7 @@ export function AcpChatPanelBody({
           displayStatus={displayStatus}
           turnSilent={turnSilent}
           turnElapsedLabel={turnElapsedLabel}
-          hasHistory={sessions.length > 0}
+          hasHistory={sessions.length > 0 || sessionsUnreadable}
           historyOpen={historyOpen}
           onToggleHistory={() => setHistoryOpen((open) => !open)}
           sessionButtonStandDown={sessionButtonStandDown}
@@ -941,6 +942,7 @@ export function AcpChatPanelBody({
           t={t}
           open={historyOpen}
           rows={historyRows}
+          unreadable={sessionsUnreadable}
           listRef={historyListRef}
           edge={historyEdge}
           mask={historyMask}
@@ -954,7 +956,7 @@ export function AcpChatPanelBody({
         <MappingRunRequestsDialog items={requestList} canOpen={canOpenRequest} onOpen={openRequest} onClose={() => setRequestList(null)} />
       </div>
 
-      {historyOpen && sessions.length > 0 ? (
+      {historyOpen && (sessions.length > 0 || sessionsUnreadable) ? (
         <button
           type="button"
           aria-label={t('closeHistory')}

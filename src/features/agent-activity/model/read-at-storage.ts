@@ -1,3 +1,4 @@
+import { readStoredText, removeStoredText, writeStoredText } from "@/shared/lib/preferences/preference-storage/browser-storage";
 /**
  * The "seen up to here" timestamp, one slot per vault. The key derivation is a pure function so
  * tests lock it by behaviour; a source scan for the scoping name cannot prove the wiring exists.
@@ -12,32 +13,16 @@ export function readAtStorageKey(vaultScope: string): string {
 }
 
 export function readReadAt(vaultScope: string): number {
-  if (typeof window === 'undefined') return 0;
-  try {
-    const parsed = Number.parseInt(
-      window.localStorage.getItem(readAtStorageKey(vaultScope)) ?? '',
-      10,
-    );
-    return Number.isFinite(parsed) ? parsed : 0;
-  } catch {
-    return 0;
-  }
+  const parsed = Number.parseInt(readStoredText(readAtStorageKey(vaultScope)) ?? '', 10);
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 export function writeReadAt(vaultScope: string, at: number): void {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(readAtStorageKey(vaultScope), String(at));
-  } catch {
-    // Even if storing is blocked, the event marks it read for the current session.
-  }
+  writeStoredText(readAtStorageKey(vaultScope), String(at));
 }
 
 export function forgetLegacyUnscopedReadAt(): void {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(LEGACY_UNSCOPED_READ_AT_KEY);
-  } catch {
-    // private mode — skip
-  }
+  removeStoredText(LEGACY_UNSCOPED_READ_AT_KEY);
 }

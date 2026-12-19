@@ -68,6 +68,7 @@
   "todoEmptyRepair": "フォルダに直すべき点がないか確認する",
   "resultsEmpty": "完了した作業はまだありません。",
   "historyEmpty": "記録はまだありません。",
+  "activityLogUnreadable": "エージェントの活動記録を読めなかったため、ここに表示されていない作業があるかもしれません。",
   "askSentence": "{agent}が権限を求めています",
   "askSentenceUnknown": "エージェントが権限を求めています",
   "askDoor": "確認",

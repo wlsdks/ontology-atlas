@@ -33,6 +33,7 @@ vi.mock('./VaultDiffToaster', () => ({ VaultDiffToaster: () => null }));
 vi.mock('./TauriVaultWatchBridge', () => ({ TauriVaultWatchBridge: () => null }));
 
 import en from '../../../../../messages/en.json';
+import type { AgentActivityLogRead } from '@/shared/lib/agent-activity/agent-activity-log';
 import { LocalVaultProvider, useLocalVault, useLocalVaultActions, useLocalVaultState } from './LocalVaultProvider';
 
 const render = (ui: ReactElement) => rtlRender(ui, {
@@ -124,7 +125,7 @@ describe('LocalVaultProvider / useLocalVault', () => {
     internalMocks.useLocalVaultInternal.mockImplementation(() => {
       const [log, setLog] = useState(0);
       tick = setLog;
-      return mockVaultValue({ status: 'loaded', handle: null, agentActivityLog: [log] });
+      return mockVaultValue({ status: 'loaded', handle: null, agentActivityLog: { kind: 'read', entries: [{ at: String(log) }] } as AgentActivityLogRead });
     });
     const renders = { handle: 0, log: 0 };
     const countRender = (id: string) => {
@@ -141,7 +142,7 @@ describe('LocalVaultProvider / useLocalVault', () => {
     }
     function LogReader() {
       const { agentActivityLog } = useLocalVaultState('agentActivityLog');
-      return <div data-testid="log">{agentActivityLog.join(',')}</div>;
+      return <div data-testid="log">{agentActivityLog.kind === 'read' ? agentActivityLog.entries.map((entry) => entry.at).join(',') : ''}</div>;
     }
 
     render(

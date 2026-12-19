@@ -54,6 +54,7 @@ export function AgentInboxPanel({
    * Decided once, at mount. After that the person's press is final; later content changes the
    * count in the label, never the tab under the reader.
    */
+  const logUnreadable = feed.activityLogUnreadable;
   const [tab, setTab] = useState<BellTab>(() => openingTab(counts, readStoredTab()));
 
   const selectTab = useCallback((next: string) => {
@@ -149,9 +150,21 @@ export function AgentInboxPanel({
           )
         ) : null}
 
+        {/* Results and history stand on the activity log; when it could not be read, an empty list is no claim. */}
+        {logUnreadable && tab !== 'todo' && counts[tab] > 0 ? (
+          <p
+            data-testid="agent-inbox-log-unreadable"
+            className="px-1 pb-1 pt-0.5 text-caption leading-label text-[color:var(--color-text-tertiary)]"
+          >
+            {t('activityLogUnreadable')}
+          </p>
+        ) : null}
+
         {tab === 'results' ? (
           counts.results === 0 ? (
-            <InboxEmpty testId="agent-inbox-results-empty">{t('resultsEmpty')}</InboxEmpty>
+            <InboxEmpty testId="agent-inbox-results-empty">
+              {logUnreadable ? t('activityLogUnreadable') : t('resultsEmpty')}
+            </InboxEmpty>
           ) : (
             <ul className="flex flex-col">
               {inbox.results.map((row) => (
@@ -171,7 +184,9 @@ export function AgentInboxPanel({
 
         {tab === 'history' ? (
           counts.history === 0 ? (
-            <InboxEmpty testId="agent-inbox-history-empty">{t('historyEmpty')}</InboxEmpty>
+            <InboxEmpty testId="agent-inbox-history-empty">
+              {logUnreadable ? t('activityLogUnreadable') : t('historyEmpty')}
+            </InboxEmpty>
           ) : (
             <div className="flex flex-col gap-1">
               {inbox.history.map((group) => (

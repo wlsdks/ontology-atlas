@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { clamp } from "./clamp";
 import { notifyPreferenceChange, subscribeToPreferenceChange } from "./preference-storage/preference-change-event";
 import { createStoredSnapshot } from "./preference-storage/stored-snapshot";
+import { readStoredJson, writeStoredJson } from "./preference-storage/browser-storage";
 
 const FOOTPRINT_KEY = "ontology-atlas:footprint:v1";
 
@@ -102,21 +103,12 @@ export function applyFootprintPreset(
 
 export function readFootprint(): FootprintPreference {
   if (typeof window === "undefined") return DEFAULT_FOOTPRINT;
-  try {
-    const saved = window.localStorage.getItem(FOOTPRINT_KEY);
-    return saved === null ? DEFAULT_FOOTPRINT : resolveFootprint(JSON.parse(saved));
-  } catch {
-    return DEFAULT_FOOTPRINT;
-  }
+  return resolveFootprint(readStoredJson(FOOTPRINT_KEY));
 }
 
 export function writeFootprint(value: FootprintPreference): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(FOOTPRINT_KEY, JSON.stringify(resolveFootprint(value)));
-  } catch {
-    // Storage blocked; the event still updates this session.
-  }
+  writeStoredJson(FOOTPRINT_KEY, resolveFootprint(value));
   notifyPreferenceChange();
 }
 

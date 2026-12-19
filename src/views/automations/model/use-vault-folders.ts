@@ -4,6 +4,7 @@ import { vaultWalkSkipsFolder } from "@/shared/lib/vault-folder/walk-skips";
 import { useLocalVaultState } from "@/entities/vault-session";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 import { nameOrder } from "@/shared/lib/locale-text/text-order";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 /**
  * **The folders that actually exist in the open folder.**
@@ -61,8 +62,9 @@ export function useVaultFolders(enabled: boolean, locale: string): string[] {
       const out: string[] = [];
       try {
         await collect(handle, "", 1, out);
-      } catch {
-        /* A folder that cannot be walked offers no chips; the round still watches everything. */
+      } catch (error) {
+        // The chips walked so far stay; the round still watches everything.
+        reportWebviewError("unhandledrejection", error);
       }
       if (!cancelled) setFolders(out.sort(nameOrder(locale)));
     })();

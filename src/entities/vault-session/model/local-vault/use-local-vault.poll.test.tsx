@@ -127,8 +127,16 @@ describe('keeping an open vault current', () => {
       [1, 2].map((n) => JSON.stringify({ v: 1, at: `2026-09-27T00:0${n}:00Z`, summary: `entry ${n}` })).join('\n'),
     );
     const hook = await openVault();
-    expect(hook.result.current.agentActivityLog).toHaveLength(2);
+    const log = hook.result.current.agentActivityLog;
+    expect(log.kind === 'read' ? log.entries : []).toHaveLength(2);
     expect(tauri.readTauriVaultTextTail).toHaveBeenCalledWith('/Users/dana/vault', '.ontology-atlas/activity.jsonl', 50);
+  });
+
+  it('tells a folder without an activity log from a log it could not read', async () => {
+    tauri.readTauriVaultTextTail.mockRejectedValue('No such file or directory (os error 2)');
+    expect((await openVault()).result.current.agentActivityLog).toEqual({ kind: 'absent' });
+    tauri.readTauriVaultTextTail.mockRejectedValue('Operation not permitted (os error 1)');
+    expect((await openVault()).result.current.agentActivityLog).toEqual({ kind: 'unreadable' });
   });
 
   it('checks the folder when the app window regains focus', async () => {

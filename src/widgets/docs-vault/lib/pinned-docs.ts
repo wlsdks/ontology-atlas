@@ -4,27 +4,17 @@
 import { pinnedDocsStorageKey as storageKey } from '@/entities/docs-vault';
 
 import { replaceSlug, type VaultRecentKey } from './recent-docs';
+import { readStoredJson, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 export function readPinnedDocs(key: VaultRecentKey): string[] {
   if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(storageKey(key));
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((x): x is string => typeof x === 'string');
-  } catch {
-    return [];
-  }
+  const parsed = readStoredJson(storageKey(key));
+  return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
 }
 
 function writePinned(key: VaultRecentKey, list: string[]) {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(storageKey(key), JSON.stringify(list));
-  } catch {
-    /* private mode — ignore */
-  }
+  writeStoredJson(storageKey(key), list);
 }
 
 export function togglePinnedDoc(

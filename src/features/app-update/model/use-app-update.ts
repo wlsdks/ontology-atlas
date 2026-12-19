@@ -26,24 +26,17 @@ import {
   type UpdatePhase,
 } from './update-state';
 import { deadline, holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { readStoredText, writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 const FIRST_CHECK_DELAY_MS = 4_000;
 
+/** Blocked storage is treated as no memory: failing to remember beats failing to update. */
 function readStored(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    // Blocked storage is treated as no memory: failing to remember beats failing to update.
-    return null;
-  }
+  return readStoredText(key);
 }
 
 function writeStored(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    /* Even if it cannot be remembered, the update itself continues; memory below still holds it. */
-  }
+  writeStoredText(key, value);
 }
 
 export interface UpdateSessionState {

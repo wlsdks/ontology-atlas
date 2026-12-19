@@ -1,6 +1,6 @@
 import type { AcpTurnCompletion } from "@/features/acp-session";
 import { deadline, type CancelDelay } from "@/shared/lib/scheduling/delays";
-import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 /**
  * Every step races one `over` promise (the person's stop or the pass ceiling) and the session is
@@ -85,8 +85,9 @@ export async function runHeadlessTurn(input: HeadlessTurnInput): Promise<Headles
     if (finished) return;
     try {
       session().cancel();
-    } catch {
-      /* A session already gone cannot be cancelled; the stop below still runs. */
+    } catch (error) {
+      // The stop below still runs; a cancel that threw is the log's to tell.
+      reportWebviewError("unhandledrejection", error);
     }
   });
 
@@ -121,7 +122,7 @@ export async function runHeadlessTurn(input: HeadlessTurnInput): Promise<Headles
   await Promise.race([
     session()
       .stop()
-      .catch((error: unknown) => reportWebviewError('unhandledrejection', error)),
+      .catch((error: unknown) => reportWebviewError("unhandledrejection", error)),
     after(stopGraceMs),
   ]);
   for (const timer of timers) timer();
