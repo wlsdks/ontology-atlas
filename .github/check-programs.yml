@@ -90,6 +90,7 @@ checks:
   test-dogfood-status: pnpm test:dogfood:status
   test-e2e-meaning-editor-built: pnpm test:e2e:meaning-editor-built
   test-e2e-sleeps: pnpm test:e2e:sleeps
+  test-fail-first: pnpm test:fail-first
   test-guide-examples: pnpm test:guide-examples
   test-harness-tokens: pnpm test:harness:tokens
   test-i18n-messages: pnpm test:i18n:messages
@@ -239,6 +240,7 @@ programs:
       - test-dogfood-script-refs
       - test-dogfood-status
       - test-e2e-sleeps
+      - test-fail-first
       - test-guide-examples
       - test-harness-tokens
       - test-i18n-messages

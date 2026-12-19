@@ -82,6 +82,21 @@ test('--json prints the same data as JSON and exits 0', () => {
   const code = main({ argv: ['--', '--base=base', '--json'], cwd: repo, env: cleanEnv, stdout: { write: (s) => { text += s; } } });
   assert.equal(code, 0);
   const parsed = JSON.parse(text);
-  assert.deepEqual(Object.keys(parsed), ['base', 'head', 'files', 'exports', 'dependencies', 'untested', 'comments', 'security']);
+  assert.deepEqual(Object.keys(parsed), ['base', 'head', 'files', 'exports', 'dependencies', 'untested', 'comments', 'security', 'failFirst']);
+  assert.deepEqual(parsed.failFirst, [], 'a range without a fix commit adds nothing');
   assert.equal(parsed.files.length, facts.files.length);
+});
+
+test('names a fix whose test passes without it, and leaves that check out when asked', () => {
+  write('scripts/tool.mjs', 'export function keep() { return 1; }\n');
+  write('scripts/keep.test.mjs', "import { test } from 'node:test';\ntest('looks at nothing', () => {});\n");
+  git('add', '.');
+  git('commit', '-q', '-m', 'fix(tool): keep something');
+  const run = (...argv) => {
+    let text = '';
+    main({ argv: ['--base=HEAD^', ...argv], cwd: repo, env: cleanEnv, stdout: { write: (s) => { text += s; } } });
+    return text;
+  };
+  assert.match(run(), /fail-first:\n.*\n  no test fails without this fix: [0-9a-f]{10} fix\(tool\): keep something\n  .*scripts\/keep\.test\.mjs:2 "looks at nothing"/);
+  assert.doesNotMatch(run('--no-fail-first'), /fail-first/);
 });

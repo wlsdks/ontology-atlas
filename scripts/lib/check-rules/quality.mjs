@@ -8,6 +8,16 @@ export const rules = [
     matches: [/^scripts\/quality\/source-language\//],
   },
   {
+    order: 202,
+    command: 'pnpm test:fail-first && pnpm test:review:facts',
+    reason: 'the check that a fix has a test that fails without it, or the review that shows it, changed',
+    matches: [
+      /^scripts\/quality\/fail-first\//,
+      /^scripts\/quality\/source-language\/test-titles\.mjs$/,
+      /^scripts\/harness\/review-facts(?:\.test)?\.mjs$/,
+    ],
+  },
+  {
     order: 205,
     command: 'pnpm exec vitest run tests/contract/ci-gates/test-title-language.contract.test.ts',
     reason: 'a test source changed — its titles and assertion messages are judged against the merge base',
