@@ -95,9 +95,10 @@ export function ForYouView({ state, reads, nowMs, folderName, conceptTitle, onOp
         <PageHeaderBar
           frame="page"
           title={t('title')}
-          meta={state === 'ready' && !calm && head.longestMs !== null ? (
+          meta={state === 'ready' && !calm ? (
             <span data-testid="for-you-head" className="text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
-              {t('head', { count: head.count, age: waitAge(head.longestMs, locale) })}
+              {/* Document rows carry no start time: with only those waiting the count stands alone. */}
+              {head.longestMs !== null ? t('head', { count: head.count, age: waitAge(head.longestMs, locale) }) : t('headCount', { count: head.count })}
             </span>
           ) : null}
         />

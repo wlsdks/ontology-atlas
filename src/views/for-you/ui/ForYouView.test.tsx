@@ -72,6 +72,11 @@ describe('For you', () => {
     expect(screen.getAllByTestId('for-you-row')[0]).toHaveAttribute('aria-current', 'true');
   });
 
+  it('heads document rows alone with their count, since none of them carries a start time', () => {
+    renderView({ ...calm, vault: waiting.vault });
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent(/^2 wait$/);
+  });
+
   it('walks rows with Up and Down, shows each source only what it holds, and opens the row with Enter', () => {
     const onOpen = vi.fn();
     renderView(waiting, onOpen);
