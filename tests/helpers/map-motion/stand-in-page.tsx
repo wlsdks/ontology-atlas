@@ -33,12 +33,14 @@ export function Chrome({ boxes }: { boxes: ChromeBoxes }) {
   ));
 }
 
-export function standInForPage({ boxOf, lanes, reducedMotion, context = () => silentContext() }: {
+export function standInForPage({ boxOf, lanes, reducedMotion, context = () => silentContext(), layOut = async (body) => askLayoutProgramSync(body) }: {
   /** Where an element of the map stands; `null` for one the test does not place. */
   boxOf: (element: Element) => Box | null;
   lanes: () => Lanes;
   reducedMotion: boolean;
-  context?: () => CanvasRenderingContext2D;
+  context?: (canvas: HTMLCanvasElement) => CanvasRenderingContext2D;
+  /** What answers a layout request: the app's own Rust code, or a test that holds, counts or refuses it first. */
+  layOut?: (body: Uint8Array) => Promise<Uint8Array>;
 }) {
   const clock = stopClock();
   const root = document.documentElement;
@@ -51,11 +53,13 @@ export function standInForPage({ boxOf, lanes, reducedMotion, context = () => si
   vi.stubGlobal("__TAURI_INTERNALS__", {
     invoke: async (command: string, body: Uint8Array) => {
       if (command !== "open_vault_layout") throw new Error(`the stand-in page answers no ${command}`);
-      return askLayoutProgramSync(body).buffer;
+      return (await layOut(body)).buffer;
     },
   });
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: reducedMotion && query.includes("reduced-motion"), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) => (kind === "2d" ? context() : null)) as never);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function contextOf(this: HTMLCanvasElement, kind: string) {
+    return kind === "2d" ? context(this) : null;
+  } as never);
   const boxReads = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function boxed(this: Element) {
     return rectOf(boxOf(this) ?? placed.get(this) ?? NO_BOX);
   });

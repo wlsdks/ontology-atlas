@@ -252,8 +252,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   Neural and into Flat past 6,500 concepts, the old picture crossfades instead,
   as every pick does under reduced motion; between Flat and Neural the map's own
   morph moves each concept in place. A view reached
-  by address or from another tab switches without motion. Gate:
-  `tests/e2e/map/frame-loop/map-layout-morph.spec.ts`.
+  by address or from another tab switches without motion. Gates:
+  `src/views/home/ui/map-surfaces/map-view-switch.test.tsx`, and
+  `tests/e2e/map/frame-loop/map-layout-morph.spec.ts` for what is on screen.
   A stored Neural choice and the address `?view=coupling` open Neural
   (`?view=neural`).
 

@@ -566,6 +566,7 @@
     "jsdom:src/views/home/ui/map-readouts/TopologyRealmChip.test.tsx": 1.955,
     "jsdom:src/views/home/ui/map-readouts/TopologyScopeReadout.test.tsx": 1.884,
     "jsdom:src/views/home/ui/map-readouts/TopologyTrailChip.test.tsx": 2.202,
+    "jsdom:src/views/home/ui/map-surfaces/map-view-switch.test.tsx": 7,
     "jsdom:src/views/home/ui/map-surfaces/TopologyHexBoardSurface.test.tsx": 2.3,
     "jsdom:src/views/library/expressive/constellation-lifecycle.test.ts": 1.452,
     "jsdom:src/views/library/lib/compile/use-compile-batch.test.ts": 1.76,

@@ -114,11 +114,13 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **Problem.** Map specs are 43 % of browser time, and most of that is waiting for motion to finish.
 - **What we do.** `flat-motion/`, `hex-motion/` and `neural-motion/` in `src/widgets/ontology-map/ui/`
   mount the real map with the real Rust layout, step a clock by hand and read every frame's drawing
-  calls, or on Neural its pose. Each browser spec keeps one journey with a real mouse.
+  calls, or on Neural its pose; `map-view-switch.test.tsx` does so for the page's switch between Flat
+  and Hex. Each browser spec keeps one journey with a real mouse.
 - **Measured.** Four specs, browser time 220 s, then 45 s, with 8 to 20 s of simulation in its place.
   Eleven planted faults: the simulation caught all eleven, the old specs ten (2026-12-19). Seven more
   specs: 422 s, then 91 s, with 32 s of simulation; of 27 planted faults the simulation
-  caught all, the old specs 25.
+  caught all, the old specs 25. The view switch: 95 s, then 6 s, with 5 s of simulation; of 21
+  planted faults the simulation caught all, the old spec 17.
 - **Compared with.** Faster real-time specs; picture comparison, refused because results differ by
   machine.
 - **Can miss.** Real fonts, dropped frames and the browser's own drawing, every pixel WebGL paints
