@@ -66,7 +66,9 @@ Four causes:
 6. **The Mac stays usable:** eight test processes and eight compile jobs a slot, at lower priority,
    except specs that measure time.
 7. **Review starts when a slice returns,** beside its tests; the final review reads the joins.
-8. **Release files are built before the tag,** and the tag publishes those files.
+8. **Map motion is proven on a simulated clock,** with one short browser journey per view, and a
+   fix's new test is shown to fail on the code before it.
+9. **Release files are built before the tag,** and the tag publishes those files.
 
 ## Not chosen
 
@@ -83,24 +85,13 @@ Four causes:
 - After items 1 to 4, the integration branch still needs over 15 min locally: the cost is in the
   tests themselves, and the next work is making them smaller rather than rerunning fewer.
 
-## Sources
+## Why these techniques
 
-Read 2026-12-19, methods only; no code, configuration or text was taken.
-
-- Playwright, [Parallelism](https://playwright.dev/docs/test-parallel)
-- Nx, [Skip unaffected e2e tests](https://nx.dev/docs/kb/skip-unaffected-e2e-tests)
-- nextest, [Record and rerun](https://nexte.st/docs/features/record-replay-rerun/): a rerun of what
-  failed does not track code changes, so it is feedback and not proof
-- SQLite, [How SQLite is tested](https://sqlite.org/testing.html): quick tests before each check-in,
-  soak tests before a release
-- Rust, [Testing with CI](https://rustc-dev-guide.rust-lang.org/tests/ci.html) and
-  [performance testing](https://rustc-dev-guide.rust-lang.org/tests/perf.html): benchmarks after
-  each merge
-- Kubernetes, [Writing end-to-end tests](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-testing/e2e-tests.md):
-  labels for slow and serial tests
-- Chromium, [Performance waterfall](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/speed/perf_waterfall.md):
-  a late failure is bisected to a change and assigned
+[`verification-techniques.md`](../engineering/verification-techniques.md) keeps, for each one, what it
+was compared with, what was measured, what it can miss, its source and its licence.
 
 ## Revisions
 
 - 2026-12-19: first draft, with item 1 built.
+- 2026-12-19: simulated motion and tests that fail first added after reading how large projects
+  keep verification up; sources moved to the techniques page.
