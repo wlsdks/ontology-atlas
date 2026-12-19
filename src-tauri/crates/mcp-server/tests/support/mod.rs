@@ -20,7 +20,7 @@ use serde::Deserialize;
 use serde_json::value::RawValue;
 
 /// The variables the server reads; each test starts from none of them.
-const SERVER_VARIABLES: [&str; 7] = [
+const SERVER_VARIABLES: [&str; 8] = [
     "OATLAS_VAULT",
     "OATLAS_REPO_ROOT",
     "OATLAS_READ_ONLY",
@@ -28,6 +28,7 @@ const SERVER_VARIABLES: [&str; 7] = [
     "OATLAS_WRITE_CONSENT",
     "OATLAS_CONFINED_SOURCE_READS",
     "OATLAS_SOURCE_SNAPSHOT_FD",
+    fix_sandbox::SCOPE_VARIABLE,
 ];
 
 pub fn repository_root() -> PathBuf {

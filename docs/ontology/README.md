@@ -25,7 +25,8 @@ the shared mental model between the humans building Atlas and you.
   seems to fit two of them is a boundary question, not a filing question.
 - `capabilities/`: user-visible features inside those domains, including the
   agent surface `capabilities/mcp-tool-server` (the JSON-RPC tool registry
-  in `mcp/`). `capabilities/saved-constellations` records the
+  in `mcp/`, whose `run_in_fix_worktree` exists only in a conversation the app
+  starts for a workaround fix). `capabilities/saved-constellations` records the
   durable task scope shared by Map, Library and MCP without making saved
   membership a graph edge.
 - `elements/`: implementation evidence. Each element names a *role* (flat

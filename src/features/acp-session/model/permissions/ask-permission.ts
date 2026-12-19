@@ -230,6 +230,16 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       resolve(fixAllow.optionId);
       return;
     }
+    // A fix's own command runs unasked in Atlas's sandbox (network closed, writes kept to the fix) under
+    // the same setting; Ask before every write still asks.
+    const fixRun = decided === null && origin.turn && !readOnlyTurn && withoutCardAtArrival
+      && writesWithoutCardNow() && !planMode && request.fixCommand === true && request.reviewKind === 'permission'
+      ? request.options.find((option) => option.kind === 'allow_once')
+      : undefined;
+    if (fixRun) {
+      resolve(fixRun.optionId);
+      return;
+    }
     // Only a turn the person sent applies writes without a card; a plan-mode turn runs nothing to apply.
     const withoutCard = decided === null && origin.turn && !readOnlyTurn && tracked
       ? standingApproval(request, {

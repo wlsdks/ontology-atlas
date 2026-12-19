@@ -503,7 +503,7 @@ export function useAcpSession({
         vaultMcpServerName: hasVaultMcp ? VAULT_MCP_SERVER_NAME : undefined,
         verdict: (filePath) => acpPermissionVerdict(acpSessionId, filePath),
         commandVerdict: (command, cwd) => acpCommandVerdict(acpSessionId, command, cwd),
-        ...(fixId ? { terminal: fixTerminal(acpSessionId) } : {}),
+        ...(fixId ? { terminal: fixTerminal(acpSessionId), fixSession: true } : {}),
         askUser,
         onProtocolNotice: (message) => keepDiagnostic(message),
       });

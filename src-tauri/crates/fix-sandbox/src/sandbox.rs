@@ -7,10 +7,9 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::{Hidden, RunPlan};
-use crate::acp::session::fix_scope::FixPlaces;
+use crate::scope::{Hidden, Places, Scope};
 
-pub(super) const SANDBOX_PROGRAM: &str = "/usr/bin/sandbox-exec";
+pub const SANDBOX_PROGRAM: &str = "/usr/bin/sandbox-exec";
 
 /// Folders and files below the home folder that hold logins, keys and agents' own credentials.
 const CREDENTIAL_PLACES: &[&str] = &[
@@ -39,7 +38,7 @@ const WRITABLE_DEVICES: &str =
     r#"(literal "/dev/null") (literal "/dev/zero") (regex #"^/dev/tty") (regex #"^/dev/fd/")"#;
 
 /// One place a command may write, named as a sandbox parameter.
-pub(super) struct Writable {
+pub struct Writable {
     name: String,
     path: PathBuf,
     /// A whole folder, or exactly one file.
@@ -75,7 +74,7 @@ impl Writable {
 /// fix branch's own ref, its lock and its log. No other ref, the config and the hooks stay closed;
 /// so does `packed-refs.lock`, which Git 2.54 tries during a commit and then goes on without: a
 /// lock left there by a killed command would stop the person's own ref updates.
-pub(super) fn writable_places(places: &FixPlaces, temp: &Path) -> Vec<Writable> {
+pub fn writable_places(places: &Places, temp: &Path) -> Vec<Writable> {
     let mut writable: Vec<Writable> = places
         .folders
         .iter()
@@ -110,7 +109,7 @@ pub(super) fn writable_places(places: &FixPlaces, temp: &Path) -> Vec<Writable> 
 /// and `pack` close again inside the open objects folder, and the fix's folders stay readable
 /// inside the hidden app data folder. Only contents are hidden, not names: resolving a path inside
 /// the worktree reads the metadata of every folder above it.
-pub(super) fn profile(writable: &[Writable], hidden: usize) -> String {
+pub fn profile(writable: &[Writable], hidden: usize) -> String {
     let rules: String = writable.iter().map(Writable::rule).collect();
     let readable: String = writable
         .iter()
@@ -150,11 +149,19 @@ fn hidden_places(hidden: &Hidden) -> Vec<PathBuf> {
 
 /// A fresh temporary folder for one command inside the fix's own `temp_parent`, removed when the
 /// command is released.
-pub(super) fn temp_folder(temp_parent: &Path, terminal_id: &str) -> Result<PathBuf, String> {
+pub fn temp_folder(temp_parent: &Path, name: &str) -> Result<PathBuf, String> {
     std::fs::create_dir_all(temp_parent).map_err(|err| format!("temp-failed:{err}"))?;
-    let folder = temp_parent.join(terminal_id);
+    let folder = temp_parent.join(name);
     std::fs::create_dir(&folder).map_err(|err| format!("temp-failed:{err}"))?;
     std::fs::canonicalize(&folder).map_err(|err| format!("temp-failed:{err}"))
+}
+
+/// A program, its arguments and the variables it adds, as the agent asked.
+#[derive(Debug, Clone, Copy)]
+pub struct Program<'a> {
+    pub command: &'a str,
+    pub args: &'a [String],
+    pub env: &'a [(String, String)],
 }
 
 /// The variables every command starts with; the agent's own come after and may replace them.
@@ -175,20 +182,13 @@ fn base_environment(command: &mut Command, home: Option<&Path>, path_env: &str) 
 }
 
 /// The command as the agent asked, run in the sandbox from `cwd` (inside the fix's folders).
-pub(super) fn sandboxed_command(
-    plan: &RunPlan,
-    cwd: &Path,
-    places: &FixPlaces,
-    temp: &Path,
-    hidden: &Hidden,
-    path_env: &str,
-) -> Command {
-    let home = hidden.home.as_deref();
-    let hidden = hidden_places(hidden);
+pub fn sandboxed_command(program: Program<'_>, cwd: &Path, scope: &Scope, temp: &Path) -> Command {
+    let home = scope.hidden.home.as_deref();
+    let hidden = hidden_places(&scope.hidden);
+    let places = &scope.places;
     let writable = writable_places(places, temp);
     let objects = places.common_folder.join("objects");
     let mut command = Command::new(SANDBOX_PROGRAM);
-    crate::child_process::no_console::hide_console(&mut command);
     for place in &writable {
         command
             .arg("-D")
@@ -206,12 +206,12 @@ pub(super) fn sandboxed_command(
         .arg(format!("OBJECTS_PACK={}", objects.join("pack").display()))
         .arg("-p")
         .arg(profile(&writable, hidden.len()))
-        .arg(&plan.command)
-        .args(&plan.args);
-    base_environment(&mut command, home, path_env);
+        .arg(program.command)
+        .args(program.args);
+    base_environment(&mut command, home, &scope.path);
     command
         .env("TMPDIR", temp)
-        .envs(plan.env.iter().map(|(name, value)| (name, value)))
+        .envs(program.env.iter().map(|(name, value)| (name, value)))
         .current_dir(cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -221,13 +221,17 @@ pub(super) fn sandboxed_command(
 
 /// The command as the agent asked, after the person allowed it on a card: no sandbox, its own
 /// working folder.
-pub(super) fn approved_command(plan: &RunPlan, home: Option<&Path>, path_env: &str) -> Command {
-    let mut command = Command::new(&plan.command);
-    crate::child_process::no_console::hide_console(&mut command);
-    command.args(&plan.args);
+pub fn approved_command(
+    program: Program<'_>,
+    cwd: Option<&Path>,
+    home: Option<&Path>,
+    path_env: &str,
+) -> Command {
+    let mut command = Command::new(program.command);
+    command.args(program.args);
     base_environment(&mut command, home, path_env);
-    command.envs(plan.env.iter().map(|(name, value)| (name, value)));
-    if let Some(cwd) = &plan.cwd {
+    command.envs(program.env.iter().map(|(name, value)| (name, value)));
+    if let Some(cwd) = cwd {
         command.current_dir(cwd);
     }
     command

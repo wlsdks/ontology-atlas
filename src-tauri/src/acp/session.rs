@@ -720,16 +720,26 @@ fn verdict_wire_name(verdict: acp::session::permission_verdict::PermissionVerdic
 /// stops reading holds this send for at most `SEND_DEADLINE`, never the window.
 #[tauri::command]
 pub(crate) async fn acp_send(
+    app: AppHandle,
     sessions: State<'_, AcpSessions>,
     session_id: String,
     line: String,
 ) -> Result<(), String> {
     // Connector tokens become values only here; the resolved line then waits in this session's
     // queue, in memory, for at most `SEND_DEADLINE`. Ordinary lines pass after one substring
-    // check, and a Keychain read may wait on a prompt.
-    let line =
-        crate::blocking::run_blocking(move || connectors::secrets::resolve_secret_refs(&line))
-            .await?;
+    // check, and a Keychain read may wait on a prompt. A line that attaches servers also gets the
+    // fix scope on Atlas's own server in a fix session, and loses it in any other.
+    let fix = sessions.fix_session(&session_id)?;
+    let line = crate::blocking::run_blocking(move || {
+        let line = connectors::secrets::resolve_secret_refs(&line)?;
+        fix_scope::tool_server::scoped_line(line, || {
+            let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+            let starts = app.state::<crate::workarounds::fix_worktree::FixStarts>();
+            fix.map(|fix| fix.scope(&starts, home.as_deref()))
+                .transpose()
+        })
+    })
+    .await?;
     sessions.send_line(&session_id, line, SEND_DEADLINE).await
 }
 

@@ -28,6 +28,8 @@ export interface AcpPermissionRequest {
   writerCorrelation?: { status: 'verified'; server: string; tool: string; toolCall: 'structured-mcp'; approval: 'structured-mcp' };
   /** Set by Atlas for a command its sandbox would not run (`terminal-card.ts`): no standing rule answers it. */
   cardRequired?: true;
+  /** Set by Atlas for its own `run_in_fix_worktree` in a session started for a fix: a sandboxed command, not a vault write. */
+  fixCommand?: true;
   options: Array<{ optionId: string; kind: string; name: string | null }>;
 }
 

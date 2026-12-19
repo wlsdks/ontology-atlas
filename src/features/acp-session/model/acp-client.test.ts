@@ -1079,6 +1079,22 @@ describe('ACP client: a fix session terminal (decision ba95a928)', () => {
     params: { sessionId: 'agent-1', command, args: ['-c', 'echo hi'], cwd },
   });
 
+  it.each([
+    { name: 'a fix session', fixSession: true, tool: 'mcp__atlas-vault__run_in_fix_worktree', fixCommand: true },
+    { name: 'any other session', fixSession: false, tool: 'mcp__atlas-vault__run_in_fix_worktree', fixCommand: false },
+    { name: 'a fix session, another server', fixSession: true, tool: 'mcp__other__run_in_fix_worktree', fixCommand: false },
+    { name: 'a fix session, our write tool', fixSession: true, tool: 'mcp__atlas-vault__patch_concept', fixCommand: false },
+  ])('marks only Atlas\'s fix command tool in $name as a fix command', async ({ fixSession, tool, fixCommand }) => {
+    const t = fakeTransport();
+    const askUser = vi.fn(async (_request: AcpPermissionRequest) => null);
+    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: alwaysAsk, askUser, fixSession });
+    t.emit(claudeRequest(7, { name: tool, title: tool, kind: 'other', rawInput: { command: 'pnpm test' } }));
+    await vi.waitFor(() => expect(askUser).toHaveBeenCalledTimes(1));
+    const asked = askUser.mock.calls[0]?.[0];
+    expect(asked?.fixCommand === true).toBe(fixCommand);
+    expect(asked?.reviewKind).toBe(fixCommand || !tool.startsWith('mcp__atlas-vault__') ? 'permission' : 'ontology-write');
+  });
+
   it('declares the terminal only for a fix session', () => {
     const t = fakeTransport();
     const { terminal } = fixTerminal([]);

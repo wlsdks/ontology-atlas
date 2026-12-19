@@ -306,6 +306,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
 | `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |
 | `confined-files` | foundation | vault | `src-tauri/crates/confined-files` |
+| `fix-sandbox` | foundation | repository | `src-tauri/crates/fix-sandbox` |
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |

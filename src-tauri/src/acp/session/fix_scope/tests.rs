@@ -1,5 +1,6 @@
 use super::fixture::{FixFixture, git};
 use super::*;
+use fix_sandbox::command_folder;
 
 fn text(path: &Path) -> Option<String> {
     Some(path.to_str()?.to_string())
@@ -8,7 +9,7 @@ fn text(path: &Path) -> Option<String> {
 #[test]
 fn a_fix_has_its_worktree_and_check_worktree_and_never_the_checkout() {
     let fix = FixFixture::new();
-    let places = fix.session().places(&fix.starts).unwrap();
+    let places = fix.session().places(&fix.starts).unwrap().sandbox;
     assert_eq!(places.folders, vec![fix.worktree.clone(), fix.base.clone()]);
     assert!(
         !places
