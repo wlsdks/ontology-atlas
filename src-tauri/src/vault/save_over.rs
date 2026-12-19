@@ -57,7 +57,7 @@ pub(crate) enum Over<'a> {
     Unchecked(Unchecked),
 }
 
-/// The folder Atlas keeps its own files in. Neither a save nor a removal follows a link in its place.
+/// The folder Atlas keeps its own files in. A removal never follows a link in its place.
 pub(super) const SIDECAR_FOLDER: &str = ".ontology-atlas";
 
 /// The files that only the app writes, whole, and that hold no word of a person: that an agent is at
