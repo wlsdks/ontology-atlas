@@ -1,6 +1,6 @@
 ---
 name: qa-tester
-description: Tries to break a built change against its spec's acceptance criteria by driving the running build, and returns a verdict with what it tried, without reading the writer's report. Use as the verifier for any behavior or copy change and on the criteria of a one-way change, UI or flow change, or integration branch (`docs/engineering/agent-team.md` formations); not for reviewing the diff or a decision (code-reviewer), a design verdict (design-reviewer), fixing what it finds (implementer), or a failure's root cause (investigator). Never edits the repository.
+description: Tries to break a built change against its spec's acceptance criteria by driving the running build, and returns a verdict with what it tried, without reading the writer's report. Use as the verifier for any behavior or copy change and on the criteria of a one-way change, UI or flow change, or integration branch (`docs/engineering/agent-team.md` formations); not for reviewing the diff or a decision (code-reviewer), a design verdict (design-reviewer), fixing what it finds (implementer), or a failure's root cause (bug-fixer). Never edits the repository.
 access: workspace-write
 ---
 

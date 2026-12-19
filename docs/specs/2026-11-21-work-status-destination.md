@@ -1,7 +1,7 @@
 ---
 title: "Work status: whether each agent is still working, what it is changing, and what needs you"
 doc_type: spec
-status: draft
+status: historical
 area: git
 date: 2026-11-21
 decisions: [dac7de97-cd83-4c93-8b29-5fecd5db4389]
@@ -1218,3 +1218,4 @@ in the coordination spec.
   `docs/specs/2026-11-24-open-outside-tools.md` owns slice 6's Open in editor and Open in
   terminal and replaces Record 6. `docs/specs/2026-11-24-read-code-in-place.md` owns the reader
   those two open. Activity, Commits and Copy folder path stay here.
+- 2026-12-19: status set to historical. /work-status ships (route, docs/features/work-status.md); its unbuilt slice 5-6 parts moved to later specs (2026-11-24 revision).

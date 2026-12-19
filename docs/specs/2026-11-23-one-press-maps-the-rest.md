@@ -1,7 +1,7 @@
 ---
 title: One press maps the rest of the code
 doc_type: spec
-status: draft
+status: historical
 area: desktop
 date: 2026-11-23
 decisions: [a24bde01]
@@ -165,3 +165,4 @@ folder".
   read, so new writes fell only from 125,000 to 90,000 tokens while cached re-reads grew. Nothing
   was deleted and no cited rule was lost in either arm. Falsifier: a request whose areas share
   most of their files with the previous request's.
+- 2026-12-19: status set to historical. Built: record a24bde01, src/features/work-run/model/mapping-run.ts.

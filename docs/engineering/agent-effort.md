@@ -22,21 +22,22 @@ Effort follows Anthropic's Fable 5.2 prompting guide
 `high` is the level for hard coding, agentic work and long unattended runs,
 and most of the model's gain arrives there; `xhigh` costs far more tokens for
 a small gain and belongs where that gain was measured. The code-reviewer and
-the investigator keep `xhigh` because one missed defect or wrong root cause costs
+the bug-fixer keep `xhigh` because one missed defect or wrong root cause costs
 more than the run; no comparison has been made for either yet.
 
 | Task | Agent | Model · effort | Turn cap |
 |---|---|---|---|
 | decide, plan small changes, talk to the owner | lead session | the owner's choice · high from `.claude/settings.json` | none |
 | build one slice from `/delegate`, deciding inside its owned files | `implementer` | Opus · high | 300 |
-| root cause of a reproduced failure or flake, then the fix | `investigator` | Opus · xhigh | 250 |
-| the product spec: person and moment, problem, patterns that already worked, options, first slice and its acceptance; and the design partner for a screen or flow change | `spec-writer` | Opus · high | 250 |
+| root cause of a reproduced failure or flake, then the fix | `bug-fixer` | Opus · xhigh | 250 |
+| the product spec: person and moment, problem, patterns that already worked, options, first slice and its acceptance; and the design partner for a screen or flow change | `product-planner` | Opus · high | 250 |
 | who a page or feature is for and what Atlas should be remembered for: segment, target, persona, journey stage, one-sentence message; never edits | `marketer` | Opus · high | 150 |
-| split a decided change into slices: file ownership, cross-slice decisions, order, acceptance | `slice-planner` | Opus · high | 200 |
+| split a decided change into slices: file ownership, cross-slice decisions, order, acceptance | `work-splitter` | Opus · high | 200 |
 | independent review of a diff or a routed decision: correctness, security, contracts; never edits | `code-reviewer` | Opus · xhigh | 150 |
-| what a tab, screen, action and state are called in en and ko, the screen's lead sentence and its place in the nav; works with the spec-writer; never edits | `content-designer` | Opus · high | 120 |
+| what a tab, screen, action and state are called in en and ko, the screen's lead sentence and its place in the nav; works with the product-planner; never edits | `content-designer` | Opus · high | 120 |
 | design verdict and mockups (scratchpad or pull request, never committed); never edits product code | `design-reviewer` | Opus · high | 300 |
-| one question from cited evidence, ranked short answer: public sources, or a read-only repository audit or inventory with `file:line` and the commands run; never edits | `researcher` | Opus · high | 150 |
+| one research question from public sources, each claim cited, ranked short answer; never edits | `web-researcher` | Opus · high | 150 |
+| a read-only audit or inventory of the repository, ranked findings; never edits | `repo-inspector` | Opus · high | 150 |
 | try to break a built change against its spec's criteria by driving the running build; verdict with what it tried; never edits the repository | `qa-tester` | Opus · high | 200 |
 | rank the next work for the owner's intent, each item cited and each value marked measured or guessed; the debrief's brief diffs; never edits | `product-manager` | Opus · high | 120 |
 | locate files or symbols | Explore | Sonnet (`model: sonnet` on the call) | none |
@@ -67,24 +68,24 @@ transcripts.
 
 - `autoCompactWindow: 400000` in `.claude/settings.json`, the owner's choice
   over 200K for answer quality. Opus 5.5 otherwise compacts near 967K; on
-  2026-09-26..10-04 investigators re-read 415K tokens per turn and the lead 511K.
+  2026-09-26..10-04 bug-fixers re-read 415K tokens per turn and the lead 511K.
 - `maxTurns` per agent (table above), from the same runs: above the p90 for
-  implementer, code-reviewer and spec-writer, and below the longest
-  slice-planner, investigator and design-reviewer runs (then named planner and
-  design-guardian), which were missions outside the role. The researcher,
-  qa-tester and product-manager caps are first settings with no runs behind
-  them yet.
+  implementer, code-reviewer and product-planner, and below the longest
+  work-splitter, bug-fixer and design-reviewer runs (then named planner,
+  investigator and design-guardian), which were missions outside the role.
+  The web-researcher, qa-tester and product-manager caps are first settings
+  with no runs behind them yet.
   At the cap the agent returns a partial result the lead can resume. The
   implementer cap rose to 300 after five slices hit 150 on 2026-11-18/19
   (CI gates, build tuning, dependency audit, construction depth).
 - A `tools:` allowlist on every agent. Without one an agent also loads the skill
   listing and every deferred tool, about 23K tokens per turn: implementers and
-  investigators started at about 50.5K tokens against a code-reviewer's 27.5K. A workflow
+  bug-fixers started at about 50.5K tokens against a code-reviewer's 27.5K. A workflow
   is a file under `.agents/skills/<name>/workflow.md`, so no agent needs the
   Skill tool.
 
-The four costliest investigator runs that week (565 to 684 turns each) were
-feature and redesign missions, not failures. Those go to `slice-planner`, then
+The four costliest bug-fixer runs that week (565 to 684 turns each) were
+feature and redesign missions, not failures. Those go to `work-splitter`, then
 `implementer` slices.
 
 ## Where the tokens go
@@ -99,7 +100,7 @@ turns, none after an idle gap, so cache expiry is not a cost here.
 - Keep the lead small: delegate wide reads, filter command output to the lines
   needed (`grep`, `tail`, `jq`), never print whole workflows, logs or files,
   and start a new session for a new task instead of extending a long one.
-- Use a typed agent with a tools allowlist (`researcher` for read-only audits),
+- Use a typed agent with a tools allowlist (`repo-inspector` for read-only audits),
   not `general-purpose`, which carries every tool and skill into every turn.
 - One agent per independent question; fold small lookups that read the same
   files into one brief, since each agent pays its start context every turn.
@@ -119,17 +120,17 @@ turns, none after an idle gap, so cache expiry is not a cost here.
    subagent's transcript under `~/.claude/projects/<project>/<session>/subagents/`
    records the `effort` every request ran at; the session header shows the
    lead's.
-5. Debugging and reproduction go to `investigator`, research with sources to
-   `researcher`, and a design verdict or mockup to `design-reviewer`, not
+5. Debugging and reproduction go to `bug-fixer`, research with sources to
+   `web-researcher`, and a design verdict or mockup to `design-reviewer`, not
    `general-purpose`, which inherits the lead's level and carries no
    instructions of its own. A feature, redesign, spike, or tuning mission goes
-   to `slice-planner` instead.
+   to `work-splitter` instead.
 6. Retune a tier by editing the `effort:` line in `.claude/agents/<name>.md`.
 
 ## If it fails
 
 - Implementer slices come back wrong: a decision that crosses slices was left
-  open. Send that decision back to `slice-planner`; do not narrow the builder's brief.
+  open. Send that decision back to `work-splitter`; do not narrow the builder's brief.
 - A plan, spec or verdict misses something a higher level would have caught:
   raise that one agent a level, compare a few runs on the same input, and keep
   the level you measured better.

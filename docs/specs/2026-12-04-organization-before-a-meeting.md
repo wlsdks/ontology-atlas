@@ -1,7 +1,7 @@
 ---
 title: Before a meeting, the organization folder's brief for the people in the room
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-04
 decisions: [4a783c06]
@@ -227,3 +227,4 @@ unit, each with who said it; it is there so the person asks instead of assuming.
   relations was shown five times under Last said. A row is now one utterance with a count of
   the other claims it backs; Last said rows are compact (two lines, no source line), and each
   section's title carries its count.
+- 2026-12-19: status set to historical. Built: its revision reviews the screen built on a real answer; crates/organization-documents/src/meeting_brief.rs.

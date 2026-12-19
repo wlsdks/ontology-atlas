@@ -1,7 +1,7 @@
 ---
 title: The ontology says how work flows, and Flow draws it
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-05
 decisions: [4a783c06, 135d4029]
@@ -281,3 +281,4 @@ process on one drawing.
   take a line of their own, so no line under a step outgrows its column and the five-step
   drawing fits a 1440 window. The header says what it counts and what the screen is for,
   and the transfer sentence names the action it is about.
+- 2026-12-19: status set to historical. Built: /flow route, process_flow.rs; only an arrowhead and a light detail are named as not built.

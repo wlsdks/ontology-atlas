@@ -35,13 +35,14 @@ lead hears only verdicts; the owner hears only questions about intent.
 ## Today
 
 - Ten agents in `.claude/agents/`; five Codex briefs in `.agents/agents/`. No agent lists
-  `SendMessage` in its tools (`.claude/agents/*.md:7`). `auditor` and `researcher` share the same
-  read-only tools apart from web access, and neither may edit (`.claude/agents/auditor.md:7`,
-  `.claude/agents/researcher.md:7`).
+  `SendMessage` in its tools (`.claude/agents/*.md:7`). `repo-inspector` and `web-researcher` (then
+  named auditor and researcher) share the same read-only tools apart from web access, and neither
+  may edit (`.claude/agents/repo-inspector.md:7`, `.claude/agents/web-researcher.md:7`).
 - Runs over 2026-12-11..19 (`pnpm harness:tokens -- --days=8`, run 2026-12-19): 236 runs and 4.11B
   context tokens. The lead took 42.0% (p50 225 turns), and the five costliest runs were all lead
   sessions of 552 to 1,733 turns. The implementer took 39.2% over 83 runs. Code-reviewer ran 38
-  times; slice-planner 2, auditor 2, marketer 3, content-designer 1. Five runs went over their
+  times; work-splitter 2, repo-inspector 2 (then named slice-planner and auditor), marketer 3,
+  content-designer 1. Five runs went over their
   `maxTurns`.
 - Waste in the same transcripts (the lead's count, 2026-12-19; a waste check, not a baseline):
   - About 630 lead tool calls walked the app: Computer Use 247, launch 192, browser 97,
@@ -60,7 +61,7 @@ lead hears only verdicts; the owner hears only questions about intent.
     decision, while `main` held the code.
   - The same review found the blocking defect, a hidden tab that kept a permission request
     invisible. The implementer's own tests had passed it.
-- Only the lead connects agents: the content designer reaches the spec-writer through the lead
+- Only the lead connects agents: the content designer reaches the product-planner through the lead
   (`.claude/agents/content-designer.md:17`), and `/ui-build` resumes its design partner through the
   lead (`.agents/skills/ui-build/workflow.md:21`). The slice verdict is "merge, or fix"
   (`.claude/agents/code-reviewer.md:25`). "The author of a change does not approve it"
@@ -139,12 +140,12 @@ disagreement therefore does not happen by itself, so the structure forces it (ru
    2012: loosely coupled organizations produce up to 6× more modular code [M]; Team Topologies [A]).
    - `qa-tester` adds app-driving tools and a verdict on criteria.
    - `product-manager` adds the authority to rank the next work.
-   - `auditor` folds into `researcher`: same tools, same authority, the same one question answered
-     from cited evidence. Revert by restoring the file.
-   - `slice-planner` and `design-reviewer` stay on probation for the debrief.
+   - `repo-inspector` and `web-researcher` stay two roles: the owner named them apart (#4700), and
+     only the web-researcher has web access. A draft of this spec folded one into the other.
+   - `work-splitter` and `design-reviewer` stay on probation for the debrief.
 3. **Interaction modes.** Roles work as a service to each other by default, through a contract file.
-   Reviewers and the researcher are facilitating roles and never write. Collaboration, meaning direct
-   back-and-forth, is only for short spec-writer ↔ content-designer passes.
+   Reviewers, the web-researcher and the repo-inspector are facilitating roles and never write. Collaboration, meaning direct
+   back-and-forth, is only for short product-planner ↔ content-designer passes.
 4. **Intent and done.** Every brief opens with purpose, end state, constraints, and what the agent
    may decide alone (mission command [A]; Hackman's conditions [A/M]). Done means the executable
    checks pass.
@@ -183,11 +184,11 @@ calls two keys, are used only for a one-way change.
 |---|---|---|---|---|
 | Mechanical work; a new or changed gate; ontology skills | one implementer | the checks and the planted case | 1 | single agent |
 | Any other behavior or copy | implementer | qa-tester | 2 | subagents |
-| One-way change | spec-writer for the spec, then implementer | code-reviewer on the decision and the diff; qa-tester on the criteria | ≤3 | team for the verify phase |
-| UI or flow; a page that introduces Atlas | marketer brief → spec-writer ↔ content-designer, then implementer | qa-tester on captures and `ui:audit`; spec-writer judges the captures | ≤3 | team for the design pair and the verify phase |
-| Authorized parallel work | slice-planner, then one implementer per slice | code-reviewer per slice; qa-tester once on the integration branch | ≤5 | team |
-| Root cause | investigator | the reproduction; a different model only when stuck | 1 | single agent |
-| Broad research | one researcher per independent question | every citation resolves | ≤4 | team |
+| One-way change | product-planner for the spec, then implementer | code-reviewer on the decision and the diff; qa-tester on the criteria | ≤3 | team for the verify phase |
+| UI or flow; a page that introduces Atlas | marketer brief → product-planner ↔ content-designer, then implementer | qa-tester on captures and `ui:audit`; product-planner judges the captures | ≤3 | team for the design pair and the verify phase |
+| Authorized parallel work | work-splitter, then one implementer per slice | code-reviewer per slice; qa-tester once on the integration branch | ≤5 | team |
+| Root cause | bug-fixer | the reproduction; a different model only when stuck | 1 | single agent |
+| Broad research | one web-researcher per public-source question; one repo-inspector per repository audit | every citation resolves; every number names its command | ≤4 | team |
 | What to do next | product-manager | the owner picks | 1 | subagent |
 
 ## Flow
@@ -199,7 +200,7 @@ calls two keys, are used only for a one-way change.
 2. When work is picked, the lead writes the brief in the handoff headings and picks the formation.
    The brief names the writer's own worktree and branch. A verifier whose bar has not passed runs
    only with the label `unqualified`.
-3. When the spec names screens or labels, the spec-writer and the content-designer exchange at most
+3. When the spec names screens or labels, the product-planner and the content-designer exchange at most
    three question-and-answer rounds directly. Either may contest the other's file.
 4. When the implementer starts, it writes the sprint contract. The contract opens with its
    restatement of the task, then lists each criterion, the check that proves it, and who runs that
@@ -319,9 +320,9 @@ A verdict file adds two more:
 1. **Roster and registry.** Given the roster edit, when `pnpm agents:check` and
    `rules-path-scope.contract.test.ts` run, then:
    - both pass;
-   - `docs/engineering/agent-team.md` has one registry row for each of the 11 agent files and no
+   - `docs/engineering/agent-team.md` has one registry row for each of the 12 agent files and no
      other rows;
-   - `auditor.md` is gone and `researcher` covers repository audits;
+   - `repo-inspector` covers repository audits and `web-researcher` public sources, one row each;
    - the always-loaded set stays at or under 20,000 bytes.
 2. **Handoff headings.** Given `pnpm brief:new`, when it writes a brief, then the brief has the six
    handoff headings, a worktree path that is not the shared checkout, and a branch
@@ -389,13 +390,13 @@ A verdict file adds two more:
 
 ## Later
 
-1. Bars for the other roles: spec-writer (criteria that can fail, citations that resolve),
+1. Bars for the other roles: product-planner (criteria that can fail, citations that resolve),
    content-designer (five-second tests by fresh readers; a planted team word rejected),
-   design-reviewer, investigator, researcher, slice-planner and marketer. Next once both verifier
+   design-reviewer, bug-fixer, web-researcher, repo-inspector, work-splitter and marketer. Next once both verifier
    bars hold on three real tasks.
 2. A replay of 10 past decisions by product-manager, using only the evidence that existed at each
    decision's date. Next after its list has been used three times.
-3. Remove a probation role (`slice-planner`, `design-reviewer`) when its bar or the team fixture
+3. Remove a probation role (`work-splitter`, `design-reviewer`) when its bar or the team fixture
    shows no catch that a single agent misses. Next at the third debrief.
 4. Turn agent teams on in `main`'s settings. Next when criteria 7 and 8 pass.
 5. A `TeammateIdle` gate that requires the handoff file before a teammate goes idle. Next if a
@@ -454,3 +455,8 @@ restored.
   gains a charter of shared values, one shared language (glossary, handoff headings, one Definition
   of Done), one interface row per producer and consumer pair, and verifiers kept different by input
   and tools; pair-fit measurement waits for a later slice (Later 9).
+- 2026-12-19: owner decision (#4700). Five agents were renamed for what they do: spec-writer is
+  `product-planner`, investigator `bug-fixer`, auditor `repo-inspector`, researcher
+  `web-researcher`, slice-planner `work-splitter`. The fold of auditor into researcher is undone:
+  `repo-inspector` audits the repository and `web-researcher` reads public sources, one registry
+  row each (rule 2, criterion 1).

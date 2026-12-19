@@ -55,17 +55,18 @@ brief; "worktree" is the writer's own Git worktree, never the shared checkout.
 
 | Role | Agent files | Owns | Tools | Writes | Hands to | Escalates to |
 |---|---|---|---|---|---|---|
+| `bug-fixer` | `.claude/agents/bug-fixer.md` | a failure's root cause and its fix | read, edit, shell, web, browser | its worktree on its branch | the cause and fix to the lead | lead; a different model when stuck |
 | `code-reviewer` | `.claude/agents/code-reviewer.md`, `.agents/agents/code-reviewer.md` | its verdict file: correctness, security, contracts, a routed decision | read, shell, Write, `SendMessage` | its verdict file in the task folder; never the repository | `FINDINGS` to the implementer; `VERDICT` to the lead | lead |
-| `content-designer` | `.claude/agents/content-designer.md`, `.agents/agents/content-designer.md` | the naming brief: en/ko names, lead sentences, nav placement | read, shell, web, ontology reads, `SendMessage` | nothing | the naming brief to the spec-writer, directly | lead |
+| `content-designer` | `.claude/agents/content-designer.md`, `.agents/agents/content-designer.md` | the naming brief: en/ko names, lead sentences, nav placement | read, shell, web, ontology reads, `SendMessage` | nothing | the naming brief to the product-planner, directly | lead |
 | `design-reviewer` (probation) | `.claude/agents/design-reviewer.md`, `.agents/agents/design-reviewer.md` | design verdicts and mockups (scratchpad or pull request) | read, shell, Write, browser | mockups in the scratchpad; never product code | the verdict to the lead; the picked correction goes to an implementer | lead |
 | `implementer` | `.claude/agents/implementer.md` | the brief's owned files, the sprint contract, the bridge file | read, edit, shell, `SendMessage` | its worktree on its branch; the task folder | branch and head SHA to each verifier; `BRIDGE` back | lead |
-| `investigator` | `.claude/agents/investigator.md` | a failure's root cause and its fix | read, edit, shell, web, browser | its worktree on its branch | the cause and fix to the lead | lead; a different model when stuck |
-| `marketer` | `.claude/agents/marketer.md`, `.agents/agents/marketer.md` | the positioning brief for a page that introduces Atlas | read, shell, web, ontology reads | nothing | the positioning brief to the spec-writer, through the lead | lead |
+| `marketer` | `.claude/agents/marketer.md`, `.agents/agents/marketer.md` | the positioning brief for a page that introduces Atlas | read, shell, web, ontology reads | nothing | the positioning brief to the product-planner, through the lead | lead |
 | `product-manager` | `.claude/agents/product-manager.md`, `.agents/agents/product-manager.md` | the ranked next work and the debrief's brief diffs | read, shell, ontology reads | nothing | at most five ranked items, or at most three brief diffs, to the lead | lead; the owner picks |
+| `product-planner` | `.claude/agents/product-planner.md`, `.agents/agents/product-planner.md` | the product spec in `docs/specs/` and the catalogue entries it lists | read, edit, shell, web, ontology reads, `SendMessage` | the spec and its catalogue entries | the spec to the lead; questions to the content-designer, directly | lead |
 | `qa-tester` | `.claude/agents/qa-tester.md`, `.agents/agents/qa-tester.md` | the QA verdict on the spec's criteria against the running build | read, shell, Write, browser, `SendMessage` | its verdict file and captures in the task folder; never the repository | `FINDINGS` to the implementer; `VERDICT` to the lead | lead |
-| `researcher` | `.claude/agents/researcher.md` | one question answered from cited evidence: public sources, or a repository audit with `file:line` and the commands run | read, shell, web | nothing outside the scratchpad | the ranked answer to the lead | lead |
-| `slice-planner` (probation) | `.claude/agents/slice-planner.md` | the slice plan: owned files, cross-slice decisions, order | read, shell, web | nothing | the plan to the lead, which writes one brief per slice | lead |
-| `spec-writer` | `.claude/agents/spec-writer.md`, `.agents/agents/spec-writer.md` | the product spec in `docs/specs/` and the catalogue entries it lists | read, edit, shell, web, ontology reads, `SendMessage` | the spec and its catalogue entries | the spec to the lead; questions to the content-designer, directly | lead |
+| `repo-inspector` | `.claude/agents/repo-inspector.md` | a read-only repository audit or inventory: ranked findings with `file:line` and the commands run | read, shell | nothing outside the scratchpad | the ranked findings to the lead | lead |
+| `web-researcher` | `.claude/agents/web-researcher.md` | one question answered from public sources, each claim cited with title, year and link | read, shell, web | nothing outside the scratchpad | the ranked answer to the lead | lead |
+| `work-splitter` (probation) | `.claude/agents/work-splitter.md` | the slice plan: owned files, cross-slice decisions, order | read, shell, web | nothing | the plan to the lead, which writes one brief per slice | lead |
 
 The lead is not a row. It orchestrates and talks to the owner; it does not
 develop. It writes briefs, picks the formation, creates the task folder and
@@ -87,19 +88,20 @@ the consumer reads, and what it becomes on the consumer's side.
 | Producer → consumer | Artifact | Section read | Becomes |
 |---|---|---|---|
 | product-manager → lead | ranked list | the ranked items | the one question the owner answers |
-| marketer → spec-writer | positioning brief | the one group, the message | the spec's Person and moment |
-| content-designer → spec-writer | naming brief | the recommended en/ko table | the spec's Copy |
-| spec-writer → implementer | spec | Acceptance criteria, Out of scope | the sprint contract's criteria and checks |
-| spec-writer → qa-tester | spec | Acceptance criteria, States | the qa-tester's test list |
-| spec-writer → code-reviewer | spec | Acceptance criteria, Out of scope | the `spec` lens and the criterion-to-test map |
-| slice-planner → lead | slice plan | owned files, cross-slice decisions | one `pnpm brief:new` brief per slice |
+| marketer → product-planner | positioning brief | the one group, the message | the spec's Person and moment |
+| content-designer → product-planner | naming brief | the recommended en/ko table | the spec's Copy |
+| product-planner → implementer | spec | Acceptance criteria, Out of scope | the sprint contract's criteria and checks |
+| product-planner → qa-tester | spec | Acceptance criteria, States | the qa-tester's test list |
+| product-planner → code-reviewer | spec | Acceptance criteria, Out of scope | the `spec` lens and the criterion-to-test map |
+| work-splitter → lead | slice plan | owned files, cross-slice decisions | one `pnpm brief:new` brief per slice |
 | lead → any agent | brief | all six headings | the receiver's Restatement |
 | implementer → verifiers | contract, branch and head SHA | the criteria and who checks each | each verifier's checklist and its SHA check |
 | code-reviewer → implementer | verdict file | Findings | the implementer's bridge rows |
 | qa-tester → implementer | verdict file | Findings, Criteria | the implementer's bridge rows |
 | implementer → verifier | bridge file | each row's evidence | accept, or contest with new evidence |
 | verifiers → lead | `VERDICT` line | the verdict word | land, fix, or the bar |
-| researcher → lead | ranked answer | the answer, the citations | facts with evidence paths in the next brief |
+| web-researcher → lead | ranked answer | the answer, the citations | facts with evidence paths in the next brief |
+| repo-inspector → lead | ranked findings | each finding's `file:line` and command | facts with evidence paths in the next brief |
 | task folder → product-manager | brief, contract, verdicts, bridges | Tried to break it, Position changes, rounds | at most three brief diffs |
 
 ## Formations
@@ -129,18 +131,18 @@ for state-heavy work only until a fixture shows it winning.
 | Mechanical work; a new or changed gate; ontology skills | one implementer | the checks and the planted case | 1 | single agent |
 | Behavior or copy whose spec enumerates its checks | one implementer | its own checks against each criterion | 1 | single agent |
 | UI or state-heavy behavior; defects the spec cannot enumerate | implementer | qa-tester | 2 | subagents |
-| One-way change | spec-writer for the spec, then implementer | code-reviewer on the decision and the diff; qa-tester on the criteria | ≤3 | team for the verify phase |
-| UI or flow; a page that introduces Atlas | marketer brief → spec-writer ↔ content-designer, then implementer | qa-tester on captures and `ui:audit`; spec-writer judges the captures | ≤3 | team for the design pair and the verify phase |
-| Authorized parallel work | slice-planner, then one implementer per slice | code-reviewer per slice; qa-tester once on the integration branch | ≤5 | team |
-| Root cause | investigator | the reproduction; a different model only when stuck | 1 | single agent |
-| Broad research | one researcher per independent question | every citation resolves | ≤4 | team |
+| One-way change | product-planner for the spec, then implementer | code-reviewer on the decision and the diff; qa-tester on the criteria | ≤3 | team for the verify phase |
+| UI or flow; a page that introduces Atlas | marketer brief → product-planner ↔ content-designer, then implementer | qa-tester on captures and `ui:audit`; product-planner judges the captures | ≤3 | team for the design pair and the verify phase |
+| Authorized parallel work | work-splitter, then one implementer per slice | code-reviewer per slice; qa-tester once on the integration branch | ≤5 | team |
+| Root cause | bug-fixer | the reproduction; a different model only when stuck | 1 | single agent |
+| Broad research | one web-researcher per independent public-source question; one repo-inspector per repository audit | every citation resolves; every number names its command | ≤4 | team |
 | What to do next | product-manager | the owner picks | 1 | subagent |
 
 Every formation that changes product code has an implementer as its writer;
 the lead is never the writer. With one active agent no messages are sent. Roles serve each other through a
-file by default; direct back-and-forth is only for short spec-writer ↔
-content-designer passes. Reviewers, the qa-tester and the researcher never
-write the repository.
+file by default; direct back-and-forth is only for short product-planner ↔
+content-designer passes. Reviewers, the qa-tester, the web-researcher and the
+repo-inspector never write the repository.
 
 ## Bars
 

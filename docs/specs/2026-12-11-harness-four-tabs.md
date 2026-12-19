@@ -1,7 +1,7 @@
 ---
 title: Harness in four tabs — Improve, Context, Guardrails, Checks, on one page scroll
 doc_type: spec
-status: draft
+status: historical
 area: harness
 date: 2026-12-11
 decisions: []
@@ -314,3 +314,4 @@ None — the owner delegated tab contents. Arrival on Improve is reversible by o
 - 2026-12-12: the owner asked for no box inside a box in Improve's left column. The status row,
   the proposals and the change preview lose their frames; proposals are rows between hairlines, as
   Guardrails and Checks draw theirs, and `evidence.title` opens the session table on a press.
+- 2026-12-19: status set to historical. Built: Harness shows the four tabs; revised after installed-app use 2026-12-12; cited by docs/features/harness.md.

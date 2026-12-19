@@ -21,7 +21,7 @@ export function useCheckDoor() {
 
 /**
  * A turn's door opens the screen that started it, which seats the turn's conversation or the page
- * it wrote: Unknowns or Organization for their own turns, the Library for any other.
+ * it wrote: Review's Unverified tab or Organization for their own turns, the Library for any other.
  */
 export function useTurnDoor() {
   const navigate = useNavigate({ from: '/$locale' });

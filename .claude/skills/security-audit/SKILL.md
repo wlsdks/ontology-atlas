@@ -8,8 +8,8 @@ description: Periodic security sweep of Atlas in four areas (the MCP server, the
 Follow the [shared workflow](../../../.agents/skills/security-audit/workflow.md) at the requested or routed scope.
 Read supporting references only for the current phase.
 
-Use Claude's named `code-reviewer` and `spec-writer` when the workflow requires
-them, and `design-reviewer` for a design verdict or mockup. Planned
-implementation uses `implementer`; unplanned work uses `slice-planner`, a
-reproduced failure `investigator`, and a research question `researcher`. Keep
+Use Claude's named `code-reviewer` and `product-planner` when the workflow
+requires them, and `design-reviewer` for a design verdict or mockup. Planned
+implementation uses `implementer`; unplanned work uses `work-splitter`, a
+reproduced failure `bug-fixer`, and a research question `web-researcher`. Keep
 the existing agent effort tiers.

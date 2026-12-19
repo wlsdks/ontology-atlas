@@ -60,7 +60,7 @@ Atlas has two kinds of folder: **Codebase**, for a repository, and **FDE**, for 
 <table>
 <tr>
 <td width="50%"><img src="docs/assets/readme/neural.png" alt="Map, Neural view: the ontology drawn as a volume of lit clusters with one capability selected, and a panel naming what it depends on and what uses it" /><br /><b>Map · Neural</b> — the same concepts as a volume you can turn; select one to see what it depends on and what uses it.</td>
-<td width="50%"><img src="public/gateway/projects.en.webp" alt="Overview: a project’s domains as blocks holding their capabilities and elements, the documents to check on the right, and what changed in the last seven days" /><br /><b>Overview</b> — what each domain of a project holds, which documents were written before their code last changed, and what changed this week.</td>
+<td width="50%"><img src="public/gateway/projects.en.webp" alt="Domains: a project’s domains as blocks holding their capabilities and elements, the documents to check on the right, and what changed in the last seven days" /><br /><b>Domains</b> — what each domain of a project holds, which documents were written before their code last changed, and what changed this week.</td>
 </tr>
 <tr>
 <td width="50%"><img src="public/gateway/library.en.webp" alt="Wiki: sources, records and pages on the left, a search box in the middle, and the latest wiki pages below it" /><br /><b>Wiki</b> — documents in, cited wiki pages out; find a passage, then check it in the source.</td>
@@ -74,7 +74,7 @@ Atlas has two kinds of folder: **Codebase**, for a repository, and **FDE**, for 
 
 Also in a code folder:
 
-- **Unknowns** gathers every open question the concept documents record; your agent settles what the code can answer, and the rest waits for you. [Unknowns](docs/features/unknowns.md)
+- **Review**’s Unverified tab gathers every open question the concept documents record; your agent settles what the code can answer, and the rest waits for you. [Unverified](docs/features/unknowns.md)
 - **Agents** connects coding agents over MCP, and holds the app's own chat and the models you set up. [Agents](docs/features/agents.md)
 - **Fill in the code features missing from the map** sends your agent request after request until the features found in the code are on the map, or you stop it.
 - **Automations** runs checks on a schedule and shows what each run found; open it from **Settings** › **Ontology folder** › **Scheduled checks**. [Automations](docs/features/automations.md)

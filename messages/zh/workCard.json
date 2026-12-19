@@ -32,8 +32,8 @@
     "refusedBody": "它请求了计划不允许的操作。运行历史中写明了是什么。",
     "failedTitle": "{name} 提前结束",
     "failedBody": "原因见运行历史。计划会在下次预定时间再次运行。",
-    "mapCheckTitle": "新出现 {count, number} 项需要复查",
-    "mapCheckBody": "{name} · 已对照 {checked, number} 个概念。都列在“变更”的“需要复查”中。"
+    "mapCheckTitle": "新出现 {count, number} 项待审阅",
+    "mapCheckBody": "{name} · 已对照 {checked, number} 个概念。都列在“审阅”的“待审阅”中。"
   },
   "runsPagesRead": "已读页面",
   "runsDocumentsChecked": "已检查文档",

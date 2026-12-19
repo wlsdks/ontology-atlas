@@ -282,7 +282,7 @@
         "unverifiablePlain": "This file could not be read, so whether it changed is unknown",
         "reviewedOn": "checked {date}",
         "reviewedOnTitle": "The day a person read this document and said the meaning was right",
-        "hubLink": "{count, plural, one {# to recheck} other {# to recheck}} · open in Changes"
+        "hubLink": "{count, plural, one {# to review} other {# to review}} · open in Review"
       }
     },
     "empty": {

@@ -987,34 +987,44 @@ export function gatesUseCargo(commands) {
   return compilesRust(own) || own.some((command) => CARGO_METADATA_GATES.includes(command));
 }
 
-/** Gates whose Node tests lay the Flat map out through the layout program. */
-export const LAYOUT_PROGRAM_GATES = Object.freeze(['pnpm test:desktop:check']);
-
 /** The script whose findings come from the same `site-data` program (`site-data validate`). */
 export const VAULT_VALIDATOR_CLIENT = 'scripts/vault/validate-vault.mjs';
 
-/** Gates that run the vault validator, or a test that starts it, so they need the program too. */
-export const VAULT_VALIDATOR_GATES = Object.freeze([
-  'pnpm vault:validate',
-  'pnpm test:vault:validate',
-  'pnpm exec node --test scripts/vault/validate-vault-script.test.mjs',
-]);
+/**
+ * Node running its test runner (after any flags, or through the focused wrapper) or the vault
+ * validator. A Node test file can start the `site-data` program through a script it spawns or a
+ * path it joins, which no import shows: a skill test asks the faked app for a folder's figures that
+ * way. So a gate that runs one gets the program, as `checks:changed` builds it before one.
+ */
+const NODE_RUN_STARTING_SITE_DATA = new RegExp(
+  String.raw`\bnode\s+(?:--[\w.=-]+\s+)*(?:--test(?=\s|$)|scripts/ci/run-focused-node-test\.mjs\b|` +
+  `${VAULT_VALIDATOR_CLIENT.replaceAll('.', '\\.')}\\b)`,
+);
 
-/** Whether a gate starts the `site-data` program, to lay the map out or to validate the vault. */
-function gateRunsSiteData(command) {
-  return LAYOUT_PROGRAM_GATES.includes(command) || VAULT_VALIDATOR_GATES.includes(command);
+/**
+ * Whether a gate may start the `site-data` program: the command, or a package script it reaches
+ * through `pnpm <script>`, runs a Node test file or the vault validator. O(script text reached).
+ */
+export function gateRunsSiteData(command, scripts) {
+  const seen = new Set();
+  const runs = (text) =>
+    NODE_RUN_STARTING_SITE_DATA.test(text) ||
+    [...text.matchAll(/\bpnpm (?:run )?([\w:.-]+)/g)].some(([, name]) =>
+      typeof scripts[name] === 'string' && !seen.has(name) && seen.add(name) && runs(scripts[name]));
+  return runs(command);
 }
 
 /**
  * The lanes that start the layout program (`site-data`), which one job builds for the whole run;
- * the gates lane also when it validates the vault. A planned measurement counts as soon as any
- * measurement lays the map out: `--changed` picks its files later.
+ * the gates lane whenever a gate may start it (`gateRunsSiteData`). A planned measurement counts as
+ * soon as any measurement lays the map out: `--changed` picks its files later.
  */
 export function lanesNeedingLayoutProgram(plan) {
   const { gates, unit, perf } = plan.lanes;
   const gateCommands = plan.full ? FULL_LANE_COMMANDS.gates : gates.commands;
+  const scripts = existsSync('package.json') ? JSON.parse(readFileSync('package.json', 'utf8')).scripts ?? {} : {};
   return {
-    gates: gates.run && gateCommands.some(gateRunsSiteData),
+    gates: gates.run && gatesLaneCommands(gateCommands).some((command) => gateRunsSiteData(command, scripts)),
     unit: unit.needsLayoutProgram,
     perf: perf.mode !== 'skip' && readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).perf.length > 0,
   };
