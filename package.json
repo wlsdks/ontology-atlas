@@ -182,6 +182,8 @@
     "pr:land": "node scripts/landing/pr-land.mjs",
     "main:health": "node scripts/landing/main-health.mjs",
     "pr:queue": "node scripts/landing/pr-land.mjs --queue",
+    "tests:fail-first": "node scripts/quality/fail-first/fail-first.mjs",
+    "test:fail-first": "node --test scripts/quality/fail-first/*.test.mjs",
     "review:facts": "node scripts/harness/review-facts.mjs",
     "test:review:facts": "node --test scripts/harness/review-facts.test.mjs",
     "brief:new": "node scripts/harness/brief-new.mjs",
