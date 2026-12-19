@@ -1,7 +1,7 @@
 ---
 title: The Sources home shows where the pile stands, not a picture
 doc_type: spec
-status: draft
+status: historical
 area: library
 date: 2026-11-21
 decisions: []
@@ -416,3 +416,4 @@ with the pull request, so the owner can reverse this by choosing the treemap.
   folder's first listing this session, and is hidden while the button is blocked.
 - 2026-11-22: source line cites follow the code into the files and lines that hold it after the structure cleanup; a cite whose code changed keeps its file and drops the line; no plan changed.
 - 2026-12-18: the Sources home's row, reader and renamed-folder walks move to `src/views/library/ui/page/LibraryPage.sources-home.test.tsx`; criterion 7's overflow cite names the responsive overflow audit, which measures `/en/library/` at the 1040 px app floor. No plan changed.
+- 2026-12-19: status set to historical. S-1 to S-4 merged (#3742, #3753, #3770) per the rebuild-order table.

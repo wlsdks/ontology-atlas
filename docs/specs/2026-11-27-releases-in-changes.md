@@ -1,7 +1,7 @@
 ---
 title: Releases in Changes
 doc_type: spec
-status: draft
+status: historical
 area: git
 date: 2026-11-27
 decisions: []
@@ -370,3 +370,4 @@ by a Later line or a one-word catalogue change; nothing here spends money, publi
   where the dashed run begins, so the column reads as one line from its open end. Below 640 px the
   date navigation moves under the other period controls, so the new control keeps the bar at two
   lines down to about 350 px; at 320 px it takes three.
+- 2026-12-19: status set to historical. First slice built (src-tauri/src/git/releases.rs); the rest is named as later slices.

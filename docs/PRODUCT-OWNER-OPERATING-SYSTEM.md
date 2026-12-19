@@ -141,12 +141,12 @@ determines how much independent judgment it needs.
 A one-way change that will be built may get a product spec before its
 review, so the `code-reviewer` and the builder work from one concrete answer: who, at
 which moment, through which steps, in which states, with which exact words, and
-how anyone can tell it works. The `spec-writer` agent writes it at high
+how anyone can tell it works. The `product-planner` agent writes it at high
 effort with `pnpm doc:new -- --type=spec`; it cites a file, capture, or record
 for every claim about today, weighs the status quo against at least one other
 way to restore the ability, and never builds. Exact English and Korean copy go
 into `messages/`, because prose under `docs/` stays English. The one `code-reviewer`
-adds the `spec` lens before any build; the `slice-planner` maps each acceptance
+adds the `spec` lens before any build; the `work-splitter` maps each acceptance
 criterion to a slice, `/ui-build` captures each state row, and the
 returned-slice review checks the criteria and the Out of scope list. A two-way
 change writes none; its one-screen pass is enough. The spec lands with the change

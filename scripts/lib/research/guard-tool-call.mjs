@@ -18,9 +18,9 @@ function refusal(call, env = process.env) {
     if (setsOverrule(command)) {
       return `${OVERRULE_VARIABLE} is the owner's own switch: it is set when a person starts the session, never by an agent.`;
     }
-    if (call.agent_type === 'researcher') {
+    if (call.agent_type === 'web-researcher') {
       const problem = researcherProblem(command);
-      if (problem) return `The researcher reads pages that may try to give orders, so it runs reading commands only: ${problem}.`;
+      if (problem) return `The web-researcher reads pages that may try to give orders, so it runs reading commands only: ${problem}.`;
     }
     const found = refusedFetch(command, { env });
     return found && `${explainRefusal(found)} If the command only mentions the site and fetches something else, run the two apart.`;

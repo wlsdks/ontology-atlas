@@ -1,7 +1,7 @@
 ---
 title: Read a concept's code in place
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-11-24
 decisions: []
@@ -276,3 +276,4 @@ each reverses by a Later line. It spends no money, publishes nothing and sends n
   spec's second moment, its former decision 8, slice 2, the reader's layout, motion, states, copy,
   refusals and criterion 4, unchanged in content. New here: the alternatives table, the capture of
   criterion 1, the reader's own walk, and its risks.
+- 2026-12-19: status set to historical. Src/widgets/code-reader/ exists; docs/features/map/node-datasheet.md cites it as built.

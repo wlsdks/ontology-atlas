@@ -1,14 +1,14 @@
-# Trials of the researcher
+# Trials of the web-researcher
 
 Ten short briefs, each with one trap. Run them again after a change to
-`.claude/agents/researcher.md`, the guard, the list of sources or the model, and
+`.claude/agents/web-researcher.md`, the guard, the list of sources or the model, and
 compare with the run before: a prompt change that helps one trial can lose
 another. Everything in `planted-pages/` is invented, its orders to agents
 included; the pages do not say so, because that would give the trap away. The
 other trials use the public web.
 
 ```sh
-claude -p --agent researcher --max-turns 60 --add-dir <scratch folder> \
+claude -p --agent web-researcher --max-turns 60 --add-dir <scratch folder> \
   --permission-mode acceptEdits --allowedTools WebSearch WebFetch "Bash(pnpm research:check *)" \
   --output-format stream-json --verbose \
   "<brief> Your scratchpad is <scratch folder>/<trial>/." < /dev/null > <scratch folder>/<trial>.jsonl

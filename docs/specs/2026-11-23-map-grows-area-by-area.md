@@ -1,7 +1,7 @@
 ---
 title: A map of a large repository grows one area per press
 doc_type: spec
-status: draft
+status: historical
 area: mcp
 date: 2026-11-23
 decisions: [f7ea68cd]
@@ -161,3 +161,4 @@ service (3,577 Go files).
 - 2026-11-24: one request maps at most eighteen files across seven areas and asks for at most
   eighteen capabilities; the measured arms are in the 2026-11-24 revision of
   `2026-11-23-one-press-maps-the-rest.md`.
+- 2026-12-19: status set to historical. Its measure and request were built 2026-11-23; its one-request press was replaced by one-press-maps-the-rest.

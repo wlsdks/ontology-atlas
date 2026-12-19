@@ -41,7 +41,7 @@
   all contracts, and tests reaching both sides, pass; else it takes the train.
   `pnpm pr:ci <number>` starts that run early; `--plan <n...>` previews.
   Preserve original commits with merge commits; never squash or rebase during
-  landing. It merges nothing while a release runs, and waits by itself.
+  landing. It merges nothing during a release, and waits by itself.
 - `pnpm pr:land` refuses a `feat:` pull request that adds no
   `docs/records/changes/` record (`pnpm record:new -- --kind=change`), unless
   its body has a `No change record: <why no user can notice it>` line.
@@ -56,7 +56,7 @@
 
 ## Do not
 
-- Do not bypass hooks with `--no-verify`. If a lane is wrong, repair the lane
+- Do not bypass hooks with `--no-verify`. If a lane is wrong, repair it
   (`docs/DECISIONS.md` (96)).
 - Run `git reset --hard` or `git push --force` only when the user asks, and
   never on `main`.

@@ -17,7 +17,7 @@ searching brings nothing new (S1, S2, S3). The rest is asked of the agent in its
 instructions. Which sites it opens is not asked but enforced, with one hook that
 Claude Code also runs for its built-in web agent (S4).
 
-The result is `.claude/agents/researcher.md`, `.claude/agents/citation-checker.md`
+The result is `.claude/agents/web-researcher.md`, `.claude/agents/citation-checker.md`
 and `.claude/hooks/block-refused-source.sh`.
 
 ## Method, strongest evidence first
@@ -65,7 +65,7 @@ We use one, without the right to start others.
 
 - A hook before a web fetch also runs for the built-in web agent, and the
   input of a hook names the subagent that made the call (S4, S15). So one entry in the
-  project settings covers everyone, and can hold the researcher's shell to
+  project settings covers everyone, and can hold the web-researcher's shell to
   reading commands. We ran both on version 2.1.351 and they refused as intended.
 - Hooks written in an agent's own file need the folder to be trusted first and do
   not count a headless run as trust (S15). We therefore did not use them.

@@ -14,10 +14,6 @@ const ROOT = process.cwd();
 
 /** Written ahead of a draft spec's later slice, by the spec: each goes when its screen reads it or the spec drops it. */
 const SPECIFIED: Record<string, readonly string[]> = {
-  'docs/specs/2026-11-24-map-analysis-record.md': [
-    'mapAnalysis.pill.changed', 'mapAnalysis.action.catchUp', 'mapAnalysis.changed.none', 'mapAnalysis.changed.some',
-    'mapAnalysis.changed.behind', 'mapAnalysis.changed.noGit',
-  ],
   'docs/specs/2026-12-09-workshop-tower.md': [
     'workStatus.act.leftover.button', 'workStatus.act.leftover.what', 'workStatus.act.leftover.ask', 'workStatus.act.leftover.result',
     'workStatus.act.devServer.button', 'workStatus.act.devServer.what', 'workStatus.act.devServer.ask', 'workStatus.act.devServer.result',

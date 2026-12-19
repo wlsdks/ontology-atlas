@@ -1,7 +1,7 @@
 ---
 title: A first map that reaches the agent on large repositories, and building by hand in place
 doc_type: spec
-status: draft
+status: historical
 date: 2026-11-20
 decisions: []
 area: mcp
@@ -90,3 +90,4 @@ The manual surface was inventoried the same day: 13 entry points across three pl
 - 2026-11-20: decisions 4, 7 and 9 narrowed from measurements. View folders made 44 family rows on the TypeScript client and module APIs 26 rows on the Python platform, all counted as abilities not placed. Six JVM families in one package shared one name. Every build lost one to three finalize calls to the mtime guard and to witness lists the description never named.
 - 2026-11-20: a reopened folder kept the camera framing of the bundled example (half size at 1280 by 1080, domain titles overlapping); the fix and `tests/e2e/map/first-map-fit.spec.ts` ride this work because a first build ends on that screen.
 - 2026-11-20: the `validate_vault` page bound (40,000 characters) and the guidance fold moved into scope. A Java build's validate answer was 34,638 characters and one above 56,000 never reaches the builder. Review showed a fold of every later row dropped a row's own file to read, so only guidance identical to the first row's is folded.
+- 2026-12-19: status set to historical. Built on 2026-11-20 with its measurements; tests/e2e/map/first-map-fit.spec.ts exists.

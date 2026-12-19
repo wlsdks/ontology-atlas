@@ -1387,9 +1387,10 @@ to an agent.
 ### One place builds node ids, one place reads them
 
 - **Building a link** (map · popovers · datasheets, all staying in
-  the map workbench): `buildTopologyMeaningEditorNodeHref` and
-  `buildTopologyMeaningEditorEdgeHref` in
-  `src/entities/knowledge-graph/lib/ontology-node-href.ts`. It normalizes any
+  the map workbench): `topologyMeaningEditorNodeAddress` and
+  `topologyMeaningEditorEdgeAddress` in
+  `src/entities/knowledge-graph/lib/ontology-node-address.ts`, which return
+  typed `AppAddress` objects rather than text. It normalizes any
   input to canonical via `translateOntologyDeeplinkToTopologyParam`
   (`capabilities/foo` → `capability:foo`; already-canonical / bare /
   evidence-path pass through).
@@ -1397,13 +1398,12 @@ to an agent.
   normalize legacy query values in `beforeLoad` and replace the address
   with `/topology?p=...&workbench=edit` or `/topology?workbench=create`.
 - **Reading a link**: `parseHomeRouteState` owns `p/workbench/edit`, and
-  `parseOntologyStudioEditParam` remains only as the compatibility parser for
-  the relation/target pair. Unknown relation values open no editor rather than guessing.
+  `parseOntologyMeaningEditParam` parses the relation/target pair. Unknown relation values open no editor rather than guessing.
 - **Turning a node id into a docs file path** happens in exactly one place: the
   popover and the datasheet pass the focus model's `sourceSlug` (a path to a
-  file in the vault) straight into `buildDocsVaultHref({ slug })`. `/docs`
+  file in the vault) straight into `docsVaultAddress({ slug })`. `/docs`
   addresses files, not nodes, so its `?slug=` deliberately stays a file path.
-- Both the building and the reading side are pinned by `ontology-node-href.test.ts`,
+- Both the building and the reading side are pinned by `ontology-node-address.test.ts`,
   `translate-ontology-deeplink.test.ts`, and
   `url-state.test.ts`, and `retired-address-targets.test.ts`, which also pins
   the retired Analysis address.

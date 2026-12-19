@@ -1,5 +1,5 @@
 // Judges a shell command for `.claude/hooks/block-refused-source.sh`. For every agent: a program
-// that fetches the web may not name a refused host. For the researcher: only the commands listed
+// that fetches the web may not name a refused host. For the web-researcher: only the commands listed
 // here run at all, because it reads pages whose text may try to give orders.
 
 import { OVERRULE_VARIABLE, overruledPages, plain, refusedHostsIn, sourceList } from './source-verdict.mjs';
@@ -124,7 +124,7 @@ function ghProblem(words) {
   return null;
 }
 
-/** Why the researcher may not run this command, or null when every part of it only reads. */
+/** Why the web-researcher may not run this command, or null when every part of it only reads. */
 export function researcherProblem(command) {
   // A short name for a scratch folder (`D=/tmp/notes`) is read in place; any other variable is refused.
   const folders = new Map();

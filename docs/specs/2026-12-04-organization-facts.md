@@ -1,7 +1,7 @@
 ---
 title: Facts, what an organization document says about its own subject
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-04
 decisions: [4a783c06, 629ea9ce]
@@ -218,3 +218,4 @@ position and nothing about a person. The sealed run counts them.
   same speaker's later word replaces their earlier one, so nothing differs. The sixth run
   wrote 197 claims of which 47 are facts, the judge set aside none, and the monthly volume is
   one fact with two values.
+- 2026-12-19: status set to historical. Built: facts are read in crates/organization-documents (answer_certainty.rs, deliverables.rs) and applied by the report.

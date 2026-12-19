@@ -1,7 +1,7 @@
 ---
 title: Harness › Checks — how long each pre-push lane takes
 doc_type: spec
-status: draft
+status: historical
 area: harness
 date: 2026-12-15
 decisions: [d0d0a522-bd49-4702-809f-b24ccfb407e1]
@@ -419,3 +419,4 @@ reverse the second, drop the field and reword `columnLast`, which demotes Q2.
   `noGitFolder`, and one line saying where push times are read. "No push times yet" and its Ask
   were false there when the top folder's hook was recording. Atlas still reads nothing above the
   bound folder.
+- 2026-12-19: status set to historical. Built 2026-12-15 from the corrected captures; cited by docs/features/harness.md.
