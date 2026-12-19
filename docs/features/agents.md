@@ -311,7 +311,8 @@ and Escape. The record is in `docs/DECISIONS.md` (one list).
   hidden character refuses the whole payload, no value survives, and every argument is
   rendered verbatim — the lesson of CVE-2025-54133. The by-hand form refuses a hidden
   character in what runs too.
-  The app answers that one address and nothing else. A press while it runs moves the
+  The app answers that one address and nothing else. A press while it is closed starts it
+  and opens the form. A press while it runs moves the
   window already open to the form as the rail would, without loading the page again, so the
   folder stays open and a coding agent's conversation goes on; pressing the same link
   again opens its form again, and an open dialog gives way to it. A refused link is logged and dropped rather than followed.
