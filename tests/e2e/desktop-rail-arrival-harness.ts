@@ -573,7 +573,7 @@ export async function installDesktopRailRuntime(
         const stated = over as { text?: string; readAt?: number } | string | undefined;
         if (stated === undefined) return Promise.reject(new Error("invalid args: missing required key over"));
         const asStated =
-          stated === "uncheckedAppRecord" ? path.startsWith(".ontology-atlas/")
+          stated === "uncheckedAppRecord" ? [".ontology-atlas/agent-activity.json", ".ontology-atlas/map-check-result.json"].includes(path)
           : stated === "newFile" ? !held
           : typeof stated === "string" ? false
           : stated.text !== undefined ? folder.files[path] === stated.text

@@ -1,4 +1,4 @@
-use super::save_over::{Over, SaveOver};
+use super::save_over::{Over, SIDECAR_FOLDER, SaveOver};
 use super::scope::{
     canonical_root, normalize_relative_path, resolve_directory_target_inside, resolve_inside,
 };
@@ -8,7 +8,6 @@ use crate::blocking::run_blocking;
 #[cfg(unix)]
 use crate::confined_files;
 use std::fs;
-#[cfg(unix)]
 use std::path::Path;
 
 /// The rename already published the file, so a failed folder flush is a log line, not a failed
@@ -442,10 +441,8 @@ fn remove_vault_entry_after_validation(
     after_validation: impl FnOnce(),
 ) -> Result<(), String> {
     over.check_reason(&relative_path)?;
-    if normalize_relative_path(&relative_path)?
-        .as_os_str()
-        .is_empty()
-    {
+    let relative = normalize_relative_path(&relative_path)?;
+    if relative.as_os_str().is_empty() {
         return Err("refusing to remove the selected vault root".into());
     }
     let path = resolve_inside(&root_path, &relative_path)?;
@@ -459,11 +456,17 @@ fn remove_vault_entry_after_validation(
     let canonical_parent = fs::canonicalize(parent).map_err(|err| err.to_string())?;
     // The parent's real path below the root: the removal opens each of its folders from the
     // root without following a link, so a link inside the vault still works and a folder swapped
-    // for one after this check cannot send the removal elsewhere.
-    let parent_relative = canonical_parent
+    // for one after this check cannot send the removal elsewhere. Atlas's own folder is taken as
+    // named instead, so a linked one is refused there, as a save refuses it.
+    let resolved_parent = canonical_parent
         .strip_prefix(&root)
-        .map_err(|_| String::from("resolved path must stay inside the selected vault"))?
-        .to_path_buf();
+        .map_err(|_| String::from("resolved path must stay inside the selected vault"))?;
+    let named_parent = relative.parent().unwrap_or_else(|| Path::new(""));
+    let parent_relative = if relative.starts_with(SIDECAR_FOLDER) {
+        named_parent
+    } else {
+        resolved_parent
+    };
 
     let entry_metadata = fs::symlink_metadata(&path).map_err(|err| err.to_string())?;
     if entry_metadata.file_type().is_symlink() {
@@ -476,7 +479,7 @@ fn remove_vault_entry_after_validation(
     #[cfg(test)]
     super::another_writer::may_change(&root_path);
     let _replacing = one_at_a_time();
-    super::remove_entry::remove_below(&root, &parent_relative, name, &|entry| {
+    super::remove_entry::remove_below(&root, parent_relative, name, &|entry| {
         conflict_at(entry, &relative_path, over)
     })
 }
@@ -575,6 +578,7 @@ pub(crate) fn vault_path_exists_blocking(
 
 #[cfg(test)]
 mod tests {
+    use super::super::save_over::Unchecked;
     use super::*;
 
     #[test]
@@ -634,6 +638,60 @@ mod tests {
             result.is_err(),
             "the swapped parent was entered: {result:?}"
         );
+    }
+
+    /// A folder can arrive with its `.ontology-atlas/` linked to another folder of the vault. A save
+    /// there is refused, so a removal is too, whatever it states: the file it named is another one.
+    #[cfg(unix)]
+    #[test]
+    fn a_removal_does_not_follow_a_linked_sidecar_to_another_folder_of_the_vault() {
+        let root = crate::test_folder::TestFolder::new("remove-linked-sidecar");
+        fs::create_dir_all(root.join("docs")).unwrap();
+        fs::write(root.join("docs/agent-activity.json"), "kept").unwrap();
+        std::os::unix::fs::symlink(root.join("docs"), root.join(".ontology-atlas")).unwrap();
+        let path = root.to_string_lossy().to_string();
+        let record = || String::from(".ontology-atlas/agent-activity.json");
+
+        for over in [Over::Unchecked(Unchecked::AppRecord), Over::Bytes(b"kept")] {
+            write_vault_text_file_blocking(path.clone(), record(), "new".into(), over).unwrap_err();
+            let removal = remove_vault_entry_blocking(path.clone(), record(), over);
+            assert!(
+                removal.is_err() && root.join("docs/agent-activity.json").exists(),
+                "the removal stated {over:?} and followed the link: {removal:?}"
+            );
+        }
+    }
+
+    /// Only the two records are replaced or removed unread. Another file of the sidecar may hold a
+    /// person's words: the connectors file is one they write.
+    #[test]
+    fn an_unchecked_write_reaches_the_two_records_and_no_other_file_of_the_sidecar() {
+        let root = crate::test_folder::TestFolder::new("unchecked-records");
+        fs::create_dir_all(root.join(".ontology-atlas/agent-activity.json-old")).unwrap();
+        let path = root.to_string_lossy().to_string();
+        let unchecked = Over::Unchecked(Unchecked::AppRecord);
+
+        for record in ["agent-activity.json", "map-check-result.json"] {
+            let relative = format!(".ontology-atlas/{record}");
+            fs::write(root.join(&relative), "older").unwrap();
+            write_vault_text_file_blocking(path.clone(), relative.clone(), "new".into(), unchecked)
+                .unwrap();
+            assert_eq!(fs::read_to_string(root.join(&relative)).unwrap(), "new");
+            remove_vault_entry_blocking(path.clone(), relative.clone(), unchecked).unwrap();
+            assert!(!root.join(&relative).exists());
+        }
+        for other in [
+            "connectors.json",
+            "agent-activity.json-old/agent-activity.json",
+            "../note.md",
+        ] {
+            let relative = format!(".ontology-atlas/{other}");
+            fs::write(root.join(&relative), "kept").unwrap();
+            write_vault_text_file_blocking(path.clone(), relative.clone(), "new".into(), unchecked)
+                .unwrap_err();
+            remove_vault_entry_blocking(path.clone(), relative.clone(), unchecked).unwrap_err();
+            assert_eq!(fs::read_to_string(root.join(&relative)).unwrap(), "kept");
+        }
     }
 
     #[cfg(unix)]
