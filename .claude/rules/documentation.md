@@ -51,3 +51,8 @@ Add one immutable fragment per decision, change or release with
 `pnpm record:new`; flags live in
 `docs/records/README.md`. Never edit a generated composite to resolve a
 conflict.
+
+Experiment posts in `docs/experiments/` are permanent the same way: never
+delete, rename or rewrite one; the only edit is an appended dated `Follow-up`
+line linking a newer post (`docs/experiments/README.md`). `pnpm decisions:check`
+enforces it against the branch base.
