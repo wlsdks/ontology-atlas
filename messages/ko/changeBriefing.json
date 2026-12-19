@@ -5,13 +5,14 @@
   "tabs": {
     "recheck": "검토할 것 · {count}",
     "unverified": "미검증 · {count}",
+    "unverifiedUncounted": "미검증",
     "merged": "머지된 변경",
     "label": "검토 보기"
   },
   "recheck": {
     "title": "검토할 것",
     "staleHeader": "문서를 쓴 뒤 코드가 바뀜 · {count}",
-    "empty": "다시 볼 것이 없어요. 확인한 문서와 그 코드가 그 뒤로 바뀌지 않았어요.",
+    "empty": "검토할 것이 없어요. 확인한 문서와 그 코드가 그 뒤로 바뀌지 않았어요.",
     "unmeasured": "아직 코드와 대조하지 않았어요. 코드 폴더를 연결하면 문서를 쓴 뒤 코드가 바뀐 개념마다 표시해요.",
     "exampleNoHistory": "예시에는 Git 기록이 없어요. 내 폴더를 열면 머지된 변경이 여기에 보여요.",
     "raisedHeader": "결정 필요 · {count}",

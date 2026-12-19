@@ -47,6 +47,20 @@ describe('useRecordedUnknowns', () => {
     expect(result.current.answer).toEqual(newer);
   });
 
+  it('reads nothing while not live, and once on turning live only if the folder moved meanwhile', async () => {
+    reader.nativeRecordedUnknowns.mockResolvedValue(answer);
+    const { result, rerender } = renderHook(({ stamp, live }) => useRecordedUnknowns('/vault', stamp, live), { initialProps: { stamp: 1, live: true } });
+    await waitFor(() => expect(result.current.answer).toEqual(answer));
+    rerender({ stamp: 1, live: false });
+    rerender({ stamp: 1, live: true });
+    rerender({ stamp: 2, live: false });
+    rerender({ stamp: 3, live: false });
+    expect(reader.nativeRecordedUnknowns).toHaveBeenCalledTimes(1);
+    expect(result.current.answer).toEqual(answer);
+    rerender({ stamp: 3, live: true });
+    await waitFor(() => expect(reader.nativeRecordedUnknowns).toHaveBeenCalledTimes(2));
+  });
+
   it('answers nothing recorded outside the installed app, which is not a failure', async () => {
     reader.nativeRecordedUnknowns.mockResolvedValue(null);
     const { result } = renderHook(() => useRecordedUnknowns('/vault', 1));

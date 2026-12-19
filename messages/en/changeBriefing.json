@@ -5,13 +5,14 @@
   "tabs": {
     "recheck": "To review · {count}",
     "unverified": "Unverified · {count}",
+    "unverifiedUncounted": "Unverified",
     "merged": "Merged",
     "label": "Review views"
   },
   "recheck": {
     "title": "To review",
     "staleHeader": "Code changed after its document · {count}",
-    "empty": "Nothing to recheck. Reviewed documents and their code have not changed since.",
+    "empty": "Nothing to review. Reviewed documents and their code have not changed since.",
     "unmeasured": "Code not compared yet. Connect the code folder and Atlas marks each concept whose code changed after its document.",
     "exampleNoHistory": "The example has no Git history. Open your folder to see merged changes here.",
     "raisedHeader": "Needs a decision · {count}",

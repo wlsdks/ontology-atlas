@@ -139,7 +139,10 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   useEffect(() => {
     if (addressedTab) setTab(addressedTab);
   }, [addressedTab, setTab]);
+  /* Unverified draws the tab strip in its own title bar, so a switch into or out of it remounts the strip. */
+  const tabFocusPending = useRef(false);
   function chooseTab(next: ReviewTab) {
+    tabFocusPending.current = document.activeElement?.closest('[data-testid="changes-tabs"]') != null;
     setTab(next);
     if (addressedTab) replaceSearch(({ view: _addressed, ...rest }) => rest);
   }
@@ -157,6 +160,12 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   /* Once opened for a folder, the Unverified tab stays mounted behind the others (`UnverifiedTab`). */
   const [unverifiedOpenedFor, setUnverifiedOpenedFor] = useState<string | null>(null);
   if (showsUnverified && unverifiedOpenedFor !== identity) setUnverifiedOpenedFor(identity);
+  /* A keyboard switch keeps focus on the chosen tab, which the remount would drop to the body. */
+  useEffect(() => {
+    if (!tabFocusPending.current) return;
+    tabFocusPending.current = false;
+    if (document.activeElement === null || document.activeElement === document.body) document.getElementById(`changes-tab-${tab}`)?.focus({ preventScroll: true });
+  }, [tab]);
   /* Without a folder there is no map to recheck: the page is the merged history the door names. */
   const pageTitle = hasTabs ? t('title') : git('title');
   const projects = docs.filter(doc => doc.frontmatter.kind === 'project');
@@ -468,7 +477,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     <TabBar placement="toolbar" idPrefix="changes" ariaLabel={t('tabs.label')} activeKey={tab} onSelect={key => chooseTab(key === 'merged' || key === 'unverified' ? key : 'recheck')}
       items={[
         { key: 'recheck', label: t('tabs.recheck', { count: board.triage.total }), testId: 'changes-tab-recheck' },
-        { key: 'unverified', label: t('tabs.unverified', { count: unverified.count ?? 0 }), testId: 'changes-tab-unverified' },
+        { key: 'unverified', label: unverified.count === null ? t('tabs.unverifiedUncounted') : t('tabs.unverified', { count: unverified.count }), testId: 'changes-tab-unverified' },
         { key: 'merged', label: t('tabs.merged'), testId: 'changes-tab-merged' },
       ]} />
   </nav> : undefined;

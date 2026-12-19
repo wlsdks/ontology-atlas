@@ -18,9 +18,9 @@ const UNVERIFIED: ComponentProps<typeof ChangeBriefingPage>['unverified'] = {
 
 const empty = { sourceRoot: '', snapshot: '', head: '', line: null, base: null, tip: null, commits: [], netPaths: null, limit: 2000, partialReasons: [] };
 
-async function openWithoutRepository() {
+async function openWithoutRepository(unverified = UNVERIFIED) {
   await openChanges({
-    unverified: UNVERIFIED,
+    unverified,
     wrap: (invoke) => async (command, args) => {
       if (command.startsWith('git_change_')) return { ...empty, status: 'no-source', tags: [], unreadableNames: 0, walkStep: 0, walkLimit: 0 };
       if (command === 'git_enclosing_repository') return { root: null, untrackedProject: null };
@@ -46,5 +46,24 @@ describe('Review with a folder and no repository', () => {
     fireEvent.click(screen.getByTestId('changes-tab-merged'));
     expect(screen.getByTestId('unverified-stand-in')).not.toBeVisible();
     expect(screen.getByTestId('changes-tab-merged')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('keeps keyboard focus on the chosen tab into and out of Unverified, whose title bar draws its own tab strip', async () => {
+    await openWithoutRepository();
+    const recheck = await screen.findByTestId('changes-tab-recheck');
+    recheck.focus();
+    fireEvent.keyDown(recheck, { key: 'ArrowRight' });
+    await screen.findByTestId('unverified-stand-in');
+    expect(screen.getByTestId('changes-tab-unverified')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('changes-tab-unverified')).toHaveFocus();
+
+    fireEvent.keyDown(screen.getByTestId('changes-tab-unverified'), { key: 'ArrowRight' });
+    expect(screen.getByTestId('changes-tab-merged')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('changes-tab-merged')).toHaveFocus();
+  });
+
+  it('names Unverified without a number while its lines are still being counted', async () => {
+    await openWithoutRepository({ ...UNVERIFIED, count: null });
+    expect(await screen.findByTestId('changes-tab-unverified')).toHaveTextContent(/^Unverified$/);
   });
 });

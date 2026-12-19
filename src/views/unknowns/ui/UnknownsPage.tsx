@@ -128,10 +128,14 @@ export function UnknownsPage({ frame }: { frame: UnknownsTabFrame }) {
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   // A folder switching for another: the first opening keeps the open-a-folder stage, its button busy.
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
+  // One writer per folder: any turn of it, whichever screen started it, blocks both actions here.
+  const activeTurn = useActiveTurn(folder);
+  // Behind another Review tab the folder is read again only while a turn runs, whose progress needs it.
+  const reading = !frame.hidden || activeTurn !== null;
   // Read once the folder's own manifest stands, so a switch reads the new folder once, not twice.
-  const recorded = useRecordedUnknowns(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest);
+  const recorded = useRecordedUnknowns(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest, reading);
   // The example has no folder for the native reader: its rows come from its bundled documents.
-  const exampleAnswer = useExampleUnknowns(vault.example ? vault.fileHandles : null);
+  const exampleAnswer = useExampleUnknowns(vault.example ? vault.fileHandles : null, reading);
   const answer = vault.example ? exampleAnswer : recorded.answer;
   const failed = !vault.example && recorded.failed;
   const { readNow } = recorded;
@@ -207,10 +211,9 @@ export function UnknownsPage({ frame }: { frame: UnknownsTabFrame }) {
   const agent = useUnknownsAgent(rootPath);
   const chatWidth = useChatWidth();
   const owner = `unknowns:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
-  useTurnStage(owner, agent.open);
+  // Behind another tab the dock is out of sight: the turn's card takes the notice seat instead.
+  useTurnStage(owner, agent.open && !frame.hidden);
   const snapshot = useWorkRunSnapshot();
-  // One writer per folder: any turn of it, whichever screen started it, blocks both actions here.
-  const activeTurn = useActiveTurn(folder);
   const folderTurnActive = activeTurn !== null;
   // The folder a turn this dock started runs in; a turn of another folder never blocks this one.
   const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
