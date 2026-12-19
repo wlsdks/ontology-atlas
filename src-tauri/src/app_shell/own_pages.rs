@@ -40,12 +40,6 @@ pub(crate) fn plugin<R: Runtime>() -> TauriPlugin<R> {
 
 /// `dev_server` is the page server of `tauri dev`, absent from a built app.
 fn is_own_page(url: &Url, dev_server: Option<&Url>) -> bool {
-    if url.scheme() == "blob" {
-        // WebKitGTK asks here before it saves a file the page made, such as an exported report; the
-        // other webviews settle a saved file before this question.
-        return cfg!(target_os = "linux")
-            && Url::parse(url.path()).is_ok_and(|made_by| is_own_page(&made_by, dev_server));
-    }
     let bundled = Url::parse(BUNDLED_PAGES).expect("a constant address");
     same_server(url, &bundled) || dev_server.is_some_and(|server| same_server(url, server))
 }
@@ -119,11 +113,11 @@ mod tests {
         ));
     }
 
-    /// Only WebKitGTK puts a saved file through this question.
+    /// A file is saved through `save_text_file`, so nothing the page made is a place to go.
     #[test]
-    fn a_file_the_page_made_is_saved_where_the_webview_asks() {
+    fn a_file_the_page_made_is_no_page() {
         let made = parsed(&format!("blob:{BUNDLED_PAGES}/0f2d"));
-        assert_eq!(is_own_page(&made, None), cfg!(target_os = "linux"));
+        assert!(!is_own_page(&made, None));
     }
 
     /// The hook as Tauri calls it for a window's navigation.

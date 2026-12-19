@@ -395,6 +395,7 @@ pub fn run() {
             acp::session::acp_command_verdict,
             acp::task_baseline::acp_task_baseline_capture,
             vault::location::pick_vault_directory,
+            app_shell::save_text_file::save_text_file,
             project_source::access::pick_source_directory,
             agent_files::scan_agent_files,
             code_reader::read_code_window,

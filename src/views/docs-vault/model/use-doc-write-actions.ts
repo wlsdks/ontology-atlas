@@ -29,6 +29,7 @@ import {
   type NewNodeRequest,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
+import { useSaveTextFile } from '@/features/save-text-file';
 import { useToast } from '@/shared/ui';
 import {
   bodyStartOffset,
@@ -162,6 +163,7 @@ export function useDocWriteActions({
   const locale = useLocale();
   const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
+  const saveTextFile = useSaveTextFile();
   const askOpenFolder = useAskOpenFolder();
   const failureSentence = useFailureSentence();
   const tExample = useTranslations('firstRun.example');
@@ -435,18 +437,11 @@ export function useDocWriteActions({
       toast.show(t('dialog.notRendered'), 'info');
       return;
     }
-    const html = buildDocsVaultPopoutHtml(doc.title, article.outerHTML);
-    const blob = new Blob([html], { type: 'text/html' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const safeName = doc.slug.replace(/\//g, '-');
-    a.href = url;
-    a.download = `${safeName}.html`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, [selectedSlug, manifest, t, toast]);
+    void saveTextFile({
+      fileName: `${doc.slug.replace(/\//g, '-')}.html`,
+      text: buildDocsVaultPopoutHtml(doc.title, article.outerHTML),
+    });
+  }, [selectedSlug, manifest, saveTextFile, t, toast]);
 
   const domainOptions = useMemo(
     () =>

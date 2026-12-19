@@ -632,7 +632,7 @@ everything the app's does, IPC included, and the two state the same `base-uri` a
 which no default covers; `tests/contract/security/web-csp-parity.contract.test.ts`
 holds the two together. The window itself loads only the app's own pages, and the dev server's in a
 dev build (`src-tauri/src/app_shell/own_pages.rs`): a link to another site opens in the system
-browser through `open_external_url`, the updater downloads in Rust, and an agent program opens its
+browser through `open_external_url`, an exported file is saved through `save_text_file`, the updater downloads in Rust, and an agent program opens its
 own sign-in page, so none of them needs the window. `pnpm dev` gets no meta, because refresh needs `eval`.
 
 **What each surface is for.** The app is where the vault lives day to day: the
@@ -981,7 +981,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   Report state is tied
   to the query, vault and inventoried listing; stale drafts leave the surface.
   Filing reuses the existing answer validator and concurrent-edit guard. One
-  client-side report model feeds a Markdown Blob download and a scoped print
+  client-side report model feeds a Markdown file (`save_text_file`) and a scoped print
   document for Save as PDF. The main macOS WebView has only the print permission
   needed for that native dialog; neither route adds a backend or accepts Jev advice.
 

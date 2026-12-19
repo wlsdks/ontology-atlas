@@ -65,7 +65,9 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: vi.fn() }) };
 });
+const saveTextFile = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@/shared/ui', () => ({ useToast: () => toast }));
+vi.mock('@/features/save-text-file', () => ({ useSaveTextFile: () => saveTextFile }));
 vi.mock('@/widgets/docs-vault', async () => ({
   bodyStartOffset: (await import('@/widgets/docs-vault/lib/editor/editor-text-edit')).bodyStartOffset,
   PINNED_DOCS_STORAGE_PREFIX: 'pinned:',

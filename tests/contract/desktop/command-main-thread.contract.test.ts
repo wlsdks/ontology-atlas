@@ -172,6 +172,11 @@ const MUST_STAY_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string 
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },
   {
+    file: 'app_shell/save_text_file.rs',
+    fn: 'save_text_file',
+    because: 'NSSavePanel must open on the main thread; the one text a screen holds is written when it closes',
+  },
+  {
     file: 'harness_scopes/mod.rs',
     fn: 'pick_harness_scope_file',
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',

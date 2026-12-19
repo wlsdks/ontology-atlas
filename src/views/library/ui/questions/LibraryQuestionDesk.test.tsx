@@ -58,6 +58,9 @@ vi.mock('@/features/vault-ontology', async (importOriginal) => {
   };
 });
 
+const saved = vi.hoisted(() => ({ file: vi.fn(async (_title: string, file: { fileName: string; text: string }) => file.fileName) }));
+vi.mock('@/shared/lib/desktop-shell/tauri-save-text-file', () => ({ saveTextFile: saved.file }));
+
 /** The folder on disk: what each source holds now, and when it was written. */
 vi.mock('@/shared/lib/library/source-text-client', () => ({
   readSourcePassage: async (_root: string, _path: string, anchor: string) => {
@@ -482,39 +485,17 @@ describe('Library question desk transfer boundary', () => {
     expect(printable).toHaveTextContent(report.coverage);
     expect(printable).toHaveTextContent(report.limits);
     expect(printable.querySelector('[data-report-actions]')).not.toBeNull();
-    const previousCreate = URL.createObjectURL;
-    const previousRevoke = URL.revokeObjectURL;
-    let exported: Blob | null = null;
-    const createUrl = vi.fn((blob: Blob) => { exported = blob; return 'blob:question-desk'; });
-    const revokeUrl = vi.fn();
-    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createUrl });
-    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeUrl });
-    let downloadedName = '';
-    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { downloadedName = this.download; });
     // The file is dated by the local day, and 12:00 UTC is already the next day east of UTC+12.
     vi.stubEnv('TZ', 'UTC');
     try {
-      vi.useFakeTimers();
       fireEvent.click(screen.getByTestId('question-desk-download-markdown'));
-      expect(createUrl).toHaveBeenCalledWith(expect.any(Blob));
-      expect(downloadedName).toBe('atlas-question-report-does-refund-approval-restore-stock-20260927.md');
-      vi.advanceTimersByTime(1000);
-      expect(revokeUrl).toHaveBeenCalledWith('blob:question-desk');
     } finally {
       vi.unstubAllEnvs();
-      vi.useRealTimers();
-      anchorClick.mockRestore();
-      if (previousCreate) Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: previousCreate });
-      else delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
-      if (previousRevoke) Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: previousRevoke });
-      else delete (URL as unknown as { revokeObjectURL?: unknown }).revokeObjectURL;
     }
+    expect(saved.file).toHaveBeenCalledTimes(1);
+    const { fileName, text: markdown } = saved.file.mock.calls[0]![1];
+    expect(fileName).toBe('atlas-question-report-does-refund-approval-restore-stock-20260927.md');
     // The Markdown export is the address record the screen shortens: the same text main exports.
-    const markdown = await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.readAsText(exported!);
-    });
     expect(markdown).toContain('sources/refund.md#l2');
     expect(markdown).not.toContain('refund.md · line 2');
     expect(markdown.replace(report.coverage, '<coverage>').replace(report.limits, '<limits>')).toMatchInlineSnapshot(`

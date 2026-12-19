@@ -96,3 +96,14 @@ test("the copied place of a document is its file, which means something outside 
   await page.getByRole("option").first().click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("capabilities/refund.md");
 });
+
+test("a document saved as HTML goes through the app's save panel, and the screen says its name", async ({ page }) => {
+  await openRefund(page);
+  await page.keyboard.press("Meta+k");
+  await page.getByRole("dialog").locator('input[type="text"]').fill("> HTML");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Saved: capabilities-refund.html")).toBeVisible();
+  const saved = await page.evaluate(() =>
+    (window as unknown as { __savedTextFiles: { fileName: string; text: string }[] }).__savedTextFiles);
+  expect(saved).toEqual([{ fileName: "capabilities-refund.html", text: expect.stringContaining("Money goes back to the") }]);
+});

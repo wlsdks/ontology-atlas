@@ -188,8 +188,8 @@ a second `#` stays inert, as the export treats it. The draft follows the current
 editing the question keeps it, and it leaves when a new search's rows arrive or the
 folder changes. Filing remains an explicit Wiki
 review/write action. One editorial document template preserves the question,
-response, cited addresses, search coverage and omissions in a local Markdown
-download or the app's Print/Save as PDF flow; both keep the full addresses. Jev judgment is not exported as
+response, cited addresses, search coverage and omissions in a Markdown
+file, saved where the person says in the system's save panel and then named on screen, or the app's Print/Save as PDF flow; both keep the full addresses. Jev judgment is not exported as
 accepted meaning. External links and images stay inert in Markdown exports;
 unusual syntax that cannot be safely rewritten is preserved as a literal text
 document. A failed agent action stays visible beside the question with a path
