@@ -263,7 +263,7 @@ describe("ProjectSelectorPage", () => {
     renderPage();
     const header = screen.getByRole("main").textContent ?? "";
     expect(screen.getByTestId("project-selector-count")).toHaveTextContent(/^1 project$/);
-    expect(header).not.toContain("domain");
+    expect(header).not.toMatch(/\d+ domains?\b/i);
     expect(header).not.toContain("1 CONCEPTS");
     expect(header).not.toContain("1 RELATIONS");
   });

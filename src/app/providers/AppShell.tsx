@@ -63,7 +63,6 @@ import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-contex
 import { topologyReturnAddress } from "@/entities/knowledge-graph";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
-import { useForYouCount } from "@/views/unknowns";
 import { screenPathOf, withSearch } from "@/shared/lib/navigation/app-address";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -276,7 +275,7 @@ function AppNavRailSlot() {
 
   const atAgents = resolveActiveNavDestination(pathname) === "agents";
   const installNotice = useInstallNotice(atAgents);
-  const { rail: workRuns, meaningRunId, unknownsTurnEnds } = useRailWorkRuns();
+  const { rail: workRuns, meaningRunId } = useRailWorkRuns();
 
   // The `G` keys reach every destination the folder earns; the rail draws fewer tiles
   // (`railDestinationsForVaultShape`), so a codebase folder's Automations and Workshop have keys and no tile.
@@ -288,8 +287,6 @@ function AppNavRailSlot() {
     [vault.example, vaultShape, automationsBusy],
   );
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  const unknownsShown = Boolean(vault.manifest) && visibleDestinations.has("unknowns");
-  const unknownsCount = useForYouCount(unknownsShown ? rootPath : null, vault.manifest, unknownsTurnEnds);
   // The count the Git screen shows beside Commit, so the tile never counts what git has recorded.
   const gitDirtyCount = useUncommittedCount(rootPath, vault.manifest);
 
@@ -335,7 +332,6 @@ function AppNavRailSlot() {
         }
         gitDirtyCount={gitDirtyCount}
         agentsNoticeCount={installNotice.count}
-        unknownsCount={unknownsCount}
         workRuns={workRuns}
         visibleDestinations={shownDestinations}
       />
@@ -354,10 +350,9 @@ function AppNavRailSlot() {
 
 /**
  * Changes only when a run's phase or card does; the meaning run's fraction joins in `WorkRunRail`.
- * An Unknowns or Organization turn rings its own row; `unknownsTurnEnds` names the Unknowns turns that
- * ended, for that row's count.
+ * An Unverified or Organization turn rings its own screen's row: Unverified's is Review's tile.
  */
-function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null; unknownsTurnEnds: string } {
+function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null } {
   const snapshot = useWorkRunSnapshot();
   const folder = useVaultSessionIdentityScope();
   return useMemo(() => {
@@ -367,8 +362,7 @@ function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null; 
     let scheduledUnseen = 0;
     let libraryWaiting = false;
     let libraryUnseen = 0;
-    const screens = { unknowns: { running: false, waiting: false, unseen: 0 }, organization: { running: false, waiting: false, unseen: 0 }, measures: { running: false, waiting: false, unseen: 0 }, flow: { running: false, waiting: false, unseen: 0 }, deliverables: { running: false, waiting: false, unseen: 0 } };
-    const unknownsTurnsEnded: number[] = [];
+    const screens = { unverified: { running: false, waiting: false, unseen: 0 }, organization: { running: false, waiting: false, unseen: 0 }, measures: { running: false, waiting: false, unseen: 0 }, flow: { running: false, waiting: false, unseen: 0 }, deliverables: { running: false, waiting: false, unseen: 0 } };
     for (const entry of snapshot.runs.values()) {
       if (entry.run.folder !== folder) continue;
       const screen = entry.kind === "turn" ? turnScreen(entry.run) : "library";
@@ -376,10 +370,7 @@ function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null; 
         const seat = screens[screen];
         if (entry.run.phase === "asking") seat.waiting = true;
         else if (isTurnActive(entry.run)) seat.running = true;
-        else {
-          if (screen === "unknowns") unknownsTurnsEnded.push(entry.run.id);
-          if (entry.run.unseen) seat.unseen += 1;
-        }
+        else if (entry.run.unseen) seat.unseen += 1;
       } else if (entry.kind === "check") {
         if (!isRunActive(entry.run) && entry.run.unseen) libraryUnseen += 1;
       } else if (entry.kind === "turn") {
@@ -396,8 +387,9 @@ function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null; 
     // A mapping run carries the open folder's root path, as the map's conversation keys it.
     const mapping = snapshot.folderRoot === null ? null : mappingRailRun(folderMappingRun(snapshot, snapshot.folderRoot));
     if (mapping) rail.push(mapping);
-    for (const destination of ["unknowns", "organization", "measures", "flow", "deliverables"] as const) {
-      const seat = screens[destination];
+    for (const screen of ["unverified", "organization", "measures", "flow", "deliverables"] as const) {
+      const seat = screens[screen];
+      const destination = screen === "unverified" ? "changes" : screen;
       if (seat.waiting) rail.push({ destination, state: "waiting", finished: seat.unseen });
       else if (seat.running) rail.push({ destination, state: "running" });
       else if (seat.unseen > 0) rail.push({ destination, state: "finished", count: seat.unseen });
@@ -405,7 +397,7 @@ function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null; 
     // On a codebase folder's rail this ring or count brings the Automations tile back until it settles.
     if (scheduledRunning) rail.push({ destination: "automations", state: "running" });
     else if (scheduledUnseen > 0) rail.push({ destination: "automations", state: "finished", count: scheduledUnseen });
-    return { rail, meaningRunId: ring?.kind === "meaning" && !libraryWaiting ? ring.run.id : null, unknownsTurnEnds: unknownsTurnsEnded.join(",") };
+    return { rail, meaningRunId: ring?.kind === "meaning" && !libraryWaiting ? ring.run.id : null };
   }, [folder, snapshot]);
 }
 
