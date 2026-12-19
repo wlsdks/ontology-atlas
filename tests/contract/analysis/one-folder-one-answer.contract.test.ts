@@ -140,9 +140,17 @@ const HOLDS = 'how many capabilities and elements it holds';
 /**
  * Disagreements a person can meet today. The map, its panel and the hex board count what a domain
  * holds directly, in its first container by id; the INDEX, the realm and the project page count
- * every step down, in the first container a file states. The specification decides it for a project
- * (§4: everything reached from it, whoever else holds it) and leaves it open for a domain, so each
- * line stands here until that is decided, and a line that stops being true fails.
+ * every step down, in the first container a file states.
+ *
+ * Chosen on 2026-12-19 and not built yet: every step down, everywhere. "Pay: 2 capabilities" beside
+ * a list of three tells a person something false. A concept's own `domain:` outranks another file
+ * that lists it, and no surface reads that today: `open-folder` keeps one relation per pair, so
+ * which file said it is lost. Build it as one rule in Rust that all of them read, with the first
+ * rule (`parent` and `home_of` in `map-model/src/graph.rs`, `Containment` in
+ * `map-layout/src/concept_graph.rs`) gone. An own `domain:` must choose the domain only: read as the
+ * holder itself, it would take every element out of the capability that lists it. Measure on
+ * `docs/ontology` and `samples/storefront` first, and add a shape where the files' order hides the
+ * own `domain:`. Each line here then goes, and a line that stops being true fails.
  */
 const STILL_SPLIT: Readonly<Record<string, readonly string[]>> = {
   'two domains list one capability': [
