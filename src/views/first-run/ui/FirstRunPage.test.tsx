@@ -189,6 +189,8 @@ describe('FirstRunPage', () => {
       chooseKind('code-project');
       expect(await screen.findByTestId('code-explainer')).toBeInTheDocument();
       expect(tauriFsMocks.pickTauriVaultDirectory).not.toHaveBeenCalled();
+      // The explainer opens on its one way forward, so Enter continues.
+      expect(screen.getByTestId('code-explainer-continue')).toHaveFocus();
       fireEvent.click(screen.getByTestId('code-explainer-continue'));
 
       expect(await screen.findByTestId('build-from-code-path')).toHaveTextContent('/Users/me/dev/shop/atlas');

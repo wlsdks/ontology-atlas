@@ -31,11 +31,10 @@ import {
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
 import { useSaveTextFile } from '@/features/save-text-file';
 import { useToast } from '@/shared/ui';
+import { withTimeout } from '@/shared/lib/scheduling/with-timeout';
 import {
   bodyStartOffset,
   moveEditorDraft,
-  PINNED_DOCS_STORAGE_PREFIX,
-  RECENT_DOCS_STORAGE_PREFIX,
 } from '@/widgets/docs-vault';
 import { kindChangeReceipt } from '../lib/doc-actions/kind-change-receipt';
 import { reclassifyMoveTarget } from '../lib/doc-actions/kind-folder-move';
@@ -93,27 +92,12 @@ function similarDocumentWithin(
   waitMs: number,
 ): Promise<VaultDoc | null> {
   if (!revision) return Promise.resolve(null);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), waitMs);
-  });
   const asked = askOnSnapshot(revision, async (identity) => {
     const request = nextRequestNumber('similar-title');
     const reply = await findSimilarOpenVaultTitle({ stamp: { ...identity, request }, list: 'documents', title, kind });
     return replyIsCurrent(identity, request, reply.stamp) && reply.found ? (revision.documents[reply.found.position] ?? null) : null;
-  }).catch(() => null);
-  return Promise.race([asked, late]).finally(() => clearTimeout(timer));
-}
-
-// An updater can run during render, so the write goes to a microtask.
-function storeSlugListSoon(storageKey: string, slugs: readonly string[]): void {
-  queueMicrotask(() => {
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(slugs));
-    } catch {
-      /* ignore */
-    }
   });
+  return withTimeout(asked, waitMs).catch(() => null);
 }
 
 export function useReferrerListName(): (key: string) => string {
@@ -156,7 +140,7 @@ export function useDocWriteActions({
 }) {
   const { writeAddress, generalDocsAddress } = address;
   const { manifest, docsBySlug, selectedSlug, selectedDoc } = vault;
-  const { recentKey, rememberRecent, setRecentSlugs, setPinnedSlugs, stored } = src;
+  const { recentKey, rememberRecent, replaceInLists, stored } = src;
   const { canEditCurrent } = access;
   const localVault = useLocalVault('fileHandles');
   const revisionState = useOpenVaultRevisionState(useOntologyInsight().insight);
@@ -221,19 +205,10 @@ export function useDocWriteActions({
         editMovedText(text, fromSlug, toSlug, options.frontmatterUpdates),
       );
       writeAddress({ slug: toSlug });
-      setRecentSlugs((list) => {
-        const mapped = list.map((s) => (s === fromSlug ? toSlug : s));
-        if (stored) storeSlugListSoon(`${RECENT_DOCS_STORAGE_PREFIX}${recentKey}`, mapped);
-        return mapped;
-      });
-      setPinnedSlugs((list) => {
-        const mapped = list.map((s) => (s === fromSlug ? toSlug : s));
-        if (stored) storeSlugListSoon(`${PINNED_DOCS_STORAGE_PREFIX}${recentKey}`, mapped);
-        return mapped;
-      });
+      replaceInLists(fromSlug, toSlug);
       return report;
     },
-    [manifest, localVault, recentKey, stored, writeAddress, setPinnedSlugs, setRecentSlugs, writeTouching],
+    [manifest, localVault, recentKey, writeAddress, replaceInLists, writeTouching],
   );
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteDocTarget | null>(null);
@@ -255,15 +230,8 @@ export function useDocWriteActions({
     await writeTouching([slug], () => localVault.deleteDoc(slug, { expectedMtime }));
     setDeleteTarget(null);
     writeAddress({ slug: null });
-    setRecentSlugs((list) => list.filter((s) => s !== slug));
-    setPinnedSlugs((list) => {
-      const next = list.filter((s) => s !== slug);
-      if (stored && next.length !== list.length) {
-        storeSlugListSoon(`${PINNED_DOCS_STORAGE_PREFIX}${recentKey}`, next);
-      }
-      return next;
-    });
-  }, [deleteTarget, manifest, localVault, recentKey, stored, writeAddress, setPinnedSlugs, setRecentSlugs, writeTouching]);
+    replaceInLists(slug, null);
+  }, [deleteTarget, manifest, localVault, writeAddress, replaceInLists, writeTouching]);
 
   const [renameTarget, setRenameTarget] = useState<RenameDocTarget | null>(null);
   const handleRenameCurrent = useCallback(() => {

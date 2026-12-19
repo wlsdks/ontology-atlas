@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Building2, ChevronLeft, Code2, Folder } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { IconButton } from '@/shared/ui/controls/controls';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { NewFolderFlow, NewFolderHolds, NewFolderPlacedKind } from '../model/use-new-folder';
 import { DoorCard } from './DoorCard';
 import { NewFolderPlaceStep } from './NewFolderPlaceStep';
-import { focusAfterPaint } from './focus-after-paint';
 
 /**
  * The New steps, shared by the first-run screen and the switcher's dialog: the kind (Code, FDE,
@@ -60,7 +60,8 @@ export function NewFolderSteps({
   const busy = flow.busy;
 
   /* Each step takes focus as it enters; Back returns it to the card that led there. The steps
-     mounting take it after their first paint, so the click that opened them stays one light frame. */
+     mounting take it once their first commit is done, unless the person has pressed elsewhere. */
+  const focusIntent = useFocusIntent();
   useEffect(() => {
     const returning = kind === null ? previousKind.current : null;
     previousKind.current = kind;
@@ -68,9 +69,8 @@ export function NewFolderSteps({
     entered.current = true;
     if (returning) cardRefs.current[returning]?.focus();
     else if (!first) panel.current?.focus({ preventScroll: true });
-    else if (focusOnEnter) return focusAfterPaint(panel.current, { preventScroll: true });
-    return undefined;
-  }, [kind, focusOnEnter]);
+    else if (focusOnEnter) focusIntent.focus(panel, { preventScroll: true });
+  }, [kind, focusOnEnter, focusIntent]);
 
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const commit = (run: () => void) => {

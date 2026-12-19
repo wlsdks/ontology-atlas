@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+
 import type { Announce, RowKey } from './ModelRow';
 
 /**
@@ -10,14 +12,14 @@ export function useOpenRow() {
   const [expanded, setExpanded] = useState<RowKey | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
+  const focusIntent = useFocusIntent();
   const collapse = useCallback((key: RowKey) => {
     setExpanded((current) => (current === key ? null : current));
-    window.setTimeout(() => {
-      rootRef.current
-        ?.querySelector<HTMLButtonElement>(`[data-row-opener="${key}"]`)
-        ?.focus({ preventScroll: true });
-    }, 0);
-  }, []);
+    focusIntent.focus(
+      () => rootRef.current?.querySelector<HTMLButtonElement>(`[data-row-opener="${key}"]`),
+      { preventScroll: true },
+    );
+  }, [focusIntent]);
 
   return { expanded, setExpanded, rootRef, collapse };
 }

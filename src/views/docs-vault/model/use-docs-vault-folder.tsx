@@ -80,12 +80,11 @@ export function useDocsVaultFolder({
   const {
     recentKey,
     recentSlugs,
-    setRecentSlugs,
     pinnedSlugs,
-    setPinnedSlugs,
     pinnedSet,
     togglePin: handleTogglePin,
     rememberRecent,
+    replaceInLists,
   } = useDocsVaultPersistence({ localVault, stored: !localVault.example });
 
   /**
@@ -116,10 +115,9 @@ export function useDocsVaultFolder({
     recentKey,
     rememberRecent,
     recentSlugs,
-    setRecentSlugs,
     pinnedSlugs,
-    setPinnedSlugs,
     pinnedSet,
+    replaceInLists,
     handleTogglePin,
     showDesktopWelcome,
     folderSettled,

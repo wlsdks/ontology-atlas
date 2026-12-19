@@ -27,15 +27,18 @@ export function IndexGroupMore({
   rowIndex,
   tabIndex,
   onFocus,
+  buttonRef,
 }: {
   label: string;
   onPress: () => void;
   rowIndex: number;
   tabIndex: number;
   onFocus: () => void;
+  buttonRef?: (element: HTMLElement | null) => void;
 }) {
   return (
     <RowButton
+      ref={buttonRef}
       size="sm"
       hoverSurface="lift"
       data-row-index={rowIndex}

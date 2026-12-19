@@ -28,6 +28,7 @@ import { returnFocusIfDropped } from "../../lib/keyboard/topology-focus-return";
 import { resolveNodeVaultRef } from "../../lib/authoring/topology-node-edit";
 import { type ConceptReviewTarget, useConceptReview } from "../../model/inspector/use-node-datasheet-model";
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { CodeReader } from "@/widgets/code-reader";
 import { useConceptCodeReader } from "../../model/inspector/use-concept-code-reader";
 import { READER_GAP_PX, useCodeReaderPlacement } from "../../model/inspector/use-code-reader-placement";
@@ -200,6 +201,7 @@ export function TopologyInspectorSurfaces({
     () => nodePopoverPositionerRef.current?.querySelector<HTMLElement>('[data-testid="map-detail-panel"]')?.offsetWidth ?? 0,
     [nodePopoverPositionerRef],
   );
+  const intent = useFocusIntent();
   const { state: readerRoomState, hold: holdReaderRoom, release: releaseReaderRoom, seatSettled: readerSeatSettled } = codeReaderRoom;
   const readerPlacement = useCodeReaderPlacement(conceptCode.readerOpen, nodePopoverPositionerRef, measurePanelWidth, holdReaderRoom);
   const readerShown = conceptCode.readerOpen && readerPlacement !== null && conceptCode.target !== null;
@@ -213,10 +215,8 @@ export function TopologyInspectorSurfaces({
   // Closing from inside the reader hands focus back to the Code row that opened it.
   const closeReaderToCodeRow = useCallback(() => {
     closeConceptCode();
-    requestAnimationFrame(() => {
-      nodePopoverPositionerRef.current?.querySelector<HTMLElement>(CODE_ROW_SELECTOR)?.focus({ preventScroll: true });
-    });
-  }, [closeConceptCode, nodePopoverPositionerRef]);
+    intent.focus(() => nodePopoverPositionerRef.current?.querySelector<HTMLElement>(CODE_ROW_SELECTOR), { preventScroll: true });
+  }, [closeConceptCode, intent, nodePopoverPositionerRef]);
   const askToFindPath = conceptCode.target?.path ?? null;
   const onlyProjectSlug = renderProjects.length === 1 ? renderProjects[0]!.slug : null;
   const codeReaderSurface = conceptCode.target && readerPlacement && panelDatasheetModel ? (
@@ -246,18 +246,17 @@ export function TopologyInspectorSurfaces({
   const readerSpacerRef = useRef<HTMLDivElement | null>(null);
   const readerSeatKey = readerShown ? `${readerPlacement.mode}:${readerPlacement.widthPx}` : null;
   // The map is told once the seat's width has landed, so the camera reads the box the reader keeps.
+  // `getAnimations()` brings style up to date first, so the width transition this commit starts is
+  // among the animations it returns.
   useEffect(() => {
     const spacer = readerSpacerRef.current;
     if (readerSeatKey === null || !spacer) return;
     let cancelled = false;
-    const frame = requestAnimationFrame(() => {
-      const moving = typeof spacer.getAnimations === "function" ? spacer.getAnimations() : [];
-      if (moving.length === 0) readerSeatSettled();
-      else void Promise.all(moving.map((animation) => animation.finished)).then(() => { if (!cancelled) readerSeatSettled(); }, () => undefined);
-    });
+    const moving = typeof spacer.getAnimations === "function" ? spacer.getAnimations() : [];
+    if (moving.length === 0) readerSeatSettled();
+    else void Promise.all(moving.map((animation) => animation.finished)).then(() => { if (!cancelled) readerSeatSettled(); }, () => undefined);
     return () => {
       cancelled = true;
-      cancelAnimationFrame(frame);
     };
   }, [readerSeatKey, readerSeatSettled]);
 

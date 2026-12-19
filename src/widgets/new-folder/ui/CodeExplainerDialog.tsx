@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { Button } from '@/shared/ui/controls/button';
 import { OntologyMapKindGlyph } from '@/shared/ui/ontology-node/map-kind-glyph';
@@ -28,11 +29,10 @@ export function CodeExplainerDialog({
   const t = useTranslations('firstRunStarter');
   const titleId = useId();
   const continueRef = useRef<HTMLButtonElement>(null);
+  const focusIntent = useFocusIntent();
   useEffect(() => {
-    if (!open) return;
-    const frame = requestAnimationFrame(() => continueRef.current?.focus({ preventScroll: true }));
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
+    if (open) focusIntent.focus(continueRef, { preventScroll: true });
+  }, [open, focusIntent]);
 
   return (
     <Dialog open={open} onClose={onCancel} onExited={onExited} labelledBy={titleId} size="md" initialFocus="none" testId="code-explainer">

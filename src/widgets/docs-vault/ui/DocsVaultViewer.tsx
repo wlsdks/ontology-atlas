@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useTranslations } from 'use-intl';
@@ -7,6 +7,7 @@ import {
   type VaultDoc,
 } from '@/entities/docs-vault';
 import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -102,19 +103,19 @@ export function DocsVaultViewer({
   const titled = (read ?? painted)?.titled ?? false;
   const [error, setError] = useState<string | null>(null);
   const showSkeleton = useDelayedVisible(raw === null && error === null);
+  const intent = useFocusIntent();
+  const scrollToAnchor = useCallback(
+    (anchor: string) => intent.scroll(() => document.getElementById(anchor), { behavior: reducedMotion ? 'auto' : 'smooth' }),
+    [intent, reducedMotion],
+  );
 
+  // The marks are drawn in the commit that brings the body, so the first is there for this effect.
   useEffect(() => {
     if (!raw || !highlightQuery) return;
-    const handle = requestAnimationFrame(() => {
-      const htmlElement = document.querySelector<HTMLElement>(
-        '[data-docs-viewer] mark.docs-match',
-      );
-      htmlElement?.scrollIntoView({
-        behavior: reducedMotion ? 'auto' : 'smooth',
-        block: 'center',
-      });
+    document.querySelector<HTMLElement>('[data-docs-viewer] mark.docs-match')?.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'center',
     });
-    return () => cancelAnimationFrame(handle);
   }, [raw, highlightQuery, reducedMotion]);
 
   // Remounted through key={doc.slug}, so no reset is needed here. `doc.mtime` is the only sign of an
@@ -184,7 +185,7 @@ export function DocsVaultViewer({
         normalizedVaultSlugs,
         normalizedOriginalPaths,
         namedSource,
-        reducedMotion,
+        scrollToAnchor,
         getDocAddress,
         getProjectAddress,
         onNavigate,
@@ -200,7 +201,7 @@ export function DocsVaultViewer({
     [
       doc.slug, getDocAddress, getProjectAddress, highlightChildren, libraryT, linkTargets,
       markSourceLines, namedSource, normalizedOriginalPaths, normalizedVaultSlugs, onCitationPress,
-      onConceptNavigate, onNavigate, onSourceNavigate, reducedMotion, resolveImage, t,
+      onConceptNavigate, onNavigate, onSourceNavigate, resolveImage, scrollToAnchor, t,
       vaultSlugs,
     ],
   );

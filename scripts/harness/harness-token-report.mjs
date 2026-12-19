@@ -52,7 +52,9 @@ function transcriptFiles(projectsDir, match, sinceMs) {
     const projectDir = join(projectsDir, project);
     for (const entry of readdirSync(projectDir, { withFileTypes: true })) {
       const path = join(projectDir, entry.name);
-      if (entry.isFile() && entry.name.endsWith('.jsonl') && recent(path)) files.push({ path, type: 'lead', description: '' });
+      if (entry.isFile() && entry.name.endsWith('.jsonl') && recent(path)) {
+        files.push({ path, kind: 'lead', type: 'lead', session: entry.name.slice(0, -'.jsonl'.length), description: '' });
+      }
       const subagents = join(path, 'subagents');
       if (!entry.isDirectory() || !existsSync(subagents)) continue;
       for (const name of readdirSync(subagents).filter((file) => file.endsWith('.jsonl'))) {
@@ -60,21 +62,50 @@ function transcriptFiles(projectsDir, match, sinceMs) {
         if (!recent(file)) continue;
         const metaPath = file.replace(/\.jsonl$/, '.meta.json');
         const meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : {};
-        files.push({ path: file, type: meta.agentType ?? 'subagent', description: meta.description ?? '' });
+        files.push({ path: file, kind: 'subagent', type: meta.agentType ?? 'subagent', session: entry.name, description: meta.description ?? '' });
       }
     }
   }
   return files;
 }
 
+// An agent-teams teammate is its own top-level session, so its transcript sits beside the lead's
+// rather than under `subagents/`. Its entries carry `teamName`, which for a team the lead started
+// unnamed is `session-` and the lead's session id prefix; its first line names the agent type.
+async function* noteIdentity(lines, identity) {
+  for await (const line of lines) {
+    if (identity.team === null && line.includes('"teamName"')) {
+      try { identity.team = JSON.parse(line).teamName ?? null; } catch { /* a torn line names nothing */ }
+    }
+    if (identity.agent === null && line.includes('"agent-setting"')) {
+      try { identity.agent = JSON.parse(line).agentSetting ?? null; } catch { /* a torn line names nothing */ }
+    }
+    yield line;
+  }
+}
+
+function attachTeammates(runs) {
+  const leads = runs.filter((run) => run.kind === 'lead');
+  for (const run of runs.filter((candidate) => candidate.kind === 'teammate')) {
+    const prefix = /^session-([0-9a-f-]+)$/.exec(run.team)?.[1];
+    run.session = (prefix && leads.find((lead) => lead.session.startsWith(prefix))?.session) ?? prefix ?? null;
+  }
+  return runs;
+}
+
 export async function collectRuns({ projectsDir, match, sinceMs }) {
   const runs = [];
   for (const file of transcriptFiles(projectsDir, match, sinceMs)) {
+    const identity = { team: null, agent: null };
     const lines = createInterface({ input: createReadStream(file.path), crlfDelay: Infinity });
-    const summary = await summarizeTurns(lines);
-    if (summary.turns) runs.push({ ...file, ...summary });
+    const summary = await summarizeTurns(noteIdentity(lines, identity));
+    if (!summary.turns) continue;
+    const teammate = file.kind === 'lead' && identity.team !== null
+      ? { kind: 'teammate', type: `teammate:${identity.agent ?? 'agent'}`, team: identity.team }
+      : {};
+    runs.push({ ...file, ...summary, ...teammate });
   }
-  return runs;
+  return attachTeammates(runs);
 }
 
 const compact = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : `${n}`);
@@ -96,9 +127,9 @@ export function formatReport(runs, budget) {
   }).sort((a, b) => b.context - a.context);
   const lines = [
     `[harness:tokens] ${runs.length} runs, ${compact(total)} context tokens processed, ${compact(runs.reduce((sum, run) => sum + run.output, 0))} output`,
-    'type              runs  turns p50/max   ctx/turn   start   processed  share  output',
+    'type                     runs  turns p50/max   ctx/turn   start   processed  share  output',
     ...rows.map((row) => [
-      row.type.padEnd(16), String(row.runs).padStart(5), `${row.p50}/${row.max}`.padStart(13),
+      row.type.padEnd(23), String(row.runs).padStart(5), `${row.p50}/${row.max}`.padStart(13),
       compact(row.perTurn).padStart(10), compact(row.start).padStart(7), compact(row.context).padStart(11),
       `${((100 * row.context) / total).toFixed(1)}%`.padStart(6), compact(row.output).padStart(7),
     ].join(' ')),
@@ -107,9 +138,16 @@ export function formatReport(runs, budget) {
   const overCap = runs.filter((run) => budget.caps[run.type] && run.turns > budget.caps[run.type]);
   lines.push(`window ${budget.window ? compact(budget.window) : 'unset'}: ${overWindow.length} runs grew past it` + (overWindow.length ? ` (largest ${compact(Math.max(...overWindow.map((run) => run.maxContext)))})` : ''));
   lines.push(`turn caps: ${overCap.length} runs over their type's maxTurns`);
+  const teammates = runs.filter((run) => run.kind === 'teammate');
+  if (teammates.length) {
+    const sessions = new Set(teammates.map((run) => run.session));
+    const context = teammates.reduce((sum, run) => sum + run.context, 0);
+    lines.push(`agent teams: ${teammates.length} teammates under ${sessions.size} lead sessions, ${compact(context)} processed (${((100 * context) / total).toFixed(1)}%)`);
+  }
   lines.push('costliest runs:');
   for (const run of [...runs].sort((a, b) => b.context - a.context).slice(0, 5)) {
-    lines.push(`  ${compact(run.context).padStart(7)}  ${run.type} ${run.turns} turns, peak ${compact(run.maxContext)}${run.description ? ` — ${run.description}` : ''}`);
+    const lead = run.kind === 'teammate' && run.session ? ` of ${run.session.slice(0, 8)}` : '';
+    lines.push(`  ${compact(run.context).padStart(7)}  ${run.type}${lead} ${run.turns} turns, peak ${compact(run.maxContext)}${run.description ? ` — ${run.description}` : ''}`);
   }
   return lines;
 }

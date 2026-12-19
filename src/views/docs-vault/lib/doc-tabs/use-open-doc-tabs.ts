@@ -53,17 +53,16 @@ export function useOpenDocTabs({
     sourceKeyRef.current = sourceKey;
   }, [sourceKey]);
 
-  // Guarded so an empty `validSlugs` while loading does not clear everything.
+  // Guarded so an empty `validSlugs` while loading does not clear everything. Pruned from the
+  // store, which the tabs always mirror, and written back before they show it.
   useEffect(() => {
     if (validSlugs.size === 0) return;
-    setTabs((previous) => {
-      const next = pruneMissingDocTabs(previous, validSlugs);
-      if (next !== previous) {
-        const key = sourceKeyRef.current;
-        queueMicrotask(() => store.writeTabs(key, next));
-      }
-      return next;
-    });
+    const key = sourceKeyRef.current;
+    const kept = store.readTabs(key);
+    const next = pruneMissingDocTabs(kept, validSlugs);
+    if (next === kept) return;
+    store.writeTabs(key, next);
+    setTabs(next);
   }, [validSlugs, store]);
 
   // Merge from storage, never from state: before hydration `previous` is empty, and right after a

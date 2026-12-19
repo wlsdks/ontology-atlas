@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -12,6 +13,7 @@ import type { useTranslations } from "use-intl";
 
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { cn } from "@/shared/lib/cn";
+import { mergeRefs } from "@/shared/lib/merge-refs";
 import { CloseButton, Surface } from "@/shared/ui";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 
@@ -54,6 +56,9 @@ export function LibraryHomePopover({
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
   const panelRef = useRef<HTMLElement | null>(null);
+  // Also state, so the observer below attaches when the panel mounts, a commit after `box` is first set.
+  const [panelEl, setPanelEl] = useState<HTMLElement | null>(null);
+  const panelRefs = useMemo(() => mergeRefs(panelRef, setPanelEl), []);
   const [box, setBox] = useState<{ top: number; left: number; maxHeight: number; width: number } | null>(null);
 
   /**
@@ -119,16 +124,22 @@ export function LibraryHomePopover({
 
   useEffect(() => {
     if (!open) return;
-    // A second pass once the content has width, then on anything that moves the door.
-    const frame = window.requestAnimationFrame(place);
+    // Again on anything that moves the door.
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     return () => {
-      window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
   }, [open, place]);
+
+  // A second pass once the content has width, and whenever its width changes.
+  useEffect(() => {
+    if (!open || !panelEl || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => place());
+    observer.observe(panelEl);
+    return () => observer.disconnect();
+  }, [open, panelEl, place]);
 
   /** The anchored contract: Escape closes, an outside press closes, focus returns. */
   useEscapeLayer({ open, onEscape: onClose });
@@ -201,7 +212,7 @@ export function LibraryHomePopover({
       <Surface
         open={open}
         as="aside"
-        ref={panelRef}
+        ref={panelRefs}
         motion="chrome"
         origin={align === "end" ? "top right" : "top left"}
         tabIndex={-1}

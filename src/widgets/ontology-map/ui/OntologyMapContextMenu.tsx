@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { Copy, FileText, GitBranch, Maximize2, Route } from "lucide-react";
@@ -106,6 +106,10 @@ function nextContextMenuItemIndex(key: string, current: number, count: number): 
   }
 }
 
+function focusFirstItem(menu: HTMLElement | null) {
+  menu?.querySelector<HTMLElement>(ENABLED_ITEM_SELECTOR)?.focus({ preventScroll: true });
+}
+
 export function OntologyMapContextMenu({
   open,
   onExited,
@@ -124,14 +128,16 @@ export function OntologyMapContextMenu({
 
   /*
    * Focus moves to the first item on open so arrow keys belong to the menu; otherwise the canvas's
-   * keyboard walk would hear them and change the selection.
+   * keyboard walk would hear them and change the selection. The surface mounts the menu a commit
+   * after `open`, so the menu takes focus as it mounts; one reopened in its exit window is mounted
+   * already and takes it as `open` returns.
    */
+  const attachMenu = useCallback((menu: HTMLElement | null) => {
+    menuRef.current = menu;
+    focusFirstItem(menu);
+  }, []);
   useEffect(() => {
-    if (!open) return;
-    const frame = requestAnimationFrame(() => {
-      menuRef.current?.querySelector<HTMLElement>(ENABLED_ITEM_SELECTOR)?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
+    if (open) focusFirstItem(menuRef.current);
   }, [open]);
 
   // Bound natively: `Surface` passes no key handlers through, and the listener
@@ -194,7 +200,7 @@ export function OntologyMapContextMenu({
       open={open}
       onExited={onExited}
       origin="top left"
-      ref={menuRef}
+      ref={attachMenu}
       {...transientSurface("menu")}
       role="menu"
       aria-label={ariaLabel}

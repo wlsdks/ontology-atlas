@@ -35,7 +35,7 @@ import {
   OpenChip,
   ROW_CHIP,
   RowStatus,
-  refocusIfLost,
+  useRefocusIfLost,
   type Announce,
   type RowKey,
 } from './ModelRow';
@@ -81,6 +81,7 @@ export function LocalRunnerRow({
     if (expanded) addressRef.current?.focus({ preventScroll: true });
   }, [expanded]);
   const [verify, setVerify] = useState<LocalVerifyState>({ kind: 'idle' });
+  const refocusIfLost = useRefocusIfLost();
   const headerCheckRef = useRef<HTMLButtonElement | null>(null);
   const detailCheckRef = useRef<HTMLButtonElement | null>(null);
   const label = t(runner.labelKey);
