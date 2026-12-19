@@ -38,6 +38,7 @@ import { DeskResultsHead } from './desk/DeskResultsHead';
 import { useDeskSwap } from './desk/use-desk-swap';
 import { useKeptDeskState } from '../../model/turns/kept-desk-state';
 import type { QuestionDeskReportRequest } from "../../model/turns/library-turn-requests";
+import { afterDelay } from "@/shared/lib/scheduling/sleep";
 
 export type { QuestionDeskReportDraft } from './desk/DeskReport';
 
@@ -167,7 +168,7 @@ export function LibraryQuestionDesk({
       if (left <= 0) return null;
       await new Promise<void>((resolve) => {
         revisionArrived.current = resolve;
-        setTimeout(resolve, left);
+        afterDelay(resolve, left);
       });
     }
     return null;

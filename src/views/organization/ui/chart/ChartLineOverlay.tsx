@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/cn';
 
 import type { ChartAnchor, ChartLine } from '../../model/chart-press';
 import { holdingAnchor } from './HoldingMarks';
+import { nextFrame } from '@/shared/lib/scheduling/frame-loop';
 
 interface DrawnLine {
   key: string;
@@ -42,8 +43,7 @@ export function linePath(from: DOMRect, to: DOMRect, root: DOMRect): string {
 function OverlayLine({ line }: { line: DrawnLine }) {
   const [drawn, setDrawn] = useState(false);
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setDrawn(true));
-    return () => cancelAnimationFrame(frame);
+    return nextFrame(() => setDrawn(true));
   }, []);
   return (
     <path

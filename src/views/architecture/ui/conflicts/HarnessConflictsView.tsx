@@ -11,6 +11,7 @@ import { StateDot } from '@/shared/ui/measure';
 import { ComparedBranches } from './ComparedBranches';
 import { ConflictPairDetail } from './ConflictPairDetail';
 import { readTime, settledPairs, type ConflictsT } from './conflict-text';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
 
 /** The app's anti-flash delay: a first read that ends sooner shows no words of its own. */
 const READING_REVEAL_MS = 400;
@@ -42,9 +43,9 @@ function useRevealed(waiting: boolean): boolean {
   const [revealed, setRevealed] = useState(false);
   useEffect(() => {
     if (!waiting) return undefined;
-    const timer = window.setTimeout(() => setRevealed(true), READING_REVEAL_MS);
+    const timer = afterDelay(() => setRevealed(true), READING_REVEAL_MS);
     return () => {
-      window.clearTimeout(timer);
+      timer();
       setRevealed(false);
     };
   }, [waiting]);

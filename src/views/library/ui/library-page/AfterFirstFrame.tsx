@@ -1,4 +1,5 @@
 import { startTransition, useEffect, useState, type ReactNode } from "react";
+import { nextFrame } from "@/shared/lib/scheduling/frame-loop";
 
 /**
  * Mounts `children` one frame after this box is drawn, holding their flex room meanwhile. While the
@@ -9,11 +10,10 @@ export function AfterFirstFrame({ children, reading }: { children: ReactNode; re
   const [ready, setReady] = useState(false);
   const [readingAtMount] = useState(reading);
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
+    return nextFrame(() => {
       if (readingAtMount) setReady(true);
       else startTransition(() => setReady(true));
     });
-    return () => cancelAnimationFrame(frame);
   }, [readingAtMount]);
   return ready ? children : <div aria-hidden className="flex min-h-0 min-w-0 flex-1" />;
 }

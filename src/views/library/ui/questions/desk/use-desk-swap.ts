@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { EXIT_WINDOW_MS } from '@/shared/lib/render-timing/use-presence';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
 
 /**
  * The slot's children while one value replaces another: the leaving ones first, so each fade continues
@@ -14,8 +15,8 @@ export function useDeskSwap<T extends object>(current: T, reduced: boolean): Arr
   }
   useEffect(() => {
     if (!swap.leaving.length) return;
-    const id = setTimeout(() => setSwap((state) => (state.leaving.length ? { current: state.current, leaving: [] } : state)), EXIT_WINDOW_MS);
-    return () => clearTimeout(id);
+    const id = afterDelay(() => setSwap((state) => (state.leaving.length ? { current: state.current, leaving: [] } : state)), EXIT_WINDOW_MS);
+    return () => id();
   }, [swap]);
   const leaving = swap.current === current ? swap.leaving : [];
   return [...leaving.map((value) => ({ value, leaving: true })), { value: current, leaving: false }];

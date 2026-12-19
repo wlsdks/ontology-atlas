@@ -49,6 +49,7 @@ import { HarnessImproveView, ImproveStatusStrip } from './improve/HarnessImprove
 import { ImproveFirstCheckNotice } from './improve/ImproveFirstCheckNotice';
 import { ImproveHeaderActions } from './improve/ImproveHeaderActions';
 import { HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X } from './harness-frame';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
 
 /**
  * How long a read may take before the progress screen is shown: the app's anti-flash delay, the
@@ -186,10 +187,10 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const [waitedPastThreshold, setWaitedPastThreshold] = useState(false);
   useEffect(() => {
     if (!loading) return;
-    const timer = window.setTimeout(() => setWaitedPastThreshold(true), PROGRESS_REVEAL_MS);
+    const timer = afterDelay(() => setWaitedPastThreshold(true), PROGRESS_REVEAL_MS);
     /* The reset lives in the cleanup: a setState in the effect body cascades renders and `react-hooks/set-state-in-effect` refuses it. */
     return () => {
-      window.clearTimeout(timer);
+      timer();
       setWaitedPastThreshold(false);
     };
   }, [loading]);

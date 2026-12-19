@@ -18,6 +18,7 @@ import { selectTopologyNodeRouteState } from "../route-state/url-state";
 import type { ConceptIndexView } from "../../lib/index-panel/concept-index-view";
 import { useTopologyIndexReadModel } from "../index-panel/use-topology-index-read-model";
 import { useTopologyPathLens } from "./use-topology-path-lens";
+import { nextFrame } from "@/shared/lib/scheduling/frame-loop";
 
 function reportTopologyGraphStats(
   setStats: React.Dispatch<React.SetStateAction<{ key:string;nodes:number;relations:number }|null>>,
@@ -222,8 +223,7 @@ export function useTopologySceneControls({
    */
   const [mapMountTaskReady, setMapMountTaskReady] = useState(false);
   useEffect(() => {
-    const id = requestAnimationFrame(() => setMapMountTaskReady(true));
-    return () => cancelAnimationFrame(id);
+    return nextFrame(() => setMapMountTaskReady(true));
   }, []);
   // Until Rust has counted the folder, the canvas draws it and nothing calls it empty.
   const countsKnown = projectsQuery.loaded && (localGraphRoot !== null || conceptIndex !== null);

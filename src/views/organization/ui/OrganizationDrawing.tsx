@@ -8,6 +8,7 @@ import { controlClass } from '@/shared/ui';
 
 import type { AccountPair, OrganizationCounts, OrganizationFigure, Selection } from '../model/organization-lists';
 import { BASIS_ICON, type BasisName } from '@/widgets/organization-claim';
+import { nextFrame } from '@/shared/lib/scheduling/frame-loop';
 
 /** The drawing's own coordinates, in CSS pixels: it never scales, so its marks stay crisp. */
 const WIDTH = 620;
@@ -98,8 +99,7 @@ const FOCUS_RING = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visi
 function useDrawnIn(): boolean {
   const [drawn, setDrawn] = useState(false);
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setDrawn(true));
-    return () => cancelAnimationFrame(frame);
+    return nextFrame(() => setDrawn(true));
   }, []);
   return drawn;
 }

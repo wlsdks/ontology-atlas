@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { decideChangeAnnouncement } from "../../lib/map-canvas/change-announcement";
+import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
 
 const AUTO_DISMISS_MS = 4000;
 
@@ -12,20 +13,20 @@ export function TopologyChangeAnnouncement({
 }) {
   const [delta, setDelta] = useState<number | null>(null);
   const previousCountRef = useRef<number | null>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timeoutRef = useRef<CancelDelay | null>(null);
 
   useEffect(() => {
     const decision = decideChangeAnnouncement(previousCountRef.current, touchedCount);
     previousCountRef.current = touchedCount;
     if (!decision.show) return;
     setDelta(decision.delta);
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => setDelta(null), AUTO_DISMISS_MS);
+    timeoutRef.current?.();
+    timeoutRef.current = afterDelay(() => setDelta(null), AUTO_DISMISS_MS);
   }, [touchedCount]);
 
   useEffect(
     () => () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      timeoutRef.current?.();
     },
     [],
   );

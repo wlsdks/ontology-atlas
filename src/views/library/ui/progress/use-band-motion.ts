@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 
 import { BandMotion } from "./band-motion";
+import { createFrameLoop } from "@/shared/lib/scheduling/frame-loop";
 
 /** An intro starts after this many frames in a row arrive within `CALM_FRAME_MS`, ... */
 const CALM_FRAMES = 3;
@@ -30,7 +31,6 @@ export function useBandMotion(
   draw: (positions: readonly number[], settled: boolean) => void,
 ): void {
   const motionRef = useRef<BandMotion | null>(null);
-  const frameRef = useRef(0);
   const gateRef = useRef<IntroGate | null>(null);
   const drawRef = useRef(draw);
   const onStartRef = useRef(onStart);
@@ -54,9 +54,8 @@ export function useBandMotion(
       motion.set(values, reduced ? "instant" : "follow");
     }
     const current = motion;
-    cancelAnimationFrame(frameRef.current);
     let last: number | null = null;
-    const tick = (now: number) => {
+    const loop = createFrameLoop((now) => {
       const gate = gateRef.current;
       if (gate && !gate.open) {
         if (gate.since === null) gate.since = now;
@@ -67,18 +66,17 @@ export function useBandMotion(
           onStartRef.current?.();
         }
         drawRef.current(current.positions, false);
-        frameRef.current = requestAnimationFrame(tick);
-        return;
+        return true;
       }
       const moving = current.advance(last === null ? 0 : (now - last) / 1000);
       last = now;
       drawRef.current(current.positions, !moving);
-      if (moving) frameRef.current = requestAnimationFrame(tick);
-    };
+      return moving;
+    });
     const moving = current.advance(0);
     drawRef.current(current.positions, !moving);
-    if (moving) frameRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frameRef.current);
+    if (moving) loop.request();
+    return loop.stop;
     // `intro` is read once, when the values first exist.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hold, key, reduced]);

@@ -102,6 +102,7 @@ import {
 } from "./recheck-pass";
 import { buildFailedPassEntry, buildFinishedPassEntry, buildRevisedPagesLogLine, type PassEntryStart } from "./round-pass-entry";
 import { useGuardedAcpRuntime } from "./use-guarded-acp-runtime";
+import { afterDelay } from "@/shared/lib/scheduling/sleep";
 
 /**
  * Mounted once app-wide through `LibraryRoundsProvider`. Every minute it asks `planTick` what to do
@@ -890,10 +891,10 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       lastTickRef.current = null;
       return;
     }
-    const first = setTimeout(() => void tickRef.current(), 2_000);
+    const first = afterDelay(() => void tickRef.current(), 2_000);
     const timer = setInterval(() => void tickRef.current(), TICK_MS);
     return () => {
-      clearTimeout(first);
+      first();
       clearInterval(timer);
     };
   }, [store]);

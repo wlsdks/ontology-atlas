@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { daysBefore, todayStamp } from '@/shared/lib/organization/today-stamp';
 import { nativeOrganizationToday, type OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
 
 /** A burst of folder changes (an agent writing several files) is read once, this long after its last change. */
 const SETTLE_MS = 300;
@@ -40,7 +41,7 @@ export function useTodayRead(rootPath: string | null, folderStamp: unknown, seat
   const serialRef = useRef(0);
   const readKeyRef = useRef<string | null>(null);
   const stampRef = useRef<unknown>(undefined);
-  const timerRef = useRef<number | null>(null);
+  const timerRef = useRef<CancelDelay | null>(null);
   const key = rootPath === null ? null : `${rootPath}\u0000${seat ?? ''}`;
 
   const readNow = useCallback((path: string, wanted: string, sitting: string | null) => {
@@ -61,7 +62,7 @@ export function useTodayRead(rootPath: string | null, folderStamp: unknown, seat
 
   useEffect(() => {
     const clear = () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current?.();
       timerRef.current = null;
     };
     if (!rootPath || !key) {
@@ -79,7 +80,7 @@ export function useTodayRead(rootPath: string | null, folderStamp: unknown, seat
     if (stampRef.current === folderStamp) return undefined;
     stampRef.current = folderStamp;
     clear();
-    timerRef.current = window.setTimeout(() => {
+    timerRef.current = afterDelay(() => {
       timerRef.current = null;
       readNow(rootPath, key, seat);
     }, SETTLE_MS);
@@ -87,7 +88,7 @@ export function useTodayRead(rootPath: string | null, folderStamp: unknown, seat
   }, [rootPath, key, seat, folderStamp, readNow]);
 
   useEffect(() => () => {
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current?.();
   }, []);
 
   const retry = useCallback(() => {

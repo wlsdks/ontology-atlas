@@ -11,6 +11,7 @@ import { Chip } from "@/shared/ui/controls/controls";
 import { Surface } from "@/shared/ui/surfaces/surface";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { afterDelay } from "@/shared/lib/scheduling/sleep";
 
 /** A receipt whose target is a file the reader can open: read and written files exist. */
 function opensTarget(event: LibraryWorkEvent): event is LibraryWorkEvent & { target: LibraryWorkTarget } {
@@ -52,8 +53,8 @@ function useEventSwap(current: LibraryWorkEvent | null): LibraryWorkEvent | null
   }
   useEffect(() => {
     if (swap.leaving === null) return;
-    const id = setTimeout(() => setSwap((state) => (state.leaving === null ? state : { ...state, leaving: null })), EXIT_WINDOW_MS);
-    return () => clearTimeout(id);
+    const id = afterDelay(() => setSwap((state) => (state.leaving === null ? state : { ...state, leaving: null })), EXIT_WINDOW_MS);
+    return () => id();
   }, [swap.leaving]);
   return (swap.current?.id ?? null) === (current?.id ?? null) ? swap.leaving : null;
 }

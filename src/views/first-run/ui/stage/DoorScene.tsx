@@ -7,6 +7,8 @@ import { useReadingMotion } from '@/shared/ui/marks/ontology-reading/use-reading
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
 import { LABEL_PAD_PX, labelBox, LIGHT_GLOW_PX, labelStep, namesOverRelations, PANEL_GEOMETRY, segmentBetween, type LabelStep, type SceneBridge, type SceneEdge, type SceneIsland, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { afterPaint } from '@/shared/lib/scheduling/after-paint';
 
 /** A picture to draw, named so that a new name plays it again while the same name only updates it. */
 export interface DoorSceneSpec {
@@ -115,10 +117,7 @@ function useNextFrame(value: DoorSceneSpec): DoorSceneSpec {
   });
   useEffect(() => {
     if (shown.key === value.key) return undefined;
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => flushSync(() => setShown(latest.current)));
-    });
-    return () => cancelAnimationFrame(frame);
+    return afterPaint(() => flushSync(() => setShown(latest.current)));
   }, [shown.key, value.key]);
   return shown.key === value.key ? value : shown;
 }
@@ -151,10 +150,10 @@ export function DoorScene({ spec: asked }: { spec: DoorSceneSpec }) {
   };
   useEffect(() => {
     if (entering.grown) return undefined;
-    const timer = window.setTimeout(() => {
+    const timer = afterDelay(() => {
       setLayers((current) => current.map((layer) => (layer.generation === entering.generation ? { ...layer, grown: true } : layer)));
     }, CUT_OFF_MS);
-    return () => window.clearTimeout(timer);
+    return () => timer?.();
   }, [entering.generation, entering.grown]);
   /* The arriving layer says once whether it drew islands, so its exit can draw them back in. Stable, so the memoised layers do not redraw on a swap. */
   const markIslands = useCallback((generation: number, islands: boolean) => {

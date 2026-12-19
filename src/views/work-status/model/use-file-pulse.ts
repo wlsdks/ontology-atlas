@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { nextFlashes, type FlashMark } from '@/shared/lib/work-status/signals/pulse';
 import { pauseFilePulse, readFilePulse, setFilePulseRead, type WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
+import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
 
 /** How often the visible screen asks; Rust answers from memory, so every notice in between arrives in one answer. */
 export const PULSE_ASK_MS = 2000;
@@ -63,7 +64,7 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
     if (!root || !enabled) return;
     let cancelled = false;
     let asking = false;
-    let timer: number | undefined;
+    let timer: CancelDelay | undefined;
     const visible = () => document.visibilityState === 'visible';
 
     const ask = async () => {
@@ -90,12 +91,12 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
             : { root, status: 'read', worktrees, flashes };
         });
       }
-      if (visible()) timer = window.setTimeout(() => void ask(), PULSE_ASK_MS);
+      if (visible()) timer = afterDelay(() => void ask(), PULSE_ASK_MS);
     };
 
     const onVisibility = () => {
       if (!visible()) {
-        window.clearTimeout(timer);
+        timer?.();
         timer = undefined;
         void pauseFilePulse();
       } else if (timer === undefined && !asking) {
@@ -110,7 +111,7 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      timer?.();
       document.removeEventListener('visibilitychange', onVisibility);
       void pauseFilePulse();
       setState(NOT_ASKED);

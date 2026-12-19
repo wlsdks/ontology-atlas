@@ -30,6 +30,7 @@ import type { useLibrarySources } from "../../model/sources/use-library-sources"
 import type { useLibraryTurns } from "../../model/turns/use-library-turns";
 import type { useLibraryIndexColumn } from "../../model/index-column/use-library-index-column";
 import type { useWikiTemplateProblems } from "../../model/reader/use-wiki-template-problems";
+import { nextFrame } from "@/shared/lib/scheduling/frame-loop";
 
 export function LibraryDocumentColumn({
   t, locale, nativeVaultRootPath, selected, setHomeSurface, setSourceCitation, skipReaderFocusRef,
@@ -117,13 +118,13 @@ export function LibraryDocumentColumn({
     landingCleanupRef.current?.();
     const layer = pageBodyRef.current;
     let undo: (() => void) | null = null;
-    const frame = requestAnimationFrame(() => {
+    const cancelLanding = nextFrame(() => {
       if (!landing) scroller.scrollTop = 0;
       else if ("top" in landing) scroller.scrollTop = landing.top;
       else if (layer) undo = landAtLine(scroller, layer, landing, reducedMotion);
     });
     landingCleanupRef.current = () => {
-      cancelAnimationFrame(frame);
+      cancelLanding();
       undo?.();
     };
   }, [articleScrollRef, landingRef, pageBodyRef, pageSlug, painted, reducedMotion]);

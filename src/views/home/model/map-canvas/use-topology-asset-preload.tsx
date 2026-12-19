@@ -1,6 +1,7 @@
 import type { useTopologyGraphProjection } from "./use-topology-graph-projection";
 
 import { useCallback, useEffect } from "react";
+import { whenIdle } from "@/shared/lib/scheduling/when-idle";
 
 interface Options {
   preloadedImageUrlsRef: React.RefObject<Set<string>>;
@@ -38,15 +39,6 @@ export function useTopologyAssetPreload({ preloadedImageUrlsRef, selectedSlug, t
       hubs.slice(0, 5).forEach((hub) => candidateSlugs.add(hub.slug));
       candidateSlugs.forEach(preloadProjectAsset);
     };
-    const win = window as Window & {
-      requestIdleCallback?: (callback: () => void) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof win.requestIdleCallback === 'function') {
-      const id = win.requestIdleCallback(addTopHubs);
-      return () => win.cancelIdleCallback?.(id);
-    }
-    const handle = window.setTimeout(addTopHubs, 200);
-    return () => window.clearTimeout(handle);
+    return whenIdle(addTopHubs);
   }, [hubs, preloadProjectAsset, selectedSlug]);
 }

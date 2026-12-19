@@ -4,6 +4,7 @@ import {
   nativeOrganizationOverview,
   type OrganizationOverview,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
 
 /** Outside the installed app nothing is read: the folder answers as holding nothing. */
 const NOTHING_READ: OrganizationOverview = {
@@ -78,9 +79,9 @@ export function useOrganizationOverview(rootPath: string | null, folderStamp: un
     return folder.queued;
   }, [keep]);
 
-  const timerRef = useRef<number | null>(null);
+  const timerRef = useRef<CancelDelay | null>(null);
   const clearTimer = useCallback(() => {
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current?.();
     timerRef.current = null;
   }, []);
   useEffect(() => clearTimer, [clearTimer]);
@@ -104,7 +105,7 @@ export function useOrganizationOverview(rootPath: string | null, folderStamp: un
     readStampRef.current = folderStamp;
     if (turnRunningRef.current) return;
     clearTimer();
-    timerRef.current = window.setTimeout(() => {
+    timerRef.current = afterDelay(() => {
       timerRef.current = null;
       void request(rootPath);
     }, OVERVIEW_SETTLE_MS);

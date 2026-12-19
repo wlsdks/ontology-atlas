@@ -14,6 +14,7 @@ import { resolveTopologySelectedOntologyNode } from "../lib/selection/resolve-to
 import { deriveDustySlugs } from "../lib/map-canvas/topology-dusty";
 import { clearVaultScopedRouteState } from "./route-state/url-state";
 import { buildSpotlightFitSignature, useSpotlightFitTransition } from "./map-canvas/use-spotlight-fit-transition";
+import { afterDelay } from "@/shared/lib/scheduling/sleep";
 const DEEPLINK_MISS_GRACE_MS = 4000;
 interface Options {
   recentWindow: import("./route-state/url-state").HomeRouteState["recentWindow"];
@@ -177,8 +178,8 @@ export function useTopologyVaultReadModel({
     }
 
     // Bounded wait; cancelled and re-decided when the deps change first.
-    const timer = window.setTimeout(notify, DEEPLINK_MISS_GRACE_MS);
-    return () => window.clearTimeout(timer);
+    const timer = afterDelay(notify, DEEPLINK_MISS_GRACE_MS);
+    return () => timer();
   }, [
     selectedSlug,
     projectsQuery.loaded,

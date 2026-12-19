@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { MOTION } from '@/shared/motion/tokens';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { nextFrame } from '@/shared/lib/scheduling/frame-loop';
 
 /** A leaving row stays as long as its close runs: `--motion-base`, which the row's classes name. */
 const LEAVE_MS = MOTION.base.duration * 1000;
@@ -52,14 +54,13 @@ export function useRowPresence<T>(rows: readonly T[], keyOf: (row: T) => string)
 
   useEffect(() => {
     if (entering.size === 0) return undefined;
-    const frame = requestAnimationFrame(() => setEntering(new Set()));
-    return () => cancelAnimationFrame(frame);
+    return nextFrame(() => setEntering(new Set()));
   }, [entering]);
 
   useEffect(() => {
     if (leaving.size === 0) return undefined;
-    const timer = window.setTimeout(() => setLeaving(new Map()), LEAVE_MS);
-    return () => window.clearTimeout(timer);
+    const timer = afterDelay(() => setLeaving(new Map()), LEAVE_MS);
+    return () => timer?.();
   }, [leaving]);
 
   const present: PresentRow<T>[] = rows.map((row, index) => ({ key: keys[index]!, row, phase: entering.has(keys[index]!) ? 'enter' : 'shown' }));
