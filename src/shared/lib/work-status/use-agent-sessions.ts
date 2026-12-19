@@ -5,8 +5,7 @@ import {
   setSessionNamesRead,
   type AgentSessionRow,
   type AgentSessionsReadStatus,
-} from '@/shared/lib/work-status/tauri-work-status';
-import { forgetSessionWatch, noteSessionAnswer } from './session-watch';
+} from './tauri-work-status';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */
 export const SESSIONS_ASK_MS = 2000;
@@ -21,6 +20,15 @@ export interface SessionListRead {
   readAtMs: number;
 }
 
+/**
+ * Who hears of each answer and of a switch-off: Work status's memory of since when it has been
+ * watching. A screen that keeps no such memory passes none. Pass one object for the hook's life.
+ */
+export interface SessionListWatch {
+  noteAnswer(atMs: number): void;
+  forget(): void;
+}
+
 /** What the screen holds: the rows of one repository. */
 type HeldRead = { root: string | null } & SessionListRead;
 
@@ -33,20 +41,27 @@ const withoutName = ({ name: _name, ...row }: AgentSessionRow): AgentSessionRow 
 
 /**
  * What each Claude Code session in the repository says of itself and how the read went, asked
- * while the screen is visible and the read is switched on. Each ask sends the serial of the answer
- * held; an answer of that serial keeps the held object, so nothing downstream recomputes; a hidden screen asks nothing, and each answer tells the
- * session watch the screen was watching. Switched off, nothing is asked and Rust is told, so no
- * program is started and the list it held is dropped, here and in the session watch. With names
- * off Rust is told too, and no row handed on carries a name, whatever an answer holds.
+ * while the screen is mounted and visible and the read is switched on; Work status and For you
+ * both ask through it, and Rust runs the list only for an ask. Each ask sends the serial of the
+ * answer held; an answer of that serial keeps the held object, so nothing downstream recomputes; a
+ * hidden screen asks nothing, and each answer tells `watch` the screen was watching. Switched off,
+ * nothing is asked and Rust is told, so no program is started and the list it held is dropped,
+ * here and in `watch`. With names off Rust is told too, and no row handed on carries a name,
+ * whatever an answer holds.
  */
-export function useAgentSessions(root: string | null, enabled: boolean, namesOn: boolean = true): SessionListRead {
+export function useAgentSessions(
+  root: string | null,
+  enabled: boolean,
+  namesOn: boolean = true,
+  watch?: SessionListWatch,
+): SessionListRead {
   const [read, setRead] = useState<HeldRead>(NOT_ASKED);
 
   useEffect(() => {
     if (enabled) return;
     void setAgentSessionsRead(false).catch(() => undefined);
-    forgetSessionWatch();
-  }, [enabled]);
+    watch?.forget();
+  }, [enabled, watch]);
 
   useEffect(() => {
     void setSessionNamesRead(namesOn).catch(() => undefined);
@@ -63,7 +78,7 @@ export function useAgentSessions(root: string | null, enabled: boolean, namesOn:
         if (cancelled) return;
         if (answer) {
           const atMs = Date.now();
-          noteSessionAnswer(atMs);
+          watch?.noteAnswer(atMs);
           const { rows } = answer;
           if (rows && answer.readSerial !== heldSerial) {
             heldSerial = answer.readSerial;
@@ -85,7 +100,7 @@ export function useAgentSessions(root: string | null, enabled: boolean, namesOn:
       // A read switched on again starts from nothing, never from the rows of before.
       setRead(NOT_ASKED);
     };
-  }, [root, enabled]);
+  }, [root, enabled, watch]);
 
   const named = useMemo(() => (namesOn ? read : { ...read, rows: read.rows.map(withoutName) }), [read, namesOn]);
   if (!enabled) return OFF;
