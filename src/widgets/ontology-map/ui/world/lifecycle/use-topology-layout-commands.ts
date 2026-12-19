@@ -6,7 +6,7 @@ import {
 import {
   type SpringOffset,
 } from "@/shared/lib/map-canvas/node-spring/release-offsets";
-import { createForceSimulation, type ForceSimulation } from "../../../model/layout/force-layout";
+import { createForceSimulation, type ForceSimulation } from "../../../interaction/drag-relaxation/force-simulation";
 import {
   type RealmTransitionState
 } from "../../../model/realm/realm-transition";

@@ -7,7 +7,7 @@ import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/ca
 import {
   type SpringOffset,
 } from "@/shared/lib/map-canvas/node-spring/release-offsets";
-import { createForceSimulation, type ForceSimulation } from "../../../model/layout/force-layout";
+import { createForceSimulation, type ForceSimulation } from "../../../interaction/drag-relaxation/force-simulation";
 import {
   isRealmOutsideCulled,
   REALM_EXIT_OUTSIDE_RETURN_DELAY_MS,

@@ -1,4 +1,4 @@
-import { createForceSimulation, type ForceSimulation } from "../../model/layout/force-layout";
+import { createForceSimulation, type ForceSimulation } from "../../interaction/drag-relaxation/force-simulation";
 import { createHomeSpring, type HomeSpringState } from "../../model/layout/relayout-home";
 import type { TopologyWorld } from "../world/topology-world";
 
@@ -7,11 +7,28 @@ type Point = { x: number; y: number };
 export interface DialReleaseHoming {
   springs: Map<string, HomeSpringState>;
   override: Map<string, Point>;
-  sim: ForceSimulation;
+}
+
+/**
+ * The map's simulation with each concept at its place in `places`, or where the map draws it. One that
+ * exists is seeded again instead of made anew, because a release happens inside a frame.
+ */
+export function simulationAt(
+  sim: ForceSimulation | null,
+  world: Pick<TopologyWorld, "nodes" | "edges">,
+  places: ReadonlyMap<string, Point> | null,
+): ForceSimulation {
+  const seeds = world.nodes.map((n) => {
+    const place = places?.get(n.id) ?? n;
+    return { id: n.id, x: place.x, y: place.y };
+  });
+  if (sim === null) return createForceSimulation(seeds, world.edges.map((e) => ({ source: e.sourceId, target: e.targetId })));
+  sim.reseed(seeds);
+  return sim;
 }
 
 export function dialReleaseHoming(
-  world: Pick<TopologyWorld, "nodes" | "edges">,
+  world: Pick<TopologyWorld, "nodes">,
   slots: ReadonlyMap<string, Point>,
   springs: ReadonlyMap<string, HomeSpringState>,
   override: ReadonlyMap<string, Point> | null,
@@ -24,12 +41,5 @@ export function dialReleaseHoming(
     nextSprings.set(n.id, createHomeSpring(n.x, n.y));
     nextOverride.set(n.id, slot);
   }
-  const sim = createForceSimulation(
-    world.nodes.map((n) => {
-      const slot = slots.get(n.id);
-      return { id: n.id, x: slot?.x ?? n.x, y: slot?.y ?? n.y };
-    }),
-    world.edges.map((e) => ({ source: e.sourceId, target: e.targetId })),
-  );
-  return { springs: nextSprings, override: nextOverride, sim };
+  return { springs: nextSprings, override: nextOverride };
 }

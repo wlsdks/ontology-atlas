@@ -3,7 +3,7 @@ import type { Rect } from "../../interaction/hover-card-placement";
 import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { CameraTween, ZoomEase } from "../../model/camera/camera-easing";
 import type { SelectionSource } from "../../model/camera/flat-selection-camera";
-import type { ForceSimulation } from "../../model/layout/force-layout";
+import type { ForceSimulation } from "../../interaction/drag-relaxation/force-simulation";
 import type { TierRevealConfig } from "../../model/visibility/tier-visibility";
 import type { DragTugSets } from "@/shared/lib/map-canvas/pointer/drag-tug";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
@@ -89,7 +89,7 @@ export interface PointerHandlerRefs {
   userDrivenCameraRef?: Ref<boolean>;
   /** Monotonic camera-gesture revision. Programmatic fits never change it. */
   cameraGestureRevisionRef?: Ref<number>;
-  /** The live force simulation (`model/layout/force-layout.ts`) — pin/movePin/clearPin during node-drag. Null before the world is built. */
+  /** The live force simulation (`interaction/drag-relaxation/`) — pin/movePin/clearPin during node-drag. Null before the world is built. */
   simRef: Ref<ForceSimulation | null>;
   /** Frames of remaining sim warmth — the rAF loop ticks the sim while > 0 (or while a node is pinned). Bumped by node-drag. */
   heatRef: Ref<number>;
@@ -97,7 +97,7 @@ export interface PointerHandlerRefs {
   nodeDragRef: Ref<NodeDragState | null>;
   /**
    * The dragged node's own 1-hop/2-hop neighbour sets, captured once at grab time (`drag-tug.ts#computeDragTugSets`): they propagate
-   * the neighbour tug and restrict the release-settle FA2 tick to this cluster (`force-layout.ts` `restrictToIds`). They persist
+   * the neighbour tug and restrict the release-settle FA2 tick to this cluster (`ForceSimulation.tick`). They persist
    * through the settle burst, cleared once its heat reaches 0 or a NEW drag starts.
    */
   dragAffectedSetRef: Ref<{ draggedId: string; oneHop: DragTugSets["oneHop"]; twoHop: DragTugSets["twoHop"] } | null>;
