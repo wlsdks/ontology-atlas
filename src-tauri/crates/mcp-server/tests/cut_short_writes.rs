@@ -344,6 +344,16 @@ fn rename_concept_cut_short() {
     );
 }
 
+#[test]
+fn merge_concepts_cut_short() {
+    cut_short_everywhere(
+        "merge_concepts",
+        &json!({"fromSlug": "capabilities/old", "intoSlug": "capabilities/reader", "confirm": true,
+            "expected_revision": revision(OLD)}),
+        None,
+    );
+}
+
 /// With `force`, over a node others point at: they dangle, as asked, and no file but its own moves.
 #[test]
 fn delete_concept_cut_short() {
