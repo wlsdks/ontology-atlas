@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-import { expectedReleaseFiles } from "../../../scripts/desktop-release/release-files/release-files.mjs";
+import { REPORTED_ARTIFACTS, expectedReleaseFiles } from "../../../scripts/desktop-release/release-files/release-files.mjs";
 
 /**
  * A release may ship files built before its tag. What makes that safe is written in two workflows:
@@ -33,10 +33,10 @@ function filesProblems(source: string): string[] {
   check(Object.values(workflow.on).every((trigger) => trigger === null), "a start takes an input or a secret, so the commit no longer decides the files");
   check(same(workflow.permissions, { contents: "read" }), "the workflow token does more than read the source");
 
-  const { "attest-release-files": attest, ...builds } = workflow.jobs;
+  const { "attest-release-files": attest, "bind-release-digests": bind, ...builds } = workflow.jobs;
   const code = source.replace(/^\s*#.*$/gm, "");
   check(!/\bsecrets\b|\binputs\b|\bvars\./.test(code), "a job reads a secret, an input or a repository variable");
-  const uploads: string[] = [];
+  const uploads: Record<string, string[]> = {};
   for (const [name, job] of Object.entries(builds)) {
     check(job.environment === undefined, `${name} runs in an environment`);
     check(job.if === undefined && job["continue-on-error"] === undefined, `${name} may be skipped or ignored`);
@@ -47,23 +47,42 @@ function filesProblems(source: string): string[] {
         check(step.with?.ref === "${{ github.sha }}", `${name} builds ${step.with?.ref ?? "the default ref"}, not the commit its attestation names`);
         check(String(step.with?.["persist-credentials"]) === "false", `${name} keeps the token in the checkout`);
       }
-      if (step.uses?.startsWith("actions/upload-artifact@")) uploads.push(String(step.with?.name));
+      if (step.uses?.startsWith("actions/upload-artifact@")) (uploads[name] ??= []).push(String(step.with?.name));
     }
   }
   const matrixArtifacts = ((builds["build-mcp-programs"].strategy as { matrix: { include: { artifact: string }[] } }).matrix.include).map(({ artifact }) => artifact);
-  const uploaded = uploads.flatMap((name) => (name.includes("${{ matrix.artifact }}") ? matrixArtifacts.map((artifact) => name.replace("${{ matrix.artifact }}", artifact)) : [name]));
-  check(same(uploaded.sort(), Object.keys(expectedReleaseFiles("1.2.3")).sort()), `the workflow uploads ${uploaded.join(", ")}`);
+  const uploadsOf = (job: string) =>
+    (uploads[job] ?? []).flatMap((name) => (name.includes("${{ matrix.artifact }}") ? matrixArtifacts.map((artifact) => name.replace("${{ matrix.artifact }}", artifact)) : [name]));
+  const reported: Record<string, Record<string, string[]>> = REPORTED_ARTIFACTS;
+  check(same(Object.keys(uploads).sort(), Object.keys(reported).sort()), `files come from ${Object.keys(uploads).join(", ")}`);
+  for (const [name, outputs] of Object.entries(reported)) {
+    check(same(uploadsOf(name).sort(), Object.values(outputs).flat().sort()), `${name} uploads ${uploadsOf(name).join(", ")}, not the files it reports`);
+    for (const output of Object.keys(outputs)) check(output in (builds[name].outputs ?? {}), `${name} has no ${output} output to bind`);
+  }
+  check(same(Object.values(reported).flatMap((outputs) => Object.values(outputs).flat()).sort(), Object.keys(expectedReleaseFiles("1.2.3")).sort()), "a file the release takes is reported by no job");
 
-  check(same(needsOf(attest).sort(), Object.keys(builds).sort()), "a file is attested before every build and smoke job passed");
+  // The one path from a build job's report to the signature: a job of this repository's own code checks it.
+  check(same(needsOf(bind).sort(), Object.keys(reported).sort()), "the digests are bound without every job that reports one");
+  check(same(Object.keys(bind).sort(), ["name", "needs", "outputs", "permissions", "runs-on", "steps", "timeout-minutes"]), `bind-release-digests has ${Object.keys(bind).join(", ")}`);
+  check(same(bind.permissions, { contents: "read" }) && same(bind.outputs, { subjects: "${{ steps.bind.outputs.subjects }}" }), "bind-release-digests holds more than the source, or hands on something unchecked");
+  const [checkout, command, ...others] = stepsOf(bind);
+  check(others.length === 0 && checkout?.uses?.startsWith("actions/checkout@") === true && same(checkout.with, { "persist-credentials": false, ref: "${{ github.sha }}", "sparse-checkout": "scripts" }), "bind-release-digests runs more than this commit's own script");
+  check(same(command, { name: command?.name, id: "bind", env: { NEEDS: "${{ toJSON(needs) }}" }, run: "node scripts/desktop-release/release-files/bind-release-digests.mjs" }), "the binding command changed");
+
+  // Both app smokes must have rendered the map before anything is attested.
+  for (const [job, driver, line] of [
+    ["smoke-macos", 'verify-macos-app-launch.mjs "$app"', "[desktop-app-verify] launched "],
+    ["smoke-linux", 'verify-linux-app-launch.mjs "--app=$app"', "[verify-linux\\] /en/topology/ rendered"],
+    ["build-windows", 'verify-windows-app-launch.mjs "--app=$app"', "[verify-windows\\] /en/topology/ rendered"],
+  ]) {
+    const launch = stepsOf(builds[job] ?? {}).map((step) => step.run ?? "").find((run) => run.includes(driver)) ?? "";
+    check(/(?:--require-webview-route|--route)=\/en\/topology\//.test(launch) && /--(?:webview-fixture-)?vault=/.test(launch) && launch.includes(line), `${job} attests an app whose map nobody saw render`);
+  }
+  check(same(needsOf(attest).sort(), [...Object.keys(builds), "bind-release-digests"].sort()), "a file is attested before every build and smoke job passed");
   check(same(Object.keys(attest).sort(), ["name", "needs", "permissions", "runs-on", "steps", "timeout-minutes"]), `attest-release-files has ${Object.keys(attest).join(", ")}`);
   check(same([...writesOf(attest)].sort(), ["attestations", "id-token"]), "attest-release-files holds another write");
   check(stepsOf(attest).length === 1 && same(Object.keys(stepsOf(attest)[0]).sort(), ["name", "uses", "with"]) && stepsOf(attest)[0].uses!.startsWith("actions/attest-build-provenance@"), "the job that signs runs something besides the attestation action");
-  const subjects = String(stepsOf(attest)[0].with?.["subject-checksums"] ?? "");
-  for (const [name, job] of Object.entries(builds)) {
-    for (const output of Object.keys(job.outputs ?? {}).filter((key) => key !== "mcp_program_sha256")) {
-      check(subjects.includes(`\${{ needs.${name}.outputs.${output} }}`), `${name}'s ${output} digest is not attested`);
-    }
-  }
+  check(same(stepsOf(attest)[0].with, { "subject-checksums": "${{ needs.bind-release-digests.outputs.subjects }}" }), "a digest is attested that no one bound to the job that built it");
   return problems;
 }
 
@@ -180,9 +199,16 @@ describe("release files built before the tag", () => {
     ["a build enters the signing environment", filesProblems, "    runs-on: windows-2022\n", "    runs-on: windows-2022\n    environment: release-signing\n"],
     ["a build checks out another ref", filesProblems, "          ref: ${{ github.sha }}\n", "          ref: main\n"],
     ["a build gains a write token", filesProblems, "    runs-on: windows-2022\n", "    runs-on: windows-2022\n    permissions:\n      contents: write\n"],
-    ["files are attested without the smoke", filesProblems, "build-linux, smoke-linux]", "build-linux]"],
-    ["the attesting job runs a command", filesProblems, "      # A list in `sha256sum`'s own format;", "      - run: echo hi\n      # A list in `sha256sum`'s own format;"],
-    ["the macOS digest is not attested", filesProblems, "            ${{ needs.build-macos.outputs.sha256sums }}\n", ""],
+    ["files are attested without the Linux smoke", filesProblems, /smoke-linux, (?=bind-release-digests\])/, ""],
+    ["files are attested without the macOS smoke", filesProblems, /smoke-macos, (?=smoke-linux, bind)/, ""],
+    ["the macOS smoke opens no map", filesProblems, " --require-webview-route=/en/topology/", ""],
+    ["the Windows build only starts the app", filesProblems, " --route=/en/topology/) -join", ") -join"],
+    ["a build job uploads another job's file", filesProblems, "          name: release-files-linux\n          path: linux-upload\n          if-no-files-found: error\n", "          name: release-files-macos\n          path: linux-upload\n          if-no-files-found: error\n"],
+    ["a build job's report is attested unbound", filesProblems, "${{ needs.bind-release-digests.outputs.subjects }}", "${{ needs.build-linux.outputs.sha256sums }}"],
+    ["the binding may fail", filesProblems, "        id: bind\n", "        id: bind\n        continue-on-error: true\n"],
+    ["the binding job installs packages", filesProblems, "        id: bind\n", "        id: bind\n        shell: bash -c 'pnpm install'\n"],
+    ["the attesting job runs a command", filesProblems, "      # `sha256sum`'s own format;", "      - run: echo hi\n      # `sha256sum`'s own format;"],
+    ["the macOS digest is not bound", filesProblems, "needs: [build-mcp-programs, build-intel-mcp-program, build-macos, build-windows, build-linux]\n", "needs: [build-mcp-programs, build-intel-mcp-program, build-windows, build-linux]\n"],
     ["the Defender scan may fail", filesProblems, "      - name: Scan installer with Microsoft Defender\n", "      - name: Scan installer with Microsoft Defender\n        continue-on-error: true\n"],
     ["the verification may fail", releaseProblems, "        id: take\n", "        id: take\n        continue-on-error: true\n"],
     ["the verification reads the branch's tree", releaseProblems, /( {8}id: take\n[\s\S]*?RELEASE_TREE: )\$\{\{ needs\.admit-release\.outputs\.release_tree \}\}/, "$1${{ github.sha }}"],

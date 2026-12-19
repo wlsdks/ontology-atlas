@@ -6,10 +6,10 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { chooseRun } from "./find-release-files.mjs";
+import { chooseRun, waitForRun } from "./find-release-files.mjs";
 import { RELEASE_FILES_WORKFLOW_PATH as FILES_WORKFLOW_PATH } from "../../lib/release-workflows.mjs";
-import { attestationArgs, expectedReleaseFiles, sha256Of } from "./release-files.mjs";
-import { judgeReleaseFiles, takenOutputs } from "./take-release-files.mjs";
+import { attestationArgs, boundSubjects, digestReports, expectedReleaseFiles, ghJson, sha256Of } from "./release-files.mjs";
+import { judgeReleaseFiles, refusalAdvice, takenOutputs } from "./take-release-files.mjs";
 
 const repo = "wlsdks/ontology-atlas";
 const version = "9.8.7";
@@ -35,8 +35,11 @@ const runOf = (over = {}) => ({
 });
 const mergeOnly = { status: "ahead", total_commits: 1, commits: [{ sha, parents: [{}, {}] }] };
 
-/** What `gh attestation verify --format json` answers for a file this run built. */
+/** What `gh attestation verify --format json` answers for a file this run built: one statement about all of them. */
 function attestationFor(file, over = {}) {
+  const dir = path.dirname(path.dirname(file));
+  const subject = Object.entries(expected).flatMap(([artifact, names]) =>
+    names.map((name) => ({ name, digest: { sha256: name === path.basename(file) && over.sha256 ? over.sha256 : sha256Of(path.join(dir, artifact, name)) } })));
   return [{
     verificationResult: {
       signature: {
@@ -45,7 +48,7 @@ function attestationFor(file, over = {}) {
           buildTrigger: over.trigger ?? "workflow_dispatch",
         },
       },
-      statement: { subject: [{ name: over.name ?? path.basename(file), digest: { sha256: over.sha256 ?? sha256Of(file) } }] },
+      statement: { subject: (over.subjects ?? ((list) => list))(subject) },
     },
   }];
 }
@@ -109,14 +112,73 @@ const PLANTED = {
   ],
   "an attestation from another run": [{ verify: (file) => attestationFor(file, { run: 770 }) }, /attested by https:\S+\/runs\/770\//],
   "an attestation from a push run": [{ verify: (file) => attestationFor(file, { trigger: "push" }) }, /its run was started by push/],
-  "two files swapped under attested bytes": [{ verify: (file) => attestationFor(file, { name: "other" }) }, /attested under another name/],
-  "a digest other than the file's": [{ verify: (file) => attestationFor(file, { sha256: "0".repeat(64) }) }, /attested under another name/],
+  "a digest other than the file's": [{ verify: (file) => attestationFor(file, { sha256: "0".repeat(64) }) }, /attested with another digest/],
+  "a name attested twice": [
+    { verify: (file) => attestationFor(file, { subjects: (list) => [...list, { name: "macos-unsigned.tar", digest: { sha256: "0".repeat(64) } }] }) },
+    /attestation subject not bound to the job that built it: macos-unsigned\.tar twice/,
+  ],
+  "a name no job builds": [
+    { verify: (file) => attestationFor(file, { subjects: (list) => [...list, { name: "other.tar", digest: { sha256: "0".repeat(64) } }] }) },
+    /attestation subject not bound to the job that built it: other\.tar/,
+  ],
+  "an attestation that leaves a file out": [
+    { verify: (file) => attestationFor(file, { subjects: (list) => list.filter(({ name }) => !name.endsWith(".deb")) }) },
+    /attestation subject not bound to the job that built it: no \S+\.deb/,
+  ],
 };
 for (const [name, [over, reason]] of Object.entries(PLANTED)) {
   test(`refuses ${name}`, () => {
     withFiles((dir) => assert.match(judge(dir, over).problems.join("\n"), reason));
   });
 }
+
+/** What GitHub's `needs` context says when every build job reported its own files. */
+function needsOf(change = () => {}) {
+  const needs = {};
+  for (const { job, output, names } of digestReports(version)) {
+    needs[job] ??= { result: "success", outputs: {} };
+    needs[job].outputs[output] = names.map((name) => `${"1".repeat(64)}  ${name}`).join("\n");
+  }
+  needs["build-linux"].outputs.mcp_program_sha256 = "2".repeat(64);
+  change(needs);
+  return needs;
+}
+
+test("the ten names are attested once each, from the job that builds them", () => {
+  const { problems, lines } = boundSubjects(needsOf(), version);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(lines.map((line) => line.slice(66)).sort(), Object.values(expected).flat().sort());
+  // Git for Windows marks a binary read with `*`.
+  const marked = boundSubjects(needsOf((needs) => (needs["build-windows"].outputs.sha256sums = needs["build-windows"].outputs.sha256sums.replaceAll("  ", " *"))), version);
+  assert.deepEqual(marked, { problems, lines });
+});
+
+const linux = expected["release-files-linux"];
+/** Each planted report of a build job, and the words its refusal must name it with. */
+const REPORTS = {
+  "a name of another job": [(needs) => (needs["build-linux"].outputs.sha256sums += `\n${"3".repeat(64)}  macos-unsigned.tar`), /build-linux reported macos-unsigned\.tar/],
+  "only a name of another job": [(needs) => (needs["build-linux"].outputs.sha256sums = `${"3".repeat(64)}  macos-unsigned.tar`), /build-linux reported macos-unsigned\.tar[\s\S]*build-linux did not report/],
+  "a name twice": [(needs) => (needs["build-linux"].outputs.sha256sums += `\n${"3".repeat(64)}  ${linux[0]}`), /build-linux reported \S+ twice/],
+  "a name missing": [(needs) => (needs["build-windows"].outputs.sha256sums = needs["build-windows"].outputs.sha256sums.split("\n").slice(1).join("\n")), /build-windows did not report/],
+  "a line that is no digest": [(needs) => (needs["build-macos"].outputs.sha256sums = "macos-unsigned.tar"), /build-macos reported a line that is no digest/],
+  "no report at all": [(needs) => delete needs["build-intel-mcp-program"], /build-intel-mcp-program did not report/],
+};
+for (const [name, [change, reason]] of Object.entries(REPORTS)) {
+  test(`a build job's report is refused for ${name}`, () => {
+    const { problems } = boundSubjects(needsOf(change), version);
+    assert.match(problems.join("\n"), reason);
+    assert.match(problems.join("\n"), /attestation subject not bound to the job that built it/);
+  });
+}
+
+test("the binding command writes the checked lines, and nothing for a report it refuses", () => {
+  const bind = (needs) => command("bind-release-digests.mjs", [], {}, { NEEDS: JSON.stringify(needs), RELEASE_FILES_VERSION: version });
+  const bound = bind(needsOf());
+  assert.equal(bound.status, 0, bound.stderr);
+  assert.match(bound.output, /^subjects<<SUBJECTS\n(?:[0-9a-f]{64} {2}\S+\n){10}SUBJECTS\n$/);
+  const refused = bind(needsOf(REPORTS["a name of another job"][0]));
+  assert.deepEqual([refused.status, refused.output], [1, ""]);
+});
 
 test("refuses a missing file, an extra file and an unknown artifact before it verifies any", () => {
   const verify = () => assert.fail("verified a folder that is not the expected list");
@@ -156,8 +218,97 @@ test("the newest finished run of the tree is found, and each unfit one is passed
   assert.equal(ask([runOf({ status: "queued", conclusion: null, head_repository: { full_name: "someone/x" } })]).going, null);
 });
 
-/** Runs one of the folder's commands against a `gh` that answers from `answers`, keyed by a part of its arguments. */
-function command(script, args, answers) {
+/** Plays `waitForRun` on a clock that only its pauses move, over the answers GitHub gives one after another. */
+async function waited(answers, waitMinutes) {
+  let time = 0;
+  const said = [];
+  const left = [...answers];
+  const run = await waitForRun({
+    look: () => {
+      const answer = left.length > 1 ? left.shift() : left[0];
+      if (answer instanceof Error) throw answer;
+      return answer;
+    },
+    waitMs: waitMinutes * 60_000,
+    now: () => time,
+    pause: async (ms) => void (time += ms),
+    log: (line) => said.push(line),
+  });
+  return { run, minutes: time / 60_000, said: said.join("\n") };
+}
+const unanswered = () => Object.assign(new Error("gh api failed: HTTP 502: Server Error"), { unanswered: true });
+
+test("one unanswered look does not abandon a run that is nearly finished", async () => {
+  const going = { run: null, going: runOf({ status: "in_progress" }) };
+  const { run, said } = await waited([going, unanswered(), unanswered(), going, { run: runOf(), going: null }], 50);
+  assert.equal(run.id, 77);
+  assert.match(said, /HTTP 502[\s\S]*asking again/);
+});
+
+test("an outage is waited out to the deadline, and a definite refusal is not", async () => {
+  const outage = await waited([unanswered()], 50);
+  assert.deepEqual([outage.run, outage.minutes], [null, 50]);
+  assert.equal((await waited([unanswered(), { run: runOf(), going: null }], 50)).run.id, 77);
+  const refused = await waited([new Error("gh api failed: HTTP 404: Not Found")], 50);
+  assert.deepEqual([refused.run, refused.minutes], [null, 0]);
+  const none = await waited([{ run: null, going: null }], 50);
+  assert.deepEqual([none.run, none.minutes], [null, 0]);
+});
+
+/** Asks `ghJson` through a `gh` that fails with `failure` until its `answersAt`-th call. */
+function asked(failure, answersAt) {
+  const dir = mkdtempSync(path.join(tmpdir(), "release-files-gh-"));
+  const gh = path.join(dir, "gh");
+  const count = path.join(dir, "count");
+  writeFileSync(gh, `#!/usr/bin/env node
+const fs = require("node:fs");
+const calls = fs.existsSync(${JSON.stringify(count)}) ? fs.readFileSync(${JSON.stringify(count)}, "utf8").length + 1 : 1;
+fs.writeFileSync(${JSON.stringify(count)}, "x".repeat(calls));
+if (calls >= ${answersAt}) { process.stdout.write("[1]"); process.exit(0); }
+process.stderr.write(${JSON.stringify(failure)});
+process.exit(1);
+`);
+  chmodSync(gh, 0o755);
+  const before = process.env.OATLAS_GH_BIN;
+  process.env.OATLAS_GH_BIN = gh;
+  const waits = [];
+  let answer;
+  try {
+    answer = ghJson(["api", "x"], { wait: (ms) => waits.push(ms) });
+  } catch (error) {
+    answer = error;
+  } finally {
+    if (before === undefined) delete process.env.OATLAS_GH_BIN;
+    else process.env.OATLAS_GH_BIN = before;
+  }
+  const calls = readFileSync(count, "utf8").length;
+  rmSync(dir, { recursive: true, force: true });
+  return { answer, calls, waits };
+}
+
+test("a question GitHub did not answer is asked three times at most, and a refusal once", () => {
+  const recovered = asked("gh: Server Error (HTTP 502)", 3);
+  assert.deepEqual([recovered.answer, recovered.calls, recovered.waits.length], [[1], 3, 2]);
+  const outage = asked("error connecting to api.github.com", 99);
+  assert.deepEqual([outage.calls, outage.answer.unanswered], [3, true]);
+  const refused = asked("gh: Not Found (HTTP 404)", 2);
+  assert.deepEqual([refused.calls, refused.answer.unanswered], [1, false]);
+});
+
+test("a refusal says to rerun the job only when every reason is an unanswered question", () => {
+  withFiles((dir) => {
+    const silent = judge(dir, { verify: () => { throw unanswered(); } });
+    assert.equal(silent.unanswered, true);
+    assert.match(refusalAdvice({ unanswered: true, runId: "77", thisRun: "500" }), /rerun this job/i);
+    const both = judge(dir, { verify: (file) => { if (file.endsWith(".deb")) throw unanswered(); return attestationFor(file, { run: 770 }); } });
+    assert.equal(both.unanswered, false);
+    assert.match(refusalAdvice({ unanswered: false, runId: "77", thisRun: "500" }), /delete run 77/);
+    assert.doesNotMatch(refusalAdvice({ unanswered: false, runId: "500", thisRun: "500" }), /delete/);
+  });
+});
+
+/** Runs one of the folder's commands against a `gh` that answers from `answers`, keyed by a part of its arguments, with stand-ins for `git` and `pnpm` first on PATH. */
+function command(script, args, answers, env = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "release-files-cli-"));
   const gh = path.join(dir, "gh");
   const calls = path.join(dir, "calls");
@@ -172,10 +323,14 @@ process.stderr.write("HTTP 404: " + line);
 process.exit(1);
 `);
   chmodSync(gh, 0o755);
+  for (const tool of ["git", "pnpm"]) {
+    writeFileSync(path.join(dir, tool), `#!/bin/sh\necho "${tool} $*" >> '${calls}'\ncase "$STAND_IN_FAILS" in *"$1"*) [ -n "$STAND_IN_FAILS" ] && exit 1 ;; esac\n[ ${tool} = git ] && echo "\${STAND_IN_TREE}"\nexit 0\n`);
+    chmodSync(path.join(dir, tool), 0o755);
+  }
   const output = path.join(dir, "output");
   const result = spawnSync(process.execPath, [path.join(here, script), ...args], {
     encoding: "utf8",
-    env: { ...process.env, OATLAS_GH_BIN: gh, GITHUB_OUTPUT: output },
+    env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, STAND_IN_TREE: tree, STAND_IN_FAILS: "", OATLAS_GH_BIN: gh, GITHUB_OUTPUT: output, ...env },
   });
   const seen = { ...result, calls: readFileSync(calls, "utf8").trim().split("\n"), output: existsSync(output) ? readFileSync(output, "utf8") : "" };
   rmSync(dir, { recursive: true, force: true });
@@ -221,6 +376,24 @@ test("preparing starts every run the branch's tree lacks, the release files firs
   });
   assert.match(going.stdout, /not starting build-release-files\.yml on release\/v9\.8\.7: run 77 is building this tree/);
   assert.ok(!going.calls.some((line) => line.startsWith("workflow run build-release-files.yml")));
+});
+
+test("preparing first asks what the release's admission would refuse, and starts nothing after a refusal", () => {
+  const answers = { "commits/release%2Fv9.8.7": { sha: built, commit: { tree: { sha: tree } } }, "compare/main...": { behind_by: 0 }, "run list": [], "/runs?event": { workflow_runs: [] }, "workflow run": "" };
+  const prepare = (env) => command("prepare-release.mjs", ["--ref=release/v9.8.7"], answers, env);
+  const passed = prepare({}).calls;
+  const firstStart = passed.findIndex((line) => line.startsWith("workflow run"));
+  for (const check of ["pnpm download:release-facts:check", "pnpm acp:registry:check"]) {
+    assert.ok(passed.indexOf(check) > -1 && passed.indexOf(check) < firstStart, check);
+    const refused = prepare({ STAND_IN_FAILS: check.slice("pnpm ".length) });
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, new RegExp(`${check} failed`));
+    assert.ok(!refused.calls.some((line) => line.startsWith("workflow run")));
+  }
+  // The checks read this checkout, so another commit's files would answer for the branch.
+  const elsewhere = prepare({ STAND_IN_TREE: "d".repeat(40) });
+  assert.equal(elsewhere.status, 1);
+  assert.match(elsewhere.stderr, /this checkout holds tree d{12}/);
 });
 
 test("preparing refuses a branch that lacks commits of main", () => {

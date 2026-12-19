@@ -24,9 +24,11 @@ checks:
   desktop-check-release-ci-runs: node scripts/desktop/check-release-ci-runs.mjs
   desktop-perf: pnpm desktop:perf
   desktop-release-check-release-full-checks: node scripts/desktop-release/check-release-full-checks.mjs
+  desktop-release-release-files-bind-release-digests: node scripts/desktop-release/release-files/bind-release-digests.mjs
   desktop-release-release-files-take-release-files: node scripts/desktop-release/release-files/take-release-files.mjs
   desktop-release-release-rehearsal-check-versions: node scripts/desktop-release/release-rehearsal.mjs --check-versions
   desktop-release-secrets: pnpm desktop:release-secrets
+  desktop-verify-app: pnpm desktop:verify-app
   dev-checks-check: pnpm dev-checks:check
   docs-comment-refs: pnpm docs:comment-refs
   docs-language: pnpm docs:language
@@ -337,6 +339,9 @@ programs:
   - command: node scripts/desktop-release/check-release-full-checks.mjs
     checks:
       - desktop-release-check-release-full-checks
+  - command: node scripts/desktop-release/release-files/bind-release-digests.mjs
+    checks:
+      - desktop-release-release-files-bind-release-digests
   - command: node scripts/desktop-release/release-files/find-release-files.mjs
     checks: []
   - command: node scripts/desktop-release/release-files/take-release-files.mjs
@@ -399,6 +404,9 @@ programs:
   - command: node scripts/verify-linux/verify-linux-app-launch.mjs
     checks:
       - verify-linux-verify-linux-app-launch
+  - command: node scripts/verify-macos/verify-macos-app-launch.mjs
+    checks:
+      - desktop-verify-app
   - command: node scripts/verify-windows/verify-windows-app-launch.mjs
     checks:
       - verify-windows-verify-windows-app-launch

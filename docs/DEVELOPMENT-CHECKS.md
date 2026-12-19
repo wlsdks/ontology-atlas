@@ -192,9 +192,9 @@ does not ship. A push reuses a run that passed every job its plan would run on t
 has tested. Only main saves a Rust cache, so on every push each Rust job
 starts: one its plan leaves out asks whether main holds its exact cache key,
 stops when it does, and otherwise compiles without testing and saves the key
-(`rust-cache-refresh.contract.test.ts`). A manual run selects every crate, reuses only a run that did too,
-then builds the installer, scans and installs it; the release tag builds and
-smokes its own installer. No workflow here runs on a schedule, which GitHub
+(`rust-cache-refresh.contract.test.ts`). A manual run selects every crate and reuses only a run that did too.
+The installer is built, scanned, installed and opened in
+`build-release-files.yml` alone. No workflow here runs on a schedule, which GitHub
 fires best-effort
 (`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`).
 
@@ -371,10 +371,11 @@ shows each lane's last time and the range of its recent passes from it.
 | Native · test Rust on Windows (x3, then one verdict) | 660 s per part | estimated from one machine's 1,090 s (run 50441913770, 2026-12-19: 150 s of setup, 230 s of build, 617 s for 2,841 tests) | the app and the platform crates on Windows |
 | Native · check, lint and test the app on Linux (`linux-check.yml`) | 1500 s | estimated; a cold check of the app crate took 77 s on a 17-core arm64 machine (2026-12-11) | `target_os = "linux"` code and Tauri's GTK/WebKitGTK half compile and lint clean in `ubuntu:22.04` (glibc 2.35), and its Linux-only tests pass |
 | Native · reuse a passing run of the same tree (push, manual; `linux-check.yml` on push) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
-| Windows beta · installer (manual) | 1800 s | 1,378 s median over 4 runs (2026-11-16 to 11-30) | the unsigned installer installs, launches and is clean |
 | Release · require green CI on the release commit | 1800 s | not yet measured; seconds once the runs on the commit are finished | the release commit passed Checks, the native tests and the Linux check |
 | Windows beta · Rust audit (also in the release) | 40 s | not yet measured alone; its steps took 10 s inside the Windows job | Rust advisories and unsoundness, from a lockfile-only checkout |
-| Release files · macOS app, Windows installer, Linux packages (`build-release-files.yml`) | 1800, 2100 and 1200 s | 1742, 2080 and 1140 s (run 50382102373) | the unsigned files a release takes build, install and launch, and each is attested |
+| Release files · macOS app, Windows installer, Linux packages (`build-release-files.yml`) | 1800, 2100 and 1200 s | 1742, 2080 and 1140 s (run 50382102373) | the unsigned files a release takes build, install and open the map, and each is attested |
+| Release files · macOS smoke | 120 s | estimated from the release's `sign-macos` job; the wait for a runner comes on top | the map renders in the unsigned macOS app |
+| Release files · bind each digest to its job | 20 s | estimated; a sparse checkout and one script | no build job reports another job's file |
 | Release · take the verified release files | 150 s | estimated from 350 MB down and up | every built file came from this release's exact Git tree |
 | Dependency audit (every push to main; a pull request changing a manifest or lockfile) | 40 s | not yet measured; reads lockfiles, installs nothing | a high production advisory in the app or the bundled MCP server |
 | Checks · Windows install canary | 100 s | derived from the release job's 57 s of shared steps | that **any** change can break `pnpm install` on Windows, which is why it carries no path filter |
@@ -438,7 +439,7 @@ What each contributor command answers, sorted by command.
 | `pnpm desktop:app-folder` | Fails when the app folder holds a file only the website serves, a file nothing names, or an inline style in `index.html` (`--folder=<path>` checks another folder) |
 | `pnpm desktop:perf` | The app folder's size budgets: bundled assets in total, the largest chunk, and (with `--require-app`) the built `.app`; fails closed when no chunk can be measured |
 | `pnpm desktop:release-browser-gate -- --sha=<commit> [--tree=<tree>] [--tag=vX.Y.Z]` | Whether a stable release of that commit may publish: only when the newest finished `e2e.yml` run on it, or a manual one on its exact Git tree, is a green whole run; a running, red, partial, expired or absent run refuses and prints the dispatch command for one |
-| `pnpm desktop:release-prepare -- --ref=<version branch>` | Starts on GitHub, before the version branch lands, the release files and the CI runs its Git tree still lacks, so the release takes them instead of building and waiting; refuses a branch that lacks commits of `main` |
+| `pnpm desktop:release-prepare -- --ref=<version branch>` | Starts on GitHub, before the version branch lands, the release files and the CI runs its Git tree still lacks, so the release takes them instead of building and waiting; refuses a branch that lacks commits of `main`, and one whose release facts or ACP registry the release's admission would refuse |
 | `pnpm desktop:release-promote -- --from=vX.Y.Z-beta.N --mode=<admit, stage or verify>` | Promote a published beta to `vX.Y.Z` with the same bytes: admit checks the two tags, the beta release and the browser gate; stage copies the beta's assets after checking each against its `.sha256` and writes `latest.json`; verify checks the public result |
 | `pnpm desktop:smoke` | After `pnpm build`: the app folder holds `index.html` with its boot frame, each screen's marker in the chunks its route loads (lazy ones included), the license texts and only what the app uses; the site folder holds the download page's title, copy and marker in every language and the crawler files |
 | `pnpm desktop:verify-agent-turn -- [APP_PATH]` | After a build with its own identifier, so it runs beside the installed app (`pnpm tauri build --debug --bundles app --config '{"identifier":"dev.jinan.ontology-atlas.verify","bundle":{"createUpdaterArtifacts":false},"plugins":{"deep-link":{"desktop":{"schemes":["ontology-atlas-verify"]}}}}'`): one API-key agent turn and one Stop in the built app, in English then Korean, with nobody at the mouse. A scripted model on 127.0.0.1 answers; a throwaway copy of `docs/ontology` and a throwaway home hold the audit file and app data. Fails on a missing tool row, answer or citation, an audit line not reserved before its request or never finalized, any request count but the expected seven, a planted vault or runner string in the turn's events or the panel, or a Stop slower than 200 ms. Refuses to start while an app with the bundle's identifier runs, and quits only the process it started. Pictures and evidence: `.tmp/agent-turn-in-app/` |

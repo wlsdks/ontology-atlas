@@ -3,7 +3,8 @@
  * Finds a finished run of `build-release-files.yml` whose files this release may take: same Git tree,
  * in the release's history, with every artifact still kept. Prints `run=<id>`, or `run=` when there is
  * none, and appends it to `$GITHUB_OUTPUT`; an empty answer makes the release build them itself, so
- * every doubt and every unreadable answer ends there. A run still going on the tree is waited for.
+ * every doubt ends there. A run still going on the tree is waited for, and a question GitHub did not
+ * answer is asked again, both up to the deadline.
  *
  *   node scripts/desktop-release/release-files/find-release-files.mjs --sha=<commit> --tree=<tree> [--wait-minutes=<n>]
  */
@@ -60,6 +61,32 @@ export function readRunsOfFiles({ repo, sha }) {
   };
 }
 
+/** The run to take, or null. `look` answers as `chooseRun` does, or throws when it could not read GitHub. */
+export async function waitForRun({ look, waitMs, log, now = Date.now, pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }) {
+  const deadline = now() + waitMs;
+  let going = null;
+  for (;;) {
+    let next;
+    try {
+      const seen = look();
+      if (seen.run) return seen.run;
+      going = seen.going;
+      if (!going) return null;
+      next = `waiting for run ${going.id}, which is building this tree (${going.status})`;
+    } catch (error) {
+      // A run known to be going outlives any failed look; without one, only an outage is worth waiting for.
+      next = `${error instanceof Error ? error.message : String(error)}; asking again`;
+      if (!going && !error?.unanswered) {
+        log(next.replace(/; asking again$/, ""));
+        return null;
+      }
+    }
+    if (now() >= deadline) return null;
+    log(next);
+    await pause(POLL_MS);
+  }
+}
+
 async function main() {
   const options = parseOptions(process.argv.slice(2), {
     repo: REPO,
@@ -69,21 +96,12 @@ async function main() {
   });
   const { repo, sha, tree } = options;
   const log = (line) => console.error(`[find-release-files] ${line}`);
-  const deadline = Date.now() + Number(options["wait-minutes"]) * 60_000;
-  let found = null;
-  try {
-    for (;;) {
-      const { run, going } = chooseRun({ ...readRunsOfFiles({ repo, sha }), repo, tree, sha, log });
-      found = run;
-      if (run || !going || Date.now() >= deadline) break;
-      log(`waiting for run ${going.id}, which is building this tree (${going.status})`);
-      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-    }
-    log(found ? `run ${found.id} built this tree from ${found.head_sha}` : "no finished run built this tree; this release builds its files");
-  } catch (error) {
-    found = null;
-    log(`${error instanceof Error ? error.message : String(error)}; this release builds its files`);
-  }
+  const found = await waitForRun({
+    look: () => chooseRun({ ...readRunsOfFiles({ repo, sha }), repo, tree, sha, log }),
+    waitMs: Number(options["wait-minutes"]) * 60_000,
+    log,
+  });
+  log(found ? `run ${found.id} built this tree from ${found.head_sha}` : "no finished run built this tree; this release builds its files");
   console.log(`run=${found?.id ?? ""}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `run=${found?.id ?? ""}\n`);
 }

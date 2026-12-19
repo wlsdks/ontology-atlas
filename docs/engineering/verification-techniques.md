@@ -206,10 +206,11 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **What we do.** `pnpm desktop:release-prepare` builds them on the version branch. The release takes a
   file only when the built commit has its exact Git tree, which names every source, lock file,
   toolchain pin and workflow, and when GitHub's signed record names the workflow, commit and run that
-  built it. The release also counts green manual CI runs on that tree.
+  built it. A build job may report only the files it builds, checked before anything is signed. The
+  release also counts green manual CI runs on that tree, and the Windows installer is built once.
 - **Measured.** On v2.17.5's real installer, `gh attestation verify` accepted the right commit and
-  refused another commit, another workflow and one changed byte. 15 planted mismatches in the taking
-  script and 21 in the workflows are refused. **Expected**, until a release has used it: 10 to 13
+  refused another commit, another workflow and one changed byte. 17 planted mismatches in the taking
+  script, 6 in what the build jobs report and 28 in the workflows are refused. **Expected**, until a release has used it: 10 to 13
   minutes from dispatch to publication without the approval.
 - **Compared with.** A build cache in the release, refused: any job on `main` can write one. Equal
   commits, refused: the merge commit is new every time. Thin link-time optimisation in place

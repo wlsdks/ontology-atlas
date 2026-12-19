@@ -198,8 +198,8 @@ jobs:
   # a GitHub-hosted runner, in that run; the commit must have this release's Git tree and be in its
   # history with only merge commits after it. A mismatch fails the release, it never builds again
   # over it. The jobs below read only what this job uploads, under the names it gives.
-  # **When blocked**: read the named file and run; delete that run and dispatch the release again
-  # to build new files.
+  # **When blocked**: the last line says which of two things to do. GitHub did not answer: rerun this
+  # job. A named mismatch: delete the named run and dispatch the release again to build new files.
   take-release-files:
     name: Take the verified release files
     needs: [admit-release, find-release-files, build-release-files]
@@ -216,7 +216,6 @@ jobs:
     outputs:
       macos_sha256: ${{ steps.take.outputs.macos_sha256 }}
       linux_sha256sums: ${{ steps.take.outputs.linux_sha256sums }}
-      linux_mcp_program_sha256: ${{ steps.take.outputs.linux_mcp_program_sha256 }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -872,15 +871,14 @@ jobs:
           for bundle in *.mcpb; do shasum -a 256 "$bundle" > "$bundle.sha256"; done
 
       # The Linux packages embed the static program, so Connect on Linux writes the program the
-      # bundle ships for linux-x64.
+      # bundle ships for linux-x64. Read from the .deb itself; `smoke-linux` compared the other two
+      # packages' program with the same one.
       - name: Require the Linux packages to carry the bundle's linux-x64 MCP program
-        env:
-          MCP_PROGRAM_SHA256: ${{ needs.take-release-files.outputs.linux_mcp_program_sha256 }}
         run: |
           set -euo pipefail
-          [[ "$MCP_PROGRAM_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "take-release-files reported no MCP program digest" >&2; exit 1; }
+          carried="$(dpkg-deb --fsys-tarfile release-assets/linux/*.deb | tar -xO --wildcards '*usr/bin/ontology-atlas-mcp' | sha256sum | cut -d ' ' -f 1)"
           bundled="$(unzip -p release-assets/mcp/*.mcpb server/ontology-atlas-mcp-x86_64-unknown-linux-musl | sha256sum | cut -d ' ' -f 1)"
-          [[ "$bundled" == "$MCP_PROGRAM_SHA256" ]] || { echo "the bundle's linux-x64 program is $bundled, the Linux packages carry $MCP_PROGRAM_SHA256" >&2; exit 1; }
+          [[ "$bundled" == "$carried" ]] || { echo "the bundle's linux-x64 program is $bundled, the .deb carries $carried" >&2; exit 1; }
 
       - name: Refuse an updater manifest on a beta release
         if: ${{ needs.admit-release.outputs.release_channel != 'stable' }}

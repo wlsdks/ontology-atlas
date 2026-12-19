@@ -33,6 +33,57 @@ export function expectedReleaseFiles(version) {
   };
 }
 
+/**
+ * What each build job reports: the output that holds its digest lines and the files they must name.
+ * The contract on `build-release-files.yml` holds that each job uploads these artifacts and no other.
+ */
+export const REPORTED_ARTIFACTS = {
+  "build-mcp-programs": { "linux-x64": ["release-files-mcp-linux-x64"], "linux-arm64": ["release-files-mcp-linux-arm64"] },
+  "build-intel-mcp-program": { sha256sums: ["release-files-mcp-macos-x64"] },
+  "build-macos": { sha256sums: ["release-files-macos"] },
+  "build-windows": { sha256sums: ["release-files-windows", "release-files-mcp-windows-x64"] },
+  "build-linux": { sha256sums: ["release-files-linux"] },
+};
+
+export function digestReports(version) {
+  const files = expectedReleaseFiles(version);
+  return Object.entries(REPORTED_ARTIFACTS).flatMap(([job, outputs]) =>
+    Object.entries(outputs).map(([output, artifacts]) => ({ job, output, names: artifacts.flatMap((artifact) => files[artifact]) })));
+}
+
+const UNBOUND = "attestation subject not bound to the job that built it";
+
+/**
+ * The digest lines to attest, from GitHub's `needs` context: each job may name only its own files, each
+ * of them once. The job that signs reads nothing else, so no job speaks for another's file.
+ */
+export function boundSubjects(needs, version) {
+  const problems = [];
+  const lines = [];
+  for (const { job, output, names } of digestReports(version)) {
+    const seen = new Set();
+    for (const line of String(needs?.[job]?.outputs?.[output] ?? "").split("\n").filter((text) => text.trim() !== "")) {
+      const [, digest, name] = /^([0-9a-f]{64}) [ *](\S+)$/.exec(line.trimEnd()) ?? [];
+      if (!digest) problems.push(`${UNBOUND}: ${job} reported a line that is no digest`);
+      else if (!names.includes(name)) problems.push(`${UNBOUND}: ${job} reported ${name}`);
+      else if (seen.has(name)) problems.push(`${UNBOUND}: ${job} reported ${name} twice`);
+      else lines.push(`${digest}  ${name}`);
+      seen.add(name);
+    }
+    for (const name of names) if (!seen.has(name)) problems.push(`${UNBOUND}: ${job} did not report ${name}`);
+  }
+  return { problems, lines };
+}
+
+/** Why a statement's subjects are not exactly `names`, each once, or nothing. */
+function subjectProblems(subjects, names) {
+  const found = subjects.map((subject) => String(subject?.name));
+  const problems = found.filter((name, at) => found.indexOf(name) !== at).map((name) => `${name} twice`);
+  problems.push(...found.filter((name) => !names.includes(name)));
+  problems.push(...names.filter((name) => !found.includes(name)).map((name) => `no ${name}`));
+  return problems.length === 0 ? [] : [`${UNBOUND}: ${problems.join(", ")}`];
+}
+
 /** Why a run of the GitHub API may not supply this release, or nothing. `thisRun` built them itself. */
 export function runProblems(run, { repo, tree, thisRun = "" }) {
   const problems = [];
@@ -82,9 +133,9 @@ export function folderProblems(dir, expected) {
 /**
  * Why the attestations `gh attestation verify` accepted do not show that this run built this file, or
  * nothing. `gh` has already checked the signature, the signing workflow, both commit digests and the
- * runner; the run, the trigger and the file's name are compared here.
+ * runner; the run, the trigger, the whole list of names and the file's digest are compared here.
  */
-export function attestationProblems(verified, { repo, run, name, sha256 }) {
+export function attestationProblems(verified, { repo, run, name, names, sha256 }) {
   const runUri = `https://github.com/${repo}/actions/runs/${run}/attempts/`;
   const entries = Array.isArray(verified) ? verified : [];
   if (entries.length === 0) return ["no verified attestation"];
@@ -92,9 +143,11 @@ export function attestationProblems(verified, { repo, run, name, sha256 }) {
   for (const { verificationResult } of entries) {
     const certificate = verificationResult?.signature?.certificate ?? {};
     const subjects = verificationResult?.statement?.subject ?? [];
+    const unbound = subjectProblems(subjects, names);
     if (!String(certificate.runInvocationURI ?? "").startsWith(runUri)) reasons.push(`attested by ${certificate.runInvocationURI ?? "no run"}`);
     else if (certificate.buildTrigger !== "workflow_dispatch") reasons.push(`its run was started by ${certificate.buildTrigger ?? "nothing"}`);
-    else if (!subjects.some((subject) => subject?.name === name && subject?.digest?.sha256 === sha256)) reasons.push("attested under another name");
+    else if (unbound.length > 0) reasons.push(...unbound);
+    else if (subjects.find((subject) => subject.name === name).digest?.sha256 !== sha256) reasons.push("attested with another digest");
     else return [];
   }
   return reasons;
@@ -112,13 +165,26 @@ export function attestationArgs({ file, repo, commit }) {
   ];
 }
 
-/** Runs `gh` (or `OATLAS_GH_BIN`) and gives its JSON; throws with the command's own message. */
-export function ghJson(args) {
-  const result = spawnSync(process.env.OATLAS_GH_BIN || "gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  if (result.error || result.status !== 0) {
-    throw new Error(`gh ${args.slice(0, 3).join(" ")} failed: ${(result.error?.message ?? (result.stderr || result.stdout)).trim()}`);
+/** What `gh` says when GitHub, or the way to it, did not answer; any other failure is an answer. */
+const UNANSWERED = /HTTP (?:429|5\d\d)|rate limit|timed? ?out|error connecting|connection (?:reset|refused)|no such host|TLS handshake|unexpected EOF/i;
+const RETRY_AFTER_MS = [2_000, 8_000];
+const sleep = (ms) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/**
+ * Reads JSON from `gh` (or `OATLAS_GH_BIN`), asking again twice when GitHub did not answer. It throws
+ * with the command's own message; `unanswered` on the error tells an outage from a refusal.
+ */
+export function ghJson(args, { wait = sleep } = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    const result = spawnSync(process.env.OATLAS_GH_BIN || "gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (!result.error && result.status === 0) return JSON.parse(result.stdout);
+    const message = (result.error?.message ?? (result.stderr || result.stdout)).trim();
+    const unanswered = UNANSWERED.test(message);
+    if (!unanswered || attempt === RETRY_AFTER_MS.length) {
+      throw Object.assign(new Error(`gh ${args.slice(0, 3).join(" ")} failed: ${message}`), { unanswered });
+    }
+    wait(RETRY_AFTER_MS[attempt]);
   }
-  return JSON.parse(result.stdout);
 }
 
 export const readRun = (repo, id) => ghJson(["api", `repos/${repo}/actions/runs/${id}`]);

@@ -215,7 +215,8 @@ The unsigned files come from a second workflow,
 (step 2). `take-release-files` is the one door they pass: it requires a run of
 that workflow on this release's exact Git tree, in the release's history with
 only merge commits after it, and for every file an attestation GitHub signed
-for that workflow, commit and run. It verifies files the release builds itself
+for that workflow, commit and run over the whole list of files. Before signing,
+`bind-release-digests` lets each build job name only the files it builds. It verifies files the release builds itself
 the same way. Files that fail are never signed; a release that finds no
 prepared run builds them, which takes about 40 minutes longer.
 
@@ -256,7 +257,9 @@ Prepare the version branch as soon as it contains all of `main` and its own last
 commit is pushed. This starts, on the branch, the release files, a full-set
 `checks.yml`, the Windows and Linux checks and the whole browser suite; the
 slowest takes about 40 minutes. It refuses a branch that lacks commits of
-`main`. The release then takes the files and counts those runs, because the
+`main`, and starts nothing until the release facts and the ACP registry pass
+the checks that admission repeats on the tag; they read your checkout, which
+must hold the branch as pushed. The release then takes the files and counts those runs, because the
 merge commit holds the same Git tree. Land nothing between the preparation and
 the version branch: one more merge changes the tree, and the release builds
 everything again. Prepared files are kept three days.
@@ -284,7 +287,8 @@ pnpm desktop:release-run -- --tag=<tag> --ref=main
 ```
 
 The run builds, signs, notarizes, and install-smokes the Apple Silicon macOS app
-(Intel builds stopped after v1.5.0), builds the Windows x64 installer, and builds, smokes and
+(Intel builds stopped after v1.5.0) after `smoke-macos` has seen the map render in the
+unsigned one, builds the Windows x64 installer and opens the map in it, and builds, smokes and
 signs the Linux x64 `.deb`, `.rpm` and AppImage (see Linux packages below). Each lane writes DMG filename, size, and
 SHA-256 to the step summary. The run also ships the MCP bundle and lists the
 server in the official MCP Registry (the `list-mcp-registry` job), so a
@@ -534,11 +538,11 @@ existing installs off from updates.
 The unsigned Windows x64 beta is an NSIS installer built by
 `pnpm desktop:build:windows`. The user-facing `.exe` comes only from the
 `build-windows` job in `build-release-files.yml`.
-`.github/workflows/windows-beta-check.yml` is an early-warning build on pull
+To check an installer alone, dispatch that workflow on your branch.
+`.github/workflows/windows-beta-check.yml` is the early warning on pull
 requests and `main` pushes that touch native paths (Rust, bundled MCP, binary
-and staging scripts, the workflows); it runs `pnpm desktop:check`,
-`pnpm mcp:build-binary`, `pnpm test:desktop:bridge`, and an NSIS build without
-updater artifacts.
+and staging scripts, the workflows); it tests and lints Rust and builds no
+installer.
 
 `.github/workflows/windows-signing-check.yml` is a manual run on `main` that
 proves the SignPath setup: it builds the installer, has SignPath sign it under
@@ -650,7 +654,10 @@ that version; a press shows the command again.
 | Admission fails: release facts | The previous release's facts PR has not landed; land it or `pnpm desktop:release-run -- --tag=<previous tag> --refresh-only` |
 | Admission fails: ACP registry | Refresh drift with `pnpm acp:registry` and land it |
 | Admission fails: tag not at `main` head | Merge first, retag, redispatch |
-| `take-release-files` refuses a file | Read the run and the reason it names. Do not rerun over it: delete that `build-release-files.yml` run, then dispatch the release again so it builds new files |
+| `take-release-files` fails because GitHub did not answer | Rerun the job: it has already asked three times, and nothing is proven against the files |
+| `take-release-files` names a mismatch | Do not rerun over it: delete the `build-release-files.yml` run it names, then dispatch the release again so it builds new files |
+| `bind-release-digests` refuses a report | A build job named a file it does not build. Read that job's log before running anything again |
+| `smoke-macos` fails | Rerun that job alone. If it fails again, read its log: "document is hidden" is about the runner's display, anything else about the app. A signed copy can be opened with `pnpm desktop:verify-app` |
 | The release builds its files although they were prepared | `find-release-files` prints why each run was passed over: another merge changed the tree, the run failed, or its files were older than three days |
 | Release slot check fails | A Release already exists for the tag; use the next version |
 | `desktop:verify-download` hits the API rate limit | Set `GITHUB_TOKEN` or `GH_TOKEN` |

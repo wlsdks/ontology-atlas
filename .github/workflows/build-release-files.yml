@@ -10,9 +10,10 @@
 #   never builds here. A dispatch needs write access and takes no input: the commit alone decides the
 #   files.
 # - No job names a secret or an environment, and no build cache is restored.
-# - `attest-release-files` needs every build and smoke job, so an attested file passed them all. The
-#   release refuses a file without an attestation that names this workflow, the exact commit and
-#   the run it was taken from (`scripts/desktop-release/release-files/`).
+# - `attest-release-files` needs every build and smoke job, so an attested file passed them all, and it
+#   signs only names `bind-release-digests` found in the report of the job that builds them. The
+#   release refuses a file without an attestation that names this workflow, the exact commit, the run
+#   it was taken from and the whole list of files (`scripts/desktop-release/release-files/`).
 name: Release Files
 run-name: "Release files of ${{ github.ref_name }}"
 
@@ -265,6 +266,55 @@ jobs:
       - name: Keep the shipped MCP program within its size ceiling
         run: pnpm mcp:program-size:check
 
+  # The release's own install smoke, on the signed DMG, sees a window and its name but not the map. This
+  # job opens the map in the unsigned app before anything is attested. It is a job of its own so that a
+  # failed launch is rerun without the 29-minute build.
+  smoke-macos:
+    name: Smoke the unsigned macOS app
+    needs: build-macos
+    runs-on: macos-15
+    # budget: 120s (estimated: the release's sign-macos job takes about as long for a checkout, the same
+    # download and a launch; the wait for a macOS runner comes on top)
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Download the unsigned app bundle
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-files-macos
+          path: ${{ runner.temp }}/macos-unsigned
+
+      - name: Require the app bundle build-macos built
+        env:
+          UNSIGNED_SHA256SUMS: ${{ needs.build-macos.outputs.sha256sums }}
+        run: |
+          cd "$RUNNER_TEMP/macos-unsigned"
+          [[ "$UNSIGNED_SHA256SUMS" =~ ^[0-9a-f]{64}\ \ macos-unsigned\.tar$ ]] || { echo "build-macos reported no archive digest" >&2; exit 1; }
+          echo "$UNSIGNED_SHA256SUMS" | shasum -a 256 --check --strict
+          /usr/bin/tar -xf macos-unsigned.tar
+
+      # The app's own verifier opens the map of this repository's vault, and the driver requires drawn
+      # pixels on the map's canvas. It needs no Screen Recording or Accessibility grant: the app prints
+      # what it rendered. A cold runner's first WebView is slow, so the wait is longer than a person's Mac needs.
+      - name: Launch the built app and require the map to render
+        run: |
+          app="$RUNNER_TEMP/macos-unsigned/bundle/macos/Ontology Atlas.app"
+          report="$(node scripts/verify-macos/verify-macos-app-launch.mjs "$app" --hold-ms=1000 --require-webview-content --require-webview-route=/en/topology/ "--webview-fixture-vault=$PWD/docs/ontology" --webview-timeout-ms=60000)"
+          printf '%s\n' "$report"
+          grep -F '[desktop-app-verify] launched ' <<<"$report" | grep -qF 'and loaded WebView content' || { echo "The verifier exited 0 without its success line, so nothing was proven." >&2; exit 1; }
+
   build-windows:
     name: Build unsigned Windows x64 beta
     runs-on: windows-2022
@@ -379,10 +429,16 @@ jobs:
           $vault = (Resolve-Path 'docs/ontology').Path
           node scripts/packaging/verify-mcp-binary.mjs "--binary=$sidecar" "--vault=$vault"
 
-          $process = Start-Process $app -PassThru
-          Start-Sleep -Seconds 10
-          if ($process.HasExited) { throw "The installed app exited during the 10-second launch smoke." }
-          Stop-Process -Id $process.Id -Force
+          # The app's own verifier opens the map under a fixture vault and prints what rendered; the script
+          # ends the app. It fails when the app exits early, reaches another route, or prints nothing over its
+          # pipes (a GUI-subsystem process inherits only the handles its parent names).
+          # The success line is required as well as the exit code: a script that never reached its entry
+          # point also exits 0.
+          $report = (node scripts/verify-windows/verify-windows-app-launch.mjs "--app=$app" "--vault=$vault" --route=/en/topology/) -join "`n"
+          $verifierExit = $LASTEXITCODE
+          Write-Host $report
+          if ($verifierExit -ne 0) { throw "The installed app did not render /en/topology/ (exit $verifierExit)." }
+          if ($report -notmatch '(?m)^\[verify-windows\] /en/topology/ rendered in the installed app\s*$') { throw "The verifier exited 0 without its success line, so nothing was proven." }
 
       - name: Stage Windows release assets
         shell: pwsh
@@ -744,12 +800,39 @@ jobs:
           echo "${MCP_PROGRAM_SHA256}  ${program}" | sha256sum --check --strict
           node scripts/packaging/verify-mcp-binary.mjs "--binary=$program" "--vault=$PWD/docs/ontology"
 
+  # Each build job may name only the files it builds, each once. A job's report is the only thing the
+  # signing job below would otherwise believe, so this repository's own script checks it first, in a
+  # job that installs nothing and holds no write.
+  bind-release-digests:
+    name: Bind each digest to the job that built it
+    needs: [build-mcp-programs, build-intel-mcp-program, build-macos, build-windows, build-linux]
+    runs-on: ubuntu-latest
+    # budget: 20s (estimated: a sparse checkout and one script)
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    outputs:
+      subjects: ${{ steps.bind.outputs.subjects }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts
+
+      - name: Require each job to report its own files
+        id: bind
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/desktop-release/release-files/bind-release-digests.mjs
+
   # Signs which run and commit built each file. The digests come from the build jobs' outputs, not from
   # the uploaded files, so a file replaced after its job reported it has no attestation. The job holds
   # the token that signs, so it checks out nothing and runs one official action.
   attest-release-files:
     name: Attest the release files
-    needs: [build-mcp-programs, build-intel-mcp-program, build-macos, build-windows, build-linux, smoke-linux]
+    needs: [build-mcp-programs, build-intel-mcp-program, build-macos, build-windows, build-linux, smoke-macos, smoke-linux, bind-release-digests]
     runs-on: ubuntu-latest
     # budget: 30s (attest-release took 14 s in run 50382102373)
     timeout-minutes: 3
@@ -759,14 +842,8 @@ jobs:
       # Stores the signed attestation with the repository; no write over its contents.
       attestations: write
     steps:
-      # A list in `sha256sum`'s own format; the pinned action reads it as text when no such file exists.
+      # `sha256sum`'s own format; the pinned action reads it as text when no such file exists.
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-checksums: |
-            ${{ needs.build-mcp-programs.outputs.linux-x64 }}
-            ${{ needs.build-mcp-programs.outputs.linux-arm64 }}
-            ${{ needs.build-intel-mcp-program.outputs.sha256sums }}
-            ${{ needs.build-macos.outputs.sha256sums }}
-            ${{ needs.build-windows.outputs.sha256sums }}
-            ${{ needs.build-linux.outputs.sha256sums }}
+          subject-checksums: ${{ needs.bind-release-digests.outputs.subjects }}

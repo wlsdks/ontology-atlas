@@ -796,6 +796,13 @@ describe("workflow security contract", () => {
     expect(planted.filter(([, source]) => cachePruneProblems(source).length === 0).map(([label]) => label)).toEqual([]);
   });
 
+  it("reruns the lost jobs of every workflow that runs on macOS, where GitHub gives up on a waiting job", () => {
+    const listed = /^ {4}workflows: \[(.+)\]$/m.exec(all.find((w) => w.name === "rerun-lost-jobs.yml")!.source)![1];
+    const macos = all.filter(({ source }) => /^\s+(?:- )?(?:runs-on|runner): macos-/m.test(source)).map(({ source }) => /^name: (.+)$/m.exec(source)![1]);
+    expect(macos.length, "no workflow with a macOS job was read").toBeGreaterThan(3);
+    expect(macos.filter((name) => !listed.includes(`"${name}"`))).toEqual([]);
+  });
+
   it("reruns lost jobs only from a finished run's event, holding no more than actions: write, and runs main's one script", () => {
     const rerun = all.find((w) => w.name === "rerun-lost-jobs.yml")!.source;
     expect(rerunLostJobsProblems(rerun)).toEqual([]);
@@ -1144,7 +1151,7 @@ function linuxStagingProblems(release: string): string[] {
     [LINUX_STAGE_STEPS[0], ["name", "uses", "with"]],
     [LINUX_STAGE_STEPS[1], ["name", "env", "run"]],
     [LINUX_STAGE_STEPS[2], ["name", "run"]],
-    [LINUX_STAGE_STEPS[3], ["name", "env", "run"]],
+    [LINUX_STAGE_STEPS[3], ["name", "run"]],
   ], "stage-macos"));
   const signatures = stepNamed(stage, LINUX_STAGE_STEPS[2]);
   check(signatures.includes("run: node scripts/release/verify-updater-signature.mjs --config=src-tauri/tauri.conf.json release-assets/linux/*.deb release-assets/linux/*.rpm release-assets/linux/*.AppImage\n"), "staging does not verify the Linux signatures against the app's public key");
@@ -1152,7 +1159,12 @@ function linuxStagingProblems(release: string): string[] {
   check(inOrder(stage, [LINUX_STAGE_STEPS[1], LINUX_STAGE_STEPS[2], "Hand the installers and bundle to provenance attestation", "Upload draft GitHub Release assets"]), "the Linux signatures are verified after attestation or upload");
   check(packages.includes('[[ -s "${packages[0]}.sig" ]]'), "staging does not require each updater signature");
   const bundled = stepNamed(stage, "Require the Linux packages to carry the bundle's linux-x64 MCP program");
-  check(bundled.includes("MCP_PROGRAM_SHA256: ${{ needs.take-release-files.outputs.linux_mcp_program_sha256 }}") && bundled.includes("server/ontology-atlas-mcp-x86_64-unknown-linux-musl"), "staging does not compare the packages' MCP program with the bundle's");
+  check(
+    bundled.includes('carried="$(dpkg-deb --fsys-tarfile release-assets/linux/*.deb | tar -xO --wildcards \'*usr/bin/ontology-atlas-mcp\' | sha256sum | cut -d \' \' -f 1)"') &&
+      bundled.includes("release-assets/mcp/*.mcpb server/ontology-atlas-mcp-x86_64-unknown-linux-musl | sha256sum") &&
+      bundled.includes('[[ "$bundled" == "$carried" ]]'),
+    "staging does not compare the program the .deb carries with the bundle's",
+  );
   return problems;
 }
 
@@ -1241,6 +1253,7 @@ describe("Linux release jobs", () => {
     ["the key moves to the job", linuxSignProblems, (s) => plant(s, /(sign-linux:\n(?:    .*\n)*?    runs-on: ubuntu-latest\n)/, "$1    env:\n      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n")],
     ["signing skips the digest check", linuxSignProblems, (s) => plant(s, /(sign-linux:[\s\S]*?)\(cd linux-upload && printf '%s\\n' "\$LINUX_SHA256SUMS" \| sha256sum --check --strict\)/, "$1true")],
     ["the signer is not pinned", linuxSignProblems, (s) => plant(s, 'echo "${TAURI_CLI_SHA256}  $RUNNER_TEMP/tauri-cli.tgz" | sha256sum --check --strict', "true")],
+    ["staging compares the bundle with itself", linuxStagingProblems, (s) => plant(s, "dpkg-deb --fsys-tarfile release-assets/linux/*.deb | tar -xO --wildcards '*usr/bin/ontology-atlas-mcp'", "unzip -p release-assets/mcp/*.mcpb server/ontology-atlas-mcp-x86_64-unknown-linux-musl")],
     ["staging stops requiring sign-linux", linuxStagingProblems, (s) => plant(s, " && needs.sign-linux.result == 'success'", "")],
     ["staging stops requiring signatures", linuxStagingProblems, (s) => plant(s, /\s+\[\[ -s "\$\{packages\[0\]\}\.sig" \]\] \|\| \{[^}]*\}/, "")],
   ];
