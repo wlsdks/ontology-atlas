@@ -152,9 +152,9 @@ crate whose Rust names a changed file by its repository path, as a shared case t
 The unit lane remembers which test files passed at which tree
 (`scripts/lib/prepush/unit-pass-record.mjs`, kept in the Git directory). The
 next push reruns only the files that failed, were not run, or reach a path
-changed since that tree through the import graph. Any doubt runs every planned
-file: no record, another Node, a changed path the graph cannot follow (anything
-but code and JSON under `app/` or `src/`), or a test that reads files itself.
+changed since that tree through imports or a disk read. Any doubt runs every
+planned file: no record, another Node, or a changed path that is no code or JSON
+under `app/` or `src/`.
 CI runs every affected file either way.
 
 Rust runs in `windows-beta-check.yml`, on a pull request or push that touches
@@ -272,8 +272,14 @@ than every lane.
 
 CI tooling test edits keep their regression checks without promoting unrelated
 lanes to full runs. Runtime planner edits, unknown paths and invalid comparison
-history stay exhaustive. Unit and performance reach excludes explicit type-only
-imports; source-reading contracts retain them. Exact default Node test files run
+history stay exhaustive. A unit test runs when its runtime imports reach a
+changed file, or when it reads that file from the disk: a module on the way to a
+`node:fs` import names the file or a folder above it
+(`scripts/lib/import-graph/test-reach.mjs`). A path put together from data is
+not seen, so such a test also names the folder. A script's change runs every
+script test that loads it through any chain of imports or starts it by path; no
+rule lists them. The gates lane runs all its plain `node --test` files in one
+command, beside each other. Exact default Node test files run
 once across command aliases; flags and lifecycle hooks keep their semantics.
 
 Merging waits for one context, `Required checks` in `checks.yml`, which passes
@@ -484,7 +490,7 @@ What each contributor command answers, sorted by command.
 | `pnpm perf:vault-index -- --files=10000 --files=50000 --shape=key --shape=all --check` | The installed app's search index on generated vaults: build, reopen, one-file update, ranked search, size and peak memory against their limits; a few minutes |
 | `pnpm pr:ci <n>` | Mark a finished draft ready so its CI runs before `pnpm pr:land` |
 | `pnpm pr:land --plan <n...>` | Dry-run a merge |
-| `pnpm pr:land <n>` | Merge a pull request on its own CI run. A head behind `main` also merges directly when it shares no file with `main` and the tests reaching both sides pass on the trial merge; otherwise it takes the train. While `main`'s newest whole browser run is red it names the failing specs and still merges |
+| `pnpm pr:land <n>` | Merge a pull request on its own CI run. A head behind `main` also merges directly when it shares no file with `main` and every contract and the tests reaching both sides pass on the trial merge; otherwise it takes the train. While `main`'s newest whole browser run is red it names the failing specs and still merges |
 | `pnpm record:collation` | Writes `src-tauri/crates/answer-format/tests/fixtures/order-<language>.json`: names in the order `Intl.Collator` gives them per app language, which `tests/ko_collation_parity.rs` asks of the Rust collators. |
 | `pnpm record:folder-views:timing-input -- <count> <file>` | Writes a generated folder of `<count>` notes as the input of `cargo run --release -p folder-views --example list_timing -- <file>`. |
 | `pnpm research:check [-- <file>...]` | The files of `docs/research/` (or a draft) against their rules: every source with its terms, none read against them, quotations short and recorded; `pnpm docs:meta` runs it too |

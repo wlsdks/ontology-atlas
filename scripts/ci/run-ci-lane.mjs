@@ -51,11 +51,20 @@ function withoutQuarantined(command, quarantinedVitest) {
   return `${command}${quarantinedVitest.map((file) => ` --exclude=${shellArgument(vitestExcludeGlob(file))}`).join('')}`;
 }
 
-const RELATED_SWEEP_WITH_AFFECTED_OPTIONS = /^pnpm exec vitest related --run --passWithNoTests --exclude='tests\/contract\/\*\*' ((?:[\w./-]+ ?)+)$/;
+const RELATED_SWEEP_WITH_AFFECTED_OPTIONS = /^pnpm exec vitest related --run --passWithNoTests --exclude='tests\/contract\/\*\*' ((?:(?:[\w./-]+|'[^' ]+') ?)+)$/;
 
 /** The sources of a `vitest related` sweep whose options are the affected run's, else none. */
 function relatedSources(command) {
   return RELATED_SWEEP_WITH_AFFECTED_OPTIONS.exec(command)?.[1].trim().split(' ') ?? [];
+}
+
+const NODE_TEST_FILES = /^(?:pnpm exec )?node --test ((?:[\w./-]+\.test\.mjs ?)+)$/;
+
+/** The plain `node --test` commands as one, at the place of the first: Node runs their files beside each other. */
+function inOneNodeTestRun(commands) {
+  const files = unique(commands.flatMap((command) => NODE_TEST_FILES.exec(command)?.[1].trim().split(' ') ?? []));
+  const at = commands.findIndex((command) => NODE_TEST_FILES.test(command));
+  return commands.flatMap((command, index) => (index === at ? [`pnpm exec node --test ${files.join(' ')}`] : NODE_TEST_FILES.test(command) ? [] : [command]));
 }
 
 /** `"2/3"` -> `[2, 3]`, refusing anything that is not a shard. */
@@ -96,11 +105,11 @@ export function commandsForLane({
     if (eventName === 'pull_request' && base) {
       commands.unshift(`pnpm decisions:check -- --base=${shellArgument(base)}`);
     }
-    return collapseCoveredNodeTests(unique(
+    return inOneNodeTestRun(collapseCoveredNodeTests(unique(
       platform === 'darwin'
         ? commands
         : commands.filter((command) => !MACOS_ONLY_GATE_COMMANDS.includes(command)),
-    ).map((command) => ({ command }))).commands.map((row) => row.command);
+    ).map((command) => ({ command }))).commands.map((row) => row.command));
   }
 
   /**

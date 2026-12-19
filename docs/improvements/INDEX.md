@@ -23,6 +23,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A check that stops answering is ended and named](checks/a-silent-step-is-ended-and-named.md): a hang met 2 times in 180,000 runs became 0 in 240,000 (2026-12-19)
 - [Tests rebuild an outdated helper program before they start](checks/a-stale-helper-is-rebuilt-first.md): a run that looked hung for minutes passes in seconds (2026-12-19)
 - [A style value or a text that no screen reads is refused](checks/a-style-value-or-text-nobody-reads-is-refused.md): 23 style values and 87 texts had stayed behind unseen (2026-12-19)
+- [A test is chosen by what it reads, not only by what it imports](checks/a-test-is-chosen-by-what-it-reads.md): every disk read of the 1,590 unit test files is named; a change runs a few tests more (2026-12-19)
 - [A change that makes a check weaker is named to its reviewer](checks/a-weakened-check-is-named.md): 46 places named in a change of 334 files (2026-12-19)
 - [All tests run in one time zone, like the CI machines](checks/all-tests-run-in-one-time-zone.md): a fault that only CI could see now shows on the own machine (2026-12-15)
 - [An unsteady test is set aside for at most 14 days, with a named owner](checks/an-unsteady-test-is-set-aside-with-an-owner.md): not measured; one unsteady file no longer stops every merge (2026-11-22)

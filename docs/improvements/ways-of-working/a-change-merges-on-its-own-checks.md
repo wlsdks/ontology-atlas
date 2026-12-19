@@ -19,8 +19,9 @@ and nine carried a single pull request.
 
 First (2026-11-18) a pull request that touches no file others had changed merges on its own run.
 Then (2026-12-11) one that is behind main may do the same, if a trial merge passes the tests that
-reach both sides. The list of those tests comes from what imports what. Otherwise the queue is used
-as before. The code is in `scripts/lib/landing/pr-land/direct-merge.mjs`.
+reach both sides, as the imports show them. Since 2026-12-19 it also passes every contract test (a
+guard of a rule over the whole repository), because imports do not show which files those read.
+Otherwise the queue is used as before. The code is in `scripts/lib/landing/pr-land/direct-merge.mjs`.
 
 ## What it saved
 
@@ -33,7 +34,8 @@ Testing every pull request again with the newest main, which is the safest way a
 
 ## What it can miss, and when to go back
 
-Two changes that touch different files and still do not fit, in a way no shared test shows. The
+Two changes that touch different files and still do not fit, in a way no contract and no shared test
+shows. The
 whole browser suite before a release is the net behind it. Return to the queue if main breaks this
 way more than rarely.
 

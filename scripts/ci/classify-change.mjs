@@ -14,10 +14,9 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { comparableBranch, usablePushBefore } from './plan-base.mjs';
 import { verifyReviewedMainPush } from './reviewed-main-push.mjs';
-import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
-import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
+import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
+import { commandFiles, filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
-import { LAYOUT_PROGRAM_CLIENT } from '../lib/check-rules/map-layout.mjs';
 
 import {
   CI_PLANNER_SURFACE_PATTERNS,
@@ -334,8 +333,17 @@ function vitestFileArguments(command) {
   return selection[1].split(/\s+/).filter((token) => token && !token.startsWith('-'));
 }
 
-function coversOnly(files, changed) {
-  return files.length > 0 && files.every((path) => changed.has(path));
+/**
+ * A Vitest row beside the sharded affected run, which already selects every suite importing a
+ * changed file: `null` when it names nothing else, and a related sweep keeps its other sources.
+ */
+function besideAffected(command, changed) {
+  const files = vitestFileArguments(command);
+  const bare = (token) => token.replace(/^'(.*)'$/, '$1');
+  const left = files.filter((token) => !changed.has(bare(token)));
+  if (files.length === 0 || left.length === files.length) return command;
+  if (left.length === 0) return null;
+  return isRelatedSweep(command) ? command.split(' ').filter((token) => !changed.has(bare(token))).join(' ') : command;
 }
 
 /**
@@ -347,7 +355,7 @@ const KNIP_SELF_INPUTS = [/^scripts\/quality\/dead-code\//];
 /**
  * Every change but regenerated output runs every contract test: most read the tree from disk, so
  * neither the import graph nor a kept list can name the changes each one judges. Every mode but
- * `skip` therefore includes them. The unit suites are the ones the import graph reaches.
+ * `skip` therefore includes them. The unit suites are the ones whose imports or disk reads reach it.
  */
 function unitPlan({ paths, existingPaths, suggestions, full }) {
   if (full || paths.some((path) => matchesAny(path, ROOT_UNIT_FULL_INPUTS))) {
@@ -364,12 +372,10 @@ function unitPlan({ paths, existingPaths, suggestions, full }) {
     paths.some((path) => !isGenerated(path) && matchesAny(path, ROOT_VITEST_INPUTS)) ||
     (graphPaths.length > 0 && readTestReach().testsReaching(graphPaths).unit.length > 0);
   const changed = new Set(paths);
-  const extraCommands = unique(commands.filter((command) =>
-    command !== 'pnpm knip' &&
-    command !== 'pnpm test:contracts' &&
-    // The sharded `vitest run --changed` already selects every suite importing a changed
-    // file; a row naming only changed files would repeat it unsharded on shard 1.
-    !(affected && coversOnly(vitestFileArguments(command), changed))));
+  const extraCommands = unique(commands
+    .filter((command) => command !== 'pnpm knip' && command !== 'pnpm test:contracts')
+    .map((command) => (affected ? besideAffected(command, changed) : command))
+    .filter(Boolean));
   return { mode: affected ? 'affected' : 'focused', affected, knip, extraCommands };
 }
 
@@ -823,22 +829,18 @@ export function gatesUseCargo(commands) {
   return compilesRust(own) || own.some((command) => CARGO_METADATA_GATES.includes(command));
 }
 
-/** Gates whose Node tests lay the Flat map out through the layout program. */
-export const LAYOUT_PROGRAM_GATES = Object.freeze(['pnpm test:desktop:check']);
+/** The scripts that start the `site-data` program: to lay the map out, to read a note, to validate the vault. */
+const SITE_DATA_CLIENTS = [
+  'scripts/design/look/layout-program.mjs',
+  'scripts/design/look/source-text-program.mjs',
+  'scripts/vault/validate-vault.mjs',
+];
 
-/** The script whose findings come from the same `site-data` program (`site-data validate`). */
-export const VAULT_VALIDATOR_CLIENT = 'scripts/vault/validate-vault.mjs';
-
-/** Gates that run the vault validator, or a test that starts it, so they need the program too. */
-export const VAULT_VALIDATOR_GATES = Object.freeze([
-  'pnpm vault:validate',
-  'pnpm test:vault:validate',
-  'pnpm exec node --test scripts/vault/validate-vault-script.test.mjs',
-]);
-
-/** Whether a gate starts the `site-data` program, to lay the map out or to validate the vault. */
-function gateRunsSiteData(command) {
-  return LAYOUT_PROGRAM_GATES.includes(command) || VAULT_VALIDATOR_GATES.includes(command);
+/** Whether a gate runs a file that starts the `site-data` program; lint only names the files it reads. */
+export function gateRunsSiteData(command) {
+  if (command.startsWith('pnpm exec eslint ')) return false;
+  const loaded = importClosure(commandFiles(command));
+  return SITE_DATA_CLIENTS.some((client) => loaded.has(client));
 }
 
 /**
@@ -852,7 +854,7 @@ export function lanesNeedingLayoutProgram(plan) {
   return {
     gates: gates.run && gateCommands.some(gateRunsSiteData),
     unit: unit.mode !== 'skip',
-    perf: perf.mode !== 'skip' && readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).perf.length > 0,
+    perf: perf.mode !== 'skip' && readTestReach().testsReaching([SITE_DATA_MODULE]).perf.length > 0,
   };
 }
 

@@ -39,7 +39,7 @@ const PACKAGE_NAME = /^\[package\]\s*$[\s\S]*?^\s*name\s*=\s*"([^"]+)"/m;
  * `src-tauri/crates/<folder>/` (prose and the lint file aside) selects the package its manifest
  * names, a Rust file of the app selects the app, whose build needs the MCP sidecar first, and any
  * other file selects the packages `readersOf` gives for it (`rust-named-paths.mjs`: the packages
- * whose Rust names it, such as a shared case table).
+ * whose Rust reads it, as CI's plan decides).
  * Null when no package is selected. Crates that depend on a selected one are left to
  * `windows-beta-check.yml`, which tests them with the change on every OS; clippy above compiles
  * them here either way.
@@ -201,37 +201,3 @@ export const rules = [
     matches: [/^scripts\/desktop-release\/release-run-gate\.mjs$/],
   },
 ];
-
-export const directTests = {
-  script: [
-    ['scripts/brand/build-brand-assets.mjs', 'scripts/brand/build-brand-raster.test.mjs'],
-    ['scripts/brand/build-brand-raster.mjs', 'scripts/brand/build-brand-raster.test.mjs'],
-    ['scripts/brand/brand-raster-page.html', 'scripts/brand/build-brand-raster.test.mjs'],
-    ['scripts/brand/build-traveler-sprites.mjs', 'scripts/brand/build-brand-raster.test.mjs'],
-    ['scripts/ci/lint-rust-windows.mjs', 'scripts/ci/lint-rust-windows.test.mjs'],
-    ['scripts/ci/lint-rust-windows.test.mjs', 'scripts/ci/lint-rust-windows.test.mjs'],
-    ['scripts/ci/windows-c-stand-in.mjs', 'scripts/ci/lint-rust-windows.test.mjs'],
-    ['scripts/desktop/check-desktop-readiness.mjs', 'scripts/desktop/check-desktop-readiness.test.mjs'],
-    ['scripts/desktop/check-desktop-readiness.test.mjs', 'scripts/desktop/check-desktop-readiness.test.mjs'],
-    ['scripts/desktop/desktop-doctor.mjs', 'scripts/desktop/desktop-doctor.test.mjs'],
-    ['scripts/desktop/desktop-doctor.test.mjs', 'scripts/desktop/desktop-doctor.test.mjs'],
-    ['scripts/desktop/desktop-smoke.mjs', 'scripts/desktop/desktop-smoke.test.mjs'],
-    ['scripts/desktop/desktop-smoke.test.mjs', 'scripts/desktop/desktop-smoke.test.mjs'],
-    ['scripts/desktop/check-app-folder.mjs', 'scripts/desktop/check-app-folder.test.mjs'],
-    ['scripts/desktop/check-app-folder.test.mjs', 'scripts/desktop/check-app-folder.test.mjs'],
-    ['scripts/verify-windows/verify-windows-app-launch.mjs', 'scripts/verify-windows/verify-windows-app-launch.test.mjs'],
-    ['scripts/verify-windows/verify-windows-app-launch.test.mjs', 'scripts/verify-windows/verify-windows-app-launch.test.mjs'],
-    ['scripts/lib/macos-artifact/macos-dmg-layout.mjs', 'scripts/lib/macos-artifact/macos-dmg-layout.test.mjs'],
-    ['scripts/lib/macos-artifact/macos-dmg-layout.test.mjs', 'scripts/lib/macos-artifact/macos-dmg-layout.test.mjs'],
-    ['scripts/lib/macos-artifact/bundle-languages.mjs', 'scripts/lib/macos-artifact/bundle-languages.test.mjs'],
-    ['scripts/lib/macos-artifact/bundle-languages.test.mjs', 'scripts/lib/macos-artifact/bundle-languages.test.mjs'],
-    ['scripts/lib/desktop-release/redact-command.mjs', 'scripts/lib/desktop-release/redact-command.test.mjs'],
-    ['scripts/lib/desktop-release/redact-command.test.mjs', 'scripts/lib/desktop-release/redact-command.test.mjs'],
-    ['scripts/download/gateway-capture/capture-context.mjs', 'scripts/download/gateway-capture/gateway-capture.test.mjs'],
-    ['scripts/download/gateway-capture/fake-filesystem.mjs', 'scripts/download/gateway-capture/gateway-capture.test.mjs'],
-    ['scripts/download/gateway-capture/native-bridge.mjs', 'scripts/download/gateway-capture/gateway-capture.test.mjs'],
-    ['scripts/download/gateway-capture/repo-history.mjs', 'scripts/download/gateway-capture/gateway-capture.test.mjs'],
-    ['scripts/download/gateway-capture/sample-library.mjs', 'scripts/download/gateway-capture/gateway-capture.test.mjs'],
-    ['scripts/download/gateway-capture/gateway-capture.test.mjs', 'scripts/download/gateway-capture/gateway-capture.test.mjs'],
-  ],
-};
