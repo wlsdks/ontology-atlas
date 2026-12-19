@@ -27,6 +27,7 @@ import {
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
 import { answererPicker, directProviderOf } from '@/shared/ui/agent-dock/answerer-picker';
 import { turnRequestOf } from '../model/turn-request';
+import { askSummaryOf } from '../model/ask-summary';
 import { splitAppRequest } from './request-parts';
 import { turnActivity, type TurnActivity } from './turn-activity';
 import { ComposerInput } from './chat-panel/composer/ComposerInput';
@@ -156,6 +157,7 @@ export function AcpChatPanelBody({
   meaningTransitionContext,
   onBusyChange,
   mapsTheRest = false,
+  askDoor,
 }: AcpChatPanelBodyProps) {
   const t = useTranslations('acpChat');
   const tGray = useTranslations('grayArea');
@@ -451,11 +453,17 @@ export function AcpChatPanelBody({
   );
 
   const awaitingAnswer = isAwaitingAnswer(busy, pending !== null);
-  // The person may be in another app while the agent waits on this card; only the agent and folder name leave.
-  usePublishChatWait(pending ? {
+  // The person may be in another app or screen while the agent waits on this card. The app's own list
+  // reads what the card asks and where it stands; a notification still names only the agent and folder.
+  const askSummary = pending ? askSummaryOf(pending, vaultRoot) : null;
+  usePublishChatWait(pending && askSummary ? {
     key: `${pending.request.sessionId ?? sessionId ?? 'starting'}:${pending.request.requestId ?? pending.request.toolCallId ?? 'open'}`,
     agent: runtimeLabel || null,
     folderName: vaultRoot ? folderNameOf(vaultRoot) : null,
+    folderRoot: vaultRoot,
+    ask: { action: askSummary.action, target: askSummary.target },
+    request: askSummary.request,
+    door: askDoor ?? null,
   } : null);
   const clockPhase = turnClockPhaseOf(busy, awaitingAnswer);
   const { turnElapsedLabel, turnNowMs } = useTurnClock({ clockPhase, t });

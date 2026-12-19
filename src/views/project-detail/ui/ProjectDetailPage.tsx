@@ -437,6 +437,7 @@ export function ProjectDetailPage({
             <ProjectAgentDock
               open={agent.open}
               projectName={projectName}
+              projectDoor={projectDetailAddress(project.slug)}
               runtime={agent.runtime}
               runtimes={agent.runtimes}
               onRuntimeChange={agent.setRuntimeId}

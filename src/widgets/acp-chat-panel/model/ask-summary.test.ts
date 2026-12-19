@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+
+import type { PendingPermission } from '@/features/acp-session';
+
+import { askSummaryOf } from './ask-summary';
+
+type Card = Pick<PendingPermission, 'request' | 'origin' | 'removals'>;
+type Request = PendingPermission['request'];
+
+const ROOT = '/Users/me/launch';
+
+const card = (request: Partial<Request>, extra: Partial<Card> = {}): Card => ({
+  request: {
+    title: null,
+    toolCallId: 'call-1',
+    toolName: null,
+    toolKind: null,
+    filePath: null,
+    rawInput: {},
+    reviewKind: 'permission',
+    options: [{ optionId: 'allow', kind: 'allow_once', name: 'Allow' }],
+    ...request,
+  },
+  origin: {
+    sessionGeneration: 1,
+    turn: { sessionId: 's-1', vaultRoot: ROOT, userEventId: 'u-1', text: '  Tidy the launch notes  ' },
+    task: null,
+    taskBaseline: null,
+  },
+  ...extra,
+});
+
+describe('askSummaryOf', () => {
+  it('words a shell command by the command and carries the request that started the turn', () => {
+    expect(askSummaryOf(card({ toolKind: 'execute', title: 'pnpm test' }), ROOT)).toEqual({
+      action: 'execute',
+      target: 'pnpm test',
+      request: 'Tidy the launch notes',
+    });
+  });
+
+  it('names a file edit and a read by their place in the folder, or the full path outside it', () => {
+    expect(askSummaryOf(card({ toolKind: 'edit', filePath: `${ROOT}/notes/a.md` }), ROOT)).toMatchObject({ action: 'edit', target: 'notes/a.md' });
+    expect(askSummaryOf(card({ toolKind: 'read', filePath: '/etc/hosts' }), ROOT)).toMatchObject({ action: 'read', target: '/etc/hosts' });
+  });
+
+  it("names the concept an Atlas tool's write changes rather than the tool", () => {
+    const write = card({ reviewKind: 'ontology-write', title: 'update_concept', toolName: 'mcp__atlas-vault__update_concept', rawInput: { slug: 'launch-plan' } });
+
+    expect(askSummaryOf(write, ROOT)).toMatchObject({ action: 'edit', target: 'launch-plan' });
+  });
+
+  it('asks to remove when the card stands over the turn removal budget', () => {
+    const removal = card(
+      { reviewKind: 'ontology-write', title: 'delete_concept', rawInput: { slug: 'f' } },
+      { removals: { slugs: ['a', 'b', 'c', 'd', 'e', 'f'], allowRest: () => {} } },
+    );
+
+    expect(askSummaryOf(removal, ROOT)).toMatchObject({ action: 'delete', target: 'f' });
+  });
+
+  it('falls back to other for a kind it does not know, and to no request for a card outside a turn', () => {
+    expect(askSummaryOf(card({ toolKind: 'switch_mode', title: 'Leave plan mode' }, { origin: undefined }), ROOT)).toEqual({
+      action: 'other',
+      target: 'Leave plan mode',
+      request: null,
+    });
+  });
+});
