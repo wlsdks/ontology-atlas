@@ -48,6 +48,24 @@ describe('whereRows', () => {
     expect(rows.find((row) => row.key === 'user')?.canPickAnother).toBe(true);
   });
 
+  it('lists a settings folder Atlas found after User, with the hooks it holds, before a picked file', () => {
+    const profile = '/home/me/Library/Application Support/orca/claude-profiles/work/home/settings.json';
+    const withHome: HarnessScopes = {
+      ...scopes,
+      files: [...scopes.files, file('claude-home-1', 'claude-code', 'user', profile, { hooks: [hook, hook, hook] })],
+    };
+    const rows = whereRows({ tool: 'claude-code', kind: 'hooks', platform: 'macos', scopes: withHome, listed: null, repositoryWord: 'repo' });
+    expect(rows.map((row) => row.key)).toEqual(['managed', 'user', 'claude-home-1', 'picked-1', 'project', 'local']);
+    const home = rows.find((row) => row.key === 'claude-home-1');
+    expect(home?.hookCount).toBe(3);
+    expect(home?.fullPath).toBe(profile);
+    expect(home?.picked).toBe(false);
+    expect(home?.besideUser?.key).toBe('scopes.settingsFolder');
+    expect(home?.differs.key).toBe('scopes.differs.home');
+    expect(rows.find((row) => row.key === 'picked-1')?.besideUser?.key).toBe('scopes.picked');
+    expect(whereKindTabs('claude-code', withHome)[0]).toEqual({ kind: 'hooks', count: 7 });
+  });
+
   it('gives permission rules their counts and never their text', () => {
     const project = whereRows({ tool: 'claude-code', kind: 'permissions', platform: 'macos', scopes, listed: null, repositoryWord: 'repo' })
       .find((row) => row.key === 'project');

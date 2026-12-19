@@ -80,6 +80,7 @@
   "toolAll": "전체",
   "problemCodexCap": "Codex가 읽는 AGENTS.md가 기본 한도 32 KiB를 넘었어요 ({size})",
   "groups": {
+    "skipAsking": "묻지 않게 하는 설정",
     "instructions": "지침 파일",
     "rules": "규칙",
     "skills": "스킬",
@@ -192,7 +193,8 @@
       "projectCodex": "User와 달리 여기를 바꾸면 팀 전체에 바뀌어요.",
       "local": "Project와 달리 팀원은 보지 못해요. User와 달리 이 저장소 안에만 머물러요.",
       "managedInstructions": "내 파일과 함께 읽혀요. 내 파일로 빼거나 덮어쓸 수 없어요.",
-      "picked": "이 폴더를 쓰는 세션은 {file} 대신 이 파일을 User로 읽어요. 앱을 닫으면 이 목록에서 빠져요."
+      "picked": "이 폴더를 쓰는 세션은 {file} 대신 이 파일을 User로 읽어요. 앱을 닫으면 이 목록에서 빠져요.",
+      "home": "이 폴더를 쓰는 세션은 {file} 대신 이 파일을 User로 읽어요."
     },
     "same": {
       "claudeSkillsManaged": "같은 이름이면 User와 Project의 스킬보다 먼저 쓰여요.",
@@ -228,7 +230,8 @@
       "permissionDenied": "권한이 없어요",
       "tooLarge": "1 MiB보다 커요",
       "io": "디스크가 오류를 돌려줬어요",
-      "missing": "파일이 없어요"
+      "missing": "파일이 없어요",
+      "invalid": "올바른 JSON이 아니에요"
     },
     "note": {
       "codexProject": "Codex는 신뢰한 폴더에서만 이 파일을 읽어요. config.toml의 [hooks] 표에 적힌 훅은 이벤트 이름만 보여 줘요.",
@@ -277,7 +280,7 @@
       "codex": "다른 설정 파일의 훅도 함께 돌아요. 같은 명령이 두 파일에 있으면 Codex는 두 번 실행할 수 있어요."
     },
     "notRead": {
-      "claude": "파일 없이 조직이 보내는 정책, Claude Code에서 이 폴더를 신뢰했는지, 홈 폴더의 스킬·하위 에이전트·지침 파일. CLAUDE_CONFIG_DIR로 옮긴 설정 폴더는 다른 설정 파일 보기로 파일을 골라야 읽어요.",
+      "claude": "파일 없이 조직이 보내는 정책, Claude Code에서 이 폴더를 신뢰했는지, 홈 폴더의 스킬·하위 에이전트·지침 파일. ~/.claude 밖의 설정 폴더(macOS에서는 터미널 프로필 밖)는 다른 설정 파일 보기로 파일을 골라야 읽어요.",
       "codex": "Codex가 기록해 둔 훅 검토 여부, Codex에서 이 폴더를 신뢰했는지, 홈 폴더의 스킬·하위 에이전트·지침 파일. CODEX_HOME으로 옮긴 설정 폴더는 다른 설정 파일 보기로 파일을 골라야 읽어요."
     },
     "count": {
@@ -454,7 +457,8 @@
         "blocks": "막을 수 있음",
         "alongside": "따로 돌아 막지 못함"
       }
-    }
+    },
+    "settingsFolder": "설정 폴더"
   },
   "loop": {
     "consequenceMissing": "설정은 이 스크립트를 부르지만 파일이 없어요. 오류 없이, 아무것도 막지 않아요.",
@@ -504,11 +508,11 @@
     "limitInfo": "Codex는 기본으로 AGENTS.md 파일들을 합쳐 32 KiB까지만 읽어요. 그 뒤는 읽지 않아요."
   },
   "guardrails": {
-    "title": "실행하기 전에 막거나 묻는 것",
-    "lead": "권한 규칙 파일이나 훅을 고르면 그 일을 하는 줄을 볼 수 있어요.",
+    "title": "실행 전에 막거나, 묻거나, 묻지 않게 하는 것",
+    "lead": "설정, 권한 규칙 파일, 훅을 고르면 어디서 정했는지 볼 수 있어요.",
     "empty": {
-      "title": "여기에는 먼저 막거나 묻는 것이 없어요",
-      "body": "권한 규칙도, 도구를 쓰기 전에 실행되는 훅도 찾지 못했어요. 에이전트 도구마다 자기 기본값을 따라요."
+      "title": "먼저 막거나 묻는 규칙이나 훅이 없어요",
+      "body": "권한 규칙도, 도구를 쓰기 전에 실행되는 훅도 찾지 못했어요. 무엇을 묻지 않고 할지는 위의 설정이 정해요."
     }
   },
   "checks": {

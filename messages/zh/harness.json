@@ -80,6 +80,7 @@
   "toolAll": "全部",
   "problemCodexCap": "Codex 读取的 AGENTS.md 超过了默认 32 KiB 上限（{size}）",
   "groups": {
+    "skipAsking": "跳过询问的设置",
     "instructions": "指令文件",
     "rules": "规则",
     "skills": "技能",
@@ -192,7 +193,8 @@
       "projectCodex": "与 User 不同，在这里修改会改变整个团队的设置。",
       "local": "与 Project 不同，队友看不到它。与 User 不同，它只留在此仓库中。",
       "managedInstructions": "它会和你的文件一起被读取。你的文件无法移除或覆盖它。",
-      "picked": "使用此文件夹的会话会把此文件当作 User 读取，以代替 {file}。关闭应用后，它会从此列表中移除。"
+      "picked": "使用此文件夹的会话会把此文件当作 User 读取，以代替 {file}。关闭应用后，它会从此列表中移除。",
+      "home": "使用此文件夹的会话会把此文件当作 User 读取，以代替 {file}。"
     },
     "same": {
       "claudeSkillsManaged": "同名时，它会先于 User 和 Project 的技能被使用。",
@@ -228,7 +230,8 @@
       "permissionDenied": "没有权限",
       "tooLarge": "它大于 1 MiB",
       "io": "磁盘返回了错误",
-      "missing": "文件不存在"
+      "missing": "文件不存在",
+      "invalid": "这不是有效的 JSON"
     },
     "note": {
       "codexProject": "Codex 只在你已于 Codex 中信任的文件夹里读取此文件。写在 config.toml 的 [hooks] 表中的钩子只显示事件名。",
@@ -277,7 +280,7 @@
       "codex": "其他设置文件中的钩子也会一起运行。同一条命令出现在两个文件中时，Codex 可能运行两次。"
     },
     "notRead": {
-      "claude": "组织在没有文件的情况下下发的策略、你是否在 Claude Code 中信任了此文件夹，以及主文件夹中的技能、子代理和指令文件。用 CLAUDE_CONFIG_DIR 移走的设置文件夹，只有在你通过“显示其他设置文件”选择其文件后才会读取。",
+      "claude": "组织在没有文件的情况下下发的策略、你是否在 Claude Code 中信任了此文件夹，以及主文件夹中的技能、子代理和指令文件。~/.claude 之外（在 macOS 上还包括终端配置之外）的设置文件夹，只有在你通过“显示其他设置文件”选择其文件后才会读取。",
       "codex": "Codex 记录的钩子审核情况、你是否在 Codex 中信任了此文件夹，以及主文件夹中的技能、子代理和指令文件。用 CODEX_HOME 移走的设置文件夹，只有在你通过“显示其他设置文件”选择其文件后才会读取。"
     },
     "count": {
@@ -454,7 +457,8 @@
         "blocks": "可以阻止",
         "alongside": "并行运行 · 无法阻止"
       }
-    }
+    },
+    "settingsFolder": "设置文件夹"
   },
   "loop": {
     "consequenceMissing": "配置调用了这个脚本，但文件不存在。不会报错，也不会拦截任何操作。",
@@ -504,11 +508,11 @@
     "limitInfo": "Codex 默认将 AGENTS.md 文件合并读取至 32 KiB，超出部分不会读取。"
   },
   "guardrails": {
-    "title": "在操作运行前阻止或询问的内容",
-    "lead": "选择一个规则文件或钩子，查看执行它的那一行。",
+    "title": "操作运行前阻止、询问或跳过询问的内容",
+    "lead": "选择一项设置、规则文件或钩子，查看它在哪里设定。",
     "empty": {
-      "title": "这里没有先阻止或询问的内容",
-      "body": "没有找到权限规则，也没有在工具运行前执行的钩子。每个智能体工具都遵循自己的默认设置。"
+      "title": "没有先阻止或询问的规则或钩子",
+      "body": "没有找到权限规则，也没有在工具运行前执行的钩子。上面的设置仍决定哪些操作跳过询问。"
     }
   },
   "checks": {
