@@ -2,7 +2,7 @@
 title: A change is checked once, and a failure costs only itself
 doc_type: spec
 status: draft
-area: engineering
+area: process
 date: 2026-12-19
 decisions: [9e98e3bf]
 ---
