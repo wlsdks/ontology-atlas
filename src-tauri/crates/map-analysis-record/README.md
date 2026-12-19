@@ -8,7 +8,7 @@ answers the browser tests' faked app runtime, read it with the same reader.
 
 | File | What it gives |
 |---|---|
-| `src/lib.rs` | `RECORD_FOLDER`, `RECORD_FILE`, `RECORD_PATH`, `READ_MAX_BYTES`; `MapAnalysisRecordState` and the `MapAnalysis` it holds, in the field names the page reads |
+| `src/lib.rs` | `RECORD_FILE`, `READ_MAX_BYTES`; `MapAnalysisRecordState` and the `MapAnalysis` it holds, in the field names the page reads |
 | `src/line.rs` | `parse_line`: one line as every reader takes it, or none; `COUNT_MAX` |
 | `src/analyses.rs` | `read_analyses`: the lines as analyses, numbered as the server numbers them; `MapAnalysisRecordState::from_text` |
 | `src/share.rs` | `MappedShare`: abilities on the map out of found, and the percent every screen states; `widest_share`, the project line a mapping run reads |

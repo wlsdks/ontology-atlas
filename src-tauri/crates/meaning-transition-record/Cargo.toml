@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "record"
 
+[lib]
+doctest = false
+
 [dependencies]
 # Order, numbers, whitespace and times as JavaScript writes and reads them, and the English
 # collation the record's digests sort keys by; the app and site-data already link it.

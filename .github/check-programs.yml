@@ -24,7 +24,11 @@ checks:
   desktop-check-release-ci-runs: node scripts/desktop/check-release-ci-runs.mjs
   desktop-perf: pnpm desktop:perf
   desktop-release-check-release-full-checks: node scripts/desktop-release/check-release-full-checks.mjs
+  desktop-release-release-files-bind-release-digests: node scripts/desktop-release/release-files/bind-release-digests.mjs
+  desktop-release-release-files-take-release-files: node scripts/desktop-release/release-files/take-release-files.mjs
+  desktop-release-release-rehearsal-check-versions: node scripts/desktop-release/release-rehearsal.mjs --check-versions
   desktop-release-secrets: pnpm desktop:release-secrets
+  desktop-verify-app: pnpm desktop:verify-app
   dev-checks-check: pnpm dev-checks:check
   docs-comment-refs: pnpm docs:comment-refs
   docs-language: pnpm docs:language
@@ -38,6 +42,7 @@ checks:
   dogfood-walk: pnpm dogfood:walk
   e2e-sleeps-check: pnpm e2e:sleeps:check
   eslint-on-changed-files: eslint on the files this branch changed
+  experiments-list: pnpm experiments:list
   knip: pnpm knip
   lib-prepush-fast-checks: node scripts/lib/prepush/fast-checks.mjs
   licenses-check: pnpm licenses:check
@@ -90,6 +95,7 @@ checks:
   test-dogfood-status: pnpm test:dogfood:status
   test-e2e-meaning-editor-built: pnpm test:e2e:meaning-editor-built
   test-e2e-sleeps: pnpm test:e2e:sleeps
+  test-fail-first: pnpm test:fail-first
   test-guide-examples: pnpm test:guide-examples
   test-harness-tokens: pnpm test:harness:tokens
   test-i18n-messages: pnpm test:i18n:messages
@@ -133,13 +139,17 @@ checks:
   vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d: vitest run src/shared/lib/cn.test.ts tests/contract/vault-format/vault-schema.contract.test.ts
   vitest-run-tests-contract-agent-instructions-design-bui-b8db537e: vitest run tests/contract/agent-instructions/design-build-recipe.contract.test.ts
   vitest-run-tests-contract-agent-instructions-field-tria-26303e99: vitest run tests/contract/agent-instructions/field-trial-replay-scripts.contract.test.ts
+  vitest-run-tests-contract-ci-gates-child-process-input-ca6c28d9: vitest run tests/contract/ci-gates/child-process-input.contract.test.ts
   vitest-run-tests-contract-ci-gates-e2e-change-scope-con-1dd35553: vitest run tests/contract/ci-gates/e2e-change-scope.contract.test.ts tests/contract/ci-gates/e2e-suite-split.contract.test.ts tests/contract/ci-gates/ci-bounded-network.contract.test.ts
   vitest-run-tests-contract-ci-gates-node-test-reachabili-8192ff97: vitest run tests/contract/ci-gates/node-test-reachability.contract.test.ts
+  vitest-run-tests-contract-ci-gates-rust-doc-tests-contr-583a9d17: vitest run tests/contract/ci-gates/rust-doc-tests.contract.test.ts tests/contract/ci-gates/unread-rust-code.contract.test.ts
   vitest-run-tests-contract-ci-gates-test-title-language-74c0c87f: vitest run tests/contract/ci-gates/test-title-language.contract.test.ts
   vitest-run-tests-contract-ci-gates-unit-test-load-safet-6c7bb0dd: vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts
+  vitest-run-tests-contract-ci-gates-unread-fixtures-cont-ed465241: vitest run tests/contract/ci-gates/unread-fixtures.contract.test.ts
   vitest-run-tests-contract-ci-gates-vitest-shared-contex-e7ea464e: vitest run tests/contract/ci-gates/vitest-shared-context.contract.test.ts
   vitest-run-tests-contract-controls-ime-enter-guard-cont-3df2237c: vitest run tests/contract/controls/ime-enter-guard.contract.test.ts
   vitest-run-tests-contract-design-tokens-undeclared-toke-12944d38: vitest run tests/contract/design-tokens/undeclared-token-ref.contract.test.ts tests/contract/design-tokens/design-doc-token-integrity.contract.test.ts tests/contract/design-tokens/quaternary-ink-surface.contract.test.ts
+  vitest-run-tests-contract-design-tokens-unread-token-co-2de01177: vitest run tests/contract/design-tokens/unread-token.contract.test.ts tests/contract/messages/unread-message-keys.contract.test.ts
   vitest-run-tests-contract-harness-agent-files-contract-ba833bdc: vitest run tests/contract/harness/agent-files.contract.test.ts tests/contract/agent-instructions/nested-agents-pointers.contract.test.ts tests/contract/agent-instructions/skill-routing.contract.test.ts tests/contract/agent-instructions/rules-path-scope.contract.test.ts tests/contract/security/secret-read-guard.contract.test.ts tests/contract/ci-gates/node-test-reachability.contract.test.ts tests/contract/agent-instructions/agent-file-citations.contract.test.ts
   vitest-run-tests-contract-routes-gateway-routes-contract-test-ts: vitest run tests/contract/routes/gateway-routes.contract.test.ts
   vitest-run-tests-contract-routes-guide-inbody-links-con-f5327bb5: vitest run tests/contract/routes/guide-inbody-links.contract.test.ts
@@ -199,6 +209,7 @@ programs:
       - dogfood-test
       - dogfood-walk
       - e2e-sleeps-check
+      - experiments-list
       - licenses-check
       - lint
       - mcp-catalogue-check
@@ -238,6 +249,7 @@ programs:
       - test-dogfood-script-refs
       - test-dogfood-status
       - test-e2e-sleeps
+      - test-fail-first
       - test-guide-examples
       - test-harness-tokens
       - test-i18n-messages
@@ -298,13 +310,17 @@ programs:
       - vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d
       - vitest-run-tests-contract-agent-instructions-design-bui-b8db537e
       - vitest-run-tests-contract-agent-instructions-field-tria-26303e99
+      - vitest-run-tests-contract-ci-gates-child-process-input-ca6c28d9
       - vitest-run-tests-contract-ci-gates-e2e-change-scope-con-1dd35553
       - vitest-run-tests-contract-ci-gates-node-test-reachabili-8192ff97
+      - vitest-run-tests-contract-ci-gates-rust-doc-tests-contr-583a9d17
       - vitest-run-tests-contract-ci-gates-test-title-language-74c0c87f
       - vitest-run-tests-contract-ci-gates-unit-test-load-safet-6c7bb0dd
+      - vitest-run-tests-contract-ci-gates-unread-fixtures-cont-ed465241
       - vitest-run-tests-contract-ci-gates-vitest-shared-contex-e7ea464e
       - vitest-run-tests-contract-controls-ime-enter-guard-cont-3df2237c
       - vitest-run-tests-contract-design-tokens-undeclared-toke-12944d38
+      - vitest-run-tests-contract-design-tokens-unread-token-co-2de01177
       - vitest-run-tests-contract-harness-agent-files-contract-ba833bdc
       - vitest-run-tests-contract-routes-gateway-routes-contract-test-ts
       - vitest-run-tests-contract-routes-guide-inbody-links-con-f5327bb5
@@ -329,6 +345,17 @@ programs:
   - command: node scripts/desktop-release/check-release-full-checks.mjs
     checks:
       - desktop-release-check-release-full-checks
+  - command: node scripts/desktop-release/release-files/bind-release-digests.mjs
+    checks:
+      - desktop-release-release-files-bind-release-digests
+  - command: node scripts/desktop-release/release-files/find-release-files.mjs
+    checks: []
+  - command: node scripts/desktop-release/release-files/take-release-files.mjs
+    checks:
+      - desktop-release-release-files-take-release-files
+  - command: node scripts/desktop-release/release-rehearsal.mjs --check-versions
+    checks:
+      - desktop-release-release-rehearsal-check-versions
   - command: node scripts/desktop-release/sign-macos-mcp-program.mjs
     checks: []
   - command: node scripts/desktop/check-release-ci-runs.mjs
@@ -383,6 +410,9 @@ programs:
   - command: node scripts/verify-linux/verify-linux-app-launch.mjs
     checks:
       - verify-linux-verify-linux-app-launch
+  - command: node scripts/verify-macos/verify-macos-app-launch.mjs
+    checks:
+      - desktop-verify-app
   - command: node scripts/verify-windows/verify-windows-app-launch.mjs
     checks:
       - verify-windows-verify-windows-app-launch

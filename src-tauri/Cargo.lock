@@ -3320,7 +3320,6 @@ dependencies = [
  "answer-format",
  "confined-files",
  "regex",
- "serde_json",
  "tempfile",
  "vault-document",
 ]
@@ -7053,7 +7052,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
- "strsim",
  "tempfile",
  "thiserror 2.0.21",
 ]
@@ -7096,7 +7094,6 @@ dependencies = [
  "confined-files",
  "hardened-git",
  "meaning-findings",
- "regex",
  "serde",
  "serde_json",
  "sha2 0.11.1",

@@ -1141,7 +1141,7 @@ export async function installDesktopRailRuntime(
               .then((answered) => ("ok" in answered ? slow(answered.ok) : Promise.reject(answered.error)));
           case "read_map_analysis_record": {
             if (!target) return gone();
-            // The one fixed file Rust reads (`map_analysis_record::RECORD_PATH`); the page names no path.
+            // The one fixed file Rust reads (`map_analysis_record::RECORD_FILE`); the page names no path.
             const path = ".ontology-atlas/map-analysis.jsonl";
             return afterHeldReads([path], async () => {
               if (!hasEntry(target, path)) return slow({ kind: "absent" });

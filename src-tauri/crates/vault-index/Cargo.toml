@@ -11,6 +11,9 @@ publish = false
 kind = "foundation"
 domain = "vault"
 
+[lib]
+doctest = false
+
 [dependencies]
 # The one rule for when a file's stamp can be trusted (`is_settled_at`).
 confined-files = { path = "../confined-files" }

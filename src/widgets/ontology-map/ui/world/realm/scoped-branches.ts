@@ -5,7 +5,7 @@ import type { BranchDrawing } from './branch-model';
 
 /** The dial of one branch, with the room its names take round it. O(clusters). */
 export function scopedBranches({ model, scene }: NonNullable<BranchDrawing["dial"]>, input: BranchDialInput): DialWorld {
-  const pad = dialOverviewPad(scene, model, input.labels, input.measureText, input.tokens);
+  const pad = dialOverviewPad(scene, model, input.measureText, input.tokens);
   return { model, scene, overviewPadPx: { ...pad, left: pad.left + SELECTION_NUDGE_MARGIN_PX, right: pad.right + SELECTION_NUDGE_MARGIN_PX } };
 }
 

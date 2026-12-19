@@ -1,6 +1,7 @@
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { heldListeners } from "../heap-census";
 import { syntheticVault } from "../hex-board-vaults";
 import { waitForDomQuiet, waitForPageSettled } from "../settle";
 
@@ -53,9 +54,9 @@ async function backToMap(page: Page): Promise<void> {
 }
 
 async function census(cdp: CDPSession): Promise<{ nodes: number; listeners: number }> {
-  await cdp.send("HeapProfiler.collectGarbage");
-  const { nodes, jsEventListeners } = await cdp.send("Memory.getDOMCounters");
-  return { nodes, listeners: jsEventListeners };
+  const listeners = await heldListeners(cdp);
+  const { nodes } = await cdp.send("Memory.getDOMCounters");
+  return { nodes, listeners };
 }
 
 test("three tours of every destination leave the map's DOM and listeners flat", async ({ page }) => {
@@ -77,6 +78,7 @@ test("three tours of every destination leave the map's DOM and listeners flat", 
 
   const [first, , third] = afterTour;
   const summary = afterTour.map((c, i) => `tour ${i + 1}: ${c.nodes} nodes, ${c.listeners} listeners`).join("; ");
+  expect(first.listeners, "the snapshot names the listeners of a mounted map").toBeGreaterThan(0);
   expect(third.nodes, summary).toBeLessThanOrEqual(Math.ceil(first.nodes * 1.05));
   expect(third.listeners, summary).toBeLessThanOrEqual(Math.ceil(first.listeners * 1.05));
 });

@@ -5,12 +5,13 @@ import { describe, expect, it } from "vitest";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { dialEvidenceView, resolveDialAttention } from "../dial-model";
 import { resolveDialDisclosure } from "../frame/disclosure";
-import { buildDialMarks, emptyDialFrameMarks, type DialMarksInput } from "../frame/marks";
+import { emptyDialFrameMarks, type DialMarksInput } from "../frame/marks";
+import { buildBranchMarks } from "./marks";
 import { mixOver, resolveDialInks } from "../ink";
 import { branchDialOf } from "@/tests/helpers/radial-layouts";
 import { resolveDialTokens } from "../tokens";
 import { applyBranchMemberAction } from "./member-disclosure";
-import { crossesBox, overlaps } from "../label-marks";
+import { crossesBox, overlaps } from "../flow/geometry";
 import { pickDial, pickDialAction } from "../pick";
 import { dialOverviewPad } from "../fit";
 import { computeOverviewCameraTarget } from "../../ui/camera/target/fit-targets";
@@ -43,7 +44,7 @@ function frame(focus: string | null, scale = 2, longName = false, domains = 3, c
   const camera = fitWidth ? computeOverviewCameraTarget(scene.extent, width, height, {
     cameraScaleMax: 10, cameraScaleMin: 0.01, cameraSmallGraphScaleMax: 10, overviewEntryRatio: 0.95,
     safeInsetLeft: 322, safeInsetRight: 64, safeInsetTop: 164, safeInsetBottom: 96,
-  } as OntologyMapTokens, nodes.length, { padPx: dialOverviewPad(scene, model, null, (s) => s.length * 7, tokens) }) : null;
+  } as OntologyMapTokens, nodes.length, { padPx: dialOverviewPad(scene, model, (s) => s.length * 7, tokens) }) : null;
   if (camera) scale = camera.tscale;
   const toScreen = (x: number, y: number) => ({ x: width / 2 + (x - (camera?.tx ?? 0)) * scale, y: height / 2 + (y - (camera?.ty ?? 0)) * scale });
   const attention = resolveDialAttention(model, null, focus);
@@ -58,7 +59,7 @@ function frame(focus: string | null, scale = 2, longName = false, domains = 3, c
     disclosure: resolveDialDisclosure(model, scene, { scale, viewportWidth: width, viewportHeight: height, toScreen }, freeRect, attention, tokens),
   };
   const out = emptyDialFrameMarks();
-  return { out, result: buildDialMarks(input, out), input };
+  return { out, result: buildBranchMarks(input, out), input };
 }
 
 describe("implementation branches", () => {
@@ -80,7 +81,7 @@ describe("implementation branches", () => {
     });
     if (count === 1) input.freeRect = { ...input.freeRect, maxX: toScreen(direct.x, direct.y).x + 24 };
     const out = emptyDialFrameMarks();
-    const result = buildDialMarks(input, out);
+    const result = buildBranchMarks(input, out);
     expect(out.squares.some((square) => square.id === null)).toBe(false);
     expect(out.squares).toHaveLength(count);
     expect(Math.hypot(scene.positions.get("native0")!.x - direct.x, scene.positions.get("native0")!.y - direct.y)).toBeLessThanOrEqual(tokens.pitch / 2);
@@ -129,7 +130,7 @@ describe("implementation branches", () => {
     };
     input.disclosure = { ...input.disclosure, entered: "d0", elementsAlpha: 1, elementAlphaFor: () => 1 };
     const out = emptyDialFrameMarks();
-    const result = buildDialMarks(input, out);
+    const result = buildBranchMarks(input, out);
     const children = out.squares.filter((square) => square.id?.startsWith("d0c0e"));
     expect(children).toHaveLength(4);
     for (const square of children) {
@@ -160,7 +161,7 @@ describe("implementation branches", () => {
     Object.assign(input, { requiredBranchIds: new Set(ids) });
     input.disclosure = { ...input.disclosure, elementsAlpha: 0, elementAlphaFor: () => 0 };
     const out = emptyDialFrameMarks();
-    const result = buildDialMarks(input, out);
+    const result = buildBranchMarks(input, out);
     for (const id of ids) {
       expect(out.glyphs.find((mark) => mark.id === id)).toMatchObject({ kind: "element" });
       expect(out.texts.some((text) => text.id === id && text.role === "element")).toBe(true);
@@ -177,7 +178,7 @@ describe("implementation branches", () => {
     input.disclosure = { ...input.disclosure, elementsAlpha: 0, elementAlphaFor: () => 0 };
     const out = emptyDialFrameMarks();
     out.blocks = [{ id: "unrelated", box: { ...input.freeRect }, fill: 0, rim: 0, alpha: 1 }];
-    const result = buildDialMarks(input, out);
+    const result = buildBranchMarks(input, out);
     for (const id of ids) {
       expect(out.glyphs.find((mark) => mark.id === id)).toMatchObject({ kind: "element" });
       expect(out.texts.some((text) => text.id === id)).toBe(false);
@@ -191,7 +192,7 @@ describe("implementation branches", () => {
     input.elementLabel = () => null;
     input.disclosure = { ...input.disclosure, entered: "d0", elementsAlpha: 1, elementAlphaFor: () => 1 };
     const out = emptyDialFrameMarks();
-    const result = buildDialMarks(input, out);
+    const result = buildBranchMarks(input, out);
     expect(out.squares.filter((square) => square.id?.startsWith("d0c0e"))).toHaveLength(0);
     expect(result.picks.filter((pick) => pick.id.startsWith("d0c0e"))).toHaveLength(0);
     expect(out.stems).toHaveLength(1);
@@ -207,7 +208,7 @@ describe("branch reading", () => {
       reading: (read, total) => `${read}/${total}`, settling: () => "settling", linksShown: (shown, total) => `${shown}/${total}`,
     };
     const out = emptyDialFrameMarks();
-    buildDialMarks(input, out);
+    buildBranchMarks(input, out);
     expect(out.blocks).toHaveLength(9);
     for (const block of out.blocks!) {
       const title = out.texts.find((text) => text.id === block.id && text.role === "domain")!;
@@ -245,7 +246,7 @@ describe("branch reading", () => {
     input.contextAlphas = new Map([["d0c0", 1]]);
     input.contextInkAlphas = new Map([["d0c0", 0.16]]);
     const out = emptyDialFrameMarks();
-    const result = buildDialMarks(input, out);
+    const result = buildBranchMarks(input, out);
     const glyph = out.glyphs.find((mark) => mark.id === "d0c0")!;
     expect(glyph).toBeDefined();
     expect(glyph.stroke).toBe(mixOver(input.inks.stale, input.inks.bg, 0.16));
@@ -310,7 +311,7 @@ describe("dense branch disclosure", () => {
     member.elementIds.forEach((id, index) => positions.set(id, { x: member.x - (20 + index * 10) / scale, y: member.y }));
     applyBranchMemberAction(input.scene, { type: "branch-members", domainId: "d0", direction: "more" }, 0);
     const out = emptyDialFrameMarks();
-    const result = buildDialMarks(input, out);
+    const result = buildBranchMarks(input, out);
     const label = out.texts.find((text) => text.id === member.id && text.role === "capability");
     expect(label).toBeDefined();
     expect(out.squares.some((square) => member.elementIds.includes(square.id!))).toBe(false);
@@ -331,7 +332,7 @@ describe("dense branch disclosure", () => {
     });
     applyBranchMemberAction(input.scene, { type: "branch-members", domainId: "d1", direction: "more" }, 0);
     const out = emptyDialFrameMarks();
-    const result = buildDialMarks(input, out);
+    const result = buildBranchMarks(input, out);
     const members = input.scene.clusterByDomain.get("d1")!.items.filter((item) => !item.direct).slice(0, 4);
     for (const member of members) {
       expect(out.texts.some((text) => text.id === member.id && text.role === "capability"), member.id).toBe(true);
@@ -358,7 +359,7 @@ describe("dense branch disclosure", () => {
     });
     const check = () => {
       const out = emptyDialFrameMarks();
-      const result = buildDialMarks(input, out);
+      const result = buildBranchMarks(input, out);
       const controls = result.rows.filter((row) => row.action?.domainId === "d0");
       expect(controls.length).toBeGreaterThan(0);
       for (const row of controls) {
@@ -399,7 +400,7 @@ describe("dense branch disclosure", () => {
     input.nodeScreen = (id) => { const point = scene.positions.get(id); return point ? input.toScreen(point.x, point.y) : null; };
     const render = () => {
       const out = emptyDialFrameMarks();
-      return { out, result: buildDialMarks(input, out) };
+      return { out, result: buildBranchMarks(input, out) };
     };
     expect(render().out.texts.some((text) => text.id === "c6")).toBe(false);
     applyBranchMemberAction(scene, { type: "branch-members", domainId: "d", direction: "more" }, 100);
@@ -419,7 +420,7 @@ describe("dense branch disclosure", () => {
     const { input } = frame(null, 1, false, 3, 8);
     const rebuild = () => {
       const out = emptyDialFrameMarks();
-      const result = buildDialMarks({ ...input, reducedMotion: true, now: 100 }, out);
+      const result = buildBranchMarks({ ...input, reducedMotion: true, now: 100 }, out);
       return { out, result };
     };
     expect(rebuild().out.texts.some((text) => text.id === "d0c7")).toBe(false);
@@ -438,7 +439,7 @@ describe("dense branch disclosure", () => {
     const cluster = input.scene.clusters[0]!;
     cluster.items.push({ ...cluster.items[0]!, id: "direct", direct: true, elementIds: [] });
     const out = emptyDialFrameMarks();
-    buildDialMarks(input, out);
+    buildBranchMarks(input, out);
     expect(out.squares.some((square) => square.id === null)).toBe(false);
     expect(out.stems).toHaveLength(out.discs.length + out.glyphs.filter((glyph) => glyph.kind === "capability").length);
   });
@@ -488,7 +489,6 @@ describe("dense branch disclosure", () => {
     const flow = result.flows.links.find((link) => (link.u === source && link.v === "d0") || (link.u === "d0" && link.v === source))!;
     const strip = out.strips.find((line) => line.flowKey === flow.key)!;
     expect(strip.headEnd).toBe(true);
-    expect(strip.headStart).toBe(false);
     const from = input.nodeScreen(source)!;
     const to = input.nodeScreen("d0")!;
     expect(Math.hypot(strip.ax - from.x, strip.ay - from.y)).toBeLessThan(60);
@@ -505,7 +505,7 @@ describe("dense branch disclosure", () => {
 
   it("does not shrink the overview for a name outside the member preview", () => {
     const { input } = frame(null, 2, false, 3, 200);
-    const pad = () => dialOverviewPad(input.scene, input.model, null, input.measureText, tokens);
+    const pad = () => dialOverviewPad(input.scene, input.model, input.measureText, tokens);
     const before = pad();
     const capabilities = new Map(input.model.capabilityById);
     input.model = { ...input.model, capabilityById: capabilities };
@@ -525,7 +525,7 @@ describe("dense branch disclosure", () => {
     input.viewportHeight = 800;
     input.freeRect = { minX: 0, minY: 0, maxX: 1000, maxY: 800 };
     const out = emptyDialFrameMarks();
-    const result = buildDialMarks(input, out);
+    const result = buildBranchMarks(input, out);
     expect(out.texts.some((text) => text.id === "d0c0e999" && text.role === "element")).toBe(true);
     expect(result.picks.some((pick) => pick.id === "d0c0e999")).toBe(true);
   });
@@ -535,7 +535,7 @@ describe("dense branch disclosure", () => {
     const { input } = frame(id, 0.0001, false, 1, 1, undefined, 10000);
     input.disclosure = { ...input.disclosure, entered: "d0", elementsAlpha: 1, elementAlphaFor: () => 1 };
     const out = emptyDialFrameMarks();
-    const result = buildDialMarks(input, out);
+    const result = buildBranchMarks(input, out);
     expect(out.glyphs.find((mark) => mark.id === id)).toMatchObject({ kind: "element", egoState: "center", selectionPulse: null });
     expect(out.texts.some((text) => text.id === id && text.role === "element")).toBe(true);
     expect(result.picks.some((pick) => pick.id === id)).toBe(true);
@@ -563,7 +563,7 @@ describe("dense branch disclosure", () => {
         disclosure: { ...input.disclosure, elementsAlpha: 0, orphanAlpha: 0, elementAlphaFor: () => 0 },
       });
       const out = emptyDialFrameMarks();
-      const result = buildDialMarks(input, out);
+      const result = buildBranchMarks(input, out);
       expect(out.glyphs.find((mark) => mark.id === focus)).toMatchObject({ kind: "element", egoState: "center" });
       expect(out.texts.some((text) => text.id === focus && text.role === "element")).toBe(true);
       expect(result.picks.find((pick) => pick.id === focus)?.r).toBeGreaterThanOrEqual(4);
@@ -580,7 +580,7 @@ describe("dense branch disclosure", () => {
     input.elementLabel = () => "Unassigned element";
     input.disclosure = { ...input.disclosure, orphanAlpha: 0 };
     const out = emptyDialFrameMarks();
-    const result = buildDialMarks(input, out);
+    const result = buildBranchMarks(input, out);
     expect(out.texts.some((text) => text.id === "free" && text.role === "element")).toBe(true);
     expect(result.picks.some((pick) => pick.id === "free")).toBe(true);
   });

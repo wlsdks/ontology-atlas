@@ -33,7 +33,6 @@ mod loaded_document;
 mod loaded_vault;
 mod matched_nodes;
 pub mod meaning_wording;
-mod near_titles;
 mod query_filter;
 mod read_hints;
 mod reader_threads;
@@ -75,11 +74,8 @@ pub use lead_paragraph::{LeadParagraph, lead_paragraph};
 pub use loaded_document::{DisplayTitle, FileReadError, LoadedDocument, body_reads};
 pub use loaded_vault::{LoadedVault, NamedReadError};
 pub use matched_nodes::{MatchFilter, MatchedNode, match_nodes_from_files};
-pub use near_titles::{NearTitle, near_titles};
 pub use query_filter::{FilterError, QueryFilter};
-pub use read_hints::{
-    GrowthHint, Reference, evidence_zero_hits_hint, query_zero_rows_hint, slug_not_found_hint,
-};
+pub use read_hints::{GrowthHint, Reference, slug_not_found_hint};
 pub use recorded_unknowns::{
     RecordedUnknownCounts, RecordedUnknowns, UnknownRow, recorded_unknown_counts,
     recorded_unknowns, recorded_unknowns_in,

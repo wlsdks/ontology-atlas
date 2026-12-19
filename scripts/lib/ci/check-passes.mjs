@@ -6,8 +6,9 @@
  * inputs; any other cacheable step is keyed on the whole content tree plus the git-ignored generated
  * output tests read (`GENERATED_DIRECTORIES`), so it reruns on any change to either. Generators are
  * never cached (`isGeneratorStep`): their output is what the tree cannot see.
- * Browsers, Rust, network and every command this file cannot classify are never cached. A failed
- * step is never recorded. The store lives in the Git common directory, shared by worktrees.
+ * Network commands and every command this file cannot classify are never cached; browser specs and
+ * Rust crates keep their own passes (`kept-passes/slow-steps.mjs`) in the same store. A failed step
+ * is never recorded. The store lives in the Git common directory, shared by worktrees.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -18,7 +19,8 @@ import { join, posix, resolve } from 'node:path';
 
 import { isGeneratorStep, parseStep } from './check-steps.mjs';
 
-const MAX_PASS_RECORDS = 2000;
+/** Room for some twenty whole browser and Rust runs beside the unit and static passes. */
+const MAX_PASS_RECORDS = 5000;
 const MAX_FAILURE_RECORDS = 50;
 const STORE_DIRECTORY = 'atlas-check-passes';
 
@@ -91,9 +93,10 @@ export function createPassStore(directory, { now = () => new Date(), max = MAX_P
       const record = readJson(join(passes, `${key}.json`), null);
       return record && typeof record.at === 'string' ? record : null;
     },
-    record(key, command) {
+    /** `seconds` is what the pass took, so a later run can say what skipping it saved. */
+    record(key, command, seconds) {
       ensure();
-      writeAtomic(join(passes, `${key}.json`), `${JSON.stringify({ command, at: now().toISOString() })}\n`);
+      writeAtomic(join(passes, `${key}.json`), `${JSON.stringify({ command, at: now().toISOString(), seconds })}\n`);
     },
     prune() {
       let names;
@@ -251,7 +254,8 @@ function fileDigest(root, path) {
   try { return createHash('sha256').update(readFileSync(join(root, path))).digest('hex'); } catch { return 'missing'; }
 }
 
-function rootFiles(root) {
+/** The manifests that shape every check, present or not. */
+export function rootFiles(root) {
   let names = [];
   try { names = readdirSync(root).filter((name) => ROOT_FILE_PATTERN.test(name)); } catch { names = []; }
   return [...ROOT_FILES, ...names].sort();

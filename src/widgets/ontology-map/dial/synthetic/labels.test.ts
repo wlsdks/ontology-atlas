@@ -7,7 +7,8 @@ import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { resolveDialAttention } from "../dial-model";
 import { createMeasureText, dialOverviewPad } from "../fit";
 import { namesCrossed, sampleStrips } from "../frame/frame";
-import { buildDialMarks, emptyDialFrameMarks } from "../frame/marks";
+import { buildBranchMarks } from "../branches/marks";
+import { emptyDialFrameMarks } from "../frame/marks";
 import { resolveDialDisclosure } from "../frame/disclosure";
 import { resolveDialInks } from "../ink";
 import { branchDialOf } from "@/tests/helpers/radial-layouts";
@@ -84,7 +85,7 @@ function sceneOf(model: DialModel) {
 function frame({ model, labelOf }: ReturnType<typeof load>, options: FrameOptions) {
   const scene = sceneOf(model);
   const free: Box = { minX: 8 + (options.indexOpen ? INDEX_PX : 0), minY: 70, maxX: options.width - 64, maxY: VIEW_H - 36 };
-  const pad = dialOverviewPad(scene, model, LABELS, measure, TOKENS);
+  const pad = dialOverviewPad(scene, model, measure, TOKENS);
   const e = scene.extent;
   const fit = Math.min(
     (free.maxX - free.minX - pad.left - pad.right) / (e.maxX - e.minX),
@@ -105,7 +106,7 @@ function frame({ model, labelOf }: ReturnType<typeof load>, options: FrameOption
 
   const attention = resolveDialAttention(model, null, focusId);
   const marks = emptyDialFrameMarks();
-  const result = buildDialMarks({
+  const result = buildBranchMarks({
     model, scene, tokens: TOKENS, mapTokens: MAP, inks: resolveDialInks(MAP, TOKENS), labels: LABELS, evidence: null,
     attention, inkAttention: attention, previous: null, inkMix: 1, chordPresence: 1,
     scale, zoomRatio: options.zoom ?? 1, viewportWidth: options.width, viewportHeight: VIEW_H, freeRect: free,
@@ -172,7 +173,6 @@ describe("dial labels at real vault sizes", () => {
     const orders = vault.model.domains.find((d) => d.label === "Orders")!;
     const id = orders.capabilityIds.at(-1)!;
     const f = frame(vault, { width: VIEW_W, indexOpen: true, zoom: 2.6, focusNode: id });
-    expect(f.flows.resolved).toBe(true);
     expect(f.flows.links.some((link) => link.u === id || link.v === id)).toBe(true);
     expect(f.texts.some((text) => text.id === id && text.role === "capability")).toBe(true);
     expect(f.picks.some((pick) => pick.id === id)).toBe(true);
@@ -185,7 +185,6 @@ describe("dial labels at real vault sizes", () => {
     const orders = vault.model.domains.find((d) => d.label === "Orders");
     expect(orders).toBeDefined();
     const f = frame(vault, { width: VIEW_W, indexOpen: true, zoom: 2.6, focusDomain: orders!.id });
-    expect(f.flows.resolved).toBe(false);
     expect(f.flows.links.every((link) => vault.model.domainById.has(link.u) && vault.model.domainById.has(link.v))).toBe(true);
     const crossed = namesCrossed(f.lines, f.texts);
     expect(crossed.count, crossed.names.join(" | ")).toBeLessThanOrEqual(5);

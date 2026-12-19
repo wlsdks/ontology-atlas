@@ -126,11 +126,12 @@ export type Probe = {
 export const probe = <T>(page: Page, read: (p: Probe) => T) =>
   page.evaluate(`(${read.toString()})(window.__atlasMap)`) as Promise<T>;
 
-export async function openNeural(page: Page, width = 1512) {
+/** `query` joins the address; `&neuralgl=off` or `=force` names the painter, which otherwise follows the machine's graphics chip. */
+export async function openNeural(page: Page, width = 1512, query = "") {
   const vault = dogfoodVault();
   await page.setViewportSize({ width, height: Math.round((width * 982) / 1512) });
   await installDesktopRailRuntime(page, vault.files, undefined, { replaceFixture: true, gitPathChanges: vault.changes });
-  await page.goto("/ko/?guides=off&e2e=1", { waitUntil: "domcontentloaded" });
+  await page.goto(`/ko/?guides=off&e2e=1${query}`, { waitUntil: "domcontentloaded" });
   await page.getByTestId("first-run-open").click();
   await page.getByTestId("topology-view-3d").click();
   await page.getByTestId("topology-view-3d-choice-neural").click();

@@ -15,7 +15,7 @@ import { parseSha256Checksum } from "../lib/macos-artifact/macos-checksum.mjs";
 import { isReleaseTag, parseReleaseTag, updaterManifestVersion } from "../lib/release-tag.mjs";
 import { validateHostedUpdaterManifest } from "../download/stage-hosted-updater-manifest.mjs";
 import { buildManifest, findLinuxPackages, findUpdaterArtifacts } from "./build-updater-manifest.mjs";
-import { resolveTagCommit } from "./tag-commit.mjs";
+import { resolveCommitTree, resolveTagCommit } from "./tag-commit.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 const MANIFEST = "latest.json";
@@ -162,6 +162,9 @@ function compareDraftWithBeta(betaAssets, draftAssets, stableTag) {
   }
 }
 
+/** The Git tree of the beta's commit, which the app built from it embeds and `latest.json` names. */
+const readTree = (repo, sha) => resolveCommitTree({ repo, sha, readJson: (args) => gh(args, { json: true }), fail });
+
 function readDraft(repo, stableTag) {
   const drafts = gh(["api", `repos/${repo}/releases?per_page=20`], { json: true });
   const draft = (Array.isArray(drafts) ? drafts : []).find((release) => release?.tag_name === stableTag && release?.draft === true);
@@ -183,7 +186,7 @@ function admit(options) {
   requireNotSuperseded(gh(["api", `repos/${options.repo}/releases?per_page=100`], { json: true }), options.from);
   if (options.githubOutput) {
     if (!process.env.GITHUB_OUTPUT) fail("--github-output needs GITHUB_OUTPUT to name a file.");
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, `release_tag=${stableTag}\nrelease_sha=${betaSha}\n`);
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, `release_tag=${stableTag}\nrelease_sha=${betaSha}\nrelease_tree=${readTree(options.repo, betaSha)}\n`);
   }
   console.log(`[release-promote] ${options.from} and ${stableTag} both resolve to ${betaSha}; the beta release is published, a pre-release, the newest of ${stableTag.slice(1)}, and carries no ${MANIFEST}`);
 }
@@ -275,7 +278,7 @@ function stage(options) {
   const updater = findUpdaterArtifacts(options.dir);
   if (!updater) fail(`${options.from} has no .app.tar.gz updater archive to point ${MANIFEST} at.`);
   const manifest = buildManifest({
-    version: updaterManifestVersion(version, betaSha),
+    version: updaterManifestVersion(version, readTree(options.repo, betaSha)),
     pubDate: new Date().toISOString(),
     notes: "",
     repo: options.repo,

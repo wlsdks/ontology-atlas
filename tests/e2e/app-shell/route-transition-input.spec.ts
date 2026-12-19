@@ -4,9 +4,9 @@ import { installDesktopRailRuntime, NATIVE_LATENCY_MS } from "../desktop-rail-ar
 import { waitForAnimationsDone, waitFrames } from "../settle";
 
 /**
- * A route change runs inside `document.startViewTransition`, and while it runs the captured
- * document is not painted or hit-tested, so presses land on `html`. Presses are timed from the
- * door's first box (`library-open-vault`), not the click, so they scale to the machine.
+ * While a route change crossfades, the leaving pane takes no press, so one lands on `html`. Presses
+ * are timed from the door's first box (`library-open-vault`), not the click, so they scale to the
+ * machine.
  */
 
 /** One frame at 30fps, the unit this repository's motion proofs already sample in. */
@@ -51,7 +51,7 @@ const WATCH = `(() => {
         if (owner && owner.closest('[data-testid="library-open-vault"]')) state.hittable = now;
       }
     }
-    const holding = document.documentElement.matches(':active-view-transition');
+    const holding = document.documentElement.classList.contains('route-crossfade');
     if (holding) state.sawHold = true;
     else if (state.sawHold && state.holdEnd === null) state.holdEnd = now;
     if (now < 3000) requestAnimationFrame(tick);
@@ -180,129 +180,37 @@ test("after crossing from the rail to the library, the arriving door accepts a p
 });
 
 /**
- * **No animation in the transition may outlive the crossfade this app declares.**
- *
- * The other half of the same fix. `app/globals.css` sets the crossfade to `--motion-base`
- * (180 ms) on `::view-transition-old(root)` / `-new(root)`, and those two rules were the
- * only ones anybody chose. The browser also ran a *group* animation per captured name at
- * its own **250 ms** — `-ua-view-transition-group-anim-root` and
- * `-ua-view-transition-group-anim-app-nav-rail` — and a transition holds the screen until
- * **every** one of its animations is done, so the hold outlived the declared crossfade by
- * 70 ms on every route. A route change neither moves nor resizes the root box, and the
- * rail's own snapshots are already excluded from the fade, so both groups were animating
- * something with nothing to show.
- *
- * ## ⚠️ Why this reads the animation list rather than timing the hold
- *
- * The first draft asserted the distance from the fade starting to `finished` against the
- * declared duration plus a frame. It measured 180-182 ms across three runs and then 199 on
- * the fourth — because `finished` is a promise resolving on the main thread, so the number
- * carries whatever else that thread was doing. Meanwhile the defect measured 237-247 ms.
- * Two overlapping distributions is a coin toss, not a gate, and widening the slack to make
- * it stable would have pushed it past the defect it exists to catch.
- *
- * The list has no such problem. Every animation is captured at `ready`, before any of them
- * has started, and each one's authored duration is read straight off its timing — no clock,
- * nothing to jitter, and exactly the thing that changed. The hold's measured length is
- * logged beside it as a figure to read, and nothing asserts on it.
+ * The pane's two fades are the whole crossfade: each one's authored time is read off the animation,
+ * so no clock decides this and nothing here jitters with the machine.
  */
-test("none of the animations running in the transition is longer than the declared crossfade", async ({ page }) => {
+test("the two fades of a route change together take the declared crossfade", async ({ page }) => {
   await installDesktopRailRuntime(page);
   await page.addInitScript(() => {
-    const seen: {
-      animations: { pseudo: string; name: string; duration: number }[] | null;
-      held: number | null;
-    } = { animations: null, held: null };
-    (window as unknown as { __transition: typeof seen }).__transition = seen;
-    const original = (document as unknown as { startViewTransition?: (cb: () => unknown) => unknown })
-      .startViewTransition;
-    if (!original) return;
-    (document as unknown as { startViewTransition: (cb: () => unknown) => unknown }).startViewTransition = function (
-      update: () => unknown,
-    ) {
-      const startedAt = performance.now();
-      seen.animations = null;
-      seen.held = null;
-      const handle = original.call(document, update) as {
-        ready?: Promise<unknown>;
-        finished?: Promise<unknown>;
-      };
-      handle.ready?.then(() => {
-        seen.animations = document
-          .getAnimations()
-          .map((animation) => {
-            const pseudo =
-              (animation.effect as unknown as { pseudoElement?: string | null } | null)?.pseudoElement ?? "";
-            const timing = animation.effect?.getTiming();
-            // An image that waits its turn holds the transition through its delay too.
-            const duration = typeof timing?.duration === "number" ? (timing.delay ?? 0) + timing.duration : Number.NaN;
-            return {
-              pseudo,
-              name: (animation as unknown as { animationName?: string }).animationName ?? "?",
-              duration,
-            };
-          })
-          .filter((animation) => animation.pseudo.startsWith("::view-transition"));
-      }, () => undefined);
-      handle.finished?.then(
-        () => {
-          seen.held = Math.round(performance.now() - startedAt);
-        },
-        () => undefined,
-      );
-      return handle;
-    };
+    const seen: { name: string; duration: number }[] = [];
+    (window as unknown as { __fades: typeof seen }).__fades = seen;
+    addEventListener("animationstart", (event) => {
+      const pane = event.target as Element;
+      if (!pane.matches("[data-app-shell-pane-frame]")) return;
+      for (const animation of pane.getAnimations()) {
+        const timing = animation.effect!.getTiming();
+        seen.push({ name: event.animationName, duration: (timing.delay ?? 0) + Number(timing.duration) });
+      }
+    }, { capture: true });
   });
   await page.goto("/en/library/?guides=off", { waitUntil: "networkidle" });
   const rail = page.getByTestId("app-nav-rail");
   await rail.waitFor({ timeout: 30_000 });
 
   await rail.getByRole("link", { name: "Agents" }).click({ noWaitAfter: true });
-  await page.waitForFunction(
-    () => (window as unknown as { __transition: { held: number | null } }).__transition.held !== null,
-    undefined,
-    { timeout: 25_000, polling: "raf" },
-  );
+  await expect(page).toHaveURL(/\/agents\//);
+  await expect(page.locator("html.route-crossfade")).toHaveCount(0);
 
-  const seen = await page.evaluate(
-    () =>
-      (
-        window as unknown as {
-          __transition: {
-            animations: { pseudo: string; name: string; duration: number }[] | null;
-            held: number | null;
-          };
-        }
-      ).__transition,
-  );
+  const fades = await page.evaluate(() => (window as unknown as { __fades: { name: string; duration: number }[] }).__fades);
   const declared = await page.evaluate(() => {
     const raw = getComputedStyle(document.documentElement).getPropertyValue("--motion-base").trim();
-    const seconds = /^([\d.]+)s$/.exec(raw);
-    if (seconds) return Number(seconds[1]) * 1000;
-    const milliseconds = /^([\d.]+)ms$/.exec(raw);
-    return milliseconds ? Number(milliseconds[1]) : Number.NaN;
+    return raw.endsWith("ms") ? Number.parseFloat(raw) : Number.parseFloat(raw) * 1000;
   });
   expect(declared, "could not read --motion-base").toBeGreaterThan(0);
-
-  // A figure to read, not a gate: it says what the hold cost on this machine, so a future
-  // failure here can be told apart from a runner that got slower.
-  console.log(
-    `[hold] released ${seen.held}ms after the click · declared ${declared}ms · ` +
-      `animations ${JSON.stringify(seen.animations)}`,
-  );
-
-  expect(
-    seen.animations,
-    "could not capture the transition animation list; ready was rejected or the browser has no transition",
-  ).not.toBeNull();
-  // Idling guard: the captured pane's leaving and arriving images are the crossfade itself.
-  const pseudos = seen.animations!.map((animation) => animation.pseudo);
-  expect(pseudos, `captured animations: ${JSON.stringify(seen.animations)}`).toEqual(
-    expect.arrayContaining(["::view-transition-old(app-pane)", "::view-transition-new(app-pane)"]),
-  );
-  const overrunning = seen.animations!.filter((animation) => !(animation.duration <= declared));
-  expect(
-    overrunning,
-    `an animation longer than the declared ${declared}ms holds the transition: ${JSON.stringify(overrunning)}`,
-  ).toEqual([]);
+  expect(fades.map((fade) => fade.name)).toEqual(["routePaneLeave", "routePaneArrive"]);
+  expect(fades.reduce((sum, fade) => sum + fade.duration, 0), JSON.stringify(fades)).toBeCloseTo(declared, 0);
 });

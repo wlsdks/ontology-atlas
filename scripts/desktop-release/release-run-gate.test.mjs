@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
-import { newestCountedRuns, parseGateArgs, readUntilSettled, rerunOrWaitStep } from "./release-run-gate.mjs";
+import { newestCountedRuns, parseGateArgs, readUntilSettled, rerunOrWaitStep, sameTreeRuns } from "./release-run-gate.mjs";
 
 const sha = "a".repeat(40);
 const refuse = (message) => {
@@ -12,12 +16,14 @@ test("the arguments take a full SHA, an owner/name repo and a v-prefixed tag, an
   assert.deepEqual(parseGateArgs(["--", `--sha=${sha.toUpperCase()}`, "--tag=v1.2.3", "--wait-minutes=5"], refuse), {
     repo: "wlsdks/ontology-atlas",
     sha,
+    tree: "",
     tag: "v1.2.3",
     waitMinutes: 5,
   });
   assert.throws(() => parseGateArgs([`--sha=${sha}`, "--force"], refuse), /unknown argument: --force/);
   assert.throws(() => parseGateArgs(["--sha=abc123"], refuse), /full 40-character commit SHA, got abc123/);
   assert.throws(() => parseGateArgs([`--sha=${sha}`, "--repo=name"], refuse), /owner\/name/);
+  assert.throws(() => parseGateArgs([`--sha=${sha}`, "--tree=abc123"], refuse), /full 40-character Git tree id, got abc123/);
   assert.throws(() => parseGateArgs([`--sha=${sha}`, "--tag=1.2.3"], refuse), /v-prefixed tag/);
   assert.throws(() => parseGateArgs([`--sha=${sha}`, "--wait-minutes=-1"], refuse), /number of minutes/);
 });
@@ -55,3 +61,66 @@ test("with no minutes to wait, the first reading is the answer even while a run 
   assert.equal(reads, 1);
   assert.equal(entries[0].verdict.state, "running");
 });
+
+const repo = "wlsdks/ontology-atlas";
+const tree = "c".repeat(40);
+/** A run of GitHub's workflow-runs API: a person's full-set dispatch on the version branch. */
+const branchRun = (over = {}) => ({
+  id: 9,
+  event: "workflow_dispatch",
+  status: "completed",
+  conclusion: "success",
+  created_at: "2026-12-19T10:00:00Z",
+  html_url: "https://run/9",
+  display_title: "Checks: full set",
+  head_sha: "b".repeat(40),
+  head_commit: { tree_id: tree },
+  head_repository: { full_name: repo },
+  ...over,
+});
+
+test("only this repository's manual runs on the exact tree count beside the commit's own", () => {
+  const counted = (over) => sameTreeRuns({ runs: [branchRun(over)], repo, sha, tree }).map((run) => run.databaseId);
+  assert.deepEqual(counted(), [9]);
+  for (const over of [
+    { head_commit: { tree_id: "d".repeat(40) } },
+    { event: "pull_request" },
+    { event: "push" },
+    { head_repository: { full_name: "someone/ontology-atlas" } },
+    { head_repository: null },
+    { head_sha: sha },
+  ]) {
+    assert.deepEqual(counted(over), [], JSON.stringify(over));
+  }
+});
+
+/** Runs a gate's command against a `gh` that knows no run on the commit and these runs of the workflow. */
+function gate(script, runs, args = [`--tree=${tree}`]) {
+  const dir = mkdtempSync(join(tmpdir(), "release-run-gate-"));
+  const gh = join(dir, "gh");
+  writeFileSync(gh, `#!/usr/bin/env node
+const line = process.argv.slice(2).join(" ");
+process.stdout.write(line.startsWith("run list") ? "[]" : ${JSON.stringify(JSON.stringify({ workflow_runs: runs }))});
+`);
+  chmodSync(gh, 0o755);
+  const result = spawnSync(process.execPath, [script, `--sha=${sha}`, ...args], { encoding: "utf8", env: { ...process.env, OATLAS_GH_BIN: gh } });
+  rmSync(dir, { recursive: true, force: true });
+  return result;
+}
+
+for (const [script, title] of [
+  ["scripts/desktop-release/check-release-full-checks.mjs", "Checks: full set"],
+  ["scripts/desktop-release/check-release-browser-gate.mjs", "Browser suite: whole run"],
+]) {
+  test(`${script} passes on a whole green run of the same tree and on nothing less`, () => {
+    const whole = { display_title: title };
+    assert.equal(gate(script, [branchRun(whole)]).status, 0);
+    assert.equal(gate(script, [branchRun(whole)], []).status, 1, "without --tree only the commit's runs count");
+    assert.equal(gate(script, [branchRun({ ...whole, head_commit: { tree_id: "d".repeat(40) } })]).status, 1);
+    assert.equal(gate(script, [branchRun({ ...whole, display_title: "feat: something" })]).status, 1, "a partial run");
+    const newerRed = branchRun({ ...whole, id: 10, conclusion: "failure", created_at: "2026-12-19T11:00:00Z" });
+    const red = gate(script, [branchRun(whole), newerRed]);
+    assert.equal(red.status, 1);
+    assert.match(red.stderr, /concluded failure/);
+  });
+}

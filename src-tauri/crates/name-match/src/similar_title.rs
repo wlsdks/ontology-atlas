@@ -2,8 +2,8 @@
 //! same kind whose title, or another name it is shown by, is equal after normalisation (score 1) or
 //! shares enough words (the Jaccard index of the two sets of words). Same-named nodes of different kinds are legitimate.
 //!
-//! This is the editor's rule, not `vault_document::near_titles`, which also counts typos, floors
-//! at 0.3 and lists three; the two answer different questions.
+//! This is the editor's rule, not the near titles `list_concepts` offers for a filter that matched
+//! nothing, which floor at 0.3 and list three; the two answer different questions.
 
 use std::collections::HashSet;
 

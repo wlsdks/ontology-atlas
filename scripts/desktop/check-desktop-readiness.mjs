@@ -165,6 +165,7 @@ const localFsHandleStore = readText("src/entities/local-fs-handle/api/store.ts")
 const vaultChoiceHook = readText("src/entities/vault-session/model/local-vault/use-vault-choice.ts");
 const vaultSidecars = readText("src/entities/vault-session/model/local-vault/vault-sidecars.ts");
 const releaseWorkflow = readText(".github/workflows/release-macos.yml");
+const releaseFilesWorkflow = readText(".github/workflows/build-release-files.yml");
 const pagesDeployWorkflow = readText(".github/workflows/deploy-pages.yml");
 const downloadReleaseVerifier = readText("scripts/download/check-macos-download-release.mjs");
 const tauriConfigPath = path.join(root, "src-tauri", "tauri.conf.json");
@@ -894,9 +895,10 @@ if (
 }
 
 const admitReleaseJob = workflowJob(releaseWorkflow, "admit-release");
-const buildMacosJob = workflowJob(releaseWorkflow, "build-macos");
+const buildMacosJob = workflowJob(releaseFilesWorkflow, "build-macos");
 const signMacosJob = workflowJob(releaseWorkflow, "sign-macos");
-const buildWindowsJob = workflowJob(releaseWorkflow, "build-windows");
+const buildWindowsJob = workflowJob(releaseFilesWorkflow, "build-windows");
+const takeReleaseFilesJob = workflowJob(releaseWorkflow, "take-release-files");
 const stageReleaseJob = workflowJob(releaseWorkflow, "stage-macos");
 const publishReleaseJob = workflowJob(releaseWorkflow, "publish-macos");
 const releaseOnSection = releaseWorkflow.match(/^on:\n([\s\S]*?)(?=^permissions:)/m)?.[1] ?? "";
@@ -937,17 +939,28 @@ if (
 }
 
 if (
-  [signMacosJob, buildWindowsJob].every((job) =>
-    needsAdmission(job) && /environment:\s*release-signing/.test(job) && hasAdmittedCheckout(job),
-  ) &&
-  needsAdmission(buildMacosJob) &&
-  hasAdmittedCheckout(buildMacosJob) &&
-  !/environment:/.test(buildMacosJob) &&
-  !/\$\{\{\s*secrets\./.test(buildMacosJob)
+  needsAdmission(signMacosJob) &&
+  /environment:\s*release-signing/.test(signMacosJob) &&
+  hasAdmittedCheckout(signMacosJob) &&
+  [buildMacosJob, buildWindowsJob].every((job) =>
+    /ref:\s*\$\{\{\s*github\.sha\s*\}\}/.test(job) && !/environment:/.test(job) && !/\$\{\{\s*(?:secrets|inputs)\./.test(job),
+  )
 ) {
-  pass("macOS signing and the Windows build consume the admitted commit from release-signing, and the macOS build holds no secret");
+  pass("macOS signing consumes the admitted commit from release-signing, and the macOS and Windows builds hold no secret and take no input");
 } else {
-  fail("sign-macos and build-windows must need admit-release, use release-signing, and checkout needs.admit-release.outputs.release_sha; build-macos must do the same outside any environment and reference no secret");
+  fail("sign-macos must need admit-release, use release-signing, and checkout needs.admit-release.outputs.release_sha; build-macos and build-windows in build-release-files.yml must checkout github.sha outside any environment and reference no secret or input");
+}
+
+if (
+  needsAdmission(takeReleaseFilesJob) &&
+  hasAdmittedCheckout(takeReleaseFilesJob) &&
+  takeReleaseFilesJob.includes('release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE"') &&
+  /RELEASE_TREE:\s*\$\{\{\s*needs\.admit-release\.outputs\.release_tree\s*\}\}/.test(takeReleaseFilesJob) &&
+  /needs:\s*\[[^\]]*\btake-release-files\b[^\]]*\]/.test(signMacosJob)
+) {
+  pass("the release takes built files only through the job that checks their provenance against the admitted source tree");
+} else {
+  fail("take-release-files in release-macos.yml must need admit-release, checkout its release_sha, and run release-files/take-release-files.mjs with the admitted RELEASE_SHA and RELEASE_TREE before sign-macos");
 }
 
 if (
@@ -969,16 +982,13 @@ if (buildWindowsJob.includes("pnpm desktop:build:windows") && !/\$\{\{\s*secrets
 if (
   pkg.scripts?.["desktop:release-source"] === "node scripts/desktop-release/check-macos-release-source.mjs" &&
   releaseWorkflow.includes('pnpm desktop:release-source -- --mode=pin --tag="${RELEASE_TAG}" --sha="${RELEASE_SHA}"') &&
-  buildWindowsJob.includes('pnpm desktop:release-source -- --mode=pin --tag="$env:RELEASE_TAG" --sha="$env:RELEASE_SHA"') &&
-  !buildWindowsJob.includes('--tag="${RELEASE_TAG}"') &&
-  !buildWindowsJob.includes('--sha="${RELEASE_SHA}"') &&
   releaseSourceScript.includes("default-branch head") &&
   /RELEASE_SHA:\s*\$\{\{\s*needs\.admit-release\.outputs\.release_sha\s*\}\}/.test(releaseWorkflow)
 ) {
-  pass("desktop release source gate blocks tags from unmerged or stale commits before signing on Bash and PowerShell runners");
+  pass("desktop release source gate blocks tags from unmerged or stale commits before signing");
 } else {
   fail(
-    "package.json and .github/workflows/release-macos.yml must run scripts/desktop-release/check-macos-release-source.mjs with shell-native environment expansion before signing so release artifacts only publish from the default-branch head",
+    "package.json and .github/workflows/release-macos.yml must run scripts/desktop-release/check-macos-release-source.mjs with shell environment expansion before signing so release artifacts only publish from the default-branch head",
   );
 }
 
@@ -1014,15 +1024,14 @@ if (
 
 if (
   pkg.scripts?.["desktop:release-tag"] === "node scripts/desktop-release/check-macos-release-tag.mjs" &&
-  releaseWorkflow.includes('pnpm desktop:release-tag -- --tag="${RELEASE_TAG}"') &&
-  buildWindowsJob.includes('pnpm desktop:release-tag -- --tag="$env:RELEASE_TAG"') &&
-  !buildWindowsJob.includes('pnpm desktop:release-tag -- --tag="${RELEASE_TAG}"') &&
+  releaseWorkflow.includes('pnpm desktop:release-tag -- --tag="$RELEASE_TAG"') &&
+  [buildMacosJob, buildWindowsJob].every((job) => job.includes("release-rehearsal.mjs --check-versions")) &&
   releaseTagScript.includes("does not match macOS app versions")
 ) {
-  pass("desktop release tag gate receives the dispatched release tag before signing on Bash and PowerShell runners");
+  pass("desktop release tag gate receives the dispatched release tag before signing");
 } else {
   fail(
-    "package.json and .github/workflows/release-macos.yml must pass RELEASE_TAG from workflow_dispatch with shell-native environment expansion before signing",
+    "package.json and .github/workflows/release-macos.yml must pass RELEASE_TAG from workflow_dispatch before anything is built or signed",
   );
 }
 

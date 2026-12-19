@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { CODE_FOLDER_ROUTES, ORGANIZATION_ROUTES } from '../audited-routes';
 import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
+import { visitInApp } from '../navigate-in-app';
 import { waitForPageSettled } from '../settle';
 import { openOrganizationAuditWindow } from './organization-audit-window';
 import { collectAdjacentMarks } from '../../../scripts/lib/design/contrast-collect.mjs';
@@ -96,9 +97,7 @@ test('contrast ratchet: combinations below WCAG 1.4.3 do not grow', async ({ pag
     ...ORGANIZATION_ROUTES.map((route) => ({ app: organization, route })),
   ];
   for (const { app, route } of visits) {
-    await app.goto(`${route}${route.includes('?') ? '&' : '?'}guides=off`, {
-      waitUntil: 'domcontentloaded',
-    });
+    await visitInApp(app, `${route}${route.includes('?') ? '&' : '?'}guides=off`);
     if (route === '/ko/docs/') {
       await expect(
         app.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),

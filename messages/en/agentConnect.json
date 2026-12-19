@@ -2,7 +2,6 @@
   "title": "Connect a coding agent",
   "subtitle": "A connected agent builds and updates the ontology.",
   "close": "Close",
-  "statusLabel": "Connection",
   "statusConnected": "{agent} worked on this map {ago}.",
   "claudeCode": "Claude Code: .mcp.json",
   "codex": "Codex: one command",
@@ -13,16 +12,6 @@
   "step2Desc": "Quit and reopen the agent you just connected. The others can stay as they are.",
   "step3Title": "Confirm the connection",
   "connecting": "Connecting…",
-  "short": {
-    "connect": "Connect",
-    "created": "Created",
-    "ready": "Ready",
-    "copyConfig": "Copy config",
-    "copyCommand": "Copy command",
-    "copied": "Copied",
-    "connecting": "Connecting…",
-    "failed": "Failed"
-  },
   "serverLine": "Atlas's MCP server is not a program that stays running. Your agent starts it on this computer only when it is needed and shuts it down with the conversation. It opens no port and makes no network request. The agent itself may talk to its own provider when you ask it to.",
   "copy": "Copy",
   "copied": "Copied"

@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "library"
 
+[lib]
+doctest = false
+
 [dependencies]
 answer-format = { path = "../answer-format" }
 # Which folder a suggested node would live in.

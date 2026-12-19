@@ -7,6 +7,7 @@ import {
   OPEN_SHORTCUTS_EVENT,
   requestSettingsOpen,
   useSurfaceRequest,
+  useSurfacesCloseRequest,
 } from "@/shared/lib/keyboard/surface-requests";
 import { blockingSurfaceOpen } from "@/shared/lib/keyboard/use-destination-shortcuts";
 import { useTypingShortcuts } from "@/shared/lib/keyboard/use-typing-shortcut";
@@ -50,6 +51,11 @@ export function ShellKeyboardSurfaces({ disabled }: { disabled: boolean }) {
     if (!searchLive) return false;
     changeSearchOpen(true);
     return true;
+  });
+
+  useSurfacesCloseRequest(sheetOpen || searchOpen, () => {
+    setSheetOpen(false);
+    setSearchOpen(false);
   });
 
   useTypingShortcuts([

@@ -40,11 +40,6 @@ pub struct VaultConflict {
     pub current_modified: Option<ModifiedTime>,
 }
 
-impl VaultConflict {
-    /// The code a tool answers with.
-    pub const CODE: &'static str = "VAULT_CONFLICT";
-}
-
 /// Which public `errorCode` a failed write answers with, one per meaning. A code may be added; a
 /// situation moves to another code only in a minor release whose `mcp/CHANGELOG.md` entry lists it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

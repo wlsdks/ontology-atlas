@@ -11,6 +11,9 @@ publish = false
 kind = "foundation"
 domain = "record"
 
+[lib]
+doctest = false
+
 [dependencies]
 # The one rule for when a file's stamp can stand for its content (`is_settled_at`).
 confined-files = { path = "../confined-files" }

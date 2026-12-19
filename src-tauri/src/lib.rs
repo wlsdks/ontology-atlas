@@ -72,6 +72,8 @@ use acp::session::{AcpSessions, terminate_all_acp_sessions};
 #[cfg(desktop)]
 use app_shell::answer_deep_link;
 use app_shell::app_log::{QuietStderr, install_panic_logger};
+#[cfg(desktop)]
+use app_shell::deep_link::follow_deep_links;
 #[cfg(target_os = "macos")]
 use app_shell::open_file_limit::raise_open_file_limit;
 use app_shell::title_bar::place_main_window_buttons;
@@ -96,11 +98,11 @@ pub(crate) use vault::scope::{
 use vault::watch::VaultWatcherState;
 #[cfg(target_os = "macos")]
 use webview_verify::stays_out_of_sight;
+pub(crate) use webview_verify::write_verify_line;
 use webview_verify::{
     WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage,
     map_entry_diagnostic,
 };
-pub(crate) use webview_verify::{js_string_literal, write_verify_line};
 
 const MAIN_WINDOW_LABEL: &str = "main";
 /// Small on purpose: enough evidence for a bug report, not a history of the machine.
@@ -251,7 +253,9 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_process::init())
+        .plugin(app_shell::own_pages::plugin())
         .manage(VaultWatcherState::default())
+        .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(AcpSessions::default())
@@ -311,16 +315,10 @@ pub fn run() {
                 install_native_tray(app)?;
             }
 
-            // Before anything slow: the plugin holds a cold-start link only until a handler exists.
             #[cfg(desktop)]
             {
-                use tauri_plugin_deep_link::DeepLinkExt;
-                let deep_link_app = app.handle().clone();
-                app.deep_link().on_open_url(move |event| {
-                    for url in event.urls() {
-                        answer_deep_link(&deep_link_app, url.as_str());
-                    }
-                });
+                let answering = app.handle().clone();
+                follow_deep_links(app.handle(), move |url| answer_deep_link(&answering, url));
             }
 
             // Without the version a log cannot be matched to its build.
@@ -380,6 +378,7 @@ pub fn run() {
             acp::runtime::acp_repair,
             acp::runtime::acp_reset_connection,
             app_shell::open_external_url,
+            app_shell::deep_link::take_install_link,
             update_offer::update_required_system_version,
             update_install::update_install_target,
             update_install::update_download_package,

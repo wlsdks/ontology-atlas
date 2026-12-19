@@ -6,7 +6,6 @@
   "choose": "릴리스",
   "unreleased": "릴리스 전",
   "row": {
-    "count": "변경 {count}건",
     "name": "{release}, {date}: 변경 {count}건",
     "uncounted": "{release}, {date}: 아직 세지 않았어요"
   },

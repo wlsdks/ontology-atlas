@@ -246,16 +246,21 @@ export function TabBar({
               ? 'left'
               : undefined
       }
+      /*
+       * `isolate`: WebKit reads an underline's one stretched pixel as reaching across the whole
+       * pane, and over a canvas that sizes the layer the strip is painted in: 25.7 MB for the map's
+       * INDEX instead of 5.9.
+       */
       className={
         vertical
           ? "relative flex flex-col gap-0.5"
           : segmented
             ? "relative inline-flex max-w-full gap-0.5 overflow-x-auto rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[3px]"
             : toolbar
-            ? "relative -ml-3 flex h-full items-stretch gap-1 self-stretch overflow-x-auto overflow-y-hidden"
+            ? "relative isolate -ml-3 flex h-full items-stretch gap-1 self-stretch overflow-x-auto overflow-y-hidden"
             : placement === 'header'
-            ? "relative flex h-full items-end gap-3 overflow-x-auto overflow-y-hidden"
-            : "relative -ml-3 flex gap-3 overflow-x-auto border-b border-[color:var(--color-divider)]"
+            ? "relative isolate flex h-full items-end gap-3 overflow-x-auto overflow-y-hidden"
+            : "relative isolate -ml-3 flex gap-3 overflow-x-auto border-b border-[color:var(--color-divider)]"
       }
       style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
     >

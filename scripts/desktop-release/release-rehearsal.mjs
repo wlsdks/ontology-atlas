@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Walks the release workflow's `admit-release`, `build-macos` and `sign-macos` steps on this machine
+ * Walks the release workflows' `admit-release`, `build-macos` and `sign-macos` steps on this machine
  * before a tag is pushed, reading them from the workflow so a new step is never missed;
  * a step that needs Apple secrets or a real tag is listed as SKIP with its reason.
  *
@@ -15,8 +15,8 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { readAppVersions, versionMismatches } from "../lib/release-versions.mjs";
+import { readReleaseWorkflows } from "../lib/release-workflows.mjs";
 
-export const RELEASE_WORKFLOW_PATH = ".github/workflows/release-macos.yml";
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 
 /** Steps that only hold with secrets, a real tag, or GitHub state. The key is the workflow's `name:`; the value says why it cannot run here, so a person knows where to check it instead. */
@@ -27,16 +27,14 @@ export const REHEARSAL_SKIPS = {
     "ADMISSION SKIP — create the tag first, then pass --tag=vX.Y.Z to run desktop:release-tag.",
   "Admit tag at current main SHA":
     "ADMISSION SKIP — create the tag first, then pass --tag=vX.Y.Z to run desktop:release-source --mode=admit against the full SHA of the current HEAD.",
-  "Verify release source commit":
-    "The pin check in build-macos re-verifies the RELEASE_SHA that admit-release pinned and handed over. In pin mode main may move ahead afterwards. A --tag rehearsal runs the earlier admit check against the current HEAD, but the value handed between hosted jobs cannot be reproduced on this machine.",
+  "Name the source tree the app embeds":
+    "It hands the Git tree of the checkout to the build step through GITHUB_OUTPUT, which exists only on a runner. A local build embeds no tree, so the updater compares versions alone.",
   "Recheck release source commit before signing":
-    "The same pin check as in build-macos, repeated on the signing runner against the value admit-release handed over; it cannot be reproduced on this machine.",
+    "It re-verifies, on the signing runner, the RELEASE_SHA that admit-release pinned and handed over. In pin mode main may move ahead afterwards; it cannot be reproduced on this machine.",
   "Archive unsigned app bundle":
     "It tars the unsigned bundle and its dSYM for the hand-off between two runners. On this machine the build and the signing substitute share one working tree, so there is nothing to hand over.",
   "Restore the unsigned app bundle that build-macos archived":
     "It checks the archive digest that build-macos reported and unpacks it on the signing runner. This machine never left the build's working tree.",
-  "Verify release tag version":
-    "A real tag name is required. Instead, the check below confirms that the package.json, tauri.conf.json, Cargo.toml and mcp/package.json versions agree with each other.",
   "Require signed release credentials":
     "All five Apple secrets must be registered on the repository for the runner to pass this gate. This machine holds no Actions secret, so checking the real values only holds in the tag workflow.",
   "Import Apple Developer ID certificate":
@@ -51,10 +49,6 @@ export const REHEARSAL_SKIPS = {
 
 /** What to run instead for steps whose runner command cannot be used verbatim: tag/version consistency is checkable among the four files without a tag name, and the unsigned build mostly proves the signed one. */
 export const REHEARSAL_SUBSTITUTES = {
-  "Verify release tag version": {
-    argv: ["node", "scripts/desktop-release/release-rehearsal.mjs", "--check-versions"],
-    note: "Instead of a tag name, it checks that the package.json, tauri.conf.json, Cargo.toml and mcp/package.json versions agree with each other.",
-  },
   "Build release app bundle": {
     argv: ["pnpm", "desktop:release-artifact:unsigned"],
     note: "The public workflow has no unsigned fallback. Only locally does the ad-hoc signing substitute run the build and the signing chain end to end, apart from Developer ID signing and notarization.",
@@ -103,7 +97,7 @@ export function probeTool(tool, args, { spawn = spawnSync, timeout = PROBE_TIMEO
 
 export function parseReleaseJobSteps(workflow, jobName) {
   const jobStart = workflow.indexOf(`\n  ${jobName}:`);
-  if (jobStart < 0) throw new Error(`release-macos.yml has no ${jobName} job.`);
+  if (jobStart < 0) throw new Error(`the release workflows have no ${jobName} job.`);
   // This job extends up to the next job (another key at 2-space indent).
   const rest = workflow.slice(jobStart + 1);
   const nextJob = rest.slice(1).search(/\n {2}[a-z][a-z0-9-]*:\n/);
@@ -302,7 +296,7 @@ function main() {
   }
 
   const root = process.cwd();
-  const workflow = fs.readFileSync(path.join(root, RELEASE_WORKFLOW_PATH), "utf8");
+  const workflow = readReleaseWorkflows(root);
   const admissionSteps = parseAdmitReleaseSteps(workflow);
   const macosSteps = parseRehearsedSteps(workflow);
   const fast = argv.includes("--fast");

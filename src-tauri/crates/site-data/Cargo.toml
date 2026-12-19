@@ -17,6 +17,7 @@ path = "src/main.rs"
 [lib]
 name = "site_data"
 path = "src/lib.rs"
+doctest = false
 
 [dependencies]
 # Every map request is answered by `map_model::wire`, the code the app's own command calls.

@@ -59,7 +59,7 @@ The screen layout splits into two stages. First, **is this screen even in a stat
 - The body wears the page box (2026-12-12): the track and the columns start at the title bar's folder name and end at its right edge (104 at 1440, 232 at 1920), and a wider window adds equal margins instead of wider columns. Two columns from `lg`, the timeline at `--git-timeline-w` (330 to 400px, one whole concept name per row at the 1040 window). The third context column (the concept's neighbours, the document's commits) is built only where it fits beside the timeline and a 540px reader, from about 1560px; at 1920 the three are 400, 620 and 500px, and the Commit and Push presses sit about 900px apart instead of 1150
 
 #### State with nothing to leave (`recall`)
-- Does not split into 2 columns. A single-screen view where **the previous commit list is the body** (`--git-single-measure`)
+- Does not split into 2 columns. A single-screen view where **the previous commit list is the body**
 - What's in one commit line: how recent · simple summary (`Added 3 · Modified 2`) · author · short hash. Expanding shows full hash · ISO format time · **original commit title** (record needed for later tracking)
 - The primary button position remains inactive (`All left`). If the button disappears entirely based on state, users have to figure out what to press next every time
 - The list is one tab stop; arrows, Page Up/Down, Home and End move between its rows and Enter presses one (2026-09-19, the Library lists' roving hook). Doors that could only open on a refusal are not drawn: no restore door on a file the commit deleted, no discard door on a never-committed or renamed document.
