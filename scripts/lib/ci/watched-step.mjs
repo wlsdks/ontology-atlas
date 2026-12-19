@@ -63,28 +63,35 @@ export function createSilenceCounter() {
   };
 }
 
-/**
- * The process groups of `root` and everything it started. Playwright starts its browsers and its
- * server in groups of their own, which a signal to the step's group does not reach. O(processes).
- */
-function processGroupsUnder(root) {
-  const listed = spawnSync('ps', ['-axo', 'pid=,ppid=,pgid='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+/** Everything `root` started that still runs; `last` marks a process that itself waits for no other. O(processes). */
+function processesUnder(root) {
+  const listed = spawnSync('ps', ['-axo', 'pid=,ppid=,pgid=,time=,command='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
   const childrenOf = new Map();
   for (const line of (listed.stdout ?? '').split('\n')) {
-    const [pid, parent, group] = line.trim().split(/\s+/).map(Number);
-    if (!group) continue;
-    if (!childrenOf.has(parent)) childrenOf.set(parent, []);
-    childrenOf.get(parent).push({ pid, group });
+    const [, pid, parent, group, processorTime, command] = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line) ?? [];
+    if (!pid) continue;
+    if (!childrenOf.has(Number(parent))) childrenOf.set(Number(parent), []);
+    childrenOf.get(Number(parent)).push({ pid: Number(pid), group: Number(group), processorTime, command });
   }
-  const groups = new Set([root]);
+  const found = [];
   const visit = [root];
   while (visit.length > 0) {
     for (const child of childrenOf.get(visit.pop()) ?? []) {
-      groups.add(child.group);
+      found.push({ ...child, last: !childrenOf.has(child.pid) });
       visit.push(child.pid);
     }
   }
-  return [...groups];
+  return found;
+}
+
+const NAMED_PROCESSES = 6;
+
+/** The processes a silent step was waiting for, so the log says what hung and whether it was working. */
+function describeWaiting(processes) {
+  const last = processes.filter((process) => process.last);
+  const lines = last.slice(0, NAMED_PROCESSES).map(({ pid, processorTime, command }) => `  ${pid} (processor ${processorTime}): ${command.slice(0, 200)}`);
+  if (last.length > NAMED_PROCESSES) lines.push(`  and ${last.length - NAMED_PROCESSES} more`);
+  return lines.length === 0 ? '' : `[focused-checks] it was waiting for:\n${lines.join('\n')}\n`;
 }
 
 /** Whether the group still had a process to signal; signal 0 only asks. */
@@ -110,9 +117,13 @@ async function groupsEnd(groups, ms) {
   return false;
 }
 
-/** Interrupts the step as Ctrl-C does, so its tools clean up, then kills what is left. */
-async function endStep(pid, graceMs) {
-  const groups = processGroupsUnder(pid);
+/**
+ * Interrupts the step as Ctrl-C does, so its tools clean up, then kills what is left. Playwright
+ * starts its browsers and its server in groups of their own, which a signal to the step's group does
+ * not reach, so every group under the step is ended.
+ */
+async function endStep(pid, processes, graceMs) {
+  const groups = [...new Set([pid, ...processes.map(({ group }) => group)])];
   signalGroup(pid, 'SIGINT');
   if (await groupsEnd(groups, graceMs)) return;
   for (const group of groups) signalGroup(group, 'SIGKILL');
@@ -128,10 +139,13 @@ export async function runWatched(command, { limitMs, graceMs = KILL_GRACE_MS, ou
   const silence = createSilenceCounter();
   let ending = null;
   let endedCode = null;
+  let waitingFor = '';
   const end = (code) => {
     if (ending) return;
     endedCode = code;
-    ending = endStep(child.pid, graceMs);
+    const processes = processesUnder(child.pid);
+    waitingFor = describeWaiting(processes);
+    ending = endStep(child.pid, processes, graceMs);
   };
   const closed = new Promise((resolve) => child.on('close', resolve));
   for (const [from, to] of [[child.stdout, out], [child.stderr, error]]) {
@@ -155,7 +169,7 @@ export async function runWatched(command, { limitMs, graceMs = KILL_GRACE_MS, ou
   child.stderr.destroy();
   for (const signal of stopSignals) process.off(signal, stop);
   if (endedCode === SILENT_EXIT) {
-    error.write(`[focused-checks] ended after ${describeSilence(limitMs)} without output, with every process it started: ${command}\n`);
+    error.write(`[focused-checks] ended after ${describeSilence(limitMs)} without output, with every process it started: ${command}\n${waitingFor}`);
   }
   return endedCode ?? code;
 }
