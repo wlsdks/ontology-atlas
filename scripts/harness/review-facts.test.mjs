@@ -97,6 +97,6 @@ test('names a fix whose test passes without it, and leaves that check out when a
     main({ argv: ['--base=HEAD^', ...argv], cwd: repo, env: cleanEnv, stdout: { write: (s) => { text += s; } } });
     return text;
   };
-  assert.match(run(), /fail-first:\n.*\n  no test that ran fails without this fix: [0-9a-f]{10} fix\(tool\): keep something\n  .*scripts\/keep\.test\.mjs:2 "looks at nothing"/);
+  assert.match(run(), /fail-first:\n.*\n  no test fails without this fix: [0-9a-f]{10} fix\(tool\): keep something\n  .*scripts\/keep\.test\.mjs:2 "looks at nothing"/);
   assert.doesNotMatch(run('--no-fail-first'), /fail-first/);
 });

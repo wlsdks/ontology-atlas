@@ -15,7 +15,8 @@ import { cleanEnv, gitIn, openOldWorktree } from './old-worktree.mjs';
 import { placeRustPrograms } from './rust-programs.mjs';
 import { caseVerdict } from './verdict.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
+const VITEST_REPORTER = fileURLToPath(import.meta.resolve('./vitest-reporter.mjs'));
+const NODE_REPORTER = fileURLToPath(import.meta.resolve('./node-reporter.mjs'));
 const WORKERS = 4;
 /**
  * Old code often leaves a new test waiting for something that never comes. That is an answer, so it
@@ -89,10 +90,11 @@ async function runFiles(tree, files, deadline) {
     if (paths.length === 0) continue;
     writeFileSync(results, '');
     const args = runner === 'vitest'
-      ? ['node_modules/vitest/vitest.mjs', 'run', '--includeTaskLocation', `--maxWorkers=${WORKERS}`, `--testTimeout=${VITEST_CASE_MS}`, `--testNamePattern=${chosen.flatMap((file) => file.cases.map((test) => test.pattern)).join('|')}`, `--reporter=${path.join(HERE, 'vitest-reporter.mjs')}`, ...paths]
-      : ['--test', `--test-concurrency=${WORKERS}`, `--test-timeout=${NODE_CASE_MS}`, `--test-reporter=${path.join(HERE, 'node-reporter.mjs')}`, `--test-reporter-destination=${results}`, ...paths];
+      ? ['node_modules/vitest/vitest.mjs', 'run', '--includeTaskLocation', `--maxWorkers=${WORKERS}`, `--testTimeout=${VITEST_CASE_MS}`, `--testNamePattern=${chosen.flatMap((file) => file.cases.map((test) => test.pattern)).join('|')}`, `--reporter=${VITEST_REPORTER}`, ...paths]
+      : ['--test', `--test-concurrency=${WORKERS}`, `--test-timeout=${NODE_CASE_MS}`, `--test-reporter=${NODE_REPORTER}`, `--test-reporter-destination=${results}`, ...paths];
     // `CI` keeps the contract project's setup from compiling the MCP program for this copy.
-    const ran = await tree.run(process.execPath, args, { deadline, extraEnv: { CI: '1', FAIL_FIRST_RESULTS: results } });
+    const extraEnv = runner === 'vitest' ? { CI: '1', FAIL_FIRST_RESULTS: results } : {};
+    const ran = await tree.run(process.execPath, args, { deadline, extraEnv });
     output += ran.output;
     timedOut ||= ran.timedOut;
     const rows = readRows(results, tree.tree);
@@ -176,9 +178,9 @@ function grouped(rows, byFile) {
 }
 
 /**
- * One line per finding, the fixes nothing shows first; `[]` when no fix in the range has anything
- * to say. A test that only changed and still holds is named just when its fix has no better one:
- * a fix that changes a signature edits the tests of the behaviour it keeps.
+ * One line per finding, first the fixes whose every test holds without them; `[]` when no fix in
+ * the range has anything to say. A test that only changed and still holds is named just for such a
+ * fix: one that changes a signature edits the tests of the behaviour it keeps.
  */
 export function findingLines(report) {
   const of = (verdict, rows = report.tests) => rows.filter((row) => row.verdict === verdict);
@@ -187,17 +189,10 @@ export function findingLines(report) {
   const companions = [];
   for (const [{ commit, subject }, rows] of grouped(report.tests, false)) {
     const held = of('passes', rows);
-    if (held.length === 0) continue;
-    if (of('fails', rows).length > 0) {
-      companions.push(...held.filter((row) => row.isNew).map(holds));
-      continue;
-    }
-    const others = [
-      [of('unloadable', rows).length, 'cannot load there'],
-      [of('unjudged', rows).length + of('left-out', rows).length, 'not judged'],
-      [report.notChecked.filter((row) => row.commit === commit).length, 'Rust or Playwright file(s) not checked'],
-    ].filter(([count]) => count > 0).map(([count, what]) => `${count} ${what}`);
-    unshown.push(`no test that ran fails without this fix: ${commit} ${subject}${others.length ? ` (${others.join(', ')})` : ''}`, ...held.map(holds));
+    // A test that could not be judged, in Rust for one, may well be the one that shows the fix.
+    if (held.length === rows.length && !report.notChecked.some((row) => row.commit === commit)) {
+      unshown.push(`no test fails without this fix: ${commit} ${subject}`, ...held.map(holds));
+    } else companions.push(...held.filter((row) => row.isNew).map(holds));
   }
   return [
     ...unshown,

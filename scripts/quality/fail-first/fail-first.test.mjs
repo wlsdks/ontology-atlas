@@ -104,17 +104,15 @@ test('names what it did not run, with the command that would', () => {
   assert.match(findingLines(report).join('\n'), /^holds without the fix too, .*: scripts\/sum\.test\.mjs:6 "keeps zero" \([0-9a-f]{10}\)$/m);
 });
 
-test('puts a fix that nothing shows first, and names an edited test only for such a fix', () => {
+test('puts a fix that nothing shows first, and calls none that while a test of it was not judged', () => {
   const row = (commit, title, verdict, isNew) => ({ commit, subject: `fix: ${commit}`, path: 'a.test.ts', line: 1, title, verdict, why: '', isNew });
-  const lines = (...tests) => findingLines({ tests, notChecked: [], testOnly: [] });
-  const shown = [row('one', 'sees it', 'fails', true), row('one', 'adapted', 'passes', false)];
-  assert.deepEqual(lines(...shown), []);
-  assert.deepEqual(lines(...shown, row('one', 'keeps', 'passes', true), row('two', 'adapted', 'passes', false), row('two', 'new name', 'unloadable', true)).map((line) => line.split(':')[0]), [
-    'no test that ran fails without this fix',
-    'holds without the fix too, so it does not show the fix',
-    'holds without the fix too, so it does not show the fix',
-    'asks for what the old code lacks, so it shows nothing yet',
+  const heads = (tests, notChecked = []) => findingLines({ tests, notChecked, testOnly: [] }).map((line) => line.split(/[,:(]/)[0].trim());
+  const held = row('two', 'adapted', 'passes', false);
+  assert.deepEqual(heads([row('one', 'sees it', 'fails', true), row('one', 'adapted', 'passes', false), row('one', 'keeps', 'passes', true), held]), [
+    'no test fails without this fix', 'holds without the fix too', 'holds without the fix too',
   ]);
+  assert.deepEqual(heads([held, row('two', 'new name', 'unloadable', true)]), ['asks for what the old code lacks']);
+  assert.deepEqual(heads([held], [{ commit: 'two', parent: 'one', kind: 'Rust', path: 'a.rs', command: 'x' }]), ['not checked']);
 });
 
 test('leaves the caller their files, index and worktrees', () => {
