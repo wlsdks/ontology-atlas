@@ -83,7 +83,7 @@ fn prepare_at(
     let check_files = check_files(&fix.worktree, &changed);
     let base = base_worktree_of(&fix.worktree);
     if !check_files.is_empty() {
-        ground::ready_base(&fix.worktree, &base, &fix.base_commit)?;
+        ground::ready_base(&fix, &base)?;
         changes::copy_into(&fix.worktree, &base, &check_files)?;
     }
     let base_worktree = base.to_string_lossy().into_owned();
@@ -122,7 +122,7 @@ fn judge_at(
     let (before, after) = changes::recount(&fix.worktree, &fix.base_commit, &changed, classify);
     let line = check_line.and_then(parse_check_line);
     let judged = verdict::judge(&before, &after, &check_files, line.as_ref());
-    ground::drop_base(&fix.worktree, &base_worktree_of(&fix.worktree));
+    ground::drop_base(&fix);
     Ok(judged)
 }
 

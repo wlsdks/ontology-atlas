@@ -135,6 +135,19 @@ impl AcpSessions {
             .ok_or_else(|| "session-not-found".to_string())
     }
 
+    /// Marks every session started for `fix_id` as ended: discarding or removing the fix leaves
+    /// them no folder, even if a new fix is started later under the same name.
+    pub(crate) fn end_fix(&self, fix_id: &str) {
+        let Ok(map) = self.0.lock() else {
+            return;
+        };
+        for handle in map.values() {
+            if let Some(fix) = handle.fix.as_ref().filter(|fix| fix.fix_id == fix_id) {
+                fix.ended.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+    }
+
     /// Queues the line behind the session's earlier ones and waits until it is written, or
     /// answers `write-timeout` once `deadline` passes, whether the line waited or was being written.
     async fn send_line(
@@ -270,6 +283,7 @@ pub(crate) fn acp_start(
                 fix_id,
                 fixes_root: crate::workarounds::fix_worktree::fixes_root(&app)?,
                 path_env: String::new(),
+                ended: Default::default(),
             };
             let starts = app.state::<crate::workarounds::fix_worktree::FixStarts>();
             let folder = fix_scope::fix_session_folder(&fix, &starts, &cwd)?;
@@ -1217,7 +1231,7 @@ mod tests {
                 ControlledWriter::recording(),
             )
             .unwrap();
-        assert_eq!(sessions.fix_session("vault-session"), Ok(None));
+        assert!(matches!(sessions.fix_session("vault-session"), Ok(None)));
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,

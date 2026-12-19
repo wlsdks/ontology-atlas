@@ -144,9 +144,15 @@ fn start_makes_a_worktree_and_branch_and_discard_takes_both_back_leaving_the_che
     assert_eq!(records[0].state, FixState::Open);
     assert_eq!(records[0].worktree, started.worktree);
 
+    // A command's own object store and temporary folders sit beside the worktree.
+    let temp_parent = super::temp_parent_of(&worktree);
+    std::fs::create_dir_all(temp_parent.join("objects/ab")).unwrap();
+    std::fs::write(temp_parent.join("objects/ab/cdef"), "object").unwrap();
+
     discard_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap();
 
     assert!(!worktree.exists());
+    assert!(!temp_parent.exists(), "the fix's own store goes with it");
     assert!(!group.exists(), "an empty repository folder goes too");
     assert!(!scene.has_branch(&started.branch));
     assert!(scene.has_branch("main"));

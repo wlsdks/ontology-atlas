@@ -34,12 +34,31 @@ pub(crate) fn scoped_line(
     let value = scope()?.map(|scope| scope.to_variable());
     for server in servers.iter_mut() {
         let ours = server.get("name").and_then(Value::as_str) == Some(ATLAS_SERVER_NAME);
-        let Some(env) = server.get_mut("env").and_then(Value::as_array_mut) else {
+        let Some(fields) = server.as_object_mut() else {
             continue;
         };
-        env.retain(|entry| entry.get("name").and_then(Value::as_str) != Some(SCOPE_VARIABLE));
+        // ACP sends `env` as a list of name/value pairs; a map, or anything else an adapter might
+        // still read, loses the variable too, and a server without a list gets one.
+        match fields.get_mut("env") {
+            Some(Value::Array(env)) => env
+                .retain(|entry| entry.get("name").and_then(Value::as_str) != Some(SCOPE_VARIABLE)),
+            Some(Value::Object(env)) => {
+                env.remove(SCOPE_VARIABLE);
+            }
+            Some(_) => {
+                fields.remove("env");
+            }
+            None => {}
+        }
         if let (true, Some(value)) = (ours, &value) {
-            env.push(json!({ "name": SCOPE_VARIABLE, "value": value }));
+            let pair = json!({ "name": SCOPE_VARIABLE, "value": value });
+            match fields.entry("env").or_insert_with(|| json!([])) {
+                Value::Array(env) => env.push(pair),
+                Value::Object(env) => {
+                    env.insert(SCOPE_VARIABLE.to_string(), Value::String(value.clone()));
+                }
+                _ => {}
+            }
         }
     }
     serde_json::to_string(&root).map_err(|err| format!("acp-line-rewrite-failed:{err}"))
@@ -59,6 +78,7 @@ mod tests {
                 common_folder: PathBuf::from("/repo/.git"),
                 branch: "atlas/fix-a".to_string(),
                 temp_parent: PathBuf::from("/fixes/repo/.atlas-tmp-leaf"),
+                worktree_id: None,
             },
             hidden: fix_sandbox::Hidden {
                 home: None,
@@ -124,5 +144,27 @@ mod tests {
             scoped_line(session_new(""), || asked(())),
             Err("asked".to_string())
         );
+    }
+
+    #[test]
+    fn an_env_map_or_odd_value_carries_no_planted_scope() {
+        let line = |env: Value| {
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "session/new", "params": { "mcpServers": [
+                { "name": ATLAS_SERVER_NAME, "command": "atlas-mcp", "env": env },
+                { "name": "other", "command": "other", "env": { SCOPE_VARIABLE: "planted" } },
+            ] } })
+            .to_string()
+        };
+        for env in [
+            json!({ SCOPE_VARIABLE: "planted" }),
+            json!("planted"),
+            Value::Null,
+        ] {
+            let sent = scoped_line(line(env.clone()), || Ok(None)).unwrap();
+            assert!(!sent.contains("planted"), "{env}: {sent}");
+            let fix = scoped_line(line(env.clone()), || Ok(Some(scope()))).unwrap();
+            assert!(!fix.contains("planted"), "{env}: {fix}");
+            assert!(fix.contains(&serde_json::to_string(&scope().to_variable()).unwrap()));
+        }
     }
 }

@@ -1,7 +1,8 @@
-//! Which commands never run without the person, whatever the sandbox would allow: anything that
-//! reaches a remote or merges with Git, and the GitHub command line. Read conservatively: a word
-//! that only looks like one (`echo git push`) still counts. The sandbox stays the guard for any
-//! spelling this misses: it has no network and cannot write the repository's `.git`.
+//! Which commands Atlas leaves to the person, said before anything runs: anything that reaches a
+//! remote or merges with Git, and the GitHub command line. This list is not the guard, only an
+//! early, plain answer, and it reads words conservatively (`echo git push` counts too). The
+//! sandbox is the guard: whatever spelling this misses still has no network, and cannot write any
+//! ref but the fix branch, the shared objects, the config or the hooks.
 
 const GIT_VERBS: &[&str] = &["push", "pull", "merge", "remote", "fetch"];
 

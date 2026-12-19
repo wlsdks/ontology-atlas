@@ -24,7 +24,9 @@ use workaround_count::{FixRecord, FixStarted, FixState};
 
 pub(crate) use names::fix_branch;
 use repository::{BASE_KEY, PLACE_KEY, SHAPE_KEY, git, git_ok, head_commit, read_fixes};
-pub(crate) use repository::{Fix, check_worktree};
+pub(crate) use repository::{
+    Fix, check_worktree, common_dir, remove_check_worktree, verified_admin,
+};
 
 /// The folder under the app's data folder that holds every fix's worktree.
 const FIXES_FOLDER: &str = "fix-worktrees";
@@ -34,6 +36,13 @@ const MAX_NAME_TRIES: u32 = 100;
 pub(crate) const ALREADY_RUNNING: &str = "already-running";
 pub(crate) const NO_REPOSITORY: &str = "no-repository";
 pub(crate) const WORKTREE_GONE: &str = "worktree-gone";
+
+/// Where a fix's commands keep their temporary folders and own object store:
+/// `<fix group>/.atlas-tmp-<leaf>`, beside the worktree and outside Git.
+pub(crate) fn temp_parent_of(worktree: &Path) -> PathBuf {
+    let leaf = worktree.file_name().unwrap_or_default().to_string_lossy();
+    worktree.with_file_name(format!(".atlas-tmp-{leaf}"))
+}
 
 /// `worktree-failed:<reason>`.
 fn failed(reason: &str) -> String {
@@ -96,7 +105,8 @@ pub(crate) fn list(app: &AppHandle, vault_root: &str) -> Result<Vec<FixRecord>, 
     list_in(&app.state::<FixStarts>(), &fixes_root, &repo_root)
 }
 
-/// Ends the fix's running commands first: a sandboxed command must not outlive the folder it writes.
+/// Ends the fix's running commands and its sessions' reach first: a sandboxed command must not
+/// outlive the folder it writes.
 pub(crate) fn discard(app: &AppHandle, fix_id: &str) -> Result<(), String> {
     end_fix_commands(app, fix_id);
     discard_in(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
@@ -110,6 +120,9 @@ pub(crate) fn remove(app: &AppHandle, fix_id: &str) -> Result<(), String> {
 fn end_fix_commands(app: &AppHandle, fix_id: &str) {
     if let Some(terminals) = app.try_state::<crate::acp_terminal::AcpTerminals>() {
         terminals.release_fix(fix_id);
+    }
+    if let Some(sessions) = app.try_state::<crate::acp::session::AcpSessions>() {
+        sessions.end_fix(fix_id);
     }
 }
 
@@ -257,8 +270,21 @@ pub(super) fn list_in(
 
 /// The fix `fix_id` names, read again from Git, with its worktree where Atlas put it. Refuses a
 /// name Atlas would not have made, a fix not started or listed in this run, and a branch without
-/// Atlas's settings; a worktree moved or deleted by hand is `worktree-gone`.
+/// Atlas's settings; a worktree moved or deleted by hand, or whose `.git` file no longer leads to
+/// the repository's own record of it, is `worktree-gone`.
 pub(crate) fn located(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Result<Fix, String> {
+    let fix = found(starts, fixes_root, fix_id)?;
+    // Every caller runs `git` in the worktree next; one whose `.git` file no longer leads to its
+    // own record would run it in another repository.
+    if verified_admin(&common_dir(&fix.repo_root)?, &fix.worktree).is_none() {
+        return Err(WORKTREE_GONE.to_string());
+    }
+    Ok(fix)
+}
+
+/// The fix `fix_id` names as Git records it, its worktree not yet checked. Only what runs `git`
+/// from the checked-out folder alone, as deleting does, may use it unchecked.
+fn found(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Result<Fix, String> {
     if !names::is_fix_branch(fix_id) {
         return Err(failed("not-a-fix"));
     }
@@ -282,7 +308,7 @@ pub(super) fn discard_in(
     fixes_root: &Path,
     fix_id: &str,
 ) -> Result<(), String> {
-    let fix = located(starts, fixes_root, fix_id)?;
+    let fix = found(starts, fixes_root, fix_id)?;
     delete(&fix, true)?;
     starts.forget(fix_id);
     Ok(())
@@ -291,7 +317,7 @@ pub(super) fn discard_in(
 /// Deletes the worktree and branch of a fix whose branch the checkout has merged. Git keeps a
 /// worktree with changes not committed, and a branch HEAD does not hold.
 pub(super) fn remove_in(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Result<(), String> {
-    let fix = located(starts, fixes_root, fix_id)?;
+    let fix = found(starts, fixes_root, fix_id)?;
     if fix.state != FixState::Merged {
         return Err(failed("not-merged"));
     }
@@ -302,14 +328,8 @@ pub(super) fn remove_in(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> 
 
 /// Deletes the fix's check worktree first, with the copied checks it holds, then the fix's own.
 fn delete(fix: &Fix, force: bool) -> Result<(), String> {
-    if let Some(base) = repository::check_worktree(fix)? {
-        let base = base.to_string_lossy();
-        git_ok(
-            &fix.repo_root,
-            &["worktree", "remove", "--force", &base],
-            "remove-base",
-        )?;
-    }
+    // A path at `<leaf>-base` Atlas did not make stays where it is.
+    repository::remove_check_worktree(&fix.repo_root, &fix.worktree)?;
     let path = fix.worktree.to_string_lossy();
     let mut remove = vec!["worktree", "remove"];
     if force {
@@ -323,6 +343,9 @@ fn delete(fix: &Fix, force: bool) -> Result<(), String> {
         &["branch", delete_branch, &fix.branch],
         "branch",
     )?;
+    // The fix's commands' temporary folders and own object store go with it; every object a
+    // command made is already in the repository.
+    let _ = fs::remove_dir_all(temp_parent_of(&fix.worktree));
     // The repository's folder goes once it holds no fix; a folder with anything left stays.
     if let Some(group) = fix.worktree.parent() {
         let _ = fs::remove_dir(group);

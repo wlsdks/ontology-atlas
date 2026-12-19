@@ -1,13 +1,18 @@
 //! Where a fix stands on disk, read through the fix list's own lookup: its worktree, branch and
-//! base commit, and the detached worktree of that base the check runs in.
+//! base commit, and the detached worktree of that base the check runs in. The check conversation
+//! writes in that worktree, so the app never asks Git inside it which repository it is: it makes
+//! it from the checked-out folder, and deletes it, record and all, before making it again.
 
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
 
-use super::super::fix_worktree::{FixStarts, located};
+use super::super::fix_worktree::{FixStarts, located, remove_check_worktree};
 
 /// A fix found on disk.
 pub(super) struct FixGround {
+    /// The checked-out folder the fix was made from: every `git` that makes or removes the check
+    /// worktree runs here.
+    pub(super) repo_root: PathBuf,
     pub(super) worktree: PathBuf,
     pub(super) branch: String,
     /// The commit the branch was made from.
@@ -37,10 +42,6 @@ pub(super) fn git(cwd: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     }
 }
 
-fn git_text(cwd: &Path, args: &[&str]) -> Result<String, String> {
-    git(cwd, args).map(|out| String::from_utf8_lossy(&out).trim().to_string())
-}
-
 /// The fix `fix_id` names, as the fix list reads it from Git, with the commit it was made from.
 pub(super) fn locate(
     starts: &FixStarts,
@@ -52,55 +53,36 @@ pub(super) fn locate(
         return Err("worktree-failed:no-base".to_string());
     }
     Ok(FixGround {
+        repo_root: fix.repo_root,
         worktree: fix.worktree,
         branch: fix.branch,
         base_commit: fix.base_commit,
     })
 }
 
-/// Whether `folder` is the top of a worktree of the same repository as `worktree`.
-fn is_worktree_of(folder: &Path, worktree: &Path) -> bool {
-    let top = git_text(folder, &["rev-parse", "--show-toplevel"]);
-    let common = git_text(
-        folder,
-        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
-    );
-    let fix_common = git_text(
-        worktree,
-        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
-    );
-    let same = |a: &str, b: &Path| std::fs::canonicalize(a).ok() == std::fs::canonicalize(b).ok();
-    matches!((top, common, fix_common), (Ok(top), Ok(common), Ok(fix_common))
-        if same(&top, folder) && common == fix_common)
-}
-
-/// A detached worktree of `base_commit` at `base`, clean: made when missing, reset when it is
-/// already one of this repository's.
-pub(super) fn ready_base(worktree: &Path, base: &Path, base_commit: &str) -> Result<(), String> {
-    if !base.exists() {
-        let path = base.to_string_lossy();
-        git(
-            worktree,
-            &["worktree", "add", "--detach", "--quiet", &path, base_commit],
-        )?;
-        return Ok(());
-    }
-    if !is_worktree_of(base, worktree) {
+/// A fresh detached worktree of the fix's base commit at `base`, made from the checked-out folder.
+/// The last check's worktree goes first: one a check wrote in is never used again. A path there
+/// Atlas did not make is left alone and refuses the check.
+pub(super) fn ready_base(fix: &FixGround, base: &Path) -> Result<(), String> {
+    if !remove_check_worktree(&fix.repo_root, &fix.worktree)? {
         return Err("worktree-failed:base-occupied".to_string());
     }
+    let path = base.to_string_lossy();
     git(
-        base,
-        &["checkout", "--force", "--detach", "--quiet", base_commit],
+        &fix.repo_root,
+        &[
+            "worktree",
+            "add",
+            "--detach",
+            "--quiet",
+            &path,
+            &fix.base_commit,
+        ],
     )?;
-    git(base, &["clean", "-fdq"])?;
     Ok(())
 }
 
-/// Removes the base worktree when it is one of this repository's; anything else stays.
-pub(super) fn drop_base(worktree: &Path, base: &Path) {
-    if base.exists() && is_worktree_of(base, worktree) {
-        let path = base.to_string_lossy();
-        // A base left behind is made clean again by the next check.
-        let _ = git(worktree, &["worktree", "remove", "--force", &path]);
-    }
+/// Removes the check worktree once judged; a new check makes it again.
+pub(super) fn drop_base(fix: &FixGround) {
+    let _ = remove_check_worktree(&fix.repo_root, &fix.worktree);
 }

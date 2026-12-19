@@ -338,3 +338,65 @@ fn a_check_is_never_copied_through_a_link_out_of_the_base() {
     );
     assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
 }
+
+/// The review's reproduction: a check conversation rewrites the base worktree's `.git` file to lead
+/// into the person's own repository. The next check and the judge must not run `git` there: the
+/// checked-out branch stays checked out, and the base is made again from the record.
+#[test]
+fn a_base_whose_git_file_leads_into_the_checkout_is_remade_without_touching_it() {
+    let fixture = Fixture::new();
+    fixture.remove_late_focus();
+    fixture.add_test();
+    fixture.prepare().unwrap();
+    let main_git = fixture.repo.join(".git");
+    let head_before = fs::read_to_string(main_git.join("HEAD")).unwrap();
+    let main_tip = git(&fixture.repo, &["rev-parse", "main"]);
+    fs::write(
+        fixture.base().join(".git"),
+        format!("gitdir: {}\n", main_git.display()),
+    )
+    .unwrap();
+
+    fixture.prepare().unwrap();
+
+    assert_eq!(
+        fs::read_to_string(main_git.join("HEAD")).unwrap(),
+        head_before
+    );
+    assert_eq!(git(&fixture.repo, &["rev-parse", "main"]), main_tip);
+    assert_eq!(git(&fixture.repo, &["status", "--porcelain"]), "");
+    let pointer = fs::read_to_string(fixture.base().join(".git")).unwrap();
+    assert!(pointer.contains(".git/worktrees/"), "{pointer}");
+
+    fs::write(
+        fixture.base().join(".git"),
+        format!("gitdir: {}\n", main_git.display()),
+    )
+    .unwrap();
+    fixture.judge(None);
+    assert_eq!(
+        fs::read_to_string(main_git.join("HEAD")).unwrap(),
+        head_before
+    );
+    assert!(!fixture.base().exists());
+    // The record of the base went with it, so the next check can make it again.
+    let listed = git(&fixture.repo, &["worktree", "list", "--porcelain"]);
+    assert!(
+        !listed.contains(&fixture.base().to_string_lossy().into_owned()),
+        "{listed}"
+    );
+}
+
+/// A fix whose own `.git` file leads elsewhere is gone to every caller that would run `git` in it.
+#[test]
+fn a_fix_whose_git_file_leads_elsewhere_is_gone() {
+    let fixture = Fixture::new();
+    fixture.remove_late_focus();
+    fs::write(
+        fixture.worktree.join(".git"),
+        format!("gitdir: {}\n", fixture.repo.join(".git").display()),
+    )
+    .unwrap();
+    assert_eq!(fixture.judge(None), FixVerdict::WorktreeGone);
+    assert_eq!(fixture.prepare().err().as_deref(), Some("worktree-gone"));
+}

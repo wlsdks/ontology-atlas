@@ -93,6 +93,7 @@ impl FixFixture {
             fix_id: self.fix_id.clone(),
             fixes_root: self.fixes_root.clone(),
             path_env: "/usr/bin:/bin".to_string(),
+            ended: Default::default(),
         }
     }
 

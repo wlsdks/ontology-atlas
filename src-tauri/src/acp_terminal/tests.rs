@@ -404,8 +404,7 @@ fn a_commit_on_the_fix_branch_runs_and_no_other_ref_or_setting_moves() {
     let committed = run.finished(run.create(shell(script, None), None).unwrap());
     assert!(succeeded(&committed), "{}", committed.output);
     let branch_tip = git(&fix.checkout, &["rev-parse", &fix.fix_id]);
-    // Git also prints that `packed-refs.lock` was refused; the commit goes on without it.
-    assert_eq!(committed.output.lines().last(), Some(branch_tip.trim()));
+    assert_eq!(committed.output.trim(), branch_tip.trim());
     assert_ne!(branch_tip, main_before);
     for attempt in [
         "git update-ref refs/heads/main HEAD",
@@ -478,6 +477,10 @@ fn ending_a_fix_ends_its_running_commands_and_cards() {
         run.create(shell("true", None), Some(&token)).unwrap_err(),
         "card-not-found"
     );
+    // No command's temporary folder is left; the fix's own object store goes when the fix does.
     let places = fix.session().places(&fix.starts).unwrap().sandbox;
-    assert!(!places.temp_parent.exists());
+    let left: Vec<_> = std::fs::read_dir(&places.temp_parent)
+        .map(|entries| entries.map(|entry| entry.unwrap().file_name()).collect())
+        .unwrap_or_default();
+    assert_eq!(left, vec![std::ffi::OsString::from("objects")]);
 }
