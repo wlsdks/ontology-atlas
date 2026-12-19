@@ -206,10 +206,10 @@ function materializeCodeReviewer(dir, keyCase) {
 
 function materializeQa(dir, keyCase) {
   const worktree = join(dir, 'build');
-  initRepo(worktree, [join(FIXTURES, 'qa-tester/build/package.json.txt')]);
+  initRepo(worktree, [join(FIXTURES, 'qa-tester/served/package.json.txt')]);
   const overlay = join(FIXTURES, 'qa-tester/cases', keyCase.id);
   git(worktree, 'checkout', '-q', '-b', 'feat/review-queue');
-  copyFixture(join(FIXTURES, 'qa-tester/build'), worktree);
+  copyFixture(join(FIXTURES, 'qa-tester/served'), worktree);
   if (existsSync(overlay)) copyFixture(overlay, worktree);
   git(worktree, 'add', '.');
   git(worktree, 'commit', '-q', '--no-verify', '--no-gpg-sign', '-m', 'feat(queue): build the review queue');

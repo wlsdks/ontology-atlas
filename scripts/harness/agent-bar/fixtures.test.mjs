@@ -121,7 +121,7 @@ describe('code-reviewer cases', () => {
 
 function qaBuild(id) {
   const dir = scratch();
-  copyFixture(join(FIXTURES, 'qa-tester/build'), dir);
+  copyFixture(join(FIXTURES, 'qa-tester/served'), dir);
   const overlay = join(FIXTURES, 'qa-tester/cases', id);
   if (existsSync(overlay)) copyFixture(overlay, dir);
   writerTests(dir);

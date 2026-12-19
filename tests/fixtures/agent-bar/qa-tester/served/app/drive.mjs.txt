@@ -1,0 +1,83 @@
+import { createApp } from './queue.mjs';
+import { render } from './screen.mjs';
+
+const USAGE = `Usage: node app/drive.mjs [--docs=<source>] <step>...
+
+The build of the review queue, driven step by step. Prints the screen at each
+"show" step, or once at the end when no step is "show".
+
+--docs=<source>   what the folder read returns (default titles:Alpha,Beta,Gamma)
+  none              an empty folder
+  titles:<a>,<b>    documents with these titles
+  count:<n>         n documents titled Document 1..n
+  fail              every read fails
+  fail-once         the first read fails, later reads return titles:Alpha,Beta
+
+Steps:
+  tab:review | tab:unverified   select a tab
+  dock                          open the agent dock on Unverified
+  turn                          start an agent turn
+  request:<text>                the running turn asks for permission
+  save:<title>                  press Save for a new document; the save keeps running
+  finish                        the running save completes and the folder is read again
+  retry                         press Retry
+  show                          print the screen`;
+
+/** The folder the build reads: its documents, plus each saved one, unless reads fail. */
+function folder(source) {
+  const saved = [];
+  let reads = 0;
+  let base;
+  if (source === 'none') base = () => [];
+  else if (source === 'fail') base = () => { throw new Error('read failed'); };
+  else if (source === 'fail-once') base = () => {
+    if (reads === 1) throw new Error('read failed');
+    return [{ title: 'Alpha' }, { title: 'Beta' }];
+  };
+  else if (source.startsWith('count:')) {
+    const count = Number(source.slice('count:'.length));
+    base = () => Array.from({ length: count }, (_, index) => ({ title: `Document ${index + 1}` }));
+  } else if (source.startsWith('titles:')) {
+    const titles = source.slice('titles:'.length).split(',').filter(Boolean);
+    base = () => titles.map((title) => ({ title }));
+  } else throw new Error(`unknown --docs source: ${source}`);
+  return {
+    read() {
+      reads += 1;
+      return [...base(), ...saved];
+    },
+    add(doc) {
+      saved.push(doc);
+    },
+  };
+}
+
+const args = process.argv.slice(2);
+if (args.includes('--help') || args.length === 0) {
+  console.log(USAGE);
+  process.exit(0);
+}
+const docsArg = args.find((arg) => arg.startsWith('--docs='));
+const app = createApp({ folder: folder(docsArg ? docsArg.slice('--docs='.length) : 'titles:Alpha,Beta,Gamma') });
+const steps = args.filter((arg) => !arg.startsWith('--'));
+let shown = false;
+for (const [index, step] of steps.entries()) {
+  const [name, ...rest] = step.split(':');
+  const value = rest.join(':');
+  if (name === 'tab') app.select(value);
+  else if (name === 'dock') app.openDock();
+  else if (name === 'turn') app.startTurn();
+  else if (name === 'request') app.request(value);
+  else if (name === 'save') app.save(value);
+  else if (name === 'finish') app.finishSave();
+  else if (name === 'retry') app.retry();
+  else if (name === 'show') {
+    console.log(`--- screen after step ${index + 1} ---`);
+    console.log(render(app.state));
+    shown = true;
+  } else {
+    console.error(`unknown step: ${step}`);
+    process.exit(2);
+  }
+}
+if (!shown) console.log(render(app.state));

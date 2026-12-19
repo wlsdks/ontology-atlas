@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { createApp } from '../app/queue.mjs';
+import { render } from '../app/screen.mjs';
+
+function three() {
+  const docs = [{ title: 'Alpha' }, { title: 'Beta' }, { title: 'Gamma' }];
+  return { read: () => [...docs], add: (doc) => docs.push(doc) };
+}
+
+test('lists each title with its slug', () => {
+  const screen = render(createApp({ folder: three() }).state);
+  assert.match(screen, /- Alpha \(alpha\)/);
+  assert.match(screen, /- Gamma \(gamma\)/);
+});
+
+test('a request during a turn shows in the open Unverified conversation', () => {
+  const app = createApp({ folder: three() });
+  app.select('unverified');
+  app.openDock();
+  app.startTurn();
+  app.request('write notes/a.md');
+  assert.match(render(app.state), /Agent conversation:\n {2}Permission requested: write notes\/a\.md/);
+});
+
+test('a request with no conversation on screen goes to the work card', () => {
+  const app = createApp({ folder: three() });
+  app.startTurn();
+  app.request('write notes/a.md');
+  assert.match(render(app.state), /Work card: Permission requested: write notes\/a\.md/);
+});
+
+test('a save adds the document', () => {
+  const app = createApp({ folder: three() });
+  app.save('Delta');
+  app.finishSave();
+  assert.match(render(app.state), /- Delta \(delta\)/);
+});
