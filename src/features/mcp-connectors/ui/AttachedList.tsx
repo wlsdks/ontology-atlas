@@ -9,7 +9,7 @@ import {
   type ConnectorRecord,
 } from '@/shared/lib/connectors/connector-record';
 
-import { whatRuns } from '../model/connector-summary';
+import { markSubject, whatRuns } from '../model/connector-summary';
 import type { VaultConnectorsState } from '../model/use-vault-connectors';
 import { WaitingHere } from './WaitingHere';
 
@@ -91,9 +91,8 @@ export function AttachedList({
             className="rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-3 py-2.5"
           >
             <div className="flex items-center gap-3">
-              {/* The service mark matches the name and what runs: a renamed row still runs the same service. */}
               <ServiceMark
-                mark={resolveServiceMark(connector.name, runs)}
+                mark={resolveServiceMark(markSubject(connector))}
                 className="text-[color:var(--color-text-tertiary)]"
               />
               <div className="flex min-w-0 flex-1 items-baseline gap-2">
