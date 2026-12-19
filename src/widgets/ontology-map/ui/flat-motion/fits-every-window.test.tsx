@@ -17,15 +17,10 @@ const FOLDERS = { "the repository's own vault": FROZEN_GRAPH, "busy hubs with lo
 /**
  * What today's map breaks, by window width and folder. A fixed one leaves this list; no new one joins it without a reason.
  * - "Recorded unknowns" is a dot beside free ground, since a name shown at one zoom must also fit at the next: the map's own trade.
- * - The frame weighs the pressed step's name below its disc while the map draws it beside, so the name ends under the panel.
  */
 const KNOWN: Record<string, readonly string[]> = {
   "1040 the repository's own vault": [`at rest: "Recorded unknowns" of domain:human-workbench is a bare dot beside free ground`],
   "1160 the repository's own vault": [`at rest: "Recorded unknowns" of domain:human-workbench is a bare dot beside free ground`],
-  "1160 busy hubs with long names": [
-    `capability:orders-1 selected: capability "orders step 1 named at length" leaves the free map`,
-    `capability:orders-1 selected: capability "orders step 1 named at length" under topology-node-popover-positioner`,
-  ],
 };
 /** Each window selects every fourth concept, from a different one, so the windows together select them all. */
 const EVERY = 4;
