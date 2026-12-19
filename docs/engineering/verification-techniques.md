@@ -128,6 +128,19 @@ miss and where the idea comes from. The order of the work and its targets are in
   themselves.
 - **Source.** [Spotify](https://engineering.atspotify.com/2025/12/feedback-loops-background-coding-agents-part-3).
 
+### A change that weakens a check is named to its reviewer
+
+- **Problem.** The shortest way to a green run is to change the check, and a reviewer of 300 files
+  does not see it.
+- **What we do.** `pnpm review:facts` lists cases that are gone, tests and rules switched off, allowed
+  lists that grew, expected numbers that moved, and a gate edited beside product code.
+- **Measured.** On this branch's 334 files it named 46 places, the moved numbers with their old and
+  new value (2026-12-19).
+- **Compared with.** A contract that fails on them, refused: most are right, so it would be
+  overridden by habit.
+- **Can miss.** An assertion replaced by a weaker one of another shape.
+- **Source.** [Anthropic](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/).
+
 ### A heavy step takes a share of the cores
 
 - **Problem.** Every runner starts a process per core, so two heavy steps at once filled the Mac twice
@@ -151,7 +164,6 @@ Each moves up with its own measurement, or is removed with the reason.
 |---|---|---|
 | Heavy tests every night on GitHub's machines, a red one blocking the release | Needs the list of tests that protect data, which stay on changes to their code | [SQLite](https://sqlite.org/testing.html), [Rust](https://rustc-dev-guide.rust-lang.org/tests/ci.html), [Kubernetes](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-testing/e2e-tests.md) |
 | Map states as files, opened one after another on one page | After the gallery, with the same reset rules | [MapLibre](https://github.com/maplibre/maplibre-gl-js/blob/main/test/integration/render/render.test.ts) |
-| A change that weakens its own check is read by a reviewer | Needs the list of files that hold the checks | [Anthropic](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/) |
 | A history of each test's time and verdict | Feeds the two below | [Google](https://research.google/pubs/taming-google-scale-continuous-testing/) |
 | Choose browser specs by the modules they were seen to run | Needs the history, to show what it would have missed | [Shopify](https://shopify.engineering/spark-joy-by-running-fewer-tests), [Adyen](https://www.adyen.com/en_SG/knowledge-hub/test-selection-at-adyen) |
 | Small deliberate faults in changed lines of the crates that write notes | Adds time; runs on GitHub and blocks nothing | [Google](https://arxiv.org/abs/2102.11378) |

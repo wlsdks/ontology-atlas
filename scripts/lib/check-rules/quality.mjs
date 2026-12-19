@@ -14,7 +14,7 @@ export const rules = [
     matches: [
       /^scripts\/quality\/fail-first\//,
       /^scripts\/quality\/source-language\/test-titles\.mjs$/,
-      /^scripts\/harness\/review-facts(?:\.test)?\.mjs$/,
+      /^scripts\/harness\/(?:review-facts|weakened-checks)(?:\.test)?\.mjs$/,
     ],
   },
   {

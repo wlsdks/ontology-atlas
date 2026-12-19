@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { weakenedChecks } from './weakened-checks.mjs';
+
+const SPEC = 'src/a.test.ts';
+const changed = (path, before, after, diff = {}) => ({ path, before, after, diff: { added: [], removed: [], ...diff } });
+
+describe('what a change makes weaker', () => {
+  it('names a case that is gone, and not one that moved to another file', () => {
+    const before = 'it("opens", f);\ntest.each([1])("counts %d", f);\n';
+    assert.deepEqual(weakenedChecks([changed(SPEC, before, null), changed('src/b.test.ts', null, '  it("opens", f);')]), [
+      `${SPEC}: 1 case gone or renamed: "counts %d"`,
+    ]);
+    const rust = '#[test]\nfn reads() {}\n#[test]\n#[cfg(unix)]\nfn writes() {}\n';
+    assert.deepEqual(weakenedChecks([changed('src-tauri/crates/a/src/tests.rs', rust, '#[test]\nfn reads() {}\n')]), [
+      'src-tauri/crates/a/src/tests.rs: 1 case gone or renamed: "writes"',
+    ]);
+  });
+
+  it('names tests switched off, rules silenced and allowed lists that grew, and none that shrank', () => {
+    const diff = { added: ['it.skip("a", f);', '// eslint-disable-next-line x'], removed: [] };
+    assert.deepEqual(weakenedChecks([changed(SPEC, '', '', diff)]), [
+      `${SPEC}: 1 test switched off or singled out`,
+      `${SPEC}: 1 rule exception added`,
+    ]);
+    assert.deepEqual(weakenedChecks([changed(SPEC, '', '', { added: diff.removed, removed: diff.added })]), []);
+    const list = 'scripts/quality/dead-code/exceptions.json';
+    assert.deepEqual(weakenedChecks([changed(list, '[]', '[1]', { added: ['1', '2'], removed: ['3'] })]), [
+      `${list}: the list of allowed cases grew by 1 line`,
+    ]);
+  });
+
+  it('shows an expectation whose number moved, and not one that changed otherwise', () => {
+    const moved = { removed: ['  expect(gap).toBeLessThan(8);', 'expect(a).toBe(1);'], added: ['  expect(gap).toBeLessThan(80);', 'expect(b).toBe(2);'] };
+    assert.deepEqual(weakenedChecks([changed(SPEC, '', '', moved)]), [
+      `${SPEC}: \`expect(gap).toBeLessThan(8);\` is now \`expect(gap).toBeLessThan(80);\``,
+    ]);
+  });
+
+  it('names an edited gate only beside product code, and a new gate never', () => {
+    const gate = changed('tests/contract/a.contract.test.ts', '', '');
+    assert.deepEqual(weakenedChecks([gate, changed('src/a.ts', '', '')]), [
+      'a gate changes beside product code it may judge: tests/contract/a.contract.test.ts',
+    ]);
+    assert.deepEqual(weakenedChecks([gate, changed('docs/a.md', '', ''), changed(SPEC, '', '')]), []);
+    assert.deepEqual(weakenedChecks([{ ...gate, before: null }, changed('src/a.ts', '', '')]), []);
+  });
+});

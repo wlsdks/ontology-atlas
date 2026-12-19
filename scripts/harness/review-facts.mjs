@@ -5,6 +5,7 @@ import { basename, dirname, extname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { rules as securityRules } from '../lib/check-rules/security.mjs';
+import { weakenedChecks } from './weakened-checks.mjs';
 
 const SOURCE_EXT = new Set(['.ts', '.tsx', '.js', '.mjs', '.rs']);
 const EXPORT_EXT = new Set(['.ts', '.tsx', '.js', '.mjs']);
@@ -136,8 +137,9 @@ export function collectFacts({ base = 'origin/main', head = 'HEAD', cwd = proces
   const diffs = parseUnifiedDiff(git(['diff', '-M', '--unified=0', mergeBase, head]));
   const show = (rev, path) => (path ? git(['show', `${rev}:${path}`], { allowFail: true }) : null);
 
-  const facts = { base, head, files: [], exports: [], dependencies: [], untested: [], comments: [], security: [] };
+  const facts = { base, head, files: [], exports: [], dependencies: [], untested: [], comments: [], security: [], weakened: [] };
   const changed = new Set();
+  const texts = [];
 
   for (const line of statusLines) {
     const [rawStatus, first, second] = line.split('\t');
@@ -179,6 +181,7 @@ export function collectFacts({ base = 'origin/main', head = 'HEAD', cwd = proces
     }
 
     const diff = diffs.get(path);
+    texts.push({ path, oldPath: oldPath ?? path, before, after, diff });
     if (/^\.github\/workflows\/.+\.ya?ml$/.test(path) && diff) {
       for (const added of diff.added) {
         const match = /^\s*-?\s*uses:\s*['"]?([^'"\s#]+)/.exec(added);
@@ -195,6 +198,8 @@ export function collectFacts({ base = 'origin/main', head = 'HEAD', cwd = proces
 
     if (SECURITY_MATCHES.some((re) => re.test(path))) facts.security.push(path);
   }
+
+  facts.weakened = weakenedChecks(texts);
 
   for (const file of facts.files) {
     if (file.status === 'D' || isTestFile(file.path)) continue;
@@ -217,7 +222,7 @@ export function failFirstLines({ base, head, cwd, env }) {
   return / has no `fix:` commit/.test(lines[0]) ? [] : lines;
 }
 
-const SECTION_LIMITS = { 'fail-first': 16, security: 12, dependencies: 15, untested: 12, exports: 12, files: 20, comments: 8 };
+const SECTION_LIMITS = { 'fail-first': 16, 'weaker checks': 20, security: 12, dependencies: 15, untested: 12, exports: 12, files: 20, comments: 8 };
 
 function capped(title, lines) {
   const limit = SECTION_LIMITS[title];
@@ -240,6 +245,7 @@ export function formatFacts(facts) {
     out.push('', `${title}:`, ...capped(title, lines).map((line) => `  ${line}`));
   };
   section('fail-first', facts.failFirst ?? []);
+  section('weaker checks', facts.weakened);
   section('security', facts.security);
   section('dependencies', facts.dependencies.map((d) => {
     if (d.kind === 'unpinned-action') return `${d.path}: uses ${d.name} is not pinned to a 40-hex SHA`;

@@ -82,7 +82,7 @@ test('--json prints the same data as JSON and exits 0', () => {
   const code = main({ argv: ['--', '--base=base', '--json'], cwd: repo, env: cleanEnv, stdout: { write: (s) => { text += s; } } });
   assert.equal(code, 0);
   const parsed = JSON.parse(text);
-  assert.deepEqual(Object.keys(parsed), ['base', 'head', 'files', 'exports', 'dependencies', 'untested', 'comments', 'security', 'failFirst']);
+  assert.deepEqual(Object.keys(parsed), ['base', 'head', 'files', 'exports', 'dependencies', 'untested', 'comments', 'security', 'weakened', 'failFirst']);
   assert.deepEqual(parsed.failFirst, [], 'a range without a fix commit adds nothing');
   assert.equal(parsed.files.length, facts.files.length);
 });
