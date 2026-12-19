@@ -237,7 +237,9 @@ it, and each part is improved by measuring it again.
    shared primitives (focus intent, named timers, measuring, frame loop), then a
    lint rule allowing no raw timer outside them, with a teaching message; the
    unused `fast-check` used or removed; property tests and model checking where
-   depth is warranted.
+   depth is warranted. Alongside it, the **workarounds lens** on the map
+   (`docs/specs/2026-12-19-weeds-lens.md`), chosen by the owner on 2026-12-19,
+   so the cleanup is seen and started with one press.
 3. **The garden** in Harness › Improve, built from what slice 2 learned.
 4. **Claims carry checks, verification depth, entry points.** Vault contract
    and field trial, then strength by mutation in Rust.
@@ -245,7 +247,7 @@ it, and each part is improved by measuring it again.
    9a543b1b and b105d2c9 with its own record.
 6. **The dial**, over areas slices 2 to 5 have readied.
 7. **Visibility**: scope over meaning, concept collisions, harness record,
-   comprehension debt, weeds; then an agent that exercises each release build
+   comprehension debt; then an agent that exercises each release build
    like a user.
 
 ### Slice 0 method
@@ -342,3 +344,5 @@ vendor where one is installed. Total cost of the run: $10.99 over 154 calls.
   advantage not shown, next run's changes named). Foundations before autonomy
   added after the owner's talk summary and the timer audit; slices reordered so
   this repository's foundation and the garden precede the dial.
+- 2026-12-19: the workarounds lens moves from slice 7 into slice 2: the owner
+  chose its direction (A) and wants the foundation work visible as it happens.
