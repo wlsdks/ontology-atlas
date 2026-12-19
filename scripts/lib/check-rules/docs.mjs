@@ -77,7 +77,7 @@ export const rules = [
     // a template, the kind table or the move map can each break that.
     command: 'pnpm docs:meta && pnpm docs:move -- --check',
     reason: 'a living document, template, document kind or move changed — metadata and moved paths must stay current',
-    matches: [/^docs\/(?!ontology\/|records\/(?!README)|archive\/|audits\/|benchmark\/|prototypes\/|(?:DECISIONS|CHANGELOG|PO-PILOT)\.md$).+\.md$/, /^docs\/\.moved\.json$/, /^scripts\/lib\/docs\/doc-types\.mjs$/],
+    matches: [/^docs\/(?!ontology\/|records\/(?!README)|archive\/|audits\/|benchmark\/|prototypes\/|(?:DECISIONS|CHANGELOG|PO-PILOT)\.md$).+\.md$/, /^docs\/\.moved\.json$/, /^scripts\/lib\/docs\/doc-types\.mjs$/, /^scripts\/data\/research-sources\.json$/],
   },
   {
     order: 240,
@@ -114,12 +114,14 @@ export const rules = [
   {
     order: 260,
     command: 'pnpm test:docs:checks',
-    reason: 'docs surface, doc-link, doc-metadata or doc-move tooling changed',
+    reason: 'docs surface, doc-link, doc-metadata, doc-move or research tooling, or the list of sources, changed',
     matches: [
       /^scripts\/docs\/build-docs-surface\.(?:mjs|test\.mjs)$/,
       /^scripts\/docs\/check-doc-links\.(?:mjs|test\.mjs)$/,
       /^scripts\/docs\/(?:check-doc-meta|docs-move|new-doc|doc-history)\.(?:mjs|test\.mjs)$/,
       /^scripts\/lib\/docs\/(?:docs-surface|doc-links|doc-types)\.mjs$/,
+      /^scripts\/(?:lib\/)?research\/.+\.mjs$/,
+      /^scripts\/data\/research-sources\.json$/,
     ],
   },
   {

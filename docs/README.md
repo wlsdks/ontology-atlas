@@ -39,6 +39,7 @@ or a test that parses them pins their path.
 | `design/` | design rules beyond `DESIGN-SYSTEM.md` | yes |
 | `engineering/` | build, deploy, stack and testability | yes |
 | `specs/` | dated feature design specs | yes |
+| `research/` | answered questions, each source with its terms | no |
 | `ontology/` | the project's dogfood ontology vault | yes |
 | `records/` | decision, change, release and pilot fragments | `records/README.md` only |
 | `benchmark/` | the agent benchmark protocol, tasks and rubric | no |

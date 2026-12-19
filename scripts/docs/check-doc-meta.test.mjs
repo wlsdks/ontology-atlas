@@ -112,7 +112,7 @@ test('doc:new writes a document docs:meta accepts, for every creatable kind', ()
       );
     }
     const created = [];
-    for (const type of ['authority', 'guide', 'feature', 'design', 'runbook', 'spec']) {
+    for (const type of ['authority', 'guide', 'feature', 'design', 'runbook', 'spec', 'research']) {
       created.push(createDoc({ type, area: 'library', slug: `probe-${type}`, date: '2026-09-26', root }));
     }
     assert.throws(() => createDoc({ type: 'feature', area: 'library', slug: 'probe-feature', root }), /EEXIST/);
@@ -128,6 +128,21 @@ test('doc:new writes a document docs:meta accepts, for every creatable kind', ()
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('docs:meta refuses a research file whose source was read against its terms', () => {
+  const research = (link) => `---\ntitle: R\ndoc_type: research\nstatus: current\narea: process\ndate: 2026-12-19\n---\n\n# R\n\nA finding (S1).\n\n## Sources\n\n`
+    + '| Id | Source | Author, published | Read | Licence or terms | What we took | Words | Strength |\n|---|---|---|---|---|---|---|---|\n'
+    + `| S1 | [A](${link}) | B, 2026 | 2026-12-19, full | no licence seen | a fact | ours | asserted |\n`;
+  for (const [link, keys] of [['https://open.example/a', []], ['https://www.reddit.com/r/a', ['S1']]]) {
+    const root = fixture({ 'docs/research/2026-12-19-r.md': research(link) });
+    try {
+      assert.deepEqual(keysOf(run(root).problems), keys);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+  assert.deepEqual(datedDocProblems(['docs/research/2026-12-19-r.md']), []);
 });
 
 test('a changed contract_version needs a new decision record that cites the contract', () => {
