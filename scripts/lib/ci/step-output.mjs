@@ -18,7 +18,6 @@ const WITHOUT_A_START = 60;
 const RETRIED = /^\s*(?:FLAKY\b|\d+ flaky\b)/;
 const RETRIED_LINES = 10;
 
-// eslint-disable-next-line no-control-regex -- terminal colour codes start with the escape character
 const COLOUR = /\u001b\[[0-9;]*m/g;
 const linesOf = (text) => text.replace(COLOUR, '').trimEnd().split('\n');
 
