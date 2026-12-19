@@ -9,6 +9,15 @@ import { dragTrace, MOUSE_60, wheelTrace } from "../../gesture-kit/gesture-trace
 import { takeLiveStage } from "../../gesture-kit/live-stage";
 import { readHexCameraPose } from "../../gesture-kit/map-pose";
 import { changeOver, returnsToStart } from "../../gesture-kit/run-relations";
+import { plateOverlaps } from "../../../helpers/map-motion/hex-board-judge";
+
+/**
+ * The Hex board's work on a real canvas at 10,000 concepts. What each frame of a pan, a hover and a
+ * wheel zoom draws is judged in both poses and every band by
+ * `src/widgets/ontology-map/ui/hex-motion/ten-thousand.test.tsx`; by default one journey stays here.
+ * The milliseconds a frame costs exist only in a browser: `MAP_PERF_BARS=1` runs every pose and band
+ * against its bar.
+ */
 
 const HEX_CANVAS = '[data-testid="hex-board-map"] canvas';
 const MIN_WORK_FRAMES = 30;
@@ -26,6 +35,8 @@ const SCENARIOS = [
   { name: "tiles", band: "tiles", R: 36, bar: 8.3 },
   { name: "names", band: "names", R: 56, bar: 8.3 },
 ] as const;
+const PAN_SCENARIOS = SCENARIOS.filter((s) => bars || s.name === "rest" || s.name === "names");
+const HOVER_POSES = [{ relief: false, R: 0 }, { relief: true, R: 0 }, { relief: true, R: 15 }];
 
 test.use({
   viewport: { width: 1512, height: 982 },
@@ -95,23 +106,8 @@ async function wheelOverMiddle(stage: LiveStage, ticks: readonly number[]): Prom
   return zoom;
 }
 
-async function plateOverlaps(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const plates = [...document.querySelectorAll<HTMLElement>("[data-hex-id][data-plate-box]")].map((el) => {
-      const [x, y, w, h] = el.dataset.plateBox!.split(",").map(Number) as [number, number, number, number];
-      return { id: el.dataset.hexId!, x, y, w, h };
-    });
-    const hits: string[] = [];
-    for (let i = 0; i < plates.length; i++) {
-      for (let j = i + 1; j < plates.length; j++) {
-        const a = plates[i]!;
-        const b = plates[j]!;
-        if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) hits.push(`${a.id} × ${b.id}`);
-      }
-    }
-    return hits;
-  });
-}
+const drawnPlates = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-hex-id][data-plate-box]")].map((el) => ({ id: el.dataset.hexId!, box: el.dataset.plateBox! })));
 
 /** One drag around the middle of the board and back to it, each frame checked and its work counted. */
 async function pan(stage: LiveStage) {
@@ -132,7 +128,7 @@ async function pan(stage: LiveStage) {
   return { work, gradients, painted, problems: [...hexPanProblems(recording), ...returnsToStart([recording], ["x", "y"])] };
 }
 
-for (const relief of [false, true]) {
+for (const relief of bars ? [false, true] : [true]) {
 test(`the hex board at 10,000 concepts${relief ? " in relief" : ""}: one gradient per frame, culled tiles, frame work per band`, async ({ page }) => {
   test.setTimeout(300_000);
   await installFrameWork(page);
@@ -167,13 +163,13 @@ test(`the hex board at 10,000 concepts${relief ? " in relief" : ""}: one gradien
 
   const stage = await takeLiveStage(page, readHexCameraPose);
   const results: Record<string, { p95: number; runs: number[]; frames: number; offsets: number; maxGradients: number; maxDrawnShare: number }> = {};
-  for (const s of SCENARIOS) {
+  for (const s of PAN_SCENARIOS) {
     if (s.R) await zoomTo(stage, s.R);
     const at = await readFrame(page);
     expect(at.band, `${s.name}: band`).toBe(s.band);
     if (s.band === "regions") {
       expect(at.slabs, `${s.name}: slabs`).toBe(s.name === "rest");
-      expect(await plateOverlaps(page), `${s.name}: name plates overlap`).toEqual([]);
+      expect(plateOverlaps(await drawnPlates(page)), `${s.name}: name plates overlap`).toEqual([]);
     }
     const { work, gradients, painted, problems } = await pan(stage);
     expect(problems, `${s.name}: the pan on every frame`).toEqual([]);
@@ -200,7 +196,7 @@ test(`the hex board at 10,000 concepts${relief ? " in relief" : ""}: one gradien
 
 type Reads = Window & { __rects?: { counting: boolean; calls: number }; __loaf?: number[] };
 
-for (const pose of [{ relief: false, R: 0 }, { relief: true, R: 0 }, { relief: true, R: 15 }]) {
+for (const pose of bars ? HOVER_POSES : []) {
 test(`the hex board at 10,000 concepts${pose.relief ? ` in relief at ${pose.R ? `R ${pose.R}` : "rest"}` : ""}: hover and wheel read no layout and leave no long frame`, async ({ page }) => {
   test.setTimeout(300_000);
   await installFrameWork(page);
@@ -272,6 +268,6 @@ test(`the hex board at 10,000 concepts${pose.relief ? ` in relief at ${pose.R ? 
     `[hex-hover] ${JSON.stringify({ moves, rects: hover.rects, hoverLoaf: hover.loaf, wheelLoaf: wheel.loaf.slice(hover.loaf.length), hoverP95: +p95(hoverWork).toFixed(2), hoverMax: +max(hoverWork, "hover frames").toFixed(2) })}`,
   );
   expect(hover.rects, "layout reads while hovering").toBeLessThanOrEqual(moves * 2);
-  if (bars) expect(wheel.loaf, "long animation frames while hovering and wheeling").toEqual([]);
+  expect(wheel.loaf, "long animation frames while hovering and wheeling").toEqual([]);
 });
 }

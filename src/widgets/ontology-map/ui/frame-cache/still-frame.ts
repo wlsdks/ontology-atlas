@@ -1,3 +1,4 @@
+import { releaseCanvas } from "@/shared/lib/map-canvas/release-canvas";
 import type { ParticleEdge } from "../../render/edge-fireflies";
 import { COMET_DOT_VALUES, cometDots, fillCometDots, recordComets, type CometMark } from "../../render/traces";
 
@@ -246,11 +247,7 @@ export function createStillFrame(canvas: HTMLCanvasElement, ctx: CanvasRendering
       key = null;
       marks = [];
       owners = [];
-      for (const surface of [full, cover, scratch]) {
-        if (!surface) continue;
-        surface.canvas.width = 0;
-        surface.canvas.height = 0;
-      }
+      for (const surface of [full, cover, scratch]) releaseCanvas(surface?.canvas);
       full = null;
       cover = null;
       scratch = null;

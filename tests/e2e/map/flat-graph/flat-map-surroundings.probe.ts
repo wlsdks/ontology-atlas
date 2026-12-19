@@ -1,14 +1,16 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-import { openDogfoodFlat, pressAt, readDial } from "./domain-star";
+import { atlasSampleFiles, installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
+import { openMapOnApp } from "../open-map-on-app";
+import { openBusyHubs, openDogfoodFlat, pressAt, readDial } from "./domain-star";
 
 /**
  * Records what the simulated map (`tests/helpers/map-motion/simulated-map.tsx`) cannot compute
  * outside a browser: how wide the app's own font sets a text, and where the chrome stands round the
- * map at the two window sizes the motion is judged at. Run it again after the font, the map's type
+ * map at the window sizes the motion is judged at. Run it again after the font, the map's type
  * weights or the chrome round the map change:
  *
  *   pnpm build:unless-built
@@ -17,6 +19,7 @@ import { openDogfoodFlat, pressAt, readDial } from "./domain-star";
  * Without `RECORD_MAP_SURROUNDINGS` it skips.
  */
 const FIXTURES = path.resolve(import.meta.dirname, "../../../fixtures/map-vault");
+const FLAT_CHROME = path.join(FIXTURES, "flat-map-chrome.json");
 /** Large enough that the canvas's rounding of a width is far below a thousandth of the text size. */
 const MEASURED_AT_PX = 1000;
 /** A kerning step below this many thousandths of the text size moves a 13 px name by under 0.02 px. */
@@ -43,7 +46,7 @@ const readWidths = (page: Page) => page.evaluate(({ atPx, leastKern }) => {
   const split = (font: string) => /^(?:(\d+|bold) )?([\d.]+)px (.+)$/.exec(font)!;
   const weights = [...new Set(kept.map((m) => split(m.font)[1] ?? "400"))].sort();
   const family = split(kept[0]!.font)[3]!;
-  const letters = [...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)), ..."·…–—’“”←→↑↓"];
+  const letters = [...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)), ..."·…–—’“”←→↑↓▲"];
   const ctx = document.createElement("canvas").getContext("2d")!;
   const byWeight = Object.fromEntries(weights.map((weight) => {
     ctx.font = `${weight} ${atPx}px ${family}`;
@@ -59,8 +62,10 @@ const readWidths = (page: Page) => page.evaluate(({ atPx, leastKern }) => {
 }, { atPx: MEASURED_AT_PX, leastKern: LEAST_KERN });
 
 /** The chrome the map's camera and names read, in window coordinates, and the lanes the tokens give this window. */
-const readChrome = (page: Page) => page.evaluate(() => {
-  const canvas = document.querySelector("[data-testid=\"ontology-map-canvas\"]")!;
+const readChrome = (page: Page, map = "[data-testid=\"ontology-map-canvas\"]") => page.evaluate((selector) => {
+  const canvas = document.querySelector(selector)!;
+  // The Hex board's own footer is the board's, not the page's: `readHexFooter` records it.
+  const footer = document.querySelector("[data-testid=\"hex-board-footer\"]");
   const box = (element: Element) => {
     const b = element.getBoundingClientRect();
     return { x: b.x, y: b.y, width: b.width, height: b.height };
@@ -74,7 +79,7 @@ const readChrome = (page: Page) => page.evaluate(() => {
   const roles = ["data-map-fit-obstacle", "data-map-name-obstacle", "data-topology-camera-obstacle"] as const;
   const boxes: { roles: Record<string, string>; box: typeof c; takesPointer: boolean; controls: (typeof c)[]; testId: string | null }[] = [];
   for (const element of document.querySelectorAll("body *")) {
-    if (element === canvas || element.contains(canvas) || !shown(element) || !over(box(element))) continue;
+    if (element === canvas || element.contains(canvas) || footer?.contains(element) || !shown(element) || !over(box(element))) continue;
     const own = Object.fromEntries(roles.flatMap((role) => (element.hasAttribute(role) ? [[role, element.getAttribute(role)!]] : [])));
     const b = box(element);
     const held = boxes.some((o) => o.box.x <= b.x && o.box.y <= b.y && o.box.x + o.box.width >= b.x + b.width && o.box.y + o.box.height >= b.y + b.height);
@@ -87,7 +92,22 @@ const readChrome = (page: Page) => page.evaluate(() => {
   const root = getComputedStyle(document.documentElement);
   const lanes = Object.fromEntries(["left", "right", "top", "bottom"].map((side) => [side, Number(root.getPropertyValue(`--map-safe-inset-${side}`))]));
   return { canvas: c, lanes, boxes };
-});
+}, map);
+
+/** The chrome with nothing selected, with `domainId` selected and with one of its members. */
+async function readStates(page: Page, domainId: string): Promise<Record<string, unknown>> {
+  const states: Record<string, unknown> = { rest: await readChrome(page) };
+  for (const kind of ["domain", "capability"] as const) {
+    const dial = await readDial(page);
+    const cluster = dial.clusters.find((c) => c.domainId === domainId)!;
+    const disc = dial.discs.find((d) => (kind === "domain" ? d.id === domainId : cluster.capabilityIds.includes(d.id)))!;
+    await pressAt(page, disc.id, disc);
+    // Beside an open dock no panel mounts, so the chrome is at rest once nothing in it animates.
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity));
+    states[kind] = await readChrome(page);
+  }
+  return states;
+}
 
 test("records the app's text widths and the chrome round the Flat map", async ({ page }) => {
   test.skip(!process.env.RECORD_MAP_SURROUNDINGS, "a recorder, run by hand");
@@ -102,22 +122,55 @@ test("records the app's text widths and the chrome round the Flat map", async ({
     { viewport: { width: 1280, height: 800 }, dock: true },
   ]) {
     await openDogfoodFlat(page, viewport, dock);
-    const states: Record<string, unknown> = { rest: await readChrome(page) };
-    for (const kind of ["domain", "capability"] as const) {
-      const dial = await readDial(page);
-      const cluster = dial.clusters.find((c) => c.domainId === "domain:meaning-layer")!;
-      const disc = dial.discs.find((d) => (kind === "domain" ? d.id === cluster.domainId : cluster.capabilityIds.includes(d.id)))!;
-      await pressAt(page, disc.id, disc);
-      // Beside an open dock no panel mounts, so the chrome is at rest once nothing in it animates.
-      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity));
-      states[kind] = await readChrome(page);
-    }
-    chrome[`${viewport.width}x${viewport.height} dock ${dock ? "open" : "closed"}`] = states;
+    chrome[`${viewport.width}x${viewport.height} dock ${dock ? "open" : "closed"}`] = await readStates(page, "domain:meaning-layer");
     if (!dock) widths = await readWidths(page);
   }
   const { byWeight, kept } = widths!;
   // Whole texts as the browser set them, which `text-widths.test.ts` holds the sum of advances to.
   const samples = kept.sort((a, b) => a.text.localeCompare(b.text, "en") || a.px - b.px).map((m) => ({ ...m, width: Math.round(m.width * 1000) / 1000 }));
   writeFileSync(path.join(FIXTURES, "product-text-widths.json"), `${JSON.stringify({ unitsPerSize: MEASURED_AT_PX, byWeight, samples })}\n`);
-  writeFileSync(path.join(FIXTURES, "flat-map-chrome.json"), `${JSON.stringify(chrome, null, 1)}\n`);
+  writeFileSync(FLAT_CHROME, `${JSON.stringify(chrome, null, 1)}\n`);
+});
+
+for (const viewport of [{ width: 1512, height: 949 }, { width: 1920, height: 1080 }]) {
+  test(`records the chrome round the Flat map of busy hubs at ${viewport.width}`, async ({ page }) => {
+    test.skip(!process.env.RECORD_MAP_SURROUNDINGS, "a recorder, run by hand");
+    test.setTimeout(SETTLE_LIMIT_MS);
+    await openBusyHubs(page, viewport);
+    const states = await readStates(page, "domain:orders");
+    const chrome = { ...JSON.parse(readFileSync(FLAT_CHROME, "utf8")), [`${viewport.width}x${viewport.height} dock closed`]: states };
+    writeFileSync(FLAT_CHROME, `${JSON.stringify(chrome, null, 1)}\n`);
+  });
+}
+
+/** The Hex board's footer and its two rows, the toggles and the legend. */
+const readHexFooter = (page: Page) => page.getByTestId("hex-board-footer").evaluate((footer) =>
+  [footer, ...footer.children].map((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x, y, width, height };
+  }));
+
+test("records the chrome round the Hex board", async ({ page }) => {
+  test.skip(!process.env.RECORD_MAP_SURROUNDINGS, "a recorder, run by hand");
+  test.setTimeout(SETTLE_LIMIT_MS);
+  const viewport = { width: 1512, height: 982 };
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    localStorage.setItem("atlas.appearance.hex-board", "on");
+    localStorage.setItem("atlas.appearance.hex-relief", "off");
+  });
+  await page.setViewportSize(viewport);
+  await installDesktopRailRuntime(page, atlasSampleFiles(), undefined, { replaceFixture: true });
+  await openMapOnApp(page, "/en/topology/?guides=off&e2e=1", { waitUntil: "domcontentloaded" });
+  const board = page.getByTestId("hex-board-map");
+  const still = () => page.waitForFunction(() => document.querySelector("[data-testid=\"hex-board-map\"]")?.getAttribute("data-hex-ready") === "true" && document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity));
+  await expect(board).toHaveAttribute("data-hex-relief-pitch", "0.000");
+  await still();
+  const read = async () => ({ ...(await readChrome(page, "[data-testid=\"hex-board-map\"] canvas")), footer: await readHexFooter(page) });
+  const topDown = await read();
+  await page.getByTestId("hex-board-relief").click();
+  await expect(board).toHaveAttribute("data-hex-relief-pitch", "0.750");
+  await still();
+  const places = { [`${viewport.width}x${viewport.height}`]: { topDown, relief: await read() } };
+  writeFileSync(path.join(FIXTURES, "hex-board-chrome.json"), `${JSON.stringify(places, null, 1)}\n`);
 });

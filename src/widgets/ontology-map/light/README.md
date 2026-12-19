@@ -50,8 +50,8 @@ its normal fade; packed layouts retain their concept bloom.
   where unsupported) set only while the canvas is visible, premultiplied output.
   The ink is `--map-indigo-bright`; there is no colour literal.
 - One context per mounted map, created in an idle callback after the first 2D
-  frame, 1 backing pixel per CSS pixel, released with `WEBGL_lose_context` on
-  unmount. The host canvas's offsets are read when the size changes, not per
+  frame, one pixel in all until the first light and then 1 backing pixel per
+  CSS pixel, released with `WEBGL_lose_context` on unmount. The host canvas's offsets are read when the size changes, not per
   frame. A software renderer gets no light unless the page asks with
   `?light=force`.
 - An idle map draws 0 frames: nothing here runs without an event.

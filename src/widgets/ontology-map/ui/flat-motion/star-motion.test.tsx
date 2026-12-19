@@ -18,15 +18,6 @@ const DOMAINS = ["domain:human-workbench", "domain:meaning-layer"];
 /** The frozen vault's largest star is human-workbench; the other star is the one its retarget goes to. */
 const RETARGET: Record<string, string> = { "domain:human-workbench": "domain:meaning-layer", "domain:meaning-layer": "domain:human-workbench" };
 
-/**
- * Faults the map has today, each named by the press that shows it and the pair that crosses. One
- * painted frame, 49 ms after the press, draws an arriving element's name over a capability's census
- * row. A fix turns its test red: take the line out with it.
- */
-const KNOWN_FAULTS: Record<string, readonly string[]> = {
-  "1410x840 domain:meaning-layer member press": ["1 frames draw a name whose ink rises or holds over another name or a disc not its own: element element:meaning-gap-findings 0 on status capability:vault-validation 2 at 49 ms"],
-};
-
 let map: SimulatedMap;
 afterEach(() => {
   map.close();
@@ -51,8 +42,7 @@ describe.each(ROOMS)("at $at", ({ room, dock }) => {
   it.each(DOMAINS)("opens the star of %s and hands it to a member with no mark, name or zoom jumping or overlapping", async (domainId) => {
     map = await openSimulatedMap({ room, dock });
     expect(faultsOf("domain press", [domainId], () => map.press(domainId), { kind: "opening", fromOverview: true })).toEqual([]);
-    const faults = faultsOf("member press", [domainId], () => map.press(smallestMember(domainId)));
-    expect(faults).toEqual((KNOWN_FAULTS[`${room} ${domainId} member press`] ?? []).map((fault) => expect.stringContaining(fault)));
+    expect(faultsOf("member press", [domainId], () => map.press(smallestMember(domainId)))).toEqual([]);
   });
 
   it.each(DOMAINS)("hands the opening star of %s to another domain with no mark, name or zoom jumping or overlapping", async (domainId) => {

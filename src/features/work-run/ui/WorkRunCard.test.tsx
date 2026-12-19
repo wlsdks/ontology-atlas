@@ -21,7 +21,7 @@ vi.mock("@/shared/lib/navigation/use-committed-address", async (importOriginal) 
   ...(await importOriginal<typeof import("@/shared/lib/navigation/use-committed-address")>()),
   useCommittedAddress: () => ({ pathname: route.pathname, searchString: "" }),
 }));
-vi.mock('@/shared/lib/navigation/route-view-transition', () => ({ navigateWithViewTransition: (_href: string, go: () => void) => go() }));
+vi.mock('@/shared/lib/navigation/route-crossfade', () => ({ navigateWithCrossfade: (_href: string, go: () => void) => go() }));
 vi.mock('@/shared/lib/navigation/map-navigation-pending', () => ({ beginMapNavigation: (go: () => void) => go() }));
 
 const FOLDER = 'local:launch';
