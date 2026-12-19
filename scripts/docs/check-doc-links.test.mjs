@@ -90,6 +90,8 @@ describe('prose path citations', () => {
     assert.equal(isHistoricalDoc('docs/audits/X.md'), true);
     assert.equal(isHistoricalDoc('docs/records/decisions/2026-10-20-x.md'), true);
     assert.equal(isHistoricalDoc('docs/records/README.md'), false);
+    assert.equal(isHistoricalDoc('docs/experiments/2026-12-19-bar.md'), true);
+    assert.equal(isHistoricalDoc('docs/experiments/README.md'), false);
     assert.equal(isHistoricalDoc('docs/FEATURES.md'), false);
     assert.equal(isHistoricalDoc('AGENTS.md'), false);
   });

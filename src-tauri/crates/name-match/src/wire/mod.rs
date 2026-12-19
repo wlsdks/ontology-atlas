@@ -1,8 +1,7 @@
 //! What the open folder's name commands answer, written once for the app and every program that
 //! stands in for it: a snapshot's bytes in ([`snapshot`]), a question asked of it, the answer
-//! out. The app keeps one [`PreparedSnapshot`] per revision and calls [`answer`]; a caller that
-//! holds only the bytes calls [`answer_snapshot`], which prepares them first. A revision that
-//! differs little from the one before it comes as a change of it ([`change`]).
+//! out. The app keeps one [`PreparedSnapshot`] per revision and calls [`answer`]. A
+//! revision that differs little from the one before it comes as a change of it ([`change`]).
 
 mod change;
 mod size;
@@ -289,27 +288,6 @@ pub fn answer(
             .rank_until(query, *is_hub, *limit, is_cancelled)
             .map(Answer::Projects),
     }
-}
-
-/// Why [`answer_snapshot`] gave no answer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WireError {
-    /// The body is not a snapshot of this format ([`SnapshotMalformed`]).
-    Malformed,
-    /// The caller's cancellation answered yes.
-    Stopped,
-}
-
-/// Decodes a snapshot body, prepares it and answers `ask`: what a program that holds only the
-/// bytes calls. O(body) plus the cost of [`answer`].
-pub fn answer_snapshot(
-    body: &[u8],
-    ask: &Ask,
-    is_cancelled: impl FnMut() -> bool,
-) -> Result<Answer, WireError> {
-    let message = decode_snapshot(body).map_err(|SnapshotMalformed| WireError::Malformed)?;
-    let prepared = PreparedSnapshot::new(&message.snapshot);
-    answer(&prepared, ask, is_cancelled).map_err(|Stopped| WireError::Stopped)
 }
 
 /// Bytes 0 to 11 of a name filter reply: the open id, revision and request number it answers.

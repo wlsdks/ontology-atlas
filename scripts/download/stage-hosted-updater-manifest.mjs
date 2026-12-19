@@ -73,7 +73,7 @@ export function validateHostedUpdaterManifest(value, releaseTag, repo = DEFAULT_
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     fail('latest.json must be an object');
   }
-  // `X.Y.Z+<commit>` since releases name their commit; a release cut before that says `X.Y.Z`.
+  // `X.Y.Z+<source tree>` since releases name their source; a release cut before that says `X.Y.Z`.
   let version;
   try {
     version = splitUpdaterManifestVersion(value.version).version;

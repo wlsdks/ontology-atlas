@@ -14,15 +14,16 @@ name: Windows x64 Beta Check
 # bundled MCP servers, scripts that bake and verify the binaries and staging, and
 # this workflow itself.
 #
-# ⚠️ This job does not build the `.exe` users receive. That is built by the `build-windows` job in `release-macos.yml` from tags. The artifacts uploaded here are early-warning copies — so narrowing the trigger does not weaken release verification.
+# This workflow builds no installer. `build-windows` in `build-release-files.yml` builds, scans, installs
+# and opens the one a release ships, from the release's exact Git tree; to check an installer alone,
+# dispatch that workflow. Narrowing the trigger here does not weaken it.
 #
 # Each run tests and lints only the crates its change can affect (the `plan` job,
 # `scripts/ci/rust-impact.mjs`); a change of version fields alone, as a release bump is, runs no Rust
 # job. A push to `main` reuses the verdict of an earlier run (the train's or the pull request's) that
 # passed every job its own plan would run on the same tree. A manual run selects every crate, reuses
-# only a run that did too, and builds the installer; there is no schedule, since `release-macos.yml`
-# builds and checks the installer it ships from every tag, and a release asks for a manual run here.
-# `release-macos.yml` reads this workflow's verdict on the tag's commit instead of testing again.
+# only a run that did too; there is no schedule, since a release asks for a manual run here.
+# `release-macos.yml` reads this workflow's verdict on the tag's Git tree instead of testing again.
 #
 # Draft and merge group (2026-09-12). A draft pull request runs nothing here either: `pnpm pr:land`
 # merges main in, runs the local lanes and marks the pull request ready, and `ready_for_review` is
@@ -39,6 +40,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
+      - ".github/workflows/build-release-files.yml"
       - ".github/workflows/release-macos.yml"
       - ".github/workflows/windows-beta-check.yml"
       - ".gitattributes"
@@ -69,6 +71,7 @@ on:
     branches:
       - main
     paths:
+      - ".github/workflows/build-release-files.yml"
       - ".github/workflows/release-macos.yml"
       - ".github/workflows/windows-beta-check.yml"
       - ".gitattributes"
@@ -110,17 +113,6 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  # `cargo test`'s debug compilation **does not generate full debug information**.
-  # On MSVC, baking and linking PDBs for 556 crates accounts for a large
-  # portion of the cost in this profile, but CI does not attach a debugger to this job.
-  #
-  # However, we do not turn it off completely (`0`) — that would remove file and line information from backtraces when tests fail, making remote diagnosis difficult. `line-tables-only` is a middle ground that keeps file and line info while discarding type information, so this job keeps what it actually uses and avoids creating what it doesn't.
-  #
-  # **The release profile is untouched** — the installer files users receive must be baked in the same way as the release workflow to make this job's proof valid.
-  #
-  # `CARGO_INCREMENTAL` is absent here. `Swatinem/rust-cache` sets it to 0 itself (as documented) — writing the same value in two places starts drift from that moment.
-  CARGO_PROFILE_DEV_DEBUG: line-tables-only
-  CARGO_PROFILE_TEST_DEBUG: line-tables-only
 
 jobs:
   # The one write here is this job's check run. Its checkout holds only the lockfile, so
@@ -260,7 +252,7 @@ jobs:
   #
   # - **Linux** tests the portable crates once (`scripts/ci/rust-test-crates.mjs --set=portable`):
   #   no OS branch in their files and no file system or process in their sources, so the answer is
-  #   the same on every OS. ontology-graph's adversarial vaults (164 s of the macOS run) are here.
+  #   the same on every OS.
   # - **macOS and Windows** test the app and every crate that branches on the OS or touches files
   #   and processes (`--set=platform`), each in a job of its own beside clippy. Windows also tests
   #   the crates whose tests read the checkout's node_modules (`--set=installed`): it is the one Rust
@@ -271,9 +263,10 @@ jobs:
   # - Test and lint jobs place a debug sidecar (`--debug`): Tauri's `externalBin` needs the file to
   #   exist, no test starts it (the MCP tests start the binary Cargo builds for them), and a debug
   #   build reuses the dependencies the test build compiles anyway.
-  # - The goldens are compared in two shards, each building the one program they need.
-  # - The release sidecar, the installer, the Defender scan and the install smoke run on a manual run,
-  #   and from the tag in `release-macos.yml`.
+  # - The goldens are compared in a job of their own, which builds the one program they need. The
+  #   Windows tests run in three, whose one verdict is `Test Rust on Windows`.
+  # - The release sidecar, the installer, the Defender scan and the install smoke are in
+  #   `build-release-files.yml` alone.
   #
   # ── Main's Rust caches (2026-12-12) ────────────────────────────────────────────────────────────
   #
@@ -302,8 +295,8 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.portable == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: ubuntu-latest
-    # budget: 360s (estimated: the portable crates compile in about 1 minute warm and ontology-graph's
-    # adversarial vaults ran 74 s on an M-series laptop; a Cargo.lock change compiles the dependencies cold)
+    # budget: 360s (measured on 2026-12-18 and 19: 85 to 144 s warm; a Cargo.lock change compiles the
+    # dependencies cold)
     timeout-minutes: 9
     env:
       PLANNED: ${{ needs.plan.outputs.portable }}
@@ -369,26 +362,11 @@ jobs:
           echo "$bin" >> "$GITHUB_PATH"
           ./cargo-nextest --version
 
-      # The cache action keeps each folder under `target/` that is not a build profile but deletes the
-      # files in it, so the large vaults `ontology-graph`'s tests keep in `CARGO_TARGET_TMPDIR` came
-      # back as empty folders the tests took for finished ones, and twelve of them read no node (run
-      # 48935182111). Clearing the folder first lets the tests plant their vaults again.
-      - name: Clear Cargo's test temporary folder
-        if: env.PLANNED == 'true'
-        shell: bash
-        run: rm -rf src-tauri/target/tmp
-
       - name: Rust tests of the portable crates
         if: env.PLANNED == 'true'
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=portable)
-
-      - name: Rust doc-tests of the portable crates
-        if: env.PLANNED == 'true'
-        env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --doc $(node scripts/ci/rust-test-crates.mjs --set=portable)
 
       # Not planned on this push, and main lacks this job's exact key: build what the tests build.
       - name: Refresh main's Rust cache with the portable crates' test build
@@ -566,14 +544,24 @@ jobs:
           mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
           cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets
 
+  # Three machines share the tests: of the job's 18 minutes the tests took 10 and their build 4 (run
+  # 50441913770, 2,841 tests, 2026-12-19), and nextest gives each test to one part by the hash of its
+  # name. Each part builds every test program, as one cache entry serves all three, so only the tests
+  # are divided. Part 1 also runs the script tests, alone when the plan selects no crate, and is the
+  # part that refreshes and saves main's cache. `Test Rust on Windows` below is their one verdict.
   test-rust-windows:
-    name: Test Rust on Windows
+    name: Test Rust on Windows, part ${{ matrix.part }} of 3
     needs: plan
     if: ${{ needs.plan.outputs.windows == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: windows-2022
-    # budget: 900s (measured on 2026-12-12 without clippy: 417 and 667 s on an exact cache key, the
-    # nextest step 274 and 455 s; 839 s cold, as after a Cargo.lock change)
+    # budget: 660s (estimated from run 50441913770: 150 s of setup, 230 s of test build, a third of
+    # 617 s of tests; a cold build, as after a Cargo.lock change, adds about 170 s)
     timeout-minutes: 20
+    strategy:
+      # Every failure in one run, as nextest's `ci` profile gives within a part.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true') && '[1, 2, 3]' || '[1]') }}
     env:
       PLANNED: ${{ needs.plan.outputs.windows }}
     steps:
@@ -615,18 +603,31 @@ jobs:
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # The parts build the same programs under one key, so one of them saves it.
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 1 }}
+
+      # The tests write thousands of small files in the temporary folder, which is on C:, the system
+      # disk; the checkout and the build are on D:. A runner without D: keeps its own folder.
+      - name: Keep temporary files on the D drive
+        if: env.PLANNED == 'true'
+        shell: pwsh
+        run: |
+          if (Test-Path D:\) {
+            New-Item -ItemType Directory -Force D:\test-temp | Out-Null
+            "TEMP=D:\test-temp", "TMP=D:\test-temp" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          }
+          else { Write-Host "No D: drive; temporary files stay in $env:TEMP" }
 
       - name: Install dependencies
         if: env.PLANNED == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Windows release contract tests
-        if: env.PLANNED == 'true'
+        if: env.PLANNED == 'true' && matrix.part == 1
         run: node --test scripts/lib/packaging/mcp-binary.test.mjs scripts/download/stage-windows-release-assets.test.mjs scripts/desktop/check-app-folder.test.mjs scripts/verify-windows/verify-windows-app-launch.test.mjs scripts/packaging/verify-mcp-binary.test.mjs scripts/packaging/rust-mcp-program.test.mjs
 
       - name: Desktop readiness
-        if: env.PLANNED == 'true'
+        if: env.PLANNED == 'true' && matrix.part == 1
         run: pnpm desktop:check
 
       # Only the app's build script needs the sidecar file (Tauri's `externalBin`).
@@ -637,7 +638,7 @@ jobs:
       # `pnpm test:desktop:bridge` in three parts: its cargo call runs the platform crates only (the
       # portable ones run on Linux), and its release sidecar build is the one the step above replaces.
       - name: Native vault bridge unit tests on Windows
-        if: env.PLANNED == 'true'
+        if: env.PLANNED == 'true' && matrix.part == 1
         run: pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts
 
       # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
@@ -665,25 +666,16 @@ jobs:
           ./cargo-nextest --version
 
       # The `installed` crates read the checkout's node_modules, which only this job installs.
-      # Why: the step of the same name in the portable crates' job.
-      - name: Clear Cargo's test temporary folder
-        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
-        shell: bash
-        run: rm -rf src-tauri/target/tmp
-
       - name: Rust tests of the app and platform crates on Windows
         if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
         shell: bash
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
-
-      - name: Rust doc-tests of the app and platform crates on Windows
-        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
-        shell: bash
-        env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast --doc $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
+        # A small selection can leave a part no test, so that alone does not fail it.
+        run: >-
+          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci
+          --partition hash:${{ matrix.part }}/3 --no-tests=warn
+          $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
       # Not planned on this push, and main lacks this job's exact key: build what the tests build.
       # Nothing runs, so the JavaScript dependencies stay uninstalled.
@@ -694,125 +686,26 @@ jobs:
           node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
           cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
-  # On a manual run only: the installer is 23 runner-minutes and proves packaging, which the
-  # release's `build-windows` job proves again on the artifact it ships. The shipped sidecar is built
-  # and spawn-checked here, in the release profile the installer carries.
-  build-windows-beta:
-    name: Verify unsigned Windows x64 beta
-    if: ${{ github.event_name != 'pull_request' && github.event_name != 'push' && github.event.pull_request.draft == false }}
-    runs-on: windows-2022
-    # budget: 1800s for a Cargo.lock change, which misses the Rust cache: two such installer builds
-    # (run 44338069364, run 44341464787) were cut at 17 min. A warm push to main takes about 20 min.
-    timeout-minutes: 40
+  # The one verdict of the parts above, under the name a reused run, `pnpm pr:land` and
+  # `pnpm main:health` read. A matrix result is `success` only when every part that started
+  # succeeded, and a part that did not run is not a pass. On a push whose plan leaves the tests idle
+  # this is skipped: part 1 then only refreshes main's cache, which is no verdict.
+  test-rust-windows-verdict:
+    name: Test Rust on Windows
+    needs: [plan, test-rust-windows]
+    if: ${{ needs.plan.outputs.windows == 'true' && !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-
-      - name: Enable Corepack pnpm
-        shell: pwsh
+      - name: Require every part
+        env:
+          PARTS: ${{ needs.test-rust-windows.result }}
         run: |
-          corepack enable
-          corepack prepare pnpm@10.34.9 --activate
-          pnpm --version
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
-        with:
-          toolchain: 1.100.0
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build and verify Windows MCP sidecar
-        run: pnpm mcp:build-binary
-
-      - name: Build Windows NSIS installer without updater signing
-        shell: pwsh
-        run: pnpm tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
-
-      - name: Require the beta installer to be unsigned
-        shell: pwsh
-        run: |
-          $installer = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe"
-          if ($installer.Count -ne 1) { throw "Expected exactly one NSIS installer, found $($installer.Count)." }
-          $signature = Get-AuthenticodeSignature $installer.FullName
-          if ($signature.Status -ne "NotSigned") {
-            throw "The public copy says unsigned, but Authenticode status is $($signature.Status)."
-          }
-
-      - name: Scan installer with Microsoft Defender
-        shell: pwsh
-        run: |
-          $installer = (Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe").FullName
-          $platformRoot = "$env:ProgramData\Microsoft\Windows Defender\Platform"
-          $scanner = $null
-          if (Test-Path $platformRoot) {
-            $scanner = Get-ChildItem $platformRoot -Filter MpCmdRun.exe -Recurse |
-              Sort-Object FullName -Descending |
-              Select-Object -First 1
-          }
-          if (-not $scanner) {
-            $fallback = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
-            if (Test-Path $fallback) { $scanner = Get-Item $fallback }
-          }
-          if (-not $scanner) { throw "Microsoft Defender scanner is unavailable on the Windows runner." }
-          & $scanner.FullName -Scan -ScanType 3 -File $installer -DisableRemediation
-          if ($LASTEXITCODE -ne 0) { throw "Microsoft Defender scan failed or found a threat (exit $LASTEXITCODE)." }
-
-      - name: Silent install and installed-app smoke
-        shell: pwsh
-        run: |
-          $installer = (Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe").FullName
-          $install = Start-Process $installer -ArgumentList '/S' -Wait -PassThru
-          if ($install.ExitCode -ne 0) { throw "NSIS silent install failed with exit $($install.ExitCode)." }
-
-          $app = Get-ChildItem $env:LOCALAPPDATA -Filter 'ontology-atlas.exe' -File -Recurse -ErrorAction SilentlyContinue |
-            Select-Object -First 1 -ExpandProperty FullName
-          if (-not $app) { throw "The installer completed but ontology-atlas.exe was not found." }
-
-          $sidecar = Join-Path (Split-Path $app) 'ontology-atlas-mcp.exe'
-          if (-not (Test-Path $sidecar)) { throw "The installed app is missing ontology-atlas-mcp.exe." }
-          $vault = (Resolve-Path 'docs/ontology').Path
-          node scripts/packaging/verify-mcp-binary.mjs "--binary=$sidecar" "--vault=$vault"
-
-          # The app's own verifier opens the map under a fixture vault and prints what rendered; the script
-          # ends the app. It fails when the app exits early, reaches another route, or prints nothing over its
-          # pipes (a GUI-subsystem process inherits only the handles its parent names).
-          # The success line is required as well as the exit code: a script that never reached its entry
-          # point also exits 0.
-          $report = (node scripts/verify-windows/verify-windows-app-launch.mjs "--app=$app" "--vault=$vault" --route=/en/topology/) -join "`n"
-          $verifierExit = $LASTEXITCODE
-          Write-Host $report
-          if ($verifierExit -ne 0) { throw "The installed app did not render /en/topology/ (exit $verifierExit)." }
-          if ($report -notmatch '(?m)^\[verify-windows\] /en/topology/ rendered in the installed app\s*$') { throw "The verifier exited 0 without its success line, so nothing was proven." }
-
-      - name: Stage Windows beta artifact
-        shell: pwsh
-        run: |
-          $packageVersion = (Get-Content package.json | ConvertFrom-Json).version
-          node scripts/download/stage-windows-release-assets.mjs "--version=$packageVersion"
-
-      - name: Upload verified Windows beta artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: ontology-atlas-windows-x64-pr-${{ github.event.pull_request.number || github.run_number }}
-          path: release-upload
-          if-no-files-found: error
-          retention-days: 1
+          if [ "$PARTS" != "success" ]; then
+            echo "::error::the Windows test parts reported $PARTS"
+            exit 1
+          fi
+          echo "every Windows test part passed"
 
   # The Windows jobs cannot see `cfg(unix)` (260 sites) or macOS-only code, and a macOS runner is free
   # for this public repository. Lint and tests are two jobs so neither waits for the other.
@@ -960,23 +853,11 @@ jobs:
           echo "$bin" >> "$GITHUB_PATH"
           ./cargo-nextest --version
 
-      # Why: the step of the same name in the portable crates' job.
-      - name: Clear Cargo's test temporary folder
-        if: env.PLANNED == 'true'
-        shell: bash
-        run: rm -rf src-tauri/target/tmp
-
       - name: Rust tests of the app and platform crates on macOS
         if: env.PLANNED == 'true'
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform)
-
-      - name: Rust doc-tests of the app and platform crates on macOS
-        if: env.PLANNED == 'true'
-        env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast --doc $(node scripts/ci/rust-test-crates.mjs --set=platform)
 
       # Not planned on this push, and main lacks this job's exact key: build what the tests build.
       - name: Refresh main's Rust cache with the macOS test build

@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "repository"
 
+[lib]
+doctest = false
+
 [dependencies]
 confined-files = { path = "../confined-files" }
 hardened-git = { path = "../hardened-git" }

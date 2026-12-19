@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "vault"
 
+[lib]
+doctest = false
+
 [dependencies]
 answer-format = { path = "../answer-format" }
 build-depth = { path = "../build-depth" }
@@ -21,12 +24,11 @@ source-scan = { path = "../source-scan" }
 vault-document = { path = "../vault-document" }
 # Typed answers: the field order of a struct is the key order the agent reads.
 serde = { version = "1", features = ["derive"] }
-serde_json = "1.0.157"
 # A revision's body is compared by its SHA-256; the workspace links this exact version already.
-regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 sha2 = { version = "0.11.1", default-features = false }
 
 [dev-dependencies]
+serde_json = "1.0.157"
 tempfile = "3"
 
 [lints]

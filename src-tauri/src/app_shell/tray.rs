@@ -1,6 +1,6 @@
 use super::window::show_main_window;
 use crate::{APP_LOCALES, DEFAULT_APP_LOCALE};
-use std::process::Command;
+use objc2_foundation::NSLocale;
 use tauri::tray::TrayIconBuilder;
 
 const NATIVE_TRAY_ID: &str = "ontology-atlas-tray";
@@ -14,8 +14,7 @@ struct NativeTrayLabels {
 }
 
 fn locale_for_language_tag<'a>(tag: &str, locales: &[&'a str]) -> Option<&'a str> {
-    let tag = tag.trim().to_ascii_lowercase().replace('_', "-");
-    let tag = tag.split('.').next().unwrap_or_default();
+    let tag = tag.to_ascii_lowercase();
     let mut parts = tag.split('-');
     let primary = parts.next().unwrap_or_default();
     if primary == "zh" && parts.any(|part| matches!(part, "hant" | "tw" | "hk" | "mo")) {
@@ -52,36 +51,19 @@ fn native_tray_labels(candidates: &[String], locales: &[&str]) -> NativeTrayLabe
     }
 }
 
-fn first_apple_language(defaults_output: &str) -> Option<String> {
-    defaults_output
-        .lines()
-        .map(|line| line.trim().trim_matches(|ch| ch == ',' || ch == '"'))
-        .find(|line| !line.is_empty() && *line != "(" && *line != ")")
-        .map(str::to_string)
-}
-
-fn macos_language_candidates() -> Vec<String> {
-    let mut candidates = Vec::new();
-    if let Ok(output) = Command::new("defaults")
-        .args(["read", "-g", "AppleLanguages"])
-        .output()
-    {
-        candidates.extend(first_apple_language(&String::from_utf8_lossy(
-            &output.stdout,
-        )));
-    }
-    candidates.extend(
-        ["LC_ALL", "LC_MESSAGES", "LANG"]
-            .iter()
-            .filter_map(|key| std::env::var(key).ok()),
-    );
-    candidates
+/// The person's languages, most wanted first, as macOS resolves them for this app; read from
+/// memory, so the launch waits on no program.
+fn preferred_languages() -> Vec<String> {
+    NSLocale::preferredLanguages()
+        .iter()
+        .map(|language| language.to_string())
+        .collect()
 }
 
 /// Restores the existing window only; never a second window, never keeps the app
 /// alive after quit, and exposes no tray or menu permission to the webview.
 pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
-    let labels = native_tray_labels(&macos_language_candidates(), &APP_LOCALES);
+    let labels = native_tray_labels(&preferred_languages(), &APP_LOCALES);
     let open =
         tauri::menu::MenuItem::with_id(app, NATIVE_TRAY_OPEN_ID, labels.open, true, None::<&str>)?;
     let separator = tauri::menu::PredefinedMenuItem::separator(app)?;
@@ -107,7 +89,7 @@ pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn native_tray_labels_follow_the_first_system_language() {
+    fn native_tray_labels_follow_the_first_language_the_app_has() {
         let ko = super::NativeTrayLabels {
             open: "Ontology Atlas 열기",
             quit: "Ontology Atlas 종료",
@@ -126,10 +108,25 @@ mod tests {
             en
         );
         assert_eq!(
-            super::native_tray_labels(&tags(&["C", "ko_KR.UTF-8"]), &crate::APP_LOCALES),
-            ko
+            super::native_tray_labels(&tags(&["fr-FR", "ko-KR"]), &crate::APP_LOCALES),
+            ko,
+            "a language the app lacks yields to the next one the person reads"
         );
         assert_eq!(super::native_tray_labels(&[], &crate::APP_LOCALES), en);
+    }
+
+    #[test]
+    fn the_languages_macos_reports_are_language_tags() {
+        let languages = super::preferred_languages();
+        assert!(!languages.is_empty(), "macOS reported no language");
+        for language in languages {
+            assert!(
+                language
+                    .chars()
+                    .all(|letter| letter.is_ascii_alphanumeric() || letter == '-'),
+                "{language:?} is not a language tag"
+            );
+        }
     }
 
     #[test]
@@ -141,7 +138,7 @@ mod tests {
             ("ja", "ja"),
             ("zh-Hans-CN", "zh"),
             ("zh-CN", "zh"),
-            ("zh_SG.UTF-8", "zh"),
+            ("zh-SG", "zh"),
             ("zh", "zh"),
             ("zh-Hant-TW", "en"),
             ("zh-TW", "en"),
@@ -159,10 +156,5 @@ mod tests {
             super::native_tray_locale(&tags(&["ja-JP"]), &["en", "ko"]),
             "en"
         );
-        assert_eq!(
-            super::first_apple_language("(\n    \"ja-JP\",\n    en\n)").as_deref(),
-            Some("ja-JP")
-        );
-        assert_eq!(super::first_apple_language("(\n)"), None);
     }
 }

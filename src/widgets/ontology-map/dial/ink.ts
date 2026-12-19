@@ -10,24 +10,15 @@ export interface DialInks {
   relates: string;
   numeral: string;
   domainLabel: string;
-  domainLabelReceded: string;
   domainLabelAttended: string;
   units: string;
-  capabilityLabel: string;
-  projectLabel: string;
-  rail: string;
-  railReceded: string;
   domainFill: string;
   domainRim: string;
   capabilityFill: string;
   capabilityRim: string;
-  capabilityReceded: string;
   elementFill: string;
   element: string;
-  elementReceded: string;
-  holeFill: string;
   stale: string;
-  unknownRim: string;
 }
 
 let cached: { map: OntologyMapTokens; dial: DialTokens; inks: DialInks } | null = null;
@@ -81,24 +72,15 @@ export function resolveDialInks(map: OntologyMapTokens, dial: DialTokens): DialI
     relates: opaque(map.edgeDepends),
     numeral: opaque(map.labelDomain),
     domainLabel: opaque(map.labelDomain),
-    domainLabelReceded: recede(map.labelDomain),
     domainLabelAttended: opaque(dial.attendedNameInk),
     units: opaque(map.labelElement),
-    capabilityLabel: opaque(map.labelCapability),
-    projectLabel: opaque(map.labelProject),
-    rail: opaque(map.edgeContainsL2),
-    railReceded: recede(map.edgeContainsL2),
     domainFill: opaque(dial.fillDomain),
     domainRim: opaque(dial.strokeDomain),
     capabilityFill: opaque(dial.fillCapability),
     capabilityRim: opaque(dial.strokeCapability),
-    capabilityReceded: recede(dial.strokeCapability),
     elementFill: opaque(map.nodeFillElement),
     element: opaque(dial.strokeElement),
-    elementReceded: recede(dial.strokeElement),
-    holeFill: opaque(map.nodeHoleFill),
     stale: opaque(map.statusWarning),
-    unknownRim: opaque(map.nodeStrokeDim),
   };
   cached = { map, dial, inks };
   return inks;

@@ -99,7 +99,7 @@ keep real folders.
 | Command | Answers |
 |---|---|
 | `pnpm checks:changed` | which gates a change needs, and runs them |
-| `pnpm review:facts` | line growth, 800-line files, export and dependency changes, untouched sibling tests, security paths |
+| `pnpm review:facts` | line growth, 800-line files, export and dependency changes, untouched sibling tests, security paths, a fix's tests that pass without the fix |
 | `pnpm ui:audit` | rendered overflow, occlusion, targets, off-ramp values, contrast, repeated sets, scroll end |
 | `pnpm design:tokens` | the current token ramps |
 | `pnpm ui:look` | a screenshot of a route with a vault open, per width |

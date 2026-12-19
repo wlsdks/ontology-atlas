@@ -76,16 +76,6 @@ pub fn declared_workspace_members(
         .collect()
 }
 
-/// The workspace `files` declares, with what discovery left out. `ignore` names folders skipped on
-/// top of the defaults.
-pub fn discover_declared_workspace(
-    files: &dyn SourceFiles,
-    ignore: &[String],
-) -> WorkspaceDiscovery {
-    let facts = PathFacts::new(files);
-    discover_workspace_packages(&facts, &IgnoredNames::with_defaults(ignore))
-}
-
 pub fn discover_workspace_packages(
     facts: &PathFacts<'_>,
     ignore: &IgnoredNames,

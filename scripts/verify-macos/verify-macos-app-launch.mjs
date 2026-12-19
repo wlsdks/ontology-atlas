@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
+import { bundleLanguageFailure } from "../lib/macos-artifact/bundle-languages.mjs";
 import { resolveMacosExecutable } from "../lib/macos-release-names.mjs";
 import { AI_SETTINGS_PAYLOAD_TIMEOUT_MS, authorityOfBaseUrl, isSafeAiSettingsBaseUrl, validateAiSettingsAuditTrail } from "../lib/verify-macos/ai-settings-contract.mjs";
 import { appBundleName, names, root } from "../lib/verify-macos/context.mjs";
@@ -173,6 +174,7 @@ async function verifyExecutableLaunch({
   requireWebviewContent,
   requireWebviewRoute,
   webviewFixtureVaultPath,
+  webviewTimeoutMs,
   verifyAiSettings,
   aiSettingsBaseUrl,
   requireWebviewReducedMotion,
@@ -268,6 +270,7 @@ async function verifyExecutableLaunch({
         // arrive within the default 15 s window. Widening the window is not the same as
         // softening the verdict; the verdict is unchanged.
         ...(verifyAiSettings ? { timeoutMs: AI_SETTINGS_PAYLOAD_TIMEOUT_MS } : {}),
+        ...(webviewTimeoutMs ? { timeoutMs: webviewTimeoutMs } : {}),
         // `stdout` is read at validation time, not captured now, so the window-state marker the app
         // printed during startup is in scope. Holding this stream means the run launched with the
         // verify env, which is exactly when the plugin must have been left unregistered.
@@ -424,6 +427,7 @@ async function main() {
     requireWebviewContent,
     requireWebviewRoute,
     webviewFixtureVaultPath,
+    webviewTimeoutMs,
     verifyAiSettings,
     aiSettingsBaseUrl,
     requireWebviewReducedMotion,
@@ -453,6 +457,9 @@ async function main() {
 
   if (!Number.isFinite(holdMs) || holdMs < 1000) {
     fail("--hold-ms must be a number >= 1000.");
+  }
+  if (webviewTimeoutMs !== null && !(Number.isFinite(webviewTimeoutMs) && webviewTimeoutMs >= 1000)) {
+    fail("--webview-timeout-ms must be a number >= 1000.");
   }
   if (process.argv.some((arg) => arg.startsWith("--min-window-size=")) && !minWindowSize) {
     fail("--min-window-size must use WIDTHxHEIGHT, e.g. 1040x720.");
@@ -554,6 +561,9 @@ async function main() {
     fail(`missing app executable at ${executablePath}; run pnpm desktop:build:app first.`);
   }
 
+  const languageFailure = bundleLanguageFailure(resolvedAppPath);
+  if (languageFailure) fail(languageFailure);
+
   printBundlePathConflictWarnings({
     appPath: resolvedAppPath,
     appBundleName,
@@ -654,6 +664,7 @@ async function main() {
         requireWebviewContent,
         requireWebviewRoute: normalizedWebviewRoute,
         webviewFixtureVaultPath,
+        webviewTimeoutMs,
         verifyAiSettings,
         aiSettingsBaseUrl,
         requireWebviewReducedMotion,

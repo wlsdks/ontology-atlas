@@ -162,7 +162,7 @@ written to `messages/ko` with the English (no Hangul in this spec, documentation
 
 | Key | Where it appears | English |
 |---|---|---|
-| `navRail.changes`, `changeBriefing.title`, `.navLabel` | rail, title bar | Review |
+| `navRail.changes`, `changeBriefing.title` | rail, title bar | Review |
 | `changeBriefing.tabs.label` | tab list name | Review views |
 | `changeBriefing.tabs.recheck` | first tab | To review · {count} |
 | `changeBriefing.tabs.unverified` (new) | second tab | Unverified · {count} |

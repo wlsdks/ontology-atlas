@@ -343,7 +343,7 @@ export function createLightFrameStage(dependencies: LightStageDependencies, opti
           drewLast = true;
           drew = true;
         } else if (drewLast) {
-          layer.clear(frameWidth, frameHeight);
+          layer.clear();
           drewLast = false;
         }
       }

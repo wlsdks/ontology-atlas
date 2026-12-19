@@ -25,7 +25,6 @@ const tokens = {
   edgeBowContains: 70,
   edgeBowDepends: 92,
   edgeBlendContains: 0.46,
-  edgeBlendDepends: 0.62,
   starCount: 2,
   radiusMagnitudeK: 0,
   cameraScaleMax: 2.6,
@@ -223,7 +222,7 @@ describe("buildRealmRuntimeData: realm boundary and framing based on visible mem
 
 describe('Flat scoped branches', () => {
   const dialInput = {
-    tokens: { pitch: 34, spiralC: 0.61, spiralK0: 4.5, elementRoom: 0.42, elementHole: 0.13, angularGap: 0.9, ringGap: 2.1, hubClearance: 78, orphanPitch: 0.5, nameMaxPx: 164, labelScale: 1, chipMinPx: 8, ledgerGapPx: 16 },
+    tokens: { pitch: 34, spiralC: 0.61, spiralK0: 4.5, elementHole: 0.13, ringGap: 2.1, hubClearance: 78, orphanPitch: 0.5, nameMaxPx: 164, labelScale: 1, chipMinPx: 8, ledgerGapPx: 16 },
     labels: null, measureText: (text: string) => text.length * 8,
   } as unknown as BranchDialInput;
   it('keeps domain and member kinds in a scoped branch scene instead of promoting their depth', () => {

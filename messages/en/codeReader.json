@@ -42,10 +42,6 @@
     "readAgain": "Read again",
     "otherSystem": "Atlas reads code in place on macOS and Linux only. Copy the path to open the file yourself."
   },
-  "branch": {
-    "basis": "Showing {path} as it is in {branch}.",
-    "removed": "{count, plural, one {# line removed here} other {# lines removed here}}"
-  },
   "copyPath": "Copy path",
   "copied": "Copied",
   "close": "Close",

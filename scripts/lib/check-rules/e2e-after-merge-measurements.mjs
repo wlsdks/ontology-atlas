@@ -79,7 +79,6 @@ export const rules = [
   spec(5331, 'map/neural/map-neural-lit.spec.ts', 'lit Neural cells changed', NEURAL),
   spec(5332, 'map/neural/map-neural-impact.spec.ts', 'the Neural impact spread changed', NEURAL),
   spec(5333, 'map/neural/map-neural-painter.spec.ts', 'the Neural WebGL painter or its fallback changed', NEURAL),
-  spec(5334, 'map/neural/map-neural-turn-selected.spec.ts', 'turning Neural with a selection changed', NEURAL),
   spec(5335, 'map/neural/map-neural-edge-picking.spec.ts', 'picking a Neural stroke changed', NEURAL),
   spec(5336, 'map/hex-board/map-hex-board.spec.ts', 'the hex board changed', HEX),
   spec(5337, 'map/hex-board/map-hex-frame-work.spec.ts', 'per-frame work on the hex board changed', HEX),

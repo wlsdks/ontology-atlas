@@ -7,7 +7,8 @@ import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { resolveDialAttention } from "@/widgets/ontology-map/dial/dial-model";
 import { createMeasureText, dialOverviewPad } from "@/widgets/ontology-map/dial/fit";
 import { countCrossings, namesCrossed, sampleStrips } from "@/widgets/ontology-map/dial/frame/frame";
-import { buildDialMarks, emptyDialFrameMarks } from "@/widgets/ontology-map/dial/frame/marks";
+import { buildBranchMarks } from "./marks";
+import { emptyDialFrameMarks } from "@/widgets/ontology-map/dial/frame/marks";
 import { resolveDialDisclosure } from "@/widgets/ontology-map/dial/frame/disclosure";
 import { resolveDialInks } from "@/widgets/ontology-map/dial/ink";
 import { branchDialOf } from "@/tests/helpers/radial-layouts";
@@ -67,7 +68,7 @@ function frame({ model, labelOf }: ReturnType<typeof load>, options: FrameOption
   const free: Box = options.pose?.free ?? { minX: 8 + (options.indexOpen ? INDEX_PX : 0), minY: 70, maxX: options.width - 64, maxY: VIEW_H - 36 };
   const height = options.pose?.height ?? VIEW_H;
   if (options.pose?.more) applyBranchMemberAction(scene, { type: "branch-members", domainId: options.focusDomain!, direction: "more" }, 0);
-  const pad = dialOverviewPad(scene, model, LABELS, measure, TOKENS);
+  const pad = dialOverviewPad(scene, model, measure, TOKENS);
   const e = scene.extent;
   const fit = Math.min(
     (free.maxX - free.minX - pad.left - pad.right) / (e.maxX - e.minX),
@@ -88,7 +89,7 @@ function frame({ model, labelOf }: ReturnType<typeof load>, options: FrameOption
 
   const attention = resolveDialAttention(model, null, focusId);
   const marks = emptyDialFrameMarks();
-  const result = buildDialMarks({
+  const result = buildBranchMarks({
     model, scene, tokens: TOKENS, mapTokens: MAP, inks: resolveDialInks(MAP, TOKENS), labels: LABELS, evidence: null,
     attention, inkAttention: attention, previous: null, inkMix: 1, chordPresence: 1,
     scale, zoomRatio: options.zoom ?? 1, viewportWidth: options.width, viewportHeight: height, freeRect: free,

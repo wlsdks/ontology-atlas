@@ -60,3 +60,25 @@ export function useSurfaceRequest(
     return () => window.removeEventListener(event, listener);
   }, [event]);
 }
+
+const CLOSE_SURFACES_EVENT = "ontology-atlas:close-surfaces";
+
+/** Asks every open modal surface to close, for an arrival from outside the app that shows its own. */
+export function requestSurfacesClose(): void {
+  window.dispatchEvent(new Event(CLOSE_SURFACES_EVENT));
+}
+
+/** Closes an open modal surface when `requestSurfacesClose` asks, the way its own close does. */
+export function useSurfacesCloseRequest(open: boolean, onClose: () => void): void {
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const listener = () => close.current();
+    window.addEventListener(CLOSE_SURFACES_EVENT, listener);
+    return () => window.removeEventListener(CLOSE_SURFACES_EVENT, listener);
+  }, [open]);
+}

@@ -10,3 +10,5 @@ Read supporting references only for the current phase.
 
 Use the applicable briefs in `.agents/agents/`; inherit the session model,
 effort and available capabilities. A brief's access boundary grants no permission.
+When the work ran an experiment, the `tech-writer` brief writes its post
+before the lead reports done.

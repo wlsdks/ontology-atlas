@@ -2,7 +2,6 @@
   "title": "코딩 에이전트 연결",
   "subtitle": "에이전트를 연결하면 에이전트가 온톨로지를 만들고 갱신해요.",
   "close": "닫기",
-  "statusLabel": "연결 상태",
   "statusConnected": "{agent}가 {ago} 이 지도에서 작업했어요.",
   "claudeCode": "Claude Code: .mcp.json",
   "codex": "Codex: 명령 한 줄",
@@ -13,16 +12,6 @@
   "step2Desc": "방금 연결한 에이전트를 껐다 켜면 적용돼요. 나머지는 그대로 둬도 돼요.",
   "step3Title": "연결 확인",
   "connecting": "연결 중…",
-  "short": {
-    "connect": "연결",
-    "created": "만들었어요",
-    "ready": "준비됨",
-    "copyConfig": "설정 복사",
-    "copyCommand": "명령 복사",
-    "copied": "복사됨",
-    "connecting": "연결 중…",
-    "failed": "실패"
-  },
   "serverLine": "Atlas의 MCP 서버는 늘 켜져 있는 프로그램이 아니에요. 에이전트가 필요할 때 이 컴퓨터 안에서 실행했다가 대화가 끝나면 함께 종료해요. 포트를 열거나 네트워크 요청을 만들지 않아요. 에이전트 자체는 사용자가 요청할 때 자기 제공자와 통신할 수 있어요.",
   "copy": "복사",
   "copied": "복사됨"

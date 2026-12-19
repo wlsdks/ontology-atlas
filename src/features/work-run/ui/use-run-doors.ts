@@ -5,7 +5,7 @@ import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address
 import { requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { beginMapNavigation } from '@/shared/lib/navigation/map-navigation-pending';
 import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
-import { navigateWithViewTransition } from '@/shared/lib/navigation/route-view-transition';
+import { navigateWithCrossfade } from '@/shared/lib/navigation/route-crossfade';
 
 import type { ScheduledRun } from '../model/scheduled-run';
 import { turnScreen } from '../model/turn-run';
@@ -15,7 +15,7 @@ export function useCheckDoor() {
   const navigate = useNavigate({ from: '/$locale' });
   return (kind: WorkRunDoor) => {
     workRuns.openDoor(kind);
-    navigateWithViewTransition(DESTINATION_ADDRESS.library, () => void navigate(DESTINATION_ADDRESS.library));
+    navigateWithCrossfade(DESTINATION_ADDRESS.library, () => void navigate(DESTINATION_ADDRESS.library));
   };
 }
 
@@ -29,7 +29,7 @@ export function useTurnDoor() {
     const entry = workRuns.read().runs.get(`turn:${door.turnId}`);
     const address = DESTINATION_ADDRESS[entry?.kind === 'turn' ? turnScreen(entry.run) : 'library'];
     workRuns.openTurnDoor(door);
-    navigateWithViewTransition(address, () => void navigate(address));
+    navigateWithCrossfade(address, () => void navigate(address));
   };
 }
 
@@ -67,7 +67,7 @@ export function useOpenScheduledRun() {
   return (run: ScheduledRun) => {
     workRuns.closeRun(`scheduled:${run.id}`);
     const address = scheduledRunAddress(run);
-    navigateWithViewTransition(address, () => void navigate(address));
+    navigateWithCrossfade(address, () => void navigate(address));
   };
 }
 

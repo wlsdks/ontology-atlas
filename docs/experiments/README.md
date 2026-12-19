@@ -1,0 +1,78 @@
+---
+title: Experiment posts
+doc_type: index
+status: current
+area: process
+---
+
+# Experiment posts
+
+An experiment is a test with a measured result of a name, agent, formation,
+gate, harness or product change. Each one gets one post in this folder, written
+like a short blog post but holding only facts with a named source. The posts
+are the data future agent and harness work learns from, so they accumulate and
+are never thinned.
+
+The `tech-writer` agent owns this folder. The lead calls it last, before
+reporting work as done; it writes the post from the run logs, transcripts,
+pull requests and script output of the work, and names each source.
+
+## Permanent
+
+A committed post is never deleted, renamed or rewritten. A result that changes
+is a new post that cites the old one. The only edit a committed post accepts is
+one appended line per later post:
+
+```md
+Follow-up (YYYY-MM-DD): <what changed> [newer post](YYYY-MM-DD-slug.md).
+```
+
+`pnpm decisions:check` enforces this against the branch base (CI runs it when a
+post changes), and `pnpm docs:move` never rewrites a post. Decisions, change
+facts and releases stay in `docs/records/`; a post links them.
+
+## Format
+
+Name a post `YYYY-MM-DD-<slug>.md`; `pnpm doc:new -- --type=experiment
+--area=<area> --slug=<slug>` writes one from `docs/.templates/experiment.md`.
+The body has these sections, in this order:
+
+1. **Question**: what the experiment asked, in one or two sentences.
+2. **Why it mattered**: the problem or decision that needed the answer.
+3. **Method**: who ran what, on which input, how many times.
+4. **Results**: the numbers, each with its unit.
+5. **What we changed**: the pull request, rule or decision that followed.
+6. **What it does not show**: the limits. Name single-shot or thin evidence as
+   such, and every number that is an estimate.
+7. **Sources**: the run logs, transcripts, pull requests, specs, decisions or
+   script output behind each number.
+
+Every number comes from a named source. A rounded or estimated figure says so
+(`~` or "about"); none is invented. Keep a post under 900 words.
+
+Cite a pull request, a decision UUID or a commit rather than a repository path
+in backticks or a link: a post is never rewritten, so a later `pnpm docs:move`
+could not repair it. Another post is the exception, since posts never move. Paths may appear in the `links` list, which no check
+resolves.
+
+## Frontmatter
+
+The frontmatter is the aggregation schema. `pnpm docs:meta` checks it and
+`pnpm experiments:list` prints every post's fields as one JSON array, the data
+source a Harness view reads.
+
+| Key | Value |
+|---|---|
+| `title`, `doc_type: experiment`, `status: historical` | The common document keys; a post records its date and is never re-statused |
+| `id` | The file name without `.md` |
+| `date` | The file name's date |
+| `area` | `naming`, `agents`, `formation`, `gate`, `harness`, `docs` or `product` |
+| `subjects` | The agents, tabs or gates tested |
+| `method` | `five-second-test`, `audit`, `bar`, `team-vs-single`, `incident`, `trial` or `research` |
+| `metrics` | A map of snake_case names to numbers, for example `tokens_k`, `cost_usd`, `faults_planted`, `faults_caught`, `false_alarms`, `unplanted_found`, `ratio_vs_single` |
+| `verdict` | `adopted`, `rejected`, `inconclusive` or `fixed` |
+| `links` | Pull requests, specs, decisions and records |
+
+Reuse an existing metric name before coining one, so the same quantity
+aggregates across posts. Give units in the name (`_k` for thousands of tokens,
+`_usd`, `_days`).

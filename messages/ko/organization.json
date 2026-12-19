@@ -419,7 +419,6 @@
   "flow": {
     "title": "흐름",
     "reading": "흐름을 읽는 중",
-    "label": "{title}의 흐름",
     "processes": "업무",
     "noSteps": "단계가 아직 없는 업무",
     "stepCount": "{count, plural, other {#단계}}",
@@ -657,7 +656,6 @@
       "joinsNothing": "폴더에 아직 이어진 것이 없어요.",
       "nearest": "양쪽에서 가장 가까운 문서",
       "hop": "{relation}, {basis}",
-      "parts": "여기서 갈라짐",
       "close": "길 닫기",
       "failed": "길을 찾지 못했어요. 다시 시도하세요."
     },
@@ -724,8 +722,7 @@
       "partiesNoReceiver": "{from} → 받는 쪽 기록 없음",
       "partiesNoGiver": "주는 쪽 기록 없음 → {to}",
       "partiesUnknown": "주고받는 쪽 기록 없음",
-      "today": "오늘",
-      "dayLine": "기한별 약속, 오늘 표시"
+      "today": "오늘"
     },
     "seat": {
       "question": "어느 자리가 내 자리인가요? 고르면 약속마다 줄 것과 받을 것을 나눠 보여 줘요.",

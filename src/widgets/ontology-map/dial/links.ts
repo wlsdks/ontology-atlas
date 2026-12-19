@@ -113,7 +113,6 @@ export function aggregateLinks(model: DialModel, resolved: ReadonlySet<string>, 
 
 export interface RestBudget {
   keep: Set<string>;
-  limit: number;
   perEndCap: number;
   total: number;
 }
@@ -125,12 +124,11 @@ export interface CrossingGuard {
 
 const NEAR_EQUAL = 1.1;
 
-export function restBudget(counted: readonly DialLink[], endsOnScreen: number, tokens: DialTokens, guard: CrossingGuard | null = null, enforceGuard = false): RestBudget {
+export function restBudget(counted: readonly DialLink[], endsOnScreen: number, tokens: DialTokens, guard: CrossingGuard): RestBudget {
   const limit = counted.length <= tokens.restLinksMin
     ? counted.length
     : Math.max(tokens.restLinksMin, Math.min(tokens.restLinksMax, Math.round(tokens.restLinksPerEnd * endsOnScreen)));
   const perEndCap = endsOnScreen > tokens.perEndCapEnds ? tokens.perEndCap : Infinity;
-  const avoid = enforceGuard || counted.length > limit || perEndCap !== Infinity ? guard : null;
   const keep = new Set<string>();
   const dropped = new Set<string>();
   const perEnd = new Map<string, number>();
@@ -140,13 +138,13 @@ export function restBudget(counted: readonly DialLink[], endsOnScreen: number, t
     keep.add(l.key);
     perEnd.set(l.u, (perEnd.get(l.u) ?? 0) + 1);
     perEnd.set(l.v, (perEnd.get(l.v) ?? 0) + 1);
-    avoid?.add(l);
+    guard.add(l);
   };
   const fill = (head: DialLink, peers: readonly DialLink[]) => {
     slots += 1;
-    if (!avoid?.crosses(head)) return take(head);
+    if (!guard.crosses(head)) return take(head);
     dropped.add(head.key);
-    const peer = peers.find((l) => l.total * NEAR_EQUAL >= head.total && open(l) && !avoid.crosses(l));
+    const peer = peers.find((l) => l.total * NEAR_EQUAL >= head.total && open(l) && !guard.crosses(l));
     if (peer) take(peer);
   };
   const byEnd = new Map<string, DialLink[]>();
@@ -165,5 +163,5 @@ export function restBudget(counted: readonly DialLink[], endsOnScreen: number, t
     if (slots >= limit) break;
     if (open(l)) fill(l, counted.slice(i + 1));
   }
-  return { keep, limit, perEndCap, total: counted.length };
+  return { keep, perEndCap, total: counted.length };
 }

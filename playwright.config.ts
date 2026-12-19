@@ -193,6 +193,9 @@ export default defineConfig({
      */
     actionTimeout: 15_000,
     headless: true,
+    // Chromium draws WebGL on the processor when headless; on a Mac its graphics chip does the same
+    // drawing for a third less processor time. A CI runner has no such chip to rely on.
+    ...(process.platform === 'darwin' && !isCI ? { launchOptions: { args: ['--use-angle=metal'] } } : {}),
     trace: isCI ? 'on-first-retry' : 'off',
     video: 'off',
     screenshot: 'off',

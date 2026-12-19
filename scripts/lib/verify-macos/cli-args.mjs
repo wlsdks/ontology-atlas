@@ -17,6 +17,7 @@ export function parseVerifyAppLaunchArgs(argv, {
   const tryWindowScreenshotArg = argv.find((arg) => arg.startsWith("--try-window-screenshot="));
   const webviewEvidenceArg = argv.find((arg) => arg.startsWith("--webview-evidence="));
   const webviewRouteArg = argv.find((arg) => arg.startsWith("--require-webview-route="));
+  const webviewTimeoutArg = argv.find((arg) => arg.startsWith("--webview-timeout-ms="));
   const webviewFixtureVaultArg = argv.find((arg) =>
     arg.startsWith("--webview-fixture-vault="),
   );
@@ -48,6 +49,7 @@ export function parseVerifyAppLaunchArgs(argv, {
     webviewFixtureVaultPath: webviewFixtureVaultValue
       ? normalizeAppPath(webviewFixtureVaultValue)
       : null,
+    webviewTimeoutMs: webviewTimeoutArg ? Number(webviewTimeoutArg.slice("--webview-timeout-ms=".length)) : null,
     printWindowDiagnostics: argv.includes("--print-window-diagnostics"),
     verifyAiSettings: argv.includes("--verify-ai-settings"),
     // Defaults are filled in here: the verifier, not the app, must decide the
@@ -102,7 +104,7 @@ export function windowStateFlagConflict({ resetWindowState, leaveRunning } = {})
 
 
 export function printHelp() {
-  console.log(`Usage: pnpm desktop:verify-app [path/to/${appBundleName}] [--hold-ms=5000] [--kill-existing] [--reset-window-state] [--leave-running] [--open-app] [--require-window] [--require-capturable-window] [--window-screenshot=/tmp/atlas-window.png] [--try-window-screenshot=/tmp/atlas-window.png] [--webview-evidence=/tmp/atlas-webview.json] [--require-accessibility-window] [--require-frontmost] [--require-accessibility-text="Ontology Atlas"] [--require-webview-content] [--require-webview-route=/en/topology/] [--webview-fixture-vault=docs/ontology] [--require-webview-reduced-motion] [--verify-ai-settings] [--ai-settings-base-url=http://localhost:11434] [--print-window-diagnostics] [--require-owner-name="Ontology Atlas"] [--min-window-size=1040x720] [--min-webview-size=1400x860] [--max-webview-size=1100x800] [--webview-window-size=1100x800]
+  console.log(`Usage: pnpm desktop:verify-app [path/to/${appBundleName}] [--hold-ms=5000] [--kill-existing] [--reset-window-state] [--leave-running] [--open-app] [--require-window] [--require-capturable-window] [--window-screenshot=/tmp/atlas-window.png] [--try-window-screenshot=/tmp/atlas-window.png] [--webview-evidence=/tmp/atlas-webview.json] [--require-accessibility-window] [--require-frontmost] [--require-accessibility-text="Ontology Atlas"] [--require-webview-content] [--require-webview-route=/en/topology/] [--webview-fixture-vault=docs/ontology] [--webview-timeout-ms=15000] [--require-webview-reduced-motion] [--verify-ai-settings] [--ai-settings-base-url=http://localhost:11434] [--print-window-diagnostics] [--require-owner-name="Ontology Atlas"] [--min-window-size=1040x720] [--min-webview-size=1400x860] [--max-webview-size=1100x800] [--webview-window-size=1100x800]
 
 Launches the packaged macOS .app executable, waits long enough to catch early
 startup crashes, then terminates it. This is an unsigned local runtime smoke;
@@ -182,6 +184,9 @@ Options:
                     Direct executable launch only. Open PATH inside the verifier's incognito
                     WebView storage before route checks. The user's persisted vault remains
                     untouched, while the evidence payload records the exact fixture path.
+  --webview-timeout-ms=MS
+                    How long to wait for a passing WebView report after --hold-ms (default 15000). It
+                    lengthens only a failing run; the verdict is the same.
   --print-window-diagnostics
                     Print one JSON line with launched process ids, CoreGraphics windows, and
                     System Events accessibility rows. Use when Computer Use cannot observe

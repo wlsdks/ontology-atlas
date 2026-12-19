@@ -108,8 +108,8 @@ pub use import_reconciliation::{
 };
 pub use import_review::{NextRelationReview, build_next_relation_review};
 pub use import_scan::{
-    DEFAULT_MAX_FILES, ImportScan, ImportScanOptions, MAX_MAX_FILES, ModuleEdge,
-    SOURCE_FILE_MAX_BYTES, scan_imports,
+    DEFAULT_MAX_FILES, ImportScan, ImportScanOptions, ModuleEdge, SOURCE_FILE_MAX_BYTES,
+    scan_imports,
 };
 pub use source_language::{SourceLanguage, extension_of, extension_of_file};
 pub use source_outline::{
@@ -125,5 +125,4 @@ pub use source_walk::{
 pub use tsconfig_aliases::is_script_config_name;
 pub use workspace_packages::{
     DeclaredMember, WorkspaceDiscovery, WorkspacePackage, declared_workspace_members,
-    discover_declared_workspace,
 };

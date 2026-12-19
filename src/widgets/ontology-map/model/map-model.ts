@@ -53,7 +53,6 @@ export function dialModelOf({ reply, about }: MapModelAnswer, only: readonly str
     domainOf,
     capabilityOf,
     flows,
-    flowByKey: new Map(flows.map((flow) => [flow.key, flow] as const)),
     capabilityDependencies: reply.dependencies.map(({ from, to }) => ({
       from,
       to,

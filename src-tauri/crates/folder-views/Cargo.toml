@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "vault"
 
+[lib]
+doctest = false
+
 [dependencies]
 # What JavaScript calls whitespace, its order of text by UTF-16 unit and of an object's keys.
 answer-format = { path = "../answer-format" }

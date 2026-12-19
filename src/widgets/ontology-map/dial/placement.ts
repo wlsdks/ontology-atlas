@@ -49,7 +49,6 @@ function emptyDialModel(model: DialModel): DialModel {
     domainOf: new Map(),
     capabilityOf: new Map(),
     flows: [],
-    flowByKey: new Map(),
     capabilityDependencies: [],
     capabilityRelates: [],
     conceptRelations: [],
