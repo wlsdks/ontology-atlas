@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, ChevronRight, GitCommitHorizontal } from 'lucide-react';
 import { Button, RowButton } from '@/shared/ui';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { BriefingCommit, ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
@@ -23,11 +24,12 @@ function CommitInventoryScope({ data, onExplain, onFiles, opened }: CommitInvent
   const [visible, setVisible] = useState(40);
   const list = useRef<HTMLDivElement>(null);
   const reader = useRef<HTMLElement>(null);
-  const open = (commit: BriefingCommit) => { setSelected(commit); requestAnimationFrame(() => reader.current?.focus()); };
+  const intent = useFocusIntent();
+  const open = (commit: BriefingCommit) => { setSelected(commit); intent.focus(reader); };
   const back = () => {
     const hash = selected?.hash;
     setSelected(null);
-    requestAnimationFrame(() => hash && list.current?.querySelector<HTMLElement>(`[data-commit-hash="${CSS.escape(hash)}"]`)?.focus());
+    if (hash) intent.focus(() => list.current?.querySelector<HTMLElement>(`[data-commit-hash="${CSS.escape(hash)}"]`));
   };
   const clock = (value: string) => {
     const parsed = new Date(value);
@@ -46,7 +48,7 @@ function CommitInventoryScope({ data, onExplain, onFiles, opened }: CommitInvent
       {data.commits.length > visible && <Button variant="outline" size="sm" onClick={() => {
         const previous = visible;
         setVisible(visible + 40);
-        requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>('[data-commit-hash]')[previous]?.focus());
+        intent.focus(() => list.current?.querySelectorAll<HTMLElement>('[data-commit-hash]')[previous]);
       }}>{t('moreCommits', { count: Math.min(40, data.commits.length - visible) })}</Button>}
     </>}
   </section>;
