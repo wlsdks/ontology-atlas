@@ -39,8 +39,10 @@ can carry the same time.
 
 ## What it can miss, and when to go back
 
-Another program can still write in the microseconds between the comparison and the replacement. A
-save that asks for the wrong new value is not seen.
+Discarding or restoring a document on the Git page is not covered yet: Git replaces the file, also
+when it changed after the person read what would go. Another program can still write in the
+microseconds between the comparison and the replacement. A save that asks for the wrong new value is
+not seen.
 
 ## Where the idea came from
 
