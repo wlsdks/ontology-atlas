@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from "use-intl";
 
@@ -166,22 +166,15 @@ export function ProjectQuickEditPanel({
    * Re-seed on a real subject change only: every vault refresh rebuilds the Project, and a reset
    * would discard typed edits. The same project re-seeds only while nothing is edited locally.
    */
-  const baselineRef = useRef(baseline);
-  const lastProjectSlugRef = useRef(project.slug);
-  useEffect(() => {
+  const [seededFrom, setSeededFrom] = useState(project);
+  if (seededFrom !== project) {
     const next = toQuickEditValues(project);
-    const sameProject = project.slug === lastProjectSlugRef.current;
-    lastProjectSlugRef.current = project.slug;
-    queueMicrotask(() => {
-      setValues((current) => {
-        const dirty =
-          sameProject && JSON.stringify(current) !== JSON.stringify(baselineRef.current);
-        return dirty ? current : next;
-      });
-      setBaseline(next);
-      baselineRef.current = next;
-    });
-  }, [project]);
+    const dirty =
+      project.slug === seededFrom.slug && JSON.stringify(values) !== JSON.stringify(baseline);
+    setSeededFrom(project);
+    if (!dirty) setValues(next);
+    setBaseline(next);
+  }
 
   const showsLocalizedName = Boolean(displayName && displayName !== project.name);
 

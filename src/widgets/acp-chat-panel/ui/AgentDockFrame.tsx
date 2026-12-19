@@ -4,6 +4,7 @@ import { useTranslations } from "use-intl";
 import { cn } from "@/shared/lib/cn";
 import { answerEscapeInLayer, useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
+import { useTimeout } from "@/shared/lib/scheduling/use-timeout";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface } from "@/shared/ui";
 
 import { AcpChatResizeHandle } from "./AcpChatResizeHandle";
@@ -83,40 +84,37 @@ export function AgentDockFrame({
 
   /*
    * Without a width transition (narrow, born open) the session starts on the next frame; with one,
-   * at the transition's end. A window behind another runs neither frames nor transitions in
-   * WebKit, so a timer settles the dock either way, or a turn pressed there never starts.
+   * at the transition's end. A window behind another runs neither frames nor transitions in WebKit,
+   * so a deadline settles the dock either way, or a turn pressed there never starts.
    */
+  if (!open && settled) setSettled(false);
+  useTimeout(() => setSettled(true), open && !settled ? { after: DOCK_SETTLE_FALLBACK_MS } : null);
   useEffect(() => {
-    if (open && !isBelowDockColumn() && !bornOpenRef.current) {
-      const timer = window.setTimeout(() => setSettled(true), DOCK_SETTLE_FALLBACK_MS);
-      return () => window.clearTimeout(timer);
-    }
-    return onNextFrameOrTimer(() => setSettled(open));
+    if (!open || (!isBelowDockColumn() && !bornOpenRef.current)) return;
+    const frame = window.requestAnimationFrame(() => setSettled(true));
+    return () => window.cancelAnimationFrame(frame);
   }, [open]);
 
   /*
-   * Below `xl` the dock covers the page, so focus moves into it. Retried each frame for up to a
-   * second, since `focus()` is a no-op while the enter keyframes are `visibility: hidden`.
+   * Below `xl` the dock covers the page, so focus moves into it: once it settles, or once its enter
+   * animation ends, since `focus()` is a no-op while the enter keyframes are `visibility: hidden`.
+   * Focus the person moved elsewhere in the meantime stays where they put it.
    */
   useEffect(() => {
-    if (!open || !settled || !isBelowDockColumn()) return;
+    const frame = frameRef.current;
+    if (!frame || !open || !settled || !isBelowDockColumn()) return;
     const startedOn = document.activeElement;
-    let frameId = 0;
-    let tries = 0;
-    const attempt = () => {
-      const frame = frameRef.current;
-      if (!frame || frame.contains(document.activeElement) || document.activeElement !== startedOn) return;
+    const focusInto = () => {
+      if (frame.contains(document.activeElement) || document.activeElement !== startedOn) return;
       const target = [
         frame.querySelector<HTMLElement>("[data-acp-composer] textarea:not(:disabled)"),
         frame.querySelector<HTMLElement>('[data-testid="acp-dock-close"]'),
       ].find((htmlElement) => htmlElement && (htmlElement.checkVisibility?.({ visibilityProperty: true }) ?? true));
       target?.focus({ preventScroll: true });
-      if ((!target || document.activeElement !== target) && tries++ < 60) {
-        frameId = window.requestAnimationFrame(attempt);
-      }
     };
-    attempt();
-    return () => window.cancelAnimationFrame(frameId);
+    focusInto();
+    frame.addEventListener("animationend", focusInto);
+    return () => frame.removeEventListener("animationend", focusInto);
   }, [open, settled]);
 
   return (
@@ -183,23 +181,6 @@ export function AgentDockFrame({
   );
 }
 
-
-/** Runs `settle` once, on the next frame or after the fallback, whichever comes first. */
-function onNextFrameOrTimer(settle: () => void): () => void {
-  let done = false;
-  const once = () => {
-    if (done) return;
-    done = true;
-    settle();
-  };
-  const frame = window.requestAnimationFrame(once);
-  const timer = window.setTimeout(once, DOCK_SETTLE_FALLBACK_MS);
-  return () => {
-    done = true;
-    window.cancelAnimationFrame(frame);
-    window.clearTimeout(timer);
-  };
-}
 
 function isBelowDockColumn(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;

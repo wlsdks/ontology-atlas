@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { fieldClass } from '@/shared/ui/control-class';
 import { EXIT_TRANSITION, MOTION, useExitLockout } from "@/shared/motion";
 import { Link } from '@/shared/ui/routing/link';
@@ -168,6 +169,7 @@ export function DocsVaultUnifiedPalette({
   const { ref: panelLockoutRef, onAnimationStart: panelLockoutOnAnimationStart } = useExitLockout<HTMLDivElement>();
   const listRef = useRef<HTMLUListElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const intent = useFocusIntent();
 
   const trimmedQuery = query.trim();
   const docQuery = trimmedQuery.startsWith('>') || trimmedQuery.startsWith('#') ? '' : trimmedQuery;
@@ -182,17 +184,13 @@ export function DocsVaultUnifiedPalette({
     return m;
   }, [docs]);
 
-  // Focus the input with the caret after the prefix, and restore focus to the trigger on unmount
-  // like the other modals.
+  // Focus the input, in the DOM from the palette's first commit, with the caret after the prefix,
+  // and restore focus to the trigger on unmount like the other modals.
   useEffect(() => {
     previousFocusRef.current = document.activeElement as HTMLElement | null;
-    const handle = requestAnimationFrame(() => {
-      inputRef.current?.focus();
-      const ql = initialQuery.length;
-      inputRef.current?.setSelectionRange(ql, ql);
-    });
+    inputRef.current?.focus();
+    inputRef.current?.setSelectionRange(initialQuery.length, initialQuery.length);
     return () => {
-      cancelAnimationFrame(handle);
       previousFocusRef.current?.focus?.();
     };
   }, [initialQuery]);
@@ -508,11 +506,12 @@ export function DocsVaultUnifiedPalette({
 
   const showQuery = (next: string) => {
     handleQueryChange(next);
-    requestAnimationFrame(() => {
+    intent.step(() => {
       const input = inputRef.current;
-      if (!input) return;
+      if (!input) return false;
       input.focus();
       input.setSelectionRange(next.length, next.length);
+      return true;
     });
   };
   const runRow = (row: PaletteRow) => {

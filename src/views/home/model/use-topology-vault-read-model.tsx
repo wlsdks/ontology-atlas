@@ -172,13 +172,8 @@ export function useTopologyVaultReadModel({
     };
 
     if (decision.action === "notify-now") {
-      let cancelled = false;
-      window.queueMicrotask(() => {
-        if (!cancelled) notify();
-      });
-      return () => {
-        cancelled = true;
-      };
+      notify();
+      return;
     }
 
     // Bounded wait; cancelled and re-decided when the deps change first.

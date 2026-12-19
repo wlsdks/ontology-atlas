@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import type React from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -121,6 +121,38 @@ describe("OntologyMapContextMenu", () => {
     const menu = screen.getByTestId("map-context-menu");
     expect(menu).toHaveAttribute("aria-label", "Actions for Views");
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("map-context-menu-document")));
+  });
+
+  it("takes focus on its first item as it opens from closed, and again when reopened in its exit window", () => {
+    vi.useFakeTimers();
+    try {
+      const menu = (open: boolean) => (
+        <OntologyMapContextMenu
+          open={open}
+          onExited={() => {}}
+          position={{ x: 100, y: 200 }}
+          documentAddress={docsVaultAddress({ slug: "domains/views" })}
+          meaningEditAddress={topologyMeaningEditorNodeAddress("domain:views")}
+          labels={labels}
+          onCopyHandoff={() => {}}
+          onSetPathSource={() => {}}
+          onOpenFullDetail={() => {}}
+          onClose={() => {}}
+          ariaLabel="Actions for Views"
+        />
+      );
+      const { rerender } = render(menu(false));
+      // No frame and no timer runs: the commits that mount the menu move the focus.
+      act(() => rerender(menu(true)));
+      const first = screen.getByTestId("map-context-menu-document");
+      expect(document.activeElement).toBe(first);
+      act(() => rerender(menu(false)));
+      first.blur();
+      act(() => rerender(menu(true)));
+      expect(document.activeElement).toBe(first);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("walks its enabled items with ArrowUp/ArrowDown/Home/End, cyclically", async () => {

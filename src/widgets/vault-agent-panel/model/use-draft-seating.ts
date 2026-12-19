@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type RefObject } from 'react';
 
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { snapScrollTop } from '@/shared/lib/agent-chat/composer-growth';
 
 /**
@@ -16,6 +17,7 @@ export function useDraftSeating({
   /** `nonce` lets the same sentence be seated again. */
   prefillRequest?: { text: string; nonce: number } | null;
 }) {
+  const focusIntent = useFocusIntent();
   /**
    * Caret at the end, view on the first line. `input.select()` would make the next keystroke erase the
    * chosen sentence and scroll to the last line, so `scrollTop` is snapped to the 20px line grid
@@ -31,8 +33,8 @@ export function useDraftSeating({
   }, []);
 
   /**
-   * Seated in the frame the chip was pressed. Seating waits for `requestAnimationFrame`, as right after
-   * `setDraft` React has not written the value yet.
+   * Focused in the press itself; seated once the commit that writes the value is done, as right
+   * after `setDraft` React has not written it yet.
    */
   const prefill = useCallback(
     (text: string) => {
@@ -40,12 +42,14 @@ export function useDraftSeating({
       const input = inputRef.current;
       if (!input) return;
       input.focus();
-      window.requestAnimationFrame(() => {
+      focusIntent.step(() => {
         const current = inputRef.current;
-        if (current) seatDraft(current);
+        if (!current) return false;
+        seatDraft(current);
+        return true;
       });
     },
-    [inputRef, seatDraft, setDraft],
+    [focusIntent, inputRef, seatDraft, setDraft],
   );
 
   /**

@@ -24,7 +24,6 @@ import { readStoredSlugs, togglePinnedInStorage } from "../lib/pinned-docs-stora
 const PINNED_SHOWN_LIMIT = 50;
 const RECENT_SHOWN_LIMIT = 5;
 const RELATED_DOCS_LIMIT = 6;
-const SEARCH_FOCUS_DELAY_MS = 40;
 
 export interface DocsQuickDrawerContextProject {
   slug: string;
@@ -84,31 +83,32 @@ export function useDocsQuickDrawer({
   const [pinnedSlugs, setPinnedSlugs] = useState<string[]>([]);
   const [recentSlugs, setRecentSlugs] = useState<string[]>([]);
   const [activeTag, setActiveTag] = useState<string | null>(null);
-  const [focusedSlug, setFocusedSlug] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<{ among: string[]; slug: string | null } | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  useBodyScrollLock(open);
-
-  useEffect(() => {
-    if (!open) {
-      queueMicrotask(() => {
-        setQuery("");
-        setActiveTag(null);
-      });
-      return;
-    }
-    // Re-read on every open, so something just pinned in /docs shows immediately.
-    queueMicrotask(() => {
+  // Each open reads the saved lists again, so something just pinned in /docs shows; a close forgets the search.
+  const storedFor = open ? `${pinnedKey}\n${recentKey}` : null;
+  const [readFor, setReadFor] = useState<string | null>(null);
+  if (readFor !== storedFor) {
+    setReadFor(storedFor);
+    if (storedFor === null) {
+      setQuery("");
+      setActiveTag(null);
+    } else {
       setPinnedSlugs(readStoredSlugs(pinnedKey, PINNED_SHOWN_LIMIT));
       setRecentSlugs(readStoredSlugs(recentKey, RECENT_SHOWN_LIMIT));
-    });
+    }
+  }
+
+  useBodyScrollLock(open);
+
+  // The drawer's panel is in the DOM from the commit that opens it.
+  useEffect(() => {
+    if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
-    const focusTimer = window.setTimeout(() => searchRef.current?.focus(), SEARCH_FOCUS_DELAY_MS);
-    return () => {
-      window.clearTimeout(focusTimer);
-    };
-  }, [open, pinnedKey, recentKey]);
+    searchRef.current?.focus();
+  }, [open]);
 
   useEscapeLayer({ open, onEscape: onClose });
 
@@ -147,9 +147,8 @@ export function useDocsQuickDrawer({
     return flattenTreeSlugs(filteredTree);
   }, [filteredTree, trimmedQuery, activeTag]);
 
-  useEffect(() => {
-    queueMicrotask(() => setFocusedSlug(flatTreeSlugs[0] ?? null));
-  }, [flatTreeSlugs]);
+  // A new list of matches starts the arrow keys at its first; a choice holds only within the list it was made in.
+  const focusedSlug = chosen?.among === flatTreeSlugs ? chosen.slug : (flatTreeSlugs[0] ?? null);
 
   return {
     query,
@@ -169,7 +168,7 @@ export function useDocsQuickDrawer({
     filteredTree,
     flatTreeSlugs,
     focusedSlug,
-    setFocusedSlug,
+    setFocusedSlug: (slug) => setChosen({ among: flatTreeSlugs, slug }),
     togglePin: (slug) => setPinnedSlugs(togglePinnedInStorage(pinnedKey, slug)),
   };
 }

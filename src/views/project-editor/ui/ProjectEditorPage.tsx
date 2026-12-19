@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PAGE_FRAME_FORM, PAGE_LEDE, PAGE_TITLE } from "@/shared/ui/tokens/page-frame";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
@@ -92,30 +92,20 @@ function EditorContent({
   const [isDirty, setIsDirty] = useState(false);
   const releaseUnsaved = useUnsavedText(isDirty, REPLACED_BY);
   const [loading, setLoading] = useState(Boolean(targetSlug));
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!targetSlug) return;
-    // Not before load, or a stale manifest right after a write settles on not-found.
-    if (!projectsLoaded) return;
-
-    const found = allProjects.find((p) => p.slug === targetSlug);
-    if (found) {
-      window.queueMicrotask(() => {
-        setProject(found);
-        // The empty state can precede a rehydrating vault; recover when the real project arrives.
-        setLoadError(null);
-        setLoading(false);
-      });
-      return;
-    }
-    if (allProjects.length > 0) {
-      window.queueMicrotask(() => {
-        setLoadError(mode === "edit" ? t("loadErrorEdit") : t("loadErrorDuplicate"));
-        setLoading(false);
-      });
-    }
-  }, [targetSlug, allProjects, mode, projectsLoaded, t]);
+  const [missing, setMissing] = useState(false);
+  // Not before load, or a stale manifest right after a write settles on not-found.
+  const listed = Boolean(targetSlug) && projectsLoaded;
+  const found = listed ? allProjects.find((p) => p.slug === targetSlug) : undefined;
+  if (found && (found !== project || missing || loading)) {
+    setProject(found);
+    // The empty state can precede a rehydrating vault; recover when the real project arrives.
+    setMissing(false);
+    setLoading(false);
+  } else if (listed && !found && allProjects.length > 0 && !missing) {
+    setMissing(true);
+    setLoading(false);
+  }
+  const loadError = missing ? (mode === "edit" ? t("loadErrorEdit") : t("loadErrorDuplicate")) : null;
 
   const handleSubmit = async (
     input: ProjectInput,

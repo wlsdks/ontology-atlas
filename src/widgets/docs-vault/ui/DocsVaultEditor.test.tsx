@@ -591,3 +591,29 @@ describe('DocsVaultEditor - the list a typed @ opens', () => {
     expect(screen.getByRole('button', { name: /도구 서버/ })).toBeInTheDocument();
   });
 });
+
+describe('DocsVaultEditor caret and draft line', () => {
+  it('selects the wrapped word in the commit that bolds it', async () => {
+    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'one word'} onSave={vi.fn()} onClose={vi.fn()} />);
+    const area = await screen.findByDisplayValue('one word') as HTMLTextAreaElement;
+    area.setSelectionRange(4, 8);
+    area.blur();
+    fireEvent.click(screen.getByRole('button', { name: koMessages.vaultWidgets.editor.tbBold }));
+    expect(area).toHaveValue('one **word**');
+    expect(area).toHaveFocus();
+    expect([area.selectionStart, area.selectionEnd]).toEqual([6, 10]);
+  });
+
+  it('stops saying a draft is kept once the text is back to the disk, so the next edit is new', async () => {
+    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'initial'} onSave={vi.fn()} onClose={vi.fn()} />);
+    const area = await screen.findByDisplayValue('initial');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.change(area, { target: { value: 'edited' } });
+    act(() => vi.advanceTimersByTime(250));
+    expect(screen.getByText(koMessages.vaultWidgets.editor.draftSaved)).toBeInTheDocument();
+    fireEvent.change(area, { target: { value: 'initial' } });
+    fireEvent.change(area, { target: { value: 'edited again' } });
+    expect(screen.queryByText(koMessages.vaultWidgets.editor.draftSaved)).toBeNull();
+    expect(screen.getByText(koMessages.vaultWidgets.editor.dirty)).toBeInTheDocument();
+  });
+});

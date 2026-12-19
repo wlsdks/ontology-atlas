@@ -120,6 +120,15 @@ describe("useOpenDocTabs", () => {
     expect(readStoredDocTabs(SOURCE).map((tab) => tab.slug)).toEqual(["a", "b"]);
   });
 
+  it("closes the tab of a document gone from the folder, on screen and in storage, in the commit that learns it", () => {
+    seed(["a", "gone", "c"]);
+    const { result } = renderHook(() =>
+      useOpenDocTabs({ sourceKey: SOURCE, validSlugs: new Set(["a", "c"]), stored: true }),
+    );
+    expect(result.current.tabs.map((tab) => tab.slug)).toEqual(["a", "c"]);
+    expect(readStoredDocTabs(SOURCE).map((tab) => tab.slug)).toEqual(["a", "c"]);
+  });
+
   it("hides out-of-scope tabs without pruning another reader's working set", async () => {
     seed(["ontology/a", "README"]);
     storeActiveDocSlug(SOURCE, "README");

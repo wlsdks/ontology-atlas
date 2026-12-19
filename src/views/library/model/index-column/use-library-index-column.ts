@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   firstLibraryIndexSegment,
   useLibraryIndexSegment,
@@ -30,11 +30,15 @@ export function useLibraryIndexColumn({
   const indexSegment = segment ?? preferredSegment
     ?? firstLibraryIndexSegment({ sources: model.sources.length, wikiPages: model.wikiPages.length });
   const [indexFolded, setIndexFolded] = useState(false);
-  // Off until the first measurement has landed, so a window already too narrow opens folded rather than folding in view.
+  /*
+   * Off until the first placement is laid out, so a window already too narrow opens folded rather
+   * than folding in view. The first measure runs before paint; the observer's first report comes
+   * after the layout that placed it, and only then may a change of fold move.
+   */
   const [foldMoves, setFoldMoves] = useState(false);
   // State, not a ref: the reader mounts only after a folder opens, and the observer must attach then.
   const [readerEl, setReaderEl] = useState<HTMLDivElement | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = readerEl;
     if (!el || typeof ResizeObserver === "undefined") return;
     const observe = () => {
@@ -42,13 +46,12 @@ export function useLibraryIndexColumn({
       setIndexFolded((folded) => indexFoldsAt(width, folded));
     };
     observe();
-    const frame = window.requestAnimationFrame(() => setFoldMoves(true));
-    const observer = new ResizeObserver(observe);
+    const observer = new ResizeObserver(() => {
+      observe();
+      setFoldMoves(true);
+    });
     observer.observe(el);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
+    return () => observer.disconnect();
   }, [readerEl]);
 
   const indexScrollRef = useRef<HTMLDivElement | null>(null);

@@ -308,15 +308,10 @@ function SearchPaletteDialog({
     if (firstRow) openRow(firstRow);
   }, [firstRow, openRow]);
 
-  useEffect(() => {
-    const id = requestAnimationFrame(() =>
-      inputRef.current?.focus({ preventScroll: true }),
-    );
-    return () => cancelAnimationFrame(id);
-  }, []);
-
+  /* Focus returns on close to what held it before the palette took it for its input. */
   useEffect(() => {
     previousFocusRef.current = document.activeElement as HTMLElement | null;
+    inputRef.current?.focus({ preventScroll: true });
     const dialog = dialogRef.current;
     if (!dialog) return;
 

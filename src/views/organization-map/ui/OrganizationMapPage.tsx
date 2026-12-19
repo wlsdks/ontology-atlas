@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -103,6 +104,7 @@ export function OrganizationMapPage() {
     [mapDocuments, read.value, selectedSlug],
   );
   const controls = useRef<OrganizationMapControls | null>(null);
+  const intent = useFocusIntent();
   const [mapLit, setMapLit] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
   // Closing while the focus is in the panel hands it back to the document's button in the map's
@@ -140,13 +142,11 @@ export function OrganizationMapPage() {
   const openAdd = useCallback((at: Adding['at'], world: Adding['world']) => {
     setAdding({ rootPath, at, world, returnFocus: window.document.activeElement instanceof HTMLElement ? window.document.activeElement : null });
   }, [rootPath]);
+  const returnFocus = adding?.returnFocus ?? null;
   const closeAdd = useCallback(() => {
-    setAdding((current) => {
-      const back = current?.returnFocus;
-      if (back?.isConnected) window.requestAnimationFrame(() => back.focus({ preventScroll: true }));
-      return null;
-    });
-  }, []);
+    setAdding(null);
+    if (returnFocus?.isConnected) intent.focus(() => returnFocus, { preventScroll: true });
+  }, [intent, returnFocus]);
   const addFromHeader = () => openAdd(null, controls.current?.centre() ?? { x: 0, y: 0 });
   const submitNode = async (type: OrganizationMapDocumentType, title: string): Promise<HandRefusal | null> => {
     if (!adding) return null;
@@ -246,7 +246,7 @@ export function OrganizationMapPage() {
     leavePicking();
     way.startPicking(from);
     // Without a pointer, the other end is typed in Find.
-    if (via === 'keyboard') window.requestAnimationFrame(() => findRef.current?.focus({ preventScroll: true }));
+    if (via === 'keyboard') intent.focus(findRef, { preventScroll: true });
   };
   const chooseFound = (slug: string) => {
     if (way.pickingFrom) askWay(way.pickingFrom, slug);
@@ -277,8 +277,11 @@ export function OrganizationMapPage() {
     const fromDocument = mapDocuments.get(from);
     const joinableNow = fromDocument && table ? joinableSlugs(fromDocument, documents ?? [], table) : null;
     const firstJoinable = (documents ?? []).find((document) => document.slug !== from && (!joinableNow || joinableNow.has(document.slug)));
-    window.requestAnimationFrame(() => controls.current?.focusDocument(firstJoinable?.slug ?? null));
-  }, [documents, mapDocuments, table, way]);
+    intent.step(() => {
+      controls.current?.focusDocument(firstJoinable?.slug ?? null);
+      return true;
+    });
+  }, [documents, intent, mapDocuments, table, way]);
 
   const pick = (target: string | null) => {
     if (way.pickingFrom) {

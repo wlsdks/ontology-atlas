@@ -18,7 +18,8 @@ import { useVaultLoadProgress } from "@/entities/vault-session";
 import { useVaultProblemCounts } from "@/features/vault-ontology";
 import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
 import type { ConceptIndexView } from "../../lib/index-panel/concept-index-view";
-import { focusWhenReady } from "../../lib/keyboard/topology-focus-return";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
+import { strandedFocusStep } from "../../lib/keyboard/topology-focus-return";
 import { TopologyIndexPanel, TopologyIndexTab, TopologyRealmLedger } from "@/widgets/topology-index-panel";
 
 
@@ -75,6 +76,7 @@ export function TopologyIndexSlot({
   const { acpRuntimes } = acpRuntimeController;
   const { handleIndexTabExpandFromAgent } = topologyAgentOrchestration;
   const loadProgress = useVaultLoadProgress();
+  const intent = useFocusIntent();
   const tConceptIndex = useTranslations("conceptIndex");
   const { query, search, select } = useMapReadingContext(vault.handle);
   useEffect(() => { select(canvasSelectedSlug); }, [canvasSelectedSlug, select]);
@@ -173,7 +175,7 @@ export function TopologyIndexSlot({
                   onCollapse={() => {
                     const leaving = document.activeElement;
                     handleIndexCollapse();
-                    focusWhenReady(["topology-index-tab"], { leaving });
+                    intent.step(strandedFocusStep(["topology-index-tab"], { leaving }));
                   }}
                   onEnablePlainMode={() => setAudiencePlain(true)}
                   plainMode={audiencePlain}
@@ -269,7 +271,7 @@ export function TopologyIndexSlot({
               onExpand={() => {
                 const leaving = document.activeElement;
                 handleIndexTabExpandFromAgent();
-                focusWhenReady(["topology-index-fold"], { leaving });
+                intent.step(strandedFocusStep(["topology-index-fold"], { leaving }));
               }}
               labels={{
                 label: t("index.label"),

@@ -165,4 +165,14 @@ describe('removing a relation', () => {
       'removed',
     ]);
   });
+
+  it('moves focus to Add when a draft is put away, and into a new relation as it opens', () => {
+    renderPanel({
+      relations: [{ relation: 'relates', direction: 'out', otherId: 'capability:mcp-server', otherTitle: 'MCP Server', why: null }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: COPY.cancel }));
+    expect(screen.getByTestId('meaning-editor-add')).toHaveFocus();
+    fireEvent.click(screen.getByTestId('meaning-editor-add'));
+    expect(screen.getByTestId('meaning-editor-target')).toHaveFocus();
+  });
 });

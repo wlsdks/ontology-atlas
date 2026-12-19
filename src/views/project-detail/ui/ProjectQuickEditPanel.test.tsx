@@ -79,4 +79,25 @@ describe('ProjectQuickEditPanel modal contract', () => {
     await screen.findByRole('dialog', { name: '프로젝트 정보 수정' });
     expect(screen.getByTestId('public-quick-edit-name')).toHaveValue('수정 중인 이름');
   });
+
+  it('follows a refreshed project while untouched, keeps typed edits on the same project, and re-seeds for another', () => {
+    const panel = (project: Project) => (
+      <IntlProvider locale="ko" messages={koMessages}>
+        <ProjectQuickEditPanel project={project} />
+      </IntlProvider>
+    );
+    const { rerender } = render(panel(makeProject()));
+    fireEvent.click(screen.getByTestId('public-quick-edit-toggle'));
+    const name = () => screen.getByTestId('public-quick-edit-name');
+
+    rerender(panel(makeProject({ name: '새로 읽은 이름' })));
+    expect(name()).toHaveValue('새로 읽은 이름');
+
+    fireEvent.change(name(), { target: { value: '수정 중인 이름' } });
+    rerender(panel(makeProject({ name: '다시 읽은 이름' })));
+    expect(name()).toHaveValue('수정 중인 이름');
+
+    rerender(panel(makeProject({ slug: 'other-project', name: '다른 프로젝트' })));
+    expect(name()).toHaveValue('다른 프로젝트');
+  });
 });
