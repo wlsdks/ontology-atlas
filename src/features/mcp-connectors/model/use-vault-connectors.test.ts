@@ -44,7 +44,7 @@ function fakeVault(seed?: string, rootPath?: string) {
             throw new DOMException('not found', 'NotFoundError');
           }
           return {
-            getFile: async () => ({ text: async () => files.get(path)! }),
+            getFile: async () => new File([files.get(path)!], 'file'),
             createWritable: async () => {
               let text = '';
               return {

@@ -497,6 +497,7 @@
     "askNextDone": "다음 문서부터는 쓰기 전에 권한을 요청해요. 설정 › 온톨로지 폴더에서 되돌릴 수 있어요.",
     "undo": "되돌리기",
     "undone": "{page} 문서를 지웠어요.",
+    "undoChanged": "되돌리지 않았어요. 만든 뒤에 내용이 바뀌어서 문서를 그대로 뒀어요.",
     "undoFailed": "되돌리지 못했어요. 파일이 이미 없거나 폴더에 쓸 수 없어요.",
     "linkFindingsAriaLabel": "이 문서가 폴더 안에서 이어지는 방식",
     "linkFindingsTitle": "확인할 연결 {count, number}개",

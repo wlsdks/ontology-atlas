@@ -5,6 +5,7 @@ use answer_format::utf16;
 use super::graph::{ConceptGraph, HeldRelation};
 use super::index_tree::IndexTree;
 use super::kinds::ConceptKind;
+use super::project_metrics::{members, project_at};
 use super::slots::{BySlot, Slot};
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -47,15 +48,27 @@ pub fn realm_ledger(
     while let Some((slot, depth)) = pending.pop() {
         for &child in index.children(slot) {
             inside[child] = true;
-            ledger.descendants += 1;
             ledger.depth = ledger.depth.max(depth + 1);
-            match graph.concept(child).kind {
-                ConceptKind::Element => ledger.elements += 1,
-                ConceptKind::Capability => ledger.capabilities += 1,
-                ConceptKind::Domain => ledger.domains += 1,
-                _ => {}
-            }
             pending.push((child, depth + 1));
+        }
+    }
+    // The index draws what two projects share under one of them; both hold it.
+    if let Some(project) = project_at(graph, root) {
+        let belongs = members(graph, project);
+        for &slot in graph.concepts() {
+            inside[slot] |= belongs[slot] && index.lists(slot);
+        }
+    }
+    for &slot in graph.concepts() {
+        if !inside[slot] || slot == root {
+            continue;
+        }
+        ledger.descendants += 1;
+        match graph.concept(slot).kind {
+            ConceptKind::Element => ledger.elements += 1,
+            ConceptKind::Capability => ledger.capabilities += 1,
+            ConceptKind::Domain => ledger.domains += 1,
+            _ => {}
         }
     }
     let listed = |slot: Slot| graph.position(slot).is_some();

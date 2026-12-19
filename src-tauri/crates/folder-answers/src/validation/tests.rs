@@ -206,6 +206,32 @@ fn a_persons_own_note_is_not_counted_and_its_unread_line_is() {
 }
 
 #[test]
+fn a_page_of_repeated_fixes_is_no_fault_by_either_count() {
+    let pages = [
+        (
+            "repeated-fixes/overview.md",
+            include_str!("../../../../../tests/fixtures/repeated-fixes/overview.md"),
+        ),
+        (
+            "repeated-fixes/same-count-different-numbers.md",
+            include_str!(
+                "../../../../../tests/fixtures/repeated-fixes/same-count-different-numbers.md"
+            ),
+        ),
+    ];
+    let folder = held(&pages);
+    let vault = LoadedVault::load(&folder.files.root(), &DocumentCache::new()).unwrap();
+    let documents = vault.documents();
+    let agents = count_vault_issues(documents, &ReferenceIndex::new(documents));
+    assert_eq!((agents.errors, agents.warnings), (0, 0));
+    assert_eq!(folder.counts().warnings, 0);
+    assert_eq!(
+        folder.codes("repeated-fixes/same-count-different-numbers", None),
+        [""; 0]
+    );
+}
+
+#[test]
 fn a_kind_being_tried_is_judged_as_it_would_be_saved() {
     let keys = "slug: capabilities/checkout\ndomain: domains/shop\n";
     let note = concept("capability", UID[0], keys, DEFINED);

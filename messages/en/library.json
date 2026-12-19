@@ -497,6 +497,7 @@
     "askNextDone": "From the next page on, each write asks for permission. Change it back in Settings › Ontology folder.",
     "undo": "Undo",
     "undone": "Removed {page}.",
+    "undoChanged": "Not undone: the page was changed after it was made, so it stays.",
     "undoFailed": "Could not undo: the file is already gone or the folder is not writable.",
     "linkFindingsAriaLabel": "How this page connects inside the folder",
     "linkFindingsTitle": "{count, plural, one {# connection} other {# connections}} to check",

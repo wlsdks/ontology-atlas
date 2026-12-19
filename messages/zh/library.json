@@ -497,6 +497,7 @@
     "askNextDone": "从下一个页面起，每次写入前都会请求许可。可在设置 › 本体文件夹中改回。",
     "undo": "撤销",
     "undone": "已移除 {page}。",
+    "undoChanged": "未撤销：页面在创建后被修改过，因此已保留。",
     "undoFailed": "无法撤销：文件已不存在，或文件夹不可写入。",
     "linkFindingsAriaLabel": "此页面在文件夹内的关联方式",
     "linkFindingsTitle": "{count, number} 处关联待检查",

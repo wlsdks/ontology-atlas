@@ -3,6 +3,7 @@ import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 import { useCallback, useRef, useState } from 'react';
 import { verifyHandlePermission } from '@/entities/local-fs-handle';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
+import { createFile, removeFile, replaceFile, versionOf } from '@/shared/lib/vault-folder/checked-save';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import { getTauriInvoke, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import {
@@ -11,6 +12,7 @@ import {
   editBody,
   editFrontmatter,
   renameNote,
+  type EditOf,
   type EditReply,
   type FrontmatterUpdateValue,
   type HeadingRename,
@@ -28,6 +30,7 @@ import {
   VaultConflictError,
   assertExpectedMtime,
   assertExpectedText,
+  knownTime,
 } from './vault-identity-guards';
 import { resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 import { FULL_STARTER_SHAPE, writeVaultStarter } from './vault-starter';
@@ -35,12 +38,29 @@ import { ExampleReadOnlyError } from './example-vault';
 import type { VaultSessionCore } from './vault-state';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 
-/** How a key edit is written: `expectedMtime` is the version the person saw. */
-interface FrontmatterWriteOptions {
+/**
+ * The version of a note the person saw, by the time the folder's index gives it. Every edit states
+ * it; a note the index has no time for is refused, never written unchecked.
+ */
+interface SeenNote {
+  expectedMtime: number | undefined;
+}
+
+/** The exact text an edit was made from. */
+interface EditedText {
+  expectedText: string;
+}
+
+/** How a key edit is written. */
+interface FrontmatterWriteOptions extends SeenNote {
   skipRefresh?: boolean;
-  expectedMtime?: number;
   relation?: RelationRequest;
   heading?: HeadingRename;
+}
+
+/** The version a key edit or a move is checked against, as the commands take it. */
+function editOfSeen({ expectedMtime }: SeenNote): EditOf {
+  return { seenAt: knownTime(expectedMtime) };
 }
 
 export function useVaultDocWrites(
@@ -148,19 +168,28 @@ export function useVaultDocWrites(
       throw error;
     }
   }, []);
-  const guardExpectedMtime = useCallback(
-    (slug: string, expectedMtime: number | undefined, currentMtime: number) =>
-      reportingConflict(() => assertExpectedMtime(slug, expectedMtime, currentMtime)),
+  /** Reads a note an edit is about to replace or remove; one that is no longer what the edit was made from is the conflict. */
+  const readSeen = useCallback(
+    async (slug: string, fh: FileSystemFileHandle, seen: Partial<SeenNote & EditedText>) => {
+      const file = await fh.getFile();
+      if ('expectedMtime' in seen) reportingConflict(() => assertExpectedMtime(slug, seen.expectedMtime, file.lastModified));
+      const { expectedText } = seen;
+      if (expectedText !== undefined) {
+        const current = { text: await readStrictUtf8Text(file, `${slug}.md`), mtime: file.lastModified };
+        reportingConflict(() => assertExpectedText(slug, expectedText, current));
+      }
+      return versionOf(file);
+    },
     [reportingConflict],
   );
   /**
-   * Closes a save made from a read. The native writer checks the read's text again at its rename,
-   * so a write that landed after the save's own check passed is the same conflict, reported the
-   * same way.
+   * Runs the write or the removal made from a read. The native writer looks at the file again at its
+   * rename, so a write that landed after the edit's own check passed is the same conflict, reported
+   * the same way.
    */
-  const closeSave = useCallback(async (slug: string, writable: FileSystemWritableFileStream) => {
+  const writingOver = useCallback(async (slug: string, write: () => Promise<void>) => {
     try {
-      await writable.close();
+      await write();
     } catch (error) {
       if (!(error instanceof ChangedOnDiskError)) throw error;
       reportedConflictsRef.current.set(slug, error.currentMtime);
@@ -230,35 +259,27 @@ export function useVaultDocWrites(
 
   /**
    * Rewrites one slug's markdown file, requesting readwrite permission first, then rescans.
-   * `options.expectedText` is the text `content` was made from: a file that no longer holds exactly
-   * it throws `VaultConflictError` and nothing is written. `options.expectedMtime` is for a caller
-   * whose person saw a version it holds no text of (the manifest's); it cannot see an edit inside
-   * the clock's grain. Each check is skipped when omitted.
+   * `seen.expectedText` is the text `content` was made from: a file that no longer holds exactly it
+   * throws `VaultConflictError` and nothing is written. `seen.expectedMtime` adds the version the
+   * person saw when that is an older one (the index's) than the text.
    */
   const saveDoc = useCallback(
     async (
       slug: string,
       content: string,
-      options: { expectedText?: string; expectedMtime?: number } = {},
+      seen: EditedText & Partial<SeenNote>,
     ) => {
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
       await requireWritePermission(fh);
-      const file = await fh.getFile();
-      guardExpectedMtime(slug, options.expectedMtime, file.lastModified);
-      const raw = await readStrictUtf8Text(file, `${slug}.md`);
-      reportingConflict(() =>
-        assertExpectedText(slug, options.expectedText, { text: raw, mtime: file.lastModified }),
-      );
-      await checkIdentity(live.handle, slug, content, raw);
-      const writable = await fh.createWritable();
-      await writable.write(content);
-      await closeSave(slug, writable);
+      const version = await readSeen(slug, fh, seen);
+      await checkIdentity(live.handle, slug, content, seen.expectedText);
+      await writingOver(slug, () => replaceFile(fh, content, version));
       markSelfWrite(slug);
       await reloadIfOpen(live);
     },
-    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime, reportingConflict, checkIdentity, closeSave],
+    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, readSeen, checkIdentity, writingOver],
   );
 
   const createDoc = useCallback(
@@ -271,22 +292,11 @@ export function useVaultDocWrites(
       const resolved = await getParentAndName(live.handle, slug, true);
       if (!resolved) throw new Error('Vault is not open');
       try {
-        await resolved.parent.getFileHandle(resolved.fileName);
-        throw new Error(`Document already exists: "${slug}"`);
+        await createFile(resolved.parent, resolved.fileName, content);
       } catch (error) {
-        if (error instanceof Error && error.message.startsWith('Document already exists:')) {
-          throw error;
-        }
-        if (!(error instanceof Error) || error.name !== 'NotFoundError') {
-          throw error;
-        }
+        if (!(error instanceof ChangedOnDiskError)) throw error;
+        throw new Error(`Document already exists: "${slug}"`);
       }
-      const fh = await resolved.parent.getFileHandle(resolved.fileName, {
-        create: true,
-      });
-      const writable = await fh.createWritable();
-      await writable.write(content);
-      await writable.close();
       markSelfWrite(slug);
       // `opts.skipRefresh` lets a caller that creates several documents in a row (bootstrap)
       // reload only on the last write — same contract as `updateFrontmatter`.
@@ -296,24 +306,20 @@ export function useVaultDocWrites(
   );
 
   /**
-   * Deletes the file for a slug; empty directories stay. `options.expectedMtime` is `saveDoc`'s
-   * guard: a file changed since the person confirmed is refused, not removed.
+   * Deletes the file for a slug; empty directories stay. `seen` is the version the person confirmed,
+   * or the text the app itself wrote: a file changed since is refused, not removed.
    */
   const deleteDoc = useCallback(
-    async (slug: string, options: { expectedMtime?: number } = {}) => {
+    async (slug: string, seen: SeenNote | EditedText) => {
       const live = openState();
-      if (typeof options.expectedMtime === 'number') {
-        const fh = live.fileHandles.get(slug);
-        if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
-        const file = await fh.getFile();
-        guardExpectedMtime(slug, options.expectedMtime, file.lastModified);
-      }
       const resolved = await getParentAndName(live.handle, slug, false);
       if (!resolved) throw new Error('Vault is not open');
-      await resolved.parent.removeEntry(resolved.fileName);
+      const { parent, fileName } = resolved;
+      const version = await readSeen(slug, await parent.getFileHandle(fileName), seen);
+      await writingOver(slug, () => removeFile(parent, fileName, version));
       await reloadIfOpen(live);
     },
-    [openState, getParentAndName, reloadIfOpen, guardExpectedMtime],
+    [openState, getParentAndName, reloadIfOpen, readSeen, writingOver],
   );
 
   /**
@@ -326,7 +332,7 @@ export function useVaultDocWrites(
     async (
       slug: string,
       updates: Record<string, FrontmatterUpdateValue>,
-      options: FrontmatterWriteOptions & { rewriteBacklinks?: boolean } = {},
+      options: FrontmatterWriteOptions & { rewriteBacklinks?: boolean },
     ): Promise<{ report: ReferrerRewriteReport; wrote: boolean }> => {
       const live = openState();
       const fh = live.fileHandles.get(slug);
@@ -335,7 +341,7 @@ export function useVaultDocWrites(
       const rootPath = nativeRootOrRefuse(live.handle);
       const reply = await runEdit(slug, () =>
         editFrontmatter(rootPath, slug, updates, {
-          expectedModifiedMs: options.expectedMtime,
+          of: editOfSeen(options),
           moveReferrers: options.rewriteBacklinks ?? false,
           relation: options.relation,
           heading: options.heading,
@@ -353,7 +359,7 @@ export function useVaultDocWrites(
     async (
       slug: string,
       updates: Record<string, FrontmatterUpdateValue>,
-      options: FrontmatterWriteOptions = {},
+      options: FrontmatterWriteOptions,
     ): Promise<boolean> => {
       return (await writeFrontmatterPatch(slug, updates, options)).wrote;
     },
@@ -368,24 +374,24 @@ export function useVaultDocWrites(
     (
       slug: string,
       updates: Record<string, FrontmatterUpdateValue>,
-      options: { expectedMtime?: number } = {},
+      seen: SeenNote,
     ): Promise<ReferrerRewriteReport> =>
-      writeFrontmatterPatch(slug, updates, { ...options, rewriteBacklinks: true }).then(({ report }) => report),
+      writeFrontmatterPatch(slug, updates, { ...seen, rewriteBacklinks: true }).then(({ report }) => report),
     [writeFrontmatterPatch],
   );
 
   /**
-   * Replaces the body below the frontmatter. `options.expectedText` is the text the person edited:
+   * Replaces the body below the frontmatter. `seen.expectedText` is the text the person edited:
    * a file that no longer holds exactly it is refused and nothing is written.
    */
   const saveDocBody = useCallback(
-    async (slug: string, body: string, options: { expectedText?: string } = {}) => {
+    async (slug: string, body: string, seen: EditedText) => {
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
       await requireWritePermission(fh);
       const rootPath = nativeRootOrRefuse(live.handle);
-      const reply = await runEdit(slug, () => editBody(rootPath, slug, body, options.expectedText));
+      const reply = await runEdit(slug, () => editBody(rootPath, slug, body, seen.expectedText));
       if (reply.written.length > 0) await reloadIfOpen(live);
     },
     [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],
@@ -419,8 +425,8 @@ export function useVaultDocWrites(
       const rootPath = nativeRootOrRefuse(live.handle);
       const reply =
         newSlug === slug
-          ? await editFrontmatter(rootPath, slug, { kind: newKind }, { moveReferrers: true, preview: true })
-          : await renameNote(rootPath, slug, newSlug, { updates: { kind: newKind }, moveReferrers: true, preview: true });
+          ? await editFrontmatter(rootPath, slug, { kind: newKind }, { of: 'preview', moveReferrers: true })
+          : await renameNote(rootPath, slug, newSlug, { of: 'preview', updates: { kind: newKind }, moveReferrers: true });
       return referrerReportOf(reply);
     },
     [openState, nativeRootOrRefuse],
@@ -436,11 +442,10 @@ export function useVaultDocWrites(
     async (
       oldSlug: string,
       newSlug: string,
-      options: {
+      options: SeenNote & {
         rewriteBacklinks?: boolean;
-        expectedMtime?: number;
         frontmatterUpdates?: Record<string, FrontmatterUpdateValue>;
-      } = {},
+      },
     ): Promise<ReferrerRewriteReport> => {
       const live = openState();
       if (oldSlug === newSlug) return EMPTY_REFERRER_REPORT;
@@ -451,7 +456,7 @@ export function useVaultDocWrites(
       const reply = await runEdit(oldSlug, () =>
         renameNote(rootPath, oldSlug, newSlug, {
           updates: options.frontmatterUpdates,
-          expectedModifiedMs: options.expectedMtime,
+          of: editOfSeen(options),
           moveReferrers: options.rewriteBacklinks ?? false,
         }),
       );

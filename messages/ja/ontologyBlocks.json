@@ -4,6 +4,7 @@
   "exportBusy": "書き出し中…",
   "exportDone": "{count}件を書き出しました",
   "exportError": "書き出せませんでした。もう一度お試しください。",
+  "exportTaken": "書き出していません。選んだフォルダに内容の違うファイルが{count}件あります（{files}）。空のフォルダを選んでください。",
   "vaultRequiredHint": "使うにはフォルダを開いてください",
   "importAction": "別のフォルダから概念を取り込む",
   "importCaption": "別のフォルダの`.md`ファイルを選ぶと、取り込まれる内容を確認できます。確定するまで何も統合されません。",

@@ -1,3 +1,4 @@
+import { openToChange } from '../vault-folder/checked-save';
 import { openVaultSidecar } from '../vault-folder/vault-sidecar';
 
 /**
@@ -217,18 +218,10 @@ export function createVaultAcpWorkReceiptStore(
     append(receipt) {
       return enqueue(async () => {
         const directory = await openVaultSidecar(handle, { create: true });
-        const fileHandle = await directory.getFileHandle(ACP_WORK_RECEIPT_FILE, { create: true });
-        let current = '';
-        try {
-          current = await (await fileHandle.getFile()).text();
-        } catch {
-          // A just-created file has no prior snapshots.
-        }
-        const prior = current.split('\n').filter((line) => line.trim()).slice(-(MAX_SNAPSHOTS - 1));
+        const file = await openToChange(directory, ACP_WORK_RECEIPT_FILE);
+        const prior = (file.text ?? '').split('\n').filter((line) => line.trim()).slice(-(MAX_SNAPSHOTS - 1));
         const next = [...prior, JSON.stringify(receipt)].join('\n') + '\n';
-        const writable = await fileHandle.createWritable();
-        await writable.write(next);
-        await writable.close();
+        await file.write(next);
       });
     },
   };

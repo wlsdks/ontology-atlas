@@ -31,7 +31,8 @@ is real.
 On 2026-12-19 an agent that knew this repository built three such checks, one per kind, and they stopped 5
 of 28 past defects and none of the 9 kept aside. So Atlas suggests no check, and no "earliest place". But
 on their first runs the same checks turned up five faults in today's code that nobody had reported.
-The spec's next slice therefore looks for a kind everywhere in today's code, if its own trial passes.
+The spec's next slice therefore looks for a kind everywhere in today's code. Its trial passed the same day:
+24 of 24 finds were real.
 
 **Words.**
 

@@ -11,7 +11,7 @@ use serde::Serialize;
 use super::AuditError;
 use super::write_record::ActivityContent;
 use answer_format::iso_time::to_iso_string;
-use confined_files::{SidecarError, VaultSidecar};
+use confined_files::{Replaces, SidecarError, VaultSidecar};
 
 const ACTIVITY_FILE: &str = "activity.jsonl";
 /// Rotation cap: past it, the first half is dropped.
@@ -89,7 +89,7 @@ fn rotate_if_needed(sidecar: &VaultSidecar) -> Result<(), SidecarError> {
     sidecar.replace_text(
         ACTIVITY_FILE,
         &format!("{}\n", kept.join("\n")),
-        Some(stored.revision),
+        Replaces::Read(stored.revision),
     )
 }
 

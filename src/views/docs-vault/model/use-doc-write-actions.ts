@@ -201,7 +201,7 @@ export function useDocWriteActions({
     async (
       fromSlug: string,
       toSlug: string,
-      options: { expectedMtime?: number; frontmatterUpdates?: Record<string, FrontmatterUpdateValue> } = {},
+      options: { expectedMtime: number | undefined; frontmatterUpdates?: Record<string, FrontmatterUpdateValue> },
     ): Promise<ReferrerRewriteReport> => {
       if (manifest.docs.some((d) => d.slug === toSlug)) {
         throw codedFailure('already-exists', `${toSlug}.md`);

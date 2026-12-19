@@ -13,6 +13,7 @@ pub trait VaultWriter {
         mode: Option<u32>,
         replaces: Option<&[u8]>,
     ) -> Result<(), String>;
-    /// Deletes the file at the vault-relative `path`; a file already gone is no error.
-    fn remove(&self, path: &str) -> Result<(), String>;
+    /// Deletes the file at the vault-relative `path`, only while it holds `replaces`; a file already
+    /// gone is no error.
+    fn remove(&self, path: &str, replaces: &[u8]) -> Result<(), String>;
 }

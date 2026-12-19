@@ -406,6 +406,11 @@ export function lastOpenedDomainStar(): string | null {
   return openDomainId;
 }
 
+/** The stale counts the last Flat frame set under its domain names: null when it drew none, undefined when it drew another model. */
+export function lastDrawnStale(model: object): ReadonlyMap<string, number> | null | undefined {
+  return F.model === model ? F.evidence?.staleByDomain ?? null : undefined;
+}
+
 export function closingDomainStar(): string | null {
   return closingDomainId;
 }

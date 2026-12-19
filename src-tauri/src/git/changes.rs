@@ -152,6 +152,15 @@ pub(super) struct ChangeEntry {
     pub(super) kind: Option<String>,
     pub(super) slug: String,
     pub(super) renamed_from: Option<String>,
+    /// The modification time, in milliseconds, of the file this row was read from, which a restore
+    /// gives back. `None` when no file is there, and for a commit's own rows.
+    pub(super) read_at: Option<f64>,
+}
+
+/// The time of the file at `path` as a row carries it, `None` when there is none.
+pub(super) fn file_time(path: &Path) -> Option<f64> {
+    let modified = fs::symlink_metadata(path).ok()?.modified().ok()?;
+    Some(crate::vault::read::whole_milliseconds_since_epoch(modified) as f64)
 }
 
 pub(super) fn build_change_summary(
@@ -162,6 +171,7 @@ pub(super) fn build_change_summary(
     rows.iter()
         .map(|row| {
             let abs_path = repo_root.join(&row.path);
+            let read_at = file_time(&abs_path);
             let status = classify_change(row);
             let mut kind = None;
             let mut slug = path_based_slug(vault_dir, &abs_path);
@@ -185,6 +195,7 @@ pub(super) fn build_change_summary(
                 kind,
                 slug,
                 renamed_from,
+                read_at,
             }
         })
         .collect()

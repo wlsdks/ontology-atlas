@@ -9,6 +9,7 @@ import { folderRoles } from '@/shared/lib/organization/folder-roles';
 import { useOrganizationSeat, writeOrganizationSeat } from '@/shared/lib/preferences/organization-seat-preference';
 import type { OrganizationRisk, OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { removeFile as removeVaultFile } from '@/shared/lib/vault-folder/checked-save';
 import { contentsOfFolder, isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
@@ -64,7 +65,7 @@ export function TodayPage() {
   const toast = useToast();
 
   const handle = vault.handle;
-  const removeFile = useMemo(() => (handle ? (path: string) => handle.removeEntry(path) : null), [handle]);
+  const removeFile = useMemo(() => (handle ? (path: string, written: string) => removeVaultFile(handle, path, { text: written }) : null), [handle]);
   const keepNote = useKeepNote({ rootPath, removeFile, onChanged: read.reread });
 
   const today = read.value;
