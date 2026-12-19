@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
+import { answerEscapeInLayer, useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface } from "@/shared/ui";
 
@@ -58,6 +59,8 @@ export function AgentDockFrame({
    * read in a layout effect before any child moves focus into the composer.
    */
   const frameRef = useRef<HTMLDivElement | null>(null);
+  // Below `xl` the frame covers the page, so Escape puts it away; beside the page the key is the page's.
+  useEscapeLayer({ open, onEscape: () => (isBelowDockColumn() ? onClose() : false), within: [frameRef] });
   const openerRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(open);
   useLayoutEffect(() => {
@@ -124,11 +127,7 @@ export function AgentDockFrame({
       data-dock-state={open ? "open" : standing ? "put-away" : "empty"}
       inert={!open}
       aria-hidden={!open || undefined}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.defaultPrevented || !open || !isBelowDockColumn()) return;
-        event.preventDefault();
-        onClose();
-      }}
+      onKeyDown={answerEscapeInLayer}
       onTransitionEnd={(event) => {
         if (event.target === event.currentTarget && event.propertyName === "width" && open) {
           setSettled(true);

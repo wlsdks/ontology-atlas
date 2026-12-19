@@ -51,6 +51,8 @@ export interface GitChangeEntry {
   kind: string | null;
   slug: string;
   renamedFrom: string | null;
+  /** The file's time when this row was read; `null` for a deleted file and a commit's own rows. */
+  readAt: number | null;
 }
 
 /** Rust `SnapshotCounts`. */
@@ -308,6 +310,15 @@ export interface GitRestoreResult {
   previousStatus: string | null;
 }
 
+/** Rust `RestoreOver`: what the page showed of the document whose content goes. */
+export type GitRestoreOver = { readAt: number } | 'deleted' | 'unchanged';
+
+/** What a restore replaces, from the uncommitted row on screen; none means the document had no change. */
+export function restoreOverOf(shown: GitChangeEntry | undefined): GitRestoreOver {
+  if (!shown) return 'unchanged';
+  return shown.readAt === null ? 'deleted' : { readAt: shown.readAt };
+}
+
 /**
  * Called only from a confirm button. Rust touches one path inside the vault and refuses a
  * never-committed file or a source whose frontmatter identity differs; nothing is committed.
@@ -316,10 +327,11 @@ export async function gitRestoreFile(
   vaultPath: string,
   relativePath: string,
   source: string,
+  over: GitRestoreOver,
 ): Promise<GitRestoreResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return invoke<GitRestoreResult>('git_restore_file', { vaultPath, relativePath, source });
+  return invoke<GitRestoreResult>('git_restore_file', { vaultPath, relativePath, source, over });
 }
 
 export async function gitStatus(vaultPath: string): Promise<GitStatusResult | null> {

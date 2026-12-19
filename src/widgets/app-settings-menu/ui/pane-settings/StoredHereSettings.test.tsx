@@ -17,7 +17,7 @@ const bridge = vi.hoisted(() => ({
 }));
 
 const vectors = vi.hoisted(() => ({
-  vectorsBytes: 0,
+  vectorsBytes: 0 as number | null,
   modelOnDisk: false,
   modelBytes: 0,
   probe: vi.fn(),
@@ -49,7 +49,7 @@ vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({
 }));
 vi.mock('@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors', () => ({ probeVectors: vectors.probe }));
 vi.mock('@/features/vault-vectors', () => ({
-  useVectorStatus: () => ({ vectorsBytes: vectors.vectorsBytes }),
+  useVectorStatus: () => (vectors.vectorsBytes === null ? null : { vectorsBytes: vectors.vectorsBytes }),
   remove: vectors.remove,
   removeModel: vectors.removeModel,
   forgetChoices: vectors.forget,
@@ -204,6 +204,43 @@ describe('StoredHereSettings', () => {
     confirm('app-settings-vector-model-delete');
     await waitFor(() => expect(model).toHaveTextContent('Deleted the model.'));
     expect(vectors.removeModel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a size that has not been read', () => {
+  const empty = en.settingsPrivacy.storedHere.empty;
+  const row = () => screen.getByTestId('app-settings-vault-index-size');
+
+  it('is not said to be nothing stored while it is being read', async () => {
+    bridge.status.mockImplementation(() => new Promise(() => {}));
+    renderSettings();
+    expect(row()).not.toHaveTextContent(empty);
+    await waitFor(() => expect(bridge.status).toHaveBeenCalled());
+    expect(row()).not.toHaveTextContent(empty);
+  });
+
+  it('is said to be unknown when the read fails, and the index can still be deleted', async () => {
+    bridge.status.mockRejectedValue(new Error('denied'));
+    bridge.clear.mockResolvedValue(null);
+    renderSettings();
+    expect(await screen.findByTestId('app-settings-vault-index-delete')).toBeInTheDocument();
+    expect(row()).not.toHaveTextContent(empty);
+    confirm('app-settings-vault-index-delete');
+    await waitFor(() => expect(bridge.clear).toHaveBeenCalledWith('/vaults/atlas'));
+  });
+
+  it('is not said to be nothing stored for search by meaning before its status arrives', async () => {
+    bridge.status.mockResolvedValue(status(0, 0, 0));
+    vectors.vectorsBytes = null;
+    renderSettings();
+    expect(await screen.findByTestId('app-settings-vector-size')).toHaveTextContent(en.settingsPrivacy.storedHere.sizeNotYet);
+  });
+
+  it('is said to be nothing stored once the read answers with zero', async () => {
+    bridge.status.mockResolvedValue(status(0, 0, 0));
+    renderSettings();
+    await waitFor(() => expect(row()).toHaveTextContent(empty));
+    expect(screen.queryByTestId('app-settings-vault-index-delete')).toBeNull();
   });
 });
 

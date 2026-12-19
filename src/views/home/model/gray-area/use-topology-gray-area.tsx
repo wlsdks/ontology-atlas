@@ -2,6 +2,7 @@ import { resolveNodeDocument, type KnowledgeGraphNode } from '@/entities/knowled
 import type { VaultDoc } from '@/entities/docs-vault';
 import { GrayAreaInspector, latestScopedInvestigation, useInvestigationHistory, type GrayAreaCandidate, type GrayAreaSelection } from '@/features/gray-area';
 import { focusMapCanvasWhenReady } from '@/shared/lib/map-canvas/focus-map-canvas';
+import { oneLine } from '@/shared/lib/agent-request/data-block';
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { checkGrayAreaEvidence, type GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
@@ -116,7 +117,7 @@ export function useTopologyGrayArea({docs,nodes,selectedSlug,memberSlugs,vaultPa
       }).join(' · ');
       const question=t(candidate.kind==='missing-link'?'readImport':candidate.kind==='changed-source'?'readDrift':'readGap');
       const basis=snapshot&&sourceRoot&&selection.projectUid?{snapshot,projectUid:selection.projectUid,sourceRoot}:undefined;
-      setOpen(false);onPrepare(`${t('draftLead',{subject,question})}\n\nScope:\n\n${packet}`,t('draftContext',{subject}),basis);
+      setOpen(false);onPrepare(`${t('draftLead',{subject:oneLine(subject),question})}\n\nScope:\n\n${packet}`,t('draftContext',{subject}),basis);
     }} onPrepareImprovement={(request,candidate,snapshot,sourceRoot)=>{
       if(!selection.projectUid||!sourceRoot)return;
       const subject=[candidate.slug,candidate.relatedSlug].filter(Boolean).map(slug=>{

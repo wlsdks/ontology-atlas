@@ -119,7 +119,8 @@ describe('a page that fails validation offers nothing to write', () => {
     ok: false,
     page: '',
     problems: [
-      { code: 'citation-anchor-unresolvable', message: '`#p47` does not exist in `sources/quarter-plan.md`.' },
+      { code: 'citation-anchor-unresolvable', message: '`#p47` does not exist in `sources/quarter-plan.md`.',
+        detail: { key: 'citation-place-missing', values: { path: 'sources/quarter-plan.md', anchor: 'p47' } } },
     ],
   });
 

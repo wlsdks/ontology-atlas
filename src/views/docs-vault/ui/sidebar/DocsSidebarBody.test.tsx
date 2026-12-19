@@ -306,7 +306,10 @@ describe("DocsSidebarBody icon row search toggle and count", () => {
     fireEvent.change(screen.getByPlaceholderText(koMessages.vaultWidgets.parts.sidebar.searchPlaceholder), {
       target: { value: "결제" },
     });
-    expect(await screen.findByTestId("docs-tree-filter-failed")).toHaveTextContent("search-failed");
+    const failed = await screen.findByTestId("docs-tree-filter-failed");
+    expect(failed).toHaveAttribute("data-code", "search-failed");
+    expect(failed).toHaveTextContent(koMessages.vaultWidgets.parts.sidebar.treeSearchFailed);
+    expect(failed).not.toHaveTextContent("search-failed");
     expect(screen.getByText("주문 문서")).toBeInTheDocument();
     expect(screen.getAllByRole("status").filter((node) => node.textContent)).toHaveLength(1);
     answering.failWith = null;

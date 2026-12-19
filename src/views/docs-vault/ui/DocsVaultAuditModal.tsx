@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { badgeClass } from "@/shared/ui/badge-class";
 import type { useTranslations } from "use-intl";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -7,6 +6,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { EXIT_TRANSITION, MOTION, useExitLockout } from "@/shared/motion";
 import { Link } from '@/shared/ui/routing/link';
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
+import { useDialogFocusTrap } from "@/shared/lib/overlays/use-dialog-focus-trap";
 import { CloseButton, controlClass, useToast } from "@/shared/ui";
 import {
   DOGFOOD_MCP_WALK_CHECK_COUNT,
@@ -55,54 +55,8 @@ export function DocsVaultAuditModal({
   const toast = useToast();
   const { state: gateCopyState, copy: copyGate } = useCopyFeedback(1500);
   const copiedGate = gateCopyState === "copied";
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const dialogRef = useDialogFocusTrap<HTMLDivElement>({ open, onEscape: onClose, initialFocus: "first" });
   const { ref: scrimLockoutRef, onAnimationStart: scrimLockoutOnAnimationStart } = useExitLockout<HTMLDivElement>();
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    previousFocusRef.current = document.activeElement as HTMLElement | null;
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const selector =
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-    const focusables = dialog.querySelectorAll<HTMLElement>(selector);
-    focusables[0]?.focus();
-
-    const trapHandler = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      const items = Array.from(dialog.querySelectorAll<HTMLElement>(selector)).filter(
-        (htmlElement) => !htmlElement.hasAttribute("disabled"),
-      );
-      if (items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (event.shiftKey) {
-        if (document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener("keydown", trapHandler);
-    return () => {
-      window.removeEventListener("keydown", trapHandler);
-      previousFocusRef.current?.focus?.();
-    };
-  }, [open]);
 
   // Inline framer sits outside the global reduced-motion layer, so it branches here.
   const reducedMotion = useReducedMotion();

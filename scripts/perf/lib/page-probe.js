@@ -475,11 +475,21 @@
     window.__TAURI_INTERNALS__ ? window.__TAURI_INTERNALS__.invoke(command, args) : Promise.reject(new Error('no __TAURI_INTERNALS__'));
   const pageFile = `page-${state.page.replace(/\D/g, '')}.json`;
   // The verifier prints the page title, so a report that cannot be written still says why.
-  const post = () =>
-    invoke('write_vault_text_file', { rootPath: COLLECTOR, relativePath: pageFile, content: JSON.stringify(read()) }).catch((e) => {
+  let reported = null;
+  let lastPost = Promise.resolve();
+  const report = async () => {
+    const content = JSON.stringify(read());
+    // The app writes only over what a save states: this page's own last report.
+    const over = reported === null ? 'newFile' : { text: reported };
+    try {
+      await invoke('write_vault_text_file', { rootPath: COLLECTOR, relativePath: pageFile, content, over });
+      reported = content;
+    } catch (e) {
       note(`report failed: ${e}`);
       document.title = `perf-probe: ${String(e).slice(0, 160)}`;
-    });
+    }
+  };
+  const post = () => (lastPost = lastPost.then(report));
   setInterval(() => {
     if (!state.idling) post();
   }, 1000);

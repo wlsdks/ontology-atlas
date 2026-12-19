@@ -4,28 +4,12 @@ import { dragTrace, TRACKPAD_120 } from "../../../../../tests/e2e/gesture-kit/ge
 import { busyHubMapGraph } from "../../../../../tests/helpers/map-motion/frozen-graph";
 import { elementsByContainer } from "../../../../../tests/helpers/map-motion/open-star-judge";
 import { productCssValue } from "../../../../../tests/helpers/map-motion/product-css";
-import { domainFrameFaults, FRAME_TOKENS, hubFrameFaults, namesUnder, overlaps, type FrameTokens } from "../../../../../tests/helpers/map-motion/selection-frame-judge";
+import { domainFrameFaults, FRAME_TOKENS, hubFrameFaults, hubNamesCrossed, namesUnder, overlaps, type FrameTokens } from "../../../../../tests/helpers/map-motion/selection-frame-judge";
 import { openSimulatedMap, type SimulatedMap } from "../../../../../tests/helpers/map-motion/simulated-map";
 
 const TOKENS = Object.fromEntries(Object.entries(FRAME_TOKENS).map(([key, name]) => [key, Number(productCssValue(name))])) as FrameTokens;
 /** The canvas corner, on no mark, where the pointer rests after a press. */
 const CORNER = { x: 2, y: 947 };
-
-/** The names a lit line still runs through, by window and element needs: the whole list, so a placement that clears one shortens it. */
-const STILL_CROSSED = {
-  "1512x949": {
-    pressedAtRest: ["line needs:capability:returns-0>capability:inventory-1 runs through capability:capability:returns-4"],
-    withElementNames: [] as string[],
-  },
-  "1920x1080": {
-    pressedAtRest: [] as string[],
-    withElementNames: [
-      "line needs:capability:catalog-0>capability:payments-1 runs through element:element:catalog-2-0",
-      "line needs:capability:inventory-0>element:inventory-1-2 runs through element:element:inventory-1-1",
-      "line needs:capability:shipping-0>element:shipping-2-2 runs through domain:domain:shipping",
-    ],
-  },
-};
 
 let map: SimulatedMap;
 afterEach(() => {
@@ -46,26 +30,19 @@ const deselect = () => {
   map.settle();
 };
 const hubs = () => map.dial().clusters.flatMap((c) => c.capabilityIds.filter((id) => id.endsWith("-0"))).sort();
-/** A pressed hub breaks no rule of its frame, unless a line runs through a name: those are answered. */
-const crossings = (id: string, zoomWhenPressed: number) => {
-  const faults = hubFrameFaults(map.dial(), id, zoomWhenPressed, TOKENS);
-  const crossed = faults.filter((fault) => fault.includes(" runs through "));
-  expect([...faults.filter((fault) => !crossed.includes(fault)), ...coveredNames()], id).toEqual([]);
-  return crossed;
-};
+/** The rules of its frame a pressed hub breaks. */
+const frameFaults = (id: string, zoomWhenPressed: number) => [...hubFrameFaults(map.dial(), id, zoomWhenPressed, TOKENS), ...coveredNames()];
 const coveredNames = () => namesUnder(map.dial(), map.covers());
 
 describe.each(["1512x949", "1920x1080"] as const)("a selection in a %s window", (room) => {
   it("frames each hub pressed at rest, with its domain and neighbours named clear of every panel, line and name", async () => {
     map = await openSimulatedMap({ room, graph: busyHubMapGraph() });
     expect(hubs()).toHaveLength(6);
-    const crossed = [];
     for (const id of hubs()) {
       const zoomWhenPressed = select(id);
-      crossed.push(...crossings(id, zoomWhenPressed));
+      expect(frameFaults(id, zoomWhenPressed), id).toEqual([]);
       deselect();
     }
-    expect(crossed).toEqual(STILL_CROSSED[room].pressedAtRest);
   });
 
   it("frames each domain's star, its members apart and its names clear of every panel and line", async () => {
@@ -80,7 +57,6 @@ describe.each(["1512x949", "1920x1080"] as const)("a selection in a %s window", 
 
   it("frames a hub pressed while its partner in the previous domain is selected as it does from rest, its element names yielding", async () => {
     map = await openSimulatedMap({ room, graph: busyHubMapGraph(true) });
-    const crossed = [];
     let retargeted = 0;
     for (const id of hubs()) {
       const needs = map.probe().edges().filter((e) => e.kind === "depends" && e.sourceId === id).map((e) => e.targetId);
@@ -89,14 +65,27 @@ describe.each(["1512x949", "1920x1080"] as const)("a selection in a %s window", 
       if (map.inView([id])) {
         const zoomWhenPressed = select(id);
         expect(map.dial().texts.some((t) => t.role === "element"), `${id}'s lit picture names elements`).toBe(true);
-        crossed.push(...crossings(id, zoomWhenPressed));
+        expect(frameFaults(id, zoomWhenPressed), `${partner}, then ${id}`).toEqual([]);
         retargeted += 1;
       }
       deselect();
     }
     expect(retargeted).toBeGreaterThan(0);
-    expect(crossed).toEqual(STILL_CROSSED[room].withElementNames);
   });
+});
+
+it("keeps every lit name clear of the lit lines, or on its backing, on every frame of a pan that turns lines to their edge tags", async () => {
+  map = await openSimulatedMap({ room: "1512x949", graph: busyHubMapGraph() });
+  const stage = map.stage();
+  for (const id of ["capability:returns-0", "capability:catalog-0", "capability:shipping-0"]) {
+    select(id);
+    const crossed = new Set<string>();
+    for (const by of [{ x: 160, y: 0 }, { x: -320, y: 60 }, { x: 160, y: -60 }]) {
+      await stage.play(dragTrace(map.bareGround(), [by], TRACKPAD_120, 40), () => hubNamesCrossed(map.dial(), id).forEach((fault) => crossed.add(fault)));
+    }
+    expect([...crossed], id).toEqual([]);
+    deselect();
+  }
 });
 
 it("draws no name under the chrome on any frame of a pan that carries one onto it", async () => {

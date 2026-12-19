@@ -44,6 +44,8 @@ export const REHEARSAL_SKIPS = {
   "Sign and notarize release artifact":
     "codesign (Developer ID) plus notarytool are required. The substitute on the build step already walked ad-hoc signing, the updater repack, DMG, checksum and install smoke; only Developer ID signing, notarization and DMG container signing are first stepped on by a real tag.",
   "Summarize macOS release assets": "It only writes a table into GITHUB_STEP_SUMMARY, so there is nothing here that can hold or fail.",
+  "Report the digests of the signed release assets":
+    "It hands the digests of the signed files to the staging job through GITHUB_OUTPUT, which exists only on a runner; release-files.test.mjs runs this step and the staging step that requires them.",
   "Cleanup Apple signing keychain": "It removes a keychain that only the signing path creates.",
 };
 

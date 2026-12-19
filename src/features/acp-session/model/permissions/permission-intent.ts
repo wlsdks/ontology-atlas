@@ -1,3 +1,5 @@
+import { ownValue } from '@/shared/lib/own-value';
+
 /** Unknown stays unknown: guessing "read" errs toward the dangerous side, and `other` is not "read". */
 
 export type PermissionIntent = 'read' | 'edit' | 'delete' | 'execute' | 'unknown';
@@ -18,5 +20,5 @@ export function permissionIntent(toolKind: string | null | undefined): Permissio
   if (typeof toolKind !== 'string') return 'unknown';
   const key = toolKind.trim().toLowerCase();
   if (key.length === 0) return 'unknown';
-  return INTENT_BY_KIND[key] ?? 'unknown';
+  return ownValue(INTENT_BY_KIND, key) ?? 'unknown';
 }

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
-import { formatDate } from './format-date';
+import { formatDate, formatWrittenDay } from './format-date';
 
 describe('formatDate', () => {
   // Pinning `process.env.TZ` is required to fix the midnight-boundary behaviour
@@ -38,5 +38,17 @@ describe('formatDate', () => {
   it('renders a late-night KST timestamp on its local calendar day, not the UTC day it crosses into (P4-③)', () => {
     // An early-morning KST time falls on the previous UTC day; a UTC getter would render the wrong date.
     expect(formatDate('2026-07-20T18:12:00.000Z')).toBe('2026.07.21');
+  });
+});
+
+describe('formatWrittenDay', () => {
+  const originalTz = process.env.TZ;
+  afterAll(() => {
+    process.env.TZ = originalTz;
+  });
+
+  it.each(['America/Los_Angeles', 'UTC', 'Asia/Seoul'])('keeps the written day in %s', (zone) => {
+    process.env.TZ = zone;
+    expect(formatWrittenDay(new Date('2026-12-19'))).toBe('2026.12.19');
   });
 });

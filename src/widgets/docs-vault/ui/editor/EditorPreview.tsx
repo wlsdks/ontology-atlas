@@ -1,5 +1,6 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { isCodeBlock } from '../../lib/viewer/is-code-block';
 
 /** The editor's side-by-side preview: plain markdown prose, without the viewer's links and citations. */
 export function EditorPreview({ body }: { body: string }) {
@@ -27,6 +28,24 @@ export function EditorPreview({ body }: { body: string }) {
                 {...props}
               />
             ),
+            h4: (props) => (
+              <h4
+                className="mt-5 mb-2 text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
+                {...props}
+              />
+            ),
+            h5: (props) => (
+              <h5
+                className="mt-4 mb-1 text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
+                {...props}
+              />
+            ),
+            h6: (props) => (
+              <h6
+                className="mt-4 mb-1 text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-tertiary)]"
+                {...props}
+              />
+            ),
             p: (props) => (
               <p
                 className="my-3 text-body leading-prose text-[color:var(--color-text-secondary)]"
@@ -46,8 +65,7 @@ export function EditorPreview({ body }: { body: string }) {
               />
             ),
             code: ({ className, children, ...rest }) => {
-              const isBlock = /language-/.test(className ?? '');
-              if (!isBlock) {
+              if (!isCodeBlock(className, children)) {
                 return (
                   <code
                     className="rounded-micro bg-[color:var(--color-indigo-line-a06)] px-1 py-0.5 font-mono text-label text-[color:var(--color-indigo-pale-a95)]"

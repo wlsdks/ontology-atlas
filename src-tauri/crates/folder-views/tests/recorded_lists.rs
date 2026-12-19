@@ -90,6 +90,25 @@ fn assert_graph(what: &str, input: &HeldGraph, graph: &Value, ordered: &Value) {
         .collect();
     compare("projects", json!(projects));
 
+    // The TypeScript counted a shared domain in one project's row of the index and in every project's
+    // metrics. The metrics are the specification's answer (§4), so the rows are held against those.
+    let is_project = |at: &Value| {
+        let at = at.as_u64().and_then(|at| usize::try_from(at).ok());
+        input.concepts[at.expect("a position")]
+            .0
+            .starts_with("project:")
+    };
+    let held_by_project = |at: &Value| {
+        let at = at.as_u64().and_then(|at| usize::try_from(at).ok());
+        let id = &input.concepts[at.expect("a position")].0;
+        let of_project = |row: &&Value| row[0].as_str() == id.strip_prefix("project:");
+        let recorded = graph["projects"].as_array().expect("a list of projects");
+        recorded
+            .iter()
+            .find(of_project)
+            .map_or(json!([0, 0, 0]), |row| json!([row[3], row[2], row[1]]))
+    };
+
     let index = IndexTree::new(&held, name_order("en"));
     let realms: Vec<_> = graph["realms"]
         .as_array()
@@ -119,7 +138,26 @@ fn assert_graph(what: &str, input: &HeldGraph, graph: &Value, ordered: &Value) {
             }
         })
         .collect();
-    compare("realms", json!(realms));
+    let (of_projects, of_domains): (Vec<_>, Vec<_>) =
+        realms.into_iter().partition(|realm| is_project(&realm[0]));
+    for realm in of_projects.iter().filter(|realm| !realm[1].is_null()) {
+        let counts = json!([realm[1][0], realm[1][1], realm[1][2]]);
+        assert_recorded(
+            &format!("{what}, realm"),
+            &counts,
+            &held_by_project(&realm[0]),
+        );
+    }
+    let recorded = graph["realms"].as_array().expect("a list of realms");
+    let recorded: Vec<_> = recorded
+        .iter()
+        .filter(|realm| !is_project(&realm[0]))
+        .collect();
+    assert_recorded(
+        &format!("{what}, realms"),
+        &json!(of_domains),
+        &json!(recorded),
+    );
 
     for language in LANGUAGES {
         let held = input.graph(language);
@@ -129,13 +167,20 @@ fn assert_graph(what: &str, input: &HeldGraph, graph: &Value, ordered: &Value) {
         let census = domain_census(&held, names, &[ConceptKind::Domain, ConceptKind::Project]);
         let census: Vec<_> = census
             .iter()
-            .map(|row| [row.concept, row.capabilities, row.elements])
+            .map(|row| json!([row.concept, row.capabilities, row.elements]))
             .collect();
-        assert_recorded(
-            &format!("{what}, in {language}"),
-            &json!({ "index": rows, "census": census }),
-            &ordered[language],
-        );
+        let what = format!("{what}, in {language}");
+        let recorded = &ordered[language];
+        assert_recorded(&what, &json!(rows), &recorded["index"]);
+        let (of_projects, of_domains): (Vec<_>, Vec<_>) =
+            census.into_iter().partition(|row| is_project(&row[0]));
+        for row in &of_projects {
+            let held = held_by_project(&row[0]);
+            assert_recorded(&what, &json!([row[2], row[1]]), &json!([held[0], held[1]]));
+        }
+        let recorded = recorded["census"].as_array().expect("a census");
+        let recorded: Vec<_> = recorded.iter().filter(|row| !is_project(&row[0])).collect();
+        assert_recorded(&what, &json!(of_domains), &json!(recorded));
     }
 }
 

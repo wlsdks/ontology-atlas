@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import type { NativeErrorLookup } from "@/shared/lib/desktop-shell/native-error";
-import { gitErrorMessage, gitRestoreFile } from "@/shared/lib/git/tauri-git";
+import { gitErrorMessage, gitRestoreFile, type GitRestoreOver } from "@/shared/lib/git/tauri-git";
 import type { Translator } from "../lib/translator";
 import type { FollowedStep, WorkbenchSelection } from "./use-workbench-selection";
 
@@ -32,13 +32,13 @@ export function useGitRestore({
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const restoreDocument = useCallback(
-    async (relativePath: string, source: string, others: number): Promise<boolean> => {
+    async (relativePath: string, source: string, others: number, over: GitRestoreOver): Promise<boolean> => {
       if (!vaultPath) return false;
       setRestoreBusy(true);
       setRestoreError(null);
       setRestoreNotice(null);
       try {
-        const result = await gitRestoreFile(vaultPath, relativePath, source);
+        const result = await gitRestoreFile(vaultPath, relativePath, source, over);
         const path = result?.path ?? relativePath;
         const discard = source === "HEAD";
         const done = discard ? t("discardDone", { path }) : t("restoreDone", { path });
@@ -60,6 +60,8 @@ export function useGitRestore({
         return true;
       } catch (error) {
         setRestoreError(`${gitErrorMessage(error, nativeErrors)} ${t("restoreFailedSafe")}`);
+        // The refusal may be a document that changed: the page shows what it is now.
+        await refresh();
         return false;
       } finally {
         setRestoreBusy(false);

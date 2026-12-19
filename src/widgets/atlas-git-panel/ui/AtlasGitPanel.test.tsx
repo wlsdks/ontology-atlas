@@ -73,6 +73,7 @@ const DIFF_WITH_CHANGES = {
       kind: "capability",
       slug: "capabilities/foo",
       renamedFrom: null,
+      readAt: 1_790_000_000_001,
     },
     {
       path: "docs/elements/bar.md",
@@ -80,6 +81,7 @@ const DIFF_WITH_CHANGES = {
       kind: "element",
       slug: "elements/bar",
       renamedFrom: null,
+      readAt: 1_790_000_000_002,
     },
   ],
   diff: "diff --git a/docs/elements/bar.md b/docs/elements/bar.md\n+new line\n",
@@ -1640,6 +1642,7 @@ describe("AtlasGitPanel single-document revert", () => {
       vaultPath: "/repo/vault",
       relativePath: "docs/elements/bar.md",
       source: "HEAD",
+      over: { readAt: 1_790_000_000_002 },
     });
     expect(await screen.findByTestId("atlas-git-restore-notice")).toHaveTextContent("버렸어요");
     expect(snapshotInvokeCalls()).toHaveLength(0);
@@ -1691,6 +1694,7 @@ describe("AtlasGitPanel single-document revert", () => {
       vaultPath: "/repo/vault",
       relativePath: "docs/capabilities/foo.md",
       source: "abc1234def5678",
+      over: { readAt: 1_790_000_000_001 },
     });
     expect(await screen.findByTestId("atlas-git-restore-notice")).toHaveTextContent("되돌렸어요");
     // The result of what was just done is on screen: the "now" row is selected with this
@@ -1701,6 +1705,25 @@ describe("AtlasGitPanel single-document revert", () => {
       ).toHaveTextContent("foo"),
     );
     expect(screen.getByTestId("atlas-git-change-groups")).toHaveTextContent("docs/capabilities/foo.md");
+  });
+
+  it("leaves a document that changed after the page read it, says so and reads it again", async () => {
+    installDesktopGit({
+      restore: () => {
+        throw new Error("restore-changed-since");
+      },
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    await screen.findByTestId("atlas-git-change-groups");
+    const rows = screen.getAllByTestId("atlas-git-change-row");
+    fireEvent.click(rows.find((row) => row.textContent?.includes("bar"))!);
+    fireEvent.click(await screen.findByTestId("atlas-git-discard"));
+    const diffReads = () => tauriApiMock.invoke.mock.calls.filter(([command]) => command === "git_diff").length;
+    const before = diffReads();
+    fireEvent.click(await screen.findByTestId("atlas-git-discard-confirm"));
+
+    expect(await screen.findByTestId("atlas-git-restore-error")).toHaveTextContent("다른 프로그램이 문서를 고쳤어요");
+    await waitFor(() => expect(diffReads()).toBeGreaterThan(before));
   });
 
   it("rejects a version with another identity and says the document is unchanged", async () => {
@@ -2312,6 +2335,7 @@ describe("AtlasGitPanel — a jump along one document's history keeps that docum
     kind,
     slug,
     renamedFrom: null,
+    readAt: 1_790_000_000_003,
   });
   const README = entry("docs/README.md", "added", "vault-readme", "README");
   const FOO = entry("docs/capabilities/foo.md", "modified", "capability", "capabilities/foo");
@@ -2393,6 +2417,8 @@ describe("AtlasGitPanel — a jump along one document's history keeps that docum
       vaultPath: "/repo/vault",
       relativePath: "docs/elements/bar.md",
       source: IMPORT.hash,
+      // The page lists no uncommitted change of this document.
+      over: "unchanged",
     });
   });
 

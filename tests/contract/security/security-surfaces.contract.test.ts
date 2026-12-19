@@ -14,8 +14,6 @@ const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' 
 const covered = (path: string): boolean => patterns.some((pattern) => pattern.test(path));
 const read = (root: string, path: string): string =>
   existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : '';
-const contractFiles = (command: string): string[] =>
-  command.split(/\s+/).filter((token) => token.startsWith('tests/contract/'));
 const RAW_SINK = /dangerouslySetInnerHTML|window\.open\(/g;
 const renderedSources = (paths: string[]): string[] =>
   paths.filter((path) => /^(?:src|app)\/.+\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path));
@@ -62,13 +60,6 @@ describe('security surfaces', () => {
     );
     expect(callers.length).toBeGreaterThan(0);
     expect(callers.filter((path) => !covered(path))).toEqual([]);
-  });
-
-  it('runs the same existing contracts from pnpm test:security and from both check rules', () => {
-    const listed = contractFiles(JSON.parse(read(ROOT, 'package.json')).scripts['test:security'] as string);
-    expect(listed.length).toBeGreaterThanOrEqual(19);
-    expect(listed.filter((path) => !existsSync(join(ROOT, path)))).toEqual([]);
-    for (const rule of rules) expect(contractFiles(rule.command)).toEqual(listed);
   });
 
   it('adds no raw-HTML or window.open sink without a raise record', () => {

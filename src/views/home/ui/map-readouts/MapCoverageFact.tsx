@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
 import { agentProductName } from "@/entities/agent-usage";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { useCountUp } from "@/shared/lib/render-timing/use-count-up";
 import { Button, Surface } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
@@ -107,24 +108,16 @@ export function MapCoverageFact({ model, onMapTheRest }: MapCoverageFactProps) {
     if (returnFocus) triggerRef.current?.focus();
   }, []);
 
+  useEscapeLayer({ open, onEscape: () => close(true) });
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: MouseEvent) => {
       if (rootRef.current?.contains(event.target as Node)) return;
       close(false);
     };
-    // Captured on the window, so Escape closes with focus anywhere and the map's Esc ladder stays out.
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-    };
     document.addEventListener("mousedown", handlePointerDown);
-    window.addEventListener("keydown", handleKeyDown, true);
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
-      window.removeEventListener("keydown", handleKeyDown, true);
     };
   }, [open, close]);
 

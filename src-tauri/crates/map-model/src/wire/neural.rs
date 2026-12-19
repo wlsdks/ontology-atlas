@@ -63,9 +63,10 @@ fn cloud_graph(rows: &MapRows) -> CloudGraph<'_> {
             kind: match relation.relation_type {
                 RelationType::Contains => LinkKind::Contains,
                 RelationType::DependsOn => LinkKind::DependsOn,
-                RelationType::Describes | RelationType::RelatedTo | RelationType::IsA => {
-                    LinkKind::Other
-                }
+                RelationType::Lists
+                | RelationType::Describes
+                | RelationType::RelatedTo
+                | RelationType::IsA => LinkKind::Other,
             },
         })
     });

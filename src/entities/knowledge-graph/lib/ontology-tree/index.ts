@@ -9,7 +9,7 @@ export {
   filterTreeByNodeIds,
   filterTreeExcludeKind,
 } from "./filter-tree";
-export { isContainmentRelation } from "./relations";
+export { domainAround, holderByConcept, isContainmentRelation } from "./relations";
 export { formatAgentPostChangeSyncPacket } from "./agent-readiness";
 export {
   DOGFOOD_MCP_WALK_COMMAND,

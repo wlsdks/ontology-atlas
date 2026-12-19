@@ -341,6 +341,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     [tEditProvenance],
   );
   const { nodeFocus, datasheetModel } = useNodeDatasheetModel({
+    locale: activeLocale,
     selectedOntologyNode,
     insight: ontologyInsight,
     mapModel,
@@ -461,7 +462,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     topologyAgentOrchestration, topologyInspectorState, acpRuntimeController
   });
   const topologyKeyboard = useTopologyKeyboard({
-    setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen, ontologySearchOpen,
+    setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
     localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
     topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
     topologyInspectorState, topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,

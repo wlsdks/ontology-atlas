@@ -25,7 +25,7 @@ describe('useAgentSetupCopy', () => {
     await act(() => result.current.copy('firstContactProof'));
     expect(result.current.states.firstContactProof).toBe('copied');
     expect(result.current.states.setupPacket).toBe('idle');
-    expect(copyText.mock.calls[0]?.[0]).toContain('Ontology vault: /v');
+    expect(copyText.mock.calls[0]?.[0]).toContain('Ontology vault: `/v`');
   });
 
   it('marks the chip failed when the clipboard refuses', async () => {

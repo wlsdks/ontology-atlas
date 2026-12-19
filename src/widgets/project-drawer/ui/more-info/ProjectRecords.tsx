@@ -1,7 +1,7 @@
 import { useTranslations } from "use-intl";
 import { ArrowUpRight } from "lucide-react";
 import type { Project } from "@/entities/project";
-import { formatDate } from "@/shared/lib/locale-text/format-date";
+import { formatWrittenDay } from "@/shared/lib/locale-text/format-date";
 import { controlClass } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
@@ -51,13 +51,13 @@ export function ProjectRecords({ project }: { project: Project }) {
               {timeline?.startedAt && (
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-[color:var(--color-text-tertiary)]">{t("timelineStarted")}</dt>
-                  <dd className="font-mono">{formatDate(timeline.startedAt)}</dd>
+                  <dd className="font-mono">{formatWrittenDay(timeline.startedAt)}</dd>
                 </div>
               )}
               {timeline?.launchedAt && (
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-[color:var(--color-text-tertiary)]">{t("timelineLaunched")}</dt>
-                  <dd className="font-mono">{formatDate(timeline.launchedAt)}</dd>
+                  <dd className="font-mono">{formatWrittenDay(timeline.launchedAt)}</dd>
                 </div>
               )}
             </dl>

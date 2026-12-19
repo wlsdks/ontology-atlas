@@ -112,6 +112,7 @@ export function buildOntologyMapGraph(
       relationQuality: quality === "strong" ? "strong" : quality === "weak" ? "weak" : null,
       evidenceCount: edge.evidenceIds.length,
       kind: isContainmentRelation(edge.type) ? "contains" : "depends",
+      ...(edge.listedOnly ? { listedOnly: true } : {}),
       declaredBySlug: edge.evidenceIds[0] ?? null,
     };
   });

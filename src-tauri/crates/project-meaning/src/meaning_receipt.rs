@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use answer_format::collation::compare_text;
-use confined_files::{Revision, SidecarError, VaultSidecar, sha256_hex};
+use confined_files::{Replaces, SidecarError, VaultSidecar, sha256_hex};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -66,7 +66,8 @@ enum StateRead {
 
 struct Snapshot {
     read: StateRead,
-    revision: Option<Revision>,
+    /// What a write made from this read replaces.
+    replaces: Replaces,
 }
 
 fn text_of<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
@@ -145,20 +146,20 @@ fn snapshot(vault: &Path) -> Snapshot {
         Err(SidecarError::Unsafe(unsafe_path)) => {
             return Snapshot {
                 read: StateRead::UnsafePath(unsafe_path.to_string()),
-                revision: None,
+                replaces: Replaces::Unreadable,
             };
         }
         Err(_) => {
             return Snapshot {
                 read: StateRead::Malformed,
-                revision: None,
+                replaces: Replaces::Unreadable,
             };
         }
     };
     let Some(stored) = stored else {
         return Snapshot {
             read: StateRead::Missing,
-            revision: None,
+            replaces: Replaces::NoFile,
         };
     };
     let read = match strict_state(&stored.text) {
@@ -167,7 +168,7 @@ fn snapshot(vault: &Path) -> Snapshot {
     };
     Snapshot {
         read,
-        revision: Some(stored.revision),
+        replaces: Replaces::Read(stored.revision),
     }
 }
 
@@ -242,7 +243,7 @@ pub fn finalize_meaning_receipt(
         .replace_text(
             MEANING_STATE_FILENAME,
             &format!("{text}\n"),
-            existing.revision,
+            existing.replaces,
         )
         .map_err(|error| ReceiptWriteFailure(error.to_string()))?;
     Ok(receipt)

@@ -378,7 +378,7 @@ describe('Push times', () => {
     fireEvent.click(within(group).getByRole('button', { name: ko.askRecord }));
     expect(onAskAgent).toHaveBeenCalledTimes(1);
     const prompt = onAskAgent.mock.calls[0]![0] as string;
-    expect(prompt).toContain('이 저장소의 .githooks/pre-push 훅이');
+    expect(prompt).toContain('이 저장소의 `.githooks/pre-push` 훅이');
     expect(prompt).toContain('lane<TAB>이름<TAB>pass|fail|skip<TAB>초[<TAB>이유]');
     expect(prompt).toContain('atlas-push-times.tsv');
   });

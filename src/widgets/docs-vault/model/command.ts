@@ -2,7 +2,7 @@
  * One global command for the unified palette's `> ` mode; `icon` is an emoji string or a React
  * element.
  */
-export interface VaultCommand {
+interface CommandRow {
   id: string;
   label: string;
   /**
@@ -14,5 +14,10 @@ export interface VaultCommand {
   icon: React.ReactNode;
   shortcut?: string;
   visible?: boolean;
-  onRun: () => void | Promise<void>;
 }
+
+export type VaultCommand = CommandRow & (
+  | { onRun: () => void | Promise<void>; opens?: never }
+  /** The command is another list of the palette: it stays open and shows what this query finds. */
+  | { opens: string; onRun?: never }
+);

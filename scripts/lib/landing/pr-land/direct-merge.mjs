@@ -59,7 +59,7 @@ function proveSharedTests({ deps, head, main, prFiles, mainFiles, proofs }) {
   let since = null;
   for (const [earlier, result] of proofs ?? []) {
     const [oldMain, oldHead] = earlier.split(':');
-    if (oldHead !== head || !['passed', 'empty'].includes(result.state) || !deps.git.isAncestor(oldMain, main)) continue;
+    if (oldHead !== head || result.state !== 'passed' || !deps.git.isAncestor(oldMain, main)) continue;
     const delta = deps.git.diffNames(oldMain, main);
     if (Array.isArray(delta)) {
       files = delta;

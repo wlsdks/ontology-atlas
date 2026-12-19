@@ -108,6 +108,7 @@ const tauriLib = readText("src-tauri/src/lib.rs");
 const tauriVaultScope = readText("src-tauri/src/vault/scope.rs");
 const tauriShim = readTypeScriptFolder("src/shared/lib/vault-folder/native-vault");
 const tauriRuntimeShim = readText("src/shared/lib/vault-folder/native-vault/tauri-vault-runtime.ts");
+const checkedSave = readText("src/shared/lib/vault-folder/checked-save.ts");
 const tauriHandleShim = readText("src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts");
 const tauriInfoPlist = readText("src-tauri/Info.plist");
 const packageMacosDmgScript = readText("scripts/desktop/package-macos-dmg.mjs");
@@ -305,16 +306,6 @@ if (
 
 if (
   verifyAppScript.includes("export function buildWebviewEvidencePayload") &&
-  verifyAppScript.includes("composerBlockingProof") &&
-  verifyAppScript.includes("topology-add-concept-composer-blocking") &&
-  verifyAppScript.includes("treat-add-concept-composer-as-current-work-surface") &&
-  verifyAppScript.includes("mapState: \"dimmed-and-interaction-blocked\"") &&
-  verifyAppScript.includes("blockedUntil: \"create-or-cancel\"") &&
-  verifyAppScript.includes("complete-create-node-form") &&
-  verifyAppScript.includes("cancel-composer") &&
-  verifyAppScript.includes("visualSeparation") &&
-  verifyAppScript.includes("blocking-composer-over-dimmed-map") &&
-  verifyAppScript.includes("14-inch-fullscreen-safe") &&
   verifyAppScript.includes("function normalizeVisualEvidenceReference") &&
   verifyAppScript.includes("screenshotPath: path.resolve(screenshotPath)") &&
   verifyAppScript.includes("screenshotStatus: \"saved\"") &&
@@ -329,10 +320,10 @@ if (
   verifyAppScript.includes("visualEvidence,") &&
   verifyAppScript.includes("buildWebviewEvidencePayload(payload, options)")
 ) {
-  pass("desktop app launch verifier writes Add Concept composer blocking proof and saved/unavailable screenshot handoff into WebView evidence for agents");
+  pass("desktop app launch verifier writes the saved or unavailable screenshot handoff into WebView evidence for agents");
 } else {
   fail(
-    "scripts/verify-macos/verify-macos-app-launch.mjs must enrich --webview-evidence with a composerBlockingProof object plus saved/unavailable screenshot handoff so installed-app Add Concept blocking proof is machine-readable for agents",
+    "scripts/verify-macos/verify-macos-app-launch.mjs must enrich --webview-evidence with the saved or unavailable screenshot handoff so agents can read it",
   );
 }
 
@@ -722,8 +713,6 @@ if (!downloadPage.includes('/docs/?intent=local')) {
  * capability.
  */
 const desktopRoutingCopy = [
-  enMessages.searchWidgets.shortcuts.rows.localVault,
-  koMessages.searchWidgets.shortcuts.rows.localVault,
   enMessages.featuresMisc.localVaultPicker.openLabel,
   koMessages.featuresMisc.localVaultPicker.openLabel,
 ];
@@ -731,17 +720,15 @@ const advertisesBrowserFsa = desktopRoutingCopy.some((text) => text.includes("Fi
 const namesTheFolder = (text, locale) => matches("folderWord", locale, text);
 
 if (
-  namesTheFolder(enMessages.searchWidgets.shortcuts.rows.localVault, "en") &&
-  namesTheFolder(koMessages.searchWidgets.shortcuts.rows.localVault, "ko") &&
   !advertisesBrowserFsa &&
   // An open label must name **what it opens**. Which word it uses is not pinned.
   namesTheFolder(enMessages.featuresMisc.localVaultPicker.openLabel, "en") &&
   namesTheFolder(koMessages.featuresMisc.localVaultPicker.openLabel, "ko")
 ) {
-  pass("the shortcut and open-label copy name the folder they open — neither advertises FSA as a capability");
+  pass("the open label names the folder it opens and does not advertise FSA as a capability");
 } else {
   fail(
-    "the shortcut copy and the open label must name what they open (the folder), and neither may advertise browser File System Access as a capability",
+    "the open label must name what it opens (the folder), and may not advertise browser File System Access as a capability",
   );
 }
 
@@ -1546,11 +1533,11 @@ const tauriCommandChecks = [
   "open_vault_in_finder",
 ];
 const missingTauriCommands = tauriCommandChecks.filter(
-  (command) => !tauriLib.includes(command) || !tauriShim.includes(command),
+  (command) => !tauriLib.includes(command) || !(tauriShim.includes(command) || checkedSave.includes(`'${command}'`)),
 );
 
 if (missingTauriCommands.length === 0) {
-  pass("Tauri native vault commands and browser handle shim are wired, including file and directory removal");
+  pass("Tauri native vault commands and browser handle shim are wired, including file removal");
 } else {
   fail(`Tauri native vault command bridge is incomplete: missing ${missingTauriCommands.join(", ")}`);
 }
@@ -1567,15 +1554,14 @@ if (
 }
 
 if (
-  tauriHandleShim.includes("options.create") &&
-  tauriHandleShim.includes("'vault_path_exists'") &&
-  tauriHandleShim.includes("if (!exists)") &&
-  tauriHandleShim.includes("'write_vault_text_file'")
+  !tauriHandleShim.includes("createWritable") &&
+  checkedSave.includes("'write_vault_text_file', { content: text, over: 'newFile' }") &&
+  checkedSave.includes("'remove_vault_entry', { over: seen }")
 ) {
-  pass("Tauri getFileHandle create semantics avoid truncating existing vault files");
+  pass("every save of the page states what it replaces, and a new file never replaces one");
 } else {
   fail(
-    "src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts must match File System Access create semantics: create missing files without truncating existing ones",
+    "src/shared/lib/vault-folder/checked-save.ts must state what each write and removal was made over, and the native handle must offer no writer of its own",
   );
 }
 

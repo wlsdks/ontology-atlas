@@ -25,10 +25,11 @@ interface Props {
   doc: VaultDoc;
   vaultSlugs: Set<string>;
   onNavigate: (slug: string) => void;
-  basePath?: string;
   getDocAddress?: (slug: string, hash?: string) => AppAddress;
   getProjectAddress?: (slug: string) => AppAddress;
   getDocContent?: (slug: string) => Promise<string>;
+  /** Text the person typed and has not saved, drawn instead of the file's. */
+  unsavedText?: string | null;
   highlightQuery?: string;
   resolveImage?: (path: string) => Promise<string | null>;
   knownOriginalPaths?: ReadonlySet<string>;
@@ -65,11 +66,11 @@ export function DocsVaultViewer({
   doc,
   vaultSlugs,
   onNavigate,
-  basePath = '/docs',
   getDocAddress = defaultDocAddress,
   // Map links point to /topology; a locale-less root redirect would drop the query.
   getProjectAddress = topologyProjectAddress,
   getDocContent,
+  unsavedText = null,
   highlightQuery,
   resolveImage,
   knownOriginalPaths,
@@ -91,7 +92,7 @@ export function DocsVaultViewer({
    * runs and replaces it.
    */
   const [read, setRead] = useArrivalMemory<{ body: string; titled: boolean } | null>(
-    `docs-vault-body:${doc.slug}:${doc.mtime ?? 0}`,
+    `docs-vault-body:${doc.slug}:${unsavedText === null ? doc.mtime ?? 0 : 'unsaved'}`,
     null,
   );
   // An edit elsewhere changes the key while the page is open: the last body stays until the next arrives.
@@ -122,7 +123,7 @@ export function DocsVaultViewer({
     // No reader yet: the folder's files have not arrived, and the effect runs again when they do.
     if (!getDocContent) return;
     let cancelled = false;
-    getDocContent(doc.slug)
+    (unsavedText === null ? getDocContent(doc.slug) : Promise.resolve(unsavedText))
       .then(readNoteText)
       .then((note) => {
         if (cancelled) return;
@@ -144,7 +145,7 @@ export function DocsVaultViewer({
     return () => {
       cancelled = true;
     };
-  }, [doc.slug, doc.mtime, getDocContent, setRead]);
+  }, [doc.slug, doc.mtime, getDocContent, setRead, unsavedText]);
 
   const drawnCitations = useRef<ReadonlyMap<string, number>>(NO_CITATIONS);
   useLayoutEffect(() => {
@@ -194,11 +195,10 @@ export function DocsVaultViewer({
       },
       highlightChildren,
       markSourceLines,
-      basePath,
       resolveImage,
     }),
     [
-      basePath, doc.slug, getDocAddress, getProjectAddress, highlightChildren, libraryT, linkTargets,
+      doc.slug, getDocAddress, getProjectAddress, highlightChildren, libraryT, linkTargets,
       markSourceLines, namedSource, normalizedOriginalPaths, normalizedVaultSlugs, onCitationPress,
       onConceptNavigate, onNavigate, onSourceNavigate, reducedMotion, resolveImage, t,
       vaultSlugs,

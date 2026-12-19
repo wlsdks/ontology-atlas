@@ -168,8 +168,11 @@ content area. A read that fails takes the wait's place under the period band: th
 shared failure stage (`ReadFailedStage`), one centred column of a short title, one
 sentence and one action. A history that could not be read or that moved during the
 read offers Try again with the same dates; a code folder that could not be read
-offers Choose Git repository. By release, a release list that could not be read is
-the same stage. A repository with no commits and invalid dates keep their one-line
+offers Choose Git repository. A repository Git refuses to read (damaged, or owned by
+another user) says so, names `git status` as the way to see why, and offers Try again; a
+folder without `.git` says it is not a Git repository and offers Choose Git repository.
+Neither is called a repository without commits. By release, a release list that could not be
+read is the same stage. A repository with no commits and invalid dates keep their one-line
 notice.
 
 ## By release

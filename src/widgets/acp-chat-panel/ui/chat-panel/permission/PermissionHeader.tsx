@@ -3,7 +3,7 @@ import { Eye, GitCompareArrows, ShieldAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { permissionLocality } from '@/features/acp-session';
-import type { OntologyChangeSet } from '@/entities/knowledge-graph';
+import { useRelationVocabulary, type OntologyChangeSet } from '@/entities/knowledge-graph';
 import { cn } from '@/shared/lib/cn';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import type { AskMotion } from '@/shared/ui/marks/moru/moru-rows';
@@ -48,6 +48,7 @@ export function PermissionHeader({
 }) {
   const t = useTranslations('acpChat.permission');
   const tChange = useTranslations('ontologyChangeReview');
+  const relationName = useRelationVocabulary();
   const titleIcon = ontologyWrite ? (
     <GitCompareArrows size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-indigo-accent)]" />
   ) : locality !== 'elsewhere' ? (
@@ -79,7 +80,7 @@ export function PermissionHeader({
               {activeReviewItem?.relation
                 ? t('taskReview.scopeRelation', {
                     from: activeReviewItem.relation.from,
-                    type: activeReviewItem.relation.type,
+                    type: relationName(activeReviewItem.relation.type),
                     to: activeReviewItem.relation.to,
                   })
                 : activeReviewItem?.target ?? tChange('unknownTarget')}

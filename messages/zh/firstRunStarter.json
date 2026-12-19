@@ -6,6 +6,7 @@
   "buildFromCodeLabel": "根据代码构建本体",
   "buildFromCodeHint": "无需逐个文件批准，就能得到第一版地图。选择一个代码文件夹，Atlas 会先告诉你将在哪里创建 atlas 文件夹；随后编码智能体读取代码，一次写出地图。任何更改都可以用“撤销”收回；如果想在每次写入前先确认，可以在设置中打开“每次写入前询问”。",
   "buildFromCodeBusy": "正在打开文件夹…",
+  "projectPickerTitle": "选择项目文件夹",
   "createLabel": "新建文件夹",
   "createBusy": "正在写入起步结构…",
   "closeLabel": "关闭",

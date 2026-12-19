@@ -308,9 +308,7 @@ mod tests {
             root,
             "old.md".into(),
             "# saved".into(),
-            None,
-            Some(expected as f64),
-            None,
+            crate::vault::save_over::SaveOver::ReadAt(expected as f64),
         ))
         .unwrap();
         assert_eq!(std::fs::read_to_string(&note).unwrap(), "# saved");

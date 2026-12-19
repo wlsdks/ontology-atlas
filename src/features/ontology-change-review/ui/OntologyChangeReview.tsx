@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import type { OntologyChangeItem, OntologyChangeSet } from '@/entities/knowledge-graph';
+import { useRelationVocabulary, type OntologyChangeItem, type OntologyChangeSet } from '@/entities/knowledge-graph';
 import { useRowDisclosure } from '@/shared/lib/list-rows/use-row-disclosure';
 import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -215,6 +215,7 @@ function ChangeDetails({
   valueBasis: 'after-only' | 'request-raw';
 }) {
   const t = useTranslations('ontologyChangeReview');
+  const relationName = useRelationVocabulary();
   const [showAllFields, setShowAllFields] = useState(false);
   const [expandedLongValues, setExpandedLongValues] = useState<Set<string>>(() => new Set());
   const fieldListId = `ontology-change-fields-${item.key.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
@@ -252,12 +253,12 @@ function ChangeDetails({
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-label">
           {([
             ['from', item.relation.from],
-            ['relation', item.relation.type],
+            ['relation', relationName(item.relation.type)],
             ['to', item.relation.to],
           ] as const).map(([label, value]) => (
             <Fragment key={label}>
               <dt className="text-[color:var(--color-text-quaternary)]">{t(label)}</dt>
-              <dd className="break-words font-mono text-[color:var(--color-text-primary)]">{value}</dd>
+              <dd className={cn('break-words text-[color:var(--color-text-primary)]', label !== 'relation' && 'font-mono')}>{value}</dd>
             </Fragment>
           ))}
           {item.relation.why ? (
@@ -397,10 +398,11 @@ function ChangeItemRow({
   valueBasis: 'after-only' | 'request-raw';
 }) {
   const t = useTranslations('ontologyChangeReview');
+  const relationName = useRelationVocabulary();
   const bodyId = `ontology-change-item-${index}`;
   const { mounted, boxRef, contentRef } = useRowDisclosure(active);
   const summary = item.relation
-    ? `${item.relation.from} → ${item.relation.type} → ${item.relation.to}`
+    ? `${item.relation.from} → ${relationName(item.relation.type)} → ${item.relation.to}`
     : item.target ?? t('unknownTarget');
 
   return (

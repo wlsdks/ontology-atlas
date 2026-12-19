@@ -21,6 +21,7 @@ import { ChecksDetail } from './ChecksDetail';
 import { ChecksPushTimes } from './ChecksPushTimes';
 import { ChecksPathBand, STAGE_PANEL_ID, stageTabId } from './ChecksPathBand';
 import { ChecksStageList } from './ChecksStageList';
+import { MissedPress, type MissedPlace } from './MissedPress';
 import { drawnRows } from './stage-rows';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
@@ -86,6 +87,7 @@ export function ChecksPathView({
   onStage,
   onAskAgent,
   pushTimesRead,
+  missedPlace = null,
   say,
 }: {
   report: HarnessReport;
@@ -102,6 +104,8 @@ export function ChecksPathView({
   onAskAgent: ((prompt: string) => void) | null;
   /** The push-times record the settings read carried; absent draws no Push times. */
   pushTimesRead?: ScopePushTimes | null;
+  /** Where a look for what the checks missed would read and write; null offers none. */
+  missedPlace?: MissedPlace | null;
   say: Say;
 }) {
   const input = useMemo(() => checksPathInput(report, { editCount: edit.count, platform: hostPlatform() }), [report, edit.count]);
@@ -215,6 +219,7 @@ export function ChecksPathView({
           programs={path.programs}
           onAskPush={askInFoot ? null : pushAsk}
           pushTimes={selected === 'push' ? <ChecksPushTimes state={pushTimes} hookPath={hookPath} onAskRecord={askRecord} say={say} /> : null}
+          missedPress={selected === 'merged' && missedPlace ? <MissedPress place={missedPlace} say={say} /> : null}
           docked={docked}
           ciMarks={selected === 'push' ? ciMarks : null}
           say={say}

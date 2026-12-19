@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import type { useTranslations } from "use-intl";
 
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { cn } from "@/shared/lib/cn";
 import { CloseButton, Surface } from "@/shared/ui";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
@@ -130,26 +131,17 @@ export function LibraryHomePopover({
   }, [open, place]);
 
   /** The anchored contract: Escape closes, an outside press closes, focus returns. */
+  useEscapeLayer({ open, onEscape: onClose });
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      // The pane answers Escape by closing what is open; with a popup up, one press is
-      // this popup's and the reader keeps its document.
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-    };
     const onDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (panelRef.current?.contains(target)) return;
       if (anchorNow()?.contains(target)) return;
       onClose();
     };
-    window.addEventListener("keydown", onKey, true);
     window.addEventListener("mousedown", onDown);
     return () => {
-      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("mousedown", onDown);
     };
   }, [anchorNow, onClose, open]);

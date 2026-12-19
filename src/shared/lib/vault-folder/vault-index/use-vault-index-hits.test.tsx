@@ -21,6 +21,7 @@ vi.mock('./tauri-vault-index', () => ({
 import type { VaultIndexStatus, VaultIndexUpdate } from './tauri-vault-index';
 import { useVaultIndexHits } from './use-vault-index-hits';
 
+const ABSENT: VaultIndexStatus = { state: 'absent', indexed: 0, total: 0, sizeBytes: 0, allBytes: 0, vaults: 0 };
 const render = (query: string, rootPath: string | null = '/vault') =>
   renderHook((props: { query: string }) => useVaultIndexHits({ rootPath, query: props.query, limit: 5 }), { initialProps: { query } });
 
@@ -35,40 +36,34 @@ describe('whether the index has answered the query as typed', () => {
     index.search.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
     const { result, rerender } = render('ribbon');
     await waitFor(() => expect(index.search).toHaveBeenCalledTimes(1));
-    expect(result.current.settling).toBe(true);
+    expect(result.current.text).toEqual({ kind: 'asking' });
 
-    await act(async () => answer({ hits: [{ path: 'a.md', rank: 0 }], status: null }));
-    expect(result.current).toMatchObject({ settling: false, hits: [{ path: 'a.md', rank: 0 }] });
+    await act(async () => answer({ hits: [{ path: 'a.md', rank: 0 }], status: { ...ABSENT, state: 'ready' } }));
+    expect(result.current).toMatchObject({ text: { kind: 'answered', index: 'ready' }, hits: [{ path: 'a.md', rank: 0 }] });
 
     rerender({ query: 'ribbons' });
-    expect(result.current.settling).toBe(true);
+    expect(result.current.text).toEqual({ kind: 'asking' });
   });
 
-  it('settles when the index refuses, so a caller is never left waiting', async () => {
-    index.search.mockRejectedValue(new Error('unavailable'));
-    const { result } = render('ribbon');
-    await waitFor(() => expect(result.current.settling).toBe(false));
-    expect(result.current.hits).toBeUndefined();
-  });
-
-  it('never answers a query with the hits of the one before when the index fails', async () => {
-    index.search.mockResolvedValueOnce({ hits: [{ path: 'a.md', rank: 0 }], status: null });
+  it('tells a refusal from an empty answer, and asks again on request', async () => {
+    index.search.mockResolvedValueOnce({ hits: [{ path: 'a.md', rank: 0 }], status: ABSENT }).mockRejectedValueOnce(new Error('unavailable'));
     const { result, rerender } = render('ribbon');
-    await waitFor(() => expect(result.current.hits).toEqual([{ path: 'a.md', rank: 0 }]));
-
-    index.search.mockRejectedValueOnce(new Error('index closed'));
+    await waitFor(() => expect(result.current.text).toEqual({ kind: 'answered', index: 'absent' }));
     rerender({ query: 'ribbons' });
-    await waitFor(() => expect(result.current.settling).toBe(false));
-    expect(result.current).toMatchObject({ hits: undefined, answeredQuery: null });
+    await waitFor(() => expect(result.current.text).toEqual({ kind: 'refused' }));
+    expect(result.current.hits, 'the hits of the query before').toBeUndefined();
+
+    index.search.mockResolvedValue({ hits: [], status: { ...ABSENT, state: 'ready' } });
+    act(() => result.current.askAgain());
+    await waitFor(() => expect(result.current.text).toEqual({ kind: 'answered', index: 'ready' }));
   });
 
   it('waits for nothing with no folder or no query', () => {
-    expect(render('ribbon', null).result.current.settling).toBe(false);
-    expect(render('  ').result.current.settling).toBe(false);
+    expect(render('ribbon', null).result.current.text).toEqual({ kind: 'not-asked' });
+    expect(render('  ').result.current.text).toEqual({ kind: 'not-asked' });
   });
 });
 
-const ABSENT: VaultIndexStatus = { state: 'absent', indexed: 0, total: 0, sizeBytes: 0, allBytes: 0, vaults: 0 };
 const send = (update: VaultIndexUpdate) => act(() => index.listener?.(update));
 
 describe('the index status a screen shows', () => {

@@ -34,6 +34,7 @@ export {
   buildCodexConfigTomlTemplate,
   buildCodexMcpAddCommandTemplate,
   buildMcpConfigJson,
+  shellQuote,
 } from './lib/agent-mcp-config';
 export { useVaultCreateFlow, type CreationReport } from './model/vault-opening/use-vault-create-flow';
 export { heldFolderOf } from './model/held-folder/held-open';

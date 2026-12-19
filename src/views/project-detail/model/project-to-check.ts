@@ -1,5 +1,6 @@
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
+import { nameOrder } from "@/shared/lib/locale-text/text-order";
 
 /** Rank order: a person's open decision first, then drift a person confirmed, then code drift, then gaps. */
 export const TO_CHECK_REASONS = ["raised", "changed-since-review", "stale", "unverifiable", "definition-missing"] as const;
@@ -37,6 +38,7 @@ export interface ProjectToCheckInput {
   /** Slugs of the documents that do not say what their concept is. */
   undefinedSlugs: ReadonlySet<string>;
   domainNameById: ReadonlyMap<string, string>;
+  locale: string;
 }
 
 export interface ProjectToCheck {
@@ -52,15 +54,13 @@ export function isProjectConcept(node: Pick<KnowledgeGraphNode, "id" | "projectI
 }
 
 const nameOf = (node: KnowledgeGraphNode) => node.display ?? node.title;
-const byName = (a: ToCheckRow, b: ToCheckRow) => a.name.localeCompare(b.name);
 
-/** Gone before moved, then the newest code change first, then by name. */
+/** Gone before moved, then the newest code change first. */
 function byStaleUrgency(a: ToCheckRow, b: ToCheckRow): number {
   if (a.pathGone !== b.pathGone) return a.pathGone ? -1 : 1;
   const at = a.pathChangedAt ? Date.parse(a.pathChangedAt) : Number.NEGATIVE_INFINITY;
   const bt = b.pathChangedAt ? Date.parse(b.pathChangedAt) : Number.NEGATIVE_INFINITY;
-  if (at !== bt) return bt - at;
-  return byName(a, b);
+  return at === bt ? 0 : bt - at;
 }
 
 /** O(n) over the project's concepts plus a sort per reason. */
@@ -108,7 +108,8 @@ export function buildProjectToCheck(input: ProjectToCheckInput): ProjectToCheck 
     }
   }
 
-  const rows = TO_CHECK_REASONS.flatMap((reason) => groups.get(reason)!.sort(reason === "stale" ? byStaleUrgency : byName));
+  const byName = nameOrder(input.locale);
+  const rows = TO_CHECK_REASONS.flatMap((reason) => groups.get(reason)!.sort((a, b) => (reason === "stale" ? byStaleUrgency(a, b) : 0) || byName(a.name, b.name)));
   const firstRowPerConcept = new Map<string, ToCheckRow>();
   for (const row of rows) if (!firstRowPerConcept.has(row.nodeId)) firstRowPerConcept.set(row.nodeId, row);
   const conceptRows = [...firstRowPerConcept.values()];

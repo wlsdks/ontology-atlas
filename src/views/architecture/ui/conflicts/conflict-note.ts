@@ -1,3 +1,4 @@
+import { visibleLine } from '@/shared/lib/agent-request/visible-text';
 import type { ConflictFile, ConflictHunk, ConflictPair } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
 
 import { clipLine, fileSentence, otherSide, type ConflictsT, type HarnessT, type SideKey } from './conflict-text';
@@ -6,14 +7,6 @@ import { clipLine, fileSentence, otherSide, type ConflictsT, type HarnessT, type
 export const NOTE_LINES = 200;
 /** Files named one a line past the cut; the rest of them share one line. */
 const CUT_FILES = 40;
-
-/**
- * Repository text as the note may carry it: on one line, its tabs kept, without the characters a
- * reader cannot see (bidi controls, zero-width and tag characters, other control codes), which could
- * hold words the person who pastes the note never saw.
- */
-const visibleLine = (text: string) =>
-  text.replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, ' ').replace(/(?!\t)[\p{Cc}\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB]/gu, '');
 
 const longestFence = (texts: readonly string[]) =>
   texts.reduce((longest, text) => Math.max(longest, ...(text.match(/`+/g) ?? []).map((run) => run.length)), 0);

@@ -1,4 +1,6 @@
-import { isNotFoundError, openVaultSidecar, VAULT_SIDECAR_DIR } from '@/shared/lib/vault-folder/vault-sidecar';
+import { createFile, createFileUnlessThere, openToChange, removeFile } from '@/shared/lib/vault-folder/checked-save';
+import { isNotFoundError } from '@/shared/lib/vault-folder/not-found';
+import { openVaultSidecar, VAULT_SIDECAR_DIR } from '@/shared/lib/vault-folder/vault-sidecar';
 
 const REMOVED_DIR = 'removed';
 
@@ -42,30 +44,29 @@ async function walkTo(
   return cursor;
 }
 
-/** Bytes, not text: a copy must be the file as it is on disk, whatever its encoding. */
-async function readBytes(root: FileSystemDirectoryHandle, path: string): Promise<ArrayBuffer> {
+async function folderOf(root: FileSystemDirectoryHandle, path: string, create: boolean) {
   const { folders, name } = splitPath(path);
-  const parent = await walkTo(root, folders, false);
-  return (await (await parent.getFileHandle(name)).getFile()).arrayBuffer();
+  return { folder: await walkTo(root, folders, create), name };
 }
 
-async function writeBytes(root: FileSystemDirectoryHandle, path: string, bytes: ArrayBuffer): Promise<void> {
-  const { folders, name } = splitPath(path);
-  const parent = await walkTo(root, folders, true);
-  const writable = await (await parent.getFileHandle(name, { create: true })).createWritable();
-  await writable.write(bytes);
-  await writable.close();
+interface ReadFile {
+  /** The exact text, a leading BOM kept: a copy must be the file as it is on disk. */
+  text: string;
+  folder: FileSystemDirectoryHandle;
+  name: string;
 }
 
-async function removeFile(root: FileSystemDirectoryHandle, path: string): Promise<void> {
-  const { folders, name } = splitPath(path);
-  await (await walkTo(root, folders, false)).removeEntry(name);
+async function readFile(root: FileSystemDirectoryHandle, path: string): Promise<ReadFile> {
+  const { folder, name } = await folderOf(root, path, false);
+  const { text } = await openToChange(folder, name);
+  if (text === null) throw new DOMException(`File not found: ${path}`, 'NotFoundError');
+  return { text, folder, name };
 }
 
 async function fileExists(root: FileSystemDirectoryHandle, path: string): Promise<boolean> {
-  const { folders, name } = splitPath(path);
   try {
-    await (await walkTo(root, folders, false)).getFileHandle(name);
+    const { folder, name } = await folderOf(root, path, false);
+    await folder.getFileHandle(name);
     return true;
   } catch (error) {
     if (isNotFoundError(error)) return false;
@@ -79,7 +80,8 @@ async function ensureRemovedFolder(root: FileSystemDirectoryHandle): Promise<voi
 
 /**
  * Copies each file into the reset's folder and removes the original only after its copy was
- * written. The first failure stops the run, so no original goes without a copy.
+ * written, and only while it still holds what was copied. The first failure stops the run, so no
+ * original goes without a copy.
  */
 export async function moveConceptDocuments(
   root: FileSystemDirectoryHandle,
@@ -91,8 +93,10 @@ export async function moveConceptDocuments(
   try {
     await ensureRemovedFolder(root);
     for (const path of paths) {
-      await writeBytes(root, `${keptIn}/${path}`, await readBytes(root, path));
-      await removeFile(root, path);
+      const { text, folder, name } = await readFile(root, path);
+      const kept = await folderOf(root, `${keptIn}/${path}`, true);
+      await createFile(kept.folder, kept.name, text);
+      await removeFile(folder, name, { text });
       moved.push(path);
     }
   } catch (failure) {
@@ -115,9 +119,13 @@ export async function restoreConceptDocuments(
         skipped.push(path);
         continue;
       }
-      const copy = `${keptIn}/${path}`;
-      await writeBytes(root, path, await readBytes(root, copy));
-      await removeFile(root, copy);
+      const copy = await readFile(root, `${keptIn}/${path}`);
+      const { folder, name } = await folderOf(root, path, true);
+      if (!(await createFileUnlessThere(folder, name, copy.text))) {
+        skipped.push(path);
+        continue;
+      }
+      await removeFile(copy.folder, copy.name, { text: copy.text });
       restored.push(path);
     }
   } catch (failure) {

@@ -47,6 +47,8 @@ pub enum RelationKind {
     Describes,
     Implements,
     IsA,
+    /// `from` lists what another concept holds; a reader is told it as `contains`.
+    Lists,
     RelatedTo,
     Uses,
 }
@@ -69,7 +71,7 @@ impl RelationKind {
     pub fn name(self) -> &'static str {
         match self {
             Self::BelongsTo => "belongs_to",
-            Self::Contains => "contains",
+            Self::Contains | Self::Lists => "contains",
             Self::DependsOn => "depends_on",
             Self::Describes => "describes",
             Self::Implements => "implements",
@@ -80,6 +82,6 @@ impl RelationKind {
     }
 
     pub(crate) fn is_containment(self) -> bool {
-        matches!(self, Self::BelongsTo | Self::Contains)
+        matches!(self, Self::BelongsTo | Self::Contains | Self::Lists)
     }
 }

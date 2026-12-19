@@ -19,7 +19,6 @@ const READ_ELSEWHERE: Record<string, string> = {
   "--y": "sonner's own variable, overridden for reduced motion",
   "--overlay-spring-damping": "motion-token-mirror compares the overlay spring in TypeScript with it",
   "--library-spine-collapse-height": "library-spine.spec.ts reads the width its container query repeats",
-  "--topology-blocking-composer-max-height": "the packaged-app check expects the composer to name it",
 };
 
 /** Tailwind's utility stems per theme namespace; a token of one is read by `<stem>-<rest>`. */

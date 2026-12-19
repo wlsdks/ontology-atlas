@@ -232,6 +232,7 @@ export function AnswerRevisionComparison({ open, question, before, after, notes,
   ];
 
   const blockingWords = problems[0] ? describeWikiProblem(problems[0], t) : null;
+  const otherFaults = [...new Set(problems.slice(1).map((problem) => describeWikiProblem(problem, t).sentence))];
 
   const sectionCell = (pane: (typeof panes)[number], row: (typeof rows)[number]) => {
     if (row.id === 'head') {
@@ -334,7 +335,7 @@ export function AnswerRevisionComparison({ open, question, before, after, notes,
         {error || blockingWords ? <div role="alert" data-testid="answer-comparison-blocked" className="min-w-0 flex-1 text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all] basis-0">
           {error ? <p data-testid="answer-comparison-error" data-failure-detail={error.detail ?? undefined} className="max-w-[var(--measure-prose)]">{error.sentence}</p> : null}
           {blockingWords ? <p className="max-w-[var(--measure-prose)]">{blockingWords.sentence}{blockingWords.action ? ` ${blockingWords.action}` : ''}</p> : null}
-          {problems.length > 1 ? <p className="mt-1 font-mono text-caption text-[color:var(--color-text-tertiary)]">{problems.slice(1).map((problem) => problem.code).join(' · ')}</p> : null}
+          {otherFaults.length > 0 ? <ul className="mt-1 text-caption text-[color:var(--color-text-tertiary)]">{otherFaults.map((sentence) => <li key={sentence}>{sentence}</li>)}</ul> : null}
         </div> : null}
         <div className="flex flex-wrap justify-end gap-2">
           <Button className="max-w-full" size="sm" variant="ghost" onClick={onClose} disabled={saving}>{t('answers.closeCompare')}</Button>

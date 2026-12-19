@@ -191,7 +191,7 @@ export function sequencesOf(releases: readonly Release[]): string[] {
   return [...seen];
 }
 
-const fold = (value: string) => value.normalize('NFC').toLocaleLowerCase();
+const fold = (value: string) => value.normalize('NFC').toLowerCase();
 
 /** Rows a name contains `query` in, optionally only one sequence's. O(rows × names). */
 export function filterRows(rows: readonly ReleaseRow[], query: string, sequence: string | null): ReleaseRow[] {

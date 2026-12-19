@@ -9,9 +9,10 @@
 //! [`crate::write_atomically`].
 
 use std::fs::{File, OpenOptions};
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::fault_points::{Operation, flush, perform, write_whole};
 use crate::literal_path::literal_path;
 use crate::temporary_name::next_atomic_temporary_name;
 
@@ -29,7 +30,7 @@ pub enum FolderFlush {
 
 /// Writes `bytes` as the whole of `path` (see the module documentation).
 pub fn write_file_durably(path: &Path, bytes: &[u8]) -> io::Result<FolderFlush> {
-    write_file_durably_with(path, |file| file.write_all(bytes), || Ok(()))
+    write_file_durably_with(path, |file| write_whole(file, bytes, path), || Ok(()))
 }
 
 /// [`write_file_durably`] where `fill` writes the contents into the temporary and `before_rename`
@@ -52,14 +53,18 @@ pub fn write_file_durably_with(
         fill(&mut file)?;
         // Before the rename, or a power loss can leave the new name with the contents still in
         // the cache.
-        file.sync_all()?;
+        flush(&temporary, || file.sync_all())?;
         drop(file);
         before_rename()?;
-        std::fs::rename(literal_path(&temporary), literal_path(path))
+        perform(Operation::Rename, path, || {
+            std::fs::rename(literal_path(&temporary), literal_path(path))
+        })
     })();
     if let Err(error) = written {
         // Only the temporary; the file itself was never touched.
-        let _ = std::fs::remove_file(literal_path(&temporary));
+        let _ = perform(Operation::Remove, &temporary, || {
+            std::fs::remove_file(literal_path(&temporary))
+        });
         return Err(error);
     }
     Ok(flush_folder(folder))
@@ -74,7 +79,9 @@ fn create_temporary(folder: &Path, file_name: &str) -> io::Result<(PathBuf, File
         // Owner-only: these are the app's own files, and one of them mirrors a credential.
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        match options.open(literal_path(&candidate)) {
+        match perform(Operation::Create, &candidate, || {
+            options.open(literal_path(&candidate))
+        }) {
             Ok(file) => return Ok((candidate, file)),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => last = Some(error),
             Err(error) => return Err(error),
@@ -85,7 +92,7 @@ fn create_temporary(folder: &Path, file_name: &str) -> io::Result<(PathBuf, File
 
 #[cfg(unix)]
 fn flush_folder(folder: &Path) -> FolderFlush {
-    match File::open(folder).and_then(|handle| handle.sync_all()) {
+    match File::open(folder).and_then(|handle| flush(folder, || handle.sync_all())) {
         Ok(()) => FolderFlush::Done,
         Err(error) => FolderFlush::Failed(error),
     }
@@ -98,6 +105,8 @@ fn flush_folder(_folder: &Path) -> FolderFlush {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Write;
+
     use super::*;
 
     fn names_in(folder: &Path) -> Vec<String> {

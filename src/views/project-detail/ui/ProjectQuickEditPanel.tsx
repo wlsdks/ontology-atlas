@@ -18,6 +18,7 @@ import { Button, CloseButton, Surface, controlClass } from "@/shared/ui";
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 import { fieldClass } from '@/shared/ui/control-class';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
+import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 
 interface Props {
   project: Project;
@@ -35,6 +36,9 @@ interface QuickEditValues {
   owner: string;
   tags: string;
 }
+
+/** Query keys that put another project, or the full editor, in this page's place. */
+const REPLACED_BY = ["slug", "mode"] as const;
 
 const QUICK_EDIT_TITLE_ID = "project-quick-edit-title";
 
@@ -189,6 +193,8 @@ export function ProjectQuickEditPanel({
       values.tags !== baseline.tags,
     [baseline, values],
   );
+  // Closing the drawer keeps the text; leaving the page would not.
+  useUnsavedText(hasChanges, REPLACED_BY);
 
   const changedLabels = useMemo(() => {
     const labels: string[] = [];

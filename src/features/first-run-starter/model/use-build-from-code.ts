@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { CURRENT_LOCAL_FS_HANDLE_ID, type LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
@@ -19,9 +20,6 @@ import {
 } from './project-vault-location';
 
 /** Nothing is created until `confirm` runs from a screen that showed `location.displayPath` (`local-first.md`). An existing `atlas` folder is reused and reported, never overwritten. */
-/** English: it is an OS dialog title and the surrounding native chrome is not localised. */
-const PROJECT_PICKER_TITLE = 'Choose your project folder';
-
 type BuildFromCodeStage = 'idle' | 'choosing' | 'confirm' | 'creating';
 
 export interface BuildFromCodeState {
@@ -51,6 +49,7 @@ const IDLE: BuildFromCodeState = {
 };
 
 export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
+  const t = useTranslations('firstRunStarter');
   const [state, setState] = useState<BuildFromCodeState>(IDLE);
 
   const reset = useCallback(() => setState(IDLE), []);
@@ -86,8 +85,8 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
   const chooseProject = useCallback(async () => {
     setState({ ...IDLE, stage: 'choosing' });
     try {
-      /* The default title asks for a vault, which the person does not have in this flow. */
-      const handle = await pickTauriVaultDirectory(PROJECT_PICKER_TITLE);
+      // Not the title for opening a folder: the person has no ontology folder in this flow.
+      const handle = await pickTauriVaultDirectory(t('projectPickerTitle'));
       if (!handle) {
         setState(IDLE);
         return;
@@ -96,7 +95,7 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
     } catch (error) {
       setState({ ...IDLE, errorText: failureCodeOrEmpty(error) });
     }
-  }, [offerProject]);
+  }, [offerProject, t]);
 
   /** Reachable only from `confirm`. */
   const confirm = useCallback(async () => {

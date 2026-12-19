@@ -1,3 +1,5 @@
+import { quotedLine } from '@/shared/lib/agent-request/data-block';
+
 /**
  * The brief for an unattended ontology pass: it measures and proposes but never accepts meaning,
  * which only the ACP writer card and the MCP lifecycle do. Each proposal names the write-door
@@ -16,7 +18,7 @@ export function buildOntologyRoundBrief({ vaultRoot, locale, focus }: OntologyRo
     : 'Choose one bounded improvement area from the current evidence; do not attempt an exhaustive rebuild.';
 
   return [
-    `This is an unattended Ontology refinement review for the folder ${vaultRoot}. Nobody is at the screen, so do not ask a question and do not wait for approval during this pass.`,
+    `This is an unattended Ontology refinement review for the folder ${quotedLine(vaultRoot)}. Nobody is at the screen, so do not ask a question and do not wait for approval during this pass.`,
     `Use the connected atlas-vault MCP tools for the ontology and source evidence. Reply in ${locale}.`,
     '',
     'Read-only sequence:',

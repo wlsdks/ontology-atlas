@@ -3,9 +3,10 @@
  * `false`. Unknown keys are refused, `env` and `headers` give names only, and decoding is one level
  * with no recursion.
  */
-import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/plain-vault-markdown';
-
+import { readConnectorAddress } from './connector-address';
+import { HIDDEN_IN_CONNECTOR_TEXT } from './connector-hidden-character';
 import {
+  INSTALL_LINK_ORIGIN,
   looksLikeSecretKey,
   runsHiddenCharacter,
   type ConnectorRecord,
@@ -32,6 +33,9 @@ export type McpInstallLinkProblem =
   | 'command-missing'
   | 'url-missing'
   | 'url-not-http'
+  | 'url-unreadable'
+  | 'url-user-info'
+  | 'url-unencrypted'
   | 'hidden-character';
 
 export interface McpInstallLinkResult {
@@ -157,7 +161,7 @@ export function parseMcpInstallLink(
   const droppedValues: string[] = [];
   /** A draft the form cannot show whole is refused, never repaired. */
   const invitation = (draft: ConnectorRecord): McpInstallLinkResult =>
-    HIDDEN_OR_CONTROL_CHARACTER.test(name) || runsHiddenCharacter(draft)
+    HIDDEN_IN_CONNECTOR_TEXT.test(name) || runsHiddenCharacter(draft)
       ? REFUSED('hidden-character')
       : { ok: true, droppedValues, draft };
   const toEntries = (raw: unknown): ConnectorValueEntry[] => {
@@ -174,7 +178,7 @@ export function parseMcpInstallLink(
     if (!url) return REFUSED('url-missing');
     if (!/^https?:\/\//i.test(url)) return REFUSED('url-not-http');
     const headers = toEntries(node.headers);
-    return invitation({
+    const drafted = invitation({
       id: options.id,
       name,
       transport: 'http',
@@ -183,8 +187,15 @@ export function parseMcpInstallLink(
       env: [],
       headers,
       enabled: false,
-      origin: 'install-link',
+      origin: INSTALL_LINK_ORIGIN,
     });
+    if (!drafted.ok) return drafted;
+    const address = readConnectorAddress(url);
+    if (!address) return REFUSED('url-unreadable');
+    if (address.hasUserInfo) return REFUSED('url-user-info');
+    // A person may type such an address and is warned; one that arrives from outside is refused.
+    if (address.unencrypted) return REFUSED('url-unencrypted');
+    return drafted;
   }
 
   const command = typeof node.command === 'string' ? node.command.trim() : '';
@@ -202,6 +213,6 @@ export function parseMcpInstallLink(
     env,
     headers: [],
     enabled: false,
-    origin: 'install-link',
+    origin: INSTALL_LINK_ORIGIN,
   });
 }

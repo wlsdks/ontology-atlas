@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEven
 import { useLocale, useTranslations } from 'use-intl';
 
 import { DEFAULT_RECHECK_LIMIT, DEFAULT_SERVICE_ROUND_LIMIT, roundWidens, type ScheduleRecord, turnsPerDay } from '@/entities/library-round';
-import { RECHECK_MAX_SENT_BYTES } from '@/features/library-rounds';
+import { RECHECK_MAX_SENT_BYTES, type AgentReadiness, type ServiceList } from '@/features/library-rounds';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -34,6 +34,7 @@ import {
 import { formatRecheckSize } from '../model/recheck-size';
 import { firstServiceDraft } from '../model/round-draft';
 import { capitalize, serviceLabel, unusedRoundName } from '../model/round-presentation';
+import { usableServices, type UsableServices } from '../model/usable-services';
 import { AutomationBlockInset, type InsetView } from './AutomationBlockInset';
 import { AutomationChain } from './AutomationChain';
 import { useCadenceLabel } from './use-cadence-label';
@@ -42,6 +43,15 @@ import styles from './automation-builder.module.css';
 /** From this many agent runs a day the cost line changes ink: every thirty minutes or faster. */
 const COST_ALARM_TURNS_PER_DAY = 48;
 
+/** Why an import has no service picked; the inset beside it says what to do about the first three. */
+const NO_SERVICE_PICKED = {
+  unread: 'builder.invalid.serviceNotReady',
+  waiting: 'builder.invalid.serviceNotReady',
+  off: 'builder.invalid.serviceNotReady',
+  none: 'builder.invalid.noService',
+  usable: 'builder.invalid.pickService',
+} as const satisfies Record<Exclude<UsableServices['kind'], 'reading'>, string>;
+
 export interface AutomationBuilderProps {
   lane: AutomationLane;
   /** The automation being edited; `null` builds a new one from the lane's default chain. */
@@ -49,9 +59,9 @@ export interface AutomationBuilderProps {
   /** The blocks a new one starts on, when a screen asked for them by name. */
   startsOn?: Chain;
   allowedHere: boolean;
-  agentReady: boolean;
+  agent: AgentReadiness;
   inRepository: boolean | null;
-  connectors: readonly { id: string; name: string }[];
+  services: ServiceList;
   folders: readonly string[];
   /** Names already taken, so a new source check or import is told apart from its sibling. */
   existingNames: readonly string[];
@@ -70,7 +80,7 @@ const WARNING_INK = 'text-[color:var(--color-amber-source-a90)]';
 const insetFor = (slot: ChainSlot): InsetView => ({ slot, mode: slot === 'then' ? 'palette' : 'settings' });
 
 export function AutomationBuilder({
-  lane, round, startsOn, allowedHere, agentReady, inRepository, connectors, folders, existingNames, running, anyRunning, lastFailed, onSave, onClose, onShowHistory,
+  lane, round, startsOn, allowedHere, agent, inRepository, services, folders, existingNames, running, anyRunning, lastFailed, onSave, onClose, onShowHistory,
 }: AutomationBuilderProps) {
   const t = useTranslations('automations');
   const tRounds = useTranslations('library.rounds');
@@ -93,6 +103,7 @@ export function AutomationBuilder({
   }, []);
 
   const problem = chainProblem(chain, settings, inRepository);
+  const usable = usableServices(services);
   const derivedName = derivedNameOf(chain.do, settings, existingNames, t, tRounds);
   const name = settings.name?.trim() || derivedName;
   const cadence = settingsCadence(settings);
@@ -108,7 +119,7 @@ export function AutomationBuilder({
   const pick = (block: ChainBlock) => {
     const slot = slotOfBlock(block);
     setChain((current) => ({ ...current, [slot]: block }));
-    if (block === 'importService' && settings.services.length === 0) setSettings((current) => ({ ...current, services: firstServiceDraft(connectors) }));
+    if (block === 'importService' && settings.services.length === 0) setSettings((current) => ({ ...current, services: firstServiceDraft(usable.kind === 'usable' ? usable.services : []) }));
     if (block === 'checkMap' && round === null && !cadenceChosen) setSettings((current) => ({ ...current, ...NIGHTLY }));
     setView(insetFor(slot));
   };
@@ -169,11 +180,11 @@ export function AutomationBuilder({
           <AutomationChain ref={doRef} chain={chain} name={name} problem={problem} selected={view.slot} running={running}
             summaries={summaries} onSelect={(slot) => setView(insetFor(slot))} />
 
-          {problem ? (
+          {problem?.kind === 'noService' && usable.kind === 'reading' ? null : problem ? (
             <p role="alert" data-testid="automation-problem" data-problem={problem.kind} className={cn('text-body leading-body break-keep', WARNING_INK)}>
               {problem.kind === 'follow'
                 ? t('builder.invalid.follow', { then: blockName(problem.then), step: blockName(problem.step) })
-                : problem.kind === 'noService' ? t('builder.invalid.noService') : t('recheck.sheet.noGit')}
+                : problem.kind === 'noService' ? usable.kind !== 'reading' && t(NO_SERVICE_PICKED[usable.kind]) : t('recheck.sheet.noGit')}
             </p>
           ) : previewKey ? (
             <div className={styles.preview} data-testid="automation-preview" data-preview={previewKey}>
@@ -193,15 +204,15 @@ export function AutomationBuilder({
             </div>
           ) : null}
 
-          {chainNeedsAgent(chain) && !agentReady ? (
-            <div data-testid="automation-no-agent" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <p className={cn('text-body leading-body break-keep', WARNING_INK)}>{t('builder.noAgent')}</p>
+          {chainNeedsAgent(chain) && (agent === 'none' || agent === 'unknown') ? (
+            <div data-testid="automation-no-agent" data-agent={agent} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className={cn('text-body leading-body break-keep', WARNING_INK)}>{t(agent === 'none' ? 'builder.noAgent' : 'builder.agentUnknown')}</p>
               <Link {...DESTINATION_ADDRESS.agents} className={controlClass({ shape: 'link', size: 'lg', tone: 'accent' })}>{t('openAgents')}</Link>
             </div>
           ) : null}
         </div>
 
-        <AutomationBlockInset view={view} block={chain[view.slot]} settings={settings} connectors={connectors} folders={folders}
+        <AutomationBlockInset view={view} block={chain[view.slot]} settings={settings} usable={usable} folders={folders}
           onPick={pick} onChangeBlock={() => setView({ slot: view.slot, mode: 'palette' })}
           onSettings={(change) => {
             if (view.slot === 'when') setCadenceChosen(true);

@@ -39,8 +39,8 @@
       "scopeFallback": "this map"
     },
     "searching": "Searching…",
-    "searchFailed": "Search could not run ({code}). Your files are unchanged.",
-    "projectsFailed": "Projects could not be searched ({code}). Your files are unchanged.",
+    "searchFailed": "Search could not run. Your files are unchanged.",
+    "projectsFailed": "Projects could not be searched. Your files are unchanged.",
     "searchAgain": "Search again"
   },
   "projectSearch": {
@@ -82,8 +82,20 @@
     "footerResults": "{count, plural, one {# result} other {# results}}",
     "footerRecent": "Latest 10 items",
     "searching": "Searching…",
-    "searchFailed": "Search could not run ({code}). Your files are unchanged.",
+    "searchFailed": "Search could not run. Your files are unchanged.",
     "searchAgain": "Search again"
+  },
+  "reach": {
+    "searching": "Searching…",
+    "failed": "The search did not run. Your files are unchanged.",
+    "again": "Search again",
+    "refused": "The text inside documents could not be searched. Search again.",
+    "off": "The text inside documents was not searched. Turn on the search index in Settings › Privacy · data to include it.",
+    "building": "Indexing is still under way, so only part of the text was searched. Search again when it finishes.",
+    "partial": "The text was searched too, except in documents past the app's reading limit.",
+    "paused": "The text inside documents was not searched because the search index was deleted. Open this folder again to rebuild it.",
+    "unavailable": "The text inside documents was not searched because the search index could not be opened on this computer. Restart the app and search again.",
+    "unreadable": "The text inside documents was not searched because this folder could not be read. Check the folder's permission."
   },
   "shortcuts": {
     "dialogAriaLabel": "Keyboard shortcuts",
@@ -114,10 +126,7 @@
       "topology": "Map",
       "searchPalette": "Search palette",
       "hubRail": "Hub bar",
-      "docsPalette": "Ontology documents · palette",
-      "docsGraph": "Ontology documents · graph view",
-      "docsSource": "Ontology documents · files",
-      "docsActions": "Ontology documents · document actions"
+      "docsPalette": "Ontology documents · palette"
     },
     "rows": {
       "walkNeighbors": "Move to a connected concept",
@@ -153,7 +162,7 @@
       "lastHub": "Jump to the last hub",
       "openPaletteSearchCmdTag": "Open palette (search · command · tag)",
       "openPaletteAlias": "Open palette (alias)",
-      "openCommandMode": "Open in command mode (> prefix)",
+      "openCommandMode": "Open the commands: pin, copy file path, rename, print and more",
       "openPalette": "Open palette",
       "queryCommandPrefix": "Prefix the search text for command mode",
       "queryTagPrefix": "Prefix the search text for tag mode",
@@ -161,19 +170,7 @@
       "moveExecuteClose": "Move · execute · close",
       "scrollHeading": "The table of contents follows the current heading",
       "clickToc": "TOC / backlinks / tag chips → jump",
-      "clickGraphNode": "Select concept → jump to document",
-      "dragGraphNode": "Manually reposition a concept",
-      "hoverNeighbor": "Highlight directly connected concepts and fade the rest",
-      "toggleFullNeighbor": "Switch between the whole map and what is within two steps of the pick",
-      "togglePillView": "Switch view with the toggle at the top",
-      "serverBundle": "Browse the docs shipped with the app (default)",
-      "localVault": "Browse your ontology folder",
-      "manualRefresh": "Refresh the ontology folder now",
-      "focusRefresh": "Refresh the ontology folder when the tab regains focus",
-      "pinDoc": "Pin / unpin (pinned documents stay on top)",
-      "copyDocUrl": "Copy current document URL to clipboard",
       "tagFilter": "Click a tag chip to filter the tree",
-      "modeToggle": "Mode toggle: show only that mode's docs",
       "goTo_changes": "Go to Review",
       "goTo_workStatus": "Go to Workshop",
       "goTo_today": "Go to Today",
@@ -188,13 +185,6 @@
       "rightClick": "Right-click",
       "click": "Click",
       "scroll": "Scroll",
-      "hover": "Hover",
-      "fullNeighbor": "Full/Neighbor",
-      "pillView": "Doc/Graph",
-      "server": "Server",
-      "local": "Local",
-      "focus": "Focus",
-      "modeToggle": "Planner/Dev",
       "queryCommandPrefix": "> "
     },
     "scope": {

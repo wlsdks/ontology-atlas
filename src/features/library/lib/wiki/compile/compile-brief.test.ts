@@ -162,8 +162,8 @@ describe("the brief names the files and nothing else about them", () => {
       writerId: "agent:claude",
       vaultRoot: VAULT_ROOT,
     });
-    expect(brief).toContain(`Folder: ${VAULT_ROOT}`);
-    const anchorAt = brief.indexOf(`Folder: ${VAULT_ROOT}`);
+    expect(brief).toContain(`Folder: \`${VAULT_ROOT}\``);
+    const anchorAt = brief.indexOf(`Folder: \`${VAULT_ROOT}\``);
     const firstPathAt = brief.indexOf("- sources/plan.pdf");
     expect(anchorAt).toBeGreaterThan(-1);
     expect(anchorAt, "no relative path may appear before the anchor that gives it a home")
@@ -173,7 +173,7 @@ describe("the brief names the files and nothing else about them", () => {
   it("anchors the Korean brief too", () => {
     expect(
       buildCompileBrief({ sources: SOURCES, locale: "ko", writerId: "agent:claude", vaultRoot: VAULT_ROOT }),
-    ).toContain(`폴더: ${VAULT_ROOT}`);
+    ).toContain(`폴더: \`${VAULT_ROOT}\``);
   });
 
   it("sends the agent to read_source for a DOCX and to its own reader for a PDF, because Atlas converts nothing", () => {

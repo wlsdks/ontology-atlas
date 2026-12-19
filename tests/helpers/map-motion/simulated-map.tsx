@@ -28,7 +28,7 @@ const CHROME = chromeRecord as unknown as Record<string, Around>;
 export type Room = "1410x840" | "1280x800" | "1512x949" | "1920x1080";
 
 const tDial = createTranslator({ locale: "en", messages, namespace: "mapDial" });
-const LABELS: DialLabels = {
+export const DIAL_LABELS: DialLabels = {
   units: (capabilities, elements) => tDial("units", { capabilities, elements }),
   stale: (count) => tDial("stale", { count }),
   orphans: (count) => tDial("orphans", { count }),
@@ -58,6 +58,12 @@ const STILL_FRAMES = 8;
 /** A hang detector: no motion of the map lasts ten seconds. */
 const LONGEST_MOTION_FRAMES = 600;
 
+/** The page folds its index beside a selection on Flat in a window narrower than this (`resolve-contextual-index-state.ts`). */
+const FLAT_SELECTION_KEEPS_INDEX_FROM_PX = 1280;
+/** The index and its tab stand within this much of the map's left edge, taller than the key beside them. */
+const INDEX_LANE_PX = 330;
+const INDEX_LANE_LEAST_HEIGHT_PX = 60;
+
 /** The agent dock's glide, in frames, easing out. */
 const DOCK_GLIDE_FRAMES = 18;
 
@@ -75,7 +81,7 @@ function Host({ graph, neural, state, folder, around, onSelect, onReplaying }: {
   return (
     <>
       <div data-map-box=""><OntologyMap
-        nodes={graph.nodes} edges={graph.edges} dialLabels={LABELS} view3d={neural} neuralLabels={NEURAL_LABELS} domeEvidence={NO_EVIDENCE} focus={{ selectedSlug: state.selected }}
+        nodes={graph.nodes} edges={graph.edges} dialLabels={DIAL_LABELS} view3d={neural} neuralLabels={NEURAL_LABELS} domeEvidence={NO_EVIDENCE} focus={{ selectedSlug: state.selected }}
         dataSourceKey={folder} assembleOnOpen={false} fitViewToken={state.fits} relayoutToken={0} canvasLabel="Map"
         growthReplayToken={state.replays} onGrowthReplayingChange={onReplaying}
         onSelect={onSelect} onPaneClick={() => onSelect(null)} detailPanelVisible={state.panel}
@@ -96,12 +102,16 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     const places = CHROME[`${room} dock ${docked ? "open" : "closed"}`];
     if (!places) throw new Error(`flat-map-chrome.json holds no ${room} window with the dock ${docked ? "open" : "closed"}: record it`);
     const { canvas, lanes, boxes } = places[kindOf(selected)];
+    const gaveWay = !neural && selected !== null && canvas.x + canvas.width + grown.x < FLAT_SELECTION_KEEPS_INDEX_FROM_PX;
+    // A folded index leaves its tab and the tab's lane, as the open dock's does.
+    const folded = () => CHROME[`${room} dock open`]![kindOf(selected)];
+    const atIndex = (b: ChromeBoxes[number]) => b.box.x + b.box.width <= canvas.x + INDEX_LANE_PX && b.box.height > INDEX_LANE_LEAST_HEIGHT_PX;
     const middle = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 };
     const moved = (b: Box): Box => ({ ...b, x: b.x + (b.x > middle.x ? grown.x : 0), y: b.y + (b.y > middle.y ? grown.y : 0) });
     return {
       canvas: { ...canvas, width: canvas.width + grown.x, height: canvas.height + grown.y },
-      lanes,
-      boxes: boxes.filter((b) => !(indexFolded && b.testId === "topology-index-panel")).map((b) => ({ ...b, box: moved(b.box), controls: b.controls.map(moved) })),
+      lanes: gaveWay ? { ...lanes, left: folded().lanes.left } : lanes,
+      boxes: [...(gaveWay ? folded().boxes.filter(atIndex) : []), ...boxes.filter((b) => !(gaveWay && atIndex(b)) && !(indexFolded && b.testId === "topology-index-panel"))].map((b) => ({ ...b, box: moved(b.box), controls: b.controls.map(moved) })),
     };
   };
   let state: HostState = { selected: null, panel: false, dock: false, fits: 0, replays: 0 };
@@ -120,7 +130,13 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
   const host = () => <Host graph={graph} neural={neural} state={state} folder={folder} around={around(state)} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; }} />;
   const view = render(host());
   function show(next: Partial<HostState>): void {
+    const { left } = around(state).lanes;
     state = { ...state, ...next };
+    // The page marks the index folded before it draws, and the map reads its lanes again.
+    if (around(state).lanes.left !== left) {
+      setLanes();
+      refreshIndexDependentTokens();
+    }
     if (state.selected !== null) state.panel = true;
     else if (state.panel && next.selected === null) setTimeout(() => act(() => show({ panel: state.selected !== null })), PANEL_EXIT_MS);
     view.rerender(host());

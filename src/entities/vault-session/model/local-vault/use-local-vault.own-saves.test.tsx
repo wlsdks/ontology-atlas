@@ -85,7 +85,7 @@ describe('a save Rust makes and tells before it answers', () => {
       return { written: ['elements/a'], referrers: [] };
     });
     await act(async () => {
-      await hook.result.current.updateFrontmatter('elements/a', { title: 'B' });
+      await hook.result.current.updateFrontmatter('elements/a', { title: 'B' }, { expectedMtime: 1 });
     });
     expect(wasOwnOnArrival).toBe(true);
     expect(hook.result.current.selfEditTimestamps.has('elements/a')).toBe(true);
@@ -103,7 +103,7 @@ describe('a save Rust makes and tells before it answers', () => {
     });
     let isSaved = false;
     await act(async () => {
-      void hook.result.current.updateFrontmatter('elements/a', { title: 'B' }).then(() => {
+      void hook.result.current.updateFrontmatter('elements/a', { title: 'B' }, { expectedMtime: 1 }).then(() => {
         isSaved = true;
       });
       await vi.advanceTimersByTimeAsync(50);
@@ -115,7 +115,7 @@ describe('a save Rust makes and tells before it answers', () => {
     const hook = await openVault(() => ({ written: ['elements/a'], referrers: [] }));
     let isSaved = false;
     await act(async () => {
-      void hook.result.current.updateFrontmatter('elements/a', { title: 'B' }).then(() => {
+      void hook.result.current.updateFrontmatter('elements/a', { title: 'B' }, { expectedMtime: 1 }).then(() => {
         isSaved = true;
       });
       await vi.advanceTimersByTimeAsync(50);

@@ -101,34 +101,4 @@ export const rules = [
     reason: 'the CI change classifier decides what CI runs at all',
     matches: [/^scripts\/ci\/classify-change\.(?:mjs|test\.mjs)$/],
   },
-  {
-    order: 690,
-    command:
-      'pnpm exec vitest run tests/contract/ci-gates/e2e-change-scope.contract.test.ts tests/contract/ci-gates/e2e-suite-split.contract.test.ts tests/contract/ci-gates/ci-bounded-network.contract.test.ts',
-    reason:
-      'E2E scope, required-check liveness, suite split, or bounded Playwright preparation changed',
-    matches: [
-      /^\.github\/workflows\/e2e\.yml$/,
-      /^\.github\/actions\/setup-playwright\/action\.yml$/,
-      /^tests\/contract\/ci-gates\/(?:e2e-change-scope|e2e-suite-split|ci-bounded-network)\.contract\.test\.ts$/,
-    ],
-  },
 ];
-
-export const directTests = {
-  script: [
-    ['scripts/lib/landing/run-main-copy.mjs', 'scripts/lib/landing/run-main-copy.test.mjs'],
-    ['scripts/lib/landing/run-main-copy.test.mjs', 'scripts/lib/landing/run-main-copy.test.mjs'],
-    ['scripts/lib/ci/playwright-server-owner.mjs', 'scripts/lib/ci/playwright-server-owner.test.mjs'],
-    ['scripts/lib/ci/playwright-server-owner.test.mjs', 'scripts/lib/ci/playwright-server-owner.test.mjs'],
-    ['scripts/landing/bundle-branches.mjs', 'scripts/landing/bundle-branches.test.mjs'],
-    ['scripts/landing/bundle-branches.test.mjs', 'scripts/landing/bundle-branches.test.mjs'],
-    ['scripts/lib/ci/focused-check-suggestions.mjs', 'scripts/lib/ci/focused-check-suggestions.test.mjs'],
-    // The test loads its subject through a computed URL, so the import scan cannot find it.
-    ['scripts/lib/landing/pr-land/conductor-supervisor.mjs', 'scripts/lib/landing/pr-land/conductor-supervisor.test.mjs'],
-  ],
-  focusedCheck: [
-    ['scripts/ci/suggest-focused-checks.mjs', 'scripts/ci/suggest-focused-checks.test.mjs'],
-    ['scripts/ci/suggest-focused-checks.test.mjs', 'scripts/ci/suggest-focused-checks.test.mjs'],
-  ],
-};

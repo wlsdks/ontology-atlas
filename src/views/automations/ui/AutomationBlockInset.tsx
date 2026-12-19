@@ -19,17 +19,27 @@ import {
 } from '../model/automation-chain';
 import { newRoundId } from '../model/round-draft';
 import { capitalize, serviceExample, serviceLabel } from '../model/round-presentation';
+import type { UsableServices } from '../model/usable-services';
 import { AutomationBlockGlyph } from './AutomationBlockGlyph';
 import styles from './automation-builder.module.css';
+
+/** Why the list of services is empty, with the next step. */
+const NO_SERVICE_WORDS = {
+  reading: 'sheet.servicesReading',
+  unread: 'sheet.servicesUnread',
+  none: 'sheet.addNoConnector',
+  waiting: 'sheet.servicesWaiting',
+  off: 'sheet.servicesOff',
+} as const satisfies Record<Exclude<UsableServices['kind'], 'usable'>, string>;
 
 export type InsetView = { slot: ChainSlot; mode: 'palette' | 'settings' };
 
 /** At the column's right inset: a slot's blocks to pick from, or the placed block's settings. */
-export function AutomationBlockInset({ view, block, settings, connectors, folders, onPick, onChangeBlock, onSettings }: {
+export function AutomationBlockInset({ view, block, settings, usable, folders, onPick, onChangeBlock, onSettings }: {
   view: InsetView;
   block: ChainBlock;
   settings: AutomationSettings;
-  connectors: readonly { id: string; name: string }[];
+  usable: UsableServices;
   folders: readonly string[];
   onPick: (block: ChainBlock) => void;
   onChangeBlock: () => void;
@@ -51,7 +61,7 @@ export function AutomationBlockInset({ view, block, settings, connectors, folder
                 <p className="mt-0.5 text-body leading-body text-[color:var(--color-text-tertiary)] break-keep">{t(`block.${block}.hint`)}</p>
               </div>
             </div>
-            <BlockSettings block={block} settings={settings} connectors={connectors} folders={folders} onSettings={onSettings} />
+            <BlockSettings block={block} settings={settings} usable={usable} folders={folders} onSettings={onSettings} />
             <Chip size="md" tone="secondary" hoverSurface="lift" onClick={onChangeBlock} data-testid="automation-change-block" className="self-start">
               {t('changeBlock')}
             </Chip>
@@ -83,10 +93,10 @@ export function AutomationBlockInset({ view, block, settings, connectors, folder
   );
 }
 
-function BlockSettings({ block, settings, connectors, folders, onSettings }: {
+function BlockSettings({ block, settings, usable, folders, onSettings }: {
   block: ChainBlock;
   settings: AutomationSettings;
-  connectors: readonly { id: string; name: string }[];
+  usable: UsableServices;
   folders: readonly string[];
   onSettings: (change: Partial<AutomationSettings>) => void;
 }) {
@@ -125,8 +135,8 @@ function BlockSettings({ block, settings, connectors, folders, onSettings }: {
       return (
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <ul aria-label={t('builder.block.importService.name')} data-testid="automation-services" className="flex flex-col gap-0.5">
-              {connectors.map((connector) => {
+            {usable.kind === 'usable' ? <ul aria-label={t('builder.block.importService.name')} data-testid="automation-services" className="flex flex-col gap-0.5">
+              {usable.services.map((connector) => {
                 const picked = first?.connectorId === connector.id;
                 return (
                   <li key={connector.id}>
@@ -141,8 +151,9 @@ function BlockSettings({ block, settings, connectors, folders, onSettings }: {
                   </li>
                 );
               })}
-            </ul>
-            {connectors.length === 0 ? <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{rounds('sheet.addNoConnector')}</p> : null}
+            </ul> : <p data-testid="automation-no-services" data-why={usable.kind} className="text-body leading-body text-[color:var(--color-text-tertiary)]">
+              {rounds(NO_SERVICE_WORDS[usable.kind], { names: 'services' in usable ? usable.services.map((service) => capitalize(service.name)).join(', ') : '' })}
+            </p>}
           </div>
           {first ? (
             <>

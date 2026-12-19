@@ -106,7 +106,9 @@ The lifecycle is drawn once, left to right, and the drawing is the filter.
   by "(a person's answer, DATE)" or "(a person's run, DATE)", and, when it is
   the concept's last open line, the done item "- [x] Nothing open: answered
   on DATE." (or "run on DATE."), all as the request words them and with the
-  date the request carries. A sentence under it says that an answer which
+  date the request carries. An answer half written stays with its own
+  question while the person looks at another one, and is let go only when it
+  is sent or the person says so on leaving. A sentence under it says that an answer which
   contradicts the code keeps the line and goes beneath it. The agent writes
   the change. The files a line names stand as chips; a Not checked yet line
   shows its slot among the next turn's 12, that it is read later, that the

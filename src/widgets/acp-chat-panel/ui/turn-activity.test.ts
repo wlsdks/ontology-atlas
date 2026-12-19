@@ -35,6 +35,12 @@ describe('turnActivity', () => {
     expect(activity.steps).toBe(2);
   });
 
+  it('reads a kind or a tool it does not know as unknown, also when every object has that name', () => {
+    expect(turnActivity([user, tool('t1', 'Look', 'constructor', 'in_progress')], 0, 'atlas-vault', true).kind).toBe('thinking');
+    const label = turnActivity([user, tool('t1', 'mcp__atlas-vault__constructor', 'other', 'in_progress')], 0, 'atlas-vault', true).label;
+    expect(label).toEqual({ kind: 'raw', text: 'constructor' });
+  });
+
   it('names a command call by its act and shows the command once', () => {
     const rawInput = { command: '/bin/zsh -lc "rg --files src"' };
     const activity = turnActivity([user, tool('t1', 'rg --files src', 'execute', 'in_progress', rawInput)], 0, 'atlas-vault', true);

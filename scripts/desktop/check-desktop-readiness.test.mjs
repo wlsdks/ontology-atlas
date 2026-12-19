@@ -103,7 +103,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ desktop app launch verifier writes Add Concept composer blocking proof and saved\/unavailable screenshot handoff into WebView evidence for agents/,
+    /✓ desktop app launch verifier writes the saved or unavailable screenshot handoff into WebView evidence for agents/,
   );
   assert.match(
     result.stdout,
@@ -185,7 +185,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
     result.stdout,
     // Check the marker, not the sentence, so better copy is not blocked by the gate
     // (`.claude/rules/documentation.md`).
-  /✓ the shortcut and open-label copy name the folder they open/,
+  /✓ the open label names the folder it opens/,
   );
   assert.match(
     result.stdout,
@@ -278,7 +278,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ Tauri native vault commands and browser handle shim are wired, including file and directory removal/,
+    /✓ Tauri native vault commands and browser handle shim are wired, including file removal/,
   );
   assert.match(result.stdout, /✓ Tauri vault bridge uses the supported JavaScript invoke API/);
   assert.match(
