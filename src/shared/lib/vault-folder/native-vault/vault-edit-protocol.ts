@@ -1,5 +1,17 @@
-// Generated from `src-tauri/src/vault/edit/protocol.rs` by ts-rs; do not edit. Regenerate with
-// `VAULT_EDIT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml vault::edit::bindings`.
+// Generated from `src-tauri/src/vault/{save_over,edit/protocol}.rs` by ts-rs; do not
+// edit. Regenerate with `VAULT_EDIT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml vault::edit::bindings`.
+
+/**
+ * What the page says a save replaces. A save that cannot say it has read a copy that is too old or
+ * incomplete, and is not made.
+ */
+export type SaveOver = { "text": string } | { "readAt": number } | "newFile" | "uncheckedAppRecord";
+
+/**
+ * What an edit of a note's keys, or its move, is asked for: the reader may hold no text of the note,
+ * only the time of the version on the screen.
+ */
+export type EditOf = { "seenAt": number } | "preview";
 
 /**
  * A value inside a one-level map.

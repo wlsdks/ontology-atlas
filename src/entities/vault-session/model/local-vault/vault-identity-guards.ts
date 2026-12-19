@@ -17,14 +17,19 @@ export class VaultConflictError extends Error {
   }
 }
 
+/** The time of the version a person saw; without one nothing says what a write would replace, so it is not made. */
+export function knownTime(expectedMtime: number | undefined): number {
+  if (expectedMtime === undefined) throw new Error('The version this edit was made from is unknown, so nothing was written');
+  return expectedMtime;
+}
+
 export function assertExpectedMtime(
   slug: string,
   expectedMtime: number | undefined,
   currentMtime: number,
 ): void {
-  if (typeof expectedMtime === 'number' && currentMtime !== expectedMtime) {
-    throw new VaultConflictError(slug, expectedMtime, currentMtime);
-  }
+  const seen = knownTime(expectedMtime);
+  if (currentMtime !== seen) throw new VaultConflictError(slug, seen, currentMtime);
 }
 
 /**
@@ -34,10 +39,10 @@ export function assertExpectedMtime(
  */
 export function assertExpectedText(
   slug: string,
-  expectedText: string | undefined,
+  expectedText: string,
   current: { text: string; mtime: number },
 ): void {
-  if (typeof expectedText === 'string' && current.text !== expectedText) {
+  if (current.text !== expectedText) {
     throw new VaultConflictError(slug, Number.NaN, current.mtime);
   }
 }

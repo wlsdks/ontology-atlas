@@ -14,11 +14,11 @@ use crate::temporary_name::next_atomic_temporary_name;
 use crate::vault_root::WritablePath;
 
 /// What a write expects the file to be when it commits.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+///
+/// There is no "unchecked": a write that says nothing of the file would replace what somebody wrote
+/// since, so [`write_atomically`] cannot be asked for one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Expectation<'a> {
-    /// Nothing is checked.
-    #[default]
-    Unchecked,
     /// The file must not exist: a create.
     Absent,
     /// The file must hold exactly this text, as read when the change was planned.
@@ -91,14 +91,6 @@ The vault is unchanged. Read what is there now, then change it or choose another
         listed(.0)
     )]
     Appeared(Vec<PathBuf>),
-    /// These plan items lack the snapshot revision a plan must carry; nothing was written.
-    #[error(
-        "Refused before writing anything: {} plan item(s) are missing snapshot revision data:\n  {}\n\
-The vault is unchanged. Rebuild the plan from fresh reads.",
-        .0.len(),
-        listed(.0)
-    )]
-    MissingRevisions(Vec<PathBuf>),
     /// These files cannot be written (with the code the check found for each); nothing was
     /// written.
     #[error(
@@ -184,10 +176,9 @@ pub struct ConflictReport<'a> {
     pub expected_modified: Option<ModifiedTime>,
 }
 
-/// One atomic write.
+/// What an atomic write may say besides its text and what it is written over.
 #[derive(Default)]
 pub struct AtomicWrite<'a> {
-    pub expectation: Expectation<'a>,
     /// The permission bits of the file this write copies (see `permission_bits_of`). A file that
     /// is already there is given the bits both have, so a write never widens either.
     pub new_file_bits: Option<u32>,
@@ -214,7 +205,6 @@ pub(crate) fn changed_on_disk(path: &Path, expectation: Expectation<'_>) -> bool
     match expectation {
         Expectation::Absent => literal_path(path).exists(),
         Expectation::Text(expected) => !file_holds_text(path, expected),
-        Expectation::Unchecked => false,
     }
 }
 
@@ -394,6 +384,7 @@ pub(crate) fn flush_folder_of(path: &Path) {
 pub fn write_atomically(
     target: &WritablePath,
     text: &str,
+    expectation: Expectation<'_>,
     options: &AtomicWrite<'_>,
 ) -> Result<(), WriteError> {
     let staged = StagedFile::beside(target, text, options)?;
@@ -401,7 +392,7 @@ pub fn write_atomically(
     if let Some(before_commit) = options.before_commit {
         before_commit();
     }
-    staged.take_place(options.expectation, options.conflict)?;
+    staged.take_place(expectation, options.conflict)?;
     flush_folder_of(target.as_path());
     Ok(())
 }

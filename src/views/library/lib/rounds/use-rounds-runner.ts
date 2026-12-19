@@ -40,7 +40,7 @@ import {
   vaultMcpServers,
   vaultSelfReadSlot,
 } from "@/features/acp-session";
-import { appendWikiLog, buildCompileBrief, completedAcpReadEvent, deleteWikiFile, judgePageWrite, wikiPagePathOf, writeWikiFile, type PageWriteVerdict } from "@/features/library";
+import { appendWikiLog, buildCompileBrief, completedAcpReadEvent, deleteWikiFile, judgePageWrite, keepCopy, replaceWikiFile, wikiPagePathOf, type PageWriteVerdict } from "@/features/library";
 import {
   TICK_MS,
   afterPass,
@@ -633,9 +633,9 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         const settled = await settlePassPages({
           pages: data.pages,
           read,
-          keep: (path, text) => writeWikiFile(vault, `.ontology-atlas/undone/${start.id}/${path}`, text).then(() => `.ontology-atlas/undone/${start.id}/${path}`),
-          restore: (path, text) => writeWikiFile(vault, path, text),
-          remove: (path) => deleteWikiFile(vault, path),
+          keep: (path, text) => keepCopy(vault, `.ontology-atlas/undone/${start.id}/${path}`, text).then(() => `.ontology-atlas/undone/${start.id}/${path}`),
+          restore: (path, text, over) => replaceWikiFile(vault, path, text, over),
+          remove: (path, over) => deleteWikiFile(vault, path, over),
         });
         return { ...result, ...settled, agentTurns: 1 };
       };

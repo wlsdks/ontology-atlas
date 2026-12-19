@@ -35,7 +35,7 @@ const store = vi.hoisted(() => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => tauri);
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({ ...(await importOriginal<object>()), ...tauri }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record', () => ({
   ABSENT_MAP_ANALYSIS_RECORD: { kind: 'absent' },
   nativeMapAnalysisRecord: tauri.nativeMapAnalysisRecord,

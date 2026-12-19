@@ -50,7 +50,7 @@ interface Props {
   onSave: (
     slug: string,
     content: string,
-    expectedText?: string,
+    expectedText: string,
   ) => Promise<void>;
   onClose: () => void;
   allDocs?: VaultDoc[];
@@ -273,7 +273,8 @@ export function DocsVaultEditor({
   }, [content, t]);
 
   const doSave = useCallback(async () => {
-    if (saving || content === null || !dirty) return;
+    const madeFrom = baseTextRef.current;
+    if (saving || content === null || madeFrom === undefined || !dirty) return;
     if (legacyDraftConflict) {
       setError({ sentence: t('saveConflict'), detail: null });
       return;
@@ -281,7 +282,7 @@ export function DocsVaultEditor({
     setSaving(true);
     setError(null);
     try {
-      await onSave(doc.slug, content, baseTextRef.current);
+      await onSave(doc.slug, content, madeFrom);
       baseTextRef.current = content;
       setSavedContent(content);
       clearEditorDraft(vaultScope, doc.slug);

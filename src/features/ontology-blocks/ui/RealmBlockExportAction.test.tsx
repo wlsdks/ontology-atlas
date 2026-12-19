@@ -26,6 +26,12 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauriMocks);
 
+const shown = vi.hoisted(() => ({ messages: [] as string[] }));
+vi.mock('@/shared/ui', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useToast: () => ({ show: (message: string) => shown.messages.push(message), dismiss: vi.fn() }),
+}));
+
 vi.mock('use-intl', () => ({
   useLocale: () => 'en',
   useTranslations: () => (key: string) => key,
@@ -103,17 +109,21 @@ function fakeTargetDir() {
       name: prefix || 'target',
       async *values() {},
       getDirectoryHandle: async (name: string) => directory(`${prefix}${name}/`),
-      getFileHandle: async (name: string) => ({
-        kind: 'file' as const,
-        name,
-        getFile: async () => ({ text: async () => written.get(`${prefix}${name}`) ?? '' }),
-        createWritable: async () => ({
-          write: async (c: string) => {
-            written.set(`${prefix}${name}`, c);
-          },
-          close: async () => undefined,
-        }),
-      }),
+      getFileHandle: async (name: string, options?: { create?: boolean }) => {
+        const path = `${prefix}${name}`;
+        if (!written.has(path) && !options?.create) throw new DOMException(path, 'NotFoundError');
+        return {
+          kind: 'file' as const,
+          name,
+          getFile: async () => new File([written.get(path) ?? ''], name),
+          createWritable: async () => ({
+            write: async (c: string) => {
+              written.set(path, c);
+            },
+            close: async () => undefined,
+          }),
+        };
+      },
     };
   }
   return { written, handle: directory('') };
@@ -122,6 +132,7 @@ function fakeTargetDir() {
 describe('RealmBlockExportAction', () => {
   beforeEach(() => {
     mocks.vault = makeVault();
+    shown.messages.length = 0;
     tauriMocks.pickTauriVaultDirectory.mockReset();
   });
 
@@ -186,6 +197,18 @@ describe('RealmBlockExportAction', () => {
 
     expect(await screen.findByTestId('realm-block-export-error')).toBeInTheDocument();
     expect(target.written.size).toBe(0);
+  });
+
+  it('writes nothing over a note of the same name in the picked folder, and names it', async () => {
+    const target = fakeTargetDir();
+    target.written.set('domains/views.md', 'Notes of another vault');
+    tauriMocks.pickTauriVaultDirectory.mockResolvedValue(target.handle);
+
+    render(<RealmBlockExportAction rootTitle="Views" census={census} subtree={subtree} />);
+    fireEvent.click(screen.getByTestId('realm-block-export'));
+
+    await waitFor(() => expect(shown.messages).toEqual(['exportTaken']));
+    expect([...target.written]).toEqual([['domains/views.md', 'Notes of another vault']]);
   });
 
   it('exports through the native Tauri folder picker when the WebView has no browser picker', async () => {

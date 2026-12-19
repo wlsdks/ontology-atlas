@@ -46,9 +46,10 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
 }));
 /** The folder's notes by path, as Rust reads them to judge a whole text before a save. */
 const onDisk = vi.hoisted(() => ({ notes: {} as Record<string, string> }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async () => {
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => {
   const { checkNoteTextIn } = await import('@/tests/helpers/text-commands');
   return {
+    ...(await importOriginal<object>()),
     getTauriVaultRootPath: vi.fn(() => '/Users/dana/my-vault'),
     getTauriInvoke: () => (command: string, args: Record<string, unknown>) => {
       if (command !== 'vault_edit_check_text') throw new Error(`unexpected command: ${command}`);
@@ -277,12 +278,13 @@ describe('useLocalVaultInternal: saveDoc conflict contract (regression guard aga
         await result.current.saveDoc(
           'note',
           raw.replace(uid, '21890f3e-7b5d-4c0a-8f14-123456789abc'),
+          { expectedText: raw },
         );
       }),
     ).rejects.toThrow(/uid.*immutable|immutable.*uid/i);
     await expect(
       act(async () => {
-        await result.current.saveDoc('note', raw.replace(`merged_uids: [${mergedUid}]\n`, ''));
+        await result.current.saveDoc('note', raw.replace(`merged_uids: [${mergedUid}]\n`, ''), { expectedText: raw });
       }),
     ).rejects.toThrow(/merged_uids.*merge/i);
 
@@ -362,7 +364,7 @@ describe('useLocalVaultInternal: saveDoc conflict contract (regression guard aga
 
     await expect(
       act(async () => {
-        await result.current.saveDoc('does-not-exist', 'y', {});
+        await result.current.saveDoc('does-not-exist', 'y', { expectedText: 'x' });
       }),
     ).rejects.toThrow(/no file handle/);
 
@@ -375,7 +377,7 @@ describe('useLocalVaultInternal: saveDoc conflict contract (regression guard aga
 
     await expect(
       act(async () => {
-        await result.current.saveDoc('note', '# replaced\n');
+        await result.current.saveDoc('note', '# replaced\n', { expectedText: '# Legacy\n' });
       }),
     ).rejects.toMatchObject({ code: 'not-utf8' });
 

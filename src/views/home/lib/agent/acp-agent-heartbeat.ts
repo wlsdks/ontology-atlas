@@ -8,6 +8,7 @@
 
 import type { AgentActivityHeartbeat } from "@/entities/vault-session";
 import type { AcpTurnActivity } from "@/features/acp-session";
+import { removeAppRecord, writeAppRecord } from "@/shared/lib/vault-folder/checked-save";
 import { openVaultSidecar } from "@/shared/lib/vault-folder/vault-sidecar";
 
 const AGENT_HEARTBEAT_VAULT_FILE = "agent-activity.json";
@@ -83,17 +84,13 @@ export function createVaultAcpHeartbeatStore(
   return {
     write(heartbeat) {
       return enqueue(async () => {
-        const sidecar = await dir(true);
-        const file = await sidecar.getFileHandle(AGENT_HEARTBEAT_VAULT_FILE, { create: true });
-        const writable = await file.createWritable();
-        await writable.write(`${JSON.stringify(heartbeat, null, 2)}\n`);
-        await writable.close();
+        await writeAppRecord(await dir(true), AGENT_HEARTBEAT_VAULT_FILE, `${JSON.stringify(heartbeat, null, 2)}\n`);
       });
     },
     clear() {
       return enqueue(async () => {
         try {
-          await (await dir(false)).removeEntry(AGENT_HEARTBEAT_VAULT_FILE);
+          await removeAppRecord(await dir(false), AGENT_HEARTBEAT_VAULT_FILE);
         } catch {
           /* already gone — a failed delete is harmless */
         }
