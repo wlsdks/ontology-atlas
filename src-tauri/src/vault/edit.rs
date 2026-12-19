@@ -9,6 +9,8 @@ mod protocol;
 #[cfg(test)]
 mod bindings_tests;
 #[cfg(test)]
+mod meanwhile_tests;
+#[cfg(test)]
 mod tests;
 
 use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
@@ -25,6 +27,7 @@ use self::protocol::{
     EditErrorCode, EditReply, HeadingRename, KeptListEntry, KeyUpdate, MovedListEntry,
     NewFileReply, NewNodeRequest, ReferrerOutcome, RelationRequest, alongside,
 };
+use super::save_over::{EditOf, SaveOver};
 use super::scope::{canonical_root, normalize_relative_path};
 use super::write::{remove_vault_entry, write_vault_text_file};
 use crate::blocking::run_blocking;
@@ -58,6 +61,8 @@ fn read_note(vault: &VaultRoot, slug: &str) -> Result<Option<ReadNote>, String> 
     let modified_ms = snapshot.stamp.modified_whole_milliseconds();
     let text = String::from_utf8(snapshot.bytes)
         .map_err(|_| String::from("stream did not contain valid UTF-8"))?;
+    #[cfg(test)]
+    super::another_writer::may_change(&vault.path().to_string_lossy());
     Ok(Some(ReadNote { text, modified_ms }))
 }
 
@@ -76,12 +81,12 @@ fn conflict(slug: &str, expected_ms: Option<f64>, current_ms: Option<i128>) -> S
 }
 
 /// Refuses a note changed since the version the person saw, by its time in whole milliseconds.
-fn check_version(slug: &str, expected_ms: Option<f64>, note: &ReadNote) -> Result<(), String> {
-    match expected_ms {
-        Some(expected) if expected.floor() as i128 != note.modified_ms => {
+fn check_version(slug: &str, of: EditOf, note: &ReadNote) -> Result<(), String> {
+    match of {
+        EditOf::SeenAt(expected) if expected.floor() as i128 != note.modified_ms => {
             Err(conflict(slug, Some(expected), Some(note.modified_ms)))
         }
-        _ => Ok(()),
+        EditOf::SeenAt(_) | EditOf::Preview => Ok(()),
     }
 }
 
@@ -132,6 +137,8 @@ fn load_referrers(vault: &VaultRoot, moved: &str) -> Result<Referrers, String> {
             .and_then(|file| file.read_snapshot().ok().flatten())
             .is_some_and(|snapshot| String::from_utf8_lossy(&snapshot.bytes).contains(name))
     };
+    #[cfg(test)]
+    super::another_writer::may_change(&vault.path().to_string_lossy());
     Ok(Referrers {
         documents: loaded.documents().to_vec(),
         unread_naming: unread.into_iter().filter(names_moved).collect(),
@@ -154,11 +161,11 @@ fn plan_frontmatter(
     slug: &str,
     changes: &[KeyChange],
     alongside: &EditorAlongside<'_>,
-    expected_ms: Option<f64>,
+    of: EditOf,
 ) -> Result<(VaultRoot, PlannedSave), String> {
     let vault = open_vault(root_path)?;
     let note = read_note(&vault, slug)?.ok_or_else(|| missing(slug))?;
-    check_version(slug, expected_ms, &note)?;
+    check_version(slug, of, &note)?;
     let before = fields_of(&note.text);
     check_patch(&before, changes)?;
     let after = editor_alongside(editor_edit_frontmatter(&note.text, changes), alongside)
@@ -182,9 +189,7 @@ async fn write_save(root_path: &str, save: &PlannedSave) -> Result<(), String> {
         root_path.to_string(),
         relative_path(&save.slug)?,
         save.after.clone(),
-        Some(save.before.clone()),
-        None,
-        None,
+        SaveOver::Text(save.before.clone()),
     )
     .await
 }
@@ -282,35 +287,33 @@ fn preview_referrers(
 }
 
 /// Sets and removes frontmatter keys of one note, keeping its body and every line no update
-/// names. `expected_modified_ms` is the time of the version the person saw. With
-/// `move_referrers`, a kind change also moves the note's entry in every referrer's lists.
-/// With `preview`, nothing is written: the reply names the referrers and what each would get.
+/// names. `of` is the version the person saw, or a preview, which writes nothing: the reply names
+/// the referrers and what each would get. With `move_referrers`, a kind change also moves the
+/// note's entry in every referrer's lists.
+#[tauri::command]
 #[expect(
     clippy::too_many_arguments,
     reason = "a Tauri command takes each argument by its name"
 )]
-#[tauri::command]
 pub(crate) async fn vault_edit_frontmatter(
     folders: tauri::State<'_, HeldFolders>,
     root_path: String,
     slug: String,
     updates: Vec<KeyUpdate>,
-    expected_modified_ms: Option<f64>,
+    of: EditOf,
     move_referrers: Option<bool>,
     relation: Option<RelationRequest>,
     heading: Option<HeadingRename>,
-    preview: Option<bool>,
 ) -> Result<EditReply, String> {
     save_frontmatter(
         &folders,
         root_path,
         slug,
         updates,
-        expected_modified_ms,
+        of,
         move_referrers,
         relation,
         heading,
-        preview,
     )
     .await
 }
@@ -324,11 +327,10 @@ async fn save_frontmatter(
     root_path: String,
     slug: String,
     updates: Vec<KeyUpdate>,
-    expected_modified_ms: Option<f64>,
+    of: EditOf,
     move_referrers: Option<bool>,
     relation: Option<RelationRequest>,
     heading: Option<HeadingRename>,
-    preview: Option<bool>,
 ) -> Result<EditReply, String> {
     let changes: Vec<KeyChange> = updates.iter().map(KeyUpdate::change).collect();
     let (planned, referrers) = {
@@ -336,8 +338,7 @@ async fn save_frontmatter(
         let slug = slug.clone();
         run_blocking(move || {
             let along = alongside(relation.as_ref(), heading.as_ref());
-            let (vault, save) =
-                plan_frontmatter(&root_path, &slug, &changes, &along, expected_modified_ms)?;
+            let (vault, save) = plan_frontmatter(&root_path, &slug, &changes, &along, of)?;
             let kind = move_referrers
                 .unwrap_or(false)
                 .then(|| editor_kind_change(&save.before, &changes))
@@ -354,7 +355,7 @@ async fn save_frontmatter(
     if planned.after == planned.before {
         return Ok(reply);
     }
-    if preview.unwrap_or(false) {
+    if of == EditOf::Preview {
         if let Some((documents, kind)) = referrers {
             reply.referrers = preview_referrers(&documents, &slug, &slug, Some(&kind));
         }
@@ -385,7 +386,7 @@ pub(crate) async fn vault_edit_body(
     root_path: String,
     slug: String,
     body: String,
-    expected_text: Option<String>,
+    expected_text: String,
 ) -> Result<EditReply, String> {
     save_body(&folders, root_path, slug, body, expected_text).await
 }
@@ -395,7 +396,7 @@ async fn save_body(
     root_path: String,
     slug: String,
     body: String,
-    expected_text: Option<String>,
+    expected_text: String,
 ) -> Result<EditReply, String> {
     let planned = {
         let root_path = root_path.clone();
@@ -403,9 +404,7 @@ async fn save_body(
         run_blocking(move || {
             let vault = open_vault(&root_path)?;
             let note = read_note(&vault, &slug)?.ok_or_else(|| missing(&slug))?;
-            if let Some(expected) = &expected_text
-                && *expected != note.text
-            {
+            if expected_text != note.text {
                 return Err(conflict(&slug, None, Some(note.modified_ms)));
             }
             Ok(PlannedSave {
@@ -485,9 +484,7 @@ async fn save_new_file(
         root_path.clone(),
         relative_path(&reply.slug)?,
         reply.text.clone(),
-        None,
-        None,
-        Some(true),
+        SaveOver::NewFile,
     )
     .await?;
     tell_held(folders, &root_path, std::slice::from_ref(&reply.slug)).await;
@@ -496,6 +493,7 @@ async fn save_new_file(
 
 /// What a rename reads before it writes anything.
 struct PlannedRename {
+    /// The note at its new address; `before` is the text the old file was read with.
     moved: PlannedSave,
     kind: Option<String>,
     documents: Option<Referrers>,
@@ -506,7 +504,7 @@ fn plan_rename(
     old_slug: &str,
     new_slug: &str,
     changes: &[KeyChange],
-    expected_ms: Option<f64>,
+    of: EditOf,
     move_referrers: bool,
 ) -> Result<PlannedRename, String> {
     if old_slug.to_lowercase() == new_slug.to_lowercase() {
@@ -520,7 +518,7 @@ fn plan_rename(
         return Err(already_exists(new_slug));
     }
     let note = read_note(&vault, old_slug)?.ok_or_else(|| missing(old_slug))?;
-    check_version(old_slug, expected_ms, &note)?;
+    check_version(old_slug, of, &note)?;
     let before = fields_of(&note.text);
     check_patch(&before, changes)?;
     let after = editor_moved_self(&note.text, old_slug, new_slug, changes);
@@ -542,13 +540,47 @@ fn plan_rename(
     })
 }
 
+/// Makes the new file of a rename, then removes the old one, each only over what the rename read. An
+/// edit of the old file that landed meanwhile refuses its removal: the new file, made from the text
+/// before that edit, is taken back, so the note stays where it is with every word in it.
+async fn move_file(
+    root_path: &str,
+    old_slug: &str,
+    new_slug: &str,
+    moved: &PlannedSave,
+) -> Result<(), String> {
+    let new_path = relative_path(new_slug)?;
+    write_vault_text_file(
+        root_path.to_string(),
+        new_path.clone(),
+        moved.after.clone(),
+        SaveOver::NewFile,
+    )
+    .await?;
+    let removed = remove_vault_entry(
+        root_path.to_string(),
+        relative_path(old_slug)?,
+        SaveOver::Text(moved.before.clone()),
+    )
+    .await;
+    if let Err(refused) = removed {
+        let taken_back = remove_vault_entry(
+            root_path.to_string(),
+            new_path,
+            SaveOver::Text(moved.after.clone()),
+        )
+        .await;
+        if let Err(error) = taken_back {
+            log::warn!("a rename that stopped left its new file: {error}");
+        }
+        return Err(refused);
+    }
+    Ok(())
+}
+
 /// Moves a note to a new address: the note is written there with `updates` applied, then the old
 /// file goes. With `move_referrers`, every note that names it is moved along, and a kind change
 /// moves its entry between their lists; a referrer that cannot change is reported, not undone.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a Tauri command takes each argument by its name"
-)]
 #[tauri::command]
 pub(crate) async fn vault_edit_rename(
     folders: tauri::State<'_, HeldFolders>,
@@ -556,9 +588,8 @@ pub(crate) async fn vault_edit_rename(
     old_slug: String,
     new_slug: String,
     updates: Vec<KeyUpdate>,
-    expected_modified_ms: Option<f64>,
+    of: EditOf,
     move_referrers: Option<bool>,
-    preview: Option<bool>,
 ) -> Result<EditReply, String> {
     save_rename(
         &folders,
@@ -566,26 +597,20 @@ pub(crate) async fn vault_edit_rename(
         old_slug,
         new_slug,
         updates,
-        expected_modified_ms,
+        of,
         move_referrers,
-        preview,
     )
     .await
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the command's arguments, and the folders the open windows hold"
-)]
 async fn save_rename(
     folders: &HeldFolders,
     root_path: String,
     old_slug: String,
     new_slug: String,
     updates: Vec<KeyUpdate>,
-    expected_modified_ms: Option<f64>,
+    of: EditOf,
     move_referrers: Option<bool>,
-    preview: Option<bool>,
 ) -> Result<EditReply, String> {
     let mut reply = EditReply::default();
     if old_slug == new_slug {
@@ -602,29 +627,20 @@ async fn save_rename(
                 &old_slug,
                 &new_slug,
                 &changes,
-                expected_modified_ms,
+                of,
                 move_referrers.unwrap_or(false),
             )
         })
         .await?
     };
-    if preview.unwrap_or(false) {
+    if of == EditOf::Preview {
         if let Some(documents) = &planned.documents {
             reply.referrers =
                 preview_referrers(documents, &old_slug, &new_slug, planned.kind.as_deref());
         }
         return Ok(reply);
     }
-    write_vault_text_file(
-        root_path.clone(),
-        relative_path(&new_slug)?,
-        planned.moved.after.clone(),
-        None,
-        None,
-        Some(true),
-    )
-    .await?;
-    remove_vault_entry(root_path.clone(), relative_path(&old_slug)?, None).await?;
+    move_file(&root_path, &old_slug, &new_slug, &planned.moved).await?;
     if let Some(documents) = &planned.documents {
         write_referrers(
             &root_path,

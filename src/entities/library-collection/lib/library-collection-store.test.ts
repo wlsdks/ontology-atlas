@@ -9,7 +9,7 @@ function memoryVault(initial: string | null = null) {
     async getFile() { return new File([raw ?? ''], this.name); },
     async createWritable() { let next = ''; return { async write(value: string) { next += value; }, async close() { raw = next; } }; },
   };
-  const sidecar = { kind: 'directory', name: '.ontology-atlas', async getFileHandle(_name: string, options?: { create?: boolean }) { if (raw === null && !options?.create) throw new DOMException('', 'NotFoundError'); return file; } };
+  const sidecar = { kind: 'directory', name: '.ontology-atlas', async getFileHandle(name: string, options?: { create?: boolean }) { if (name !== '.gitignore' && raw === null && !options?.create) throw new DOMException('', 'NotFoundError'); return file; } };
   const handle = { kind: 'directory', name: 'same-name', async getDirectoryHandle(_name: string, options?: { create?: boolean }) { if (raw === null && !options?.create) throw new DOMException('', 'NotFoundError'); return sidecar; } } as unknown as FileSystemDirectoryHandle;
   return { handle, read: () => raw, replace: (value: string | null) => { raw = value; } };
 }

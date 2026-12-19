@@ -108,6 +108,7 @@ const tauriLib = readText("src-tauri/src/lib.rs");
 const tauriVaultScope = readText("src-tauri/src/vault/scope.rs");
 const tauriShim = readTypeScriptFolder("src/shared/lib/vault-folder/native-vault");
 const tauriRuntimeShim = readText("src/shared/lib/vault-folder/native-vault/tauri-vault-runtime.ts");
+const checkedSave = readText("src/shared/lib/vault-folder/checked-save.ts");
 const tauriHandleShim = readText("src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts");
 const tauriInfoPlist = readText("src-tauri/Info.plist");
 const packageMacosDmgScript = readText("scripts/desktop/package-macos-dmg.mjs");
@@ -1546,11 +1547,11 @@ const tauriCommandChecks = [
   "open_vault_in_finder",
 ];
 const missingTauriCommands = tauriCommandChecks.filter(
-  (command) => !tauriLib.includes(command) || !tauriShim.includes(command),
+  (command) => !tauriLib.includes(command) || !(tauriShim.includes(command) || checkedSave.includes(`'${command}'`)),
 );
 
 if (missingTauriCommands.length === 0) {
-  pass("Tauri native vault commands and browser handle shim are wired, including file and directory removal");
+  pass("Tauri native vault commands and browser handle shim are wired, including file removal");
 } else {
   fail(`Tauri native vault command bridge is incomplete: missing ${missingTauriCommands.join(", ")}`);
 }
@@ -1567,15 +1568,14 @@ if (
 }
 
 if (
-  tauriHandleShim.includes("options.create") &&
-  tauriHandleShim.includes("'vault_path_exists'") &&
-  tauriHandleShim.includes("if (!exists)") &&
-  tauriHandleShim.includes("'write_vault_text_file'")
+  !tauriHandleShim.includes("createWritable") &&
+  checkedSave.includes("'write_vault_text_file', { content: text, over: 'newFile' }") &&
+  checkedSave.includes("'remove_vault_entry', { over: seen }")
 ) {
-  pass("Tauri getFileHandle create semantics avoid truncating existing vault files");
+  pass("every save of the page states what it replaces, and a new file never replaces one");
 } else {
   fail(
-    "src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts must match File System Access create semantics: create missing files without truncating existing ones",
+    "src/shared/lib/vault-folder/checked-save.ts must state what each write and removal was made over, and the native handle must offer no writer of its own",
   );
 }
 

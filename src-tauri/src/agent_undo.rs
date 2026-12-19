@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 use agent_undo::{ConversationChanges, TurnBegun, UndoOutcome, UndoStore, VaultWriter};
 
 use crate::blocking::run_blocking;
+use crate::vault::save_over::{Over, Unchecked};
 use crate::vault::scope::{canonical_root, normalize_relative_path};
 use crate::vault::write::{
     ensure_vault_directory_blocking, remove_vault_entry_blocking, vault_path_exists_blocking,
@@ -86,14 +87,24 @@ impl VaultWriter for PersonWriter {
         if let Some((folder, _)) = path.rsplit_once('/') {
             ensure_vault_directory_blocking(self.root_path.clone(), folder.to_string())?;
         }
-        write_vault_bytes_blocking(self.root_path.clone(), path.to_string(), bytes, mode)
+        write_vault_bytes_blocking(
+            self.root_path.clone(),
+            path.to_string(),
+            bytes,
+            mode,
+            Over::Unchecked(Unchecked::AgentUndo),
+        )
     }
 
     fn remove(&self, path: &str) -> Result<(), String> {
         if !vault_path_exists_blocking(self.root_path.clone(), path.to_string(), "file".into())? {
             return Ok(());
         }
-        remove_vault_entry_blocking(self.root_path.clone(), path.to_string(), None)
+        remove_vault_entry_blocking(
+            self.root_path.clone(),
+            path.to_string(),
+            Over::Unchecked(Unchecked::AgentUndo),
+        )
     }
 }
 
@@ -306,6 +317,7 @@ mod tests {
                 root_path.clone(),
                 "a.md".into(),
                 "the person's\n".into(),
+                Over::Bytes(b"before\n"),
             )
         })
         .unwrap();

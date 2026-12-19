@@ -16,12 +16,12 @@ use organization_documents::{
 use serde::Serialize;
 
 use super::{FILE_CHANGED, NOT_UTF8, open, read_text};
-use crate::blocking::run_blocking;
 use crate::coded_error::coded;
 use crate::open_vault::pool::{Pool, run_on};
 use crate::vault::create::create_vault_text_file;
+use crate::vault::save_over::SaveOver;
 use crate::vault::scope::{canonical_root, normalize_relative_path};
-use crate::vault::write::{ensure_vault_directory, remove_vault_entry, write_vault_text_file_over};
+use crate::vault::write::{ensure_vault_directory, remove_vault_entry, write_vault_text_file};
 
 /// A later file of a call failed and an earlier one could not be taken back: the paths left as the
 /// call wrote them.
@@ -107,32 +107,20 @@ async fn write_one(root_path: &str, file: &FileWrite) -> Result<(), String> {
                 create_vault_text_file(root_path.to_string(), path.clone(), text.clone()).await?;
             if created { Ok(()) } else { Err(changed()) }
         }
-        (Some(before), Some(text)) => write_vault_text_file_over(
-            root_path.to_string(),
-            path.clone(),
-            text.clone(),
-            before.clone(),
-        )
-        .await
-        .map_err(|error| {
-            if error.starts_with("Vault conflict") {
-                changed()
-            } else {
-                error
-            }
-        }),
-        (Some(before), None) => {
-            let root = root_path.to_string();
-            let looked_at = path.clone();
-            let now = run_blocking(move || {
-                let vault = open(&root)?;
-                read_file(&vault, &looked_at)
+        (Some(before), after) => {
+            let over = SaveOver::Text(before.clone());
+            let (root, path) = (root_path.to_string(), path.clone());
+            let done = match after {
+                Some(text) => write_vault_text_file(root, path, text.clone(), over).await,
+                None => remove_vault_entry(root, path, over).await,
+            };
+            done.map_err(|error| {
+                if error.starts_with("Vault conflict") {
+                    changed()
+                } else {
+                    error
+                }
             })
-            .await?;
-            if now.as_ref() != Some(before) {
-                return Err(changed());
-            }
-            remove_vault_entry(root_path.to_string(), path.clone(), None).await
         }
         (None, None) => Ok(()),
     }

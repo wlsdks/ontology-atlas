@@ -224,7 +224,7 @@ export function useLocalCompile({
       proposal,
       {
         createDoc: (slug, content) => vault.createDoc(slug, content),
-        saveDoc: (slug, content, options) => vault.saveDoc(slug, content, options ?? {}),
+        saveDoc: (slug, content, seen) => vault.saveDoc(slug, content, seen),
         currentMtime: (slug) => currentMtimes.get(slug),
         refresh: () => vault.refresh(),
         snapshot: async () => null,
