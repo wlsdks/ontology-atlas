@@ -26,6 +26,8 @@ interface Configuration {
   projection: Pick<Parameters<typeof createPresentationFrameStage>[0], "domeRuntimeRef" | "reducedMotionRef" | "neuralRampRef"> & { cameraRef: RefObject<CameraAxes>; };
   recovery: Pick<Parameters<typeof createFrameGate>[0], "lastActiveMsRef" | "viewportRebuildPendingRef"> & {
     wakeFrameLoopRef: RefObject<() => void>;
+    /** A selection waiting for the map to be framable; each frame asks it again. */
+    pendingFocusRef: RefObject<(() => boolean) | null>;
   };
   domeFrameStage: Parameters<typeof createDomeFrameStage>[0];
   worldMotionFrameStage: Parameters<typeof createWorldMotionFrameStage>[0];
@@ -59,7 +61,7 @@ export function useTopologyFrameLoop(configuration: Configuration) {
     const configuration = getConfiguration();
     const { canvasRef, projection, recovery } = configuration;
     const { domeRuntimeRef, cameraRef, reducedMotionRef, neuralRampRef } = projection;
-    const { lastActiveMsRef, viewportRebuildPendingRef, wakeFrameLoopRef } = recovery;
+    const { lastActiveMsRef, viewportRebuildPendingRef, wakeFrameLoopRef, pendingFocusRef } = recovery;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const { worldRef } = configuration.frameGate;
@@ -177,6 +179,11 @@ export function useTopologyFrameLoop(configuration: Configuration) {
     };
 
     const frame = (now: number) => {
+      drawFrame(now);
+      // A selection waiting for the map lands after the frame's stages, as a frame request did.
+      pendingFocusRef.current?.();
+    };
+    const drawFrame = (now: number) => {
       const bumped = lastActiveMsRef.current !== gateActiveMs;
       const frameState = runFrameGate(now);
       gateActiveMs = lastActiveMsRef.current;

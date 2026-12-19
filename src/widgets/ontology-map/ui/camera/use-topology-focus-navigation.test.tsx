@@ -97,15 +97,15 @@ function flatGraphWorld(): TopologyWorld {
 }
 
 describe("useTopologyFocusNavigation", () => {
-  let frames: FrameRequestCallback[] = [];
+  /** What the map's frame loop holds: a selection waiting to land in its next frame. */
+  let pendingFocusRef: { current: (() => boolean) | null } = { current: null };
+  /** One map frame: the loop asks the waiting selection, as `useTopologyFrameLoop` does after drawing. */
+  const frame = () => {
+    pendingFocusRef.current?.();
+  };
 
   beforeEach(() => {
-    frames = [];
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      frames.push(callback);
-      return frames.length;
-    });
-    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+    pendingFocusRef = { current: null };
   });
 
   afterEach(() => {
@@ -130,6 +130,7 @@ describe("useTopologyFocusNavigation", () => {
       dampingRef: ref(1),
       cameraAngularFreqRef: ref<number | null>(null),
       lastActiveMsRef: ref(0),
+      pendingFocusRef,
       beginCameraTween: vi.fn(),
       focusedSlugRef: ref<string | null>(null),
       canvasRef: ref(null),
@@ -158,7 +159,7 @@ describe("useTopologyFocusNavigation", () => {
       if (click && slug !== null) deps.selectionSourceRef.current = { slug, source: "canvas-click" };
       deps.focusedSlugRef.current = slug;
       hook.rerender(slug);
-      frames.shift()!(performance.now());
+      frame();
     };
     return { deps, hook, select };
   }
@@ -169,7 +170,7 @@ describe("useTopologyFocusNavigation", () => {
     const { deps, select } = setup({ lastFocusedSlugRef: ref("f"), cameraTargetRef: ref(unfinishedEntry),
       overviewFitRef: ref("full"), cameraTokens: <T,>(t: T) => ({ ...t, safeInsetLeft: left }),
     }, "f");
-    frames.shift()?.(performance.now());
+    frame();
     expect(deps.beginCameraTween).toHaveBeenCalled();
     expect(deps.selectionCameraRef.current).toBeNull();
     left = 300;
@@ -199,11 +200,11 @@ describe("useTopologyFocusNavigation", () => {
   it("waits for scoped entry to finish before framing an initial selected capability", () => {
     const phase = ref({ phase: "entering" });
     const { deps } = setup({ realmTransitionRef: phase as never }, "f");
-    frames.shift()?.(performance.now());
+    frame();
     expect(deps.beginCameraTween).not.toHaveBeenCalled();
     expect(deps.lastFocusedSlugRef.current).toBeNull();
     phase.current.phase = "active";
-    frames.shift()?.(performance.now());
+    frame();
     expect(deps.beginCameraTween).toHaveBeenCalled();
   });
 
@@ -223,10 +224,10 @@ describe("useTopologyFocusNavigation", () => {
     const { deps, hook } = setup({ worldRef, view3dRef });
     deps.focusedSlugRef.current = "f";
     hook.rerender("f");
-    frames.shift()?.(performance.now());
+    frame();
     worldRef.current = world();
     view3dRef.current = true;
-    frames.shift()?.(performance.now());
+    frame();
     expect(deps.beginCameraTween).not.toHaveBeenCalled();
   });
 
@@ -243,10 +244,31 @@ describe("useTopologyFocusNavigation", () => {
     expect(deps.beginCameraTween).not.toHaveBeenCalled();
     expect(deps.lastFocusedSlugRef.current).toBeNull();
     shell.removeAttribute("aria-hidden");
-    frames.shift()?.(performance.now());
+    frame();
     expect(measured).toHaveBeenCalledTimes(1);
     expect(deps.beginCameraTween).toHaveBeenCalledTimes(1);
     expect(deps.lastFocusedSlugRef.current).toBe("f");
+  });
+
+  it("asks no frames of its own while a cover holds the map, and the cover's lifting wakes the map to land it", async () => {
+    const requested = vi.spyOn(window, "requestAnimationFrame");
+    const shell = document.createElement("div");
+    const canvas = document.createElement("canvas");
+    shell.append(canvas);
+    shell.setAttribute("aria-hidden", "true");
+    document.body.append(shell);
+    const { deps, select } = setup({ canvasRef: ref(canvas) });
+    select("f");
+    frame();
+    expect(requested).not.toHaveBeenCalled();
+    deps.lastActiveMsRef.current = 0;
+    shell.removeAttribute("aria-hidden");
+    await Promise.resolve();
+    expect(deps.lastActiveMsRef.current).toBeGreaterThan(0);
+    frame();
+    expect(deps.lastFocusedSlugRef.current).toBe("f");
+    expect(pendingFocusRef.current).toBeNull();
+    shell.remove();
   });
 
   it("waits for the selected node's world instead of consuming a deep link before it exists", () => {
@@ -254,11 +276,11 @@ describe("useTopologyFocusNavigation", () => {
     const { deps, hook } = setup({ worldRef });
     deps.focusedSlugRef.current = "f";
     hook.rerender("f");
-    frames.shift()?.(performance.now());
+    frame();
     expect(deps.lastFocusedSlugRef.current).toBeNull();
     expect(deps.beginCameraTween).not.toHaveBeenCalled();
     worldRef.current = world();
-    frames.shift()!(performance.now());
+    frame();
     expect(deps.lastFocusedSlugRef.current).toBe("f");
     expect(deps.beginCameraTween).toHaveBeenCalled();
   });
@@ -412,7 +434,7 @@ describe("useTopologyFocusNavigation", () => {
     expect(moved.deps.cameraTargetRef.current).toEqual(panned);
 
     const arrival = setup({ worldRef: ref<TopologyWorld | null>(flatGraphWorld()), lastFocusedSlugRef: ref("f"), cameraTargetRef: ref({ ...before }), overviewFitRef: ref("full") }, "f");
-    frames.shift()?.(performance.now());
+    frame();
     const landed = { ...arrival.deps.cameraTargetRef.current };
     arrival.select(null);
     expect(arrival.deps.cameraTargetRef.current, "a deep link's arrival has no earlier view and goes to the overview").not.toEqual(landed);
@@ -424,7 +446,7 @@ describe("useTopologyFocusNavigation", () => {
     // A deep link's deselect lands on the overview of a map `width` wide.
     const onOverview = (width: number) => {
       const s = setup({ worldRef: ref<TopologyWorld | null>(flatGraphWorld()), lastFocusedSlugRef: ref("f"), viewportRef: ref({ width, height: 800, dpr: 1 }) }, "f");
-      frames.shift()?.(performance.now());
+      frame();
       s.select(null);
       return s;
     };
@@ -453,7 +475,7 @@ describe("useTopologyFocusNavigation", () => {
 
   it("a deep link framed on arrival leaves a moved view alone on deselect", () => {
     const { deps, select } = setup({ lastFocusedSlugRef: ref("f") }, "f");
-    frames.shift()?.(performance.now());
+    frame();
     deps.cameraTargetRef.current = { tx: 760, ty: 0, tscale: 1.3 };
     deps.userDrivenCameraRef.current = true;
     vi.mocked(deps.beginCameraTween).mockClear();
@@ -478,6 +500,7 @@ describe("useTopologyFocusNavigation", () => {
       dampingRef: ref(1),
       cameraAngularFreqRef: ref<number | null>(null),
       lastActiveMsRef: ref(0),
+      pendingFocusRef,
       beginCameraTween: vi.fn(),
       focusedSlugRef,
       canvasRef: ref(null),
@@ -504,10 +527,10 @@ describe("useTopologyFocusNavigation", () => {
     });
     focusedSlugRef.current = "f";
     rerender("f");
-    expect(frames).toHaveLength(1);
+    expect(pendingFocusRef.current).not.toBeNull();
 
     overviewScaleRef.current = 0.741;
-    frames.shift()!(performance.now());
+    frame();
 
     const target = cameraTargetRef.current;
     let camera = {
