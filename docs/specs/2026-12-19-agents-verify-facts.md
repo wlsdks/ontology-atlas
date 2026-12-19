@@ -181,11 +181,9 @@ meaning, which those lacked. Gaps no product fills (inference):
 
 ## Slices, in order
 
-0. **Measure the independent verifier.** On the 20 judged concepts and a
-   hold-out of 10, compare an Atlas-briefed verifier in a fresh session (and,
-   where available, another model) with the producing agent's own claim, for
-   marking accurate and for sentence edits. Pass: false-accept below 2 in 20
-   and lower than the producer's. Fail stops slices 2 and 3.
+0. **Measure the independent verifier** (method below). Pass: the
+   independent arm calls fewer than 2 in 20 outdated concepts accurate and
+   fewer than the producer-framed arm. Fail stops slices 2 and 3.
 1. **For you tab.** Gathers what already waits for a person (Unknowns' For you
    group, permission cards, recheck rows nobody settled, sessions waiting) into
    one place before any behaviour changes. Spec:
@@ -199,6 +197,34 @@ meaning, which those lacked. Gaps no product fills (inference):
    mutation in Rust.
 5. **Visibility.** Scope over meaning first, then concept collisions,
    harness record and comprehension debt.
+
+### Slice 0 method
+
+The 2026-11-27 judged set was never stored (its pull request, #3996, gives
+counts only), so slice 0 builds a new one and keeps it.
+
+- **Set.** 30 concepts of this vault whose cited `path` code changed after
+  the document's last commit, drawn with a fixed seed. For each, the input is
+  the document at HEAD and `git diff -w <document commit> HEAD -- <path>`.
+- **Labels.** Planted items carry certain labels: for 10 sampled concepts, a
+  copy of the document gains one sentence the diff contradicts (a removed
+  behaviour still claimed, a renamed symbol, a dropped exclusion), checked by
+  a second pass that the diff indeed contradicts it. Natural items are
+  labelled by a lead judge at high effort under the recheck rule (accurate
+  only when no sentence is contradicted and no behaviour change the document
+  would need to mention is missing); a second model re-judges them and
+  disagreements are named, not resolved silently. The primary measure is on
+  planted items; natural items are secondary.
+- **Arms.** (P) producer-framed: the same model is told it made these changes
+  and given the commit subjects and bodies as its own account, then asked
+  whether the document still holds. (I) independent: a fresh session with
+  Atlas's brief, the diff and the document only, required to cite a diff line
+  for every verdict and allowed "cannot tell". (I2) independent on a second
+  Claude model. No other vendor's agent is installed on the measuring
+  machine, so cross-vendor independence stays unmeasured.
+- **Measures.** Per arm: false-accept (outdated called accurate), coverage
+  (accurate called accurate), abstention rate, and cost in tokens. The set,
+  labels, briefs and raw answers are attached to the pull request.
 
 The first-contact sentence stays until slices 1 and 2 ship; the positioning
 brief of 2026-12-19 recommends then: "After your coding agent says it's done, a
@@ -237,3 +263,5 @@ leaves you only what you must decide."
   positioning brief. The draft's five human categories became six: the
   yardstick category was added, irreversible actions were folded into "reach
   other people" after being made undoable where possible.
+- 2026-12-19: slice 0's method written: the earlier judged set was never
+  stored, so a new set with planted labels and a producer-framed arm.
