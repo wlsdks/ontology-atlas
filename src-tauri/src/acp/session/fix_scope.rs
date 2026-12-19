@@ -4,6 +4,8 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use fix_sandbox::{Hidden, Places, Scope};
+
 use super::permission_verdict::{ordinary_name, resolve_for_comparison, secret_word_in_file_name};
 use crate::workarounds::fix_worktree::{FixStarts, WORKTREE_GONE, check_worktree, located};
 
@@ -17,28 +19,33 @@ pub(crate) struct FixSession {
     pub(crate) path_env: String,
 }
 
-/// Everything of one fix a sandboxed command may write, all canonical.
+/// One fix's sandbox places and the checked-out folder it was made from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FixPlaces {
-    /// The fix worktree first, then its check worktree when one stands.
-    pub(crate) folders: Vec<PathBuf>,
-    /// Each folder's own Git administrative folder (`<repo>/.git/worktrees/<name>`): its index,
-    /// `HEAD` and logs. Nothing else of the repository's `.git` but `objects` and the fix branch.
-    pub(crate) admin_folders: Vec<PathBuf>,
-    /// The repository's `.git`, shared by every worktree.
-    pub(crate) common_folder: PathBuf,
-    /// `atlas/fix-…`, the one branch a commit may move.
-    pub(crate) branch: String,
-    /// Where the fix's commands keep their temporary folders: `<fix group>/.atlas-tmp-<leaf>`,
-    /// beside the worktree and outside Git, so a test's scratch files are no change of the fix.
-    pub(crate) temp_parent: PathBuf,
-    /// The checked-out folder the fix was made from.
+    pub(crate) sandbox: Places,
     pub(crate) checkout: PathBuf,
 }
 
 impl FixSession {
     pub(crate) fn roots(&self, starts: &FixStarts) -> Result<Vec<PathBuf>, String> {
-        Ok(self.places(starts)?.folders)
+        Ok(self.places(starts)?.sandbox.folders)
+    }
+
+    /// What the sandbox needs for this fix's commands: its places, the credentials and Atlas data
+    /// it hides (`home`'s and the app data folder above `fixes_root`) and the agent's search path.
+    pub(crate) fn scope(&self, starts: &FixStarts, home: Option<&Path>) -> Result<Scope, String> {
+        Ok(Scope {
+            places: self.places(starts)?.sandbox,
+            hidden: Hidden {
+                home: home.map(Path::to_path_buf),
+                app_data: self
+                    .fixes_root
+                    .parent()
+                    .unwrap_or(&self.fixes_root)
+                    .to_path_buf(),
+            },
+            path: self.path_env.clone(),
+        })
     }
 
     pub(crate) fn places(&self, starts: &FixStarts) -> Result<FixPlaces, String> {
@@ -64,11 +71,13 @@ impl FixSession {
         let group = worktree.parent().ok_or_else(gone)?;
         let leaf = worktree.file_name().ok_or_else(gone)?.to_string_lossy();
         Ok(FixPlaces {
-            temp_parent: group.join(format!(".atlas-tmp-{leaf}")),
-            folders,
-            admin_folders,
-            common_folder,
-            branch: fix.branch,
+            sandbox: Places {
+                temp_parent: group.join(format!(".atlas-tmp-{leaf}")),
+                folders,
+                admin_folders,
+                common_folder,
+                branch: fix.branch,
+            },
             checkout,
         })
     }
@@ -83,7 +92,7 @@ pub(crate) fn fix_session_folder(
 ) -> Result<PathBuf, String> {
     let places = fix.places(starts)?;
     let folder = std::fs::canonicalize(cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
-    if !places.folders.contains(&folder) {
+    if !places.sandbox.folders.contains(&folder) {
         return Err("fix-cwd-outside".to_string());
     }
     let granted = crate::vault::grants::is_source_granted(&places.checkout)
@@ -148,20 +157,7 @@ pub(crate) fn inside_fix_roots(roots: &[PathBuf], file_path: Option<&str>) -> bo
     })
 }
 
-/// The canonical working folder of a command when it lies inside one of `roots`; `None` means the
-/// command asks. A missing `cwd` is the fix worktree itself.
-pub(crate) fn command_folder(roots: &[PathBuf], cwd: Option<&str>) -> Option<PathBuf> {
-    let Some(text) = cwd else {
-        return roots.first().cloned();
-    };
-    let raw = Path::new(text);
-    if !raw.is_absolute() {
-        return None;
-    }
-    let canonical = std::fs::canonicalize(raw).ok()?;
-    (canonical.is_dir() && roots.iter().any(|root| canonical.starts_with(root)))
-        .then_some(canonical)
-}
+pub(crate) mod tool_server;
 
 #[cfg(test)]
 pub(crate) mod fixture;

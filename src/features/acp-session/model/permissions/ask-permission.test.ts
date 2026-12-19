@@ -221,6 +221,40 @@ describe('an edit inside a fix worktree (decision ba95a928)', () => {
     expect(applied(events)).toBe(false);
   });
 
+  const fixCommand = (marked = true): AcpPermissionRequest => ({
+    title: 'run_in_fix_worktree',
+    toolCallId: 'call-2',
+    toolName: 'mcp__atlas-vault__run_in_fix_worktree',
+    toolKind: 'other',
+    filePath: null,
+    rawInput: { command: 'pnpm vitest run src/a.test.ts' },
+    reviewKind: 'permission',
+    pathVerdict: 'ask',
+    options: OPTIONS,
+    ...(marked ? { fixCommand: true as const } : {}),
+  });
+
+  it('runs the fix command tool without a card', async () => {
+    const { value, pending } = session(WORKTREE, null);
+    expect(await askPermission(fixCommand(), value)).toBe('allow');
+    expect(pending).toHaveLength(0);
+  });
+
+  it.each([
+    { name: 'Ask before every write', setting: { writesWithoutCard: false } },
+    { name: 'plan mode', setting: { modeId: 'plan' } },
+  ])('shows the card for the fix command tool under $name', async ({ setting }) => {
+    const { value, pending } = session(WORKTREE, null, setting);
+    void askPermission(fixCommand(), value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+  });
+
+  it('shows the card for the same tool name the client did not mark as a fix session\'s', async () => {
+    const { value, pending } = session(WORKTREE, null);
+    void askPermission(fixCommand(false), value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+  });
+
   it('never lets a standing rule answer a command the sandbox refused', async () => {
     const { value, events, pending } = session(WORKTREE, null);
     value.autoDecideRef.current = () => 'a standing note';

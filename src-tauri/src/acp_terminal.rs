@@ -6,11 +6,10 @@
 //! has no terminal at all.
 //!
 //! No adapter Atlas ships calls these today: Claude's and Codex's run shell commands in their own
-//! process, so their commands keep the ordinary permission card.
+//! process, so their commands keep the ordinary permission card. A fix session's agent runs its
+//! commands through Atlas's MCP tool `run_in_fix_worktree` instead, in the same `fix-sandbox`.
 
-mod needs_card;
 mod running;
-mod sandbox;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -20,8 +19,9 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::acp::session::AcpSessions;
-use crate::acp::session::fix_scope::{self, FixPlaces, FixSession};
+use crate::acp::session::fix_scope::FixSession;
 use crate::workarounds::fix_worktree::FixStarts;
+use fix_sandbox::{Program, Refusal, Scope};
 use running::Terminal;
 
 /// What a command keeps of its output when the agent names no limit, and the most it may keep.
@@ -93,6 +93,15 @@ pub(crate) enum CardReason {
     GitRemoteOrMerge,
     /// The GitHub command line.
     Gh,
+}
+
+impl From<Refusal> for CardReason {
+    fn from(refusal: Refusal) -> Self {
+        match refusal {
+            Refusal::GitRemoteOrMerge => Self::GitRemoteOrMerge,
+            Refusal::Gh => Self::Gh,
+        }
+    }
 }
 
 /// How a command ended.
@@ -186,12 +195,6 @@ impl AcpTerminals {
     }
 }
 
-/// Where the sandbox hides credentials and Atlas's own data from a command.
-pub(crate) struct Hidden {
-    pub(crate) home: Option<PathBuf>,
-    pub(crate) app_data: PathBuf,
-}
-
 /// The whole decision for one `terminal/create`. `approval` is a card token the person allowed.
 pub(crate) fn create_terminal(
     sessions: &AcpSessions,
@@ -206,16 +209,18 @@ pub(crate) fn create_terminal(
         .fix_session(session_id)?
         .ok_or("not-a-fix-session")?;
     // A discarded fix has no folders, and nothing of it runs any more, asked or not.
-    let places = fix.places(starts)?;
+    let scope = fix.scope(starts, home)?;
     if let Some(token) = approval {
         let plan = take_card(terminals, session_id, token)?;
-        return start(terminals, session_id, &fix, &places, plan, home, false);
+        return start(terminals, session_id, &fix, &scope, plan, home, false);
     }
-    let reason = needs_card::card_reason(&plan.command, &plan.args).or_else(|| {
-        fix_scope::command_folder(&places.folders, plan.cwd.as_deref())
-            .is_none()
-            .then_some(CardReason::CwdOutsideFix)
-    });
+    let reason = fix_sandbox::refusal(&plan.command, &plan.args)
+        .map(CardReason::from)
+        .or_else(|| {
+            fix_sandbox::command_folder(&scope.places.folders, plan.cwd.as_deref())
+                .is_none()
+                .then_some(CardReason::CwdOutsideFix)
+        });
     if let Some(reason) = reason {
         let token = uuid::Uuid::new_v4().to_string();
         let mut registry = terminals.registry()?;
@@ -234,7 +239,7 @@ pub(crate) fn create_terminal(
         ));
         return Ok(TerminalCreated::NeedsCard { token, reason });
     }
-    start(terminals, session_id, &fix, &places, plan, home, true)
+    start(terminals, session_id, &fix, &scope, plan, home, true)
 }
 
 fn take_card(terminals: &AcpTerminals, session_id: &str, token: &str) -> Result<RunPlan, String> {
@@ -251,7 +256,7 @@ fn start(
     terminals: &AcpTerminals,
     session_id: &str,
     fix: &FixSession,
-    places: &FixPlaces,
+    scope: &Scope,
     plan: RunPlan,
     home: Option<&Path>,
     sandboxed: bool,
@@ -261,23 +266,22 @@ fn start(
         session_id: session_id.to_string(),
         fix_id: fix.fix_id.clone(),
     };
+    let program = Program {
+        command: &plan.command,
+        args: &plan.args,
+        env: &plan.env,
+    };
     let terminal = if sandboxed {
-        let cwd = fix_scope::command_folder(&places.folders, plan.cwd.as_deref())
+        let cwd = fix_sandbox::command_folder(&scope.places.folders, plan.cwd.as_deref())
             .ok_or("fix-cwd-outside")?;
-        let temp = sandbox::temp_folder(&places.temp_parent, &terminal_id)?;
-        let hidden = Hidden {
-            home: home.map(Path::to_path_buf),
-            app_data: fix
-                .fixes_root
-                .parent()
-                .unwrap_or(&fix.fixes_root)
-                .to_path_buf(),
-        };
-        let command =
-            sandbox::sandboxed_command(&plan, &cwd, places, &temp, &hidden, &fix.path_env);
+        let temp = fix_sandbox::temp_folder(&scope.places.temp_parent, &terminal_id)?;
+        let mut command = fix_sandbox::sandboxed_command(program, &cwd, scope, &temp);
+        crate::child_process::no_console::hide_console(&mut command);
         Terminal::spawn(owner, command, plan.output_limit, Some(temp))?
     } else {
-        let command = sandbox::approved_command(&plan, home, &fix.path_env);
+        let cwd = plan.cwd.as_deref().map(Path::new);
+        let mut command = fix_sandbox::approved_command(program, cwd, home, &fix.path_env);
+        crate::child_process::no_console::hide_console(&mut command);
         Terminal::spawn(owner, command, plan.output_limit, None)?
     };
     terminals

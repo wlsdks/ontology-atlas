@@ -11,54 +11,14 @@ use tokio::sync::watch;
 
 use super::{Owner, TerminalExit, TerminalOutput};
 use crate::child_process::signal::{Signal, signal_group};
+use fix_sandbox::Tail;
 
 pub(super) struct Terminal {
     pub(super) owner: Owner,
     pid: u32,
-    output: Arc<Mutex<Kept>>,
+    output: Arc<Mutex<Tail>>,
     exit: watch::Receiver<Option<TerminalExit>>,
     temp: Option<PathBuf>,
-}
-
-/// The last `limit` bytes of everything printed, and whether anything was dropped.
-#[derive(Default)]
-pub(super) struct Kept {
-    bytes: Vec<u8>,
-    limit: usize,
-    truncated: bool,
-}
-
-impl Kept {
-    pub(super) fn new(limit: usize) -> Self {
-        Self {
-            bytes: Vec::new(),
-            limit,
-            truncated: false,
-        }
-    }
-
-    pub(super) fn push(&mut self, chunk: &[u8]) {
-        self.bytes.extend_from_slice(chunk);
-        if self.bytes.len() > self.limit {
-            let drop = self.bytes.len() - self.limit;
-            self.bytes.drain(..drop);
-            self.truncated = true;
-        }
-    }
-
-    /// The kept text, starting at a character boundary when the front was cut.
-    pub(super) fn text(&self) -> (String, bool) {
-        let start = if self.truncated {
-            self.bytes
-                .iter()
-                .position(|byte| byte & 0b1100_0000 != 0b1000_0000)
-                .unwrap_or(self.bytes.len())
-        } else {
-            0
-        };
-        let kept = self.bytes.get(start..).unwrap_or_default();
-        (String::from_utf8_lossy(kept).into_owned(), self.truncated)
-    }
 }
 
 fn exit_of(status: std::process::ExitStatus) -> TerminalExit {
@@ -89,7 +49,7 @@ impl Terminal {
             }
         };
         let pid = child.id();
-        let output = Arc::new(Mutex::new(Kept::new(limit)));
+        let output = Arc::new(Mutex::new(Tail::new(limit)));
         let mut readers = Vec::new();
         let streams: [Option<Box<dyn Read + Send>>; 2] = [
             child

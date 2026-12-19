@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import surface from '../../../../../docs/.generated/mcp-surface.json';
-import { atlasToolMode } from './atlas-tool-policy';
+import { atlasToolMode, isFixCommandTool } from './atlas-tool-policy';
 
 type SurfaceTool = { name: string; mode: 'read' | 'write' };
 
@@ -37,5 +37,21 @@ describe('ACP Atlas tool policy: the generated MCP surface is canonical', () => 
     ]) {
       expect(atlasToolMode(name, 'atlas-vault'), name).toBeNull();
     }
+  });
+});
+
+describe('isFixCommandTool', () => {
+  it('names exactly the fix command tool on the named server', () => {
+    expect(isFixCommandTool('mcp__atlas-vault__run_in_fix_worktree', 'atlas-vault')).toBe(true);
+    for (const name of [
+      'mcp__other__run_in_fix_worktree',
+      'mcp__atlas-vault__run_in_fix_worktree_now',
+      'mcp__atlas-vault__mcp__atlas-vault__run_in_fix_worktree',
+      'run_in_fix_worktree',
+      null,
+    ]) {
+      expect(isFixCommandTool(name, 'atlas-vault')).toBe(false);
+    }
+    expect(isFixCommandTool('mcp____run_in_fix_worktree', '')).toBe(false);
   });
 });

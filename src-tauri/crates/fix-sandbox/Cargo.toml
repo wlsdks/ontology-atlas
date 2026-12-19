@@ -1,0 +1,31 @@
+[package]
+name = "fix-sandbox"
+version = "0.1.0"
+description = "The macOS sandbox a fix's commands run in without a card: network denied, writes only in the fix's folders, remote and merge commands left to the person"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "repository"
+
+[lib]
+doctest = false
+
+[dependencies]
+# The scope travels from the app to the MCP server as one JSON variable.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+
+[target.'cfg(unix)'.dependencies]
+# Ends a command's whole process group; the app already links this version with these features.
+rustix = { version = "1", default-features = false, features = ["std", "process"] }
+
+[dev-dependencies]
+# Test folders the operating system names and removes when a test ends; already in the graph.
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -4,7 +4,7 @@
  * Never pick `allow_always` for the user (it grants the directory); inside-vault is decided in Rust.
  */
 
-import { atlasToolMode } from './permissions/atlas-tool-policy';
+import { atlasToolMode, isFixCommandTool } from './permissions/atlas-tool-policy';
 import { shellCommandOf } from './permissions/shell-command';
 import {
   createMcpToolCorrelation,
@@ -56,6 +56,8 @@ export interface AcpClientHandlers {
   cancelRequested?: () => boolean;
   onProtocolNotice?: (message: string) => void;
   terminal?: AcpTerminalHandlers;
+  /** A session started for a fix: Atlas's server there has `run_in_fix_worktree`, whose request is marked `fixCommand`. */
+  fixSession?: boolean;
 }
 
 /**
@@ -202,7 +204,9 @@ export function createAcpClient(
       request.toolName,
       handlers.vaultMcpServerName ?? '',
     );
-    const ontologyWrite = atlasMode === 'write';
+    // A fix's command runs in Atlas's sandbox and writes no vault note, so it is no ontology write.
+    const fixCommand = handlers.fixSession === true && isFixCommandTool(request.toolName, handlers.vaultMcpServerName ?? '');
+    const ontologyWrite = atlasMode === 'write' && !fixCommand;
     /*
      * Answer even when the check fails: a rejected IPC would leave the request unanswered.
      * Undecidable falls through to asking.
@@ -234,6 +238,7 @@ export function createAcpClient(
         ...request,
         pathVerdict: verdict,
         ...(ontologyWrite ? { reviewKind: 'ontology-write' as const } : {}),
+        ...(fixCommand ? { fixCommand: true as const } : {}),
       });
     } catch {
       chosen = null; // a failure while asking is a rejection

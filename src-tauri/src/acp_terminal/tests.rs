@@ -1,7 +1,6 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use super::running::Kept;
 use super::*;
 use crate::acp::session::fix_scope::fixture::{FixFixture, git};
 
@@ -190,23 +189,6 @@ fn push_merge_and_every_remote_reach_ask() {
         .1,
         CardReason::Gh
     );
-}
-
-#[test]
-fn the_card_words_only_what_it_must() {
-    for (command, args) in [
-        ("git", &["status"][..]),
-        ("git", &["diff", "--stat"]),
-        ("pnpm", &["vitest", "run", "src/a.test.ts"]),
-        ("sh", &["-c", "cargo test -p x && echo ghost"]),
-    ] {
-        let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
-        assert_eq!(
-            needs_card::card_reason(command, &args),
-            None,
-            "{command} {args:?}"
-        );
-    }
 }
 
 /// ba95a928's third falsifier: after a run, nothing in the checked-out folder has changed.
@@ -409,16 +391,6 @@ fn release_ends_the_whole_command_and_removes_its_temporary_folder() {
     );
 }
 
-#[test]
-fn kept_output_drops_the_front_at_a_character_boundary() {
-    let mut kept = Kept::new(5);
-    kept.push("ab".as_bytes());
-    assert_eq!(kept.text(), ("ab".to_string(), false));
-    kept.push("가나".as_bytes());
-    // Eight bytes, five kept: the cut lands inside the first syllable, which is dropped whole.
-    assert_eq!(kept.text(), ("나".to_string(), true));
-}
-
 /// A fix's own commit runs in the sandbox: its worktree's administrative folder, the objects and
 /// the fix branch open, and nothing else of the repository's `.git`.
 #[test]
@@ -472,7 +444,7 @@ fn a_command_keeps_its_temporary_folder_beside_the_fix_outside_git() {
     );
     assert!(succeeded(&output), "{}", output.output);
     let temp = std::path::PathBuf::from(output.output.trim());
-    let places = fix.session().places(&fix.starts).unwrap();
+    let places = fix.session().places(&fix.starts).unwrap().sandbox;
     assert_eq!(temp.parent(), Some(places.temp_parent.as_path()));
     assert!(temp.starts_with(&fix.fixes_root));
     assert!(!places.folders.iter().any(|folder| temp.starts_with(folder)));
@@ -506,6 +478,6 @@ fn ending_a_fix_ends_its_running_commands_and_cards() {
         run.create(shell("true", None), Some(&token)).unwrap_err(),
         "card-not-found"
     );
-    let places = fix.session().places(&fix.starts).unwrap();
+    let places = fix.session().places(&fix.starts).unwrap().sandbox;
     assert!(!places.temp_parent.exists());
 }
