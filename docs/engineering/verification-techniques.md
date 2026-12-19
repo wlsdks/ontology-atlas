@@ -99,7 +99,11 @@ Each moves up with its own measurement, or is removed with the reason.
 
 | Technique | Why it waits | Idea from |
 |---|---|---|
-| Heavy tests after the merge on GitHub's machines, a red one blocking the release | Needs the list of tests that protect data, which stay on changes to their code | [SQLite](https://sqlite.org/testing.html), [Rust](https://rustc-dev-guide.rust-lang.org/tests/ci.html), [Kubernetes](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-testing/e2e-tests.md) |
+| Heavy tests every night on GitHub's machines, a red one blocking the release | Needs the list of tests that protect data, which stay on changes to their code | [SQLite](https://sqlite.org/testing.html), [Rust](https://rustc-dev-guide.rust-lang.org/tests/ci.html), [Kubernetes](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-testing/e2e-tests.md) |
+| One page that opens each named state of a panel, for width, language and contrast checks | Starts when a builder is free; the trial is the language sweep (390 s) | [VS Code](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/test/browser/componentFixtures/fixtureUtils.ts), [Flutter](https://github.com/flutter/flutter/blob/master/packages/flutter_test/lib/src/accessibility.dart) |
+| Map states as files, opened one after another on one page | After the gallery, with the same reset rules | [MapLibre](https://github.com/maplibre/maplibre-gl-js/blob/main/test/integration/render/render.test.ts) |
+| A short line for a passed step, and only the cause for a failed one | 590 KB a run is printed now, which an agent reads to find one line | [Spotify](https://engineering.atspotify.com/2025/12/feedback-loops-background-coding-agents-part-3) |
+| A change that weakens its own check is read by a reviewer | Needs the list of files that hold the checks | [Anthropic](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/) |
 | A history of each test's time and verdict | Feeds the two below | [Google](https://research.google/pubs/taming-google-scale-continuous-testing/) |
 | Choose browser specs by the modules they were seen to run | Needs the history, to show what it would have missed | [Shopify](https://shopify.engineering/spark-joy-by-running-fewer-tests), [Adyen](https://www.adyen.com/en_SG/knowledge-hub/test-selection-at-adyen) |
 | Small deliberate faults in changed lines of the crates that write notes | Adds time; runs on GitHub and blocks nothing | [Google](https://arxiv.org/abs/2102.11378) |
@@ -114,6 +118,7 @@ Each moves up with its own measurement, or is removed with the reason.
 | Deleting tests that never failed | A study of real builds found reduced suites missed the fault in [up to 52 % of failed builds](https://mir.cs.illinois.edu/gyori/pubs/issta18.pdf) |
 | Retrying browser specs on this machine until they pass | Hides the instability it meets |
 | One Cargo target folder for all worktrees | Branches can use each other's build output |
+| Frames as fast as the machine can | Seven of our files took 252 s in place of 155 to 164, and four tests failed |
 | Merging first and correcting later | A defect here can damage a person's files, which no correction restores |
 | Staged rollout in place of checks | Atlas collects nothing silently, so nothing would report a bad stage |
 
@@ -129,5 +134,5 @@ Read in each tool's repository on 2026-12-19. None ships inside the app; they ru
 | [cargo-mutants](https://github.com/sourcefrog/cargo-mutants/blob/main/LICENSE) | MIT | candidate |
 | [sccache](https://github.com/mozilla/sccache/blob/main/LICENSE) | Apache-2.0 | candidate; its gain is measured first |
 
-Flutter, FoundationDB, TigerBeetle, SQLite and the papers above are read for the method. No part of
+The projects, posts and papers above are read for the method. No part of
 them is in this repository.

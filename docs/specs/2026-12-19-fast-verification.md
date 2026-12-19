@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: process
 date: 2026-12-19
-decisions: [9e98e3bf]
+decisions: [29c6a102]
 ---
 
 # A change is checked once, and a failure costs only itself
@@ -60,9 +60,9 @@ Four causes:
    are never kept. The release commit always has one complete run in GitHub Actions.
 4. **Every failure in one round** on the integration branch; stop at once only when the build or
    the type check fails.
-5. **Heavy tests run after the merge, on GitHub's machines,** and locally only when the code they
-   protect changed. One small case of each stays on every change. A red heavy run names its test
-   and its seed in `pnpm main:health` and blocks the release.
+5. **Heavy tests run every night on GitHub's machines,** beside the whole browser run, and locally
+   only when the code they protect changed. One small case of each stays on every change. A red
+   heavy run names its test and its seed in `pnpm main:health` and blocks the release.
 6. **The Mac stays usable:** eight test processes and eight compile jobs a slot, at lower priority,
    except specs that measure time.
 7. **Review starts when a slice returns,** beside its tests; the final review reads the joins.
@@ -97,3 +97,7 @@ was compared with, what was measured, what it can miss, its source and its licen
   keep verification up; sources moved to the techniques page.
 - 2026-12-19: items 3 and 4 built. Measured on a loaded Mac: one crate's tests (`map-model`) 38 s,
   then 4 s; one browser spec 23 s, then 3 s.
+- 2026-12-19: item 2 built, and item 5 moves from "after the merge" to the nightly run that exists
+  since 2026-12-18. Next from reading how VS Code, Flutter, MapLibre and Lexical test drawn
+  screens: a page that opens one named state of a panel at a time, in place of sweeps that open
+  every route.
