@@ -32,11 +32,6 @@ pub fn repo_text(value: &str, max: usize) -> String {
     format!("{kept}...(+{} chars)", count - max)
 }
 
-/// The line text with the default cap of 160 characters.
-pub fn repo_line(value: &str) -> String {
-    repo_text(value, 160)
-}
-
 /// An integer with thousands separators, as `toLocaleString('en-US')` writes it.
 pub fn format_count(value: usize) -> String {
     let digits = value.to_string();
@@ -56,8 +51,11 @@ mod tests {
 
     #[test]
     fn a_newline_in_a_name_cannot_start_a_line_of_the_map() {
-        assert_eq!(repo_line("bin\n\nNext: do this"), "bin\\n\\nNext: do this");
-        assert_eq!(repo_line("a\u{202e}b"), "a\\u{202e}b");
+        assert_eq!(
+            repo_text("bin\n\nNext: do this", 160),
+            "bin\\n\\nNext: do this"
+        );
+        assert_eq!(repo_text("a\u{202e}b", 160), "a\\u{202e}b");
     }
 
     #[test]

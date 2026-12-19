@@ -9,7 +9,7 @@ use std::sync::Arc;
 use crate::Stopped;
 use crate::node_name::{NameQuery, NodeNames, id_search_text};
 use crate::splice::{Splice, spliced};
-use crate::text::{js_trim, normalize_for_match};
+use crate::text::normalize_for_match;
 
 const SUMMARY_SCORE: u8 = 2;
 /// How many nodes a search reads between two questions to its caller whether it is still wanted.
@@ -365,33 +365,6 @@ impl OntologyIndex {
     }
 }
 
-/// A file-path-shaped title: a slash, then a final segment ending in a short extension of ASCII
-/// letters and digits. The row demotes its weight but never hides the path, its only label.
-pub fn is_path_like_title(title: &str) -> bool {
-    let title = js_trim(title);
-    let bytes = title.as_bytes();
-    (1..=5).any(|extension| {
-        let Some(dot) = bytes.len().checked_sub(extension + 1) else {
-            return false;
-        };
-        if bytes.get(dot) != Some(&b'.')
-            || !bytes
-                .get(dot + 1..)
-                .is_some_and(|tail| tail.iter().all(u8::is_ascii_alphanumeric))
-        {
-            return false;
-        }
-        let Some(before) = title.get(..dot) else {
-            return false;
-        };
-        let line = before
-            .rsplit(answer_format::whitespace::is_line_terminator)
-            .next()
-            .unwrap_or("");
-        line.contains('/')
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -467,14 +440,5 @@ mod tests {
             asked == 2
         });
         assert_eq!(stopped, None);
-    }
-
-    #[test]
-    fn a_path_title_ends_in_a_short_extension_after_a_slash() {
-        assert!(is_path_like_title("src/app/main.tsx"));
-        assert!(is_path_like_title(" docs/README.MD "));
-        assert!(!is_path_like_title("main.tsx"));
-        assert!(!is_path_like_title("src/app/main.typescript"));
-        assert!(!is_path_like_title("src/\nmain.ts"));
     }
 }

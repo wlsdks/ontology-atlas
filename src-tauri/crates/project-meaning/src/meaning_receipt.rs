@@ -24,7 +24,6 @@ use crate::stored_name_shapes::{
     safe_vault_slug,
 };
 
-pub const MEANING_STATE_RELATIVE_PATH: &str = ".ontology-atlas/project-meaning.json";
 const MEANING_STATE_FILENAME: &str = "project-meaning.json";
 const MARKDOWN_CONTRACT: &str = "projectCompetencyMarkdown:v1";
 const STATE_MAX_BYTES: u64 = 64 * 1024 * 1024;
@@ -332,6 +331,7 @@ mod tests {
 
     const HASH: &str = "project-graph-v1:0badf00d";
     const BODY: &str = "# Shop\n";
+    const MEANING_STATE: &str = ".ontology-atlas/project-meaning.json";
 
     fn subject<'a>(body: &'a str, measured_at: &'a str) -> ReceiptSubject<'a> {
         ReceiptSubject {
@@ -353,7 +353,7 @@ mod tests {
             refused.0,
             "Invalid project competency Markdown: exactly one Competency answers section is required"
         );
-        assert!(!vault.path().join(MEANING_STATE_RELATIVE_PATH).exists());
+        assert!(!vault.path().join(MEANING_STATE).exists());
     }
 
     #[test]
@@ -366,7 +366,7 @@ mod tests {
         );
         let vault = tempfile::tempdir().expect("vault");
         std::fs::create_dir_all(vault.path().join(".ontology-atlas")).expect("folder");
-        std::fs::write(vault.path().join(MEANING_STATE_RELATIVE_PATH), text).expect("file");
+        std::fs::write(vault.path().join(MEANING_STATE), text).expect("file");
         assert!(matches!(snapshot(vault.path()).read, StateRead::Malformed));
     }
 }
