@@ -22,6 +22,7 @@ mod domains;
 mod fit;
 mod force_atlas2;
 pub mod hex;
+pub mod radial;
 mod seed;
 mod seeded;
 mod separate;

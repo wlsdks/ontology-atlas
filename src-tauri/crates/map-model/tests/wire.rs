@@ -16,9 +16,9 @@ use std::cell::Cell;
 use std::collections::HashMap;
 
 use map_layout::hex::{BoardRecord, Cell as HexCell};
-use map_layout::wire::bytes::Writer;
+use map_layout::wire::bytes::{Reader, Writer};
 use map_layout::wire::{
-    FlatSettings, MAX_DOMAINS, Outcome, Reply, View, WireError, decode_reply, write_settings,
+    FlatSettings, MAX_DOMAINS, NONE, Outcome, Reply, View, WireError, decode_reply, write_settings,
 };
 use map_layout::{AreaPx, FittedScales, Frame, LayoutTokens, Pins, Point, Title};
 use map_model::wire::{
@@ -243,6 +243,60 @@ fn held_of(request: &Value) -> Option<HeldGraph<'_>> {
     })
 }
 
+fn write_rings(part: &mut Writer, v: &Value) {
+    for ring in ["domain", "capability", "element"] {
+        part.f64(number(&v["rings"][ring]));
+    }
+    for tier in ["project", "domain", "capability", "element"] {
+        part.f64(number(&v["radii"][tier]));
+    }
+    part.u32(whole(&v["fanMost"]));
+    let structures = ["disc", "fan", "ring", "column"];
+    let at = (0_u8..).zip(structures);
+    let (byte, _) = at
+        .into_iter()
+        .find(|(_, name)| v["structure"] == *name)
+        .expect("a structure");
+    part.u8(byte);
+}
+
+/// `{ dial }`, `{ branch }` whose members are `[id, parent, depth]`, or `{ map }` whose concepts are
+/// `[parent, folded]`.
+fn write_branch(part: &mut Writer, settings: &Value, table: &mut PlaceTable) {
+    if let Some(dial) = settings.get("dial") {
+        part.u8(0);
+        for pitch in ["pitch", "orphanPitch", "spiralC", "spiralK0"] {
+            part.f64(number(&dial[pitch]));
+        }
+    } else if let Some(branch) = settings.get("branch") {
+        part.u8(1);
+        write_rings(part, branch);
+        for first in rows(&branch["fill"]) {
+            part.f64(number(first));
+        }
+        let members = rows(&branch["members"]);
+        part.count(members.len());
+        for member in members {
+            part.u32(table.place(&text(&member[0])));
+            let parent = members.iter().position(|other| other[0] == member[1]);
+            part.u32(parent.map_or(NONE, |at| u32::try_from(at).expect("a short list")));
+            part.u32(whole(&member[2]));
+        }
+    } else {
+        let map = &settings["map"];
+        part.u8(2);
+        write_rings(part, map);
+        part.flag(map["foldsOpen"].as_bool().expect("a flag"));
+        let concepts = rows(&map["concepts"]);
+        part.count(concepts.len());
+        for concept in concepts {
+            let parent = concept[0].as_str();
+            part.u32(parent.map_or(NONE, |id| table.place(id)));
+            part.flag(concept[1].as_bool().expect("a flag"));
+        }
+    }
+}
+
 /// The bytes the WebView writes for a request, and the table its reply names concepts by.
 fn written(request: &Value) -> (Vec<u8>, Vec<String>) {
     let map = rows_of(request);
@@ -279,7 +333,8 @@ fn written(request: &Value) -> (Vec<u8>, Vec<String>) {
                 }
             }
         }
-        View::Model | View::Neural | View::Branch => {}
+        View::Branch => write_branch(&mut part, settings, &mut table),
+        View::Model | View::Neural => {}
     }
     let beside: Vec<&str> = table.ids[table.concepts..]
         .iter()
@@ -299,9 +354,17 @@ fn held_rows(request: &Value) -> Option<MapRows> {
     (!request["held"].is_null()).then(|| rows_of(request))
 }
 
-/// A reply with its duration, bytes 6 to 9, set to zero: the one field that differs run to run.
+/// A reply with its duration, bytes 6 to 9, set to zero: the one field that differs run to run. A
+/// dial carries the model's reply, whose head repeats the number and says its own.
 fn without_duration(mut bytes: Vec<u8>) -> Vec<u8> {
     bytes[6..10].fill(0);
+    if bytes[0] == View::Branch.tag() {
+        let head = [&[View::Model.tag()], &bytes[1..6]].concat();
+        let model = bytes.windows(head.len()).position(|at| at == head);
+        if let Some(at) = model {
+            bytes[at + 6..at + 10].fill(0);
+        }
+    }
     bytes
 }
 
@@ -337,12 +400,57 @@ fn flat_reply_json(reply: &Reply) -> Value {
     })
 }
 
-/// What a reply says, as the WebView reads it: a Flat layout, or the model as the crate makes it
-/// of the request's concepts; a board's is left to the tests that draw one.
+fn branch_value(request: &Value, reply: &[u8], ids: &[String]) -> Value {
+    let mut read = Reader::new(&reply[10..]);
+    let value = read_branch(request, &mut read, ids).expect("a branch's reply");
+    read.end().expect("the end of the reply");
+    value
+}
+
+fn read_branch(request: &Value, read: &mut Reader<'_>, ids: &[String]) -> Result<Value, WireError> {
+    let point = |read: &mut Reader<'_>| Ok([read.f64()?, read.f64()?]);
+    if request["settings"].get("dial").is_none() {
+        let places: Result<Vec<_>, WireError> = (0..read.count(16)?).map(|_| point(read)).collect();
+        return Ok(json!(places?));
+    }
+    let id = |at: u32| (at != NONE).then(|| ids[at as usize].as_str());
+    let preview_rows = read.u32()?;
+    let extent = [read.f64()?, read.f64()?, read.f64()?, read.f64()?];
+    let (loose, radius) = (point(read)?, read.f64()?);
+    let mut clusters = Vec::new();
+    for _ in 0..read.u32()? {
+        let (domain, chip, rightward) = (id(read.u32()?), point(read)?, read.flag()?);
+        let (pair, corridor, footprint) = (read.u32()?, read.f64()?, read.f64()?);
+        let mut items = Vec::new();
+        for _ in 0..read.u32()? {
+            items.push(json!([id(read.u32()?), point(read)?]));
+        }
+        clusters.push(json!({
+            "domainId": domain, "chip": chip, "side": if rightward { 1 } else { -1 }, "pair": pair,
+            "corridorX": corridor, "footprint": footprint, "items": items,
+        }));
+    }
+    let mut places = Vec::new();
+    for _ in 0..read.u32()? {
+        places.push(json!([id(read.u32()?), point(read)?]));
+    }
+    let model = read.count(1)?;
+    for _ in 0..model {
+        read.u8()?;
+    }
+    Ok(json!({
+        "previewRows": preview_rows, "extent": extent, "loose": { "centre": loose, "radius": radius },
+        "clusters": clusters, "places": places, "modelBytes": model,
+    }))
+}
+
+/// What a reply says, as the WebView reads it: a Flat layout, a branch's places, or the model as the
+/// crate makes it of the request's concepts; a board's is left to the tests that draw one.
 fn value_of(request: &Value, reply: &[u8], ids: &[String]) -> Value {
     match view_of(request) {
         View::Flat => flat_reply_json(&decode_reply(reply, ids).expect("a Flat reply")),
-        View::Hex | View::Neural | View::Branch => Value::Null,
+        View::Branch => branch_value(request, reply, ids),
+        View::Hex | View::Neural => Value::Null,
         View::Model => {
             let mut map = rows_of(request);
             if !request["scope"].is_null() {
@@ -535,8 +643,16 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
     let shop = bytes(&cases(table)[1]["request"]);
     let board = bytes(&cases(table)[6]["request"]);
     let model = bytes(&cases(table)[8]["request"]);
+    let [dial, branch, map] = [12, 13, 14].map(|at| bytes(&cases(table)[at]["request"]));
+    let shape = dial.len() - 4 * 8 - 1;
+    // Each list ends its request: three `u32` a member, a `u32` and a flag a concept.
+    let (member, concept) = (branch.len() - 12, map.len() - 5);
+    let concepts_of_map = rows(&cases(table)[14]["request"]["concepts"]).len();
+    let structure = map.len() - 5 * concepts_of_map - 4 - 1 - 1;
     // The empty request: the view, the number, the graph and its two counts, no scope, no ids.
     let (source, concepts, relations, scope, beside, tokens) = (5, 6, 10, 14, 15, 19);
+    // The empty request's head, with a dial's part after it.
+    let nothing = [&[8][..], &empty[1..tokens], &dial[shape..]].concat();
     let token = |k: usize, value: f64| spliced(&empty, tokens + 8 * k, 8, &value.to_le_bytes());
     let max = u32::MAX.to_le_bytes();
     let one = 1_u32.to_le_bytes();
@@ -546,7 +662,7 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
     let same = [&2_u32.to_le_bytes()[..], &same, &same].concat();
     let cases = [
         ("a view of a retired format", spliced(&empty, 0, 1, &[1])),
-        ("a view no format names", spliced(&empty, 0, 1, &[7])),
+        ("a view no format names", spliced(&empty, 0, 1, &[0xff])),
         ("a graph no format names", spliced(&empty, source, 1, &[2])),
         (
             "a folder no caller holds",
@@ -603,6 +719,39 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
         (
             "a board's kept flag of 2",
             spliced(&board, board.len() - 1, 1, &[2]),
+        ),
+        ("a branch no format names", spliced(&dial, shape, 1, &[3])),
+        (
+            "a dial without a pitch",
+            spliced(&dial, shape + 1, 8, &[0; 8]),
+        ),
+        ("a dial of nothing", nothing),
+        (
+            "a member past the concepts",
+            spliced(&branch, member, 4, &max),
+        ),
+        (
+            "a parent past a branch's members",
+            spliced(&branch, member + 4, 4, &1000_u32.to_le_bytes()),
+        ),
+        (
+            "a structure no format names",
+            spliced(&map, structure, 1, &[4]),
+        ),
+        (
+            "a map's rings without one of its concepts",
+            spliced(
+                &map[..map.len() - 5],
+                structure + 2,
+                4,
+                &u32::try_from(concepts_of_map - 1)
+                    .expect("a short map")
+                    .to_le_bytes(),
+            ),
+        ),
+        (
+            "a concept's parent past the concepts",
+            spliced(&map, concept, 4, &1000_u32.to_le_bytes()),
         ),
     ];
     let refused = |(name, bytes): &(&str, Vec<u8>)| {

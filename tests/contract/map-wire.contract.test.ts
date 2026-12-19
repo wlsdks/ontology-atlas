@@ -9,10 +9,19 @@ import {
   type FlatLayoutWirePoint,
   type FlatLayoutWireTitle,
 } from '@/shared/lib/open-vault/flat-layout-wire';
+import {
+  decodeDialReply,
+  decodeRingsReply,
+  writeBranchRingsPart,
+  writeDialPart,
+  writeMapRingsPart,
+  type DialPitches,
+  type RingSettings,
+} from '@/shared/lib/open-vault/view-layout/branch-layout-wire';
 import { writeHexSettings, type HexLayoutSettings } from '@/shared/lib/open-vault/view-layout/hex-layout-wire';
 import type { HeldMapGraph, MapConceptKind, MapGraph } from '@/shared/lib/open-vault/view-layout/map-graph';
 import { decodeMapModelReply } from '@/shared/lib/open-vault/view-layout/map-model-client';
-import { conceptPlaces, FLAT_VIEW, HEX_VIEW, MODEL_VIEW, numberRequest, writeMapRequest } from '@/shared/lib/open-vault/view-layout/map-wire';
+import { BRANCH_VIEW, conceptPlaces, FLAT_VIEW, HEX_VIEW, MODEL_VIEW, numberRequest, writeMapRequest } from '@/shared/lib/open-vault/view-layout/map-wire';
 import { mapModelOf } from '../helpers/map-model';
 
 import table from '../fixtures/map-wire-cases.json';
@@ -37,8 +46,12 @@ interface FlatJson {
   pins: { positions: Row<[number, number]>; seeds: Row<[number, number]>; compactTitles: boolean; fittedAt: FittedJson | null } | null;
 }
 interface HexJson { aspect: number; kept: { reg: number; seeds: Row<[number, number]>; cells: Row<[number, number]> } | null }
+type BranchJson =
+  | { dial: DialPitches }
+  | { branch: RingSettings & { fill: [number, number, number]; members: [id: string, parent: string | null, depth: number][] } }
+  | { map: RingSettings & { foldsOpen: boolean; concepts: [parent: string | null, folded: boolean][] } };
 interface RequestJson {
-  view: 'flat' | 'hex' | 'model';
+  view: 'flat' | 'hex' | 'model' | 'branch';
   number: number;
   held: HeldMapGraph | null;
   concepts: [id: string, name: string, kind: MapConceptKind][];
@@ -74,6 +87,12 @@ const hexSettings = ({ aspect, kept }: HexJson): HexLayoutSettings => ({
   kept: kept && { version: 1, reg: kept.reg, seeds: cells(kept.seeds), cells: cells(kept.cells) },
 });
 
+function branchPart(places: ReadonlyMap<string, number>, json: BranchJson) {
+  if ('dial' in json) return writeDialPart(json.dial);
+  if ('branch' in json) return writeBranchRingsPart(places, { ...json.branch, members: json.branch.members.map(([id, parent, depth]) => ({ id, parent, depth })) });
+  return writeMapRingsPart(places, { ...json.map, concepts: json.map.concepts.map(([parent, folded]) => ({ parent, folded })) });
+}
+
 /** A reply in the table's shape: positions as rows, fitted area sides as `null` when absent. */
 const asTableValue = (reply: FlatLayoutReply) => ({
   ...reply,
@@ -89,9 +108,10 @@ describe('the map wire, as Rust writes and reads it', () => {
     const graph = graphOf(request);
     const places = conceptPlaces(graph.nodes);
     const part = request.view === 'flat' ? writeFlatSettings(places, flatSettings(request.settings as FlatJson))
-      : request.view === 'hex' ? writeHexSettings(places, hexSettings(request.settings as HexJson)) : null;
+      : request.view === 'hex' ? writeHexSettings(places, hexSettings(request.settings as HexJson))
+        : request.view === 'branch' ? branchPart(places, request.settings as BranchJson) : null;
     const scope = request.scope && request.scope.map((id) => places.get(id)!);
-    const bytes = writeMapRequest({ flat: FLAT_VIEW, hex: HEX_VIEW, model: MODEL_VIEW }[request.view], graph, request.held, scope, part);
+    const bytes = writeMapRequest({ flat: FLAT_VIEW, hex: HEX_VIEW, model: MODEL_VIEW, branch: BRANCH_VIEW }[request.view], graph, request.held, scope, part);
     numberRequest(bytes, request.number);
     expect([...graph.nodes.map((node) => node.id), ...(part?.beside ?? [])]).toEqual(ids);
     expect(hex(bytes)).toBe(expected);
@@ -118,6 +138,25 @@ describe('the map wire, as Rust writes and reads it', () => {
     const model = mapModelOf(nodes, edges, request.scope);
     expect(model.domains.map(({ id, label }) => [id, label])).toEqual(value.domains.map(({ id, name }) => [id, name]));
     expect([...model.capabilityById.values()].map(({ id, label }) => [id, label]).sort()).toEqual(value.capabilities.map(({ id, name }) => [id, name]).sort());
+  });
+
+  it.each(named(requests.filter(({ request }) => request.view === 'branch')))('reads the places of "%s"', (_, { request, ids, reply }) => {
+    const bytes = unhex(reply.hex);
+    const pair = ({ x, y }: { x: number; y: number }) => [x, y];
+    if (!('dial' in (request.settings as BranchJson))) {
+      expect(decodeRingsReply(bytes).map(pair)).toEqual(reply.value);
+      return;
+    }
+    const { previewRows, extent, orphans, clusters, places, model } = decodeDialReply(bytes, ids);
+    expect({
+      previewRows,
+      extent: [extent.minX, extent.minY, extent.maxX, extent.maxY],
+      loose: { centre: pair(orphans.centre), radius: orphans.radius },
+      clusters: clusters.map(({ chip, items, ...cluster }) => ({ ...cluster, chip: pair(chip), items: items.map((item) => [item.id, pair(item)]) })),
+      places: places.map((place) => [place.id, pair(place)]),
+      modelBytes: model.length,
+    }).toEqual(reply.value);
+    expect(decodeMapModelReply(model, ids).domains.map(({ id }) => id).sort()).toEqual(clusters.map(({ domainId }) => domainId).sort());
   });
 
   it.each(named(table.malformedReplies))('refuses a reply with %s', (_, one) => {

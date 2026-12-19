@@ -41,7 +41,6 @@ pub(crate) enum RequestKind {
     Layout,
     HexLayout,
     NeuralLayout,
-    BranchLayout,
     Search,
     IndexFilter,
     DocumentsFilter,
@@ -59,11 +58,10 @@ pub(crate) enum RequestKind {
 
 impl RequestKind {
     #[cfg(test)]
-    pub(crate) const ALL: [RequestKind; 13] = [
+    pub(crate) const ALL: [RequestKind; 12] = [
         RequestKind::Layout,
         RequestKind::HexLayout,
         RequestKind::NeuralLayout,
-        RequestKind::BranchLayout,
         RequestKind::Search,
         RequestKind::IndexFilter,
         RequestKind::DocumentsFilter,
