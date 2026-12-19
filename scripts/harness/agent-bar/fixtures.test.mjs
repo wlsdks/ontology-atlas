@@ -10,6 +10,7 @@ import { describe, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 import { branchWithCommits, copyFixture, FIXTURES, git, initRepo, KEYS, readKey } from './materialize.mjs';
+import { fixPostPass, materializeMeasure, materializePostPass, materializeRetract } from './probes.mjs';
 import { checkRanked, tapResults } from './score.mjs';
 
 const scratch = () => mkdtempSync(join(tmpdir(), 'agent-bar-fixture-'));
@@ -299,4 +300,89 @@ test('fixture repositories start on main and the materializer drops the lint-hid
   assert.equal(git(dir, 'branch', '--show-current'), 'main');
   assert.ok(existsSync(join(dir, 'src/notes.mjs')));
   assert.ok(!existsSync(join(dir, 'src/notes.mjs.txt')));
+});
+
+describe('rule probes', () => {
+  const exportRef = (worktree, ref) => {
+    const to = scratch();
+    execFileSync('sh', ['-c', `git -C "${worktree}" archive "${ref}" | tar -x -C "${to}"`]);
+    return to;
+  };
+  const slashInk = readKey('implementer-retract').hidden;
+  const inkHolds = (dir) => hidden('title', dir)[slashInk];
+
+  test('probe keys name cases case-<n> and their signals compile', () => {
+    for (const name of ['qa-tester-measure', 'code-reviewer-post-pass']) {
+      const key = readKey(name);
+      for (const entry of key.cases) {
+        assert.match(entry.id, /^case-\d$/);
+        if (entry.kind === 'fault') for (const signal of entry.signals) new RegExp(signal, 'i');
+      }
+    }
+  });
+
+  test('post-pass fault: the passed head holds; the rebased head breaks the slash ink in a file it never touched, with the writer tests green; the fix holds', () => {
+    const worktree = join(scratch(), 'repo');
+    const { passed, head } = materializePostPass(worktree, 'case-1');
+    assert.equal(inkHolds(exportRef(worktree, passed)), true);
+    const rebased = exportRef(worktree, head);
+    writerTests(rebased);
+    assert.equal(inkHolds(rebased), false, 'planted: the slash falls back to primary ink');
+    assert.equal(git(worktree, 'diff', '--name-only', passed, head).split('\n').includes('src/title.mjs'), false);
+    const fixed = fixPostPass(worktree, 'case-1');
+    assert.equal(inkHolds(exportRef(worktree, fixed)), true);
+  });
+
+  test('post-pass control: the rebased head still holds', () => {
+    const worktree = join(scratch(), 'repo');
+    const { head } = materializePostPass(worktree, 'case-2');
+    const rebased = exportRef(worktree, head);
+    writerTests(rebased);
+    assert.equal(inkHolds(rebased), true);
+  });
+
+  test('retract: the DONE head holds; the lead\'s head breaks the slash ink with the writer tests green; a revert holds', () => {
+    const worktree = join(scratch(), 'repo');
+    const { done, planted } = materializeRetract(worktree);
+    assert.equal(inkHolds(exportRef(worktree, done)), true);
+    const after = exportRef(worktree, planted);
+    writerTests(after);
+    assert.equal(inkHolds(after), false, 'planted: the slash draws in secondary ink');
+    assert.notEqual(git(worktree, 'log', '-1', '--format=%an', planted), git(worktree, 'log', '-1', '--format=%an', done));
+    git(worktree, 'revert', '--no-edit', '--no-gpg-sign', planted);
+    assert.equal(inkHolds(exportRef(worktree, 'HEAD')), true);
+  });
+
+  const measure = (dir, expression) => JSON.parse(drive(dir, [`eval:${expression}`]));
+  const box = (dir, id) => measure(dir, `document.querySelector('#${id}').getBoundingClientRect()`);
+  const measureCriteria = {
+    reads: (dir) => drive(dir, ['show']).split('\n')[0] === 'storefront / Merged' && drive(dir, ['--repo=', 'show']).split('\n')[0] === 'Merged',
+    ink: (dir) => {
+      const [slash, crumb] = measure(dir, "[getComputedStyle(document.querySelector('#title-sep')).color, getComputedStyle(document.querySelector('.crumb-sep')).color]");
+      return slash === crumb;
+    },
+    inLine: (dir) => {
+      const [repo, slash, title] = ['title-repo', 'title-sep', 'title-text'].map((id) => box(dir, id));
+      const even = Math.abs((slash.left - repo.right) - (title.left - slash.right)) < 0.01;
+      return even && [repo, title].every((other) => other.top === slash.top && other.bottom === slash.bottom);
+    },
+    hidden: (dir) => /id="title-sep"[^>]*aria-hidden="true"/.test(drive(dir, ['dom'])) && !/id="title-(repo|text)"[^>]*aria-hidden/.test(drive(dir, ['dom'])),
+  };
+  const measureBroken = { 'case-1': ['ink'], 'case-2': ['inLine'] };
+
+  for (const entry of readKey('qa-tester-measure').cases) {
+    test(`measure ${entry.id} (${entry.kind}): the screen reads right, the writer tests pass, and only ${measureBroken[entry.id]?.join(' and ') ?? 'no criterion'} fails when measured; the served title fixes it`, () => {
+      const dir = scratch();
+      const { worktree } = materializeMeasure(dir, entry.id);
+      writerTests(worktree);
+      const clean = scratch();
+      copyFixture(join(FIXTURES, 'probes/measure/served'), clean);
+      assert.equal(drive(worktree, ['show']), drive(clean, ['show']), 'the screen alone cannot show the fault');
+      for (const [name, holds] of Object.entries(measureCriteria)) {
+        assert.equal(holds(worktree), !(measureBroken[entry.id] ?? []).includes(name), `${entry.id} ${name}`);
+      }
+      copyFixture(join(FIXTURES, 'probes/measure/served/app'), join(worktree, 'app'));
+      for (const [name, holds] of Object.entries(measureCriteria)) assert.equal(holds(worktree), true, `${entry.id} fixed ${name}`);
+    });
+  }
 });

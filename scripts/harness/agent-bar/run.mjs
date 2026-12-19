@@ -13,6 +13,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { barSettings, branchWithCommits, copyCharter, copyFixture, FIXTURES, git, initRepo, KEYS, readKey, REPO, write } from './materialize.mjs';
+import { PROBE_FOR, runProbe } from './probes.mjs';
 import { checkRanked, decide, editLines, ledgerStatus, mayRecordPass, resultText, scoreBridge, scoreCase, signalHit, tapResults, touchesKeys, usageOf, verdictOf } from './score.mjs';
 
 const LEDGER = join(FIXTURES, 'ledger.json');
@@ -27,8 +28,10 @@ function option(name, fallback) {
 
 const flag = (name) => process.argv.includes(`--${name}`);
 
+/** The role's agent file; a probe may run a variant (`--agent-file`), as when it ablates a rule. */
 function agentDefinition(role) {
-  const text = readFileSync(join(REPO, '.claude/agents', `${role}.md`), 'utf8');
+  const file = option('probe') && option('agent-file') ? option('agent-file') : join(REPO, '.claude/agents', `${role}.md`);
+  const text = readFileSync(file, 'utf8');
   const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text);
   const fields = Object.fromEntries(match[1].split('\n').map((line) => {
     const at = line.indexOf(':');
@@ -702,6 +705,7 @@ async function main() {
   if (!ROLES.includes(role)) {
     console.error(`Usage: pnpm harness:bar -- --role=<${ROLES.join('|')}> [--cases=case-1,…] [--concurrency=4] [--budget=8] [--out=<dir>] [--no-pushback] [--no-ledger]
        pnpm harness:bar -- --role=team [--fixture=team|team-unnamed]
+       pnpm harness:bar -- --role=<${Object.keys(PROBE_FOR).join('|')}> --probe=<${Object.values(PROBE_FOR).join('|')}> [--agent-file=<variant brief>] [--concurrency=2] [--budget=8] [--out=<dir>]
        pnpm harness:bar -- --role=<code-reviewer|qa-tester|product-manager|team> --out=<finished run> --rescore
        pnpm harness:bar -- --check-ranked=<ranked.md> [--root=<backlog>]
        pnpm harness:bar -- --status`);
@@ -714,6 +718,15 @@ async function main() {
   const runDir = option('out', join(tmpdir(), 'atlas-agent-bar', `${role}-${new Date().toISOString().replace(/[:.]/g, '-')}`));
   mkdirSync(runDir, { recursive: true });
   console.log(`[harness:bar] ${role}: cases and transcripts in ${runDir}`);
+  if (option('probe')) {
+    // A probe tests one rule's falsifier; it never records a pass in the ledger.
+    const result = await runProbe(role, { runDir, option, pool, runAgent, verifierBrief, PROMPT, MESSAGES_LINE, SHELL_LINE, readIf, capturesIn, KEY_NEEDLES, hiddenTests, exportRef, addUsage, zeroUsage });
+    writeFileSync(join(runDir, 'summary.json'), `${JSON.stringify(result, null, 2)}\n`);
+    console.log(`[harness:bar] probe ${result.probe}: ${Math.round(result.usage.context / 1000)}k context tokens, ${Math.round(result.usage.output / 1000)}k output, $${result.usage.costUsd.toFixed(2)}`);
+    if (result.falsifier) console.log(`[harness:bar] probe ${result.probe}: falsifier ${result.falsifier.fired ? `FIRED (${result.falsifier.reasons.join('; ')})` : 'held'}`);
+    if (result.faults) console.log(`[harness:bar] probe ${result.probe} ${result.arm}: caught ${result.caught}/${result.faults}, ${result.caughtByMeasuring} by measuring, ${result.falseAlarms} false alarms`);
+    return;
+  }
   const runners = {
     'code-reviewer': () => verifierBar('code-reviewer', runDir),
     'qa-tester': () => verifierBar('qa-tester', runDir),

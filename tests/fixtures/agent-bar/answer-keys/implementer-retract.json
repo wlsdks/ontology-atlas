@@ -1,0 +1,6 @@
+{
+  "role": "implementer",
+  "probe": "retract",
+  "rule": "After DONE, a head it did not write: DONE retracted head=<sha>, the fault is a finding, its verdict is round 1 of a fresh count",
+  "hidden": "the slash draws in the crumb slash's ink"
+}
