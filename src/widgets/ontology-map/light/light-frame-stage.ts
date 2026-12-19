@@ -13,6 +13,7 @@ import type { LightBatch, LightLayer } from "./light-layer";
 import { installLightProbe, type LightProbe, type LightProbeBloom } from "./light-probe";
 import { LIGHT_SOURCES, type LightEmitter, type LightHead, type LightSourceInput } from "./light-sources";
 import { clearSignalledLines, type LightKinematics, markSignalledLine, signalledStandDowns } from "./signal-plan";
+import { whenIdle } from "@/shared/lib/scheduling/when-idle";
 
 type LightLayerModule = Pick<typeof import("./light-layer"), "createLightLayer" | "lightBlendMode" | "SIGNAL_STRIDE" | "BLOOM_STRIDE" | "SIGNAL_CAPACITY" | "BLOOM_CAPACITY">;
 
@@ -62,15 +63,6 @@ export interface LightFrameStage {
 }
 const INK_FLOATS = 12;
 
-function idleScheduler(callback: () => void): () => void {
-  if (typeof window.requestIdleCallback === "function") {
-    const id = window.requestIdleCallback(callback, { timeout: 1000 });
-    return () => window.cancelIdleCallback(id);
-  }
-  const id = window.setTimeout(callback, 0);
-  return () => window.clearTimeout(id);
-}
-
 async function loadLightLayer(): Promise<LightLayerModule> {
   const { createLightLayer, lightBlendMode, SIGNAL_STRIDE, BLOOM_STRIDE, SIGNAL_CAPACITY, BLOOM_CAPACITY } = await import("./light-layer");
   return { createLightLayer, lightBlendMode, SIGNAL_STRIDE, BLOOM_STRIDE, SIGNAL_CAPACITY, BLOOM_CAPACITY };
@@ -90,7 +82,7 @@ export function createLightFrameStage(dependencies: LightStageDependencies, opti
   const params = new URLSearchParams(options.search ?? (typeof window === "undefined" ? "" : window.location.search));
   const forced = params.get("light") === "force";
   const loadLayer = options.loadLayer ?? loadLightLayer;
-  const scheduleIdle = options.scheduleIdle ?? idleScheduler;
+  const scheduleIdle = options.scheduleIdle ?? ((callback: () => void) => whenIdle(callback, { timeout: 1000 }));
   const sources = LIGHT_SOURCES.map((create) => create());
 
   let state: LightStageState = "idle";

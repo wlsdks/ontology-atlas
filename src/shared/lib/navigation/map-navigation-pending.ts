@@ -2,6 +2,8 @@ import { startTransition, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { focusMapCanvasWhenReady } from '../map-canvas/focus-map-canvas';
 import { readCrossfadeBudgetMs } from './route-crossfade';
+import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { afterPaint } from '@/shared/lib/scheduling/after-paint';
 
 interface MapNavigationPending {
   id: number;
@@ -12,7 +14,7 @@ interface MapNavigationPending {
 
 let current: MapNavigationPending | null = null;
 let sequence = 0;
-let timeout: ReturnType<typeof setTimeout> | undefined;
+let timeout: CancelDelay | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach(listener => listener());
 const subscribe = (listener: () => void) => {
@@ -29,7 +31,7 @@ export function beginMapNavigation(navigate: () => void, from: string, focusCanv
     if (focusCanvas && !current.focusCanvas) { current = { ...current, focusCanvas: true }; emit(); }
     return current.id;
   }
-  if (timeout) clearTimeout(timeout);
+  timeout?.();
   const id = ++sequence;
   flushSync(() => {
     current = { id, from, phase: 'preparing', focusCanvas };
@@ -44,11 +46,11 @@ export function beginMapNavigation(navigate: () => void, from: string, focusCanv
       catch { markStalled(id); }
     });
   };
-  setTimeout(() => { covered = true; proceed(); }, readCrossfadeBudgetMs());
-  requestAnimationFrame(() => requestAnimationFrame(() => { painted = true; proceed(); }));
+  afterDelay(() => { covered = true; proceed(); }, readCrossfadeBudgetMs());
+  afterPaint(() => { painted = true; proceed(); });
   // A hang detector, never simulated progress or successful completion. The
   // original route remains an explicit escape even if navigation never commits.
-  timeout = setTimeout(() => markStalled(id), 15_000);
+  timeout = afterDelay(() => markStalled(id), 15_000);
   return id;
 }
 
@@ -60,7 +62,7 @@ function markStalled(id: number) {
 
 export function cancelMapNavigation(id?: number | null) {
   if (id !== undefined && current?.id !== id) return;
-  if (timeout) clearTimeout(timeout);
+  timeout?.();
   timeout = undefined;
   current = null;
   sequence += 1;
@@ -71,8 +73,5 @@ export function completeMapNavigation(id: number | null) {
   if (id === null || current?.id !== id) return;
   const focus = current.focusCanvas;
   cancelMapNavigation(id);
-  const generation = sequence;
-  if (focus) requestAnimationFrame(() => {
-    if (sequence === generation && current === null) focusMapCanvasWhenReady();
-  });
+  if (focus) focusMapCanvasWhenReady();
 }

@@ -4,7 +4,7 @@ import type { FlatDialState, FlatPlacedStore } from "./loop/topology-loop-contra
 import type { DialEvidence, DialLabels } from "../dial/dial-shapes";
 import type { NeuralImpact } from "../model/dome-view/neural/impact-spread";
 import { Orbit } from "lucide-react";
-import { MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
+import { landMapCanvasFocus, MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { copyCanvasAtCssSize, isMapLayoutMorphArmed, publishMapLayoutSnapshot } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { composeNeuralSnapshot } from "../neural-gl/neural-gl-stage";
 import { readOntologyMapTokensOrNull } from "../tokens/topology-read-tokens";
@@ -45,6 +45,7 @@ const WALK_NOTICE_HOLD_MS = 1900;
 const WALK_NOTICE_NODE_GAP = 38;
 import { useReducedMotion } from "framer-motion";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
+import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
 
 export interface OntologyMapNode {
   id: string;
@@ -433,7 +434,7 @@ export function OntologyMap(props: OntologyMapProps) {
    */
   const [notice, setNotice] = useState<{ x: number; y: number; key: number;
     } | null>(null);
-  const noticeTimerRef = useRef<number | null>(null);
+  const noticeTimerRef = useRef<CancelDelay | null>(null);
   const reducedMotion = useReducedMotion();
   const noticePresence = usePanelPresence(notice !== null);
   const handleWalkDeadEnd = useCallback(
@@ -441,9 +442,9 @@ export function OntologyMap(props: OntologyMapProps) {
     } | null) => {
       onWalkDeadEnd?.(point);
       if (!walkNoticeLabel || !point) return;
-      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current?.();
       setNotice({ x: point.x, y: point.y, key: performance.now() });
-      noticeTimerRef.current = window.setTimeout(() => {
+      noticeTimerRef.current = afterDelay(() => {
         noticeTimerRef.current = null;
         setNotice(null);
       }, WALK_NOTICE_HOLD_MS);
@@ -451,7 +452,7 @@ export function OntologyMap(props: OntologyMapProps) {
     [onWalkDeadEnd, walkNoticeLabel]);
   useEffect(
     () => () => {
-      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current?.();
     },
     []);
 
@@ -573,6 +574,10 @@ export function OntologyMap(props: OntologyMapProps) {
             window.removeEventListener("resize", publish);
         };
     }, [canvasRef, containerRef, detailPanelVisible]);
+  const canvasLandingRef = useCallback((canvas: HTMLCanvasElement | null) => {
+    canvasRef.current = canvas;
+    landMapCanvasFocus(canvas);
+  }, [canvasRef]);
     return (<div ref={containerRef} data-testid="ontology-map" data-map-engine="canvas-2d" data-minimal={minimal ? "true" : "false"} data-source-node-count={nodes.length} data-map-lens={spotlightIds ? mapLensKind : undefined} data-path-node-count={mapLensKind === "path" ? spotlightIds?.size : undefined} data-path-edge-count={mapLensKind === "path" ? pathEdgeIds?.size ?? 0 : undefined} data-preview-edge={previewEdge
             ? `${previewEdge.sourceId}>${previewEdge.targetId}:${previewEdge.relationType}`
             : undefined} data-preview-phase={previewEdge?.phase}
@@ -580,7 +585,7 @@ export function OntologyMap(props: OntologyMapProps) {
     // and Tab traversal (inert blocks the pointer too). INDEX and the datasheet
     // are the alternative list.
     aria-hidden={overlayOpen} inert={overlayOpen} style={{ position: "relative", width: "100%", height: "100%" }}>
-      <canvas ref={canvasRef} data-testid="ontology-map-canvas"
+      <canvas ref={canvasLandingRef} data-testid="ontology-map-canvas"
     /* The marker `G M` uses to find this canvas and focus it — the full reason is
        in `shared/lib/map-canvas/focus-map-canvas.ts`. `data-testid` belongs to the tests and
        is never used as a runtime selector. */

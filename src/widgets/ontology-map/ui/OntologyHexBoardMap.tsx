@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createFrameLoop, type FrameLoop } from "./frame-loop/frame-loop";
-import { MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
+import { createFrameLoop, type FrameLoop } from "@/shared/lib/scheduling/frame-loop";
+import { landMapCanvasFocus, MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { copyCanvasAtCssSize, isMapLayoutMorphArmed, publishMapLayoutSnapshot } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
 import type { OntologyMapEdge, OntologyMapNode } from "./OntologyMap";
@@ -46,6 +46,7 @@ import { HexBoardFooter } from "./hex-board/HexBoardFooter";
 import type { HexBoardLabels } from "./hex-board/hex-board-labels";
 import { HexTileList } from "./hex-board/HexTileList";
 import { useHeldLayout } from "./use-held-layout";
+import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
 
 export interface OntologyHexBoardMapProps {
   nodes: readonly OntologyMapNode[];
@@ -113,6 +114,10 @@ export function OntologyHexBoardMap({
 }: OntologyHexBoardMapProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasLandingRef = useCallback((canvas: HTMLCanvasElement | null) => {
+    canvasRef.current = canvas;
+    landMapCanvasFocus(canvas);
+  }, []);
   const listRef = useRef<HTMLUListElement | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
   const footerRef = useRef<HTMLDivElement | null>(null);
@@ -299,7 +304,7 @@ export function OntologyHexBoardMap({
   );
 
   /* ── paint ──────────────────────────────────────────────────────────── */
-  const mirrorTimerRef = useRef<number | null>(null);
+  const mirrorTimerRef = useRef<CancelDelay | null>(null);
   const writeMirror = useCallback(
     (cam: Camera, currentBand: HexBand, plateBoxes: HexTextBox[]) => {
       const list = listRef.current;
@@ -307,7 +312,7 @@ export function OntologyHexBoardMap({
       if (!list || !wrap || !layout) return;
       const view = viewOf();
       const key = `${Math.round(cam.ox)},${Math.round(cam.oy)},${cam.R.toFixed(2)},${view.pitch.toFixed(3)}:${currentBand}:${textBoxesRef.current.length}:${layout.tiles.length}`;
-      if (mirrorTimerRef.current != null) window.clearTimeout(mirrorTimerRef.current);
+      mirrorTimerRef.current?.();
       mirrorTimerRef.current = null;
       if (key === mirrorKeyRef.current) {
         if (wrap.dataset.hexReady !== "true") wrap.dataset.hexReady = "true";
@@ -315,7 +320,7 @@ export function OntologyHexBoardMap({
       }
       if (wrap.dataset.hexReady !== "false") wrap.dataset.hexReady = "false";
       const textBoxes = textBoxesRef.current;
-      mirrorTimerRef.current = window.setTimeout(() => {
+      mirrorTimerRef.current = afterDelay(() => {
         mirrorTimerRef.current = null;
         mirrorKeyRef.current = key;
         const byId = new Map<string, HTMLElement>();
@@ -340,7 +345,7 @@ export function OntologyHexBoardMap({
   );
   useEffect(
     () => () => {
-      if (mirrorTimerRef.current != null) window.clearTimeout(mirrorTimerRef.current);
+      mirrorTimerRef.current?.();
       mirrorTimerRef.current = null;
     },
     [],
@@ -764,7 +769,7 @@ export function OntologyHexBoardMap({
     placeTip(hoverId);
   }, [hoverId, selectedId, placeTip]);
 
-  const wheelFrameRef = useRef<number | null>(null);
+  const wheelFrameRef = useRef<CancelDelay | null>(null);
   const local = (e: { clientX: number; clientY: number; currentTarget: Element }) => {
     const r = e.currentTarget.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -851,8 +856,8 @@ export function OntologyHexBoardMap({
     }
     setHoverId(null);
     requestDraw();
-    if (wheelFrameRef.current != null) window.clearTimeout(wheelFrameRef.current);
-    wheelFrameRef.current = window.setTimeout(() => {
+    wheelFrameRef.current?.();
+    wheelFrameRef.current = afterDelay(() => {
       wheelFrameRef.current = null;
       frameRoutes(destination);
     }, 160);
@@ -1031,7 +1036,7 @@ export function OntologyHexBoardMap({
       data-hex-relief={relief ? "on" : "off"}
     >
       <canvas
-        ref={canvasRef}
+        ref={canvasLandingRef}
         data-role={MAP_CANVAS_SURFACE_ROLE}
         role={canvasLabel ? "img" : undefined}
         aria-label={canvasLabel}
