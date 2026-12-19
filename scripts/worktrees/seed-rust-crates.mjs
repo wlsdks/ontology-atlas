@@ -122,7 +122,7 @@ export function clonesFiles(folder, ask = (program, args) => spawnSync(program, 
 /** Leaves a folder out of Time Machine, as Cargo does for a build folder it makes itself. */
 function leaveOutOfBackups(folder) {
   const value = Buffer.from('bplist00\x5f\x10\x11com.apple.backupd\x08\0\0\0\0\0\0\x01\x01\0\0\0\0\0\0\0\x01\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x1c', 'latin1');
-  spawnSync('/usr/bin/xattr', ['-wx', 'com.apple.metadata:com_apple_backup_excludeItem', value.toString('hex'), folder], { stdio: 'ignore' });
+  spawnSync('xattr', ['-wx', 'com.apple.metadata:com_apple_backup_excludeItem', value.toString('hex'), folder], { stdio: 'ignore' });
 }
 
 /** Clones one donor's packages into `into`, its locks held: 'cloned', 'busy' or 'failed'. */

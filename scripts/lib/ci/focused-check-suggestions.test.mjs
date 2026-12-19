@@ -849,10 +849,10 @@ describe('focused check suggestions', () => {
 
     assert.deepEqual(domainCommands(result), [
       'pnpm exec eslint --max-warnings 0 src/i18n/routing.ts src/i18n/locales.ts',
+      'node --test scripts/lib/benchmark/construction-prompts.test.mjs',
       'pnpm typecheck',
       'pnpm test:desktop:check',
       'pnpm test:i18n:messages',
-      'node --test scripts/lib/benchmark/construction-prompts.test.mjs',
     ]);
   });
 
