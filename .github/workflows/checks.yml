@@ -197,7 +197,7 @@ jobs:
 
   # The `site-data` program the tests that lay the Flat map out start, one process per request
   # (`scripts/design/look/layout-program.mjs`). The gates, unit and perf lanes start beside it, and
-  # each waits for its artifact only when the plan says it lays the map out, as for `MCP program`.
+  # each waits for its artifact only when the plan says it may start the program, as for `MCP program`.
   # The key is the digest of every build input, so an exact hit is the program these sources build;
   # only main saves it, and a pull request that changes no input restores main's.
   layout-program:
@@ -439,8 +439,9 @@ jobs:
         if: env.ACTIVE == 'true' && needs.plan.outputs.gates_uses_cargo == 'true'
         run: rustup toolchain install
 
-      # The same for the layout program, when a planned gate lays the Flat map out. It comes after the
-      # Rust cache, whose restore replaces `src-tauri/target` and would take the program away.
+      # The same for the layout program, when a planned gate runs a Node test file or the vault
+      # validator, which may start it. It comes after the Rust cache, whose restore replaces
+      # `src-tauri/target` and would take the program away.
       - name: Wait for the layout program
         if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
         timeout-minutes: 11
