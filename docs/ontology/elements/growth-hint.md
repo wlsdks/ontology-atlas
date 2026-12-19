@@ -21,4 +21,4 @@ Turns a read that found nothing into a concrete suggestion of where the record s
 - Guessing meaning the vault does not already contain.
 
 ## Uncertainty
-- Read from the header of `src-tauri/crates/vault-document/src/read_hints.rs` on 2026-11-29 and one caller, `src-tauri/crates/mcp-server/src/tools/query_ontology.rs` (`slug_not_found_hint`); near titles come from `near_titles.rs`. Whether the hints are useful in practice was not measured, and the repository does not claim they are.
+- Read from the header of `src-tauri/crates/vault-document/src/read_hints.rs` on 2026-11-29 and one caller, `src-tauri/crates/mcp-server/src/tools/query_ontology.rs` (`slug_not_found_hint`); the near titles of a `list_concepts` filter that matched nothing come from `src-tauri/crates/mcp-server/src/tools/list_concepts/zero_rows_hint.rs`. Whether the hints are useful in practice was not measured, and the repository does not claim they are.

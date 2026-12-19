@@ -5,18 +5,23 @@ import { basename, dirname, extname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { rules as securityRules } from '../lib/check-rules/security.mjs';
+import { weakenedChecks } from './weakened-checks.mjs';
 
 const SOURCE_EXT = new Set(['.ts', '.tsx', '.js', '.mjs', '.rs']);
 const EXPORT_EXT = new Set(['.ts', '.tsx', '.js', '.mjs']);
 const TEST_ROOTS = ['src/', 'scripts/', 'mcp/'];
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies'];
+const FAIL_FIRST = fileURLToPath(new URL('../quality/fail-first/fail-first.mjs', import.meta.url));
+/** With the time it takes to place and remove its worktree, the check ends within a minute. */
+const FAIL_FIRST_SECONDS = 50;
 const SECURITY_MATCHES = securityRules.find((rule) => rule.command.includes('security-surfaces')).matches;
 
 export function parseArgs(argv) {
-  const options = { base: 'origin/main', head: 'HEAD', json: false };
+  const options = { base: 'origin/main', head: 'HEAD', json: false, failFirst: true };
   for (const arg of argv) {
     if (arg === '--') continue;
     if (arg === '--json') options.json = true;
+    else if (arg === '--no-fail-first') options.failFirst = false;
     else if (arg.startsWith('--base=')) options.base = arg.slice(7);
     else if (arg.startsWith('--head=')) options.head = arg.slice(7);
   }
@@ -132,8 +137,9 @@ export function collectFacts({ base = 'origin/main', head = 'HEAD', cwd = proces
   const diffs = parseUnifiedDiff(git(['diff', '-M', '--unified=0', mergeBase, head]));
   const show = (rev, path) => (path ? git(['show', `${rev}:${path}`], { allowFail: true }) : null);
 
-  const facts = { base, head, files: [], exports: [], dependencies: [], untested: [], comments: [], security: [] };
+  const facts = { base, head, files: [], exports: [], dependencies: [], untested: [], comments: [], security: [], weakened: [] };
   const changed = new Set();
+  const texts = [];
 
   for (const line of statusLines) {
     const [rawStatus, first, second] = line.split('\t');
@@ -175,6 +181,7 @@ export function collectFacts({ base = 'origin/main', head = 'HEAD', cwd = proces
     }
 
     const diff = diffs.get(path);
+    texts.push({ path, oldPath: oldPath ?? path, before, after, diff });
     if (/^\.github\/workflows\/.+\.ya?ml$/.test(path) && diff) {
       for (const added of diff.added) {
         const match = /^\s*-?\s*uses:\s*['"]?([^'"\s#]+)/.exec(added);
@@ -192,6 +199,8 @@ export function collectFacts({ base = 'origin/main', head = 'HEAD', cwd = proces
     if (SECURITY_MATCHES.some((re) => re.test(path))) facts.security.push(path);
   }
 
+  facts.weakened = weakenedChecks(texts);
+
   for (const file of facts.files) {
     if (file.status === 'D' || isTestFile(file.path)) continue;
     if (!TEST_ROOTS.some((root) => file.path.startsWith(root))) continue;
@@ -202,7 +211,18 @@ export function collectFacts({ base = 'origin/main', head = 'HEAD', cwd = proces
   return facts;
 }
 
-const SECTION_LIMITS = { security: 12, dependencies: 15, untested: 12, exports: 12, files: 20, comments: 8 };
+/**
+ * What `pnpm tests:fail-first` found, one line each, or why it could not run; `[]` without a fix.
+ * A program of its own, so it can end its test runs and tidy up while this one waits.
+ */
+export function failFirstLines({ base, head, cwd, env }) {
+  const result = spawnSync(process.execPath, [FAIL_FIRST, base, `--head=${head}`, `--limit=${FAIL_FIRST_SECONDS}`], { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+  if (result.status !== 0) return [`could not run: ${String(result.stderr || result.error?.message).trim().split('\n').at(-1)}`];
+  const lines = result.stdout.trim().split('\n');
+  return / has no `fix:` commit/.test(lines[0]) ? [] : lines;
+}
+
+const SECTION_LIMITS = { 'fail-first': 16, 'weaker checks': 20, security: 12, dependencies: 15, untested: 12, exports: 12, files: 20, comments: 8 };
 
 function capped(title, lines) {
   const limit = SECTION_LIMITS[title];
@@ -224,6 +244,8 @@ export function formatFacts(facts) {
     if (!lines.length) return;
     out.push('', `${title}:`, ...capped(title, lines).map((line) => `  ${line}`));
   };
+  section('fail-first', facts.failFirst ?? []);
+  section('weaker checks', facts.weakened);
   section('security', facts.security);
   section('dependencies', facts.dependencies.map((d) => {
     if (d.kind === 'unpinned-action') return `${d.path}: uses ${d.name} is not pinned to a 40-hex SHA`;
@@ -249,6 +271,7 @@ export function main({ argv = process.argv.slice(2), cwd = process.cwd(), env = 
   const options = parseArgs(argv);
   try {
     const facts = collectFacts({ ...options, cwd, env });
+    facts.failFirst = options.failFirst ? failFirstLines({ ...options, cwd, env }) : [];
     stdout.write(`${options.json ? JSON.stringify(facts, null, 2) : formatFacts(facts)}\n`);
     return 0;
   } catch (error) {

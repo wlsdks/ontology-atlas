@@ -410,7 +410,6 @@
     clamp(32px, calc(72px + (100vw - 1040px) * 0.32), calc(var(--gateway-gutter) * 1px)),
     calc((100vw - var(--gateway-page-max)) / 2)
   );
-  --section-gap: 28px;
   --card-gap: 20px;
   /*
    * Named `card` but most consumers are `rounded-panel` section boxes; renaming would touch 29
@@ -512,14 +511,6 @@
    */
   --git-context-w: 500px;
   --git-setup-measure: 520px;
-  /* Visual timestamp column in the list. At 72px, "29 minutes ago" was clipped
-     in measurement, and a clipped timestamp is not a timestamp. English is
-     longer than Korean, so it determines the width. This column **does not
-     grow**: extra width becomes whitespace and starves the name column. */
-  --git-when-w: 104px;
-  /* List row height. One line, three columns; font size sets the lower bound, and wider windows add a thumb's breadth for easier scanning rhythm (Fitts — vertically long targets are easier to tap). */
-  --git-row-h: clamp(38px, 4.2vh, 48px);
-
   /*
    * Row height is a token, not a content byproduct: container dimensions are design decisions
    * (design.md dimension regularity).
@@ -533,10 +524,6 @@
      if they turn on sequentially, it reads as "list filling." Steps climb only up to 8 rows,
      then arrive in the same frame (total delay cap 112ms). */
   --git-row-stagger: 14ms;
-
-  /* Width of single-column work surface — used when no evidence column exists (all kept, or no changed lines to show, or past steps). Using full 1216px widens field gaps so a step is unreadable in one glance, and a single-line list becomes a 1176px card holding 24 characters (Tufte data-ink reversal: border ink > content ink). */
-  --git-single-measure: 920px;
-
 
   /* All tokens below are dark-only; do not use theme-aware branching. */
 
@@ -610,7 +597,6 @@
    */
   --color-indigo-pale-a28: rgba(200, 210, 255, 0.28);
   --color-indigo-pale-a82: rgba(200, 210, 255, 0.82);
-  --color-indigo-pale-a86: rgba(200, 210, 255, 0.86);
   --color-indigo-pale-a90: rgba(200, 210, 255, 0.9);
   --color-indigo-pale-a92: rgba(200, 210, 255, 0.92);
   --color-indigo-pale-a94: rgba(200, 210, 255, 0.94);
@@ -623,12 +609,6 @@
   --color-surface-deep-a40: rgba(12, 14, 20, 0.4);
   --color-surface-deep-a80: rgba(12, 14, 20, 0.8);
   --color-surface-deep-a98: rgba(12, 14, 20, 0.98);
-
-  /*
-   * Canvas with alpha for the vignette that fades the Library's ambient fields into the canvas at a
-   * pane's rim.
-   */
-  --color-canvas-a70: rgba(8, 9, 10, 0.7);
 
   /* Drop shadow alphas snap to an 8-step canon scale, siblings of a22/a42/a46. */
   --color-shadow-a12: rgba(0, 0, 0, 0.12);

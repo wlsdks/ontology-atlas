@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { cancelMapNavigation, useMapNavigationPending } from '@/shared/lib/navigation/map-navigation-pending';
 import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
-import { readCrossfadeBudgetMs } from '@/shared/lib/navigation/route-view-transition';
+import { readCrossfadeBudgetMs } from '@/shared/lib/navigation/route-crossfade';
 import { SKELETON_DELAY_MS, useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { Button, Surface } from '@/shared/ui';
 import { MapEntryLoadingScene } from '@/shared/ui/fallbacks/map-entry-loading-visual';

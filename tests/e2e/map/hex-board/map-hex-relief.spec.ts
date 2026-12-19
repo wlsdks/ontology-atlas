@@ -2,20 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { dogfoodEvidenceVault } from "../../hex-board-vaults";
 import { openMapOnApp } from "../open-map-on-app";
-import { waitForMapSettled, waitFrames } from "../../settle";
-import { hexPanProblems, hexTiltProblems } from "../../gesture-kit/gesture-checks";
+import { waitForMapSettled } from "../../settle";
+import { hexTiltProblems } from "../../gesture-kit/gesture-checks";
 import { takeMapStage } from "../../gesture-kit/gesture-stage";
-import { dragTrace, MOUSE_60, TRACKPAD_120, withShift, type HandProfile } from "../../gesture-kit/gesture-trace";
+import { dragTrace, TRACKPAD_120, withShift } from "../../gesture-kit/gesture-trace";
 import { readHexBoardPose } from "../../gesture-kit/map-pose";
-import { checkRandomPaths } from "../../gesture-kit/random-paths";
-import { partsReachTheWhole, returnsToStart, stepCountsAgree } from "../../gesture-kit/run-relations";
+import { returnsToStart } from "../../gesture-kit/run-relations";
+import { pointsOnPrisms, prismAt, type Face, type Point } from "../../../helpers/map-motion/hex-board-judge";
 
-type Pt = [number, number];
-interface Face {
-  id: string;
-  top: Pt[];
-  walls: Pt[][];
-}
 type ReliefProbe = Window & {
   __atlasHexRelief?: {
     setPitch(p: number, opts?: { animate?: boolean }): void;
@@ -90,64 +84,19 @@ async function faces(page: Page): Promise<Face[]> {
   return page.evaluate(() => (window as ReliefProbe).__atlasHexRelief!.paintedFaces());
 }
 
-function inside([x, y]: Pt, poly: Pt[]): boolean {
-  let hit = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i]!;
-    const [xj, yj] = poly[j]!;
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
-  }
-  return hit;
-}
-
-function lastPainted(p: Pt, painted: Face[]): string | null {
-  for (let i = painted.length - 1; i >= 0; i -= 1) {
-    const f = painted[i]!;
-    if (inside(p, f.top) || f.walls.some((w) => inside(p, w))) return f.id;
-  }
-  return null;
-}
-
-function rng(seed: number) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 2 ** 32;
-  };
-}
-
+/** Clicks three tops and three walls with the mouse; each must choose the prism the last frame drew on top there. */
 async function clickPass(page: Page, seed: number): Promise<string[]> {
   const canvas = page.getByTestId("hex-board-map").locator("canvas");
   const box = (await canvas.boundingBox())!;
-  const random = rng(seed);
-  const painted = await faces(page);
-  expect(painted.length).toBeGreaterThan(20);
-  const onCanvas = (p: Pt) =>
-    page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName === "CANVAS", [box.x + p[0], box.y + p[1]] as Pt);
-  const points: Pt[] = [];
-  const shuffled = [...painted].sort(() => random() - 0.5);
-  for (const f of shuffled) {
-    if (points.length >= 20) break;
-    const c: Pt = [f.top.reduce((s, v) => s + v[0], 0) / 6, f.top.reduce((s, v) => s + v[1], 0) / 6];
-    if (await onCanvas(c)) points.push(c);
-  }
-  for (const f of shuffled.filter((f) => f.walls.length > 0)) {
-    if (points.length >= 40) break;
-    const w = f.walls[Math.floor(random() * f.walls.length)]!;
-    const a = 0.2 + random() * 0.6;
-    const b = 0.2 + random() * 0.6;
-    const top: Pt = [w[0]![0] + (w[1]![0] - w[0]![0]) * a, w[0]![1] + (w[1]![1] - w[0]![1]) * a];
-    const base: Pt = [w[3]![0] + (w[2]![0] - w[3]![0]) * a, w[3]![1] + (w[2]![1] - w[3]![1]) * a];
-    const p: Pt = [top[0] + (base[0] - top[0]) * b, top[1] + (base[1] - top[1]) * b];
-    if (await onCanvas(p)) points.push(p);
-  }
-  expect(points).toHaveLength(40);
+  const onCanvas = (p: Point) =>
+    page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName === "CANVAS", [box.x + p[0], box.y + p[1]] as Point);
+  const points = await pointsOnPrisms(await faces(page), seed, 3, onCanvas);
+  expect(points).toHaveLength(6);
 
   const focus = async () => (JSON.parse((await canvas.getAttribute("data-frame")) ?? "{}") as { focus: string | null }).focus;
   const misses: string[] = [];
   for (const p of points) {
-    const now = await faces(page);
-    const expected = lastPainted(p, now);
+    const expected = prismAt(p, await faces(page));
     await page.mouse.click(box.x + p[0], box.y + p[1]);
     if (expected) await expect.poll(focus, { timeout: 2_000 }).not.toBeNull().catch(() => {});
     const chosen = await focus();
@@ -161,8 +110,9 @@ async function clickPass(page: Page, seed: number): Promise<string[]> {
   return misses;
 }
 
-
-test("the hex board tilts into relief by chip and Shift-drag, and a click picks the prism drawn under it", async ({ page }) => {
+// Every frame of a tilt and a pan, the far band's clicks and the board at rest are judged in
+// `src/widgets/ontology-map/ui/hex-motion/tilt-and-pick.test.tsx`.
+test("a mouse tilts the hex board by chip and Shift-drag, and a click picks the prism drawn under it", async ({ page }) => {
   test.setTimeout(300_000);
   await page.clock.install();
   await openBoard(page, { reduced: true, relief: false, pick: "hex" });
@@ -171,77 +121,27 @@ test("the hex board tilts into relief by chip and Shift-drag, and a click picks 
   await expect(map).toHaveAttribute("data-hex-relief", "off");
   await expect(map).toHaveAttribute("data-hex-relief-pitch", "0.000");
 
-  await page.evaluate(() => {
-    const root = document.querySelector<HTMLElement>('[data-testid="hex-board-map"]')!;
-    const seen: string[] = [];
-    (window as unknown as { __pitches: string[] }).__pitches = seen;
-    new MutationObserver(() => seen.push(root.dataset.hexReliefPitch ?? "")).observe(root, { attributes: true, attributeFilter: ["data-hex-relief-pitch"] });
-  });
   await page.getByTestId("hex-board-relief").click();
   await expect(map).toHaveAttribute("data-hex-relief-pitch", "0.750");
-  const pitches = await page.evaluate(() => (window as unknown as { __pitches: string[] }).__pitches);
-  expect(pitches[0], "reduced motion lands on the first frame").toBe("0.750");
   await expect(map).toHaveAttribute("data-hex-relief", "on");
   await expect(page.getByTestId("hex-board-relief")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("hex-board-relief-legend")).toHaveText(LEGEND);
   expect(await page.evaluate(() => localStorage.getItem("atlas.appearance.hex-relief"))).toBe("on");
   await still(page);
 
-  const canvas = map.locator("canvas");
-  const box = (await canvas.boundingBox())!;
-  expect(await clickPass(page, 20261003), "names band: clicks that picked a prism other than the one drawn under them").toEqual([]);
-  await page.getByTestId("hex-board-regions-only").click();
-  await expect(map).toHaveAttribute("data-hex-band", "regions");
-  await still(page);
-  expect(await clickPass(page, 20261004), "far band: clicks that picked a prism other than the one drawn under them").toEqual([]);
-  await page.getByTestId("hex-board-regions-only").click();
-  await still(page);
+  expect(await clickPass(page, 20261003), "clicks that picked a prism other than the one drawn under them").toEqual([]);
 
+  const box = (await map.locator("canvas").boundingBox())!;
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const stage = await takeMapStage(page, readHexBoardPose);
-  const tilt = (y: number, profile: HandProfile) => stage.play(withShift(dragTrace(centre, [{ x: 0, y }], profile)));
-  for (const [name, profile] of Object.entries({ TRACKPAD_120, MOUSE_60 })) {
-    const down = await tilt(200, profile);
-    expect(hexTiltProblems(down, 0), `${name} down`).toEqual([]);
-    await expect(map).toHaveAttribute("data-hex-relief-pitch", "0.000");
-    await expect(map).toHaveAttribute("data-hex-relief", "off");
-    const up = await tilt(-200, profile);
-    expect(hexTiltProblems(up, 0.75), `${name} up`).toEqual([]);
-    await expect(map).toHaveAttribute("data-hex-relief-pitch", "0.750");
-    await expect(map).toHaveAttribute("data-hex-relief", "on");
-    expect(returnsToStart([down, up], ["x", "y", "scale", "pitch"]), name).toEqual([]);
-  }
-
-  const pan = (x: number, y: number, steps?: number) => stage.play(dragTrace(centre, [{ x, y }], TRACKPAD_120, steps));
-  const whole = await pan(60, -120);
-  expect(hexPanProblems(whole), "a pan of the tilted board").toEqual([]);
-  expect(returnsToStart([whole, await pan(-60, 120)], ["x", "y"])).toEqual([]);
-  expect(partsReachTheWhole(whole, [await pan(30, -60), await pan(30, -60)], ["x", "y"])).toEqual([]);
-  await pan(-60, 120);
-  const bySteps = new Map([[24, whole]]);
-  for (const steps of [4, 48]) {
-    bySteps.set(steps, await pan(60, -120, steps));
-    await pan(-60, 120);
-  }
-  expect(stepCountsAgree(bySteps, ["x", "y"])).toEqual([]);
-  await checkRandomPaths({
-    name: "Hex pan in relief",
-    seed: 20261218,
-    reachPx: 160,
-    runs: 8,
-    problemsOf: async (offsets) => {
-      const out = await stage.play(dragTrace(centre, offsets, TRACKPAD_120, 8));
-      const last = offsets.at(-1)!;
-      await pan(-last.x, -last.y, 8);
-      return hexPanProblems(out);
-    },
-  });
-  await page.clock.resume();
-  await still(page);
-
-  const frames = await page.evaluate(() => (window as ReliefProbe).__atlasHexRelief!.state().frames);
-  await waitFrames(page, 90);
-  expect(await page.evaluate(() => (window as ReliefProbe).__atlasHexRelief!.state().frames), "frames painted in 90 animation frames at rest").toBe(frames);
+  const tilt = (y: number) => stage.play(withShift(dragTrace(centre, [{ x: 0, y }], TRACKPAD_120)));
+  const down = await tilt(200);
+  expect(hexTiltProblems(down, 0)).toEqual([]);
+  await expect(map).toHaveAttribute("data-hex-relief", "off");
+  const up = await tilt(-200);
+  expect(hexTiltProblems(up, 0.75)).toEqual([]);
+  await expect(map).toHaveAttribute("data-hex-relief", "on");
+  expect(returnsToStart([down, up], ["x", "y", "scale", "pitch"])).toEqual([]);
 });
 
 type Miss = { dx: number; dy: number };

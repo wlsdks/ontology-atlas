@@ -49,7 +49,7 @@
 - Several branches merge through one integration branch (`/integrate`), each
   by `git merge --no-ff`; never squash, rebase or cherry-pick a component.
   Its CI run is Checks; rendered slices attach their local spec runs.
-- Title: a conventional prefix. Body: `Summary` and `Test plan`, naming the
+- Title: a conventional prefix. Body: the template's parts; `Test plan` names the
   checks that passed. Attach dark-mode before/after screenshots of visual
   changes to the PR; never commit them.
 

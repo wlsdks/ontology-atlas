@@ -5,6 +5,8 @@
  * literal is flagged on read, never carried into memory, and dropped by the next save.
  */
 
+import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/plain-vault-markdown';
+
 export const CONNECTOR_STORE_VERSION = 1;
 
 /**
@@ -146,6 +148,15 @@ export function connectorProblems(
     problems.push('value-missing');
   }
   return problems;
+}
+
+/**
+ * Whether what runs holds a character the screen does not show. The name is left out: it starts
+ * nothing, and a joined emoji in it is a person's own.
+ */
+export function runsHiddenCharacter(record: ConnectorRecord): boolean {
+  const names = [...record.env, ...record.headers].map((entry) => entry.name);
+  return [record.command ?? '', ...record.args, record.url ?? '', ...names].some((text) => HIDDEN_OR_CONTROL_CHARACTER.test(text));
 }
 
 /**

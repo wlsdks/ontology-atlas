@@ -22,7 +22,6 @@ const TOKENS = {
   edgeBowContains: 70,
   edgeBowDepends: 92,
   edgeBlendContains: 0.46,
-  edgeBlendDepends: 0.62,
   starCount: 2,
   radiusMagnitudeK: 0,
   indigoBright: "#8890e0",
@@ -306,6 +305,17 @@ describe("light frame stage", () => {
     expect(steady).toBeLessThanOrEqual(1);
     expect(offsetLeft.mock.calls.length).toBe(steady + 1);
     h.stage.dispose();
+  });
+
+  it("holds one pixel until the first light, the pane while it shines, and nothing once disposed", async () => {
+    const h = harness();
+    await ready(h);
+    const canvas = h.light()!;
+    expect([canvas.width, canvas.height]).toEqual([1, 1]);
+    h.frame(2 * FRAME_MS, "d0");
+    expect([canvas.width, canvas.height]).toEqual([800, 600]);
+    h.stage.dispose();
+    expect([canvas.width, canvas.height]).toEqual([0, 0]);
   });
 
   it("clears once when the light is spent and then makes no call at all", async () => {

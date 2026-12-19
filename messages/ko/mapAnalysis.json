@@ -1,7 +1,6 @@
 {
   "pill": {
     "noShare": "{number, number}차 분석 · {when}",
-    "changed": "코드 기능 {percent, number}%가 지도에 · {number, number}차 분석 뒤 파일 {files, number}개 바뀜",
     "label": "코드 분석. {summary}. 누르면 분석 기록이 열려요."
   },
   "fact": {
@@ -31,13 +30,6 @@
     "unreadable": "Atlas가 .ontology-atlas/map-analysis.jsonl 파일을 읽지 못해서 분석 목록을 보여 주지 못해요. 위 숫자는 프로젝트 노트에서 읽은 값이에요. 다음 분석은 이 파일에 그대로 이어서 기록돼요."
   },
   "action": {
-    "mapRestHelp": "지도 대화를 열어요. 예상 시간과 시작 버튼이 거기에 있어요.",
-    "catchUp": "새로 생기거나 바뀐 코드 분석"
-  },
-  "changed": {
-    "none": "{number, number}차 분석 뒤로 바뀐 코드 파일이 없어요.",
-    "some": "{number, number}차 분석 뒤로 코드에 새 파일 {added, number}개가 생기고 파일 {changed, number}개가 바뀌었어요. 위 숫자에는 아직 들어 있지 않아요.",
-    "behind": "개념 {count, number}개는 가리키는 코드가 바뀌기 전에 적혔어요.",
-    "noGit": "바뀐 파일을 셀 수 없어요. 연결된 코드 폴더가 Git 저장소가 아니에요."
+    "mapRestHelp": "지도 대화를 열어요. 예상 시간과 시작 버튼이 거기에 있어요."
   }
 }

@@ -1,7 +1,6 @@
 {
   "stage": {
     "title": "改进智能体读取的文件",
-    "folder": "{path} 中的 {count} 条笔记",
     "proposals": "待查看的提案 {count} 个",
     "nothing": "没有需要查看的内容",
     "checking": "正在检查"
@@ -23,8 +22,6 @@
     "unreadable": "有 {count} 个文件无法读取。"
   },
   "error": {
-    "git": "无法读取本仓库的 Git 历史，因此没有判断任何路径：{reason}",
-    "folder": "无法打开 {path}：{reason}。没有任何更改。",
     "changedSince": "{file} 在检查后发生了变化，因此 Atlas 没有更改它。下一次检查会根据当前内容重新提议。",
     "writeFailed": "无法写入 {file}：{reason}。文件没有变化。",
     "undoChanged": "Atlas 写入后 {file} 又发生了变化，Atlas 的更改已不在，因此没有恢复任何内容。",
@@ -32,16 +29,6 @@
   },
   "managed": {
     "body": "这台电脑上的 Claude Code 由你的组织管理，所以 Atlas 不在这里更改文件。请改为逐个复制更改。"
-  },
-  "agent": {
-    "switch": "同时用我的智能体查找重复的纠正",
-    "what": "Atlas 会读取本机上本仓库最近 30 天的 Claude Code 会话，挑出你在智能体操作后立即输入的消息。发送前会全部展示给你。之后只有文本会交给 {agent}，{agent} 会用它在 Atlas 中使用的账号发送给 {provider}，该账号可能与你在那些会话中使用的不同。",
-    "send": "把 {count} 条消息发送给 {agent}",
-    "skip": "跳过",
-    "none": "在智能体页面连接一个智能体，即可把你重复的纠正变成规则提议。",
-    "openAgents": "打开智能体",
-    "failed": "{agent} 没有完成：{reason}。其他提议不受影响。",
-    "dropped": "已丢弃 {count} 条提议：它们照抄了你的文字、含有命令、链接或隐藏字符，或依据的会话少于两个。"
   },
   "status": {
     "never": "尚未检查。Mac 不忙时将开始第一次检查。",
@@ -147,7 +134,6 @@
     "copy": "复制"
   },
   "kept": {
-    "line": "已于 {time} 保留。Atlas 写入了 {file}，并保存了之前的版本。",
     "undone": "已将 {file} 恢复原样。",
     "beforeAvg": "保留前 20 个会话的平均值",
     "afterAvg": "之后 {count} 个会话的平均值",
@@ -162,8 +148,6 @@
   "noticed": {
     "title": "已发现，无可保留的更改",
     "slowHook": "{hook} 在 {runs} 次运行中平均耗时 {average}；所有 hook 占轮次时间的 {share}。护栏或检查标签页会显示运行它的设置文件。",
-    "gone": "{note} 中的 {old} 已在提交 {commit} 中删除，Git 没有记录新位置。请自行修改那一行。",
-    "similar": "{first} 和 {second} 描述的几乎是同一件事。如果确实如此，请自行合并。",
     "overLimit": "Claude Code 只加载目录的前 {lineLimit} 行或 {byteLimit}；从第 {line} 行起不会加载。"
   },
   "read": {

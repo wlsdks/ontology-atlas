@@ -10,6 +10,7 @@ import { rules as DOCS_RULES } from '../lib/check-rules/docs.mjs';
 import { createTestReach } from '../lib/import-graph/test-reach.mjs';
 import { fastCheckPlan, selectNodeTestFiles } from '../lib/prepush/fast-checks.mjs';
 import { PUSH_TIMES_NAME } from '../lib/prepush/push-times-record.mjs';
+import { spawnWithInput } from '../lib/spawn-with-input.mjs';
 import { prepushUnitCommand } from './prepush-unit-plan.mjs';
 
 const BASE = 'a'.repeat(40);
@@ -48,7 +49,7 @@ function hookFixture(t, changes) {
   writeNodeShim(bin);
   put('scripts/quality/source-language/source-paths.mjs', readFileSync(new URL('../quality/source-language/source-paths.mjs', import.meta.url), 'utf8'));
   const run = ({ input = `refs/heads/test ${head} refs/heads/test ${base}\n`, env = {} } = {}) =>
-    spawnSync('sh', [new URL('../../.githooks/pre-push', import.meta.url).pathname], {
+    spawnWithInput('sh', [new URL('../../.githooks/pre-push', import.meta.url).pathname], {
       cwd, encoding: 'utf8', input, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...env },
     });
   const commands = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [];
@@ -317,7 +318,7 @@ test('planner CLI exits nonzero when the exact Git scope cannot be read', () => 
     writeFileSync(join(bin,'pnpm'),`#!/bin/sh\nif [ "$1" = exec ] && [ "$2" = eslint ]; then shift 2; printf '%s\\n' "$@" >'${eslintArgs}'; fi\nexit 0\n`,{mode:0o755});
     writeNodeShim(bin, { unitCommand: ':', proof: false });
     const hook=new URL('../../.githooks/pre-push',import.meta.url).pathname;
-    const result=spawnSync('sh',[hook],{cwd,encoding:'utf8',input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH}});
+    const result=spawnWithInput('sh',[hook],{cwd,encoding:'utf8',input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH}});
     assert.equal(result.status,0,result.stdout+result.stderr);
     assert.equal(existsSync(join(cwd,'PWNED')),false,'a file name ran as a command substitution');
     assert.equal(existsSync(join(cwd,'PWNED2')),false,'a file name ran as a backtick substitution');
@@ -340,7 +341,7 @@ test('planner CLI exits nonzero when the exact Git scope cannot be read', () => 
     writeFileSync(join(bin,'pnpm'),'#!/bin/sh\ncase "$2" in tsc) d=$(mktemp -d) && cd "$d" && git init -q . && git config user.name Leak ;; esac\nexit 0\n',{mode:0o755});
     writeNodeShim(bin, { unitCommand: ':', proof: false });
     const hook=new URL('../../.githooks/pre-push',import.meta.url).pathname;
-    const result=spawnSync('sh',[hook],{cwd,encoding:'utf8',input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH,GIT_DIR:join(cwd,'.git')}});
+    const result=spawnWithInput('sh',[hook],{cwd,encoding:'utf8',input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH,GIT_DIR:join(cwd,'.git')}});
     assert.equal(result.status,0,result.stdout+result.stderr);
     assert.match(result.stdout,/Running .*typecheck/);
     assert.equal(git('config','user.name'),'Owner','a lane rewrote the pushing repository\'s config');
@@ -364,7 +365,7 @@ test('planner CLI exits nonzero when the exact Git scope cannot be read', () => 
     copyFileSync(new URL('../lib/ci/focused-checks-proof.mjs',import.meta.url),join(cwd,'scripts/lib/ci/focused-checks-proof.mjs'));
     writeNodeShim(bin, { unitCommand: "pnpm exec vitest run src/a.test.ts" });
     const hook=new URL('../../.githooks/pre-push',import.meta.url).pathname;
-    const run=()=>spawnSync('sh',[hook],{cwd,encoding:'utf8',input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH}});
+    const run=()=>spawnWithInput('sh',[hook],{cwd,encoding:'utf8',input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH}});
     const without=run(); assert.equal(without.status,0,without.stdout+without.stderr);
     assert.match(without.stdout,/Running .*\bunit\b/); assert.doesNotMatch(without.stdout,/unit: every change/);
     recordProof({from:base,to:content,file:proofFile({cwd})});
@@ -443,7 +444,7 @@ test('the unit and crate-boundary lanes a proof covers record a proven skip', (t
   writeNodeShim(bin, { unitCommand: 'pnpm exec vitest run src/a.test.ts' });
   recordProof({ from: base, to: content, file: proofFile({ cwd }) });
   const hook = new URL('../../.githooks/pre-push', import.meta.url).pathname;
-  const result = spawnSync('sh', [hook], { cwd, encoding: 'utf8', input: `refs/heads/test ${git('rev-parse', 'HEAD')} refs/heads/test ${BASE}\n`, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+  const result = spawnWithInput('sh', [hook], { cwd, encoding: 'utf8', input: `refs/heads/test ${git('rev-parse', 'HEAD')} refs/heads/test ${BASE}\n`, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.deepEqual(recordedLines(readFileSync(join(cwd, '.git', PUSH_TIMES_NAME), 'utf8')), [
     ['lane', 'typecheck', 'pass', 'N'],

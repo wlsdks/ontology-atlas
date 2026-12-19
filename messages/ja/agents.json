@@ -59,9 +59,7 @@
       "copyConfigName": "設定をコピー（{agent}）：{path}に貼り付けます"
     },
     "line": {
-      "found": "このコンピュータで見つかりました",
-      "notFound": "このコンピュータに見つかりません",
-      "detecting": "このコンピュータで検索中"
+      "found": "このコンピュータで見つかりました"
     },
     "server": {
       "title": "このフォルダのMCPサーバ",
@@ -104,7 +102,6 @@
     "verifyDenied": "キーが拒否されました（{status}）",
     "verifyFailed": "確認できませんでした：{message}",
     "verifyNeedsVault": "先にオントロジーフォルダを開いてください。呼び出しの記録は、そのフォルダの中に保存されます。",
-    "clear": "削除",
     "clearConfirm": "本当に削除",
     "cleared": "キーを削除しました",
     "auditTitle": "転送ログ",

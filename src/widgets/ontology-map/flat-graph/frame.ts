@@ -90,12 +90,11 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
     drawnCount: built.plan.discs.length + built.plan.domains.length + built.plan.dots.length + built.plan.project.length,
     tier: built.tier, alphas: built.alphas, picks: built.picks, rows: built.rows, labelBoxes: built.labelBoxes,
     light: { attentionKey: attention.key, focused: attention.selected, inkMix: mix, chords: frameChords.items },
-    inkMix: mix, chordPresence: built.presence, marks: pool, impact: attention.impact,
+    inkMix: mix, marks: pool, impact: attention.impact,
   };
   recordDialFrame(input, result, {
     links: linkProbes(model),
     drawn,
-    entered: null, resolved: true,
     budget: { shown: kept, total: directed, perEndCap: 0 },
     stubs: [],
   }, F.lineKinds);

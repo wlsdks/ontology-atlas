@@ -1,6 +1,5 @@
 import { flowHeadSize } from "./arrow-size";
 import type { FlowMarksInput } from "../flow-marks";
-import { stubText } from "../far-counts";
 import type { DialLink } from "../links";
 import type { Box, DialTokens, Point } from "../dial-shapes";
 
@@ -30,6 +29,10 @@ export interface StubPlan {
   box: Box;
 }
 
+function stubText(name: string, needs: number, used: number): string {
+  return [name, needs > 0 ? `→${needs}` : null, used > 0 ? `←${used}` : null].filter((p) => p !== null).join(" ");
+}
+
 function stubLength(tokens: DialTokens, free: Box): number {
   return Math.max(tokens.stubMinPx, Math.min(tokens.stubMaxPx, tokens.stubFreeShare * Math.min(free.maxX - free.minX, free.maxY - free.minY)));
 }
@@ -40,7 +43,7 @@ function endRadius(input: FlowMarksInput, st: Stub, cos: number, sin: number): n
 }
 
 function minimumReach(tokens: DialTokens, radius: number): number {
-  return radius + 4 + flowHeadSize(tokens, tokens.flowFocusMax, tokens.flowFocusMax, true);
+  return radius + 4 + flowHeadSize(tokens, tokens.flowFocusMax, tokens.flowFocusMax);
 }
 
 export function fanAngles(angles: readonly number[], gapDeg: number): number[] {

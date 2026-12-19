@@ -5,9 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import { resolveDialAttention } from "./dial-model";
-import { stubText } from "./far-counts";
-import { buildFlowMarks, focusFlowWidth, rampedFocusWidth, rampedRestWidth, restFlowWidth, type FlowMarksInput } from "./flow-marks";
-import { flowHeadSize } from "./flow/arrow-size";
+import { buildFlowMarks, type FlowMarksInput } from "./flow-marks";
 import { fanAngles } from "./flow/stubs";
 import { crossfadeInk, mixOver, resolveDialInks } from "./ink";
 import { countCrossings, namesCrossed, sampleStrips } from "./frame/frame";
@@ -61,6 +59,7 @@ function sceneOf(model: DialModel): DialScene {
   const itemById = new Map<string, DialItem>();
   for (const c of clusters) for (const it of c.items) itemById.set(it.id, it);
   return {
+    branches: true,
     order: model.domains.map((d) => d.id),
     clusters, clusterByDomain: new Map(clusters.map((c) => [c.domainId, c])), itemById,
     orphans: { ids: [], centre: { x: 0, y: 0 }, pitch: 1, radius: 0 }, extent: { minX: -RING, minY: -RING, maxX: RING, maxY: RING },
@@ -71,7 +70,7 @@ function sceneOf(model: DialModel): DialScene {
 const WIDE: Box = { minX: 0, minY: 0, maxX: 1000, maxY: 800 };
 
 function marks(): DialMarks {
-  return { inks: [], strips: [], discs: [], squares: [], ticks: [], glyphs: [], texts: [], numerals: [], leaders: [] };
+  return { inks: [], strips: [], discs: [], squares: [], glyphs: [], texts: [], numerals: [], leaders: [] };
 }
 
 function run(model: DialModel, over: Partial<FlowMarksInput> & { focusId?: string } = {}) {
@@ -101,25 +100,10 @@ const BASE: [string, string][] = [
 ];
 
 describe("buildFlowMarks", () => {
-  it("ramps width by log share of the strongest drawn link", () => {
-    expect(restFlowWidth(TOKENS, 3)).toBeCloseTo(0.9 + 1.15 * 2);
-    expect(rampedRestWidth(TOKENS, 3, 3)).toBeCloseTo(Math.min(restFlowWidth(TOKENS, 3), 4.6));
-    expect(rampedRestWidth(TOKENS, 1, 1000)).toBeCloseTo(0.9 + 3.7 * (1 / Math.log2(1001)));
-    expect(rampedFocusWidth(TOKENS, 1000, 1000)).toBe(6);
-    expect(focusFlowWidth(TOKENS, 1)).toBeCloseTo(2.5);
-    expect(flowHeadSize(TOKENS, 2, 1)).toBeCloseTo(4.2 + 1.2);
-    const { out } = run(modelOf([["d0c0", "d2c0"], ["d0c1", "d2c0"], ["d0c0", "d2c1"], ["d3c0", "d5c0"]]));
-    const strong = out.strips.find((s) => s.flowKey === "d0\0d2")!;
-    const weak = out.strips.find((s) => s.flowKey === "d3\0d5")!;
-    expect(strong.w0).toBeCloseTo(rampedRestWidth(TOKENS, 3, 3));
-    expect(weak.w0).toBeCloseTo(rampedRestWidth(TOKENS, 1, 3));
-    expect(weak.w1).toBeCloseTo(weak.w0 * TOKENS.flowTaper);
-  });
-
   it("keeps Flat branch direction readable at both overview and focus zoom", () => {
     const model = modelOf([["d0c0", "d2c0"]]);
     for (const scale of [0.24, 2.6]) {
-      const scene = { ...sceneOf(model), branches: true };
+      const scene = sceneOf(model);
       const { out } = run(model, { scene, scale });
       expect(out.strips.length).toBeGreaterThan(0);
       expect(out.strips.every(strip => strip.headEnd && strip.headSize >= 8)).toBe(true);
@@ -128,7 +112,7 @@ describe("buildFlowMarks", () => {
 
   it("labels only attended Flat bundles with the localized connection count", () => {
     const model = modelOf([["d0c0", "d3c0"], ["d0c1", "d3c0"], ["d3c1", "d0c0"]]);
-    const scene = { ...sceneOf(model), branches: true };
+    const scene = sceneOf(model);
     const connectionCount = (count: number) => `connections:${count}`;
     expect(run(model, { scene, connectionCount }).out.numerals).toHaveLength(0);
     const { out, result } = run(model, { scene, connectionCount, focusId: "d3" });
@@ -140,7 +124,7 @@ describe("buildFlowMarks", () => {
 
   it("omits a localized count that cannot fit the free canvas while preserving its directed bundle", () => {
     const model = modelOf([["d0c0", "d1c0"], ["d0c1", "d1c0"]]);
-    const scene = { ...sceneOf(model), branches: true };
+    const scene = sceneOf(model);
     const points = new Map([["d0", { x: 500, y: 200 }], ["d1", { x: 500, y: 500 }]]);
     const options = { scene, focusId: "d0", nodeScreen: (id: string) => points.get(id) ?? null, connectionCount: (count: number) => `${count} connections` };
     const fitting = run(model, options);
@@ -149,22 +133,22 @@ describe("buildFlowMarks", () => {
     const constrained = run(model, { ...options, freeRect });
     expect(constrained.out.numerals).toHaveLength(0);
     expect(constrained.out.strips).toHaveLength(1);
-    expect(constrained.out.strips[0]).toMatchObject({ headEnd: true, headStart: false, gapT0: 0, gapT1: 0 });
+    expect(constrained.out.strips[0]).toMatchObject({ headEnd: true, gapT0: 0, gapT1: 0 });
     expect(constrained.result.links).toEqual(fitting.result.links);
   });
 
   it("recovers a blocked attended local route as a named directed stub without claiming an empty route", () => {
     const model = modelOf([["d0c0", "d1c0"]]);
-    const scene = { ...sceneOf(model), branches: true };
+    const scene = sceneOf(model);
     const points = new Map([["d0", { x: 500, y: 250 }], ["d1", { x: 500, y: 650 }]]);
     const blocker = { minX: 100, minY: 350, maxX: 900, maxY: 550 };
     const options = { scene, nodeScreen: (id: string) => points.get(id) ?? null, avoidTexts: [blocker], occupied: [blocker] };
     const attended = run(model, { ...options, focusId: "d0" });
     expect(attended.result.drawn).toEqual(["d0\0d1"]);
     expect(attended.result.stubs).toHaveLength(1);
-    expect(attended.result.stubs[0]!.text).toBe(stubText("Domain 1", 1, 0));
+    expect(attended.result.stubs[0]!.text).toBe("Domain 1 →1");
     expect(attended.out.strips).toHaveLength(1);
-    expect(attended.out.strips[0]).toMatchObject({ role: "stub", headEnd: true, headStart: false });
+    expect(attended.out.strips[0]).toMatchObject({ role: "stub", headEnd: true });
     expect(attended.result.links[0]).toMatchObject({ uv: 1, vu: 0, total: 1 });
     const resting = run(model, options);
     expect(resting.result.links).toHaveLength(1);
@@ -179,7 +163,7 @@ describe("buildFlowMarks", () => {
 
   it("keeps captions clear across near and reverse stub recovery", () => {
     const model = modelOf(Array.from({ length: 8 }, (_, i) => ["d0c0", `d${i + 1}c0`]));
-    const scene = { ...sceneOf(model), branches: true };
+    const scene = sceneOf(model);
     const points = new Map<string, Point>([["d0",{"x":494.8078582296148,"y":378.0255474965088}],["d1",{"x":409.6912756562233,"y":289.319518788252}],["d2",{"x":595.9670092677698,"y":473.7223935103975}],["d3",{"x":537.6757470425218,"y":570.3805720550008}],["d4",{"x":658.508271467872,"y":411.8390043708496}],["d5",{"x":503.2972159795463,"y":598.8866756507196}],["d6",{"x":453.97155943792313,"y":500.32259372761473}],["d7",{"x":536.1200988758355,"y":441.942815289367}],["d8",{"x":661.1285001272336,"y":507.7892823959701}]]);
     const blockers = [{"minX":463.6837573722005,"maxX":574.8334833607078,"minY":248.3083462761715,"maxY":334.30250503122807},{"minX":457.4129941407591,"maxX":483.95634279586375,"minY":437.7069683233276,"maxY":532.2491053119302},{"minX":427.8936962597072,"maxX":507.34679659828544,"minY":306.5404188307002,"maxY":404.95087295770645}];
     const painted = run(model, { scene, freeRect: { minX: 300, maxX: 750, minY: 200, maxY: 650 }, focusId: "d0", nodeScreen: id => points.get(id) ?? null, avoidTexts: blockers, occupied: [...blockers] });
@@ -188,75 +172,6 @@ describe("buildFlowMarks", () => {
     expect(namesCrossed(sampleStrips(painted.out.strips), painted.out.texts)).toEqual({ count: 0, names: [] });
     expect(painted.result.links).toHaveLength(8);
     for (const key of painted.result.drawn) expect(painted.out.strips.some(strip => strip.flowKey === key)).toBe(true);
-  });
-
-  it("draws a two-way pair as one strip with two heads", () => {
-    const { out } = run(modelOf([["d0c0", "d2c0"], ["d2c1", "d0c1"]]));
-    expect(out.strips).toHaveLength(1);
-    expect(out.strips[0]).toMatchObject({ headStart: true, headEnd: true });
-  });
-
-  it("splits an attended pair: needs leaves the attended domain, used by arrives at it", () => {
-    const model = modelOf([["d0c0", "d3c0"], ["d0c1", "d3c0"], ["d3c1", "d0c0"]]);
-    const { out, input } = run(model, { focusId: "d3" });
-    const d3 = input.nodeScreen("d3")!;
-    const d0 = input.nodeScreen("d0")!;
-    expect(out.strips).toHaveLength(2);
-    const needs = out.strips.find((s) => out.inks[s.ink] === input.inks.needs)!;
-    const used = out.strips.find((s) => out.inks[s.ink] === input.inks.usedBy)!;
-    expect(near({ x: needs.ax, y: needs.ay }, d3, 30) && near({ x: needs.bx, y: needs.by }, d0, 30)).toBe(true);
-    expect(near({ x: used.ax, y: used.ay }, d0, 30) && near({ x: used.bx, y: used.by }, d3, 30)).toBe(true);
-    expect(input.chords.map((c) => [c.sourceDomain, c.targetDomain])).toEqual([["d3", "d0"], ["d0", "d3"]]);
-  });
-
-  it("counts a focus once per far end, 6 px beside that end's name, and only where it has a name and room", () => {
-    const model = modelOf([["d0c0", "d3c0"], ["d0c1", "d3c0"], ["d3c1", "d0c0"]]);
-    const d0 = run(model).input.nodeScreen("d0")!;
-    const name: Box = { minX: d0.x + 14, maxX: d0.x + 74, minY: d0.y - 6, maxY: d0.y + 6 };
-    const nameBoxes = new Map([["d0", name]]);
-    const { out } = run(model, { focusId: "d3", nameBoxes });
-    expect(out.strips.every((s) => s.gapT0 === s.gapT1)).toBe(true);
-    expect(out.numerals.map((n) => n.text)).toEqual(["→1 ←2"]);
-    const [n] = out.numerals;
-    expect(n!.box.minX + 2).toBeCloseTo(name.maxX + 6);
-    expect(n!.halo).toBe(true);
-    expect(n!.parts!.map((p) => out.inks[p.ink])).toEqual([resolveDialInks(MAP, TOKENS).needs, resolveDialInks(MAP, TOKENS).usedBy]);
-    expect(run(model, { focusId: "d3" }).out.numerals).toHaveLength(0);
-    expect(run(model, { focusId: "d3", nameBoxes, occupied: [WIDE] }).out.numerals).toHaveLength(0);
-  });
-
-  it("names a far domain whose name is not drawn in its count, beside its chip", () => {
-    const model = modelOf([["d0c0", "d3c0"], ["d0c1", "d3c0"], ["d3c1", "d0c0"]]);
-    const { out, input } = run(model, { focusId: "d3" });
-    const label = out.texts.find((t) => t.id === "d0" && t.role === "stub")!;
-    expect(label.text).toBe(stubText("Domain 0", 1, 2));
-    expect(out.numerals).toHaveLength(0);
-    const chip = input.nodeScreen("d0")!;
-    const centre = { x: (label.box.minX + label.box.maxX) / 2, y: (label.box.minY + label.box.maxY) / 2 };
-    expect(Math.hypot(centre.x - chip.x, centre.y - chip.y)).toBeLessThan(12 + 6 + (label.box.maxX - label.box.minX) / 2 + 1);
-  });
-
-  it("puts a named far domain's count along its strand when every slot beside the name is taken", () => {
-    const model = modelOf([["d0c0", "d3c0"], ["d0c1", "d3c0"], ["d3c1", "d0c0"]]);
-    const chip = run(model).input.nodeScreen("d0")!;
-    const name: Box = { minX: chip.x - 30, maxX: chip.x + 30, minY: chip.y - 120, maxY: chip.y - 108 };
-    const around: Box = { minX: name.minX - 80, maxX: name.maxX + 80, minY: name.minY - 40, maxY: name.maxY + 40 };
-    const { out } = run(model, { focusId: "d3", nameBoxes: new Map([["d0", name]]), occupied: [around] });
-    expect(out.numerals.map((n) => n.text)).toEqual(["→1 ←2"]);
-    const [n] = out.numerals;
-    expect(Math.hypot(n!.x - chip.x, n!.y - chip.y)).toBeLessThan(12 + 6 + (n!.box.maxX - n!.box.minX) / 2 + 1);
-  });
-
-  it("keeps focus counts at least 24 px apart", () => {
-    const model = modelOf([["d0c0", "d3c0"], ["d1c0", "d3c0"], ["d2c0", "d3c0"], ["d4c0", "d3c0"], ["d5c0", "d3c0"]]);
-    const box: Box = { minX: 480, maxX: 520, minY: 395, maxY: 405 };
-    const nameBoxes = new Map(["d0", "d1", "d2", "d4", "d5"].map((id) => [id, box]));
-    const { out } = run(model, { focusId: "d3", nameBoxes });
-    expect(out.numerals).toHaveLength(5);
-    const centre = (b: Box) => ({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 });
-    for (const [i, a] of out.numerals.entries()) {
-      for (const b of out.numerals.slice(i + 1)) expect(near(centre(a.box), centre(b.box), 24)).toBe(false);
-    }
   });
 
   it("folds a capability without a drawn name into its domain", () => {
@@ -268,31 +183,25 @@ describe("buildFlowMarks", () => {
     expect(keys(new Set())).toEqual(["d0\0d3"]);
   });
 
-  it("keeps rest numbers within clamp(0.6 × domains on screen, 4, 9), counts ≥ 2, off occupied boxes", () => {
-    const model = modelOf(BASE);
-    const { out } = run(model);
-    expect(out.numerals.length).toBeGreaterThan(0);
-    expect(out.numerals.length).toBeLessThanOrEqual(Math.max(4, Math.min(9, Math.round(0.6 * DOMAINS))));
-    for (const n of out.numerals) expect(Number(n.text)).toBeGreaterThanOrEqual(2);
-    expect(run(model, { occupied: [WIDE] }).out.numerals).toHaveLength(0);
-  });
-
   it("leaves 0 overlapping numeral boxes in every focus state", () => {
     const model = modelOf(BASE);
     const states = [null, ...model.domains.map((d) => d.id), ...[...model.capabilityById.keys()]];
+    let drawn = 0;
     for (const focusId of states) {
-      const { out } = run(model, { focusId: focusId ?? undefined });
+      const { out } = run(model, { focusId: focusId ?? undefined, connectionCount: (count) => `${count} connections` });
+      drawn += out.numerals.length;
       for (let i = 0; i < out.numerals.length; i += 1) {
         for (let j = i + 1; j < out.numerals.length; j += 1) expect(overlap(out.numerals[i]!.box, out.numerals[j]!.box)).toBe(false);
       }
     }
+    expect(drawn).toBeGreaterThan(0);
   });
 
   it("draws relates-only dashed with no numeral, hidden while another domain is attended", () => {
     const model = modelOf([], [["d0", "d4"]]);
     const { out } = run(model);
     expect(out.strips).toHaveLength(1);
-    expect(out.strips[0]).toMatchObject({ role: "relates", dashed: true, w0: 1, w1: 1 });
+    expect(out.strips[0]).toMatchObject({ role: "relates", dashed: true });
     expect(out.numerals).toHaveLength(0);
     expect(run(model, { focusId: "d2" }).out.strips).toHaveLength(0);
     expect(run(model, { focusId: "d0" }).out.strips).toHaveLength(1);
@@ -311,7 +220,7 @@ describe("buildFlowMarks", () => {
     const chip = { x: 500, y: 100 };
     const free = { minX: chip.x - 150, minY: 20, maxX: chip.x + 150, maxY: 300 };
     const { out, result } = run(model, { freeRect: free, viewportWidth: 4000, viewportHeight: 4000 });
-    const expected = new Set([stubText("Domain 1", 2, 1), stubText("Domain 4", 0, 1), stubText("Domain 5", 1, 0)]);
+    const expected = new Set(["Domain 1 →2 ←1", "Domain 4 ←1", "Domain 5 →1"]);
     const texts = result.stubs.map((s) => s.text);
     expect(texts.length).toBeGreaterThanOrEqual(2);
     for (const t of texts) expect(expected.has(t)).toBe(true);
@@ -422,10 +331,11 @@ describe("buildFlowMarks", () => {
   });
 
   it("draws nothing at presence 0, and waits for the later end's appear", () => {
-    const model = modelOf(BASE, [["d2", "d6"]]);
-    expect(run(model, { chordPresence: 0 }).out.strips).toHaveLength(0);
-    expect(run(model, { appearOf: () => TOKENS.chordArrival }).out.strips).toHaveLength(0);
-    const late = run(model, { appearOf: (id) => (id === "d2" ? 0.5 : 1) }).out.strips;
+    const model = modelOf([["d0c0", "d3c0"], ["d0c0", "d2c0"]]);
+    expect(run(model, { focusId: "d0" }).out.strips.some((s) => s.flowKey.includes("d2"))).toBe(true);
+    expect(run(model, { focusId: "d0", chordPresence: 0 }).out.strips).toHaveLength(0);
+    expect(run(model, { focusId: "d0", appearOf: () => TOKENS.chordArrival }).out.strips).toHaveLength(0);
+    const late = run(model, { focusId: "d0", appearOf: (id) => (id === "d2" ? 0.5 : 1) }).out.strips;
     expect(late.some((s) => s.flowKey.includes("d2"))).toBe(false);
     expect(late.length).toBeGreaterThan(0);
   });
@@ -433,7 +343,7 @@ describe("buildFlowMarks", () => {
   it("crossfades to the midpoint ink at inkMix 0.5", () => {
     const model = modelOf([["d0c0", "d3c0"]]);
     const { out, input } = run(model, { focusId: "d0", previous: resolveDialAttention(model, null, null), inkMix: 0.5 });
-    expect(out.inks[out.strips[0]!.ink]).toBe(crossfadeInk(input.inks.flow, input.inks.needs, 0.5));
+    expect(out.inks[out.strips[0]!.ink]).toBe(crossfadeInk(input.inks.flow, input.inks.domainRim, 0.5));
   });
 
   it("resolves the entered domain's capabilities, sliding from the chip", () => {
@@ -444,7 +354,6 @@ describe("buildFlowMarks", () => {
     const scene = sceneOf(model);
     const nodeScreen = (id: string) => { const p = scene.positions.get(id); return p ? toScreen(p.x, p.y) : null; };
     const { result, out } = run(model, { scale, toScreen, nodeScreen, freeRect: free, resolution: { entered: "d0", resolved: true, endpointSlide: 0.5 } });
-    expect(result).toMatchObject({ entered: "d0", resolved: true });
     expect(result.links.some((l) => l.u.startsWith("d0c") || l.v.startsWith("d0c"))).toBe(true);
     const chip = nodeScreen("d0")!;
     const cap = nodeScreen("d0c0")!;

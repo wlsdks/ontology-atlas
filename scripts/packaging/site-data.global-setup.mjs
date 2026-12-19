@@ -1,0 +1,36 @@
+/**
+ * Rebuilds the `site-data` program when a Rust source is newer than it, before any test asks it. A
+ * refused question left the screen loading, so each case waited out its time limit and a run of
+ * them looked hung. A checkout that never built it is left alone: most test files never ask it, and
+ * one that does fails at once (`vitest.setup.ts`). CI places a current program before the tests.
+ */
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { heavyArgs } from '../lib/heavy-slots.mjs';
+import { SITE_DATA_BUILD_COMMAND, siteDataProgramPath, siteDataRefusal } from './build-site-data.mjs';
+
+const CHECKOUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/** Whether the tests can start: true, or false when the program stayed stale. */
+export async function refreshSiteData(root, { build, env = process.env, say = console.error }) {
+  if (env.CI || !existsSync(siteDataProgramPath(root))) return true;
+  const refusal = siteDataRefusal(root);
+  if (refusal === null) return true;
+  say(`[site-data] ${refusal.split(';')[0]}; building it before the tests`);
+  return (await build(root)) === 0;
+}
+
+const buildInSlot = (root) => new Promise((resolve) => {
+  const child = spawn(process.execPath, heavyArgs(SITE_DATA_BUILD_COMMAND), { cwd: root, stdio: 'inherit' });
+  child.on('error', () => resolve(1));
+  child.on('exit', (code) => resolve(code ?? 1));
+});
+
+export default async function setup() {
+  if (!await refreshSiteData(CHECKOUT, { build: buildInSlot })) {
+    throw new Error(`The site-data program could not be built, so the tests that ask it would fail; run \`${SITE_DATA_BUILD_COMMAND}\`.`);
+  }
+}

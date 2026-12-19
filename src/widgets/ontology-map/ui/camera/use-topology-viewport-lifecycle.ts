@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 
+import { releaseCanvas } from "@/shared/lib/map-canvas/release-canvas";
+
 import { DEPTH_DOT_LAYERS, buildDepthDotPattern, buildGridPattern } from "../../render/grid";
 import {
   buildDustPoints,
@@ -101,6 +103,20 @@ export function useTopologyViewportLifecycle({
     reframeViewportRef,
     wakeFrameLoopRef,
   } = frameBridge;
+
+  // Before the effect that sizes the canvas, so a development double mount sizes it again.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return () => {
+      releaseCanvas(canvas);
+      releaseCanvas(gridCanvasRef.current);
+      depthDotCanvasRef.current.forEach(releaseCanvas);
+      gridCanvasRef.current = null;
+      gridPatternRef.current = null;
+      depthDotCanvasRef.current = [];
+      depthDotPatternsRef.current = [];
+    };
+  }, [canvasRef, depthDotCanvasRef, depthDotPatternsRef, gridCanvasRef, gridPatternRef]);
 
   useEffect(() => {
     const container = containerRef.current;

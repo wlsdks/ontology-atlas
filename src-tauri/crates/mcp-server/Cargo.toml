@@ -14,6 +14,7 @@ domain = "shared"
 [lib]
 name = "mcp_server"
 path = "src/lib.rs"
+doctest = false
 
 # Named apart from the shipped program on purpose: Tauri's build copies the sidecar
 # `binaries/ontology-atlas-mcp-<triple>` to `target/<profile>/ontology-atlas-mcp`, so a Cargo binary

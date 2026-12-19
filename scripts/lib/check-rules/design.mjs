@@ -21,6 +21,13 @@ export const rules = [
     matches: [/^app\/(?:globals|styles\/[^/]+)\.css$/],
   },
   {
+    order: 94,
+    command:
+      'pnpm exec vitest run tests/contract/design-tokens/unread-token.contract.test.ts tests/contract/messages/unread-message-keys.contract.test.ts',
+    reason: 'source, styles or copy changed — a token or message whose last reader went is refused, and no import leads to either check',
+    matches: [/^src\/(?!.*\.test\.tsx?$).+\.(?:tsx?|css)$/, /^app\/(?:globals|styles\/[^/]+)\.css$/, /^messages\/[^/]+\/[^/]+\.json$/],
+  },
+  {
     order: 100,
     command: 'pnpm design:toc:check',
     reason: 'the design system document changed and its table of contents is generated',

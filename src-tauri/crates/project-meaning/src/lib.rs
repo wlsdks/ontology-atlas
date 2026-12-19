@@ -31,8 +31,8 @@ pub use meaning_questions::{
     RECEIPT_VERSION, WITNESS_INVENTORY_CONTRACT, WitnessKind, question_ids,
 };
 pub use meaning_receipt::{
-    AssessedProject, MEANING_STATE_RELATIVE_PATH, MeaningReceipt, ReceiptSubject,
-    ReceiptWriteFailure, body_digest, finalize_meaning_receipt, read_meaning_assessment,
+    AssessedProject, MeaningReceipt, ReceiptSubject, ReceiptWriteFailure, body_digest,
+    finalize_meaning_receipt, read_meaning_assessment,
 };
 pub use stored_name_shapes::{SLUG_MAX_UNITS, safe_graph_hash, safe_vault_slug};
 pub use structure_readiness::{ValidationCounts, structure_readiness};

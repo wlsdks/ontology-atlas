@@ -1,4 +1,4 @@
-import type { MeasureText } from "../../dial/label-marks";
+import type { MeasureText } from "../../dial/dial-shapes";
 import type { Box, DialLabels, DialModel } from "../../dial/dial-shapes";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import { domainPartners } from "../../dial/domain-partners";

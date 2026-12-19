@@ -7,7 +7,8 @@ import { resolveDialDisclosure, smoothstep } from "./disclosure";
 import { createMeasureText } from "../fit";
 import { inkIndex, resolveDialInks, type DialInks } from "../ink";
 import { dialPlacementLine, dialPlacementOf, type DialPlacementState } from "../placement";
-import { buildDialMarks, emptyDialFrameMarks, type DialFrameMarks, type DialMarksResult } from "./marks";
+import { buildBranchMarks } from "../branches/marks";
+import { emptyDialFrameMarks, type DialFrameMarks, type DialMarksResult } from "./marks";
 import { paintDialMarks } from "./paint";
 import type {
   Box,
@@ -88,7 +89,6 @@ interface ClusterProbe { domainId: string; step: number; chip: Point; capability
 interface LastFrame {
   result: DialFrameResult;
   flows: DialMarksResult["flows"];
-  ledger: DialMarksResult["ledger"];
   elementSquares: number;
   disclosure: { capAlpha: number; elementsAlpha: number; entered: string | null; resolved: boolean;
     };
@@ -130,13 +130,10 @@ function resetMarks(m: DialFrameMarks): void {
   m.strips.length = 0;
   m.discs.length = 0;
   m.squares.length = 0;
-  m.ticks.length = 0;
   m.glyphs.length = 0;
   m.texts.length = 0;
   m.numerals.length = 0;
   m.leaders.length = 0;
-  m.plates.length = 0;
-  m.extraTexts.length = 0;
   if (m.blocks) m.blocks.length = 0;
   if (m.stems) m.stems.length = 0;
 }
@@ -170,7 +167,7 @@ export function paintDialFrame(input: DialFrameInput): DialFrameResult {
   resetMarks(pool);
   const placement = dialPlacementOf(input.dial);
   const placementText = dialPlacementLine(placement.state, placement.progress, input.labels);
-  const built = buildDialMarks({
+  const built = buildBranchMarks({
     now: input.now, reducedMotion: input.reducedMotion, model, scene, tokens: input.dialTokens, mapTokens: input.mapTokens, inks: inksOf(input), labels: input.labels,
     evidence, attention, inkAttention, previous, inkMix, chordPresence,
     scale: input.scale, zoomRatio: input.zoomRatio, viewportWidth: input.viewportWidth, viewportHeight: input.viewportHeight,
@@ -187,14 +184,14 @@ export function paintDialFrame(input: DialFrameInput): DialFrameResult {
   for (const t of pool.texts) if (t.id !== null && LABELLED_ROLES.has(t.role)) labelBoxes.push({ nodeId: t.id, text: t.text, ...t.box });
   const light: DialLightFrame = { attentionKey: attention.key, focused: attention.selected, inkMix, chords: built.chords };
   const result: DialFrameResult = {
-    branchScene: scene.branches ? scene : undefined,
-    branchMembersAnimating: !!scene.branches && !input.reducedMotion && branchMembersAnimating(scene, input.now),
+    branchScene: scene,
+    branchMembersAnimating: !input.reducedMotion && branchMembersAnimating(scene, input.now),
     contextOnly: input.contextAlphas !== undefined,
     drawnCount: built.drawnCount, tier: built.tier, alphas: built.alphas, picks: built.picks, rows: built.rows,
-    labelBoxes, light, inkMix, chordPresence, marks: pool,
+    labelBoxes, light, inkMix, marks: pool,
   };
   last = {
-    result, flows: built.flows, ledger: built.ledger, elementSquares: built.elementSquares,
+    result, flows: built.flows, elementSquares: built.elementSquares,
     disclosure: { capAlpha: disclosure.capAlpha, elementsAlpha: disclosure.elementsAlpha, entered: disclosure.entered, resolved: disclosure.resolved },
     zoomRatio: input.zoomRatio, domainAppear: input.domainAppear, freeRect: { ...input.freeRect }, origin: input.toScreen(0, 0), scale: input.scale,
     clusters: clusterProbesOf(scene), placement: { state: placement.state, held: placement.held },
@@ -209,7 +206,7 @@ export function recordDialFrame(input: DialFrameInput, result: DialFrameResult, 
   const { model, scene } = input.dial;
   const placement = dialPlacementOf(input.dial);
   last = {
-    result, flows, ledger: null, elementSquares: 0,
+    result, flows, elementSquares: 0,
     disclosure: { capAlpha: 1, elementsAlpha: result.tier === "element" ? 1 : 0, entered: null, resolved: true },
     zoomRatio: input.zoomRatio, domainAppear: input.domainAppear, freeRect: { ...input.freeRect }, origin: input.toScreen(0, 0), scale: input.scale,
     clusters: clusterProbesOf(scene), placement: { state: placement.state, held: placement.held },
@@ -449,10 +446,6 @@ export function describeLastDialFrame(viewportWidth: number, viewportHeight: num
             numeralByKey.set(n.flowKey, n.text);
     const drawn = new Set(flows.drawn);
     const lines = sampleStrips(marks.strips);
-    const allTexts = [...marks.texts, ...marks.extraTexts];
-    const ledger = last.ledger
-        ? { domainId: last.ledger.plan.domainId, shown: last.ledger.plan.rows.length, total: last.ledger.plan.total, more: last.ledger.plan.more?.count ?? 0, leaderCrossings: last.ledger.leaderCrossings }
-        : null;
     return {
         owns: true,
         drawnAt: last.drawnAt,
@@ -471,17 +464,16 @@ export function describeLastDialFrame(viewportWidth: number, viewportHeight: num
         budget: flows.budget,
         stubs: flows.stubs,
         placement: last.placement,
-        texts: allTexts.filter((t) => t.fading !== true).map(describeText),
-        fadingTexts: allTexts.filter((t) => t.fading === true).map(describeText),
+        texts: marks.texts.filter((t) => t.fading !== true).map(describeText),
+        fadingTexts: marks.texts.filter((t) => t.fading === true).map(describeText),
         numerals: marks.numerals.map((n) => ({ flowKey: n.flowKey, text: n.text, box: n.box, font: n.font })),
         glyphs: marks.glyphs.map(({ id, x, y, r, grown }) => ({ id, x, y, r, grown: grown === true })),
         blocks: (marks.blocks ?? []).map(({ id, box, alpha }) => ({ id, box: { ...box }, alpha })),
         discs: marks.discs.map((d) => ({ id: d.id, x: d.x, y: d.y, r: d.r, ink: marks.inks[d.rim] ?? "", dashed: d.dashed })),
         squares: last.elementSquares,
         strips: marks.strips.map((s) => ({ flowKey: s.flowKey, role: s.role, ink: marks.inks[s.ink] ?? "", ax: s.ax, ay: s.ay, cx: s.cx, cy: s.cy, bx: s.bx, by: s.by, widthPx: s.w0 })),
-        ledger,
         crossings: countCrossings(lines, viewportWidth, viewportHeight),
-        namesCrossed: namesCrossed(lines, allTexts).count,
-        textOverlaps: countTextOverlaps(allTexts),
+        namesCrossed: namesCrossed(lines, marks.texts).count,
+        textOverlaps: countTextOverlaps(marks.texts),
     };
 }

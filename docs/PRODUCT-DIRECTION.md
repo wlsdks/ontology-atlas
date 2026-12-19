@@ -532,8 +532,8 @@ visible Ontology Atlas window plus Accessibility text before cleanup. The
 input from `main`. An unprivileged admission job binds that tag to the current
 `main` SHA before the main-only `release-signing` environment exposes
 Apple/Tauri credentials. It then passes docs-vault freshness, desktop checker
-tests, and native bridge tests before importing the certificate. It builds Apple Silicon
-on `macos-14` (v1.5.0 was the last Intel build), route-smokes the static desktop payload,
+tests, and native bridge tests before importing the certificate. It takes Apple Silicon
+files built on `macos-15` (v1.5.0 was the last Intel build), route-smokes the static desktop payload,
 runs `pnpm desktop:release-source -- --mode=pin` so the tag remains bound to the admitted SHA,
 runs `pnpm desktop:release-tag` so the v-prefixed tag matches package/Tauri/Cargo
 versions before signing, runs `pnpm desktop:sign`, packages the signed app, runs

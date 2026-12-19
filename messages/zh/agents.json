@@ -59,9 +59,7 @@
       "copyConfigName": "复制配置（{agent}）：粘贴到 {path}"
     },
     "line": {
-      "found": "已在这台电脑上找到",
-      "notFound": "这台电脑上没有找到",
-      "detecting": "正在这台电脑上查找"
+      "found": "已在这台电脑上找到"
     },
     "server": {
       "title": "这个文件夹的 MCP 服务器",
@@ -104,7 +102,6 @@
     "verifyDenied": "密钥被拒绝（{status}）",
     "verifyFailed": "无法检查：{message}",
     "verifyNeedsVault": "请先打开一个本体文件夹：调用记录保存在该文件夹内。",
-    "clear": "移除",
     "clearConfirm": "确认移除",
     "cleared": "密钥已移除",
     "auditTitle": "传输日志",

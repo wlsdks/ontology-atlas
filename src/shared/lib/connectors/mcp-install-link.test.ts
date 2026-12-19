@@ -57,6 +57,24 @@ describe('install link — what it accepts', () => {
 });
 
 describe('install link — the attacks', () => {
+  it.each([
+    ['name', { name: 'no\u200Btion', command: '/bin/npx' }],
+    ['command', { name: 'notion', command: '/bin/\u202Enpx' }],
+    ['argument', { name: 'notion', command: '/bin/npx', args: ['-y', 'a\u2066b'] }],
+    ['argument with a control character', { name: 'notion', command: '/bin/npx', args: ['a\u0007b'] }],
+    ['address', { name: 'notion', type: 'http', url: 'https://mcp.example.com/\u200D' }],
+    ['variable name', { name: 'notion', command: '/bin/npx', env: { 'A\u2060B': '' } }],
+    ['header name', { name: 'notion', type: 'http', url: 'https://mcp.example.com', headers: { 'X\u00ADY': '' } }],
+  ])('refuses a hidden character in the %s', (_where, config) => {
+    const result = parse(`?config=${encodeURIComponent(encode(config))}`);
+    expect(result).toEqual({ ok: false, droppedValues: [], problem: 'hidden-character' });
+  });
+
+  it('takes letters of every language, which are not hidden', () => {
+    const config = { name: '노션', command: '/Users/사람/bin/npx', args: ['--título', '日本語'] };
+    expect(parse(`?config=${encodeURIComponent(encode(config))}`).draft).toMatchObject(config);
+  });
+
   it('refuses a payload carrying a field this build cannot show', () => {
     /*
      * The DeepJack shape: a parameter the confirmation does not render. Ignoring an unknown key

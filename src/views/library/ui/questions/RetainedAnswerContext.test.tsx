@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider, useTranslations } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
+import enMessages from '../../../../../messages/en.json';
 import koMessages from '../../../../../messages/ko.json';
 import { buildAnswerRevision } from '@/features/library';
 import {
@@ -30,7 +31,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (imp
  * 1. **The sentence was the developer's.** Thrown from a module that cannot know which
  *    language the reader chose, and preferred over the copy the product had written.
  * 2. **The press should never have been offered.** The index card beside it already read
- *    `answers.version.unresolved`, computed from the same frontmatter this block had in hand.
+ *    `answers.historyProblem`, computed from the same frontmatter this block had in hand.
  *
  * `tests/contract/copy/no-raw-error-copy.contract.test.ts` guards the shape in source. This
  * file guards the **rendered tree**: what the DOM actually carries after each failure the
@@ -255,8 +256,10 @@ describe('a press the page knows would be refused is not offered', () => {
     // changes what the page can do may not be hidden behind a press.
     const reason = screen.getByTestId('answer-refresh-blocked-history');
     expect(reason.textContent).toBe(ANSWERS.refreshBlockedHistory);
-    // One wording for one fact: the index card's own words open the sentence.
-    expect(reason.textContent).toContain(ANSWERS.version.unresolved);
+    // One wording for one fact: the index card's own words open the sentence. Read in English, since
+    // the Korean card and this sentence word it differently.
+    const { refreshBlockedHistory, historyProblem } = enMessages.library.answers;
+    expect(refreshBlockedHistory.startsWith(historyProblem)).toBe(true);
     // And it is the sentence the control is described by, so a screen reader hears the
     // reason rather than the observation.
     expect(button.getAttribute('aria-describedby')).toBe('answer-refresh-blocked-history');

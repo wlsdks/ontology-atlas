@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { LOCALE_META } from '@/i18n/locales';
 import { routing } from '@/i18n/routing';
+import { declaredLanguages } from '../../../scripts/lib/macos-artifact/bundle-languages.mjs';
 
 const root = process.cwd();
 
@@ -27,5 +29,12 @@ describe('Rust locale list', () => {
     expect(rustSource()).toContain(
       `const DEFAULT_APP_LOCALE: &str = "${routing.defaultLocale}";`,
     );
+  });
+});
+
+describe('the languages the app declares to macOS', () => {
+  it('are exactly the languages the app is written in, in order', () => {
+    const plist = readFileSync(join(root, 'src-tauri/Info.plist'), 'utf8');
+    expect(declaredLanguages(plist)).toEqual(routing.locales.map((locale) => LOCALE_META[locale].htmlLang));
   });
 });

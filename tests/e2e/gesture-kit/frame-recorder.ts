@@ -31,47 +31,53 @@ interface RecorderWindow {
   __gestureRecorder?: { read: () => Omit<GestureFrame, "pose">; wheels: () => number };
 }
 
-/** Counts the input the page itself received, so a lost or merged event shows. */
-export async function installFrameRecorder(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const host = window as unknown as RecorderWindow;
-    const fresh = () => ({ x: 0, y: 0, travelX: 0, travelY: 0, wheel: 0 });
-    let since = fresh();
-    let held = false;
-    let touched = false;
-    let wheels = 0;
-    let pointer = { x: 0, y: 0 };
-    const onPointer = (event: PointerEvent) => {
-      if (held) {
-        const dx = event.clientX - pointer.x;
-        const dy = event.clientY - pointer.y;
-        since.x += dx;
-        since.y += dy;
-        since.travelX += Math.abs(dx);
-        since.travelY += Math.abs(dy);
-      }
-      pointer = { x: event.clientX, y: event.clientY };
-      held = event.type === "pointercancel" ? false : event.buttons !== 0;
-      touched ||= held || event.type === "pointerup";
-    };
-    const onWheel = (event: WheelEvent) => {
-      since.wheel += event.deltaY;
-      wheels += 1;
-    };
-    const pointerEvents = ["pointerdown", "pointermove", "pointerup", "pointercancel"] as const;
-    for (const type of pointerEvents) window.addEventListener(type, onPointer, true);
-    window.addEventListener("wheel", onWheel, { capture: true, passive: true });
-    host.__gestureRecorder = {
-      wheels: () => wheels,
-      read: () => {
-        const frame = { atMs: performance.now(), input: { ...since, touched, held, pointerX: pointer.x, pointerY: pointer.y } };
-        since = fresh();
-        touched = held;
-        return frame;
-      },
-    };
-  });
+/**
+ * Counts the input the window itself received, so a lost or merged event shows. Runs inside the
+ * page, or in a unit test's window, so it may name nothing outside its own body.
+ */
+export function recordInputHere(): void {
+  const host = window as unknown as RecorderWindow;
+  const fresh = () => ({ x: 0, y: 0, travelX: 0, travelY: 0, wheel: 0 });
+  let since = fresh();
+  let held = false;
+  let touched = false;
+  let wheels = 0;
+  let pointer = { x: 0, y: 0 };
+  const onPointer = (event: PointerEvent) => {
+    if (held) {
+      const dx = event.clientX - pointer.x;
+      const dy = event.clientY - pointer.y;
+      since.x += dx;
+      since.y += dy;
+      since.travelX += Math.abs(dx);
+      since.travelY += Math.abs(dy);
+    }
+    pointer = { x: event.clientX, y: event.clientY };
+    held = event.type === "pointercancel" ? false : event.buttons !== 0;
+    touched ||= held || event.type === "pointerup";
+  };
+  const onWheel = (event: WheelEvent) => {
+    since.wheel += event.deltaY;
+    wheels += 1;
+  };
+  const pointerEvents = ["pointerdown", "pointermove", "pointerup", "pointercancel"] as const;
+  for (const type of pointerEvents) window.addEventListener(type, onPointer, true);
+  window.addEventListener("wheel", onWheel, { capture: true, passive: true });
+  host.__gestureRecorder = {
+    wheels: () => wheels,
+    read: () => {
+      const frame = { atMs: performance.now(), input: { ...since, touched, held, pointerX: pointer.x, pointerY: pointer.y } };
+      since = fresh();
+      touched = held;
+      return frame;
+    },
+  };
 }
+
+export const installFrameRecorder = (page: Page): Promise<void> => page.evaluate(recordInputHere);
+
+/** What `recordInputHere` counted since the last read. */
+export const readInputHere = (): Omit<GestureFrame, "pose"> => (window as unknown as RecorderWindow).__gestureRecorder!.read();
 
 /** The pose now, and the input since the last read, in one trip to the page. */
 export async function readFrame(page: Page, readPose: PoseReader): Promise<GestureFrame> {

@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, Outlet } from '@tanstack/react-router';
 
+import { InstallLinkArrivals } from '@/app-providers/router/InstallLinkArrivals';
 import { isAppLocale } from '@/i18n/locales';
 
 /**
@@ -14,5 +15,14 @@ export const Route = createFileRoute('/$locale')({
     },
     stringify: ({ locale }) => ({ locale }),
   },
-  component: Outlet,
+  component: LocaleRoute,
 });
+
+function LocaleRoute() {
+  return (
+    <>
+      <InstallLinkArrivals />
+      <Outlet />
+    </>
+  );
+}
