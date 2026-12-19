@@ -1,7 +1,7 @@
 ---
 title: "Evidence staleness ignores comment and whitespace edits"
 doc_type: spec
-status: draft
+status: historical
 area: ontology-model
 date: 2026-11-27
 decisions: []
@@ -152,3 +152,4 @@ can only move a concept from stale to current, never hide a newly moved file.
   `validate_vault` and the map could disagree; it follows "Behaviour" again. A language with a
   grammar is read from its syntax tree, so a run of space there never counts: a line `rustfmt`
   only wrapped is not a change.
+- 2026-12-19: status set to historical. Built: the 2026-12-18 revision records the map and validate_vault running one implementation.

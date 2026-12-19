@@ -1,7 +1,7 @@
 ---
 title: When people cannot keep up
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-11-27
 decisions: []
@@ -531,3 +531,4 @@ The brief asks for three. Each has a default, and nothing waits on them.
   renamed local variables, cleared 3 but was found by review to hide real changes. Stale stays at
   59 of 94, over the one-in-five limit. The next lever is concepts that cite the lines they
   describe.
+- 2026-12-19: status set to historical. A problem study whose measurement shipped as pnpm who-catches-what with a sealed rule; unrevised since 2026-11-27.

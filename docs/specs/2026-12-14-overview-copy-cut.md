@@ -1,7 +1,7 @@
 ---
 title: Overview Copy Cut
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-14
 decisions: [aa4ed384-6706-4f44-a12d-ec9ff6500605]
@@ -299,3 +299,4 @@ from the commit before.
   `/download`'s unpublished release line. The first screen's prose limit is
   71, not 70: the Copy table's H1, lead and network line hold 59 words and the
   unchanged trust line 12; the copy stands as written.
+- 2026-12-19: status set to historical. Built 2026-12-14 (decision aa4ed384 records the film's removal).

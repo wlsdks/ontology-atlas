@@ -1,7 +1,7 @@
 ---
 title: The organization map answers questions, find a seat, find the way to it, see what changed
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-05
 decisions: [5fa6ae74]
@@ -323,3 +323,4 @@ request that adds this plan.
   the unit names keep, one step quieter (the member hub step), placed after the units'
   names, most members first, and skipped while it would cover a name or mark already
   drawn. Members' titles keep the 8 px rule.
+- 2026-12-19: status set to historical. Built: the seats slice shipped 2026-12-06 (ways.rs, find-list.ts, way-card.ts).

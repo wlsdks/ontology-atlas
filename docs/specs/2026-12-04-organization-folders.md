@@ -1,7 +1,7 @@
 ---
 title: Organization folders, a second kind of folder for the people who work inside a customer
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-04
 decisions: [4a783c06]
@@ -562,3 +562,4 @@ Each line is title, year, and what this spec takes from it.
 - 2026-12-08: an organization folder is made from the door's New step as the FDE kind,
   beside Code and Empty, and the folder switcher's New dialog offers the same three; the
   separate "customer organization" door is gone. FDE may also go in the home folder.
+- 2026-12-19: status set to historical. Built: /organization route; an organization folder is made from the door's New step (2026-12-08).

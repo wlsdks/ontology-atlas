@@ -1,7 +1,7 @@
 ---
 title: Automated recheck of concepts whose code changed
 doc_type: spec
-status: draft
+status: historical
 area: automations
 date: 2026-11-27
 decisions: []
@@ -508,3 +508,4 @@ None. The owner delegated three choices to the lead, who decided them on 2026-11
   the run and leaves the commit to undo; an undone concept waits for a change; two answers for
   one concept are none; the map's line counts a mark only while the document is unchanged since;
   a concept too large for any run is listed instead of waiting.
+- 2026-12-19: status set to historical. Built: src-tauri/src/git/recheck.rs implements the scheduled recheck it specifies.

@@ -1,7 +1,7 @@
 ---
 title: The org chart, the organization folder drawn as rooms, seats and what each holds
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-04
 decisions: [4a783c06]
@@ -239,3 +239,4 @@ only the grouping.
   rest legend names the goal strip's marks, an open room's tiles fill its width, and top-level
   rooms are dealt into columns by weight so no column stands half empty.
 - 2026-12-08: the legend says "Only on paper", the words the flow uses for the same thing.
+- 2026-12-19: status set to historical. Built: organization_chart.rs; revisions record the built screen through 2026-12-08.

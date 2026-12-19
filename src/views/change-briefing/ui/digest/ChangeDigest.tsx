@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import type { BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
 import { FeatureStage } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
@@ -50,6 +51,7 @@ function HeadlineBand({ count, children, story }: { count: number; children?: Re
 export function ChangeDigest({ digest, range, unit, selection, onSelection, partialCount, conceptTitle, conceptDomain, mapless, formatTime, pullUrl, onOpen, afterHeadline }: ChangeDigestProps) {
   const t = useTranslations('changeDigest');
   const rootRef = useRef<HTMLDivElement>(null);
+  const intent = useFocusIntent();
   const changes = useMemo(() => digest.groups.flatMap(group => group.changes), [digest]);
   const notable = useMemo(() => new Set(digest.notable.map(entry => entry.change.commit.hash)), [digest]);
   function reveal(hash: string) {
@@ -58,11 +60,12 @@ export function ChangeDigest({ digest, range, unit, selection, onSelection, part
     const index = group.changes.findIndex(change => change.commit.hash === hash);
     const shown = Math.max(selection.shown[group.key] ?? PAGE_SIZE, Math.ceil((index + 1) / PAGE_SIZE) * PAGE_SIZE);
     onSelection({ group: group.key, change: hash, shown: { ...selection.shown, [group.key]: shown } });
-    requestAnimationFrame(() => {
+    intent.step(() => {
       const panel = rootRef.current?.querySelector<HTMLElement>(`[data-digest-list="${CSS.escape(group.key)}"]`);
       const row = panel?.querySelector<HTMLElement>(`[data-change-hash="${CSS.escape(hash)}"]`);
       panel?.scrollIntoView({ block: 'start' });
       row?.focus({ preventScroll: true });
+      return true;
     });
   }
   function seeAll() {

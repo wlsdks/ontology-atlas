@@ -1,7 +1,7 @@
 ---
 title: How the map represents the ontology
 doc_type: spec
-status: draft
+status: historical
 area: map
 date: 2026-11-25
 decisions: []
@@ -388,3 +388,4 @@ proved or removed by its own record's falsifier.
   already does and keeps one owed slice, the "also under" line in the list.
 - 2026-12-17: the 3D tree is retired (the owner, 2026-12-17: "the tree map is probably a
   feature that can go"); its rows above record the plan as it stood.
+- 2026-12-19: status set to historical. Its Hex and 3D tree views are retired (record 1b909278; its own 2026-12-17 revision).

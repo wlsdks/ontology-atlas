@@ -1,7 +1,7 @@
 ---
 title: The map shows its analysis record and what changed since
 doc_type: spec
-status: draft
+status: historical
 area: map
 date: 2026-11-24
 decisions: [4f94c421]
@@ -460,3 +460,4 @@ same complaint), and still waits for Record C and its reviewer before any of it 
   writes it. The dirty flag is reread every 30 seconds like the share, since files the walk does
   not collect change none of its stamps. A fold carries at most 200 unparseable lines. The record
   carries the clock it was read at, so a line that just arrived never renders a frame as settled.
+- 2026-12-19: status set to historical. Slice 1 built (record 4f94c421) and slice 2's copy is in messages/en/mapAnalysis.json; the record is now read in Rust (#4632).

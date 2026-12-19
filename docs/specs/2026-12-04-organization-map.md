@@ -1,7 +1,7 @@
 ---
 title: The organization map, a customer's organization drawn as a graph the engineer can touch and add to
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-04
 decisions: [4a783c06, 5fa6ae74]
@@ -322,3 +322,4 @@ from an agent.
   backs. Draw relation moved to the footer beside Open in Organization, so the content is
   what the eye meets first. On the stubbed Korean commitment the panel went from 52 text
   lines to 27, and its sentence from five prints to one.
+- 2026-12-19: status set to historical. Built: /organization-map route and organization_map.rs; revised after the owner's look 2026-12-05.
