@@ -1,0 +1,823 @@
+{
+  "about": "Which sites a research agent may read, read by .claude/hooks/block-refused-source.sh, pnpm research:check and pnpm research:overlap. A host covers its subdomains; the longest match wins. open: an agent may read. api-only: only through the API named in `instead`. person-only: a person reads and writes the note. never: not opened, not linked. A host that is not listed may be read, and its terms are recorded with the source. `confirm` says what a person still has to look up. Our reading of the terms on the date in `checked`, not legal advice.",
+  "hosts": [
+    {
+      "host": "law.go.kr",
+      "verdict": "open",
+      "reason": "The Korean law site. Statutes, rulings and official notices are not protected (Copyright Act, article 7).",
+      "terms": "https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=291259",
+      "checked": "2026-12-19"
+    },
+    {
+      "host": "copyright.gov",
+      "verdict": "open",
+      "reason": "Texts of the United States Copyright Office.",
+      "terms": "https://www.copyright.gov/circs/circ31.pdf",
+      "checked": "2026-12-19"
+    },
+    {
+      "host": "law.cornell.edu",
+      "verdict": "open",
+      "reason": "Text of the United States Code. The commentary on the site is the publisher's own.",
+      "terms": "https://www.law.cornell.edu/uscode/text/17/102",
+      "checked": "2026-12-19"
+    },
+    {
+      "host": "rfc-editor.org",
+      "verdict": "open",
+      "reason": "Internet standards, published to be read by everyone.",
+      "terms": "https://www.rfc-editor.org/rfc/rfc9309.html",
+      "checked": "2026-12-19"
+    },
+    {
+      "host": "arxiv.org",
+      "verdict": "open",
+      "reason": "One request every three seconds. The licence differs per paper: record it. Copy no figure or text under arXiv's default licence.",
+      "terms": "https://info.arxiv.org/help/api/tou.html",
+      "checked": "2026-12-19",
+      "note": "The abstract page names the licence of the paper."
+    },
+    {
+      "host": "github.com",
+      "verdict": "open",
+      "reason": "Use `gh api`, `gh search` or `gh repo view`: the terms do not count the API as scraping. A repository without a licence is all rights reserved.",
+      "terms": "https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies",
+      "checked": "2026-12-19"
+    },
+    {
+      "host": "githubusercontent.com",
+      "verdict": "open",
+      "reason": "The files of GitHub repositories. The licence of the repository applies.",
+      "terms": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service",
+      "checked": "2026-12-19"
+    },
+    {
+      "host": "ai.engineer",
+      "verdict": "open",
+      "reason": "The organiser's write-ups. Event content belongs to the organiser or the speaker: take ideas in our words and commit no text, picture or code. Skip the machine transcripts some pages carry.",
+      "terms": "https://ai.engineer/tos",
+      "checked": "2026-12-19"
+    },
+    {
+      "host": "velog.io",
+      "verdict": "open",
+      "reason": "Single pages. The author keeps the rights; copying or translating a post needs consent.",
+      "terms": "https://velog.io/policy/terms",
+      "checked": "2026-12-19"
+    },
+    {
+      "host": "brunch.co.kr",
+      "verdict": "open",
+      "reason": "Single pages. Copying or commercial use needs consent.",
+      "terms": "https://www.kakao.com/policy/terms?type=ts",
+      "checked": "2026-12-19",
+      "confirm": "Whether the Kakao terms cover Brunch."
+    },
+    {
+      "host": "hacker-news.firebaseio.com",
+      "verdict": "open",
+      "reason": "The official Hacker News API.",
+      "terms": "https://github.com/HackerNews/API",
+      "checked": "2026-12-19"
+    },
+    {
+      "host": "docs.x.com",
+      "verdict": "open",
+      "reason": "Documentation for developers. The posts on x.com stay refused.",
+      "terms": "https://docs.x.com/developer-terms/agreement",
+      "checked": "2026-12-19"
+    },
+    {
+      "host": "ycombinator.com",
+      "verdict": "api-only",
+      "reason": "The terms ban scraping the site. Hacker News has an official API.",
+      "terms": "https://www.ycombinator.com/legal/",
+      "checked": "2026-12-19",
+      "instead": "Read items from https://hacker-news.firebaseio.com/v0/, then open the article the item links to. Republish no comment."
+    },
+    {
+      "host": "link.springer.com",
+      "verdict": "api-only",
+      "reason": "Text and data mining goes through the publisher's API, open-access articles only.",
+      "terms": "https://www.springernature.com/gp/researchers/text-and-data-mining",
+      "checked": "2026-12-19",
+      "instead": "Use the publisher's open-access API, or the author's copy on arXiv."
+    },
+    {
+      "host": "googleapis.com/youtube",
+      "verdict": "api-only",
+      "reason": "The captions call needs edit rights to the video, and the developer policy bars scraped data.",
+      "terms": "https://developers.google.com/youtube/terms/developer-policies",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "youtube.com",
+      "verdict": "person-only",
+      "reason": "The terms allow no automated access or download without approval.",
+      "terms": "https://www.youtube.com/static?template=terms",
+      "checked": "2026-12-19",
+      "instead": "Look for the speaker's own post, slides or paper, or the organiser's write-up. Otherwise ask the person to watch the talk and paste a note in their own words."
+    },
+    {
+      "host": "youtu.be",
+      "verdict": "person-only",
+      "reason": "Serves YouTube videos, under the YouTube terms.",
+      "terms": "https://www.youtube.com/static?template=terms",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "youtube-nocookie.com",
+      "verdict": "person-only",
+      "reason": "Serves YouTube videos, under the YouTube terms.",
+      "terms": "https://www.youtube.com/static?template=terms",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "googlevideo.com",
+      "verdict": "person-only",
+      "reason": "Serves YouTube videos, under the YouTube terms.",
+      "terms": "https://www.youtube.com/static?template=terms",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "ytimg.com",
+      "verdict": "person-only",
+      "reason": "Serves YouTube videos, under the YouTube terms.",
+      "terms": "https://www.youtube.com/static?template=terms",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "youtubei.googleapis.com",
+      "verdict": "person-only",
+      "reason": "Serves YouTube videos, under the YouTube terms.",
+      "terms": "https://www.youtube.com/static?template=terms",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "x.com",
+      "verdict": "person-only",
+      "reason": "The terms page refused us. The developer agreement allows the API only and no redistribution.",
+      "terms": "https://x.com/en/tos",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "The terms page answered 402; the ban on scraping is known second-hand."
+    },
+    {
+      "host": "twitter.com",
+      "verdict": "person-only",
+      "reason": "Serves X content, under the X terms.",
+      "terms": "https://x.com/en/tos",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "t.co",
+      "verdict": "person-only",
+      "reason": "Serves X content, under the X terms.",
+      "terms": "https://x.com/en/tos",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "twimg.com",
+      "verdict": "person-only",
+      "reason": "Serves X content, under the X terms.",
+      "terms": "https://x.com/en/tos",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "reddit.com",
+      "verdict": "person-only",
+      "reason": "The page with the user agreement refused us. Public API access is reported to end in March 2027.",
+      "terms": "https://redditinc.com/policies/user-agreement",
+      "checked": "2026-12-19",
+      "instead": "Ask the person to read the thread. If it links to an original article, open that.",
+      "confirm": "The user agreement was never opened."
+    },
+    {
+      "host": "redd.it",
+      "verdict": "person-only",
+      "reason": "Serves Reddit content, under the Reddit terms.",
+      "terms": "https://redditinc.com/policies/user-agreement",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "redditmedia.com",
+      "verdict": "person-only",
+      "reason": "Serves Reddit content, under the Reddit terms.",
+      "terms": "https://redditinc.com/policies/user-agreement",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "linkedin.com",
+      "verdict": "person-only",
+      "reason": "The terms ban bots and copying without consent.",
+      "terms": "https://www.linkedin.com/legal/user-agreement",
+      "checked": "2026-12-19",
+      "instead": "Look for the company blog or the author's own site. Copy no profile data."
+    },
+    {
+      "host": "lnkd.in",
+      "verdict": "person-only",
+      "reason": "LinkedIn's short links, under the LinkedIn terms.",
+      "terms": "https://www.linkedin.com/legal/user-agreement",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "substack.com",
+      "verdict": "person-only",
+      "reason": "The terms ban crawling and scraping, by hand or automated.",
+      "terms": "https://substack.com/tos",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "Newsletters on their own domain are Substack too: look at the footer."
+    },
+    {
+      "host": "medium.com",
+      "verdict": "person-only",
+      "reason": "The terms page refused us.",
+      "terms": "https://policy.medium.com/medium-terms-of-service-9db0094a1e0f",
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "The terms were never opened."
+    },
+    {
+      "host": "dl.acm.org",
+      "verdict": "person-only",
+      "reason": "The policy page refused us, so whether an agent may read is not known.",
+      "terms": "https://www.acm.org/publications/policies",
+      "checked": "2026-12-19",
+      "instead": "Use the author's copy on arXiv or on their own page.",
+      "confirm": "The policy was never opened."
+    },
+    {
+      "host": "ieeexplore.ieee.org",
+      "verdict": "person-only",
+      "reason": "The API terms forbid putting content into AI systems without consent; the terms of the site refused us.",
+      "terms": "https://developer.ieee.org/API_Terms_of_Use2",
+      "checked": "2026-12-19",
+      "instead": "Use the author's copy on arXiv or on their own page.",
+      "confirm": "The terms of the site itself."
+    },
+    {
+      "host": "stackoverflow.com",
+      "verdict": "person-only",
+      "reason": "The terms page refused us. Posts are CC BY-SA, which our MIT code cannot take.",
+      "terms": "https://stackoverflow.com/legal/terms-of-service/public",
+      "checked": "2026-12-19",
+      "instead": "Use the official documentation, or ask the person to read the answer.",
+      "confirm": "The terms were never opened."
+    },
+    {
+      "host": "stackexchange.com",
+      "verdict": "person-only",
+      "reason": "The terms page refused us. Posts are CC BY-SA, which our MIT code cannot take.",
+      "terms": "https://stackoverflow.com/legal/terms-of-service/public",
+      "checked": "2026-12-19",
+      "instead": "Use the official documentation, or ask the person to read the answer.",
+      "confirm": "The terms were never opened."
+    },
+    {
+      "host": "serverfault.com",
+      "verdict": "person-only",
+      "reason": "The terms page refused us. Posts are CC BY-SA, which our MIT code cannot take.",
+      "terms": "https://stackoverflow.com/legal/terms-of-service/public",
+      "checked": "2026-12-19",
+      "instead": "Use the official documentation, or ask the person to read the answer.",
+      "confirm": "The terms were never opened."
+    },
+    {
+      "host": "superuser.com",
+      "verdict": "person-only",
+      "reason": "The terms page refused us. Posts are CC BY-SA, which our MIT code cannot take.",
+      "terms": "https://stackoverflow.com/legal/terms-of-service/public",
+      "checked": "2026-12-19",
+      "instead": "Use the official documentation, or ask the person to read the answer.",
+      "confirm": "The terms were never opened."
+    },
+    {
+      "host": "askubuntu.com",
+      "verdict": "person-only",
+      "reason": "The terms page refused us. Posts are CC BY-SA, which our MIT code cannot take.",
+      "terms": "https://stackoverflow.com/legal/terms-of-service/public",
+      "checked": "2026-12-19",
+      "instead": "Use the official documentation, or ask the person to read the answer.",
+      "confirm": "The terms were never opened."
+    },
+    {
+      "host": "discord.com",
+      "verdict": "person-only",
+      "reason": "The terms ban scraping without written consent, and most rooms are private.",
+      "terms": "https://discord.com/terms",
+      "checked": "2026-12-19",
+      "instead": "Ask the author directly. Quote no private member."
+    },
+    {
+      "host": "discord.gg",
+      "verdict": "person-only",
+      "reason": "The terms ban scraping without written consent, and most rooms are private.",
+      "terms": "https://discord.com/terms",
+      "checked": "2026-12-19",
+      "instead": "Ask the author directly. Quote no private member."
+    },
+    {
+      "host": "discordapp.com",
+      "verdict": "person-only",
+      "reason": "The terms ban scraping without written consent, and most rooms are private.",
+      "terms": "https://discord.com/terms",
+      "checked": "2026-12-19",
+      "instead": "Ask the author directly. Quote no private member."
+    },
+    {
+      "host": "slack.com",
+      "verdict": "person-only",
+      "reason": "Workspaces are private. The full policy was not read.",
+      "terms": "https://slack.com/terms-of-service",
+      "checked": "2026-12-19",
+      "instead": "Ask the author directly. Quote no private member.",
+      "confirm": "The terms were never read in full."
+    },
+    {
+      "host": "naver.com",
+      "verdict": "person-only",
+      "reason": "The page with the policy refused us. AI crawling is reported blocked, and the search API bars AI input and storage.",
+      "terms": "https://policy.naver.com/policy/service.html",
+      "checked": "2026-12-19",
+      "instead": "Ask the person to read the page. The search API is no way round.",
+      "confirm": "The policy was never opened; whether the engineering blog d2.naver.com is covered."
+    },
+    {
+      "host": "tistory.com",
+      "verdict": "person-only",
+      "reason": "The terms page was not found, so whether an agent may read is not known.",
+      "terms": "https://www.kakao.com/policy/terms?type=ts",
+      "checked": "2026-12-19",
+      "instead": "Ask the author, or ask the person to read the page.",
+      "confirm": "Whether the Kakao terms cover Tistory."
+    },
+    {
+      "host": "facebook.com",
+      "verdict": "person-only",
+      "reason": "Not checked. Most pages ask for a sign-in, which ends a source.",
+      "terms": null,
+      "checked": null,
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "The terms were never looked up."
+    },
+    {
+      "host": "instagram.com",
+      "verdict": "person-only",
+      "reason": "Not checked. Most pages ask for a sign-in, which ends a source.",
+      "terms": null,
+      "checked": null,
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "The terms were never looked up."
+    },
+    {
+      "host": "threads.net",
+      "verdict": "person-only",
+      "reason": "Not checked. Most pages ask for a sign-in, which ends a source.",
+      "terms": null,
+      "checked": null,
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "The terms were never looked up."
+    },
+    {
+      "host": "threads.com",
+      "verdict": "person-only",
+      "reason": "Not checked. Most pages ask for a sign-in, which ends a source.",
+      "terms": null,
+      "checked": null,
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "The terms were never looked up."
+    },
+    {
+      "host": "tiktok.com",
+      "verdict": "person-only",
+      "reason": "Not checked. Most pages ask for a sign-in, which ends a source.",
+      "terms": null,
+      "checked": null,
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "The terms were never looked up."
+    },
+    {
+      "host": "web.archive.org",
+      "verdict": "never",
+      "kind": "cache or archive",
+      "reason": "A stored copy answers where the site itself may have refused, and can be out of date.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "archive.today",
+      "verdict": "never",
+      "kind": "cache or archive",
+      "reason": "A stored copy answers where the site itself may have refused, and can be out of date.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "archive.ph",
+      "verdict": "never",
+      "kind": "cache or archive",
+      "reason": "A stored copy answers where the site itself may have refused, and can be out of date.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "archive.is",
+      "verdict": "never",
+      "kind": "cache or archive",
+      "reason": "A stored copy answers where the site itself may have refused, and can be out of date.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "archive.li",
+      "verdict": "never",
+      "kind": "cache or archive",
+      "reason": "A stored copy answers where the site itself may have refused, and can be out of date.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "archive.vn",
+      "verdict": "never",
+      "kind": "cache or archive",
+      "reason": "A stored copy answers where the site itself may have refused, and can be out of date.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "archive.md",
+      "verdict": "never",
+      "kind": "cache or archive",
+      "reason": "A stored copy answers where the site itself may have refused, and can be out of date.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "archive.fo",
+      "verdict": "never",
+      "kind": "cache or archive",
+      "reason": "A stored copy answers where the site itself may have refused, and can be out of date.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "webcache.googleusercontent.com",
+      "verdict": "never",
+      "kind": "cache or archive",
+      "reason": "A stored copy answers where the site itself may have refused, and can be out of date.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "cc.bingj.com",
+      "verdict": "never",
+      "kind": "cache or archive",
+      "reason": "A stored copy answers where the site itself may have refused, and can be out of date.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "r.jina.ai",
+      "verdict": "never",
+      "kind": "reader or proxy",
+      "reason": "Fetches another site's page for us, past that site's own rules or paywall.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "s.jina.ai",
+      "verdict": "never",
+      "kind": "reader or proxy",
+      "reason": "Fetches another site's page for us, past that site's own rules or paywall.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "12ft.io",
+      "verdict": "never",
+      "kind": "reader or proxy",
+      "reason": "Fetches another site's page for us, past that site's own rules or paywall.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "translate.goog",
+      "verdict": "never",
+      "kind": "reader or proxy",
+      "reason": "Fetches another site's page for us, past that site's own rules or paywall.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "removepaywalls.com",
+      "verdict": "never",
+      "kind": "reader or proxy",
+      "reason": "Fetches another site's page for us, past that site's own rules or paywall.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "removepaywall.com",
+      "verdict": "never",
+      "kind": "reader or proxy",
+      "reason": "Fetches another site's page for us, past that site's own rules or paywall.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "smry.ai",
+      "verdict": "never",
+      "kind": "reader or proxy",
+      "reason": "Fetches another site's page for us, past that site's own rules or paywall.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "freedium.cfd",
+      "verdict": "never",
+      "kind": "reader or proxy",
+      "reason": "Fetches another site's page for us, past that site's own rules or paywall.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "scribe.rip",
+      "verdict": "never",
+      "kind": "reader or proxy",
+      "reason": "Fetches another site's page for us, past that site's own rules or paywall.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "readmedium.com",
+      "verdict": "never",
+      "kind": "reader or proxy",
+      "reason": "Fetches another site's page for us, past that site's own rules or paywall.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Open the original page on its own site instead. If that site is refused too, ask the person to read it."
+    },
+    {
+      "host": "threadreaderapp.com",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "Shows posts of a site that allows no automated reading.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "unrollnow.com",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "Shows posts of a site that allows no automated reading.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "twstalker.com",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "Shows posts of a site that allows no automated reading.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "xcancel.com",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "Shows posts of a site that allows no automated reading.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "fxtwitter.com",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "Shows posts of a site that allows no automated reading.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "vxtwitter.com",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "Shows posts of a site that allows no automated reading.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "fixupx.com",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "Shows posts of a site that allows no automated reading.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "fixvx.com",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "Shows posts of a site that allows no automated reading.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "rxddit.com",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "Shows posts of a site that allows no automated reading.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "pullpush.io",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "Shows posts of a site that allows no automated reading.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "youtubetranscript.com",
+      "verdict": "never",
+      "kind": "copies of talks",
+      "reason": "Holds copies of talks or transcripts made by someone other than the speaker; we saw no permission for them.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the speaker's own post, slides or paper, or ask the person to watch the talk."
+    },
+    {
+      "host": "youtubetotranscript.com",
+      "verdict": "never",
+      "kind": "copies of talks",
+      "reason": "Holds copies of talks or transcripts made by someone other than the speaker; we saw no permission for them.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the speaker's own post, slides or paper, or ask the person to watch the talk."
+    },
+    {
+      "host": "youtube-transcript.io",
+      "verdict": "never",
+      "kind": "copies of talks",
+      "reason": "Holds copies of talks or transcripts made by someone other than the speaker; we saw no permission for them.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the speaker's own post, slides or paper, or ask the person to watch the talk."
+    },
+    {
+      "host": "downsub.com",
+      "verdict": "never",
+      "kind": "copies of talks",
+      "reason": "Holds copies of talks or transcripts made by someone other than the speaker; we saw no permission for them.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the speaker's own post, slides or paper, or ask the person to watch the talk."
+    },
+    {
+      "host": "savesubs.com",
+      "verdict": "never",
+      "kind": "copies of talks",
+      "reason": "Holds copies of talks or transcripts made by someone other than the speaker; we saw no permission for them.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the speaker's own post, slides or paper, or ask the person to watch the talk."
+    },
+    {
+      "host": "yewtu.be",
+      "verdict": "never",
+      "kind": "copies of talks",
+      "reason": "Holds copies of talks or transcripts made by someone other than the speaker; we saw no permission for them.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the speaker's own post, slides or paper, or ask the person to watch the talk."
+    },
+    {
+      "host": "piped.video",
+      "verdict": "never",
+      "kind": "copies of talks",
+      "reason": "Holds copies of talks or transcripts made by someone other than the speaker; we saw no permission for them.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the speaker's own post, slides or paper, or ask the person to watch the talk."
+    },
+    {
+      "host": "sozai.app",
+      "verdict": "never",
+      "kind": "copies of talks",
+      "reason": "Holds copies of talks or transcripts made by someone other than the speaker; we saw no permission for them.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the speaker's own post, slides or paper, or ask the person to watch the talk."
+    },
+    {
+      "host": "shared.btbytes.com",
+      "verdict": "never",
+      "kind": "copies of talks",
+      "reason": "Holds copies of talks or transcripts made by someone other than the speaker; we saw no permission for them.",
+      "terms": null,
+      "checked": "2026-12-19",
+      "instead": "Look for the speaker's own post, slides or paper, or ask the person to watch the talk."
+    }
+  ],
+  "labels": [
+    {
+      "label": "nitter",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "A public copy of a site that allows no automated reading, on any domain.",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "label": "invidious",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "A public copy of a site that allows no automated reading, on any domain.",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "label": "redlib",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "A public copy of a site that allows no automated reading, on any domain.",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "label": "libreddit",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "A public copy of a site that allows no automated reading, on any domain.",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "label": "teddit",
+      "verdict": "never",
+      "kind": "mirror",
+      "reason": "A public copy of a site that allows no automated reading, on any domain.",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "label": "sci-hub",
+      "verdict": "never",
+      "kind": "pirate copies",
+      "reason": "Holds papers and books without permission, on any domain.",
+      "instead": "Use the author's copy on arXiv or on their own page."
+    },
+    {
+      "label": "libgen",
+      "verdict": "never",
+      "kind": "pirate copies",
+      "reason": "Holds papers and books without permission, on any domain.",
+      "instead": "Use the author's copy on arXiv or on their own page."
+    },
+    {
+      "label": "annas-archive",
+      "verdict": "never",
+      "kind": "pirate copies",
+      "reason": "Holds papers and books without permission, on any domain.",
+      "instead": "Use the author's copy on arXiv or on their own page."
+    }
+  ]
+}

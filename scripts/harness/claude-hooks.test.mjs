@@ -17,6 +17,10 @@ const HOOK_CONFIGS = [
       '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/block-generated-edit.sh"',
       '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/block-manual-landing.sh"',
       '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/block-npm-publish.sh"',
+      // The shell, WebFetch, and an MCP tool that opens a page.
+      '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/block-refused-source.sh"',
+      '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/block-refused-source.sh"',
+      '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/block-refused-source.sh"',
       '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/block-unsafe-git.sh"',
       '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/fast-sensor.sh"',
       // Once: a matcher-less SessionStart also fires for the `compact` source,
@@ -25,7 +29,7 @@ const HOOK_CONFIGS = [
       '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/main-health.sh"',
       '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/session-length.sh"',
     ],
-    expectedPreToolMatchers: ['Bash', 'Edit|Write|MultiEdit|NotebookEdit'],
+    expectedPreToolMatchers: ['Bash', 'Edit|Write|MultiEdit|NotebookEdit', 'WebFetch', '^mcp__.*(?:fetch|navigate|browse|scrape|crawl)'],
   },
   {
     name: 'Codex',
@@ -41,6 +45,9 @@ const HOOK_CONFIGS = [
       'bash .codex/hooks/block-npm-publish.sh',
       'bash .codex/hooks/block-npm-publish.sh',
       'bash .codex/hooks/block-npm-publish.sh',
+      'bash .codex/hooks/block-refused-source.sh',
+      'bash .codex/hooks/block-refused-source.sh',
+      'bash .codex/hooks/block-refused-source.sh',
       'bash .codex/hooks/block-secret-read.sh',
       'bash .codex/hooks/block-secret-read.sh',
       'bash .codex/hooks/block-secret-read.sh',
@@ -242,6 +249,69 @@ describe('guards without a working python3', () => {
         input: JSON.stringify({ tool_name: 'exec_command', tool_input: { cmd: 'cat .env' } }), encoding: 'utf8', env,
       });
       assert.match(secret.stdout, /"permissionDecision":"deny"/, 'block-secret-read let a call through without python3');
+    } finally {
+      await rm(bin, { recursive: true, force: true });
+    }
+  });
+});
+
+// What is refused and what passes is `scripts/research/source-guard.test.mjs`; here, that the hook
+// reads each host's payload, knows the researcher, and cannot be switched off by an agent.
+describe('source guard', () => {
+  const GUARDS = ['.claude/hooks/block-refused-source.sh', '.codex/hooks/block-refused-source.sh'];
+  const ask = (hook, payload, env = {}) => {
+    const result = spawnWithInput('bash', [hook], { input: typeof payload === 'string' ? payload : JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, ATLAS_RESEARCH_ALLOW: '', ...env } });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout === '' ? null : JSON.parse(result.stdout).hookSpecificOutput;
+  };
+  const page = (url) => ({ tool_name: 'WebFetch', tool_input: { url, prompt: 'What does it say?' } });
+  const shell = (command, agent) => ({ tool_name: 'Bash', tool_input: { command }, ...(agent && { agent_type: agent }) });
+
+  it('refuses a refused page and shell fetch for every agent, says what to do instead, and opens a fine page', () => {
+    for (const hook of GUARDS) {
+      for (const payload of [
+        page('https://x.com/a/status/1'),
+        { ...page('https://open.example/?u=https%3A%2F%2FX.com%2Fa'), agent_type: 'web-fetch' },
+        { tool_name: 'mcp__browser__navigate', tool_input: { url: 'https://www.youtube.com/watch?v=1' } },
+        shell('curl https://old.reddit.com/r/rust'),
+        shell('curl https://old.reddit.com/r/rust', 'implementer'),
+        { tool_name: 'functions.exec_command', tool_input: { cmd: 'wget https://old.reddit.com/r/rust' } },
+      ]) {
+        const decision = ask(hook, payload);
+        assert.equal(decision?.permissionDecision, 'deny', `${hook}: ${JSON.stringify(payload)}`);
+        assert.match(decision.permissionDecisionReason, /Instead: /);
+      }
+      for (const payload of [
+        page('https://code.claude.com/docs/en/hooks'),
+        shell('curl -fsS http://127.0.0.1:3000/'),
+        { tool_name: 'Read', tool_input: { file_path: 'docs/README.md' } },
+      ]) assert.equal(ask(hook, payload), null, `${hook}: ${JSON.stringify(payload)}`);
+    }
+  });
+
+  it('holds only the researcher to reading commands', () => {
+    const [hook] = GUARDS;
+    assert.match(ask(hook, shell('curl https://open.example/', 'researcher')).permissionDecisionReason, /reading commands only/);
+    assert.equal(ask(hook, shell('curl https://open.example/', 'implementer')), null);
+    assert.equal(ask(hook, shell('git log -3', 'researcher')), null);
+  });
+
+  it('opens one page the owner named when the session started, and refuses an agent that sets the switch', () => {
+    const [hook] = GUARDS;
+    const env = { ATLAS_RESEARCH_ALLOW: 'https://x.com/a/status/1' };
+    assert.equal(ask(hook, page('https://x.com/a/status/1'), env), null);
+    assert.ok(ask(hook, page('https://x.com/a/status/2'), env));
+    assert.match(ask(hook, shell('ATLAS_RESEARCH_ALLOW=https://x.com/b claude -p hi')).permissionDecisionReason, /owner's own switch/);
+    assert.equal(ask(hook, page('https://x.com/b?note=ATLAS_RESEARCH_ALLOW=https://x.com/b')).permissionDecision, 'deny');
+  });
+
+  it('refuses when it cannot read the call or node does not run', async () => {
+    const [hook] = GUARDS;
+    assert.equal(ask(hook, 'not json').permissionDecision, 'deny');
+    const bin = await mkdtemp(join(tmpdir(), 'atlas-nonode-'));
+    try {
+      await writeFile(join(bin, 'node'), '#!/bin/sh\nexit 127\n', { mode: 0o755 });
+      assert.equal(ask(hook, shell('ls'), { PATH: `${bin}:${process.env.PATH}` }).permissionDecision, 'deny');
     } finally {
       await rm(bin, { recursive: true, force: true });
     }
