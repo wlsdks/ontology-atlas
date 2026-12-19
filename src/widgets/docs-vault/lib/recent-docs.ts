@@ -1,16 +1,14 @@
+import { recentDocsStorageKey as storageKey } from '@/entities/docs-vault';
+
 // Up to 5 recently opened slugs in localStorage, namespaced per vault so lists and slugs do not
 // tangle.
 
-export const RECENT_DOCS_STORAGE_PREFIX = 'demo:docs-vault:recent:v2:';
-const STORAGE_PREFIX = RECENT_DOCS_STORAGE_PREFIX;
 const MAX_RECENTS = 5;
 
 /** Vault namespace key: `local:{folder name}`. Folders with the same name share a key. */
 export type VaultRecentKey = `local:${string}`;
 
-function storageKey(key: VaultRecentKey): string {
-  return `${STORAGE_PREFIX}${key}`;
-}
+
 
 export function readRecentDocs(key: VaultRecentKey): string[] {
   if (typeof window === 'undefined') return [];

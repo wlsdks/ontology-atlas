@@ -31,7 +31,7 @@ import {
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
 import { useSaveTextFile } from '@/features/save-text-file';
 import { useToast } from '@/shared/ui';
-import { withTimeout } from '@/shared/lib/scheduling/sleep';
+import { withTimeout } from '@/shared/lib/scheduling/with-timeout';
 import {
   bodyStartOffset,
   moveEditorDraft,
