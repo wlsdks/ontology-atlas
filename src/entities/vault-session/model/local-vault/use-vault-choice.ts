@@ -36,6 +36,7 @@ import { emptyState, type VaultSessionCore } from './vault-state';
 import { readListedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
 import { readListedFolderPictures, waitForPageIdle } from '../listed-folder-pictures/read-listed-folder-pictures';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
+import { ABSENT_AGENT_ACTIVITY_LOG } from '@/shared/lib/agent-activity/agent-activity-log';
 
 /** What the door hands the idle read of its listed folders. */
 export interface ListedFolderPictureRequest {
@@ -365,7 +366,7 @@ export function useVaultChoice({
               manifest: null,
               agentConfigStatus: null,
               agentActivityStatus: emptyAgentActivityStatus(),
-              agentActivityLog: [],
+              agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
               acpWorkReceipts: [],
               mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
               fileHandles: new Map(),
@@ -413,7 +414,7 @@ export function useVaultChoice({
           manifest: null,
           agentConfigStatus: null,
           agentActivityStatus: emptyAgentActivityStatus(),
-          agentActivityLog: [],
+          agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
           acpWorkReceipts: [],
           mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
           fileHandles: new Map(),
@@ -441,7 +442,7 @@ export function useVaultChoice({
           manifest: null,
           agentConfigStatus: null,
           agentActivityStatus: emptyAgentActivityStatus(),
-          agentActivityLog: [],
+          agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
           acpWorkReceipts: [],
           mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
           fileHandles: new Map(),

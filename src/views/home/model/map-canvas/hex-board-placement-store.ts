@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useLocalVaultState } from "@/entities/vault-session";
 import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
+import { readStoredJson, readStoredText, writeStoredText } from "@/shared/lib/preferences/preference-storage/browser-storage";
 
 /**
  * Keyed by the exact vault identity (`useVaultIdentityScope`) so no two folders share a board.
@@ -9,24 +10,15 @@ import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex
 const PLACEMENT_PREFIX = "atlas.map.hex-board.v1:";
 
 export function readHexPlacement(vaultIdentity: string): HexPlacementRecord | null {
-  try {
-    const raw = window.localStorage.getItem(PLACEMENT_PREFIX + vaultIdentity);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as HexPlacementRecord;
-    return parsed && parsed.version === 1 && parsed.seeds && parsed.cells ? parsed : null;
-  } catch {
-    return null;
-  }
+  const parsed = readStoredJson(PLACEMENT_PREFIX + vaultIdentity) as HexPlacementRecord | null | undefined;
+  return parsed && parsed.version === 1 && parsed.seeds && parsed.cells ? parsed : null;
 }
 
 export function writeHexPlacement(vaultIdentity: string, record: HexPlacementRecord): void {
-  try {
-    const next = JSON.stringify(record);
-    if (window.localStorage.getItem(PLACEMENT_PREFIX + vaultIdentity) !== next) {
-      window.localStorage.setItem(PLACEMENT_PREFIX + vaultIdentity, next);
-    }
-  } catch {
-    // A private window or a full store: the board still draws, unremembered.
+  // A private window or a full store: the board still draws, unremembered.
+  const next = JSON.stringify(record);
+  if (readStoredText(PLACEMENT_PREFIX + vaultIdentity) !== next) {
+    writeStoredText(PLACEMENT_PREFIX + vaultIdentity, next);
   }
 }
 

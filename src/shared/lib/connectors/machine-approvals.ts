@@ -7,6 +7,7 @@ import {
   type ApprovalEntry,
   type ApprovalSubject,
 } from './machine-approvals-format';
+import { readStoredText, writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 /**
  * What this Mac allowed, per absolute folder path: connector and round definitions. A folder can arrive from a clone or a pull, so consent never travels with it.
@@ -51,12 +52,7 @@ let cache: {
 } | null = null;
 
 function source(): string | Table | null {
-  if (unsaved) return unsaved;
-  try {
-    return window.localStorage.getItem(MACHINE_APPROVALS_STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  return unsaved ?? readStoredText(MACHINE_APPROVALS_STORAGE_KEY);
 }
 
 function current(): NonNullable<typeof cache> {
@@ -101,12 +97,8 @@ function write(change: (table: Table) => void): boolean {
   if (typeof window === 'undefined') return false;
   const table: Table = new Map(current().table);
   change(table);
-  try {
-    window.localStorage.setItem(MACHINE_APPROVALS_STORAGE_KEY, serializeApprovals([...table.values()]));
-    unsaved = null;
-  } catch {
-    unsaved = table;
-  }
+  // A refused write keeps the table in memory, so this session still honours the approval.
+  unsaved = writeStoredText(MACHINE_APPROVALS_STORAGE_KEY, serializeApprovals([...table.values()])) ? null : table;
   window.dispatchEvent(new Event(CHANGE_EVENT));
   return true;
 }

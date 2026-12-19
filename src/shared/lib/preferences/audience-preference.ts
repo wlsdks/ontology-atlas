@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { parseStoredJson, readStoredText, writeStoredJson, writeStoredText } from "./preference-storage/browser-storage";
 
 /**
  * View mode, Developer or General (plain), kept per folder on this computer: one person reads
@@ -31,36 +32,24 @@ let cached: { raw: string | null; byFolder: PlainByFolder } = { raw: null, byFol
 
 function parseByFolder(raw: string | null): PlainByFolder {
   if (!raw) return NONE;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return NONE;
-    const byFolder: Record<string, boolean> = {};
-    for (const [root, plain] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof plain === "boolean") byFolder[root] = plain;
-    }
-    return byFolder;
-  } catch {
-    return NONE;
+  const parsed = parseStoredJson(raw);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return NONE;
+  const byFolder: Record<string, boolean> = {};
+  for (const [root, plain] of Object.entries(parsed as Record<string, unknown>)) {
+    if (typeof plain === "boolean") byFolder[root] = plain;
   }
+  return byFolder;
 }
 
 function readByFolder(): PlainByFolder {
-  let raw: string | null;
-  try {
-    raw = window.localStorage.getItem(AUDIENCE_BY_FOLDER_KEY);
-  } catch {
-    return NONE;
-  }
+  const raw = readStoredText(AUDIENCE_BY_FOLDER_KEY);
   if (raw !== cached.raw) cached = { raw, byFolder: parseByFolder(raw) };
   return cached.byFolder;
 }
 
 function readUnboundPlain(): boolean {
-  try {
-    return window.localStorage.getItem(AUDIENCE_PLAIN_KEY) === "1";
-  } catch {
-    return DEFAULT_AUDIENCE_PLAIN;
-  }
+  const saved = readStoredText(AUDIENCE_PLAIN_KEY);
+  return saved === null ? DEFAULT_AUDIENCE_PLAIN : saved === "1";
 }
 
 function notify(): void {
@@ -106,15 +95,8 @@ export function writeAudiencePlain(next: boolean): void {
     notify();
     return;
   }
-  try {
-    if (boundFolder === null) {
-      window.localStorage.setItem(AUDIENCE_PLAIN_KEY, next ? "1" : "0");
-    } else {
-      window.localStorage.setItem(AUDIENCE_BY_FOLDER_KEY, JSON.stringify({ ...readByFolder(), [boundFolder]: next }));
-    }
-  } catch {
-    /* private mode — session-only, no persistence */
-  }
+  if (boundFolder === null) writeStoredText(AUDIENCE_PLAIN_KEY, next ? "1" : "0");
+  else writeStoredJson(AUDIENCE_BY_FOLDER_KEY, { ...readByFolder(), [boundFolder]: next });
   notify();
 }
 

@@ -1,4 +1,5 @@
 import { DOOR_EXAMPLE_IDS, type DoorExampleId } from './door-examples';
+import { readStoredText, writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 /** The example the door showed last: a display preference, never vault data. */
 const LAST_EXAMPLE_STORAGE_KEY = 'atlas.door.example';
@@ -10,19 +11,11 @@ export function pickExample(previous: string | null, random: () => number): Door
 }
 
 function readLastExample(): string | null {
-  try {
-    return window.localStorage.getItem(LAST_EXAMPLE_STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  return readStoredText(LAST_EXAMPLE_STORAGE_KEY);
 }
 
 function writeLastExample(id: DoorExampleId): void {
-  try {
-    window.localStorage.setItem(LAST_EXAMPLE_STORAGE_KEY, id);
-  } catch {
-    // Storage refused: this launch still shows its pick; the next may repeat it.
-  }
+  writeStoredText(LAST_EXAMPLE_STORAGE_KEY, id);
 }
 
 let launchPick: DoorExampleId | null = null;

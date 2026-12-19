@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { notifyPreferenceChange, subscribeToPreferenceChange } from "./preference-storage/preference-change-event";
+import { readStoredText, writeStoredText } from "./preference-storage/browser-storage";
 
 /**
  * `dot`: static grid. `web`: proximity constellation, the one moving background. `depth`: dots in
@@ -46,40 +47,24 @@ export function resolveCanvasBackground(saved: string | null): CanvasBackground 
 
 export function readCanvasBackground(): CanvasBackground {
   if (typeof window === "undefined") return DEFAULT_CANVAS_BACKGROUND;
-  try {
-    return resolveCanvasBackground(window.localStorage.getItem(CANVAS_BACKGROUND_KEY));
-  } catch {
-    return DEFAULT_CANVAS_BACKGROUND;
-  }
+  return resolveCanvasBackground(readStoredText(CANVAS_BACKGROUND_KEY));
 }
 
 export function readGlyphSet(): GlyphSet {
   if (typeof window === "undefined") return DEFAULT_GLYPH_SET;
-  try {
-    const saved = window.localStorage.getItem(GLYPH_SET_KEY);
-    return isGlyphSet(saved) ? saved : DEFAULT_GLYPH_SET;
-  } catch {
-    return DEFAULT_GLYPH_SET;
-  }
+  const saved = readStoredText(GLYPH_SET_KEY);
+  return isGlyphSet(saved) ? saved : DEFAULT_GLYPH_SET;
 }
 
 export function writeCanvasBackground(value: CanvasBackground): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(CANVAS_BACKGROUND_KEY, value);
-  } catch {
-    // Blocked storage (private mode) is not an error: the event still updates this session.
-  }
+  writeStoredText(CANVAS_BACKGROUND_KEY, value);
   notifyPreferenceChange();
 }
 
 export function writeGlyphSet(value: GlyphSet): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(GLYPH_SET_KEY, value);
-  } catch {
-    // Storage blocked; the event still updates this session.
-  }
+  writeStoredText(GLYPH_SET_KEY, value);
   notifyPreferenceChange();
 }
 
@@ -113,20 +98,13 @@ export const DEFAULT_FRAME_METER = false;
 
 export function readFrameMeter(): boolean {
   if (typeof window === "undefined") return DEFAULT_FRAME_METER;
-  try {
-    return window.localStorage.getItem(FRAME_METER_KEY) === "on";
-  } catch {
-    return DEFAULT_FRAME_METER;
-  }
+  const saved = readStoredText(FRAME_METER_KEY);
+  return saved === null ? DEFAULT_FRAME_METER : saved === "on";
 }
 
 export function writeFrameMeter(value: boolean): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(FRAME_METER_KEY, value ? "on" : "off");
-  } catch {
-    // Storage blocked; the event still updates this session.
-  }
+  writeStoredText(FRAME_METER_KEY, value ? "on" : "off");
   notifyPreferenceChange();
 }
 

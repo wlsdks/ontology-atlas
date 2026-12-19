@@ -1,3 +1,4 @@
+import { readStoredJson, removeStoredText, writeStoredJson } from "@/shared/lib/preferences/preference-storage/browser-storage";
 /**
  * The chat tool and model a person last chose, per absolute folder path on this Mac, and the models
  * each tool last offered, so Settings can list them before a conversation opens. A convenience
@@ -27,15 +28,8 @@ interface Remembered {
 const modelKey = (folder: string, toolId: string) => `${folder}\u0000${toolId}`;
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
-function parse(raw: string | null): Remembered {
+function parse(value: unknown): Remembered {
   const remembered: Remembered = { tools: new Map(), models: new Map(), offered: new Map() };
-  if (!raw) return remembered;
-  let value: unknown;
-  try {
-    value = JSON.parse(raw);
-  } catch {
-    return remembered;
-  }
   if (!value || typeof value !== 'object') return remembered;
   const record = value as { v?: unknown; tools?: unknown; models?: unknown; offered?: unknown };
   if (record.v !== VERSION) return remembered;
@@ -61,40 +55,24 @@ function parse(raw: string | null): Remembered {
 }
 
 function read(): Remembered {
-  if (typeof window === 'undefined') return parse(null);
-  try {
-    return parse(window.localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return parse(null);
-  }
+  return parse(readStoredJson(STORAGE_KEY));
 }
 
 function write(change: (remembered: Remembered) => void): void {
   if (typeof window === 'undefined') return;
   const remembered = read();
   change(remembered);
-  try {
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        v: VERSION,
-        tools: [...remembered.tools.values()],
-        models: [...remembered.models.values()],
-        offered: [...remembered.offered].map(([toolId, models]) => [toolId, models.map(({ id, name }) => [id, name])]),
-      }),
-    );
-  } catch {
-    // A refused write only costs the convenience.
-  }
+  writeStoredJson(STORAGE_KEY, {
+    v: VERSION,
+    tools: [...remembered.tools.values()],
+    models: [...remembered.models.values()],
+    offered: [...remembered.offered].map(([toolId, models]) => [toolId, models.map(({ id, name }) => [id, name])]),
+  });
 }
 
 export function forgetRememberedChoices(): void {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Nothing was readable, so nothing is kept.
-  }
+  removeStoredText(STORAGE_KEY);
 }
 
 export function rememberedTool(folder: string | null): string | null {

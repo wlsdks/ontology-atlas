@@ -75,6 +75,7 @@ import {
   beginLibraryTurn, endLibraryTurn, libraryPageOf, libraryTurnInFlight, seatLibraryPage, type LibraryTurnPage,
 } from "./library-turn-handover";
 import { wikiRevisionStamp } from "./wiki-revision-stamp";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 /** Answers whose page is written or being written; for the app session, as the answers themselves are. */
 const FILED_ANSWERS = new WeakSet<RetainedLibraryAnswer>();
@@ -496,7 +497,9 @@ export function useLibraryTurns({
             : describeCompileTurn({ sources: kind === "fix" ? [] : sources, before, after });
         try {
           await appendWikiLog(handle, { at: completion.endedAt, kind, summary, writer });
-        } catch {
+        } catch (error) {
+          // The turn's pages are written; only its line in the wiki log is missing.
+          reportWebviewError("unhandledrejection", error);
         }
       };
     },

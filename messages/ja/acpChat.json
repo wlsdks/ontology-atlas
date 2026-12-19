@@ -195,6 +195,7 @@
   "startingSuggestions": "最初のおすすめ依頼",
   "composerHint": "Enterで送信 · ⇧Enterで改行",
   "history": "過去の会話",
+  "historyUnreadable": "エージェントから過去の会話を読み込めませんでした。",
   "newChat": "新しい会話",
   "newChatWhenReady": "エージェントに接続すると、新しい会話を始められます",
   "sendWhenReady": "エージェントに接続しだい送信します",

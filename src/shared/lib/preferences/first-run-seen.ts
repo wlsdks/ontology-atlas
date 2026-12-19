@@ -1,3 +1,4 @@
+import { removeStoredText, writeStoredText } from "./preference-storage/browser-storage";
 /** The question desk's first-use guide to search by meaning, in the installed app. */
 export const MEANING_GUIDE_SEEN_KEY = "atlas.meaning.guide-seen";
 
@@ -11,34 +12,21 @@ export const FIRST_RUN_SEEN_ENTRIES: readonly (readonly [string, string])[] = [
 export type GuideOverride = "off" | "reset";
 
 export function resolveGuideOverride(search: string): GuideOverride | null {
-  let value: string | null = null;
-  try {
-    value = new URLSearchParams(search).get("guides");
-  } catch {
-    return null;
-  }
+  const value = new URLSearchParams(search).get("guides");
   return value === "off" || value === "reset" ? value : null;
 }
 
 export function applyFirstRunSeen(): void {
   if (typeof window === "undefined") return;
   for (const [key, value] of FIRST_RUN_SEEN_ENTRIES) {
-    try {
-      window.localStorage.setItem(key, value);
-    } catch {
-      // Storage may be unavailable.
-    }
+    writeStoredText(key, value);
   }
 }
 
 export function clearFirstRunSeen(): void {
   if (typeof window === "undefined") return;
   for (const [key] of FIRST_RUN_SEEN_ENTRIES) {
-    try {
-      window.localStorage.removeItem(key);
-    } catch {
-      // Storage may be unavailable.
-    }
+    removeStoredText(key);
   }
 }
 
