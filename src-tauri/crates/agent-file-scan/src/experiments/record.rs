@@ -123,7 +123,12 @@ fn texts_of(value: Option<&Value>) -> Vec<String> {
         Some(Value::Text(text)) => vec![text.clone()],
         _ => Vec::new(),
     };
-    // The set beside the list keeps a long list linear: a record may write tens of thousands.
+    keep_distinct(items)
+}
+
+/// Trimmed, non-empty and first-seen-only, in order. The set beside the list keeps a long list
+/// linear: a record may write tens of thousands of items.
+pub(super) fn keep_distinct(items: Vec<String>) -> Vec<String> {
     let mut seen: HashSet<String> = HashSet::with_capacity(items.len());
     let mut kept: Vec<String> = Vec::with_capacity(items.len());
     for item in items {

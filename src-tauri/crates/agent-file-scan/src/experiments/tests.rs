@@ -301,10 +301,9 @@ fn only_markdown_files_other_than_the_readme_are_candidates() {
     }
 }
 
-/// A record at the size cap holding tens of thousands of distinct links reads in linear time:
-/// every Harness reading lists up to 2,000 such files, opened or not.
+/// A record at the size cap holding tens of thousands of distinct links reads them all.
 #[test]
-fn a_long_distinct_list_reads_in_linear_time() {
+fn a_long_distinct_list_reads_whole() {
     let mut links = String::new();
     let mut count = 0;
     while links.len() < RECORD_MAX_BYTES as usize - 2_048 {
@@ -317,10 +316,24 @@ fn a_long_distinct_list_reads_in_linear_time() {
     );
     let file = record("2026-01-01", &format!("links:\n{links}"), "Body.");
     assert!(file.len() as u64 <= RECORD_MAX_BYTES);
-    let started = std::time::Instant::now();
     let answer = project_records([text("2026-01-01-long.md", &file)], 0);
-    let took = started.elapsed();
     assert_eq!(answer.records[0].links.len(), count);
-    // Linear is a few milliseconds even unoptimized; the quadratic dedup it replaces took over 600.
-    assert!(took.as_millis() < 250, "one record took {took:?}");
+}
+
+/// Every Harness reading lists up to 2,000 records, opened or not, so removing duplicates stays
+/// linear. At 400,000 distinct items a linear pass takes well under a second on any runner; the
+/// quadratic one it replaced makes about 8e10 comparisons, minutes even optimized, so the bound
+/// separates them without depending on a runner's speed.
+#[test]
+fn removing_duplicates_stays_linear() {
+    let items: Vec<String> = (0..400_000).map(|n| format!("l{n}")).collect();
+    let started = std::time::Instant::now();
+    let kept = record::keep_distinct(items);
+    let took = started.elapsed();
+    assert_eq!(kept.len(), 400_000);
+    assert!(took.as_secs() < 20, "400,000 items took {took:?}");
+    assert_eq!(
+        record::keep_distinct(vec![" a ".into(), "a".into(), "".into(), "b".into()]),
+        vec!["a".to_string(), "b".to_string()]
+    );
 }
