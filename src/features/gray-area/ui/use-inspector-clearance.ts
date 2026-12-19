@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefCallback } from 'react';
+import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 
 export function useInspectorClearance(): RefCallback<HTMLElement> {
   const panelRef = useRef<HTMLElement | null>(null);
@@ -12,9 +13,8 @@ export function useInspectorClearance(): RefCallback<HTMLElement> {
     if (!panel) return;
     const toolbar = document.querySelector<HTMLElement>('[data-popover-boundary="free-map"]');
     if (!toolbar) return;
-    let frame = 0;
+    const frames = createFrameLoop(() => { position(); });
     const position = () => {
-      frame = 0;
       const scale = Number(getComputedStyle(panel).zoom) || 1;
       const inset = parseFloat(getComputedStyle(toolbar).rowGap) || 0;
       const top = toolbar.getBoundingClientRect().bottom / scale + inset;
@@ -22,7 +22,7 @@ export function useInspectorClearance(): RefCallback<HTMLElement> {
       panel.style.maxHeight = `calc(100dvh / ${scale} - ${top}px - var(--map-panel-bottom-reserve))`;
     };
     const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(position);
+      frames.request();
     };
     const observer = new ResizeObserver(schedule);
     observer.observe(toolbar);
@@ -31,7 +31,7 @@ export function useInspectorClearance(): RefCallback<HTMLElement> {
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', schedule);
-      if (frame) cancelAnimationFrame(frame);
+      frames.stop();
       panel.style.removeProperty('top');
       panel.style.removeProperty('max-height');
     };

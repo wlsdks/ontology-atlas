@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { refreshIndexDependentTokens } from "@/widgets/ontology-map";
+import { createFrameLoop } from "@/shared/lib/scheduling/frame-loop";
 
 const TOP_RESERVE_VAR = "--map-safe-inset-top";
 const RAIL_TOP_VAR = "--topology-floating-control-desktop-top";
@@ -9,10 +10,9 @@ export function useMapToolbarTopReserve(toolbar: HTMLElement | null): void {
     if (!toolbar || typeof ResizeObserver === "undefined") return;
     const root = document.documentElement;
     let lastKey = "";
-    let frame = 0;
+    const frames = createFrameLoop(() => { apply(); });
 
     const apply = () => {
-      frame = 0;
       const map = toolbar.offsetParent;
       if (!map) return;
       const bottom = Math.ceil(toolbar.getBoundingClientRect().bottom - map.getBoundingClientRect().top);
@@ -33,7 +33,7 @@ export function useMapToolbarTopReserve(toolbar: HTMLElement | null): void {
       if (root.style.getPropertyValue(TOP_RESERVE_VAR) !== previous) refreshIndexDependentTokens(root);
     };
     const schedule = () => {
-      if (frame === 0) frame = window.requestAnimationFrame(apply);
+      frames.request();
     };
 
     const observer = new ResizeObserver(schedule);
@@ -43,7 +43,7 @@ export function useMapToolbarTopReserve(toolbar: HTMLElement | null): void {
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", schedule);
-      if (frame !== 0) window.cancelAnimationFrame(frame);
+      frames.stop();
       root.style.removeProperty(RAIL_TOP_VAR);
       if (root.style.getPropertyValue(TOP_RESERVE_VAR) !== "") {
         root.style.removeProperty(TOP_RESERVE_VAR);

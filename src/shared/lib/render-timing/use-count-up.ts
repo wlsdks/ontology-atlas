@@ -1,3 +1,4 @@
+import { frameTween } from '@/shared/lib/scheduling/frame-loop';
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { easeMotion } from "@/shared/motion/ease";
 import { MOTION } from "@/shared/motion/tokens";
@@ -43,16 +44,7 @@ export function useCountUp(
   useEffect(() => {
     if (!canAnimate || introDone.current) return;
     introDone.current = true;
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / durationMs);
-      setValue(Math.round(targetRef.current * easeMotion(t)));
-      if (t < 1) raf = requestAnimationFrame(tick);
-      else setValue(targetRef.current);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return frameTween(durationMs, (t) => setValue(t < 1 ? Math.round(targetRef.current * easeMotion(t)) : targetRef.current));
   }, [canAnimate, durationMs]);
 
   const valueRef = useRef(intro ? 0 : target);
@@ -72,16 +64,7 @@ export function useCountUp(
     }
     const from = valueRef.current;
     if (from === target) return;
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / durationMs);
-      setValue(Math.round(from + (target - from) * easeMotion(t)));
-      if (t < 1) raf = requestAnimationFrame(tick);
-      else setValue(target);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return frameTween(durationMs, (t) => setValue(t < 1 ? Math.round(from + (target - from) * easeMotion(t)) : target));
   }, [target, animateChanges, canAnimate, durationMs]);
 
   return canAnimate ? value : target;

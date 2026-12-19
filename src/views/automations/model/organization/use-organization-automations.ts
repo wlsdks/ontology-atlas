@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AutomationListing, ListedAutomation } from '@/shared/lib/automations/automation-listing';
 import { listAutomations, readyMadeAutomations } from '@/shared/lib/automations/tauri-automations';
+import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** A burst of folder changes (an agent writing several files) is read once, this long after its last change. */
 const SETTLE_MS = 300;
@@ -37,7 +38,7 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
   const readRootRef = useRef<string | null>(null);
   const readLocaleRef = useRef(locale);
   const stampRef = useRef<unknown>(undefined);
-  const timerRef = useRef<number | null>(null);
+  const timerRef = useRef<CancelDelay | null>(null);
 
   const readNow = useCallback((path: string) => {
     const serial = ++serialRef.current;
@@ -61,7 +62,7 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
 
   useEffect(() => {
     const clear = () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current?.();
       timerRef.current = null;
     };
     if (!rootPath) {
@@ -80,7 +81,7 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
     if (stampRef.current === folderStamp) return undefined;
     stampRef.current = folderStamp;
     clear();
-    timerRef.current = window.setTimeout(() => {
+    timerRef.current = afterRest(() => {
       timerRef.current = null;
       readNow(rootPath);
     }, SETTLE_MS);
@@ -88,7 +89,7 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
   }, [rootPath, folderStamp, locale, readNow]);
 
   useEffect(() => () => {
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current?.();
   }, []);
 
   const reread = useCallback(() => {

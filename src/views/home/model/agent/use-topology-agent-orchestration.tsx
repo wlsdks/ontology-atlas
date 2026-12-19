@@ -67,7 +67,6 @@ interface Options {
     | "acpRuntime"
     | "acpRuntimes"
     | "chooseAcpRuntime"
-    | "cancelAcpSessionStart"
     | "setChatMounted"
     | "setAgentOpeningRequest"
     | "chatWidth"
@@ -99,7 +98,7 @@ export function useTopologyAgentOrchestration({
   const vaultHandle = vault.handle;
   const vaultConceptGapsRef = useLatestRef(vaultConceptGaps);
   const {
-    acpRuntime, acpRuntimes, chooseAcpRuntime, cancelAcpSessionStart, setChatMounted, setAgentOpeningRequest, chatWidth,
+    acpRuntime, acpRuntimes, chooseAcpRuntime, setChatMounted, setAgentOpeningRequest, chatWidth,
     requestedAcpRuntimeRef, setAcpRuntimeId, pendingAgentChatPromptRef, setPendingAgentChatRuntimeId,
     pendingAgentChatRuntimeId
   } = acpRuntimeController;
@@ -144,7 +143,6 @@ export function useTopologyAgentOrchestration({
 
   const openDockOn = useCallback((usesRuntime: boolean) => {
     const alreadyOpen = acpDockFrameOpenRef.current;
-    if (!alreadyOpen) cancelAcpSessionStart();
     if (usesRuntime) {
       setChatMounted(true);
       if (!alreadyOpen) setAcpChatOpen(false);
@@ -157,7 +155,7 @@ export function useTopologyAgentOrchestration({
     }
     setOntologySearchOpen(false);
     setCreateNodeOpen(false);
-  }, [acpDockFrameOpenRef, cancelAcpSessionStart, setOntologySearchOpen, setCreateNodeOpen, setChatMounted, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen]);
+  }, [acpDockFrameOpenRef, setOntologySearchOpen, setCreateNodeOpen, setChatMounted, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen]);
 
   const openVaultAgent = useCallback(() => {
     setAnswererFocus(null);
@@ -292,7 +290,6 @@ export function useTopologyAgentOrchestration({
   /** Closing also withdraws the URL request, or the derived state reopens the panel. */
   const closeVaultAgent = useCallback(() => {
     agentDockTouchedRef.current = true;
-    cancelAcpSessionStart();
     // Stays drawn through the close so the exit animation can run; `Surface` reports `onExited` to
     // unmount.
     // Set here too because a URL request never goes through this function.
@@ -306,7 +303,7 @@ export function useTopologyAgentOrchestration({
       { askIntent: null, askBusinessFlow: false },
       { replace: true },
     );
-  }, [agentDockTouchedRef, cancelAcpSessionStart, setChatMounted, setAcpDockFrameOpen, setVaultAgentOpen, setAcpChatOpen, setVaultAgentPrefill, setAgentOpeningRequest, setRouteState]);
+  }, [agentDockTouchedRef, setChatMounted, setAcpDockFrameOpen, setVaultAgentOpen, setAcpChatOpen, setVaultAgentPrefill, setAgentOpeningRequest, setRouteState]);
 
   const {
     runtime: runtimeChatOpen,

@@ -48,3 +48,31 @@ export function createFrameLoop(step: FrameStep | { readonly current: FrameStep 
     },
   };
 }
+
+/** Hands a callback to the next animation frame; a loop that takes its frames from outside (tests, a paused clock) takes this shape. */
+export interface FrameScheduler {
+  request(callback: (timeMs: number) => void): number;
+  cancel(handle: number): void;
+}
+
+/** The browser's animation frames, for a loop that takes a `FrameScheduler`. */
+export const animationFrames: FrameScheduler = {
+  request: (callback) => requestAnimationFrame(callback),
+  cancel: (handle) => cancelAnimationFrame(handle),
+};
+
+/**
+ * Calls `step` once a frame with the time passed as a share of `durationMs`, from just above 0 up to
+ * exactly 1, then stops; returns a stop for an earlier end. Serves a tween drawn by frames: a count
+ * that rolls, a scroll that glides. A CSS transition does this for styles; this is for values.
+ */
+export function frameTween(durationMs: number, step: (progress: number) => void): () => void {
+  const start = performance.now();
+  const loop = createFrameLoop((now) => {
+    const progress = durationMs > 0 ? Math.min(1, Math.max(0, (now - start) / durationMs)) : 1;
+    step(progress);
+    return progress < 1;
+  });
+  loop.request();
+  return loop.stop;
+}

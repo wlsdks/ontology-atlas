@@ -39,6 +39,7 @@ import { EditorToolbar } from './editor/EditorToolbar';
 import { MENTION_MENU_MAX_HEIGHT, MENTION_MENU_WIDTH } from './editor/mention-menu-box';
 import { MentionRelationMenu } from './editor/MentionRelationMenu';
 import { MentionTargetMenu } from './editor/MentionTargetMenu';
+import { holdFor, afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 
 interface Props {
@@ -103,7 +104,7 @@ export function DocsVaultEditor({
   // by its text, since a time cannot see an edit inside the clock's grain; a draft records its time.
   const loadedMtimeRef = useRef<number | undefined>(doc.mtime);
   const baseTextRef = useRef<string | undefined>(undefined);
-  const savedFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedFlashTimerRef = useRef<CancelDelay | null>(null);
   const pendingDraftRef = useRef<{ vaultScope: string; draft: EditorDraft } | null>(null);
 
   const [autocomplete, setAutocomplete] = useState<{
@@ -155,8 +156,8 @@ export function DocsVaultEditor({
   // off.
   useEffect(() => {
     if (!preview || content === null) return;
-    const handle = window.setTimeout(() => setDebounced(content), 200);
-    return () => window.clearTimeout(handle);
+    const handle = afterRest(() => setDebounced(content), 200);
+    return () => handle();
   }, [preview, content]);
 
   const previewBody = useMemo(
@@ -199,8 +200,8 @@ export function DocsVaultEditor({
   }, [content]);
   useEffect(() => {
     if (!mentionNotice) return;
-    const timer = setTimeout(() => setMentionNotice(null), 2600);
-    return () => clearTimeout(timer);
+    const timer = holdFor(() => setMentionNotice(null), 2600);
+    return () => timer();
   }, [mentionNotice]);
 
   const [menuAt, setMenuAt] = useState<{ top: number; left: number } | null>(null);
@@ -309,9 +310,9 @@ export function DocsVaultEditor({
       setSavedFlash(true);
       setLegacyDraftConflict(false);
       if (savedFlashTimerRef.current) {
-        clearTimeout(savedFlashTimerRef.current);
+        savedFlashTimerRef.current?.();
       }
-      savedFlashTimerRef.current = setTimeout(() => {
+      savedFlashTimerRef.current = holdFor(() => {
         setSavedFlash(false);
       }, 1500);
     } catch (caughtError) {
@@ -392,7 +393,7 @@ export function DocsVaultEditor({
   useEffect(
     () => () => {
       if (savedFlashTimerRef.current) {
-        clearTimeout(savedFlashTimerRef.current);
+        savedFlashTimerRef.current?.();
       }
     },
     [],
@@ -432,12 +433,12 @@ export function DocsVaultEditor({
         updatedAt: Date.now(),
     };
     pendingDraftRef.current = { vaultScope, draft };
-    const handle = window.setTimeout(() => {
+    const handle = afterRest(() => {
       writeEditorDraft(vaultScope, draft);
       pendingDraftRef.current = null;
       setDraftSavedAt(draft.updatedAt);
     }, 250);
-    return () => window.clearTimeout(handle);
+    return () => handle();
   }, [content, dirty, doc.slug, loadedSlug, savedContent, vaultScope]);
 
   useEffect(() => {

@@ -8,6 +8,7 @@ import {
 } from './tauri-vault-index';
 import type { TextSearch } from './text-search';
 import { useVaultIndexStatus } from './use-vault-index-status';
+import { afterRest } from '@/shared/lib/scheduling/delays';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 const QUERY_SETTLE_MS = 120;
@@ -56,7 +57,7 @@ export function useVaultIndexHits({
   useEffect(() => {
     if (!active || rootPath === null || trimmed === '') return;
     let cancelled = false;
-    const timer = setTimeout(async () => {
+    const timer = afterRest(async () => {
       // A refused search found nothing out: the hits of the query before it go too.
       const next = await searchVaultIndex(rootPath, trimmed, limit).catch((error: unknown) => {
         reportWebviewError('unhandledrejection', error);
@@ -69,7 +70,7 @@ export function useVaultIndexHits({
     }, QUERY_SETTLE_MS);
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      timer();
     };
   }, [active, rootPath, trimmed, limit, buildStep, changes, indexSwitch, attempt, showStatus]);
 

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 
 import type { TableRow } from "@/shared/lib/open-vault/library-protocol";
 import { MOTION } from "@/shared/motion/tokens";
+import { holdFor } from "@/shared/lib/scheduling/delays";
 
 const GLIDE_MS = MOTION.settle.duration * 1000;
 const GLIDE_EASING = `cubic-bezier(${MOTION.settle.ease.join(", ")})`;
@@ -53,8 +54,8 @@ export function useRowMotion(rows: readonly TableRow[], reduced: boolean, bodyRe
   }, [bodyRef, motion, rowPx]);
   useEffect(() => {
     if (!motion) return undefined;
-    const timer = setTimeout(() => setDrawn((now) => (now.id === id ? { ...now, motion: null } : now)), GLIDE_MS + SETTLE_MARGIN_MS);
-    return () => clearTimeout(timer);
+    const timer = holdFor(() => setDrawn((now) => (now.id === id ? { ...now, motion: null } : now)), GLIDE_MS + SETTLE_MARGIN_MS);
+    return () => timer();
   }, [id, motion]);
 
   return motion;

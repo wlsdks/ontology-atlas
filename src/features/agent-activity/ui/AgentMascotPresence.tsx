@@ -7,6 +7,7 @@ import {
   isVerifiedMascotRead,
   type AgentMascotState,
 } from '../model/mascot-state';
+import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 const ROW_SOURCE: Readonly<Record<Exclude<AgentMascotState, 'hidden'>, string>> = {
   walk: '/brand/mascot-walk-row.png',
@@ -28,13 +29,13 @@ export function AgentMascotPresence({ feed }: { feed: Pick<AgentActivityFeed, 's
   const [traveling, setTraveling] = useState(false);
   const readSequenceRef = useRef(false);
   const handledCompletionRef = useRef<number | null>(null);
-  const walkTimerRef = useRef<number | null>(null);
-  const successTimerRef = useRef<number | null>(null);
+  const walkTimerRef = useRef<CancelDelay | null>(null);
+  const successTimerRef = useRef<CancelDelay | null>(null);
 
   useEffect(
     () => () => {
-      if (walkTimerRef.current !== null) window.clearTimeout(walkTimerRef.current);
-      if (successTimerRef.current !== null) window.clearTimeout(successTimerRef.current);
+      walkTimerRef.current?.();
+      successTimerRef.current?.();
       // Effect replay must restart a sequence whose timers were just cancelled.
       walkTimerRef.current = null;
       successTimerRef.current = null;
@@ -47,8 +48,8 @@ export function AgentMascotPresence({ feed }: { feed: Pick<AgentActivityFeed, 's
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!feed.showStatus) {
-      if (walkTimerRef.current !== null) window.clearTimeout(walkTimerRef.current);
-      if (successTimerRef.current !== null) window.clearTimeout(successTimerRef.current);
+      walkTimerRef.current?.();
+      successTimerRef.current?.();
       walkTimerRef.current = null;
       successTimerRef.current = null;
       readSequenceRef.current = false;
@@ -59,12 +60,12 @@ export function AgentMascotPresence({ feed }: { feed: Pick<AgentActivityFeed, 's
 
     if (isVerifiedMascotRead(feed.work)) {
       if (!readSequenceRef.current) {
-        if (successTimerRef.current !== null) window.clearTimeout(successTimerRef.current);
+        successTimerRef.current?.();
         successTimerRef.current = null;
         readSequenceRef.current = true;
         setTraveling(true);
         setState('walk');
-        walkTimerRef.current = window.setTimeout(() => {
+        walkTimerRef.current = holdFor(() => {
           walkTimerRef.current = null;
           setTraveling(false);
           setState((current) => (current === 'walk' ? 'read' : current));
@@ -85,8 +86,8 @@ export function AgentMascotPresence({ feed }: { feed: Pick<AgentActivityFeed, 's
       // walk timer is conditional above, so it cannot regress SUCCESS to READ.
       if (walkTimerRef.current === null) setTraveling(false);
       setState('success');
-      if (successTimerRef.current !== null) window.clearTimeout(successTimerRef.current);
-      successTimerRef.current = window.setTimeout(() => {
+      successTimerRef.current?.();
+      successTimerRef.current = holdFor(() => {
         successTimerRef.current = null;
         setState('hidden');
       }, MASCOT_SUCCESS_HOLD_MS);
@@ -94,19 +95,19 @@ export function AgentMascotPresence({ feed }: { feed: Pick<AgentActivityFeed, 's
     }
 
     if (feed.work.mode === 'idle' || feed.work.mode === 'recent-write') {
-      if (walkTimerRef.current !== null) window.clearTimeout(walkTimerRef.current);
+      walkTimerRef.current?.();
       walkTimerRef.current = null;
       setTraveling(false);
-      if (successTimerRef.current !== null) window.clearTimeout(successTimerRef.current);
+      successTimerRef.current?.();
       successTimerRef.current = null;
       readSequenceRef.current = false;
       setState('hidden');
     } else if (feed.work.mode === 'live') {
       // A live phase without a verified read tool must not inherit the previous pose.
-      if (walkTimerRef.current !== null) window.clearTimeout(walkTimerRef.current);
+      walkTimerRef.current?.();
       walkTimerRef.current = null;
       setTraveling(false);
-      if (successTimerRef.current !== null) window.clearTimeout(successTimerRef.current);
+      successTimerRef.current?.();
       successTimerRef.current = null;
       readSequenceRef.current = false;
       setState('hidden');

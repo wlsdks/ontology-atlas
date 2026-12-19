@@ -15,6 +15,7 @@ import {
   windowAround,
   windowJoining,
 } from "./code-reader-model";
+import { holdFor } from "@/shared/lib/scheduling/delays";
 
 /** The sentence that a read is under way waits this long, so a quick read never flashes it. */
 export const READING_NOTICE_DELAY_MS = 150;
@@ -151,8 +152,8 @@ export function useCodeReader(input: {
   const reading = current?.status === "reading" && !current.text;
   useEffect(() => {
     if (!reading || !key) return;
-    const timer = window.setTimeout(() => setNoticeKey(key), READING_NOTICE_DELAY_MS);
-    return () => window.clearTimeout(timer);
+    const timer = holdFor(() => setNoticeKey(key), READING_NOTICE_DELAY_MS);
+    return () => timer();
   }, [reading, key]);
 
   const textStamp = current?.text ? `${current.text.lastModified}\0${current.text.bytes}` : null;

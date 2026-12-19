@@ -16,6 +16,7 @@ import {
   type TrailStepCaption,
 } from "../../lib/trail/footprint-trail";
 import { resolveLanePopoverAlign, type LanePopoverAlign } from "./lane-popover-align";
+import { holdFor } from "@/shared/lib/scheduling/delays";
 
 export interface TopologyTrailChipLabels {
   heading: string;
@@ -119,8 +120,8 @@ export function TopologyTrailChip({
 
   useEffect(() => {
     if (!clearArmed) return;
-    const timer = window.setTimeout(() => setClearArmed(false), CLEAR_CONFIRM_RESET_MS);
-    return () => window.clearTimeout(timer);
+    const timer = holdFor(() => setClearArmed(false), CLEAR_CONFIRM_RESET_MS);
+    return () => timer();
   }, [clearArmed]);
 
   const handleClearPress = useCallback(() => {

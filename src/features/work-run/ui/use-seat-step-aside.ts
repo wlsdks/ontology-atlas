@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 
 /** The card's own gap from the window's right edge and from whatever it steps aside for. */
 export const SEAT_GUTTER_PX = 16;
@@ -22,13 +23,12 @@ export function useSeatStepAside(active: boolean, card: RefObject<HTMLElement | 
   const [shiftPx, setShiftPx] = useState(0);
   useEffect(() => {
     if (!active || typeof ResizeObserver === 'undefined') return undefined;
-    let frame = 0;
+    const frames = createFrameLoop(() => { measure(); });
     const observed = new Set<Element>();
     const resize = new ResizeObserver(() => schedule());
     // The seat's siblings in the shell frame hold every route's docks; portals never declare walls.
     const frameRoot = card.current?.parentElement?.parentElement ?? document.body;
     const measure = () => {
-      frame = 0;
       const viewport = document.documentElement.clientWidth || window.innerWidth;
       const cardWidth = card.current?.offsetWidth ?? 0;
       let inset = Math.max(0, (probe.current?.offsetWidth ?? SEAT_GUTTER_PX) - SEAT_GUTTER_PX);
@@ -45,7 +45,7 @@ export function useSeatStepAside(active: boolean, card: RefObject<HTMLElement | 
       setShiftPx(room >= SEAT_GUTTER_PX ? Math.round(inset) : 0);
     };
     function schedule() {
-      if (frame === 0) frame = window.requestAnimationFrame(measure);
+      frames.request();
     }
     if (probe.current) resize.observe(probe.current);
     schedule();
@@ -58,7 +58,7 @@ export function useSeatStepAside(active: boolean, card: RefObject<HTMLElement | 
     });
     window.addEventListener('resize', schedule);
     return () => {
-      if (frame !== 0) window.cancelAnimationFrame(frame);
+      frames.stop();
       resize.disconnect();
       mutations.disconnect();
       window.removeEventListener('resize', schedule);

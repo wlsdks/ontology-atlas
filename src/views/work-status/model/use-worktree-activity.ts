@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { readActivityStamps, readWorktreeActivity, type WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** How often the visible screen stats each worktree's `HEAD`, `index` and reflog right after a read. */
@@ -70,7 +71,8 @@ export function useWorktreeActivity(
     if (!root) return;
     let cancelled = false;
     let busy = false;
-    let timer: number | undefined;
+    let timer: CancelDelay | undefined;
+    let watching = false;
     let wait = STAMP_INTERVAL_MS;
     const visits = new Map<string, Visit>();
     const visible = () => document.visibilityState === 'visible';
@@ -78,7 +80,7 @@ export function useWorktreeActivity(
     const tick = async () => {
       if (!visible()) return;
       if (busy) {
-        timer = window.setTimeout(() => void tick(), wait);
+        timer = pollAgain(() => void tick(), wait);
         return;
       }
       busy = true;
@@ -115,22 +117,23 @@ export function useWorktreeActivity(
       } finally {
         busy = false;
         wait = didRead ? STAMP_INTERVAL_MS : Math.min(STAMP_SLOWEST_MS, wait * 2);
-        if (!cancelled && timer !== undefined) timer = window.setTimeout(() => void tick(), wait);
+        if (!cancelled && watching) timer = pollAgain(() => void tick(), wait);
       }
     };
 
     /** Starts the watch with a read now while the screen is visible; a hidden screen leaves it stopped. */
     const schedule = () => {
-      window.clearTimeout(timer);
+      timer?.();
+      timer = undefined;
       wait = STAMP_INTERVAL_MS;
-      timer = visible() ? 0 : undefined;
-      if (timer !== undefined) void tick();
+      watching = visible();
+      if (watching) void tick();
     };
     schedule();
     document.addEventListener('visibilitychange', schedule);
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      timer?.();
       document.removeEventListener('visibilitychange', schedule);
     };
   }, [root]);
