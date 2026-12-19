@@ -1,7 +1,7 @@
 ---
 title: Website Promises True
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-13
 decisions: []
@@ -293,3 +293,4 @@ headline, or take the marketer's?
   become stacked sections with the organization folder lower on the same
   Overview, and no route is added. A follow-up spec and decision carry it; this
   slice ships unchanged.
+- 2026-12-19: status set to historical. Its slice shipped unchanged; the owner's follow-up went to overview-developer-first.

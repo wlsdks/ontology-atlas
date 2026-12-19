@@ -1,7 +1,7 @@
 ---
 title: Usability Round
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-14
 decisions: []
@@ -583,3 +583,4 @@ the lead's: Risk 1's branch, and the records listed above.
 <!-- One line per change, newest last: what changed and why. An owner decision after the draft is a revision. A reversal of the spec's core is a new spec that names this one in `supersedes`. -->
 
 - 2026-12-14: first draft.
+- 2026-12-19: status set to historical. Built: landed as #4514 (usability round: recheck hub, example folder, agent-first path).

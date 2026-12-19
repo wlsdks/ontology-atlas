@@ -1,7 +1,7 @@
 ---
 title: The shape of an organization document
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-04
 decisions: [4a783c06]
@@ -397,3 +397,4 @@ answer and forbids writing about the shape or its keys there.
   `judged`, the row for `ruled_out` the judge already accepted, and what a measure is and what
   a fact is. The worked example's first reading quotes a number the source says, not "about
   two weeks". Not yet probed.
+- 2026-12-19: status set to historical. Built: crates/organization-documents/src/shape.rs reads the shape it defines.
