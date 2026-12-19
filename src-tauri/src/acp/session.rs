@@ -1,4 +1,5 @@
 pub(crate) mod agent_process;
+pub(crate) mod fix_scope;
 pub(crate) mod permission_verdict;
 pub(crate) mod shell_lookup;
 
@@ -34,6 +35,8 @@ struct AcpSessionHandle {
     pid: u32,
     /// Normalized by `acp_start`; the screen cannot reselect it.
     vault_root: PathBuf,
+    /// Set only for a session `acp_start` began for one fix; its folders are found again per question.
+    fix: Option<fix_scope::FixSession>,
     /// To the session's writer thread, the only code that touches its stdin.
     lines: mpsc::Sender<QueuedLine>,
 }
@@ -72,11 +75,23 @@ fn spawn_stdin_writer<W: Write + Send + 'static>(
 }
 
 impl AcpSessions {
+    #[cfg(test)]
     fn insert<W: Write + Send + 'static>(
         &self,
         session_id: String,
         pid: u32,
         vault_root: PathBuf,
+        stdin: W,
+    ) -> Result<(), String> {
+        self.insert_with_fix(session_id, pid, vault_root, None, stdin)
+    }
+
+    pub(crate) fn insert_with_fix<W: Write + Send + 'static>(
+        &self,
+        session_id: String,
+        pid: u32,
+        vault_root: PathBuf,
+        fix: Option<fix_scope::FixSession>,
         stdin: W,
     ) -> Result<(), String> {
         let (lines, queued) = mpsc::channel(QUEUED_LINES);
@@ -89,6 +104,7 @@ impl AcpSessions {
                 Arc::new(AcpSessionHandle {
                     pid,
                     vault_root,
+                    fix,
                     lines,
                 }),
             );
@@ -102,6 +118,20 @@ impl AcpSessions {
             .map_err(|_| "session-registry-poisoned".to_string())?;
         map.get(session_id)
             .map(|handle| handle.vault_root.clone())
+            .ok_or_else(|| "session-not-found".to_string())
+    }
+
+    /// The fix a session was started for; `Ok(None)` for every other session.
+    pub(crate) fn fix_session(
+        &self,
+        session_id: &str,
+    ) -> Result<Option<fix_scope::FixSession>, String> {
+        let map = self
+            .0
+            .lock()
+            .map_err(|_| "session-registry-poisoned".to_string())?;
+        map.get(session_id)
+            .map(|handle| handle.fix.clone())
             .ok_or_else(|| "session-not-found".to_string())
     }
 
@@ -224,12 +254,30 @@ pub(crate) fn acp_start(
     sessions: State<'_, AcpSessions>,
     runtime_id: String,
     cwd: String,
+    fix_id: Option<String>,
     on_event: AcpStream,
 ) -> Result<String, String> {
-    let root = canonical_root(&cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
-    if let Some(reason) = vault_root_rejection(&root) {
-        return Err(format!("vault-root-rejected:{reason}"));
-    }
+    let (root, fix) = match fix_id {
+        None => {
+            let root = canonical_root(&cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
+            if let Some(reason) = vault_root_rejection(&root) {
+                return Err(format!("vault-root-rejected:{reason}"));
+            }
+            (root, None)
+        }
+        Some(fix_id) => {
+            let app_data = app
+                .path()
+                .app_data_dir()
+                .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
+            let fix = fix_scope::FixSession {
+                fix_id,
+                app_data,
+                path_env: String::new(),
+            };
+            (fix_scope::fix_session_folder(&fix, &cwd)?, Some(fix))
+        }
+    };
 
     let (is_executable, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
     let probe = acp::detection::command_lookup::FsProbe {
@@ -263,6 +311,10 @@ pub(crate) fn acp_start(
         &root,
         repo_root.as_deref(),
     );
+    let fix = fix.map(|fix| fix_scope::FixSession {
+        path_env: launch.path_env.clone(),
+        ..fix
+    });
 
     // Heal a half-downloaded npx entry just before launch (see `acp/npx_cache.rs`), never one
     // the app's own adapter fetch is still writing: that entry is unfinished, not broken.
@@ -361,7 +413,7 @@ pub(crate) fn acp_start(
 
     // Register before the exit thread starts, or a child that dies at once is removed
     // first and its reused pid could be killed at shutdown.
-    if let Err(err) = sessions.insert(session_id.clone(), pid, root, stdin) {
+    if let Err(err) = sessions.insert_with_fix(session_id.clone(), pid, root, fix, stdin) {
         // Unregistered, nothing would ever end it.
         let _ = acp::session::agent_process::terminate_tree(pid);
         let _ = child.wait();
@@ -391,6 +443,10 @@ pub(crate) fn acp_start(
             }
             if let Some(state) = app.try_state::<AcpSessions>() {
                 let _ = state.remove(&session_id);
+            }
+            // A command the conversation started ends with it.
+            if let Some(terminals) = app.try_state::<crate::acp_terminal::AcpTerminals>() {
+                terminals.release_session(&session_id);
             }
             let _ = on_event.send(AcpStreamEvent::Exit { code });
         });
@@ -528,6 +584,19 @@ fn permission_verdict_for_session(
     use acp::session::permission_verdict::{
         PermissionVerdict, inside_code_folder, permission_verdict,
     };
+    // A fix session's own rule replaces the vault's: inside the fix's folders or ask.
+    match sessions.fix_session(session_id) {
+        Ok(Some(fix)) => {
+            return match fix.roots() {
+                Ok(roots) if fix_scope::inside_fix_roots(&roots, file_path) => {
+                    PermissionVerdict::AllowInsideFixWorktree
+                }
+                _ => PermissionVerdict::Ask,
+            };
+        }
+        Ok(None) => {}
+        Err(_) => return PermissionVerdict::Ask,
+    }
     let Ok(vault_root) = sessions.vault_root(session_id) else {
         return PermissionVerdict::Ask;
     };
@@ -638,6 +707,9 @@ fn verdict_wire_name(verdict: acp::session::permission_verdict::PermissionVerdic
         acp::session::permission_verdict::PermissionVerdict::AllowInsideCodeFolder => {
             "allow-inside-code-folder"
         }
+        acp::session::permission_verdict::PermissionVerdict::AllowInsideFixWorktree => {
+            "allow-inside-fix-worktree"
+        }
         acp::session::permission_verdict::PermissionVerdict::Ask => "ask",
     }
 }
@@ -676,6 +748,9 @@ pub(crate) fn terminate_all_acp_sessions(app: &AppHandle) {
     let Some(state) = app.try_state::<AcpSessions>() else {
         return;
     };
+    if let Some(terminals) = app.try_state::<crate::acp_terminal::AcpTerminals>() {
+        terminals.release_all();
+    }
     let handles = match state.drain_pids() {
         Ok(handles) => handles,
         Err(_) => return,
@@ -1010,6 +1085,7 @@ mod tests {
             PermissionVerdict::AllowInsideVault,
             PermissionVerdict::AllowInsideVaultHidden,
             PermissionVerdict::AllowInsideCodeFolder,
+            PermissionVerdict::AllowInsideFixWorktree,
             PermissionVerdict::Ask,
         ] {
             assert_eq!(
@@ -1054,6 +1130,86 @@ mod tests {
             permission_verdict_for_session(&sessions, "caller-invented-session", outside.to_str()),
             acp::session::permission_verdict::PermissionVerdict::Ask,
             "an unregistered session must not auto-allow any path"
+        );
+    }
+
+    #[test]
+    fn a_fix_session_allows_its_own_folders_and_asks_for_everything_else() {
+        use acp::session::fix_scope::fixture::FixFixture;
+        use acp::session::permission_verdict::PermissionVerdict;
+        let fix = FixFixture::new();
+        let sessions = AcpSessions::default();
+        sessions
+            .insert_with_fix(
+                "fix-session".to_string(),
+                34,
+                fix.worktree.clone(),
+                Some(fix.session()),
+                ControlledWriter::recording(),
+            )
+            .unwrap();
+        let verdict = |path: &std::path::Path| {
+            permission_verdict_for_session(&sessions, "fix-session", path.to_str())
+        };
+        assert_eq!(
+            verdict(&fix.worktree.join("app.ts")),
+            PermissionVerdict::AllowInsideFixWorktree
+        );
+        assert_eq!(
+            verdict(&fix.base.join("app.ts")),
+            PermissionVerdict::AllowInsideFixWorktree
+        );
+        assert_eq!(
+            verdict(&fix.checkout.join("app.ts")),
+            PermissionVerdict::Ask
+        );
+        assert_eq!(verdict(&fix.elsewhere.join("a.md")), PermissionVerdict::Ask);
+        // Discarded, the fix allows nothing more.
+        acp::session::fix_scope::fixture::git(
+            &fix.checkout,
+            &[
+                "worktree",
+                "remove",
+                "--force",
+                fix.worktree.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(
+            verdict(&fix.worktree.join("app.ts")),
+            PermissionVerdict::Ask
+        );
+    }
+
+    #[test]
+    fn a_session_without_a_fix_never_gets_the_fix_verdict() {
+        use acp::session::fix_scope::fixture::FixFixture;
+        use acp::session::permission_verdict::PermissionVerdict;
+        let fix = FixFixture::new();
+        let sessions = AcpSessions::default();
+        sessions
+            .insert(
+                "vault-session".to_string(),
+                35,
+                fix.elsewhere.clone(),
+                ControlledWriter::recording(),
+            )
+            .unwrap();
+        assert_eq!(sessions.fix_session("vault-session"), Ok(None));
+        assert_eq!(
+            permission_verdict_for_session(
+                &sessions,
+                "vault-session",
+                fix.worktree.join("app.ts").to_str()
+            ),
+            PermissionVerdict::Ask
+        );
+        assert_eq!(
+            permission_verdict_for_session(
+                &sessions,
+                "vault-session",
+                fix.elsewhere.join("inside.md").to_str()
+            ),
+            PermissionVerdict::AllowInsideVault
         );
     }
 

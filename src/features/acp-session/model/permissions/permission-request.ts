@@ -26,6 +26,8 @@ export interface AcpPermissionRequest {
   /** Rust's inside-the-folder verdict on `filePath`, computed once before asking; absent means unjudged. */
   pathVerdict?: AcpPermissionVerdict;
   writerCorrelation?: { status: 'verified'; server: string; tool: string; toolCall: 'structured-mcp'; approval: 'structured-mcp' };
+  /** Set by Atlas for a command its sandbox would not run (`terminal-card.ts`): no standing rule answers it. */
+  cardRequired?: true;
   options: Array<{ optionId: string; kind: string; name: string | null }>;
 }
 
