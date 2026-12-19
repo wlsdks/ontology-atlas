@@ -680,8 +680,9 @@ function scriptsOnlyChangeSince(base) {
 
 function changedFiles(base, filter) {
   if (!base) return [];
-  const output = git(['diff', '--name-only', `--diff-filter=${filter}`, `${base}...HEAD`]);
-  return output ? output.split('\n').filter(Boolean) : [];
+  // -z keeps a non-ASCII path verbatim; without it Git quotes and escapes it.
+  const output = git(['diff', '--name-only', '-z', `--diff-filter=${filter}`, `${base}...HEAD`]);
+  return output ? output.split('\0').filter(Boolean) : [];
 }
 
 export function encodePlan(plan) {

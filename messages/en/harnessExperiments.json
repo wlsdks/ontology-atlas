@@ -1,0 +1,55 @@
+{
+  "title": "{count, plural, one {# experiment} other {# experiments}}",
+  "lead": "What earlier tests found about this repository's agents and checks, as each record in docs/experiments states it. Read one before you change what it tested.",
+  "about": "Atlas reads the Markdown files in docs/experiments and changes none of them. Numbers and verdicts are shown as each file states them; Atlas does not judge them or add them up.",
+  "reading": "Reading experiments",
+  "filter": {
+    "label": "Tested",
+    "all": "All",
+    "option": "{subject} ({count})",
+    "none": "No experiment tested {subject}."
+  },
+  "verdict": {
+    "adopted": "Adopted",
+    "rejected": "Rejected",
+    "inconclusive": "Inconclusive",
+    "fixed": "Fixed",
+    "none": "No verdict",
+    "unknown": "No verdict ({value} in the file)"
+  },
+  "row": {
+    "more": "+{count} more"
+  },
+  "followUp": {
+    "row": "Followed up {date}",
+    "heading": "Follow-up",
+    "open": "Open {file}",
+    "missing": "{file} is not among the records read."
+  },
+  "cites": "Cites",
+  "citedBy": "Cited by",
+  "detail": {
+    "metrics": "Numbers as written",
+    "metricNotNumber": "not a number",
+    "metricsNone": "This record lists no numbers.",
+    "subjects": "Tested",
+    "subjectOpen": "Open {file} in Context",
+    "subjectNote": "These numbers describe this file as it was on {date}. It may have changed since.",
+    "links": "Links"
+  },
+  "empty": {
+    "title": "No experiments recorded in this repository",
+    "body": "A test shows here once its Markdown file, with doc_type: experiment in its info block (frontmatter), is saved in docs/experiments. Your agent writes the file; Atlas only reads it."
+  },
+  "reason": {
+    "unparsed": "The info block (frontmatter) at the top could not be read.",
+    "noDate": "There is no date in the info block (frontmatter) or the file name.",
+    "newerFormat": "It is written in a newer format (experiment_schema: {value}). Update Atlas to read it.",
+    "tooLarge": "It is larger than 256 KB."
+  },
+  "capped": "{count, plural, one {# more file not read} other {# more files not read}}; Atlas reads the newest 2,000.",
+  "error": {
+    "kept": "docs/experiments could not be read this time ({reason}). The list below is from {time}.",
+    "none": "docs/experiments could not be read ({reason}). Read it again, or check that the folder still exists."
+  }
+}

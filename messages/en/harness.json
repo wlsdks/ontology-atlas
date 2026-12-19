@@ -12,7 +12,8 @@
     "context": "Context",
     "guardrails": "Guardrails",
     "checks": "Checks",
-    "conflicts": "Conflicts"
+    "conflicts": "Conflicts",
+    "experiments": "Experiments"
   },
   "retry": "Read it again",
   "toolsSource": "Source",
