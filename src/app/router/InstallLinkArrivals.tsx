@@ -1,0 +1,53 @@
+import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useEffect, useEffectEvent, useRef } from 'react';
+
+import { followInstallLinks } from '@/shared/lib/desktop-shell/tauri-install-link';
+import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
+import { addressOfText, addressSearch } from '@/shared/lib/navigation/app-address';
+import { cancelMapNavigation } from '@/shared/lib/navigation/map-navigation-pending';
+
+/**
+ * Goes to the connector form a pressed "Add to Atlas" link names, by the router, so the page is not
+ * loaded again: the folder stays open, and what outlives a change of screen outlives this one. It
+ * stands above every screen of a language, the guide's included. Any open dialog closes first: the
+ * form is a dialog too.
+ */
+export function InstallLinkArrivals() {
+  const navigate = useNavigate({ from: '/$locale' });
+  const router = useRouter();
+
+  /** The last press, which is the one to open: the form shows one connector. */
+  const newest = useRef('');
+  const clearing = useRef(false);
+
+  const openLink = useEffectEvent(async (text: string) => {
+    newest.current = text;
+    cancelMapNavigation();
+    requestSurfacesClose();
+    // The press that is still clearing the address opens this one in its own place.
+    if (clearing.current) return;
+    const address = addressOfText(text);
+    if (router.latestLocation.search.install !== addressSearch(address).install) {
+      await navigate(address);
+      return;
+    }
+    // Going to the address already shown changes nothing, so a closed form would stay closed.
+    clearing.current = true;
+    try {
+      // By the router itself: from `/$locale`, `./` is the language's root screen, not the one on show.
+      await router.navigate({
+        to: './',
+        params: (current) => current,
+        search: ({ install: _shown, ...rest }: Record<string, unknown>) => rest,
+        replace: true,
+        resetScroll: false,
+      });
+    } finally {
+      clearing.current = false;
+    }
+    await navigate({ ...addressOfText(newest.current), replace: true });
+  });
+
+  useEffect(() => followInstallLinks((text) => void openLink(text)), []);
+  return null;
+}

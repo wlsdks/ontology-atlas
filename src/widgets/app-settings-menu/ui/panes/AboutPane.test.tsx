@@ -18,7 +18,8 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push }) };
 });
 
-vi.mock('@/shared/lib/keyboard/surface-requests', () => ({
+vi.mock('@/shared/lib/keyboard/surface-requests', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/keyboard/surface-requests')>()),
   requestShortcutSheet: () => requestShortcutSheet(),
 }));
 

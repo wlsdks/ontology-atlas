@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
+import { requestSettingsOpen, requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { writeMapView } from '@/shared/lib/preferences/map-view-preferences';
 import { Dialog } from '@/shared/ui/surfaces/dialog';
 import { AppSettingsMenu } from './AppSettingsMenu';
@@ -991,6 +991,13 @@ describe('AppSettingsMenu search and requests', () => {
     });
     expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'true');
     spy.mockRestore();
+  });
+
+  it('closes when an arrival from outside asks for the screen', () => {
+    openSheet();
+    expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'true');
+    act(() => requestSurfacesClose());
+    expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('reopens a retired pane id on the pane that replaced it', async () => {

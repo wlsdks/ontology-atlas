@@ -4,7 +4,7 @@ import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { useLocale, useTranslations } from 'use-intl';
 import { useNavigate } from '@tanstack/react-router';
 import { cn } from '@/shared/lib/cn';
-import { OPEN_SETTINGS_EVENT, useSurfaceRequest } from '@/shared/lib/keyboard/surface-requests';
+import { OPEN_SETTINGS_EVENT, useSurfaceRequest, useSurfacesCloseRequest } from '@/shared/lib/keyboard/surface-requests';
 import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -271,6 +271,7 @@ export function AppSettingsMenu({
     if (returnFocus) window.setTimeout(() => triggerRef.current?.focus(), 0);
   };
   const leave = () => closePanel(false);
+  useSurfacesCloseRequest(open, leave);
 
   const showSection = (next: SettingsSectionId) => {
     setQuery('');

@@ -100,7 +100,8 @@
     "url-not-http": "地址必须以 http:// 或 https:// 开头。",
     "secret-literal": "令牌以明文写入；请先移入钥匙串。",
     "secret-ref-foreign": "有变量指向另一个 MCP 服务器的钥匙串条目，所以此服务器保持关闭。请把该变量的钥匙串选项关掉再打开，让它拥有自己的条目。",
-    "value-missing": "有变量设为取自钥匙串，但其中还没有值。"
+    "value-missing": "有变量设为取自钥匙串，但其中还没有值。",
+    "hidden-character": "将要运行的内容中含有不可见字符。请将其删除，或手动输入该部分。"
   },
   "catalogueDocs": "{title} 官方说明",
   "sourceRegistry": "官方注册表",
