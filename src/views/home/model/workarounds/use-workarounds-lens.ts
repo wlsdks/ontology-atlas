@@ -20,6 +20,7 @@ import type { WorkaroundsLensProps } from '@/widgets/workarounds-lens';
 
 import {
   chipOf,
+  conceptOf,
   marksOfReport,
   marksOfWeek,
   placeOfRank,
@@ -60,6 +61,8 @@ export interface WorkaroundsLensWiring {
   offered: boolean;
   /** For `OntologyMap`: null draws the map as it is, a list dims every concept absent from it. */
   lensMarks: WorkaroundLensMark[] | null;
+  /** For `OntologyMap`: the concept of the selected place, ringed on the map; null for none or a folder. */
+  lensSelectedId: string | null;
   /** The lens's props while it is open. */
   lensProps: WorkaroundsLensProps | null;
   /**
@@ -245,5 +248,7 @@ export function useWorkaroundsLens({
     [open, report],
   );
 
-  return { open, toggle, chip, offered, lensMarks, lensProps, selectConcept };
+  const lensSelectedId = open && selectedPlaceId ? conceptOf(selectedPlaceId) : null;
+
+  return { open, toggle, chip, offered, lensMarks, lensSelectedId, lensProps, selectConcept };
 }

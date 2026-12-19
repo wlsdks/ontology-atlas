@@ -675,6 +675,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           impactLensActive={impactMode !== "none" && selectedSlug !== null}
           selectionReframeToken={codeReaderRoom.seatToken}
           lensMarks={workaroundsLens.lensMarks}
+          lensSelectedId={workaroundsLens.lensSelectedId}
         />
         {workaroundsLens.lensProps ? <WorkaroundsLens {...workaroundsLens.lensProps} /> : null}
         {/* The band over the ground moves the window, as every page's title bar does; the map pans

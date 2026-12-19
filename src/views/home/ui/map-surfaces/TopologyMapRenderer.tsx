@@ -117,6 +117,8 @@ export interface TopologyMapRendererProps {
   flatKeySlot?: HTMLElement | null;
   /** The workarounds lens's counts on the flat map; null draws the map as it is. */
   lensMarks?: WorkaroundLensMark[] | null;
+  /** The lens's selected concept, ringed on the map. */
+  lensSelectedId?: string | null;
 }
 
 export function TopologyMapRenderer({
@@ -127,6 +129,7 @@ export function TopologyMapRenderer({
   topologyVaultReadModel, topologyAuthoring, topologySceneControls, topologyCanvasFocus, topologyExplorationLenses,
   topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken, flatKeySlot = null,
   lensMarks = null,
+  lensSelectedId = null,
 }: TopologyMapRendererProps) {
   const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, glyphSet, canvasBackground, neural, footprint, expand, navigationSpeed } = topologyPreferences;
   const { ontologyMapGraph, mapModel, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
@@ -307,6 +310,7 @@ export function TopologyMapRenderer({
             agentFocusNodeId={agentFocusNodeId}
             spotlightIds={mapLensIds}
             lensMarks={neural ? null : lensMarks}
+            lensSelectedId={neural ? null : lensSelectedId}
             mapLensKind={mapLensKind}
             pathEdgeIds={pathLensEdgeIds}
             expandedParents={expandedParents}
