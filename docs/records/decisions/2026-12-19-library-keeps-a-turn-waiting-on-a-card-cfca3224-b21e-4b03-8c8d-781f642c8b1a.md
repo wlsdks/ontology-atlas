@@ -8,9 +8,9 @@ date: 2026-12-19
 ended when the person left the screen, so the card vanished from the Library
 and from For you, which exists to gather such waits. The owner asked for the
 fix on 2026-12-19.
-**Prior**: narrows "Not kept: the Library" of 387a3c17, and 475f5a7e's rule
-that a desk answer, a report and a refresh still end with the Library, to
-running turns only.
+**Prior**: narrows "Not kept: the Library" of 387a3c17 further, after
+475f5a7e kept a writing Library turn: a Refresh or desk turn waiting on a
+card is now kept too; a running one still ends.
 **Decision**: a Library turn waiting on a card is parked with its card when
 the screen is left and seated again on return; it is dropped the moment it
 would run or end away from the Library. On return the remounted page takes
