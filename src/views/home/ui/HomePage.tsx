@@ -52,6 +52,9 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, useState, typ
 import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controller";
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
+import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
+import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
+import { WorkaroundsLens } from "@/widgets/workarounds-lens";
 import { useHomeWorkbenchController } from "../model/use-home-workbench-controller";
 import { useNodeDatasheetModel } from "../model/inspector/use-node-datasheet-model";
 import { useConceptIndex } from "../model/index-panel/use-concept-index";
@@ -413,6 +416,29 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const { setFullDetailSlug } = topologyCanvasFocus;
   const gitVaultPath = topologyVaultReadModel.gitVaultPath;
+  const failureSentence = useFailureSentence();
+  const conceptNames = useMemo(
+    () => new Map((ontologyInsight?.nodes ?? []).map((node) => [node.id, node.display ?? node.title])),
+    [ontologyInsight],
+  );
+  const workaroundsLens = useWorkaroundsLens({
+    routeLens: routeState.lens,
+    setRouteState,
+    vaultRoot: gitVaultPath,
+    conceptName: (conceptId) => conceptNames.get(conceptId),
+    agentRuntime: acpRuntime,
+    sendToAgent: (text) => {
+      if (!gitVaultPath) return;
+      acpRuntimeController.setAgentOpeningRequest({ text, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
+      openCodingAgent();
+    },
+    fixLoop: null,
+    onFailed: (error) => toast.show(failureSentence(error, t('widgetError.body')).sentence, "error"),
+    keysBlocked: {
+      createNodeOpen: topologyAuthoring.createNodeOpen,
+      agentAwaitingDecision: topologyAuthoring.acpTurnActivityFrame?.activity.state === "blocked",
+    },
+  });
   const mapAnalysis = useMapAnalysisChip(topologyVaultReadModel.vault, gitVaultPath);
   // The legend reports whether the coverage fact stands; when it does not, the folder popover carries it.
   const [coverageShown, setCoverageShown] = useState(true);
@@ -543,13 +569,15 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             topologyCreateIntent={topologyCreateIntent}
             topologyIndexPresentation={topologyIndexPresentation}
             topologyExplorationLenses={topologyExplorationLenses}
+            workaroundsLens={workaroundsLens}
           />
           <TopologyBlockingOverlays
             t={t}
             closeCreateNode={closeCreateNode}
             createNodePending={Boolean(createNodePending)} openDocsDrawer={() => setDocsDrawerOpen(true)}
           />
-          <TopologyIndexSlot
+          {/* The lens's list takes the concept list's seat while it is open. */}
+          {workaroundsLens.open ? null : <TopologyIndexSlot
             conceptIndex={conceptIndex}
             indexSlotFrames={indexSlotFrames}
             setRouteState={setRouteState}
@@ -566,7 +594,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             acpRuntimeController={acpRuntimeController}
             topologyAgentOrchestration={topologyAgentOrchestration}
             topologyCreateIntent={topologyCreateIntent}
-          />
+          />}
         </>
         <TopologyCanvasSurface
           mapAnalysis={mapAnalysis}
@@ -613,7 +641,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyExplorationLenses={topologyExplorationLenses}
           impactLensActive={impactMode !== "none" && selectedSlug !== null}
           selectionReframeToken={codeReaderRoom.seatToken}
+          lensMarks={workaroundsLens.lensMarks}
         />
+        {workaroundsLens.lensProps ? <WorkaroundsLens {...workaroundsLens.lensProps} /> : null}
         {/* The band over the ground moves the window, as every page's title bar does; the map pans
            from below it. Right after the ground, so the chrome stays above it. */}
         <TitleBarDragStrip place="map" />

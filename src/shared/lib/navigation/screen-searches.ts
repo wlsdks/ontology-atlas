@@ -32,12 +32,15 @@ export const HOME_QUERY_KEYS = {
   constellation: "constellation",
   ask: "ask",
   view: "view",
+  lens: "lens",
 } as const;
 
 export const HOME_IMPACT_MODES = ["none", "upstream", "downstream", "network"] as const;
 export const HOME_PULSE_MODES = ["all", "7d", "30d"] as const;
 export const HOME_ANALYSIS_MODES = ["overview", "focus", "path", "health"] as const;
 export const HOME_MAP_VIEWS = ["hex", "neural"] as const;
+/** A lens drawn over the flat map; the workarounds lens is the app's alone. */
+export const HOME_LENSES = ["workarounds"] as const;
 /**
  * Views an older address may name, each with the view the map draws for it (`null`: the flat map). The
  * map translates them where it reads, not here, because arriving on an address must leave its bytes.
@@ -67,6 +70,7 @@ const homeFields = {
   [HOME_QUERY_KEYS.constellation]: anyText,
   [HOME_QUERY_KEYS.ask]: oneOf(HOME_ASK_INTENTS),
   [HOME_QUERY_KEYS.view]: oneOf([...HOME_MAP_VIEWS, "3d", "strata", "coupling", "territories", "structure"]),
+  [HOME_QUERY_KEYS.lens]: oneOf(HOME_LENSES),
 };
 
 export type HomeSearch = ScreenSearch<typeof homeFields>;
