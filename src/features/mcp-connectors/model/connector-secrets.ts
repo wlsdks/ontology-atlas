@@ -19,11 +19,11 @@ export function ownedSecretNames(connector: ConnectorRecord): string[] {
 }
 
 /**
- * Forgets the keychain tokens a connector's variables pointed at, or an orphaned token stays on the machine. Best effort and before the file is written: a refusing keychain must not stop the removal, and the file never claims a reference the keychain still answers to.
+ * Forgets the keychain tokens a connector's variables pointed at, or an orphaned token stays on the machine. Every delete is tried and none stops the others, so a refusing keychain does not stop the removal; the references it refused come back, so the screen can say which token is still on this computer.
  * Only its own entries: a shared row naming another connector's reference must not delete that token.
  */
-export async function forgetSecrets(connectorId: string, entries: readonly ConnectorValueEntry[]): Promise<void> {
-  await Promise.all(
-    ownRefs(connectorId, entries).map((reference) => connectorSecretDelete(reference).catch(() => null)),
-  );
+export async function forgetSecrets(connectorId: string, entries: readonly ConnectorValueEntry[]): Promise<string[]> {
+  const references = ownRefs(connectorId, entries);
+  const outcomes = await Promise.allSettled(references.map((reference) => connectorSecretDelete(reference)));
+  return references.filter((_, index) => outcomes[index]!.status === 'rejected');
 }

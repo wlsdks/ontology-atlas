@@ -12,7 +12,14 @@ const bridge = vi.hoisted(() => ({
   discoveryRejects: false,
   secretSets: [] as Array<{ ref: string; secret: string }>,
   secretDeletes: [] as string[],
+  /** Makes `connector_secret_delete` reject, as a locked keychain does. */
+  deleteRejects: false,
   stored: new Map<string, string>(),
+}));
+const toasts = vi.hoisted(() => ({ warning: vi.fn() }));
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), message: vi.fn(), warning: toasts.warning },
+  Toaster: () => null,
 }));
 const motion = vi.hoisted(() => ({ reduced: false }));
 
@@ -47,6 +54,7 @@ vi.mock('@/shared/lib/connectors/tauri-connector-secrets', async () => {
       last4: bridge.stored.get(secretRef) ?? null,
     }),
     connectorSecretDelete: async (secretRef: string) => {
+      if (bridge.deleteRejects) throw new Error('keychain locked');
       bridge.secretDeletes.push(secretRef);
       bridge.stored.delete(secretRef);
       window.dispatchEvent(new Event('ontology-atlas:connector-secret-change'));
@@ -190,7 +198,9 @@ beforeEach(() => {
   bridge.secretSets = [];
   bridge.discoveryRejects = false;
   bridge.secretDeletes = [];
+  bridge.deleteRejects = false;
   bridge.stored = new Map();
+  toasts.warning.mockClear();
 });
 
 afterEach(cleanup);
@@ -484,6 +494,41 @@ describe('connectors panel explains what runs before enabling', () => {
       ),
     );
     expect(bridge.stored.size).toBe(0);
+  });
+
+  it('keeps the keychain choice and says so when the keychain refuses to delete the value', async () => {
+    const vault = fakeVault(seeded(stdioRecord));
+    bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
+    bridge.deleteRejects = true;
+    draw(<Panel handle={vault.handle} />);
+    await waitFor(() => expect(screen.getByTestId('connectors-item-menu')).toBeInTheDocument());
+    openDetail();
+    await waitFor(() => expect(screen.getByTestId('connectors-item-variable-keychain')).toBeChecked());
+    fireEvent.click(screen.getByTestId('connectors-item-variable-keychain'));
+    expect(await screen.findByTestId('connectors-item-keychain-refused')).toHaveTextContent(
+      ko.connectors.keychainRefused,
+    );
+    // The value is still on this machine, so the file keeps pointing at it.
+    expect(screen.getByTestId('connectors-item-variable')).toHaveAttribute('data-variable-keychain', 'true');
+    expect(bridge.stored.has('connector:c1:NOTION_TOKEN')).toBe(true);
+  });
+
+  it('says a removed connector left its token in the keychain when the delete was refused', async () => {
+    const vault = fakeVault(
+      seeded({ ...stdioRecord, env: [{ name: 'NOTION_TOKEN', secretRef: 'connector:c1:NOTION_TOKEN' }] }),
+    );
+    bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
+    bridge.deleteRejects = true;
+    draw(<Panel handle={vault.handle} />);
+    await waitFor(() => expect(screen.getByTestId('connectors-item-menu')).toBeInTheDocument());
+    openDetail();
+    await waitFor(() => expect(screen.getByTestId('connectors-item-remove')).toBeInTheDocument());
+    confirmRemove();
+    await waitFor(() => expect(screen.getByTestId('connectors-empty')).toBeInTheDocument());
+    expect(toasts.warning).toHaveBeenCalledWith(
+      ko.connectors.secretsKeptToast.replace('{name}', stdioRecord.name),
+      expect.anything(),
+    );
   });
 
   it('names what will be removed and asks before deleting', async () => {

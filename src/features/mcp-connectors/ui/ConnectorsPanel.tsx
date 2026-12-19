@@ -311,9 +311,11 @@ export function ConnectorsPanel({
           /* The opener's dialog closed and its row is leaving, so `removedTick` puts focus on "Add a connector" instead of `main#main`. */
           setRemovedTick((tick) => tick + 1);
           setRemovalAnnouncement(t('removedAnnouncement', { name: connector.name }));
-          void forgetSecrets(connector.id, [...connector.env, ...connector.headers]).then(() =>
-            store.remove(connector.id),
-          );
+          void forgetSecrets(connector.id, [...connector.env, ...connector.headers]).then((kept) => {
+            // The removal goes ahead; a token the keychain kept is said, not left on the machine unsaid.
+            if (kept.length > 0) toast.show(t('secretsKeptToast', { name: connector.name }), 'warning');
+            return store.remove(connector.id);
+          });
         }}
         testIdPrefix={testIdPrefix}
       />
