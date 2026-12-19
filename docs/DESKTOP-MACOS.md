@@ -59,12 +59,16 @@ pnpm desktop:release-preflight            # local pre-tag gate; its steps are th
   - `src-tauri/capabilities/default.json` is scoped to the `main` window and
     enumerates permissions by name instead of `core:default`; broad Tauri
     filesystem, shell, HTTP, and opener plugin families are blocked by prefix.
-  - `src-tauri/Info.plist` states why the app asks for protected folders.
+  - `src-tauri/Info.plist` states why the app asks for protected folders, and
+    declares the app's languages (`CFBundleLocalizations`), without which macOS
+    draws its own file panels and menu entries in English.
+    `rust-locale-parity.contract.test.ts` holds that list to `src/i18n/locales.ts`.
 - The Rust bridge canonicalizes targets and their nearest existing parents, so
   a symlink inside the vault cannot redirect a read, write, mkdir, exists, or
   remove outside the selected root; write parents are checked before
   `create_dir_all`. `test:desktop:bridge` proves it.
-- `desktop:verify-app` launches the built `.app` for a hold window and fails on
+- `desktop:verify-app` first reads the languages the built bundle declares to
+  macOS, then launches the `.app` for a hold window and fails on
   an early exit; it takes a per-app lock before stale-process cleanup. For a UI
   session, prove a real window through LaunchServices:
 
