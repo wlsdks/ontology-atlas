@@ -23,10 +23,17 @@ let armed = false;
 let published: MapLayoutSnapshot | null = null;
 let publishCount = 0;
 
+/**
+ * Arms the switch a pick causes, however many commits the pick takes to reach the map. It holds
+ * until the person's next key or pointer press, so no later switch of theirs is taken for the pick's,
+ * even when the pick changed nothing.
+ */
 export function armMapLayoutMorph(): void {
   armed = true;
   published = null;
-  if (typeof requestAnimationFrame === "function") requestAnimationFrame(disarmMapLayoutMorph);
+  if (typeof window === "undefined") return;
+  window.addEventListener("keydown", disarmMapLayoutMorph, true);
+  window.addEventListener("pointerdown", disarmMapLayoutMorph, true);
 }
 
 export function isMapLayoutMorphArmed(): boolean {
@@ -41,14 +48,16 @@ export function publishMapLayoutSnapshot(snapshot: MapLayoutSnapshot): void {
 
 export function takeMapLayoutMorph(): MapLayoutSnapshot | null {
   const snapshot = published;
-  armed = false;
-  published = null;
+  disarmMapLayoutMorph();
   return snapshot;
 }
 
 export function disarmMapLayoutMorph(): void {
   armed = false;
   published = null;
+  if (typeof window === "undefined") return;
+  window.removeEventListener("keydown", disarmMapLayoutMorph, true);
+  window.removeEventListener("pointerdown", disarmMapLayoutMorph, true);
 }
 
 export function mapLayoutPublishCount(): number {

@@ -133,9 +133,15 @@ export async function prepareAcpAdapter(
   }
 }
 
+/**
+ * `fixId` starts a conversation for one workarounds fix: `cwd` must be that fix's worktree or its
+ * base, its edits inside them answer `allow-inside-fix-worktree`, and its commands may go through the
+ * sandboxed `acpTerminal*` calls. Without it the session is an ordinary vault conversation.
+ */
 export async function startAcpSession(
   runtimeId: string,
   cwd: string,
+  fixId: string | null = null,
 ): Promise<string | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
@@ -143,7 +149,7 @@ export async function startAcpSession(
   const onEvent = new Channel<AcpStreamEvent>((event) => deliver(stream, event));
   let sessionId: string;
   try {
-    sessionId = await invoke<string>('acp_start', { runtimeId, cwd, onEvent });
+    sessionId = await invoke<string>('acp_start', { runtimeId, cwd, fixId, onEvent });
   } catch (error) {
     closeStream(stream);
     throw error;
@@ -190,17 +196,21 @@ export async function stopAcpSession(sessionId: string): Promise<void> {
  * `allow-inside-vault-hidden`: inside, but a component below the root starts with `.` once links resolve.
  * `allow-inside-code-folder`: outside the vault, inside the one code folder it is bound to, never a dot
  * or secret-named path; Rust answers it only when the vault answer is `ask`.
+ * `allow-inside-fix-worktree`: only in a session started with a `fixId`, inside that fix's own worktree
+ * folders once links resolve, never its `.git` or a secret-named file. Such a session gets no other allow.
  */
 export type AcpPermissionVerdict =
   | 'allow-inside-vault'
   | 'allow-inside-vault-hidden'
   | 'allow-inside-code-folder'
+  | 'allow-inside-fix-worktree'
   | 'ask';
 
 const KNOWN_VERDICTS: ReadonlySet<string> = new Set<AcpPermissionVerdict>([
   'allow-inside-vault',
   'allow-inside-vault-hidden',
   'allow-inside-code-folder',
+  'allow-inside-fix-worktree',
   'ask',
 ]);
 
@@ -234,6 +244,75 @@ export async function acpCommandVerdict(
   if (!invoke) return 'ask';
   const verdict = await invoke<unknown>('acp_command_verdict', { sessionId, command, cwd });
   return verdict === 'allow-inside-code-folder' ? verdict : 'ask';
+}
+
+/** ACP `terminal/create` params, as the agent sent them. */
+export interface AcpTerminalRequest {
+  command: string;
+  args?: string[];
+  env?: Array<{ name: string; value: string }>;
+  cwd?: string | null;
+  outputByteLimit?: number | null;
+}
+
+/**
+ * Rust's answer to a fix session's command: started inside the sandbox, or waiting on a card. The
+ * token names the command Rust kept; sent back after the person allowed it, Rust runs that command.
+ */
+export type AcpTerminalCreated =
+  | { kind: 'started'; terminalId: string }
+  | { kind: 'needsCard'; token: string; reason: 'cwd-outside-fix' | 'git-remote-or-merge' | 'gh' };
+
+export interface AcpTerminalExit {
+  exitCode: number | null;
+  signal: string | null;
+}
+
+export interface AcpTerminalOutput {
+  output: string;
+  truncated: boolean;
+  exitStatus: AcpTerminalExit | null;
+}
+
+function terminalInvoke() {
+  const invoke = nativeInvoke();
+  if (!invoke) throw new Error('bridge-unavailable');
+  return invoke;
+}
+
+/** `sessionId` is Atlas's session id (`startAcpSession`'s), which holds the fix. */
+export function acpTerminalCreate(
+  sessionId: string,
+  request: AcpTerminalRequest,
+  approval: string | null = null,
+): Promise<AcpTerminalCreated> {
+  return terminalInvoke()<AcpTerminalCreated>('acp_terminal_create', {
+    sessionId,
+    request: {
+      command: request.command,
+      args: request.args ?? [],
+      env: request.env ?? [],
+      cwd: request.cwd ?? null,
+      outputByteLimit: request.outputByteLimit ?? null,
+    },
+    approval,
+  });
+}
+
+export function acpTerminalOutput(sessionId: string, terminalId: string): Promise<AcpTerminalOutput> {
+  return terminalInvoke()<AcpTerminalOutput>('acp_terminal_output', { sessionId, terminalId });
+}
+
+export function acpTerminalWait(sessionId: string, terminalId: string): Promise<AcpTerminalExit> {
+  return terminalInvoke()<AcpTerminalExit>('acp_terminal_wait', { sessionId, terminalId });
+}
+
+export function acpTerminalKill(sessionId: string, terminalId: string): Promise<void> {
+  return terminalInvoke()<void>('acp_terminal_kill', { sessionId, terminalId });
+}
+
+export function acpTerminalRelease(sessionId: string, terminalId: string): Promise<void> {
+  return terminalInvoke()<void>('acp_terminal_release', { sessionId, terminalId });
 }
 
 type AcpStreamEvent =

@@ -100,9 +100,23 @@ fn pinned_commit_places() {
     let briefing = places
         .iter()
         .find(|place| place.id == "folder:src/views/change-briefing");
+    // The audit's 37 are deferrals that focus or scroll; the place's catches count beside them.
+    let timers = briefing.map(|place| {
+        place
+            .shapes
+            .iter()
+            .filter(|shape| {
+                workaround_count::shapes().iter().any(|row| {
+                    row.id == shape.shape && row.family == workaround_count::ShapeFamily::Timer
+                })
+            })
+            .map(|shape| shape.count)
+            .sum::<u32>()
+    });
     assert!(
-        briefing.is_some_and(|place| place.concept_id.is_none() && place.count == 37),
-        "src/views/change-briefing ranks off the map with 37: {briefing:?}; total {}",
+        briefing.is_some_and(|place| place.concept_id.is_none()) && timers == Some(37),
+        "src/views/change-briefing ranks off the map with the audit's 37 timer workarounds: \
+         {timers:?} in {briefing:?}; total {}",
         counted.findings.len()
     );
 }

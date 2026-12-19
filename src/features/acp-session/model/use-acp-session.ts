@@ -4,6 +4,11 @@ import { useLocale } from 'use-intl';
 import {
   acpCommandVerdict,
   acpPermissionVerdict,
+  acpTerminalCreate,
+  acpTerminalKill,
+  acpTerminalOutput,
+  acpTerminalRelease,
+  acpTerminalWait,
   listenToAcpSession,
   prepareAcpAdapter,
   sendAcpLine,
@@ -22,7 +27,7 @@ import { useAdapterDiagnostics } from './trouble/use-adapter-diagnostics';
 import type { AcpSlashCommand } from './session-choices/slash-commands';
 import { hasVaultMcpServer, VAULT_MCP_SERVER_NAME, vaultWriteConsentOn } from './runtime-wiring/vault-mcp-server';
 import { orderSessionsByRecency } from './session-recency';
-import { createAcpClient, type AcpClient, type AcpTransport } from './acp-client';
+import { createAcpClient, type AcpClient, type AcpTerminalHandlers, type AcpTransport } from './acp-client';
 import type { AcpPermissionRequest } from './permissions/permission-request';
 import type { AcpSessionChoices } from './session-choices/acp-session-choices';
 import type { AcpSessionSummary } from './session-summaries';
@@ -76,6 +81,22 @@ export interface UseAcpSessionOptions {
   putAway?: boolean;
   /** An unattended caller leaves it off: none of its writes applies without a card, and it keeps the adapter's own model. */
   rememberChoices?: boolean;
+  /**
+   * Starts the conversation for one workarounds fix (decision ba95a928): `vaultRoot` is then that fix's
+   * worktree, edits inside its folders apply without a card, and the agent gets Atlas's sandboxed terminal.
+   */
+  fixId?: string | null;
+}
+
+/** Atlas session `acpSessionId`'s terminals, through Rust, which holds the fix and decides every command. */
+function fixTerminal(acpSessionId: string): AcpTerminalHandlers {
+  return {
+    create: (request, approval) => acpTerminalCreate(acpSessionId, request, approval),
+    output: (terminalId) => acpTerminalOutput(acpSessionId, terminalId),
+    waitForExit: (terminalId) => acpTerminalWait(acpSessionId, terminalId),
+    kill: (terminalId) => acpTerminalKill(acpSessionId, terminalId),
+    release: (terminalId) => acpTerminalRelease(acpSessionId, terminalId),
+  };
 }
 
 const PUT_AWAY_IDLE_STOP_MS = 10 * 60 * 1000;
@@ -121,6 +142,7 @@ export function useAcpSession({
   resumeLatest = false,
   putAway = false,
   rememberChoices = false,
+  fixId = null,
 }: UseAcpSessionOptions) {
   const locale = useLocale();
   const currentTurnScopeRef = useRef({ runtimeId, vaultRoot });
@@ -379,7 +401,7 @@ export function useAcpSession({
       });
       if (stale()) return;
       setDownload(null);
-      const acpSessionId = await startAcpSession(runtimeId, vaultRoot);
+      const acpSessionId = await startAcpSession(runtimeId, vaultRoot, fixId);
       if (!acpSessionId) throw new Error('bridge-unavailable');
       if (stale()) {
         await stopAcpSession(acpSessionId);
@@ -481,6 +503,7 @@ export function useAcpSession({
         vaultMcpServerName: hasVaultMcp ? VAULT_MCP_SERVER_NAME : undefined,
         verdict: (filePath) => acpPermissionVerdict(acpSessionId, filePath),
         commandVerdict: (command, cwd) => acpCommandVerdict(acpSessionId, command, cwd),
+        ...(fixId ? { terminal: fixTerminal(acpSessionId) } : {}),
         askUser,
         onProtocolNotice: (message) => keepDiagnostic(message),
       });
@@ -561,6 +584,7 @@ export function useAcpSession({
     applyUpdate,
     askUser,
     finishTurn,
+    fixId,
     keepDiagnostic,
     // A locale switch must reach a session started after it, not only the next remount.
     locale,

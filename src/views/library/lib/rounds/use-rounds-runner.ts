@@ -27,7 +27,7 @@ import {
   servicePlaces,
   vaultPlace,
 } from "@/entities/library-round";
-import { heldFolderOf, useAgentServer, useLocalVault } from "@/entities/vault-session";
+import { heldFolderOf, useAgentServer, useLocalVault, useRevisionPast } from "@/entities/vault-session";
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import {
   type AcpTurnCompletion,
@@ -237,6 +237,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const heldDueRef = useRef(new Map<string, string>());
   const [unrecorded, setUnrecorded] = useState<ReadonlyMap<string, RoundUnrecorded>>(NO_UNRECORDED);
   const manifestRef = useLatestRef(vault.manifest);
+  const revisionPast = useRevisionPast(heldFolderOf(vault.manifest)?.identity ?? null);
   /** Nothing read from one folder may stand for the next one while that one is being read. */
   const forgetFolder = useCallback(() => {
     stateRef.current = null;
@@ -621,7 +622,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         }
       }
       const library = round.kind === "consistency"
-        ? await askRoundLibrary(manifestOfPass, locale, {
+        ? await askRoundLibrary(manifestOfPass, revisionPast, locale, {
             scope: { paths: watched.paths, ownDocumentsOnly: watched.ownDocumentsOnly ?? false, fromService: [...fromService] },
             hashes: data.hashes,
           })
@@ -699,7 +700,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             }
           }
           refreshed = knownSources.length;
-          const refreshing = await askRoundLibrary(manifestOfPass, locale, { scope: null, hashes: data.hashes, sources: knownSources });
+          const refreshing = await askRoundLibrary(manifestOfPass, revisionPast, locale, { scope: null, hashes: data.hashes, sources: knownSources });
           const brief = buildServiceRoundBrief({
             places: services,
             vaultRoot: rootPath,
@@ -726,7 +727,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         recheck = await runRecheckPass({
           ports: {
             gitState: () => gitRecheckState(rootPath),
-            staleCandidates: () => readStaleCandidates(() => heldFolderOf(manifestOfPass())?.identity ?? null),
+            staleCandidates: () => readStaleCandidates(() => heldFolderOf(manifestOfPass())?.identity ?? null, revisionPast),
             uncommitted: async (vaultPaths, repoPaths) => {
               const answer = await gitUncommittedPaths(rootPath, vaultPaths, repoPaths);
               // A path Git was not asked about counts as changed, so its concept is skipped.
@@ -826,7 +827,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         }, ended);
       }
     }
-  }, [agentReady, agentTurn, allowedNow, claimTurn, entriesRef, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, rootPath, runtimeId, store]);
+  }, [agentReady, agentTurn, allowedNow, claimTurn, entriesRef, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, revisionPast, rootPath, runtimeId, store]);
 
   const runSchedule = useCallback(
     (schedule: ScheduleRecord, trigger: RoundPassEntry["trigger"]) =>

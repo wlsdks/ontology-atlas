@@ -202,6 +202,9 @@ pub(crate) enum PermissionVerdict {
     AllowInsideVaultHidden,
     /// Outside the vault, inside its connected code folder as `inside_code_folder` judges it.
     AllowInsideCodeFolder,
+    /// Only for a session started with a fix: inside that fix's own worktree folders as
+    /// `fix_scope::inside_fix_roots` judges it.
+    AllowInsideFixWorktree,
     Ask,
 }
 

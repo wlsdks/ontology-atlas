@@ -381,16 +381,13 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     // Refreshes only `--map-safe-inset-left`: a blanket cache drop on every selection forces a
     // costly style recalc.
     refreshIndexDependentTokens(root);
-    let cancelled = false;
-    // A selection keeps its camera: this overview fit, measured before the dock or INDEX has
-    // resized the free map, would pull the camera off the selection.
+    // The fit is asked for here, after the tokens above have resized the free map, so the map
+    // measures the new space in the render this state starts. A selection keeps its camera: an
+    // overview fit would pull it off the selection.
     if (!neural && !acpDockFrameOpen && selectedSlugRef.current === null) {
-      window.queueMicrotask(() => {
-        if (!cancelled) setFitViewToken((count) => count + 1);
-      });
+      setFitViewToken((count) => count + 1);
     }
     return () => {
-      cancelled = true;
       delete root.dataset.topologyIndex;
     };
   }, [renderedIndexState, neural, acpDockFrameOpen, selectedSlugRef]);

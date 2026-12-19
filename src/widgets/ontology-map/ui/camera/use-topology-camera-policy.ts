@@ -24,6 +24,7 @@ import { domeTurnBounds } from "../../model/dome-view/camera/turn-fit";
 import type { DomeModel } from "../../model/dome-view/dome-shapes";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { computeDomeFitCameraTarget } from "./target/fit-targets";
+import { createFrameLoop, type FrameLoop } from "@/shared/lib/scheduling/frame-loop";
 
 interface Dependencies {
   canvasRef: RefObject<HTMLCanvasElement | null>;
@@ -42,7 +43,8 @@ const NAME_CHROME_SELECTOR = "[data-topology-camera-obstacle], [data-map-name-ob
 interface ChromeWatch {
   observer: ResizeObserver;
   watched: Set<Element>;
-  frame: number;
+  /** Coalesces the observers' reports into one measurement in the next frame. */
+  measure: FrameLoop;
   /** Listens on each watched element for the end of its own fade. */
   onFadeEnd: (event: Event) => void;
 }
@@ -70,29 +72,26 @@ export function useTopologyCameraPolicy({
     if (typeof ResizeObserver === "undefined") return;
     let watch = chromeWatchRef.current;
     if (!watch) {
-      const remeasure = () => {
-        if (fresh.frame !== 0) return;
-        fresh.frame = requestAnimationFrame(() => {
-          fresh.frame = 0;
-          const canvas = canvasRef.current;
-          const insets = panelInsetsRef.current;
-          if (!canvas || !insets) return;
-          if (view3dRef.current) {
-            const box = canvas.getBoundingClientRect();
-            const measured = measureCanvasInsets(canvas, { x: box.x, y: box.y, width: box.width, height: box.height });
-            if (measured.left === insets.left && measured.right === insets.right) return;
-            panelInsetsRef.current = { ...insets, left: measured.left, right: measured.right };
-          } else {
-            panelInsetsRef.current = { ...insets, nameObstacles: measureNameObstacles(canvas, { left: true, right: true }) };
-          }
-          lastActiveMsRef.current = performance.now();
-        });
+      const measure = () => {
+        const canvas = canvasRef.current;
+        const insets = panelInsetsRef.current;
+        if (!canvas || !insets) return;
+        if (view3dRef.current) {
+          const box = canvas.getBoundingClientRect();
+          const measured = measureCanvasInsets(canvas, { x: box.x, y: box.y, width: box.width, height: box.height });
+          if (measured.left === insets.left && measured.right === insets.right) return;
+          panelInsetsRef.current = { ...insets, left: measured.left, right: measured.right };
+        } else {
+          panelInsetsRef.current = { ...insets, nameObstacles: measureNameObstacles(canvas, { left: true, right: true }) };
+        }
+        lastActiveMsRef.current = performance.now();
       };
+      const remeasure = () => fresh.measure.request();
       // Only the element's own opacity decides whether it counts; a fade inside it bubbles here too.
       const onFadeEnd = (event: Event) => {
         if (event.target === event.currentTarget) remeasure();
       };
-      const fresh: ChromeWatch = { observer: new ResizeObserver(remeasure), watched: new Set(), frame: 0, onFadeEnd };
+      const fresh: ChromeWatch = { observer: new ResizeObserver(remeasure), watched: new Set(), measure: createFrameLoop(measure), onFadeEnd };
       watch = chromeWatchRef.current = fresh;
     }
     const present = new Set(canvasElement.ownerDocument.querySelectorAll(NAME_CHROME_SELECTOR));
@@ -117,7 +116,7 @@ export function useTopologyCameraPolicy({
     chromeWatchRef.current = null;
     watch.observer.disconnect();
     for (const domElement of watch.watched) domElement.removeEventListener("animationend", watch.onFadeEnd);
-    cancelAnimationFrame(watch.frame);
+    watch.measure.stop();
   }, []);
 
   /**

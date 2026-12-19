@@ -5,10 +5,10 @@ import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-proto
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { useOpenFolderManifest } from '../vault-provider/use-open-folder-manifest';
 import { heldFolderOf } from './held-open';
+import { useRevisionPast } from './use-revision-past';
 
 /** How long a press waits for the page to take a revision Rust already holds; it takes one in milliseconds. */
 const CATCH_UP_MS = 2_000;
-const CATCH_UP_STEP_MS = 25;
 
 /** Asks Rust about the open folder at its newest revision. */
 export type AskOpenFolder = <Value>(ask: (at: OpenVaultIdentity) => Promise<Value>) => Promise<Value>;
@@ -19,7 +19,9 @@ export type AskOpenFolder = <Value>(ask: (at: OpenVaultIdentity) => Promise<Valu
  * `no-runtime` while no folder is held.
  */
 export function useAskOpenFolder(): AskOpenFolder {
-  const latest = useLatestRef(heldFolderOf(useOpenFolderManifest())?.identity ?? null);
+  const identity = heldFolderOf(useOpenFolderManifest())?.identity ?? null;
+  const latest = useLatestRef(identity);
+  const revisionPast = useRevisionPast(identity);
   return useCallback(
     async (ask) => {
       const until = Date.now() + CATCH_UP_MS;
@@ -30,13 +32,11 @@ export function useAskOpenFolder(): AskOpenFolder {
           return await ask(at);
         } catch (error) {
           if (failureCodeOf(error) !== 'stale-revision') throw error;
-          while (latest.current === at) {
-            if (Date.now() >= until) throw error;
-            await new Promise((resolve) => setTimeout(resolve, CATCH_UP_STEP_MS));
-          }
+          if (!(await revisionPast(at, until - Date.now()))) throw error;
         }
       }
     },
-    [latest],
+    [latest, revisionPast],
   );
 }
+
