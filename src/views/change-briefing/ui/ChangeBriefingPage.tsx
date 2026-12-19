@@ -141,12 +141,22 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   useEffect(() => {
     if (addressedTab) setTab(addressedTab);
   }, [addressedTab, setTab]);
-  /* Unverified draws the tab strip in its own title bar, so a switch into or out of it remounts the strip. */
-  const tabFocusPending = useRef(false);
+  /*
+   * Unverified draws the tab strip in its own title bar, so a switch into or out of it remounts the
+   * strip and drops a keyboard focus to the body. A switch made in the strip keeps focus on the
+   * chosen tab once it is drawn selected, which an addressed tab reaches only when its address clears.
+   */
   function chooseTab(next: ReviewTab) {
-    tabFocusPending.current = document.activeElement?.closest('[data-testid="changes-tabs"]') != null;
+    const fromTabs = document.activeElement?.closest('[data-testid="changes-tabs"]') != null;
     setTab(next);
     if (addressedTab) replaceSearch(({ view: _addressed, ...rest }) => rest);
+    if (!fromTabs) return;
+    intent.step(() => {
+      const chosen = document.getElementById(`changes-tab-${next}`);
+      if (!chosen?.isConnected || chosen.getAttribute('aria-selected') !== 'true') return false;
+      if (document.activeElement !== chosen) chosen.focus({ preventScroll: true });
+      return true;
+    });
   }
   const listRead = !recheck.reading && !board.readingCauses && recheck.availability !== 'reading';
   const nothingListedNow = recheck.recheck.total === 0 && board.settled === 0;
@@ -162,12 +172,6 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   /* Once opened for a folder, the Unverified tab stays mounted behind the others (`UnverifiedTab`). */
   const [unverifiedOpenedFor, setUnverifiedOpenedFor] = useState<string | null>(null);
   if (showsUnverified && unverifiedOpenedFor !== identity) setUnverifiedOpenedFor(identity);
-  /* A keyboard switch keeps focus on the chosen tab, which the remount would drop to the body. */
-  useEffect(() => {
-    if (!tabFocusPending.current) return;
-    tabFocusPending.current = false;
-    if (document.activeElement === null || document.activeElement === document.body) document.getElementById(`changes-tab-${tab}`)?.focus({ preventScroll: true });
-  }, [tab]);
   /* Without a folder there is no map to recheck: the page is the merged history the door names. */
   const pageTitle = hasTabs ? t('title') : git('title');
   const projects = docs.filter(doc => doc.frontmatter.kind === 'project');
