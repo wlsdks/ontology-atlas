@@ -53,6 +53,8 @@ import { labelFontFamily } from "../../../render/labels";
 import type { FlatGraphTokens } from "../../../flat-graph/flat-graph-shapes";
 import { createDialPlacement, dialPlacementLine, dialPlacementOf, setDialPlacement, type DialPlacementState } from "../../../dial/placement";
 import type { DialLabels, DialWorld, DialWorldInput } from "../../../dial/dial-shapes";
+import { holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
+import { whenIdle } from "@/shared/lib/scheduling/when-idle";
 
 interface Dependencies {
   worldRef: RefObject<TopologyWorld | null>;
@@ -113,6 +115,7 @@ interface Dependencies {
   onArrangeFailureChange: (failure: ArrangeFailure | null) => void;
 }
 
+/** The settle after the tier assembly before the drag simulation is built. */
 const SIM_AFTER_ASSEMBLY_MS = 400;
 
 /** World units a concept may stand off its place and still rest there, as `dialReleaseHoming` reads a release. */
@@ -486,7 +489,7 @@ export function useTopologyWorldLifecycle({
       reportFailure(null);
       setArrangeAttempt((attempt) => attempt + 1);
     };
-    let simTask: ReturnType<typeof setTimeout> | undefined;
+    let simTask: CancelDelay | undefined;
     const applyPlacement = (dial: DialWorld) => {
       setDialPlacement(dial, { ...placed, progress: latest.current.loadProgress });
       if (placed.state === "settled") placedStore?.markPlaced();
@@ -503,8 +506,8 @@ export function useTopologyWorldLifecycle({
       applyPlacement(drawn.world.dial);
       arrivingRef.current = false;
       lastActiveMsRef.current = performance.now();
-      simTask = setTimeout(buildPendingSim, SIM_AFTER_ASSEMBLY_MS);
-      return () => clearTimeout(simTask);
+      // Nothing assembles here: the simulation a drag needs is built when the page is idle, or by the first press.
+      return whenIdle(buildPendingSim);
     }
     // The same concepts joined the same way: the drawn world takes the new names and flags where it
     // stands, so nothing glides, the camera rests and a node in the hand stays in it. Whatever this
@@ -519,8 +522,7 @@ export function useTopologyWorldLifecycle({
         drawnRef.current = { ...drawn, nodes, edges };
         reportFailure(null);
         lastActiveMsRef.current = performance.now();
-        simTask = setTimeout(buildPendingSim, SIM_AFTER_ASSEMBLY_MS);
-        return () => clearTimeout(simTask);
+        return whenIdle(buildPendingSim);
       }
     }
     /** The world on screen stays for now: its concepts still take their new names. */
@@ -583,7 +585,7 @@ export function useTopologyWorldLifecycle({
         nodes: world.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y })),
         edges: world.edges.map((e) => ({ source: e.sourceId, target: e.targetId })),
       };
-      simTask = setTimeout(buildPendingSim, TIER_ASSEMBLE_TOTAL_MS + SIM_AFTER_ASSEMBLY_MS);
+      simTask = holdFor(buildPendingSim, TIER_ASSEMBLE_TOTAL_MS + SIM_AFTER_ASSEMBLY_MS);
       nodeDragRef.current = null;
       heatRef.current = 0;
       dragAffectedSetRef.current = null;
@@ -643,7 +645,7 @@ export function useTopologyWorldLifecycle({
         markWorldBuilding(worldRef, false);
         cancelSteps();
         cancelAnimationFrame(releaseWatch);
-        clearTimeout(simTask);
+        simTask?.();
       },
     };
     runningBuildRef.current = build;

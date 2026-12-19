@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { todayStamp } from './today-stamp';
+import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** A burst of folder changes (an agent writing several files) is read once, this long after its last change. */
 const SETTLE_MS = 300;
@@ -54,7 +55,7 @@ export function useFolderRead<T>(
   const serialRef = useRef(0);
   const readRootRef = useRef<string | null>(null);
   const stampRef = useRef<unknown>(undefined);
-  const timerRef = useRef<number | null>(null);
+  const timerRef = useRef<CancelDelay | null>(null);
 
   /** Reads now; answers what was read, or `null` when it failed or a newer read overtook it. */
   const readNow = useCallback((path: string): Promise<T | null> => {
@@ -76,7 +77,7 @@ export function useFolderRead<T>(
 
   useEffect(() => {
     const clear = () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current?.();
       timerRef.current = null;
     };
     if (!rootPath) {
@@ -94,7 +95,7 @@ export function useFolderRead<T>(
     if (stampRef.current === folderStamp) return undefined;
     stampRef.current = folderStamp;
     clear();
-    timerRef.current = window.setTimeout(() => {
+    timerRef.current = afterRest(() => {
       timerRef.current = null;
       void readNow(rootPath);
     }, SETTLE_MS);
@@ -102,7 +103,7 @@ export function useFolderRead<T>(
   }, [rootPath, folderStamp, readNow]);
 
   useEffect(() => () => {
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current?.();
   }, []);
 
   const retry = useCallback(() => {

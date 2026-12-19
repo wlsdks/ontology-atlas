@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { deadline, holdFor } from "@/shared/lib/scheduling/delays";
 
 /**
  * The one exit window surfaces on the map share. An unmount timer, not a `--motion-*` value: CSS
@@ -23,14 +24,14 @@ export function useDelayedVisible(
   const [elapsed, setElapsed] = useState(false);
   useEffect(() => {
     if (!active) return;
-    const timer = setTimeout(() => setElapsed(true), delayMs);
+    const timer = holdFor(() => setElapsed(true), delayMs);
     /*
      * Reset during cleanup: setting state synchronously in the effect body
      * chains renders (lint warns). The return value is also multiplied by
      * `active`, so nothing leaks if the reset lands a tick late.
      */
     return () => {
-      clearTimeout(timer);
+      timer();
       setElapsed(false);
     };
   }, [active, delayMs]);
@@ -54,10 +55,10 @@ export function usePanelPresence(
       return;
     }
     // open=false: open the exit-animation window instead of unmounting now.
-    const id = setTimeout(() => {
+    const id = holdFor(() => {
       setMounted(false);
     }, exitMs);
-    return () => clearTimeout(id);
+    return () => id();
   }, [open, exitMs]);
   /*
    * Closed mounted frames are exiting immediately, before passive effects; an open frame must not
@@ -80,11 +81,11 @@ export function useSurfaceSwap<T>(
   }
   useEffect(() => {
     if (swap.leaving === null) return;
-    const id = setTimeout(
+    const id = holdFor(
       () => setSwap((state) => (state.leaving === null ? state : { current: state.current, leaving: null })),
       exitMs,
     );
-    return () => clearTimeout(id);
+    return () => id();
   }, [swap, exitMs]);
   return { leaving: Object.is(swap.current, current) ? swap.leaving : null };
 }
@@ -144,9 +145,9 @@ export function useSwapHeight<T>(token: T) {
     host.addEventListener("transitionend", settle);
     // Safety net: an interrupted transition (rapid tab clicks, unmount) would
     // otherwise leave the height pinned.
-    const id = setTimeout(settle, 400);
+    const id = deadline(settle, 400);
     return () => {
-      clearTimeout(id);
+      id();
       settle();
     };
   }, [token]);

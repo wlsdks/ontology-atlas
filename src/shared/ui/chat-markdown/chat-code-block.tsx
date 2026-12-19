@@ -4,6 +4,7 @@ import { Chip } from '@/shared/ui';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 
 import { useHorizontalOverflowEdges } from './use-horizontal-overflow-edges';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 /** The copy action's words, before and after a copy. */
 export interface ChatCodeLabels {
@@ -16,8 +17,8 @@ export function ChatCodeBlock({ labels, children, ...rest }: { labels: ChatCodeL
   const edges = useHorizontalOverflowEdges<HTMLPreElement>();
   useEffect(() => {
     if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1600);
-    return () => window.clearTimeout(timer);
+    const timer = holdFor(() => setCopied(false), 1600);
+    return () => timer();
   }, [copied]);
   return (
     <div className="my-2 grid gap-1 justify-items-start">

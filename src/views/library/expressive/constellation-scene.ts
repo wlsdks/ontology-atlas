@@ -12,6 +12,7 @@ import {
   SOURCE_ASSEMBLY,
 } from "./assembly";
 import type { ConstellationMark, ConstellationModel } from "./constellation-model";
+import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 
 export interface ConstellationHandle {
   /** Redraw with a different folder; the arrival assembles the new shape. */
@@ -345,17 +346,15 @@ export function mountLibraryConstellation(
     renderer.render(scene, camera);
   };
 
-  let raf: number | null = null;
   let inViewport = false;
   let suspendedAt: number | null = performance.now();
   let viewport: IntersectionObserver | null = null;
   let lastInput = performance.now();
   let previous = performance.now();
 
-  const loop = (now: number): void => {
-    raf = null;
-    if (disposed) return;
-    if (document.hidden || !inViewport) { park(); return; }
+  const frames = createFrameLoop((now: number): boolean => {
+    if (disposed) return false;
+    if (document.hidden || !inViewport) { park(); return false; }
     const dt = Math.min(64, now - previous);
     previous = now;
     // The arrival outranks the sleep: `ambientSleepFactor` counts from the last input, which an assembling object has not had.
@@ -370,32 +369,31 @@ export function mountLibraryConstellation(
       Math.abs(tiltPitch - tiltPitchTarget) < 1e-4
     ) {
       park();
-      return;
+      return false;
     }
     yaw += dt * TURN_RATE * factor;
     const follow = parallaxFollow(dt);
     tiltYaw += (tiltYawTarget - tiltYaw) * follow;
     tiltPitch += (tiltPitchTarget - tiltPitch) * follow;
     draw();
-    raf = requestAnimationFrame(loop);
-  };
+    return true;
+  });
 
   function park(): void {
-    if (raf !== null) cancelAnimationFrame(raf);
-    raf = null;
+    frames.cancel();
     suspendedAt ??= performance.now();
   }
   function wake(): void {
     if (disposed || reduced || document.hidden || !inViewport) return;
     const now = performance.now();
     lastInput = now;
-    if (raf !== null) return;
+    if (frames.pending) return;
     if (assembling && suspendedAt !== null) {
       assembling.startedAt += now - Math.max(suspendedAt, assembling.startedAt);
     }
     suspendedAt = null;
     previous = now;
-    raf = requestAnimationFrame(loop);
+    frames.request();
   }
   const onVisibility = (): void => {
     if (document.hidden) park();

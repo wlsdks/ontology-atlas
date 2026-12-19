@@ -85,11 +85,14 @@ export function useSlidingIndicator(
   }, [container, measure]);
 
   const placed = box !== null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!placed || animated) return;
-    const frame = requestAnimationFrame(() => setAnimated(true));
-    return () => cancelAnimationFrame(frame);
-  }, [placed, animated]);
+    // The first place is resolved before motion is allowed, so the indicator never slides in from
+    // where it stood unplaced: reading layout commits the placed style without a transition.
+    container?.getBoundingClientRect();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAnimated(true);
+  }, [container, placed, animated]);
 
   const itemRef = useCallback(
     (key: string) => (element: HTMLElement | null) => {

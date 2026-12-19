@@ -1,6 +1,7 @@
 import { bundledVaultManifest } from './bundled-manifest';
 import { withSampleOverlay, type SampleOverlay } from './sample-overlay';
 import type { StaticVaultSource } from './static-vault-source';
+import { sleep } from '@/shared/lib/scheduling/sleep';
 
 /**
  * The bundled sample arrives at run time: fetched with `import()` when the installed app's door opens
@@ -54,7 +55,7 @@ async function importWithRetry(locale: string): Promise<StaticVaultSource> {
     return await importSource(locale);
   } catch {
     // A chunk that failed once is often a dropped connection; one more try before saying so.
-    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    await sleep(RETRY_DELAY_MS);
     return importSource(locale);
   }
 }

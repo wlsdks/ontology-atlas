@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createFrameLoop } from "@/shared/lib/scheduling/frame-loop";
 
 /**
  * Tracks the heading most recently passed by the 32px baseline, recomputed on each rAF-throttled
@@ -29,7 +30,7 @@ export function useDocReadingScrollSpy(
     if (!root) return;
 
     let headings: HTMLElement[] = [];
-    let rafPending = 0;
+    const frames = createFrameLoop(() => { recompute(); });
 
     const collectHeadings = (): boolean => {
       headings = Array.from(
@@ -39,7 +40,6 @@ export function useDocReadingScrollSpy(
     };
 
     const recompute = () => {
-      rafPending = 0;
       if (headings.length === 0) return;
       const rootTop = root.getBoundingClientRect().top;
       let pick: string | null = null;
@@ -54,8 +54,7 @@ export function useDocReadingScrollSpy(
     };
 
     const scheduleRecompute = () => {
-      if (rafPending) return;
-      rafPending = requestAnimationFrame(recompute);
+      frames.request();
     };
 
     const onScroll = () => scheduleRecompute();
@@ -66,14 +65,11 @@ export function useDocReadingScrollSpy(
         if (collectHeadings()) scheduleRecompute();
       }
     });
-    const rafHandle = requestAnimationFrame(() => {
-      if (collectHeadings()) scheduleRecompute();
-      domObserver.observe(root, { childList: true, subtree: true });
-    });
+    if (collectHeadings()) scheduleRecompute();
+    domObserver.observe(root, { childList: true, subtree: true });
 
     return () => {
-      cancelAnimationFrame(rafHandle);
-      if (rafPending) cancelAnimationFrame(rafPending);
+      frames.stop();
       root.removeEventListener("scroll", onScroll);
       domObserver.disconnect();
     };

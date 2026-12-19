@@ -7,6 +7,8 @@ import { EXIT_TRANSITION, MOTION, STAGGER } from '@/shared/motion';
 import type { FeatureStageMotion } from '@/shared/ui';
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { frameTween } from '@/shared/lib/scheduling/frame-loop';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 export type AutomationClip = 'waiting' | 'read' | 'curious';
 export const REVIEW_TRAY_LIMIT = 3;
@@ -96,16 +98,9 @@ function useHandRate(hand: RefObject<HTMLElement | null>, rate: number) {
     const sweep = hand.current?.getAnimations?.()[0];
     if (!sweep) return undefined;
     const from = sweep.playbackRate;
-    const start = performance.now();
-    const spanMs = MOTION.expressive.duration * 1_000;
-    let frame = 0;
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / spanMs);
+    return frameTween(MOTION.expressive.duration * 1_000, (t) => {
       sweep.playbackRate = from + (rate - from) * t * t * (3 - 2 * t);
-      if (t < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    });
   }, [hand, rate]);
 }
 
@@ -130,8 +125,8 @@ export function AutomationScheduleArtwork({ engaged, reduced, name, cadence }: F
   const full = scene.tray.slips === REVIEW_TRAY_LIMIT;
   useEffect(() => {
     if (!full) return undefined;
-    const timer = window.setTimeout(() => dispatch({ type: 'tray-cleared' }), FULL_TRAY_HOLD_MS);
-    return () => window.clearTimeout(timer);
+    const timer = holdFor(() => dispatch({ type: 'tray-cleared' }), FULL_TRAY_HOLD_MS);
+    return () => timer?.();
   }, [full]);
 
   const loopEnded = useCallback(() => dispatch({ type: 'loop-end' }), []);

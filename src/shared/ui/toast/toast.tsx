@@ -19,6 +19,7 @@ import {
   TOAST_LEFT_WALL_VAR,
   TOAST_RIGHT_WALL_VAR,
 } from './toast-walls';
+import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 
 /**
  * The `info` tone is neutral; `success` is a write or copy that landed, `warning` is done with
@@ -88,11 +89,10 @@ export function useToastAnchor(anchor: ToastAnchor | null): void {
 function useToastLane(active: boolean): void {
   useEffect(() => {
     if (!active || typeof ResizeObserver === 'undefined') return undefined;
-    let frame = 0;
+    const frames = createFrameLoop(() => { measure(); });
     const observed = new Set<Element>();
     const resize = new ResizeObserver(() => schedule());
     const measure = () => {
-      frame = 0;
       for (const element of publishToastLane()) {
         if (observed.has(element)) continue;
         observed.add(element);
@@ -100,7 +100,7 @@ function useToastLane(active: boolean): void {
       }
     };
     function schedule() {
-      if (frame === 0) frame = window.requestAnimationFrame(measure);
+      frames.request();
     }
     measure();
     const mutations = new MutationObserver(schedule);
@@ -113,7 +113,7 @@ function useToastLane(active: boolean): void {
     });
     window.addEventListener('resize', schedule);
     return () => {
-      if (frame !== 0) window.cancelAnimationFrame(frame);
+      frames.stop();
       resize.disconnect();
       mutations.disconnect();
       window.removeEventListener('resize', schedule);

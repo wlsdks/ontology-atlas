@@ -3,6 +3,7 @@ import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { ListedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
 import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
 import { readVaultMapSummary } from '@/shared/lib/vault-folder/map-summary';
+import { whenIdle } from '@/shared/lib/scheduling/when-idle';
 
 export interface ListedFolderPictureRun {
   /** The listed folders as they are now: a removal or a picture written meanwhile is seen. */
@@ -80,18 +81,15 @@ export function waitForPageIdle(signal: AbortSignal): Promise<void> {
       resolve();
       return;
     }
-    let idle: number | null = null;
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancelIdle: (() => void) | null = null;
     const done = () => {
       signal.removeEventListener('abort', done);
       document.removeEventListener('visibilitychange', onVisibility);
-      if (idle !== null) cancelIdleCallback(idle);
-      if (timer !== null) clearTimeout(timer);
+      cancelIdle?.();
       resolve();
     };
     const askIdle = () => {
-      if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(done, { timeout: 2000 });
-      else timer = setTimeout(done, 0);
+      cancelIdle = whenIdle(done, { timeout: 2000 });
     };
     const onVisibility = () => {
       if (document.visibilityState !== 'visible') return;

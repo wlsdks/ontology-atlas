@@ -36,6 +36,7 @@ import { useVaultChoice } from './use-vault-choice';
 import { useVaultDocWrites } from './use-vault-doc-writes';
 import { folderOnDisk, HeldOpen, type HeldFolderState } from '../held-folder/held-open';
 import { dotPathsOf } from '../held-folder/dot-paths';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { activityEntriesOf } from '@/shared/lib/agent-activity/agent-activity-log';
 
 /** Throttle: every quick trip to an IDE and back would otherwise flash the UI. */
@@ -408,7 +409,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
 
   const autoRefreshRef = useRef<{
     lastAt: number;
-    timer: ReturnType<typeof setTimeout> | null;
+    timer: CancelDelay | null;
   }>({ lastAt: 0, timer: null });
   const syncWithDisk = useCallback(
     async (): Promise<boolean> => (loadedHandle ? checkWithDisk(loadedHandle) : false),
@@ -441,8 +442,8 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
       const now = Date.now();
       const last = tracker.lastAt;
       if (now - last < AUTO_REFRESH_DEBOUNCE_MS) {
-        if (tracker.timer) clearTimeout(tracker.timer);
-        tracker.timer = setTimeout(() => {
+        tracker.timer?.();
+        tracker.timer = pollAgain(() => {
           tracker.lastAt = Date.now();
           void syncWithDisk();
         }, AUTO_REFRESH_DEBOUNCE_MS - (now - last));
@@ -472,7 +473,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
       document.removeEventListener('visibilitychange', onVisibilityForPoll);
       poller.stop();
       if (tracker.timer) {
-        clearTimeout(tracker.timer);
+        tracker.timer?.();
         tracker.timer = null;
       }
     };
@@ -485,8 +486,8 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     if (!freshHeartbeatAt) return;
     const staleAt =
       Date.parse(freshHeartbeatAt) + AGENT_ACTIVITY_STALE_AFTER_MS + HEARTBEAT_STALE_MARGIN_MS;
-    const timer = setTimeout(() => void syncWithDisk(), Math.max(0, staleAt - Date.now()));
-    return () => clearTimeout(timer);
+    const timer = pollAgain(() => void syncWithDisk(), Math.max(0, staleAt - Date.now()));
+    return () => timer();
   }, [freshHeartbeatAt, syncWithDisk]);
 
   const requestPermission = useCallback(async () => {

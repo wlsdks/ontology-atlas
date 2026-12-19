@@ -37,7 +37,7 @@ export function TopologyUtilityOverlays({
     <SilentSuspense>
       <MountedGlobalSearch
         onMap
-        onSelectionFocus={(keyboard) => { focusMapCanvasWhenReady(undefined, keyboard); }}
+        onSelectionFocus={(keyboard) => { focusMapCanvasWhenReady(keyboard); }}
         open={!createNodeOpen && ontologySearchOpen}
         onOpenChange={(next) => {
           if (createNodeOpen && next) return;

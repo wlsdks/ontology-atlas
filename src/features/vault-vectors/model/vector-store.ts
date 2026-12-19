@@ -12,6 +12,7 @@ import {
 } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
 import { measureBytes, STALL_MS, type ByteSample } from '../lib/byte-rate';
+import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** One event subscription feeds every screen, so leaving the Library and coming back reads the job where it is. */
 const statuses = new Map<string, VectorStatus>();
@@ -36,16 +37,16 @@ function notify(): void {
  * Hashing what an earlier download kept is the disk's speed, never the network's, so a check
  * measures nothing.
  */
-const meters = new Map<string, { samples: ByteSample[]; rate: number | null; stall: ReturnType<typeof setTimeout> | null }>();
+const meters = new Map<string, { samples: ByteSample[]; rate: number | null; stall: CancelDelay | null }>();
 
 function meterBytes(rootPath: string, status: VectorStatus): void {
   const bytes = status.phase === 'modelDownloading' && status.model !== null && !status.model.checking ? status.model.doneBytes : null;
   const meter = meters.get(rootPath) ?? { samples: [], rate: null, stall: null };
   if (bytes !== null && meter.samples.at(-1)?.bytes === bytes) return;
   if (bytes === null && meter.samples.length === 0) return;
-  if (meter.stall !== null) clearTimeout(meter.stall);
+  meter.stall?.();
   const measured = measureBytes(meter.samples, bytes, performance.now());
-  const stall = bytes === null ? null : setTimeout(() => {
+  const stall = bytes === null ? null : deadline(() => {
     const now = meters.get(rootPath);
     if (now === undefined || now.rate === null) return;
     meters.set(rootPath, { ...now, rate: null, stall: null });
@@ -126,8 +127,8 @@ export function useVectorStatusArrived(rootPath: string | null): boolean {
   const [waitedFor, setWaitedFor] = useState<string | null>(null);
   useEffect(() => {
     if (rootPath === null || known) return;
-    const id = window.setTimeout(() => setWaitedFor(rootPath), ARRIVAL_LIMIT_MS);
-    return () => window.clearTimeout(id);
+    const id = deadline(() => setWaitedFor(rootPath), ARRIVAL_LIMIT_MS);
+    return () => id();
   }, [known, rootPath]);
   return rootPath === null || known || waitedFor === rootPath;
 }

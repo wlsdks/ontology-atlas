@@ -18,6 +18,7 @@ import { ConnectionGroup, type ReachListRow, type ReachRowHandlers } from "./Con
 import { reasonsByRelation, type ConnectionGroupsView } from "./map-datasheet";
 import { RelationGroupShell } from "./RelationGroupShell";
 import type { OntologyMapDetailPanelLabels, OntologyMapDetailPanelProps } from "./detail-panel-props";
+import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
 
 /** How long the pointer rests on a row before its reason shows, so a pass over the list stays quiet. */
 const REASON_REST_MS = 150;
@@ -74,7 +75,7 @@ export function RelationsZone({
   const tDial = useTranslations("mapDial");
   const tReview = useTranslations("analysisWorkbench");
   const zoneRef = useRef<HTMLDivElement | null>(null);
-  const restTimer = useRef<number | null>(null);
+  const restTimer = useRef<CancelDelay | null>(null);
   const descriptionPrefix = useId();
   const [openLists, setOpenLists] = useState<ReadonlySet<ListKey>>(() => new Set());
   const [pointed, setPointed] = useState<PointedRow | null>(null);
@@ -108,7 +109,7 @@ export function RelationsZone({
   const activeTabStop = tabStopId ?? firstRowId;
 
   const clearRest = () => {
-    if (restTimer.current !== null) window.clearTimeout(restTimer.current);
+    restTimer.current?.();
     restTimer.current = null;
   };
   useEffect(() => clearRest, []);
@@ -132,7 +133,7 @@ export function RelationsZone({
       onHoverConnection?.(row.id);
       clearRest();
       const button = event.currentTarget;
-      restTimer.current = window.setTimeout(() => pointAt(row, button), REASON_REST_MS);
+      restTimer.current = afterRest(() => pointAt(row, button), REASON_REST_MS);
     },
     onPointerLeave: () => {
       clearRest();
