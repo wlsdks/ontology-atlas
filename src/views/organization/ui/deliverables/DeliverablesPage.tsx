@@ -545,6 +545,7 @@ export function DeliverablesPage() {
       </main>
       {dockReady && agent.runtime && rootPath ? (
         <OrganizationAgentDock
+          askDoor={DESTINATION_ADDRESS.deliverables}
           label={t('deliverables.title')}
           open={agent.open}
           runtime={agent.runtime}

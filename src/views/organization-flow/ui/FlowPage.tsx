@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import type { Basis, OrganizationFlow, ProcessFlow } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
@@ -189,6 +190,7 @@ export function FlowPage() {
       </main>
       {dockShown && find.agent.runtime && rootPath ? (
         <OrganizationAgentDock
+          askDoor={DESTINATION_ADDRESS.flow}
           label={tRail('flow')}
           open={find.agent.open}
           runtime={find.agent.runtime}

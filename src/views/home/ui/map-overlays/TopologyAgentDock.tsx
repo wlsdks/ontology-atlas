@@ -13,6 +13,7 @@ import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-r
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface, WidgetErrorFallback } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { AcpChatPanel, AcpChatResizeHandle, DOCK_SETTLE_FALLBACK_MS } from "@/widgets/acp-chat-panel";
 import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, lazy } from "react";
@@ -265,6 +266,7 @@ export function TopologyAgentDock({
                   directAnswerers={directAnswerers}
                   onChooseDirect={(provider) => chooseAnswerer(directAnswererValue(provider))}
                   vaultRoot={gitVaultPath}
+                  askDoor={DESTINATION_ADDRESS.map}
                   mcpServers={acpMcpServers}
                   sessionEnabled={acpChatOpen}
                   resumeLatest

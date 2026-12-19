@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 import { FilePlus2, Library } from "lucide-react";
 
 import type { PageWriteRequest, PageWriteVerdict } from "@/features/library";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
@@ -343,6 +344,7 @@ export function LibraryAgentDock({
             runtimes={runtimes}
             onRuntimeChange={onRuntimeChange}
             vaultRoot={vaultRoot}
+            askDoor={DESTINATION_ADDRESS.library}
             mcpServers={mcpServers}
             sessionEnabled={open && settled}
             resumeLatest

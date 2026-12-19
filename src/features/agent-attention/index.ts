@@ -1,5 +1,5 @@
 export { AgentAttentionWatcher } from './ui/AgentAttentionWatcher';
-export { usePublishChatWait } from './model/chat-waits';
+export { chatWaits, usePublishChatWait, type ChatWait, type ChatWaitAsk } from './model/chat-waits';
 export {
   sendAttentionTest,
   useAttentionReadiness,
