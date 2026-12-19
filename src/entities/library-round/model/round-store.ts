@@ -9,7 +9,8 @@ import {
   parseRoundState,
   serializeRoundState,
 } from './round-record';
-import { type SidecarFile, openSharedSidecarFile, retryOnceIfChanged } from './sidecar-file';
+import { retryOnceIfChanged } from '@/shared/lib/vault-folder/checked-save';
+import { type SidecarFile, openSharedSidecarFile } from '@/shared/lib/vault-folder/sidecar-file';
 
 /**
  * `.ontology-atlas/rounds.json` and `map-check-schedule.json`, local to this Mac. Like

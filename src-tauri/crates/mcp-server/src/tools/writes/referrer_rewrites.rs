@@ -1,7 +1,7 @@
 //! A move of references, as a write tool answers and applies it: what the answer says about the
 //! referrers, and the plan entries that rewrite them.
 
-use confined_files::{ModifiedTime, PlanEntry};
+use confined_files::{ModifiedTime, PlanEntry, PlannedChange};
 use vault_edit::{KeptEntry, RedirectPlan, Setting};
 
 use super::answer_fields::Fields;
@@ -97,9 +97,9 @@ pub fn rewrite_entries(
     Ok(entries)
 }
 
-/// An entry that is only applied to the file it was made from.
-pub fn entered(entry: PlanEntry, raw: &str, modified: Option<ModifiedTime>) -> PlanEntry {
-    entry
+/// `change` as an entry that is only applied to the file it was made from.
+pub fn entered(change: PlannedChange, raw: &str, modified: Option<ModifiedTime>) -> PlanEntry {
+    change
         .expecting_text(raw.to_string())
         .expecting_modified(modified)
 }

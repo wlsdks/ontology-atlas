@@ -216,6 +216,10 @@ jobs:
     outputs:
       macos_sha256: ${{ steps.take.outputs.macos_sha256 }}
       linux_sha256sums: ${{ steps.take.outputs.linux_sha256sums }}
+      windows_sha256sums: ${{ steps.take.outputs.windows_sha256sums }}
+      windows_mcp_sha256sums: ${{ steps.take.outputs.windows_mcp_sha256sums }}
+      linux_mcp_sha256sums: ${{ steps.take.outputs.linux_mcp_sha256sums }}
+      macos_mcp_sha256sums: ${{ steps.take.outputs.macos_mcp_sha256sums }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -370,6 +374,14 @@ jobs:
         with:
           name: ontology-atlas-mcp-program-macos-x64
           path: ${{ runner.temp }}/mcp-program
+
+      - name: Require the program take-release-files verified
+        env:
+          PROGRAM_SHA256SUMS: ${{ needs.take-release-files.outputs.macos_mcp_sha256sums }}
+        run: |
+          [[ "$PROGRAM_SHA256SUMS" =~ ^[0-9a-f]{64}\ \ ontology-atlas-mcp-x86_64-apple-darwin$ ]] || { echo "take-release-files reported no program digest" >&2; exit 1; }
+          cd "$RUNNER_TEMP/mcp-program"
+          echo "$PROGRAM_SHA256SUMS" | shasum -a 256 --check --strict
 
       - name: Import Apple Developer ID certificate for the MCP program
         env:
@@ -801,6 +813,24 @@ jobs:
         with:
           name: ontology-atlas-mcp-program-macos-x64-signed
           path: .tmp/mcp-programs/macos-x64
+
+      # Any job of this run can replace an artifact; a job's output only that job writes. The Linux
+      # packages and the macOS app are compared the same way where they are signed.
+      - name: Require the Windows installer and the MCP programs take-release-files verified
+        env:
+          WINDOWS_SHA256SUMS: ${{ needs.take-release-files.outputs.windows_sha256sums }}
+          WINDOWS_MCP_SHA256SUMS: ${{ needs.take-release-files.outputs.windows_mcp_sha256sums }}
+          LINUX_MCP_SHA256SUMS: ${{ needs.take-release-files.outputs.linux_mcp_sha256sums }}
+        run: |
+          set -euo pipefail
+          require() {
+            [[ "$(printf '%s\n' "$3" | grep -cE '^[0-9a-f]{64}  ontology-atlas')" == "$2" ]] || { echo "take-release-files reported no $2 digests for $1" >&2; exit 1; }
+            (cd "$1" && printf '%s\n' "$3" | shasum -a 256 --check --strict)
+            [[ "$(find "$1" -type f | wc -l | tr -d ' ')" == "$2" ]] || { echo "$1 holds a file take-release-files did not verify" >&2; exit 1; }
+          }
+          require release-assets/windows 2 "$WINDOWS_SHA256SUMS"
+          require .tmp/mcp-programs/windows 1 "$WINDOWS_MCP_SHA256SUMS"
+          require .tmp/mcp-programs/linux 2 "$LINUX_MCP_SHA256SUMS"
 
       # Into `linux/`, where the updater manifest builder reads each package's `.sig`.
       - name: Download the Linux packages

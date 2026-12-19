@@ -1170,7 +1170,7 @@ impl UndoStore {
                             Some(before) => {
                                 writer.write(&file.path, before, file.before_mode, bytes)
                             }
-                            None => writer.remove(&file.path),
+                            None => bytes.map_or(Ok(()), |bytes| writer.remove(&file.path, bytes)),
                         };
                         let moving = Moved { file, before, held };
                         match result {
@@ -1222,7 +1222,8 @@ impl UndoStore {
             Some((version, bytes)) => writer
                 .write(path, bytes, version.mode, moved.before.as_deref())
                 .is_ok(),
-            None => writer.remove(path).is_ok(),
+            None => (moved.before.as_deref())
+                .is_none_or(|restored| writer.remove(path, restored).is_ok()),
         }
     }
 

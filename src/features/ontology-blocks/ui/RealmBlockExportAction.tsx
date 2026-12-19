@@ -7,8 +7,9 @@ import type { OntologyTreeNode } from "@/entities/knowledge-graph";
 import { isPickerAbort } from "@/shared/lib/failures/picker-abort";
 import { pickTauriVaultDirectory } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { buildBlockManifest, type BlockCensus } from "../model/block-manifest";
-import { writeBlockToDirectory, type BlockDirectoryHandleLike } from "../model/block-fsa";
+import { BlockTargetHoldsOtherTextError, writeBlockToDirectory } from "../model/block-fsa";
 import { collectSubtreeNodeIds, selectRealmBlockDocs } from "../model/collect-realm-block";
+import { useToast } from "@/shared/ui";
 import { controlClass } from '@/shared/ui/control-class';
 
 export interface RealmBlockExportActionProps {
@@ -25,6 +26,7 @@ export function RealmBlockExportAction({
   subtree,
 }: RealmBlockExportActionProps) {
   const t = useTranslations("ontologyBlocks");
+  const toast = useToast();
   const { status, manifest, fileHandles, handle } = useLocalVaultState("status", "manifest", "fileHandles", "handle");
   const [phase, setPhase] = useState<ExportPhase>("idle");
   const [exportedCount, setExportedCount] = useState(0);
@@ -35,7 +37,7 @@ export function RealmBlockExportAction({
     if (phase === "exporting" || !vaultLoaded || !manifest) return;
     setPhase("exporting");
     try {
-      const target = (await pickTauriVaultDirectory(t("exportAria"))) as BlockDirectoryHandleLike | null;
+      const target = await pickTauriVaultDirectory(t("exportAria"));
       if (!target) {
         setPhase("idle");
         return;
@@ -68,6 +70,11 @@ export function RealmBlockExportAction({
       setPhase("done");
     } catch (error) {
       if (isPickerAbort(error)) {
+        setPhase("idle");
+        return;
+      }
+      if (error instanceof BlockTargetHoldsOtherTextError) {
+        toast.show(t("exportTaken", { count: error.paths.length, files: error.paths.slice(0, 3).join(", ") }), "error");
         setPhase("idle");
         return;
       }

@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use confined_files::{SidecarError, VaultSidecar};
+use confined_files::{Replaces, SidecarError, VaultSidecar};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -139,7 +139,8 @@ pub(crate) fn read_source_state_text(vault: &Path) -> SourceStateText {
 
 struct Snapshot {
     read: BindingsRead,
-    revision: Option<confined_files::Revision>,
+    /// What a write made from this read replaces.
+    replaces: Replaces,
 }
 
 fn snapshot(vault: &Path) -> Snapshot {
@@ -149,20 +150,20 @@ fn snapshot(vault: &Path) -> Snapshot {
         Err(SidecarError::Unsafe(_)) => {
             return Snapshot {
                 read: BindingsRead::UnsafePath,
-                revision: None,
+                replaces: Replaces::Unreadable,
             };
         }
         Err(_) => {
             return Snapshot {
                 read: BindingsRead::Malformed,
-                revision: None,
+                replaces: Replaces::Unreadable,
             };
         }
     };
     let Some(stored) = stored else {
         return Snapshot {
             read: BindingsRead::Missing,
-            revision: None,
+            replaces: Replaces::NoFile,
         };
     };
     let read = match parse_state(&stored.text) {
@@ -171,7 +172,7 @@ fn snapshot(vault: &Path) -> Snapshot {
     };
     Snapshot {
         read,
-        revision: Some(stored.revision),
+        replaces: Replaces::Read(stored.revision),
     }
 }
 
@@ -219,7 +220,7 @@ pub enum BindingWriteFailure {
 fn commit(
     vault: &Path,
     bindings: Vec<Written<'_>>,
-    revision: Option<confined_files::Revision>,
+    replaces: Replaces,
 ) -> Result<(), BindingWriteFailure> {
     let text = answer_format::json::to_string_indented(
         &State {
@@ -235,7 +236,7 @@ fn commit(
         _ => BindingWriteFailure::Persistence,
     };
     sidecar
-        .replace_text(SOURCE_STATE_FILENAME, &format!("{text}\n"), revision)
+        .replace_text(SOURCE_STATE_FILENAME, &format!("{text}\n"), replaces)
         .map_err(failed)
 }
 
@@ -261,7 +262,7 @@ pub fn write_source_binding(
         .map(|stored| Written::Kept(&stored.kept_as_found))
         .collect();
     written.push(Written::New(binding));
-    commit(vault, written, current.revision)
+    commit(vault, written, current.replaces)
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -291,7 +292,7 @@ pub fn remove_source_bindings(
     if removed == 0 {
         return Ok(Removal::NotBound);
     }
-    commit(vault, kept, current.revision)?;
+    commit(vault, kept, current.replaces)?;
     Ok(Removal::Removed(removed))
 }
 

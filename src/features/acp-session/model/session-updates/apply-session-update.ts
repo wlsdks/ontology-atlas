@@ -9,16 +9,18 @@ import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import { readReportedPlan, type ReportedPlan } from '../investigation/reported-plan';
 import { modeKeepsGate } from '../session-choices/mode-safety';
 import { readSlashCommands, type AcpSlashCommand } from '../session-choices/slash-commands';
-import { rowTitle } from '../tool-calls/structured-tool-name';
-import { keepToolOutput } from '../tool-calls/tool-output';
 import type { ActiveTurn } from '../turns/acp-turn';
 import { terminalMatchesWriter } from '../work-receipts/work-receipt';
+import { isToldUpdate, type SessionReplay } from './session-replay';
+import { toolRowOf, withToolUpdate } from './tool-row';
 import { readUsageUpdate } from './usage-update';
 
 const TERMINAL_TOOL_STATES = new Set(['completed', 'failed', 'cancelled']);
 
 export interface SessionUpdateTargets {
   sessionIdRef: RefObject<string | null>;
+  /** The history of a loaded conversation, until its first turn here begins. */
+  replayRef: RefObject<SessionReplay | null>;
   activeTurnRef: RefObject<ActiveTurn | null>;
   onToolSettledRef: RefObject<((toolCallId: string, status: string) => void) | undefined>;
   approvedOntologyWriteRef: RefObject<AcpPermissionRequest | null>;
@@ -43,6 +45,7 @@ export function applySessionUpdate(
 ): void {
   const {
     sessionIdRef,
+    replayRef,
     activeTurnRef,
     onToolSettledRef,
     approvedOntologyWriteRef,
@@ -58,7 +61,27 @@ export function applySessionUpdate(
     setApprovedOntologyWriteTracked,
     reportUsage,
   } = targets;
-  if (!updateContext.sessionId || updateContext.sessionId !== sessionIdRef.current) return;
+  if (!updateContext.sessionId) return;
+  if (activeTurnRef.current) replayRef.current = null;
+  const replay = replayRef.current;
+  if (replay?.sessionId === updateContext.sessionId) {
+    // The answer to `session/load` names the conversation and carries its mode, so its history comes
+    // under an id that is not open yet.
+    if (replay.loading) {
+      if (update.sessionUpdate === 'available_commands_update') setSlashCommands(readSlashCommands(update));
+      else replay.tell(replay.rows, update);
+      return;
+    }
+    if (isToldUpdate(update.sessionUpdate)) {
+      updateEvents((previous) => {
+        const rows = previous.slice();
+        return replay.tell(rows, update) ? rows : previous;
+      });
+      return;
+    }
+  }
+  // Another conversation's late update must not close this one's receipts.
+  if (updateContext.sessionId !== sessionIdRef.current) return;
   setLastTurnUpdateAt(Date.now());
   const kind = typeof update.sessionUpdate === 'string' ? update.sessionUpdate : '';
   const content = update.content as { text?: unknown } | undefined;
@@ -93,21 +116,9 @@ export function applySessionUpdate(
     push({ kind: 'thought', id: nextEventId(), text });
     return;
   }
-  const keptOutput = (rawOutput: unknown) =>
-    keepToolOutput(rawOutput, { evidence: Boolean(activeTurnRef.current?.observer) });
+  const evidence = Boolean(activeTurnRef.current?.observer);
   if (kind === 'tool_call') {
-    // A call that arrives finished carries its answer here, not in a later update.
-    const kept = keptOutput(update.rawOutput);
-    push({
-      kind: 'tool',
-      id: typeof update.toolCallId === 'string' ? update.toolCallId : nextEventId(),
-      title: rowTitle(update) ?? '',
-      toolKind: typeof update.kind === 'string' ? update.kind : 'other',
-      status: typeof update.status === 'string' ? update.status : 'pending',
-      rawInput: update.rawInput,
-      rawOutput: kept.rawOutput,
-      ...(kept.evidence ? { outputEvidence: kept.evidence } : {}),
-    });
+    push(toolRowOf(update, evidence));
     if (typeof update.toolCallId === 'string' && typeof update.status === 'string' && TERMINAL_TOOL_STATES.has(update.status)) {
       onToolSettledRef.current?.(update.toolCallId, update.status);
     }
@@ -117,25 +128,8 @@ export function applySessionUpdate(
     const id = typeof update.toolCallId === 'string' ? update.toolCallId : null;
     const nextStatus = typeof update.status === 'string' ? update.status : null;
     if (!id) return;
-    const nextTitle = rowTitle(update);
-    const nextToolKind = typeof update.kind === 'string' ? update.kind : null;
-    const hasRawInput = update.rawInput !== undefined;
-    const hasRawOutput = update.rawOutput !== undefined;
-    const kept = hasRawOutput ? keptOutput(update.rawOutput) : null;
-    // The adapter sends a pending row, then its input in a status-less update: merge every
-    // field an update carries, not only its status.
     updateEvents((previous) =>
-      previous.map((event) => {
-        if (event.kind !== 'tool' || event.id !== id) return event;
-        return {
-          ...event,
-          ...(nextStatus ? { status: nextStatus } : {}),
-          ...(nextTitle ? { title: nextTitle } : {}),
-          ...(nextToolKind ? { toolKind: nextToolKind } : {}),
-          ...(hasRawInput ? { rawInput: update.rawInput } : {}),
-          ...(kept ? { rawOutput: kept.rawOutput, outputEvidence: kept.evidence ?? undefined } : {}),
-        };
-      }),
+      previous.map((event) => (event.kind === 'tool' && event.id === id ? withToolUpdate(event, update, evidence) : event)),
     );
     if (!nextStatus || !TERMINAL_TOOL_STATES.has(nextStatus)) return;
     onToolSettledRef.current?.(id, nextStatus);

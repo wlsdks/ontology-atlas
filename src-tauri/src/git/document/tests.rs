@@ -1,5 +1,45 @@
 use super::*;
 
+/// What the page showed when it read `file` as it is now.
+fn shown(file: &std::path::Path) -> RestoreOver {
+    file_time(file).map_or(RestoreOver::Deleted, RestoreOver::ReadAt)
+}
+
+/// The person confirms what the page shows. A text another program wrote since is in no commit, so
+/// the restore that would drop it is refused.
+#[test]
+fn a_restore_keeps_what_another_program_wrote_after_the_page_read_the_document() {
+    use std::time::{Duration, UNIX_EPOCH};
+    let scratch = crate::git::test_support::Scratch::new("restore-meanwhile");
+    let file = scratch.work.join("orders.md");
+    let write = |text: &str, at: u64| {
+        fs::write(&file, text).unwrap();
+        let time = UNIX_EPOCH + Duration::from_secs(1_790_000_000 + at);
+        let opened = fs::OpenOptions::new().write(true).open(&file).unwrap();
+        opened.set_modified(time).unwrap();
+    };
+    let restore = |over| git_restore_file(scratch.vault(), "orders.md".into(), "HEAD".into(), over);
+    let committed = "# Orders\n";
+    scratch.commit("orders.md", committed);
+
+    write("# Orders\n\nMine.\n", 10);
+    let over_mine = shown(&file);
+    write("# Orders\n\nMine.\n\nThe agent's.\n", 20);
+    for over in [over_mine, RestoreOver::Unchanged, RestoreOver::Deleted] {
+        let refused = restore(over).unwrap_err();
+        assert!(refused.starts_with("restore-changed-since"), "{refused}");
+        let held = fs::read_to_string(&file).unwrap();
+        assert_eq!(held, "# Orders\n\nMine.\n\nThe agent's.\n", "{over:?}");
+    }
+    restore(shown(&file)).unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), committed);
+    restore(RestoreOver::Unchanged).unwrap();
+
+    fs::remove_file(&file).unwrap();
+    restore(RestoreOver::Deleted).unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), committed);
+}
+
 #[test]
 fn a_document_past_the_ceiling_sends_no_diff_at_all() {
     let short = cap_document_diff("a.md".into(), "+one\n+two\n".into(), false);
@@ -183,7 +223,8 @@ fn a_uid_written_again_as_a_list_is_no_identity_and_stops_the_restore() {
     let source = scratch.git(&["rev-parse", "HEAD"]);
     let file = scratch.work.join("orders.md");
     fs::write(&file, now).unwrap();
-    let err = git_restore_file(scratch.vault(), "orders.md".into(), source).unwrap_err();
+    let err =
+        git_restore_file(scratch.vault(), "orders.md".into(), source, shown(&file)).unwrap_err();
     assert!(err.starts_with("restore-identity-mismatch"), "{err}");
     assert_eq!(fs::read_to_string(&file).unwrap(), now);
 }
@@ -217,7 +258,7 @@ fn a_source_whose_fence_lines_make_its_uid_another_is_refused() {
         let commit = scratch.git(&["rev-parse", "HEAD"]);
         let file = scratch.work.join(&document);
         fs::write(&file, now).unwrap();
-        let err = git_restore_file(scratch.vault(), document, commit).unwrap_err();
+        let err = git_restore_file(scratch.vault(), document, commit, shown(&file)).unwrap_err();
         assert!(
             err.starts_with("restore-identity-mismatch"),
             "{name}: {err}"
@@ -334,7 +375,13 @@ fn a_document_that_cannot_be_read_stops_the_restore() {
     let unreadable = [0xffu8, 0xfe, 0xff];
     fs::write(&file, unreadable).unwrap();
     let vault = dir.to_string_lossy().into_owned();
-    let err = git_restore_file(vault.clone(), "orders.md".into(), "HEAD".into()).unwrap_err();
+    let err = git_restore_file(
+        vault.clone(),
+        "orders.md".into(),
+        "HEAD".into(),
+        shown(&file),
+    )
+    .unwrap_err();
     assert!(err.starts_with("restore-identity-check-failed"), "{err}");
     assert_eq!(
         fs::read(&file).unwrap(),
@@ -347,7 +394,7 @@ fn a_document_that_cannot_be_read_stops_the_restore() {
         "---\nuid: 11111111\nslug: domains/orders\n---\n# Changed\n",
     )
     .unwrap();
-    let done = git_restore_file(vault, "orders.md".into(), "HEAD".into()).unwrap();
+    let done = git_restore_file(vault, "orders.md".into(), "HEAD".into(), shown(&file)).unwrap();
     assert!(done.restored);
     assert_eq!(fs::read_to_string(&file).unwrap(), committed);
 }
@@ -390,7 +437,8 @@ fn restoring_a_document_named_like_a_pattern_leaves_other_documents_alone() {
     }
 
     let vault = dir.to_string_lossy().into_owned();
-    let done = git_restore_file(vault, documents[0].into(), "HEAD".into()).unwrap();
+    let over = shown(&dir.join(documents[0]));
+    let done = git_restore_file(vault, documents[0].into(), "HEAD".into(), over).unwrap();
     assert!(done.restored);
     assert_eq!(
         fs::read_to_string(dir.join(documents[0])).unwrap(),

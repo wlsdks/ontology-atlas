@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { stepTier } from '../check-steps.mjs';
-import { browserContext, parseBrowserStep, playwrightOutcomes, specKey } from './browser-passes.mjs';
+import { browserContext, parseBrowserStep, playwrightOutcomes, specKey, specRefusal } from './browser-passes.mjs';
 import { crateKey, junitConfig, nextestOutcomes, parseRustStep, rustContext } from './rust-passes.mjs';
 import { repositorySnapshot } from './snapshot.mjs';
 
@@ -66,7 +66,7 @@ export function splitSlowSteps(rows, scripts = {}) {
 }
 
 const ADAPTERS = {
-  browser: { read: browserContext, key: specKey, noun: 'spec files', outcomes: playwrightOutcomes },
+  browser: { read: browserContext, key: specKey, refusal: specRefusal, noun: 'spec files', outcomes: playwrightOutcomes },
   rust: {
     read: rustContext, key: crateKey, noun: 'crates',
     outcomes: (text, { code, units, step }) => {
@@ -76,6 +76,17 @@ const ADAPTERS = {
     },
   },
 };
+
+/** Why units have no key, the most common reason first, so one helper that takes many keys shows. */
+function refusalsOf(units, { refusal }, context) {
+  if (!refusal) return 'they read what no key can hold';
+  const counts = new Map();
+  for (const unit of units) {
+    const reason = refusal(unit, context) ?? 'its key could not be made';
+    counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([reason, count]) => `${count} ${reason}`).join('; ');
+}
 
 /**
  * Runs one split row. `run(command)` starts a command and gives its exit code. Returns the code, the
@@ -112,7 +123,7 @@ export function runSlowStep(row, {
   if (store && !before) say(`no pass is read or kept for this step: something its verdict depends on cannot be told`);
   if (found.size > 0) say(`skip ${found.size} of ${units.length} ${adapter.noun}: passed on the same inputs; ${left.length} to run`);
   const unkeyed = left.filter((unit) => !keys.get(unit));
-  if (unkeyed.length > 0) say(`${unkeyed.length} of them always run: they sample time or read what no key can hold`);
+  if (unkeyed.length > 0) say(`${unkeyed.length} of them always run: ${refusalsOf(unkeyed, adapter, before)}`);
   if (before && left.length === 0) return { ...nothing, code: 0, skipped: found.size, saved };
   const failedLater = step.kind === 'browser' ? null : build();
   if (failedLater) return failedLater;

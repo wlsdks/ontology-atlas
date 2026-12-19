@@ -3,6 +3,7 @@ import {
   buildMcpConfigJson,
   buildVaultMcpConfigJson,
 } from '../../lib/agent-mcp-config';
+import { createFileUnlessThere } from '@/shared/lib/vault-folder/checked-save';
 import { readTauriVaultTextTail } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import {
@@ -42,18 +43,6 @@ export interface AgentConfigStatus {
   mcpExampleValid?: boolean;
   /** The command string `.codex/config.toml` registered, verbatim, so a stale path is not skipped. */
   codexRegisteredCommand?: string | null;
-}
-
-async function hasRootFile(
-  handle: FileSystemDirectoryHandle,
-  fileName: string,
-): Promise<boolean> {
-  try {
-    await handle.getFileHandle(fileName);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 async function readTextFileIfPresent(
@@ -285,12 +274,7 @@ async function writeRootFileIfMissing(
   fileName: string,
   content: string,
 ): Promise<'created' | 'skipped'> {
-  if (await hasRootFile(handle, fileName)) return 'skipped';
-  const fh = await handle.getFileHandle(fileName, { create: true });
-  const writable = await fh.createWritable();
-  await writable.write(content);
-  await writable.close();
-  return 'created';
+  return (await createFileUnlessThere(handle, fileName, content)) ? 'created' : 'skipped';
 }
 
 /**

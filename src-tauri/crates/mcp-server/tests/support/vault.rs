@@ -1,7 +1,7 @@
 //! A server over a vault of a test's own files, asked one tool call at a time.
 
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
 
@@ -129,6 +129,21 @@ impl Vault {
             .duration_since(std::time::UNIX_EPOCH)
             .expect("a time after 1970");
         since.as_secs_f64() * 1000.0
+    }
+
+    /// The time `relative` has now, `None` while there is no file.
+    pub fn time_of(&self, relative: &str) -> Option<SystemTime> {
+        std::fs::metadata(self.path(relative))
+            .and_then(|metadata| metadata.modified())
+            .ok()
+    }
+
+    pub fn set_time(&self, relative: &str, time: SystemTime) {
+        std::fs::File::options()
+            .write(true)
+            .open(self.path(relative))
+            .and_then(|file| file.set_modified(time))
+            .expect("the file's time set back");
     }
 
     /// Moves `from` over `to`, as a program that swaps a link does.

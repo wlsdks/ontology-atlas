@@ -1,5 +1,6 @@
 import { type MapCheckLedgerLine, type MapCheckRun, parseMapCheckRun } from './map-check-run';
-import { type SidecarFile, openSharedSidecarFile, retryOnceIfChanged } from './sidecar-file';
+import { retryOnceIfChanged } from '@/shared/lib/vault-folder/checked-save';
+import { type SidecarFile, openSharedSidecarFile } from '@/shared/lib/vault-folder/sidecar-file';
 
 /**
  * `.ontology-atlas/rounds-ledger.jsonl`: one line per pass or gap, with no page text or tool

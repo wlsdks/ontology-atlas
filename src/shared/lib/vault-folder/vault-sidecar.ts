@@ -4,6 +4,9 @@
  * attached MCP connectors.
  */
 
+import { createFileUnlessThere } from './checked-save';
+import { isNotFoundError } from './not-found';
+
 /** The folder name. Also matched by this repository's root `.gitignore`. */
 export const VAULT_SIDECAR_DIR = '.ontology-atlas';
 
@@ -15,13 +18,6 @@ export const VAULT_SIDECAR_DIR = '.ontology-atlas';
  */
 const SIDECAR_IGNORE_FILE = '.gitignore';
 const SIDECAR_IGNORE_CONTENT = '# Ontology Atlas local runtime state: not for commit.\n*\n';
-
-/** The File System Access API signals absence by error name, not by returning null. */
-export function isNotFoundError(error: unknown): boolean {
-  return Boolean(
-    error && typeof error === 'object' && 'name' in error && error.name === 'NotFoundError',
-  );
-}
 
 /**
  * Put the ignore rule in place if it is not already there. **An existing file is left alone**: the
@@ -35,10 +31,7 @@ async function ensureSidecarIgnore(directory: FileSystemDirectoryHandle): Promis
   } catch (error) {
     if (!isNotFoundError(error)) throw error;
   }
-  const file = await directory.getFileHandle(SIDECAR_IGNORE_FILE, { create: true });
-  const writable = await file.createWritable();
-  await writable.write(SIDECAR_IGNORE_CONTENT);
-  await writable.close();
+  await createFileUnlessThere(directory, SIDECAR_IGNORE_FILE, SIDECAR_IGNORE_CONTENT);
 }
 
 /**

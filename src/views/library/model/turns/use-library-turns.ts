@@ -35,6 +35,7 @@ import {
 } from "@/features/library";
 import type { AcpTurnCompletion } from "@/features/acp-session";
 import { workRuns } from "@/features/work-run";
+import { ChangedOnDiskError } from "@/shared/lib/vault-folder/native-vault/changed-on-disk";
 import { useIsScreenOnShow } from "@/shared/lib/navigation/use-is-screen-on-show";
 import { useWikiWriteMode } from "@/shared/lib/preferences/library-preferences";
 import { nativeVaultFileHashes } from "@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint";
@@ -163,7 +164,7 @@ export function useLibraryTurns({
   );
 
   const handleNewPage = useNewWikiPage({
-    t, toast, failureSentence, handle, nativeVaultRootPath, knownSlugs, markSelfWrite, unmarkSelfWrite, setSelected,
+    t, toast, failureSentence, handle, knownSlugs, markSelfWrite, unmarkSelfWrite, setSelected,
   });
 
   const handleFileAnswer = useCallback(async (answerOverride?: string) => {
@@ -228,14 +229,15 @@ export function useLibraryTurns({
       toast.show(t("wiki.fileAnswerDone", { page: page.slug }), "success", {
         label: t("wiki.undo"),
         onClick: () => {
-            void deleteWikiFile(handle, page.path).then(
+            void deleteWikiFile(handle, page.path, page.text).then(
               () => {
               filedAnswersRef.current.delete(filed);
               setLastAnswer((current) => restoreFiledAnswer(current, filed, answerGenerationRef.current));
               setSelected((current) => (current?.kind === "wiki" && current.slug === page.slug ? null : current));
               toast.show(t("wiki.undone", { page: page.slug }), "success");
             },
-            () => toast.show(t("wiki.undoFailed"), "error"),
+            (error: unknown) =>
+              toast.show(t(error instanceof ChangedOnDiskError ? "wiki.undoChanged" : "wiki.undoFailed"), "error"),
           );
         },
       });
