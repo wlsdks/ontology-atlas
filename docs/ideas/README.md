@@ -81,7 +81,9 @@ One planner's opinion on 2026-12-19, not a decision. Rewrite it when a test come
 the one whose next step costs a day or less and could end it.
 
 1. **[Where a problem should have been stopped](where-a-problem-should-have-stopped.md).** Chosen the
-   same day and now [a spec](../specs/2026-12-19-fixed-later.md). One pasted paragraph did most of it, which made the spec much smaller.
+   same day and now [a spec](../specs/2026-12-19-fixed-later.md). One pasted paragraph did most of it, and checks
+   built for a kind stopped 5 of 28 past defects, so the spec suggests none. Next: its trial of looking for
+   a kind in today's code.
 2. **[What the agent decided for you](what-the-agent-decided-for-you.md).** The trial is one
    instruction and two weeks of reading. It also belongs nearest to what Atlas is for: a settled
    choice becomes part of the map.
