@@ -5,6 +5,7 @@ import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canva
 import { Button } from "@/shared/ui/controls/button";
 
 import { measureArrangeNoticePlace, type NoticePlace } from "./arrange-notice-place";
+import { createFrameLoop } from "@/shared/lib/scheduling/frame-loop";
 
 const samePlace = (a: NoticePlace | null, b: NoticePlace | null) =>
   a === b || (a !== null && b !== null && a.left === b.left && a.top === b.top && a.maxWidth === b.maxWidth);
@@ -24,16 +25,15 @@ export function ArrangeFailedNotice({ code, onArrangeAgain, canvasRef }: { code:
     const canvas = canvasRef.current;
     const notice = noticeRef.current;
     if (!canvas || !notice) return;
-    let frame = 0;
+    const frames = createFrameLoop(() => { measure(); });
     const measure = () => {
-      frame = 0;
       const next = measureArrangeNoticePlace(canvas, notice);
       setPlace((previous) => (samePlace(previous, next) ? previous : next));
     };
     // Panels open, close and slide by changing the page; one measure per frame follows them.
     const schedule = (changes?: MutationRecord[]) => {
       if (changes?.every((change) => notice.contains(change.target))) return;
-      if (frame === 0) frame = requestAnimationFrame(measure);
+      frames.request();
     };
     measure();
     const pageChanges = new MutationObserver(schedule);
@@ -44,7 +44,7 @@ export function ArrangeFailedNotice({ code, onArrangeAgain, canvasRef }: { code:
     return () => {
       pageChanges.disconnect();
       resizes.disconnect();
-      cancelAnimationFrame(frame);
+      frames.stop();
     };
   }, [canvasRef]);
   return (

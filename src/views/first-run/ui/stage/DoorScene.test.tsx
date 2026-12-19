@@ -32,21 +32,11 @@ function endAnimation(element: Element, animationName: string) {
   });
 }
 
-/** The animation frames asked for and not yet run; `paint` runs the ones due, a frame at a time. */
+/** The animation frames asked for: adopting a new picture asks for none. */
 let frames: FrameRequestCallback[] = [];
-function paint(count = 2) {
-  for (let frame = 0; frame < count; frame += 1) {
-    const due = frames;
-    frames = [];
-    act(() => {
-      for (const callback of due) callback(performance.now());
-    });
-  }
-}
-/** A new spec, and the two frames after which the scene adopts it. */
+/** A new spec, adopted in the deferred render that follows the one asking for it. */
 function swap(rerender: (ui: ReactElement) => void, spec: DoorSceneSpec) {
   rerender(<DoorScene spec={spec} />);
-  paint();
 }
 
 describe('DoorScene', () => {
@@ -61,26 +51,13 @@ describe('DoorScene', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('composes a new picture in neither the frame that asked for it nor the next, then in one render', () => {
+  it('composes a new picture once, without waiting on animation frames', () => {
     const compose = vi.fn((width: number, height: number) => placeholderScene(4, width, height));
     const { container, rerender } = render(<DoorScene spec={SPECS[0]} />);
     rerender(<DoorScene spec={{ key: 'next', compose }} />);
-    expect(compose).not.toHaveBeenCalled();
-    expect(layerKeys(container)).toEqual(['example']);
-    paint(1);
-    expect(compose).not.toHaveBeenCalled();
-    paint(1);
+    expect(frames).toHaveLength(0);
     expect(layerKeys(container)).toEqual(['example', 'next']);
     expect(compose).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps counting its two frames through a re-render that asks for the same picture again', () => {
-    const { container, rerender } = render(<DoorScene spec={SPECS[0]} />);
-    rerender(<DoorScene spec={SPECS[1]} />);
-    paint(1);
-    rerender(<DoorScene spec={{ ...SPECS[1] }} />);
-    paint(1);
-    expect(layerKeys(container)).toEqual(['example', 'few']);
   });
 
   it('crossfades a picture cut off before it grew, keeps the receding one to its own end, and drops each as its exit ends', () => {

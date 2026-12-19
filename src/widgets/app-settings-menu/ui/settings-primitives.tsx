@@ -17,6 +17,7 @@ import { settingsEntryOf } from '../model/catalog';
 import type { SettingId } from '../model/catalog/settings-catalog-entry';
 import { useSettingChanged } from '../model/setting-preference';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import { deadline, holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export const DETAIL_TOGGLE_CHIP =
   'justify-self-start border-[color:var(--color-border-soft)] hover:border-[color:var(--color-border-strong)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
@@ -55,15 +56,15 @@ export function markLandedRow(row: HTMLElement, reducedMotion: boolean): () => v
   row.setAttribute(SETTING_LANDED_ATTRIBUTE, '');
   const total = LANDING_HOLD_MS + (reducedMotion ? 0 : LANDING_FADE_MS);
   let animation: Animation | null = null;
-  let timer = 0;
+  let timer: CancelDelay | undefined;
   const clear = () => {
-    window.clearTimeout(timer);
+    timer?.();
     animation?.cancel();
     row.removeAttribute(SETTING_LANDED_ATTRIBUTE);
   };
   const tint = getComputedStyle(row).getPropertyValue(LANDING_TINT_TOKEN).trim();
   if (typeof row.animate !== 'function' || tint === '') {
-    timer = window.setTimeout(clear, total);
+    timer = deadline(clear, total);
     return clear;
   }
   // No closing keyframe: the fade ends on the row's own background, whatever its ground is.
@@ -505,11 +506,11 @@ export function ArmedChip({
   ariaLabel?: string;
 }) {
   const [armed, setArmed] = useState(false);
-  const timer = useRef<number | null>(null);
+  const timer = useRef<CancelDelay | null>(null);
   const armedAt = useRef(0);
   useEffect(
     () => () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
+      timer.current?.();
     },
     [],
   );
@@ -525,11 +526,11 @@ export function ArmedChip({
         if (!armed) {
           armedAt.current = Date.now();
           setArmed(true);
-          timer.current = window.setTimeout(() => setArmed(false), ARM_MS);
+          timer.current = holdFor(() => setArmed(false), ARM_MS);
           return;
         }
         if (Date.now() - armedAt.current < CONFIRM_GUARD_MS) return;
-        if (timer.current !== null) window.clearTimeout(timer.current);
+        timer.current?.();
         setArmed(false);
         void onConfirm();
       }}

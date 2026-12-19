@@ -46,6 +46,7 @@ import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn } from './turns/acp-turn';
 import { sendTurn } from './turns/send-turn';
 import { finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
+import { deadline, afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 export type { AcpEvent, AcpSessionStatus } from './conversation/acp-events';
@@ -155,7 +156,7 @@ export function useAcpSession({
   const [activeTurnReadOnly, setActiveTurnReadOnly] = useState(false);
   const [activeTurnOutlivesScreen, setActiveTurnOutlivesScreen] = useState(false);
   const [turnStopping, setTurnStopping] = useState(false);
-  const turnStopTimerRef = useRef<number | null>(null);
+  const turnStopTimerRef = useRef<CancelDelay | null>(null);
   const turnReadOnlyRef = useRef<UseAcpSessionOptions['turnReadOnly']>(undefined);
   const turnOutlivesScreenRef = useRef<UseAcpSessionOptions['turnOutlivesScreen']>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -165,6 +166,8 @@ export function useAcpSession({
   const [approvedOntologyWrite, setApprovedOntologyWrite] =
     useState<AcpPermissionRequest | null>(null);
   const [sessions, setSessions] = useState<AcpSessionSummary[]>([]);
+  /** The agent lists past conversations but the list could not be read; `sessions` is then empty for a failure. */
+  const [sessionsUnreadable, setSessionsUnreadable] = useState(false);
   // Per adapter: codex offers 33 models, claude none (`session/set_model` is "no such method"),
   // so the screen draws only what arrived.
   const [choices, setChoicesState] = useState<AcpSessionChoices>(EMPTY_CHOICES);
@@ -208,7 +211,7 @@ export function useAcpSession({
   const pendingResolverRef = useRef<((optionId: string | null) => void) | null>(null);
   // One resolver slot let a second card overwrite the first, leaving its JSON-RPC id unanswered.
   const askChainRef = useRef<Promise<unknown>>(Promise.resolve());
-  const permissionDecisionTimerRef = useRef<number | null>(null);
+  const permissionDecisionTimerRef = useRef<CancelDelay | null>(null);
   // Alongside state so the `tool_call_update` callback reads the latest approval target.
   const approvedOntologyWriteRef = useRef<AcpPermissionRequest | null>(null);
   const approvedReceiptsRef = useRef(new Map<string, {
@@ -258,7 +261,7 @@ export function useAcpSession({
     setActiveTurnOutlivesScreen(false);
     setTurnStopping(false);
     if (turnStopTimerRef.current !== null) {
-      window.clearTimeout(turnStopTimerRef.current);
+      turnStopTimerRef.current?.();
       turnStopTimerRef.current = null;
     }
     if (!active.observer) return;
@@ -518,14 +521,19 @@ export function useAcpSession({
         setStatusTracked('ready');
       }
       // The list is filled after the session stands, so it does not hold up the frame the screen appears in.
-      void client
-        .listSessions(vaultRoot)
-        .then((list) => {
+      void client.listSessions(vaultRoot).then(
+        (list) => {
+          if (disposedRef.current) return;
           // Newest first, the order the resume chose from: the top history row and the reopened conversation must match.
-          if (!disposedRef.current) setSessions(orderSessionsByRecency(list));
-        })
-        // Unread, the history keeps what it showed; this conversation goes on.
-        .catch((error: unknown) => reportWebviewError('unhandledrejection', error));
+          setSessions(orderSessionsByRecency(list));
+          setSessionsUnreadable(false);
+        },
+        (failure: unknown) => {
+          // This conversation still stands; the history says the list could not be read instead of looking empty.
+          reportWebviewError('unhandledrejection', failure);
+          if (!disposedRef.current) setSessionsUnreadable(true);
+        },
+      );
     } catch (error) {
       // Generation-guarded like every success-path await: a superseded start can reject after `stop()`
       // and must not clean up the replacement's listener, client or process.
@@ -670,7 +678,7 @@ export function useAcpSession({
     active.stopping = true;
     setTurnStopping(true);
     cancel();
-    turnStopTimerRef.current = window.setTimeout(() => {
+    turnStopTimerRef.current = deadline(() => {
       turnStopTimerRef.current = null;
       if (activeTurnRef.current !== active) return;
       resumeIdRef.current = sessionIdRef.current;
@@ -722,8 +730,8 @@ export function useAcpSession({
   const idleWhilePutAway = putAway && (status === 'ready' || status === 'error') && pending === null;
   useEffect(() => {
     if (!idleWhilePutAway) return;
-    const timer = window.setTimeout(() => void stopIdleChain(), PUT_AWAY_IDLE_STOP_MS);
-    return () => window.clearTimeout(timer);
+    const timer = afterRest(() => void stopIdleChain(), PUT_AWAY_IDLE_STOP_MS);
+    return () => timer();
   }, [idleWhilePutAway, stopIdleChain]);
 
   // Updated in an effect: a ref write during render warns and can leave a mismatch where a render is discarded.
@@ -760,6 +768,7 @@ export function useAcpSession({
     pending,
     approvedOntologyWrite,
     sessions,
+    sessionsUnreadable,
     choices,
     reportedPlan,
     // The rule, not this turn's state: a turn without undo asks anyway and says so in its own line.

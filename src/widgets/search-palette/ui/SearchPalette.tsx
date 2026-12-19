@@ -35,6 +35,7 @@ import { rankOpenVaultProjects } from '@/shared/lib/open-vault/tauri-open-vault'
 import { useHeldAnswer } from '@/shared/lib/open-vault/use-held-answer';
 import { fieldClass } from '@/shared/ui/control-class';
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
+import { readStoredJson, writeStoredJson } from "@/shared/lib/preferences/preference-storage/browser-storage";
 
 // Vault documents are a supporting section: the top 3 plain includes matches, unsorted.
 function matchVaultDocs(query: string, docs: VaultDoc[]): VaultDoc[] {
@@ -78,26 +79,15 @@ const RECENT_MAX = 5;
 
 function readRecentSlugs(): string[] {
   if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(RECENT_SEARCH_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX);
-  } catch {
-    return [];
-  }
+  const parsed = readStoredJson(RECENT_SEARCH_KEY);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX);
 }
 
 function pushRecentSlug(slug: string) {
   if (typeof window === 'undefined') return;
-  try {
-    const current = readRecentSlugs().filter((s) => s !== slug);
-    const next = [slug, ...current].slice(0, RECENT_MAX);
-    window.localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(next));
-  } catch {
-    /* private mode — skip */
-  }
+  const current = readRecentSlugs().filter((s) => s !== slug);
+  writeStoredJson(RECENT_SEARCH_KEY, [slug, ...current].slice(0, RECENT_MAX));
 }
 
 function highlightMatch(text: string, query: string): React.ReactNode {

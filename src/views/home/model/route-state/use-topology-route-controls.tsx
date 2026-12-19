@@ -4,6 +4,7 @@ import { useLocalStorageBoolean } from "@/shared/lib/preferences/preference-stor
 import { resolveIndexPanelState, resolveLeftSlotOwner, resolveRenderedIndexPanelState, type IndexPanelState } from "@/widgets/topology-index-panel";
 import { useCallback, useMemo, useState } from "react";
 import { enterRealmRouteState, exitRealmRouteState, limitExpandedParents, toggleExpandedParent } from "./url-state";
+import { writeStoredText } from "@/shared/lib/preferences/preference-storage/browser-storage";
 const INDEX_PANEL_COLLAPSED_KEY = "demo:index-panel-collapsed:v1";
 interface Options {
   expandedParentSlugs: string[];
@@ -81,13 +82,7 @@ export function useTopologyRouteControls({
   const [indexManualExpandWhileEmpty, setIndexManualExpandWhileEmpty] = useState(false);
   const setIndexPreference = useCallback(
     (next: IndexPanelState) => {
-      try {
-        window.localStorage.setItem(
-          INDEX_PANEL_COLLAPSED_KEY,
-          next === "collapsed" ? "1" : "0",
-        );
-      } catch {
-      }
+      writeStoredText(INDEX_PANEL_COLLAPSED_KEY, next === "collapsed" ? "1" : "0");
       setRouteState((current) => ({ ...current, indexState: next }));
     },
     [setRouteState],

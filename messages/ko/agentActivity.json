@@ -68,6 +68,7 @@
   "todoEmptyRepair": "폴더에 고칠 곳이 있는지 보기",
   "resultsEmpty": "아직 끝난 작업이 없어요.",
   "historyEmpty": "아직 기록이 없어요.",
+  "activityLogUnreadable": "에이전트 활동 기록을 읽지 못해서 여기에 빠진 작업이 있을 수 있어요.",
   "askSentence": "{agent}의 권한 요청이 있어요",
   "askSentenceUnknown": "에이전트의 권한 요청이 있어요",
   "askDoor": "확인하기",

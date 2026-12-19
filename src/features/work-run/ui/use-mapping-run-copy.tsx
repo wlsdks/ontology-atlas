@@ -11,6 +11,7 @@ import type { MeaningFigure } from './use-meaning-run-copy';
 import type { SeatTint } from './use-scheduled-run-copy';
 import { lineKind, useTurnLineText } from './use-turn-run-copy';
 import type { WorkRunMarks } from './use-work-run-copy';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 const MINUTES_PER_HOUR = 60;
 const MS_PER_MINUTE = 60_000;
@@ -67,11 +68,11 @@ export function usePacedLine(line: TurnRunLine): TurnRunLine {
   const shownKey = JSON.stringify(shown);
   useEffect(() => {
     if (key === shownKey) return undefined;
-    const timer = window.setTimeout(() => {
+    const timer = holdFor(() => {
       shownAt.current = Date.now();
       setShown(line);
     }, Math.max(0, shownAt.current + MAPPING_LINE_STEP_MS - Date.now()));
-    return () => window.clearTimeout(timer);
+    return () => timer();
   }, [key, shownKey, line]);
   return shown;
 }

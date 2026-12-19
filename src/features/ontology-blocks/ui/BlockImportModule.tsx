@@ -28,6 +28,7 @@ import {
   type BlockConflictResolution,
   type BlockImportFile,
 } from "../model/merge-plan";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 interface PreviewSource {
   files: BlockImportFile[];
@@ -213,8 +214,9 @@ export function BlockImportModule({
       for (const { slug, content } of landed.reverse()) {
         try {
           await deleteDoc(slug, { expectedText: content });
-        } catch {
-          // Best effort — the error row below still tells the user to check.
+        } catch (error) {
+          // The error row below tells the person to check; the log names the page left behind.
+          reportWebviewError("unhandledrejection", error);
         }
       }
       setDialogError(true);

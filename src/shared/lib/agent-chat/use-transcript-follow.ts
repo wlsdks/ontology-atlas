@@ -11,6 +11,7 @@ import {
   type FollowState,
   type ScrollBox,
 } from './transcript-follow';
+import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 
 const UPWARD_KEYS = new Set(['ArrowUp', 'PageUp', 'Home']);
 const WHEEL_LINE_PX = 40;
@@ -50,7 +51,6 @@ export function useTranscriptFollow({
     const scroller = scrollerRef.current;
     const content = contentRef.current;
     if (!scroller || !content) return;
-    let frame = 0;
     let lastStepAt = 0;
     let holding = false;
     let jumpShown = false;
@@ -68,27 +68,25 @@ export function useTranscriptFollow({
       setJumpVisible(next);
     };
     const halt = () => {
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
+      loop.cancel();
       lastStepAt = 0;
     };
     // One clock: a frame's timestamp and `performance.now()` need not share an origin.
-    const step = () => {
-      frame = 0;
+    const step = (): boolean => {
       const now = performance.now();
       const state = stateRef.current;
       if (!state.following || holding) {
         lastStepAt = 0;
-        return;
+        return false;
       }
       const box = read();
-      if (box.clientHeight === 0) return;
+      if (box.clientHeight === 0) return false;
       if (box.scrollTop < state.lastTop - 0.5) {
         // It went up before its scroll event arrived: only the person does that.
         stateRef.current = { following: false, lastTop: box.scrollTop };
         lastStepAt = 0;
         syncJump(box);
-        return;
+        return false;
       }
       const elapsedMs = lastStepAt === 0 ? FRAME_MS : Math.min(now - lastStepAt, MAX_STEP_MS);
       const top = followStep(box, {
@@ -98,16 +96,17 @@ export function useTranscriptFollow({
       restoreRef.current = false;
       if (top === null) {
         lastStepAt = 0;
-        return;
+        return false;
       }
       scroller.scrollTop = top;
       stateRef.current = afterWrite(stateRef.current, scroller.scrollTop);
       lastStepAt = now;
-      frame = requestAnimationFrame(step);
+      return true;
     };
+    const loop = createFrameLoop(step);
     const run = () => {
-      if (frame || holding || !stateRef.current.following) return;
-      step();
+      if (loop.pending || holding || !stateRef.current.following) return;
+      if (step()) loop.request();
     };
     const stopForIntent = () => {
       const next = afterUpwardIntent(stateRef.current, read());

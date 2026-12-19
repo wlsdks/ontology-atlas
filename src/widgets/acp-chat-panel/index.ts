@@ -8,7 +8,7 @@ export { keptAwayRuntimeId, keptWaitingRuntimeId } from './model/kept-panels';
 export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';
 export { AcpDockHeader } from './ui/AcpDockHeader';
 export { AgentDockFrame } from './ui/AgentDockFrame';
-export { DOCK_SETTLE_FALLBACK_MS } from './model/dock-settle';
+export { DOCK_SETTLE_FALLBACK_MS, dockReflowRunning } from './model/dock-settle';
 export { useChatWidth } from './model/use-chat-width';
 export { useRememberedTool } from './model/use-remembered-tool';
 export {

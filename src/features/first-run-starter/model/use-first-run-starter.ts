@@ -16,6 +16,7 @@ import { buildFromCodePrompt } from './build-from-code-prompt';
 import type { ProjectVaultLocation } from './project-vault-location';
 import { useBuildFromCode } from './use-build-from-code';
 import { useFirstRunNoFolderSettled } from './use-first-run-no-folder-settled';
+import { removeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 /** `visible` needs `useFirstRunNoFolderSettled()` and `!dismissed`. Escape is registered in the capture phase so `preventDefault()` stops the bubble-phase `topology-esc-ladder` in `HomePage.tsx`. */
 export function useFirstRunStarter({ mapSelectionActive = false }: { mapSelectionActive?: boolean } = {}) {
@@ -34,11 +35,7 @@ export function useFirstRunStarter({ mapSelectionActive = false }: { mapSelectio
   }, []);
 
   const undismiss = useCallback(() => {
-    try {
-      window.sessionStorage.removeItem(FIRST_RUN_STARTER_DISMISSED_KEY);
-    } catch {
-      /* Private mode: revert the state only. */
-    }
+    removeStoredText(FIRST_RUN_STARTER_DISMISSED_KEY, 'session');
     setDismissed(false);
   }, []);
 

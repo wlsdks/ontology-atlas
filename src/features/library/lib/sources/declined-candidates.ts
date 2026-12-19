@@ -1,4 +1,5 @@
 import type { SourceCandidate } from "@/shared/lib/vault-folder/native-vault/source-discovery-protocol";
+import { readStoredJson, removeStoredText, writeStoredJson } from "@/shared/lib/preferences/preference-storage/browser-storage";
 
 /** Root plus path inside it: discovery reads nothing to hash, and no path holds a NUL. */
 export function candidateKey(candidate: SourceCandidate): string {
@@ -19,17 +20,11 @@ function storageKey(vaultScope: string): string {
 
 function read(vaultScope: string): Set<string> {
   if (typeof window === "undefined" || !vaultScope) return new Set();
-  try {
-    const raw = window.localStorage.getItem(storageKey(vaultScope));
-    if (!raw) return new Set();
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? new Set(parsed.filter((entry): entry is string => typeof entry === "string"))
-      : new Set();
-  } catch {
-    // Blocked storage or a hand-edited value both mean no memory: propose everything.
-    return new Set();
-  }
+  // Blocked storage or a hand-edited value both mean no memory: propose everything.
+  const parsed = readStoredJson(storageKey(vaultScope));
+  return Array.isArray(parsed)
+    ? new Set(parsed.filter((entry): entry is string => typeof entry === "string"))
+    : new Set();
 }
 
 export function readDeclinedCandidates(vaultScope: string): Set<string> {
@@ -45,11 +40,7 @@ export function rememberDeclinedCandidates(
   const next = read(vaultScope);
   for (const candidate of declined) next.add(candidateKey(candidate));
   if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(storageKey(vaultScope), JSON.stringify([...next]));
-    } catch {
-      /* Storage full or blocked; losing the list costs one dialog. */
-    }
+    writeStoredJson(storageKey(vaultScope), [...next]);
   }
   return next;
 }
@@ -57,11 +48,7 @@ export function rememberDeclinedCandidates(
 /** Forgets every refusal for this folder, so the next run proposes everything again. */
 export function forgetDeclinedCandidates(vaultScope: string): void {
   if (typeof window === "undefined" || !vaultScope) return;
-  try {
-    window.localStorage.removeItem(storageKey(vaultScope));
-  } catch {
-    /* Nothing to do: the memory was never guaranteed to exist. */
-  }
+  removeStoredText(storageKey(vaultScope));
 }
 
 export function partitionByDeclined(

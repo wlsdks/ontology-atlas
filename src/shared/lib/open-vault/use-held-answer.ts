@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
+import { deadline } from '@/shared/lib/scheduling/delays';
 
 /** How long a screen may be behind before it says it is searching (NN/g: past 0.1 s, under 1 s). */
 export const SEARCH_WAIT_NAMED_AFTER_MS = 400;
@@ -86,22 +87,22 @@ export function useHeldAnswer<Value>({
     const settle = (answer: HeldAnswer<Value>) => {
       if (current) setStored({ ...answer, scope, ask, attempt });
     };
-    const giveUp = setTimeout(() => settle({ status: 'failed', input, code: NO_ANSWER_CODE }), SEARCH_GIVE_UP_MS);
+    const giveUp = deadline(() => settle({ status: 'failed', input, code: NO_ANSWER_CODE }), SEARCH_GIVE_UP_MS);
     ask().then(
       (value) => {
-        clearTimeout(giveUp);
+        giveUp();
         settle({ status: 'answered', input, value });
       },
       (error: unknown) => {
         const code = failureCodeOf(error) ?? 'search-failed';
         if (isOutdatedCode(code)) return;
-        clearTimeout(giveUp);
+        giveUp();
         settle({ status: 'failed', input, code });
       },
     );
     return () => {
       current = false;
-      clearTimeout(giveUp);
+      giveUp();
     };
   }, [input, scope, ask, attempt]);
 

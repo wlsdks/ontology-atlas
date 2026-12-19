@@ -19,7 +19,7 @@ import { createRealmFrameStage } from "./topology-realm-frame-stage";
 import { createRevealFrameStage } from "./topology-reveal-frame-stage";
 import { type WorldEdge } from "../world/topology-world";
 import { createWorldMotionFrameStage } from "./topology-world-motion-frame-stage";
-import { createFrameLoop } from "./frame-loop";
+import { createFrameLoop } from "@/shared/lib/scheduling/frame-loop";
 
 interface Configuration {
   canvasRef: RefObject<HTMLCanvasElement | null>;

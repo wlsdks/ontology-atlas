@@ -4,6 +4,7 @@ import { countLivePairs } from '@/shared/lib/harness-conflicts/tauri-harness-con
 import { isWorkStatusAvailable, readWorkStatusFingerprint } from '@/shared/lib/work-status/tauri-work-status';
 
 import { conflictsReaderOf, NOTHING_READ, type ConflictsState } from './conflicts-reader';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** How often a visible screen without its own watch stats Git's records; a stat starts no process. */
 export const WATCH_INTERVAL_MS = 4000;
@@ -47,7 +48,7 @@ export function useHarnessConflicts(repository: string | null, watched?: number)
   useEffect(() => {
     if (!reader || !watchesHere) return undefined;
     let stopped = false;
-    let timer: number | undefined;
+    let timer: CancelDelay | undefined;
     let seen: string | null = null;
     const tick = async () => {
       if (document.visibilityState === 'visible') {
@@ -56,12 +57,12 @@ export function useHarnessConflicts(repository: string | null, watched?: number)
         if (seen !== null && next !== seen) reader.request();
         seen = next;
       }
-      timer = window.setTimeout(() => void tick(), WATCH_INTERVAL_MS);
+      timer = pollAgain(() => void tick(), WATCH_INTERVAL_MS);
     };
     void tick();
     return () => {
       stopped = true;
-      window.clearTimeout(timer);
+      timer?.();
     };
   }, [reader, watchesHere]);
 

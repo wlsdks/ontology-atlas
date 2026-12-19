@@ -5,6 +5,7 @@ import { isAppLocale, LOCALE_NAME_KEY, LOCALE_STORAGE_KEY } from '@/i18n/locales
 import { routing } from '@/i18n/routing';
 import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
+import { writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 export interface LocaleSwitchProps {
   locales?: readonly string[];
@@ -21,11 +22,7 @@ export function LocaleSwitch({ onSwitchStart, locales = routing.locales }: Local
   function switchTo(next: string) {
     if (next === locale || !isAppLocale(next)) return;
     onSwitchStart?.(next);
-    try {
-      window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
-    } catch {
-      // localStorage unavailable — proceed without persistence
-    }
+    writeStoredText(LOCALE_STORAGE_KEY, next);
     // The same screen in the other language: only the `$locale` param changes; query and hash carry over.
     // A public page is its own prerendered document, so in a plain browser the switch is a page load.
     startTransition(() => {

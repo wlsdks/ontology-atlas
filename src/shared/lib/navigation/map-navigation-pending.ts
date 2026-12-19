@@ -2,6 +2,7 @@ import { startTransition, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { focusMapCanvasWhenReady } from '../map-canvas/focus-map-canvas';
 import { readCrossfadeBudgetMs } from './route-crossfade';
+import { deadline, holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 interface MapNavigationPending {
   id: number;
@@ -12,13 +13,21 @@ interface MapNavigationPending {
 
 let current: MapNavigationPending | null = null;
 let sequence = 0;
-let timeout: ReturnType<typeof setTimeout> | undefined;
+let timeout: CancelDelay | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach(listener => listener());
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
+/**
+ * Runs `callback` once the frame being drawn has painted: the waiting cover must be on screen
+ * before the map's mount takes the main thread. Private to the map navigation, its only caller.
+ */
+function afterPaint(callback: () => void): void {
+  requestAnimationFrame(() => requestAnimationFrame(callback));
+}
+
 export const readMapNavigationPending = () => current;
 export function useMapNavigationPending() {
   return useSyncExternalStore(subscribe, readMapNavigationPending, () => null);
@@ -29,7 +38,7 @@ export function beginMapNavigation(navigate: () => void, from: string, focusCanv
     if (focusCanvas && !current.focusCanvas) { current = { ...current, focusCanvas: true }; emit(); }
     return current.id;
   }
-  if (timeout) clearTimeout(timeout);
+  timeout?.();
   const id = ++sequence;
   flushSync(() => {
     current = { id, from, phase: 'preparing', focusCanvas };
@@ -44,11 +53,11 @@ export function beginMapNavigation(navigate: () => void, from: string, focusCanv
       catch { markStalled(id); }
     });
   };
-  setTimeout(() => { covered = true; proceed(); }, readCrossfadeBudgetMs());
-  requestAnimationFrame(() => requestAnimationFrame(() => { painted = true; proceed(); }));
+  holdFor(() => { covered = true; proceed(); }, readCrossfadeBudgetMs());
+  afterPaint(() => { painted = true; proceed(); });
   // A hang detector, never simulated progress or successful completion. The
   // original route remains an explicit escape even if navigation never commits.
-  timeout = setTimeout(() => markStalled(id), 15_000);
+  timeout = deadline(() => markStalled(id), 15_000);
   return id;
 }
 
@@ -60,7 +69,7 @@ function markStalled(id: number) {
 
 export function cancelMapNavigation(id?: number | null) {
   if (id !== undefined && current?.id !== id) return;
-  if (timeout) clearTimeout(timeout);
+  timeout?.();
   timeout = undefined;
   current = null;
   sequence += 1;

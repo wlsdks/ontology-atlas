@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 const TICK_MS = 100;
 
@@ -27,16 +28,16 @@ export function useGuideClock(element: RefObject<HTMLElement | null>, playing: b
   useEffect(() => {
     if (!running) return;
     let last = performance.now();
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: CancelDelay;
     const tick = () => {
       const now = performance.now();
       const step = now - last;
       last = now;
       setElapsed((value) => (value + step) % loopMs);
-      timer = setTimeout(tick, TICK_MS);
+      timer = pollAgain(tick, TICK_MS);
     };
-    timer = setTimeout(tick, TICK_MS);
-    return () => clearTimeout(timer);
+    timer = pollAgain(tick, TICK_MS);
+    return () => timer?.();
   }, [running, loopMs]);
 
   return elapsed;

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { useLocalVaultState } from '../vault-provider/local-vault-context';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 const NOTIFY_INTERVAL_MS = 250;
 
@@ -16,10 +17,10 @@ export interface VaultLoadProgressStore {
 
 export function createVaultLoadProgressStore(): VaultLoadProgressStore {
   let current: VaultLoadProgress | null = null;
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timer: CancelDelay | null = null;
   const listeners = new Set<() => void>();
   const notify = () => {
-    if (timer !== null) clearTimeout(timer);
+    timer?.();
     timer = null;
     for (const listener of listeners) listener();
   };
@@ -30,7 +31,7 @@ export function createVaultLoadProgressStore(): VaultLoadProgressStore {
       const first = current === null;
       current = progress;
       if (progress === null || first) notify();
-      else if (timer === null) timer = setTimeout(notify, NOTIFY_INTERVAL_MS);
+      else if (timer === null) timer = pollAgain(notify, NOTIFY_INTERVAL_MS);
     },
     subscribe: (listener) => {
       listeners.add(listener);

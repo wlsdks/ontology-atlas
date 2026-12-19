@@ -8,6 +8,7 @@ date: {{date}}
 subjects: []
 method: trial
 metrics: {}
+environment: {}
 verdict: inconclusive
 links: []
 ---

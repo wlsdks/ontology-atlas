@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { readStoredText, writeStoredText } from "./preference-storage/browser-storage";
 
 /** Whether the sample offers the first-visit folder-opening guide automatically; default off. */
 
@@ -21,20 +22,12 @@ export function resolveGuideAutoStart(saved: string | null): boolean {
 
 export function readGuideAutoStart(): boolean {
   if (typeof window === "undefined") return DEFAULT_GUIDE_AUTO_START;
-  try {
-    return resolveGuideAutoStart(window.localStorage.getItem(GUIDE_AUTO_START_KEY));
-  } catch {
-    return DEFAULT_GUIDE_AUTO_START;
-  }
+  return resolveGuideAutoStart(readStoredText(GUIDE_AUTO_START_KEY));
 }
 
 export function writeGuideAutoStart(value: boolean): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(GUIDE_AUTO_START_KEY, value ? "1" : "0");
-  } catch {
-    /* Private mode: the event still updates this session. */
-  }
+  writeStoredText(GUIDE_AUTO_START_KEY, value ? "1" : "0");
   window.dispatchEvent(new CustomEvent(GUIDE_AUTO_START_EVENT));
 }
 

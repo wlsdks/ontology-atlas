@@ -16,6 +16,7 @@ import { readSessionChoices, type AcpSessionChoices } from './session-choices/ac
 import { asRecord, textValue } from './adapter-json';
 import { readSessionSummaries, type AcpSessionSummary } from './session-summaries';
 import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
+import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export interface AcpTransport {
   send(line: string): void | Promise<void>;
@@ -57,6 +58,17 @@ interface PendingCall {
 
 const METHOD_NOT_FOUND = -32601;
 
+/** An error the agent answered, with its JSON-RPC code; the message stays the error object as sent. */
+export class AcpRpcError extends Error {
+  readonly code: number | null;
+  constructor(error: unknown) {
+    super(JSON.stringify(error));
+    this.name = 'AcpRpcError';
+    const code = (error as { code?: unknown } | null)?.code;
+    this.code = typeof code === 'number' ? code : null;
+  }
+}
+
 export interface AcpClient {
   initialize(): Promise<Record<string, unknown>>;
   newSession(params: {
@@ -66,6 +78,7 @@ export interface AcpClient {
   }): Promise<{ sessionId: string; choices: AcpSessionChoices }>;
   prompt(sessionId: string, blocks: unknown[]): Promise<{ stopReason?: string }>;
   cancel(sessionId: string): Promise<void>;
+  /** `[]` when the agent offers no listing; rejects when it offers one and the read failed. */
   listSessions(cwd: string): Promise<AcpSessionSummary[]>;
   loadSession(params: {
     sessionId: string;
@@ -115,11 +128,11 @@ export function createAcpClient(
   ): Promise<Record<string, unknown>> => {
     const id = nextId++;
     return new Promise((resolve, reject) => {
-      let timer: ReturnType<typeof setTimeout> | null = null;
+      let timer: CancelDelay | null = null;
       const arm = () => {
         if (timeoutMs <= 0) return;
-        if (timer !== null) clearTimeout(timer);
-        timer = setTimeout(() => {
+        timer?.();
+        timer = deadline(() => {
           if (!pending.has(id)) return;
           pending.delete(id);
           reject(new Error(`acp-timeout: ${method}`));
@@ -127,7 +140,7 @@ export function createAcpClient(
       };
       arm();
       const clear = () => {
-        if (timer !== null) clearTimeout(timer);
+        timer?.();
       };
       pending.set(id, {
         resolve: (value) => {
@@ -259,7 +272,7 @@ export function createAcpClient(
     if (!waiting) return;
     pending.delete(id);
     if (message.error) {
-      waiting.reject(new Error(JSON.stringify(message.error)));
+      waiting.reject(new AcpRpcError(message.error));
       return;
     }
     waiting.resolve(asRecord(message.result));
@@ -333,13 +346,13 @@ export function createAcpClient(
       write({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId } });
     },
     listSessions: async (cwd) => {
-      let result: Record<string, unknown>;
       try {
-        result = await call('session/list', { cwd });
-      } catch {
-        return [];
+        return readSessionSummaries(await call('session/list', { cwd }), cwd);
+      } catch (error) {
+        // An agent that offers no listing has no past conversations to show; any other failure is the caller's to word.
+        if (error instanceof AcpRpcError && error.code === METHOD_NOT_FOUND) return [];
+        throw error;
       }
-      return readSessionSummaries(result, cwd);
     },
     loadSession: async (params) => {
       correlation.clear();

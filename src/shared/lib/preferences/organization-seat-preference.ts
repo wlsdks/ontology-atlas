@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
 import { notifyPreferenceChange, subscribeToPreferenceChange } from './preference-storage/preference-change-event';
+import { parseStoredJson, readStoredText, removeStoredText, writeStoredJson } from './preference-storage/browser-storage';
 
 /**
  * Which role of an organization folder is the person's own seat, per folder, on this computer:
@@ -18,17 +19,13 @@ const ROLE_SLUG = /^organization\/roles\/[^/]+$/;
 /** The stored seats, keeping only entries that name a role document. */
 export function parseSeats(raw: string | null): SeatsByRoot {
   if (!raw) return NONE;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return NONE;
-    const seats: Record<string, string> = {};
-    for (const [root, slug] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof slug === 'string' && ROLE_SLUG.test(slug)) seats[root] = slug;
-    }
-    return seats;
-  } catch {
-    return NONE;
+  const parsed = parseStoredJson(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return NONE;
+  const seats: Record<string, string> = {};
+  for (const [root, slug] of Object.entries(parsed as Record<string, unknown>)) {
+    if (typeof slug === 'string' && ROLE_SLUG.test(slug)) seats[root] = slug;
   }
+  return seats;
 }
 
 /** Parsed once per stored string, so `useOrganizationSeat` hands React the same value until it changes. */
@@ -36,12 +33,7 @@ let cached: { raw: string | null; seats: SeatsByRoot } = { raw: null, seats: NON
 
 function readSeats(): SeatsByRoot {
   if (typeof window === 'undefined') return NONE;
-  let raw: string | null;
-  try {
-    raw = window.localStorage.getItem(KEY);
-  } catch {
-    return NONE;
-  }
+  const raw = readStoredText(KEY);
   if (raw !== cached.raw) cached = { raw, seats: parseSeats(raw) };
   return cached.seats;
 }
@@ -51,12 +43,9 @@ export function writeOrganizationSeat(rootPath: string, slug: string | null): vo
   if (typeof window === 'undefined') return;
   const { [rootPath]: _previous, ...others } = readSeats();
   const seats = slug ? { ...others, [rootPath]: slug } : others;
-  try {
-    if (Object.keys(seats).length === 0) window.localStorage.removeItem(KEY);
-    else window.localStorage.setItem(KEY, JSON.stringify(seats));
-  } catch {
-    // Storage blocked: nothing is kept, and Today asks for the seat again.
-  }
+  // Storage blocked: nothing is kept, and Today asks for the seat again.
+  if (Object.keys(seats).length === 0) removeStoredText(KEY);
+  else writeStoredJson(KEY, seats);
   notifyPreferenceChange();
 }
 

@@ -14,9 +14,9 @@ import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface, WidgetErrorFallback } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
-import { AcpChatPanel, AcpChatResizeHandle, DOCK_SETTLE_FALLBACK_MS } from "@/widgets/acp-chat-panel";
+import { AcpChatPanel, AcpChatResizeHandle, dockReflowRunning } from "@/widgets/acp-chat-panel";
 import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, lazy } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, lazy } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { useTranslations } from 'use-intl';
 import { subjectSuggestions } from "@/features/acp-session";
@@ -49,7 +49,7 @@ interface TopologyAgentDockProps {
     ReturnType<typeof useAcpRuntimeController>,
     | "chatMounted"
     | "chatWidth"
-    | "scheduleAcpSessionStart"
+    | "startAcpSession"
     | "setChatMounted"
     | "agentOpeningRequest"
     | "setAgentOpeningRequest"
@@ -119,7 +119,7 @@ export function TopologyAgentDock({
   const { handleSelect, handleChatSuggestionAction, handleAcpMapIntent } = topologyNavigationActions;
   const { acpDockFrameOpen, acpChatOpen } = homeWorkbenchController;
   const {
-    chatMounted, chatWidth, scheduleAcpSessionStart, setChatMounted, agentOpeningRequest,
+    chatMounted, chatWidth, startAcpSession, setChatMounted, agentOpeningRequest,
     setAgentOpeningRequest, acpRuntime, acpRuntimes, chooseAcpRuntime, setAcpPresentationVisible,investigationBasis
   } = acpRuntimeController;
   const { acpTurnStartedAtRef, acpMcpServers, handleAcpTurnActivityChange, handleAcpWorkReceipt } = topologyAgentActivity;
@@ -142,13 +142,12 @@ export function TopologyAgentDock({
   );
   const { chatKnownSlugs, chatKnownRelations, handleChatHoverSlug } = topologyCanvasFocus;
 
-  // The frame's width transition starts the session at its end; this starts it when none runs.
-  const reflowFallbackRef = useRef(0);
-  useEffect(() => {
+  // The frame's width transition starts the session at its end; with none running it starts now.
+  const dockFrameRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
     if (!acpDockFrameOpen || acpChatOpen) return;
-    reflowFallbackRef.current = window.setTimeout(scheduleAcpSessionStart, DOCK_SETTLE_FALLBACK_MS);
-    return () => window.clearTimeout(reflowFallbackRef.current);
-  }, [acpDockFrameOpen, acpChatOpen, scheduleAcpSessionStart]);
+    if (!dockReflowRunning(dockFrameRef.current)) startAcpSession();
+  }, [acpDockFrameOpen, acpChatOpen, startAcpSession]);
 
   return (<>
     <ErrorBoundary
@@ -194,6 +193,7 @@ export function TopologyAgentDock({
        over it. */}
     {gitVaultPath ? (
       <div
+        ref={dockFrameRef}
         data-agent-dock-frame="true"
         data-right-dock={acpDockFrameOpen || chatMounted ? "chat" : undefined}
         style={{
@@ -205,8 +205,7 @@ export function TopologyAgentDock({
           // Layout claims space before the session launches, so ACP boot cannot interrupt finished
           // motion.
           if (!acpDockFrameOpen || acpChatOpen) return;
-          window.clearTimeout(reflowFallbackRef.current);
-          scheduleAcpSessionStart();
+          startAcpSession();
         }}
         className="relative min-h-0 shrink-0 overflow-hidden bg-[color:var(--color-canvas)]"
       >
