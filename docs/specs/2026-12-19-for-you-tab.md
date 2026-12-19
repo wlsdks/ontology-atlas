@@ -140,7 +140,7 @@ has waited instead. Deadlines arrive with the dial (slice 3), never for categori
 
 ## Copy
 
-All new strings go in `messages/{en,ko}/forYou.json`, except the tile in `navRail.json`; the drafted catalog waits on the local branch `feat/for-you-tab` for the build slice, because it cannot land before its namespace is registered. The Korean
+All new strings go in `messages/{en,ko}/forYou.json`, except the tile in `navRail.json`; the build slice adds the catalog with its ja and zh files and registers the namespace, since a catalog cannot land before both. The Korean
 label of the tile and title is the owner's; the Korean of every key lives only in `messages/ko/`.
 
 | Key | Where | English |
