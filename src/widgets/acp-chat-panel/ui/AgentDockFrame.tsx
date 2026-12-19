@@ -4,7 +4,6 @@ import { useTranslations } from "use-intl";
 import { cn } from "@/shared/lib/cn";
 import { answerEscapeInLayer, useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
-import { afterPaint } from "@/shared/lib/scheduling/after-paint";
 import { useTimeout } from "@/shared/lib/scheduling/use-timeout";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface } from "@/shared/ui";
 
@@ -84,16 +83,16 @@ export function AgentDockFrame({
   }, [open]);
 
   /*
-   * Without a width transition (narrow, born open) the session starts once the opened frame has
-   * painted; with one, at the transition's end. A window behind another paints no frames and runs no
-   * transitions in WebKit, so a deadline settles the dock either way, or a turn pressed there never
-   * starts.
+   * Without a width transition (narrow, born open) the session starts on the next frame; with one,
+   * at the transition's end. A window behind another runs neither frames nor transitions in WebKit,
+   * so a deadline settles the dock either way, or a turn pressed there never starts.
    */
   if (!open && settled) setSettled(false);
   useTimeout(() => setSettled(true), open && !settled ? { after: DOCK_SETTLE_FALLBACK_MS } : null);
   useEffect(() => {
     if (!open || (!isBelowDockColumn() && !bornOpenRef.current)) return;
-    return afterPaint(() => setSettled(true));
+    const frame = window.requestAnimationFrame(() => setSettled(true));
+    return () => window.cancelAnimationFrame(frame);
   }, [open]);
 
   /*
