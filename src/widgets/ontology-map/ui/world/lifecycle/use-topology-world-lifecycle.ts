@@ -644,13 +644,13 @@ export function useTopologyWorldLifecycle({
         build.running = false;
         markWorldBuilding(worldRef, false);
         cancelSteps();
-        cancelAnimationFrame(releaseWatch);
+        releaseWatch.abort();
         simTask?.();
       },
     };
     runningBuildRef.current = build;
     const inHand = () => nodeDragRef.current !== null || pointerMachineRef.current.pressedNodeId !== null;
-    let releaseWatch = 0;
+    const releaseWatch = new AbortController();
     /**
      * Swaps the finished world in, once the person lets go of the node they hold. Until then it waits,
      * still counted as building; a newer graph replaces it, since this effect's cleanup drops it.
@@ -669,18 +669,20 @@ export function useTopologyWorldLifecycle({
         return;
       }
       nameDrawnWorld();
+      // The release itself: the map's own pointer handling lets go first, as the event reaches the
+      // window after the canvas.
       const look = () => {
-        if (inHand()) {
-          releaseWatch = requestAnimationFrame(look);
-          return;
-        }
+        if (inHand()) return;
+        releaseWatch.abort();
         try {
           swapIn(world, true);
         } catch (error) {
           fail(error);
         }
       };
-      releaseWatch = requestAnimationFrame(look);
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture", "keyup"] as const) {
+        window.addEventListener(type, look, { signal: releaseWatch.signal });
+      }
     };
     // The previous world stays drawn until this build swaps in; a newer graph cancels it first, but
     // not the layout a save overtook, which the next build waits for (`flat-graph/running-layout.ts`).

@@ -67,16 +67,10 @@ export function useTopologyCreateIntent({
   );
   useEffect(() => {
     if (!createNodeIntent) return;
-    let cancelled = false;
-    window.queueMicrotask(() => {
-      if (cancelled) return;
-      if (canCreateNode && !createNodeOpen) {
-        openCreateNode();
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
+    if (canCreateNode && !createNodeOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the address asks for the dialog; opening it also closes the overlays other hooks own, which a render here cannot set.
+      openCreateNode();
+    }
   }, [canCreateNode, createNodeIntent, createNodeOpen, openCreateNode]);
   return {
     topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive, createNodeDefaults,

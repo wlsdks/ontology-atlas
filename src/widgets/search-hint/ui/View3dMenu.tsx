@@ -212,11 +212,15 @@ export function View3dMenu({
         click.stopPropagation();
       };
       document.addEventListener('click', swallowClick, { capture: true, once: true });
-      // If no click follows (a drag, a press that left the canvas), drop the trap on
-      // the next frame rather than eating an unrelated later click.
-      requestAnimationFrame(() =>
-        document.removeEventListener('click', swallowClick, true),
-      );
+      // If no click follows (a drag, a press that left the canvas), the person's next press or key
+      // drops the trap, so it never eats a click of a later gesture.
+      const dropTrap = () => {
+        document.removeEventListener('click', swallowClick, true);
+        document.removeEventListener('pointerdown', dropTrap, true);
+        document.removeEventListener('keydown', dropTrap, true);
+      };
+      document.addEventListener('pointerdown', dropTrap, true);
+      document.addEventListener('keydown', dropTrap, true);
     };
     // Capture phase, or the map canvas swallows pointerdown first and the menu stays open.
     document.addEventListener('pointerdown', onDown, true);

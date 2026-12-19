@@ -8,6 +8,7 @@ import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { withSearch } from "@/shared/lib/navigation/app-address";
+import { deadline } from "@/shared/lib/scheduling/delays";
 
 const WIKI_DESK_ADDRESS = withSearch(DESTINATION_ADDRESS.library, { tab: "wiki" });
 const DESK_FIELD_WAIT_MS = 4_000;
@@ -42,10 +43,10 @@ function focusDeskFieldWhenDrawn() {
   const observer = new MutationObserver(() => {
     if (focus()) stop();
   });
-  const deadline = window.setTimeout(() => stop(), DESK_FIELD_WAIT_MS);
+  const giveUp = deadline(() => stop(), DESK_FIELD_WAIT_MS);
   function stop() {
     observer.disconnect();
-    window.clearTimeout(deadline);
+    giveUp();
   }
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
 }

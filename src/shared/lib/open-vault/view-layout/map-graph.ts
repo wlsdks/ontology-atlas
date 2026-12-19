@@ -4,6 +4,8 @@
  * (`src-tauri/crates/map-model`), so the picture does not change when the last file is read.
  */
 
+import { deadline } from '@/shared/lib/scheduling/delays';
+
 export type MapConceptKind = 'project' | 'domain' | 'capability' | 'element';
 
 export interface MapConcept {
@@ -36,8 +38,12 @@ export interface HeldMapGraph {
 const heldByNodes = new WeakMap<MapGraph['nodes'], HeldMapGraph>();
 /** The folder as it was last named, whichever list drew it. */
 let newest: HeldMapGraph | null = null;
-/** Requests refused at an older revision, each told whenever the page names a graph. */
-const waiting = new Set<() => void>();
+/** A request refused at an older revision: told whenever the page names a graph, and when a commit has named them all. */
+interface Waiting {
+  named(): void;
+  committed(): void;
+}
+const waiting = new Set<Waiting>();
 
 function sameHeld(a: HeldMapGraph | null, b: HeldMapGraph): boolean {
   return a?.openId === b.openId && a.revision === b.revision && a.language === b.language;
@@ -53,7 +59,16 @@ export function holdMapGraph(nodes: MapGraph['nodes'], held: HeldMapGraph): void
   if (sameHeld(heldMapGraph(nodes), held)) return;
   heldByNodes.set(nodes, held);
   newest = held;
-  for (const told of waiting) told();
+  for (const request of [...waiting]) request.named();
+}
+
+/**
+ * The page calls this once a commit has named every list it draws. One render can name two lists of
+ * one folder, the list that kept its objects second, so a request whose list was not renamed is
+ * given up only here, never at the first naming.
+ */
+export function mapGraphsNamed(): void {
+  for (const request of [...waiting]) request.committed();
 }
 
 export function heldMapGraph(nodes: MapGraph['nodes']): HeldMapGraph | null {
@@ -61,9 +76,8 @@ export function heldMapGraph(nodes: MapGraph['nodes']): HeldMapGraph | null {
 }
 
 /**
- * Resolves with whether the page names `nodes` at another revision than `refused`: `true` at once
- * when it already has, `false` once another list drew a newer revision and this one was not named
- * with it, or after `waitMs`.
+ * Resolves with whether the page names `nodes` at another revision than `refused`: `true` as soon
+ * as it has, `false` once a commit drew a newer revision without naming this list, or after `waitMs`.
  */
 export function renamedMapGraph(nodes: MapGraph['nodes'], refused: HeldMapGraph, waitMs: number): Promise<boolean> {
   const renamed = () => !sameHeld(heldMapGraph(nodes), refused);
@@ -71,13 +85,15 @@ export function renamedMapGraph(nodes: MapGraph['nodes'], refused: HeldMapGraph,
   if (newest && !sameHeld(newest, refused)) return Promise.resolve(false);
   return new Promise((resolve) => {
     const settle = () => {
-      clearTimeout(deadline);
-      waiting.delete(told);
+      giveUp();
+      waiting.delete(request);
       resolve(renamed());
     };
-    // One render can name two lists of one folder: the list that kept its objects comes second.
-    const told = () => setTimeout(settle, 0);
-    const deadline = setTimeout(settle, waitMs);
-    waiting.add(told);
+    const request: Waiting = {
+      named: () => { if (renamed()) settle(); },
+      committed: () => { if (newest && !sameHeld(newest, refused)) settle(); },
+    };
+    const giveUp = deadline(settle, waitMs);
+    waiting.add(request);
   });
 }

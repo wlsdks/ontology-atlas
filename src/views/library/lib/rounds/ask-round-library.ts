@@ -1,14 +1,13 @@
 import type { LibrarySourceRow, VaultManifest } from "@/entities/docs-vault";
-import { heldFolderOf } from "@/entities/vault-session";
+import { heldFolderOf, type RevisionPast } from "@/entities/vault-session";
 import { librarySourceRow } from "@/features/library";
 import { failureCodeOf } from "@/shared/lib/failures/failure-code";
 import type { LibraryPage, RoundCheck, RoundScope } from "@/shared/lib/open-vault/library-protocol";
 import { askOpenVaultLibrary } from "@/shared/lib/open-vault/tauri-open-vault-library";
 import { isOutdatedCode } from "@/shared/lib/open-vault/use-held-answer";
 
-/** How long a round waits for the folder's next revision after the one it asked about moved on, and how often it looks. */
+/** How long a round waits for the folder's next revision after the one it asked about moved on. */
 const REVISION_WAIT_MS = 5000;
-const REVISION_LOOK_MS = 50;
 
 export interface RoundLibrary {
   /** What the consistency check found; null for a round that judges nothing. */
@@ -21,10 +20,12 @@ export interface RoundLibrary {
 
 /**
  * What a round asks of the open folder, answered in Rust with hashes measured for this pass alone.
- * A save under the question has it asked again of the folder as it then is.
+ * A save under the question has it asked again of the folder as it then is, once `revisionPast` says
+ * the page holds it.
  */
 export async function askRoundLibrary(
   manifestNow: () => VaultManifest | null,
+  revisionPast: RevisionPast,
   language: string,
   { scope, hashes, sources = [] }: { scope: RoundScope | null; hashes: ReadonlyMap<string, string>; sources?: readonly string[] },
 ): Promise<RoundLibrary> {
@@ -51,8 +52,6 @@ export async function askRoundLibrary(
     } catch (error) {
       if (!isOutdatedCode(failureCodeOf(error) ?? "") || performance.now() > giveUpAt) throw error;
     }
-    while (heldFolderOf(manifestNow())?.identity === at && performance.now() < giveUpAt) {
-      await new Promise((resolve) => setTimeout(resolve, REVISION_LOOK_MS));
-    }
+    await revisionPast(at, giveUpAt - performance.now());
   }
 }

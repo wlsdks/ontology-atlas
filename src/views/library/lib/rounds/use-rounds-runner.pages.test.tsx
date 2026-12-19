@@ -27,7 +27,8 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => h.vault,
  useLocalVaultState: () => h.vault,
- useLocalVaultActions: () => h.vault, useAgentServer: () => ({ launch: { command: '/x/mcp', args: [] } }) }));
+ useLocalVaultActions: () => h.vault, useAgentServer: () => ({ launch: { command: '/x/mcp', args: [] } }),
+ heldFolderOf: () => null, useRevisionPast: ((past) => () => past)(async () => false) }));
 vi.mock('@/entities/library-round', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/library-round')>()),
   createVaultFileRoundStore: () => h.store,

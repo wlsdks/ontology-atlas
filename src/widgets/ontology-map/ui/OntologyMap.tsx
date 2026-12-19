@@ -46,6 +46,7 @@ const WALK_NOTICE_NODE_GAP = 38;
 import { useReducedMotion } from "framer-motion";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
+import { whenChromeSettles } from "@/shared/lib/map-canvas/chrome-settled";
 
 export interface OntologyMapNode {
   id: string;
@@ -553,7 +554,7 @@ export function OntologyMap(props: OntologyMapProps) {
   /*
    * Publishes the open panels' measured insets (`measureCanvasInsets`) as
    * `--map-live-inset-left/right` so overlays stop at the panel edge. Re-read when the panel flips,
-   * once after its entrance, and on resize.
+   * once its entrance has come to rest, and on resize.
    */
   useEffect(() => {
     const container = containerRef.current;
@@ -567,10 +568,10 @@ export function OntologyMap(props: OntologyMapProps) {
             container.style.setProperty("--map-live-inset-right", `${insets.right}px`);
         };
         publish();
-        const settled = window.setTimeout(publish, 360);
+        const stopSettle = whenChromeSettles(publish);
         window.addEventListener("resize", publish);
         return () => {
-            window.clearTimeout(settled);
+            stopSettle();
             window.removeEventListener("resize", publish);
         };
     }, [canvasRef, containerRef, detailPanelVisible]);
