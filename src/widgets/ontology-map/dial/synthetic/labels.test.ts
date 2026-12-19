@@ -10,7 +10,7 @@ import { namesCrossed, sampleStrips } from "../frame/frame";
 import { buildDialMarks, emptyDialFrameMarks } from "../frame/marks";
 import { resolveDialDisclosure } from "../frame/disclosure";
 import { resolveDialInks } from "../ink";
-import { layoutDial } from "../layout";
+import { branchDialOf } from "@/tests/helpers/radial-layouts";
 import { resolveDialTokens } from "../tokens";
 import type { Box, DialLabels, DialModel, Point } from "../dial-shapes";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
@@ -72,11 +72,11 @@ interface FrameOptions { width: number; indexOpen: boolean; zoom?: number; focus
  * The rest layout depends on the model alone, and the product lays it out once per vault, not once per
  * selection: a selection sweep over a 10,000-concept vault spent nearly all its time laying it out again.
  */
-const scenes = new WeakMap<DialModel, ReturnType<typeof layoutDial>>();
+const scenes = new WeakMap<DialModel, ReturnType<typeof branchDialOf>>();
 function sceneOf(model: DialModel) {
   let scene = scenes.get(model);
   if (!scene) {
-    scene = layoutDial(model, model.order, TOKENS, null);
+    scene = branchDialOf(model, TOKENS);
     scenes.set(model, scene);
   }
   return scene;

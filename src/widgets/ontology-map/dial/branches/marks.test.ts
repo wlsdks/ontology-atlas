@@ -7,7 +7,7 @@ import { dialEvidenceView, resolveDialAttention } from "../dial-model";
 import { resolveDialDisclosure } from "../frame/disclosure";
 import { buildDialMarks, emptyDialFrameMarks, type DialMarksInput } from "../frame/marks";
 import { mixOver, resolveDialInks } from "../ink";
-import { layoutDial } from "../layout";
+import { branchDialOf } from "@/tests/helpers/radial-layouts";
 import { resolveDialTokens } from "../tokens";
 import { applyBranchMemberAction } from "./member-disclosure";
 import { crossesBox, overlaps } from "../label-marks";
@@ -37,7 +37,7 @@ function frame(focus: string | null, scale = 2, longName = false, domains = 3, c
     }
   }
   const model = mapModelOf(nodes, edges);
-  const scene = layoutDial(model, model.domains.map((d) => d.id), tokens, null);
+  const scene = branchDialOf(model, tokens);
   const width = fitWidth ?? 3600;
   const height = fitWidth === 1040 ? 720 : fitWidth === 1920 ? 1080 : 1800;
   const camera = fitWidth ? computeOverviewCameraTarget(dialOverviewBounds(scene), width, height, {
@@ -68,7 +68,7 @@ describe("implementation branches", () => {
     const edges: MapRelation[] = [["p", "d"], ["d", "c"], ...Array.from({ length: count }, (_, i) => ["d", `native${i}`])]
       .map(([source, target]) => ({ source: source!, target: target!, relationType: "contains" }));
     const model = mapModelOf(nodes, edges);
-    const scene = layoutDial(model, ["d"], tokens, null);
+    const scene = branchDialOf(model, tokens);
     const direct = scene.clusters[0]!.items.find((item) => item.direct)!;
     const { input } = frame("d", 2);
     const attention = resolveDialAttention(model, null, null);
@@ -378,7 +378,7 @@ describe("dense branch disclosure", () => {
     expect(check().some((row) => row.action?.direction === "less")).toBe(true);
   });
 
-  it("reveals an appended capability after a remembered direct-element item without changing item order", () => {
+  it("reveals the capability past the shown rows when more members are asked for", () => {
     const modelOf = (count: number) => {
       const nodes: MapConcept[] = [
         { id: "p", label: "Project", kind: "project" }, { id: "d", label: "Domain", kind: "domain" },
@@ -389,11 +389,8 @@ describe("dense branch disclosure", () => {
         .map(([source, target]) => ({ source: source!, target: target!, relationType: "contains" }));
       return mapModelOf(nodes, edges);
     };
-    const before = layoutDial(modelOf(6), ["d"], tokens, null);
     const model = modelOf(7);
-    const scene = layoutDial(model, ["d"], tokens, before.memory);
-    const order = scene.clusters[0]!.items.map((item) => item.id);
-    expect(order.indexOf("d::direct")).toBeLessThan(order.indexOf("c6"));
+    const scene = branchDialOf(model, tokens);
     const { input } = frame(null, 1, false, 1, 7);
     input.model = model;
     input.scene = scene;
@@ -409,6 +406,7 @@ describe("dense branch disclosure", () => {
     const expanded = render();
     expect(expanded.out.texts.some((text) => text.id === "c6" && text.role === "capability")).toBe(true);
     expect(expanded.result.picks.some((pick) => pick.id === "c6")).toBe(true);
+    const order = scene.clusters[0]!.items.map((item) => item.id);
     const collapse = expanded.out.texts.find((text) => text.id === "d" && text.role === "more")!;
     const last = scene.itemById.get("c6")!;
     expect(collapse.y).toBe(input.toScreen(last.x, last.y + tokens.pitch * 2).y);
@@ -555,7 +553,7 @@ describe("dense branch disclosure", () => {
       const edges: MapRelation[] = [["p", "d"], ["d", "c"], ["c", "contained"], ["d", "direct"]]
         .map(([source, target]) => ({ source: source!, target: target!, relationType: "contains" }));
       const model = mapModelOf(nodes, edges);
-      const scene = layoutDial(model, ["d"], tokens, null);
+      const scene = branchDialOf(model, tokens);
       const { input } = frame(null, 0.08);
       const toScreen = (x: number, y: number) => ({ x: 1800 + x * input.scale, y: 900 + y * input.scale });
       const attention = resolveDialAttention(model, null, focus);

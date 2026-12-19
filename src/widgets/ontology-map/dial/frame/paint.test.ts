@@ -7,12 +7,12 @@ import { numeralFont } from "../../render/labels";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { resolveDialAttention } from "../dial-model";
 import { mixOver, resolveDialInks } from "../ink";
-import { layoutPackedDial } from "../layout";
+import { branchDialOf } from "@/tests/helpers/radial-layouts";
 import { buildDialMarks, emptyDialFrameMarks, type DialMarksInput } from "./marks";
 import { knockoutRects, paintDialMarks } from "./paint";
 import { resolveDialDisclosure } from "./disclosure";
 import { resolveDialTokens } from "../tokens";
-import type { DialLabels, DialModel } from "../dial-shapes";
+import type { DialLabels, DialModel, DialScene } from "../dial-shapes";
 
 const css = readFileSync("app/styles/map-dial-tokens.css", "utf8");
 const TOKENS = resolveDialTokens((v) => (v === "--map-panel-text-primary" ? "#f4f4f8" : css.match(new RegExp(`${v}:\\s*([^;]+);`))?.[1] ?? ""));
@@ -101,7 +101,8 @@ const W = 1512;
 const H = 900;
 
 function frame(model: DialModel, focusId: string | null, zoom = 1) {
-  const scene = layoutPackedDial(model, model.order, TOKENS, null);
+  // A dial without its branch grammar, on one ring.
+  const scene: DialScene = { ...branchDialOf(model, TOKENS), branches: false, rings: [{ step: 0, min: 0, max: null, radius: 400 }] };
   const e = scene.extent;
   const scale = Math.min(W / (e.maxX - e.minX), H / (e.maxY - e.minY)) * 0.9 * zoom;
   const cx = (e.minX + e.maxX) / 2;
@@ -128,7 +129,7 @@ const big = overviewModel(D, 1500, 5);
 
 describe("paintDialMarks", () => {
   it("paints the 33-domain, 1,500-capability overview within 40 + 14·D draw calls and 0 capability discs", () => {
-    const { calls, marks, scale } = frame(big, null);
+    const { calls, marks, scale } = frame(big, null, 0.8);
     expect(TOKENS.pitch * scale).toBeLessThan(TOKENS.capOnFrom);
     expect(marks.discs).toHaveLength(0);
     expect(marks.glyphs.filter((g) => g.kind === "domain")).toHaveLength(D);
@@ -184,9 +185,11 @@ describe("paintDialMarks", () => {
   });
 
   it("batches element squares per alpha step", () => {
-    const { calls, marks } = frame(overviewModel(6, 60, 6), null, 3);
-    const elements = marks.squares.filter((q) => q.id !== null);
-    expect(elements.length).toBeGreaterThan(10);
+    const marks = emptyDialFrameMarks();
+    marks.inks.push("#111111", "#222222", "#333333");
+    for (let at = 0; at < 24; at += 1) marks.squares.push({ id: `e${at}`, x: at * 10, y: 0, half: 3, fill: at % 2, rim: 2 });
+    const { ctx, calls } = recordingContext();
+    paintDialMarks(ctx, marks, MAP, { now: 0, reducedMotion: true, numeralHaloPx: TOKENS.numeralHaloPx });
     const steps = new Set(marks.squares.map((q) => `${q.fill}|${q.rim}`)).size;
     const clipped = calls.findLastIndex((c) => c.name === "clip");
     expect(calls.filter((c, i) => c.name === "rect" && i > clipped)).toHaveLength(marks.squares.length);

@@ -131,11 +131,13 @@ export interface DialItem { id: string; direct: boolean; x: number; y: number; e
 }
 export interface DialCluster { branchPair?: number; branchCorridorX?: number; branchSide?: -1 | 1; domainId: string; step: number; angle: number; chip: Point; footprint: number; items: DialItem[];
 }
-export interface DialMemory { branchOrder?: readonly string[]; order: string[]; radiusByStep: ReadonlyMap<number, number>; angleById: ReadonlyMap<string, { step: number; angle: number;
+export interface DialMemory { order: string[]; radiusByStep: ReadonlyMap<number, number>; angleById: ReadonlyMap<string, { step: number; angle: number;
     }>;
     itemOrder: ReadonlyMap<string, string[]>;
 }
-export interface DialScene { graph?: import("../flat-graph/flat-graph-shapes").FlatGraphLayout; branches?: boolean; branchPreviewRows?: number; order: string[]; rings: DialRing[]; clusters: DialCluster[]; clusterByDomain: ReadonlyMap<string, DialCluster>; itemById: ReadonlyMap<string, DialItem>; orphans: { ids: string[]; centre: Point; pitch: number; radius: number;
+export interface DialScene { graph?: import("../flat-graph/flat-graph-shapes").FlatGraphLayout; branches?: boolean;
+  /** How many of a branch's members stand beside their domain before the rest are asked for; a branch always says it. */
+  branchPreviewRows?: number; order: string[]; rings: DialRing[]; clusters: DialCluster[]; clusterByDomain: ReadonlyMap<string, DialCluster>; itemById: ReadonlyMap<string, DialItem>; orphans: { ids: string[]; centre: Point; pitch: number; radius: number;
     }; axisAngle: number; extent: Box; positions: ReadonlyMap<string, Point>; medianElementPitch: number; memory: DialMemory;
 }
 export interface DialWorld {
@@ -145,7 +147,9 @@ export interface DialWorld {
     /** The labels the graph's names were built with, for camera code that must make room for them. */
     labels?: DialLabels | null;
 }
-export interface DialWorldInput { graph?: import("../flat-graph/flat-graph-shapes").FlatGraphTokens | null; graphAreaPx?: { width: number; height: number } | null; labels: DialLabels | null; tokens: DialTokens; measureText: (text: string, font: string) => number; memory: DialMemory | null;
+/** What an open branch's names are measured with. */
+export interface BranchDialInput { labels: DialLabels | null; tokens: DialTokens; measureText: (text: string, font: string) => number }
+export interface DialWorldInput extends BranchDialInput { graph: import("../flat-graph/flat-graph-shapes").FlatGraphTokens; graphAreaPx?: { width: number; height: number } | null;
   /** The layout this map already waits for; absent for a world no save can overtake. */
   runningLayout?: import("../flat-graph/running-layout").RunningLayout | null;
 }

@@ -2,7 +2,6 @@ import { LABEL_OFFSET, scaledLabelFont, scaledLabelFontSize } from "../render/la
 import { domainLabelBlock, sideOf, type MeasureText } from "./label-marks";
 import type { Box, DialLabels, DialModel, DialScene, DialTokens, Pad } from "./dial-shapes";
 import { branchTextStyle } from "./branches/text";
-import { branchPreviewRows } from "./branches/layout";
 
 const NAME_GAP_PX = 5;
 const ORPHAN_GAP_PX = 8;
@@ -56,7 +55,7 @@ export function dialOverviewPad(scene: DialScene, model: DialModel, labels: Dial
     const { font } = branchTextStyle("capability", "capability", tokens.labelScale);
     let left = tokens.chipMaxPx;
     let right = tokens.chipMaxPx;
-    const previewRows = scene.branchPreviewRows ?? branchPreviewRows(scene.clusters.length);
+    const previewRows = scene.branchPreviewRows ?? 0;
     for (const c of scene.clusters) for (const it of c.items.slice(0, previewRows)) {
       const width = Math.min(tokens.nameMaxPx, measure(model.capabilityById.get(it.id)?.label ?? "", font)) + tokens.ledgerGapPx + tokens.chipMinPx;
       if (c.branchSide === 1) right = Math.max(right, width);

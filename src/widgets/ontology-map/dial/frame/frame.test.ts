@@ -21,7 +21,7 @@ import {
   namesCrossed,
   paintDialFrame,
   sampleStrips } from "./frame";
-import { layoutDial } from "../layout";
+import { branchDialOf } from "@/tests/helpers/radial-layouts";
 import { pickDial, pickDialAction } from "../pick";
 import { emptyDialFrameMarks, type DialFrameMarks } from "./marks";
 import { resolveDialTokens } from "../tokens";
@@ -86,7 +86,7 @@ function modelOf(links = true, capabilities = 4, elements = 0): DialModel {
 const W = 1200;
 const H = 800;
 function frameInput(model: DialModel, over: Partial<DialFrameInput> = {}): DialFrameInput {
-    const scene = layoutDial(model, model.order, TOKENS, null);
+    const scene = branchDialOf(model, TOKENS);
     const e = scene.extent;
     const scale = Math.min(W / (e.maxX - e.minX), H / (e.maxY - e.minY)) * 0.8;
     const toScreen = (x: number, y: number): Point => ({ x: W / 2 + x * scale, y: H / 2 + y * scale });

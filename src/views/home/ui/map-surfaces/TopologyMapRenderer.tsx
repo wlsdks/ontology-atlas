@@ -188,7 +188,7 @@ export function TopologyMapRenderer({
     targetFor: (to) => (host, signal) =>
       predictMapLayoutTarget(
         to,
-        { nodes, edges, hexPlacement: readHexPlacement(vaultIdentity), hexRelief: readHexRelief(), expandStructure: expand.structure, overviewFit, expandedParents, dialLabels, dialMemory: flatRingMemory.current() },
+        { nodes, edges, hexPlacement: readHexPlacement(vaultIdentity), hexRelief: readHexRelief(), expandStructure: expand.structure, overviewFit, expandedParents, dialLabels },
         host,
         signal,
       ),

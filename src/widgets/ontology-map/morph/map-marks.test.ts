@@ -68,7 +68,7 @@ async function predictor() {
   const { predictMapLayoutTarget } = await import("./map-marks");
   return () =>
     predictMapLayoutTarget("flat", {
-      nodes, edges, hexPlacement: null, expandStructure: "disc", overviewFit: "spine", expandedParents: new Set(), dialMemory: null,
+      nodes, edges, hexPlacement: null, expandStructure: "disc", overviewFit: "spine", expandedParents: new Set(),
     }, host, new AbortController().signal) as Promise<MapLayoutTarget | null>;
 }
 
