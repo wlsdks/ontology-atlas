@@ -1,9 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { askLayoutProgramSync } from "@/scripts/design/look/layout-program.mjs";
+import { codedFailure } from "@/shared/lib/failures/failure-code";
+import { layOutNeuralCloud } from "@/tests/helpers/neural-cloud";
 
 import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";
-import { buildDomeModel } from "../../model/dome-view/dome-model.fixture";
+import { neuralGraphOf } from "../../model/dome-view/neural/neural-graph";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
 import type { RealmTransitionState } from "../../model/realm/realm-transition";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
@@ -14,6 +18,12 @@ import type { TopologyWorld } from "../world/topology-world";
 import { computeOverviewCameraTarget, computeOverviewFitScale } from "../camera/target/fit-targets";
 import { overviewBoundsFor } from "../camera/topology-overview-fit";
 import { projectDomeCoord } from "../../model/dome-view/camera/projection";
+
+const requestOpenVaultLayout = vi.hoisted(() => vi.fn<(body: Uint8Array) => Promise<Uint8Array>>());
+vi.mock("@/shared/lib/open-vault/tauri-open-vault", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/open-vault/tauri-open-vault")>()),
+  requestOpenVaultLayout,
+}));
 
 const tokens = {
   radiusProject: 20,
@@ -39,7 +49,10 @@ function mapEdge(source: string, target: string, kind: "contains" | "depends"): 
   return { source, target, relationType: kind === "contains" ? "contains" : "depends_on", relationQuality: null, evidenceCount: 0, kind, declaredBySlug: null };
 }
 
-/** `extra` adds that many elements, so two worlds differ in what the cloud is built from. */
+/** Each test's worlds are its own: the page keeps the newest cloud and would not ask again for an earlier test's. */
+let fresh = 0;
+
+/** `extra` adds that many elements, so two worlds differ in what the cloud is laid out from. */
 function neuralWorld(extra = 0): TopologyWorld {
   const nodes = [mapNode("p", "project")];
   const edges: OntologyMapEdge[] = [];
@@ -51,7 +64,7 @@ function neuralWorld(extra = 0): TopologyWorld {
     nodes.push(mapNode(`c${c}`, "capability"));
     edges.push(mapEdge(`d${c % 4}`, `c${c}`, "contains"));
   }
-  for (let e = 0; e < 120 + extra; e += 1) {
+  for (let e = 0; e < 120 + fresh + extra; e += 1) {
     nodes.push(mapNode(`e${e}`, "element"));
     edges.push(mapEdge(`c${(e * 7) % 24}`, `e${e}`, "contains"));
     if (e % 6 === 0) edges.push(mapEdge(`e${e}`, `c${(e * 5 + 3) % 24}`, "depends"));
@@ -69,7 +82,7 @@ function stageSources(reducedMotion = false) {
     view3dRef: { current: true as boolean },
     realmTransitionRef: { current: { phase: "idle", rootId: null, startMs: 0 } as unknown as RealmTransitionState },
     domeRuntimeRef: { current: null as DomeRuntime | null },
-    domeWorldSourceRef: { current: null as unknown },
+    domeWorldSourceRef: { current: null } as DomeFrameStageSources["domeWorldSourceRef"],
     domeModelBuildRef: { current: null } as DomeFrameStageSources["domeModelBuildRef"],
     domeFitPendingRef: { current: false as boolean },
     domeFitDurationRef: { current: undefined as number | undefined },
@@ -94,27 +107,50 @@ function stageSources(reducedMotion = false) {
   } satisfies DomeFrameStageSources;
 }
 
-function pureCloud(world: TopologyWorld) {
-  return buildDomeModel(
-    world.nodes.map((n) => ({ id: n.id, kind: n.kind, x: n.x, y: n.y, parentId: n.parentId })),
-    world.edges,
-  );
+/** Where the app's Rust code stands each of `world`'s concepts. */
+function cloudOf(world: TopologyWorld) {
+  return layOutNeuralCloud(world.nodes, world.edges.map(({ sourceId, targetId, relationType }) => ({ source: sourceId, target: targetId, relationType })));
 }
+
+/** Every request waits until the test answers it. */
+function holdRequests() {
+  const held: { answer: () => void; refuse: (code: string) => void }[] = [];
+  requestOpenVaultLayout.mockImplementation((body) => new Promise((resolve, reject) => {
+    const bytes = body.slice();
+    held.push({ answer: () => resolve(askLayoutProgramSync(bytes)), refuse: (code) => reject(codedFailure(code)) });
+  }));
+  return held;
+}
+
+/** Lets a reply that is there reach the stage, as the time between two frames does. */
+const betweenFrames = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 let frame = 0;
 const nextFrameMs = () => (frame += 1) * 16;
 
-describe("dome frame stage: a Neural layout that is still relaxing", () => {
-  beforeEach(() => {
-    frame = 0;
-    let clock = 0;
-    vi.spyOn(performance, "now").mockImplementation(() => (clock += 0.25));
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+beforeEach(() => {
+  frame = 0;
+  fresh += 10;
+  requestOpenVaultLayout.mockReset();
+  requestOpenVaultLayout.mockImplementation((body) => Promise.resolve(askLayoutProgramSync(body)));
+});
 
-  it("returns to the flat overview using the live panel insets, once, during teardown", () => {
+describe("dome frame stage: a Neural cloud on its way from Rust", () => {
+  /** One stage with a frame runner; `world` is the one drawn unless a frame names another. */
+  function stage(world = neuralWorld(), reducedMotion = false) {
+    const sources = stageSources(reducedMotion);
+    const run = createDomeFrameStage(sources);
+    const step = (drawn = world) => run(nextFrameMs(), 1 / 60, tokens, drawn, 1400, 860);
+    const enter = async () => {
+      step();
+      await betweenFrames();
+      step();
+      return sources.domeRuntimeRef.current!;
+    };
+    return { world, sources, step, enter };
+  }
+
+  it("returns to the flat overview using the live panel insets, once, during teardown", async () => {
     const world = neuralWorld();
     const sources = stageSources(true);
     const fitTokens = { ...tokens, cameraScaleMax: 2.6, cameraScaleMin: 0.01,
@@ -124,7 +160,8 @@ describe("dome frame stage: a Neural layout that is still relaxing", () => {
     sources.cameraTokens = vi.fn(() => measured);
     const run = createDomeFrameStage(sources);
     run(nextFrameMs(), 1 / 60, fitTokens, world, 1400, 860);
-    while (sources.domeModelBuildRef.current !== null) run(nextFrameMs(), 1 / 60, fitTokens, world, 1400, 860);
+    await betweenFrames();
+    run(nextFrameMs(), 1 / 60, fitTokens, world, 1400, 860);
     sources.view3dRef.current = false;
     sources.flatFitPendingRef.current = true;
     sources.beginCameraTween.mockClear();
@@ -138,124 +175,158 @@ describe("dome frame stage: a Neural layout that is still relaxing", () => {
     expect(sources.beginCameraTween).toHaveBeenCalledTimes(1);
   });
 
-  it("draws its concepts on the first frame and settles on the layout the pure build computes", () => {
-    const world = neuralWorld();
-    const sources = stageSources();
-    const run = createDomeFrameStage(sources);
-    expect(run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860)).toBe(true);
-    const dome = sources.domeRuntimeRef.current;
-    expect(dome?.model.coords.size).toBe(world.nodes.length);
-    expect(sources.domeModelBuildRef.current).not.toBeNull();
-    let settlingFrames = 0;
-    while (sources.domeModelBuildRef.current !== null && settlingFrames < 1000) {
-      expect(run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860)).toBe(true);
-      settlingFrames += 1;
-    }
-    expect(settlingFrames).toBeGreaterThan(1);
-    expect(sources.domeRuntimeRef.current).toBe(dome);
-    for (const [id, coord] of pureCloud(world).coords) expect(dome!.model.coords.get(id)).toEqual(coord);
+  it.each([false, true])("keeps the flat map live until the cloud is there, then assembles it (reduced motion %s)", async (reducedMotion) => {
+    const held = holdRequests();
+    const { world, sources, step } = stage(neuralWorld(), reducedMotion);
+    for (let frames = 0; frames < 5; frames += 1) expect(step(), "the flat map is drawn").toBe(true);
+    expect(held).toHaveLength(1);
+    expect(sources.domeRuntimeRef.current).toBeNull();
+    expect(sources.beginCameraTween).not.toHaveBeenCalled();
+    held[0]!.answer();
+    await betweenFrames();
+    expect(step()).toBe(true);
+    const dome = sources.domeRuntimeRef.current!;
+    const { coords, graph } = cloudOf(world);
+    expect(dome.model.coords).toEqual(coords);
+    expect(neuralGraphOf(world.edges)).toEqual(graph);
+    expect(sources.domeModelBuildRef.current).toBeNull();
+    expect(sources.beginCameraTween).toHaveBeenCalledTimes(1);
+    expect(dome.rampClock).toBe(reducedMotion ? DOME_ASSEMBLE_TOTAL_MS : 1000 / 60);
   });
 
-  it("settles the cloud into its rest pose and never turns it by itself", () => {
-    const world = neuralWorld();
-    const sources = stageSources();
-    const run = createDomeFrameStage(sources);
-    run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
-    const dome = sources.domeRuntimeRef.current!;
+  it("settles the cloud into its rest pose and never turns it by itself", async () => {
+    const { step, enter } = stage();
+    const dome = await enter();
     dome.rampClock = DOME_ASSEMBLE_TOTAL_MS;
     dome.entryArmed = false;
-    const yaw = dome.yaw;
-    run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
-    expect(dome.settling).toBe(true);
-    expect(dome.yaw).toBe(yaw);
-    while (sources.domeModelBuildRef.current !== null) run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
-    for (let frame = 0; frame < 120; frame += 1) run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
+    const { yaw } = dome;
+    for (let frames = 0; frames < 120; frames += 1) step();
     expect(dome.yaw).toBe(yaw);
   });
 
-  it("keeps the flat map under reduced motion until the layout is final, then shows it assembled", () => {
-    const world = neuralWorld();
-    const sources = stageSources(true);
-    const run = createDomeFrameStage(sources);
-    let heldFrames = 0;
-    while (sources.domeRuntimeRef.current === null && heldFrames < 1000) {
-      expect(run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860)).toBe(true);
-      heldFrames += 1;
-    }
-    expect(heldFrames).toBeGreaterThan(1);
-    expect(sources.domeModelBuildRef.current).toBeNull();
-    expect(sources.domeRuntimeRef.current!.rampClock).toBe(DOME_ASSEMBLE_TOTAL_MS);
-    for (const [id, coord] of pureCloud(world).coords) expect(sources.domeRuntimeRef.current!.model.coords.get(id)).toEqual(coord);
-  });
-
-  it("morphs from the cloud on screen toward the new one when the concepts change mid-settle", () => {
-    const sources = stageSources();
-    const run = createDomeFrameStage(sources);
-    run(nextFrameMs(), 1 / 60, tokens, neuralWorld(), 1400, 860);
-    const shown = sources.domeRuntimeRef.current!.model;
-    expect(run(nextFrameMs(), 1 / 60, tokens, neuralWorld(1), 1400, 860)).toBe(true);
-    const dome = sources.domeRuntimeRef.current!;
-    expect(dome.model).not.toBe(shown);
-    expect(dome.morph?.fromCoords).toBe(shown.coords);
-    expect(sources.domeModelBuildRef.current?.build.model).toBe(dome.model);
-  });
-
-  it("holds a fly-to while the layout settles and flies once it is final", () => {
-    const world = neuralWorld();
-    const sources = stageSources();
-    const run = createDomeFrameStage(sources);
-    run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
-    const dome = sources.domeRuntimeRef.current!;
+  it("holds the drawn frame while a newer cloud is laid out, then morphs to it where the old one stood", async () => {
+    const { sources, step, enter } = stage();
+    const dome = await enter();
+    const shown = dome.model;
+    const camera = { ...sources.cameraTargetRef.current };
+    const held = holdRequests();
+    const next = neuralWorld(1);
+    for (const node of next.nodes) node.x += 500;
+    for (let frames = 0; frames < 3; frames += 1) expect(step(next), "nothing is redrawn").toBe(false);
+    expect(dome.model).toBe(shown);
     expect(dome.settling).toBe(true);
-    dome.flyRequest = { slug: "c3" };
-    run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
-    expect(dome.flyRequest).toEqual({ slug: "c3" });
-    expect(dome.flight).toBeNull();
-    while (sources.domeModelBuildRef.current !== null) run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
+    held[0]!.answer();
+    await betweenFrames();
+    expect(step(next)).toBe(true);
     expect(dome.settling).toBe(false);
+    expect(dome.morph?.fromCoords).toBe(shown.coords);
+    expect(dome.model).toMatchObject({ centerX: shown.centerX, centerY: shown.centerY, unit: shown.unit });
+    expect(dome.model.coords).toEqual(cloudOf(next).coords);
+    expect(sources.cameraTargetRef.current).toEqual(camera);
+  });
+
+  it("drops the cloud of a world a newer one replaced, and draws only the newer one's", async () => {
+    const held = holdRequests();
+    const { sources, step } = stage();
+    step();
+    const next = neuralWorld(2);
+    step(next);
+    expect(held).toHaveLength(2);
+    held[0]!.answer();
+    await betweenFrames();
+    step(next);
+    expect(sources.domeRuntimeRef.current).toBeNull();
+    held[1]!.answer();
+    await betweenFrames();
+    step(next);
+    expect(sources.domeRuntimeRef.current!.model.coords.size).toBe(next.nodes.length);
+  });
+
+  it("holds a fly-to until the newer cloud is drawn", async () => {
+    const { step, enter } = stage();
+    const dome = await enter();
+    const held = holdRequests();
+    const next = neuralWorld(1);
+    dome.flyRequest = { slug: "c3" };
+    step(next);
+    expect(dome.flight).toBeNull();
+    held[0]!.answer();
+    await betweenFrames();
+    step(next);
     expect(dome.flyRequest).toBeNull();
     expect(dome.flight?.slug).toBe("c3");
   });
 
-  it("pauses the layout while 3D is off and resumes the same settle on return", () => {
-    const world = neuralWorld();
-    const sources = stageSources();
-    const run = createDomeFrameStage(sources);
-    run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
-    run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
-    const dome = sources.domeRuntimeRef.current!;
-    const build = sources.domeModelBuildRef.current!.build;
-    const held = new Map([...dome.model.coords].map(([id, coord]) => [id, { ...coord }]));
+  it("keeps a cloud answered while 3D is off and draws it at once on return", async () => {
+    const held = holdRequests();
+    const { sources, step } = stage();
+    step();
     sources.view3dRef.current = false;
-    for (let frames = 0; frames < 200 && (frames < 5 || dome.rampClock > 0); frames += 1) {
-      run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
-    }
-    expect(dome.rampClock).toBe(0);
-    expect(dome.model.coords).toEqual(held);
-    expect(sources.domeModelBuildRef.current?.build).toBe(build);
+    step();
+    held[0]!.answer();
+    await betweenFrames();
+    step();
+    expect(sources.domeRuntimeRef.current).toBeNull();
     sources.view3dRef.current = true;
-    while (sources.domeModelBuildRef.current !== null) {
-      expect(sources.domeModelBuildRef.current.build).toBe(build);
-      run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
-    }
-    for (const [id, coord] of pureCloud(world).coords) expect(dome.model.coords.get(id)).toEqual(coord);
+    expect(step()).toBe(true);
+    expect(sources.domeRuntimeRef.current).not.toBeNull();
+    expect(held).toHaveLength(1);
   });
 
-  it("keeps its layout through a world rebuilt from the same concepts and relations", () => {
-    const sources = stageSources();
-    const run = createDomeFrameStage(sources);
-    run(nextFrameMs(), 1 / 60, tokens, neuralWorld(), 1400, 860);
-    const build = sources.domeModelBuildRef.current!.build;
+  it("keeps its cloud through a world rebuilt from the same concepts and relations, pending or drawn", async () => {
+    const held = holdRequests();
+    const { sources, step } = stage();
+    step();
     const rebuilt = neuralWorld();
-    run(nextFrameMs(), 1 / 60, tokens, rebuilt, 1400, 860);
-    expect(sources.domeModelBuildRef.current?.build).toBe(build);
-    while (sources.domeModelBuildRef.current !== null) run(nextFrameMs(), 1 / 60, tokens, rebuilt, 1400, 860);
-    const settled = sources.domeRuntimeRef.current!.model;
+    for (const node of rebuilt.nodes) node.x += 500;
+    step(rebuilt);
+    held[0]!.answer();
+    await betweenFrames();
+    step(rebuilt);
+    const { model } = sources.domeRuntimeRef.current!;
+    expect(model.centerX, "over the flat picture as it is now").toBeGreaterThan(400);
     const again = neuralWorld();
-    run(nextFrameMs(), 1 / 60, tokens, again, 1400, 860);
-    expect(sources.domeModelBuildRef.current).toBeNull();
+    step(again);
     expect(sources.domeWorldSourceRef.current).toBe(again);
-    expect(sources.domeRuntimeRef.current!.model).toBe(settled);
+    expect(sources.domeRuntimeRef.current!.model).toBe(model);
+    expect(neuralGraphOf(again.edges)).toBe(neuralGraphOf(rebuilt.edges));
+    expect(held).toHaveLength(1);
+  });
+
+  it("stays on the usable flat map when Rust gives no cloud, and asks again the next time 3D is turned on", async () => {
+    const held = holdRequests();
+    const { sources, step } = stage();
+    step();
+    held[0]!.refuse("cancelled");
+    await betweenFrames();
+    for (let frames = 0; frames < 5; frames += 1) expect(step()).toBe(true);
+    expect(held, "not asked every frame").toHaveLength(1);
+    expect(sources.domeRuntimeRef.current).toBeNull();
+    expect(sources.domeModelBuildRef.current).toBeNull();
+    sources.view3dRef.current = false;
+    step();
+    sources.view3dRef.current = true;
+    step();
+    expect(held).toHaveLength(2);
+    held[1]!.answer();
+    await betweenFrames();
+    step();
+    expect(sources.domeRuntimeRef.current).not.toBeNull();
+  });
+
+  it("keeps the cloud it has when Rust gives no newer one, and lets a node be dragged again", async () => {
+    const { step, enter } = stage();
+    const dome = await enter();
+    const { model } = dome;
+    const held = holdRequests();
+    const next = neuralWorld(1);
+    expect(step(next)).toBe(false);
+    held[0]!.refuse("layout-failed");
+    await betweenFrames();
+    for (let frames = 0; frames < 5; frames += 1) expect(step(next)).toBe(true);
+    expect(dome.model).toBe(model);
+    expect(dome.settling).toBe(false);
+    expect(held).toHaveLength(1);
   });
 });
 
@@ -263,8 +334,7 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
   const REST = { tx: 0, ty: 0, tscale: 1 };
   const PANEL_FIT = { tx: 60, ty: 0, tscale: 0.8 };
 
-  function settledNeural(panelRightPx = 0) {
-    frame = 0;
+  async function settledNeural(panelRightPx = 0) {
     const world = neuralWorld();
     const sources = stageSources();
     const fit = vi.fn<DomeFrameStageSources["domeFitTarget"]>(() => ({ ...REST }));
@@ -272,7 +342,8 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     sources.cameraTokens = (value: OntologyMapTokens) => ({ ...value, safeInsetLeft: 0, safeInsetRight: panelRightPx, obstacleInsetLeft: 0, obstacleInsetRight: panelRightPx });
     const run = createDomeFrameStage(sources);
     run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
-    while (sources.domeModelBuildRef.current !== null) run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
+    await betweenFrames();
+    run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860);
     const dome = sources.domeRuntimeRef.current!;
     dome.rampClock = DOME_ASSEMBLE_TOTAL_MS;
     dome.entryArmed = false;
@@ -283,16 +354,9 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     return { sources, dome, step, fit };
   }
 
-  beforeEach(() => {
-    let clock = 0;
-    vi.spyOn(performance, "now").mockImplementation(() => (clock += 0.25));
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
 
-  it("refits the whole cloud into the free area at the rest fit and undoes exactly that on deselect", () => {
-    const { sources, dome, step } = settledNeural();
+  it("refits the whole cloud into the free area at the rest fit and undoes exactly that on deselect", async () => {
+    const { sources, dome, step } = await settledNeural();
     expect(sources.cameraTargetRef.current).toEqual(REST);
     dome.flyRequest = { slug: "c3", nudge: true };
     step();
@@ -302,8 +366,8 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     expect(sources.cameraTargetRef.current).toEqual(REST);
   });
 
-  it("closing the panel at the rest fit asks for the fit at the pose it was made for, however far the cloud was turned since", () => {
-    const { sources, dome, step, fit } = settledNeural();
+  it("closing the panel at the rest fit asks for the fit at the pose it was made for, however far the cloud was turned since", async () => {
+    const { sources, dome, step, fit } = await settledNeural();
     const pose = { yaw: dome.yaw, pitch: dome.pitch };
     dome.flyRequest = { slug: "c3", nudge: true };
     step();
@@ -324,8 +388,8 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
   it.each([
     ["nothing selected", false],
     ["a concept selected", true],
-  ])("a resize at the rest fit with %s asks for the fit at the pose it was made for, however far the cloud was turned since", (_, selected) => {
-    const { sources, dome, step, fit } = settledNeural();
+  ])("a resize at the rest fit with %s asks for the fit at the pose it was made for, however far the cloud was turned since", async (_, selected) => {
+    const { sources, dome, step, fit } = await settledNeural();
     const pose = { yaw: dome.yaw, pitch: dome.pitch };
     if (selected) {
       dome.flyRequest = { slug: "c3", nudge: true };
@@ -344,8 +408,8 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     expect(dome.restFit).toMatchObject(pose);
   });
 
-  it("a click after a turn fits the cloud as it stands, and every later resize repeats that fit", () => {
-    const { sources, dome, step, fit } = settledNeural(320);
+  it("a click after a turn fits the cloud as it stands, and every later resize repeats that fit", async () => {
+    const { sources, dome, step, fit } = await settledNeural(320);
     const rest = { ...dome.restFit! };
     dome.yaw += 1.2;
     const clicked = { yaw: dome.yaw, pitch: dome.pitch };
@@ -369,8 +433,8 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
   it.each([
     ["right", 1],
     ["left", -1],
-  ])("a resize that would hide the selected cell past the %s edge fits the cloud as it stands, and stays with that pose both ways", (_, side) => {
-    const { sources, dome, step, fit } = settledNeural(320);
+  ])("a resize that would hide the selected cell past the %s edge fits the cloud as it stands, and stays with that pose both ways", async (_, side) => {
+    const { sources, dome, step, fit } = await settledNeural(320);
     dome.flyRequest = { slug: "c3", nudge: true };
     step();
     const clicked = dome.yaw;
@@ -393,8 +457,8 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     expect(resizeTo(11, 0.7), "narrower again").toBe(turned);
   });
 
-  it("closing the panel leaves a flown-to view alone, even one that stands on the fit", () => {
-    const { sources, dome, step, fit } = settledNeural();
+  it("closing the panel leaves a flown-to view alone, even one that stands on the fit", async () => {
+    const { sources, dome, step, fit } = await settledNeural();
     dome.flight = { slug: "c3", returnYaw: dome.yaw, returnPitch: dome.pitch, returnCamera: { tx: 900, ty: 0, tscale: 2 } };
     const calls = fit.mock.calls.length;
     dome.flyRequest = { slug: null, panelClosed: true };
@@ -403,8 +467,8 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     expect(fit.mock.calls.length).toBe(calls);
   });
 
-  it("away from the rest fit, the whole cloud is framed at the pose it stands in", () => {
-    const { sources, dome, step, fit } = settledNeural();
+  it("away from the rest fit, the whole cloud is framed at the pose it stands in", async () => {
+    const { sources, dome, step, fit } = await settledNeural();
     sources.cameraTargetRef.current = { tx: 900, ty: 0, tscale: 2 };
     dome.yaw += 1.2;
     sources.domeFocusPendingRef.current = { slug: null };
@@ -413,8 +477,8 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     expect(dome.restFit).toEqual({ ...PANEL_FIT, yaw: dome.yaw, pitch: dome.pitch });
   });
 
-  it("closing the panel never moves a zoomed or flown-to view, wherever a turn carried the selected cell", () => {
-    const { sources, dome, step } = settledNeural(800);
+  it("closing the panel never moves a zoomed or flown-to view, wherever a turn carried the selected cell", async () => {
+    const { sources, dome, step } = await settledNeural(800);
     const zoomed = { tx: 900, ty: 0, tscale: 2 };
     sources.cameraTargetRef.current = { ...zoomed };
     dome.flyRequest = { slug: null, panelClosed: true };
@@ -432,8 +496,8 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     expect(dome.poseTween).toBeNull();
   });
 
-  it("refits from the rest fit however far the cloud was turned, and returns to that fit on deselect", () => {
-    const { sources, dome, step } = settledNeural();
+  it("refits from the rest fit however far the cloud was turned, and returns to that fit on deselect", async () => {
+    const { sources, dome, step } = await settledNeural();
     dome.yaw += 1.2;
     dome.pitch += 0.1;
     dome.flyRequest = { slug: "c3", nudge: true };
@@ -445,8 +509,8 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     expect(sources.cameraTargetRef.current).toEqual(REST);
   });
 
-  it("keeps a zoomed person's zoom and pose and slides only the selected cell out from under the panel", () => {
-    const { sources, dome, step } = settledNeural(800);
+  it("keeps a zoomed person's zoom and pose and slides only the selected cell out from under the panel", async () => {
+    const { sources, dome, step } = await settledNeural(800);
     const at = projectDomeCoord(dome.model, dome.model.coords.get("c3")!, dome.yaw, dome.pitch);
     const zoomed = { tx: at.wx, ty: at.wy, tscale: 2 };
     sources.cameraTargetRef.current = { ...zoomed };
@@ -464,8 +528,8 @@ describe("dome frame stage: a Neural click that opens the detail panel", () => {
     expect(sources.cameraTargetRef.current).toEqual(zoomed);
   });
 
-  it("measures zoom growth from the rest fit through the panel's refit, so a cell keeps its size after deselect", () => {
-    const { sources, dome, step } = settledNeural();
+  it("measures zoom growth from the rest fit through the panel's refit, so a cell keeps its size after deselect", async () => {
+    const { sources, dome, step } = await settledNeural();
     const growthBase = () => ({ camera: sources.cameraTargetRef.current.tscale, rest: dome.restFit?.tscale });
     const before = growthBase();
     dome.flyRequest = { slug: "c3", nudge: true };

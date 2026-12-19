@@ -2,8 +2,9 @@ import {
   useRef
 } from "react";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
-import type { DomeModelBuild } from "../../model/dome-view/model-build";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
+import type { PendingCloud } from "../frame-loop/topology-dome-frame-stage";
+import type { TopologyWorld } from "../world/topology-world";
 interface Dependencies {
     view3d: boolean;
 }
@@ -33,17 +34,13 @@ export function useTopologyDomeState({
   const domeRuntimeRef = useRef<DomeRuntime | null>(null);
 
   /** Which world the dome model was computed from — a different world forces a relayout. */
-  const domeWorldSourceRef = useRef<unknown>(null);
+  const domeWorldSourceRef = useRef<TopologyWorld | null>(null);
 
   /**
-   * The in-progress, time-sliced dome model build: each frame with 3D on advances `DOME_BUILD_SLICE_MS`, it waits while 3D is off.
-   * `world` is recorded with it: a change mid-slice makes the build stale input and it restarts.
+   * The cloud asked of Rust and not drawn yet. One answered while 3D is off is kept for the return,
+   * and one asked for a world since replaced is asked again for the new one.
    */
-  const domeModelBuildRef = useRef<{
-    world: unknown;
-    build: DomeModelBuild;
-    settlesOnScreen: boolean;
-  } | null>(null);
+  const domeModelBuildRef = useRef<PendingCloud | null>(null);
 
   /**
    * Pending 3D reframe on selection: written by the focus effect, consumed by the loop's dome step. At effect time the world may still be

@@ -19,12 +19,9 @@ import {
   DOME_TIER_LAG_DECAY_PER_MS,
   updateDomeFrame,
 } from "../../model/dome-view/frame";
-import {
-  beginDomeModelBuild,
-  DOME_BUILD_SLICE_MS,
-  sameDomeLayoutInputs,
-  type DomeModelBuild,
-} from "../../model/dome-view/model-build";
+import { flatAnchorOf } from "../../model/dome-view/flat-anchor";
+import { askNeuralCloud, sameCloudInputs, type NeuralCloud } from "../../model/dome-view/neural-cloud";
+import { holdNeuralGraph, neuralGraphOf } from "../../model/dome-view/neural/neural-graph";
 import {
   clampDomePitch,
   DOME_POSE_MS,
@@ -66,16 +63,19 @@ type SourceRef<T> = { current: T; };
  */
 const DOME_NUDGE_MARGIN_PX = 64;
 
+/** A cloud asked of Rust: `"asked"` until it answers, `null` when it gave none. */
+export interface PendingCloud {
+  /** The world the cloud is for; a rebuilt one with the same concepts and relations takes its place. */
+  world: TopologyWorld;
+  answer: NeuralCloud | "asked" | null;
+}
+
 export interface DomeFrameStageSources {
   view3dRef: SourceRef<boolean>;
   realmTransitionRef: SourceRef<RealmTransitionState>;
   domeRuntimeRef: SourceRef<DomeRuntime | null>;
-  domeWorldSourceRef: SourceRef<unknown>;
-  domeModelBuildRef: SourceRef<{
-    world: unknown;
-    build: DomeModelBuild;
-    settlesOnScreen: boolean;
-  } | null>;
+  domeWorldSourceRef: SourceRef<TopologyWorld | null>;
+  domeModelBuildRef: SourceRef<PendingCloud | null>;
   domeFitPendingRef: SourceRef<boolean>;
   domeFitDurationRef: SourceRef<number | undefined>;
   flatFitPendingRef: SourceRef<boolean>;
@@ -157,6 +157,21 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
     domeFitTarget,
   } = sources;
   let orbitCadence: OrbitCadence | null = null;
+  /** The world Rust gave no cloud for, not asked about again until 3D is turned off and on. */
+  let unanswered: TopologyWorld | null = null;
+
+  const askCloud = (world: TopologyWorld): PendingCloud => {
+    const pending: PendingCloud = { world, answer: "asked" };
+    askNeuralCloud(world, () => domeModelBuildRef.current === pending).then(
+      (cloud) => {
+        pending.answer = cloud;
+      },
+      () => {
+        pending.answer = null;
+      },
+    );
+    return pending;
+  };
 
   return function runDomeFrameStage(
     now: number,
@@ -168,102 +183,66 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
   ): boolean {
     {
       const domeTargetOn = view3dRef.current && realmTransitionRef.current.phase === "idle";
+      if (!view3dRef.current) unanswered = null;
       let dome = domeRuntimeRef.current;
       if (domeTargetOn || (dome !== null && dome.rampClock > 0)) {
         const shown = domeWorldSourceRef.current;
-        if (
-          dome !== null &&
-          shown !== null &&
-          shown !== world &&
-          sameDomeLayoutInputs(shown as TopologyWorld, world)
-        ) {
+        if (dome !== null && shown !== null && shown !== world && unanswered !== world && sameCloudInputs(shown, world)) {
           domeModelBuildRef.current = null;
           domeWorldSourceRef.current = world;
+          holdNeuralGraph(world.edges, neuralGraphOf(shown.edges));
+          dome.settling = false;
         }
-        if (domeTargetOn && (dome === null || domeWorldSourceRef.current !== world)) {
+        if (domeTargetOn && unanswered !== world && (dome === null || domeWorldSourceRef.current !== world)) {
           let pending = domeModelBuildRef.current;
-          if (
-            pending !== null &&
-            pending.world !== world &&
-            sameDomeLayoutInputs(pending.world as TopologyWorld, world)
-          ) {
-            pending.world = world;
-          }
-          let begun = false;
+          if (pending !== null && pending.world !== world && sameCloudInputs(pending.world, world)) pending.world = world;
           if (pending === null || pending.world !== world) {
-            const build = beginDomeModelBuild(
-              world.nodes.map((n) => ({ id: n.id, kind: n.kind, x: n.x, y: n.y, parentId: n.parentId })),
-              // Every relation places the cloud, not only the containment parent.
-              world.edges,
-            );
-            const settlesOnScreen =
-              build.step !== null &&
-              !reducedMotionRef.current &&
-              (dome === null || domeWorldSourceRef.current === null);
-            pending = { world, build, settlesOnScreen };
+            pending = askCloud(world);
             domeModelBuildRef.current = pending;
-            begun = true;
-            if (settlesOnScreen && dome === null) {
-              dome = createDomeRuntime(build.model);
-              domeRuntimeRef.current = dome;
-              if (domeTargetOn) {
-                domeFitPendingRef.current = true;
-                domeFitDurationRef.current = DOME_ASSEMBLE_TOTAL_MS;
-              }
-            } else if (settlesOnScreen && dome !== null) {
-              beginDomeMorph(dome, build.model, now, DOME_POSE_MS);
-              dome.drawnBounds = null;
-              dome.drag = null;
-            }
-            if (dome !== null) dome.settling = settlesOnScreen;
           }
-          const complete =
-            pending.build.step === null || (!(begun && pending.settlesOnScreen) && pending.build.step(DOME_BUILD_SLICE_MS));
-          if (!complete) {
+          if (pending.answer === "asked") {
             lastActiveMsRef.current = now;
-            // Held rather than redrawn: an unchanged model's draw would stack on every slice.
-            if (dome !== null && !pending.settlesOnScreen) return false;
+            // The first cloud is awaited over the flat map; a later one behind the picture it replaces,
+            // held because the new world's concepts have no place in the cloud that is drawn.
+            if (dome === null) return true;
+            dome.settling = true;
+            return false;
+          }
+          domeModelBuildRef.current = null;
+          if (pending.answer === null) {
+            unanswered = world;
+            if (dome !== null) dome.settling = false;
           } else {
-            domeModelBuildRef.current = null;
+            const { coords, graph } = pending.answer;
             domeWorldSourceRef.current = world;
+            holdNeuralGraph(world.edges, graph);
             if (dome === null) {
-              dome = createDomeRuntime(pending.build.model);
+              dome = createDomeRuntime({ ...flatAnchorOf(world.nodes), coords });
               domeRuntimeRef.current = dome;
               // When the map loads with 3D already on (a saved preference on
               // revisit) the toggle effect never runs, so the first fit is
               // scheduled here.
-              if (domeTargetOn) {
-                domeFitPendingRef.current = true;
-                domeFitDurationRef.current = DOME_ASSEMBLE_TOTAL_MS;
-              }
+              domeFitPendingRef.current = true;
+              domeFitDurationRef.current = DOME_ASSEMBLE_TOTAL_MS;
             } else {
               dome.settling = false;
-              const reshaped = pending.settlesOnScreen;
-              if (!pending.settlesOnScreen) {
-                /*
-                 * **The structure stays where it stood.** A selection opens its ancestors in
-                 * the flat layout, which rebuilds the world, and the model's anchor
-                 * (`centerX/Y`, `unit`) is derived from that flat layout, so a rebuild keeps
-                 * the anchor it was drawn at.
-                 */
-                pending.build.model.centerX = dome.model.centerX;
-                pending.build.model.centerY = dome.model.centerY;
-                pending.build.model.unit = dome.model.unit;
-                beginDomeMorph(dome, pending.build.model, now, reducedMotionRef.current ? 0 : DOME_POSE_MS);
-                dome.drawnBounds = null;
-                dome.drag = null;
-              }
               /*
-               * Refit only when the new shape does not fit the viewport at the current zoom,
-               * or when the cloud settled on screen under a camera nobody moved: that camera is
-               * the previous shape's own fit, not a zoom the user set.
+               * **The structure stays where it stood.** A selection opens its ancestors in
+               * the flat layout, which rebuilds the world, and the model's anchor
+               * (`centerX/Y`, `unit`) is derived from that flat layout, so a new cloud keeps
+               * the anchor it was drawn at.
                */
+              const { centerX, centerY, unit } = dome.model;
+              beginDomeMorph(dome, { centerX, centerY, unit, coords }, now, reducedMotionRef.current ? 0 : DOME_POSE_MS);
+              dome.drawnBounds = null;
+              dome.drag = null;
+              // Refit only when the new shape does not fit the viewport at the current zoom.
               const b = domeWorldBounds(dome.model, dome.yaw, dome.pitch);
               if (b !== null) {
                 const scale = cameraRef.current.scale.value;
                 const spanX = (b.maxX - b.minX) * 1.3 * scale;
                 const spanY = (b.maxY - b.minY) * 1.3 * scale;
-                if (spanX > width || spanY > height || (reshaped && !userDrivenCameraRef.current)) {
+                if (spanX > width || spanY > height) {
                   domeFitPendingRef.current = true;
                   domeFitDurationRef.current = Math.max(DOME_POSE_MS, DOME_ASSEMBLE_TOTAL_MS - dome.rampClock);
                 }
@@ -271,7 +250,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             }
           }
         }
-        // A reduced-motion first entry keeps the flat map until its layout is final.
+        // With no cloud, the flat map stays and is used as it is.
         if (dome === null) return true;
         dome.active = domeTargetOn;
         if (domeFitPendingRef.current && domeTargetOn) {

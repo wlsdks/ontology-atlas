@@ -1,5 +1,6 @@
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
-import { neuralCellIsStale, neuralGraphOf, type NeuralGraph } from "../../../model/dome-view/neural/neural-cells";
+import { neuralCellIsStale } from "../../../model/dome-view/neural/neural-cells";
+import { neuralGraphOf, type NeuralGraph } from "../../../model/dome-view/neural/neural-graph";
 import { standingDomainTitles, type TitleCandidate } from "../../../model/dome-view/neural/neural-titles";
 import { labelFontFamily } from "../../../render/labels";
 import { passState } from "../frame-state";
@@ -94,7 +95,7 @@ export function paintNeuralNames(ctx: CanvasRenderingContext2D, frame: FrameInpu
   const { neural, width, height, cellX: sx, cellY: sy, cellR: sr, cellU: su, cellAlpha: sa } = nf;
   const { axonAX: ax, axonAY: ay, axonCX: acx, axonCY: acy, axonBX: abx, axonBY: aby } = nf;
   const evidence = frame.domeLight?.evidence ?? null;
-  const graph = neuralGraphOf(world.nodes, world.edges);
+  const graph = neuralGraphOf(world.edges);
   const family = labelFontFamily();
   const cells = new BoxGrid();
   const names = new BoxGrid();

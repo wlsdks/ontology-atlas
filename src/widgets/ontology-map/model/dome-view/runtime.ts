@@ -233,8 +233,8 @@ export interface DomeRuntime {
   /** Survives `released` until the spring settles, keeping velocity continuous. */
   drag: { nodeId: string; spring: DomeDragSpring; targetPx: number; targetPz: number; released?: boolean } | null;
   /**
-   * The layout on screen is still relaxing and rewrites every coordinate as iterations finish,
-   * so no node drag starts and `flyRequest` waits until it is final.
+   * A newer cloud is on its way and replaces every coordinate, so no node drag starts and
+   * `flyRequest` waits until it is drawn.
    */
   settling: boolean;
 }
