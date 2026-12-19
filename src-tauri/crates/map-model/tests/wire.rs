@@ -734,7 +734,7 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
         ),
         (
             "a relation no format names",
-            spliced(&model, model.len() - 2, 1, &[5]),
+            spliced(&model, model.len() - 2, 1, &[6]),
         ),
         (
             "a relation past the concepts",

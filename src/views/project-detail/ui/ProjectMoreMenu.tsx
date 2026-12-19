@@ -92,7 +92,7 @@ export function ProjectMoreMenu({ label, items }: { label: string; items: readon
         aria-label={label}
         data-testid="project-detail-more-menu"
         {...transientSurface("menu")}
-        className="absolute top-full right-0 z-10 mt-1.5 flex min-w-56 flex-col gap-px rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-2)]"
+        className="absolute top-full right-0 z-[var(--z-dialog)] mt-1.5 flex min-w-56 flex-col gap-px rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-2)]"
       >
         {items.map((item) =>
           item.address ? (

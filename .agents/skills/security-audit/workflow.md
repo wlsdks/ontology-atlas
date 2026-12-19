@@ -73,7 +73,8 @@ needs the person's own deliberate action is low.
 - Each confirmed finding becomes a slice: a planned slice, an implementing
   agent, then `/merge` with the `security` lens. The fix ships with its
   planted input as a regression test, proven red on the unfixed code
-  (`/gate-probe`), and that test joins `pnpm test:security`.
+  (`/gate-probe`), and a contract goes in `tests/contract/security/`, which
+  `pnpm test:security` runs.
 - A class of finding that could recur (a new raw-HTML sink, an unguarded path
   argument) becomes a gate only after `/gate-probe`'s inventory.
 - A risk accepted rather than fixed is a decision record

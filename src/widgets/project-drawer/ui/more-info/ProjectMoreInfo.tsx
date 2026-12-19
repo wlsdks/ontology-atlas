@@ -1,6 +1,7 @@
 import { useTranslations } from "use-intl";
 import { ChevronDown } from "lucide-react";
-import type { Project, ProjectImpactMode } from "@/entities/project";
+import type { FolderProject } from "@/entities/docs-vault";
+import type { ProjectImpactMode } from "@/entities/project";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { ProjectDrawerModel } from "../../model/use-project-drawer-model";
 import { ProjectBasicInfo } from "./ProjectBasicInfo";
@@ -16,7 +17,7 @@ export function ProjectMoreInfo({
   onChangeImpactMode,
   onSelectProject,
 }: {
-  project: Project;
+  project: FolderProject;
   model: ProjectDrawerModel;
   impactMode: ProjectImpactMode;
   onChangeImpactMode: (mode: ProjectImpactMode) => void;

@@ -142,7 +142,8 @@ for (const locale of ["en", "ko"] as const) {
       const before = await nameSearchCalls(page, "open_vault_search");
       await field.fill("결제");
       const failed = page.getByTestId("global-search-failed");
-      await expect(failed).toContainText("search-failed");
+      await expect(failed).toHaveAttribute("data-code", "search-failed");
+      await expect(failed).not.toContainText("search-failed");
       await expect(list.locator('[role="option"]')).toHaveCount(0);
       expect(await nameSearchCalls(page, "open_vault_search")).toBe(before + 1);
       await keepCapture(page, testInfo, `palette-failed-${locale}`);
@@ -183,7 +184,7 @@ for (const locale of ["en", "ko"] as const) {
 
       await refuseDesktopSearches(page, "search-failed");
       await search.fill("주문");
-      await expect(page.getByTestId("index-filter-failed")).toContainText("search-failed");
+      await expect(page.getByTestId("index-filter-failed")).toHaveAttribute("data-code", "search-failed");
       await expect(tree).not.toHaveAttribute("data-answered-query");
       await keepCapture(page, testInfo, `index-failed-${locale}`);
       await refuseDesktopSearches(page, null);
@@ -226,7 +227,7 @@ test("the documents tree and the project palette hold their answer and say when 
   await expect(tree).toHaveAttribute("data-answered-query", "checkout");
   await refuseDesktopSearches(page, "search-failed");
   await field.fill("order");
-  await expect(page.getByTestId("docs-tree-filter-failed")).toContainText("search-failed");
+  await expect(page.getByTestId("docs-tree-filter-failed")).toHaveAttribute("data-code", "search-failed");
   await refuseDesktopSearches(page, null);
   await page.getByTestId("docs-tree-filter-again").click();
   await expect(tree).toHaveAttribute("data-answered-query", "order");
@@ -245,7 +246,7 @@ test("the documents tree and the project palette hold their answer and say when 
     await input.fill("online");
     await expect(input).toHaveValue("online", { timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
-  await expect(page.getByTestId("project-search-failed")).toContainText("search-failed");
+  await expect(page.getByTestId("project-search-failed")).toHaveAttribute("data-code", "search-failed");
   await refuseDesktopSearches(page, null);
   await page.getByTestId("project-search-again").click();
   await expect(page.getByTestId("project-search-list")).toHaveAttribute("data-answered-query", "online");

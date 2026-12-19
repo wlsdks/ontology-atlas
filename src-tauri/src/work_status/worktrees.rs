@@ -13,6 +13,8 @@ use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 
+use crate::git::refusal_status;
+
 use super::agent_processes::{AgentProcess, AgentTool};
 use super::git_read::{GitFailure, git_read, read_admin_file, read_first_line};
 use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
@@ -167,11 +169,11 @@ pub(crate) fn standing_of(
     }
 }
 
-fn failure_status(failure: GitFailure) -> &'static str {
+fn failure_status(failure: GitFailure, folder: &Path) -> &'static str {
     match failure {
         GitFailure::Missing => "git-missing",
         GitFailure::Unstartable => "unreadable",
-        GitFailure::Refused => "no-history",
+        GitFailure::Refused => refusal_status(folder.ancestors()),
     }
 }
 
@@ -180,16 +182,16 @@ pub(super) fn read_repository(
     acp_roots: &[(u32, PathBuf)],
     processes: &[AgentProcess],
 ) -> Result<RepositoryRead, &'static str> {
-    let toplevel = git_read(chosen, &["rev-parse", "--show-toplevel"]).map_err(failure_status)?;
+    let refused = |failure| failure_status(failure, chosen);
+    let toplevel = git_read(chosen, &["rev-parse", "--show-toplevel"]).map_err(refused)?;
     let root = crate::canonical_source_root(toplevel.trim()).map_err(|_| "ungranted")?;
     let common_dir = git_read(
         &root,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
     )
-    .map_err(failure_status)?;
+    .map_err(refused)?;
     let common_dir = PathBuf::from(common_dir.trim());
-    let listing =
-        git_read(&root, &["worktree", "list", "--porcelain", "-z"]).map_err(failure_status)?;
+    let listing = git_read(&root, &["worktree", "list", "--porcelain", "-z"]).map_err(refused)?;
     let entries = parse_porcelain(&listing);
 
     let base = crate::git::base_line::base_line(&|args: &[&str]| git_read(&root, args).ok());

@@ -1,5 +1,5 @@
 import type { AgentProposal, ProposalChange } from '../turn-view';
-import type { CompileSourceRefusal, WikiPageProposal } from './compile-turn-protocol';
+import type { CompileSourceRefusal, ProposalProblem, WikiPageProposal } from './compile-turn-protocol';
 
 export interface CompileCardRow {
   path: string;
@@ -15,7 +15,7 @@ export interface CompileCardRow {
   sourcesTruncated: string[];
   sourcesUnreadable: Array<{ path: string; refusal: CompileSourceRefusal }>;
   /** Exactly what is wrong, when something is. Empty when `ok`. */
-  problems: Array<{ code: string; message: string }>;
+  problems: ProposalProblem[];
   /** The bytes that would be written — the same string the diff draws. Null when not ok. */
   page: string | null;
 }
@@ -53,7 +53,7 @@ export function buildCompileConsentCard(
       path: entry.path,
       refusal: entry.refusal,
     })),
-    problems: proposal.problems.map((problem) => ({ code: problem.code, message: problem.message })),
+    problems: [...proposal.problems],
     page: proposal.ok ? proposal.page : null,
   }));
 

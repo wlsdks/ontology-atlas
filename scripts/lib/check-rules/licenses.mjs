@@ -32,16 +32,3 @@ export const rules = [
     matches: [...SHIPPED_TREES, ...GENERATOR],
   },
 ];
-
-export const directTests = {
-  script: [
-    ['scripts/licenses/check-licenses.mjs', 'scripts/lib/licenses/license-policy.test.mjs'],
-    ['scripts/lib/licenses/license-policy.mjs', 'scripts/lib/licenses/license-policy.test.mjs'],
-    ['scripts/lib/licenses/license-policy.test.mjs', 'scripts/lib/licenses/license-policy.test.mjs'],
-    ['scripts/lib/licenses/attribution-marker.mjs', 'scripts/lib/licenses/license-policy.test.mjs'],
-    ['scripts/licenses/build-notice.mjs', 'scripts/licenses/build-notice.test.mjs'],
-    ['scripts/licenses/build-notice.test.mjs', 'scripts/licenses/build-notice.test.mjs'],
-    ['scripts/lib/licenses/third-party-licenses.mjs', 'scripts/licenses/build-notice.test.mjs'],
-    ['scripts/lib/licenses/third-party-inventory.mjs', 'scripts/licenses/build-notice.test.mjs'],
-  ],
-};

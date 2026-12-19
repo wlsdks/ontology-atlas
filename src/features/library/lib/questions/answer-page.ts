@@ -6,6 +6,7 @@ import {
   WIKI_SOURCES_DIR,
 } from "@/shared/lib/library/wiki-page-schema";
 import { localIsoDay } from "@/shared/lib/locale-text/format-date";
+import type { WikiTemplateProblem } from "../wiki/describe-wiki-problem";
 import { judgePageWrite } from "../wiki/tauri-wiki-judgement";
 
 /**
@@ -35,7 +36,7 @@ export interface AnswerPageResult {
   path: string;
   text: string;
   /** Why it may not be filed. `buildAnswerPage` names only an answer that cites nothing; `judgeAnswerPage` adds the rest. */
-  problems: ReadonlyArray<{ code: string; message: string; line?: number }>;
+  problems: ReadonlyArray<WikiTemplateProblem>;
 }
 
 /** Loose citations (bare, backticked, with or without `src:`) rewritten to the wiki form before judging. */
@@ -258,6 +259,7 @@ export function buildAnswerPage(input: AnswerPageInput): AnswerPageResult {
           {
             code: "no-cited-fact",
             message: "The answer cites no place in any source, so there is no fact to file.",
+            detail: { key: "no-cited-fact" },
           },
         ]
       : [];
@@ -265,7 +267,11 @@ export function buildAnswerPage(input: AnswerPageInput): AnswerPageResult {
 }
 
 /** A page nothing could judge is refused: nothing unjudged is filed into the wiki. */
-const NOT_JUDGED = { code: "page-not-judged", message: "The app could not check this page against the wiki's rules." };
+const NOT_JUDGED: WikiTemplateProblem = {
+  code: "page-not-judged",
+  message: "The app could not check this page against the wiki's rules.",
+  detail: { key: "page-not-judged" },
+};
 
 /**
  * What the wiki's rules say of a built page's text, judged in Rust as any page write is, against the

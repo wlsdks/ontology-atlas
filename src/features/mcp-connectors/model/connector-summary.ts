@@ -1,9 +1,20 @@
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import type { ServiceMarkSubject } from '@/shared/ui';
 
 /** `command arg arg` or the URL: what will actually run, in one line. */
 export function whatRuns(connector: ConnectorRecord): string {
   if (connector.transport === 'http') return (connector.url ?? '').trim();
   return [connector.command ?? '', ...connector.args].join(' ').trim();
+}
+
+/** What decides the row's service mark: only the half this connector uses. */
+export function markSubject({ transport, url, command, args }: {
+  transport: string;
+  url?: string | null;
+  command?: string | null;
+  args: readonly string[];
+}): ServiceMarkSubject {
+  return transport === 'stdio' ? { command, args } : { url };
 }
 
 export function connectorDestination(connector: ConnectorRecord): string {

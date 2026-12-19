@@ -19,6 +19,7 @@ import {
   buildProposeNodeBrief,
   describeCompileTurn,
   describeLintTurn,
+  describeWikiProblem,
   planQuestionDeskReportFile,
   questionDeskReportFileCurrent,
   buildFixBrief,
@@ -35,6 +36,7 @@ import {
 } from "@/features/library";
 import type { AcpTurnCompletion } from "@/features/acp-session";
 import { workRuns } from "@/features/work-run";
+import { ChangedOnDiskError } from "@/shared/lib/vault-folder/native-vault/changed-on-disk";
 import { useIsScreenOnShow } from "@/shared/lib/navigation/use-is-screen-on-show";
 import { useWikiWriteMode } from "@/shared/lib/preferences/library-preferences";
 import { nativeVaultFileHashes } from "@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint";
@@ -62,12 +64,26 @@ import {
   type RetainedLibraryAnswer,
   type RetryAsk,
 } from "./library-answer";
+import { useKeptDeskState } from "./kept-desk-state";
 import { checkReportCitations } from "./report-citations";
 import { turnToolEvents } from "./turn-tool-events";
 import { usePageWriteVerdict } from "./use-page-write-verdict";
 import type { useLibraryWorkActivity } from "./use-library-work-activity";
 import { checkOwner, wikiCheckOutcome } from "./wiki-check-outcome";
 import { wikiRevisionStamp } from "./wiki-revision-stamp";
+
+/** Answers whose page is written or being written; for the app session, as the answers themselves are. */
+const FILED_ANSWERS = new WeakSet<RetainedLibraryAnswer>();
+
+interface DeskReportOfTurn {
+  answer: RetainedLibraryAnswer;
+  searchId: number;
+  listingVersion: string;
+  vaultScope: string;
+  coverage: string;
+  limits: string;
+  generatedAt: string;
+}
 
 export function useLibraryTurns({
   t, locale, toast, failureSentence, markSelfWrite, unmarkSelfWrite, workVaultScope,
@@ -115,37 +131,39 @@ export function useLibraryTurns({
   // A check can finish after the Library is gone, or while a navigation is leaving it; opening its
   // report then would mark it read unseen and put its card away before the next screen arrives.
   const pageShownRef = useRef(true);
+  const isScreenOnShow = useIsScreenOnShow();
+  const [lastAnswer, setLastAnswer, readLastAnswer] = useKeptDeskState<RetainedLibraryAnswer | null>(workVaultScope, 'answer', null);
+  const [deskReport, setDeskReport, readDeskReport] = useKeptDeskState<DeskReportOfTurn | null>(workVaultScope, 'report', null);
+  // A report comes back with the desk it stands on. A typed answer stands in its conversation, which
+  // closes with the screen, so the offer to file it goes too.
   useEffect(() => {
     pageShownRef.current = true;
-    return () => { pageShownRef.current = false; };
-  }, []);
-  const isScreenOnShow = useIsScreenOnShow();
-  const [lastAnswer, setLastAnswer] = useState<RetainedLibraryAnswer | null>(null);
-  const [deskReport, setDeskReport] = useState<{ answer: RetainedLibraryAnswer; searchId: number; listingVersion: string; vaultScope: string; coverage: string; limits: string; generatedAt: string } | null>(null);
+    return () => {
+      pageShownRef.current = false;
+      setLastAnswer((current) => (current?.origin === 'question-report' ? current : null));
+    };
+  }, [setLastAnswer]);
   const [deskWorkRequest, setDeskWorkRequest] = useState<{ scope: string; startedAt: number } | null>(null);
   const deskWorkActivity = libraryWorkSince(libraryWorkActivity, deskWorkRequest?.scope === workVaultScope ? deskWorkRequest.startedAt : null);
-  const latestDeskReportRef = useRef(deskReport);
-  useEffect(() => { latestDeskReportRef.current = deskReport; }, [deskReport]);
   const reportEpochRef = useRef(0);
   const invalidateDeskReport = useCallback(() => {
     reportEpochRef.current += 1;
     retryAskRef.current = null;
     if (pendingAskRef.current?.report) pendingAskRef.current = null;
-    const previous = latestDeskReportRef.current;
-    latestDeskReportRef.current = null;
+    const previous = readDeskReport();
     if (previous) setLastAnswer((current) => current === previous.answer ? null : current);
     setDeskReport(null);
-  }, []);
+  }, [readDeskReport, setDeskReport, setLastAnswer]);
+  // Another folder has its own report; a question on its way for the last folder answers nothing here.
   const previousReportScopeRef = useRef(workVaultScope);
   useEffect(() => {
     if (previousReportScopeRef.current === workVaultScope) return;
     previousReportScopeRef.current = workVaultScope;
+    reportEpochRef.current += 1;
     pendingAskRef.current = null;
     retryAskRef.current = null;
-    queueMicrotask(invalidateDeskReport);
-  }, [invalidateDeskReport, workVaultScope]);
+  }, [workVaultScope]);
   const answerGenerationRef = useRef(0);
-  const filedAnswersRef = useRef(new WeakSet<RetainedLibraryAnswer>());
   const [filingAnswer, setFilingAnswer] = useState<RetainedLibraryAnswer | null>(null);
   const [fileAnswerNote, setFileAnswerNote] = useState<string | null>(null);
   const consumedOpeningNonceRef = useRef<number | null>(null);
@@ -163,13 +181,14 @@ export function useLibraryTurns({
   );
 
   const handleNewPage = useNewWikiPage({
-    t, toast, failureSentence, handle, nativeVaultRootPath, knownSlugs, markSelfWrite, unmarkSelfWrite, setSelected,
+    t, toast, failureSentence, handle, knownSlugs, markSelfWrite, unmarkSelfWrite, setSelected,
   });
 
   const handleFileAnswer = useCallback(async (answerOverride?: string) => {
-    if (!lastAnswer || !handle || lastAnswer.generation !== answerGenerationRef.current || filedAnswersRef.current.has(lastAnswer)) return;
+    if (!lastAnswer || !handle || readLastAnswer() !== lastAnswer || FILED_ANSWERS.has(lastAnswer)) return;
     if (lastAnswer.origin === 'question-report' && answerOverride === undefined) return;
     const filed = lastAnswer;
+    const turnAtFileStart = answerGenerationRef.current;
     const selectionAtFileStart = latestSelectedRef.current;
     const input = {
       question: lastAnswer.question,
@@ -183,14 +202,15 @@ export function useLibraryTurns({
     };
     // Lock the exact answer synchronously; two presses before a React commit still
     // create only one write. A later answer can be filed independently.
-    filedAnswersRef.current.add(filed);
+    FILED_ANSWERS.add(filed);
     setFilingAnswer(filed);
     let reservedSelfWrite: string | null = null;
     try {
       let page = await judgeAnswerPage(nativeVaultRootPath, buildAnswerPage(input), input.knownSources);
       if (page.problems.length > 0) {
-        const refusal = t("wiki.fileAnswerRejected", { code: page.problems[0]!.code });
-        filedAnswersRef.current.delete(filed);
+        const { sentence, action } = describeWikiProblem(page.problems[0]!, t);
+        const refusal = t("wiki.fileAnswerRejected", { reason: action ? `${sentence} ${action}` : sentence });
+        FILED_ANSWERS.delete(filed);
         setFileAnswerNote(refusal);
         toast.show(refusal, "error");
         return;
@@ -220,7 +240,7 @@ export function useLibraryTurns({
       reservedSelfWrite = null;
       setLastAnswer((current) => clearFiledAnswer(current, filed));
       setSelected((current) =>
-        answerGenerationRef.current === filed.generation && current === selectionAtFileStart
+        answerGenerationRef.current === turnAtFileStart && current === selectionAtFileStart
           ? { kind: "wiki", slug: page.slug }
           : current,
       );
@@ -228,27 +248,28 @@ export function useLibraryTurns({
       toast.show(t("wiki.fileAnswerDone", { page: page.slug }), "success", {
         label: t("wiki.undo"),
         onClick: () => {
-            void deleteWikiFile(handle, page.path).then(
+            void deleteWikiFile(handle, page.path, page.text).then(
               () => {
-              filedAnswersRef.current.delete(filed);
-              setLastAnswer((current) => restoreFiledAnswer(current, filed, answerGenerationRef.current));
+              FILED_ANSWERS.delete(filed);
+              setLastAnswer((current) => restoreFiledAnswer(current, filed, answerGenerationRef.current !== turnAtFileStart));
               setSelected((current) => (current?.kind === "wiki" && current.slug === page.slug ? null : current));
               toast.show(t("wiki.undone", { page: page.slug }), "success");
             },
-            () => toast.show(t("wiki.undoFailed"), "error"),
+            (error: unknown) =>
+              toast.show(t(error instanceof ChangedOnDiskError ? "wiki.undoChanged" : "wiki.undoFailed"), "error"),
           );
         },
       });
     } catch (err) {
       if (reservedSelfWrite) unmarkSelfWrite(reservedSelfWrite);
-      filedAnswersRef.current.delete(filed);
-      const refusal = failureSentence(err, t("wiki.fileAnswerRejected", { code: "write" })).sentence;
+      FILED_ANSWERS.delete(filed);
+      const refusal = failureSentence(err, t("wiki.fileAnswerFailed")).sentence;
       setFileAnswerNote(refusal);
       toast.show(refusal, "error");
     } finally {
       setFilingAnswer((current) => current === filed ? null : current);
     }
-  }, [agent.runtime, failureSentence, handle, lastAnswer, latestSelectedRef, markSelfWrite, model.pagesBySlug, model.sources, nativeVaultRootPath, setSelected, t, toast, unmarkSelfWrite]);
+  }, [agent.runtime, failureSentence, handle, lastAnswer, latestSelectedRef, markSelfWrite, model.pagesBySlug, model.sources, nativeVaultRootPath, readLastAnswer, setLastAnswer, setSelected, t, toast, unmarkSelfWrite]);
 
   const sourceFailureReason = useSourceFailureReason();
   const handleFileReport = useCallback(async () => {
@@ -266,7 +287,7 @@ export function useLibraryTurns({
     const refused = await checkReportCitations({
       rootPath: nativeVaultRootPath, citations: plan.citations, sources: model.sources,
       // A report replaced or put away while its sources were read says nothing on the next one.
-      wanted: () => answerGenerationRef.current === deskReport.answer.generation && latestDeskReportRef.current === deskReport,
+      wanted: () => readLastAnswer() === deskReport.answer && readDeskReport() === deskReport,
     });
     if (refused === 'dropped') return;
     if (refused) {
@@ -280,7 +301,7 @@ export function useLibraryTurns({
       return;
     }
     await handleFileAnswer(plan.answer);
-  }, [currentDeskListingVersion, deskReport, handle, handleFileAnswer, lastAnswer, latestDeskListingVersionRef, latestWorkVaultScopeRef, locale, model.sources, nativeVaultRootPath, sourceFailureReason, t, workVaultScope]);
+  }, [currentDeskListingVersion, deskReport, handle, handleFileAnswer, lastAnswer, latestDeskListingVersionRef, latestWorkVaultScopeRef, locale, model.sources, nativeVaultRootPath, readDeskReport, readLastAnswer, sourceFailureReason, t, workVaultScope]);
 
   // Read at each request, not from this render: a turn that outlives the page keeps this callback.
   const autoDecide = useCallback(
@@ -417,8 +438,8 @@ export function useLibraryTurns({
         }
         if (kind === "ask") {
           if (generation === answerGenerationRef.current && asked && lastAgentText && lastAgentText.trim()
-            && (!asked.report || asked.report.epoch === reportEpochRef.current)) {
-            const answer: RetainedLibraryAnswer = { generation, question: asked.question, text: lastAgentText, askedOn: asked.askedOn,
+            && (asked.report ? asked.report.epoch === reportEpochRef.current : pageShownRef.current)) {
+            const answer: RetainedLibraryAnswer = { question: asked.question, text: lastAgentText, askedOn: asked.askedOn,
               ...(asked.report ? { origin: 'question-report' as const } : {}) };
             setLastAnswer(answer);
             if (asked.report) {
@@ -439,7 +460,7 @@ export function useLibraryTurns({
         }
       };
     },
-    [agent.openingRequest, agent.runtime, captureAnswerRefresh, choose, currentDeskListingVersion, handle, isScreenOnShow, latestSelectedRef, receiveAnswerRefresh, setCompileRunning, setLibraryWorkActivity, setTurnRunning, skipReaderFocusRef, workVaultScope],
+    [agent.openingRequest, agent.runtime, captureAnswerRefresh, choose, currentDeskListingVersion, handle, isScreenOnShow, latestSelectedRef, receiveAnswerRefresh, setCompileRunning, setDeskReport, setLastAnswer, setLibraryWorkActivity, setTurnRunning, skipReaderFocusRef, workVaultScope],
   );
 
   const hasOntology = useMemo(
@@ -504,10 +525,10 @@ export function useLibraryTurns({
 
   return {
     writeMode, pendingAskRef, retryAskRef, activeReadOnlyTurnRef, turnReadOnly, turnOutlivesScreen, checkRun,
-    checkFolder: workVaultScope, lastAnswer, setLastAnswer,
-    deskReport, setDeskReport, deskWorkRequest, setDeskWorkRequest, deskWorkActivity,
-    latestDeskReportRef, reportEpochRef, invalidateDeskReport, previousReportScopeRef,
-    answerGenerationRef, filedAnswersRef, filingAnswer, setFilingAnswer, fileAnswerNote,
+    checkFolder: workVaultScope, lastAnswer,
+    deskReport, deskWorkRequest, setDeskWorkRequest, deskWorkActivity,
+    reportEpochRef, invalidateDeskReport,
+    filingAnswer, setFilingAnswer, fileAnswerNote,
     setFileAnswerNote, consumedOpeningNonceRef, judgeWrite, pendingFixRef, fixedKeys,
     handleFix, handleNewPage, handleFileAnswer, handleFileReport, autoDecide, pageBodyRef,
     candidates, findings, openCandidates, reportHeadings,

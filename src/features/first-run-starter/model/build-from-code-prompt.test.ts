@@ -68,18 +68,18 @@ describe('build-from-code prompt', () => {
   });
 
   it('inspects the project that contains the vault rather than the vault', () => {
-    expect(prompt).toContain('/Users/dana/my-product (the vault sits inside it, at /Users/dana/my-product/atlas)');
+    expect(prompt).toContain('`/Users/dana/my-product` (the vault sits inside it, at `/Users/dana/my-product/atlas`)');
   });
 
   it('names the opened folder as the code when the vault is the code folder itself', () => {
     const own = buildFromCodePrompt('/Users/dana/my-product', 'my-product', '/Users/dana/my-product');
-    expect(own).toContain('/Users/dana/my-product (the vault is this folder too');
+    expect(own).toContain('`/Users/dana/my-product` (the vault is this folder too');
     expect(own).not.toContain('/Users/dana/my-product/atlas');
   });
 
   // A command outside the plain reads stops on a permission card, so an agent hunting for the code stalled.
   it('steers reads to tools with an absolute path inside the code folder, and names which commands ask', () => {
-    expect(flat).toContain('always with an absolute path inside /Users/dana/my-product');
+    expect(flat).toContain('always with an absolute path inside `/Users/dana/my-product`');
     expect(flat).toContain('search text with your search tool, not `grep -r`');
     expect(flat).toContain('Any other command, or a path outside it, stops the run');
   });

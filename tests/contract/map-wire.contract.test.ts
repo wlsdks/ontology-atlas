@@ -73,7 +73,7 @@ const cells = (rows: Row<[number, number]>) => Object.fromEntries(rows.map(([id,
 
 const graphOf = (json: RequestJson): MapGraph => ({
   nodes: json.concepts.map(([id, label, kind]) => ({ id, label, kind })),
-  edges: json.relations.map(([source, target, relationType]) => ({ source, target, relationType })),
+  edges: json.relations.map(([source, target, type]) => ({ source, target, ...(type === 'lists' ? { relationType: 'contains', listedOnly: true as const } : { relationType: type }) })),
 });
 
 function flatSettings({ tokens, frame, pins }: FlatJson): FlatLayoutSettings {

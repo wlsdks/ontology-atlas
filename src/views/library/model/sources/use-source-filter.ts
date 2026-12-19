@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
+import { useCallback, useMemo, useState } from "react";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 
@@ -34,17 +35,7 @@ export function useSourceFilter({
     [state, vaultScope],
   );
 
-  useEffect(() => {
-    if (state === null || !listening) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setPick(null);
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [listening, state]);
+  useScreenEscape(state !== null && listening, clear);
 
   return { state, press, clear };
 }

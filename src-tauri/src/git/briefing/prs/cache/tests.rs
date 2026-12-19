@@ -375,7 +375,7 @@ fn interrupted_replacement_preserves_last_complete_copy_and_reclaims_owned_tempo
     let directory =
         crate::confined_files::open_absolute_directory_no_follow(&f.root.join("public-pr-copies"))
             .unwrap();
-    let failed = crate::confined_files::write_entry_atomically_with(
+    let failed = crate::confined_files::write_entry_atomically_with_guard(
         &directory,
         c"copies.json",
         0o600,
@@ -384,6 +384,7 @@ fn interrupted_replacement_preserves_last_complete_copy_and_reclaims_owned_tempo
             file.write_all(b"incomplete")?;
             Err::<(), _>(std::io::Error::other("planted disk failure"))
         },
+        || Ok(()),
     );
     assert!(failed.is_err());
     let orphan = f

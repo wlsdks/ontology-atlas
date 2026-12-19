@@ -692,3 +692,18 @@ fn work_in_a_removed_nested_worktree_never_falls_to_the_main_checkout() {
     .expect("repository reads");
     assert!(read.rows.iter().all(|row| row.agent_processes.is_empty()));
 }
+
+#[test]
+fn a_repository_git_refuses_is_not_called_a_folder_without_one() {
+    let repo = Repo::new("refused");
+    let plain = repo.dir.join("plain");
+    fs::create_dir_all(&plain).unwrap();
+    let status = |folder: &Path| read_repository(folder, &[], &[]).err();
+    assert_eq!(status(&repo.main), None);
+    assert_eq!(status(&plain), Some("not-repository"));
+    let inner = repo.main.join("inner");
+    fs::create_dir_all(&inner).unwrap();
+    fs::write(repo.main.join(".git/config"), "[core\n").unwrap();
+    assert_eq!(status(&repo.main), Some("git-refused"));
+    assert_eq!(status(&inner), Some("git-refused"));
+}

@@ -55,14 +55,13 @@ During a long turn, say in a line what you are doing every few tool calls.
 A fact the source can answer comes from a script: run or extend the `pnpm`
 command (`docs/DEVELOPMENT-CHECKS.md` lists them) and read its output instead
 of re-deriving it.
-Plans are `docs/specs/` specs with a dated `## Revisions` log. An experiment,
-a measured test of a name, agent, formation, gate, harness or product change,
-gets one post in `docs/experiments/`, never deleted or rewritten; a changed
-result is a new post citing the old; the `tech-writer` writes it last. Write no
-other plans, retrospectives, handoffs or notes into the repository or
-`~/scratch`; reasons go in commit bodies and pull requests, working files in the
-session scratchpad. Attach screenshots, recordings and image drafts to the pull
-request: Git keeps only media the product ships
+An undecided feature goes in `docs/ideas/`, research in `docs/research/`, a
+decided plan in a `docs/specs/` spec with a dated `## Revisions` log. A measured
+experiment gets one post in `docs/experiments/`, never rewritten, by
+`tech-writer`. Write no other plans or notes into the repository or `~/scratch`;
+reasons go in commits and pull requests, working files in the session
+scratchpad. Attach images and recordings to the pull request: Git keeps only
+media the product ships
 (`committed-media.contract.test.ts`). Skill design:
 `docs/engineering/agent-instructions.md`.
 
@@ -85,7 +84,7 @@ request: Git keeps only media the product ships
 
 Delegate only large, independent, parallelizable work; finish what a handful of
 tool calls can do yourself, and never delegate to verify or double-check your
-own work. Agent models and effort: `docs/engineering/agent-effort.md` (Opus
+own work, except research links (`citation-checker`). Agent models and effort: `docs/engineering/agent-effort.md` (Opus
 judges and builds; lookups run cheaper; Fable needs the owner's yes per task).
 Disclose shared-context reviews. Subagents do not stash,
 delete worktrees, or run `git add -A`.

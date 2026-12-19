@@ -40,7 +40,7 @@ import { dialOverviewFit } from "../framing/dial-world-framing";
 import { recomputeWorldGeometry } from "../geometry/world-geometry";
 import { runStepsSliced } from "./run-steps-sliced";
 import { announceWorldSwap, isWorldBuilding, markWorldBuilding } from "./world-swap";
-import type { FlatRingMemoryStore } from "../../loop/topology-loop-contract";
+import type { FlatPlacedStore } from "../../loop/topology-loop-contract";
 import { createMeasureText } from "../../../dial/fit";
 import { readDialTokens } from "../../../dial/tokens";
 import type { MapModelSource } from "../../../model/map-model";
@@ -100,7 +100,7 @@ interface Dependencies {
   fittedDataSourceKeyRef: RefObject<string | null>;
     pendingFlatCameraRef: RefObject<{ target: CameraTarget; overviewScale: number; gestureRevision: number; userDriven: boolean; } | null>;
   dialLabels: DialLabels | null;
-  flatRingMemory: FlatRingMemoryStore | null;
+  flatPlacedStore: FlatPlacedStore | null;
   loadProgress: { read: number; total: number;
     } | null;
   placingTierRead: boolean;
@@ -182,10 +182,10 @@ interface DrawnWorld {
   unfitted: boolean;
 }
 
-function dialWorldInput(labels: DialLabels | null, areaOf: GraphArea): DialWorldInput | null {
+function dialWorldInput(folder: string | null, labels: DialLabels | null, areaOf: GraphArea): DialWorldInput | null {
   try {
     const graph = readFlatGraphTokens();
-    return { graph, graphAreaPx: areaOf(graph), labels, tokens: readDialTokens(), measureText: createMeasureText() };
+    return { folder, graph, graphAreaPx: areaOf(graph), labels, tokens: readDialTokens(), measureText: createMeasureText() };
   } catch {
     return null;
   }
@@ -236,7 +236,7 @@ export function useTopologyWorldLifecycle({
   fittedDataSourceKeyRef,
   pendingFlatCameraRef,
   dialLabels,
-  flatRingMemory,
+  flatPlacedStore,
   loadProgress,
   placingTierRead,
   openBranchRootRef,
@@ -420,8 +420,8 @@ export function useTopologyWorldLifecycle({
   const claimSource = useCallback((key: string | null) => {
     if (key !== null && worldRef.current) claimTierAssembly(worldRef.current, key);
     const dial = key === null ? null : worldRef.current?.dial;
-    if (dial && placementStateRef.current === "settled") flatRingMemory?.write(dial.scene.memory);
-  }, [flatRingMemory, worldRef]);
+    if (dial && placementStateRef.current === "settled") flatPlacedStore?.markPlaced();
+  }, [flatPlacedStore, worldRef]);
 
   // The source key last applied to a world; one named while a build is in flight waits for its swap.
   const appliedKeyRef = useRef<string | null>(null);
@@ -460,11 +460,11 @@ export function useTopologyWorldLifecycle({
       "data-stage-pan-click-cancel-px",
       String(tokens.hysteresisPx));
     if (dataSourceKey !== null) claimFlatGraphFolder(dataSourceKey);
-    const ringMemory = dataSourceKey === null ? null : flatRingMemory;
-    const stored = ringMemory?.current() ?? null;
+    const placedStore = dataSourceKey === null ? null : flatPlacedStore;
+    const placedBefore = placedStore?.placedBefore() ?? false;
     let placed = { state: "settled" as DialPlacementState, held: 0 };
     const placeDial = (model: Parameters<typeof dialPlacement.next>[0]["model"]) => {
-      const step = dialPlacement.next({ model, reading: arriving, capabilityTierRead: placingTierRead, memory: stored });
+      const step = dialPlacement.next({ model, reading: arriving, capabilityTierRead: placingTierRead, placedBefore });
       placed = { state: step.state, held: step.held };
       return step.model;
     };
@@ -489,8 +489,8 @@ export function useTopologyWorldLifecycle({
     let simTask: ReturnType<typeof setTimeout> | undefined;
     const applyPlacement = (dial: DialWorld) => {
       setDialPlacement(dial, { ...placed, progress: latest.current.loadProgress });
-      if (placed.state === "settled") ringMemory?.write(dial.scene.memory);
-      if (dial.scene.graph && outcome === "settled") settleFlatGraph(dial.model, dial.scene.graph, placed.state, labelFontFamily());
+      if (placed.state === "settled") placedStore?.markPlaced();
+      if (dial.scene.graph && outcome === "settled") settleFlatGraph(dataSourceKey, dial.model, dial.scene.graph, placed.state, labelFontFamily());
     };
     const drawn = drawnRef.current;
     // A read that ends on the graph the provisional map drew, with no ring held back, changes only
@@ -614,7 +614,7 @@ export function useTopologyWorldLifecycle({
       if (arriving) arrivalStillRef.current = arrivingDocuments > ARRIVAL_GLIDE_CONCEPT_CEILING;
       const arrivalStill = grew && arrivalStillRef.current;
       if (armAssembly) {
-        armTierAssembly(world, firstPlacement ? null : dataSourceKey, arrivalStill || (world.dial != null && stored !== null) || window.matchMedia("(prefers-reduced-motion: reduce)").matches, world.dial?.scene.graph ? FLAT_TIER_TIMING : undefined);
+        armTierAssembly(world, firstPlacement ? null : dataSourceKey, arrivalStill || (world.dial != null && placedBefore) || window.matchMedia("(prefers-reduced-motion: reduce)").matches, world.dial?.scene.graph ? FLAT_TIER_TIMING : undefined);
         if (!assembleOnOpen) settleTierAssembly(world);
       } else if (!grew) {
         carryTierAssembly(previousWorld, world);
@@ -702,7 +702,7 @@ export function useTopologyWorldLifecycle({
         throw error;
       });
     };
-    const dialInput = dialWorldInput(dialLabels, graphArea);
+    const dialInput = dialWorldInput(dataSourceKey, dialLabels, graphArea);
     // A part of a folder still being read never pins the next one, so its layout gives way at once.
     if (dialInput && !arriving) {
       dialInput.runningLayout = runningLayouts.of({ folder: dataSourceKey, area: dialInput.graphAreaPx ?? null, labels: dialLabels, structure: expand.structure, attempt: arrangeAttempt });

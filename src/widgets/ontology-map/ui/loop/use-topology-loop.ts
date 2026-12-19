@@ -80,7 +80,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     glyphSet = "geometric", canvasBackground = "dot", view3d = false, detailPanelVisible = false, footprint = null,
     expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
     onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange,
-    relationCaptions, flatRingMemory = null, loadProgress = null, placingTierRead = false,
+    relationCaptions, flatPlacedStore = null, loadProgress = null, placingTierRead = false,
     flatLayoutSource, mapModelSource, radialLayoutSource, onArrangeFailureChange, onCloudFailureChange,
   } = args;
   const nodes = useEqualRecordsKept(givenNodes, dataSourceKey);
@@ -360,7 +360,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     fittedDataSourceKeyRef,
     pendingFlatCameraRef,
     dialLabels: dialLabels ?? null,
-    flatRingMemory,
+    flatPlacedStore,
     loadProgress,
     placingTierRead,
     openBranchRootRef: previousRealmRootIdRef,

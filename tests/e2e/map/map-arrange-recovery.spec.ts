@@ -120,7 +120,7 @@ test("a layout that gives no picture keeps the last map with its notice, and Arr
   const added = await addCapability(page, "refunds");
   await expect(notice).toBeVisible({ timeout: 30_000 });
   await expect(notice).toHaveAttribute("data-code", "layout-failed");
-  await expect(notice).toContainText("The map could not be arranged (layout-failed). Your files are unchanged.");
+  await expect(notice).toContainText("The map could not be arranged. Your files are unchanged.");
   expect(await drawnNames(page), "the map last drawn stays").toEqual(FIRST_CAPABILITIES);
 
   await refuseDesktopLayouts(page, null);

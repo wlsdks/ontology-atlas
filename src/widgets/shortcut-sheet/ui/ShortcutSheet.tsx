@@ -8,6 +8,7 @@ import {
   destinationsForVaultShape,
   type DestinationId,
 } from "@/shared/config/destinations";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { useLocalVaultState } from "@/entities/vault-session";
 import { CloseButton } from "@/shared/ui/controls/close-button";
@@ -229,37 +230,7 @@ const SECTIONS: ShortcutSection[] = [
       { keys: ["↑", "↓", "↵", "Esc"], labelKey: "moveExecuteClose" },
       { keys: [k("scroll")], labelKey: "scrollHeading" },
       { keys: [k("click")], labelKey: "clickToc" },
-    ],
-  },
-  {
-    titleKey: "docsGraph",
-    surface: "docs",
-    rows: [
-      { keys: [k("click")], labelKey: "clickGraphNode" },
-      { keys: [k("drag")], labelKey: "dragGraphNode" },
-      { keys: [k("hover")], labelKey: "hoverNeighbor" },
-      { keys: [k("fullNeighbor")], labelKey: "toggleFullNeighbor" },
-      { keys: [k("pillView")], labelKey: "togglePillView" },
-    ],
-  },
-  {
-    titleKey: "docsSource",
-    surface: "docs",
-    rows: [
-      { keys: [k("server")], labelKey: "serverBundle" },
-      { keys: [k("local")], labelKey: "localVault" },
-      { keys: ["↻"], labelKey: "manualRefresh" },
-      { keys: [k("focus")], labelKey: "focusRefresh" },
-    ],
-  },
-  {
-    titleKey: "docsActions",
-    surface: "docs",
-    rows: [
-      { keys: ["⭐"], labelKey: "pinDoc" },
-      { keys: ["🔗"], labelKey: "copyDocUrl" },
-      { keys: ["#"], labelKey: "tagFilter" },
-      { keys: [k("modeToggle")], labelKey: "modeToggle" },
+      { keys: [k("click")], labelKey: "tagFilter" },
     ],
   },
 ];
@@ -308,16 +279,7 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
   const currentHasOwnSections =
     scope !== "current" || visibleSections.some((s) => s.surface !== "global");
 
-  useEffect(() => {
-    if (!open) return;
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  useEscapeLayer({ open, onEscape: onClose });
 
   useEffect(() => {
     if (!open) return;

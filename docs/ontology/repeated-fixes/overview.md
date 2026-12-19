@@ -1,0 +1,31 @@
+---
+repeated_fixes_schema: repeated-fixes-overview/v1
+found_by: "Claude Opus 5.5"
+looks:
+  - "2026-11-19"
+  - "2026-12-19"
+order:
+  - "save-erases-unseen-text"
+  - "old-look-at-folder"
+  - "file-names-read-as-patterns"
+  - "note-read-by-different-rules"
+  - "works-in-chrome-not-in-mac-app"
+  - "failure-told-wrongly"
+  - "agent-sign-in-misread"
+  - "git-asked-about-wrong-place"
+  - "examples-taken-as-facts"
+  - "screens-disagree"
+  - "release-breaks-on-release-day"
+  - "merged-before-checks-finish"
+  - "right-check-not-chosen"
+  - "checks-miss-their-program"
+  - "key-press-taken-by-wrong-layer"
+  - "keyboard-place-lost"
+  - "map-names-covered"
+  - "map-jumps-or-lands-wrong"
+  - "day-off-by-one"
+  - "translated-words-break"
+  - "text-cut-in-narrow-window"
+  - "old-pictures-kept-in-memory"
+  - "drawing-never-stops"
+---

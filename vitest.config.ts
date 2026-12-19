@@ -121,10 +121,10 @@ const domUnitFiles = [
   'src/views/home/model/agent/use-agent-connect-model.test.ts',
   'src/views/home/model/inspector/use-full-detail-model.test.ts',
   'src/views/home/model/inspector/use-node-datasheet-model.test.ts',
-  'src/views/home/model/map-canvas/flat-ring-memory-store.test.ts',
+  'src/views/home/model/map-canvas/flat-placed-store.test.ts',
   'src/views/home/model/map-canvas/hex-board-placement-store.test.ts',
   'src/views/home/model/map-canvas/use-body-label-font.test.ts',
-  'src/views/home/model/map-canvas/use-flat-ring-memory.test.ts',
+  'src/views/home/model/map-canvas/use-flat-placed-store.test.ts',
   'src/views/home/model/map-canvas/use-spotlight-fit-transition.test.ts',
   'src/views/home/model/map-readouts/use-held-flag.test.ts',
   'src/views/home/model/project-source/use-unbound-project-source.test.ts',
@@ -301,6 +301,8 @@ const isolatedUnitFiles = [
 const forkedDomFiles = [
   'src/views/library/lib/rounds/use-rounds-runner.test.tsx',
   'src/views/library/ui/questions/LibraryQuestionDesk.test.tsx',
+  'src/views/docs-vault/ui/DocMetaBar.zone.test.tsx',
+  'src/widgets/project-drawer/ui/more-info/ProjectRecords.zone.test.tsx',
 ];
 /*
  * `contract-node` shares one module graph per worker thread too. These replace a module, a global,

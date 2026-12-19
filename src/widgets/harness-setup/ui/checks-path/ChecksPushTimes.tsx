@@ -12,7 +12,7 @@ import type { PushRun, PushTimesRow, PushTimesState, PushTimesTable } from '../.
 import { PUSH_TIMES_TAIL, SUBGRID } from './checks-columns';
 import { CopyButton } from './ChecksDetail';
 import { aroundSlot, branchLine, branchWords, lastWords, rangeWords, skippedWords, timeWords } from './push-times-words';
-import { visibleLine } from './visible-text';
+import { visibleLine } from '@/shared/lib/agent-request/visible-text';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 

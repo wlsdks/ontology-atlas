@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
+import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import type { VaultDoc } from '@/entities/docs-vault';
@@ -50,7 +51,7 @@ interface Props {
   onSave: (
     slug: string,
     content: string,
-    expectedText?: string,
+    expectedText: string,
   ) => Promise<void>;
   onClose: () => void;
   allDocs?: VaultDoc[];
@@ -120,8 +121,10 @@ export function DocsVaultEditor({
 
   const acMatches = useMemo<VaultDoc[]>(() => {
     if (!autocomplete || !allDocs) return [];
-    return matchMentionCandidates(allDocs, autocomplete.query, doc.slug);
-  }, [autocomplete, allDocs, doc.slug]);
+    return matchMentionCandidates(allDocs, autocomplete.query, doc.slug, locale);
+  }, [autocomplete, allDocs, doc.slug, locale]);
+  /** Where the `@` starts whose list was closed or answered: it stays closed until the caret leaves the word. */
+  const closedMentionRef = useRef<number | null>(null);
 
   /** `useHeldValue` takes a key because the model is a fresh object each render; without it React #301 loops. */
   /**
@@ -225,6 +228,7 @@ export function DocsVaultEditor({
         trigger: { query: autocomplete.query, start: autocomplete.start },
       });
       setPendingRelation(MENTION_RELATIONS[0].id);
+      closedMentionRef.current = autocomplete.start;
       setAutocomplete(null);
     },
     [autocomplete],
@@ -263,6 +267,21 @@ export function DocsVaultEditor({
     [content, doc.slug, locale, pendingMention],
   );
 
+  const closeMentionList = () => {
+    closedMentionRef.current = autocomplete?.start ?? null;
+    setAutocomplete(null);
+  };
+  const followMention = (source: string, caret: number) => {
+    const match = detectMentionTrigger(source, caret);
+    if (match?.start === closedMentionRef.current) return;
+    closedMentionRef.current = null;
+    if (match) placeMenuAtCaret(caret);
+    setAutocomplete((cur) => {
+      if (!match) return null;
+      if (cur && cur.start === match.start && cur.query === match.query) return cur;
+      return { ...match, active: 0 };
+    });
+  };
 
   const insertLink = useCallback(() => {
     const ta = taRef.current;
@@ -273,7 +292,8 @@ export function DocsVaultEditor({
   }, [content, t]);
 
   const doSave = useCallback(async () => {
-    if (saving || content === null || !dirty) return;
+    const madeFrom = baseTextRef.current;
+    if (saving || content === null || madeFrom === undefined || !dirty) return;
     if (legacyDraftConflict) {
       setError({ sentence: t('saveConflict'), detail: null });
       return;
@@ -281,7 +301,7 @@ export function DocsVaultEditor({
     setSaving(true);
     setError(null);
     try {
-      await onSave(doc.slug, content, baseTextRef.current);
+      await onSave(doc.slug, content, madeFrom);
       baseTextRef.current = content;
       setSavedContent(content);
       clearEditorDraft(vaultScope, doc.slug);
@@ -426,10 +446,7 @@ export function DocsVaultEditor({
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (discardOpen) return;
-      if (!(e.metaKey || e.ctrlKey)) {
-        if (e.key === 'Escape') requestClose();
-        return;
-      }
+      if (!(e.metaKey || e.ctrlKey)) return;
       const k = e.key.toLowerCase();
       if (k === 's') {
         e.preventDefault();
@@ -447,7 +464,9 @@ export function DocsVaultEditor({
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [discardOpen, doSave, insertLink, requestClose, wrapSelection]);
+  }, [discardOpen, doSave, insertLink, wrapSelection]);
+
+  useScreenEscape(!discardOpen, requestClose);
 
   const caretPlacedForRef = useRef<string | null>(null);
   useEffect(() => {
@@ -540,14 +559,7 @@ export function DocsVaultEditor({
             onChange={(e) => {
               const next = e.target.value;
               setContent(next);
-              if (allDocs && taRef.current) {
-                const caret = taRef.current.selectionStart;
-                const match = detectMentionTrigger(next, caret);
-                if (match) placeMenuAtCaret(caret);
-                setAutocomplete(
-                  match ? { ...match, active: 0 } : null,
-                );
-              }
+              if (allDocs) followMention(next, e.target.selectionStart);
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && isImeComposing(e)) return;
@@ -581,7 +593,7 @@ export function DocsVaultEditor({
                 if (e.key === 'Escape') {
                   e.preventDefault();
                   e.stopPropagation();
-                  setAutocomplete(null);
+                  closeMentionList();
                 }
                 return;
               }
@@ -607,21 +619,11 @@ export function DocsVaultEditor({
               } else if (e.key === 'Escape') {
                 e.preventDefault();
                 e.stopPropagation();
-                setAutocomplete(null);
+                closeMentionList();
               }
             }}
             onKeyUp={(e) => {
-              if (!allDocs || !taRef.current) return;
-              const caret = taRef.current.selectionStart;
-              const src = (e.target as HTMLTextAreaElement).value;
-              const match = detectMentionTrigger(src, caret);
-              if (match) placeMenuAtCaret(caret);
-              setAutocomplete((cur) => {
-                if (!match) return null;
-                if (cur && cur.start === match.start && cur.query === match.query)
-                  return cur;
-                return { ...match, active: 0 };
-              });
+              if (allDocs) followMention(e.currentTarget.value, e.currentTarget.selectionStart);
             }}
             spellCheck={false}
             className="absolute inset-0 resize-none bg-[color:var(--color-surface-deep-a40)] py-6 font-mono text-body leading-prose text-[color:var(--color-text-secondary)] outline-none px-10"

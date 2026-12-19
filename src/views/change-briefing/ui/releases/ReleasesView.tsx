@@ -5,6 +5,7 @@ import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import type { BriefingCommit, ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
+import { nameOrder } from '@/shared/lib/locale-text/text-order';
 import { Button, Select } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { controlClass } from '@/shared/ui/control-class';
@@ -12,6 +13,7 @@ import { WaitStage } from '@/shared/ui/status/wait-stage';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
+import { isReadFailure, needsSourceChoice, type BriefingStatus } from '../../model/briefing-status';
 import { briefingRange, localDate, type CapabilityGroup } from '../../model/briefing-model';
 import type { ChangeDigest as Digest } from '../../model/change-digest';
 import { timelineUnit } from '../../model/digest-timeline';
@@ -31,7 +33,9 @@ const SPLIT = 'grid min-w-0 gap-x-6 gap-y-6 @[61rem]/releases:grid-cols-[20rem_m
 const NARROW_ONLY = '@[61rem]/releases:hidden';
 const WIDE_ONLY = 'hidden @[61rem]/releases:block';
 
-const STATUS_COPY: Record<string, string> = { stale: 'stale', 'no-history': 'noHistory', 'no-source': 'noSource', ungranted: 'sourceUngranted' };
+const STATUS_COPY: Partial<Record<ChangeBriefing['status'], BriefingStatus>> = {
+  stale: 'stale', 'git-refused': 'gitRefused', 'not-repository': 'notRepository', 'no-source': 'noSource', ungranted: 'sourceUngranted',
+};
 
 interface ReleasesViewProps {
   reading: ReleaseReading;
@@ -60,9 +64,9 @@ export function ReleasesView(props: ReleasesViewProps) {
   if (list?.status === 'no-commits' && !reading.listError) return <NoCommitsStage testId="releases-status" onRefresh={reading.refresh} />;
   if (reading.listError || !list || (list.status !== 'measured' && list.status !== 'partial')) {
     const status = reading.listError || !list ? 'readError' : STATUS_COPY[list.status] ?? 'sourceUnavailable';
-    if (status === 'readError' || status === 'stale' || status === 'sourceUnavailable') return <div className={PAGE_STAGE_FILL}>
+    if (isReadFailure(status)) return <div className={PAGE_STAGE_FILL}>
       <ReadFailedStage data-testid="releases-status" title={briefing(`failed.${status}.title`)} body={briefing(`failed.${status}.body`)}
-        action={status === 'sourceUnavailable'
+        action={needsSourceChoice(status)
           ? { label: gitCopy('chooseRepository'), onClick: props.onChooseRepository, icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden /> }
           : { label: briefing('retry'), onClick: reading.refresh, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden /> }} />
     </div>;
@@ -197,10 +201,11 @@ function ReleasePane({ reading, branch, formatDate, digest, groups, showConcepts
 /** Recorded concepts whose implementation paths the span changed, most changes first. */
 function ReleaseConcepts({ groups }: { groups: readonly CapabilityGroup[] | null }) {
   const t = useTranslations('releases');
+  const locale = useLocale();
   const [expanded, setExpanded] = useState(false);
   const concepts = useMemo(() => (groups ?? []).filter(group => group.id !== 'unmapped')
     .map(group => ({ id: group.id, title: group.title || group.id, count: group.commits.length }))
-    .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title)), [groups]);
+    .sort((a, b) => b.count - a.count || nameOrder(locale)(a.title, b.title)), [groups, locale]);
   const shown = expanded ? concepts : concepts.slice(0, CONCEPTS_SHOWN);
   return <section aria-label={t('concepts.title')} data-testid="release-concepts" className="space-y-3">
     <h3 className="text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('concepts.title')}</h3>

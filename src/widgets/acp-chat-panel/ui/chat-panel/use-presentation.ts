@@ -8,6 +8,7 @@ import {
   type KnownRelations,
 } from '@/features/acp-session';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
+import { oneLine } from '@/shared/lib/agent-request/data-block';
 
 import { EMPTY_KNOWN_RELATIONS, EMPTY_KNOWN_SLUGS } from './empty-known-names';
 import type { ChatT, SessionState } from './chat-panel-props';
@@ -112,7 +113,7 @@ export function usePresentation({
     setPresentationOpen(false);
     onPresentationVisibilityChange?.(false);
     setDraft(t('presentation.askPrompt', {
-      title: scene.title ?? t('presentation.sceneFallback', { current: activePresentationIndex + 1 }),
+      title: scene.title ? oneLine(scene.title) : t('presentation.sceneFallback', { current: activePresentationIndex + 1 }),
     }));
     window.requestAnimationFrame(() => inputRef.current?.focus());
   };

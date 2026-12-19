@@ -175,7 +175,7 @@ describe('proposal-applier', () => {
     });
     const result = await applyProposal(target, port, { snapshotLabel: 'x' });
     expect(result).toEqual({
-      status: 'failed', message: 'Error: disk full',
+      status: 'failed', error: new Error('disk full'),
       writtenPaths: ['capabilities/payment.md'], snapshotSha: 'abc1234',
     });
     expect(order).toEqual(['capabilities/payment', 'refresh']);
@@ -190,7 +190,7 @@ describe('proposal-applier', () => {
       refresh: vi.fn(async () => { throw new Error('reload failed'); }),
     });
     await expect(applyProposal(target, port, { snapshotLabel: 'x' })).resolves.toEqual({
-      status: 'failed', message: 'Error: disk full', refreshError: 'Error: reload failed',
+      status: 'failed', error: new Error('disk full'), refreshError: 'Error: reload failed',
       writtenPaths: ['capabilities/payment.md'], snapshotSha: null,
     });
   });
@@ -198,7 +198,7 @@ describe('proposal-applier', () => {
   it('reports saved files instead of rejecting when the final refresh fails', async () => {
     const port = makePort({ refresh: vi.fn(async () => { throw new Error('reload failed'); }) });
     await expect(applyProposal(proposal(), port, { snapshotLabel: 'x' })).resolves.toEqual({
-      status: 'failed', message: 'Error: reload failed',
+      status: 'failed', error: new Error('reload failed'),
       writtenPaths: ['capabilities/payment.md'], snapshotSha: null,
     });
     expect(port.saveDoc).toHaveBeenCalledTimes(1);
@@ -207,7 +207,7 @@ describe('proposal-applier', () => {
   it('reports no confirmed writes and attempts refresh when the first writer fails', async () => {
     const port = makePort({ saveDoc: vi.fn(async () => { throw new Error('permission denied'); }) });
     const result = await applyProposal(proposal(), port, { snapshotLabel: 'x' });
-    expect(result).toEqual({ status: 'failed', message: 'Error: permission denied', writtenPaths: [], snapshotSha: null });
+    expect(result).toEqual({ status: 'failed', error: new Error('permission denied'), writtenPaths: [], snapshotSha: null });
     expect(port.refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -315,7 +315,7 @@ describe('proposal-applier', () => {
 
     expect(result).toEqual({
       status: 'failed',
-      message: 'Source-backed competency qualification must be created through the MCP builder.',
+      error: 'Source-backed competency qualification must be created through the MCP builder.',
       writtenPaths: [],
       snapshotSha: null,
     });

@@ -62,7 +62,7 @@
     "pickRow": "选择一个部分，查看变了什么并确认。",
     "causeUnknown": "Git 没有给出变更",
     "heldBranch": "未标记：{branch} 是远程的默认分支，Atlas 只在工作分支上提交标记。请切换到工作分支后再按一次。",
-    "heldGit": "未标记：Git 现在无法在这个仓库提交（{detail}）。请在 Git 中处理完后再按一次。",
+    "heldGit": "未标记。{reason}",
     "headMoved": "未标记：这期间仓库移到了另一个提交。请再按一次。",
     "refused": "未标记：Git 拒绝了提交（{detail}）。",
     "undoRefused": "未能撤销（{detail}）。请打开 Git，从历史中恢复文档。"
@@ -94,7 +94,8 @@
   "sourceUngranted": "没有读取已连接代码文件夹的权限。重新选择同一个文件夹即可读取。",
   "openProjects": "打开领域",
   "retry": "重试",
-  "noHistory": "此仓库中没有可读取的提交。",
+  "gitRefused": "Git 无法读取此仓库。请在该文件夹中运行 git status 查看原因，然后重新读取。",
+  "notRepository": "此文件夹不是 Git 仓库。请选择包含项目 .git 的文件夹。",
   "noCommits": {
     "title": "还没有提交",
     "body": "在此仓库中完成第一次提交后，变更内容会显示在这里。"
@@ -113,6 +114,14 @@
     "sourceUnavailable": {
       "title": "未能读取代码文件夹",
       "body": "请确认已连接的文件夹仍在，然后重新选择它，让 Atlas 可以读取。"
+    },
+    "gitRefused": {
+      "title": "Git 无法读取此仓库",
+      "body": "在该文件夹中运行 git status 可以看到原因。解决后请重新读取。"
+    },
+    "notRepository": {
+      "title": "此文件夹不是 Git 仓库",
+      "body": "请选择包含项目 .git 的文件夹。"
     }
   },
   "empty": "此周期内没有提交。",

@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 
-import { ServiceMark, resolveServiceMark } from '@/shared/ui';
+import { ServiceMark, serviceMarkOfListed } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
 
@@ -46,7 +46,7 @@ export function ImportServicePicker({
             >
               <span className="flex items-center gap-2">
                 <ServiceMark
-                  mark={resolveServiceMark(candidate.id, '')}
+                  mark={serviceMarkOfListed(candidate.id)}
                   className="text-[color:var(--color-text-tertiary)]"
                 />
                 <span className="text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">

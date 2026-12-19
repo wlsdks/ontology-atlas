@@ -68,7 +68,7 @@ export function TaskReviewCompare({
       ))}
       {visibleMeaningUnits.map((unit) => (
         <div key={unit.id} className="grid gap-1 border-t border-[color:var(--color-divider)] pt-2">
-          <span className="break-words font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">{unit.label}</span>
+          <span className="break-words text-label leading-label text-[color:var(--color-text-tertiary)]">{unit.label}</span>
           <div className="text-body leading-prose text-[color:var(--color-text-primary)]">
             <span className="text-label text-[color:var(--color-text-tertiary)]">{t('taskReview.after')}</span>
             {unit.value ? <FormattedValueView value={unit.value} /> : <p className="whitespace-pre-wrap break-words">{unit.displayText}</p>}

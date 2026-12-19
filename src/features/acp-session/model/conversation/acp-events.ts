@@ -17,6 +17,8 @@ export type AcpEvent =
       rawOutput?: unknown;
       /** A trimmed answer's analysis rows, held only until its turn is captured. */
       outputEvidence?: ToolOutputEvidence;
+      /** Told again by a loaded conversation: a line of its history, never something to act on. */
+      replayed?: true;
     }
   | {
       kind: 'notice';

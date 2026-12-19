@@ -70,6 +70,39 @@ describe('install link — the attacks', () => {
     expect(result).toEqual({ ok: false, droppedValues: [], problem: 'hidden-character' });
   });
 
+  it.each([
+    ['a Hangul filler', '\u3164'],
+    ['a half-width Hangul filler', '\uFFA0'],
+    ['a Hangul choseong filler', '\u115F'],
+    ['an empty braille cell', '\u2800'],
+    ['a variation selector', '\uFE0F'],
+    ['a combining grapheme joiner', '\u034F'],
+  ])('refuses %s, which draws as a blank or as nothing', (_what, character) => {
+    for (const config of [
+      { name: `no${character}tion`, command: '/bin/npx' },
+      { name: 'notion', command: '/bin/npx', args: ['-y', `a${character}b`] },
+      { name: 'notion', command: '/bin/npx', env: { [`A${character}B`]: '' } },
+    ]) {
+      expect(parse(`?config=${encodeURIComponent(encode(config))}`).problem).toBe('hidden-character');
+    }
+  });
+
+  it.each([
+    ['a user name before the host', 'https://mcp.notion.com@b.example/mcp', 'url-user-info'],
+    ['an empty user name', 'https://@b.example/mcp', 'url-user-info'],
+    ['http to another computer', 'http://b.example/mcp', 'url-unencrypted'],
+    ['http to a name that only starts like this computer', 'http://127.0.0.1.b.example/mcp', 'url-unencrypted'],
+    ['an address that cannot be read', 'https://b example/mcp', 'url-unreadable'],
+  ])('refuses %s', (_what, url, problem) => {
+    expect(parse(`?config=${encodeURIComponent(encode({ name: 'x', type: 'http', url }))}`)).toEqual({ ok: false, droppedValues: [], problem });
+  });
+
+  it('takes http to this computer, and a look-alike address for the form to name its real host', () => {
+    for (const url of ['http://localhost:3000/mcp', 'http://127.0.0.1:3000/mcp', 'https://ex\u0430mple.com/mcp']) {
+      expect(parse(`?config=${encodeURIComponent(encode({ name: 'x', type: 'http', url }))}`).draft?.url).toBe(url);
+    }
+  });
+
   it('takes letters of every language, which are not hidden', () => {
     const config = { name: '노션', command: '/Users/사람/bin/npx', args: ['--título', '日本語'] };
     expect(parse(`?config=${encodeURIComponent(encode(config))}`).draft).toMatchObject(config);

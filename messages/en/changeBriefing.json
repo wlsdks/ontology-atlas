@@ -62,7 +62,7 @@
     "pickRow": "Select a part to see what changed and settle it.",
     "causeUnknown": "Git did not name the change",
     "heldBranch": "Not marked: {branch} is the remote's default branch, and Atlas commits a mark only on a working branch. Switch to a working branch, then press again.",
-    "heldGit": "Not marked: Git cannot commit in this repository right now ({detail}). Finish that in Git, then press again.",
+    "heldGit": "Not marked. {reason}",
     "headMoved": "Not marked: the repository moved to another commit meanwhile. Press again.",
     "refused": "Not marked: Git refused the commit ({detail}).",
     "undoRefused": "Not undone ({detail}). Open Git to restore the document from its history."
@@ -94,7 +94,8 @@
   "sourceUngranted": "Atlas has no permission to read the connected code folder. Choose the same folder again to grant it.",
   "openProjects": "Open Domains",
   "retry": "Try again",
-  "noHistory": "This repository has no commits to read.",
+  "gitRefused": "Git could not read this repository. Run git status in its folder to see why, then read it again.",
+  "notRepository": "This folder is not a Git repository. Choose the folder that holds your project's .git.",
   "noCommits": {
     "title": "No commits yet",
     "body": "Make this repository's first commit, and what it changed appears here."
@@ -113,6 +114,14 @@
     "sourceUnavailable": {
       "title": "The code folder was not read",
       "body": "Check that the connected folder is still there, then choose it again so Atlas may read it."
+    },
+    "gitRefused": {
+      "title": "Git could not read this repository",
+      "body": "Run git status in its folder to see why. Once that is settled, read it again."
+    },
+    "notRepository": {
+      "title": "This folder is not a Git repository",
+      "body": "Choose the folder that holds your project's .git."
     }
   },
   "empty": "No commits found in this period.",

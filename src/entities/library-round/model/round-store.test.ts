@@ -28,7 +28,7 @@ function sidecarFolder(files: Map<string, string>): FileSystemDirectoryHandle {
     getFileHandle: async (name: string, options?: { create?: boolean }) => {
       if (!files.has(name) && !options?.create) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
       return {
-        getFile: async () => ({ text: async () => files.get(name) ?? '' }),
+        getFile: async () => new File([files.get(name) ?? ''], 'file'),
         createWritable: async () => ({ write: async (text: string) => void files.set(name, text), close: async () => {} }),
       };
     },

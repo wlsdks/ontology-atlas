@@ -266,7 +266,8 @@ practice, or it contains nothing).
 | `relation_notes` | optional | `{ <target ref>: "one sentence" }` rationale map for this node's relations; see §5 |
 | `description` | optional | |
 
-No `requiredExtras`.
+No `requiredExtras`. What a domain holds, and the number every reader states
+for it, follows §4, "Where a concept sits".
 
 ### `capability`
 
@@ -394,6 +395,21 @@ it as a `warnings` array entry) and a validator SHOULD flag it (§6,
   - Cross-project structural facts (per-project dashboards, cross-project
     edge counts) MUST be computed from this BFS, not from a hand-maintained
     field, so they cannot drift from the graph itself.
+- **Where a concept sits**: several files MAY list one concept, and one of them
+  holds it. A reader MUST place, count and name the concept there on every
+  surface:
+  - A concept's own `domain:` decides its domain, whichever other file lists it.
+  - Inside that domain, the first capability or element that lists it holds it;
+    without one, the domain does. So an element that names its domain stays
+    under the capability that lists it.
+  - A concept without `domain:` is held by the first capability or element that
+    lists it, else by the first domain, else by the first project. "First" is
+    the order of the files' paths. A `document` holds nothing.
+  - A concept is never held, through any number of steps, by what it holds.
+  - **A domain holds** every capability and element below it, however deep and
+    through the domains inside it, each once. A list that does not hold a
+    concept does not count it. A project differs: it holds everything the walk
+    above reaches, so two projects may both count what they share.
 
 ## 5. Relation types and their semantics
 
@@ -412,9 +428,9 @@ not hide that support boundary or invent an API that does not exist.
 | meaning | storage key and cardinality | intended source → target | direction and inverse read | public MCP relation API | inference and absence |
 |---|---|---|---|---|---|
 | project domains | `domains: []` | `project` → `domain` | parent→child; incoming/backlink is derived for reading, never written automatically | query/write type `domains` | no general inverse or transitive fact; project-scope BFS is the bounded application derivation in §4 |
-| contained capabilities | `capabilities: []` | `project`/`domain`, or an earned same-kind bridge, → `capability` | parent→child; backlink only | query/write type `capabilities` | folder nesting does not create it |
+| contained capabilities | `capabilities: []` | `project`/`domain`, or an earned same-kind bridge, → `capability` | parent→child; backlink only; §4 says which of several lists holds it | query/write type `capabilities` | folder nesting does not create it |
 | contained elements | `elements: []` | `project`/`domain`/`capability`, or an earned same-kind bridge, → `element` | parent→child; backlink only | query/write type `elements` | a path or import does not create it |
-| domain membership | `domain: <slug>` scalar | `capability`/`element` → `domain` | stored child→parent; containment views may display parent→child without writing an inverse | query/write type `domain` | no `project:` field is inferred; project membership is derived by §4 BFS |
+| domain membership | `domain: <slug>` scalar | `capability`/`element` → `domain` | stored child→parent, and it outranks another file's list (§4); containment views may display parent→child without writing an inverse | query/write type `domain` | no `project:` field is inferred; project membership is derived by §4 BFS |
 | generic containment | `contains: []` | authorable node → authorable node when the specific keys above do not fit | parent→child; backlink only | query/write type `contains` | physical directory containment is not semantic containment |
 | semantic dependency | canonical writer key `dependencies: []`; readers also accept `depends_on: []` | any authorable concept → required authorable concept | source depends on target; reverse is `depended_on_by`/backlink, not another `depends_on` | write type `depends_on`; compiled/query inputs may expose stored `dependencies` and normalized `depends_on` | not transitive; absence is unknown, not “no impact”; rationale and approval are required for a new semantic claim, and the rationale is stored as `relation_notes: { <target ref>: "one sentence" }` on the source document (below) |
 | loose association | `relates: []` | any authorable concept ↔ any authorable concept | symmetric meaning; one stored assertion is sufficient, but no reciprocal frontmatter is auto-written | query/write type `relates` | not transitive and implies no causality, ownership, similarity score, or interchangeability |
@@ -539,7 +555,7 @@ be read. Every finding a screen counts for the folder is listed on its document.
 | `empty-kind` | **error** | `kind:` key present but its value is blank/whitespace — cannot be classified into any of the six kinds |
 | `malformed-quoted-scalar` | **error** | a scalar opens with `"` or `'` that does not close as the value's last character — the reader keeps the quote as literal text, so the value renders wrong everywhere while nothing else fails |
 | `parse-zero-keys` | warning | a frontmatter block exists but zero keys were extracted (indentation/colon issue suspected) |
-| `missing-kind` | warning | no `kind:` key at all (the file may be intentionally kind-less prose) |
+| `missing-kind` | warning | no `kind:` key at all (the file may be intentionally kind-less prose); not raised for an architecture profile or a [page of repeated fixes](contracts/repeated-fixes.md), which carry none by format |
 | `unknown-kind` | warning | `kind:` has a value outside the six recognized values (§2) |
 | `missing-uid` | **error** | a `kind:` node has no immutable identity; migrate the vault before using v2 writers/compiler |
 | `invalid-uid` | **error** | `uid:` is not a lowercase UUIDv4 |

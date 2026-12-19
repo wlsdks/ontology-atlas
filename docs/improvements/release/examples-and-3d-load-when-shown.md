@@ -1,0 +1,43 @@
+---
+title: "The example project and the 3D library load when they are shown"
+doc_type: improvement
+status: current
+area: release
+date: 2026-11-19
+result: "876 KB fewer to read on nearly every page"
+---
+
+# The example project and the 3D library load when they are shown
+
+## The problem
+
+The example project, 876 KB, was part of a file that 148 of 151 pages read, also every screen of the
+installed app, which never shows it. The library for 3D pictures was prepared on each screen because
+one link in the side rail led to a screen that used it.
+
+## What we did
+
+Both are now loaded at the moment they are shown. The page that shows the example holds its waiting
+picture until it is there. Pages made at build time still include what they need.
+
+## What it saved
+
+876 KB on 148 pages (2026-11-19). The 3D library: six screens load 5,469 to 5,801 KB in place of
+6,017 to 6,349 (pull request 2094, September 2026).
+
+## What we compared it with
+
+No other way was recorded.
+
+## What it can miss, and when to go back
+
+One ordinary import in a shared file brings it all back, and nothing looks wrong. A limit on the
+size of the first load is what shows it: `scripts/web/first-load-report.mjs`.
+
+## Where the idea came from
+
+The browser's own `import()`.
+
+## Commits or pull requests
+
+Commit `16c9369a33`; pull request 2094.

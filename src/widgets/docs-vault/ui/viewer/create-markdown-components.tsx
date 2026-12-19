@@ -1,5 +1,7 @@
 import type { Components } from 'react-markdown';
+import { cn } from '@/shared/lib/cn';
 import { detectCallout } from '../../lib/viewer/detect-callout';
+import { isCodeBlock } from '../../lib/viewer/is-code-block';
 import { BodyImage } from './BodyImage';
 import { CalloutBlock } from './CalloutBlock';
 import type { MatchHighlighter } from './create-match-highlighter';
@@ -13,6 +15,9 @@ const HEADING_CLASS = {
   // No section gap above a first-line heading; the Library draws the title in its own header.
   h2: 'group relative mt-10 mb-3 text-title font-[var(--font-weight-strong)] leading-body text-[color:var(--color-text-primary)] first:mt-0',
   h3: 'group relative mt-6 mb-2 text-title font-[var(--font-weight-strong)] leading-body text-[color:var(--color-text-primary)]',
+  h4: 'group relative mt-5 mb-2 text-reading font-[var(--font-weight-strong)] leading-body text-[color:var(--color-text-primary)]',
+  h5: 'group relative mt-4 mb-1 text-body font-[var(--font-weight-strong)] leading-body text-[color:var(--color-text-primary)]',
+  h6: 'group relative mt-4 mb-1 text-body font-[var(--font-weight-strong)] leading-body text-[color:var(--color-text-tertiary)]',
 } as const;
 
 /**
@@ -25,7 +30,6 @@ interface MarkdownComponentsInput {
   link: MarkdownLinkContext;
   highlightChildren: MatchHighlighter;
   markSourceLines: boolean;
-  basePath: string;
   resolveImage: ((path: string) => Promise<string | null>) | undefined;
 }
 
@@ -38,14 +42,13 @@ export function createMarkdownComponents({
   link,
   highlightChildren,
   markSourceLines,
-  basePath,
   resolveImage,
 }: MarkdownComponentsInput): Components {
   const docSlug = link.docSlug;
 
   /** `remarkHeadingAnchors` has set the id and any GitHub-rule alias span; scroll-spy reads the id. */
   const renderHeading = (
-    Tag: 'h2' | 'h3',
+    Tag: 'h2' | 'h3' | 'h4' | 'h5' | 'h6',
     className: string,
     highlightKey: string,
     children: React.ReactNode,
@@ -54,7 +57,7 @@ export function createMarkdownComponents({
     return (
       <Tag className={className} data-line={lineOf(rest)} {...rest}>
         {highlightChildren(children, highlightKey)}
-        {rest.id ? <HeadingAnchor anchor={rest.id} docSlug={docSlug} basePath={basePath} /> : null}
+        {rest.id ? <HeadingAnchor anchor={rest.id} docSlug={docSlug} /> : null}
       </Tag>
     );
   };
@@ -69,6 +72,9 @@ export function createMarkdownComponents({
     h1: ({ children, ...rest }) => renderHeading('h2', HEADING_CLASS.h1, 'h1', children, rest),
     h2: ({ children, ...rest }) => renderHeading('h2', HEADING_CLASS.h2, 'h2', children, rest),
     h3: ({ children, ...rest }) => renderHeading('h3', HEADING_CLASS.h3, 'h3', children, rest),
+    h4: ({ children, ...rest }) => renderHeading('h4', HEADING_CLASS.h4, 'h4', children, rest),
+    h5: ({ children, ...rest }) => renderHeading('h5', HEADING_CLASS.h5, 'h5', children, rest),
+    h6: ({ children, ...rest }) => renderHeading('h6', HEADING_CLASS.h6, 'h6', children, rest),
     p({ children, ...rest }) {
       return (
         <p
@@ -104,8 +110,7 @@ export function createMarkdownComponents({
       );
     },
     code({ className, children, ...rest }) {
-      const isBlock = /language-/.test(className ?? '');
-      if (!isBlock) {
+      if (!isCodeBlock(className, children)) {
         return (
           <code
             className="rounded-micro bg-[color:var(--color-indigo-line-a06)] px-1 py-0.5 font-mono text-[color:var(--color-indigo-pale-a95)] text-body"
@@ -116,7 +121,7 @@ export function createMarkdownComponents({
         );
       }
       return (
-        <code className={`${className} font-mono text-body`} {...rest}>
+        <code className={cn(className, 'font-mono text-body')} {...rest}>
           {children}
         </code>
       );

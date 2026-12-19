@@ -22,7 +22,7 @@ vi.mock('@/entities/vault-session', async (importOriginal) => ({
   useVaultSessionIdentityScope: () => 'folder',
 }));
 vi.mock('../lib/use-vault-text-search', () => ({
-  useVaultTextSearch: () => ({ hits: undefined, status: null }),
+  useVaultTextSearch: () => ({ hits: undefined, status: null, text: { kind: 'not-asked' }, askAgain: () => {} }),
 }));
 
 import { DocsVaultUnifiedPalette } from './DocsVaultUnifiedPalette';
@@ -123,9 +123,9 @@ describe('DocsVaultUnifiedPalette — combobox a11y', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/결과 1개/));
   });
 
-  it('announces no results in a live region for a query with zero results', () => {
+  it('announces no results in a live region for a query with zero results', async () => {
     renderPalette('zzz-definitely-no-match-query');
-    expect(screen.getByRole('status')).toHaveTextContent('일치하는 항목이 없어요');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('일치하는 항목이 없어요'));
   });
 
   it('does not announce for an empty query on first open', () => {

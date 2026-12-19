@@ -1,5 +1,5 @@
 import { skippedLanes, type LastCell, type PushRun, type PushTimesRow } from '../../model/checks-path/push-times';
-import { visibleLine } from './visible-text';
+import { visibleLine } from '@/shared/lib/agent-request/visible-text';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 

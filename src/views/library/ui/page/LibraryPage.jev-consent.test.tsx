@@ -25,9 +25,14 @@ describe('Library question desk Jev consent', () => {
       },
     });
     fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: 'When does refund approval restore stock?' } });
-    press(screen.getByTestId('question-desk-search'));
-    await screen.findByTestId('question-desk-results');
-    fireEvent.mouseEnter((await screen.findAllByTestId('question-desk-lead'))[0]);
+    /* A question asked before the wiki page was read finds only the passage and stays outdated: ask again, as a person would. */
+    const lead = await waitFor(() => {
+      const claim = screen.queryAllByTestId('question-desk-lead').find((row) => row.dataset.leadKind === 'claim');
+      const ask = screen.getByTestId<HTMLButtonElement>('question-desk-search');
+      if (!claim && !ask.disabled) press(ask);
+      return claim ?? Promise.reject(new Error('no lead from the wiki page yet'));
+    });
+    fireEvent.mouseEnter(lead);
     press(await screen.findByRole('button', { name: 'Check claim with Jev' }));
     const panel = await screen.findByTestId('question-desk-jev-consent');
     expect(JSON.parse(screen.getByTestId('question-desk-jev-payload').textContent!).state).toEqual({

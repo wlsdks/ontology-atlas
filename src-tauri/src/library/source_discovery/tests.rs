@@ -226,6 +226,23 @@ fn the_open_folders_own_folders_are_skipped_in_any_letter_case() {
     fs::remove_dir_all(fixture).unwrap();
 }
 
+/// An agent's page of repeated fixes is not a document to import, wherever it was saved.
+#[test]
+fn a_page_of_repeated_fixes_is_never_offered_as_a_source() {
+    let (fixture, vault) = fixture_with_vault("repeated-fixes");
+    let vault_path = PathBuf::from(&vault);
+    let page =
+        include_str!("../../../../tests/fixtures/repeated-fixes/same-count-different-numbers.md");
+    fs::create_dir_all(vault_path.join("findings")).unwrap();
+    fs::write(vault_path.join("findings/counts.md"), page).unwrap();
+    plant_file(&vault_path.join("findings/plan.md"), 300);
+    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault_path));
+    let offered = discover_source_candidates(vault, "vault".into()).candidates;
+    let offered: Vec<&str> = offered.iter().map(|c| c.relative_path.as_str()).collect();
+    assert_eq!(offered, ["findings/plan.md"]);
+    fs::remove_dir_all(fixture).unwrap();
+}
+
 const OFFERED: &str = include_str!("fixtures/offered-sources.json");
 const BINDINGS: &str = "src/shared/lib/vault-folder/native-vault/source-discovery-protocol.ts";
 const WRITE_ENV: &str = "SOURCE_DISCOVERY_WRITE_BINDINGS";

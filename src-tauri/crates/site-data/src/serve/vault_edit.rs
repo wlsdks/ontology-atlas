@@ -10,6 +10,7 @@
 //! {"command":"vault_edit_rename","oldSlug":"elements/a","newSlug":"elements/b","text":"…","modifiedMs":…,"taken":false,"updates":[],"moveReferrers":true,"files":{…}}
 //! {"command":"vault_edit_slug","title":"Pay: by card","kind":"capability"}
 //! {"command":"vault_edit_text","text":"…","updates":[…]}
+//! {"command":"vault_edit_moved_text","text":"…","oldSlug":"elements/a","newSlug":"elements/b","updates":[]}
 //! {"command":"vault_edit_description","text":"…","description":"Returns money."}
 //! {"command":"vault_edit_evidence_mark","text":"…","commit":"0f1e…"}
 //! {"command":"vault_edit_patch_preview","text":"…","updates":[…],"body":null}
@@ -567,6 +568,25 @@ pub(super) fn check_text(asked: CheckTextAsked) -> Result<(), String> {
         &fields_of(&asked.text),
         &asked.files,
     )
+}
+
+/// What a `vault_edit_moved_text` line carries.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct MovedTextAsked {
+    text: String,
+    old_slug: String,
+    new_slug: String,
+    updates: Vec<KeyUpdate>,
+}
+
+pub(super) fn moved_text(asked: MovedTextAsked) -> Result<String, String> {
+    Ok(editor_moved_self(
+        &asked.text,
+        &asked.old_slug,
+        &asked.new_slug,
+        &changes_of(&asked.updates),
+    ))
 }
 
 /// What a `vault_edit_description` line carries.

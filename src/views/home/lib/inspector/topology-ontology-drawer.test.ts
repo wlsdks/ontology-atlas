@@ -157,6 +157,17 @@ describe("buildTopologyOntologyDrawerModel", () => {
     expect(model.ownerDomain).toBeNull();
   });
 
+  it("names the domain around a capability, and none that only lists it or depends on it", () => {
+    const alone = node("capabilities/refund", "capability");
+    const nodes = [alone, node("domains/order", "domain"), node("domains/pay", "domain")];
+    const ownerOf = (...edges: KnowledgeGraphEdge[]) => buildTopologyOntologyDrawerModel(alone, nodes, edges).ownerDomain?.id ?? null;
+    const needed = edge("needs", "domains/order", alone.id, "depends_on");
+    expect(ownerOf(needed)).toBeNull();
+    expect(ownerOf(needed, edge("holds", "domains/pay", alone.id, "contains"))).toBe("domains/pay");
+    const lists = { ...edge("lists", "domains/order", alone.id, "contains"), listedOnly: true as const };
+    expect(ownerOf(lists, edge("holds", "domains/pay", alone.id, "contains"))).toBe("domains/pay");
+  });
+
   it("P1-③ — project node is never attributed to a domain owner", () => {
     const project = node("project", "project");
     const dom = node("domains/auth", "domain");

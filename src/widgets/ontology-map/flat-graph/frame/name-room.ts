@@ -1,4 +1,5 @@
 import type { Box, Point } from "../../dial/dial-shapes";
+import { arcCrossesBox } from "../names/lit-lines";
 import type { PlacedName } from "../names/placed-name";
 import { grownIds, screenAt } from "./place";
 import { DRAWN_INK, ROOM_GONE_PX, type Disc, type Dot, type DrawnName, FrameList, L, NAME_REST_PX, F as frameState } from "./state";
@@ -275,6 +276,23 @@ export function nameClear(n: PlacedName, at: Point, x: number, y: number, held: 
 export function onGrownDot(n: PlacedName, x: number, y: number, airPx = ROOM_GONE_PX): boolean {
   const pad = F.P.namePadPx;
   return gridCrosses(n.id, x + n.box.minX + pad, x + n.box.maxX - pad, y + n.box.minY + pad, y + n.box.maxY - pad, false, true, airPx);
+}
+
+const nameAt: Box = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+
+/**
+ * Whether a lit line, as this frame draws it, runs through a name's box drawn from `x`, `y`. Admission
+ * judges the lines where the layout puts them, once per zoom step; the frame then spreads lines that
+ * leave the selection close together and turns one whose end is off the map toward its edge tag, which
+ * a pan moves. O(lit lines), a line whose hull meets the box costing its samples.
+ */
+export function onLitLine(n: PlacedName, x: number, y: number): boolean {
+  nameAt.minX = x + n.box.minX;
+  nameAt.maxX = x + n.box.maxX;
+  nameAt.minY = y + n.box.minY;
+  nameAt.maxY = y + n.box.maxY;
+  for (let i = 0; i < L.focusArcs.size; i += 1) if (arcCrossesBox(L.focusArcs.items[i]!.path, nameAt)) return true;
+  return false;
 }
 
 /** Every list a disc is drawn from. */

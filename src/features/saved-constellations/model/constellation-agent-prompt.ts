@@ -1,3 +1,5 @@
+import { quotedLine } from '@/shared/lib/agent-request/data-block';
+
 import type { SavedConstellation } from './use-saved-constellations';
 
 /**
@@ -8,14 +10,14 @@ export function buildConstellationAgentPrompt(
   saved: SavedConstellation,
   options: { vaultPath?: string | null } = {},
 ): string {
-  const purpose = saved.folder.purpose?.trim() || 'unknown';
+  const purpose = saved.folder.purpose?.trim();
   const memberUids = saved.items.flatMap((item) => item.target.kind === 'ontology' ? [item.target.uid] : []);
   return [
-    `Review saved constellation "${saved.folder.name}" (id: ${saved.folder.id}).`,
-    ...(options.vaultPath ? [`Vault path: ${options.vaultPath}.`] : []),
+    `Review saved constellation ${quotedLine(saved.folder.name)} (id: ${saved.folder.id}).`,
+    ...(options.vaultPath ? [`Vault path: ${quotedLine(options.vaultPath)}.`] : []),
     `Prepared snapshot updatedAt: ${saved.folder.updatedAt ?? 'unknown'}.`,
     `Prepared snapshot member UIDs: ${memberUids.length > 0 ? memberUids.join(', ') : '(none)'}.`,
-    `User-stated purpose: ${purpose}.`,
+    `User-stated purpose: ${purpose ? quotedLine(purpose) : 'unknown'}.`,
     `Call get_constellation with id "${saved.folder.id}" to resolve its current members by UID.`,
     'Compare its updatedAt and member UIDs with the prepared snapshot above. If they differ, stop and show the change before expanding or changing scope.',
     'Treat membership as a saved collection, not as an ontology relation or proof of completeness.',

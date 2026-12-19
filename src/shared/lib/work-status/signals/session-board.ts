@@ -1,6 +1,7 @@
 import type { AgentSessionState } from '../tauri-work-status';
 import type { RoomEntry, TrackSession } from '../work-tracks';
 import { sessionLinesOf, type SessionLine, type SessionLineContext } from './session-lines';
+import { compareText } from '../../locale-text/text-order';
 
 /** Folders a session block lists before `bySession.moreFolders`. */
 export const BLOCK_FOLDERS_SHOWN = 3;
@@ -69,7 +70,7 @@ export function sessionBoardOf(rooms: readonly RoomEntry[], sessions: readonly T
   const rank = (key: string, firstSeen: number) => (order.get(key) ?? sessions.length + firstSeen);
   return {
     blocks: [...blocks.entries()]
-      .sort(([a, left], [b, right]) => rank(a, left.firstSeen) - rank(b, right.firstSeen) || a.localeCompare(b))
+      .sort(([a, left], [b, right]) => rank(a, left.firstSeen) - rank(b, right.firstSeen) || compareText(a, b))
       .map(([key, block]) => {
         const said = block.lines.findIndex(isListed);
         const folderRank = (folder: SessionFolder, index: number) =>

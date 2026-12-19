@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CircleHelp, FolderPlus } from "lucide-react";
+import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from "use-intl";
 import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
@@ -146,18 +147,11 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
     { combo: { key: "o", meta: true }, onFire: pressKey(() => void handleOpen()), disabled: !keysLive },
   ]);
 
-  /* Escape leaves a creation step as Back does, from its name field too, never from under a dialog. */
-  useEffect(() => {
-    if (placing === null || busy) return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || blockingSurfaceOpen()) return;
-      event.preventDefault();
-      returnTo.current = placing;
-      setPlacing(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [placing, busy]);
+  /* Escape leaves a creation step as Back does, from its name field too. */
+  useScreenEscape(placing !== null && !busy, () => {
+    returnTo.current = placing;
+    setPlacing(null);
+  });
 
   /*
    * Hooks hand over codes, never thrown English. Only `sentence` renders; `detail` reaches only

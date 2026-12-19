@@ -206,6 +206,7 @@ function layOutPredictedWorld(steps: LayoutSteps<TopologyWorld>, signal: AbortSi
 }
 
 function predictOntologyMapMarks({
+  dataSourceKey,
   nodes,
   edges,
   host,
@@ -216,6 +217,7 @@ function predictOntologyMapMarks({
   dialLabels,
   signal,
 }: {
+  dataSourceKey: string | null;
   nodes: readonly OntologyMapNode[];
   edges: readonly OntologyMapEdge[];
   host: HTMLCanvasElement;
@@ -235,7 +237,7 @@ function predictOntologyMapMarks({
   // The layout size, as the map measures its own viewport, so both ask for one picture.
   const size = layoutSizeOf(host, box);
   const graphAreaPx = graphTokens ? overviewEntryArea(size.width, size.height, fitTokens, { padPx: { left: pad, right: pad, top: pad, bottom: pad } }) : null;
-  const dialInput = dialTokens && graphTokens ? { graph: graphTokens, graphAreaPx, labels: dialLabels ?? null, tokens: dialTokens, measureText: createMeasureText() } : null;
+  const dialInput = dialTokens && graphTokens ? { folder: dataSourceKey, graph: graphTokens, graphAreaPx, labels: dialLabels ?? null, tokens: dialTokens, measureText: createMeasureText() } : null;
   const steps = buildTopologyWorldSteps(nodes, edges, tokens, expandStructure, dialInput, null, settledFlatLayout);
   return layOutPredictedWorld(steps, signal).then((world) => {
     const bounds = overviewBoundsFor(overviewFit, world, tokens, expandedParents, null);
@@ -262,6 +264,8 @@ function predictOntologyMapMarks({
 }
 
 export interface MapLayoutTargetInput {
+  /** The folder the view will open on, as the map is told it. */
+  dataSourceKey: string | null;
   nodes: readonly OntologyMapNode[];
   edges: readonly OntologyMapEdge[];
   hexPlacement: HexPlacementRecord | null;

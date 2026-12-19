@@ -6,7 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 const require = createRequire(import.meta.url);
 const sharp = require('sharp');
 
-/** Runtime row name → catalogue clip for every native 128px row the app plays. */
+/** Runtime row name → catalogue clip for every native 128px row the app plays. A clip no screen plays stays in the catalogue, unshipped. */
 export const NATIVE_ROWS = {
   waiting: 'blink', connect: 'connect', compile: 'source-read', greeting: 'wave', curious: 'tilt',
   think: 'thinking', pondering: 'pondering', read: 'source-read', 'follow-link': 'follow-link', search: 'search', compare: 'compare',
@@ -14,8 +14,7 @@ export const NATIVE_ROWS = {
   'flipper-groove': 'flipper-groove', 'magic-fish': 'magic-fish', sing: 'sing', hearts: 'hearts',
   success: 'dance', clap: 'clap', hop: 'hop',
   'await-permission': 'await-permission', uncertain: 'uncertain', 'tail-wag': 'tail', stop: 'stop',
-  'monitor-read': 'monitor-read', 'desk-type': 'desk-type', 'nod-off': 'nod-off', 'heads-up': 'heads-up', sigh: 'sigh',
-  'crate-send': 'crate-send', 'lever-pull': 'lever-pull', 'merge-cheer': 'merge-cheer', galumph: 'galumph', 'galumph-left': 'galumph-left', 'settle-in': 'settle-in',
+  'monitor-read': 'monitor-read', 'desk-type': 'desk-type', galumph: 'galumph', 'galumph-left': 'galumph-left', 'settle-in': 'settle-in',
   'notepad-jot': 'notepad-jot', 'two-sheets': 'two-sheets', 'pin-note': 'pin-note', 'board-point': 'board-point',
 };
 

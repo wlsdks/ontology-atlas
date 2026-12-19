@@ -1,18 +1,6 @@
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { isContainmentRelation } from "@/entities/knowledge-graph";
+import { holderByConcept, isContainmentRelation } from "@/entities/knowledge-graph";
 import type { DomainCompositionRow } from "./domain-composition";
-
-/** Each concept's first container, the parent rule Rust counts every domain by. O(edges). */
-function firstContainers(edges: readonly KnowledgeGraphEdge[], nodeById: ReadonlyMap<string, KnowledgeGraphNode>): Map<string, string> {
-  const ownerOf = new Map<string, string>();
-  for (const edge of edges) {
-    if (!isContainmentRelation(edge.type)) continue;
-    const [parent, child] = edge.type === "belongs_to" ? [edge.to, edge.from] : [edge.from, edge.to];
-    if (parent === child || !nodeById.has(parent) || !nodeById.has(child) || ownerOf.has(child)) continue;
-    ownerOf.set(child, parent);
-  }
-  return ownerOf;
-}
 
 /** Containment deeper than this is a cycle or malformed data, never a real nesting. */
 const MAX_CONTAINMENT_DEPTH = 64;
@@ -51,7 +39,7 @@ export function buildDomainRelations(
   if (domains.length < 2) return { pairs: [], total: 0 };
   const nodeById = new Map(nodes.map((node) => [node.id, node] as const));
   const rankOf = new Map(domains.map((domain, index) => [domain.id, index] as const));
-  const ownerOf = firstContainers(edges, nodeById);
+  const ownerOf = holderByConcept(edges);
   const domainCache = new Map<string, string | null>();
   const domainOf = (id: string): string | null => {
     const known = domainCache.get(id);

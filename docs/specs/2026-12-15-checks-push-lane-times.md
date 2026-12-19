@@ -242,7 +242,7 @@ any other file in the Git folder, a listing of it, or a write.
 
 Namespace `harness`, in `messages/{en,ko,ja,zh}/harness.json`. `{when}` comes from `format.relativeTime`
 (`src/views/architecture/ui/improve/HarnessImproveView.tsx:95`). `{time}` is a `checks.push.time.*`
-form. `{hook}` is the hook's path, through `visibleLine`, as `askPushPrompt` passes it.
+form. `{hook}` is the hook's path, through `quotedLine`, as `askPushPrompt` passes it.
 
 | Key | Where | English |
 |---|---|---|

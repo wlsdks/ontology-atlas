@@ -495,8 +495,8 @@ export function DocsSidebarBody({
         </label>
       ) : null}
       {isSearching && searchFailure ? (
-        <div data-testid="docs-tree-filter-failed" className="mx-3 mt-2 flex flex-none flex-col items-start gap-1.5 text-label text-[color:var(--color-text-secondary)]">
-          <p>{t("treeSearchFailed", { code: searchFailure.code })}</p>
+        <div data-testid="docs-tree-filter-failed" data-code={searchFailure.code} className="mx-3 mt-2 flex flex-none flex-col items-start gap-1.5 text-label text-[color:var(--color-text-secondary)]">
+          <p>{t("treeSearchFailed")}</p>
           <button
             type="button"
             data-testid="docs-tree-filter-again"
@@ -509,7 +509,7 @@ export function DocsSidebarBody({
       ) : null}
       {/* The one live region: the failure, the named wait, then the answered count. */}
       <p role="status" data-testid="docs-tree-filter-status" className="sr-only">
-        {!isSearching ? "" : searchFailure ? t("treeSearchFailed", { code: searchFailure.code }) : (countText ?? "")}
+        {!isSearching ? "" : searchFailure ? t("treeSearchFailed") : (countText ?? "")}
       </p>
       {(activeTag || isSearching) ? (
         <div className="mx-3 mt-2 flex flex-none items-center justify-between gap-2 rounded-micro border border-[color:var(--color-indigo-line-a22)] bg-[color:var(--color-indigo-a06)] px-2 py-1 text-label text-[color:var(--color-indigo-pale-a90)]">

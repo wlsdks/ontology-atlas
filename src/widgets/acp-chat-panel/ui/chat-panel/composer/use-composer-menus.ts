@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { matchSlashCommands, slashQuery } from '@/features/acp-session';
 
@@ -62,18 +62,4 @@ export function useHistoryMenu({ sessionCount }: { sessionCount: number }) {
     measureHistoryEdges();
   }, [historyOpen, measureHistoryEdges, sessionCount]);
   return { historyOpen, setHistoryOpen, historyListRef, historyEdge, measureHistoryEdges };
-}
-
-export function useHistoryEscape(historyOpen: boolean, setHistoryOpen: Dispatch<SetStateAction<boolean>>) {
-  useEffect(() => {
-    if (!historyOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      setHistoryOpen(false);
-    };
-    // Capture phase, so the dock's close-one-level handler never sees this Escape and closes the panel.
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [historyOpen, setHistoryOpen]);
 }

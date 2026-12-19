@@ -153,6 +153,19 @@ describe('the Ontology folder pane', () => {
     }
   });
 
+  it.each(['malformed', 'unavailable'])("says it couldn't read a schedules or services file that is %s, never that the folder has none", async (status) => {
+    env.roundsRead.mockResolvedValue({ status, state: { rounds: [] } });
+    env.sourcesRead.mockResolvedValue({ status, bindings: [] });
+    env.connectors.status = status;
+    env.connectors.connectors = [];
+    mount();
+    for (const door of ['schedules', 'connectors', 'projects']) {
+      await waitFor(() =>
+        expect(screen.getByTestId(`app-settings-folder-door-${door}`).textContent).toContain("Couldn't read"),
+      );
+    }
+  });
+
   it('reads nothing while no folder is loaded', () => {
     vault.status = 'idle';
     vault.handle = null;

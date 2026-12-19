@@ -10,6 +10,9 @@ import type { AnalysisSaveState } from '@/features/acp-session';
 
 const archive = vi.hoisted(() => ({ append: vi.fn() }));
 vi.mock('@/entities/analysis-record', async (original) => ({ ...await original<object>(), appendAnalysisRecord: archive.append, analysisArchiveWritable: () => true }));
+const saved = vi.hoisted(() => ({ file: vi.fn(async (_title: string, file: { fileName: string; text: string }) => file.fileName) }));
+vi.mock('@/shared/lib/desktop-shell/tauri-save-text-file', () => ({ saveTextFile: saved.file }));
+import { serializeAnalysisRecord } from '@/entities/analysis-record';
 import { toast as sonnerToast } from 'sonner';
 import { AnalysisWorkbench } from './AnalysisWorkbench';
 
@@ -108,5 +111,12 @@ describe('map dock conversation frame', () => {
     render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open onClose={() => {}} capture={{ state, setState: vi.fn() }} />));
     expect(screen.queryByRole('button', { name: messages.analysisWorkbench.retrySave })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: messages.analysisWorkbench.export })).toBeVisible();
+  });
+  it('saves an answer the folder did not take as a file of its own', async () => {
+    const state: AnalysisSaveState = { status: 'error', id: record.id, handle, record, error: null };
+    render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open onClose={() => {}} capture={{ state, setState: vi.fn() }} />));
+    fireEvent.click(screen.getByRole('button', { name: messages.analysisWorkbench.export }));
+    await waitFor(() => expect(sonnerToast.success).toHaveBeenCalled());
+    expect(saved.file).toHaveBeenCalledWith(messages.saveTextFile.panelTitle, { fileName: `${record.id}.md`, text: serializeAnalysisRecord(record) });
   });
 });

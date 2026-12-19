@@ -3,6 +3,7 @@ import {
   type ConstellationCandidate,
   type SavedConstellation,
 } from "@/features/saved-constellations";
+import { compareText } from "@/shared/lib/locale-text/text-order";
 
 /** A saved concept set as the View menu lists it, with the map ids its focus needs. */
 export interface RecentConceptSet {
@@ -24,7 +25,7 @@ export function recentConceptSets(
   limit: number,
 ): RecentConceptSet[] {
   return [...constellations]
-    .sort((a, b) => touchedAt(b).localeCompare(touchedAt(a)) || a.folder.order - b.folder.order)
+    .sort((a, b) => compareText(touchedAt(b), touchedAt(a)) || a.folder.order - b.folder.order)
     .slice(0, limit)
     .map((saved) => ({
       saved,
