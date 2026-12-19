@@ -22,7 +22,8 @@
   "editorHeader": {
     "previewTab": "プレビュー",
     "editTab": "編集",
-    "localSynced": "同期済み · ローカル"
+    "localSynced": "同期済み · ローカル",
+    "unsaved": "まだ保存していません"
   },
   "frontmatterBlock": {
     "note": "先頭の情報ブロックがマップの元です。このブロックがマップの概念と関係になります。",

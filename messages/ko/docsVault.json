@@ -22,7 +22,8 @@
   "editorHeader": {
     "previewTab": "미리보기",
     "editTab": "편집",
-    "localSynced": "동기화됨 · 로컬"
+    "localSynced": "동기화됨 · 로컬",
+    "unsaved": "아직 저장 안 함"
   },
   "frontmatterBlock": {
     "note": "파일 맨 위 정보칸이 곧 지도예요. 이 칸이 지도의 개념과 관계가 돼요.",

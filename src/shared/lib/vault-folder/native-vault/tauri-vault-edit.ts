@@ -134,6 +134,19 @@ export function editText(text: string, updates: Readonly<Record<string, Frontmat
   return invokeOrRefuse()<string>('vault_edit_text', { text, updates: keyUpdatesOf(updates) });
 }
 
+/**
+ * An unsaved draft of a note that moved from `oldSlug` to `newSlug`, with what the move wrote into
+ * the note itself, so the draft is again an edit of the text the file holds.
+ */
+export function editMovedText(
+  text: string,
+  oldSlug: string,
+  newSlug: string,
+  updates: Readonly<Record<string, FrontmatterUpdateValue>> = {},
+): Promise<string> {
+  return invokeOrRefuse()<string>('vault_edit_moved_text', { text, oldSlug, newSlug, updates: keyUpdatesOf(updates) });
+}
+
 /** The editor's slug of a title; with `kind`, the address a new node of that kind gets. */
 export function editorSlug(title: string, kind?: string): Promise<string> {
   return invokeOrRefuse()<string>('vault_edit_slug', { title, kind: kind ?? null });

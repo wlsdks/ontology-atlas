@@ -23,6 +23,7 @@ import { findSimilarOpenVaultTitle } from '@/shared/lib/open-vault/tauri-open-va
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 import {
+  editMovedText,
   editorSlug,
   type FrontmatterUpdateValue,
   type NewNodeRequest,
@@ -31,6 +32,7 @@ import { nameOrder } from '@/shared/lib/locale-text/text-order';
 import { useToast } from '@/shared/ui';
 import {
   bodyStartOffset,
+  moveEditorDraft,
   PINNED_DOCS_STORAGE_PREFIX,
   RECENT_DOCS_STORAGE_PREFIX,
 } from '@/widgets/docs-vault';
@@ -208,6 +210,10 @@ export function useDocWriteActions({
       }
       const report = await writeTouching([fromSlug, toSlug], () =>
         localVault.renameDoc(fromSlug, toSlug, { rewriteBacklinks: true, ...options }),
+      );
+      // Before the address moves: the document it opens reads its draft once.
+      await moveEditorDraft(recentKey, fromSlug, toSlug, (text) =>
+        editMovedText(text, fromSlug, toSlug, options.frontmatterUpdates),
       );
       writeAddress({ slug: toSlug });
       setRecentSlugs((list) => {

@@ -22,7 +22,8 @@
   "editorHeader": {
     "previewTab": "预览",
     "editTab": "编辑",
-    "localSynced": "已同步 · 本地"
+    "localSynced": "已同步 · 本地",
+    "unsaved": "尚未保存"
   },
   "frontmatterBlock": {
     "note": "顶部的信息块就是地图：这一块会变成地图上的概念和关系。",

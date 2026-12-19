@@ -211,6 +211,7 @@ function DocsVaultContent({
     vault,
     src,
     tabs,
+    appTouchedSlugsRef,
     documentScope,
     initialCollection,
     setActiveTag,

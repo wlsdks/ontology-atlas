@@ -503,6 +503,7 @@ pub fn run() {
             vault::edit::vault_edit_slug,
             vault::edit::vault_edit_check_text,
             vault::edit::vault_edit_text,
+            vault::edit::vault_edit_moved_text,
             vault::edit::vault_edit_description,
             vault::edit::vault_edit_evidence_mark,
             vault::edit::vault_edit_patch_preview,

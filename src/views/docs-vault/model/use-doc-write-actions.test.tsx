@@ -71,6 +71,7 @@ vi.mock('@/widgets/docs-vault', async () => ({
   PINNED_DOCS_STORAGE_PREFIX: 'pinned:',
   RECENT_DOCS_STORAGE_PREFIX: 'recent:',
   pushRecentDoc: vi.fn(),
+  moveEditorDraft: vi.fn(async () => {}),
 }));
 
 const { useDocWriteActions } = await import('./use-doc-write-actions');

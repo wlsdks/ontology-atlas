@@ -22,7 +22,8 @@
   "editorHeader": {
     "previewTab": "Preview",
     "editTab": "Edit",
-    "localSynced": "Synced · local"
+    "localSynced": "Synced · local",
+    "unsaved": "Not saved yet"
   },
   "frontmatterBlock": {
     "note": "The info block at the top is the map: it becomes the concepts and relations on the map.",

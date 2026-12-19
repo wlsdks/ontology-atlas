@@ -45,7 +45,12 @@ test("a renamed document keeps the text that was typed and not saved", async ({ 
   await expect(page.getByTestId("docs-rename-dialog")).toBeHidden();
   await expect(page.getByTestId("docs-editor-path")).toHaveText("capabilities/refund-renamed.md");
   if (!(await editor(page).isVisible())) await mode(page, "Edit").click();
-  await expect(editor(page)).toHaveValue(/A draft line nobody saved\./);
+  await expect(editor(page)).toHaveValue(/slug: capabilities\/refund-renamed[\s\S]*A draft line nobody saved\./);
+  // The moved draft is an edit of the moved file: saving it asks nothing and refuses nothing.
+  await editor(page).press("Meta+s");
+  await mode(page, "Preview").click();
+  await expect(page.getByTestId("docs-local-synced")).toBeVisible();
+  await expect(page.locator("[data-docs-viewer]")).toContainText("A draft line nobody saved.");
 });
 
 test("Preview draws the text that is not saved yet and does not call it synced", async ({ page }) => {
@@ -53,6 +58,7 @@ test("Preview draws the text that is not saved yet and does not call it synced",
   await typeDraft(page);
   await mode(page, "Preview").click();
   await expect(page.locator("[data-docs-viewer]")).toContainText("A draft line nobody saved.");
+  await expect(page.getByTestId("docs-unsaved")).toBeVisible();
   await expect(page.getByTestId("docs-local-synced")).toHaveCount(0);
 });
 

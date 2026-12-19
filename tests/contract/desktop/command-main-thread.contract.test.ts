@@ -133,6 +133,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'library/round_texts.rs', fn: 'read_round_texts', because: 'reads page texts of any size' },
   { file: 'open_vault/listed_folder.rs', fn: 'read_listed_folder', because: 'walks and reads a whole folder' },
   { file: 'vault/edit.rs', fn: 'vault_edit_check_text', because: 'reads every note for a claimed uid' },
+  { file: 'vault/edit.rs', fn: 'vault_edit_moved_text', because: 'edits a note of any size' },
   { file: 'vault/edit.rs', fn: 'vault_edit_text', because: 'edits a held text while a save may be running' },
   { file: 'library/page_write_judgement.rs', fn: 'wiki_judge_page_write', because: 'reads the wiki folder' },
   { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_prepare', because: 'digests a record of up to 1 MB' },
