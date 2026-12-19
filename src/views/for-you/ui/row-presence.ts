@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { MOTION } from '@/shared/motion/tokens';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 /** A leaving row stays as long as its close runs: `--motion-base`, which the row's classes name. */
 const LEAVE_MS = MOTION.base.duration * 1000;
 
-/** `enter`: drawn closed for one frame, then opened; `leave`: closing, then gone. */
+/** `enter`: opening from its starting style as it arrives; `leave`: closing, then gone. */
 export type RowPhase = 'enter' | 'shown' | 'leave';
 
 export interface PresentRow<T> {
@@ -45,21 +46,16 @@ export function useRowPresence<T>(rows: readonly T[], keyOf: (row: T) => string)
         return next;
       });
     }
-    if (added.length) setEntering((held) => new Set([...held, ...added]));
+    // An arriving row's closed look is its `@starting-style`; the set only says which rows take it.
+    setEntering((held) => (added.length === 0 && held.size === 0 ? held : new Set(added)));
     // `rows` and `keyOf` are read through `signature`: the same keys are the same list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
 
   useEffect(() => {
-    if (entering.size === 0) return undefined;
-    const frame = requestAnimationFrame(() => setEntering(new Set()));
-    return () => cancelAnimationFrame(frame);
-  }, [entering]);
-
-  useEffect(() => {
     if (leaving.size === 0) return undefined;
-    const timer = window.setTimeout(() => setLeaving(new Map()), LEAVE_MS);
-    return () => window.clearTimeout(timer);
+    const timer = holdFor(() => setLeaving(new Map()), LEAVE_MS);
+    return () => timer?.();
   }, [leaving]);
 
   const present: PresentRow<T>[] = rows.map((row, index) => ({ key: keys[index]!, row, phase: entering.has(keys[index]!) ? 'enter' : 'shown' }));

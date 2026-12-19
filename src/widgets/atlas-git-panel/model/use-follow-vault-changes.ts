@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
@@ -43,10 +44,10 @@ export function useFollowVaultChanges({
     if (!vaultPath) return;
     let cancelled = false;
     let unlisten: (() => void) | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: CancelDelay | undefined;
     void listen("vault-changed", () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
+      timer?.();
+      timer = afterRest(() => {
         timer = undefined;
         if (cancelled) return;
         followVaultChange();
@@ -60,7 +61,7 @@ export function useFollowVaultChanges({
       .catch((error: unknown) => reportWebviewError('unhandledrejection', error));
     return () => {
       cancelled = true;
-      if (timer) clearTimeout(timer);
+      timer?.();
       unlisten?.();
     };
   }, [vaultPath]);

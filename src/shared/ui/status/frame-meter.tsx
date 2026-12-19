@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useFrameMeter } from '@/shared/lib/preferences/canvas-appearance-preferences';
+import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 
 /**
  * On-screen readout of delivered frames: the real `requestAnimationFrame` interval, so stutter
@@ -39,12 +40,11 @@ function FrameMeterLive({ className }: { className?: string }) {
   const [sample, setSample] = useState<Sample | null>(null);
 
   useEffect(() => {
-    let raf = 0;
     let last = performance.now();
     let reportedAt = last;
     const gaps: Array<[number, number]> = [];
 
-    const tick = (now: number) => {
+    const loop = createFrameLoop((now) => {
       const gap = now - last;
       last = now;
       gaps.push([now, gap]);
@@ -63,10 +63,10 @@ function FrameMeterLive({ className }: { className?: string }) {
         const fps = total > 0 ? Math.round((gaps.length / total) * 1000) : 0;
         setSample({ fps, worst: Math.round(worst), jank });
       }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+      return true;
+    });
+    loop.request();
+    return loop.stop;
   }, []);
 
   // No gap exists before the second sample; draw nothing rather than 0 fps.

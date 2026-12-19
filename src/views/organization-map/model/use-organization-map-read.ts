@@ -7,6 +7,7 @@ import {
   type OrganizationMapHeldPosition,
   type OverviewDocument,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** A burst of folder changes (an agent writing several files) is read once, this long after its last change. */
 const SETTLE_MS = 300;
@@ -65,7 +66,7 @@ export function useOrganizationMapRead(rootPath: string | null, folderStamp: unk
   const serialRef = useRef(0);
   const readRootRef = useRef<string | null>(null);
   const stampRef = useRef<unknown>(undefined);
-  const timerRef = useRef<number | null>(null);
+  const timerRef = useRef<CancelDelay | null>(null);
 
   const readNow = useCallback((path: string) => {
     const serial = ++serialRef.current;
@@ -77,7 +78,7 @@ export function useOrganizationMapRead(rootPath: string | null, folderStamp: unk
 
   useEffect(() => {
     const clear = () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current?.();
       timerRef.current = null;
     };
     if (!rootPath) {
@@ -95,7 +96,7 @@ export function useOrganizationMapRead(rootPath: string | null, folderStamp: unk
     if (stampRef.current === folderStamp) return undefined;
     stampRef.current = folderStamp;
     clear();
-    timerRef.current = window.setTimeout(() => {
+    timerRef.current = afterRest(() => {
       timerRef.current = null;
       void readNow(rootPath);
     }, SETTLE_MS);
@@ -103,7 +104,7 @@ export function useOrganizationMapRead(rootPath: string | null, folderStamp: unk
   }, [rootPath, folderStamp, readNow]);
 
   useEffect(() => () => {
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current?.();
   }, []);
 
   const shown = read && read.rootPath === rootPath ? read : null;

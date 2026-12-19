@@ -1,4 +1,5 @@
 import { MOTION } from "@/shared/motion";
+import { deadline, holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
 
 /**
  * Where an opened page should stand once its body is painted: at a claim (a desk row: its sentence
@@ -116,15 +117,15 @@ export function landAtLine(
   if (scrolls) scroller.scrollTo({ top: target, behavior: reduced ? "auto" : "smooth" });
 
   let fade: Animation | null = null;
-  let timer = 0;
+  let timer: CancelDelay | undefined;
   const remove = () => {
-    window.clearTimeout(timer);
+    timer?.();
     fade?.cancel();
     mark.remove();
   };
   const startFade = () => {
     if (reduced) {
-      timer = window.setTimeout(remove, MARK_HOLD_MS);
+      timer = holdFor(remove, MARK_HOLD_MS);
       return;
     }
     fade = mark.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -148,7 +149,7 @@ export function landAtLine(
     startFade();
   };
   scroller.addEventListener("scrollend", settle, { once: true });
-  timer = window.setTimeout(settle, 900);
+  timer = deadline(settle, 900);
   return () => {
     scroller.removeEventListener("scrollend", settle);
     remove();

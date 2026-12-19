@@ -1,4 +1,5 @@
 import type { AcpTurnCompletion } from "@/features/acp-session";
+import { deadline, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 /**
@@ -58,10 +59,10 @@ export async function runHeadlessTurn(input: HeadlessTurnInput): Promise<Headles
   const completionGraceMs = input.completionGraceMs ?? COMPLETION_GRACE_MS;
   const stopGraceMs = input.stopGraceMs ?? STOP_GRACE_MS;
 
-  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const timers = new Set<CancelDelay>();
   const after = (ms: number) =>
     new Promise<void>((resolve) => {
-      const timer = setTimeout(() => {
+      const timer = deadline(() => {
         timers.delete(timer);
         resolve();
       }, ms);
@@ -124,7 +125,7 @@ export async function runHeadlessTurn(input: HeadlessTurnInput): Promise<Headles
       .catch((error: unknown) => reportWebviewError("unhandledrejection", error)),
     after(stopGraceMs),
   ]);
-  for (const timer of timers) clearTimeout(timer);
+  for (const timer of timers) timer();
   timers.clear();
 
   return {

@@ -34,6 +34,7 @@ import { docsVaultAddress } from "@/entities/docs-vault";
 import { MAP_CHECK_CHAIN, type AutomationLane } from "../model/automation-chain";
 import { linesOf, runsNewestFirst } from "../model/run-order";
 import { useVaultFolders } from "../model/use-vault-folders";
+import { holdFor } from "@/shared/lib/scheduling/delays";
 
 const EMPTY_RUNNER_ROUNDS: RoundRecord[] = [];
 const EMPTY_MAP_CHECKS: readonly MapCheckSchedule[] = [];
@@ -137,8 +138,8 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   }
   useEffect(() => {
     if (!seen.arrived) return;
-    const timer = window.setTimeout(() => setSeen((current) => ({ ...current, arrived: null })), ARRIVAL_MS);
-    return () => window.clearTimeout(timer);
+    const timer = holdFor(() => setSeen((current) => ({ ...current, arrived: null })), ARRIVAL_MS);
+    return () => timer();
   }, [seen.arrived]);
   const arrival = (id: string): { className?: string; style?: CSSProperties } => {
     if (!seen.arrived?.has(id)) return {};

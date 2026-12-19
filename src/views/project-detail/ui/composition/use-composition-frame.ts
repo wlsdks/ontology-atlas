@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
 import { TEXT_SIZE_ROOT_PERCENT, useTextSize } from "@/shared/lib/preferences/text-size";
+import { createFrameLoop } from "@/shared/lib/scheduling/frame-loop";
 
 /** The map fills the window below its top edge, down to this breath; never shorter than the floor. */
 const BOTTOM_BREATH_PX = 40;
@@ -39,10 +40,9 @@ export function useCompositionFrame(frameRef: RefObject<HTMLElement | null>): { 
   useLayoutEffect(() => {
     const node = frameRef.current;
     if (!node) return;
-    let pending = 0;
+    const frames = createFrameLoop(() => { measure(); });
     let lastTop = Number.NaN;
     const measure = () => {
-      pending = 0;
       const box = node.getBoundingClientRect();
       if (node.offsetWidth === 0) return;
       const scale = screenScaleOf(node, box.width);
@@ -54,7 +54,7 @@ export function useCompositionFrame(frameRef: RefObject<HTMLElement | null>): { 
       lastTop = box.top;
     };
     const schedule = () => {
-      if (pending === 0) pending = window.requestAnimationFrame(measure);
+      frames.request();
     };
     measure();
     // Ancestors too: a header that grows after the web font loads moves the frame down without
@@ -68,7 +68,7 @@ export function useCompositionFrame(frameRef: RefObject<HTMLElement | null>): { 
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", schedule);
-      if (pending !== 0) window.cancelAnimationFrame(pending);
+      frames.stop();
     };
   }, [frameRef]);
   return frame;

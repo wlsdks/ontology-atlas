@@ -1,6 +1,7 @@
 import type { TurnActivityKind } from '../../../turn-activity';
 import { CELL_PX, actPoses, floorReach, travelPoses, type FloorPose } from './moru-floor';
 import { nextCelebration, nextStep, type FolderKind, type StageMemory, type StageStep } from './moru-playlist';
+import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export interface FloorScene {
   kind: TurnActivityKind;
@@ -66,7 +67,7 @@ export function moruFloorPlayer({
   let offset = Math.max(-reach, Math.min(reach, memory.offset));
   let plan: Plan | null = null;
   let index = 0;
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timer: CancelDelay | null = null;
   let visible = false;
   let ended = false;
   let finishStarted = false;
@@ -114,7 +115,7 @@ export function moruFloorPlayer({
     if (timer !== null || ended || !visible || !plan) return;
     const pose = plan.poses[index]!;
     const hurried = calledOff && (plan.yields || scene.finishing);
-    timer = setTimeout(advance, hurried ? pose.ms / HURRY : pose.ms);
+    timer = holdFor(advance, hurried ? pose.ms / HURRY : pose.ms);
   };
 
   function advance() {
@@ -142,7 +143,7 @@ export function moruFloorPlayer({
     floor.dataset.waitingMotion = visible && !document.hidden ? 'running' : 'paused';
     if (visible && !document.hidden) schedule();
     else if (timer !== null) {
-      clearTimeout(timer);
+      timer?.();
       timer = null;
     }
     // Hidden or off screen, the end of the turn needs no walk to be seen: the gesture's first pose stands.
@@ -183,7 +184,7 @@ export function moruFloorPlayer({
     },
     destroy() {
       ended = true;
-      if (timer !== null) clearTimeout(timer);
+      timer?.();
       observer.disconnect();
       resize?.disconnect();
       document.removeEventListener('visibilitychange', update);

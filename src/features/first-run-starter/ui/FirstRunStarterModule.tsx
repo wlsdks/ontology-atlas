@@ -18,6 +18,7 @@ import {
   readVaultGuideAutoOpened,
   writeVaultGuideAutoOpened,
 } from "../model/vault-guide-auto-open";
+import { holdFor } from "@/shared/lib/scheduling/delays";
 
 export interface FirstRunStarterModuleProps {
   onEnablePlainMode?: () => void;
@@ -96,11 +97,11 @@ export function FirstRunStarterModule({
 
   useEffect(() => {
     if (!visible || readVaultGuideAutoOpened()) return undefined;
-    const id = window.setTimeout(() => {
+    const id = holdFor(() => {
       writeVaultGuideAutoOpened();
       setGuideOpen(true);
     }, 400);
-    return () => window.clearTimeout(id);
+    return () => id();
   }, [visible]);
 
   const reopenRow = (

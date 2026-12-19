@@ -23,6 +23,7 @@ import { MOTION } from '@/shared/motion/tokens';
 
 import { ARRIVAL_ZOOM_FROM, membersIn, stepArrival, unitsIn } from '../model/arrival';
 import { createFrameLoop, type FrameLoop } from '../model/frame-loop';
+import { animationFrames } from '@/shared/lib/scheduling/frame-loop';
 import { documentAt, onSelectionRing } from '../model/hit-test';
 import {
   boundsOf,
@@ -367,10 +368,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         report,
       });
     };
-    const loop = createFrameLoop(frame, {
-      request: (callback) => window.requestAnimationFrame(callback),
-      cancel: (handle) => window.cancelAnimationFrame(handle),
-    });
+    const loop = createFrameLoop(frame, animationFrames);
     state.loop = loop;
     testability.current = {
       pointOf: (slug) => {

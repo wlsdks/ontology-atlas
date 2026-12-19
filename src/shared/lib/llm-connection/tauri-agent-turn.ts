@@ -3,6 +3,7 @@ import { Channel } from '@tauri-apps/api/core';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 import type { AgentTurnArgs, AgentTurnEvent, AgentTurnEventBody, AgentTurnGateArgs, AgentTurnRequest, GateAnswer } from './agent-turn-protocol';
+import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
@@ -108,9 +109,9 @@ export async function runAgentTurn(args: {
     }
     const started: AgentTurnArgs & { events: Channel<AgentTurnEvent> } = { requestId, turn, events };
     await invoke('agent_turn', started);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([endArrived, new Promise<void>((resolve) => { timer = setTimeout(resolve, LAST_EVENT_GRACE_MS); })]);
-    clearTimeout(timer);
+    let timer: CancelDelay | undefined;
+    await Promise.race([endArrived, new Promise<void>((resolve) => { timer = deadline(resolve, LAST_EVENT_GRACE_MS); })]);
+    timer?.();
     await queue;
     if (!ended) throw new Error('agent-turn-unfinished');
     return 'ended';

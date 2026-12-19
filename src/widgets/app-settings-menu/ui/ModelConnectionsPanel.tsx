@@ -130,7 +130,7 @@ export function ModelConnectionsPanel({
       <AuditSection entries={auditEntries} total={auditTotal} vaultRootPath={vaultRootPath} error={connection.auditError} retry={connection.refreshAudit} />
 
       <p className="sr-only" aria-live="polite" data-testid="models-announcer">
-        {announcement}
+        <span key={announcement.serial}>{announcement.message}</span>
       </p>
     </div>
   );

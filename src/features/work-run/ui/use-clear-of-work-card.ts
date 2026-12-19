@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useWorkRunSnapshot, workCardHoldsSeat } from '../model/use-work-run';
 import { SEAT_GUTTER_PX } from './use-seat-step-aside';
+import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 
 export const WORK_CARD_ATTRIBUTE = 'data-work-run-card';
 
@@ -38,7 +39,7 @@ export function useLiftClearOfWorkCard(target: () => HTMLElement | null): number
   });
   useEffect(() => {
     if (!open || typeof ResizeObserver === 'undefined') return undefined;
-    let frame = 0;
+    const frames = createFrameLoop(() => { measure(); });
     const resize = new ResizeObserver(() => schedule());
     // The card or the stack can mount after the card's seat opens: watch for them until both are here.
     const arrivals = new MutationObserver(() => schedule());
@@ -50,7 +51,6 @@ export function useLiftClearOfWorkCard(target: () => HTMLElement | null): number
       resize.observe(element);
     };
     const measure = () => {
-      frame = 0;
       const stack = targetRef.current();
       const card = document.querySelector<HTMLElement>(`[${WORK_CARD_ATTRIBUTE}][data-state="open"]`);
       if (!stack || !card) {
@@ -69,7 +69,7 @@ export function useLiftClearOfWorkCard(target: () => HTMLElement | null): number
       setLiftPx(meets ? Math.round(Math.max(0, Math.min(box.bottom - seat.top + SEAT_GUTTER_PX, box.top - SEAT_GUTTER_PX))) : 0);
     };
     function schedule() {
-      if (frame === 0) frame = window.requestAnimationFrame(measure);
+      frames.request();
     }
     // The card glides beside a dock by transition; measure where it lands.
     const settled = (event: TransitionEvent) => {
@@ -79,7 +79,7 @@ export function useLiftClearOfWorkCard(target: () => HTMLElement | null): number
     window.addEventListener('resize', schedule);
     document.addEventListener('transitionend', settled, true);
     return () => {
-      if (frame !== 0) window.cancelAnimationFrame(frame);
+      frames.stop();
       resize.disconnect();
       arrivals.disconnect();
       window.removeEventListener('resize', schedule);

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
+import { useLayoutEffect, useState, type RefObject } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
@@ -40,11 +40,6 @@ export function linePath(from: DOMRect, to: DOMRect, root: DOMRect): string {
 
 /** One line: drawn from its first end to its second once when it appears, its ends moved after. */
 function OverlayLine({ line }: { line: DrawnLine }) {
-  const [drawn, setDrawn] = useState(false);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setDrawn(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
   return (
     <path
       d={line.path}
@@ -52,9 +47,8 @@ function OverlayLine({ line }: { line: DrawnLine }) {
       data-testid="organization-chart-line"
       data-tone={line.tone}
       strokeDasharray="1"
-      strokeDashoffset={drawn ? 0 : 1}
       className={cn(
-        'fill-none stroke-[1.5] [transition:stroke-dashoffset_var(--motion-slow)_var(--motion-ease)] motion-reduce:transition-none',
+        'fill-none stroke-[1.5] [stroke-dashoffset:0] starting:[stroke-dashoffset:1] [transition:stroke-dashoffset_var(--motion-slow)_var(--motion-ease)] motion-reduce:transition-none',
         line.tone === 'tension' ? 'stroke-[color:var(--color-organization-tension)]' : 'stroke-[color:var(--color-organization-past-due)]',
       )}
     />

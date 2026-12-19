@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { usePrefersReducedMotion } from '../render-timing/use-prefers-reduced-motion';
+import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 
 /** Frames a burst is given to catch up (about 200ms at 60Hz). The stride is recomputed every frame from what is still hidden, so a slow trickle comes out a character at a time and a large paste finishes in about this many frames. A count of frames, not a duration, so the reveal tracks the display's refresh. */
 const CATCH_UP_FRAMES = 12;
@@ -21,18 +22,17 @@ export function useTypewriterReveal(text: string, streaming: boolean): string {
 
   useEffect(() => {
     if (!animate || revealedRef.current >= total) return;
-    let frame = 0;
-    const step = () => {
+    const loop = createFrameLoop(() => {
       const hidden = total - revealedRef.current;
-      if (hidden <= 0) return;
+      if (hidden <= 0) return false;
       // Recomputed each frame: what is left decides the pace, so a burst arriving mid-reveal
       // speeds the remainder up instead of queueing behind it.
       revealedRef.current = Math.min(total, revealedRef.current + Math.max(1, Math.ceil(hidden / CATCH_UP_FRAMES)));
       setRevealed(revealedRef.current);
-      if (revealedRef.current < total) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+      return revealedRef.current < total;
+    });
+    loop.request();
+    return loop.stop;
   }, [animate, total]);
 
   // Not animating is decided in render, never by writing state from an effect — so a finished turn

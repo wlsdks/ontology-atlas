@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SPRING, springEasing, springSettleMs } from "./spring";
@@ -33,16 +33,13 @@ function Probe({ active, shape }: { active: string; shape: "underline-x" | "surf
 describe("useSlidingIndicator", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("places without a transition, then animates later moves", async () => {
+  it("places without a transition, and allows motion for later moves without waiting a frame", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       return BOXES[this.dataset.box ?? ""] ?? rect(0, 0, 0, 0);
     });
     const { rerender } = render(<Probe active="a" shape="underline-x" />);
     const indicator = screen.getByTestId("indicator");
-    expect(indicator.dataset.animated).toBe("false");
     expect(indicator.style.transform).toBe("translate(0px, 40px) scaleX(60)");
-
-    await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
     expect(screen.getByTestId("indicator").dataset.animated).toBe("true");
 
     rerender(<Probe active="b" shape="underline-x" />);

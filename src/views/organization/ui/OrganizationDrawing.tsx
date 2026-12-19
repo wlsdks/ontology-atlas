@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { RollingCount } from '@/features/work-run';
@@ -93,18 +93,9 @@ const FOCUS_RING = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visi
 
 /**
  * Drawn once on arrival: each half of a connector draws from its mark toward the middle and stops
- * at the break. Reduced motion is neutralised globally, so the lines are simply there.
+ * at the break (`@starting-style`). Reduced motion is neutralised globally, so the lines are simply there.
  */
-function useDrawnIn(): boolean {
-  const [drawn, setDrawn] = useState(false);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setDrawn(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  return drawn;
-}
-
-function Connector({ pair, count, drawn }: { pair: AccountPair; count: number; drawn: boolean }) {
+function Connector({ pair, count }: { pair: AccountPair; count: number }) {
   const curve = CONNECTOR[pair];
   const half = count > 0 ? (14 + 4 * String(count).length) / speedAtMiddle(curve) : 0;
   const halves = [cubicPart(curve, 0, 0.5 - half), reversed(cubicPart(curve, 0.5 + half, 1))];
@@ -120,8 +111,7 @@ function Connector({ pair, count, drawn }: { pair: AccountPair; count: number; d
           strokeWidth={1.5}
           strokeLinecap="round"
           strokeDasharray="1 1"
-          strokeDashoffset={drawn ? 0 : 1}
-          className="[transition:stroke-dashoffset_var(--motion-expressive)_var(--motion-ease)]"
+          className="[stroke-dashoffset:0] starting:[stroke-dashoffset:1] [transition:stroke-dashoffset_var(--motion-expressive)_var(--motion-ease)]"
         />
       ))}
     </g>
@@ -146,7 +136,6 @@ export function OrganizationDrawing({
   running: boolean;
 }) {
   const t = useTranslations('organization');
-  const drawn = useDrawnIn();
   const name = (basis: BasisName) => t(basis);
   const pairs = (['written-said', 'said-seen', 'written-seen', 'said-said', 'written-written', 'seen-seen'] as const)
     .filter((pair) => (pair === 'said-said' || pair === 'written-written' || pair === 'seen-seen' ? counts.pairs[pair] > 0 : true));
@@ -251,7 +240,7 @@ export function OrganizationDrawing({
         </figcaption>
         <div className="relative h-[13.5rem] w-[38.75rem] max-w-full flex-none">
           <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden className="absolute inset-0 h-full w-full overflow-visible">
-            {pairs.map((pair) => <Connector key={pair} pair={pair} count={counts.pairs[pair]} drawn={drawn} />)}
+            {pairs.map((pair) => <Connector key={pair} pair={pair} count={counts.pairs[pair]} />)}
           </svg>
           {(Object.keys(CENTER) as BasisName[]).map((basis) => {
             const Icon: ComponentType<{ size?: number; strokeWidth?: number; 'aria-hidden'?: boolean }> = BASIS_ICON[basis];
