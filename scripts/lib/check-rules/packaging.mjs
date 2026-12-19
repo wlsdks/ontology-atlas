@@ -30,13 +30,14 @@ export const escalations = [
       /^scripts\/packaging\/check-package-contracts\.(?:mjs|test\.mjs)$/,
     ],
   },
+  {
+    command: 'pnpm exec node --test scripts/worktrees/seed-rust-crates.test.mjs',
+    reason: 'the hook runs the seeding script through a shell, which no import shows',
+    matches: [/^\.githooks\/post-checkout$/],
+  },
+  {
+    command: 'pnpm exec node --test scripts/brand/build-brand-raster.test.mjs',
+    reason: 'the brand images are drawn from this page',
+    matches: [/^scripts\/brand\/brand-raster-page\.html$/],
+  },
 ];
-
-export const directTests = {
-  script: [
-    // The hook runs the script through a shell, which no import shows.
-    ['.githooks/post-checkout', 'scripts/worktrees/seed-rust-crates.test.mjs'],
-    ['scripts/packaging/check-package-contracts.mjs', 'scripts/packaging/check-package-contracts.test.mjs'],
-    ['scripts/packaging/check-package-contracts.test.mjs', 'scripts/packaging/check-package-contracts.test.mjs'],
-  ],
-};

@@ -98,11 +98,3 @@ export const escalations = [
     matches: [/^mcp\//],
   },
 ];
-
-export const directTests = {
-  mcp: [
-    ['mcp/scripts/json-rpc-lines.mjs', 'mcp/scripts/json-rpc-lines.test.mjs'],
-    ['mcp/scripts/call-tool.mjs', 'mcp/scripts/call-tool.test.mjs'],
-    ['mcp/scripts/package-metadata.mjs', 'mcp/scripts/package-metadata.test.mjs'],
-  ],
-};

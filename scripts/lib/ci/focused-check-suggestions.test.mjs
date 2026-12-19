@@ -7,8 +7,6 @@ import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
-import { relatedMessagesCommand } from '../check-rules/i18n.mjs';
-import { LAYOUT_PROGRAM_SWEEP } from '../check-rules/map-layout.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
 
 import {
@@ -52,8 +50,14 @@ function domainCommands(result) {
       command !== COMMENT_REFS_COMMAND &&
       command !== DEAD_CODE_COMMAND &&
       command !== CONTRACTS_COMMAND &&
-      !isScriptLint(command),
+      !isScriptLint(command) &&
+      !isScriptTest(command),
   );
+}
+
+/** A script test a changed script reaches; `node tests for a changed script` judges those. */
+function isScriptTest(command) {
+  return /^pnpm exec node --test scripts\//.test(command);
 }
 
 describe('focused check suggestions', () => {
@@ -130,6 +134,7 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['docs/ontology/capabilities/mcp-server.md']);
 
     assert.deepEqual(domainCommands(result), [
+      'pnpm mcp:build-binary && pnpm rust:test -p mcp-server -p ontology-atlas -p open-folder -p vault-document',
       'pnpm docs-vault:build',
       'pnpm docs:language',
       'pnpm docs:links',
@@ -171,7 +176,6 @@ describe('focused check suggestions', () => {
       'scripts/quality/markdown-language/inventory.test.mjs',
     ]);
     assert.deepEqual(domainCommands(gate), [
-      'pnpm exec node --test scripts/quality/markdown-language/inventory.test.mjs',
       'pnpm docs:language',
       'pnpm test:docs:language',
     ]);
@@ -196,8 +200,7 @@ describe('focused check suggestions', () => {
       'scripts/quality/source-language/source-paths.mjs',
       'scripts/quality/source-language/inventory.test.mjs',
     ]);
-    assert.deepEqual(ruleCommands(gate).filter((command) => command !== DEAD_CODE_COMMAND && command !== COMMENT_REFS_COMMAND && command !== CONTRACTS_COMMAND && !isScriptLint(command)), [
-      'pnpm exec node --test scripts/quality/source-language/inventory.test.mjs',
+    assert.deepEqual(ruleCommands(gate).filter((command) => command !== DEAD_CODE_COMMAND && command !== COMMENT_REFS_COMMAND && command !== CONTRACTS_COMMAND && !isScriptLint(command) && !isScriptTest(command)), [
       SOURCE_LANGUAGE_COMMAND,
       'node --test scripts/ci/check-programs.test.mjs',
       'pnpm test:source:language',
@@ -253,9 +256,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/docs-vault/build-docs-vault.test.mjs',
-      'pnpm exec node --test scripts/vault/validate-vault-script.test.mjs',
-      'pnpm exec node --test scripts/vault/audit-vault-paths.test.mjs',
       'pnpm test:docs-vault',
       'pnpm test:vault:validate',
       'pnpm test:vault:audit',
@@ -282,7 +282,6 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['scripts/i18n/validate-messages.test.mjs']);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/i18n/validate-messages.test.mjs',
       'pnpm test:i18n:messages',
     ]);
   });
@@ -321,6 +320,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
+      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas',
       'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-document/heading-anchor.ts',
       'pnpm typecheck',
     ]);
@@ -343,8 +343,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/lib/dogfood-walk/dogfood-args.test.mjs',
-      'pnpm exec node --test scripts/dogfood/dogfood-status.test.mjs',
       'pnpm test:dogfood:args',
       'pnpm test:dogfood:status',
       'pnpm test:mcp:maintenance',
@@ -365,10 +363,6 @@ describe('focused check suggestions', () => {
     assert.deepEqual(domainCommands(result), [
       'pnpm test:ci:impact',
       'node --test scripts/ci/check-programs.test.mjs',
-      'pnpm exec node --test scripts/ci/run-focused-node-test.test.mjs',
-      'pnpm exec node --test scripts/lib/ci/focused-check-suggestions.test.mjs',
-      'pnpm exec node --test scripts/lib/pnpm-script-refs.test.mjs',
-      'pnpm exec node --test scripts/lib/ci/test-name-pattern.test.mjs',
       'pnpm test:dogfood:script-refs',
       'pnpm test:checks:changed',
     ]);
@@ -379,6 +373,7 @@ describe('focused check suggestions', () => {
       [
       'scripts/ci/run-focused-node-test.mjs',
       'scripts/ci/run-focused-node-test.test.mjs',
+      'scripts/lib/ci/test-name-pattern.mjs',
       ],
     );
     assert.deepEqual(
@@ -396,7 +391,6 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['scripts/dogfood/dogfood-mcp-walk.mjs']);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/dogfood/dogfood-mcp-walk.test.mjs',
       'pnpm test:dogfood:script-refs',
       'pnpm test:mcp:dogfood:timeout',
       'pnpm test:mcp:dogfood',
@@ -419,7 +413,6 @@ describe('focused check suggestions', () => {
     // carries the `permissions.deny` rules the secret-read guard derives from
     // `.gitignore`, so all three gates apply.
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/harness/claude-hooks.test.mjs',
       'pnpm test:claude:hooks',
       'pnpm agents:check',
     ]);
@@ -506,12 +499,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/desktop/check-desktop-readiness.test.mjs',
-      'pnpm exec node --test scripts/desktop/desktop-doctor.test.mjs',
-      'pnpm exec node --test scripts/desktop/desktop-smoke.test.mjs',
-      'pnpm exec node --test scripts/verify-macos/verify-macos-install-smoke.test.mjs',
-      'pnpm exec node --test scripts/lib/macos-artifact/macos-dmg-layout.test.mjs',
-      'pnpm exec node --test scripts/lib/desktop-release/redact-command.test.mjs',
       'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts src/shared/lib/vault-folder/native-vault/tauri-vault-handle.test.ts ' +
         'src/views/root-entry/ui/RootEntryPage.tsx src/views/root-entry/ui/RootEntryPage.test.tsx ' +
         'src/views/docs-vault/lib/persistence.ts src/views/docs-vault/ui/DocsVaultPage.tsx ' +
@@ -535,10 +522,6 @@ describe('focused check suggestions', () => {
       // the same set.
       'pnpm exec playwright test tests/e2e/web-surface-smoke.spec.ts',
       'pnpm typecheck',
-    ]);
-    assert.deepEqual(result.commands[0].paths, [
-      'scripts/desktop/check-desktop-readiness.mjs',
-      'scripts/desktop/check-desktop-readiness.test.mjs',
     ]);
   });
 
@@ -648,33 +631,31 @@ describe('focused check suggestions', () => {
     assert.equal(rustCrateTestRow(['src-tauri/crates/removed/src/lib.rs'], { readManifest }), null, 'a removed crate has nothing to test');
   });
 
-  it('reruns every Vitest file that lays the map out when a crate the layout program is built from changes', () => {
-    // CI's planner takes the same row from the same rule file, so a Rust-only change runs these locally too.
-    const sweeps = (paths) => commandNames(suggestFocusedChecks(paths)).includes(LAYOUT_PROGRAM_SWEEP);
-    for (const path of [
-      'src-tauri/crates/map-layout/src/cluster.rs',
-      'src-tauri/crates/map-layout/Cargo.toml',
-      'src-tauri/crates/site-data/src/layout.rs',
-    ]) {
-      assert.ok(sweeps([path]), path);
+  it('names the modules that read a changed file from the disk, which Vitest cannot find by itself', () => {
+    const sources = (path) => commandNames(suggestFocusedChecks([path])).find((command) => command.includes(' related ') && command.includes(path))?.split(' ') ?? [];
+    assert.ok(sources('app/styles/lang-cjk.css').includes('src/app/fonts.test.ts'));
+    // Every crate the program is built from, as `siteDataBuildInputs` answers.
+    for (const path of ['src-tauri/crates/map-layout/src/cluster.rs', 'src-tauri/crates/vault-document/src/lib.rs']) {
+      assert.ok(sources(path).includes('scripts/packaging/build-site-data.mjs'), path);
     }
-    for (const path of ['src-tauri/crates/vault-index/src/lib.rs', 'src-tauri/src/lib.rs', 'src/shared/lib/cn.ts']) {
-      assert.ok(!sweeps([path]), path);
+    assert.ok(sources('messages/ja/library.json').includes('messages/ja.json'), 'the catalogue a part is composed into');
+    assert.ok(!sources('messages/ja/library.json').includes('messages/en.json'), 'another language imports nothing of it');
+    for (const path of ['src-tauri/crates/mcp-server/src/tools.rs', 'src/shared/lib/cn.ts']) {
+      assert.ok(!sources(path).includes('scripts/packaging/build-site-data.mjs'), path);
     }
   });
 
   it('runs the tests of a crate whose Rust names a changed file, as a shared case table', () => {
     const crateTests = (paths) => commandNames(suggestFocusedChecks(paths)).filter(isRustCrateTestCommand);
+    // The app's own tests name the whole `tests/fixtures/` folder.
     assert.deepEqual(crateTests(['tests/fixtures/project-graph-hash-cases.json']), [
-      'pnpm rust:test -p project-source',
+      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas -p project-source',
     ]);
-    assert.deepEqual(crateTests(['tests/fixtures/frontmatter-cases.json']), [
-      'pnpm rust:test -p vault-document',
-    ]);
+    assert.deepEqual(crateTests(['src/shared/lib/project-source/agent-file-scan-protocol.ts']), ['pnpm rust:test -p agent-file-scan'], 'the types a crate writes');
     assert.deepEqual(
       crateTests(['src/features/map/ui/Map.tsx']),
       [],
-      'a folder a Rust literal names (`src/features`) selects no crate',
+      'a folder a crate names as test data (`src/features`) selects no crate',
     );
   });
 
@@ -772,7 +753,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/design/check-ontology-design-surface.test.mjs',
       'pnpm design:ontology',
     ]);
     assert.deepEqual(result.commands[0].paths, [
@@ -818,6 +798,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
+      'pnpm rust:test -p confined-files',
       'pnpm exec eslint --max-warnings 0 src/app/routes/__root.tsx src/app/routes/index.tsx src/app/routes/docs.tsx',
       'pnpm typecheck',
       'pnpm exec playwright test tests/e2e/design-audits/a11y-ratchet.spec.ts tests/e2e/design-audits/contrast-ratchet.spec.ts',
@@ -848,6 +829,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
+      'pnpm rust:test -p confined-files',
       'pnpm exec eslint --max-warnings 0 src/views/brand-new-surface/ui/BrandNewPage.tsx src/app/routes/brand-new.tsx',
       'pnpm typecheck',
       'pnpm exec playwright test tests/e2e/design-audits/a11y-ratchet.spec.ts tests/e2e/design-audits/contrast-ratchet.spec.ts',
@@ -865,7 +847,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/i18n/validate-messages.test.mjs',
       'pnpm exec eslint --max-warnings 0 src/i18n/routing.ts src/i18n/locales.ts',
       'pnpm typecheck',
       'pnpm test:desktop:check',
@@ -937,7 +918,7 @@ describe('focused check suggestions', () => {
 
     // Code outside src joins the Vitest rows when a suite reaches it.
     const script = suggestFocusedChecks(['scripts/lib/desktop-release/release-secret-env.mjs']).commands.filter((item) => item.importGraph);
-    assert.match(script[0].command, /^pnpm exec vitest related .* scripts\/lib\/desktop-release\/release-secret-env\.mjs$/);
+    assert.match(script[0].command, /^pnpm exec vitest related .* scripts\/lib\/desktop-release\/release-secret-env\.mjs /);
     assert.equal(script.length, 1);
 
     // A deleted file is gone from Vitest's graph; the suites still importing it run by name.
@@ -1067,7 +1048,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/benchmark/benchmark-change-flow.test.mjs',
       'pnpm benchmark --dry-run',
       'pnpm benchmark:change-flow --dry-run',
       'pnpm benchmark:scale --dry-run',
@@ -1125,8 +1105,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/lib/ci/focused-check-suggestions.test.mjs',
-      'pnpm exec node --test scripts/ci/suggest-focused-checks.test.mjs',
       'pnpm test:ci:impact',
       'node --test scripts/ci/check-programs.test.mjs',
       'pnpm test:checks:changed',
@@ -1183,13 +1161,8 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/packaging/check-package-contracts.test.mjs',
       'pnpm test:mcp:package',
       'pnpm test:mcp:docs',
-    ]);
-    assert.deepEqual(result.commands[0].paths, [
-      'scripts/packaging/check-package-contracts.mjs',
-      'scripts/packaging/check-package-contracts.test.mjs',
     ]);
   });
 
@@ -1368,9 +1341,6 @@ describe('rule files under scripts/lib/check-rules are the registry', () => {
           'export const rules = [',
           "  { command: 'pnpm test:new-area', reason: 'new area changed', matches: [/^new-area\\//] },",
           '];',
-          'export const directTests = {',
-          "  script: [['scripts/new-area.mjs', 'scripts/new-area.test.mjs']],",
-          '};',
           '',
         ].join('\n'),
       );
@@ -1379,7 +1349,6 @@ describe('rule files under scripts/lib/check-rules are the registry', () => {
       assert.deepEqual(after.rules.slice(0, -1), before.rules);
       assert.equal(after.rules.at(-1).command, 'pnpm test:new-area');
       assert.ok(after.rules.at(-1).matches[0].test('new-area/x.mjs'));
-      assert.equal(after.directTests.script.bySource.get('scripts/new-area.mjs'), 'scripts/new-area.test.mjs');
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
@@ -1397,18 +1366,10 @@ describe('rule files under scripts/lib/check-rules are the registry', () => {
     );
   });
 
-  it('refuses a malformed rule or two files mapping one source to different tests', () => {
+  it('refuses a malformed rule', () => {
     assert.throws(
       () => composeCheckRules([{ name: 'bad.mjs', module: { rules: [{ command: 'x', reason: 'y', matches: ['not-a-regexp'] }] } }]),
       /check-rules\/bad\.mjs: rules\[0\]/,
-    );
-    assert.throws(
-      () =>
-        composeCheckRules([
-          { name: 'a.mjs', module: { directTests: { script: [['s.mjs', 'a.test.mjs']] } } },
-          { name: 'b.mjs', module: { directTests: { script: [['s.mjs', 'b.test.mjs']] } } },
-        ]),
-      /check-rules\/b\.mjs: s\.mjs already maps to a\.test\.mjs/,
     );
   });
 
@@ -1462,18 +1423,16 @@ describe('security surfaces', () => {
   });
 });
 
-describe('message catalogue related-tests rule', () => {
-  it('names the composite of every locale it is given', () => {
-    assert.equal(
-      relatedMessagesCommand(['en', 'ja', 'ko', 'zh']),
-      "pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' messages/en.json messages/ja.json messages/ko.json messages/zh.json",
-    );
-    assert.equal(relatedMessagesCommand(), relatedMessagesCommand(['en', 'ja', 'ko', 'zh']));
-  });
-});
-
 describe('node tests for a changed script', () => {
   const commandsFor = (paths) => suggestFocusedChecks(paths).commands.map((item) => item.command);
+
+  it('suggests the tests that reach the script through another module, or start it by path', () => {
+    for (const [script, test] of [
+      ['scripts/benchmark/lifecycle/definitions.mjs', 'scripts/benchmark/benchmark-lifecycle.test.mjs'],
+      ['scripts/lib/landing/pr-land/conductor-supervisor.mjs', 'scripts/lib/landing/pr-land/conductor-supervisor.test.mjs'],
+      ['scripts/vault/audit-vault-paths.mjs', 'scripts/vault/audit-vault-paths.test.mjs'],
+    ]) assert.ok(commandsFor([script]).includes(`pnpm exec node --test ${test}`), script);
+  });
 
   it('suggests the tests that import the script by its resolved path, not by its file name', () => {
     const markdown = commandsFor(['scripts/quality/markdown-language/inventory.mjs']);

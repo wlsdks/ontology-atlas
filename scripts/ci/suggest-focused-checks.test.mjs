@@ -6,9 +6,8 @@ import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { createPassStore } from '../lib/ci/check-passes.mjs';
-import { LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP } from '../lib/check-rules/map-layout.mjs';
 import { SILENT_EXIT } from '../lib/ci/watched-step.mjs';
-import { readTestReach } from '../lib/import-graph/test-reach.mjs';
+import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 
 import {
   branchRangePathsFromGit,
@@ -588,11 +587,10 @@ describe('focused checks --run prepares the site-data program for the checks tha
   /** A test-reach stand-in: the layout tests reach the program's module through the map source. */
   const REACH = {
     testsReaching(paths) {
-      const reached = { contract: [], unit: [], perf: [] };
+      const reached = { unit: [], perf: [] };
       if (paths.includes('scripts/packaging/build-site-data.mjs') || paths.includes('src/map/flat-layout.ts')) {
         reached.unit.push(LAYOUT_TEST);
         reached.perf.push(LAYOUT_SWEEP);
-        reached.contract.push('tests/contract/names-the-module.contract.test.ts');
       }
       if (paths.includes('src/map/plain.ts')) reached.unit.push(PLAIN_TEST);
       return reached;
@@ -666,7 +664,7 @@ describe('focused checks --run prepares the site-data program for the checks tha
     assert.deepEqual(plain.ran, [`pnpm exec vitest run ${PLAIN_TEST}`, 'pnpm exec vitest related --run src/map/plain.ts']);
     const contracts = play(['pnpm exec vitest run tests/contract/names-the-module.contract.test.ts']);
     assert.deepEqual(contracts.asked, [], 'a contract only names the module as text');
-    const unused = play(['pnpm test:run'], { reach: { testsReaching: () => ({ contract: [], unit: [], perf: [] }) } });
+    const unused = play(['pnpm test:run'], { reach: { testsReaching: () => ({ unit: [], perf: [] }) } });
     assert.deepEqual(unused.asked, []);
   });
 
@@ -696,9 +694,9 @@ describe('focused checks --run prepares the site-data program for the checks tha
     assert.equal(asked, 0, 'a command that is not Vitest never reads the import graph');
   });
 
-  it('builds the program before the layout sweep whenever a file in this checkout lays the map out', () => {
-    const laysOut = readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).unit.length > 0;
-    assert.equal(vitestRunsSiteData(LAYOUT_PROGRAM_SWEEP, () => readTestReach()), laysOut);
+  it('builds the program before a sweep of its readers whenever a file in this checkout lays the map out', () => {
+    const laysOut = readTestReach().testsReaching([SITE_DATA_MODULE]).unit.length > 0;
+    assert.equal(vitestRunsSiteData(`pnpm exec vitest related --run ${SITE_DATA_MODULE}`, () => readTestReach()), laysOut);
   });
 
   it('lists the build a copied browser spec needs only while the program is not ready', () => {
@@ -1006,7 +1004,7 @@ describe('quarantined files', () => {
     assert.equal(status, 0);
     const runners = ran.filter((command) => /playwright test|vitest (?:run|related)|pnpm test:contracts/.test(command));
     assert.ok(runners.length > 0, 'the unquarantined source still runs its Vitest sweep');
-    assert.ok(!runners.some((command) => command.includes(PLANTED_SPEC)), 'the quarantined spec reached Playwright');
+    assert.ok(!runners.some((command) => command.includes('playwright') && command.includes(PLANTED_SPEC)), 'the quarantined spec reached Playwright');
     assert.ok(!runners.some((command) => / src\/shared\/lib\/cn\.test\.ts\b/.test(command)), 'the quarantined unit file was named to Vitest');
     for (const sweep of ['pnpm exec vitest related ', 'pnpm test:contracts']) assert.ok(runners.some((command) => command.startsWith(sweep) && command.includes(`--exclude='${PLANTED_UNIT}'`)), `${sweep}did not exclude the quarantined file`);
     assert.match(output.join(''), /2 quarantined file\(s\) left out/);

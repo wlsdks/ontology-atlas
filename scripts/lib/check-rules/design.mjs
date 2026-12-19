@@ -47,10 +47,3 @@ export const rules = [
     ],
   },
 ];
-
-export const directTests = {
-  script: [
-    ['scripts/design/check-ontology-design-surface.mjs', 'scripts/design/check-ontology-design-surface.test.mjs'],
-    ['scripts/design/check-ontology-design-surface.test.mjs', 'scripts/design/check-ontology-design-surface.test.mjs'],
-  ],
-};

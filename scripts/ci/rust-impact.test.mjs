@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -23,13 +24,13 @@ import {
   planOutputs,
   repositoryPathOf,
   reusedOutputs,
-  rustTextOf,
   withDependents,
   withSourceReads,
   workspaceGraph,
 } from './rust-impact.mjs';
 import { passingRunOfTree } from '../desktop/find-passing-run-of-tree.mjs';
-import { rustTestCrates, workspaceMembers } from './rust-test-crates.mjs';
+import { rustReadGraph, rustReadersOf } from '../lib/ci/rust-named-paths.mjs';
+import { rustTestCrates } from './rust-test-crates.mjs';
 
 /**
  * `git diff -U3 --no-renames 43d14430df^1 43d14430df -- src-tauri mcp package.json`: the merge of the
@@ -188,10 +189,10 @@ const SOURCES = {
   [APP_PACKAGE]: 'const REGISTRY: &str = include_str!("../crates/mcp-server/surface/registry.json");\nconst TOKENS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/styles/tokens.css");',
   files: 'fn f() { reject("../../etc/passwd"); }',
   store: 'const FONT: &str = "../../../node_modules/pretendard/x.ttf";',
-  'mcp-server': 'fn root() -> PathBuf { here.join("tests/differential/corpus/graph") }',
+  'mcp-server': [{ file: 'tests/answers.rs', text: 'fn graph() -> PathBuf { repository_root().join("tests/differential/corpus/graph") }' }, 'const DATA: &str = "src/features/a.ts";'],
   layout: 'const CASES: &str = include_str!("../../../../tests/fixtures/layout-cases.json");',
 };
-const GRAPH = withSourceReads(workspaceGraph(METADATA, '/repo'), (entry) => SOURCES[entry.name]);
+const GRAPH = withSourceReads(workspaceGraph(METADATA, '/repo'), (entry) => [].concat(SOURCES[entry.name] ?? []).map((text) => (typeof text === 'string' ? { file: 'src/lib.rs', text } : text)));
 const SETS = { portable: ['layout', 'store'], platform: [APP_PACKAGE, 'files', 'mcp-server'], installed: [] };
 
 test('the v2.10.14 release changed only version fields, so it runs no Rust job', () => {
@@ -278,11 +279,12 @@ test('a changed file selects its crate, the crates that read it, or every crate'
   assert.deepEqual(cratesOfPath('src-tauri/src/main.rs', GRAPH), { crates: [APP_PACKAGE] });
   assert.deepEqual(cratesOfPath('src-tauri/tauri.conf.json', GRAPH), { crates: [APP_PACKAGE] });
   assert.ok(cratesOfPath('src-tauri/crates/retired/src/lib.rs', GRAPH).every);
-  assert.deepEqual(cratesOfPath('app/styles/tokens.css', GRAPH), { crates: [APP_PACKAGE] });
-  assert.deepEqual(cratesOfPath('tests/differential/corpus/graph/a.md', GRAPH), { crates: ['mcp-server'] });
-  assert.deepEqual(cratesOfPath('pnpm-lock.yaml', GRAPH), { crates: ['store'] });
-  assert.deepEqual(cratesOfPath('src/widgets/map/Map.tsx', GRAPH), { crates: [] });
-  assert.deepEqual(cratesOfPath('etc/passwd', GRAPH), { crates: ['files'] }, 'a fixture literal over-selects, never under-selects');
+  assert.deepEqual(cratesOfPath('app/styles/tokens.css', GRAPH), { crates: [APP_PACKAGE], alone: [] });
+  assert.deepEqual(cratesOfPath('tests/differential/corpus/graph/a.md', GRAPH), { crates: [], alone: ['mcp-server'] });
+  assert.deepEqual(planChanges([{ path: 'tests/differential/corpus/graph/a.md' }], GRAPH).crates, ['mcp-server'], 'what only a test reads leaves the dependents alone');
+  assert.deepEqual(cratesOfPath('pnpm-lock.yaml', GRAPH), { crates: ['store'], alone: [] });
+  assert.deepEqual(cratesOfPath('src/features/a.ts', GRAPH), { crates: [], alone: [] }, 'a plain path in a file that never finds the checkout is test data');
+  assert.deepEqual(cratesOfPath('etc/passwd', GRAPH), { crates: ['files'], alone: [] }, 'a fixture literal over-selects, never under-selects');
   for (const file of ['rust-toolchain.toml', '.cargo/config.toml', 'src-tauri/clippy.toml', '.github/workflows/windows-beta-check.yml', 'scripts/ci/rust-impact.mjs', 'scripts/ci/rust-test-crates.test.mjs']) {
     assert.ok(cratesOfPath(file, GRAPH).every, `${file} selects every crate`);
   }
@@ -341,18 +343,24 @@ test('a .gitattributes pattern selects the crates under or reading its folder', 
   assert.ok(gitattributesSelection(diff('*.rs text eol=lf'), GRAPH).every);
 });
 
+test('this workspace: every file a crate reads starts the Rust workflow, on a pull request and on a push', () => {
+  const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
+  const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
+  const filters = [...workflow.matchAll(/^    paths:\n((?: {6}[-#] .+\n)+)/gm)].map(([, list]) => [...list.matchAll(/^ +- "(.+)"$/gm)].map(([, glob]) => glob));
+  assert.equal(filters.length, 2);
+  // GitHub's `**` takes a dot file, where Node's does not.
+  const matches = (file, glob) => path.posix.matchesGlob(file.replaceAll('/.', '/'), glob);
+  const starts = (globs, file) => globs.reduce((started, glob) => (glob.startsWith('!') ? started && !matches(file, glob.slice(1)) : started || matches(file, glob)), false);
+  const read = tracked.filter((file) => rustReadersOf(file).length > 0);
+  assert.ok(read.includes('src/shared/lib/project-source/agent-file-scan-protocol.ts'));
+  for (const globs of filters) assert.deepEqual(read.filter((file) => !starts(globs, file)).slice(0, 5), [], 'add these to both `paths:` lists of windows-beta-check.yml');
+});
+
 test('this workspace: literals and member folders the crates read are found', () => {
   const root = process.cwd();
-  const graph = {
-    packages: [APP_PACKAGE, ...workspaceMembers(readFileSync(path.join(root, 'src-tauri', 'Cargo.toml'), 'utf8'))].map((member) => {
-      const dir = member === APP_PACKAGE ? 'src-tauri' : `src-tauri/${member}`;
-      const name = /^name\s*=\s*"([^"]+)"/m.exec(readFileSync(path.join(root, dir, 'Cargo.toml'), 'utf8'))[1];
-      return { name, dir, deps: [] };
-    }),
-  };
-  const read = withSourceReads(graph, rustTextOf(root));
+  const read = rustReadGraph();
   const of = (name) => read.packages.find((entry) => entry.name === name);
-  assert.ok(of('automation-flow').reads.includes('templates/organization'));
+  assert.ok(of('automation-flow').testReads.includes('templates/organization'));
   assert.ok(of(APP_PACKAGE).reads.includes('app/styles/tokens.css'));
   assert.ok(of(APP_PACKAGE).deps.includes('mcp-server'), 'the app includes the MCP surface registry');
   assert.ok(of(APP_PACKAGE).deps.includes('organization-documents'), 'the app reads its fixture folder');

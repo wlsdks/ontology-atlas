@@ -42,12 +42,3 @@ export const rules = [
     matches: [/^docs\/ontology\//, /^mcp\//, /^scripts\/dogfood\/dogfood/],
   },
 ];
-
-export const directTests = {
-  script: [
-    ['scripts/vault/audit-vault-paths.mjs', 'scripts/vault/audit-vault-paths.test.mjs'],
-    ['scripts/vault/audit-vault-paths.test.mjs', 'scripts/vault/audit-vault-paths.test.mjs'],
-    ['scripts/vault/validate-vault.mjs', 'scripts/vault/validate-vault-script.test.mjs'],
-    ['scripts/vault/validate-vault-script.test.mjs', 'scripts/vault/validate-vault-script.test.mjs'],
-  ],
-};

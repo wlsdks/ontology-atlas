@@ -133,17 +133,3 @@ export const rules = [
     ],
   },
 ];
-
-export const directTests = {
-  script: [
-    ['scripts/docs-vault/build-docs-vault.mjs', 'scripts/docs-vault/build-docs-vault.test.mjs'],
-    ['scripts/docs-vault/build-docs-vault.test.mjs', 'scripts/docs-vault/build-docs-vault.test.mjs'],
-    ['scripts/docs-vault/generator/backlinks.mjs', 'scripts/docs-vault/build-docs-vault.test.mjs'],
-    ['scripts/docs-vault/generator/freshness-check.mjs', 'scripts/docs-vault/build-docs-vault.test.mjs'],
-    ['scripts/docs-vault/generator/git-history.mjs', 'scripts/docs-vault/build-docs-vault.test.mjs'],
-    ['scripts/docs-vault/generator/markdown-fields.mjs', 'scripts/docs-vault/build-docs-vault.test.mjs'],
-    ['scripts/docs-vault/generator/output-paths.mjs', 'scripts/docs-vault/build-docs-vault.test.mjs'],
-    ['scripts/docs-vault/generator/shipped-shape.mjs', 'scripts/docs-vault/build-docs-vault.test.mjs'],
-    ['scripts/docs-vault/generator/vault-scan.mjs', 'scripts/docs-vault/build-docs-vault.test.mjs'],
-  ],
-};

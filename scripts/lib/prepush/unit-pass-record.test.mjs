@@ -19,7 +19,6 @@ const split = (overrides) => splitByRecord({
   changedSinceRecord: [],
   reach: reachOf({}),
   node: NODE,
-  readsFiles: () => false,
   ...overrides,
 });
 
@@ -50,11 +49,6 @@ test('any doubt runs every planned test', () => {
   for (const path of ['vitest.setup.ts', 'vitest.config.ts', 'pnpm-lock.yaml', 'messages/ko/library.json', 'docs/FEATURES.md', 'src/app/styles.css']) {
     everything({ changedSinceRecord: [path] }, `${path} is outside the import graph`);
   }
-});
-
-test('a test that reads files is never reused, since its imports do not name what it reads', () => {
-  const result = split({ readsFiles: (path) => path === 'src/a.test.ts' });
-  assert.deepEqual(result.reused, ['src/b.test.ts']);
 });
 
 test('the next record keeps reused files and adds only the files that passed now', () => {
