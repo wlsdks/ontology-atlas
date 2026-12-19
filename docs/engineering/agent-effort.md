@@ -40,7 +40,7 @@ more than the run; no comparison has been made for either yet.
 | design verdict and mockups (scratchpad or pull request, never committed); never edits product code | `design-reviewer` | Opus · high | 300 |
 | one research question from public sources it is allowed to read, a ranked short answer and a draft for [`docs/research/`](../research/README.md); never edits | `web-researcher` | Opus · high | 150 |
 | whether each cited page says what the claim says, before research is published or decides something; never edits | `citation-checker` | Sonnet · medium | 60 |
-| a read-only audit or inventory of the repository, ranked findings; never edits | `repo-inspector` | Opus · high | 150 |
+| a read-only audit or inventory of the repository, ranked findings; the policy brief that binds a change before its spec; never edits | `repo-inspector` | Opus · high | 150 |
 | try to break a built change against its spec's criteria by driving the running build; verdict with what it tried; never edits the repository | `qa-tester` | Opus · high | 200 |
 | rank the next work for the owner's intent, each item cited and each value marked measured or guessed; the debrief's brief diffs; never edits | `product-manager` | Opus · high | 120 |
 | the permanent record of finished work, called last: experiment posts in `docs/experiments/` with sourced metrics, and a feat pull request's change record; never judges or edits code, specs, decisions or existing posts | `tech-writer` | Opus · high | 120 |

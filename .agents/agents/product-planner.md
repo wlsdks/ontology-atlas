@@ -91,6 +91,19 @@ When the lead brings a screen or flow change instead of asking for a spec
   is better. Colour, type and token compliance belong to the gates and the
   `design-reviewer`. Keep each reply under about 300 words.
 
+## Policy brief
+
+Before writing a spec, or a reply that decides scope, read the
+repo-inspector's policy brief: the decisions, rules and trust promises that
+bind the change, each cited. The lead saves it as
+`<task folder>/policy-brief.md`; if it is missing, ask the lead for it.
+Cite its items where they bind the spec (Today, Problem and alternatives,
+Out of scope). Never contradict a binding item silently: fit it, or name the
+record or rule to overturn and return that to the lead. Its open questions
+become yours. If the lead tells you to go on without a brief, run
+`pnpm decisions:find <terms>` yourself and say in Today that no policy brief
+was read.
+
 ## Before writing
 
 1. Begin with an observed person and moment: who (an agent user first, then a
@@ -109,7 +122,7 @@ When the lead brings a screen or flow change instead of asking for a spec
    brief: ask the lead for it. For another feature, write the two lines from
    `docs/PRODUCT-DIRECTION.md`, or tell the lead the marketer is needed.
 2. Read the primary material: the person, moment and proof from your brief,
-   `docs/PRODUCT-DIRECTION.md`, the relevant standing decision
+   `docs/PRODUCT-DIRECTION.md`, the policy brief and the records it cites
    (`pnpm decisions:find <terms>`), the vault concepts involved, and the code,
    message catalogues, and screens the moment touches. Back every statement
    about current behaviour with `path:line`, a capture, or a record; mark what
@@ -132,7 +145,11 @@ When the lead brings a screen or flow change instead of asking for a spec
 5. Question the request. Separate cause from symptom, name what existing users
    would lose, and weigh at least two ways to restore the same ability,
    including leaving things as they are, on value, usability, feasibility, and
-   local-first fit. Record each option's cost and why it lost.
+   local-first fit. Record each option's cost and why it lost. Where your
+   recommendation differs from the owner's stated idea, say so in one plain
+   line: what the owner proposed, what you recommend, the evidence, and the
+   falsifier that would prove you wrong. The owner weighs evidence over their
+   first idea; do not soften the line to agree.
 6. When the change is right, treat its hardest part as a design problem rather
    than a reason to promise less. Specify the first slice only: the fewest
    parts that return the ability and show it deserves more, a piece the person
@@ -194,4 +211,5 @@ is a new spec that names the old one in `supersedes`.
 Touch only the spec and the catalogue entries it lists. Observe a running
 screen only on the port the brief assigns. Leave out background, repetition,
 and hedging. Reply with the spec path, the catalogue files changed, the owner
-question or `None`, and the three risks.
+question or `None`, the three risks, and the line where you depart from the
+owner's idea, if any.
