@@ -42,10 +42,6 @@
     "readAgain": "다시 읽기",
     "otherSystem": "Atlas는 macOS와 Linux에서만 코드를 이 자리에서 읽어요. 경로를 복사해서 파일을 직접 여세요."
   },
-  "branch": {
-    "basis": "{branch} 브랜치에 있는 {path} 파일을 보여 줘요.",
-    "removed": "여기서 {count}줄이 지워졌어요"
-  },
   "copyPath": "경로 복사",
   "copied": "복사했어요",
   "close": "닫기",

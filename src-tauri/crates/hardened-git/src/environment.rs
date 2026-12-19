@@ -98,11 +98,6 @@ pub fn git_env(
     out
 }
 
-/// [`git_env`] over this process's own environment.
-pub fn git_env_from_process(keeps_transports: bool) -> Vec<(OsString, OsString)> {
-    git_env(std::env::vars_os(), keeps_transports)
-}
-
 /// This process's environment with `PATH` replaced, so a program a launcher started with a minimal
 /// `PATH` still finds the person's `git`. The hardening is applied on top by [`git_env`].
 pub fn environment_with_search_path(path: OsString) -> Vec<(OsString, OsString)> {

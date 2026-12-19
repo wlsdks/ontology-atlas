@@ -2,7 +2,6 @@
   "title": "连接编码智能体",
   "subtitle": "连接后的智能体会构建并更新本体。",
   "close": "关闭",
-  "statusLabel": "连接",
   "statusConnected": "{agent} {ago} 处理过这张地图。",
   "claudeCode": "Claude Code：.mcp.json",
   "codex": "Codex：一条命令",
@@ -13,16 +12,6 @@
   "step2Desc": "退出并重新打开刚连接的智能体，其他保持原样即可。",
   "step3Title": "确认连接",
   "connecting": "连接中…",
-  "short": {
-    "connect": "连接",
-    "created": "已创建",
-    "ready": "就绪",
-    "copyConfig": "复制配置",
-    "copyCommand": "复制命令",
-    "copied": "已复制",
-    "connecting": "连接中…",
-    "failed": "失败"
-  },
   "serverLine": "Atlas 的 MCP 服务器不是常驻运行的程序。智能体只在需要时才在这台电脑上启动它，并随对话一起关闭。它不开放端口，也不发出网络请求。你要求时，智能体自己可能会与它的服务商通信。",
   "copy": "复制",
   "copied": "已复制"

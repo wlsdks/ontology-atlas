@@ -89,7 +89,6 @@ function solidStrip(ctx: CanvasRenderingContext2D, s: StripMark): void {
     stripPath(ctx, a, c, b, s.w0, s.w1);
   }
   if (s.headEnd) headPath(ctx, b.x, b.y, quadTangent(a, c, b, 1), s.headSize);
-  if (s.headStart) headPath(ctx, a.x, a.y, quadTangent(a, c, b, 0) + Math.PI, s.headSize);
 }
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
@@ -217,19 +216,6 @@ export function paintDialMarks(ctx: CanvasRenderingContext2D, marks: DialFrameMa
     ctx.stroke();
   }
 
-  for (const plates of groupBy(marks.plates, (p) => `${p.fill}|${p.rim}`).values()) {
-    ctx.beginPath();
-    for (const p of plates) {
-      ctx.moveTo(p.x + p.r, p.y);
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-    }
-    ctx.fillStyle = inks[plates[0]!.fill]!;
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = inks[plates[0]!.rim]!;
-    ctx.stroke();
-  }
-
   const dashed = marks.strips.filter((s) => s.dashed);
   if (dashed.length > 0) {
     ctx.save();
@@ -278,15 +264,6 @@ export function paintDialMarks(ctx: CanvasRenderingContext2D, marks: DialFrameMa
     ctx.stroke();
   }
 
-  for (const list of groupBy(marks.ticks, (t) => String(t.ink)).values()) {
-    ctx.beginPath();
-    for (const t of list) {
-      ctx.moveTo(t.x0, t.y0);
-      ctx.lineTo(t.x1, t.y1);
-    }
-    ctx.strokeStyle = inks[list[0]!.ink]!;
-    ctx.stroke();
-  }
   for (const list of groupBy(marks.leaders, (l) => String(l.ink)).values()) {
     ctx.beginPath();
     for (const l of list) {
@@ -315,7 +292,6 @@ export function paintDialMarks(ctx: CanvasRenderingContext2D, marks: DialFrameMa
   ctx.lineJoin = "round";
   ctx.lineWidth = TEXT_HALO_PX;
   for (const t of marks.texts) paintText(ctx, t, inks, ground);
-  for (const t of marks.extraTexts) paintText(ctx, t, inks, t.halo === null ? ground : inks[t.halo]!);
 
   ctx.textBaseline = "middle";
   ctx.lineWidth = options.numeralHaloPx;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyDialFrameMarks, type DialMarksInput } from "../frame/marks";
-import { overlaps } from "../label-marks";
+import { overlaps } from "../flow/geometry";
 import type { Box, DialRowPick, GlyphMark, TextMark } from "../dial-shapes";
 import { settleBranchNames } from "./name-occupancy";
 

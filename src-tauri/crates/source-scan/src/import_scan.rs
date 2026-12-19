@@ -38,7 +38,6 @@ pub const SOURCE_FILE_MAX_BYTES: usize = 2 * 1024 * 1024;
 /// Rust files are read at the Go limit: a larger one is mostly generated tables.
 pub const RUST_FILE_MAX_BYTES: usize = GO_FILE_MAX_BYTES;
 pub const DEFAULT_MAX_FILES: usize = 5000;
-pub const MAX_MAX_FILES: usize = 50_000;
 pub const DEFAULT_SOURCE_FOLDERS: [&str; 6] = ["src", "source", "lib", "app", "apps", "packages"];
 
 /// What the caller asked of a scan.

@@ -8,11 +8,12 @@ import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { resolveDialAttention } from "../dial-model";
 import { mixOver, resolveDialInks } from "../ink";
 import { branchDialOf } from "@/tests/helpers/radial-layouts";
-import { buildDialMarks, emptyDialFrameMarks, type DialMarksInput } from "./marks";
+import { buildBranchMarks } from "../branches/marks";
+import { emptyDialFrameMarks, type DialMarksInput } from "./marks";
 import { paintDialMarks } from "./paint";
 import { resolveDialDisclosure } from "./disclosure";
 import { resolveDialTokens } from "../tokens";
-import type { DialLabels, DialModel, DialScene } from "../dial-shapes";
+import type { DialLabels, DialModel } from "../dial-shapes";
 
 const css = readFileSync("app/styles/map-dial-tokens.css", "utf8");
 const TOKENS = resolveDialTokens((v) => (v === "--map-panel-text-primary" ? "#f4f4f8" : css.match(new RegExp(`${v}:\\s*([^;]+);`))?.[1] ?? ""));
@@ -29,7 +30,7 @@ const MAP = {
 
 const LABELS: DialLabels = {
   units: (c, e) => `${c} capabilities · ${e} elements`, stale: (n) => `${n} stale`, orphans: (n) => `${n} loose`, more: (n) => `+${n} more`,
-  reading: (r, t) => `${r}/${t}`, settling: () => "settling", linksShown: (s, t) => `${s} of ${t}`,
+  reading: (r, t) => `${r}/${t}`, settling: () => "settling", linksShown: (s, t) => `${s} of ${t}`, connectionCount: (n) => `${n}`,
 };
 
 const DRAW_CALLS = new Set(["fill", "stroke", "fillText", "strokeText", "fillRect", "strokeRect", "drawImage"]);
@@ -101,8 +102,7 @@ const W = 1512;
 const H = 900;
 
 function frame(model: DialModel, focusId: string | null, zoom = 1) {
-  // A dial without its branch grammar.
-  const scene: DialScene = { ...branchDialOf(model, TOKENS), branches: false };
+  const scene = branchDialOf(model, TOKENS);
   const e = scene.extent;
   const scale = Math.min(W / (e.maxX - e.minX), H / (e.maxY - e.minY)) * 0.9 * zoom;
   const cx = (e.minX + e.maxX) / 2;
@@ -118,7 +118,7 @@ function frame(model: DialModel, focusId: string | null, zoom = 1) {
     disclosure: resolveDialDisclosure(model, scene, { scale, viewportWidth: W, viewportHeight: H, toScreen }, { minX: 8, minY: 70, maxX: W - 64, maxY: H - 36 }, resolveDialAttention(model, null, focusId), TOKENS),
   };
   const marks = emptyDialFrameMarks();
-  const result = buildDialMarks(input, marks);
+  const result = buildBranchMarks(input, marks);
   const rec = recordingContext();
   paintDialMarks(rec.ctx, marks, MAP, { now: 0, reducedMotion: true, numeralHaloPx: TOKENS.numeralHaloPx });
   return { marks, result, scale, ...rec };
@@ -136,18 +136,6 @@ describe("paintDialMarks", () => {
     const draws = calls.filter((c) => DRAW_CALLS.has(c.name)).length;
     expect(draws).toBeGreaterThan(D);
     expect(draws).toBeLessThanOrEqual(40 + 14 * D);
-  });
-
-  it("paints every plate as one path under everything else", () => {
-    const { calls, marks } = frame(big, null);
-    expect(marks.plates.length).toBeGreaterThan(1);
-    const arcs = calls.findIndex((c) => c.name === "arc");
-    const firstFill = calls.findIndex((c) => c.name === "fill");
-    const firstStroke = calls.findIndex((c) => c.name === "stroke");
-    const plateArcs = calls.slice(arcs, firstFill).filter((c) => c.name === "arc").length;
-    expect(plateArcs).toBe(marks.plates.length);
-    expect(calls.slice(0, firstFill).filter((c) => c.name === "beginPath")).toHaveLength(1);
-    expect(firstStroke).toBe(firstFill + 1);
   });
 
   it("strokes every name in the ground", () => {

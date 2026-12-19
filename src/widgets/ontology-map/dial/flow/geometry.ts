@@ -40,3 +40,34 @@ export function overlaps(a: Box, b: Box): boolean {
 export function inside(box: Box, rect: Box): boolean {
   return box.minX >= rect.minX && box.maxX <= rect.maxX && box.minY >= rect.minY && box.maxY <= rect.maxY;
 }
+
+/** Whether any of `lines` enters `box`, one pixel inside its edge. */
+export function crossesBox(lines: readonly (readonly Point[])[], box: Box): boolean {
+  const b = { minX: box.minX + 1, maxX: box.maxX - 1, minY: box.minY + 1, maxY: box.maxY - 1 };
+  for (const pts of lines) {
+    for (let k = 0; k < pts.length - 1; k += 1) {
+      const p = pts[k]!;
+      const q = pts[k + 1]!;
+      if (Math.max(p.x, q.x) < b.minX || Math.min(p.x, q.x) > b.maxX || Math.max(p.y, q.y) < b.minY || Math.min(p.y, q.y) > b.maxY) continue;
+      const dx = q.x - p.x;
+      const dy = q.y - p.y;
+      let t0 = 0;
+      let t1 = 1;
+      let hit = true;
+      for (const [pp, qq] of [[-dx, p.x - b.minX], [dx, b.maxX - p.x], [-dy, p.y - b.minY], [dy, b.maxY - p.y]] as const) {
+        if (pp === 0) {
+          if (qq < 0) hit = false;
+          continue;
+        }
+        const r = qq / pp;
+        if (pp < 0) {
+          if (r > t1) hit = false;
+          else if (r > t0) t0 = r;
+        } else if (r < t0) hit = false;
+        else if (r < t1) t1 = r;
+      }
+      if (hit) return true;
+    }
+  }
+  return false;
+}

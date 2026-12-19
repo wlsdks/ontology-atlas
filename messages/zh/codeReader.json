@@ -42,10 +42,6 @@
     "readAgain": "重新读取",
     "otherSystem": "Atlas 只在 macOS 和 Linux 上就地读取代码。请复制路径，自己打开文件。"
   },
-  "branch": {
-    "basis": "显示的是 {branch} 中的 {path}。",
-    "removed": "这里删除了 {count} 行"
-  },
   "copyPath": "复制路径",
   "copied": "已复制",
   "close": "关闭",

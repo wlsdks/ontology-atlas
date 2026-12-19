@@ -49,8 +49,6 @@
   },
   "nodeDatasheet": {
     "noConnections": "関係はまだ記録されていません",
-    "directLinks": "直接の関係{count, number}件",
-    "domainCount": "ドメイン{count, number}件",
     "domainLinks": "このドメインとの関係{count, number}件",
     "handoffCopied": "プロンプトをコピーしました。エージェントに貼り付けてください。",
     "handoffCopyFailed": "コピーできませんでした。もう一度お試しください。",

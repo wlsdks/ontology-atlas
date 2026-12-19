@@ -155,6 +155,7 @@ impl Surface {
     }
 
     /// Every registered tool, retired ones included, that is not a read tool: the tools that write.
+    #[cfg(test)]
     pub fn write_tool_names(&self) -> Vec<&str> {
         self.tools
             .iter()
