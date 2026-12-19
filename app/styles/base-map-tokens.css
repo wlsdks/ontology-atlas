@@ -178,7 +178,6 @@
      */
     --map-edge-depends: #666685;
     --map-edge-dim: #1e1e22;
-    --map-hull-stroke: #3a3a42;
     /* canvas-emphasis slice: project labels maintain Layer-0 container amber identity
        (design.md "Auxiliary tones allowed only for Hub nodes and Layer 0 containers") —
        previous value (#ececf0, neutral white) was visually indistinguishable from domain/capability. Same hex as amber-hub (project text
@@ -231,7 +230,6 @@
     --map-edge-bow-contains: 70;
     --map-edge-bow-depends: 92;
     --map-edge-blend-contains: 0.46;
-    --map-edge-blend-depends: 0.62;
     --map-star-count: 4;
     --map-dust-area-per-point: 5200;
 
@@ -292,7 +290,6 @@
     --map-dome-fit-fill: 0.98;
     --map-dome-fit-inset-top: 160;
     --map-dome-fit-inset-bottom: 32;
-    --map-focus-fit-max-scale: 1.9;
     /*
      * Multiplicative margin: larger clusters get proportionally larger padding. See
      * `computeFocusCameraTarget` in `ui/camera/target/focus-fit.ts`.
@@ -315,7 +312,6 @@
     --map-ripple-stagger-ms: 55;
     --map-breathe-amplitude: 0.04;
     --map-breathe-freq-rad: 1.15;
-    --map-pulse-duration-ms: 420;
     /* One-time commit pulse on click, at most 200ms (`model/ambient/selection-pulse.ts`). */
     --map-select-pulse-duration-ms: 180;
     --map-tip-fade-ms: 120;

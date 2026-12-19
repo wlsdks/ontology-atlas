@@ -13,7 +13,7 @@ vi.mock("../dial/frame/frame", () => ({ dialLightFrame: () => dial.frame }));
 const TOKENS = {
   radiusProject: 20, radiusDomain: 14, radiusCapability: 8, radiusElement: 5,
   layoutRingDomain: 250, layoutRingCapability: 145, layoutRingElement: 90,
-  edgeBowContains: 70, edgeBowDepends: 92, edgeBlendContains: 0.46, edgeBlendDepends: 0.62,
+  edgeBowContains: 70, edgeBowDepends: 92, edgeBlendContains: 0.46,
   starCount: 2, radiusMagnitudeK: 0, lightCorePx: 1.6, lightHaloPx: 6,
 } as unknown as OntologyMapTokens;
 const CAMERA: CameraAxes = { x: { value: 0, velocity: 0 }, y: { value: 0, velocity: 0 }, scale: { value: 1, velocity: 0 } };

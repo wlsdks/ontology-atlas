@@ -1,4 +1,4 @@
-import type { MeasureText } from "../../dial/label-marks";
+import type { MeasureText } from "../../dial/dial-shapes";
 import type { Box, DialLabels, DialModel, Point } from "../../dial/dial-shapes";
 import type { GraphLine } from "../attention";
 import type { FlatGraphLayout, FlatGraphPaintTokens } from "../flat-graph-shapes";

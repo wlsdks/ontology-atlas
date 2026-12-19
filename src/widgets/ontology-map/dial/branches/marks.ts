@@ -5,7 +5,7 @@ import { smoothstep } from "../frame/disclosure";
 import type { DialFrameMarks, DialMarksInput, DialMarksResult } from "../frame/marks";
 import type { Box, DialAttention, DialKind, GlyphMark, Point, TextMark } from "../dial-shapes";
 import { BRANCH_ROW_PITCH } from "./layout";
-import { crossesBox, overlaps } from "../label-marks";
+import { crossesBox, overlaps } from "../flow/geometry";
 import { branchNameLines, branchTextStyle } from "./text";
 import { branchMemberAlpha, branchMemberCount } from "./member-disclosure";
 import { settleBranchNames } from "./name-occupancy";
@@ -290,7 +290,7 @@ export function buildBranchMarks(input: DialMarksInput, out: DialFrameMarks): Di
     for (let i = picks.length - 1; i >= 0; i--) if (hidden.has(picks[i]!.id)) picks.splice(i, 1);
     for (let i = rows.length - 1; i >= 0; i--) if (hidden.has(rows[i]!.id)) rows.splice(i, 1);
   }
-  const flows = input.contextAlphas ? { links: [], drawn: [], entered: disclosure.entered, resolved: disclosure.resolved, budget: { shown: 0, total: 0, perEndCap: Infinity }, stubs: [] } : buildFlowMarks({
+  const flows = input.contextAlphas ? { links: [], drawn: [], budget: { shown: 0, total: 0, perEndCap: Infinity }, stubs: [] } : buildFlowMarks({
     model, scene, tokens, inks, attention: input.attention, inkAttention: input.inkAttention, previous: input.previous,
     connectionCount: input.labels?.connectionCount,
     inkMix: input.inkMix, chordPresence: input.chordPresence, scale: input.scale,
@@ -299,9 +299,9 @@ export function buildBranchMarks(input: DialMarksInput, out: DialFrameMarks): Di
     endRadiusPx: (id) => radii.get(id) ?? 0, endBox: (id) => boxes.get(id) ?? null,
     occupied: [...boxes.values(), ...out.texts.map((t) => t.box)], avoidTexts: out.texts.map((t) => t.box),
     avoidBodies: [...boxes.values()], chords,
-    resolution: disclosure, named: new Set(nameBoxes.keys()), nameBoxes,
+    resolution: disclosure, named: new Set(nameBoxes.keys()),
   }, out);
   if (input.contextAlphas) stems.length = 0;
   const elementSquares = out.squares.filter((q) => q.id !== null).length;
-  return { drawnCount: [...alphas.values()].filter((a) => a > 0.5).length, tier: elementSquares ? "element" : "circuit", alphas, picks, rows, chords, flows, ledger: null, elementSquares };
+  return { drawnCount: [...alphas.values()].filter((a) => a > 0.5).length, tier: elementSquares ? "element" : "circuit", alphas, picks, rows, chords, flows, elementSquares };
 }
