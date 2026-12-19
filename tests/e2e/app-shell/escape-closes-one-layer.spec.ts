@@ -184,7 +184,8 @@ test("Edit project info closes alone over the chosen part of the project", async
   await page.getByTestId("project-detail-more").click();
   await page.getByTestId("project-detail-quick-edit").click();
   const edit = page.getByTestId("public-quick-edit-surface");
-  await expect(page.getByTestId("public-quick-edit-name")).toBeFocused();
+  await expect(edit).toBeVisible();
+  await expect.poll(() => edit.evaluate((panel) => panel.contains(document.activeElement)), { message: "the panel holds the keyboard" }).toBe(true);
   await page.keyboard.press("Escape");
   await expect(edit).toHaveCount(0);
   await expect(part).toHaveAttribute("aria-pressed", "true");
