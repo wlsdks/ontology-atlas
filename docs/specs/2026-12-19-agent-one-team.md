@@ -416,6 +416,9 @@ A verdict file adds two more:
    closed with evidence rather than dropped; and rounds to agreement, where more than three
    signals a misfit. The membership bar gains these pair tests alongside the individual ones.
    Next after the verifier bars (criterion 3) hold.
+10. A one-click "build a one-team" action in the Harness tab. Ask the `product-planner` three
+    questions: is it needed, is it harness, and can it be tried inside the app as an experiment?
+    Next after the live trial's results are in (owner, 2026-12-19).
 
 ## Owner question
 
@@ -467,3 +470,5 @@ restored.
   verifier formation winning, so the registry requires that formation only for a one-way change,
   where `AGENTS.md` requires a reviewer; UI or state-heavy work defaults to one implementer.
   Revisited as the live trial and real pull requests add data.
+- 2026-12-19: owner request. After the live trial, ask the product-planner whether a one-click
+  "build a one-team" action belongs in the Harness tab (Later 10).
