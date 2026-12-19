@@ -59,9 +59,7 @@
       "copyConfigName": "설정 복사: {agent}의 {path}에 붙여 넣어요"
     },
     "line": {
-      "found": "이 컴퓨터에서 찾았어요",
-      "notFound": "이 컴퓨터에서 못 찾음",
-      "detecting": "이 컴퓨터에서 찾는 중"
+      "found": "이 컴퓨터에서 찾았어요"
     },
     "server": {
       "title": "이 폴더의 MCP 서버",
@@ -104,7 +102,6 @@
     "verifyDenied": "키가 거부됐어요 ({status})",
     "verifyFailed": "확인하지 못했어요: {message}",
     "verifyNeedsVault": "온톨로지 폴더를 열면 확인할 수 있어요. 호출 기록이 그 폴더 안에 남기 때문이에요.",
-    "clear": "지우기",
     "clearConfirm": "정말 지우기",
     "cleared": "키를 지웠어요",
     "auditTitle": "전송 기록",

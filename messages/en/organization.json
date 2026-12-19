@@ -419,7 +419,6 @@
   "flow": {
     "title": "Flow",
     "reading": "Reading the flow",
-    "label": "The flow of {title}",
     "processes": "Processes",
     "noSteps": "No steps yet",
     "stepCount": "{count, plural, one {# step} other {# steps}}",
@@ -657,7 +656,6 @@
       "joinsNothing": "The folder joins nothing yet.",
       "nearest": "Nearest on each side",
       "hop": "{relation}, {basis}",
-      "parts": "Parts here",
       "close": "Close the way",
       "failed": "The way could not be found. Try again."
     },
@@ -724,8 +722,7 @@
       "partiesNoReceiver": "{from} → no receiver recorded",
       "partiesNoGiver": "No giver recorded → {to}",
       "partiesUnknown": "No giver or receiver recorded",
-      "today": "Today",
-      "dayLine": "Promises by due day, today marked"
+      "today": "Today"
     },
     "seat": {
       "question": "Which seat is yours? Promises then say which are yours to give and to receive.",

@@ -419,7 +419,6 @@
   "flow": {
     "title": "フロー",
     "reading": "フローを読み込んでいます",
-    "label": "{title}のフロー",
     "processes": "業務",
     "noSteps": "ステップがまだない業務",
     "stepCount": "{count, plural, other {#ステップ}}",
@@ -657,7 +656,6 @@
       "joinsNothing": "フォルダーにはまだつながりがありません。",
       "nearest": "両側で最も近い文書",
       "hop": "{relation}、{basis}",
-      "parts": "ここで分かれる",
       "close": "道を閉じる",
       "failed": "道を見つけられませんでした。もう一度お試しください。"
     },
@@ -724,8 +722,7 @@
       "partiesNoReceiver": "{from} → 受け取る側の記録なし",
       "partiesNoGiver": "約束した側の記録なし → {to}",
       "partiesUnknown": "約束した側と受け取る側の記録なし",
-      "today": "今日",
-      "dayLine": "期限別の約束（今日を表示）"
+      "today": "今日"
     },
     "seat": {
       "question": "どの席が自分の席ですか？選ぶと、約束ごとに渡すものと受け取るものを分けて表示します。",

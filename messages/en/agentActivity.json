@@ -62,7 +62,6 @@
   },
   "tabTodoTitle": "Waiting for approval",
   "tabResultsTitle": "Finished work that changed files",
-  "markAllRead": "Mark all read",
   "markAllReadCount": "Mark all {count} read",
   "unreadRow": "Unread",
   "todoEmpty": "Nothing is waiting.",
@@ -97,6 +96,5 @@
   "dayToday": "Today",
   "dayYesterday": "Yesterday",
   "bellTodoAria": "Open notifications: {count} waiting on you",
-  "openRecord": "Open {name}",
   "runningTask": "Running"
 }

@@ -2,7 +2,6 @@
   "title": "コーディングエージェントを接続",
   "subtitle": "接続したエージェントが、オントロジーを作成・更新します。",
   "close": "閉じる",
-  "statusLabel": "接続",
   "statusConnected": "{agent}は{ago}にこのマップで作業しました。",
   "claudeCode": "Claude Code：「.mcp.json」",
   "codex": "Codex：コマンド1つ",
@@ -13,16 +12,6 @@
   "step2Desc": "いま接続したエージェントを終了して、開き直してください。ほかはそのままで構いません。",
   "step3Title": "接続を確認",
   "connecting": "接続中…",
-  "short": {
-    "connect": "接続",
-    "created": "作成済み",
-    "ready": "準備完了",
-    "copyConfig": "設定をコピー",
-    "copyCommand": "コマンドをコピー",
-    "copied": "コピー済み",
-    "connecting": "接続中…",
-    "failed": "失敗"
-  },
   "serverLine": "AtlasのMCPサーバは、常駐するプログラムではありません。必要なときだけ、エージェントがこのコンピュータ上で起動し、会話の終了とともに停止します。ポートは開かず、ネットワークへのリクエストも行いません。ただし、依頼したときには、エージェント自身が提供元のプロバイダと通信することがあります。",
   "copy": "コピー",
   "copied": "コピー済み"

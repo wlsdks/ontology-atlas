@@ -30,7 +30,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (imp
  * 1. **The sentence was the developer's.** Thrown from a module that cannot know which
  *    language the reader chose, and preferred over the copy the product had written.
  * 2. **The press should never have been offered.** The index card beside it already read
- *    `answers.version.unresolved`, computed from the same frontmatter this block had in hand.
+ *    `answers.historyProblem`, computed from the same frontmatter this block had in hand.
  *
  * `tests/contract/copy/no-raw-error-copy.contract.test.ts` guards the shape in source. This
  * file guards the **rendered tree**: what the DOM actually carries after each failure the
