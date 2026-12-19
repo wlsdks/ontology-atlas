@@ -1,5 +1,5 @@
 /** Git calls for `pnpm conflicts:resolve`: raw output, literal paths, and blobs read in one batch. */
-import { spawnSync } from 'node:child_process';
+import { spawnWithInput } from '../../spawn-with-input.mjs';
 
 const MAX_OUTPUT = 1024 * 1024 * 1024;
 
@@ -13,7 +13,7 @@ export const splitNul = (text) => text.split('\0').filter(Boolean);
 
 export function createGit(cwd) {
   const run = (args, { input, env, encoding = 'utf8' } = {}) =>
-    spawnSync('git', args, { cwd, input, encoding, env: gitEnv(env), maxBuffer: MAX_OUTPUT });
+    spawnWithInput('git', args, { cwd, input, encoding, env: gitEnv(env), maxBuffer: MAX_OUTPUT });
   const out = (args, options) => {
     const result = run(args, options);
     if (result.error) throw result.error;

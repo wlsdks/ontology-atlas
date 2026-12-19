@@ -5,6 +5,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { spawnWithInput } from '../lib/spawn-with-input.mjs';
 import { APP_FOLDER, SITE_FOLDER } from '../lib/web/built-folders.mjs';
 
 // The stamp lives in the site folder: the app folder holds only what the app uses.
@@ -20,7 +21,7 @@ export function isBuildInput(path) {
 }
 
 function git(args, { cwd, input } = {}) {
-  const result = spawnSync('git', args, { cwd, input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const result = spawnWithInput('git', args, { cwd, input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (result.status !== 0) throw new Error(`git ${args[0]} failed: ${result.stderr.trim()}`);
   return result.stdout;
 }
