@@ -46,7 +46,7 @@ describe("AppNavRail Harness count", () => {
     expect(badge).toHaveTextContent(/^2$/);
     expect(badge.getAttribute("aria-hidden")).toBe("true");
     expect(badge.className).not.toMatch(/animate-/);
-    expect(item).toHaveAccessibleName("Harness, 2 changes to review in Improve");
+    expect(item).toHaveAccessibleName("Harness, 2 proposals waiting in Improve");
   });
 
   it("opens Setup with no badge when nothing waits", () => {

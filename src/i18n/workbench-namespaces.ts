@@ -76,7 +76,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'nativeErrors', 'openVaultCta', 'termHints'],
   '/$locale/_app/architecture': ['harness', 'harnessConflicts', 'harnessImprove', 'metadata', 'previewStage'],
   '/$locale/_app/automations': ['automations', 'metadata', 'openVaultCta'],
-  '/$locale/_app/changes': ['changeBriefing', 'changeDigest', 'gitBriefing', 'metadata', 'nativeErrors', 'prBriefing', 'previewStage', 'releases'],
+  '/$locale/_app/changes': ['agentConnect', 'branchReview', 'changeBriefing', 'changeDigest', 'fullDetail', 'gitBriefing', 'metadata', 'nativeErrors', 'openVaultCta', 'prBriefing', 'previewStage', 'releases'],
   '/$locale/_app/docs': ['agentFiles', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'skillParity', 'vaultWidgets'],
   '/$locale/_app/git': ['atlasGit', 'metadata', 'nativeErrors'],
   // The root address chooses between the first run and the map, so it reads both.
@@ -92,7 +92,6 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/projects': ['metadata', 'openVaultCta', 'projectPages'],
   '/$locale/_app/today': ['download', 'gatewayNav', 'metadata', 'nativeErrors', 'notFound', 'openVaultCta'],
   '/$locale/_app/topology': MAP_NAMESPACES,
-  '/$locale/_app/unknowns': ['agentConnect', 'branchReview', 'fullDetail', 'metadata', 'openVaultCta'],
   '/$locale/_app/work-status': ['atlasGit', 'metadata', 'previewStage', 'workStatus'],
 } as const satisfies Record<string, readonly string[]>;
 
