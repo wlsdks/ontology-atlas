@@ -78,6 +78,29 @@ miss and where the idea comes from. The order of the work and its targets are in
   240,000.
 - **Can miss.** A step that is silent for a good reason, which then carries its own limit.
 
+### A stale helper program is rebuilt before the tests, and a missing one fails them at once
+
+- **Problem.** A screen's test asks the app's own Rust code through a helper program. When that was
+  older than its sources every question was refused, the screen kept loading, and each test waited 15
+  to 30 s to fail: a run of them printed nothing for minutes and looked hung. Merging Rust work into a
+  checkout was enough to cause it.
+- **What we do.** `scripts/packaging/site-data.global-setup.mjs` rebuilds it first, as the MCP program
+  already was. Where it was never built, the first refusal ends every later wait.
+- **Measured.** The stuck run had two files left after 3 min 40 s; after a rebuild they pass in
+  seconds.
+- **Compared with.** A shorter limit for every test, refused: it fails good tests on a busy machine.
+- **Can miss.** A source edited while the tests run.
+- **Source.** Our own contract tests did this for the MCP program.
+
+### Timing tests run when they are named
+
+- **Problem.** A test that compares two processor times ran among thousands of others in any run of a
+  folder, and failed two times in four on a busy Mac with nothing wrong.
+- **What we do.** The `perf` project joins a run started here only when the command names the file or
+  the project. CI measures on every change, in a job of its own.
+- **Compared with.** A wider allowed ratio, which would let the slowdown through that the test is for.
+- **Can miss.** A slowdown until the pull request's own run.
+
 ### The Mac's graphics chip draws for browser tests
 
 - **Problem.** Headless Chromium drew WebGL on the processor, which every map spec pays for.
@@ -146,7 +169,12 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **Problem.** Every runner starts a process per core, so two heavy steps at once filled the Mac twice
   and its fans ran. One crate's tests alone used 11 of 18 cores.
 - **What we do.** `scripts/lib/heavy-slots.mjs` runs two heavy steps at most, gives each half the cores
-  and a lower priority than the person's own programs.
+  and a lower priority than the person's own programs. A Vitest or Rust run started by hand takes the
+  same share.
+- **Measured.** Who used the processor, read every 5 s for 17 minutes with four sessions at work: 28 %
+  of the time over 9 of 18 cores, and in 30 of 57 such moments one Vitest run by hand, 13 cores at its
+  highest. The cost: 6,128 tests took 68 and 80 s on 9 workers, 63 and 39 s on 17, with the same
+  processor time (2026-12-19, load 23 to 30).
 - **Compared with.** One step at a time, refused: two at once finish 8 to 14 % more a minute.
 - **Can miss.** A test that fails only under a full machine; CI runs without the limit.
 

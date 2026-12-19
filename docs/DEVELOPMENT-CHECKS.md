@@ -251,7 +251,10 @@ worker threads. Every Vitest run formats dates in UTC, the runners' zone:
 time in the machine's zone fails on a contributor's machine as it does in CI.
 `vitest-shared-context.contract.test.ts` finds a missing entry. The
 `contract-node` project builds a missing or stale MCP
-program before it runs (`tests/contract/support/mcp-program.global-setup.mjs`).
+program before it runs (`tests/contract/support/mcp-program.global-setup.mjs`). Every Vitest run
+likewise rebuilds a `site-data` program older than its sources first
+(`scripts/packaging/site-data.global-setup.mjs`); in a checkout that never built
+it, a test that asks it fails at once with the command.
 The browser workflow keeps its own policy.
 
 One job per run (`MCP program`) builds the Rust MCP program on a cache miss and
