@@ -10,7 +10,8 @@ import {
   createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
 } from '../lib/ci/check-passes.mjs';
 import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
-import { heavyCommandLine, leasePlan } from '../lib/heavy-slots.mjs';
+import { describeSilence, SILENT_EXIT, silentLimitMs, watchedCommandLine } from '../lib/ci/watched-step.mjs';
+import { commandName, heavyCommandLine, leasePlan } from '../lib/heavy-slots.mjs';
 import { readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
 import { SITE_DATA_BUILD_COMMAND, siteDataRefusal as readSiteDataRefusal } from '../packaging/build-site-data.mjs';
@@ -409,11 +410,22 @@ function reportedFailures(entry, report) {
     .flatMap((member) => member.parsed.files.filter((file) => report.outcomes.get(file) === false));
 }
 
+/**
+ * Runs one command line and returns its exit code. `silentLimit` gives how long it may print nothing
+ * (`watched-step.mjs`), null leaves it unwatched. The slot is outside the watch, so a step that
+ * waits its turn behind another session is not taken for a hung one.
+ */
+function runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot = false }) {
+  const watched = silentLimit ? watchedCommandLine(command, silentLimit(command)) : command;
+  const line = inHeavySlot ? heavyCommandLine(watched, commandName(command)) : watched;
+  return spawn(line, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
+}
+
 /** A slow-tier step (`stepTier` 3) takes one of the machine's heavy slots (`heavy-slots.mjs`). */
-function runEntry(entry, { cwd, spawn, heavySlots }) {
+function runEntry(entry, { cwd, spawn, heavySlots, silentLimit }) {
   if (entry.kind === 'single') {
-    const command = heavySlots && stepTier(entry.command) === 3 ? heavyCommandLine(entry.command) : entry.command;
-    return { code: spawn(command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1, report: null };
+    const inHeavySlot = heavySlots && stepTier(entry.command) === 3;
+    return { code: runCommandLine(entry.command, { cwd, spawn, silentLimit, inHeavySlot }), report: null };
   }
   const directory = mkdtempSync(join(tmpdir(), 'atlas-focused-'));
   try {
@@ -422,7 +434,7 @@ function runEntry(entry, { cwd, spawn, heavySlots }) {
       ? [`--maxWorkers=${BATCH_WORKERS}`, '--reporter=default', '--reporter=json', `--outputFile.json=${out}`]
       : [`--test-concurrency=${BATCH_WORKERS}`, '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=junit', `--test-reporter-destination=${out}`];
     const command = [entry.prefix, ...entry.flags, ...extra, ...entry.files].join(' ');
-    const code = spawn(command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
+    const code = runCommandLine(command, { cwd, spawn, silentLimit });
     let text = null;
     try { text = readFileSync(out, 'utf8'); } catch { text = null; }
     const report = text === null ? null
@@ -446,7 +458,8 @@ function describeAge(at, now) {
  * A step that passed on the same inputs is skipped (`--fresh` ignores the records), steps of one
  * runner share a process, and the run stops at the first failure unless `keepGoing` asks for every
  * failure in one pass. A real run puts each slow step in a machine-wide heavy slot, so parallel
- * sessions take turns on builds, Rust, browsers and the full suite instead of all at once.
+ * sessions take turns on builds, Rust, browsers and the full suite instead of all at once. It also
+ * ends a step that prints nothing past its limit, which counts as a failure.
  */
 export function runFocusedChecks({
   commands = [],
@@ -458,6 +471,8 @@ export function runFocusedChecks({
   keepGoing = false,
   store = undefined,
   heavySlots = spawn === spawnSync && leasePlan().lease,
+  // Windows has no process group to end.
+  silentLimit = spawn === spawnSync && process.platform !== 'win32' ? silentLimitMs : null,
   now = () => new Date(),
   siteDataRefusal = readSiteDataRefusal,
   testReach = readTestReach,
@@ -484,6 +499,8 @@ export function runFocusedChecks({
   const recentFailures = store ? store.recentFailures() : new Set();
   commands = orderSteps(commands, { recentFailures });
   const failures = [];
+  const silenceNote = (command, code) =>
+    silentLimit && code === SILENT_EXIT ? ` (ended after ${describeSilence(silentLimit(command))} without output)` : '';
   const treeScoped = [];
   let firstCode = 0;
   let tree = null;
@@ -492,7 +509,7 @@ export function runFocusedChecks({
   const execute = (entry, label) => {
     stdout.write(`\n[focused-checks] ${label} ${entry.command}\n`);
     const started = Date.now();
-    const { code: exitCode, report } = runEntry(entry, { cwd, spawn, heavySlots });
+    const { code: exitCode, report } = runEntry(entry, { cwd, spawn, heavySlots, silentLimit });
     const passed = memberResults(entry, exitCode, report);
     const code = exitCode === 0 && !passed.every(Boolean) ? 1 : exitCode;
     stdout.write(`[focused-checks] ${code === 0 ? 'PASS' : 'FAIL'} ${((Date.now() - started) / 1000).toFixed(1)}s\n`);
@@ -507,7 +524,7 @@ export function runFocusedChecks({
     if (code === 0) return true;
     if (firstCode === 0) firstCode = code;
     const failed = entry.members.filter((_, position) => !passed[position]);
-    failures.push({ entry, failed });
+    failures.push({ failed, note: silenceNote(entry.command, exitCode) });
     if (entry.kind !== 'single') {
       const named = reportedFailures(entry, report);
       stdout.write(exitCode === 0
@@ -554,15 +571,14 @@ export function runFocusedChecks({
     if (refusal === null) return true;
     stdout.write(`\n[focused-checks] (before the first check that runs it) ${refusal}\n`);
     const started = Date.now();
-    const command = heavySlots ? heavyCommandLine(SITE_DATA_BUILD_COMMAND) : SITE_DATA_BUILD_COMMAND;
-    const code = spawn(command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
+    const code = runCommandLine(SITE_DATA_BUILD_COMMAND, { cwd, spawn, silentLimit, inHeavySlot: heavySlots });
     if (code === 0) {
       stdout.write(`[focused-checks] PASS ${((Date.now() - started) / 1000).toFixed(1)}s\n`);
       return true;
     }
     stdout.write(`[focused-checks] FAIL could not build the site-data program the browser specs and Vitest files below run (exit ${code}); no check that runs it ran. It needs the Rust toolchain \`rust-toolchain.toml\` pins (install it with rustup); run \`${SITE_DATA_BUILD_COMMAND}\` to see the error alone.\n`);
     if (firstCode === 0) firstCode = code;
-    failures.push({ entry: null, failed: [{ command: SITE_DATA_BUILD_COMMAND }] });
+    failures.push({ failed: [{ command: SITE_DATA_BUILD_COMMAND }], note: silenceNote(SITE_DATA_BUILD_COMMAND, code) });
     return false;
   };
   for (const [index, entry] of entries.entries()) {
@@ -587,7 +603,7 @@ export function runFocusedChecks({
   const ran = failures.length === 0 ? generatorEntries.length + entries.length : null;
   if (failures.length > 0) {
     stdout.write(`\n[focused-checks] ${failures.length} failed:\n`);
-    for (const { failed } of failures) for (const member of failed) stdout.write(`  ${member.command}\n`);
+    for (const { failed, note } of failures) for (const member of failed) stdout.write(`  ${member.command}${note}\n`);
     stdout.write(keepGoing
       ? '[focused-checks] fix them and run again; passed steps are skipped while their inputs stay the same.\n'
       : '[focused-checks] fix it and run again. The remaining checks did not run; passed steps are skipped next time while their inputs stay the same.\n');
@@ -739,6 +755,8 @@ skips a step that passed on the same inputs: its command, the Node version, the
 behaviour-changing environment, the root manifests, and either its test files'
 import closure or the whole content tree. Browsers, Rust, network and
 unclassified commands always run. Records live in the Git common directory.
+A step that prints nothing for 5 minutes (15 for a release build) is ended with
+every process it started and counts as failed.
 Before the first browser spec, or Vitest file whose imports reach the
 site-data program's staleness check, it builds that program once when it is
 missing or older than its sources.

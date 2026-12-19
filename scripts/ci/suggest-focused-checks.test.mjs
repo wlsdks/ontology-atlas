@@ -7,6 +7,7 @@ import { describe, it } from 'node:test';
 
 import { createPassStore } from '../lib/ci/check-passes.mjs';
 import { LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP } from '../lib/check-rules/map-layout.mjs';
+import { SILENT_EXIT } from '../lib/ci/watched-step.mjs';
 import { readTestReach } from '../lib/import-graph/test-reach.mjs';
 
 import {
@@ -867,6 +868,18 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     assert.match(kept.output, /in this batch, failed: src\/b\.test\.ts;/);
     assert.match(kept.output, /2 failed:\n {2}pnpm knip\n {2}pnpm exec vitest run src\/a\.test\.ts\n {2}pnpm exec vitest run src\/b\.test\.ts\n/,
       'a batch that exited non-zero lists every member, since none counts as passed');
+  }));
+
+  it('ends a step that stops printing, names it with its silence, and goes on', { skip: process.platform === 'win32' }, () => repository(({ root }) => {
+    const hung = `'${process.execPath}' -e 'setInterval(() => {}, 1000)'`;
+    const output = [];
+    const code = runFocusedChecks({
+      commands: [{ command: hung }, { command: 'true' }], cwd: root, stdout: { write: (text) => output.push(text) },
+      scripts: {}, store: null, heavySlots: false, silentLimit: (command) => (command === hung ? 300 : 60_000), keepGoing: true,
+    });
+    assert.equal(code, SILENT_EXIT);
+    assert.match(output.join(''), /\(2\/2\) true\n\[focused-checks\] PASS/);
+    assert.ok(output.join('').includes(`1 failed:\n  ${hung} (ended after 0.3 s without output)\n`), output.join(''));
   }));
 
   it('fails a batched file Vitest did not run, as it fails alone', () => repository((ctx) => {
