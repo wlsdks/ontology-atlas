@@ -51,5 +51,6 @@ the lead.
    nothing in your diff. Send `BRIDGE` and, after a fix, the new head SHA.
 4. **Changed positions.** If you change a position you took, cite the evidence
    that changed it; a change without new evidence is sycophancy.
-5. **Messages.** Their shapes, the round cap, a new head after a pass, and
-   forwarding: `docs/engineering/agent-team.md` › Messages.
+5. **Messages.** Their shapes, the round cap, a new head after a pass, a head
+   you did not write after your `DONE`, and forwarding:
+   `docs/engineering/agent-team.md` › Messages.
