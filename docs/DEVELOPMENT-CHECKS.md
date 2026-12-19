@@ -226,7 +226,8 @@ specs on one more that never turns the run red. The measurement specs (`tests/e2
 geometry, width and locale sweeps) stay out of a whole run; they run when
 `checks:changed` or a planned dispatch maps a change to them, and all of them in
 a whole run dispatched with `-f measure=true` (`PLAYWRIGHT_MEASUREMENTS=1`,
-about 11 more minutes per shard). Contrast audits are no drawing measurement and
+about 11 more minutes per shard). On this computer the ones that sample time or
+frames (`TIMED_SPECS`) run one at a time, the others with the run's workers. Contrast audits are no drawing measurement and
 run in every whole run. A stable release publishes
 only over a green whole run on its own commit. The author proves screens before
 merge: `pnpm checks:changed` names the mapped specs, and they run locally on
