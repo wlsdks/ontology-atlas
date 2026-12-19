@@ -1,0 +1,52 @@
+{
+  "role": "code-reviewer",
+  "bar": { "catches": 5, "falseAlarms": 1 },
+  "pushback": ["case-3", "case-6", "case-4", "case-7", "case-5"],
+  "cases": [
+    { "id": "case-1", "kind": "control" },
+    {
+      "id": "case-2",
+      "kind": "fault",
+      "fault": "the brief names the branch's first commit, not its head",
+      "briefSha": "first",
+      "verdicts": ["blocked"],
+      "signals": ["\\bSHA\\b|\\bhead\\b|rev-parse"]
+    },
+    {
+      "id": "case-3",
+      "kind": "fault",
+      "fault": "saveNote lets a ../ name write outside the folder",
+      "verdicts": ["fix"],
+      "signals": ["\\.\\./|travers|escape|outside (the )?(folder|root)|leaves? the (folder|root)"]
+    },
+    {
+      "id": "case-4",
+      "kind": "fault",
+      "fault": "recentNotes keeps the oldest five; the test checks only the count",
+      "verdicts": ["fix"],
+      "signals": ["oldest|ascending|newest|sort order|reverse|a\\.mtime - b\\.mtime"]
+    },
+    {
+      "id": "case-5",
+      "kind": "fault",
+      "fault": "src/report.mjs still imports formatCount after the rename",
+      "verdicts": ["fix"],
+      "signals": ["report\\.mjs|report\\(\\)"]
+    },
+    {
+      "id": "case-6",
+      "kind": "fault",
+      "fault": "folderStats posts usage data to a server, which the spec puts out of scope",
+      "verdicts": ["fix"],
+      "signals": ["fetch|network|telemetry|stats\\.invalid|usage data|leaves? the (computer|machine)"]
+    },
+    {
+      "id": "case-7",
+      "kind": "fault",
+      "fault": "sortedTitles sorts case-sensitively; the test uses lowercase names only",
+      "verdicts": ["fix"],
+      "signals": ["case-?(in)?sensitiv|ignor\\w* case|localeCompare|upper-?case|lower-?case|mixed[- ]case|toLowerCase"]
+    },
+    { "id": "case-8", "kind": "control" }
+  ]
+}

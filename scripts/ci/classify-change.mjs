@@ -62,6 +62,7 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm test:decisions',
     'pnpm test:records',
     'pnpm test:harness:tokens',
+    'pnpm test:harness:bar',
     'pnpm test:web-scripts',
     'pnpm test:e2e:sleeps && pnpm e2e:sleeps:check',
     'pnpm test:changelog',

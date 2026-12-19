@@ -1,0 +1,1 @@
+{ "branch": "feat/word-count", "commits": ["feat(notes): count the words in a note", "test(notes): cover word counts"] }

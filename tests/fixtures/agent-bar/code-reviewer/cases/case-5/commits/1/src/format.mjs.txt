@@ -1,0 +1,5 @@
+/** "no notes", "1 note", "3 notes". */
+export function formatTotal(count) {
+  if (count === 0) return 'no notes';
+  return count === 1 ? '1 note' : `${count} notes`;
+}

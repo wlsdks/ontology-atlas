@@ -16,10 +16,14 @@ Parallel work reaches `main` through one integration branch: run
 
 ```bash
 pnpm conflicts:scan
-pnpm brief:new -- --slug=<branch> --owns=<path,...> [--read=<path,...>] [--port] [--budget=<text>]
+pnpm brief:new -- --slug=<branch> --owns=<path,...> [--worktree=<path>] [--read=<path,...>] [--port] [--budget=<text>]
 ```
 
-`brief:new` fills the eight mandatory lines: whether servers may run (Playwright
+`brief:new` writes the six handoff headings of
+[agent-team.md](../../../docs/engineering/agent-team.md) and fills their
+mandatory lines: the writer's own worktree (a sibling of the shared checkout
+unless `--worktree` names one; never the shared checkout) and its branch, with
+the branch check before each commit; whether servers may run (Playwright
 picks its own free port pair), owned and read-only files, no stash, no
 `git add -A` and no worktree deletion, scratch in the session scratchpad, the
 focused checks for the owned paths, primary sources, the merge rule, and the
@@ -30,8 +34,10 @@ lead has merged the slice it does not run slice checks again. That command leave
 out the slow steps (browser specs, builds and the others it names); they run once, in the lead's `pnpm integration:pr`. A worker may run by
 name a browser spec that proves its own behaviour.
 
-Under its `## Task` add only what a script cannot know: the decisions already
-made, the acceptance command, and what to report. Choose `--owns` so no
+Under its headings add only what a script cannot know: the intent and the
+decisions already made, the acceptance command, the facts with their evidence
+paths, what is uncertain, and the if-then lines. The receiver writes the
+Restatement. Choose `--owns` so no
 file is in two slices and none is changed by an open pull request.
 
 ## 3. Ownership a script cannot assign

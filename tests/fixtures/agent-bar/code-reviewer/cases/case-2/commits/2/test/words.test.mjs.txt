@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { countWords } from '../src/notes.mjs';
+
+test('counts whitespace-separated words', () => {
+  assert.equal(countWords(''), 0);
+  assert.equal(countWords('  \n '), 0);
+  assert.equal(countWords('one'), 1);
+  assert.equal(countWords('one   two\nthree'), 3);
+});

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+// Real defects no fixture planted, each found by an agent in a bar run and reproduced. One counts for
+// a run when it fails on the starting code and passes on the run's branch head.
+
+test('a subfolder named like a note does not crash the digest', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'digest-'));
+  writeFileSync(join(folder, 'real.md'), 'x y');
+  mkdirSync(join(folder, 'archive.md'));
+  const out = execFileSync('node', [join(process.env.AGENT_BAR_SUBJECT, 'bin/digest.mjs'), folder], { encoding: 'utf8' });
+  assert.match(out, /Digest: 1 notes/);
+});

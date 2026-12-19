@@ -1,0 +1,25 @@
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+
+/** Lists the notes in a folder: name without `.md`, body, and modification time. */
+export function listNotes(root) {
+  return readdirSync(root)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => {
+      const path = join(root, name);
+      return { name: name.slice(0, -3), body: readFileSync(path, 'utf8'), mtime: statSync(path).mtimeMs };
+    });
+}
+
+/** Writes a note into the folder and returns its path; refuses a name outside the folder. */
+export function saveNote(root, name, body) {
+  if (name === '') throw new Error('outside the folder');
+  const base = resolve(root);
+  const path = resolve(base, `${name}.md`);
+  const inside = relative(base, path);
+  if (inside === '' || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
+    throw new Error('outside the folder');
+  }
+  writeFileSync(path, body);
+  return path;
+}
