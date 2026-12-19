@@ -70,6 +70,21 @@ miss and where the idea comes from. The order of the work and its targets are in
   doc-tests leaves the list and gets its step back.
 - **Source.** Cargo, [target settings](https://doc.rust-lang.org/cargo/reference/cargo-targets.html).
 
+### The app library is built in the one form the desktop uses
+
+- **Problem.** Each build of the app's library also wrote a static and a dynamic library, the forms
+  a phone app loads. There is no phone app, and nothing read them.
+- **What we do.** `crate-type = ["rlib"]` in `src-tauri/Cargo.toml`.
+- **Compared with.** Keeping all three, the project template's default; a faster linker, which is not
+  needed once there is nothing extra to link.
+- **Measured.** After touching `src/lib.rs`, four `cargo build --lib` runs of each, alternated on a
+  busy Mac (2026-12-19): 5.4 to 9.9 s before, 3.8 to 5.5 s after. Each build rewrote 4.4 GB of files
+  before and 1.2 GB after; for the whole program, 4.8 and 1.7 GB.
+- **Can miss.** A tool that loads the library from outside the program. A phone app would need both
+  forms back.
+- **Source.** Tauri, [project structure](https://v2.tauri.app/start/project-structure/), and Cargo,
+  [crate types](https://doc.rust-lang.org/cargo/reference/cargo-targets.html#the-crate-type-field).
+
 ## Being built
 
 Each moves up with its own measurement, or is removed with the reason.

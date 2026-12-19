@@ -77,7 +77,9 @@ workspace = true
 name = "ontology_atlas_lib"
 # No library here builds doc-tests; `tests/contract/ci-gates/rust-doc-tests.contract.test.ts` says why.
 doctest = false
-crate-type = ["staticlib", "cdylib", "rlib"]
+# The desktop program and the tests link this alone. A static and a dynamic library, which only a
+# phone app loads, would triple what every build writes; there is no phone app.
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
