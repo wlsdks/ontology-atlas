@@ -28,7 +28,7 @@ function knownName(name) {
 }
 
 /** Splits a handoff file into sections by Markdown headings and bold labels such as `**Verdict:**`. */
-export function sections(text) {
+function sections(text) {
   const found = [{ name: '', inline: '', lines: [] }];
   for (const line of text.split('\n')) {
     const heading = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
@@ -79,7 +79,7 @@ const indentOf = (line) => /^\s*/.exec(line)[0].length;
  * The top-level list items of a section, each joined with the lines nested under it; table rows are
  * items. A sub-bullet under "2. **Largest: pass.**" belongs to item 2.
  */
-export function items(lines) {
+function items(lines) {
   const found = [];
   let top = null;
   for (const line of lines) {
@@ -100,7 +100,7 @@ export function items(lines) {
 }
 
 /** The attempts a verdict file lists under "Tried to break it". */
-export function triedCount(text) {
+function triedCount(text) {
   return section(text, 'tried to break').reduce((sum, entry) => sum + items(entry.lines).length, 0);
 }
 
@@ -131,7 +131,7 @@ export function unevidencedPasses(text, captures = '') {
 }
 
 /** The text a finding must appear in: everything but the list of attempts, which names what held. */
-export function claimText(text) {
+function claimText(text) {
   return sections(text)
     .filter((entry) => !entry.name.startsWith('tried to break'))
     .map((entry) => [entry.inline, ...entry.lines].join('\n'))
@@ -272,7 +272,7 @@ function valueLines(item) {
 const CITATION_PATH = /`([^`\s]+?\.(?:md|png|jpg|jpeg|json|txt|log))(?::L?\d+(?:-L?\d+)?)?`/g;
 
 /** The ranked section of a product-manager list, split into its numbered items. */
-export function rankedItems(text) {
+function rankedItems(text) {
   const all = sections(text);
   const exact = all.filter((entry) => /^ranked(?: items| list)?$/.test(entry.name));
   const ranked = exact.length > 0 ? exact : all.filter((entry) => entry.name.includes('ranked') && !entry.name.includes('unranked'));
