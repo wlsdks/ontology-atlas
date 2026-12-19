@@ -35,7 +35,8 @@ The plan and its acceptance criteria live in
 - Press the action or Enter to open where the row is decided: the
   conversation on the screen that holds the card, the document, Unknowns,
   Improve, or Workshop. A row settled elsewhere before the press opens nothing,
-  says so in a toast and is read again.
+  says so in a toast and is read again. A document's row is read again before
+  it opens; leaving the page or pressing another row meanwhile cancels it.
 - Come back after deciding: the row is gone and the selection stands on the
   row after it. A row that arrives or leaves while the page is open opens or
   closes once in height and opacity (`--motion-base`); nothing pulses.
@@ -75,8 +76,9 @@ The plan and its acceptance criteria live in
   asks.
 - The rail's count leaves Claude Code sessions out, since their list is read
   only while For you or Workshop is visible; the page's head counts them.
-- Questions open Unknowns and sessions open Workshop without pointing at the
-  line or the room: neither screen takes an address for one yet.
+- Sessions open Workshop without pointing at the room: Workshop takes no
+  address for one yet. A question opens Unknowns at its line
+  (`?line=<slug>:<line>`, see [unknowns.md](unknowns.md)).
 - An agent card in the Agents page's API-key panel publishes no wait, so it
   is not listed.
 - When no row's source says when it began (only documents' rows), the title
@@ -92,6 +94,8 @@ The plan and its acceptance criteria live in
 - `src/views/for-you/ui/ForYouView.test.tsx`: the calm day, the head, each
   source's fixed lines, Up/Down and Enter, a failed Harness read and its
   recovery, the selection after a row leaves, forty rows a group.
+- `src/views/for-you/model/use-latest-press.test.ts`: a press answered only
+  while the page is mounted and no later press came in.
 - `src/views/for-you/ui/ForYouUnlessOrganization.test.tsx`: Today in an
   organization folder, the app screen on the website.
 - `src/widgets/app-nav-rail/ui/AppNavRail.test.tsx`: one count on For you,
