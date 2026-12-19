@@ -54,7 +54,7 @@ sleeping.
 |---|---|---|
 | Work count | yes, first for any perf guard | count the calls, visits or reads the regression multiplies; plant it red once; model: `full-detail-groups.perf.test.ts` |
 | Condition wait | yes, the default wait | `waitFor`, `findBy*`, `expect.poll`, `page.waitForFunction` |
-| Relative in one run | only with no count (regex backtracking, work the code's own structures hide) | both sides in one process, the ratio asserted, each side `startWorkClock()` (`tests/helpers/work-clock.ts`); model: `dome-view.perf.test.ts` |
+| Relative in one run | only with no count (regex backtracking, work the code's own structures hide) | both sides in one process, the ratio asserted, each side `startWorkClock()` (`tests/helpers/work-clock.ts`); model: `project-lead.perf.test.ts` |
 | Product budget with headroom | only for a budget a spec, decision or frame rate sets | as above, the measured value printed, the bound 5x or more, the measurement and date commented |
 | Absolute wall clock or fixed sleep | no | an unmeasured `toBeLessThan(n)`, `waitForTimeout(n)`, or `setTimeout` used as a wait |
 

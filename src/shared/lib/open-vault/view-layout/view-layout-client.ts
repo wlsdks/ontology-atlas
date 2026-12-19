@@ -4,7 +4,8 @@ import type { RequestKind } from '../open-vault-protocol';
 import { nextRequestNumber } from '../request-number';
 import { decodeHexLayoutReply, writeHexSettings, type HexLayoutReply, type HexLayoutSettings } from './hex-layout-wire';
 import { sendAboutMap, type MapAnswered } from './map-model-client';
-import { HEX_VIEW, numberRequest, sameBytes, writeMapRequest, type ViewPart } from './map-wire';
+import { HEX_VIEW, NEURAL_VIEW, numberRequest, sameBytes, writeMapRequest, type ViewPart } from './map-wire';
+import { decodeNeuralLayoutReply, writeNeuralSettings, type NeuralLayoutReply } from './neural-layout-wire';
 
 /** The code of a request a newer one of its view outdated: the newer one answers instead, so nothing is shown. */
 export const OUTDATED_LAYOUT = 'outdated';
@@ -74,3 +75,7 @@ function layoutsOf<Settings, Reply extends { requestNumber: number }>(
 /** The hex board of a graph Rust has answered a model of. O(the settings) to write and compare. */
 export const askHexLayout: (about: MapAnswered, settings: HexLayoutSettings) => Promise<HexLayoutReply> =
   layoutsOf('hex-layout', HEX_VIEW, writeHexSettings, decodeHexLayoutReply);
+
+/** Neural's cloud of a graph; it has no settings. O(concepts) to write, as any request is. */
+export const askNeuralLayout: (about: MapAnswered, settings: null) => Promise<NeuralLayoutReply> =
+  layoutsOf('neural-layout', NEURAL_VIEW, writeNeuralSettings, decodeNeuralLayoutReply);

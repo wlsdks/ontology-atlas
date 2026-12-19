@@ -89,12 +89,10 @@ export function flatGraphScene(order: readonly string[], tokens: FlatGraphLayout
   return {
     graph,
     order: [...order],
-    rings: [],
     clusters,
     clusterByDomain: new Map(clusters.map((c) => [c.domainId, c])),
     itemById,
     orphans: { ids: [...graph.orphanIds], centre: orphanCentre, pitch: tokens.orphanPitch, radius: tokens.orphanPitch * Math.sqrt(graph.orphanIds.length) },
-    axisAngle: 0,
     extent: graph.extent,
     positions: graph.positions,
     medianElementPitch: tokens.elementPitch,

@@ -3,11 +3,11 @@
 //! first byte naming which). The graph is read here, from the held folder; only while a folder is
 //! still being read does the request carry what the page has of it. A layout is numbered per window
 //! and view, and a newer number outdates every older one of both (`OpenVaults::begin_layout`); a
-//! model is never outdated, for no newer one replaces it.
+//! model and an open branch are never outdated, for no newer one replaces them.
 //!
 //! The folder's queue only hands its rows over. The job runs on the layout pool, beside that queue,
-//! so a save waits for no layout; the Flat map lays its clusters out on as many scoped threads as
-//! the pool has, so it holds one pool thread plus that many workers, and the others one. It stops at
+//! so a save waits for no layout; the Flat map and Neural start as many scoped threads as the pool
+//! has, so each holds one pool thread plus that many workers, and the others one. It stops at
 //! the next check once it is outdated or [`LAYOUT_DEADLINE`] after the request arrived, and answers
 //! `cancelled`. Only a Flat layout that panics or gives a number that is not finite is answered with
 //! the seeded placement; anything else answers `layout-failed`.
@@ -46,12 +46,14 @@ const REQUEST_HEAD: usize = 5;
 const REPLY_OUTCOME_AT: usize = 5;
 const OUTCOME_SEEDED: u8 = 1;
 
-/// What a view's layouts are numbered as; `None` for the model.
+/// What a view's layouts are numbered as. `None` for the model and for what no Flat layout draws:
+/// the map of one world and the branch of another are asked for beside each other, and both drawn.
 const fn kind_of(view: View) -> Option<RequestKind> {
     match view {
         View::Flat => Some(RequestKind::Layout),
         View::Hex => Some(RequestKind::HexLayout),
-        View::Model => None,
+        View::Neural => Some(RequestKind::NeuralLayout),
+        View::Model | View::Branch => None,
     }
 }
 

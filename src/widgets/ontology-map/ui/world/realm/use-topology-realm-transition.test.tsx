@@ -1,11 +1,13 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { INITIAL_REALM_TRANSITION_STATE } from "../../../model/realm/realm-transition";
-import type { DialModel } from "../../../dial/dial-shapes";
-import type { MapModelSource } from "../../../model/map-model";
+import { mapModelOf } from "@/tests/helpers/map-model";
+import { radialLayoutOf } from "@/tests/helpers/radial-layouts";
+import type { RadialLayoutSource } from "../../../model/layout/layout";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { createWorldMotionFrameStage, type WorldMotionFrameStageSources } from "../../frame-loop/topology-world-motion-frame-stage";
 import { createRealmFrameStage, type RealmFrameStageSources } from "../../frame-loop/topology-realm-frame-stage";
+import type { BranchDrawing } from "./branch-model";
 import type { RealmRuntimeData } from "./topology-realm-runtime";
 import type { TopologyWorld, WorldNode } from "../topology-world";
 import { useTopologyRealmTransition } from "./use-topology-realm-transition";
@@ -17,8 +19,11 @@ vi.mock("./topology-realm-runtime", async original => ({
   buildRealmRuntimeData: mocks.build,
   realmCameraTarget: () => ({ tx: 0, ty: 0, tscale: 1 }),
 }));
-vi.mock("../../../tokens/topology-read-tokens", () => ({ readOntologyMapTokensOrNull: () => ({}) }));
-vi.mock("../../../dial/tokens", () => ({ readDialTokens: () => ({}) }));
+vi.mock("../../../tokens/topology-read-tokens", () => ({ readOntologyMapTokensOrNull: () => ({
+  layoutRingDomain: 250, layoutRingCapability: 145, layoutRingElement: 90, radiusProject: 20, radiusDomain: 14, radiusCapability: 8, radiusElement: 5,
+  realmFillRadius1: 130, realmFillRadius2: 190, realmFillRadius3: 250,
+}) }));
+vi.mock("../../../dial/tokens", () => ({ readDialTokens: () => ({ pitch: 34, orphanPitch: 0.5, spiralC: 0.61, spiralK0: 4.5 }) }));
 vi.mock("../../../dial/fit", async original => ({
   ...await original<typeof import("../../../dial/fit")>(), createMeasureText: () => (() => 1),
 }));
@@ -41,7 +46,7 @@ function fixture(reducedMotion = false) {
     nodes, nodeById: new Map(nodes.map(n => [n.id, n])), edges: [], childrenByParent: new Map(),
     clusterMetaByParent: new Map(), neighborMap: new Map(), spineBounds: { minX: 0, maxX: 600, minY: 0, maxY: 180 },
   } as unknown as TopologyWorld;
-  mocks.build.mockImplementation((_world, rootId, _tokens, _expanded, dial) => ({
+  mocks.build.mockImplementation((_world, rootId, _tokens, _drawing, _expanded, dial) => ({
     rootId, flat: !!dial, memberIds: new Set(["root"]), outsideIds: new Set(["outside"]),
     insideTargets: new Map([["root", { x: 0, y: 0 }]]),
     insideFrom: new Map([["root", { x: nodes[0].x, y: nodes[0].y }]]),
@@ -63,7 +68,7 @@ function fixture(reducedMotion = false) {
     geomPreviousXRef: ref(null), geomPreviousYRef: ref(null), sepDisplacedIdsRef: ref(new Set()), previousPinnedNodeIdRef: ref(null),
     view3dRef: ref(false), domeRuntimeRef: ref(null), realmParallaxRef: ref(null), realmEnterButtonElementRef: ref(null),
     focusedSlugRef: ref(null), onEnterRealmRef: ref(undefined), realmEnterTargetRef: ref(null), getRealmCaption: () => null,
-    mapModelSource: vi.fn<MapModelSource>(),
+    radialLayoutSource: vi.fn<RadialLayoutSource>(radialLayoutOf),
   };
   const step = createWorldMotionFrameStage(sources as unknown as WorldMotionFrameStageSources);
   const paint = createRealmFrameStage(sources as unknown as RealmFrameStageSources);
@@ -123,26 +128,25 @@ describe("interruptible realm entry", () => {
     expect(f.nodes.map(n => ({ x: n.x, y: n.y }))).toEqual([{ x: 120, y: 40 }, { x: 600, y: 180 }]);
   });
 
-  it("stays at the overview until the branch's own model is here, and never enters a branch closed before it", async () => {
+  it("stays at the overview until the branch's own layout is here, and never enters a branch closed before it", async () => {
     const f = fixture();
     f.hook.rerender({ root: null, mode: false });
     f.step(1200);
     mocks.build.mockClear();
-    const { promise, resolve } = Promise.withResolvers<DialModel>();
-    const world = { ...f.sources.worldRef.current, dial: { model: { about: { graph: { nodes: [], edges: [] } } } } } as unknown as TopologyWorld;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const world = { ...f.sources.worldRef.current, dial: { model: mapModelOf(f.nodes, []) } } as unknown as TopologyWorld;
     f.sources.worldRef.current = world;
-    f.sources.mapModelSource.mockReturnValue(promise);
+    f.sources.radialLayoutSource.mockImplementation((...asked) => promise.then(() => radialLayoutOf(...asked)));
     f.hook.rerender({ root: "root", mode: false });
     f.hook.rerender({ root: null, mode: false });
     f.hook.rerender({ root: "root", mode: false });
     expect(mocks.build).not.toHaveBeenCalled();
     expect(f.sources.realmDataRef.current).toBeNull();
 
-    const model = { domains: [] } as unknown as DialModel;
-    resolve(model);
+    resolve();
     await vi.waitFor(() => expect(mocks.build).toHaveBeenCalledTimes(1));
-    expect(mocks.build.mock.calls[0]!.at(-1)).toBe(model);
-    expect(f.sources.mapModelSource).toHaveBeenCalledTimes(1);
+    expect((mocks.build.mock.calls[0]![3] as BranchDrawing).dial!.model.domains.map((domain) => domain.id)).toEqual(["root"]);
+    expect(f.sources.radialLayoutSource).toHaveBeenCalledTimes(1);
     expect(f.sources.realmTransitionRef.current.phase).toBe("entering");
   });
 

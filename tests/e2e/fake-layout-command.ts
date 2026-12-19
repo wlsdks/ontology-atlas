@@ -53,9 +53,11 @@ export async function answerFlatLayouts(page: Page): Promise<void> {
 /** Runs in the page, so it uses nothing from this module. */
 function installFakeLayoutCommand(): void {
   const LAYOUT_REQUEST_BYTES_MAX = 8 * 1024 * 1024;
-  /** Flat, hex board and the model both are drawn from (`map_model::wire::View`); a model is not numbered. */
-  const LAYOUT_VIEWS = [4, 5, 6];
+  /** Every view of `map_model::wire::View`. */
+  const LAYOUT_VIEWS = [4, 5, 6, 7, 8];
   const MODEL_VIEW = 6;
+  /** The model, and a branch or a map without a domain: never numbered. */
+  const UNNUMBERED_VIEWS = [MODEL_VIEW, 8];
   /** Byte 5: 0 for a request about the folder held, whose open and revision follow. */
   const GRAPH_SOURCE_AT = 5;
   const host = window as unknown as FakeLayoutWindow &
@@ -93,14 +95,15 @@ function installFakeLayoutCommand(): void {
       }
       const number = new DataView(body.buffer, body.byteOffset + 1, 4).getUint32(0, true);
       const view = body[0]!;
-      if (view !== MODEL_VIEW) {
+      const numbered = !UNNUMBERED_VIEWS.includes(view);
+      if (numbered) {
         if (number <= (newestByView.get(view) ?? 0)) return Promise.reject("cancelled");
         newestByView.set(view, number);
       }
       const answered = view === MODEL_VIEW
         ? await ask(body)
         : await wait(() => (refusal === null ? ask(body) : Promise.resolve({ error: refusal } as LayoutAnswer)));
-      if (view !== MODEL_VIEW && number !== newestByView.get(view)) return Promise.reject("cancelled");
+      if (numbered && number !== newestByView.get(view)) return Promise.reject("cancelled");
       if ("error" in answered) return Promise.reject(answered.error);
       return Uint8Array.from(atob(answered.ok), (character) => character.charCodeAt(0)).buffer;
     },

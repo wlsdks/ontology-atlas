@@ -30,6 +30,7 @@ import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { measureCanvasInsets } from "../interaction/free-area";
 import type { NeuralLabels } from "./frame-draw/neural/paint-neural";
 import { askRustForFlatLayout } from "@/shared/lib/open-vault/flat-layout-client";
+import { askRustForRadialLayout } from "../model/layout/layout";
 import { askRustForMapModel } from "../model/map-model";
 import type { ArrangeFailure } from "./world/lifecycle/use-topology-world-lifecycle";
 import { ArrangeFailedNotice } from "./ArrangeFailedNotice";
@@ -454,6 +455,8 @@ export function OntologyMap(props: OntologyMapProps) {
 
 
   const [arrangeFailure, setArrangeFailure] = useState<ArrangeFailure | null>(null);
+  const [cloudFailure, setCloudFailure] = useState<ArrangeFailure | null>(null);
+  const shownFailure = arrangeFailure ?? cloudFailure;
   const reportArrangeFailed = useEffectEvent(() => props.onArrangeFailed?.());
   useEffect(() => {
     if (arrangeFailure) reportArrangeFailed();
@@ -525,7 +528,9 @@ export function OntologyMap(props: OntologyMapProps) {
       placingTierRead: props.placingTierRead ?? false,
       flatLayoutSource: askRustForFlatLayout,
       mapModelSource: askRustForMapModel,
+      radialLayoutSource: askRustForRadialLayout,
       onArrangeFailureChange: setArrangeFailure,
+      onCloudFailureChange: setCloudFailure,
       detailPanelVisible,
       footprint,
       expand,
@@ -637,7 +642,7 @@ export function OntologyMap(props: OntologyMapProps) {
             }}>
           {walkNoticeLabel}
         </div>) : null}
-      {arrangeFailure ? <ArrangeFailedNotice code={arrangeFailure.code} onArrangeAgain={arrangeFailure.arrangeAgain} canvasRef={canvasRef}/> : null}
+      {shownFailure ? <ArrangeFailedNotice code={shownFailure.code} onArrangeAgain={shownFailure.arrangeAgain} canvasRef={canvasRef}/> : null}
       {clusterHint ? (<span data-testid="topology-cluster-hint" style={{
                 position: "absolute",
                 width: 1,

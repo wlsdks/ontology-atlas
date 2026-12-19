@@ -30,10 +30,10 @@ test('help and invalid arguments cannot start discovery or write an assignment',
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
 
-test('both named projects constrain discovery and execution without broadening the selection', () => {
+test('a named project constrains discovery and execution without broadening the selection', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'atlas-playwright-project-'));
   try {
-    for (const project of ['smoke', 'post-merge']) {
+    for (const project of ['smoke', 'post-merge', 'post-merge-untimed']) {
       const calls = [];
       const spawn = (_bin, args, options) => {
         calls.push(args);

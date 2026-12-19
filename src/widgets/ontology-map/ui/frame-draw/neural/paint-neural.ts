@@ -1,5 +1,6 @@
 import { DOME_NODE_PX } from "../../../model/dome-view/ink";
-import { neuralCellRadiusPx, neuralGraphOf, neuralTracts, type NeuralTracts } from "../../../model/dome-view/neural/neural-cells";
+import { neuralCellRadiusPx, neuralTracts, type NeuralTracts } from "../../../model/dome-view/neural/neural-cells";
+import { neuralGraphOf } from "../../../model/dome-view/neural/neural-graph";
 import { readNeuralTokens, type NeuralTokens } from "../../../tokens/read-neural-tokens";
 import type { DomeNodeFrame } from "../../../model/dome-view/runtime";
 import type { TopologyWorld, WorldNode } from "../../world/topology-world";
@@ -58,7 +59,7 @@ export function neuralRadiusScale(
   restFitScale: number | null,
 ): number {
   const t = neuralTokens();
-  const dependencies = neuralGraphOf(world.nodes, world.edges).dependencyCount.get(node.id) ?? 0;
+  const dependencies = neuralGraphOf(world.edges).dependencyCount.get(node.id) ?? 0;
   return (perspective * neuralCellRadiusPx(node.kind, dependencies, cellSizesOf(t)) * zoomGrowthOf(camScale, restFitScale, t)) / DOME_NODE_PX[node.kind];
 }
 
@@ -69,7 +70,7 @@ export function neuralRadiusScale(
 export function neuralTractsFor(world: TopologyWorld, frame: ReadonlyMap<string, DomeNodeFrame>, epoch: number | null): NeuralTracts {
   if (epoch !== null && tractCache?.world === world && tractCache.epoch === epoch) return tractCache.tracts;
   const t = neuralTokens();
-  const tracts = neuralTracts(neuralGraphOf(world.nodes, world.edges), (id) => {
+  const tracts = neuralTracts(neuralGraphOf(world.edges), (id) => {
     const node = world.nodeById.get(id);
     const f = frame.get(id);
     return node && f ? { x: node.x + f.dx, y: node.y + f.dy } : null;

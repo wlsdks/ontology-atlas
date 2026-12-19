@@ -32,7 +32,7 @@ import { keyboardZoomTarget } from "../../model/camera/keyboard-zoom-target";
 import type { ClusterChip } from "../../model/layout/density-gate";
 import { commitDomeEntrySweep } from "../../model/dome-view/frame";
 import { domeNodePlace, type DomeRuntime } from "../../model/dome-view/runtime";
-import { type ForceSimulation } from "../../model/layout/force-layout";
+import { type ForceSimulation } from "../../interaction/drag-relaxation/force-simulation";
 import {
   type DepthParallaxOffset
 } from "../../model/realm/realm-depth-parallax";

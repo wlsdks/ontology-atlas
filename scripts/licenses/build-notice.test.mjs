@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
 import { INVENTORY_MARKER, LICENSES_FILE, NOTICE_FILE, buildNotice, buildOutputs, normalizeLicense } from "./build-notice.mjs";
+import { withLicenseTexts } from "../lib/licenses/attribution-marker.mjs";
 import { normalizeLicenseText, packageLicenseText, selectLicenseFiles } from "../lib/licenses/third-party-licenses.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -70,13 +71,18 @@ describe("buildOutputs", () => {
   });
 
   it("lists adapted code with its source, license and holder", () => {
-    const adapted = [{ path: "src/a.ts", url: "https://example.com/a", license: "MIT", holder: "Example Holder" }];
+    const adapted = [{ path: "src/a.ts", url: "https://example.com/a", license: "MIT", holder: "Example Holder", licenseText: "Copyright (c) Example Holder\n\nPermission is hereby granted" }];
     const outputs = buildOutputs({ ...trees, adapted });
+    assert.ok(outputs["public/third-party-licenses.txt"].includes("Permission is hereby granted"));
     for (const text of Object.values(outputs)) {
       assert.ok(text.includes("https://example.com/a") && text.includes("Example Holder") && text.includes("src/a.ts"));
     }
   });
 
+  it("refuses adapted code whose licence text is not kept", () => {
+    const marker = { path: "src/a.ts", url: "https://example.com/unknown", license: "MIT", holder: "Example Holder" };
+    assert.throws(() => withLicenseTexts(process.cwd(), [marker]), /src\/a\.ts.*names no licence text/);
+  });
 });
 
 describe("license texts", () => {

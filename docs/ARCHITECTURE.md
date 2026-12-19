@@ -155,7 +155,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 |---|---|
 | `src/views/home/ui/HomePage.tsx` | Composes typed domain controllers and surface components. `home/model/use-topology-*` owns graph projection, route/index navigation, authoring, source actions, selection, keyboard/tour state, and review actions; ACP hooks own startup and session orchestration. `TopologyCommandChrome`, `TopologyCanvasSurface`, `TopologyIndexSlot`, `TopologyInspectorSurfaces`, `TopologyAgentDock`, and overlay components own their respective JSX. |
 | `src/widgets/ontology-map/ui/loop/use-topology-loop.ts` | Wires camera, world, realm, interaction, and presentation state to their lifecycle hooks. Ordered frame stages own dome projection (Neural's view), world motion, physics/camera, clusters, realms, reveal, visual state, and rendering; the light stage (`light/`) prepares before the presentation stage and renders after it on its own WebGL2 canvas, which draws light only, in Flat, for an event; Neural's stage (`neural-gl/`) hands the frame's `NeuralFrame` to a three.js painter loaded on first entry to Neural, or leaves it to the canvas painter. The frame scheduler owns request/cancel, idle/yield decisions, and context recovery. Stage factories capture stable dependencies once per effect and reuse frame result objects. Viewport lifecycle and opt-in instrumentation remain separate. |
-| `src/widgets/ontology-map/dial/` | The Flat dial hosts the Flat overview, whose full map `flat-graph/` paints through `DialScene.graph`: the dial model and its per-direction domain counts, rings by dependents, order and spatial memory, layout, links and stubs, labels, ledger, placement, fit, picking and the light source; `frame/` turns the world-space scene into pooled marks per frame and paints them. It owns Flat's paint only with no realm, lens, edge (`frame/frame.ts`); otherwise the Flat pass draws on the dial's positions. |
+| `src/widgets/ontology-map/dial/` | The Flat dial hosts the Flat overview, whose full map `flat-graph/` paints through `DialScene.graph`: the dial model and its per-direction domain counts, order and spatial memory, links and stubs, labels, ledger, placement, fit, picking and the light source; `frame/` turns the world-space scene into pooled marks per frame and paints them. It owns Flat's paint only with no realm, lens, edge (`frame/frame.ts`); otherwise the Flat pass draws on the dial's positions. |
 | `src/widgets/ontology-map/flat-graph/` | The full Flat map as an attention-lit force graph: the layout request built from Rust's model and its reply read back (`flat-layout-request.ts`; the Rust `map-layout` crate places every concept), in-session memory settled once per read, whose pins travel in the next request (`scene.ts`), attention and its crossfade (`attention.ts`), name admission per zoom step (`names.ts`, its parts in `names/`: the sides a name may take, title blocks, lit-line and zoom-step geometry, candidate order and the admission itself), and the frame painter with pooled marks (`frame.ts`, its parts in `frame/`: shared frame state, star placement and pushes, name planning, the plan, paint and probes). The dial's world, picking and probes host it through `DialScene.graph`; scoped realms still use `dial/branches/`. |
 | `src/widgets/organization-map/` | The second canvas-2D painter, for an organization folder's documents only; it imports nothing from `ontology-map/` and lays out nothing. `model/` holds the node outline shared by paint and hit test (`node-shape.ts`, `hit-test.ts`), the basis stroke, placement that never moves a shown node, drag and tug offsets on the shared springs (`node-motion.ts`), focus easing and stub angles, the camera's geometry, title admission and a frame loop that sleeps at rest; `ui/` paints from `--organization-map-*` and wires pointer, wheel, pinch and keys from `shared/lib/map-canvas/`. |
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
@@ -217,14 +217,14 @@ and the near-title check before a create) asks Rust and draws only its answer,
 holding the last answer's rows until the next arrives (`use-held-answer.ts`).
 The WebView keeps one copy of the Hangul rule for the two callers that are not
 folder-sized: the mark inside a row already on screen and the settings list.
-`docs/specs/2026-11-29-app-logic-in-rust.md` moves what is left, the Neural
-and tree layouts, to the crates the MCP server uses and to two new ones, `map-layout` and
-`name-match`, behind one typed command surface (`src-tauri/src/open_vault/`),
-and deletes each TypeScript copy as it moves (decision
+`docs/specs/2026-11-29-app-logic-in-rust.md` moved this work to the crates the
+MCP server uses and to two new ones, `map-layout` and `name-match`, behind one
+typed command surface (`src-tauri/src/open_vault/`), and deleted each TypeScript
+copy as it moved (decision
 `docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
 
-The map's model and its Flat and Hex layouts are made in Rust from the folder
-the app holds. The page names the folder and its revision
+The map's model and every layout (Flat, Hex, Neural, and the branches of an
+opened concept) are made in Rust from the folder the app holds. The page names the folder and its revision
 (`src/shared/lib/open-vault/view-layout/map-graph.ts`); only while the folder is
 still being read does the request carry the concepts and relations read so far.
 The world build first asks `open_vault_layout` for the model (`map-model`: which
@@ -236,7 +236,9 @@ newest wins, one shared reply per picture, so the morph into Flat and the map
 never ask twice). `map_model::wire` reads every request and `map-layout` places
 it. A save never cancels a layout already asked: the next build waits for it. The previous map stays drawn while Rust works; a
 failed or timed-out arrangement keeps it and offers Arrange again. The drag
-relaxation stays in TypeScript, on graphology, until the other layouts move.
+relaxation stays in TypeScript (`interaction/drag-relaxation/` in
+`src/widgets/ontology-map/`, at most 512 concepts), because a drag is answered
+within its frame.
 Outside the app, the `site-data` program answers the same requests through the
 same entry point for the faked app runtime and the unit tests
 (`node scripts/packaging/build-site-data.mjs` builds it; the installed app

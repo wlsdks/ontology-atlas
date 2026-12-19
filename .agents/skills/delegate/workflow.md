@@ -24,11 +24,12 @@ picks its own free port pair), owned and read-only files, no stash, no
 `git add -A` and no worktree deletion, scratch in the session scratchpad, the
 focused checks for the owned paths, primary sources, the merge rule, and the
 budget. The merge rule: commit on the slice branch, do not push, open no pull
-request. The check rule: `pnpm checks:changed -- --run --slice`, which runs
-every check the owned files select except `pnpm test:contracts`, `pnpm knip`,
-`pnpm build` and the `test:mcp` suites; those run once, from
-the lead, on the integration tree: ten agents each running every lane held a 12-core machine at
-load 104 and timed out the app build's MCP probe twice.
+request. The check rule: a worker runs `pnpm checks:changed -- --run --slice` once, when
+the work is finished. After a small fix it reruns only what failed, and after the
+lead has merged the slice it does not run slice checks again. That command leaves
+out the slow steps (browser specs, builds, `pnpm test:contracts` and the others it
+names); they run once, in the lead's `pnpm integration:pr`. A worker may run by
+name a browser spec that proves its own behaviour.
 
 Under its `## Task` add only what a script cannot know: the decisions already
 made, the acceptance command, and what to report. Choose `--owns` so no

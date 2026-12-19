@@ -16,7 +16,7 @@ import { tugFactorForHop, tugFalloffForDistance } from "@/shared/lib/map-canvas/
 import type { CameraTween, CameraTweenAltitude } from "../../model/camera/camera-easing";
 import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
-import { createForceSimulation, type ForceSimulation } from "../../model/layout/force-layout";
+import type { ForceSimulation } from "../../interaction/drag-relaxation/force-simulation";
 import {
   isRealmOutsideCulled,
   REALM_EXIT_FLIP_MS,
@@ -43,7 +43,7 @@ import { holdTierAssemblyBounds, isTierAssembling, settleTierAssembly, stepTierA
 import { relaxNodeSeparation, type SeparationNode } from "../../model/layout/separation";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { computeOverviewFitScale } from "../camera/target/fit-targets";
-import { dialReleaseHoming } from "./topology-dial-release";
+import { dialReleaseHoming, simulationAt } from "./topology-dial-release";
 import { overviewBoundsFor } from "../camera/topology-overview-fit";
 import type { NodeDragState } from "../input/topology-pointer-types";
 import type { RealmRuntimeData } from "../world/realm/topology-realm-runtime";
@@ -262,12 +262,7 @@ export function createWorldMotionFrameStage(sources: WorldMotionFrameStageSource
           // next drag's `applyForcePositions` does not write back the stale
           // drop positions. With heat = 0 the sim does not tick until the
           // springs converge, which makes seeding at the targets safe.
-          simRef.current = createForceSimulation(
-            world.nodes.map((n) => {
-              const t = override.get(n.id);
-              return { id: n.id, x: t?.x ?? n.x, y: t?.y ?? n.y };
-            }),
-            world.edges.map((e) => ({ source: e.sourceId, target: e.targetId })));
+          simRef.current = simulationAt(simRef.current, world, override);
         }
       }
       if (releasedId !== null && realmData === null && world.dial) {
@@ -278,7 +273,7 @@ export function createWorldMotionFrameStage(sources: WorldMotionFrameStageSource
         homeSpringsRef.current = homing.springs;
         homeTargetOverrideRef.current = homing.override;
         homingActiveRef.current = true;
-        simRef.current = homing.sim;
+        simRef.current = simulationAt(simRef.current, world, world.dial.scene.positions);
       }
     }
     /*
@@ -627,9 +622,7 @@ export function createWorldMotionFrameStage(sources: WorldMotionFrameStageSource
           // Reseed the sim at the current realm coordinates; otherwise the
           // first drag tick's `applyForcePositions` writes back the global
           // coordinates from build time and the members jump.
-          simRef.current = createForceSimulation(
-            world.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y })),
-            world.edges.map((e) => ({ source: e.sourceId, target: e.targetId })));
+          simRef.current = simulationAt(simRef.current, world, null);
           realmActiveHandedOffRef.current = true;
           recomputeWorldGeometry(world, tokens);
         }

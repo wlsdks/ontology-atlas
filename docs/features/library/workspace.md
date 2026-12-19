@@ -889,7 +889,7 @@ its ring, and the edges that touch it.
 It is **not the map, and separate on purpose** (`docs/DECISIONS.md`, 2026-09-06). The map
 draws the ontology, whose nodes all carry `kind:`; neither a PDF nor a wiki page ever
 becomes one. This picture answers the other question, what was read to write that down.
-Layout is ForceAtlas2 (Graphology, already installed for the map's force pass) run to a
+Layout is ForceAtlas2 run to a
 stop before the first frame, rotated so its longest direction lies along the canvas, then
 fitted at one scale for both axes so distance means the same thing in x and y. It settles
 once, over the 420ms canvas-travel duration, and then nothing moves; under

@@ -383,6 +383,30 @@ The layout comes first because it is the longest wait and its proof (goldens) is
     after it as well.
 38. **An imported block is named by its real heading.** A `# ` line inside a code block is no
     longer taken for the name, and a note with Windows line ends gets its name too.
+39. **Neural appears complete.** Its first picture is the finished cloud, where it was a rough one
+    that moved into place on screen; until it comes the flat map stays and works. After a change,
+    the picture on screen holds still until the new cloud is there, then moves to it.
+40. **Neural is not drawn past 2,048 domains**, the limit the Flat map and Hex already have. The
+    flat map stays.
+41. **A folder whose domains are exactly alike may set them down in another order** in Neural:
+    nothing about them decides which stands where.
+42. **Opening a branch while Neural is on rests the map 26 px further right**, because the branch
+    is placed after its model is known.
+43. **On a map without a domain, what a chip opens stands clear of what is shown** and of the rest
+    of what it opens. Concepts stand up to 23 px from where they did; where a chip's crowd cannot
+    be pushed clear, each concept takes the nearest free spot. Two chips open at once in a very
+    large folder may still lie over each other.
+44. **A dragged concept moves at most its nearest 512 concepts.** Paths differ by up to 1.8 px from
+    the library's in the recorded drags.
+45. **A folder with one domain, or with one holding half the cloud or more, gets another Neural
+    picture.** Its concepts start spread over the domain's whole ring, where many started on one
+    point and were pushed apart one pair at a time. Their spacing stays within about 2 %.
+46. **When Rust gives no cloud, the map says the arrangement failed** and offers Arrange again, in
+    the words the flat map already uses. Before a first cloud the flat map stays and works; after
+    one, the last cloud stays, without the concepts added since.
+47. **Opening a concept waits for Rust's answer,** and one that fails is drawn as a tree.
+48. **A map without a domain whose arrangement passes 10 s is refused** with the same notice. On a
+    first open no map stands behind it. No folder under 20,000 files reached it when measured.
 
 Any other difference slice 3 or 4 finds is added here, by name, before its TypeScript copy goes.
 
@@ -960,3 +984,19 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   refused past that; the page asks a longer list in parts. A round no longer reads the pages it
   watches: what it made of them was shown nowhere. The review list still reads every approved note
   at each revision, on the search pool.
+- 2026-12-19: slice 6 is done and no module waits: 133 of the 154 are deleted and 21 stay, each
+  with its reason in `moved-modules.json` (declared changes 39 to 44). Neural's cloud and the
+  branches and rings of an opened concept come from `map-layout` through `open_vault_layout`; the
+  drag's relaxation is the map's own module over typed arrays, and graphology has left
+  `package.json`. Measured on an M-series Mac: at 20,000 files with all 11,081 concepts shown,
+  Neural's finished cloud took 54 to 56 s and takes 288 and 332 ms, so one run of two misses
+  criterion 2's 300 ms; at 1,109 concepts it took 1.2 to 1.4 s and takes about 0.1 s. A map of
+  20,000 files without a domain took 0.5 to 1.1 s at each save and takes about 80 to 125 ms. The slowest
+  step of a drag went from 11.8 to 1.9 ms, but whole frames still reach 12 to 15 ms at 20,000
+  files, so criterion 2's 4 ms a drag frame is missed and stays open.
+- 2026-12-19: an independent review found two layouts whose memory grew with the square of a part
+  of the folder; both now grow with the concepts (declared changes 45 to 48). The Neural times
+  above are for a folder spread over several domains. One domain of 20,000 concepts took 4.4 s
+  and takes 0.31 to 0.38 s. Three shapes stay slow and can pass the 10 s deadline: 20,000
+  capabilities in one chain (7.4 to 8.1 s in Neural), and, with nothing folded, a ring of 20,000
+  children (34 s) and a map of 20,000 (6.8 to 8.7 s, from 60 to 68 s before).

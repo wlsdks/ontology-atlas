@@ -77,16 +77,14 @@ The worst frame matters more than average fps; one run had a 16.7ms median and a
 
 ## Prefer browser-free measurement for pure physics
 
-ForceAtlas2 cost is more accurately isolated without a browser:
+The cost of the relaxation during a drag is more accurately isolated without a
+browser: time `tick` of `createForceSimulation`
+(`src/widgets/ontology-map/interaction/drag-relaxation/force-simulation.ts`) in
+a Vitest file you do not commit, and vary the number of concepts.
 
-```js
-import Graph from "graphology";
-import forceAtlas2 from "graphology-layout-forceatlas2";
-// Vary n and measure forceAtlas2.assign(g, { iterations: 3, settings }).
-```
-
-Measured 2026-07-31: n=800 took 5.6ms; n=3000 took 79.4ms, or 34.5ms with
-Barnes–Hut. Cost grows roughly quadratically.
+Measured 2026-12-19 in Node 24, one iteration a tick: 0.07ms for 300 concepts
+and 0.17ms for 512. Past 512 only the nearest 512 relax, and 20,000 took 0.7ms,
+which is the walk over the ids asked for.
 
 ## Final proof
 

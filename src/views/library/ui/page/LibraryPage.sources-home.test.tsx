@@ -33,6 +33,7 @@ async function openSources() {
   await waitFor(() => expect(screen.getByTestId('library-page')).toHaveAttribute('data-library-state', 'nothing-open'));
   await waitFor(() => expect(screen.queryByTestId('library-source-states-checking')).toBeNull());
   await screen.findByTestId('sources-meta');
+  await screen.findAllByTestId('sources-row');
   return page;
 }
 

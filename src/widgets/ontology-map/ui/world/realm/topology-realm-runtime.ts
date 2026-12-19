@@ -6,21 +6,17 @@
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { fitWorldTarget } from "../../camera/target/fit-targets";
 import {
-  computeRealmLayout,
   computeVisibleBounds,
   computeVisibleWardingRadius,
-  realmMaxDepth,
-  realmRingsForDepth,
   type RealmBounds,
 } from "../../../model/realm/realm";
-import type { LayoutRadii, LayoutRings } from "../../../model/layout/layout";
 import { computeTopologyClusterState } from "../cluster/topology-cluster-state";
 import { radiusForKind } from "../geometry/node-radius";
 import { type TopologyWorld } from "../topology-world";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
-import type { DialModel, DialWorld, DialWorldInput, Pad } from "../../../dial/dial-shapes";
-import { branchOf } from "./branch-model";
-import { scopedBranches, scopedTreePositions } from "./scoped-branches";
+import type { DialWorld, BranchDialInput, Pad } from "../../../dial/dial-shapes";
+import { branchOf, type BranchDrawing } from "./branch-model";
+import { scopedBranches } from "./scoped-branches";
 
 /** Content bbox slack (world units) — so the camera fit holds the outermost node comfortably. */
 const CONTENT_BOUNDS_MARGIN = 40;
@@ -161,43 +157,27 @@ function unionWithWardingCircle(bounds: RealmBounds, wardingRadius: number): Rea
 }
 
 /**
- * Build the transition's start data — extract the subtree from the root, produce
- * depth-based re-layout coordinates, then capture the live world's current
- * coordinates as the FLIP and fling start points. null when `rootId` is not in the
- * world.
+ * Build the transition's start data: the subtree under the root, where `drawing` stands it, and the
+ * live world's current coordinates as the FLIP and fling start points. null when `rootId` is not in
+ * the world.
  */
 export function buildRealmRuntimeData(
   world: TopologyWorld,
   rootId: string,
   tokens: OntologyMapTokens,
+  drawing: BranchDrawing,
   /**
    * The set of expanded parents at entry time (include the realm root): it bounds the warding radius and camera bbox to visible members the density gate did not
    * collapse, so a collapsed child's phyllotaxis coordinates cannot inflate the circle and the framing. Omitted, every member counts as visible.
    */
   expandedParents: ReadonlySet<string> = EMPTY_EXPANDED,
-  dialInput?: DialWorldInput,
-  /** The model of what the branch holds (`branch-model.ts`); without one a flat branch is drawn as a tree. */
-  model: DialModel | null = null,
+  dialInput?: BranchDialInput,
 ): RealmRuntimeData | null {
   if (!world.nodeById.has(rootId)) return null;
   // Membership walks every `contains` edge, like the ledger and datasheet, so shared multi-parent
   // elements come along. `childrenByParent` is single-parent and would drop them.
   const subtree = branchOf(world, rootId);
-  const rings: LayoutRings = realmRingsForDepth(
-    realmMaxDepth(subtree),
-    { domain: tokens.layoutRingDomain, capability: tokens.layoutRingCapability, element: tokens.layoutRingElement },
-    { depth1: tokens.realmFillRadius1, depth2: tokens.realmFillRadius2, depth3: tokens.realmFillRadius3 },
-  );
-  const radii: LayoutRadii = {
-    project: tokens.radiusProject,
-    domain: tokens.radiusDomain,
-    capability: tokens.radiusCapability,
-    element: tokens.radiusElement,
-  };
-  const dial = dialInput && model ? scopedBranches(model, dialInput) : null;
-  const layout = dial?.scene.positions ?? (dialInput
-    ? scopedTreePositions(rootId, subtree.memberIds, subtree.depthById, dialInput.tokens.pitch)
-    : computeRealmLayout(subtree, rings, radii));
+  const dial = dialInput && drawing.dial ? scopedBranches(drawing.dial, dialInput) : null;
 
   const insideTargets = new Map<string, { x: number; y: number }>();
   const insideFrom = new Map<string, { x: number; y: number }>();
@@ -206,7 +186,7 @@ export function buildRealmRuntimeData(
 
   for (const node of world.nodes) {
     if (subtree.memberIds.has(node.id)) {
-      const target = layout.get(node.id) ?? { x: 0, y: 0 };
+      const target = drawing.places.get(node.id) ?? { x: 0, y: 0 };
       insideTargets.set(node.id, { x: target.x, y: target.y });
       insideFrom.set(node.id, { x: node.x, y: node.y });
     } else {

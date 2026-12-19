@@ -4,7 +4,7 @@ import { crossfadeInk, inkIndex, mixOver } from "../ink";
 import { smoothstep } from "../frame/disclosure";
 import type { DialFrameMarks, DialMarksInput, DialMarksResult } from "../frame/marks";
 import type { Box, DialAttention, DialKind, GlyphMark, Point, TextMark } from "../dial-shapes";
-import { branchPreviewRows, BRANCH_ROW_PITCH } from "./layout";
+import { BRANCH_ROW_PITCH } from "./layout";
 import { crossesBox, overlaps } from "../label-marks";
 import { branchNameLines, branchTextStyle } from "./text";
 import { branchMemberAlpha, branchMemberCount } from "./member-disclosure";
@@ -15,7 +15,7 @@ export interface BranchStem { a: Point; c: Point; b: Point; ink: number }
 
 export function buildBranchMarks(input: DialMarksInput, out: DialFrameMarks): DialMarksResult {
   const { model, scene, tokens, inks, mapTokens: map, disclosure } = input;
-  const previewRows = scene.branchPreviewRows ?? branchPreviewRows(scene.clusters.length);
+  const previewRows = scene.branchPreviewRows ?? 0;
   const alphas = new Map<string, number>();
   const picks: DialMarksResult["picks"] = [];
   const rows: DialMarksResult["rows"] = [];

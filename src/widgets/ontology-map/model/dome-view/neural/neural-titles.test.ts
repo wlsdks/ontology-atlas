@@ -1,33 +1,41 @@
 import { describe, expect, it } from 'vitest';
 
-import { clusterRadius, clusterVolumeAnchors } from '../coupling/cluster-volume';
-import { standingDomainTitles, type TitleCandidate } from './neural-titles';
+import { domeEgoWorldBounds, projectDomeCoord } from '../camera/projection';
 import { DOME_PITCH_DEFAULT, DOME_YAW_DEFAULT } from '../camera/orbit';
-import { DOME_FIT_RADIUS, DOME_FOCAL } from '../camera/projection';
+import { layOutDome, type DomeInputNode } from '../dome-model.fixture';
+import type { DomeModel } from '../dome-shapes';
+import { standingDomainTitles, type TitleCandidate } from './neural-titles';
 
 const TITLE_W = 150;
 const TITLE_H = 40;
 const SCREEN_PX_PER_UNIT = 2.4;
 
-function candidatesAt(members: number[], yaw: number): TitleCandidate[] {
-  const radii = members.map(clusterRadius);
-  const { anchors } = clusterVolumeAnchors(radii, DOME_YAW_DEFAULT, DOME_PITCH_DEFAULT);
-  const reach = Math.max(...anchors.map((a, i) => Math.hypot(a.x, a.y, a.z) + radii[i]));
-  const norm = DOME_FIT_RADIUS / reach;
-  const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(DOME_PITCH_DEFAULT), Math.sin(DOME_PITCH_DEFAULT)];
-  return anchors.map((a, i) => {
-    const [px, py, pz] = [a.x * norm, a.y * norm, a.z * norm];
-    const x = px * cy - pz * sy;
-    const zr = px * sy + pz * cy;
-    const z = -py * sp + zr * cp;
-    const s = DOME_FOCAL / (DOME_FOCAL + z);
-    const disc = { x: x * s * SCREEN_PX_PER_UNIT, y: -(py * cp + zr * sp) * s * SCREEN_PX_PER_UNIT, r: radii[i] * norm * s * SCREEN_PX_PER_UNIT };
+/** The cloud of one domain per entry of `members`, each holding that many capabilities. */
+function cloudOf(members: readonly number[]): DomeModel {
+  const nodes: DomeInputNode[] = [{ id: 'p', kind: 'project', x: 0, y: 0, parentId: null }];
+  members.forEach((count, d) => {
+    nodes.push({ id: `d${d}`, kind: 'domain', x: 0, y: 0, parentId: 'p' });
+    for (let c = 0; c < count; c += 1) nodes.push({ id: `d${d}-${c}`, kind: 'capability', x: 0, y: 0, parentId: `d${d}` });
+  });
+  return { ...layOutDome(nodes), centerX: 0, centerY: 0, unit: SCREEN_PX_PER_UNIT };
+}
+
+/** Each domain's title over its cluster, as the painter offers them. */
+function candidatesAt(cloud: DomeModel, members: readonly number[], yaw: number): TitleCandidate[] {
+  return members.map((count, d) => {
+    const id = `d${d}`;
+    const around = domeEgoWorldBounds(cloud, [id, ...Array.from({ length: count }, (_, c) => `${id}-${c}`)], yaw, DOME_PITCH_DEFAULT)!;
+    const disc = {
+      x: (around.minX + around.maxX) / 2,
+      y: (around.minY + around.maxY) / 2,
+      r: Math.max(around.maxX - around.minX, around.maxY - around.minY) / 2,
+    };
     const bottom = disc.y - disc.r - 4;
     return {
-      id: `d${i}`,
+      id,
       box: { minX: disc.x - TITLE_W / 2, maxX: disc.x + TITLE_W / 2, minY: bottom - TITLE_H, maxY: bottom },
       disc,
-      depth: z,
+      depth: projectDomeCoord(cloud, cloud.coords.get(id)!, yaw, DOME_PITCH_DEFAULT).z,
     };
   });
 }
@@ -36,8 +44,10 @@ describe('standingDomainTitles', () => {
   const sizes = [24, 24, 18, 25, 40, 3, 17, 9, 26, 5, 12];
 
   it.each([4, 11])('keeps %i clusters\' standing titles off each other and off other clusters at 12 yaws', (count) => {
+    const members = sizes.slice(0, count);
+    const cloud = cloudOf(members);
     for (let k = 0; k < 12; k += 1) {
-      const candidates = candidatesAt(sizes.slice(0, count), DOME_YAW_DEFAULT + (k * Math.PI) / 6);
+      const candidates = candidatesAt(cloud, members, DOME_YAW_DEFAULT + (k * Math.PI) / 6);
       const standing = candidates.filter((c) => standingDomainTitles(candidates).has(c.id));
       expect(standing.length).toBeGreaterThan(0);
       for (const a of standing) {
@@ -57,7 +67,8 @@ describe('standingDomainTitles', () => {
   });
 
   it.each([4, 9])('names every one of %i clusters at the rest pose', (count) => {
-    const candidates = candidatesAt([17, 12, 14, 15, 7, 18, 15, 16, 10].slice(0, count), DOME_YAW_DEFAULT);
+    const members = [17, 12, 14, 15, 7, 18, 15, 16, 10].slice(0, count);
+    const candidates = candidatesAt(cloudOf(members), members, DOME_YAW_DEFAULT);
     expect(standingDomainTitles(candidates).size).toBe(count);
   });
 

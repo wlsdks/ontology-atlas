@@ -97,7 +97,7 @@ const LINE_SAMPLES = 12;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 export function emptyDialFrameMarks(): DialFrameMarks {
-  return { inks: [], strips: [], discs: [], squares: [], ticks: [], rails: [], glyphs: [], texts: [], numerals: [], leaders: [], plates: [], extraTexts: [] };
+  return { inks: [], strips: [], discs: [], squares: [], ticks: [], glyphs: [], texts: [], numerals: [], leaders: [], plates: [], extraTexts: [] };
 }
 
 export function dialHubRadiusPx(tokens: DialTokens, mapTokens: Pick<OntologyMapTokens, "radiusProject">, scale: number): number {
@@ -127,7 +127,6 @@ function labelInks(inks: DialInks): LabelInks {
     needs: inks.needs,
     usedBy: inks.usedBy,
     orphans: inks.units,
-    ring: inks.units,
     element: inks.units,
     halo: inks.bg,
   };
@@ -372,12 +371,6 @@ export function buildDialMarks(input: DialMarksInput, out: DialFrameMarks): Dial
       if (r < chip.r + 2) continue;
       out.plates.push({ x: chip.x, y: chip.y, r, fill, rim });
     }
-  }
-
-  if (scene.rings.length > 0) {
-    const centre = input.toScreen(0, 0);
-    const ringInk = ink(inks.ring);
-    for (const ring of scene.rings) out.rails.push({ ink: ringInk, cx: centre.x, cy: centre.y, r: ring.radius * s, a0: 0, a1: Math.PI * 2 });
   }
 
   const occupied: Box[] = [];

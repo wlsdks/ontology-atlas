@@ -218,29 +218,7 @@ const SPECS_THAT_READ_THE_BUILT_SITE = new Set([
   'tests/e2e/gateway/app-address-in-a-browser.spec.ts',
 ]);
 
-/**
- * A slice builds nothing: the build is a repo-wide lane the integration tree runs once. So a spec
- * that reads the built site is taken out of a slice's run and named in `left`.
- */
-export function withoutBuiltSiteSpecs(commands) {
-  const left = [];
-  const out = [];
-  for (const c of commands) {
-    if (!c.command.startsWith(PLAYWRIGHT_PREFIX)) {
-      out.push(c);
-      continue;
-    }
-    const specs = c.command.slice(PLAYWRIGHT_PREFIX.length).trim().split(/\s+/);
-    const kept = specs.filter((spec) => !SPECS_THAT_READ_THE_BUILT_SITE.has(spec));
-    for (const spec of specs) if (SPECS_THAT_READ_THE_BUILT_SITE.has(spec) && !left.includes(spec)) left.push(spec);
-    if (kept.length === specs.length) out.push(c);
-    else if (kept.length > 0) out.push({ ...c, command: PLAYWRIGHT_PREFIX + kept.join(' ') });
-  }
-  return { commands: out, left };
-}
-
-/** `staticBuild: false` (a slice) keeps every merged run on the dev server. */
-export function collapsePlaywrightCommands(commands, { staticBuild = true } = {}) {
+export function collapsePlaywrightCommands(commands) {
   const specs = [];
   const seen = new Set();
   for (const c of commands) {
@@ -252,8 +230,8 @@ export function collapsePlaywrightCommands(commands, { staticBuild = true } = {}
       }
     }
   }
-  const staticRun = staticBuild
-    && (specs.length >= STATIC_BUILD_PAYS_OFF_AT_SPECS || specs.some((spec) => SPECS_THAT_READ_THE_BUILT_SITE.has(spec)));
+  const staticRun = specs.length >= STATIC_BUILD_PAYS_OFF_AT_SPECS
+    || specs.some((spec) => SPECS_THAT_READ_THE_BUILT_SITE.has(spec));
   // One invocation already — nothing to gain, and rewriting it would only lose the
   // suggester's own wording.
   if (!staticRun && commands.filter((c) => c.command.startsWith(PLAYWRIGHT_PREFIX)).length < 2) {
@@ -476,7 +454,6 @@ export function runFocusedChecks({
   stdout = process.stdout,
   spawn = spawnSync,
   scripts = packageScripts(cwd),
-  slice = false,
   fresh = false,
   keepGoing = false,
   store = undefined,
@@ -485,19 +462,12 @@ export function runFocusedChecks({
   siteDataRefusal = readSiteDataRefusal,
   testReach = readTestReach,
 } = {}) {
-  if (slice) {
-    const builtSite = withoutBuiltSiteSpecs(commands);
-    commands = builtSite.commands;
-    if (builtSite.left.length > 0) {
-      stdout.write(`[focused-checks] --slice: ${builtSite.left.join(' ')} reads the built site; left for the integration tree's run. Alone it passes only built: pnpm build:unless-built && PLAYWRIGHT_STATIC=1 ${PLAYWRIGHT_PREFIX}${builtSite.left.join(' ')}\n`);
-    }
-  }
   if (commands.length === 0) {
     stdout.write('[focused-checks] nothing to run: no check matches the changed paths.\n');
     return 0;
   }
   const before = commands.length;
-  commands = collapsePlaywrightCommands(commands, { staticBuild: !slice });
+  commands = collapsePlaywrightCommands(commands);
   if (commands.length !== before) {
     stdout.write(
       `[focused-checks] collapsed ${before - commands.length + 1} e2e commands into one Playwright run ` +
@@ -654,6 +624,7 @@ function recordPassedRun({ baseRev, checked, cwd, spawn }) {
 
 const RUN_OPTIONS = ['--run', '--slice', '--fresh', '--keep-going'];
 const ALSO_FLAG = '--also=';
+const DELETED_FLAG = '--deleted=';
 
 export function runSuggestFocusedChecks({
   argv = process.argv.slice(2),
@@ -676,17 +647,18 @@ export function runSuggestFocusedChecks({
   const fresh = args.includes('--fresh');
   const keepGoing = args.includes('--keep-going');
   const also = args.filter((arg) => arg.startsWith(ALSO_FLAG)).map((arg) => arg.slice(ALSO_FLAG.length).trim());
-  const pathArgs = args.filter((arg) => !RUN_OPTIONS.includes(arg) && !arg.startsWith(ALSO_FLAG));
+  const deletedArgs = args.filter((arg) => arg.startsWith(DELETED_FLAG)).map((arg) => arg.slice(DELETED_FLAG.length)).filter(Boolean);
+  const pathArgs = args.filter((arg) => !RUN_OPTIONS.includes(arg) && !arg.startsWith(ALSO_FLAG) && !arg.startsWith(DELETED_FLAG));
   try {
     const unsupported = pathArgs.find((arg) => arg.startsWith('-'));
     if (unsupported) {
-      throw new Error(`unsupported option ${JSON.stringify(unsupported)}; use --run, --slice, --keep-going, --fresh, --also=<command> or --help, or prefix a path with ./`);
+      throw new Error(`unsupported option ${JSON.stringify(unsupported)}; use --run, --slice, --keep-going, --fresh, --also=<command>, --deleted=<path> or --help, or prefix a path with ./`);
     }
     if (also.some((command) => command === '')) throw new Error('--also needs a command, such as --also="pnpm knip"');
     if (!run && (fresh || keepGoing || also.length > 0)) throw new Error('--keep-going, --fresh and --also apply to --run');
-    const explicit = pathArgs.length > 0;
+    const explicit = pathArgs.length > 0 || deletedArgs.length > 0;
     let paths = explicit ? pathArgs : changedPathsFromGit({ cwd, spawn });
-    let deletedPaths = explicit ? [] : deletedPathsFromGit({ cwd, spawn });
+    let deletedPaths = explicit ? deletedArgs : deletedPathsFromGit({ cwd, spawn });
     let scope = explicit ? '' : 'the working tree';
     if (!explicit && paths.length === 0 && deletedPaths.length === 0) {
       const branch = branchRangePathsFromGit({ cwd, spawn });
@@ -727,7 +699,7 @@ export function runSuggestFocusedChecks({
     const checked = !explicit && baseRev ? tryContentTree({ cwd, spawn }) : null;
     const extra = also.filter((command) => !suggestions.commands.some((row) => row.command === command));
     const commands = [...suggestions.commands, ...extra.map((command) => ({ command, reason: 'asked for with --also' }))];
-    const code = runFocusedChecks({ commands, cwd, stdout, spawn, slice, fresh, keepGoing, siteDataRefusal, testReach });
+    const code = runFocusedChecks({ commands, cwd, stdout, spawn, fresh, keepGoing, siteDataRefusal, testReach });
     if (code === 0 && checked) recordPassedRun({ baseRev, checked, cwd, spawn });
     return code;
   } catch (error) {
@@ -747,15 +719,19 @@ export function suggestFocusedChecksUsage() {
   pnpm checks:changed
   pnpm checks:changed -- <path...>
   pnpm checks:changed -- --run          # run every recommendation, stopping at the first failure
-  pnpm checks:changed -- --run --slice  # a parallel slice: everything but the repo-wide lanes
+  pnpm checks:changed -- --run --slice  # a parallel slice: everything but the slow and repo-wide checks
   pnpm checks:changed -- --run --keep-going  # run everything and list every failure at the end
   pnpm checks:changed -- --run --fresh  # ignore the records of steps that already passed
   pnpm checks:changed -- --run --also="pnpm knip"  # add a command unless the plan has it
 
-Options: --run, --slice, --keep-going, --fresh, --also=<command>, --help and -h.
---slice leaves test:contracts, knip, typecheck, build and the test:mcp suites to
-the lead's one run on the integration tree; per-file gates still run. Prefix a
-path beginning with a dash with ./.
+Options: --run, --slice, --keep-going, --fresh, --also=<command>,
+--deleted=<path>, --help and -h. --slice leaves the slow steps (browser specs,
+builds, test:contracts, the Windows Rust lint, the MCP comparison, program size
+and desktop readiness), knip and the test:mcp suites to the one run of
+integration:pr; per-file gates, related Vitest files, typecheck and the touched
+crates' tests and clippy still run. --deleted names a path that is gone, so the
+rules it matches still count and no file tool opens it. Prefix a path beginning
+with a dash with ./.
 
 --run orders the checks (last run's failures, fast static checks, tests, slow
 builds), runs Vitest and node --test files of the same flags in one process, and

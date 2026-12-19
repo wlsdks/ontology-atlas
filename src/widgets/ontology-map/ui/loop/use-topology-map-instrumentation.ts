@@ -11,7 +11,7 @@ import { lastNeuralLit } from "../frame-draw/neural/neural-spread";
 import { neuralRadiusScale, neuralTractsFor } from "../frame-draw/neural/paint-neural";
 import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
-import type { ForceSimulation } from "../../model/layout/force-layout";
+import type { ForceSimulation } from "../../interaction/drag-relaxation/force-simulation";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
 import { isPreviewEndpoint, isPreviewEndpointHidden } from "../../render/preview-edge";
 import type { OntologyMapProps } from "../OntologyMap";

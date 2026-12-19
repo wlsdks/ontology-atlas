@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
-import { ladderStep, ringPlan } from "./rings";
+import { ladderStep } from "./rings";
 import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
 
 const STOREFRONT_ONTOLOGY = await storefrontOntology();
@@ -30,7 +30,7 @@ function vaultModel(derivation: VaultOntologyDerivation) {
 
 function stepsByName(model: ReturnType<typeof modelOf>) {
   const out: Record<string, number> = {};
-  for (const ring of ringPlan(model)) for (const id of ring.domainIds) out[id.replace(/^.*[/:]/, "")] = ring.step;
+  for (const { id } of model.domains) out[id.replace(/^.*[/:]/, "")] = ladderStep(model.dependents.get(id) ?? 0);
   return out;
 }
 
@@ -40,7 +40,7 @@ describe("ladderStep", () => {
   });
 });
 
-describe("dependents and rings", () => {
+describe("dependents and steps", () => {
   it("counts distinct source domains, not edges", () => {
     const model = modelOf(
       [
@@ -64,13 +64,10 @@ describe("dependents and rings", () => {
       ],
     );
     expect(Object.fromEntries(model.dependents)).toEqual({ a: 0, b: 2, c: 0 });
-    expect(ringPlan(model)).toEqual([
-      { step: 1, domainIds: ["b"] },
-      { step: 0, domainIds: ["a", "c"] },
-    ]);
+    expect(stepsByName(model)).toEqual({ a: 0, b: 1, c: 0 });
   });
 
-  it("storefront: three rings by dependents", () => {
+  it("storefront: three steps by dependents", () => {
     expect(stepsByName(vaultModel(STOREFRONT_ONTOLOGY))).toEqual({
       inventory: 2,
       order: 2,
@@ -84,7 +81,7 @@ describe("dependents and rings", () => {
     });
   });
 
-  it("dogfood: two rings by dependents", () => {
+  it("dogfood: two steps by dependents", () => {
     expect(stepsByName(vaultModel(frozenVaultDerivation()))).toEqual({
       "meaning-layer": 1,
       "code-evidence": 1,
