@@ -181,7 +181,7 @@ calls two keys, are used only for a one-way change.
 
 | Task class | Writer | Verifies | Active | Medium |
 |---|---|---|---|---|
-| Mechanical work; a new or changed gate; ontology skills | lead or one implementer | the checks and the planted case | 1 | single agent |
+| Mechanical work; a new or changed gate; ontology skills | one implementer | the checks and the planted case | 1 | single agent |
 | Any other behavior or copy | implementer | qa-tester | 2 | subagents |
 | One-way change | spec-writer for the spec, then implementer | code-reviewer on the decision and the diff; qa-tester on the criteria | ≤3 | team for the verify phase |
 | UI or flow; a page that introduces Atlas | marketer brief → spec-writer ↔ content-designer, then implementer | qa-tester on captures and `ui:audit`; spec-writer judges the captures | ≤3 | team for the design pair and the verify phase |
@@ -404,6 +404,10 @@ A verdict file adds two more:
    share a missed fault in the bar.
 7. Codex copies of `qa-tester` and `product-manager`; native-window QA through WebDriver when a
    criterion needs the native window.
+8. Role-specialised developers, for example a UI implementer with the `/ui-build` and `ui:look`
+   loop, or a Rust implementer with `cargo`. A role needs its own context, tools or authority, not
+   a persona, so one is split out of `implementer` only if the membership bar shows it beats one
+   implementer. Next when a bar for `implementer` exists.
 
 ## Owner question
 
@@ -437,3 +441,7 @@ restored.
 - 2026-12-19: the wrong-branch incident. A writer works only in its own worktree and checks its
   branch before each commit; a verifier receives the branch and its head SHA (rule 7, Flow 2 and 5,
   criteria 2 and 3).
+- 2026-12-19: owner decision. The lead orchestrates and talks to the owner; it does not develop.
+  Product code is written only by the formation's `implementer`, one per change or per disjoint
+  slice, each in its own worktree, so the mechanical-work formation's writer is now one
+  implementer. Role-specialised developers wait for the membership bar (Later 8).
