@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { ChevronDown } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useTranslations } from 'use-intl';
@@ -272,8 +273,8 @@ export function VaultAgentSetupPanel({
               canEditCurrent={canEditCurrent}
               repairBusy={agentSetupBusy}
               /* The message is already on screen; the re-throw that tells the per-tool buttons
-                 their write failed reaches the app log. */
-              onRepair={() => void handleEnsureAgentConfigs()}
+                 their write failed goes to the app log. */
+              onRepair={() => void handleEnsureAgentConfigs().catch((error: unknown) => reportWebviewError('unhandledrejection', error))}
               onOpenWorkflowGuide={onOpenWorkflowGuide}
               copyActions={copyActions}
             />
