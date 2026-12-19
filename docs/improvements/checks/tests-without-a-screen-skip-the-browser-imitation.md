@@ -28,8 +28,8 @@ after. Added up over the files, 545.7 s before and 109.7 s after.
 
 ## What we compared it with
 
-The commit names no alternative. Choosing files by name alone would have missed the ones that need a
-page without saying so, which is why the list came from running them.
+No comparison was recorded. The list came from running every file, not from its name, because a name
+does not say whether a test needs a page.
 
 ## What it can miss, and when to go back
 

@@ -27,7 +27,7 @@ All 187 spec files that use the stand-in, 576 tests, one run each on a shared ma
 
 ## What we compared it with
 
-Keeping the delay for everyone. It was there for a few tests and paid by all.
+The same files with the delay, one run each.
 
 ## What it can miss, and when to go back
 

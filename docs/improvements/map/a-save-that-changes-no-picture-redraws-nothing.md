@@ -30,7 +30,8 @@ ms, the cost of any later key. The later steps name no time.
 
 ## What we compared it with
 
-Comparing everything in each part that uses the lists. That is the same work many times.
+No comparison was recorded. Comparing inside every part that uses the lists would repeat the same
+work.
 
 ## What it can miss, and when to go back
 

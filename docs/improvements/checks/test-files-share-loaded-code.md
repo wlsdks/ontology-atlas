@@ -39,7 +39,9 @@ order. Put that file into the list of isolated ones.
 
 ## Where the idea came from
 
-Spring's shared test context, named in the commit as the model.
+Spring's shared [test
+context](https://docs.spring.io/spring-framework/reference/testing/testcontext-framework/ctx-management/caching.html),
+named in the commit as the model.
 
 ## Commits or pull requests
 

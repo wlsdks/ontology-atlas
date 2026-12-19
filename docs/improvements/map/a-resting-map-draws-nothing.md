@@ -28,7 +28,8 @@ work per frame fell from 10.0 to 4.4 ms through other changes in the same pull r
 
 ## What we compared it with
 
-A loop that never stops and only skips work. It cannot forget to wake, and it kept the page awake.
+The earlier version, in which the loop ran on and only skipped the drawing. It cannot forget to
+wake, but it kept the page awake.
 
 ## What it can miss, and when to go back
 

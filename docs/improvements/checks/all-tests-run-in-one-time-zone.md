@@ -27,7 +27,8 @@ three zones. A full run took 76 s in place of 74 (2026-12-15).
 
 ## What we compared it with
 
-Asking every test to set its zone. The threads ignore it.
+No comparison was recorded. Setting the zone inside a test does not work here, because the worker
+threads ignore it.
 
 ## What it can miss, and when to go back
 

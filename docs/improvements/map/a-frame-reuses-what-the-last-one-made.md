@@ -30,7 +30,8 @@ Stopping finished values took a still map of 3,000 from 210 to 126 KB (2026-11-3
 
 ## What we compared it with
 
-A wider limit in the test that had found the growth.
+No comparison was recorded. The test that found the growth kept its limit; raising it would have
+hidden the cost.
 
 ## What it can miss, and when to go back
 

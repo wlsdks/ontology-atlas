@@ -27,7 +27,7 @@ frame before, 1,031 after (2026-10-01, M2 Max, Chromium).
 
 ## What we compared it with
 
-Only drawing faster. The picture would still have said nothing.
+No comparison was recorded. Drawing the same lines faster would still have shown a grey area.
 
 ## What it can miss, and when to go back
 

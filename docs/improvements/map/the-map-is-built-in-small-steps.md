@@ -30,7 +30,7 @@ The time until everything was loaded hardly changed: 26.7 s both times at 20,000
 
 ## What we compared it with
 
-A faster layout, which came later and made the rest short as well.
+No comparison was recorded. A faster layout came later and shortened the rest as well.
 
 ## What it can miss, and when to go back
 

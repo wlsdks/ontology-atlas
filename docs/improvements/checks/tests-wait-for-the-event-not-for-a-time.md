@@ -30,7 +30,8 @@ not measured.
 
 ## What we compared it with
 
-Longer sleeps, which make every run slower and still fail on a busier day.
+No comparison was recorded. A longer sleep would make every run slower and still fail on a busier
+day.
 
 ## What it can miss, and when to go back
 

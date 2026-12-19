@@ -27,8 +27,8 @@ Not measured.
 
 ## What we compared it with
 
-Running a failed test again until it passes, refused: it hides the instability. Switching the test
-off in the file, refused: nobody comes back to it.
+Switching the test off in its file, the state before: nobody is responsible for it and it has no
+end.
 
 ## What it can miss, and when to go back
 
@@ -37,7 +37,7 @@ suddenly fails because a day has passed.
 
 ## Where the idea came from
 
-Large projects use such lists; the commit names none.
+No source is named in the commits.
 
 ## Commits or pull requests
 

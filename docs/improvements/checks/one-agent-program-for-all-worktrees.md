@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: mcp
 date: 2026-12-12
-result: "not measured after; before it, 54 builds in three days at 35 to 45 s each"
+result: "a copy of the repository gets its program in 0.28 s, where a build took 33 s"
 ---
 
 # A program built in one worktree is used by the others
@@ -25,11 +25,13 @@ builds nothing when none does. The code is in `scripts/mcp/server-build/program-
 
 ## What it saved
 
-How many builds it saves was not counted.
+33 s for a build and 0.28 s for taking the stored program (2026-12-12). How many builds it saves was
+not counted.
 
 ## What we compared it with
 
-One shared build folder for all copies, refused: two branches can pick up each other's output.
+Building in every copy, the state before. One shared build folder for all copies is an open question
+in the specification and was not tried.
 
 ## What it can miss, and when to go back
 

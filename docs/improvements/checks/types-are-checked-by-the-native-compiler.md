@@ -29,8 +29,8 @@ of 3.0. The built files were the same.
 
 ## What we compared it with
 
-Leaving the check out of the build, as two CI workflows already did. A person building on their own
-machine would then learn of an error later.
+The older compiler inside the build, which gave the figures above. Two CI workflows skip the check
+in the build, since another job already runs it.
 
 ## What it can miss, and when to go back
 

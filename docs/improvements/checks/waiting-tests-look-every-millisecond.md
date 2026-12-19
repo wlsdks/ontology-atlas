@@ -27,8 +27,8 @@ went from 8.6 s to 1.8 s, another from 3.0 s to 1.7 s.
 
 ## What we compared it with
 
-Waiting on a faked clock, which is better where the test owns the timer and needs a rewrite of each
-test.
+No comparison was recorded. A faked clock would also avoid the wait where the test owns the timer,
+and needs a rewrite of each test.
 
 ## What it can miss, and when to go back
 

@@ -28,8 +28,8 @@ gained about a quarter. A full run left about 200 MB in every worktree.
 
 ## What we compared it with
 
-Not limiting the size, which would have filled the disk, since each worktree had its own. Sharing
-loaded code inside one run, which stayed.
+Runs without the cache, which are the figures above. Sharing loaded code inside one run, adopted the
+day before, stayed.
 
 ## What it can miss, and when to go back
 
