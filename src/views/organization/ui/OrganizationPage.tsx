@@ -16,6 +16,7 @@ import {
 } from '@/features/work-run';
 import { measureNamesByGoal } from '@/shared/lib/agent-request/organization-request';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
@@ -894,6 +895,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       </main>
       {dockReady && agent.runtime && rootPath ? (
         <OrganizationAgentDock
+          askDoor={DESTINATION_ADDRESS.organization}
           open={agent.open}
           runtime={agent.runtime}
           runtimes={agent.runtimes}

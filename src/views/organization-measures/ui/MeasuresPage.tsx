@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import type { MeasuresSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
@@ -412,6 +413,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
       </main>
       {dockShown && find.agent.runtime && rootPath ? (
         <OrganizationAgentDock
+          askDoor={DESTINATION_ADDRESS.measures}
           label={t('measures.title')}
           open={find.agent.open}
           runtime={find.agent.runtime}

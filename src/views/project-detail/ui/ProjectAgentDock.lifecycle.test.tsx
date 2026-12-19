@@ -45,6 +45,7 @@ function dock(open: boolean) {
       <ProjectAgentDock
         open={open}
         projectName="Atlas"
+        projectDoor={{ to: "/$locale/project/fallback/", search: { slug: "atlas" } }}
         runtime={RUNTIME}
         runtimes={[RUNTIME]}
         onRuntimeChange={() => {}}
