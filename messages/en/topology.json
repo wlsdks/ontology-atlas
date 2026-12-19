@@ -452,7 +452,7 @@
     "title": "Workarounds",
     "oneLine": "Code that puts a problem off instead of fixing its cause, placed on the concepts that own it.",
     "back": "Back to the map",
-    "offMapShare": "{offMap, number} of {total, number} are in folders no concept covers.",
+    "offMapShare": "{offMap, number} of {total, number} {offMap, plural, one {is} other {are}} in folders no concept covers.",
     "howTitle": "How workarounds are counted",
     "howBody": "Counted: focus or state set a frame or a tick later, a wait for layout, a wait for another store, a retry over frames, an error swallowed into null or an empty value, an empty catch with no comment, and a lint rule turned off. A line counts once, even when a lint rule is turned off for it. Not counted: animation loops, delays with a name, and the inside of the shared timing helpers; a call to one counts by what it does later. A file belongs to the concept whose code sits in the same folder. Atlas reads the files and Git history on this computer and sends nothing.",
     "listTitle": "Most workarounds",
@@ -524,12 +524,19 @@
     },
     "strip": {
       "title": "Workarounds per week",
-      "replay": "Replay 12 weeks",
+      "replay": "Replay {weeks, plural, one {# week} other {# weeks}}",
       "stop": "Stop the replay",
       "week": "Week of {date}: {count, plural, one {# workaround} other {# workarounds}}",
       "fixed": "−{count, number} fixed",
       "shortHistory": "The history starts {date}, so fewer than 12 weeks are shown.",
-      "countedWith": "Past weeks are counted with today's concepts."
-    }
+      "countedWith": "Past weeks are counted with today's concepts.",
+      "thisWeek": "This week",
+      "backToNow": "Back to this week"
+    },
+    "offMapWhere": "Not on the map · {parent}",
+    "calmHeadline": "{count, plural, =0 {None left} other {# left}}, down from {peak, number} on {date}",
+    "calmWatch": "A new one shows here the week it is added.",
+    "shapeGone": "{count, number} gone in the fix",
+    "showRunningFix": "Show the running fix"
   }
 }

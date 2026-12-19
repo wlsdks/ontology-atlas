@@ -167,7 +167,7 @@ export function fixRun(overrides: Partial<FixRunView> = {}): FixRunView {
   };
 }
 
-/** A fix whose check failed on the old code and passed on the new. */
+/** A fix whose check failed on the old code and passed on the new: the twelve `stateLater` lines of the library are gone. */
 export const fixedVerdict: Extract<FixVerdict, { kind: 'fixed' }> = {
   kind: 'fixed',
   before: 21,
@@ -175,8 +175,27 @@ export const fixedVerdict: Extract<FixVerdict, { kind: 'fixed' }> = {
   check: 'src/views/library/ui/LibraryGrid.test.tsx',
   removed: [
     { shape: 'stateLater', file: 'src/views/library/ui/LibraryGrid.tsx', line: 133, text: 'queueMicrotask(() => setDrawn(true));' },
-    { shape: 'stateLater', file: 'src/views/library/ui/LibraryShelf.tsx', line: 58, text: 'setTimeout(() => setReady(true), 0);' },
+    ...Array.from({ length: 11 }, (_, index) => ({
+      shape: 'stateLater' as const,
+      file: 'src/views/library/ui/LibraryShelf.tsx',
+      line: 40 + index * 6,
+      text: 'setTimeout(() => setReady(true), 0);',
+    })),
   ],
+};
+
+/** After that fix merged: the checkout's count has settled at 9 for the library, 12 fewer overall. */
+export const mergedReport: WorkaroundReport = {
+  ...manyReport,
+  total: manyReport.total - 12,
+  places: manyReport.places
+    .map((entry) =>
+      entry.id === 'concept:library-workspace'
+        ? { ...entry, count: 9, shapes: entry.shapes.filter((shape) => shape.shape !== 'stateLater'), files: entry.files.filter((file) => !file.file.endsWith('LibraryGrid.tsx')) }
+        : entry,
+    )
+    .sort((a, b) => b.count - a.count || (a.id < b.id ? -1 : 1))
+    .map((entry, index) => ({ ...entry, rank: index < 5 ? ((index + 1) as WorkaroundPlace['rank']) : null })),
 };
 
 export const LIBRARY_PLACE = LIBRARY;

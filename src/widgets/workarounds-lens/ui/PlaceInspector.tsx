@@ -1,20 +1,24 @@
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import type { PlaceId, WorkaroundPlace, WorkaroundShape } from '@/shared/lib/workarounds';
+import type { WorkaroundFinding, WorkaroundPlace } from '@/shared/lib/workarounds';
 import { CloseButton } from '@/shared/ui';
 
-import { changeOver, type FixState } from '../model/lens-model';
-import { FilePath, FindingLine, FixArea, actionClass, useShapeLabel, type FixAreaActions } from './FixArea';
+import { changeOver, splitFolder, unmergedFixed, type FixState } from '../model/lens-model';
+import { FilePath, FindingLine, FixArea, actionClass, useShapeLabel, type FixAreaActions, type LensAgent } from './FixArea';
 import { LENS_PANEL_FRAME } from './lens-frame';
 
 /** How many of a place's shapes and files the inspector lists. */
 const SHAPES_SHOWN = 3;
 const FILES_SHOWN = 5;
 
+const sameLine = (a: WorkaroundFinding, b: WorkaroundFinding) => a.file === b.file && a.line === b.line;
+
 /**
  * The selected place at the map's right inset: its count against eight weeks ago, the most copied
  * shapes with one real line each, its files, what counts as fixed, and the one press to fix it.
+ * Once a fix exists its run or result comes first, under the header, and the lines it removed
+ * are struck where the shapes show them.
  */
 export function PlaceInspector({
   place,
@@ -22,7 +26,6 @@ export function PlaceInspector({
   fixState,
   agentReady,
   agent,
-  branchPreview,
   actions,
   onPutOnMap,
   onClose,
@@ -31,8 +34,7 @@ export function PlaceInspector({
   name: string;
   fixState: FixState;
   agentReady: boolean;
-  agent: { name: string; provider: string } | null;
-  branchPreview: (placeId: PlaceId, shape: WorkaroundShape) => string | null;
+  agent: LensAgent;
   actions: FixAreaActions;
   onPutOnMap: (folder: string) => void;
   onClose: () => void;
@@ -43,12 +45,16 @@ export function PlaceInspector({
   const shapeLabel = useShapeLabel();
   const change = changeOver(place.count, place.countEightWeeksAgo);
   const offMap = place.conceptId === null;
+  const folder = splitFolder(place.folder);
+  const title = offMap ? folder.name : name;
   const target = place.shapes[0]?.shape ?? null;
-  const title = offMap ? t('offMapRow', { folder: place.folder }) : name;
+  const fixed = unmergedFixed(fixState);
+  const fixArea = <FixArea placeId={place.id} shape={target} state={fixState} agentReady={agentReady} agent={agent} actions={actions} />;
+  const fixExists = fixState.kind !== 'none';
 
   return (
     <section
-      aria-label={title}
+      aria-label={offMap ? t('offMapRow', { folder: place.folder }) : title}
       data-testid="workarounds-inspector"
       data-place={place.id}
       className={`${LENS_PANEL_FRAME} pointer-events-auto flex max-h-[var(--map-inspector-max-height)] w-[var(--map-panel-width)] flex-col`}
@@ -56,20 +62,21 @@ export function PlaceInspector({
       <div className="min-h-0 overflow-y-auto">
         <header className="flex items-start gap-2 px-[var(--map-panel-pad)] py-3">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 className="line-clamp-2 [overflow-wrap:anywhere] text-title font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]" title={title}>
+            <h2 className="truncate text-title font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]" title={offMap ? place.folder : title}>
               {title}
             </h2>
+            {offMap ? <p className="truncate text-label text-[color:var(--map-panel-text-tertiary)]">{t('offMapWhere', { parent: folder.parent })}</p> : null}
             <p className="flex items-baseline gap-2">
               <span data-testid="workarounds-inspector-count" className="font-mono text-display tabular-nums text-[color:var(--map-panel-text-primary)]">
                 {format.number(place.count)}
               </span>
-              {change ? (
-                <span className="text-label text-[color:var(--map-panel-text-tertiary)]">{t('chipChange', change)}</span>
-              ) : null}
+              {change ? <span className="text-label text-[color:var(--map-panel-text-tertiary)]">{t('chipChange', change)}</span> : null}
             </p>
           </div>
           <CloseButton label={tTopology('controls.close')} onClick={onClose} />
         </header>
+
+        {fixExists ? <Zone testId="workarounds-fix-zone">{fixArea}</Zone> : null}
 
         {offMap ? (
           <Zone>
@@ -80,28 +87,30 @@ export function PlaceInspector({
               </button>
             </div>
             {agent ? (
-              <p className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">
-                {t('putOnMapScope', { agent: agent.name, folder: place.folder })}
-              </p>
+              <p className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">{t('putOnMapScope', { agent: agent.name, folder: place.folder })}</p>
             ) : null}
           </Zone>
         ) : null}
 
         <Zone heading={t('mostCopied')}>
           <ul className="flex flex-col gap-3">
-            {place.shapes.slice(0, SHAPES_SHOWN).map((entry) => (
-              <li key={entry.shape} data-testid="workarounds-shape" data-shape={entry.shape} className="flex flex-col gap-1">
-                <div className="flex items-baseline gap-2">
-                  <span className="min-w-0 flex-1 truncate text-body text-[color:var(--map-panel-text-primary)]">
-                    {shapeLabel(entry.shape, entry.example.rule)}
-                  </span>
-                  <span className="shrink-0 font-mono text-label tabular-nums text-[color:var(--map-panel-text-tertiary)]">
-                    {t('shapeCount', { count: entry.count })}
-                  </span>
-                </div>
-                <FindingLine finding={entry.example} base={place.folder} />
-              </li>
-            ))}
+            {place.shapes.slice(0, SHAPES_SHOWN).map((entry) => {
+              const removed = fixed ? fixed.removed.filter((finding) => finding.shape === entry.shape) : [];
+              const exampleRemoved = removed.some((finding) => sameLine(finding, entry.example));
+              const line = exampleRemoved || removed.length === 0 ? entry.example : removed[0]!;
+              return (
+                <li key={entry.shape} data-testid="workarounds-shape" data-shape={entry.shape} className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-baseline justify-end gap-x-2">
+                    <span className="min-w-0 flex-1 basis-40 truncate text-body text-[color:var(--map-panel-text-primary)]">{shapeLabel(entry.shape, entry.example.rule)}</span>
+                    <span className="shrink-0 font-mono text-label tabular-nums text-[color:var(--map-panel-text-tertiary)]">
+                      {t('shapeCount', { count: entry.count })}
+                      {removed.length > 0 ? <span className="text-[color:var(--map-panel-text-secondary)]"> · {t('shapeGone', { count: removed.length })}</span> : null}
+                    </span>
+                  </div>
+                  <FindingLine finding={line} base={place.folder} struck={removed.length > 0} />
+                </li>
+              );
+            })}
           </ul>
         </Zone>
 
@@ -116,26 +125,20 @@ export function PlaceInspector({
           </ul>
         </Zone>
 
-        <Zone>
-          <p className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">{t('countsWhen')}</p>
-          <FixArea
-            placeId={place.id}
-            shape={target}
-            state={fixState}
-            agentReady={agentReady}
-            agent={agent}
-            branchPreview={target ? branchPreview(place.id, target) : null}
-            actions={actions}
-          />
-        </Zone>
+        {fixExists ? null : (
+          <Zone>
+            <p className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">{t('countsWhen')}</p>
+            {fixArea}
+          </Zone>
+        )}
       </div>
     </section>
   );
 }
 
-function Zone({ heading, children }: { heading?: string; children: ReactNode }) {
+function Zone({ heading, testId, children }: { heading?: string; testId?: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 border-t border-[color:var(--map-panel-zone-divider)] px-[var(--map-panel-pad)] py-3 first:border-t-0">
+    <div data-testid={testId} className="flex flex-col gap-2 border-t border-[color:var(--map-panel-zone-divider)] px-[var(--map-panel-pad)] py-3">
       {heading ? <h3 className="text-label text-[color:var(--map-panel-text-tertiary)]">{heading}</h3> : null}
       {children}
     </div>

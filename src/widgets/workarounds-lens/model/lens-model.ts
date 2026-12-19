@@ -62,15 +62,23 @@ export function rowsNow(report: WorkaroundReport): LensRow[] {
 }
 
 /**
- * The places one past week counted, most first then by id: the order Rust ranks today's places in
- * (`workaround-count` `rank.rs`), applied to the counts the week already carries, so the replay
- * steps the list without asking Rust again.
+ * Rust's rank order (`workaround-count` `rank.rs`): count down, then place id. Rust compares ids
+ * as UTF-8 bytes and this as UTF-16 code units; the two orders differ only past U+FFFF, which no
+ * concept id or repository folder Atlas reads holds.
+ */
+export function byRank(a: readonly [PlaceId, number], b: readonly [PlaceId, number]): number {
+  return b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+}
+
+/**
+ * The places one past week counted, in Rust's rank order, applied to the counts the week already
+ * carries, so the replay steps the list without asking Rust again.
  */
 export function rowsOfWeek(report: WorkaroundReport, week: WorkaroundWeek): LensRow[] {
   const folderOf = new Map(report.places.map((place) => [place.id, place.folder]));
   return (Object.entries(week.byPlace) as [PlaceId, number][])
     .filter(([, count]) => count > 0)
-    .sort(([a, countA], [b, countB]) => countB - countA || (a < b ? -1 : a > b ? 1 : 0))
+    .sort(byRank)
     .slice(0, RANKED)
     .map(([id, count], index) => {
       const place = placeOfId(id);
@@ -78,9 +86,49 @@ export function rowsOfWeek(report: WorkaroundReport, week: WorkaroundWeek): Lens
     });
 }
 
+/** How many of a week's workarounds sit in folders no concept covers. */
+export function offMapOfWeek(week: WorkaroundWeek): number {
+  return (Object.entries(week.byPlace) as [PlaceId, number][]).reduce((sum, [id, count]) => (id.startsWith('folder:') ? sum + count : sum), 0);
+}
+
+/** The twelve weeks' largest total and the first week that reached it. */
+export function peakOf(weeks: readonly WorkaroundWeek[]): WorkaroundWeek | null {
+  return weeks.reduce<WorkaroundWeek | null>((peak, week) => (peak === null || week.total > peak.total ? week : peak), null);
+}
+
+/** A repository path's last folder and what holds it: `src/views/change-briefing` → `change-briefing`, `src/views/`. */
+export function splitFolder(folder: string): { name: string; parent: string } {
+  const slash = folder.lastIndexOf('/');
+  return slash < 0 ? { name: folder, parent: '' } : { name: folder.slice(slash + 1), parent: folder.slice(0, slash + 1) };
+}
+
+/** Rust's branch slug (`workarounds/fix_worktree/names.rs` `slug`): lower-case ASCII letters and digits, other runs one `-`. */
+function slug(text: string, max: number, empty: string): string {
+  let out = '';
+  for (const character of text) {
+    if (/^[A-Za-z0-9]$/.test(character)) out += character.toLowerCase();
+    else if (out && !out.endsWith('-')) out += '-';
+  }
+  const trimmed = out.slice(0, max).replace(/-+$/, '');
+  return trimmed || empty;
+}
+
+/** Characters of the place a branch name keeps (`PLACE_SLUG_CHARS`). */
+const PLACE_SLUG_CHARS = 48;
+
 /**
- * The strip is the lens's content when the list cannot fill its five rows: after a fall, what
- * moved is the twelve weeks, not the few places left.
+ * The branch a fix for `shape` at `placeId` takes, `atlas/fix-<shape>-<place-slug>`, as Rust names
+ * it before a collision suffix (`-2` when that branch is already there).
+ */
+export function fixBranchOf(placeId: PlaceId, shape: WorkaroundShape): string {
+  const { conceptId, folder } = placeOfId(placeId);
+  const place = conceptId !== null ? slug(conceptId, PLACE_SLUG_CHARS, 'place') : slug(folder, PLACE_SLUG_CHARS, 'root');
+  return `atlas/fix-${shape}-${place}`;
+}
+
+/**
+ * The calm state: the list cannot fill its five rows, so after a fall what moved is the twelve
+ * weeks, and the strip is the large element.
  */
 export function isCalm(report: WorkaroundReport): boolean {
   return report.places.filter((place) => place.rank !== null).length < RANKED;
@@ -148,4 +196,11 @@ export function fixedWaiting(fixes: readonly FixRecord[], runs: readonly FixRunV
 /** How many fewer a merged fix left this week, when its verdict is still held. */
 export function mergedFewer(fixes: readonly FixRecord[]): number {
   return fixes.reduce((sum, fix) => (fix.state === 'merged' && fix.verdict?.kind === 'fixed' ? sum + fix.verdict.before - fix.verdict.after : sum), 0);
+}
+
+/** A fix counted fixed and not merged yet: its removed lines are struck where the inspector shows them. */
+export function unmergedFixed(state: FixState): Extract<FixVerdict, { kind: 'fixed' }> | null {
+  const verdict = verdictOf(state);
+  const merged = state.kind !== 'none' && state.fix !== null && state.fix.state !== 'open';
+  return verdict?.kind === 'fixed' && !merged ? verdict : null;
 }

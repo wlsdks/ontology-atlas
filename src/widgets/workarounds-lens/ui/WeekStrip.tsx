@@ -5,17 +5,18 @@ import type { WorkaroundWeek } from '@/shared/lib/workarounds';
 import { Chip } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 
-import { changeOver } from '../model/lens-model';
+import { peakOf } from '../model/lens-model';
 import { REPLAY_TOGGLE_ATTRIBUTE, type WeekReplay } from '../model/use-week-replay';
 
 /** The strip always reads as twelve weeks; weeks not counted yet hold their place. */
 const WEEKS = 12;
 
 /**
- * Twelve equal weekly cells on one scale, the twelve weeks' largest. A cell opens its week; arrow
- * keys step; the replay walks them oldest first. `main` is the calm state's strip, the lens's
- * content: taller, under the count it shows and its change over eight weeks, with the first, the
- * last and the shown week's counts written above their bars.
+ * Twelve equal weekly cells on one scale, the twelve weeks' largest, along the bottom of the map:
+ * the first week's count and date at the left, this week's at the right. Past weeks are quiet and
+ * this week is crisp, so a fall reads from the right edge. A cell opens its week; arrow keys step,
+ * Escape returns to this week; the replay walks them oldest first. `large` is the calm state's
+ * strip: the lens's main element, headlined with the fall as a fact.
  */
 export function WeekStrip({
   weeks,
@@ -26,8 +27,7 @@ export function WeekStrip({
   mergedFewer,
   historyStart,
   now,
-  eightWeeksAgo,
-  variant,
+  size,
 }: {
   weeks: readonly WorkaroundWeek[];
   scale: number;
@@ -36,64 +36,84 @@ export function WeekStrip({
   fixedWaiting: number;
   mergedFewer: number;
   historyStart: string | null;
-  /** The working tree's count. */
+  /** The working tree's count, which this week's cell shows. */
   now: number;
-  eightWeeksAgo: number | null;
-  variant: 'bar' | 'main';
+  size: 'compact' | 'large';
 }) {
   const t = useTranslations('topology.workarounds');
   const format = useFormatter();
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
   const dateOf = (week: WorkaroundWeek) => format.dateTime(localDay(week.weekStart), { month: 'short', day: 'numeric' });
-  const weekLabel = (week: WorkaroundWeek) => t('strip.week', { date: dateOf(week), count: week.total });
-  const shownWeek = replay.shown === null ? null : (weeks[replay.shown] ?? null);
-  const focusIndex = replay.shown ?? weeks.length - 1;
+  const last = weeks.length - 1;
+  const totalOf = (index: number) => (index === last && !counting ? now : weeks[index]!.total);
+  const weekLabel = (index: number) => t('strip.week', { date: dateOf(weeks[index]!), count: totalOf(index) });
+  const shown = replay.shown;
+  const focusIndex = shown ?? last;
   const placeholders = counting ? Math.max(0, WEEKS - weeks.length) : 0;
-  const main = variant === 'main';
-  const change = changeOver(now, eightWeeksAgo);
-  const labelled = (index: number) => index === 0 || index === weeks.length - 1 || index === replay.shown;
+  const large = size === 'large';
+  const peak = peakOf(weeks.slice(0, -1));
+
+  const headline =
+    shown !== null
+      ? weekLabel(shown)
+      : large && !counting && peak && peak.total > now
+        ? t('calmHeadline', { count: now, peak: peak.total, date: dateOf(peak) })
+        : t('strip.title');
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.key === 'Escape' && shown !== null) {
+      event.preventDefault();
+      replay.show(null);
+      cells.current[last]?.focus();
+      return;
+    }
     const delta = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
     if (delta === 0) return;
     event.preventDefault();
-    const next = Math.min(weeks.length - 1, Math.max(0, index + delta));
+    const next = Math.min(last, Math.max(0, index + delta));
     replay.show(next);
     cells.current[next]?.focus();
   };
 
   return (
-    <section data-testid="workarounds-strip" data-variant={variant} data-replaying={replay.playing || undefined} className="flex flex-col gap-2">
-      {main && weeks.length > 0 ? (
-        <p aria-live="polite" className="flex flex-wrap items-baseline gap-x-2">
-          <span data-testid="workarounds-strip-count" className="text-title font-[var(--font-weight-strong)] tabular-nums text-[color:var(--map-panel-text-primary)]">
-            {shownWeek ? weekLabel(shownWeek) : t('chip', { count: now })}
-          </span>
-          {!shownWeek && change ? <span className="text-label text-[color:var(--map-panel-text-tertiary)]">{t('chipChange', change)}</span> : null}
-        </p>
-      ) : null}
-      <div className="flex min-h-6 items-center gap-2">
-        <h3 aria-live={main ? undefined : 'polite'} className="min-w-0 flex-1 truncate text-label text-[color:var(--map-panel-text-secondary)]">
-          {shownWeek && !main ? weekLabel(shownWeek) : t('strip.title')}
+    <section data-testid="workarounds-strip" data-size={size} data-replaying={replay.playing || undefined} className="flex flex-col gap-2">
+      <div className="flex min-h-7 items-center gap-2">
+        <h3
+          aria-live="polite"
+          data-testid="workarounds-strip-headline"
+          className={cn(
+            'min-w-0 flex-1 truncate',
+            large ? 'text-title font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]' : 'text-label text-[color:var(--map-panel-text-secondary)]',
+          )}
+        >
+          {headline}
         </h3>
+        {shown !== null && !replay.playing ? (
+          <Chip size="sm" hoverInk="strong" hoverSurface="lift" className="shrink-0" onClick={() => replay.show(null)}>
+            {t('strip.backToNow')}
+          </Chip>
+        ) : null}
         {!counting && weeks.length > 1 ? (
           <Chip
             size="sm"
+            hoverInk="strong"
+            hoverSurface="lift"
             {...{ [REPLAY_TOGGLE_ATTRIBUTE]: '' }}
             data-testid="workarounds-replay"
             aria-pressed={replay.playing}
             onClick={replay.playing ? replay.stop : replay.start}
             className="shrink-0"
           >
-            {replay.playing ? t('strip.stop') : t('strip.replay')}
+            {replay.playing ? t('strip.stop') : t('strip.replay', { weeks: weeks.length })}
           </Chip>
         ) : null}
       </div>
-      <div role="group" aria-label={t('strip.title')} className={cn('grid grid-cols-12 items-end gap-1', main ? 'h-28' : 'h-10')}>
+      <div role="group" aria-label={t('strip.title')} className={cn('grid grid-cols-12 items-end', large ? 'h-[120px] gap-1.5' : 'h-12 gap-1')}>
         {weeks.map((week, index) => {
-          const isNow = !counting && index === weeks.length - 1;
-          const selected = replay.shown === index;
-          const fixed = isNow && fixedWaiting > 0 ? Math.min(fixedWaiting, week.total) : 0;
+          const isNow = !counting && index === last;
+          const selected = shown === index;
+          const total = totalOf(index);
+          const fixed = isNow && fixedWaiting > 0 ? Math.min(fixedWaiting, total) : 0;
           return (
             <button
               key={week.weekStart}
@@ -103,35 +123,32 @@ export function WeekStrip({
               type="button"
               data-testid="workarounds-week"
               data-week={week.weekStart}
-              data-selected={selected || undefined}
+              data-now={isNow || undefined}
               aria-pressed={selected}
-              aria-label={weekLabel(week)}
+              aria-label={weekLabel(index)}
               tabIndex={index === focusIndex ? 0 : -1}
               onClick={() => replay.show(selected ? null : index)}
               onKeyDown={(event) => onKeyDown(event, index)}
-              className="group flex h-full min-w-0 flex-col items-stretch justify-end gap-1 rounded-micro outline-offset-2"
+              className="group flex h-full min-w-0 flex-col items-stretch justify-end rounded-micro outline-offset-2"
             >
-              {main ? (
-                <span aria-hidden className="h-4 text-center font-mono text-caption tabular-nums text-[color:var(--map-panel-text-tertiary)]">
-                  {labelled(index) ? format.number(week.total) : null}
-                </span>
-              ) : null}
               <span
                 className={cn(
                   'relative block min-h-px w-full',
                   selected
                     ? 'bg-[color:var(--map-panel-text-primary)]'
-                    : isNow
-                      ? 'bg-[color:var(--map-panel-text-tertiary)] group-hover:bg-[color:var(--map-panel-text-secondary)]'
-                      : 'bg-[color:var(--color-border-strong)] group-hover:bg-[color:var(--map-panel-text-quaternary)]',
+                    : isNow && shown === null
+                      ? 'bg-[color:var(--map-panel-text-primary)]'
+                      : isNow
+                        ? 'bg-[color:var(--map-panel-text-tertiary)]'
+                        : 'bg-[color:var(--color-overlay-3)] group-hover:bg-[color:var(--map-panel-text-quaternary)]',
                 )}
-                style={{ height: `${(week.total / scale) * 100}%` }}
+                style={{ height: `${(total / scale) * 100}%` }}
               >
                 {fixed > 0 ? (
                   <span
                     data-testid="workarounds-week-fixed"
                     className="absolute inset-x-0 top-0 block border border-dashed border-[color:var(--map-panel-text-primary)] bg-[color:var(--map-panel-surface)]"
-                    style={{ height: `${(fixed / week.total) * 100}%` }}
+                    style={{ height: `${(fixed / total) * 100}%` }}
                   />
                 ) : null}
               </span>
@@ -142,19 +159,21 @@ export function WeekStrip({
           <span key={`waiting-${index}`} aria-hidden className="block h-px w-full bg-[color:var(--map-panel-divider)]" />
         ))}
       </div>
-      {main && weeks.length > 0 ? (
-        <div aria-hidden className="flex justify-between font-mono text-caption text-[color:var(--map-panel-text-quaternary)]">
-          <span>{dateOf(weeks[0]!)}</span>
-          <span>{dateOf(weeks[weeks.length - 1]!)}</span>
+      {weeks.length > 0 ? (
+        <div aria-hidden className="flex items-baseline justify-between gap-3 text-caption">
+          <span className="text-[color:var(--map-panel-text-quaternary)]">
+            <span className="font-mono tabular-nums">{format.number(weeks[0]!.total)}</span> · {dateOf(weeks[0]!)}
+          </span>
+          {!counting ? (
+            <span className="text-right text-[color:var(--map-panel-text-primary)]">
+              {fixedWaiting > 0 ? <span className="text-[color:var(--map-panel-text-secondary)]">{t('strip.fixed', { count: fixedWaiting })} · </span> : null}
+              {mergedFewer > 0 ? <span className="text-[color:var(--map-panel-text-secondary)]">{t('result.merged', { count: mergedFewer })} · </span> : null}
+              {t('strip.thisWeek')} · <span className="font-mono tabular-nums">{format.number(now)}</span>
+            </span>
+          ) : null}
         </div>
       ) : null}
-      {fixedWaiting > 0 || mergedFewer > 0 ? (
-        <p className="text-right text-label text-[color:var(--map-panel-text-secondary)]">
-          {fixedWaiting > 0 ? t('strip.fixed', { count: fixedWaiting }) : null}
-          {fixedWaiting > 0 && mergedFewer > 0 ? ' · ' : null}
-          {mergedFewer > 0 ? t('result.merged', { count: mergedFewer }) : null}
-        </p>
-      ) : null}
+      {large && !counting ? <p className="text-label text-[color:var(--map-panel-text-secondary)]">{t('calmWatch')}</p> : null}
       <p className="text-caption leading-caption text-[color:var(--map-panel-text-quaternary)]">
         {historyStart && !counting && weeks.length < WEEKS
           ? `${t('strip.shortHistory', { date: format.dateTime(localDay(historyStart), { dateStyle: 'medium' }) })} `
