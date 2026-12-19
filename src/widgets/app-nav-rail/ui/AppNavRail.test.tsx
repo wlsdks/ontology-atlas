@@ -262,10 +262,10 @@ describe("rail order, groups and hints", () => {
       .map((item) => item.querySelector('[data-testid^="app-nav-rail-item-"]')?.getAttribute("data-testid")?.replace("app-nav-rail-item-", ""));
   }
 
-  it("orders a codebase folder's rail by what is read, then the work loop, then what is set up once", () => {
+  it("orders a codebase folder's rail by what an agent works from, then the work loop, then what is set up once", () => {
     mocks.pathname = "/topology";
     renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
-    expect(drawnIds()).toEqual(["map", "projects", "unknowns", "library", "workStatus", "changes", "git", "agents", "architecture"]);
+    expect(drawnIds()).toEqual(["map", "architecture", "projects", "library", "workStatus", "changes", "git", "agents"]);
     expect(groupStartIds()).toEqual(["workStatus", "agents"]);
     expect(screen.getByTestId("app-nav-rail-item-changes")).toHaveTextContent(koMessages.navRail.changes);
   });
@@ -285,7 +285,7 @@ describe("rail order, groups and hints", () => {
     expect(screen.getAllByRole("listitem").some((item) => item.hasAttribute("data-rail-group-start"))).toBe(false);
   });
 
-  it.each(["map", "projects", "unknowns", "library", "workStatus", "changes", "git", "agents", "architecture"] as const)(
+  it.each(["map", "architecture", "projects", "library", "workStatus", "changes", "git", "agents"] as const)(
     "shows %s's one-line meaning on keyboard focus, and Escape puts it away",
     async (id) => {
       renderRail(<AppNavRail visibleDestinations={codebaseRail} />);

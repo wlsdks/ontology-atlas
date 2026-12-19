@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 
 /**
- * The Unknowns screen behind the desktop bridge, with the folder reader (`recorded_unknowns`)
+ * Review's Unverified tab behind the desktop bridge, with the folder reader (`recorded_unknowns`)
  * answered by a stub. The stub never resolves `acp_start`, so a sent request stays waiting in the
  * dock and is read from the dock, not from an agent.
  */
@@ -22,15 +22,15 @@ export async function openUnknowns(page: Page, rows: Row[]) {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
     }).__TAURI_INTERNALS__;
     const inner = internals.invoke.bind(internals);
-    const forYou = answer.rows.filter((row) => row.state === "question" || row.state === "raised").length;
+    const count = (states: string[]) => answer.rows.filter((row) => states.includes(row.state)).length;
     internals.invoke = (command, args = {}) =>
       command === "recorded_unknowns"
         ? new Promise((resolve) => setTimeout(() => resolve(answer), 40))
         : command === "recorded_unknown_counts"
-          ? Promise.resolve({ unread: 0, needsRun: 0, forYou, documentsRead: answer.documentsRead, documentsUnreadable: answer.documentsUnreadable })
+          ? Promise.resolve({ unread: count(["unread"]), needsRun: count(["needsRun"]), forYou: count(["question", "raised"]), documentsRead: answer.documentsRead, documentsUnreadable: answer.documentsUnreadable })
           : inner(command, args);
   }, { rows, documentsRead: 14, documentsUnreadable: 1 });
   await mountDesktopVault(page);
-  await page.goto("/en/unknowns/?guides=off");
+  await page.goto("/en/changes/?view=unverified&guides=off");
   await expect(page.getByTestId("unknowns")).toHaveAttribute("data-unknowns-state", "rows", { timeout: 30_000 });
 }

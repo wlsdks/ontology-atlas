@@ -1,5 +1,5 @@
 {
-  "title": "Changes",
+  "title": "Review",
   "chooseRepository": "Choose Git repository",
   "sourceUnavailable": "Cannot read this repository, or its folder permission expired. Choose it again; your dates are kept.",
   "noHistory": "This folder has no Git commits to read. Choose another repository, or try again after the first commit.",

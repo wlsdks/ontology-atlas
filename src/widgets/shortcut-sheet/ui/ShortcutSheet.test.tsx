@@ -249,7 +249,7 @@ describe("ShortcutSheet — destinations the open folder's rail shows", () => {
     renderSheet();
     const navigation = rowsOf(sections.navigation);
     expect(navigation).not.toContain(`${rows.goTo_organization}: G O`);
-    expect(navigation).toContain(`${rows.goTo_unknowns}: G Q`);
+    expect(navigation).toContain(`${rows.goTo_changes}: G B`);
   });
 
   it("lists only the organization rail's rows for an organization folder", async () => {
@@ -269,9 +269,9 @@ describe("ShortcutSheet — destinations the open folder's rail shows", () => {
     ]);
   });
 
-  it("leaves Unknowns off for a wiki without a map", async () => {
+  it("leaves Review off for a wiki without a map", async () => {
     vault.manifest = await countedFolder(page);
     renderSheet();
-    expect(rowsOf(sections.navigation)).not.toContain(`${rows.goTo_unknowns}: G Q`);
+    expect(rowsOf(sections.navigation)).not.toContain(`${rows.goTo_changes}: G B`);
   });
 });

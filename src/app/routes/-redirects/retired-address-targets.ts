@@ -96,3 +96,9 @@ export function mcpTarget(search: RetiredAddressSearch): AppAddress {
   ]);
   return { to: '/$locale/agents/', search: query };
 }
+
+/** Unknowns became Review's Unverified tab; every other parameter of an old link travels with it. */
+export function unknownsTarget(search: RetiredAddressSearch): AppAddress {
+  const query = queryOf([...pairsOf(search).filter(([key]) => key !== 'view'), ['view', 'unverified']]);
+  return { to: '/$locale/changes/', search: query };
+}
