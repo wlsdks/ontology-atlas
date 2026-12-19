@@ -349,7 +349,7 @@ and the app's example read it. The language rule gains one exception, as with
 ## Copy
 
 English below. Korean is not written in `docs/` (`pnpm docs:language`). The lead carries the
-Korean for every key in the PR body, from the spec-writer's hand-back, and the building slice
+Korean for every key in the PR body, from the product-planner's hand-back, and the building slice
 writes `messages/{en,ko}`. The slice that touches each catalogue adds ja and zh under criterion
 7. Website-facing keys need all four locales before release.
 
@@ -541,7 +541,7 @@ Deleted once unread: `mapDial.evidenceUnmeasured`, `mapDial.keyDomainLinesCut`,
 
 ## Slicing notes
 
-These groups are proposed to share no file. The `slice-planner` decides.
+These groups are proposed to share no file. The `work-splitter` decides.
 
 - **S1, website and README:** item 1. Files: `messages/*/metadata.json`,
   `messages/*/download.json`, `README*.md`. Blocked by Risk 1.

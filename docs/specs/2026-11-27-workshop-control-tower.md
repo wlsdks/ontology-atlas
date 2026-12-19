@@ -81,7 +81,7 @@ scratchpad, not committed, since they hold folder names):
   "used" would read as full while macOS says normal.
 - **Locks.** 25 worktrees; 8 locks name one session's pid and 1 another's.
 
-**Subagent files, measured by the lead and the spec writer, 2026-11-27, 23:10 to 23:55** (Claude
+**Subagent files, measured by the lead and the product planner, 2026-11-27, 23:10 to 23:55** (Claude
 Code under an Orca profile, config home `~/Library/Application Support/orca/claude-profiles/<id>/home`;
 four profiles hold this project):
 
