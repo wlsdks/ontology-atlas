@@ -80,6 +80,10 @@ pub struct ShapeCount {
     pub shape: ShapeId,
     pub count: u32,
     pub example: WorkaroundFinding,
+    /// The branch a fix of this shape here starts on, `atlas/fix-<shape>-<place-slug>`, before any
+    /// `-2` a taken name adds. The app names it with the rule its fix start uses, so the page shows
+    /// the name Atlas makes; empty until then.
+    pub fix_branch: String,
 }
 
 /// How many workarounds one file of a place holds.

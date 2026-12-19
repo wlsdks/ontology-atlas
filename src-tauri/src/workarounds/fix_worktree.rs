@@ -22,6 +22,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 use workaround_count::{FixRecord, FixStarted, FixState};
 
+pub(crate) use names::fix_branch;
 use repository::{BASE_KEY, PLACE_KEY, SHAPE_KEY, git, git_ok, head_commit, read_fixes};
 pub(crate) use repository::{Fix, check_worktree};
 

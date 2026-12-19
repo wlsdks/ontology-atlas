@@ -17,7 +17,9 @@ use std::path::{Path, PathBuf};
 use confined_files::{DiskSource, ScanRoots, SourceFiles, SourceReadError};
 use tauri::{AppHandle, Manager};
 use workaround_count::attribute::{self, Attribution};
-use workaround_count::{ReportStatus, WorkaroundFinding, WorkaroundProgress, WorkaroundReport};
+use workaround_count::{
+    ReportStatus, WorkaroundFinding, WorkaroundPlace, WorkaroundProgress, WorkaroundReport,
+};
 
 pub(super) use classified::Classify;
 pub(crate) use classified::CountCache;
@@ -100,7 +102,8 @@ pub(super) fn count_repository(
         });
         return Ok(report);
     };
-    let places = attribute::places(&now.findings, attribution);
+    let mut places = attribute::places(&now.findings, attribution);
+    name_fix_branches(&mut places);
     let off_map_total = places
         .iter()
         .filter(|place| place.concept_id.is_none())
@@ -133,6 +136,16 @@ pub(super) fn count_repository(
     report.weeks = history.weeks;
     report.history_start = history.history_start;
     Ok(report)
+}
+
+/// Each shape row names the branch a fix there starts on, by the rule the fix start uses.
+pub(super) fn name_fix_branches(places: &mut [WorkaroundPlace]) {
+    for place in places {
+        for row in &mut place.shapes {
+            row.fix_branch =
+                super::fix_worktree::fix_branch(&row.shape, &place.id).unwrap_or_default();
+        }
+    }
 }
 
 fn empty_report(status: ReportStatus, head: String) -> WorkaroundReport {

@@ -1,10 +1,10 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import type { FixRecord, FixVerdict, PlaceId, WorkaroundFinding, WorkaroundShape } from '@/shared/lib/workarounds';
+import type { FixRecord, FixVerdict, PlaceId, WorkaroundFinding, WorkaroundPlace, WorkaroundShape } from '@/shared/lib/workarounds';
 import { Button, controlClass } from '@/shared/ui';
 
-import { fixBranchOf, type FixState, verdictOf } from '../model/lens-model';
+import { type FixState, verdictOf } from '../model/lens-model';
 
 export interface FixAreaActions {
   onFix: (placeId: PlaceId, shape: WorkaroundShape) => void;
@@ -25,6 +25,9 @@ export interface FixAreaActions {
 /** The ready agent's display name and the provider what it reads goes to. */
 export type LensAgent = { name: string; provider: string } | null;
 
+/** A shape row of a place: what a fix takes on and the branch it starts on. */
+type FixTarget = WorkaroundPlace['shapes'][number];
+
 /**
  * Below a place, or right under its header once a fix exists: the press that hands its most copied
  * shape to an agent, then the run and the result Atlas judged. Nothing here calls the app; every
@@ -32,14 +35,15 @@ export type LensAgent = { name: string; provider: string } | null;
  */
 export function FixArea({
   placeId,
-  shape,
+  target,
   state,
   agentReady,
   agent,
   actions,
 }: {
   placeId: PlaceId;
-  shape: WorkaroundShape | null;
+  /** The place's most copied shape, which a fix takes on, with the branch Rust names for it. */
+  target: FixTarget | null;
   state: FixState;
   agentReady: boolean;
   agent: LensAgent;
@@ -47,7 +51,7 @@ export function FixArea({
 }) {
   const t = useTranslations('topology.workarounds');
   const shapeLabel = useShapeLabel();
-  const press = <FixPress placeId={placeId} shape={shape} agentReady={agentReady} agent={agent} actions={actions} />;
+  const press = <FixPress placeId={placeId} target={target} agentReady={agentReady} agent={agent} actions={actions} />;
 
   if (state.kind === 'none') return press;
 
@@ -99,8 +103,8 @@ export function FixArea({
         <Block testId="workarounds-run-start-failed">
           <Line>{t('result.startFailed', { agent: run.agent, reason: run.reason ?? '' })}</Line>
           <Actions>
-            {agentReady && shape ? (
-              <button type="button" className={actionClass(true)} onClick={() => actions.onFix(placeId, shape)}>
+            {agentReady && target ? (
+              <button type="button" className={actionClass(true)} onClick={() => actions.onFix(placeId, target.shape)}>
                 {t('fix')}
               </button>
             ) : null}
@@ -149,19 +153,20 @@ export function FixArea({
 /** The press, with what it does and what leaves the computer; without an agent, how to get one. */
 function FixPress({
   placeId,
-  shape,
+  target,
   agentReady,
   agent,
   actions,
 }: {
   placeId: PlaceId;
-  shape: WorkaroundShape | null;
+  target: FixTarget | null;
   agentReady: boolean;
   agent: LensAgent;
   actions: FixAreaActions;
 }) {
   const t = useTranslations('topology.workarounds');
-  if (!shape) return null;
+  if (!target) return null;
+  const { shape, fixBranch } = target;
   if (!agentReady || !agent) {
     return (
       <Block testId="workarounds-fix-needs-agent">
@@ -183,7 +188,7 @@ function FixPress({
           {t('fix')}
         </button>
       </Actions>
-      <Quiet>{t('fixScope', { agent: agent.name, branch: fixBranchOf(placeId, shape), provider: agent.provider })}</Quiet>
+      <Quiet>{t('fixScope', { agent: agent.name, branch: fixBranch, provider: agent.provider })}</Quiet>
     </Block>
   );
 }

@@ -35,7 +35,13 @@ function place(
     count,
     countEightWeeksAgo: before,
     rank,
-    shapes: shapes.map(([shape, n, file, line, text, rule]) => ({ shape, count: n, example: { shape, file, line, text, ...(rule ? { rule } : {}) } })),
+    // Rust names `fixBranch`; these ids hold only letters, digits, `-` and `/`, so it reads plainly.
+    shapes: shapes.map(([shape, n, file, line, text, rule]) => ({
+      shape,
+      count: n,
+      example: { shape, file, line, text, ...(rule ? { rule } : {}) },
+      fixBranch: `atlas/fix-${shape}-${id.slice(id.indexOf(':') + 1).replaceAll('/', '-')}`,
+    })),
     files: [...files].map(([file, n]) => ({ file, count: n })).sort((a, b) => b.count - a.count),
   };
 }
