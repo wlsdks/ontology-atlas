@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { deserializeConnectorState, INSTALL_LINK_ORIGIN, serializeConnectorState } from '@/shared/lib/connectors/connector-record';
 import type { DiscoveredConnector } from '@/shared/lib/connectors/tauri-connectors';
 
 import {
@@ -64,6 +65,23 @@ describe('buildDraftRecord', () => {
       { name: 'NOTION_TOKEN', secretRef: 'connector:draft:NOTION_TOKEN' },
     ]);
     expect(JSON.stringify(draft)).not.toMatch(/hidden|orphan/);
+  });
+});
+
+describe('a draft a link filled in', () => {
+  it('is still marked as one in the record that is saved, whatever the person changed', () => {
+    const arrived = { ...buildDraftRecord(blank), origin: INSTALL_LINK_ORIGIN };
+    const prefill = prefillFromRecord(arrived);
+    expect(prefill.fromLink).toBe(true);
+    const { connector } = draftForWrite(buildDraftRecord({ ...prefill, name: 'renamed', args: 'other' }), prefill.variables, 'real');
+    expect(connector.origin).toBe(INSTALL_LINK_ORIGIN);
+    expect(deserializeConnectorState(serializeConnectorState({ connectors: [connector] })).connectors[0].origin).toBe(INSTALL_LINK_ORIGIN);
+  });
+
+  it('is not claimed for a server typed by hand', () => {
+    const typed = buildDraftRecord(blank);
+    expect(prefillFromRecord(typed).fromLink).toBeUndefined();
+    expect(typed).not.toHaveProperty('origin');
   });
 });
 

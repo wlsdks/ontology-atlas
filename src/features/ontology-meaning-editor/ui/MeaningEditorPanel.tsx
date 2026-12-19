@@ -9,6 +9,7 @@ import {
   relationsAllowedFor,
   type MeaningEditRelation,
 } from '@/entities/knowledge-graph';
+import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import type { RelationRequest } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
@@ -55,6 +56,8 @@ interface Draft {
   relation: MeaningEditRelation;
   targetId: string;
   why: string;
+  /** The reason the draft opened with, so a relation only being read holds nothing unsaved. */
+  openedWhy: string;
   from: { relation: MeaningEditRelation; targetId: string } | null;
 }
 
@@ -99,6 +102,7 @@ export function MeaningEditorPanel({
     relation: firstRelation,
     targetId: initialTargetId ?? '',
     why: initialWhy,
+    openedWhy: initialWhy,
     from: initialTargetId ? { relation: initialRelation, targetId: initialTargetId } : null,
   });
   const [draft, setDraft] = useState<Draft | null>(openingDraft);
@@ -138,6 +142,7 @@ export function MeaningEditorPanel({
         : [],
     [candidates, draft, query, source],
   );
+  useUnsavedText(open && draft !== null && draft.why !== draft.openedWhy);
   const whyRequired = draft?.relation === 'dependsOn';
   const canApply = Boolean(draft && target) && (!whyRequired || Boolean(draft?.why.trim()));
   const nextStep = !target ? 'nextTarget' : canApply ? 'keysHint' : 'nextWhy';
@@ -226,6 +231,7 @@ export function MeaningEditorPanel({
       relation: allowed.includes(row.relation) ? row.relation : firstRelation,
       targetId: row.otherId,
       why: row.why ?? '',
+      openedWhy: row.why ?? '',
       from: { relation: row.relation, targetId: row.otherId },
     });
   };
@@ -238,7 +244,7 @@ export function MeaningEditorPanel({
 
   const startAdd = () => {
     setError(null);
-    setDraft({ relation: firstRelation, targetId: '', why: '', from: null });
+    setDraft({ relation: firstRelation, targetId: '', why: '', openedWhy: '', from: null });
     setQuery('');
     window.requestAnimationFrame(() => targetRef.current?.focus());
   };

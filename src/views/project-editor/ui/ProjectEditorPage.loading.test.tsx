@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { hasUnsavedText, moveDropsUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { ProjectEditorPage } from "./ProjectEditorPage";
 
 const mocks = vi.hoisted(() => ({
@@ -127,29 +128,11 @@ async function mountEditableProject() {
   await screen.findByTestId('project-form');
 }
 
-it('keeps unsaved edits until the person chooses to discard in the app', async () => {
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+it('says that edits are unsaved, for the question above every screen to ask about', async () => {
   await mountEditableProject();
+  expect(hasUnsavedText()).toBe(false);
   fireEvent.click(screen.getByText('Change field'));
-  fireEvent.click(screen.getByText('Cancel form'));
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
-  expect(mocks.router.push).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'keepEditing' }));
-  expect(mocks.router.push).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByTestId('project-editor-back-link'));
-  fireEvent.click(screen.getByRole('button', { name: 'discardAndLeave' }));
-  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/project/fallback/?slug=project');
-  expect(confirm).not.toHaveBeenCalled();
-  confirm.mockRestore();
-});
-
-it('remembers the requested duplicate destination after discard', async () => {
-  await mountEditableProject();
-  fireEvent.click(screen.getByText('Change field'));
-  fireEvent.click(screen.getByTestId('project-editor-duplicate'));
-  expect(mocks.router.push).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'discardAndLeave' }));
-  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/project/new/?from=project&returnTo=%2Fproject%2Ffallback%2F%3Fslug%3Dproject');
+  expect(moveDropsUnsavedText({ pathname: '/en/project/fallback/', search: { slug: 'project' } }, { pathname: '/en/project/fallback/', search: { slug: 'other' } })).toBe(true);
 });
 
 it('returns immediately when unchanged and leaves modified clicks native', async () => {
@@ -160,7 +143,6 @@ it('returns immediately when unchanged and leaves modified clicks native', async
   fireEvent.click(screen.getByText('Change field'));
   expect(fireEvent.click(screen.getByTestId('project-editor-duplicate'), { metaKey: true })).toBe(true);
   expect(mocks.router.push).not.toHaveBeenCalled();
-  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 it('returns to the map, query included, when the map drawer opened the editor', async () => {

@@ -1,0 +1,243 @@
+/**
+ * Leaving unsaved text: every move asks in the app's own dialog, the one a link from outside Atlas
+ * makes included, and nothing on screen changes until the person answers.
+ */
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { emit } from '@tauri-apps/api/event';
+import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
+import { createBrowserHistory, createRootRoute, createRoute, createRouter, Outlet, redirect, RouterProvider } from '@tanstack/react-router';
+import { useState } from 'react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import en from '../../../messages/en.json';
+import { mcpTarget } from '../routes/-redirects/retired-address-targets';
+import { ConnectorsPanel, useVaultConnectors } from '@/features/mcp-connectors';
+import { parseSearch, stringifySearch } from '@/shared/lib/navigation/atlas-search';
+import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { Dialog, ToastProvider } from '@/shared/ui';
+import { ProjectEditorPage } from '@/views/project-editor';
+
+import { InstallLinkArrivals } from './InstallLinkArrivals';
+import { LeaveQuestion } from './LeaveQuestion';
+
+const project = vi.hoisted(() => ({
+  update: vi.fn(async () => {}),
+  // One list for every render: a new one each time would load the project again without end.
+  list: [{ slug: 'shop', name: 'Shop', tags: [], stack: [], links: [], dependencies: [] }],
+}));
+vi.mock('@/features/project-data-source', () => ({
+  ProjectNoFolderError: class extends Error {},
+  useProjects: () => ({ projects: project.list, loaded: true }),
+  useProjectMutations: () => ({ updateProject: project.update, canCreate: true, canEdit: true }),
+}));
+vi.mock('@/features/docs-vault-local', () => ({ OpenVaultCta: () => null }));
+vi.mock('@/features/project-edit', async () => {
+  const { useState: useLocal } = await import('react');
+  return {
+    ProjectForm: ({ onDirtyChange, onSubmit }: { onDirtyChange: (dirty: boolean) => void; onSubmit: (input: object, options: object) => Promise<void> }) => {
+      const [text, setText] = useLocal('');
+      return (
+        <>
+          <input aria-label="Project name" value={text} onChange={(event) => { setText(event.target.value); onDirtyChange(true); }} />
+          <button type="button" onClick={() => void onSubmit({ slug: 'shop', name: text }, { behavior: 'return' })}>Save and return</button>
+        </>
+      );
+    },
+  };
+});
+
+const payloadOf = (name: string) => btoa(JSON.stringify({ name, command: '/opt/homebrew/bin/npx', args: ['-y', name] }));
+const emptyFolder = {
+  getDirectoryHandle: async () => {
+    throw new DOMException('not found', 'NotFoundError');
+  },
+} as unknown as FileSystemDirectoryHandle;
+
+let waiting: string | null;
+async function pressLink(name: string) {
+  waiting = `/mcp/?tab=connectors&install=${payloadOf(name)}`;
+  await act(() => emit('install-link-waiting'));
+}
+
+function Agents() {
+  const store = useVaultConnectors(emptyFolder);
+  return <ConnectorsPanel handle={emptyFolder} store={store} openFolderAction={null} />;
+}
+
+function NoteDialog() {
+  const [open, setOpen] = useState(true);
+  const [text, setText] = useState('');
+  useUnsavedText(text !== '');
+  return (
+    <Dialog open={open} onClose={() => setOpen(false)} aria-label="Note" testId="note-dialog">
+      <input aria-label="Note text" value={text} onChange={(event) => setText(event.target.value)} />
+    </Dialog>
+  );
+}
+
+async function openApp(address: string) {
+  window.history.replaceState(null, '', address);
+  const root = createRootRoute();
+  const language = createRoute({
+    getParentRoute: () => root,
+    path: '$locale',
+    component: () => (
+      <IntlProvider locale="en" messages={en}>
+        <ToastProvider notificationsLabel="Notifications">
+          <InstallLinkArrivals />
+          <LeaveQuestion />
+          <Outlet />
+        </ToastProvider>
+      </IntlProvider>
+    ),
+  });
+  const under = { getParentRoute: () => language };
+  const router = createRouter({
+    routeTree: root.addChildren([
+      language.addChildren([
+        createRoute({ ...under, path: 'projects', component: () => <p>All projects</p> }),
+        createRoute({ ...under, path: 'project/fallback', component: () => <ProjectEditorPage mode="edit" slug="shop" /> }),
+        createRoute({ ...under, path: 'organization', component: NoteDialog }),
+        createRoute({ ...under, path: 'agents', component: Agents }),
+        createRoute({
+          ...under,
+          path: 'mcp',
+          beforeLoad: ({ search }) => {
+            throw redirect({ ...mcpTarget(search), params: { locale: 'en' }, replace: true } as never);
+          },
+        }),
+      ]),
+    ]),
+    history: createBrowserHistory(),
+    parseSearch,
+    stringifySearch,
+    trailingSlash: 'always',
+  });
+  await act(async () => void render(<RouterProvider router={router} />));
+  return router;
+}
+
+const EDITOR = '/en/project/fallback/?slug=shop&mode=edit';
+const typeName = async () => {
+  fireEvent.change(await screen.findByLabelText('Project name'), { target: { value: 'My shop' } });
+};
+const question = () => screen.findByTestId('leave-question');
+const answer = (key: 'keepEditing' | 'discardAndLeave') =>
+  fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion[key] }));
+
+beforeEach(() => {
+  waiting = null;
+  project.update.mockClear();
+  (globalThis as { isTauri?: boolean }).isTauri = true;
+  mockIPC(
+    (command) => {
+      if (command !== 'take_install_link') return null;
+      const address = waiting;
+      waiting = null;
+      return address;
+    },
+    { shouldMockEvents: true },
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  clearMocks();
+  delete (globalThis as { isTauri?: boolean }).isTauri;
+});
+
+describe('leaving a project with unsaved edits', () => {
+  it('asks when a link from outside arrives, keeps the edits on Keep editing, and opens the link on Discard', async () => {
+    const router = await openApp(EDITOR);
+    await typeName();
+
+    await pressLink('notion');
+    expect(await question()).toHaveTextContent(en.leaveQuestion.body);
+    expect(screen.queryByTestId('connectors-custom-name')).toBeNull();
+    answer('keepEditing');
+    await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
+    expect(screen.getByLabelText('Project name')).toHaveValue('My shop');
+    expect(router.state.location.pathname).toBe('/en/project/fallback/');
+
+    await pressLink('notion');
+    await question();
+    answer('discardAndLeave');
+    await waitFor(() => expect(screen.getByTestId('connectors-custom-name')).toHaveValue('notion'));
+    expect(router.state.location.pathname).toBe('/en/agents/');
+    expect(screen.queryByLabelText('Project name')).toBeNull();
+  });
+
+  it('opens the newest link when a second one arrives before the answer', async () => {
+    await openApp(EDITOR);
+    await typeName();
+    await pressLink('notion');
+    await question();
+    await pressLink('linear');
+    answer('discardAndLeave');
+    await waitFor(() => expect(screen.getByTestId('connectors-custom-name')).toHaveValue('linear'));
+  });
+
+  it('asks before a press on a link of the page and before Back', async () => {
+    const router = await openApp('/en/projects/');
+    await act(() => router.navigate({ to: EDITOR } as never));
+    await typeName();
+
+    fireEvent.click(screen.getByTestId('project-editor-back-link'));
+    await question();
+    answer('keepEditing');
+    await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
+
+    act(() => window.history.back());
+    await question();
+    expect(screen.getByLabelText('Project name')).toHaveValue('My shop');
+    answer('discardAndLeave');
+    expect(await screen.findByText('All projects')).toBeInTheDocument();
+  });
+
+  it('does not ask without edits, or after they are saved', async () => {
+    const router = await openApp(EDITOR);
+    await screen.findByLabelText('Project name');
+    fireEvent.click(screen.getByTestId('project-editor-back-link'));
+    expect(await screen.findByText('All projects')).toBeInTheDocument();
+
+    await act(() => router.navigate({ to: EDITOR } as never));
+    await typeName();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and return' }));
+    expect(await screen.findByText('All projects')).toBeInTheDocument();
+    expect(project.update).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('leave-question')).toBeNull();
+  });
+});
+
+describe('a dialog that holds typed text', () => {
+  it('stays open behind the question, and Escape answers only the question', async () => {
+    await openApp('/en/organization/');
+    fireEvent.change(await screen.findByLabelText('Note text'), { target: { value: 'Said on Monday' } });
+
+    await pressLink('notion');
+    await question();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
+    expect(screen.getByLabelText('Note text')).toHaveValue('Said on Monday');
+
+    await pressLink('notion');
+    await question();
+    answer('discardAndLeave');
+    await waitFor(() => expect(screen.getByTestId('connectors-custom-name')).toHaveValue('notion'));
+    await waitFor(() => expect(screen.queryByTestId('note-dialog')).toBeNull());
+  });
+
+  it('asks before a second link replaces what was typed into the connector form', async () => {
+    await openApp('/en/organization/');
+    await pressLink('notion');
+    await waitFor(() => expect(screen.getByTestId('connectors-custom-name')).toHaveValue('notion'));
+    fireEvent.change(screen.getByTestId('connectors-custom-name'), { target: { value: 'my notes' } });
+
+    await pressLink('linear');
+    await question();
+    expect(screen.getByTestId('connectors-custom-name')).toHaveValue('my notes');
+    answer('discardAndLeave');
+    await waitFor(() => expect(screen.getByTestId('connectors-custom-name')).toHaveValue('linear'));
+  });
+});

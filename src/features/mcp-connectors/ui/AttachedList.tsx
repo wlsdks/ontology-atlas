@@ -3,13 +3,16 @@ import { useTranslations } from 'use-intl';
 
 import { Checkbox, IconButton, ServiceMark, resolveServiceMark } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { badgeClass } from '@/shared/ui/badge-class';
+import { readConnectorAddress } from '@/shared/lib/connectors/connector-address';
 import {
+  INSTALL_LINK_ORIGIN,
   connectorProblems,
   type ConnectorProblem,
   type ConnectorRecord,
 } from '@/shared/lib/connectors/connector-record';
 
-import { whatRuns } from '../model/connector-summary';
+import { markSubject, whatRuns } from '../model/connector-summary';
 import type { VaultConnectorsState } from '../model/use-vault-connectors';
 import { WaitingHere } from './WaitingHere';
 
@@ -81,6 +84,7 @@ export function AttachedList({
         const runs = whatRuns(connector);
         const on = isOnHere(connector);
         const waiting = waitingHere.has(connector.id);
+        const address = connector.transport === 'http' ? readConnectorAddress(connector.url ?? '') : null;
         return (
           <li
             key={connector.id}
@@ -91,15 +95,26 @@ export function AttachedList({
             className="rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-3 py-2.5"
           >
             <div className="flex items-center gap-3">
-              {/* The service mark matches the name and what runs: a renamed row still runs the same service. */}
               <ServiceMark
-                mark={resolveServiceMark(connector.name, runs)}
+                mark={resolveServiceMark(markSubject(connector))}
                 className="text-[color:var(--color-text-tertiary)]"
               />
               <div className="flex min-w-0 flex-1 items-baseline gap-2">
                 <p className="shrink-0 truncate text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
                   {connector.name}
                 </p>
+                {connector.origin === INSTALL_LINK_ORIGIN ? (
+                  <span
+                    data-testid={`${testIdPrefix}-item-from-link`}
+                    className={badgeClass({
+                      shape: 'micro',
+                      className:
+                        'shrink-0 border border-[color:var(--color-border-soft)] text-[color:var(--color-text-quaternary)]',
+                    })}
+                  >
+                    {t('fromLinkBadge')}
+                  </span>
+                ) : null}
                 {/* What will actually run, before the switch; the only monospace on the row. */}
                 <code
                   data-testid={`${testIdPrefix}-item-runs`}
@@ -137,6 +152,15 @@ export function AttachedList({
                 className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
               >
                 {problems.map((problem) => t(`problem.${problem}` as ProblemKey)).join(' ')}
+              </p>
+            ) : null}
+
+            {address?.hostDiffersFromWritten ? (
+              <p
+                data-testid={`${testIdPrefix}-item-real-host`}
+                className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+              >
+                {t('addressReallyGoesTo', { host: address.host })}
               </p>
             ) : null}
 
