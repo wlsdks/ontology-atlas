@@ -147,7 +147,6 @@
     "titleNew": "新規プロジェクト",
     "titleDuplicate": "複製を作成 · {name}",
     "dirtyBadge": "未保存",
-    "openPublicAria": "詳細ページを新しいタブで開く",
     "openPublicLabel": "詳細ページを見る",
     "duplicateLabel": "複製",
     "savedNotice": "保存しました。ここで整え続けることも、詳細ページを開いて結果をすぐ確認することもできます。",
