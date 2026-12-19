@@ -7,6 +7,26 @@ area: product
 
 # PRODUCT DIRECTION — Codebase meaning for agent work and human judgment
 
+> **[v13 Agents verify facts; people set intent, 2026-12-19]** Atlas is
+> designed for a future in which agents do almost all development work. A
+> producing agent never verifies its own work, but the verifier need not be a
+> person: an independent agent (a fresh session, another model, or a subagent
+> the conversation spawns) costs seconds where a person costs attention, so the
+> separation becomes cheap to keep. A question the code can answer, such as
+> whether a description still matches its code, goes to an independent agent
+> verifier. Only a question the code cannot answer reaches the person, in one
+> place of its own: what to build and why, which trade-off to make, whether to
+> take an action that cannot be undone or leaves the computer, and what
+> verification could not settle. Autonomy is a dial moved by measurement, fixed
+> neither to today's models nor to an imagined future: a class of work becomes
+> autonomous once its measured accuracy holds, and an error returns it to the
+> person automatically, so the autonomous range widens as models improve
+> without redesigning the product. Atlas also raises a codebase's
+> verifiability over time, because autonomy grows with what can be checked.
+> Work no person approved stays visible, recorded and reversible. v13
+> supersedes v10's "humans make final judgments" and the thesis's human
+> acceptance step below; v11's category and v12's measure of value stand.
+
 > **[v12 Human value and repeated work, 2026-09-13]** Atlas helps people keep
 > understanding and judging their system as AI agents change its code. It remains
 > a local-first codebase ontology workbench: one reviewable Markdown meaning
@@ -24,13 +44,16 @@ outcomes are already achieved.
 **The person and moment.** A developer or system owner delegates a change, then
 needs to know what the agent understood, what changed, what remains uncertain,
 and whether to intervene. They should not have to reconstruct the whole system
-from a file list or accept the producing agent's summary as independent proof.
+from a file list, nor rely on the producing agent's summary: an independent
+verifier, usually another agent, checks the work, and only what it cannot
+settle, or what only the person can decide, reaches them (v13).
 
 **The value.** Understanding means explaining the relevant capabilities, rules,
 and boundaries. Confidence means distinguishing supported conclusions from
 unknowns; finding a reason to withhold confidence is a useful outcome. Control
-means being able to inspect evidence, challenge, correct, reject, or defer a
-proposed meaning. Convenience reduces the effort needed to do these things; it
+means setting intent and the autonomy policy, and being able to inspect
+evidence, challenge, correct, reject, or defer any meaning, without being asked
+to approve each one. Convenience reduces the effort needed to do these things; it
 does not replace them. Neither a graph nor an approval button guarantees code
 safety.
 
@@ -50,8 +73,9 @@ Exploration and learning remain valid uses, but everyday app opens are not the
 definition of repeat value.
 
 **The loop to prove.** Relevant meaning before work → source inspection and code
-change → evidence and meaning review → human acceptance where meaning changes
-→ reuse in the next independent task. A changed-file list alone cannot prove a
+change → independent agent verification of evidence and meaning → the person
+decides intent and what verification could not settle → reuse in the next
+independent task. A changed-file list alone cannot prove a
 semantic change or its absence. Meaning acceptance, code verification, merge,
 and deployment remain separate decisions. Do not generate a proposal merely to
 make every task look like learning.
@@ -88,7 +112,7 @@ current value emphasis and workflow priorities where wording differs.
 > product the codebase implements, an implementation boundary, or change impact.
 > AI-agent continuity is a benefit of this ontology, not the product category.
 
-> **[v10 Identity, 2026-07-18] — agent-native, human-sovereign (agents write directly, humans make final judgments).**
+> **[v10 Identity, 2026-07-18] — agent-native, human-sovereign (agents write directly, humans make final judgments).** *(v13, 2026-12-19, narrows human sovereignty to intent and what verification cannot settle; independent agents verify the rest.)*
 > This product is not a "system *for* agents." It is **a single layer of meaning that humans and AI agents read and edit together**, with agents being formal users just like humans. Here, *meaning layer* refers to the markdown folder where each part of the product's identity, responsibility, and proof are recorded.
 > Agents maintain this folder in its latest state and are also the ones who read it most (MCP), while humans make the final judgment on what the correct meaning is — what humans see is ordinary markdown and git diffs, and the original files are on their own disks. These two categories and locations differ. One is a repository only machines read (vector DB · auto extraction), which loses in automation scale competition. The other is a wiki only humans use, which quickly becomes outdated.
 > **Marketing copy starts from the friction experienced while using agents, but the product's core remains "a set used together by both."** Every screen must satisfy two things: can agents use it directly (typed facts · redirect text), and can humans read and judge it (plain language · visible priority)?
@@ -274,8 +298,9 @@ hides the product/implementation meaning that distinguishes it.
 This loop must work before the project is treated as launch-ready:
 
 ```text
-init -> bootstrap -> agent answers better through MCP -> agent proposes sync
--> developer reviews diff -> next task benefits
+init -> bootstrap -> agent answers better through MCP -> agent syncs
+-> independent agent verifies -> developer settles only what it could not
+-> next task benefits
 ```
 
 The earlier ten-minute first-value target is a historical research goal. Current
