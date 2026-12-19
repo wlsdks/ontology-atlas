@@ -327,6 +327,20 @@ test('dated evidence, drafts, plans and launch copy stay in the repository but l
   }
 });
 
+test('an undecided idea stays in the repository but leaves the app', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'docs-vault-ideas-'));
+  try {
+    const docs = path.join(root, 'docs');
+    await mkdir(path.join(docs, 'ideas'), { recursive: true });
+    await writeFile(path.join(docs, 'ideas', 'README.md'), '# Ideas\n', 'utf8');
+    await writeFile(path.join(docs, 'GUIDE.md'), '# Guide\n', 'utf8');
+    const result = await scanVaultDir(docs, { rootDir: root, check: true, publicOutDir: null });
+    assert.deepEqual(Object.keys(result.content), ['GUIDE']);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 describe('sample locale overlay', () => {
   const english = (frontmatter, body) => `---\n${frontmatter}\n---\n\n${body}\n`;
   const ORDER = 'uid: 1\nslug: domains/order\nkind: domain\ntitle: Orders\ndescription: "Owns the order."';

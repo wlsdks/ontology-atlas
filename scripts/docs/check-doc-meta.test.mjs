@@ -125,6 +125,11 @@ test('doc:new writes a document docs:meta accepts, for every creatable kind', ()
       assert.deepEqual(problems, [], `${file}: ${JSON.stringify(problems)}`);
     }
     assert.ok(created.includes('docs/specs/2026-09-26-probe-spec.md'));
+    const idea = createDoc({ type: 'idea', area: 'library', slug: 'probe-idea', date: '2026-09-26', root });
+    const ideaText = readFileSync(path.join(root, idea), 'utf8');
+    assert.equal(idea, 'docs/ideas/probe-idea.md');
+    assert.deepEqual(checkDoc(idea, ideaText, { root }), []);
+    assert.deepEqual(checkDoc(idea, ideaText.replace(/^description:.*\n/m, ''), { root }).map(({ key }) => key), ['description']);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

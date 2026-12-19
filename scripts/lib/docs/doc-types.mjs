@@ -65,6 +65,8 @@ export const DOC_TYPES = Object.freeze({
   authority: { folders: [''], required: [], optional: ['decisions', 'contract_version'] },
   index: { folders: ['', 'features'], required: [], optional: [] },
   guide: { folders: ['guide'], required: [], optional: ['gateway'] },
+  // A feature nobody has decided yet; `docs/ideas/README.md` says what each status means for one.
+  idea: { folders: ['ideas'], required: ['date', 'description'], optional: [] },
   feature: { folders: ['features', 'features/*'], required: ['routes'], optional: ['decisions'] },
   contract: {
     folders: ['contracts'],
@@ -145,6 +147,8 @@ export function newDocPath(docType, { slug, area, date, featureDirs = [] }) {
       return `docs/${slug.toUpperCase()}.md`;
     case 'guide':
       return `docs/guide/${slug}.md`;
+    case 'idea':
+      return `docs/ideas/${slug}.md`;
     case 'feature':
       return featureDirs.includes(area) ? `docs/features/${area}/${slug}.md` : `docs/features/${slug}.md`;
     case 'contract':
