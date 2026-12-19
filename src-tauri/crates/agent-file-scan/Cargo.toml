@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "harness"
 
+[lib]
+doctest = false
+
 [dependencies]
 # JavaScript's whitespace, text order and the English collation the screens listed hooks in.
 answer-format = { path = "../answer-format" }

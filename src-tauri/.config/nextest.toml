@@ -2,8 +2,9 @@
 # and in the test jobs of `.github/workflows/windows-beta-check.yml` and `linux-check.yml`: every
 # test in a process of its own, as many at once as the computer has cores, across all test binaries.
 # `cargo test` runs one binary after another, so the app's library and each slow integration file
-# waited for the one before. Doc-tests are not nextest's; the workspace has none that run today, and
-# the CI jobs run `cargo test --doc` after so one added later is covered.
+# waited for the one before. Doc-tests are not nextest's, and the workspace
+# has none: every library says `doctest = false`, and a doc code block that would be one is refused
+# (`tests/contract/ci-gates/rust-doc-tests.contract.test.ts`).
 
 # The one version the repository declares: an older nextest refuses to run, and every CI install
 # step pins the same release (`scripts/ci/rust-test.test.mjs` holds them equal).

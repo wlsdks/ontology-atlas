@@ -110,17 +110,6 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  # `cargo test`'s debug compilation **does not generate full debug information**.
-  # On MSVC, baking and linking PDBs for 556 crates accounts for a large
-  # portion of the cost in this profile, but CI does not attach a debugger to this job.
-  #
-  # However, we do not turn it off completely (`0`) — that would remove file and line information from backtraces when tests fail, making remote diagnosis difficult. `line-tables-only` is a middle ground that keeps file and line info while discarding type information, so this job keeps what it actually uses and avoids creating what it doesn't.
-  #
-  # **The release profile is untouched** — the installer files users receive must be baked in the same way as the release workflow to make this job's proof valid.
-  #
-  # `CARGO_INCREMENTAL` is absent here. `Swatinem/rust-cache` sets it to 0 itself (as documented) — writing the same value in two places starts drift from that moment.
-  CARGO_PROFILE_DEV_DEBUG: line-tables-only
-  CARGO_PROFILE_TEST_DEBUG: line-tables-only
 
 jobs:
   # The one write here is this job's check run. Its checkout holds only the lockfile, so
@@ -260,7 +249,7 @@ jobs:
   #
   # - **Linux** tests the portable crates once (`scripts/ci/rust-test-crates.mjs --set=portable`):
   #   no OS branch in their files and no file system or process in their sources, so the answer is
-  #   the same on every OS. ontology-graph's adversarial vaults (164 s of the macOS run) are here.
+  #   the same on every OS.
   # - **macOS and Windows** test the app and every crate that branches on the OS or touches files
   #   and processes (`--set=platform`), each in a job of its own beside clippy. Windows also tests
   #   the crates whose tests read the checkout's node_modules (`--set=installed`): it is the one Rust
@@ -271,7 +260,8 @@ jobs:
   # - Test and lint jobs place a debug sidecar (`--debug`): Tauri's `externalBin` needs the file to
   #   exist, no test starts it (the MCP tests start the binary Cargo builds for them), and a debug
   #   build reuses the dependencies the test build compiles anyway.
-  # - The goldens are compared in two shards, each building the one program they need.
+  # - The goldens are compared in a job of their own, which builds the one program they need. The
+  #   Windows tests run in three, whose one verdict is `Test Rust on Windows`.
   # - The release sidecar, the installer, the Defender scan and the install smoke run on a manual run,
   #   and from the tag in `release-macos.yml`.
   #
@@ -302,8 +292,8 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.portable == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: ubuntu-latest
-    # budget: 360s (estimated: the portable crates compile in about 1 minute warm and ontology-graph's
-    # adversarial vaults ran 74 s on an M-series laptop; a Cargo.lock change compiles the dependencies cold)
+    # budget: 360s (measured on 2026-12-18 and 19: 85 to 144 s warm; a Cargo.lock change compiles the
+    # dependencies cold)
     timeout-minutes: 9
     env:
       PLANNED: ${{ needs.plan.outputs.portable }}
@@ -369,26 +359,11 @@ jobs:
           echo "$bin" >> "$GITHUB_PATH"
           ./cargo-nextest --version
 
-      # The cache action keeps each folder under `target/` that is not a build profile but deletes the
-      # files in it, so the large vaults `ontology-graph`'s tests keep in `CARGO_TARGET_TMPDIR` came
-      # back as empty folders the tests took for finished ones, and twelve of them read no node (run
-      # 48935182111). Clearing the folder first lets the tests plant their vaults again.
-      - name: Clear Cargo's test temporary folder
-        if: env.PLANNED == 'true'
-        shell: bash
-        run: rm -rf src-tauri/target/tmp
-
       - name: Rust tests of the portable crates
         if: env.PLANNED == 'true'
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=portable)
-
-      - name: Rust doc-tests of the portable crates
-        if: env.PLANNED == 'true'
-        env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --doc $(node scripts/ci/rust-test-crates.mjs --set=portable)
 
       # Not planned on this push, and main lacks this job's exact key: build what the tests build.
       - name: Refresh main's Rust cache with the portable crates' test build
@@ -566,14 +541,24 @@ jobs:
           mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
           cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets
 
+  # Three machines share the tests: of the job's 18 minutes the tests took 10 and their build 4 (run
+  # 50441913770, 2,841 tests, 2026-12-19), and nextest gives each test to one part by the hash of its
+  # name. Each part builds every test program, as one cache entry serves all three, so only the tests
+  # are divided. Part 1 also runs the script tests, alone when the plan selects no crate, and is the
+  # part that refreshes and saves main's cache. `Test Rust on Windows` below is their one verdict.
   test-rust-windows:
-    name: Test Rust on Windows
+    name: Test Rust on Windows, part ${{ matrix.part }} of 3
     needs: plan
     if: ${{ needs.plan.outputs.windows == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: windows-2022
-    # budget: 900s (measured on 2026-12-12 without clippy: 417 and 667 s on an exact cache key, the
-    # nextest step 274 and 455 s; 839 s cold, as after a Cargo.lock change)
+    # budget: 660s (estimated from run 50441913770: 150 s of setup, 230 s of test build, a third of
+    # 617 s of tests; a cold build, as after a Cargo.lock change, adds about 170 s)
     timeout-minutes: 20
+    strategy:
+      # Every failure in one run, as nextest's `ci` profile gives within a part.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true') && '[1, 2, 3]' || '[1]') }}
     env:
       PLANNED: ${{ needs.plan.outputs.windows }}
     steps:
@@ -615,18 +600,31 @@ jobs:
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # The parts build the same programs under one key, so one of them saves it.
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 1 }}
+
+      # The tests write thousands of small files in the temporary folder, which is on C:, the system
+      # disk; the checkout and the build are on D:. A runner without D: keeps its own folder.
+      - name: Keep temporary files on the D drive
+        if: env.PLANNED == 'true'
+        shell: pwsh
+        run: |
+          if (Test-Path D:\) {
+            New-Item -ItemType Directory -Force D:\test-temp | Out-Null
+            "TEMP=D:\test-temp", "TMP=D:\test-temp" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          }
+          else { Write-Host "No D: drive; temporary files stay in $env:TEMP" }
 
       - name: Install dependencies
         if: env.PLANNED == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Windows release contract tests
-        if: env.PLANNED == 'true'
+        if: env.PLANNED == 'true' && matrix.part == 1
         run: node --test scripts/lib/packaging/mcp-binary.test.mjs scripts/download/stage-windows-release-assets.test.mjs scripts/desktop/check-app-folder.test.mjs scripts/verify-windows/verify-windows-app-launch.test.mjs scripts/packaging/verify-mcp-binary.test.mjs scripts/packaging/rust-mcp-program.test.mjs
 
       - name: Desktop readiness
-        if: env.PLANNED == 'true'
+        if: env.PLANNED == 'true' && matrix.part == 1
         run: pnpm desktop:check
 
       # Only the app's build script needs the sidecar file (Tauri's `externalBin`).
@@ -637,7 +635,7 @@ jobs:
       # `pnpm test:desktop:bridge` in three parts: its cargo call runs the platform crates only (the
       # portable ones run on Linux), and its release sidecar build is the one the step above replaces.
       - name: Native vault bridge unit tests on Windows
-        if: env.PLANNED == 'true'
+        if: env.PLANNED == 'true' && matrix.part == 1
         run: pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts
 
       # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
@@ -665,25 +663,16 @@ jobs:
           ./cargo-nextest --version
 
       # The `installed` crates read the checkout's node_modules, which only this job installs.
-      # Why: the step of the same name in the portable crates' job.
-      - name: Clear Cargo's test temporary folder
-        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
-        shell: bash
-        run: rm -rf src-tauri/target/tmp
-
       - name: Rust tests of the app and platform crates on Windows
         if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
         shell: bash
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
-
-      - name: Rust doc-tests of the app and platform crates on Windows
-        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
-        shell: bash
-        env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast --doc $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
+        # A small selection can leave a part no test, so that alone does not fail it.
+        run: >-
+          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci
+          --partition hash:${{ matrix.part }}/3 --no-tests=warn
+          $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
       # Not planned on this push, and main lacks this job's exact key: build what the tests build.
       # Nothing runs, so the JavaScript dependencies stay uninstalled.
@@ -693,6 +682,27 @@ jobs:
         run: |
           node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
           cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
+
+  # The one verdict of the parts above, under the name a reused run, `pnpm pr:land` and
+  # `pnpm main:health` read. A matrix result is `success` only when every part that started
+  # succeeded, and a part that did not run is not a pass. On a push whose plan leaves the tests idle
+  # this is skipped: part 1 then only refreshes main's cache, which is no verdict.
+  test-rust-windows-verdict:
+    name: Test Rust on Windows
+    needs: [plan, test-rust-windows]
+    if: ${{ needs.plan.outputs.windows == 'true' && !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every part
+        env:
+          PARTS: ${{ needs.test-rust-windows.result }}
+        run: |
+          if [ "$PARTS" != "success" ]; then
+            echo "::error::the Windows test parts reported $PARTS"
+            exit 1
+          fi
+          echo "every Windows test part passed"
 
   # On a manual run only: the installer is 23 runner-minutes and proves packaging, which the
   # release's `build-windows` job proves again on the artifact it ships. The shipped sidecar is built
@@ -960,23 +970,11 @@ jobs:
           echo "$bin" >> "$GITHUB_PATH"
           ./cargo-nextest --version
 
-      # Why: the step of the same name in the portable crates' job.
-      - name: Clear Cargo's test temporary folder
-        if: env.PLANNED == 'true'
-        shell: bash
-        run: rm -rf src-tauri/target/tmp
-
       - name: Rust tests of the app and platform crates on macOS
         if: env.PLANNED == 'true'
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform)
-
-      - name: Rust doc-tests of the app and platform crates on macOS
-        if: env.PLANNED == 'true'
-        env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast --doc $(node scripts/ci/rust-test-crates.mjs --set=platform)
 
       # Not planned on this push, and main lacks this job's exact key: build what the tests build.
       - name: Refresh main's Rust cache with the macOS test build

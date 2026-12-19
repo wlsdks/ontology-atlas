@@ -11,6 +11,9 @@ publish = false
 kind = "foundation"
 domain = "repository"
 
+[lib]
+doctest = false
+
 [dependencies]
 # One `Error` derive per error type; the app already links this version (through tauri).
 thiserror = "2"
