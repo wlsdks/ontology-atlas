@@ -268,7 +268,7 @@ const isolatedUnitFiles = [
   'src/widgets/docs-vault/lib/mention-relation.test.ts',
   'src/widgets/ontology-map/dial/frame/marks.test.ts',
   'src/widgets/ontology-map/flat-graph/flat-graph.test.ts',
-  'src/widgets/ontology-map/flat-graph/open-star-frame.test.ts',
+  'src/widgets/ontology-map/flat-graph/selection-ends.test.ts',
   'src/widgets/ontology-map/light/light-sources.test.ts',
   'src/widgets/ontology-map/neural-gl/neural-gl-buffers.test.ts',
   'src/widgets/ontology-map/ui/camera/branch-frame/graph-selection-zoom.test.ts',
