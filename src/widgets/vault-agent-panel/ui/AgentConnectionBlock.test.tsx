@@ -72,11 +72,11 @@ describe('AgentConnectionBlock says where what the agent reads goes', () => {
     expect(screen.queryByTestId('agent-connection-log')).not.toBeInTheDocument();
   });
 
-  it('a Log press the app refuses is caught', async () => {
+  it('a Log press the app refuses says so in the note', async () => {
     log.exists = true;
     renderFor(directConnection('anthropic', null));
     fireEvent.click(await screen.findByTestId('agent-connection-log'));
     await vi.waitFor(() => expect(log.reveals).toBe(1));
-    expect(screen.getByTestId('agent-connection-identity')).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(t('connection.logRevealFailed')))).toBeInTheDocument();
   });
 });
