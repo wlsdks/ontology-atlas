@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { refusedFetch, researcherProblem, setsOverrule } from '../lib/research/command-verdict.mjs';
@@ -209,4 +213,24 @@ it('reads quotes, here-documents and substitutions as the shell does', () => {
   assert.equal(cat.input, 'one; two\n');
   assert.deepEqual(cat.redirects, [{ operator: '>', target: 'out' }]);
   assert.deepEqual(after.words, ['ls']);
+});
+
+it('refuses only what could reach the web while the guard itself is broken', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'atlas-broken-guard-'));
+  try {
+    const hook = path.join(root, '.claude/hooks/block-refused-source.sh');
+    mkdirSync(path.dirname(hook), { recursive: true });
+    cpSync(new URL('../../.claude/hooks/block-refused-source.sh', import.meta.url), hook);
+    const denied = (call) => {
+      const file = path.join(root, 'call.json');
+      writeFileSync(file, JSON.stringify(call));
+      return spawnSync('bash', ['-c', 'bash "$1" < "$2"', 'bash', hook, file], { encoding: 'utf8' }).stdout.includes('"deny"');
+    };
+    assert.equal(denied({ tool_name: 'Bash', tool_input: { command: 'git checkout --ours a.mjs' } }), false);
+    assert.equal(denied({ tool_name: 'Bash', tool_input: { command: 'curl open.example' } }), true);
+    assert.equal(denied({ tool_name: 'Bash', agent_type: 'researcher', tool_input: { command: 'ls' } }), true);
+    assert.equal(denied({ tool_name: 'WebFetch', tool_input: { url: 'open.example' } }), true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
