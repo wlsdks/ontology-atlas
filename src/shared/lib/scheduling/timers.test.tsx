@@ -56,6 +56,17 @@ describe('afterPaint', () => {
     vi.advanceTimersToNextFrame();
     expect(run).not.toHaveBeenCalled();
   });
+
+  it('works where frames run at once, as some test stubs run them', () => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      callback(0);
+      return 1;
+    });
+    const run = vi.fn();
+    afterPaint(run);
+    expect(run).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('whenIdle', () => {
