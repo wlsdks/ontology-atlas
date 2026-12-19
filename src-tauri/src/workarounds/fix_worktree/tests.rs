@@ -376,3 +376,93 @@ fn remove_takes_a_merged_fix_and_refuses_an_open_one() {
     assert!(!scene.has_branch(&started.branch));
     assert_eq!(scene.status(), before);
 }
+
+/// Adds the check's worktree beside the fix's, as the check does: detached at the base commit,
+/// holding a copied check file Git does not track.
+fn add_check_worktree(scene: &Scene, started: &workaround_count::FixStarted) -> PathBuf {
+    let base = PathBuf::from(format!("{}-base", started.worktree));
+    scene.git(&[
+        "worktree",
+        "add",
+        "-q",
+        "--detach",
+        &base.to_string_lossy(),
+        &started.base_commit,
+    ]);
+    fs::write(base.join("copied.test.ts"), "check\n").unwrap();
+    base
+}
+
+#[test]
+fn discard_and_remove_take_the_check_worktree_beside_the_fix() {
+    let scene = Scene::new();
+    let discarded = scene.start(FOLDER, SHAPE).unwrap();
+    let discarded_base = add_check_worktree(&scene, &discarded);
+    let merged = scene.start("folder:src/widgets", SHAPE).unwrap();
+    let merged_base = add_check_worktree(&scene, &merged);
+
+    discard_in(&scene.starts, &scene.fixes, &discarded.fix_id).unwrap();
+
+    assert!(!discarded_base.exists());
+    assert!(merged_base.exists(), "another fix's check stays");
+
+    let worktree = PathBuf::from(&merged.worktree);
+    fs::write(worktree.join("a.ts"), "fixed\n").unwrap();
+    scene.git_in(&worktree, &["commit", "-qam", "fix"]);
+    scene.git(&["merge", "-q", "--ff-only", &merged.branch]);
+    remove_in(&scene.starts, &scene.fixes, &merged.fix_id).unwrap();
+
+    assert!(!merged_base.exists());
+    assert!(!worktree.exists());
+    assert_eq!(
+        scene
+            .git(&["worktree", "list", "--porcelain"])
+            .matches("worktree ")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn discard_leaves_a_check_path_on_another_branch_or_swapped_for_a_link() {
+    let scene = Scene::new();
+    let on_branch = scene.start(FOLDER, SHAPE).unwrap();
+    let base = PathBuf::from(format!("{}-base", on_branch.worktree));
+    scene.git(&[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "feature",
+        &base.to_string_lossy(),
+    ]);
+
+    discard_in(&scene.starts, &scene.fixes, &on_branch.fix_id).unwrap();
+
+    assert!(
+        base.join(".git").is_file(),
+        "a worktree on the person's branch stays"
+    );
+    assert!(scene.has_branch("feature"));
+    assert!(!PathBuf::from(&on_branch.worktree).exists());
+
+    let linked = scene.start("folder:src/widgets", SHAPE).unwrap();
+    let outside = scene.elsewhere.join("detached");
+    scene.git(&[
+        "worktree",
+        "add",
+        "-q",
+        "--detach",
+        &outside.to_string_lossy(),
+    ]);
+    let link = PathBuf::from(format!("{}-base", linked.worktree));
+    std::os::unix::fs::symlink(&outside, &link).unwrap();
+
+    discard_in(&scene.starts, &scene.fixes, &linked.fix_id).unwrap();
+
+    assert!(
+        outside.join(".git").is_file(),
+        "a worktree outside the fix folder stays"
+    );
+    assert!(fs::symlink_metadata(&link).is_ok());
+}
