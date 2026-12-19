@@ -9,6 +9,9 @@
 //! The hex board (`hex`) is laid out from the graph itself (`concept_graph`), arithmetic from one
 //! end to the other: nothing in it settles or searches.
 //!
+//! Neural's cloud (`neural`) is every concept as a point in space, one cluster per domain, relaxed
+//! under the pull of its relations.
+//!
 //! Pure: no Tauri, no async runtime, and every transcendental function from `libm`, so one input
 //! gives the same bytes on every OS and for any thread count. The look follows the WebView's
 //! TypeScript layout within the tolerances of `tests/golden_layout.rs`. A caller can stop a layout
@@ -22,6 +25,7 @@ mod domains;
 mod fit;
 mod force_atlas2;
 pub mod hex;
+pub mod neural;
 mod seed;
 mod seeded;
 mod separate;
