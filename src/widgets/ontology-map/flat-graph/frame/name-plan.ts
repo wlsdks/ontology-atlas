@@ -53,7 +53,9 @@ function loadNameInk(n: PlacedName): void {
   const brightened = attention.selected && n.id === input.hoveredNodeId ? 1 : focus;
   const lens = (F.contextMode ? input.contextInkAlphas?.get(n.id) ?? 1 : 1) * (input.lensInk?.(n.id) ?? 1);
   const elementShare = n.role === "element" && attention.lit?.has(n.id) !== true ? F.dotAlpha : 1;
-  scratch[0] = brightened * lens * elementShare * nameLanded(n.id);
+  // A place the lens counts keeps its name while a selection sinks the rest, dimmed like a neighbour.
+  const kept = input.lensTails?.has(n.id) === true ? input.lensNameInk ?? 0 : 0;
+  scratch[0] = Math.max(brightened * lens * elementShare, kept) * nameLanded(n.id);
 }
 
 /** One admitted name, when its concept draws, its box reaches the viewport and its ink shows. */

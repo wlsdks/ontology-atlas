@@ -24,6 +24,11 @@ export interface PlacedName {
   backed?: boolean;
   /** A name set a row above or below its concept: it draws a hairline back to the mark. */
   leader?: boolean;
+  /**
+   * Room kept after the name for a count a map lens draws (the workarounds lens): its left edge
+   * from the name's anchor, its width and the font its figures take. The name's box covers it.
+   */
+  tail?: { dx: number; width: number; font: string };
 }
 
 export interface NameAdmission {
@@ -68,6 +73,11 @@ export interface NameInput {
   lines: readonly GraphLine[];
   /** The concept a connected agent is working on: always named, like the focus. */
   agentFocusId: string | null;
+  /**
+   * Concepts a map lens counts, with the figures of their count: each is named right after the
+   * focus, ahead of every other name, with room after its name for the count. Null without a lens.
+   */
+  tails?: ReadonlyMap<string, number> | null;
   attentionKey: string;
   /** The concept whose opened star `discRadius` grows, so names admitted beside it are kept apart from names at rest. */
   openStarId?: string | null;
