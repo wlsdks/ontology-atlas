@@ -1,3 +1,4 @@
+import { failureCodeOf } from "@/shared/lib/failures/failure-code";
 import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { followOrbitTarget, startOrbitCadence, type OrbitCadence } from "../../model/camera/orbit-cadence";
@@ -53,6 +54,7 @@ import { computeDomeFocusCameraTarget } from "../camera/target/focus-fit";
 import { overviewBoundsFor } from "../camera/topology-overview-fit";
 import { dialOverviewFit } from "../world/framing/dial-world-framing";
 import { radiusForKind } from "../world/geometry/node-radius";
+import type { ArrangeFailure } from "../world/lifecycle/use-topology-world-lifecycle";
 import { type TopologyWorld } from "../world/topology-world";
 
 type SourceRef<T> = { current: T; };
@@ -63,11 +65,11 @@ type SourceRef<T> = { current: T; };
  */
 const DOME_NUDGE_MARGIN_PX = 64;
 
-/** A cloud asked of Rust: `"asked"` until it answers, `null` when it gave none. */
+/** A cloud asked of Rust: `"asked"` until it answers, and the failure's code when it gave none. */
 export interface PendingCloud {
   /** The world the cloud is for; a rebuilt one with the same concepts and relations takes its place. */
   world: TopologyWorld;
-  answer: NeuralCloud | "asked" | null;
+  answer: NeuralCloud | "asked" | { code: string };
 }
 
 export interface DomeFrameStageSources {
@@ -103,6 +105,8 @@ export interface DomeFrameStageSources {
     height: number,
     tokens: OntologyMapTokens,
   ) => CameraTarget | null;
+  /** A cloud Rust did not give, and `null` once one is drawn, it is asked for again or 3D is off. */
+  onCloudFailureChange: (failure: ArrangeFailure | null) => void;
 }
 
 function sameTarget(a: CameraTarget, b: CameraTarget): boolean {
@@ -155,10 +159,23 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
     beginCameraTween,
     cameraTokens,
     domeFitTarget,
+    onCloudFailureChange,
   } = sources;
   let orbitCadence: OrbitCadence | null = null;
-  /** The world Rust gave no cloud for, not asked about again until 3D is turned off and on. */
+  /** The world Rust gave no cloud for, not asked about again until Arrange again or 3D turned off and on. */
   let unanswered: TopologyWorld | null = null;
+  let failureShown = false;
+
+  const reportFailure = (code: string | null) => {
+    if (code === null && !failureShown) return;
+    failureShown = code !== null;
+    onCloudFailureChange(code === null ? null : { code, arrangeAgain });
+  };
+  const arrangeAgain = () => {
+    unanswered = null;
+    reportFailure(null);
+    lastActiveMsRef.current = performance.now();
+  };
 
   const askCloud = (world: TopologyWorld): PendingCloud => {
     const pending: PendingCloud = { world, answer: "asked" };
@@ -166,8 +183,8 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
       (cloud) => {
         pending.answer = cloud;
       },
-      () => {
-        pending.answer = null;
+      (error: unknown) => {
+        pending.answer = { code: failureCodeOf(error) ?? "layout-failed" };
       },
     );
     return pending;
@@ -183,7 +200,14 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
   ): boolean {
     {
       const domeTargetOn = view3dRef.current && realmTransitionRef.current.phase === "idle";
-      if (!view3dRef.current) unanswered = null;
+      if (!view3dRef.current) {
+        unanswered = null;
+        reportFailure(null);
+        const answer = domeModelBuildRef.current?.answer;
+        if (typeof answer === "object" && "code" in answer) domeModelBuildRef.current = null;
+      } else if (unanswered !== null && unanswered !== world && sameCloudInputs(unanswered, world)) {
+        unanswered = world;
+      }
       let dome = domeRuntimeRef.current;
       if (domeTargetOn || (dome !== null && dome.rampClock > 0)) {
         const shown = domeWorldSourceRef.current;
@@ -192,11 +216,14 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
           domeWorldSourceRef.current = world;
           holdNeuralGraph(world.edges, neuralGraphOf(shown.edges));
           dome.settling = false;
+          unanswered = null;
+          reportFailure(null);
         }
         if (domeTargetOn && unanswered !== world && (dome === null || domeWorldSourceRef.current !== world)) {
           let pending = domeModelBuildRef.current;
           if (pending !== null && pending.world !== world && sameCloudInputs(pending.world, world)) pending.world = world;
           if (pending === null || pending.world !== world) {
+            unanswered = null;
             pending = askCloud(world);
             domeModelBuildRef.current = pending;
           }
@@ -209,10 +236,12 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             return false;
           }
           domeModelBuildRef.current = null;
-          if (pending.answer === null) {
+          if ("code" in pending.answer) {
             unanswered = world;
             if (dome !== null) dome.settling = false;
+            reportFailure(pending.answer.code);
           } else {
+            reportFailure(null);
             const { coords, graph } = pending.answer;
             domeWorldSourceRef.current = world;
             holdNeuralGraph(world.edges, graph);
@@ -250,7 +279,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             }
           }
         }
-        // With no cloud, the flat map stays and is used as it is.
+        // With no cloud, the flat map stays and is used as it is, under the notice that says so.
         if (dome === null) return true;
         dome.active = domeTargetOn;
         if (domeFitPendingRef.current && domeTargetOn) {

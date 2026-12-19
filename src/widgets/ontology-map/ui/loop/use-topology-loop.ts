@@ -81,7 +81,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
     onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange,
     relationCaptions, flatRingMemory = null, loadProgress = null, placingTierRead = false,
-    flatLayoutSource, mapModelSource, radialLayoutSource, onArrangeFailureChange,
+    flatLayoutSource, mapModelSource, radialLayoutSource, onArrangeFailureChange, onCloudFailureChange,
   } = args;
   const nodes = useEqualRecordsKept(givenNodes, dataSourceKey);
   const edges = useEqualRecordsKept(givenEdges, dataSourceKey);
@@ -605,6 +605,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       beginCameraTween,
       cameraTokens,
       domeFitTarget,
+      onCloudFailureChange,
     },
     worldMotionFrameStage: {
       simRef,

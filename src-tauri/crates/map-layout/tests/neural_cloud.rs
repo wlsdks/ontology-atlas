@@ -1,6 +1,8 @@
 //! Neural's cloud against the places the TypeScript layout gave before it was deleted, and what
 //! holds for every cloud. The TypeScript is in Git history at `089003db14`, under
-//! `src/widgets/ontology-map/model/dome-view`.
+//! `src/widgets/ontology-map/model/dome-view`. The places of `one-domain`, `two-projects` and
+//! `wide-capability` are this layout's own: there one domain holds half the cloud or more, and the
+//! TypeScript started its members on or near one point.
 #![allow(
     clippy::indexing_slicing,
     clippy::unwrap_used,

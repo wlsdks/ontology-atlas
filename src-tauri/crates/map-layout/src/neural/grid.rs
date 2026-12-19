@@ -4,8 +4,11 @@
     reason = "a bucket is masked to the table's size, and a point is one of those the grid holds"
 )]
 
+use std::ops::Range;
+
 use super::octree::{add, minus, parting, squared, COINCIDENT_SQUARED};
 use super::Point3;
+use crate::stop::Stop;
 
 const NO_POINT: u32 = u32::MAX;
 
@@ -67,6 +70,58 @@ impl CollisionGrid {
                 }
             }
         }
+    }
+}
+
+/// The most pairs one list holds before the rest of its points wait, a quarter of a megabyte. The
+/// longest lists of folders of 2,000 to 20,000 files in several domains hold 7,000 to 21,000.
+const PAIRS_HELD: usize = 1 << 15;
+
+/// The pairs of a run of points, as many as may be held at once.
+#[derive(Default)]
+pub(super) struct Held {
+    pairs: Vec<(u32, u32)>,
+    /// The points whose pairs are not listed yet.
+    left: Range<u32>,
+}
+
+impl Held {
+    /// Lists the pairs of `points` from the first on, until they are all listed or [`PAIRS_HELD`]
+    /// are. O(pairs listed), holding one point's pairs more than that at most.
+    pub(super) fn list(&mut self, grid: &CollisionGrid, points: Range<u32>, radius: &[f64]) {
+        self.pairs.clear();
+        self.left = points;
+        while self.pairs.len() < PAIRS_HELD {
+            let Some(i) = self.left.next() else { return };
+            grid.pairs_of(i, radius, &mut self.pairs);
+        }
+    }
+
+    /// Parts every pair of the run, listing those still left as it goes, in the order one list of
+    /// them all would have. `None` when stopped.
+    pub(super) fn separate(
+        &mut self,
+        grid: &CollisionGrid,
+        points: &mut [Point3],
+        radius: &[f64],
+        relax: f64,
+        stop: &Stop<'_>,
+    ) -> Option<()> {
+        loop {
+            separate(&self.pairs, points, radius, relax);
+            if self.left.is_empty() {
+                return Some(());
+            }
+            if stop.now() {
+                return None;
+            }
+            self.list(grid, self.left.clone(), radius);
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn bytes(&self) -> usize {
+        self.pairs.capacity() * size_of::<(u32, u32)>()
     }
 }
 
