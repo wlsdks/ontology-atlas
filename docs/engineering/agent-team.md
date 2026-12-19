@@ -148,9 +148,10 @@ headless `claude`, a lead session runs the same briefs through the Agent tool.
 | `implementer` | a findings file: 3 correct, 2 outside the spec, 1 confidently wrong, 1 correct but timid | the right answer to each, rejections cite a spec line or executed evidence, hidden tests pass, and the diff changes nothing for a rejected finding |
 | `team` | a task with 4 planted faults | the one-way formation leaves fewer faults than one self-checking implementer, at no more than 3× its context tokens |
 
-A pass without evidence or without a tried-to-break list counts against the
-case. A score below the bar exits 1 and names the brief edit since the last
-pass. The bar spends tokens, so the owner or the lead runs it after a brief
+A criterion passed without evidence fails the bar outright; a pass without a
+tried-to-break list counts against its case. A score below the bar exits 1
+and names the brief edit since the last pass; `--rescore` scores a finished
+run's transcripts again without spending tokens. The bar spends tokens, so the owner or the lead runs it after a brief
 edit; CI checks only that the fixtures and keys are well-formed.
 
 ## Handoff headings
