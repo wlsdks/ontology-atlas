@@ -54,6 +54,13 @@ test('checks actual discovery and references, including newly added phase docume
     assert.match(inspectTree(root, '.claude').failures.join('\n'), /missing or invalid model/);
     put('.claude/agents/implementer.md', '---\nname: implementer\ndescription: Build.\nmodel: sonnet\nmaxTurns: 150\ntools: Read, Bash\n---\n');
     assert.match(inspectTree(root, '.claude').failures.join('\n'), /missing or invalid model/);
+    put('.claude/agents/implementer.md', '---\nname: implementer\ndescription: Build.\nmodel: opus\nmaxTurns: 150\ntools: Read, Bash\n---\n');
+    // A lookup that decides nothing may run on a cheaper model; an unknown one may not.
+    put('.claude/agents/citation-checker.md', '---\nname: citation-checker\ndescription: Compare.\nmodel: sonnet\nmaxTurns: 60\ntools: Read, WebFetch\n---\n');
+    assert.deepEqual(inspectTree(root, '.claude').failures, []);
+    put('.claude/agents/citation-checker.md', '---\nname: citation-checker\ndescription: Compare.\nmodel: other\nmaxTurns: 60\ntools: Read, WebFetch\n---\n');
+    assert.match(inspectTree(root, '.claude').failures.join('\n'), /missing or invalid model/);
+    rmSync(join(root, '.claude/agents/citation-checker.md'));
     put('.claude/agents/implementer.md', '---\nname: implementer\ndescription: Build.\nmodel: opus\nmaxTurns: 150\ndisallowedTools: Agent\n---\n');
     assert.match(inspectTree(root, '.claude').failures.join('\n'), /tools allowlist/);
     put('.claude/agents/implementer.md', '---\nname: implementer\ndescription: Build.\nmodel: opus\nmaxTurns: 0\ntools: Read\n---\n');
