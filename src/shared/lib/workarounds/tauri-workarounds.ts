@@ -135,7 +135,7 @@ export type FixVerdict =
   | { kind: 'notRun'; reason: 'restarted' | 'noReport' | 'failedToRun' }
   | { kind: 'worktreeGone' };
 
-/** Rejections carry the Rust code (`already-running`, `no-repository`, `worktree-failed`, `worktree-gone`, `not-built`). */
+/** Rejections carry the Rust code (`already-running`, `no-repository`, `worktree-failed`, `worktree-gone`). */
 async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw codedFailure('workarounds-bridge-unavailable');
   try {
