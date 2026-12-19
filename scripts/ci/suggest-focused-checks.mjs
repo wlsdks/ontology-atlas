@@ -10,6 +10,7 @@ import {
   createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
 } from '../lib/ci/check-passes.mjs';
 import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
+import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
 import { heavyCommandLine, leasePlan } from '../lib/heavy-slots.mjs';
 import { readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
@@ -343,8 +344,8 @@ function defaultStore({ cwd, spawn }) {
   }
 }
 
-function recordPass(store, member) {
-  try { store.record(member.key, member.command); } catch { /* an unwritable store only costs a rerun */ }
+function recordPass(store, member, seconds) {
+  try { store.record(member.key, member.command, seconds); } catch { /* an unwritable store only costs a rerun */ }
 }
 
 const BATCH_WORKERS = Math.max(1, Math.min(6, availableParallelism() - 1));
@@ -409,11 +410,38 @@ function reportedFailures(entry, report) {
     .flatMap((member) => member.parsed.files.filter((file) => report.outcomes.get(file) === false));
 }
 
+/** The commands that rerun just what failed: the files a batch names, or each failed member whole. */
+function rerunCommands(entry, failed, report) {
+  const named = reportedFailures(entry, report);
+  return named.length > 0 ? [[entry.prefix, ...entry.flags, ...new Set(named)].join(' ')] : failed.map((member) => member.command);
+}
+
+export function formatDuration(seconds) {
+  const whole = Math.round(seconds);
+  if (whole < 60) return `${whole}s`;
+  const minutes = Math.floor(whole / 60);
+  return minutes < 60 ? `${minutes}m ${String(whole % 60).padStart(2, '0')}s` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+}
+
 /** A slow-tier step (`stepTier` 3) takes one of the machine's heavy slots (`heavy-slots.mjs`). */
-function runEntry(entry, { cwd, spawn, heavySlots }) {
+function runCommand(command, { cwd, spawn, heavy }) {
+  return spawn(heavy ? heavyCommandLine(command) : command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
+}
+
+/**
+ * Runs one entry. A row split from a chain first runs its `prepare` builds; `build` names the one
+ * that failed, and then nothing else ran.
+ */
+function runEntry(entry, { cwd, spawn, heavySlots, store, fresh, env, say }) {
   if (entry.kind === 'single') {
-    const command = heavySlots && stepTier(entry.command) === 3 ? heavyCommandLine(entry.command) : entry.command;
-    return { code: spawn(command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1, report: null };
+    const [member] = entry.members;
+    const run = (command) => runCommand(command, { cwd, spawn, heavy: heavySlots && (stepTier(command) === 3 || member.tier === 3) });
+    if (member.slow && store) return { report: null, ...runSlowStep(member, { root: cwd, env, store, fresh, run, say }) };
+    for (const command of member.prepare ?? []) {
+      const code = run(command);
+      if (code !== 0) return { code, report: null, build: true, rerun: command };
+    }
+    return { code: run(entry.command), report: null, rerun: [...(member.prepare ?? []), entry.command].join(' && ') };
   }
   const directory = mkdtempSync(join(tmpdir(), 'atlas-focused-'));
   try {
@@ -461,7 +489,9 @@ export function runFocusedChecks({
   now = () => new Date(),
   siteDataRefusal = readSiteDataRefusal,
   testReach = readTestReach,
+  env = process.env,
 } = {}) {
+  const runStarted = Date.now();
   if (commands.length === 0) {
     stdout.write('[focused-checks] nothing to run: no check matches the changed paths.\n');
     return 0;
@@ -481,33 +511,48 @@ export function runFocusedChecks({
   }
   // A substituted runner proves nothing about the real tree, so only real runs read or write records.
   if (store === undefined) store = spawn === spawnSync ? defaultStore({ cwd, spawn }) : null;
+  // A pull request and a release prove the whole change, so CI neither reads nor writes a record.
+  if (env.CI && env.CI !== 'false') store = null;
   const recentFailures = store ? store.recentFailures() : new Set();
-  commands = orderSteps(commands, { recentFailures });
+  commands = orderSteps(splitSlowSteps(commands, scripts), { recentFailures });
   const failures = [];
   const treeScoped = [];
   let firstCode = 0;
+  let savedSeconds = 0;
+  let keptParts = 0;
+  /** The check whose failure makes every later one fail for the same reason, or null. */
+  let ended = null;
   let tree = null;
   let generated = null;
   const keyOf = (command, inputs) => stepKey(command, inputs, { root: cwd, tree, generated });
   const execute = (entry, label) => {
     stdout.write(`\n[focused-checks] ${label} ${entry.command}\n`);
     const started = Date.now();
-    const { code: exitCode, report } = runEntry(entry, { cwd, spawn, heavySlots });
+    const say = (line) => stdout.write(`[focused-checks] ${line}\n`);
+    const outcome = runEntry(entry, { cwd, spawn, heavySlots, store, fresh, env, say });
+    const { code: exitCode, report } = outcome;
+    savedSeconds += outcome.saved ?? 0;
+    keptParts += outcome.skipped ?? 0;
     const passed = memberResults(entry, exitCode, report);
     const code = exitCode === 0 && !passed.every(Boolean) ? 1 : exitCode;
-    stdout.write(`[focused-checks] ${code === 0 ? 'PASS' : 'FAIL'} ${((Date.now() - started) / 1000).toFixed(1)}s\n`);
+    const seconds = (Date.now() - started) / 1000;
+    const share = Math.round((seconds / entry.members.length) * 10) / 10;
+    stdout.write(`[focused-checks] ${code === 0 ? 'PASS' : 'FAIL'} ${seconds.toFixed(1)}s\n`);
     for (const [position, member] of entry.members.entries()) {
       if (store) {
         try { store.noteOutcome(member.command, passed[position]); } catch { /* ordering is advisory */ }
       }
       if (!passed[position] || !member.key) continue;
-      if (member.inputs.scope === 'tree') treeScoped.push(member);
-      else if (keyOf(member.command, member.inputs) === member.key) recordPass(store, member);
+      if (member.inputs.scope === 'tree') treeScoped.push({ member, share });
+      else if (keyOf(member.command, member.inputs) === member.key) recordPass(store, member, share);
     }
     if (code === 0) return true;
     if (firstCode === 0) firstCode = code;
     const failed = entry.members.filter((_, position) => !passed[position]);
-    failures.push({ entry, failed });
+    const rerun = outcome.rerun ? [outcome.rerun] : rerunCommands(entry, failed, report);
+    failures.push({ rerun });
+    const last = outcome.build ? outcome.rerun : failed.map((member) => member.command).find((command) => isGeneratorStep(command) || endsTheRun(command));
+    if (last) ended = last;
     if (entry.kind !== 'single') {
       const named = reportedFailures(entry, report);
       stdout.write(exitCode === 0
@@ -524,7 +569,7 @@ export function runFocusedChecks({
     .map((row) => ({ ...row, inputs: { cache: false }, key: null })));
   let stopped = false;
   for (const [index, entry] of generatorEntries.entries()) {
-    if (execute(entry, `(generator ${index + 1}/${generatorEntries.length})`) || keepGoing) continue;
+    if (execute(entry, `(generator ${index + 1}/${generatorEntries.length})`)) continue;
     stopped = true;
     break;
   }
@@ -533,12 +578,14 @@ export function runFocusedChecks({
     generated = tryGeneratedFingerprint(cwd);
   }
   const planned = commands.filter((row) => !isGeneratorStep(row.command)).map((row) => {
-    const inputs = store ? stepInputs(row.command, { root: cwd, scripts }) : { cache: false };
+    // A row with builds before it reads what they write, which no tree shows; a slow row keys its own parts.
+    const inputs = store && !row.slow && !row.prepare?.length ? stepInputs(row.command, { root: cwd, scripts }) : { cache: false };
     const key = generated === null && inputs.scope === 'tree' ? null : keyOf(row.command, inputs);
     return { ...row, inputs, key, found: key && !fresh ? store.find(key) : null };
   });
   const skipped = planned.filter((row) => row.found);
   for (const row of skipped) {
+    savedSeconds += row.found.seconds ?? 0;
     stdout.write(`[focused-checks] skip (passed ${describeAge(row.found.at, now)} on the same inputs): ${row.command}\n`);
   }
   const entries = stopped ? [] : batchSteps(planned.filter((row) => !row.found));
@@ -562,7 +609,7 @@ export function runFocusedChecks({
     }
     stdout.write(`[focused-checks] FAIL could not build the site-data program the browser specs and Vitest files below run (exit ${code}); no check that runs it ran. It needs the Rust toolchain \`rust-toolchain.toml\` pins (install it with rustup); run \`${SITE_DATA_BUILD_COMMAND}\` to see the error alone.\n`);
     if (firstCode === 0) firstCode = code;
-    failures.push({ entry: null, failed: [{ command: SITE_DATA_BUILD_COMMAND }] });
+    failures.push({ rerun: [SITE_DATA_BUILD_COMMAND] });
     return false;
   };
   for (const [index, entry] of entries.entries()) {
@@ -573,27 +620,32 @@ export function runFocusedChecks({
         break;
       }
     }
-    if (!execute(entry, `(${index + 1}/${entries.length})`) && !keepGoing) break;
+    if (!execute(entry, `(${index + 1}/${entries.length})`) && (!keepGoing || ended)) break;
   }
   if (store && treeScoped.length > 0) {
     const after = {
       root: cwd, tree: tryContentTree({ cwd, spawn }) || null, generated: tryGeneratedFingerprint(cwd),
     };
-    for (const member of treeScoped) {
-      if (after.generated !== null && stepKey(member.command, member.inputs, after) === member.key) recordPass(store, member);
+    for (const { member, share } of treeScoped) {
+      if (after.generated !== null && stepKey(member.command, member.inputs, after) === member.key) recordPass(store, member, share);
     }
   }
   try { store?.prune(); } catch { /* a full store only costs reruns */ }
   const ran = failures.length === 0 ? generatorEntries.length + entries.length : null;
+  const timeLine = `[focused-checks] took ${formatDuration((Date.now() - runStarted) / 1000)}; ${skipped.length + keptParts > 0
+    ? `${skipped.length + keptParts} kept passes saved about ${formatDuration(savedSeconds)}` : 'no kept pass was used'}\n`;
   if (failures.length > 0) {
-    stdout.write(`\n[focused-checks] ${failures.length} failed:\n`);
-    for (const { failed } of failures) for (const member of failed) stdout.write(`  ${member.command}\n`);
-    stdout.write(keepGoing
-      ? '[focused-checks] fix them and run again; passed steps are skipped while their inputs stay the same.\n'
-      : '[focused-checks] fix it and run again. The remaining checks did not run; passed steps are skipped next time while their inputs stay the same.\n');
+    stdout.write(`\n[focused-checks] ${failures.length} failed; each line reruns just what failed:\n`);
+    for (const { rerun } of failures) for (const command of rerun) stdout.write(`  ${command}\n`);
+    if (keepGoing && ended) stdout.write(`[focused-checks] the run ended at \`${ended}\`: the checks after it would fail for the same reason.\n`);
+    stdout.write(keepGoing && !ended
+      ? '[focused-checks] fix them and run again; what passed is skipped while its inputs stay the same.\n'
+      : '[focused-checks] fix it and run again. The remaining checks did not run; what passed is skipped next time while its inputs stay the same.\n');
+    stdout.write(timeLine);
     return firstCode;
   }
   stdout.write(`\n[focused-checks] ${ran} passed${skipped.length > 0 ? `, ${skipped.length} skipped as already passed` : ''}\n`);
+  stdout.write(timeLine);
   return 0;
 }
 
