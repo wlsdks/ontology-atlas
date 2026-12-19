@@ -479,3 +479,16 @@ restored.
 - 2026-12-19: `tech-writer` joined from main (#4707). The registry gains its row and a lead →
   tech-writer interface, called last before the lead reports done (criterion 1 now counts 13
   agent files), and Charter 5 links the reviewer incident's experiment post.
+- 2026-12-19: review correction. Criterion 6 failed on both fixtures (`team`: 0 of 4 faults left
+  either way at 18.8× the tokens; `team-unnamed`: 1 of 4 either way at 2.4×), so the formation is
+  not adopted. The one code-reviewer a one-way change gets is the pre-existing rule of the
+  `AGENTS.md` workflow table, not an adoption of the formation.
+- 2026-12-19: the Codex copies of `qa-tester` and `product-manager` (Later 7) were built after all,
+  as the owner first asked; the registry states each host's differences per row.
+- 2026-12-19: criterion 7 is met by the
+  [live agent-teams trial](../experiments/2026-12-19-live-agent-teams-trial.md) (PR #4710): 19
+  peer messages and no relay by the lead, one verdict file per verifier per round, the planted
+  fault caught by both verifiers, and the change landed by `pnpm pr:land`. Criterion 8 is met but
+  for its last clause: each debrief diff came with a falsifier, but none was applied or rerun
+  against its bar. The trial's gap, a new head after a pass, now restarts the round count
+  (registry, Messages).

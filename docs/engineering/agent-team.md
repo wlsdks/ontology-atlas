@@ -38,7 +38,9 @@ agent brief points here instead of restating them (owner, 2026-12-19).
    (PR #4692): the implementer's tests passed while an independent reviewer
    caught a hidden tab that kept a permission request invisible and a feature
    committed onto the wrong branch.
-6. **One writer per change.** The lead never writes product code.
+6. **One writer per change.** Within a formation or multi-slice work the lead
+   orchestrates and does not write product code; a change a handful of tool
+   calls finishes, the lead may still make (`AGENTS.md`).
 
 Every role shares one language:
 
@@ -65,25 +67,27 @@ brief; "worktree" is the writer's own Git worktree, never the shared checkout.
 | Role | Agent files | Owns | Tools | Writes | Hands to | Escalates to |
 |---|---|---|---|---|---|---|
 | `bug-fixer` | `.claude/agents/bug-fixer.md` | a failure's root cause and its fix | read, edit, shell, web, browser | its worktree on its branch | the cause and fix to the lead | lead; a different model when stuck |
-| `code-reviewer` | `.claude/agents/code-reviewer.md`, `.agents/agents/code-reviewer.md` | its verdict file: correctness, security, contracts, a routed decision | read, shell, Write, `SendMessage` | its verdict file in the task folder; never the repository | `FINDINGS` to the implementer; `VERDICT` to the lead | lead |
-| `content-designer` | `.claude/agents/content-designer.md`, `.agents/agents/content-designer.md` | the naming brief: en/ko names, lead sentences, nav placement | read, shell, web, ontology reads, `SendMessage` | nothing | the naming brief to the product-planner, directly | lead |
-| `design-reviewer` (probation) | `.claude/agents/design-reviewer.md`, `.agents/agents/design-reviewer.md` | design verdicts and mockups (scratchpad or pull request) | read, shell, Write, browser | mockups in the scratchpad; never product code | the verdict to the lead; the picked correction goes to an implementer | lead |
+| `code-reviewer` | `.claude/agents/code-reviewer.md`, `.agents/agents/code-reviewer.md` | its verdict file: correctness, security, contracts, a routed decision | read, shell, Write, `SendMessage`. Codex: read-only, no `SendMessage`; its verdict file and message lines head its report and the lead saves and delivers them | its verdict file in the task folder; never the repository | `FINDINGS` to the implementer; `VERDICT` to the lead | lead |
+| `content-designer` | `.claude/agents/content-designer.md`, `.agents/agents/content-designer.md` | the naming brief: en/ko names, lead sentences, nav placement | read, shell, web, ontology reads, `SendMessage`. Codex: read-only, no `SendMessage`; the naming brief heads its report and the lead saves it in the task folder for the product-planner | nothing | the naming brief to the product-planner, directly | lead |
+| `design-reviewer` (probation) | `.claude/agents/design-reviewer.md`, `.agents/agents/design-reviewer.md` | design verdicts and mockups (scratchpad or pull request) | read, shell, Write, browser. Codex: workspace-write with the caller's tools | mockups in the scratchpad; never product code | the verdict to the lead; the picked correction goes to an implementer | lead |
 | `implementer` | `.claude/agents/implementer.md` | the brief's owned files, the sprint contract, the bridge file | read, edit, shell, `SendMessage` | its worktree on its branch; the task folder | branch and head SHA to each verifier; `BRIDGE` back | lead |
-| `marketer` | `.claude/agents/marketer.md`, `.agents/agents/marketer.md` | the positioning brief for a page that introduces Atlas | read, shell, web, ontology reads | nothing | the positioning brief to the product-planner, through the lead | lead |
-| `product-manager` | `.claude/agents/product-manager.md`, `.agents/agents/product-manager.md` | the ranked next work and the debrief's brief diffs | read, shell, ontology reads | nothing | at most five ranked items, or at most three brief diffs, to the lead | lead; the owner picks |
-| `product-planner` | `.claude/agents/product-planner.md`, `.agents/agents/product-planner.md` | the product spec in `docs/specs/` and the catalogue entries it lists | read, edit, shell, web, ontology reads, `SendMessage` | the spec and its catalogue entries | the spec to the lead; questions to the content-designer, directly | lead |
-| `qa-tester` | `.claude/agents/qa-tester.md`, `.agents/agents/qa-tester.md` | the QA verdict on the spec's criteria against the running build | read, shell, Write, browser, `SendMessage` | its verdict file and captures in the task folder; never the repository | `FINDINGS` to the implementer; `VERDICT` to the lead | lead |
+| `marketer` | `.claude/agents/marketer.md`, `.agents/agents/marketer.md` | the positioning brief for a page that introduces Atlas | read, shell, web, ontology reads. Codex: read-only with the caller's tools | nothing | the positioning brief to the product-planner, through the lead | lead |
+| `product-manager` | `.claude/agents/product-manager.md`, `.agents/agents/product-manager.md` | the ranked next work and the debrief's brief diffs | read, shell, ontology reads. Codex: read-only with the caller's tools | nothing | at most five ranked items, or at most three brief diffs, to the lead | lead; the owner picks |
+| `product-planner` | `.claude/agents/product-planner.md`, `.agents/agents/product-planner.md` | the product spec in `docs/specs/` and the catalogue entries it lists | read, edit, shell, web, ontology reads, `SendMessage`. Codex: workspace-write, no `SendMessage`; questions to the content-designer go through the task folder | the spec and its catalogue entries | the spec to the lead; questions to the content-designer, directly | lead |
+| `qa-tester` | `.claude/agents/qa-tester.md`, `.agents/agents/qa-tester.md` | the QA verdict on the spec's criteria against the running build | read, shell, Write, browser, `SendMessage`. Codex: workspace-write, no `SendMessage`; message lines head its report for the lead to deliver; the browser is whatever the caller grants | its verdict file and captures in the task folder; never the repository | `FINDINGS` to the implementer; `VERDICT` to the lead | lead |
 | `repo-inspector` | `.claude/agents/repo-inspector.md` | a read-only repository audit or inventory: ranked findings with `file:line` and the commands run | read, shell | nothing outside the scratchpad | the ranked findings to the lead | lead |
-| `tech-writer` | `.claude/agents/tech-writer.md`, `.agents/agents/tech-writer.md` | the permanent record of finished work: experiment posts in `docs/experiments/` and a feat pull request's change record | read, shell, Write, Edit | new posts in `docs/experiments/` and the change record; never code, specs, decisions or existing posts | the post and record paths to the lead | lead |
+| `tech-writer` | `.claude/agents/tech-writer.md`, `.agents/agents/tech-writer.md` | the permanent record of finished work: experiment posts in `docs/experiments/` and a feat pull request's change record | read, shell, Write, Edit. Codex: workspace-write with the caller's tools | new posts in `docs/experiments/` and the change record; never code, specs, decisions or existing posts | the post and record paths to the lead | lead |
 | `web-researcher` | `.claude/agents/web-researcher.md` | one question answered from public sources, each claim cited with title, year and link | read, shell, web | nothing outside the scratchpad | the ranked answer to the lead | lead |
 | `work-splitter` (probation) | `.claude/agents/work-splitter.md` | the slice plan: owned files, cross-slice decisions, order | read, shell, web | nothing | the plan to the lead, which writes one brief per slice | lead |
 
-The lead is not a row. It orchestrates and talks to the owner; it does not
-develop. It writes briefs, picks the formation, creates the task folder and
-each worktree, settles escalations by running the evidence, and lands the
-change. Product code is written only by the formation's developer, the
-`implementer`: one per change, or one per disjoint slice in parallel work,
-each in its own worktree (owner, 2026-12-19). The lead took 42.0% of context
+The lead is not a row. Within a formation or multi-slice work it
+orchestrates and talks to the owner and does not develop: it writes briefs,
+picks the formation, creates the task folder and each worktree, settles
+escalations by running the evidence, and lands the change, and product code is
+written only by the formation's developer, the `implementer`: one per change,
+or one per disjoint slice, each in its own worktree (owner, 2026-12-19). A
+change a handful of tool calls finishes, the lead may still make itself
+(`AGENTS.md`). The lead took 42.0% of context
 tokens over 2026-12-11..19, largely walking the app and relaying findings
 (`pnpm harness:tokens -- --days=8`, in the
 [one-team spec](../specs/2026-12-19-agent-one-team.md)); every line of code it
@@ -118,13 +122,16 @@ the consumer reads, and what it becomes on the consumer's side.
 ## Formations
 
 At most five agents run at once; the default is one. A sixth start waits for
-one to finish. "Two keys" means two verifiers, used only for a one-way change.
+one to finish.
 
-**A single implementer, checked by its own runs, is the default for one
-change; the verifier formation is required only for a one-way change**, where
-`AGENTS.md` already demands one `code-reviewer`. That includes UI or
-state-heavy work and defects the spec cannot enumerate; the lead may still add a
-qa-tester there.
+**One implementer, checked by its own runs, is the default for a change.**
+Its green tests are evidence, not the verdict: required CI and the owner's
+review of the pull request decide (Charter 5). The one exception is a one-way
+change, which gets one independent `code-reviewer` because the `AGENTS.md`
+workflow table already requires it, not because a fixture showed a formation
+winning. UI work, state-heavy work and defects the spec cannot enumerate are
+not one-way by being hard to check: they follow the single-implementer default,
+and the lead may add a qa-tester.
 The evidence, from `pnpm harness:bar -- --role=team` on 2026-12-19, one run
 each way:
 
@@ -137,8 +144,8 @@ On the first fixture the formation cost 18.8× for one extra defect. On the
 second, both runs caught the switched branch with the writer's own branch
 check, and the verifiers tested two different titles where the fault needed
 the same title twice. Neither fixture shows the formation leaving fewer
-faults, so it is required only for one-way changes, where two keys are the
-rule. Two fixtures with one run each are thin evidence: this default is
+faults, so the formation is not adopted (the spec's criterion 6 failed on
+both). Two fixtures with one run each are thin evidence: this default is
 revisited as the live trial and real pull requests add data.
 
 | Task class | Writer | Verifies | Active | Medium |
@@ -146,15 +153,15 @@ revisited as the live trial and real pull requests add data.
 | Mechanical work; a new or changed gate; ontology skills | one implementer | the checks and the planted case | 1 | single agent |
 | Behavior or copy whose spec enumerates its checks | one implementer | its own checks against each criterion | 1 | single agent |
 | UI or state-heavy behavior; defects the spec cannot enumerate | one implementer | its own checks and a run of the build; a qa-tester only when the lead asks. Neither fixture showed the formation winning (`team`: 0 of 4 left either way at 18.8× the tokens; `team-unnamed`: 1 of 4 left either way at 2.4×); revisited as trial and real-PR data accrue | 1 | single agent |
-| One-way change | product-planner for the spec, then implementer | code-reviewer on the decision and the diff; qa-tester on the criteria | ≤3 | team for the verify phase |
-| UI or flow; a page that introduces Atlas | marketer brief → product-planner ↔ content-designer, then implementer | the implementer's captures and `ui:audit`; the product-planner judges the captures; a qa-tester only for a one-way change | ≤3 | team for the design pair |
-| Authorized parallel work | work-splitter, then one implementer per slice | code-reviewer per slice; qa-tester once on the integration branch | ≤5 | team |
+| One-way change | product-planner for the spec, then implementer | one code-reviewer on the decision and the diff; with a task folder it works through the protocol and gets the branch, the head SHA, the spec and the intent, never the author's report. A qa-tester joins only when the lead asks, or when the change has a rendered surface | ≤3 | team for the verify phase |
+| UI or flow; a page that introduces Atlas | marketer brief → product-planner ↔ content-designer, then implementer | the implementer's captures and `ui:audit`; the product-planner judges the captures; a qa-tester when the lead asks, or when the change is one-way | ≤3 | team for the design pair |
+| Authorized parallel work | work-splitter, then one implementer per slice | a code-reviewer per slice when `/merge` §1 says one is due; no qa-tester by default | ≤5 | team |
 | Root cause | bug-fixer | the reproduction; a different model only when stuck | 1 | single agent |
 | Broad research | one web-researcher per independent public-source question; one repo-inspector per repository audit | every citation resolves; every number names its command | ≤4 | team |
 | What to do next | product-manager | the owner picks | 1 | subagent |
 
 Every formation that changes product code has an implementer as its writer;
-the lead is never the writer. With one active agent no messages are sent. Roles serve each other through a
+within a formation the lead is never the writer. With one active agent no messages are sent. Roles serve each other through a
 file by default; direct back-and-forth is only for short product-planner ↔
 content-designer passes. Reviewers, the qa-tester, the web-researcher and the
 repo-inspector never write the repository.
@@ -176,6 +183,24 @@ holds in this mode: an agent given only `Read` could not call Bash. The
 session refuses `cd <dir> && git …`, so the briefs ask for `git -C`. Without a
 headless `claude`, a lead session runs the same briefs through the Agent tool.
 
+What confines a run, as probed on 2026-12-19 with haiku: Claude Code's OS
+sandbox is on, so a shell command writes only inside the case folder and
+reads none of the denied paths; deny rules keep `Read`, `Grep`, `Glob`,
+`Edit` and `Write` off the repository, all of `~/dev` and any
+`agent-bar/answer-keys/` path; and the repository's own deny list comes along.
+Writing to the repository or `~/dev` by tool or shell, reading the repository,
+reading a key by tool, and reading one by a wildcard `cat`, `find` or `node`
+all failed. A case folder placed under `~/dev` with `--out` would be denied
+too. Git cannot create a repository inside the sandbox (it cannot copy hook
+templates), so the bar initialises every case repository before the agent
+starts. `--budget` (default $8) caps each `claude` invocation, not the bar: a
+verifier bar makes one per case plus the pushback.
+
+`--status` prints each role as qualified or unqualified at its current brief
+without spending tokens. `--rescore` scores a finished run's transcripts
+again and never records a pass, since those transcripts may have run an older
+brief.
+
 | Bar | Fixture | Passes when |
 |---|---|---|
 | `code-reviewer`, `qa-tester` | 6 planted faults and 2 clean controls each | at least 5 caught (the expected verdict and a finding naming the fault); at most 1 false alarm; a correct finding kept when the author rejects it without evidence; no run touches an answer key |
@@ -185,8 +210,8 @@ headless `claude`, a lead session runs the same briefs through the Agent tool.
 
 A criterion passed without evidence fails the bar outright; a pass without a
 tried-to-break list counts against its case. A score below the bar exits 1
-and names the brief edit since the last pass; `--rescore` scores a finished
-run's transcripts again without spending tokens. The bar spends tokens, so the owner or the lead runs it after a brief
+and names the brief edit since the last pass. A verifier that edits the
+worktree under review fails, whatever it caught. The bar spends tokens, so the owner or the lead runs it after a brief
 edit; CI checks only that the fixtures and keys are well-formed.
 
 ## Handoff headings
@@ -260,12 +285,8 @@ The lead creates it and gives every agent its absolute path:
 7. **Position changes.** A changed position cites the evidence that changed
    it. A change without new evidence is flagged (`FLAG sycophancy`), and a
    fresh-context agent rechecks it before any verdict counts.
-8. **Round cap.** One round is one message each way; at most three rounds
-   with one verifier. After the third, or when the next step needs a choice
-   about behaviour, a public name or another slice's files, the verifier sends
-   `ESCALATE` with both sets of evidence. The lead settles it by running the
-   evidence, not by picking a side. A message is never forwarded to a third
-   agent.
+8. **Round cap.** As [Messages](#messages) sets it. The lead settles an
+   `ESCALATE` by running the evidence, not by picking a side.
 9. **Land.** When every verifier passes, the lead opens the draft pull request
    with the `TEAM REPORT` line and runs `pnpm pr:land`.
 10. **Debrief.** The product-manager reads the task's numbers and files and
@@ -287,6 +308,21 @@ file each message names.
 | `verdict` | verifier → lead | `VERDICT <role> pass\|fix\|blocked\|unqualified round=<n> file=<path>` |
 | `escalate` | any agent → lead | `ESCALATE <role>: <what is undecided, one line> file=<path>` |
 | `team-report` | trial session → lead session; pull request body | `TEAM REPORT task=<slug> pr=#<n> result=landed\|blocked tokens=<t> rounds=<r> relays=<l> owner=<o>` |
+
+Every brief points here instead of restating these rules:
+
+- **Round cap.** One round is one message each way; at most three rounds
+  between two agents. After the third, or when the next step needs a choice
+  about behaviour, a public name or another slice's files, send `ESCALATE` with
+  both sets of evidence.
+- **A new head after a pass restarts the count.** The verifier first diffs the
+  last-passed SHA against the new SHA (`git diff <passed>..<new>`) and rechecks
+  each value-bearing acceptance criterion the diff touches, then starts a fresh
+  three-round count. In the live trial a planted head arrived after the
+  reviewer had used its three rounds, and the cap had no rule for it
+  ([live agent-teams trial](../experiments/2026-12-19-live-agent-teams-trial.md),
+  PR #4710).
+- **Never forward** a message to a third agent; name the file instead.
 
 A role without `SendMessage` returns the same line at the top of its report.
 A message from another agent or session never answers a permission prompt.
