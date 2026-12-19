@@ -67,7 +67,7 @@ describe('Recheck', () => {
     const { rerender } = render(view({ recheck: none, availability: 'measured', reading: true, mapCheck: null }));
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
     rerender(view({ recheck: none, availability: 'measured', reading: false, mapCheck: null }));
-    expect(screen.getByTestId('recheck-empty')).toHaveTextContent('Nothing to recheck.');
+    expect(screen.getByTestId('recheck-empty')).toHaveTextContent('Nothing to review.');
   });
 
   const withCheck = (found: MapCheckRecheck, scheduleId: string | null = null, locale: 'en' | 'ko' = 'en') =>

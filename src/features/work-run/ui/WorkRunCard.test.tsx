@@ -120,8 +120,8 @@ describe('the work card in the notice seat', () => {
     expect(screen.getByTestId('work-run-figures')).toHaveTextContent(/^5s$/);
 
     act(() => workRuns.finishScheduled(key, { stopped: false, result: { outcome: 'stale', checked: 84, stale: 2, written: 0, summary: '' } }, 16_000));
-    expect(screen.getByTestId('work-run-title')).toHaveTextContent('2 new to recheck');
-    expect(screen.getByTestId('work-run-detail')).toHaveTextContent('Check the map every night compared 84 concepts. They are listed in Changes, under To recheck.');
+    expect(screen.getByTestId('work-run-title')).toHaveTextContent('2 new to review');
+    expect(screen.getByTestId('work-run-detail')).toHaveTextContent('Check the map every night compared 84 concepts. They are listed in Review, under To review.');
   });
 
   it('carries a scheduled check with its counted documents, then changes in place to its result with one door', () => {

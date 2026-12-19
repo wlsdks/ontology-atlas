@@ -22,9 +22,10 @@ const readRecorded = (rootPath: string): Promise<RecordedUnknowns | null> =>
  * screen must not say a folder records nothing when it could not be read.
  *
  * `readNow` answers `null`, and changes nothing, when another folder opened while it read: a turn
- * that ends after a switch holds the old folder's `readNow`.
+ * that ends after a switch holds the old folder's `readNow`. While `live` is false the stamp is
+ * not followed; turning live again reads only if the folder or its stamp moved since the last read.
  */
-export function useRecordedUnknowns(rootPath: string | null, folderStamp: unknown) {
+export function useRecordedUnknowns(rootPath: string | null, folderStamp: unknown, live = true) {
   const [read, setRead] = useState<{ rootPath: string; answer: RecordedUnknowns | null } | null>(null);
   // A failed re-read keeps the answer already on screen.
   const settle = useCallback((path: string, answer: RecordedUnknowns | null) => {
@@ -43,16 +44,21 @@ export function useRecordedUnknowns(rootPath: string | null, folderStamp: unknow
     return answer;
   }, [rootPath, settle]);
 
+  const readForRef = useRef<{ rootPath: string; folderStamp: unknown } | null>(null);
   useEffect(() => {
-    if (!rootPath) return;
+    if (!rootPath || !live) return;
+    const last = readForRef.current;
+    if (last && last.rootPath === rootPath && last.folderStamp === folderStamp) return;
     let current = true;
     void readRecorded(rootPath).then((answer) => {
-      if (current) settle(rootPath, answer);
+      if (!current) return;
+      readForRef.current = { rootPath, folderStamp };
+      settle(rootPath, answer);
     });
     return () => {
       current = false;
     };
-  }, [rootPath, folderStamp, settle]);
+  }, [rootPath, folderStamp, live, settle]);
 
   const shown = read && read.rootPath === rootPath ? read : null;
   const failed = shown !== null && shown.answer === null;

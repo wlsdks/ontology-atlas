@@ -1,11 +1,11 @@
 {
   "selector": {
-    "documentTitle": "개요 · Ontology Atlas",
-    "headerTitle": "개요",
+    "documentTitle": "도메인 · Ontology Atlas",
+    "headerTitle": "도메인",
     "projectCount": "프로젝트 {count}개",
     "ctaNewProject": "새 프로젝트",
-    "lede": "프로젝트를 고르면 개요 탭이 그 프로젝트로 열려요.",
-    "ledeSole": "이 폴더의 프로젝트는 하나예요. 개요 탭은 이 프로젝트로 열려요.",
+    "lede": "프로젝트를 고르면 도메인별로 볼 수 있어요.",
+    "ledeSole": "이 폴더의 프로젝트는 하나예요. 상세 보기를 누르면 도메인별로 볼 수 있어요.",
     "selectedTag": "선택됨",
     "activityAgoToday": "오늘",
     "activityAgoYesterday": "어제",
@@ -26,7 +26,7 @@
     "emptyStateDesc": "폴더에 프로젝트 문서를 만들면 여기 나타나요. 파일 맨 위 정보칸에 `kind: project` 를 적으면 돼요."
   },
   "detail": {
-    "topBarProjectsLabel": "개요",
+    "topBarProjectsLabel": "도메인",
     "topBarNavLabel": "프로젝트 이동",
     "topBarSwitch": "다른 프로젝트 보기",
     "addProject": "프로젝트 추가",
@@ -73,10 +73,10 @@
     "previewClose": "닫기",
     "capabilityElementCount": "{count, plural, =0 {요소 없음} other {요소 {count}}}",
     "toCheckHeading": "확인할 것",
-    "toCheckLink": "다시 볼 것 {count}개 · 변경에서 보기",
+    "toCheckLink": "검토할 것 {count}개 · 검토에서 보기",
     "changedViewOnMap": "지도에서 보기",
     "changedToday": "오늘",
-    "surfaceOpenChanges": "변경 열기",
+    "surfaceOpenChanges": "검토 열기",
     "toCheckEvidenceNeedsFolder": "폴더를 열면 문서를 쓴 뒤 근거 파일이 바뀐 역량을 Git 기록으로 찾아요.",
     "toCheckEvidenceUnreadable": "Git 기록을 읽지 못해서 문서를 쓴 뒤 근거 파일이 바뀌었는지 알 수 없어요.",
     "toCheckEvidenceNoPaths": "근거 파일을 적은 역량이 없어서 Git 기록과 비교할 것이 없어요.",
