@@ -18,11 +18,11 @@ describe('For you rows', () => {
     const groups = forYouGroups({
       asks: [ask('a', 300), ask('b', 100)],
       sessions: [session('w', 200)],
-      kept: [{ kind: 'kept', slug: 'b/kept', note: null, questions: [] }],
+      kept: [{ kind: 'kept', slug: 'b/kept', note: null, questions: [], name: null, domain: null }],
       questions: [
-        { kind: 'question', slug: 'c/two', line: 9, statement: 'Later?' },
-        { kind: 'question', slug: 'a/one', line: 3, statement: 'First?' },
-        { kind: 'question', slug: 'c/two', line: 2, statement: 'Earlier?' },
+        { kind: 'question', slug: 'c/two', line: 9, statement: 'Later?', name: null, domain: null },
+        { kind: 'question', slug: 'a/one', line: 3, statement: 'First?', name: null, domain: null },
+        { kind: 'question', slug: 'c/two', line: 2, statement: 'Earlier?', name: null, domain: null },
       ],
       proposals: [proposal],
     });
@@ -38,15 +38,15 @@ describe('For you rows', () => {
 
   it("keeps a kept document's questions in its row, never as rows of their own", () => {
     const rows = vaultRowsOf({
-      kept: [{ slug: 'k', note: 'Two readings disagree.', questions: [{ line: 4, statement: 'Which owner?' }, { line: 7, statement: 'Which date?' }] }],
-      questions: [{ slug: 'q', line: 2, statement: 'Is it cached?' }],
+      kept: [{ slug: 'k', note: 'Two readings disagree.', questions: [{ line: 4, statement: 'Which owner?' }, { line: 7, statement: 'Which date?' }], name: 'Kept', domain: null }],
+      questions: [{ slug: 'q', line: 2, statement: 'Is it cached?', name: null, domain: 'Shop' }],
     });
     const groups = forYouGroups({
       asks: [],
       sessions: [],
       kept: rows.flatMap((row) => (row.kind === 'kept' ? [row] : [])),
       // A reader that also listed a kept document's question still draws one row for that document.
-      questions: [...rows.flatMap((row) => (row.kind === 'question' ? [row] : [])), { kind: 'question', slug: 'k', line: 4, statement: 'Which owner?' }],
+      questions: [...rows.flatMap((row) => (row.kind === 'question' ? [row] : [])), { kind: 'question', slug: 'k', line: 4, statement: 'Which owner?', name: null, domain: null }],
       proposals: [],
     });
     expect(groups.decisions.map(forYouRowKey)).toEqual(['kept:k', 'question:q:2:Is it cached?']);
@@ -54,7 +54,7 @@ describe('For you rows', () => {
   });
 
   it('heads the page with every row and the longest known wait', () => {
-    const groups = forYouGroups({ asks: [ask('a', 1_000)], sessions: [], kept: [{ kind: 'kept', slug: 'k', note: null, questions: [] }], questions: [], proposals: [] });
+    const groups = forYouGroups({ asks: [ask('a', 1_000)], sessions: [], kept: [{ kind: 'kept', slug: 'k', note: null, questions: [], name: null, domain: null }], questions: [], proposals: [] });
     expect(forYouHead(groups, 61_000)).toEqual({ count: 2, longestMs: 60_000 });
     expect(forYouHead(forYouGroups({ asks: [], sessions: [], kept: [], questions: [], proposals: [] }), 0)).toEqual({ count: 0, longestMs: null });
   });

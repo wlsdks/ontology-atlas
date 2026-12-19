@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { useLocalVault, useVaultIdentityScope, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { isWikiPage } from "@/entities/docs-vault";
+import { useOpenWhereWaiting } from "@/features/agent-attention";
 import { opensLocally } from "@/features/vault-agent";
 import {
   FindDocumentsDialog,
@@ -20,6 +21,7 @@ import {
   writeWikiWriteMode,
   type LibraryIndexSegment,
 } from "@/shared/lib/preferences/library-preferences";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
@@ -195,6 +197,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
     createFile: (path: string) => t("wiki.compileCreateFile", { path }),
     modifyFile: (path: string) => t("wiki.compileModifyFile", { path }),
   });
+  useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, DESTINATION_ADDRESS.library, () => agent.setOpen(true));
   const stageAgentName = agent.runtime?.label ?? null;
   const answerRefresh = useAnswerRefresh({
     handle, sources: model.sources, vaultRoot: nativeVaultRootPath,

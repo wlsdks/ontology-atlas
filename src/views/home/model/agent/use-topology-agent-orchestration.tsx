@@ -7,10 +7,12 @@ import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
+import { useOpenWhereWaiting } from "@/features/agent-attention";
 import { buildBusinessFlowRequest, nodeIntent, screenIntentFor, sentenceForIntent, type FirstWordsLabels, type MovedEvidence, type ScreenContextSnapshot } from "@/features/vault-agent";
 import { projectRootForVault } from "@/features/acp-session";
 import { buildFromCodePrompt, isBuildFromCodePrompt } from "@/features/first-run-starter";
 import { consumeQueuedAgentChatIntent, subscribeAgentChatIntent, type AgentChatIntentMode } from "@/shared/lib/agent-chat/agent-chat-intent";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { RIGHT_DOCK_WIDTH_VAR } from "@/shared/lib/overlays/right-dock-reserve";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useAgentDockDefaultOpen } from "@/shared/lib/llm-connection/use-agent-dock-default";
@@ -161,6 +163,9 @@ export function useTopologyAgentOrchestration({
     setAnswererFocus(null);
     openDockOn(agentChatUsesRuntime);
   }, [openDockOn, agentChatUsesRuntime]);
+
+  /** The map's coding-agent conversation, put away with a card waiting, opens on arrival to show it. */
+  useOpenWhereWaiting(codingAgentReady ? gitVaultPath : null, DESTINATION_ADDRESS.map, () => openDockOn(true));
 
   /**
    * A request only the coding agent can take (it names the agent's tools) makes it the answerer;

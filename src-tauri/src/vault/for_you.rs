@@ -5,14 +5,20 @@ use crate::open_vault::pool::{Pool, run_on};
 
 use super::scope::canonical_root;
 
-/// The reserved documents and open questions of the granted folder at `root_path`. A document
-/// that cannot be read adds no row; only a folder that is not granted or cannot be opened fails
-/// the call.
+/// The reserved documents and open questions of the granted folder at `root_path`, each concept
+/// named in `locale`. A document that cannot be read adds no row; only a folder that is not granted
+/// or cannot be opened fails the call.
 #[tauri::command]
-pub(crate) async fn for_you_rows(root_path: String) -> Result<vault_document::ForYouRows, String> {
+pub(crate) async fn for_you_rows(
+    root_path: String,
+    locale: String,
+) -> Result<vault_document::ForYouRows, String> {
     let root = canonical_root(&root_path)?;
     let vault = confined_files::VaultRoot::open(&root).map_err(|error| error.to_string())?;
-    Ok(run_on(Pool::Read, move || Ok(vault_document::for_you_rows(&vault))).await?)
+    Ok(run_on(Pool::Read, move || {
+        Ok(vault_document::for_you_rows(&vault, &locale))
+    })
+    .await?)
 }
 
 /// How many rows `for_you_rows` lists for the granted folder at `root_path`; refused as it is.
@@ -49,12 +55,15 @@ mod tests {
         let elsewhere = elsewhere.to_string_lossy().to_string();
         let vault = vault.to_string_lossy().to_string();
 
-        let refused = tauri::async_runtime::block_on(for_you_rows(elsewhere.clone())).unwrap_err();
+        let refused =
+            tauri::async_runtime::block_on(for_you_rows(elsewhere.clone(), "en".to_string()))
+                .unwrap_err();
         assert!(refused.contains("not-granted"), "{refused}");
         let refused = tauri::async_runtime::block_on(for_you_row_count(elsewhere)).unwrap_err();
         assert!(refused.contains("not-granted"), "{refused}");
 
-        let rows = tauri::async_runtime::block_on(for_you_rows(vault.clone())).unwrap();
+        let rows =
+            tauri::async_runtime::block_on(for_you_rows(vault.clone(), "en".to_string())).unwrap();
         let json = serde_json::to_value(&rows).unwrap();
         assert_eq!(json["questions"][0]["slug"], "domains/shop");
         assert_eq!(json["kept"], serde_json::json!([]));

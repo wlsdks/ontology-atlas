@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
-import { Button, FeatureStage, PageHeaderBar, RowButton, WaitStage } from '@/shared/ui';
+import { Button, controlClass, FeatureStage, PageHeaderBar, RowButton, WaitStage } from '@/shared/ui';
+import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
-import { forYouGroups, forYouHead, forYouRowKey, waitAge, forYouWaitingSince, type ForYouGroups, type ForYouRow } from '../model/for-you-row';
+import { conceptNameOf, forYouGroups, forYouHead, forYouRowKey, waitAge, forYouWaitingSince, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow } from '../model/for-you-row';
 import type { ForYouSourceReads, SourceRead } from '../model/use-for-you-sources';
 import { useRowPresence, type RowPhase } from './row-presence';
 
@@ -16,6 +19,13 @@ import { useRowPresence, type RowPhase } from './row-presence';
 export const GROUP_PAGE = 40;
 /** Evidence lines drawn in a detail; the rest are counted. */
 const EVIDENCE_SHOWN = 5;
+/** The screen that shows why each source could not be read. */
+const NOT_READ_DOOR = {
+  sessions: DESTINATION_ADDRESS.workStatus,
+  harness: DESTINATION_ADDRESS.architecture,
+  vault: DESTINATION_ADDRESS.unknowns,
+} as const satisfies Record<'sessions' | 'harness' | 'vault', AppAddress>;
+
 /** From this width of the page the detail stands beside the list; below it opens under its row. */
 const SIDE_DETAIL_MIN_PX = 1100;
 
@@ -27,8 +37,6 @@ export interface ForYouViewProps {
   nowMs: number;
   /** The folder's name while it opens. */
   folderName?: string | null;
-  /** A concept's title by its slug; the slug when the map names none. */
-  conceptTitle: (slug: string) => string;
   /** Opens where the row is decided. */
   onOpen: (row: ForYouRow) => void;
   /** The key to select first, as the page last left it; the first row when it is gone. */
@@ -73,7 +81,7 @@ function useWiderThan(minPx: number): [(element: HTMLElement | null) => void, bo
   return [measure, wide];
 }
 
-export function ForYouView({ state, reads, nowMs, folderName, conceptTitle, onOpen, initialKey = null, onSelect, openFolder }: ForYouViewProps) {
+export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey = null, onSelect, openFolder }: ForYouViewProps) {
   const t = useTranslations('forYou');
   const tSwitch = useTranslations('vaultSwitch');
   const locale = useLocale();
@@ -95,9 +103,10 @@ export function ForYouView({ state, reads, nowMs, folderName, conceptTitle, onOp
         <PageHeaderBar
           frame="page"
           title={t('title')}
-          meta={state === 'ready' && !calm && head.longestMs !== null ? (
+          meta={state === 'ready' && !calm ? (
             <span data-testid="for-you-head" className="text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
-              {t('head', { count: head.count, age: waitAge(head.longestMs, locale) })}
+              {/* Document rows carry no start time: with only those waiting the count stands alone. */}
+              {head.longestMs !== null ? t('head', { count: head.count, age: waitAge(head.longestMs, locale) }) : t('headCount', { count: head.count })}
             </span>
           ) : null}
         />
@@ -128,7 +137,13 @@ export function ForYouView({ state, reads, nowMs, folderName, conceptTitle, onOp
                 <ul data-testid="for-you-not-read" className="flex flex-col gap-1">
                   {notRead.map((source) => (
                     <li key={source} data-source={source} className="text-body leading-body break-keep text-[color:var(--color-text-secondary)]">
-                      {t(`notRead.${source}`)}
+                      {t.rich(`notRead.${source}`, {
+                        link: (chunks) => (
+                          <Link {...NOT_READ_DOOR[source]} data-testid="for-you-not-read-door" className={controlClass({ shape: 'link', size: 'lg', tone: 'accent', hoverInk: 'strong' })}>
+                            {chunks}
+                          </Link>
+                        ),
+                      })}
                     </li>
                   ))}
                 </ul>
@@ -138,7 +153,7 @@ export function ForYouView({ state, reads, nowMs, folderName, conceptTitle, onOp
                   {t('calm')}
                 </p>
               ) : (
-                <ForYouWork groups={groups} nowMs={nowMs} conceptTitle={conceptTitle} onOpen={onOpen} initialKey={initialKey} onSelect={onSelect} />
+                <ForYouWork groups={groups} nowMs={nowMs} onOpen={onOpen} initialKey={initialKey} onSelect={onSelect} />
               )}
               <p data-testid="for-you-privacy" className="text-label leading-label text-[color:var(--color-text-quaternary)]">
                 {t('privacy')}
@@ -154,14 +169,13 @@ export function ForYouView({ state, reads, nowMs, folderName, conceptTitle, onOp
 interface WorkProps {
   groups: ForYouGroups;
   nowMs: number;
-  conceptTitle: (slug: string) => string;
   onOpen: (row: ForYouRow) => void;
   initialKey: { key: string; index: number } | null;
   onSelect?: (selected: { key: string; index: number }) => void;
 }
 
 /** The two groups and the selected row's detail, beside the list or under the row by the page's width. */
-function ForYouWork({ groups, nowMs, conceptTitle, onOpen, initialKey, onSelect }: WorkProps) {
+function ForYouWork({ groups, nowMs, onOpen, initialKey, onSelect }: WorkProps) {
   const t = useTranslations('forYou');
   const [measure, wide] = useWiderThan(SIDE_DETAIL_MIN_PX);
   const [shown, setShown] = useState({ stopped: GROUP_PAGE, decisions: GROUP_PAGE });
@@ -197,7 +211,7 @@ function ForYouWork({ groups, nowMs, conceptTitle, onOpen, initialKey, onSelect 
   };
 
   // Under its row the row already names it, so the detail starts with what the source holds.
-  const detail = selectedRow ? <ForYouDetail row={selectedRow} titled={wide} conceptTitle={conceptTitle} onOpen={onOpen} /> : null;
+  const detail = selectedRow ? <ForYouDetail row={selectedRow} titled={wide} onOpen={onOpen} /> : null;
   const group = (id: 'stopped' | 'decisions') => {
     const rows = drawn[id];
     const rest = groups[id].length - rows.length;
@@ -211,7 +225,6 @@ function ForYouWork({ groups, nowMs, conceptTitle, onOpen, initialKey, onSelect 
           rows={rows}
           selectedKey={selectedKey}
           nowMs={nowMs}
-          conceptTitle={conceptTitle}
           onSelect={select}
           onOpen={onOpen}
           detailUnder={wide ? null : detail}
@@ -232,7 +245,9 @@ function ForYouWork({ groups, nowMs, conceptTitle, onOpen, initialKey, onSelect 
       ref={measure}
       data-testid="for-you-work"
       data-detail-place={wide ? 'side' : 'under'}
-      className={cn('grid min-w-0 gap-8', wide && 'grid-cols-[minmax(0,30rem)_minmax(0,1fr)]')}
+      // Beside the list the detail takes the rest of the page up to a cap, so a wide window leaves no
+      // empty half; under its row it keeps the list's reading measure.
+      className={cn('grid min-w-0 gap-8', wide && 'grid-cols-[minmax(0,30rem)_minmax(0,52rem)]')}
     >
       {/* Up and Down walk every row across both groups; each row stays its own button for Tab. Under
           1100px the detail opens under its row, so the list keeps a reading measure. */}
@@ -249,7 +264,6 @@ function GroupRows({
   rows,
   selectedKey,
   nowMs,
-  conceptTitle,
   onSelect,
   onOpen,
   detailUnder,
@@ -257,7 +271,6 @@ function GroupRows({
   rows: readonly ForYouRow[];
   selectedKey: string | null;
   nowMs: number;
-  conceptTitle: (slug: string) => string;
   onSelect: (key: string) => void;
   onOpen: (row: ForYouRow) => void;
   detailUnder: ReactNode;
@@ -272,7 +285,6 @@ function GroupRows({
             rowKey={key}
             selected={key === selectedKey && phase !== 'leave'}
             nowMs={nowMs}
-            conceptTitle={conceptTitle}
             onSelect={() => onSelect(key)}
             onOpen={() => onOpen(row)}
           />
@@ -300,8 +312,15 @@ function PresentRowItem({ phase, children }: { phase: RowPhase; children: ReactN
   );
 }
 
+/** A document row's second line: the concept a question belongs to, then its domain; a kept row names its concept already. */
+export function conceptLineOf(row: ForYouKeptRow | ForYouQuestionRow): string | null {
+  const parts = row.kind === 'question' ? [conceptNameOf(row), row.domain] : [row.domain];
+  const line = parts.filter((part): part is string => Boolean(part)).join(' · ');
+  return line || null;
+}
+
 /** The row's one line, as the person reads what waits. */
-export function useRowTitle(conceptTitle: (slug: string) => string): (row: ForYouRow) => string {
+export function useRowTitle(): (row: ForYouRow) => string {
   const t = useTranslations('forYou');
   return (row) => {
     switch (row.kind) {
@@ -310,7 +329,7 @@ export function useRowTitle(conceptTitle: (slug: string) => string): (row: ForYo
       case 'session':
         return t(`session.${row.state}`, { worktree: row.worktree });
       case 'kept':
-        return t('kept.title', { concept: conceptTitle(row.slug) });
+        return t('kept.title', { concept: conceptNameOf(row) });
       case 'question':
         return row.statement;
       case 'harness':
@@ -324,7 +343,6 @@ function ForYouRowButton({
   rowKey,
   selected,
   nowMs,
-  conceptTitle,
   onSelect,
   onOpen,
 }: {
@@ -332,15 +350,14 @@ function ForYouRowButton({
   rowKey: string;
   selected: boolean;
   nowMs: number;
-  conceptTitle: (slug: string) => string;
   onSelect: () => void;
   onOpen: () => void;
 }) {
   const t = useTranslations('forYou');
   const locale = useLocale();
-  const title = useRowTitle(conceptTitle)(row);
+  const title = useRowTitle()(row);
   const since = forYouWaitingSince(row);
-  const aside = since !== null ? t('waited', { age: waitAge(Math.max(0, nowMs - since), locale) }) : row.kind === 'question' ? conceptTitle(row.slug) : null;
+  const aside = since !== null ? t('waited', { age: waitAge(Math.max(0, nowMs - since), locale) }) : row.kind === 'question' || row.kind === 'kept' ? conceptLineOf(row) : null;
   return (
     <RowButton
       data-testid="for-you-row"
@@ -367,21 +384,21 @@ function ForYouRowButton({
 }
 
 /** What is asked, the recommendation the source holds, its evidence and the one action. */
-function ForYouDetail({ row, titled, conceptTitle, onOpen }: { row: ForYouRow; titled: boolean; conceptTitle: (slug: string) => string; onOpen: (row: ForYouRow) => void }) {
+function ForYouDetail({ row, titled, onOpen }: { row: ForYouRow; titled: boolean; onOpen: (row: ForYouRow) => void }) {
   const t = useTranslations('forYou');
   const tImprove = useTranslations('harnessImprove');
-  const title = useRowTitle(conceptTitle)(row);
-  const { advice, evidence, action } = detailOf(row, t, tImprove, conceptTitle);
+  const title = useRowTitle()(row);
+  const { advice, evidence, action } = detailOf(row, t, tImprove);
   const shown = evidence.slice(0, EVIDENCE_SHOWN);
   const rest = evidence.length - shown.length;
   return (
     <section data-testid="for-you-detail" data-row-kind={row.kind} aria-label={title} className="flex min-w-0 flex-col gap-3">
       {titled ? <h3 className="text-body-lg leading-body-lg font-[var(--font-weight-strong)] break-keep text-[color:var(--color-text-primary)]">{title}</h3> : null}
-      {advice ? <p data-testid="for-you-advice" className="max-w-prose text-body leading-body break-keep text-[color:var(--color-text-secondary)]">{advice}</p> : null}
+      {advice ? <p data-testid="for-you-advice" className={cn(!titled && 'max-w-prose', 'text-body leading-body break-keep text-[color:var(--color-text-secondary)]')}>{advice}</p> : null}
       {shown.length ? (
         <ul data-testid="for-you-evidence" className="flex min-w-0 flex-col gap-1">
           {shown.map((line, index) => (
-            <li key={index} className="max-w-prose break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">{line}</li>
+            <li key={index} className={cn(!titled && 'max-w-prose', 'break-keep text-body leading-body text-[color:var(--color-text-tertiary)]')}>{line}</li>
           ))}
           {rest > 0 ? <li className="text-label leading-label tabular-nums text-[color:var(--color-text-quaternary)]">+{rest}</li> : null}
         </ul>
@@ -405,7 +422,6 @@ function detailOf(
   row: ForYouRow,
   t: Translate,
   tImprove: TranslateImprove,
-  conceptTitle: (slug: string) => string,
 ): { advice: string | null; evidence: string[]; action: (typeof ROW_ACTION)[ForYouRow['kind']] } {
   switch (row.kind) {
     case 'ask':
@@ -415,7 +431,7 @@ function detailOf(
     case 'kept':
       return { advice: row.note ? t('kept.note', { note: row.note }) : t('kept.noNote'), evidence: [...row.questions], action: ROW_ACTION.kept };
     case 'question':
-      return { advice: t('question.noAdvice'), evidence: [conceptTitle(row.slug)], action: ROW_ACTION.question };
+      return { advice: t('question.noAdvice'), evidence: [conceptLineOf(row) ?? conceptNameOf(row)], action: ROW_ACTION.question };
     case 'harness':
       return { advice: harnessAdvice(row.proposal, tImprove), evidence: harnessEvidence(row.proposal, tImprove), action: ROW_ACTION.harness };
   }

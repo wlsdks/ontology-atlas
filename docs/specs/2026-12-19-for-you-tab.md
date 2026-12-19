@@ -279,3 +279,14 @@ stay in slice 1; the exception's When row changes with the build slice's code.
   over-budget removal of concepts, since one action covers both. The page's head line counts Claude
   Code sessions; the rail's count leaves them out, since their list is read only while For you or
   Workshop is visible. Motion uses `--motion-base` (180 ms), the ramp's step nearest 200 ms.
+- 2026-12-19: design review and criterion 3. Motion stays at `--motion-base` (180 ms), not the
+  200 ms of Flow step 6. The calm sentence is hidden while a source failed, since that source may
+  hold rows. With only document rows (no start time) the head line is the count alone
+  (`forYou.headCount`). `forYou.ask.delete` stays one sentence for a file deletion and a concept
+  removal; its Korean names the target as a file, so no particle depends on it. Workshop rows
+  open Workshop without selecting the room, since it takes no room address. A question row opens
+  Unknowns on its line through a new `?line=<slug>:<line>` address, read once and dropped. Rows
+  name concepts as the map does (`display_<locale>`, `display`, title) with the domain's name on
+  the second line, read by Rust with the rows. A failed source's line links to the screen that
+  shows why. A screen whose conversation waits on a card opens that conversation on arrival, so a
+  row's action shows the card (criterion 3).

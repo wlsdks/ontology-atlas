@@ -72,6 +72,34 @@ export async function recordedUnknowns(files) {
   return answered.ok;
 }
 
+const FOR_YOU_LOCALES = ["en", "ko", "ja", "zh"];
+
+/** For you's document rows of `files` in each language, as the app's `for_you_rows` answers them. */
+export async function forYouRows(files) {
+  const notes = Object.entries(files)
+    .filter(([path]) => path.endsWith(".md") && !path.startsWith("sources/"))
+    .map(([path, text]) => [path.replace(/\.md$/, ""), text]);
+  const byLocale = {};
+  for (const locale of FOR_YOU_LOCALES) {
+    const answered = await askServeProgram({ command: "for_you_rows_in_texts", notes, locale });
+    if ("error" in answered) throw new Error(answered.error);
+    byLocale[locale] = answered.ok;
+  }
+  return byLocale;
+}
+
+/** Answers For you's two commands from rows read once per language; every other command goes on. */
+function answerForYouRows(byLocale) {
+  const internals = window.__TAURI_INTERNALS__;
+  const inner = internals.invoke.bind(internals);
+  internals.invoke = (command, args = {}) => {
+    const rows = byLocale[args.locale] ?? byLocale.en;
+    if (command === "for_you_rows") return Promise.resolve(rows);
+    if (command === "for_you_row_count") return Promise.resolve(byLocale.en.kept.length + byLocale.en.questions.length);
+    return inner(command, args);
+  };
+}
+
 /** Worktrees of a repository where agents work on the sample's own topics. */
 async function workshopRows() {
   const { CLAUDE, CLAUDE_LATER, NOW_S, main, row, working } = await importFixture(WORKSHOP_FIXTURE);
@@ -112,7 +140,7 @@ function routeWorkshopCommands() {
 }
 
 /**
- * The init scripts that answer Unknowns from `files`, the change briefing with the Changes specs'
+ * The init scripts that answer Unknowns and For you from `files`, the change briefing with the Changes specs'
  * default history, and the Workshop with a few worktrees. Added after the faked runtime, they
  * apply from the next page load on.
  */
@@ -128,11 +156,13 @@ export async function nativeStubScripts(files) {
     // The fixture's counts are a spec's; the look reports what this folder holds.
     arg: arg && typeof arg === "object" && "documentsRead" in arg ? { ...arg, ...unknowns } : arg,
   }));
+  const forYouScript = { script: answerForYouRows, arg: await forYouRows(files) };
   const changesScripts = await beyondRuntime(await record((page) => installBriefingRuntime(page)));
   const rows = await workshopRows();
   const workshopScripts = await beyondRuntime(await record((page) => openWorkStatus(page, rows, {}, { load: CALM_LOAD })));
   return [
     ...unknownsScripts,
+    forYouScript,
     ...changesScripts,
     { script: keepRuntimeBridge },
     ...workshopScripts,

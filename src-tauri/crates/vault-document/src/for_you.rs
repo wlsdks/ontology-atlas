@@ -8,11 +8,21 @@
 //! Not read yet) and what a verifier settles (a recheck's drift) is not a person's and is left out.
 //! Unknowns keeps counting a reserved document's questions as rows of their own; only For you folds
 //! them.
+//!
+//! Each row carries what the map calls its concept: the name in the reader's language
+//! (`display_<locale>`, else `display`, else the title before its first ` (`, else the title), and
+//! the name of the domain it names. Only the documents that have a row, and their domains,
+//! are read again for it.
 
+use std::collections::HashMap;
+
+use answer_format::whitespace::trim;
 use confined_files::VaultRoot;
 use serde::Serialize;
 
-use crate::recorded_unknowns::{UnknownRow, recorded_unknowns};
+use crate::document::Document;
+use crate::frontmatter::Frontmatter;
+use crate::recorded_unknowns::{UnknownRow, recorded_unknowns, recorded_unknowns_in};
 use crate::uncertainty_items::UnknownState;
 
 /// A concept document a person reserved for their decision.
@@ -24,6 +34,17 @@ pub struct KeptRow {
     pub note: Option<String>,
     /// The document's open questions, in line order: shown with it, never as rows of their own.
     pub questions: Vec<KeptQuestion>,
+    #[serde(flatten)]
+    pub concept: ConceptLabel,
+}
+
+/// What the map calls a row's concept, each part `None` when the document does not say it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct ConceptLabel {
+    /// The name in the reader's language, as the map draws it.
+    pub name: Option<String>,
+    /// The name of the document its `domain` names, in the reader's language.
+    pub domain: Option<String>,
 }
 
 /// One open question of a reserved document.
@@ -42,6 +63,8 @@ pub struct QuestionRow {
     /// The 1-based line of the file the question starts on.
     pub line: usize,
     pub statement: String,
+    #[serde(flatten)]
+    pub concept: ConceptLabel,
 }
 
 /// The vault's rows for For you: reserved documents by slug, then questions by slug and line.
@@ -58,15 +81,95 @@ impl ForYouRows {
     }
 }
 
-/// The For you rows of every concept document of the vault at `root`. A file that cannot be read
-/// adds no row and never fails the call.
-pub fn for_you_rows(root: &VaultRoot) -> ForYouRows {
-    folded(recorded_unknowns(root).rows)
+/// The For you rows of every concept document of the vault at `root`, each concept named in
+/// `locale` (`en`, `ko`, ...). A file that cannot be read adds no row and never fails the call.
+pub fn for_you_rows(root: &VaultRoot, locale: &str) -> ForYouRows {
+    labelled(folded(recorded_unknowns(root).rows), locale, |slug| {
+        let snapshot = root.read_path(slug).ok()?.read_snapshot().ok()??;
+        Some(Document::from_bytes(snapshot.bytes).frontmatter().clone())
+    })
 }
 
-/// `for_you_rows(root).count()`: what the rail shows.
+/// `for_you_rows` of notes a caller holds as text, each beside its slug: the faked app of the
+/// browser specs and `pnpm ui:look`, which have no folder to walk.
+pub fn for_you_rows_in(notes: Vec<(String, String)>, locale: &str) -> ForYouRows {
+    let texts: HashMap<String, String> = notes.iter().cloned().collect();
+    labelled(folded(recorded_unknowns_in(notes).rows), locale, |slug| {
+        let text = texts.get(slug)?;
+        Some(Document::from_bytes(text.as_bytes()).frontmatter().clone())
+    })
+}
+
+/// How many rows `for_you_rows` lists: what the rail shows, read without naming a concept.
 pub fn for_you_row_count(root: &VaultRoot) -> usize {
-    for_you_rows(root).count()
+    folded(recorded_unknowns(root).rows).count()
+}
+
+/// `rows` with each concept's label, `read` giving a document's frontmatter by its slug; each
+/// document is read once however many rows name it.
+fn labelled(
+    mut rows: ForYouRows,
+    locale: &str,
+    read: impl Fn(&str) -> Option<Frontmatter>,
+) -> ForYouRows {
+    let mut held: HashMap<String, Option<Frontmatter>> = HashMap::new();
+    let mut label = |slug: &str| -> ConceptLabel {
+        let mut frontmatter_of = |slug: &str| -> Option<Frontmatter> {
+            held.entry(slug.to_string())
+                .or_insert_with(|| read(slug))
+                .clone()
+        };
+        let Some(frontmatter) = frontmatter_of(slug) else {
+            return ConceptLabel::default();
+        };
+        let domain = stated(&frontmatter, "domain").and_then(|reference| {
+            // A slug, or a bare name under `domains/`.
+            let named = frontmatter_of(reference).or_else(|| {
+                (!reference.contains('/'))
+                    .then(|| frontmatter_of(&format!("domains/{reference}")))
+                    .flatten()
+            });
+            named.and_then(|domain| name_in(&domain, locale))
+        });
+        ConceptLabel {
+            name: name_in(&frontmatter, locale),
+            domain,
+        }
+    };
+    for kept in &mut rows.kept {
+        kept.concept = label(&kept.slug);
+    }
+    for question in &mut rows.questions {
+        question.concept = label(&question.slug);
+    }
+    rows
+}
+
+/// The trimmed text under `key`, when it holds some.
+fn stated<'a>(frontmatter: &'a Frontmatter, key: &str) -> Option<&'a str> {
+    frontmatter
+        .text(key)
+        .map(trim)
+        .filter(|text| !text.is_empty())
+}
+
+/// What the map calls a concept in `locale`: never a name whose bytes were read in the wrong
+/// encoding (UTF-8 read as Latin-1 leaves C1 controls, a decoder leaves U+FFFD).
+fn name_in(frontmatter: &Frontmatter, locale: &str) -> Option<String> {
+    let is_broken = |character| matches!(character, '\u{80}'..='\u{9f}' | '\u{fffd}');
+    let localized = (locale.len() == 2 && locale.bytes().all(|byte| byte.is_ascii_lowercase()))
+        .then(|| stated(frontmatter, &format!("display_{locale}")))
+        .flatten()
+        .filter(|name| !name.contains(is_broken));
+    let title = stated(frontmatter, "title");
+    let short_title = title.map(|title| match title.find(" (") {
+        Some(at) if at > 0 => trim(title.get(..at).unwrap_or(title)),
+        _ => title,
+    });
+    localized
+        .or_else(|| stated(frontmatter, "display"))
+        .or(short_title)
+        .map(str::to_string)
 }
 
 /// `rows` in the reader's order (by slug, then line, a reservation first) as For you lists them.
@@ -78,6 +181,7 @@ fn folded(rows: Vec<UnknownRow>) -> ForYouRows {
                 note: (!row.statement.is_empty()).then_some(row.statement),
                 slug: row.slug,
                 questions: Vec::new(),
+                concept: ConceptLabel::default(),
             }),
             UnknownState::Question => {
                 // A reservation sorts before its document's lines, so the last kept row is the
@@ -92,6 +196,7 @@ fn folded(rows: Vec<UnknownRow>) -> ForYouRows {
                         slug: row.slug,
                         line,
                         statement: row.statement,
+                        concept: ConceptLabel::default(),
                     }),
                 }
             }
@@ -149,17 +254,17 @@ mod tests {
         write(
             vault,
             "capabilities/import.md",
-            "---\nkind: capability\ntitle: Import\n---\n## Uncertainty\n\n- [ ] Run the import once.\n- The retry path is not read yet.\n- Should imports stop on the first bad row?\n",
+            "---\nkind: capability\ntitle: Import (CSV)\ndomain: billing\n---\n## Uncertainty\n\n- [ ] Run the import once.\n- The retry path is not read yet.\n- Should imports stop on the first bad row?\n",
         );
         write(
             vault,
             "domains/billing.md",
-            "---\nkind: domain\ntitle: Billing\nreview_state: human_decides\nreview_note: Refund rules are a policy call.\n---\n## Uncertainty\n\n- Who approves a refund above the limit?\n- [ ] Run the refund job.\n- Does a partial refund reopen the order?\n",
+            "---\nkind: domain\ntitle: Billing\ndisplay_ko: 결제\nreview_state: human_decides\nreview_note: Refund rules are a policy call.\n---\n## Uncertainty\n\n- Who approves a refund above the limit?\n- [ ] Run the refund job.\n- Does a partial refund reopen the order?\n",
         );
         let before = every_file(vault);
 
         let root = VaultRoot::open(vault).expect("vault");
-        let rows = for_you_rows(&root);
+        let rows = for_you_rows(&root, "en");
 
         assert_eq!(
             rows,
@@ -169,24 +274,60 @@ mod tests {
                     note: Some("Refund rules are a policy call.".to_string()),
                     questions: vec![
                         KeptQuestion {
-                            line: 9,
+                            line: 10,
                             statement: "Who approves a refund above the limit?".to_string(),
                         },
                         KeptQuestion {
-                            line: 11,
+                            line: 12,
                             statement: "Does a partial refund reopen the order?".to_string(),
                         },
                     ],
+                    concept: ConceptLabel {
+                        name: Some("Billing".to_string()),
+                        domain: None,
+                    },
                 }],
                 questions: vec![QuestionRow {
                     slug: "capabilities/import".to_string(),
-                    line: 9,
+                    line: 10,
                     statement: "Should imports stop on the first bad row?".to_string(),
+                    concept: ConceptLabel {
+                        name: Some("Import".to_string()),
+                        domain: Some("Billing".to_string()),
+                    },
                 }],
             }
         );
+        let in_korean = for_you_rows(&root, "ko");
+        assert_eq!(in_korean.kept[0].concept.name.as_deref(), Some("결제"));
+        assert_eq!(
+            in_korean.questions[0].concept.domain.as_deref(),
+            Some("결제")
+        );
         assert_eq!(for_you_row_count(&root), 2);
         assert_eq!(every_file(vault), before);
+    }
+
+    #[test]
+    fn held_texts_name_their_concepts_as_a_folder_does() {
+        let notes = vec![
+            (
+                "capabilities/refund".to_string(),
+                "---\nkind: capability\ntitle: Refund\ndisplay_ja: 返金\ndomain: domains/billing\n---\n## Uncertainty\n\n- Who approves?\n".to_string(),
+            ),
+            (
+                "domains/billing".to_string(),
+                "---\nkind: domain\ntitle: Billing (payments)\n---\n".to_string(),
+            ),
+        ];
+        let rows = for_you_rows_in(notes, "ja");
+        assert_eq!(
+            rows.questions[0].concept,
+            ConceptLabel {
+                name: Some("返金".to_string()),
+                domain: Some("Billing".to_string()),
+            }
+        );
     }
 
     #[test]
@@ -223,11 +364,16 @@ mod tests {
                     line: 9,
                     statement: "Who approves?".to_string(),
                 }],
+                concept: ConceptLabel {
+                    name: Some("Billing".to_string()),
+                    domain: None,
+                },
             }],
             questions: vec![QuestionRow {
                 slug: "capabilities/import".to_string(),
                 line: 7,
                 statement: "Stop?".to_string(),
+                concept: ConceptLabel::default(),
             }],
         };
         assert_eq!(
@@ -237,8 +383,16 @@ mod tests {
                     "slug": "domains/billing",
                     "note": null,
                     "questions": [{ "line": 9, "statement": "Who approves?" }],
+                    "name": "Billing",
+                    "domain": null,
                 }],
-                "questions": [{ "slug": "capabilities/import", "line": 7, "statement": "Stop?" }],
+                "questions": [{
+                    "slug": "capabilities/import",
+                    "line": 7,
+                    "statement": "Stop?",
+                    "name": null,
+                    "domain": null,
+                }],
             })
         );
     }

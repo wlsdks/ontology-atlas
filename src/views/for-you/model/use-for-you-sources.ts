@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useLocale } from 'use-intl';
 
 import { useHarnessImprove } from '@/entities/harness-improve';
 import { useLocalVaultState } from '@/entities/vault-session';
@@ -57,8 +58,8 @@ export function useAskRows(rootPath: string | null): readonly ForYouAskRow[] {
 /** S1's rows as the page's: a kept document's questions are its detail, in line order. */
 export function vaultRowsOf(read: ForYouVaultRows): (ForYouKeptRow | ForYouQuestionRow)[] {
   return [
-    ...read.kept.map((row): ForYouKeptRow => ({ kind: 'kept', slug: row.slug, note: row.note, questions: row.questions.map((question) => question.statement) })),
-    ...read.questions.map((row): ForYouQuestionRow => ({ kind: 'question', slug: row.slug, line: row.line, statement: row.statement })),
+    ...read.kept.map((row): ForYouKeptRow => ({ kind: 'kept', slug: row.slug, note: row.note, questions: row.questions.map((question) => question.statement), name: row.name ?? null, domain: row.domain ?? null })),
+    ...read.questions.map((row): ForYouQuestionRow => ({ kind: 'question', slug: row.slug, line: row.line, statement: row.statement, name: row.name ?? null, domain: row.domain ?? null })),
   ];
 }
 
@@ -67,11 +68,12 @@ export function vaultRowsOf(read: ForYouVaultRows): (ForYouKeptRow | ForYouQuest
  * fingerprint or `refreshKey` changes; the last rows stay on screen while a new read is out.
  */
 export function useVaultRows(rootPath: string | null, folderStamp: unknown, refreshKey: number = 0): SourceRead<ForYouKeptRow | ForYouQuestionRow> {
+  const locale = useLocale();
   const [read, setRead] = useState<{ rootPath: string; read: SourceRead<ForYouKeptRow | ForYouQuestionRow> } | null>(null);
   useEffect(() => {
     if (!rootPath) return undefined;
     let current = true;
-    readForYouRows(rootPath).then(
+    readForYouRows(rootPath, locale).then(
       (rows) => {
         if (current) setRead({ rootPath, read: rows ? { status: 'ready', rows: vaultRowsOf(rows) } : { status: 'ready', rows: [] } });
       },
@@ -82,7 +84,7 @@ export function useVaultRows(rootPath: string | null, folderStamp: unknown, refr
     return () => {
       current = false;
     };
-  }, [rootPath, folderStamp, refreshKey]);
+  }, [rootPath, locale, folderStamp, refreshKey]);
   return read && read.rootPath === rootPath ? read.read : { status: 'pending' };
 }
 

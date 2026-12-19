@@ -16,6 +16,7 @@ import {
 } from '@/features/work-run';
 import { measureNamesByGoal } from '@/shared/lib/agent-request/organization-request';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
+import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
@@ -298,6 +299,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   }, [arrival, replaceSearch]);
 
   const agent = useOrganizationAgent(rootPath);
+  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.organization, () => agent.setOpen(true));
   const chatWidth = useChatWidth();
   const owner = `organization:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);

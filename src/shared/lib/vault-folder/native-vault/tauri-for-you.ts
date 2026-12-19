@@ -7,8 +7,18 @@ export interface KeptQuestion {
   statement: string;
 }
 
+/**
+ * What the map calls a row's concept, in the language the rows were read in: `display_<locale>`,
+ * else `display`, else the title before its first ` (`; `null` where the document says none.
+ */
+export interface ConceptLabel {
+  name: string | null;
+  /** The name of the domain the document's `domain` names. */
+  domain: string | null;
+}
+
 /** A concept document a person reserved: `review_state: human_decides`. */
-export interface KeptRow {
+export interface KeptRow extends ConceptLabel {
   /** The concept document's folder-relative path without `.md`. */
   slug: string;
   /** The agent's `review_note`; `null` when none was left. */
@@ -18,7 +28,7 @@ export interface KeptRow {
 }
 
 /** An open question of a document nobody reserved. */
-export interface QuestionRow {
+export interface QuestionRow extends ConceptLabel {
   slug: string;
   line: number;
   statement: string;
@@ -31,12 +41,12 @@ export interface ForYouVaultRows {
 }
 
 /**
- * What the folder's concept documents hold for a person to decide; `null` outside the installed app.
- * `invoke` is the app's own unless a test hands in another.
+ * What the folder's concept documents hold for a person to decide, each concept named in `locale`;
+ * `null` outside the installed app. `invoke` is the app's own unless a test hands in another.
  */
-export async function readForYouRows(rootPath: string, invoke: TauriInvoke | null = getTauriInvoke()): Promise<ForYouVaultRows | null> {
+export async function readForYouRows(rootPath: string, locale: string, invoke: TauriInvoke | null = getTauriInvoke()): Promise<ForYouVaultRows | null> {
   if (!invoke) return null;
-  return invoke<ForYouVaultRows>('for_you_rows', { rootPath });
+  return invoke<ForYouVaultRows>('for_you_rows', { rootPath, locale });
 }
 
 /** How many rows `readForYouRows` lists, a reserved document counting once; `null` outside the installed app. */
