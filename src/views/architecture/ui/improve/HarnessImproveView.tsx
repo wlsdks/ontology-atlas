@@ -13,7 +13,7 @@ import {
   type HarnessImproveWriteError,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
-import { Button, Disclosure } from '@/shared/ui';
+import { Button, Disclosure, useToast } from '@/shared/ui';
 import { HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from '@/widgets/harness-setup';
 import { StateDot, type StateTone } from '@/shared/ui/measure';
 
@@ -176,7 +176,10 @@ function ImproveBody({
       setBusy(false);
     }
   };
-  const checkNow = () => void actions.checkNow().catch(() => undefined);
+  // A press the app refused says so; the state the hook reads again shows what did happen.
+  const toast = useToast();
+  const refusedPress = () => toast.show(t('action.refused'), 'warning');
+  const checkNow = () => void actions.checkNow().catch(refusedPress);
 
   const keep = (proposal: HarnessImproveProposal) =>
     run(async () => {
@@ -208,9 +211,9 @@ function ImproveBody({
       setChosen(`proposal:${row.kind}`);
     });
 
-  const dismiss = (kind: HarnessImproveKind, mode: HarnessImproveDismissMode) => run(() => actions.dismiss(kind, mode).catch(() => undefined));
-  const restore = (kind: HarnessImproveKind) => void run(() => actions.restore(kind).catch(() => undefined));
-  const chooseFolder = (id: string) => void run(() => actions.chooseMemoryFolder(id).catch(() => undefined));
+  const dismiss = (kind: HarnessImproveKind, mode: HarnessImproveDismissMode) => run(() => actions.dismiss(kind, mode).catch(refusedPress));
+  const restore = (kind: HarnessImproveKind) => void run(() => actions.restore(kind).catch(refusedPress));
+  const chooseFolder = (id: string) => void run(() => actions.chooseMemoryFolder(id).catch(refusedPress));
 
   if (state.status.kind === 'unsupported') {
     return (

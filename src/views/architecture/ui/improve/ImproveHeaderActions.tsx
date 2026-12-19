@@ -7,7 +7,7 @@ import {
   setHarnessImproveInterval,
   type HarnessImproveCheckInterval,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
-import { Button, Select } from '@/shared/ui';
+import { Button, Select, useToast } from '@/shared/ui';
 
 const OFF = 'off';
 
@@ -29,9 +29,12 @@ export function headerCheckShown(status: { kind: string; checkedAtMs: number | n
 export function ImproveHeaderActions({ improve }: { improve: HarnessImprove }) {
   const t = useTranslations('harnessImprove');
   const { load, actions } = improve;
+  const toast = useToast();
   if (load.status !== 'ready' || load.state.status.kind === 'unsupported') return null;
   const { read, status } = load.state;
-  const write = (action: Promise<void>) => void action.catch(() => undefined).finally(actions.reload);
+  // A refused change says so; the read after it shows the setting the app kept.
+  const refusedPress = () => toast.show(t('action.refused'), 'warning');
+  const write = (action: Promise<void>) => void action.catch(refusedPress).finally(actions.reload);
   const choose = (next: string) => {
     if (next === OFF) return write(setHarnessImproveEnabled(false));
     const interval = HARNESS_IMPROVE_CHECK_INTERVALS.find((each) => each === next);
@@ -61,7 +64,7 @@ export function ImproveHeaderActions({ improve }: { improve: HarnessImprove }) {
         />
       </span>
       {headerCheckShown(status) ? (
-        <Button variant="outline" size="sm" data-testid="harness-improve-check-now" onClick={() => void actions.checkNow().catch(() => undefined)}>
+        <Button variant="outline" size="sm" data-testid="harness-improve-check-now" onClick={() => void actions.checkNow().catch(refusedPress)}>
           {t('action.checkNow')}
         </Button>
       ) : null}
