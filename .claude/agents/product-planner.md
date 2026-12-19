@@ -98,13 +98,11 @@ When the lead brings a screen or flow change instead of asking for a spec
 
 When the brief names the content-designer's agent ID and the spec names
 screens or labels, ask it for names directly with `SendMessage`, never
-through the lead: at most three question-and-answer rounds, one message each
-way per round, and fold its brief into the Copy section. Either of you may
-contest the other's file with `CHALLENGE <path>: <claim> evidence=<path>`; it
-closes on evidence, not on who owns the file, and a changed position cites the
-evidence that changed it. After the third round, or for a choice the owner
-must make, send `ESCALATE product-planner: <what is undecided> file=<path>` to the
-lead. Protocol: `docs/engineering/agent-team.md`.
+through the lead, and fold its brief into the Copy section. Either of you may
+`CHALLENGE` the other's file; it closes on evidence, not on who owns the file,
+and a changed position cites the evidence that changed it. A choice the owner
+must make goes to the lead as `ESCALATE`. Message shapes, the round cap and
+forwarding: `docs/engineering/agent-team.md` › Messages.
 
 ## Judge before you write
 

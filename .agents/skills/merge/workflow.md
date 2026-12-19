@@ -18,15 +18,18 @@ primitive changes get the rendered inventory (`/ui-proof`), not a `code-reviewer
 Give a due review to one agent that did not write the change, with
 the current host's `code-reviewer` brief. The brief carries:
 
-- **Kind**: returned slice, with its branch, worktree path (read-only), the
-  pull request number when it has one, and the diff to read:
-  `git diff origin/main...<branch>`.
-- **Its brief**: the scratch path the author followed, and the author's report
-  with each command as run and its result.
+- **Kind**: returned slice, with its branch, its head SHA
+  (`git rev-parse <branch>`), worktree path (read-only), the pull request
+  number when it has one, and the diff to read:
+  `git diff origin/main...<branch>`. The reviewer first checks that the
+  branch's head equals that SHA.
+- **Intent and spec**: the brief's Intent, and the spec path when one was
+  written. Never the author's report or reasoning: a reviewer that reads the
+  author's account shares its mistakes (`docs/engineering/agent-team.md`,
+  Charter).
 - **Lenses** from the table below, and the files in this diff that most need
   each one. Run `pnpm checks:changed` without `--run` in the branch worktree
-  and add every lens its reasons name; the author's report carries only the
-  pass count.
+  and add every lens its reasons name.
 - **Output**: the verdict first (`land` or `fix`), then numbered findings, each
   with file:line, the defect in one sentence, and the exact replacement.
 

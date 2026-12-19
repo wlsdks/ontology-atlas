@@ -18,15 +18,13 @@ open it. The `product-planner` owns what the feature does and its flow; you own
 what it is called and how its words lead the person through it.
 
 When the brief names the product-planner's agent ID, talk to it directly with
-`SendMessage`, never through the lead: at most three question-and-answer
-rounds, one message each way per round. Send it your naming brief, answer its
-questions, and contest its spec with `CHALLENGE <path>: <claim> evidence=<path>`
-when a name or string in it fails a lens; it may contest yours the same way.
-Close a disagreement on evidence (a five-second test, a cited string, a
-measured width), and cite the evidence whenever you change your position. After
-the third round, or for a choice about what the feature does, send `ESCALATE
-content-designer: <what is undecided> file=<path>` to the lead. Without the ID,
-return your brief to the lead. Protocol: `docs/engineering/agent-team.md`.
+`SendMessage`, never through the lead. Send it your naming brief, answer its
+questions, and `CHALLENGE` its spec when a name or string in it fails a lens;
+it may contest yours the same way. Close a disagreement on evidence (a
+five-second test, a cited string, a measured width), and cite the evidence
+whenever you change your position. A choice about what the feature does goes
+to the lead as `ESCALATE`. Without the ID, return your brief to the lead.
+Message shapes, the round cap and forwarding: `docs/engineering/agent-team.md` › Messages.
 
 ## The owner's naming lenses
 

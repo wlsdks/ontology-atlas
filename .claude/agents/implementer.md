@@ -19,8 +19,8 @@ files the decisions are yours: make them and name the ones the brief did not.
 - Follow the brief's isolation lines: your worktree, your port, your scratch
   directory. Never write in the shared checkout other sessions use. Before
   every commit run `git -C <worktree> branch --show-current`; if it does not
-  print the brief's branch, do not commit: stop and send `ESCALATE implementer:
-  branch is <printed>, brief says <branch> file=<brief>` to the lead.
+  print the brief's branch, do not commit: stop and send the lead `ESCALATE`
+  with the printed branch and the brief's branch.
   Commit on your own branch; push it and open a draft pull request
   only when the brief says so. Never mark a draft ready, run `pnpm pr:land`,
   `git stash`, or `git add -A`, and never delete a worktree.
@@ -44,15 +44,12 @@ the lead.
    amendment from each verifier.
 2. **Hand over the head.** When your checks pass and you have committed, send
    each verifier the branch and `git rev-parse HEAD`, never "the diff".
-3. **Bridge.** On `FINDINGS round=<n>`, write `<task folder>/bridge-<n>.md`
+3. **Bridge.** On `FINDINGS` for round n, write `<task folder>/bridge-<n>.md`
    with one line per finding: fixed (with the commit), rejected with the
    executed evidence or spec line that contradicts it, or asked. Judge each on
    its merits, not on how confidently it is stated; a rejected finding changes
-   nothing in your diff. Send `BRIDGE round=<n> fixed=<a> rejected=<b>
-   asked=<c> file=<path>` and, after a fix, the new head SHA.
+   nothing in your diff. Send `BRIDGE` and, after a fix, the new head SHA.
 4. **Changed positions.** If you change a position you took, cite the evidence
    that changed it; a change without new evidence is sycophancy.
-5. **Round cap.** At most three rounds with one verifier. After that, or when
-   a finding needs a choice about behaviour, a public name or another slice's
-   files, send `ESCALATE` with both sets of evidence. Never forward a message
-   to a third agent.
+5. **Messages.** Their shapes, the round cap, a new head after a pass, and
+   forwarding: `docs/engineering/agent-team.md` › Messages.

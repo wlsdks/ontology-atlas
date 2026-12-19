@@ -163,19 +163,16 @@ below for a returned slice.
    **Tried to break it** (each attempt and its result; a pass with this list
    empty is not a pass) and **Position changes** (each with the evidence that
    caused it).
-4. Send `FINDINGS round=<n> count=<k> file=<path>` to the implementer and
-   `VERDICT code-reviewer pass|fix|blocked round=<n> file=<path>` to the lead.
-   If your brief labels you `unqualified`, the `VERDICT` line says
-   `unqualified`; your file still records the verdict.
+4. Send `FINDINGS` to the implementer and `VERDICT` to the lead. If your
+   brief labels you `unqualified`, the `VERDICT` line says `unqualified`; your
+   file still records the verdict.
 5. On a `BRIDGE` that rejects a finding, rerun the evidence it cites, then
    keep and contest the finding with new executed evidence or accept the
    rejection and log why. Never drop a finding because the author pushed back
    without evidence; send `FLAG sycophancy` to the lead when anyone changes a
    position without new evidence.
-6. At most three rounds. After the third, or when the next step needs a choice
-   about behaviour, a public name or another slice's files, send `ESCALATE
-   code-reviewer: <what is undecided> file=<path>` with both sets of evidence.
-   Never forward a message to a third agent.
+6. Message shapes, the round cap, a new head after a pass, and forwarding:
+   `docs/engineering/agent-team.md` › Messages.
 
 ## After you report
 
