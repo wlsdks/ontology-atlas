@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
+import { PROMPT_SOURCE_FILES } from '../benchmark/construction-prompts.mjs';
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
 
@@ -1036,6 +1037,13 @@ describe('focused check suggestions', () => {
       'pnpm exec playwright test tests/e2e/design-audits/hover-contrast.spec.ts',
       'pnpm exec playwright test tests/e2e/design-audits/focus-ring-contrast.spec.ts',
     ]);
+  });
+
+  it('runs the construction benchmark tests for every product file their prompts are read from', () => {
+    for (const file of PROMPT_SOURCE_FILES) {
+      const commands = commandNames(suggestFocusedChecks([file]));
+      assert.ok(commands.includes('node --test scripts/lib/benchmark/construction-prompts.test.mjs'), file);
+    }
   });
 
   it('suggests focused benchmark checks', () => {

@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import ts from 'typescript';
 
 const PARTS = [
+  ['src/shared/lib/agent-request/visible-text.ts', ['visibleLine']],
+  ['src/shared/lib/agent-request/data-block.ts', ['quotedLine', 'oneLine', 'longestBacktickRun']],
   ['src/i18n/locales.ts', ['LOCALE_META', 'htmlLangOf']],
   ['src/i18n/answer-language.ts', ['answerLanguageName', 'answerLanguageSentence']],
   ['src/features/acp-session/model/runtime-wiring/vault-handoff-prompt.ts', [
@@ -11,6 +13,9 @@ const PARTS = [
   ]],
   ['src/features/first-run-starter/model/build-from-code-prompt.ts', ['FIRST_MAP_OPENING', 'REPLY_LANGUAGE', 'replyLanguageLines', 'buildFromCodePrompt']],
 ];
+
+/** The product files a prompt is read from; a change to one of them runs this module's tests. */
+export const PROMPT_SOURCE_FILES = PARTS.map(([file]) => file);
 
 export function constructionPrompts(checkout, target, locale = 'en') {
   const parts = PARTS.flatMap(([file, names]) => {

@@ -53,6 +53,18 @@ export const rules = [
     matches: [/^scripts\/benchmark\/benchmark-scale\.mjs$/],
   },
   {
+    order: 905,
+    command: 'node --test scripts/lib/benchmark/construction-prompts.test.mjs',
+    reason: 'a request the construction benchmark reads out of the product source changed',
+    matches: [
+      /^scripts\/lib\/benchmark\/construction-prompts(?:\.test)?\.mjs$/,
+      /^src\/shared\/lib\/agent-request\/(?:visible-text|data-block)\.ts$/,
+      /^src\/i18n\/(?:locales|answer-language)\.ts$/,
+      /^src\/features\/acp-session\/model\/runtime-wiring\/vault-handoff-prompt\.ts$/,
+      /^src\/features\/first-run-starter\/model\/build-from-code-prompt\.ts$/,
+    ],
+  },
+  {
     order: 910,
     command: 'node scripts/perf/perf-vault.mjs 10',
     reason: 'vault parser perf smoke changed',
