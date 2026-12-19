@@ -21,6 +21,7 @@ export function IndexSearchField({
   readingShown,
   sourceMatchCount,
   pageMatchCount,
+  counted,
   hosted,
   trailing,
   t,
@@ -33,6 +34,8 @@ export function IndexSearchField({
   readingShown: boolean;
   sourceMatchCount: number;
   pageMatchCount: number;
+  /** False while the counts would claim more than was searched. */
+  counted: boolean;
   /** The column's head holds the field, so its own padding gives way. */
   hosted: boolean;
   trailing: ReactNode;
@@ -81,7 +84,9 @@ export function IndexSearchField({
               count: (chunks) => <span aria-hidden>{chunks}</span>,
             })
           ) : null
-        ) : (
+        ) : search.phase === "refused" ? (
+          t("search.sourcesUnread")
+        ) : !counted ? null : (
           t("search.matches", {
             sources: sourceMatchCount,
             passages: search.passageCount,

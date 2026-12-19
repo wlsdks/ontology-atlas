@@ -16,7 +16,9 @@ import {
 } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { docsVaultAddress, type VaultDoc } from '@/entities/docs-vault';
-import { IconButton, LiveAnnouncer, controlClass } from '@/shared/ui';
+import { Chip, IconButton, LiveAnnouncer, controlClass } from '@/shared/ui';
+import { SEARCH_WAIT_NAMED_AFTER_MS } from '@/shared/lib/open-vault/use-held-answer';
+import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import type { DocumentMatch } from '../lib/document-rows';
 import { useDocumentRows } from '../lib/use-document-rows';
 import { useVaultTextSearch } from '../lib/use-vault-text-search';
@@ -167,8 +169,10 @@ export function DocsVaultUnifiedPalette({
 
   const trimmedQuery = query.trim();
   const docQuery = trimmedQuery.startsWith('>') || trimmedQuery.startsWith('#') ? '' : trimmedQuery;
-  const { hits: textHits, status: indexStatus } = useVaultTextSearch({ query: docQuery, enabled: searchesFileText });
-  const documentMatches = useDocumentRows({ query: docQuery, listed: docs, textHits });
+  const tReach = useTranslations('searchWidgets.reach');
+  const textSearch = useVaultTextSearch({ query: docQuery, enabled: searchesFileText });
+  const { hits: textHits, status: indexStatus } = textSearch;
+  const { matches: documentMatches, searched, askAgain } = useDocumentRows({ query: docQuery, listed: docs, textHits, text: textSearch.text });
 
   const bySlug = useMemo(() => {
     const m = new Map<string, VaultDoc>();
@@ -453,14 +457,6 @@ export function DocsVaultUnifiedPalette({
     return offsets;
   }, [sections]);
 
-  // A polite live region announces the count only while a query is present; the empty default view
-  // stays silent on first open.
-  const resultAnnouncement =
-    query.trim() === ''
-      ? ''
-      : rows.length === 0
-        ? t('noMatches')
-        : t('resultsAnnounce', { count: rows.length });
 
   // The extended notice (search reach and canonical shortcuts) appears only on zero results in
   // document mode.
@@ -469,6 +465,36 @@ export function DocsVaultUnifiedPalette({
     !trimmedQuery.startsWith('>') &&
     !trimmedQuery.startsWith('#') &&
     rows.length === 0;
+  // What an empty list says, by what was searched; `null` outside document mode and until it is answered.
+  const emptyNoteOf = (): { title: string; hint?: string; again?: boolean } | null => {
+    if (!isDocSearchZero || searched.kind === 'asking') return null;
+    if (searched.kind === 'refused') return { title: tReach('failed'), again: true };
+    if (searched.text.kind === 'refused') return { title: t('noMatches'), hint: tReach('refused'), again: true };
+    const index = searched.text.kind === 'answered' ? searched.text.index : null;
+    if (index === 'ready') return { title: t('noBodySearchTitle'), hint: t('noBodySearchHint') };
+    if (index === 'building') return { title: t('noMatches'), hint: t('noIndexingSearchHint') };
+    return { title: t('noMatches'), hint: t(index === 'partial' ? 'noPartialSearchHint' : 'noTitleSearchHint') };
+  };
+  const emptyNote = emptyNoteOf();
+  const waitNamed = useDelayedVisible(isDocSearchZero && emptyNote === null, SEARCH_WAIT_NAMED_AFTER_MS);
+  const searchAgain = () => {
+    askAgain();
+    textSearch.askAgain();
+    inputRef.current?.focus({ preventScroll: true });
+  };
+
+  // A polite live region announces the count only while a query is present; the empty default view
+  // stays silent on first open.
+  const resultAnnouncement =
+    query.trim() === ''
+      ? ''
+      : rows.length > 0
+        ? t('resultsAnnounce', { count: rows.length })
+        : isDocSearchZero && searched.kind === 'refused'
+          ? tReach('failed')
+          : isDocSearchZero && emptyNote === null
+            ? waitNamed ? tReach('searching') : ''
+            : t('noMatches');
 
   const handleQueryChange = (next: string) => {
     setQuery(next);
@@ -582,20 +608,22 @@ export function DocsVaultUnifiedPalette({
           role="listbox"
         >
           {rows.length === 0 ? (
-            isDocSearchZero ? (
+            isDocSearchZero && emptyNote === null ? (
+              // The line keeps its height and says nothing until the wait is worth naming.
+              <li data-testid="docs-palette-pending" className="px-3 py-6 text-body text-[color:var(--color-text-tertiary)]">
+                {waitNamed ? tReach('searching') : '\u00a0'}
+              </li>
+            ) : emptyNote !== null ? (
               <li className="px-3 py-6">
-                <p className="text-body text-[color:var(--color-text-secondary)]">
-                  {indexStatus?.state === 'ready' ? t('noBodySearchTitle') : t('noMatches')}
-                </p>
-                <p className="mt-1 text-caption text-[color:var(--color-text-tertiary)]">
-                  {indexStatus?.state === 'ready'
-                    ? t('noBodySearchHint')
-                    : indexStatus?.state === 'building'
-                      ? t('noIndexingSearchHint')
-                      : indexStatus?.state === 'partial'
-                        ? t('noPartialSearchHint')
-                        : t('noTitleSearchHint')}
-                </p>
+                <p className="text-body text-[color:var(--color-text-secondary)]">{emptyNote.title}</p>
+                {emptyNote.hint ? (
+                  <p className="mt-1 text-caption text-[color:var(--color-text-tertiary)]">{emptyNote.hint}</p>
+                ) : null}
+                {emptyNote.again ? (
+                  <Chip data-testid="docs-palette-search-again" onClick={searchAgain} tone="muted" className="mt-2">
+                    {tReach('again')}
+                  </Chip>
+                ) : null}
                 <p className="mt-4 font-mono text-caption uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">
                   {t('canonicalDocsLabel')}
                 </p>

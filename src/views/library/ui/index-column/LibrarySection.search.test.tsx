@@ -14,7 +14,7 @@ import { LibrarySection } from "./LibrarySection";
 
 const index = vi.hoisted(() => ({ hits: undefined as Array<{ path: string; rank: number }> | undefined }));
 vi.mock("@/shared/lib/vault-folder/vault-index/use-vault-index-hits", () => ({
-  useVaultIndexHits: () => ({ hits: index.hits, answeredQuery: null, status: null }),
+  useVaultIndexHits: () => ({ hits: index.hits, status: null, text: { kind: "answered", index: "ready" }, askAgain: () => {} }),
 }));
 
 /**

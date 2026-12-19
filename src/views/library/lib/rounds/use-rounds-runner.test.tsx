@@ -204,7 +204,7 @@ describe('a round the folder switched on, on a Mac that never allowed it', () =>
       await flush();
       await flush();
       expect(result.current.rounds).toHaveLength(1);
-      expect(result.current.agentReady).toBe(true);
+      expect(result.current.agent).toBe('ready');
 
       await act(() => vi.advanceTimersByTimeAsync(2_100));
       expect(session.start).not.toHaveBeenCalled();
@@ -300,7 +300,7 @@ describe('the rounds runner', () => {
     const session = h.session as Session;
     const { result } = renderHook(() => useRoundsRunner(), { wrapper });
     await waitFor(() => expect(result.current.rounds).toHaveLength(2));
-    await waitFor(() => expect(result.current.agentReady).toBe(true));
+    await waitFor(() => expect(result.current.agent).toBe('ready'));
     act(() => {
       result.current.allow('first');
       result.current.allow('second');
@@ -339,7 +339,7 @@ describe('the rounds runner', () => {
     await waitFor(() => expect(result.current.rounds).toHaveLength(1));
     // Both scans answered (the fast one and the login probe), and neither found an agent.
     await waitFor(() => expect(vi.mocked(detectAcpRuntimes).mock.calls.length).toBeGreaterThanOrEqual(2));
-    expect(result.current.agentReady).toBe(false);
+    expect(result.current.agent).toBe('none');
     act(() => {
       result.current.allow('first');
     });
@@ -898,7 +898,7 @@ describe('the clock, the lock and the folder', () => {
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({ id: 'e', name: 'Morning check', cadence: morning, onStale: 'redraft', createdAt: check.createdAt, lastPassAt: check.lastPassAt, nextDueAt: nextRun });
     expect(result.current.notAllowedHere.size).toBe(0);
-    expect(result.current.ledger.map((entry) => entry.roundId)).toEqual(['e']);
+    expect(result.current.ledger).toMatchObject({ status: 'read', entries: [{ roundId: 'e' }] });
   });
 
   it('stops a pass in flight when an edit changes what the schedule may do', async () => {
@@ -1023,7 +1023,7 @@ describe('the clock, the lock and the folder', () => {
     expect(parseRoundLedger(leftLedger.text()).map((line) => [line.roundId, line.note])).toEqual([['r', 'stopped']]);
     expect((await leftStore.read()).state.rounds[0]).toEqual(review);
     expect(result.current.rounds.map((round) => round.id)).toEqual(['new-folder-check']);
-    expect(result.current.ledger.filter((line) => line.roundId === 'r')).toEqual([]);
+    expect(result.current.ledger).toEqual({ status: 'read', entries: expect.not.arrayContaining([expect.objectContaining({ roundId: 'r' })]) });
     await advance(2_100);
     expect(lines().map((line) => line.roundId)).toEqual(['new-folder-check']);
     expect(result.current.running).toBeNull();

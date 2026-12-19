@@ -69,6 +69,7 @@
   "resume": "Resume",
   "historyTitle": "Run history",
   "noRuns": "No runs yet.",
+  "runsUnread": "The run history could not be read. Check this folder's permission.",
   "noSummary": "The run finished without a saved summary.",
   "failedNoResult": "The agent did not finish its reply, so this run left no result.",
   "noAgentReview": "No coding agent was ready on this computer, so this review did not run. Open Agents to sign in, then run it again.",
@@ -92,6 +93,7 @@
   },
   "outcome": {
     "none": "New schedule",
+    "unread": "Not read",
     "held": "No changes",
     "reviewed": "Review complete",
     "stale": "Needs review",
@@ -285,7 +287,9 @@
     },
     "invalid": {
       "follow": "“{then}” cannot follow “{step}”. Pick another block for Then.",
-      "noService": "No service is connected in this folder. Connect one under Agents, or pick another block for Do."
+      "noService": "No service is connected in this folder. Connect one under Agents, or pick another block for Do.",
+      "pickService": "Pick the service to import from.",
+      "serviceNotReady": "No service can be used here yet. Follow the note beside the blocks, or pick another block for Do."
     },
     "preview": {
       "title": "What will happen",
@@ -297,6 +301,7 @@
       "checkMapReview": "{cadence}, while Atlas is open, Atlas compares every concept with your files and Git by fixed rules and lists what is new under Changes, To recheck. No agent and no AI run, and nothing leaves this computer. No document changes."
     },
     "noAgent": "No coding agent is ready on this computer. You can save this automation; its runs stop until you sign an agent in under Agents.",
+    "agentUnknown": "Atlas could not tell whether a coding agent is signed in. You can save this automation; check the agent under Agents.",
     "running": "Running now. Changes you save apply from the next run.",
     "lastFailed": "The last run failed. Run history says why.",
     "kindChanges": "This changes what the automation does. Saving allows it on this computer.",

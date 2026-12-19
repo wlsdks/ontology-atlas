@@ -64,7 +64,7 @@ describe("ProjectDetailPage", () => {
       expect(document.querySelector('[data-cell-id="capability:mcp-server"]')).toHaveTextContent("30d");
     });
 
-    it("draws no stale mark when evidence was not measured, and says nothing was found in what Atlas read", () => {
+    it("says the Git history could not be read in place of the tick, and draws no stale mark", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
       mocks.evidence = {
@@ -76,9 +76,8 @@ describe("ProjectDetailPage", () => {
       renderPage();
 
       expect(screen.queryByTestId("project-detail-drift-row")).not.toBeInTheDocument();
-      const empty = screen.getByTestId("project-detail-to-check-empty");
-      expect(empty).toHaveTextContent(detail.toCheckNone);
-      expect(empty).toHaveAttribute("title", detail.toCheckEvidenceUnreadable);
+      expect(screen.queryByText(detail.toCheckNone)).not.toBeInTheDocument();
+      expect(screen.getByTestId("project-detail-drift")).toHaveTextContent(detail.toCheckEvidenceUnreadable);
       expect(cellOf("MCP Server")).not.toHaveAttribute("data-stale");
       expect(screen.queryByTestId("project-detail-stale-legend")).not.toBeInTheDocument();
       expect(screen.queryByTestId("project-detail-domain-stale")).not.toBeInTheDocument();
@@ -100,6 +99,7 @@ describe("ProjectDetailPage", () => {
       mocks.insightEdges = BASE_EDGES;
       const checkout = new Set(["capabilities/checkout"]);
       mocks.conceptGaps = { documents: checkout, definition: checkout, domain: new Set() };
+      mocks.evidence = { availability: "measured", states: new Map([["capability:mcp-server", "current"]]), movedPaths: new Map(), stalePaths: new Map() };
       renderPage();
 
       expect(screen.getByTestId("project-detail-to-check-empty")).toHaveTextContent(detail.toCheckNone);

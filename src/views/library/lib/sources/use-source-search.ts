@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { passageLabelFor, type PassageLabel } from '@/features/library';
 import { closeSourceSearch, searchSourceUnits, type FoundSource } from '@/shared/lib/library/source-text-client';
@@ -53,9 +53,10 @@ interface SourceSearchHit {
 export interface SourceSearchState {
   /**
    * `idle` — nothing typed, nothing read. `reading` — files are still arriving, so a
-   * count is provisional. `ready` — every file within the cap has been read.
+   * count is provisional. `ready` — every file within the cap has been read. `refused` —
+   * the app did not finish reading, so a file outside `read` was never looked into.
    */
-  phase: 'idle' | 'reading' | 'ready';
+  phase: 'idle' | 'reading' | 'ready' | 'refused';
   /** The first matching unit per source path, for the rows that matched. */
   hits: ReadonlyMap<string, SourceSearchHit>;
   /** Units that matched, across every file — the passage half of the matches line. */
@@ -106,6 +107,7 @@ interface Answer {
   read: ReadonlySet<string>;
   hits: ReadonlyMap<string, SourceSearchHit>;
   capped: boolean;
+  refused: boolean;
 }
 
 function hitFor(path: string, { matches, unit }: FoundSource): SourceSearchHit {
@@ -128,7 +130,7 @@ export function useSourceSearch({
   /** The trimmed, lower-cased query. Empty means nothing has been typed. */
   needle: string;
   enabled: boolean;
-}): SourceSearchState {
+}): SourceSearchState & { askAgain: () => void } {
   const active = enabled && needle.length > 0;
 
   /*
@@ -166,6 +168,11 @@ export function useSourceSearch({
    * does not blink the list; a file whose version left the plan leaves it at once.
    */
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const askAgain = useCallback(() => {
+    setAnswer(null);
+    setAttempt((previous) => previous + 1);
+  }, []);
   if (!active && answer) setAnswer(null);
 
   useEffect(() => {
@@ -191,6 +198,7 @@ export function useSourceSearch({
           read: new Set([...(before?.read ?? []), ...read.map((file) => file.stamp)]),
           hits: new Map([...(before?.hits ?? []), ...landed]),
           capped: reply?.capped ?? before?.capped ?? false,
+          refused: false,
         };
       });
     };
@@ -198,18 +206,22 @@ export function useSourceSearch({
       land(read.flatMap((file) => planned[file] ?? []), hits),
     ).then(
       (reply) => land(planned, reply.hits, reply),
-      // A folder that cannot be searched counts as read with nothing, as a file that cannot be read does.
-      () => land(planned, [], { capped: false }),
+      () => {
+        if (!wanted) return;
+        setAnswer((current) =>
+          current?.question === question ? { ...current, refused: true } : { question, read: new Set(), hits: new Map(), capped: false, refused: true },
+        );
+      },
     );
     return () => {
       wanted = false;
     };
     // `plannedKey` stands for `planned`: the same paths at the same mtimes are the same work.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, needle, plannedKey, rootPath]);
+  }, [active, needle, plannedKey, rootPath, attempt]);
 
   return useMemo(() => {
-    if (!active) return IDLE;
+    if (!active) return { ...IDLE, askAgain };
     const hits = new Map<string, SourceSearchHit>();
     const read = new Set<string>();
     let passageCount = 0;
@@ -223,13 +235,14 @@ export function useSourceSearch({
       hits.set(file.path, hit);
     }
     return {
-      phase: read.size < planned.length ? 'reading' : 'ready',
+      phase: answer?.refused ? 'refused' : read.size < planned.length ? 'reading' : 'ready',
       hits,
       passageCount,
       capped: capped || (answer?.capped ?? false),
       plannedCount: planned.length,
       readCount: read.size,
       read,
+      askAgain,
     };
-  }, [active, answer, capped, planned, rootPath]);
+  }, [active, answer, askAgain, capped, planned, rootPath]);
 }

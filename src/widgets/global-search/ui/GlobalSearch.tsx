@@ -15,6 +15,7 @@ import { projectDisplayName, type Project } from "@/entities/project";
 import { cn } from "@/shared/lib/cn";
 import type { NodeKind } from "@/shared/lib/open-vault/open-vault-protocol";
 import { CloseButton, controlClass, HighlightedText } from "@/shared/ui";
+import { unsearchedText } from "@/shared/lib/vault-folder/vault-index/text-search";
 import { isPathLikeTitle, type OntologySearchPage } from "../lib/search-rows";
 import { useConceptsByText } from "../model/use-concepts-by-text";
 import { RECENT_INPUT, inputKeyOf, queryOfInput, useOntologySearchPage, type PaletteAnswer } from "../model/use-ontology-search-page";
@@ -101,6 +102,7 @@ export function GlobalSearch({
   textSearchRoot = null,
 }: GlobalSearchProps) {
   const t = useTranslations("searchWidgets.globalSearch");
+  const tReach = useTranslations("searchWidgets.reach");
   /*
    * Map wording lives under `onMap` with a same-key counterpart, so a test can prove none renders
    * off the map.
@@ -183,7 +185,7 @@ export function GlobalSearch({
   }, [ontologyPage.results, projectResults, onSelectProject]);
   const hiddenProjectRows = ontologyPage.results.length - ontologyResults.length;
   const listedIds = useMemo(() => new Set(ontologyPage.results.map(({ node }) => node.id)), [ontologyPage.results]);
-  const { rows: textResults, settling: textSettling } = useConceptsByText({
+  const { rows: textResults, text: textSearch } = useConceptsByText({
     rootPath: open ? textSearchRoot : null,
     query,
     nodes: drawnNodes,
@@ -197,8 +199,11 @@ export function GlobalSearch({
   // put back on every letter, the sentence blinks.
   const listsNothing = answer !== null && answeredQuery.trim() !== "" && projectsFailure === null && !listsNames && textResults.length === 0;
   const [unmatchedQuery, setUnmatchedQuery] = useState<string | null>(null);
-  const nextUnmatchedQuery = !listsNothing ? null : textSettling ? unmatchedQuery : answeredQuery;
+  const nextUnmatchedQuery = !listsNothing ? null : textSearch.kind === "asking" ? unmatchedQuery : answeredQuery;
   if (nextUnmatchedQuery !== unmatchedQuery) setUnmatchedQuery(nextUnmatchedQuery);
+  const [heldUnsearched, setHeldUnsearched] = useState<ReturnType<typeof unsearchedText>>(null);
+  const unsearched = textSearch.kind === "asking" ? heldUnsearched : unsearchedText(textSearch);
+  if (unsearched !== heldUnsearched) setHeldUnsearched(unsearched);
   const firstNameRow = ontologyResults[0]
     ? `ontology:${ontologyResults[0].node.id}`
     : listsProjects && projectResults[0]
@@ -232,6 +237,13 @@ export function GlobalSearch({
   const projectNodeMatches = ontologyPage.totalByKind.project ?? 0;
   const totalMatches = ontologyPage.total + Math.max(0, projectPage.total - projectNodeMatches) + textResults.length;
   const hasFilter = selectedKinds.size > 0 || selectedProjectIds.size > 0;
+  const unmatchedSentence =
+    nextUnmatchedQuery === null
+      ? null
+      : [
+          hasFilter ? t("emptyNoMatchFiltered", { query: nextUnmatchedQuery }) : t(placed("emptyNoMatch"), { query: nextUnmatchedQuery, scope }),
+          unsearched && tReach(unsearched),
+        ].filter(Boolean).join(" ");
 
   // Project chips come from the projects prop, or from distinct node projectIds when only nodes
   // flow; a horizontal virtualizer renders only visible chips, most relevant first.
@@ -640,13 +652,9 @@ export function GlobalSearch({
                 "\u00a0"
               ) : isEmptyQuery ? (
                 t("emptyIndexed", { count: totalCorpus })
-              ) : nextUnmatchedQuery === null ? (
-                // The line keeps its height and says nothing until the documents have been searched.
-                "\u00a0"
-              ) : hasFilter ? (
-                t("emptyNoMatchFiltered", { query: nextUnmatchedQuery })
               ) : (
-                t(placed("emptyNoMatch"), { query: nextUnmatchedQuery, scope })
+                // The line keeps its height and says nothing until the documents have been searched.
+                unmatchedSentence ?? "\u00a0"
               )}
             </Command.Empty>
           )}
@@ -779,11 +787,7 @@ export function GlobalSearch({
                     ? isEmptyQuery
                       ? t("indexed", { count: totalCorpus })
                       : t("matches", { count: totalMatches })
-                    : nextUnmatchedQuery === null
-                      ? ""
-                      : hasFilter
-                        ? t("emptyNoMatchFiltered", { query: nextUnmatchedQuery })
-                        : t(placed("emptyNoMatch"), { query: nextUnmatchedQuery, scope })}
+                    : (unmatchedSentence ?? "")}
           </p>
         </Dialog.Content>
       </Dialog.Portal>

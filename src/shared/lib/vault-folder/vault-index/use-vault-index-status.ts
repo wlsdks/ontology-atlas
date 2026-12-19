@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   onVaultIndexUpdated,
   vaultIndexPreference,
@@ -6,19 +6,25 @@ import {
   type VaultIndexStatus,
 } from './tauri-vault-index';
 
+/** One read of the index's status: an unread or refused one is never an empty index. */
+export type IndexStatusRead = { kind: 'reading' } | { kind: 'failed' } | { kind: 'read'; status: VaultIndexStatus };
+
+const READING: IndexStatusRead = { kind: 'reading' };
+const readOf = (status: VaultIndexStatus | null): IndexStatusRead => (status ? { kind: 'read', status } : { kind: 'failed' });
+
 /**
  * A folder's index status: read once when shown and when the switch flips, then taken from each
  * update the app sends for this folder, so nothing asks again while an index is absent or
- * building. `changes` counts the passes that changed what a search finds; `show` takes a status
- * a command answered with. With no folder the read covers every folder and no update applies.
+ * building. `changes` counts the passes that changed what a search finds; `show` takes what
+ * a command answered with, `null` for a refusal. With no folder the read covers every folder and no update applies.
  */
 export function useVaultIndexStatus(rootPath: string | null, active = true): {
-  status: VaultIndexStatus | null;
+  read: IndexStatusRead;
   changes: number;
   show: (status: VaultIndexStatus | null) => void;
 } {
   const indexSwitch = vaultIndexPreference.use();
-  const [status, setStatus] = useState<VaultIndexStatus | null>(null);
+  const [read, setRead] = useState<IndexStatusRead>(READING);
   const [changes, setChanges] = useState(0);
 
   useEffect(() => {
@@ -29,7 +35,7 @@ export function useVaultIndexStatus(rootPath: string | null, active = true): {
     void onVaultIndexUpdated((update) => {
       if (cancelled || rootPath === null || update.rootPath !== rootPath) return;
       heard = true;
-      setStatus(update.status);
+      setRead(readOf(update.status));
       if (update.changed) setChanges((count) => count + 1);
     })
       .catch(() => () => undefined)
@@ -38,7 +44,7 @@ export function useVaultIndexStatus(rootPath: string | null, active = true): {
         stop = unlisten;
         // Read only once listening, so an update sent meanwhile is heard; one heard is newer.
         const next = await vaultIndexStatus(rootPath).catch(() => null);
-        if (!cancelled && !heard) setStatus(next);
+        if (!cancelled && !heard) setRead(readOf(next));
       });
     return () => {
       cancelled = true;
@@ -46,5 +52,6 @@ export function useVaultIndexStatus(rootPath: string | null, active = true): {
     };
   }, [active, rootPath, indexSwitch]);
 
-  return { status: active ? status : null, changes, show: setStatus };
+  const show = useCallback((status: VaultIndexStatus | null) => setRead(readOf(status)), []);
+  return { read: active ? read : READING, changes, show };
 }

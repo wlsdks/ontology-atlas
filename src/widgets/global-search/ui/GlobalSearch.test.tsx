@@ -1,3 +1,4 @@
+import type { TextSearch } from "@/shared/lib/vault-folder/vault-index/text-search";
 import { useState, type ComponentProps } from "react";
 import { act, fireEvent, render as rtlRender, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
@@ -117,11 +118,11 @@ async function typeAndSettle(value: string) {
   await caughtUp();
 }
 
-const indexHits = vi.hoisted(() => ({ value: undefined as { path: string; rank: number }[] | undefined, roots: [] as (string | null)[], settling: false }));
+const indexHits = vi.hoisted(() => ({ value: undefined as { path: string; rank: number }[] | undefined, roots: [] as (string | null)[], text: { kind: "answered", index: "ready" } as TextSearch }));
 vi.mock("@/shared/lib/vault-folder/vault-index/use-vault-index-hits", () => ({
   useVaultIndexHits: ({ rootPath, query }: { rootPath: string | null; query: string }) => {
     indexHits.roots.push(rootPath);
-    return { hits: rootPath && query.trim() ? indexHits.value : undefined, answeredQuery: query, status: null, settling: indexHits.settling };
+    return { hits: rootPath && query.trim() ? indexHits.value : undefined, status: null, text: indexHits.text, askAgain: () => {} };
   },
 }));
 
@@ -840,7 +841,7 @@ describe("GlobalSearch over document text", () => {
   afterEach(() => {
     indexHits.value = undefined;
     indexHits.roots = [];
-    indexHits.settling = false;
+    indexHits.text = { kind: "answered", index: "ready" };
   });
 
   const undoNodes = [
@@ -876,16 +877,28 @@ describe("GlobalSearch over document text", () => {
   });
 
   it("says nothing matches only once the documents have been searched", async () => {
-    indexHits.settling = true;
+    indexHits.text = { kind: "asking" };
     render(<Search open onOpenChange={() => {}} nodes={undoNodes} onSelectNode={() => {}} textSearchRoot="/vault" />);
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "approval" } });
     await caughtUp();
     expect(screen.queryByText(/approval/)).toBeNull();
 
-    indexHits.settling = false;
+    indexHits.text = { kind: "answered", index: "ready" };
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "approval card" } });
     await caughtUp();
     expect(screen.getAllByText(/approval card/).length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["refused", { kind: "refused" }],
+    ["off", { kind: "answered", index: "off" }],
+    ["building", { kind: "answered", index: "absent" }],
+  ] as const)("says the documents were not all searched when the index is %s", async (words, text) => {
+    indexHits.text = text;
+    render(<Search open onOpenChange={() => {}} nodes={undoNodes} onSelectNode={() => {}} textSearchRoot="/vault" />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "approval card" } });
+    await caughtUp();
+    expect(screen.getByTestId("global-search-status")).toHaveTextContent(enMessages.searchWidgets.reach[words]);
   });
 
   it("keeps the last finished answer on screen while a longer query settles, instead of blinking", async () => {
@@ -895,7 +908,7 @@ describe("GlobalSearch over document text", () => {
     await caughtUp();
     expect(screen.getAllByText(/zebra/).length).toBeGreaterThan(0);
 
-    indexHits.settling = true;
+    indexHits.text = { kind: "asking" };
     fireEvent.change(field, { target: { value: "zebra cr" } });
     await caughtUp();
     expect(screen.getAllByText(/"zebra"/).length).toBeGreaterThan(0);

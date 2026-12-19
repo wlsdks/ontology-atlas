@@ -4,7 +4,7 @@ import type { AutomationsSearch } from "@/shared/lib/navigation/screen-searches"
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 
 import { OpenVaultCta } from "@/features/docs-vault-local";
-import { isOntologyRoundKind, type MapCheckRun, type MapCheckSchedule, type RoundPassEntry, type RoundRecord, type ScheduleRecord } from "@/entities/library-round";
+import { isOntologyRoundKind, type MapCheckRun, type MapCheckSchedule, type RoundRecord, type ScheduleRecord } from "@/entities/library-round";
 import { useLocalVaultState } from "@/entities/vault-session";
 import type { SchedulesRunnerValue } from "@/features/library-rounds";
 import { isScheduledActive, useAutomationsStage, useScheduledRuns } from "@/features/work-run";
@@ -32,12 +32,11 @@ import listStyles from "./automation-list-frame.module.css";
 import { AutomationBuilder } from "./AutomationBuilder";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { MAP_CHECK_CHAIN, type AutomationLane } from "../model/automation-chain";
-import { runsNewestFirst } from "../model/run-order";
+import { linesOf, runsNewestFirst } from "../model/run-order";
 import { useVaultFolders } from "../model/use-vault-folders";
 
 const EMPTY_RUNNER_ROUNDS: RoundRecord[] = [];
 const EMPTY_MAP_CHECKS: readonly MapCheckSchedule[] = [];
-const EMPTY_LEDGER: RoundPassEntry[] = [];
 const NO_MAP_CHECK_RUNS: readonly MapCheckRun[] = [];
 const MAP_CHECK_SCHEDULE_PATH = ".ontology-atlas/map-check-schedule.json";
 
@@ -181,8 +180,8 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
           <section id={`automations-tabpanel-${lane}`} role="tabpanel" aria-labelledby={`automations-tab-${lane}`} className="motion-swap-in flex min-w-0 flex-1 flex-col">
             <AutomationBuilder key={builder.key} lane={lane} round={builder.round} startsOn={builder.startsOn}
               allowedHere={builder.round ? !runner.notAllowedHere.has(builder.round.id) : true}
-              agentReady={runner.agentReady} inRepository={runner.inRepository}
-              connectors={runner.connectors.filter((connector) => connector.enabled)} folders={folders}
+              agent={runner.agent} inRepository={runner.inRepository}
+              services={runner.services} folders={folders}
               existingNames={allSchedules.filter((round) => round.id !== builder.round?.id).map((round) => round.name)}
               running={builder.round !== null && runner.running?.roundId === builder.round.id}
               anyRunning={runner.running !== null}
@@ -256,7 +255,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                           <span className="text-[color:var(--color-text-tertiary)]">{t("scopeLabel")} · </span>{selected.query}</p> : null}
                         <AutomationUnrecorded unrecorded={history.unrecorded} />
                         {history.ran || history.unrecorded.length === 0 ? <AutomationRunHistory key={selected?.id ?? ""} entries={history.runs} named={!selected} landedRunId={landedRunId}
-                          ledger={runner.ledger} onUndoRecheck={runner.undoRecheck} /> : null}
+                          ledger={linesOf(runner.ledger)} onUndoRecheck={runner.undoRecheck} /> : null}
                       </>
                     )}
                   </section> : null}
@@ -278,12 +277,12 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
 function lastRunFailed({ ledger, mapCheck }: SchedulesRunnerValue, roundId: string): boolean {
   const lastCheck = runsNewestFirst(mapCheck.runs.filter((run) => run.roundId === roundId))[0];
   if (lastCheck) return lastCheck.end.startsWith("failed");
-  return runsNewestFirst(ledger.filter((entry) => entry.roundId === roundId && !entry.recheck?.undoOf))[0]?.outcome === "failed";
+  return runsNewestFirst(linesOf(ledger).filter((entry) => entry.roundId === roundId && !entry.recheck?.undoOf))[0]?.outcome === "failed";
 }
 
 function useLaneHistory(runner: SchedulesRunnerValue | null, lane: AutomationLane, rounds: readonly ScheduleRecord[], selected: ScheduleRecord | null) {
   const vault = useLocalVaultState("manifest");
-  const ledger = runner?.ledger ?? EMPTY_LEDGER;
+  const ledger = linesOf(runner?.ledger);
   // An undo line belongs to the run it undid, which shows it; it is not a run of its own.
   const laneEntries = useMemo(() => ledger.filter((entry) => (lane === "ontology") === isOntologyRoundKind(entry.kind) && !entry.recheck?.undoOf), [ledger, lane]);
   const checks = lane === "ontology" ? runner?.mapCheck.runs ?? NO_MAP_CHECK_RUNS : NO_MAP_CHECK_RUNS;
