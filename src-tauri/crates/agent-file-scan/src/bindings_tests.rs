@@ -10,6 +10,10 @@ use std::path::Path;
 
 use ts_rs::{Config, TS};
 
+use crate::experiments::{
+    ExperimentRecord, ExperimentRecords, ExperimentText, FollowUp, Metric, NotReadReason,
+    RecordNotRead, Verdict,
+};
 use crate::{
     AgentFileScan, CheckScript, DeclarationOrigin, GitHook, HookConfigFacts, HookFact,
     HookScriptRef, HookStatus, NamedText, ScanProgress, ScanStage, ScannedFile, ScopeDeclaration,
@@ -44,6 +48,14 @@ fn generated() -> String {
         declaration::<AgentFileScan>(&config),
         declaration::<ScanStage>(&config),
         declaration::<ScanProgress>(&config),
+        declaration::<Verdict>(&config),
+        declaration::<Metric>(&config),
+        declaration::<FollowUp>(&config),
+        declaration::<ExperimentRecord>(&config),
+        declaration::<NotReadReason>(&config),
+        declaration::<RecordNotRead>(&config),
+        declaration::<ExperimentRecords>(&config),
+        declaration::<ExperimentText>(&config),
     ]
     .join("\n")
     .lines()

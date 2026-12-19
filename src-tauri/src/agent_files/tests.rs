@@ -88,3 +88,41 @@ fn refuses_a_project_with_no_binding() {
     let refusal = scan_bound(&vault.to_string_lossy(), "other", |_| {}).unwrap_err();
     assert_eq!(refusal, "harness-binding-ambiguous");
 }
+
+/// 25,000 records: Experiments keeps the 2,000 greatest names and says how many more there are,
+/// and the scan the other tabs read still reads, since the two passes list apart.
+#[cfg(unix)]
+#[test]
+fn a_crowded_experiments_folder_fails_nothing_else() {
+    let base = crate::test_folder::TestFolder::canonical("agent-files-experiments");
+    let (repo, vault) = repository(&base);
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    grant_source_root(&repo);
+    put(&repo, "AGENTS.md", "# Guide\n");
+    put(&repo, ".claude/rules/a.md", "rule\n");
+    put(
+        &repo,
+        "package.json",
+        r#"{"scripts":{"test":"vitest run"}}"#,
+    );
+    let folder = repo.join("docs/experiments");
+    fs::create_dir_all(&folder).unwrap();
+    for index in 0..25_000 {
+        let text = format!("---\ndoc_type: experiment\ndate: 2026-01-01\n---\n{index}\n");
+        fs::write(folder.join(format!("2026-01-01-{index:05}.md")), text).unwrap();
+    }
+
+    let scan = scan_bound(&vault.to_string_lossy(), "shop", |_| {}).unwrap();
+    let paths: Vec<_> = scan.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, ["AGENTS.md", ".claude/rules/a.md"]);
+    assert_eq!(scan.check_scripts.len(), 1);
+    assert!(scan.skipped.is_empty());
+
+    let answer =
+        super::read_harness_experiments(vault.to_string_lossy().into_owned(), "shop".into())
+            .unwrap();
+    assert_eq!(answer.more_not_read, 23_000);
+    assert_eq!(answer.records.len(), 2_000);
+    assert_eq!(answer.records[0].file, "2026-01-01-24999.md");
+    assert_eq!(answer.records[1_999].file, "2026-01-01-23000.md");
+}

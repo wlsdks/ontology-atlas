@@ -42,8 +42,21 @@ pub(crate) fn open_no_follow(_root: &Path, _relative: &Path) -> Result<fs::File,
     Err("harness-unsupported-platform".into())
 }
 
-/// The error never carries file content.
-pub(super) fn read_bounded_text(root: &Path, relative: &Path) -> Result<BoundedText, String> {
+/// At most `max` bytes of a regular file, opened without following a link. A file over `max` gives
+/// back only its first `head_when_over` bytes and says so. The error never carries file content.
+pub(super) struct BoundedBytes {
+    pub bytes: Vec<u8>,
+    /// The whole file's size on disk.
+    pub len: u64,
+    pub over: bool,
+}
+
+pub(super) fn read_up_to(
+    root: &Path,
+    relative: &Path,
+    max: u64,
+    head_when_over: u64,
+) -> Result<BoundedBytes, String> {
     let file = open_no_follow(root, relative)?;
     let metadata = file
         .metadata()
@@ -51,22 +64,56 @@ pub(super) fn read_bounded_text(root: &Path, relative: &Path) -> Result<BoundedT
     if !metadata.is_file() {
         return Err("harness-not-a-file".into());
     }
-    if metadata.len() > HARNESS_TEXT_MAX_BYTES {
-        return Err("harness-file-too-large".into());
+    let over = |file: fs::File| -> Result<BoundedBytes, String> {
+        let mut head = Vec::new();
+        file.take(head_when_over)
+            .read_to_end(&mut head)
+            .map_err(|error| io_failure(relative, &error))?;
+        Ok(BoundedBytes {
+            bytes: head,
+            len: metadata.len(),
+            over: true,
+        })
+    };
+    if metadata.len() > max {
+        return over(file);
     }
     let mut bytes = Vec::new();
-    file.take(HARNESS_TEXT_MAX_BYTES + 1)
+    (&file)
+        .take(max + 1)
         .read_to_end(&mut bytes)
         .map_err(|error| io_failure(relative, &error))?;
-    if bytes.len() as u64 > HARNESS_TEXT_MAX_BYTES {
-        return Err("harness-file-too-large".into());
+    if bytes.len() as u64 > max {
+        bytes.truncate(usize::try_from(head_when_over).unwrap_or(usize::MAX));
+        return Ok(BoundedBytes {
+            bytes,
+            len: metadata.len(),
+            over: true,
+        });
     }
+    Ok(BoundedBytes {
+        bytes,
+        len: metadata.len(),
+        over: false,
+    })
+}
+
+/// Text with no NUL byte and valid UTF-8, or the code a harness read refuses it with.
+pub(super) fn text_of(bytes: Vec<u8>) -> Result<String, String> {
     if bytes.contains(&0) {
         return Err("harness-not-text".into());
     }
-    let text = String::from_utf8(bytes).map_err(|_| "harness-not-text".to_string())?;
+    String::from_utf8(bytes).map_err(|_| "harness-not-text".to_string())
+}
+
+/// The error never carries file content.
+pub(super) fn read_bounded_text(root: &Path, relative: &Path) -> Result<BoundedText, String> {
+    let read = read_up_to(root, relative, HARNESS_TEXT_MAX_BYTES, 0)?;
+    if read.over {
+        return Err("harness-file-too-large".into());
+    }
     Ok(BoundedText {
-        text,
-        bytes: metadata.len(),
+        text: text_of(read.bytes)?,
+        bytes: read.len,
     })
 }
