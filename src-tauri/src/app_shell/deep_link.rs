@@ -1,6 +1,18 @@
 //! The one inbound address `ontology-atlas://mcp?install=<payload>`, which only
 //! opens a pre-filled form: no node addresses, nothing that writes or executes.
-//! It rejects rather than repairs, and a refusal never navigates the window.
+//! It rejects rather than repairs, and a refusal never moves the window.
+//!
+//! Rust never moves the page itself, since loading a page closes the open folder and ends every
+//! conversation: it keeps the form's address until the page takes it and its own router goes there.
+
+use std::sync::Mutex;
+
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+
+use crate::MAIN_WINDOW_LABEL;
+
+/// Tells the page an address is waiting; `src/shared/lib/desktop-shell/tauri-install-link.ts` listens.
+pub(crate) const INSTALL_LINK_EVENT: &str = "install-link-waiting";
 
 /// A real base64 config is a few hundred bytes; nothing interesting fits beside it.
 pub(crate) const MAX_INSTALL_PAYLOAD_BYTES: usize = 4096;
@@ -43,8 +55,7 @@ impl std::fmt::Display for DeepLinkRefusal {
     }
 }
 
-/// No quote, backslash, angle bracket, ampersand or space, or the payload could
-/// end the JavaScript literal the route script builds.
+/// No ampersand, hash or space, or the payload could add to the address it is written into.
 fn is_payload_character(character: char) -> bool {
     character.is_ascii_alphanumeric()
         || matches!(character, '+' | '/' | '=' | '-' | '_' | '.' | '~' | '%')
@@ -101,35 +112,33 @@ pub(crate) fn parse_install_deep_link(raw: &str) -> Result<String, DeepLinkRefus
     Ok(payload.to_string())
 }
 
-/// Escaped again although `parse_install_deep_link` refused literal-ending characters: a new caller would skip that check.
-/// One location.assign per link, marked in sessionStorage, because re-evaluating it would restart the navigation.
-pub(crate) fn build_install_route_script(payload: &str) -> String {
-    build_install_route_script_for(payload, &crate::APP_LOCALES)
+/// The address of the connector form a pressed link opens, as text without the language. Only the
+/// last press is kept, since the form shows one connector.
+#[derive(Default)]
+pub(crate) struct WaitingInstallLink(Mutex<Option<String>>);
+
+/// Keeps the form's address until the page takes it, however long the page needs to come up, and
+/// tells a page that is already up. A page that missed the event finds the address when it next asks.
+pub(crate) fn keep_install_link<R: Runtime>(
+    app: &AppHandle<R>,
+    payload: &str,
+) -> tauri::Result<()> {
+    *app.state::<WaitingInstallLink>()
+        .0
+        .lock()
+        .unwrap_or_else(|error| error.into_inner()) =
+        Some(format!("/mcp/?tab=connectors&{INSTALL_KEY}={payload}"));
+    app.emit_to(MAIN_WINDOW_LABEL, INSTALL_LINK_EVENT, ())
 }
 
-fn build_install_route_script_for(payload: &str, locales: &[&str]) -> String {
-    let payload = crate::js_string_literal(payload);
-    let locales = locales
-        .iter()
-        .map(|locale| crate::js_string_literal(locale))
-        .collect::<Vec<_>>()
-        .join(", ");
-    format!(
-        r#"(() => {{
-  const payload = {payload};
-  const query = "?tab=connectors&install=" + payload;
-  if (location.pathname.endsWith("/mcp/") && location.search === query) return true;
-  let tried = null;
-  try {{ tried = sessionStorage.getItem("atlas.deepLink"); }} catch (error) {{ tried = null; }}
-  if (tried === payload) return true;
-  try {{ sessionStorage.setItem("atlas.deepLink", payload); }} catch (error) {{ /* private mode */ }}
-  const locales = [{locales}];
-  const first = location.pathname.split("/")[1];
-  const locale = locales.includes(first) ? first : "en";
-  location.assign("/" + locale + "/mcp/" + query);
-  return false;
-}})()"#
-    )
+/// Hands the waiting address over once.
+#[tauri::command]
+pub(crate) fn take_install_link(waiting: State<'_, WaitingInstallLink>) -> Option<String> {
+    waiting
+        .0
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .take()
 }
 
 #[cfg(test)]
@@ -356,35 +365,91 @@ mod tests {
         );
     }
 
+    fn mock_window() -> tauri::WebviewWindow<tauri::test::MockRuntime> {
+        let app = tauri::test::mock_builder()
+            .manage(WaitingInstallLink::default())
+            .invoke_handler(tauri::generate_handler![take_install_link])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        tauri::WebviewWindowBuilder::new(&app, MAIN_WINDOW_LABEL, Default::default())
+            .build()
+            .unwrap()
+    }
+
+    /// What the page gets from the command, through Tauri's own IPC.
+    fn taken_by_the_page(
+        window: &tauri::WebviewWindow<tauri::test::MockRuntime>,
+    ) -> Option<String> {
+        tauri::test::get_ipc_response(
+            window,
+            tauri::webview::InvokeRequest {
+                cmd: "take_install_link".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: if cfg!(windows) {
+                    "http://tauri.localhost"
+                } else {
+                    "tauri://localhost"
+                }
+                .parse()
+                .unwrap(),
+                body: tauri::ipc::InvokeBody::default(),
+                headers: Default::default(),
+                invoke_key: tauri::test::INVOKE_KEY.to_string(),
+            },
+        )
+        .expect("the command answers")
+        .deserialize()
+        .expect("an address or nothing")
+    }
+
+    /// Counts the event the page listens for.
+    fn events_of(
+        window: &tauri::WebviewWindow<tauri::test::MockRuntime>,
+    ) -> std::sync::Arc<std::sync::atomic::AtomicUsize> {
+        use tauri::Listener;
+        let count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = std::sync::Arc::clone(&count);
+        window.listen(INSTALL_LINK_EVENT, move |_| {
+            seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
+        count
+    }
+
     #[test]
-    fn the_script_builds_the_locale_relative_connectors_route() {
-        let script = build_install_route_script("e30");
-        assert!(script.contains(r#"const payload = "e30";"#), "{script}");
-        assert!(
-            script.contains(r#""?tab=connectors&install=" + payload"#),
-            "{script}"
+    fn a_link_pressed_before_the_page_is_up_waits_for_it_and_is_handed_over_once() {
+        let window = mock_window();
+        keep_install_link(window.app_handle(), "e30").unwrap();
+        assert_eq!(
+            taken_by_the_page(&window).as_deref(),
+            Some("/mcp/?tab=connectors&install=e30")
         );
-        assert!(
-            script.contains(r#"const locales = ["en", "ko", "ja", "zh"];"#),
-            "{script}"
+        assert_eq!(taken_by_the_page(&window), None);
+    }
+
+    /// The second press of one link is a press like any other: the page hears of it and gets it.
+    #[test]
+    fn the_same_link_pressed_twice_reaches_the_page_twice_without_moving_it() {
+        let window = mock_window();
+        let events = events_of(&window);
+        let address_before = window.url().unwrap();
+        for press in 1..=2 {
+            keep_install_link(window.app_handle(), "e30").unwrap();
+            assert_eq!(events.load(std::sync::atomic::Ordering::SeqCst), press);
+            assert!(taken_by_the_page(&window).is_some(), "press {press}");
+        }
+        assert_eq!(window.url().unwrap(), address_before);
+    }
+
+    #[test]
+    fn of_two_links_waiting_the_page_gets_the_last() {
+        let window = mock_window();
+        keep_install_link(window.app_handle(), "e30").unwrap();
+        keep_install_link(window.app_handle(), "e31").unwrap();
+        assert_eq!(
+            taken_by_the_page(&window).as_deref(),
+            Some("/mcp/?tab=connectors&install=e31")
         );
-        assert!(
-            script.contains(r#"locales.includes(first) ? first : "en""#),
-            "{script}"
-        );
-        let four = build_install_route_script_for("e30", &["en", "ko", "ja", "zh"]);
-        assert!(
-            four.contains(r#"const locales = ["en", "ko", "ja", "zh"];"#),
-            "{four}"
-        );
-        assert!(script.contains("return true;"), "{script}");
-        assert!(
-            script.contains(r#"sessionStorage.setItem("atlas.deepLink", payload)"#),
-            "{script}"
-        );
-        assert!(
-            script.contains("if (tried === payload) return true;"),
-            "{script}"
-        );
+        assert_eq!(taken_by_the_page(&window), None);
     }
 }

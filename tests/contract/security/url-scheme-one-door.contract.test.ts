@@ -91,6 +91,17 @@ describe('the ontology-atlas:// scheme has exactly one door', () => {
     );
   });
 
+  it('reaches the page under the event and the command the page waits on', () => {
+    const rust = read('src-tauri/src/app_shell/deep_link.rs');
+    const page = read('src/shared/lib/desktop-shell/tauri-install-link.ts');
+    const event = /const INSTALL_LINK_EVENT: &str = "([^"]+)"/.exec(rust)?.[1];
+    expect(event).toBeTruthy();
+    expect(/const INSTALL_LINK_EVENT = '([^']+)'/.exec(page)?.[1]).toBe(event);
+    expect(rust).toContain('fn take_install_link(');
+    expect(page).toContain("'take_install_link'");
+    expect(read('src-tauri/src/lib.rs')).toContain('app_shell::deep_link::take_install_link,');
+  });
+
   it('mints no address but that one, anywhere it ships', () => {
     const crate = sourceFiles('src-tauri/src').map((file) => file.slice(repoRoot.length + 1));
     expect(crate.length, 'the crate scan found no sources').toBeGreaterThan(30);

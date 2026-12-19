@@ -589,11 +589,17 @@ grammar — `ontology-atlas://mcp?install=<base64 server config>` — and
 query key besides `install`, a payload with a character outside the URL-safe set,
 or one over 4 KiB. A refused URL is logged with its reason and dropped; it never
 moves the window, and the URL itself is never written to the log. On success the
-window is brought forward and sent to `/<locale>/mcp/?tab=connectors&install=…`,
-the same address the app reads, where `parseMcpInstallLink` pre-fills the
+window is brought forward and Rust keeps the form's address, `/mcp/?tab=connectors&install=…`,
+until the page takes it (`take_install_link`), telling a page already up by the
+`install-link-waiting` event. The page goes there by its own router
+(`src/app/router/InstallLinkArrivals.tsx`, above every screen of a language), so the page
+is not loaded again: the folder stays open, a coding agent's conversation goes on, and
+an API-key turn on the map ends as it does when the person leaves the map by the rail.
+Any open dialog closes first, and the same link pressed again opens its form again.
+There `parseMcpInstallLink` pre-fills the
 add-connector form and stops: nothing is written, nothing is enabled, and the
 person still presses Add. The deep-link plugin is registered immediately after
-`tauri-plugin-single-instance`, so a second press while the app is running routes
+`tauri-plugin-single-instance`, so a second press while the app is running reaches
 the window that exists rather than starting a rival one. The 2026-08-24 council
 that rejected this scheme is overturned only for this door; uid addresses, node
 addresses and any URL that writes or executes remain out, and

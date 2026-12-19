@@ -310,8 +310,10 @@ and Escape. The record is in `docs/DECISIONS.md` (one list).
   opens the dialog filled in and waits for the press. An unknown field refuses the whole
   payload, no value survives, and every argument is rendered verbatim — the lesson of
   CVE-2025-54133.
-  The app answers that one address and nothing else, a second press routes the window
-  already open, and a refused link is logged and dropped rather than followed.
+  The app answers that one address and nothing else. A press while it runs moves the
+  window already open to the form as the rail would, without loading the page again, so the
+  folder stays open and a coding agent's conversation goes on; pressing the same link
+  again opens its form again, and an open dialog gives way to it. A refused link is logged and dropped rather than followed.
 
 **What is native**: finding what is already registered, resolving a runtime path, and keeping
 a token are the app's own (Rust). Adding, editing and removing connectors only change the

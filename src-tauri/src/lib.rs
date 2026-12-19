@@ -96,11 +96,11 @@ pub(crate) use vault::scope::{
 use vault::watch::VaultWatcherState;
 #[cfg(target_os = "macos")]
 use webview_verify::stays_out_of_sight;
+pub(crate) use webview_verify::write_verify_line;
 use webview_verify::{
     WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage,
     map_entry_diagnostic,
 };
-pub(crate) use webview_verify::{js_string_literal, write_verify_line};
 
 const MAIN_WINDOW_LABEL: &str = "main";
 /// Small on purpose: enough evidence for a bug report, not a history of the machine.
@@ -252,6 +252,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_process::init())
         .manage(VaultWatcherState::default())
+        .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(AcpSessions::default())
@@ -380,6 +381,7 @@ pub fn run() {
             acp::runtime::acp_repair,
             acp::runtime::acp_reset_connection,
             app_shell::open_external_url,
+            app_shell::deep_link::take_install_link,
             update_offer::update_required_system_version,
             update_install::update_install_target,
             update_install::update_download_package,

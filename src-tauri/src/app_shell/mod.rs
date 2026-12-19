@@ -1,5 +1,5 @@
 pub(crate) mod app_log;
-mod deep_link;
+pub(crate) mod deep_link;
 #[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;
 pub(crate) mod title_bar;
@@ -7,18 +7,10 @@ pub(crate) mod title_bar;
 pub(crate) mod tray;
 pub(crate) mod window;
 
-use crate::MAIN_WINDOW_LABEL;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use window::show_main_window;
-
-/// 20 attempts 250 ms apart: five seconds for a cold start to produce a document.
-#[cfg(desktop)]
-const DEEP_LINK_ROUTE_ATTEMPTS: usize = 20;
-#[cfg(desktop)]
-const DEEP_LINK_ROUTE_INTERVAL_MS: u64 = 250;
 
 /// Only `http`/`https`: the screen's address goes straight to the OS, so any other
 /// scheme could open arbitrary things. Uses one OS command instead of a plugin.
@@ -163,27 +155,11 @@ pub(crate) fn answer_deep_link(app: &AppHandle, url: &str) {
         payload.len()
     );
     show_main_window(app);
-    let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
-        return;
-    };
-    // A cold-start link arrives before the document exists; the script reports arrival.
-    let script = deep_link::build_install_route_script(&payload);
-    tauri::async_runtime::spawn(async move {
-        let arrived = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        for _ in 0..DEEP_LINK_ROUTE_ATTEMPTS {
-            if arrived.load(std::sync::atomic::Ordering::SeqCst) {
-                return;
-            }
-            let sink = std::sync::Arc::clone(&arrived);
-            let _ = window.eval_with_callback(script.as_str(), move |result| {
-                if result.trim() == "true" {
-                    sink.store(true, std::sync::atomic::Ordering::SeqCst);
-                }
-            });
-            std::thread::sleep(Duration::from_millis(DEEP_LINK_ROUTE_INTERVAL_MS));
-        }
-        log::warn!("deep link: the connector form did not come up within the retry window");
-    });
+    if let Err(error) = deep_link::keep_install_link(app, &payload) {
+        log::warn!(
+            "deep link: the page was not told, and finds the link when it next asks: {error}"
+        );
+    }
 }
 
 #[cfg(test)]
