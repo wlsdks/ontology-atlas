@@ -35,6 +35,7 @@ or a test that parses them pins their path.
 |---|---|---|
 | `guide/` | user guide pages shown on the public site | yes |
 | `features/` | the feature inventory, one file per destination or topic | yes |
+| `ideas/` | features nobody has decided yet, one file each ([how](ideas/README.md)) | no |
 | `contracts/` | on-disk formats and their boundaries | yes |
 | `design/` | design rules beyond `DESIGN-SYSTEM.md` | yes |
 | `engineering/` | build, deploy, stack and testability | yes |

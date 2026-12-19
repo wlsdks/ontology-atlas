@@ -19,10 +19,10 @@ import {
 } from './markdown-fields.mjs';
 import { ROOT } from './output-paths.mjs';
 
-// Directories under docs/ that must not ship. `analyses/` and `records/` are this repository's own
-// committed working output; bundling them would grow the shipped app against a static budget.
+// Directories under docs/ that must not ship. `analyses/`, `records/` and `ideas/` (features nobody
+// has decided) are this repository's own committed working output; bundling them would grow the shipped app against a static budget.
 // Skipped at any depth.
-const NOT_PRODUCT_DOCS = new Set(['analyses', 'records']);
+const NOT_PRODUCT_DOCS = new Set(['analyses', 'ideas', 'records']);
 
 // Top-level docs/ folders that stay in the repository but leave the app: dated
 // evidence (`archive`, `audits`, `benchmark`), superseded drafts (`prototypes`),
