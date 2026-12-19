@@ -199,7 +199,9 @@ export interface AcpChatPanelProps {
   turnSilenceLimitMs?: number;
   /**
    * Which running turns keep going once the screen leaves: `chosen` keeps a read-only turn and one
-   * `turnOutlivesScreen` chose at its start; any other turn ends with the screen.
+   * `turnOutlivesScreen` chose at its start; any other turn ends with the screen. A turn waiting on
+   * its permission card is paused, not running: it stays with its card until the person answers it
+   * there, and ends if it would run on while its screen is gone.
    */
   parksTurns?: 'any' | 'chosen';
   turnReadOnly?: (turn: AcpTurnStart) => boolean;
@@ -213,7 +215,7 @@ export interface AcpChatPanelProps {
   meaningTransitionContext?: MeaningTransitionContext;
   /**
    * `readOnly` and `outlives` are the running turn's own flags, so they hold whichever screen seats
-   * the panel; `stop` is its enforced Stop.
+   * the panel; `stop` is its enforced Stop; `waiting` says a permission card stands open.
    */
-  onBusyChange?: (busy: boolean, readOnly: boolean, outlives: boolean, stop: (() => void) | null) => void;
+  onBusyChange?: (busy: boolean, readOnly: boolean, outlives: boolean, stop: (() => void) | null, waiting: boolean) => void;
 }

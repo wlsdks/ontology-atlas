@@ -284,7 +284,8 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   // The conversation on screen is its turn's stage: no card stands for it while it is shown.
   useTurnStage(conversationOwner, dockOpen && hasFolder);
   useWorkRunDoors({
-    hasFolder, workVaultScope, writingTurn, choose, setAgentOpen: agent.setOpen, setAgentRuntime: agent.setRuntimeId,
+    hasFolder, workVaultScope, conversationRoot: nativeVaultRootPath, writingTurn, choose,
+    setAgentOpen: agent.setOpen, setAgentRuntime: agent.setRuntimeId,
   });
   if (!hasFolder) return <LibraryNoFolderStage t={t} />;
 

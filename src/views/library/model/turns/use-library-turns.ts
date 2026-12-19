@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -67,6 +68,9 @@ import { turnToolEvents } from "./turn-tool-events";
 import { usePageWriteVerdict } from "./use-page-write-verdict";
 import type { useLibraryWorkActivity } from "./use-library-work-activity";
 import { checkOwner, wikiCheckOutcome } from "./wiki-check-outcome";
+import {
+  beginLibraryTurn, endLibraryTurn, libraryPageOf, libraryTurnInFlight, seatLibraryPage, type LibraryTurnPage,
+} from "./library-turn-handover";
 import { wikiRevisionStamp } from "./wiki-revision-stamp";
 
 export function useLibraryTurns({
@@ -282,6 +286,41 @@ export function useLibraryTurns({
     await handleFileAnswer(plan.answer);
   }, [currentDeskListingVersion, deskReport, handle, handleFileAnswer, lastAnswer, latestDeskListingVersionRef, latestWorkVaultScopeRef, locale, model.sources, nativeVaultRootPath, sourceFailureReason, t, workVaultScope]);
 
+  // A turn's end shows on the Library page mounted when it ends, which may not be the one that started it.
+  const pageRef = useRef<LibraryTurnPage<RetainedLibraryAnswer | null, typeof deskReport, typeof libraryWorkActivity> | null>(null);
+  useLayoutEffect(() => {
+    pageRef.current = {
+      generation: answerGenerationRef, readOnly: activeReadOnlyTurnRef, check: activeCheckTurnRef,
+      outliving: activeOutlivingTurnRef, reportEpoch: reportEpochRef,
+      setTurnRunning, setCompileRunning, setLibraryWorkActivity, setLastAnswer, setDeskReport,
+      onShow: () => pageShownRef.current && isScreenOnShow(),
+      showReport: () => {
+        const current = latestSelectedRef.current;
+        if (current !== null && current.kind !== "report") return;
+        skipReaderFocusRef.current = true;
+        choose({ kind: "report" });
+      },
+    };
+  }, [
+    activeCheckTurnRef, activeOutlivingTurnRef, activeReadOnlyTurnRef, answerGenerationRef, choose, isScreenOnShow,
+    latestSelectedRef, reportEpochRef, setCompileRunning, setLibraryWorkActivity, setTurnRunning, skipReaderFocusRef,
+  ]);
+  useLayoutEffect(() => {
+    const release = seatLibraryPage(workVaultScope, pageRef);
+    // A page that comes back while a turn of its folder runs takes it over, as if the person had stayed.
+    const turn = libraryTurnInFlight(workVaultScope);
+    if (turn) {
+      answerGenerationRef.current = turn.generation;
+      activeReadOnlyTurnRef.current = turn.readOnly;
+      activeCheckTurnRef.current = turn.check;
+      activeOutlivingTurnRef.current = turn.outliving;
+      reportEpochRef.current = turn.reportEpoch;
+      setTurnRunning(true);
+      if (turn.kind === "compile") setCompileRunning(true);
+    }
+    return release;
+  }, [setCompileRunning, setTurnRunning, workVaultScope]);
+
   // Read at each request, not from this render: a turn that outlives the page keeps this callback.
   const autoDecide = useCallback(
     async (request: { filePath: string | null; rawInput: Record<string, unknown>; toolKind: string | null; toolName: string | null }) => {
@@ -313,6 +352,10 @@ export function useLibraryTurns({
       activeReadOnlyTurnRef.current = exactAsk?.kind === 'ask' || kind === 'lint';
       activeCheckTurnRef.current = kind === 'lint';
       activeOutlivingTurnRef.current = kind === 'lint' || door !== null;
+      beginLibraryTurn(workVaultScope, {
+        kind, generation, readOnly: activeReadOnlyTurnRef.current, check: activeCheckTurnRef.current,
+        outliving: activeOutlivingTurnRef.current, reportEpoch: reportEpochRef.current,
+      });
       const refreshTurn = kind === 'refresh' ? captureAnswerRefresh() : null;
       const selectionAtStart = latestSelectedRef.current;
       let asked: LibraryAskContext | null = null;
@@ -370,14 +413,16 @@ export function useLibraryTurns({
         if (turnRunId !== null && start.vaultRoot) {
           workRuns.finishTurn(turnRunId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: start.vaultRoot }, Date.now());
         }
-        if (generation !== answerGenerationRef.current) return;
-        activeReadOnlyTurnRef.current = false;
-        activeCheckTurnRef.current = false;
-        activeOutlivingTurnRef.current = false;
-        setTurnRunning(false);
-        setCompileRunning(false);
+        endLibraryTurn(workVaultScope, generation);
+        const page = libraryPageOf(workVaultScope, pageRef.current!);
+        if (generation !== page.generation.current) return;
+        page.readOnly.current = false;
+        page.check.current = false;
+        page.outliving.current = false;
+        page.setTurnRunning(false);
+        page.setCompileRunning(false);
         if (kind === 'refresh') {
-          setLibraryWorkActivity(clearLibraryWork);
+          page.setLibraryWorkActivity(clearLibraryWork);
           if (refreshTurn) receiveAnswerRefresh(refreshTurn,
             [...completion.events].reverse().find((event) => event.kind === 'agent')?.text ?? null,
             completion.outcome);
@@ -386,7 +431,7 @@ export function useLibraryTurns({
         // A cancelled or failed turn reported nothing: reading its absence as "nothing to fix"
         // would print a clean report over a check that never finished.
         if (completion.outcome !== "completed") {
-          setLibraryWorkActivity((current) =>
+          page.setLibraryWorkActivity((current) =>
             completion.outcome === "failed"
               ? completeLibraryWork(
                   clearLibraryWork(current),
@@ -399,7 +444,7 @@ export function useLibraryTurns({
         const after = wikiRevisionStamp(currentDocs());
         const observedAt = Date.now();
         const receipts = observedWikiWriteEvents(before, after, observedAt);
-        setLibraryWorkActivity((current) =>
+        page.setLibraryWorkActivity((current) =>
           receipts.reduce(completeLibraryWork, clearLibraryWork(current)),
         );
         const lastAgentText = [...completion.events].reverse().find((event) => event.kind === "agent")?.text ?? null;
@@ -408,22 +453,16 @@ export function useLibraryTurns({
           pendingFixRef.current = null;
           workRuns.markHandled(workVaultScope, key);
         }
-        if (kind === "lint" && pageShownRef.current && isScreenOnShow()) {
-          const current = latestSelectedRef.current;
-          if (current === null || current.kind === "report") {
-            skipReaderFocusRef.current = true;
-            choose({ kind: "report" });
-          }
-        }
+        if (kind === "lint" && page.onShow()) page.showReport();
         if (kind === "ask") {
-          if (generation === answerGenerationRef.current && asked && lastAgentText && lastAgentText.trim()
-            && (!asked.report || asked.report.epoch === reportEpochRef.current)) {
+          if (generation === page.generation.current && asked && lastAgentText && lastAgentText.trim()
+            && (!asked.report || asked.report.epoch === page.reportEpoch.current)) {
             const answer: RetainedLibraryAnswer = { generation, question: asked.question, text: lastAgentText, askedOn: asked.askedOn,
               ...(asked.report ? { origin: 'question-report' as const } : {}) };
-            setLastAnswer(answer);
+            page.setLastAnswer(answer);
             if (asked.report) {
               const { epoch: _epoch, ...report } = asked.report;
-              setDeskReport({ answer, ...report, generatedAt: completion.endedAt });
+              page.setDeskReport({ answer, ...report, generatedAt: completion.endedAt });
             }
           }
           return;
@@ -439,7 +478,7 @@ export function useLibraryTurns({
         }
       };
     },
-    [agent.openingRequest, agent.runtime, captureAnswerRefresh, choose, currentDeskListingVersion, handle, isScreenOnShow, latestSelectedRef, receiveAnswerRefresh, setCompileRunning, setLibraryWorkActivity, setTurnRunning, skipReaderFocusRef, workVaultScope],
+    [agent.openingRequest, agent.runtime, captureAnswerRefresh, currentDeskListingVersion, handle, latestSelectedRef, receiveAnswerRefresh, setCompileRunning, setTurnRunning, workVaultScope],
   );
 
   const hasOntology = useMemo(
