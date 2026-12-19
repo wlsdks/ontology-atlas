@@ -13,6 +13,7 @@ import { cubicBezierAt } from "@/shared/motion/ease";
 import { EXIT_TRANSITION, OVERLAY_SPRING_REDUCED } from "@/shared/motion/tokens";
 import { massForDegree } from "@/shared/lib/map-canvas/node-spring/mass-spring";
 import { readOntologyMapTokens } from "../tokens/read-map-tokens";
+import { createFrameLoop, type FrameLoop } from "../ui/frame-loop/frame-loop";
 import { createGlideFrame, glideVelocity, type GlideFrame } from "./glide";
 import { layoutMorphEffect, layoutMorphSize, planLayoutMorph, sampleLayoutMorph, sampleLayoutMorphFrame, type LayoutMorphPlan } from "./layout-morph";
 
@@ -328,11 +329,11 @@ export function MapLayoutMorphOverlay({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const runRef = useRef<MorphRun | null>(null);
-  const rafRef = useRef<number | null>(null);
   const holdingRef = useRef(holding);
   const arrangeFailedRef = useRef(arrangeFailed);
   const callbacksRef = useRef({ onTravelEnd, onDone });
   const stepRef = useRef<() => void>(() => {});
+  const loopRef = useRef<FrameLoop | null>(null);
   const arrivalRef = useRef<(target: MapLayoutTarget | null) => void>(() => {});
   useLayoutEffect(() => {
     holdingRef.current = holding;
@@ -344,6 +345,8 @@ export function MapLayoutMorphOverlay({
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
+    const loop = createFrameLoop(stepRef);
+    loopRef.current = loop;
     const run = (runRef.current ??= beginRun(canvas, job, performance.now(), (target) => arrivalRef.current(target)));
     liveRun = run;
     const mix = colorMixer(ctx);
@@ -392,7 +395,7 @@ export function MapLayoutMorphOverlay({
       run.record.mode = "fade";
       run.record.settledBy ??= by;
       callbacksRef.current.onTravelEnd();
-      rafRef.current ??= requestAnimationFrame(stepRef.current);
+      loop.request();
     };
     const settle = (by: string) => {
       if (run.phase === "travel") endTravel(by);
@@ -403,7 +406,6 @@ export function MapLayoutMorphOverlay({
     const fadeMs = (job.reducedMotion ? OVERLAY_SPRING_REDUCED.duration : EXIT_TRANSITION.duration) * 1000;
     const startDpr = window.devicePixelRatio || 1;
     const step = () => {
-      rafRef.current = null;
       const now = performance.now();
       run.steppedAtMs = now;
       if ((window.devicePixelRatio || 1) !== startDpr) settle("dpr");
@@ -424,7 +426,7 @@ export function MapLayoutMorphOverlay({
         // The held frame is already drawn; the view's first draw asks for the next one.
         if (holdingRef.current && arrangeFailedRef.current) return;
         if (holdingRef.current && now - run.holdFromMs < HOLD_LIMIT_MS) {
-          rafRef.current = requestAnimationFrame(step);
+          loop.request();
           return;
         }
         if (job.mode === "cut") {
@@ -443,17 +445,17 @@ export function MapLayoutMorphOverlay({
           return;
         }
       }
-      rafRef.current = requestAnimationFrame(step);
+      loop.request();
     };
     stepRef.current = step;
     arrivalRef.current = (target) => {
       if (!target) fallBackToFade(null);
-      else rafRef.current ??= requestAnimationFrame(step);
+      else loop.request();
     };
     if (run.phase !== "done") {
       paint();
       if (run.mode === "fade" && run.phase !== "wait") callbacksRef.current.onTravelEnd();
-      rafRef.current ??= requestAnimationFrame(step);
+      loop.request();
     }
 
     const onInput = (event: Event) => {
@@ -471,8 +473,8 @@ export function MapLayoutMorphOverlay({
     document.addEventListener("visibilitychange", onHidden);
     return () => {
       arrivalRef.current = () => {};
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
+      loop.stop();
+      if (loopRef.current === loop) loopRef.current = null;
       window.removeEventListener("pointerdown", onInput, true);
       window.removeEventListener("wheel", onInput, true);
       window.removeEventListener("keydown", onInput, true);
@@ -484,9 +486,7 @@ export function MapLayoutMorphOverlay({
   }, [job]);
 
   useEffect(() => {
-    if ((!holding || !arrangeFailed) && runRef.current?.phase === "hold" && rafRef.current == null) {
-      rafRef.current = requestAnimationFrame(() => stepRef.current());
-    }
+    if ((!holding || !arrangeFailed) && runRef.current?.phase === "hold") loopRef.current?.request();
   }, [holding, arrangeFailed]);
 
   return (

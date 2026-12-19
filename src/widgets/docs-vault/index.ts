@@ -1,11 +1,13 @@
 export {
   readRecentDocs,
   pushRecentDoc,
-  RECENT_DOCS_STORAGE_PREFIX,
+  replaceRecentDoc,
+  replaceSlug,
 } from './lib/recent-docs';
 export type { VaultRecentKey } from './lib/recent-docs';
 export {
   readPinnedDocs,
+  replacePinnedDoc,
   togglePinnedDoc,
 } from './lib/pinned-docs';
 export {
@@ -21,6 +23,5 @@ export { useWaitingDraft } from './model/use-waiting-draft';
 export { moveEditorDraft } from './lib/editor/editor-draft';
 export type { VaultCommand } from './model/command';
 export { bodyStartOffset } from './lib/editor/editor-text-edit';
-export { PINNED_DOCS_STORAGE_PREFIX } from './lib/pinned-docs';
 export { DocsVaultTree } from './ui/DocsVaultTree';
 export type { DocsTreeSearch } from './ui/DocsVaultTree';

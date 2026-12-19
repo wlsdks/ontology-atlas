@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, type RefObject } from 'react';
 
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { composerGrowth, composerMaxRows, snapScrollTop } from '@/shared/lib/agent-chat/composer-growth';
 
 export function useComposerSizing({
@@ -38,9 +39,10 @@ export function useComposerSizing({
     input.scrollTop = snapScrollTop(input.scrollTop, lineHeight);
   }, [draft, inputRef, mirrorRef, panelRef]);
 
+  // Each request lands once the commit that asked for it, and any focus return it set off, is done.
+  const focusIntent = useFocusIntent();
   useEffect(() => {
     if (composerFocusRequest === 0) return;
-    const frame = window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
-    return () => window.cancelAnimationFrame(frame);
-  }, [composerFocusRequest, inputRef]);
+    focusIntent.focus(inputRef, { preventScroll: true });
+  }, [composerFocusRequest, focusIntent, inputRef]);
 }

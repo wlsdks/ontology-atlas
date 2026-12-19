@@ -9,7 +9,6 @@ import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
 import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { formatSize } from '@/shared/lib/format-size';
-import { useByteRate } from '../lib/use-byte-rate';
 import { useReadFeed } from '../lib/use-read-feed';
 import type { RunStage, RunStep } from '../model/stage/run-stage';
 
@@ -158,11 +157,9 @@ function ReadFeed({ stage }: { stage: RunStage }) {
 
 const SECONDS_PER_MINUTE = 60;
 
-function DownloadRate({ download }: { download: { doneBytes: number; totalBytes: number; checking: boolean } | null }) {
+function DownloadRate({ download, rate }: { download: { doneBytes: number; totalBytes: number; checking: boolean } | null; rate: number | null }) {
   const t = useTranslations('library.questionDesk.meaning');
   const locale = useLocale();
-  // Hashing what an earlier download kept is the disk's speed, never the network's.
-  const rate = useByteRate(download && !download.checking ? download.doneBytes : null);
   if (download?.checking) {
     return <span data-testid="meaning-stage-rate" className="flex h-6 items-center text-label leading-label text-[color:var(--color-text-tertiary)]">{t('downloadChecking')}</span>;
   }
@@ -183,6 +180,7 @@ export function MeaningRunStage({
   stage,
   done,
   download,
+  rate,
   measure,
   facts,
   onAsk,
@@ -191,6 +189,8 @@ export function MeaningRunStage({
   stage: RunStage;
   done: { passages: number; files: number } | null;
   download: { doneBytes: number; totalBytes: number; checking: boolean } | null;
+  /** Bytes per second the download arrives at (`useDownloadRate`). */
+  rate: number | null;
   measure: 'bytes' | 'files' | null;
   facts: ReactNode;
   onAsk: () => void;
@@ -230,7 +230,7 @@ export function MeaningRunStage({
         ) : (
           <>
             {facts}
-            {stage.step === 'read' ? <ReadFeed stage={stage} /> : stage.step === 'download' ? <DownloadRate download={download} /> : <span className="flex h-6 items-center text-label leading-label text-[color:var(--color-text-tertiary)]">{stage.step === null ? t('stageWaiting') : null}</span>}
+            {stage.step === 'read' ? <ReadFeed stage={stage} /> : stage.step === 'download' ? <DownloadRate download={download} rate={rate} /> : <span className="flex h-6 items-center text-label leading-label text-[color:var(--color-text-tertiary)]">{stage.step === null ? t('stageWaiting') : null}</span>}
           </>
         )}
       </div>

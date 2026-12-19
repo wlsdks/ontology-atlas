@@ -22,7 +22,7 @@ import {
   ROW_CHIP,
   RowStatus,
   StoredKey,
-  refocusIfLost,
+  useRefocusIfLost,
   type Announce,
   type RowKey,
 } from './ModelRow';
@@ -62,6 +62,7 @@ export function KeyRow({
   const [error, setError] = useState<string | null>(null);
   const [verify, setVerify] = useState<VerifyState>({ kind: 'idle' });
   const verifyRef = useRef<HTMLButtonElement | null>(null);
+  const refocusIfLost = useRefocusIfLost();
   const label = t(AI_PROVIDER_LABEL_KEY[provider]);
   const stored = status?.stored === true;
   const host = SECRET_PROVIDER_HOSTS[provider];

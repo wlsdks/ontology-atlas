@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { useLocale, useTranslations } from "use-intl";
 import { isWikiPage, type VaultDoc } from "@/entities/docs-vault";
@@ -9,6 +9,7 @@ import { computeEditAge } from "@/shared/lib/edit-provenance/edit-age";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { useFailureSentence, type FailureCopy } from "@/shared/lib/failures/use-failure-sentence";
 import { useHeldAnswer } from "@/shared/lib/open-vault/use-held-answer";
+import { useDebounced } from "@/shared/lib/scheduling/use-debounced";
 import type { DocumentDraft, DocumentProblems } from "@/shared/lib/open-vault/validation-protocol";
 import { previewNodeFile } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { CloseButton, Dialog, LastEditSubjectRow, MtimeConflictBadge } from "@/shared/ui";
@@ -26,6 +27,8 @@ import { ValidationIssueRows } from "./doc-frontmatter/ValidationIssueRows";
 const EMPTY_SELF_EDIT_TIMESTAMPS: ReadonlyMap<string, number> = new Map();
 /** Before Rust answers: nothing is reported yet, which is not a clean document. */
 const NO_PROBLEMS: DocumentProblems = { issues: [], dangling: [], misfiled: [] };
+/** A draft is checked once the person stops changing it for this long, not at every pick. */
+const DRAFT_SETTLE_MS = 400;
 
 export interface DocFrontmatterBlockProps {
   doc: VaultDoc;
@@ -122,13 +125,11 @@ export function DocFrontmatterBlock({
   const activeKind = editing ? draftKind : currentKind ?? "";
   const activeDomain = editing ? draftDomain : currentDomain;
   const isDrafting = activeKind !== (currentKind ?? "") || activeDomain !== currentDomain;
-  const [settledDraft, setSettledDraft] = useState<DocumentDraft | null>(null);
-  useEffect(() => {
-    const handle = window.setTimeout(() => {
-      setSettledDraft(isDrafting ? { kind: activeKind, domain: activeDomain, movesTo: moveTarget } : null);
-    }, 400);
-    return () => window.clearTimeout(handle);
-  }, [isDrafting, activeKind, activeDomain, moveTarget]);
+  const draft = useMemo<DocumentDraft | null>(
+    () => (isDrafting ? { kind: activeKind, domain: activeDomain, movesTo: moveTarget } : null),
+    [isDrafting, activeKind, activeDomain, moveTarget],
+  );
+  const settledDraft = useDebounced(draft, DRAFT_SETTLE_MS);
 
   const problems = useDocumentProblems(doc.slug, settledDraft) ?? NO_PROBLEMS;
 

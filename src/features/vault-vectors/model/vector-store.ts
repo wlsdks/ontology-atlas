@@ -11,6 +11,7 @@ import {
   type VectorStatus,
 } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
+import { measureBytes, STALL_MS, type ByteSample } from '../lib/byte-rate';
 
 /** One event subscription feeds every screen, so leaving the Library and coming back reads the job where it is. */
 const statuses = new Map<string, VectorStatus>();
@@ -22,13 +23,47 @@ let unsubscribeEvents: (() => void) | null = null;
 
 function publish(rootPath: string, status: VectorStatus): void {
   statuses.set(rootPath, status);
+  meterBytes(rootPath, status);
+  notify();
+}
+
+function notify(): void {
   for (const listener of listeners) listener();
+}
+
+/**
+ * A model download's speed, measured as its counts arrive rather than as a screen draws them.
+ * Hashing what an earlier download kept is the disk's speed, never the network's, so a check
+ * measures nothing.
+ */
+const meters = new Map<string, { samples: ByteSample[]; rate: number | null; stall: ReturnType<typeof setTimeout> | null }>();
+
+function meterBytes(rootPath: string, status: VectorStatus): void {
+  const bytes = status.phase === 'modelDownloading' && status.model !== null && !status.model.checking ? status.model.doneBytes : null;
+  const meter = meters.get(rootPath) ?? { samples: [], rate: null, stall: null };
+  if (bytes !== null && meter.samples.at(-1)?.bytes === bytes) return;
+  if (bytes === null && meter.samples.length === 0) return;
+  if (meter.stall !== null) clearTimeout(meter.stall);
+  const measured = measureBytes(meter.samples, bytes, performance.now());
+  const stall = bytes === null ? null : setTimeout(() => {
+    const now = meters.get(rootPath);
+    if (now === undefined || now.rate === null) return;
+    meters.set(rootPath, { ...now, rate: null, stall: null });
+    notify();
+  }, STALL_MS);
+  meters.set(rootPath, { samples: measured.samples, rate: measured.rate, stall });
+}
+
+/** Bytes per second the folder's model download is arriving at; `null` before it is measured or once it stalls. */
+export function useDownloadRate(rootPath: string | null): number | null {
+  const getSnapshot = useCallback(() => (rootPath === null ? null : meters.get(rootPath)?.rate ?? null), [rootPath]);
+  return useSyncExternalStore(subscribe, getSnapshot, () => null);
 }
 
 function recordPress(rootPath: string): void {
   pressCount += 1;
   presses.set(rootPath, pressCount);
-  for (const listener of listeners) listener();
+  notify();
 }
 
 export function subscribe(listener: () => void): () => void {

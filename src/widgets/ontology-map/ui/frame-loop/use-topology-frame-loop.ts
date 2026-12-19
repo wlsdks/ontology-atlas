@@ -19,6 +19,7 @@ import { createRealmFrameStage } from "./topology-realm-frame-stage";
 import { createRevealFrameStage } from "./topology-reveal-frame-stage";
 import { type WorldEdge } from "../world/topology-world";
 import { createWorldMotionFrameStage } from "./topology-world-motion-frame-stage";
+import { createFrameLoop } from "./frame-loop";
 
 interface Configuration {
   canvasRef: RefObject<HTMLCanvasElement | null>;
@@ -86,11 +87,8 @@ export function useTopologyFrameLoop(configuration: Configuration) {
     };
     paintGroundWithoutWorld();
 
-    let handle = 0;
-    let cancelled = false;
-    const requestFrame = () => {
-      if (handle === 0 && !cancelled) handle = requestAnimationFrame(frame);
-    };
+    const loop = createFrameLoop((now) => frame(now));
+    const requestFrame = loop.request;
 
     const lightActiveRef = { current: false };
     const runFrameGate = createFrameGate({ ...configuration.frameGate, lightActiveRef });
@@ -179,8 +177,6 @@ export function useTopologyFrameLoop(configuration: Configuration) {
     };
 
     const frame = (now: number) => {
-      handle = 0;
-      if (cancelled) return;
       const bumped = lastActiveMsRef.current !== gateActiveMs;
       const frameState = runFrameGate(now);
       gateActiveMs = lastActiveMsRef.current;
@@ -226,8 +222,8 @@ export function useTopologyFrameLoop(configuration: Configuration) {
       light.render();
       if (building && still.comets.length === 0 && lastActiveMsRef.current === gateActiveMs) {
         still.release();
-        cancelAnimationFrame(handle);
-        handle = 0;
+        // A stage drawn this frame may have asked for another; a still map asks for none.
+        loop.cancel();
         return;
       }
       if (frameState.lightOnly && !lightActiveRef.current && shouldSkipFrame(now, lastActiveMsRef.current, IDLE_GRACE_MS)) {
@@ -251,8 +247,7 @@ export function useTopologyFrameLoop(configuration: Configuration) {
     frameRequests.add(requestFrame);
     requestFrame();
     return () => {
-      cancelled = true;
-      cancelAnimationFrame(handle);
+      loop.stop();
       frameRequests.delete(requestFrame);
       if (wakeFrameLoopRef.current === requestFrame) wakeFrameLoopRef.current = () => {};
       canvas.removeEventListener("contextlost", onContextLost);

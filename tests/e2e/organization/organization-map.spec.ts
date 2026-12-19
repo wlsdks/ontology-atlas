@@ -341,6 +341,12 @@ test.describe("organization map", () => {
       await expect(page.getByTestId("organization-map-add-node-type").and(page.locator('[aria-checked="true"]'))).toHaveAttribute("data-type", "role");
       // The name holds the focus as the form opens, so the first keystroke is the name's.
       await expect(page.getByTestId("organization-map-add-node-title")).toBeFocused();
+      // Escape closes the form and hands the focus back to Add, which opened it.
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("organization-map-add-node")).toHaveCount(0);
+      await expect(page.getByTestId("organization-map-add")).toBeFocused();
+      await page.getByTestId("organization-map-add").click();
+      await expect(page.getByTestId("organization-map-add-node-title")).toBeFocused();
       await page.keyboard.type("Field engineer");
       await page.keyboard.press("Enter");
       await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Field engineer");

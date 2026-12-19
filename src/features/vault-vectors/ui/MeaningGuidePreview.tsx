@@ -100,6 +100,7 @@ export function MeaningGuidePreview({ playing }: { playing: boolean }) {
                   stage={frame.stage}
                   done={frame.scene === 'done' ? { passages: frame.stage.passagesDone, files: GUIDE_FILES } : null}
                   download={null}
+                  rate={null}
                   measure={frame.scene === 'download' ? 'bytes' : frame.scene === 'read' ? 'files' : null}
                   facts={<SampleFacts frame={frame} />}
                   onAsk={noop}

@@ -7,6 +7,7 @@ import {
   type AcpPresentationScene,
   type KnownRelations,
 } from '@/features/acp-session';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { oneLine } from '@/shared/lib/agent-request/data-block';
 
@@ -54,6 +55,7 @@ export function usePresentation({
   onPresentationVisibilityChange,
   t,
 }: PresentationOptions) {
+  const focusIntent = useFocusIntent();
   const presentationResult = useMemo(
     () => buildAcpPresentationTrace({
       intent: presentationIntent,
@@ -107,7 +109,7 @@ export function usePresentation({
   const closePresentation = () => {
     setPresentationOpen(false);
     onPresentationVisibilityChange?.(false);
-    window.requestAnimationFrame(() => presentationOfferRef.current?.focus());
+    focusIntent.focus(presentationOfferRef);
   };
   const askAboutPresentationScene = (scene: AcpPresentationScene) => {
     setPresentationOpen(false);
@@ -115,7 +117,7 @@ export function usePresentation({
     setDraft(t('presentation.askPrompt', {
       title: scene.title ? oneLine(scene.title) : t('presentation.sceneFallback', { current: activePresentationIndex + 1 }),
     }));
-    window.requestAnimationFrame(() => inputRef.current?.focus());
+    focusIntent.focus(inputRef);
   };
   return {
     presentationTrace,

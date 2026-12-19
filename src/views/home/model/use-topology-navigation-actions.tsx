@@ -12,6 +12,7 @@ import type { ChatSuggestion } from "@/features/acp-session";
 import { type AcpMapIntent } from "@/widgets/acp-chat-panel";
 import { useCallback, useMemo } from "react";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { restoreTopologyFocusAfterDatasheetClose } from "../lib/keyboard/topology-focus-return";
 import { resolveTopologyNodeClickRouteState } from "./route-state/url-state";
 
@@ -72,6 +73,7 @@ export function useTopologyNavigationActions({
   topologyAuthoring, topologyGraphProjection, topologyIndexPresentation, topologySourceReadiness,
   topologyAgentOrchestration, topologyInspectorState, acpRuntimeController
 }: Options) {
+  const intent = useFocusIntent();
   const { interactionSelectedSlugRef, setFullDetailSlug, setSelectedRelationActive, setNodePopoverDismissed } = topologyCanvasFocus;
   const { neural } = topologyPreferences;
   const { setHoverEdge, setMeaningEditorState, setSelectedEdge } = topologyAuthoring;
@@ -129,11 +131,8 @@ export function useTopologyNavigationActions({
     } else {
       handleClose();
     }
-    if (typeof window === "undefined") return;
-    window.requestAnimationFrame(() => {
-      restoreTopologyFocusAfterDatasheetClose(focusReturnNodeId);
-    });
-  }, [handleClose, panelDatasheetModel?.nodeId, neural, setNodePopoverDismissed]);
+    intent.step(() => restoreTopologyFocusAfterDatasheetClose(focusReturnNodeId) !== null);
+  }, [handleClose, intent, panelDatasheetModel?.nodeId, neural, setNodePopoverDismissed]);
   return { handleClose, handleSelect, handleDatasheetClose, handleChatSuggestionAction, handleAcpMapIntent } as const;
 }
 

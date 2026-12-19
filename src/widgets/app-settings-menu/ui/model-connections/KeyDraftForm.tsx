@@ -5,7 +5,7 @@ import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-erro
 import { fieldClass } from '@/shared/ui/control-class';
 import { Chip } from '@/shared/ui/controls/controls';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
-import { COMMIT_CHIP, ROW_CHIP, refocusIfLost } from './ModelRow';
+import { COMMIT_CHIP, ROW_CHIP, useRefocusIfLost } from './ModelRow';
 
 /**
  * The paste field — a component that exists only while its row is open, so the draft goes with
@@ -31,6 +31,7 @@ export function KeyDraftForm({
   const [draftKey, setDraftKey] = useState('');
   const [saving, setSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const refocusIfLost = useRefocusIfLost();
 
   useEffect(() => {
     if (!open) return;

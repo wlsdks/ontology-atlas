@@ -91,6 +91,33 @@ describe("DocsVaultTabStrip overflow edge fades", () => {
   });
 });
 
+describe("DocsVaultTabStrip active tab in view", () => {
+  it("scrolls a newly active tab hidden on the right into view in the commit that activates it", () => {
+    const view = renderStrip(makeTabs(2), "doc-0");
+    const nav = view.container.querySelector("nav")!;
+    mockScrollMetrics(nav, { scrollLeft: 0, clientWidth: 300, scrollWidth: 600 });
+    const scrollTo = vi.fn();
+    nav.scrollTo = scrollTo as typeof nav.scrollTo;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const far = this !== nav && this.textContent?.includes("문서 1");
+      return { left: far ? 400 : 0, width: far ? 100 : 300 } as DOMRect;
+    });
+    view.rerender(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <DocsVaultTabStrip
+          tabs={makeTabs(2)}
+          activeSlug="doc-1"
+          onActivate={vi.fn()}
+          onClose={vi.fn()}
+          t={((key: string) => key) as unknown as ReturnType<typeof useTranslations<"docsVault">>}
+        />
+      </IntlProvider>,
+    );
+    expect(scrollTo).toHaveBeenCalledWith({ left: 200, behavior: "smooth" });
+    vi.restoreAllMocks();
+  });
+});
+
 describe("DocsVaultTabStrip keyboard close focus", () => {
   it("moves focus to the new active neighbour when the active tab closes", () => {
     const t = ((key: string, values?: Record<string, unknown>) => {

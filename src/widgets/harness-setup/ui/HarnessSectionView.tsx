@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTranslations } from 'use-intl';
 
 import { AGENT_TOOL_LABELS, type AgentTool, type HarnessReport } from '@/entities/agent-files';
@@ -221,12 +222,13 @@ export function HarnessSectionView({
   /* A re-read keeps the selected row while it still exists, else selects the section's first. */
   const selectedKey = holds(chosenItem) ? chosenItem : fallbackKey;
 
+  const focusIntent = useFocusIntent();
   const show = (key: string) => {
     setChosenItem(key);
     if (tab === 'checks') setChecksStage('edit');
-    requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>(`[data-harness-section="${tab}"] [data-option-key="${CSS.escape(key)}"]`)?.focus();
-    });
+    focusIntent.focus(() =>
+      document.querySelector<HTMLElement>(`[data-harness-section="${tab}"] [data-option-key="${CSS.escape(key)}"]`),
+    );
   };
 
   const everythingAbsent = categories.every((entry) => entry.absent);

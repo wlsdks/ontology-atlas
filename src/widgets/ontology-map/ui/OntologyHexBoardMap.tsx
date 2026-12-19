@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createFrameLoop, type FrameLoop } from "./frame-loop/frame-loop";
 import { MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { copyCanvasAtCssSize, isMapLayoutMorphArmed, publishMapLayoutSnapshot } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
@@ -134,7 +135,6 @@ export function OntologyHexBoardMap({
   const dimRef = useRef({ t: selectedId ? 1 : 0, target: selectedId ? 1 : 0 });
   const sweepRef = useRef<number | null>(null);
   const arrivalRef = useRef<number | null>(null);
-  const rafRef = useRef<number | null>(null);
   const rowRef = useRef<number | null>(null);
   const textBoxesRef = useRef<HexTextBox[]>([]);
   /** The hovered tile and the tooltip placer, for the frame loop (which outlives a render). */
@@ -488,14 +488,18 @@ export function OntologyHexBoardMap({
   );
 
   const paintRef = useRef(paint);
-  const requestDraw = useCallback(() => {
-    if (rafRef.current != null) return;
-    const frame = (now: number) => {
-      rafRef.current = null;
-      if (paintRef.current(now)) rafRef.current = requestAnimationFrame(frame);
+  const drawLoopRef = useRef<FrameLoop | null>(null);
+  // Declared before the effects that ask for a draw, so the loop exists when they run. A paint that
+  // still moves something returns true, which asks for the next frame.
+  useLayoutEffect(() => {
+    const loop = createFrameLoop(paintRef);
+    drawLoopRef.current = loop;
+    return () => {
+      loop.stop();
+      drawLoopRef.current = null;
     };
-    rafRef.current = requestAnimationFrame(frame);
   }, []);
+  const requestDraw = useCallback(() => drawLoopRef.current?.request(), []);
   useLayoutEffect(() => {
     mirrorKeyRef.current = "";
   }, [layout]);
@@ -681,13 +685,6 @@ export function OntologyHexBoardMap({
     onDrawnCountChange?.(layout.tiles.length);
   }, [layout, onDrawnCountChange]);
 
-  useEffect(
-    () => () => {
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    },
-    [],
-  );
 
   const snapshotRef = useRef<() => void>(() => {});
   useLayoutEffect(() => {

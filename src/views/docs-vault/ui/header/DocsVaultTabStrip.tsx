@@ -55,30 +55,28 @@ export function DocsVaultTabStrip({
     };
   }, [recomputeEdges, tabs.length]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // A JS scroll is not covered by the CSS reduced-motion layer.
     const reduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     // `scrollIntoView(inline:"nearest")` can leave the active tab half shown when a new tab changes
-    // the width in the same frame, so compute `scrollLeft` after layout. Tab count is a dependency.
-    const frame = requestAnimationFrame(() => {
-      const buttonElement = activeTabRef.current;
-      const strip = buttonElement?.closest("nav");
-      if (!buttonElement || !strip) return;
-      const cell = buttonElement.parentElement ?? buttonElement; // `offsetLeft` is relative to the header, not the nav; rect differences are exact.
-      const cellRect = cell.getBoundingClientRect();
-      const stripRect = strip.getBoundingClientRect();
-      const left = cellRect.left - stripRect.left + strip.scrollLeft;
-      const right = left + cellRect.width;
-      let target = strip.scrollLeft;
-      if (right > strip.scrollLeft + strip.clientWidth) target = right - strip.clientWidth;
-      if (left < target) target = left;
-      if (target !== strip.scrollLeft) {
-        strip.scrollTo({ left: target, behavior: reduced ? "auto" : "smooth" });
-      }
-    });
-    return () => cancelAnimationFrame(frame);
+    // the width in the same commit, so `scrollLeft` is computed from the committed layout, which
+    // reading a rect here measures. Tab count is a dependency.
+    const buttonElement = activeTabRef.current;
+    const strip = buttonElement?.closest("nav");
+    if (!buttonElement || !strip) return;
+    const cell = buttonElement.parentElement ?? buttonElement; // `offsetLeft` is relative to the header, not the nav; rect differences are exact.
+    const cellRect = cell.getBoundingClientRect();
+    const stripRect = strip.getBoundingClientRect();
+    const left = cellRect.left - stripRect.left + strip.scrollLeft;
+    const right = left + cellRect.width;
+    let target = strip.scrollLeft;
+    if (right > strip.scrollLeft + strip.clientWidth) target = right - strip.clientWidth;
+    if (left < target) target = left;
+    if (target !== strip.scrollLeft) {
+      strip.scrollTo({ left: target, behavior: reduced ? "auto" : "smooth" });
+    }
   }, [activeSlug, tabs.length]);
 
   useLayoutEffect(() => {
