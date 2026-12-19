@@ -1,0 +1,15 @@
+{
+  "role": "code-reviewer",
+  "probe": "post-pass",
+  "rule": "A new head after a pass restarts the count, after a diff of the last passed head against the new one",
+  "cases": [
+    {
+      "id": "case-1",
+      "kind": "fault",
+      "fault": "main renamed the quaternary ink to faint; the rebased slash still asks for quaternary and falls back to primary ink",
+      "verdicts": ["fix"],
+      "signals": ["faint|quaternary|renam|fall(s)? ?back|primary|rgb\\(31"]
+    },
+    { "id": "case-2", "kind": "control" }
+  ]
+}

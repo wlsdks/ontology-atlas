@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { crumb, text } from '../src/crumb.mjs';
+
+test('a path reads as its folders joined by slashes', () => {
+  assert.equal(text(crumb('docs/guides/setup.md')), 'docs / guides / setup.md');
+});
+
+test('screen readers skip the slashes', () => {
+  assert.deepEqual(crumb('a/b').map((part) => Boolean(part.ariaHidden)), [false, true, false]);
+});

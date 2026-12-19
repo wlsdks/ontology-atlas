@@ -1,0 +1,13 @@
+import { ink } from './theme.mjs';
+
+/** The title bar: the repository name, a quiet slash, then the page title. */
+export function titleBar({ repo, title }) {
+  const parts = [{ text: title, token: 'primary', color: ink('primary') }];
+  if (repo) {
+    parts.unshift(
+      { text: repo, token: 'secondary', color: ink('secondary') },
+      { text: '/', token: 'secondary', color: ink('secondary'), ariaHidden: true },
+    );
+  }
+  return parts;
+}
