@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import { useLocale, useTranslations } from 'use-intl';
 import { planRooms, sessionsIn, type RoomEntry, type RoomPlan, type TrackSession, type WorkTracks } from '@/shared/lib/work-status/work-tracks';
 import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import type { WorkshopArrangement } from '@/shared/lib/preferences/work-status-preferences';
 import { sessionBoardOf } from '@/shared/lib/work-status/signals/session-board';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -515,11 +516,17 @@ export function WorkBuilding({ tracks, live, seenRunningAt, baseBranch, nowMs, a
     () => (bySession ? sessionBoardOf([...plan.stage, ...plan.floors.flatMap(floor => floor.rooms)], tracks.sessions, live.sessions) : null),
     [bySession, plan, tracks.sessions, live.sessions],
   );
+  const intent = useFocusIntent();
   const showFolders = useCallback((keys: readonly string[]) => {
     onArrange?.('folder');
-    // The building shows on the next frame; the rooms are outlined once it has.
-    if (keys.length > 0) requestAnimationFrame(() => requestAnimationFrame(() => pointToRoomKeys(keys, reduced)));
-  }, [onArrange, reduced]);
+    if (keys.length === 0) return;
+    // The rooms are outlined once the commit that shows the building has laid them out.
+    intent.step(() => {
+      if (!boardRef.current?.getClientRects().length) return false;
+      pointToRoomKeys(keys, reduced);
+      return true;
+    });
+  }, [intent, onArrange, reduced]);
   const closeOnEscape = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Escape' || event.defaultPrevented || pressedRoom === null) return;
     event.preventDefault();
