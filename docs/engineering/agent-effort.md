@@ -36,8 +36,7 @@ more than the run; no comparison has been made for either yet.
 | independent review of a diff or a routed decision: correctness, security, contracts; never edits | `code-reviewer` | Opus · xhigh | 150 |
 | what a tab, screen, action and state are called in en and ko, the screen's lead sentence and its place in the nav; works with the spec-writer; never edits | `content-designer` | Opus · high | 120 |
 | design verdict and mockups (scratchpad or pull request, never committed); never edits product code | `design-reviewer` | Opus · high | 300 |
-| one research question from public sources, each claim cited, ranked short answer; never edits | `researcher` | Opus · high | 150 |
-| a read-only audit or inventory of the repository, ranked findings; never edits | `auditor` | Opus · high | 150 |
+| one question from cited evidence, ranked short answer: public sources, or a read-only repository audit or inventory with `file:line` and the commands run; never edits | `researcher` | Opus · high | 150 |
 | locate files or symbols | Explore | Sonnet (`model: sonnet` on the call) | none |
 | read one public page and answer about it | web-fetch | Haiku (`model: haiku` on the call) | none |
 
@@ -94,7 +93,7 @@ turns, none after an idle gap, so cache expiry is not a cost here.
 - Keep the lead small: delegate wide reads, filter command output to the lines
   needed (`grep`, `tail`, `jq`), never print whole workflows, logs or files,
   and start a new session for a new task instead of extending a long one.
-- Use a typed agent with a tools allowlist (`auditor` for read-only audits),
+- Use a typed agent with a tools allowlist (`researcher` for read-only audits),
   not `general-purpose`, which carries every tool and skill into every turn.
 - One agent per independent question; fold small lookups that read the same
   files into one brief, since each agent pays its start context every turn.
