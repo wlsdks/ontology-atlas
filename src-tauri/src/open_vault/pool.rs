@@ -19,7 +19,9 @@ use super::protocol::OpenVaultError;
 pub(crate) enum Pool {
     Layout,
     Search,
-    /// Opening a folder and applying its saves, and nothing a screen asks.
+    /// Opening a folder, applying its saves and preparing a person's write. A question takes only
+    /// pointers here, in the folder's turn, and is worked out on another pool: what it did here
+    /// would hold a save.
     Folder,
     Read,
 }

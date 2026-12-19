@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { DocumentRef, ReadDocumentDetails, VaultDocDetail } from '@/entities/docs-vault';
 import { useAskOpenFolder, useGrantedVaultFiles } from '@/entities/vault-session';
-import { askInParts } from '@/shared/lib/open-vault/ask-in-parts';
 import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { documentStoreFor, type ResolvedDocumentStore } from './document-store-for';
@@ -47,11 +46,8 @@ export function useDocumentDetails(docs: readonly DocumentRef[] | null | undefin
     const asked = latestDocs.current;
     if (!asked || !resolved || !readNeeded) return undefined;
     let live = true;
-    const read: ReadDocumentDetails = (unread) =>
-      askInParts(
-        unread.map((doc) => doc.slug),
-        async (slugs) => (await askOpenFolder((at) => askValidation(at, { type: 'noteDetails', slugs }))).notes,
-      );
+    const read: ReadDocumentDetails = async (unread) =>
+      (await askOpenFolder((at) => askValidation(at, { type: 'noteDetails', slugs: unread.map((doc) => doc.slug) }))).notes;
     void resolved.store.details(asked, read).then((value) => {
       if (live) setShown({ origin: resolved.origin, paths, key, value });
     });

@@ -1,5 +1,5 @@
 //! The folder each window has open, held by `open-folder` and told to the window's page over one
-//! channel. Everything asked of one open runs in turn on the read pool: a batch, a resync or a
+//! channel. Everything asked of one open runs in turn on the folder pool: a batch, a resync or a
 //! question that comes while the folder is read waits for it, so no message overtakes another and
 //! no question reads a folder half moved. [`HeldFolders::ask`] is the one way into a held folder.
 
@@ -293,7 +293,7 @@ impl HeldFolders {
     }
 
     /// Answers `question` from the folder `window` holds at `stamp`, in turn behind every batch
-    /// that came before it, on the read pool. Refused as `stale-open` when the window holds
+    /// that came before it, on the folder pool. Refused as `stale-open` when the window holds
     /// another open or lets this one go before the turn comes, and as `stale-revision` when a batch
     /// moved the folder past `stamp.revision` first; a panic inside `question` is `read-failed`,
     /// and the folder stays held as it was.

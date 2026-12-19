@@ -3,10 +3,10 @@ import { spliced } from '@/entities/vault-session';
 import type { LibraryPage, LibraryRows, LibrarySource, MeasuredSource } from '@/shared/lib/open-vault/library-protocol';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import { askOpenVaultLibrary } from '@/shared/lib/open-vault/tauri-open-vault-library';
-import { nativeVaultFileHashResults } from '@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint';
+import { nativeVaultFileHashResults, VAULT_HASHES_PER_CALL } from '@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint';
 
 /** Paths per native call, so the checking count can move while a large folder is hashed. */
-export const SOURCE_HASH_CHUNK = 256;
+export const SOURCE_HASH_CHUNK = VAULT_HASHES_PER_CALL;
 
 /** The longest a measured hash waits before Rust is told; well inside the 2 s the spec allows. */
 export const SOURCE_HASH_TELL_MS = 1000;

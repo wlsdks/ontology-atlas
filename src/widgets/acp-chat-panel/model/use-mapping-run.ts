@@ -156,7 +156,7 @@ export function useFolderMappingFigures(): { resting: MappingProjectLine | null;
   const resting = useWidestProjectLine(granted ? getTauriVaultRootPath(granted.root) ?? null : null, lines) ?? null;
   const reader = useMemo<MappingFiguresReader>(() => {
     const readNotes = (named: string[]) =>
-      askInParts(named, async (slugs) => (await askOpenFolder((at) => askValidation(at, { type: 'notMapped', slugs }))).notes);
+      askInParts(named, askOpenFolder, async (at, slugs) => (await askValidation(at, { type: 'notMapped', slugs })).notes);
     return {
       widest: async () => {
         if (projects.length === 0) return widestProjectLine(lines);

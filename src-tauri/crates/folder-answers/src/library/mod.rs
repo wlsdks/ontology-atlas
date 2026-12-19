@@ -32,6 +32,7 @@ pub use page_checks::PageVerdict;
 pub use pages::LibraryPage;
 pub use progress::{SourceProgress, SourceProgressPoint, SourceProgressUnit, SourcesByState};
 pub use reader::{LibraryReader, ZoneOffset};
+use round_check::PagesToRead;
 pub use round_check::{RoundCheck, RoundScope};
 pub use sources::{
     LibrarySource, LibraryWriteUp, MeasuredSource, SourceCompileState, WriteUpFreshness,
@@ -189,7 +190,8 @@ impl Libraries {
         Self(Mutex::new(Vec::new()))
     }
 
-    /// Answers from the folder as `held` has it. Questions about one folder wait for each other.
+    /// Answers from the folder as `held` has it. Questions about one folder wait for each other,
+    /// but not for the pages a round reads.
     pub fn answer(
         &self,
         held: HeldNotes,
@@ -197,8 +199,20 @@ impl Libraries {
         question: LibraryQuestion,
     ) -> Result<LibraryReply, Outdated> {
         let library = self.of(held.open_id);
-        let mut library = library.lock().unwrap_or_else(PoisonError::into_inner);
-        library.answer(held, reader, question)
+        let (mut reply, to_read) = library
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .answer(held, reader, question)?;
+        if let (
+            LibraryReply::Round {
+                check: Some(check), ..
+            },
+            Some(to_read),
+        ) = (&mut reply, to_read)
+        {
+            check.off_template = to_read.off_template();
+        }
+        Ok(reply)
     }
 
     fn of(&self, open_id: u32) -> Arc<Mutex<Library>> {
@@ -253,9 +267,9 @@ impl Library {
         held: HeldNotes,
         reader: &LibraryReader,
         question: LibraryQuestion,
-    ) -> Result<LibraryReply, Outdated> {
+    ) -> Result<(LibraryReply, Option<PagesToRead>), Outdated> {
         self.follow(held, reader)?;
-        Ok(match question {
+        let reply = match question {
             LibraryQuestion::Rows { base, measured } => self.rows(base, measured, reader),
             LibraryQuestion::WikiColumn {
                 findings,
@@ -304,8 +318,9 @@ impl Library {
                 scope,
                 measured,
                 sources,
-            } => self.round(scope.as_ref(), measured, &sources, reader),
-        })
+            } => return Ok(self.round(scope.as_ref(), measured, &sources, reader)),
+        };
+        Ok((reply, None))
     }
 
     /// Takes the folder and the reader as they are now, and forgets what either moved.
@@ -472,21 +487,25 @@ impl Library {
         measured: Vec<MeasuredSource>,
         wanted: &[String],
         reader: &LibraryReader,
-    ) -> LibraryReply {
+    ) -> (LibraryReply, Option<PagesToRead>) {
         let mut fresh = Measurements::default();
         fresh.add(measured);
         let Some(parts) = self.parts(reader) else {
-            return LibraryReply::Round {
+            let nothing = LibraryReply::Round {
                 check: None,
                 sources: Vec::new(),
                 pages: Vec::new(),
             };
+            return (nothing, None);
         };
         let files = &parts.held.files;
         let rows = source_rows(files, parts.wiki, &fresh, reader.names()).rows;
-        let check = scope.map(|scope| {
-            round_check::round_check(&parts.held.root, &rows, &parts.wiki.pages, scope)
-        });
+        let (check, to_read) = scope
+            .map(|scope| {
+                round_check::round_check(&parts.held.root, &rows, &parts.wiki.pages, scope)
+            })
+            .unzip();
+        let check: Option<RoundCheck> = check;
         let mut wanted: HashSet<&str> = wanted.iter().map(String::as_str).collect();
         wanted.extend(
             check
@@ -502,11 +521,12 @@ impl Library {
             .pages
             .iter()
             .filter(|page| needs_pages && !page.is_furniture);
-        LibraryReply::Round {
+        let reply = LibraryReply::Round {
             sources: sources.cloned().collect(),
             pages: pages.cloned().collect(),
             check,
-        }
+        };
+        (reply, to_read)
     }
 }
 

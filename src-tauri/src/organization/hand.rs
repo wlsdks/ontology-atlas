@@ -219,7 +219,7 @@ pub(crate) async fn organization_add_document(
 ) -> Result<AddedDocument, String> {
     let vault = open(&root_path)?;
     let root = root_path.clone();
-    let (slug, receipt, files) = run_on(Pool::Read, move || {
+    let (slug, receipt, files) = run_on(Pool::Folder, move || {
         Ok(prepare_add_document(&vault, &root, &r#type, &title, &today))
     })
     .await??;
@@ -311,7 +311,7 @@ pub(crate) async fn organization_add_relation(
         sentence,
         today,
     };
-    let (note, receipt, files) = run_on(Pool::Read, move || {
+    let (note, receipt, files) = run_on(Pool::Folder, move || {
         Ok(prepare_add_relation(&vault, &root, &form))
     })
     .await??;
@@ -407,7 +407,7 @@ pub(crate) async fn organization_add_reading(
         sentence,
         today,
     };
-    let (note, name, receipt, files) = run_on(Pool::Read, move || {
+    let (note, name, receipt, files) = run_on(Pool::Folder, move || {
         Ok(prepare_add_reading(&vault, &root, &form))
     })
     .await??;
@@ -497,7 +497,7 @@ pub(crate) async fn organization_set_target(
         sentence,
         today,
     };
-    let (note, name, receipt, files) = run_on(Pool::Read, move || {
+    let (note, name, receipt, files) = run_on(Pool::Folder, move || {
         Ok(prepare_set_target(&vault, &root, &form))
     })
     .await??;
@@ -536,7 +536,7 @@ pub(crate) async fn organization_undo_hand_write(
     receipt: HandReceipt,
 ) -> Result<(), String> {
     let vault = open(&root_path)?;
-    let files = run_on(Pool::Read, move || Ok(prepare_undo(&vault, &receipt))).await??;
+    let files = run_on(Pool::Folder, move || Ok(prepare_undo(&vault, &receipt))).await??;
     write_all(&root_path, files).await
 }
 
@@ -546,6 +546,7 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::*;
+    use crate::open_vault::pool::while_every_thread_is_busy;
     use crate::test_folder::rewrite_keeping_its_time;
     use crate::vault::grants::EnforcedScope;
     use organization_documents::{READ_LOG_PATH, overview};
@@ -634,8 +635,12 @@ mod tests {
     }
 
     fn add_relation(folder: &Folder, form: RelationForm) -> Result<AddedRelation, String> {
+        add_relation_at(folder.root(), form)
+    }
+
+    fn add_relation_at(root: String, form: RelationForm) -> Result<AddedRelation, String> {
         block_on(organization_add_relation(
-            folder.root(),
+            root,
             form.from,
             form.says,
             form.to,
@@ -649,6 +654,22 @@ mod tests {
 
     const NOTE: &str = "sources/notes/2026-12-04-1.md";
     const VENDOR_FILE: &str = "organization/decisions/vendor-choice.md";
+
+    /// Every screen's question may be running; a person's write does not wait for one.
+    #[test]
+    fn a_relation_is_written_while_questions_hold_every_read_thread() {
+        let folder = Folder::plant("busy");
+        let (done, written) = std::sync::mpsc::channel();
+        let root = folder.root();
+        let added = while_every_thread_is_busy(Pool::Read, || {
+            std::thread::spawn(move || {
+                let form = form("Finance lead: the vendor is my call.");
+                let _ = done.send(add_relation_at(root, form));
+            });
+            written.recv_timeout(Duration::from_secs(20))
+        });
+        assert_eq!(added.expect("written in time").unwrap().note, NOTE);
+    }
 
     #[test]
     fn a_relation_is_written_read_as_standing_and_undone_byte_for_byte() {
