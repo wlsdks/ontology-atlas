@@ -97,6 +97,7 @@ fn found_file(
             size,
             changed_at_ms: modified_at_ms,
             subagent,
+            teammate: false,
         }),
         Ok(_) => {
             partial.push(Reason::NotRegular);
@@ -614,6 +615,8 @@ fn read(
             let teammate = boundary.teammate(found);
             let file = SessionFile {
                 subagent: found.file.subagent || teammate.is_some(),
+                // A subagent a teammate started is a subagent like any other.
+                teammate: !found.file.subagent && teammate.is_some(),
                 ..found.file.clone()
             };
             (id, file, teammate.flatten())
@@ -671,6 +674,7 @@ fn read(
                 Ok(mut row) => {
                     row.id_hash = id.clone();
                     row.subagent = file.subagent;
+                    row.teammate = file.teammate;
                     row.size = file.size;
                     row.changed_at_ms = file.changed_at_ms;
                     if let Some(lead8) = &lead8 {

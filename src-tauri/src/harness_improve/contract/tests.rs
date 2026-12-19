@@ -424,6 +424,7 @@ fn ledger_round_trips_with_camel_case_names() {
             id_hash: "ff".into(),
             session8: "0123abcd".into(),
             subagent: false,
+            teammate: false,
             size: 10,
             changed_at_ms: 20,
             started_at_ms: 15,

@@ -28,14 +28,14 @@ pub(crate) fn shown_proposals(
     )
 }
 
-/// A kind's figure per session: main sessions, or subagent runs for subagent briefs. Each as
-/// (start, figure), in ledger order.
+/// A kind's figure per session: main sessions, or subagent runs for subagent briefs, which no
+/// teammate's run is. Each as (start, figure), in ledger order.
 pub(crate) fn figures(ledger: &Ledger, kind: Kind) -> Vec<(u64, f64)> {
     let subagent = kind == Kind::WideSubagent;
     ledger
         .sessions
         .iter()
-        .filter(|row| row.subagent == subagent)
+        .filter(|row| row.subagent == subagent && !(subagent && row.teammate))
         .filter_map(|row| {
             row.figures
                 .iter()

@@ -537,6 +537,9 @@ pub struct SessionFile {
     pub size: u64,
     pub changed_at_ms: u64,
     pub subagent: bool,
+    /// An agent-teams teammate's own file, read as a run of its lead's session. A teammate works
+    /// through several rounds by design, so its calls never judge a subagent brief.
+    pub teammate: bool,
 }
 
 /// The per-check key Bash commands are hashed under: drawn from the OS per check, never stored.
@@ -619,6 +622,13 @@ pub struct SessionRow {
     /// `WAIT_RULE` when read; 0 in a row from before it.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub wait_rule: u32,
+    /// An agent-teams teammate's run (`SessionFile::teammate`); false in a row from before it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub teammate: bool,
+}
+
+fn is_false(flag: &bool) -> bool {
+    !*flag
 }
 
 fn is_zero(count: &u32) -> bool {

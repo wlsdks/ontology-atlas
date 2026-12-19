@@ -596,12 +596,15 @@ impl<'k> Tally<'k> {
                 })
                 .filter_map(|turn| turn.context)
                 .fold(0, u64::saturating_add);
-            figures.push(KindFigure {
-                kind: Kind::WideSubagent,
-                figure: Some(f64::from(self.tool_calls)),
-                count: u32::from(self.tool_calls > SUBAGENT_CALLS),
-                cost: cost as f64,
-            });
+            if !file.teammate {
+                figures.push(KindFigure {
+                    kind: Kind::WideSubagent,
+                    figure: Some(f64::from(self.tool_calls)),
+                    count: u32::from(self.tool_calls > SUBAGENT_CALLS),
+                    cost: cost as f64,
+                });
+            }
+            // Names the run's type in every kind's evidence; a teammate's row joins no brief's unit.
             largest.push(Instance {
                 kind: Kind::WideSubagent,
                 name: own_name,
@@ -682,6 +685,7 @@ impl<'k> Tally<'k> {
             id_hash,
             session8,
             subagent: file.subagent,
+            teammate: file.teammate,
             size: file.size,
             changed_at_ms: file.changed_at_ms,
             started_at_ms,
