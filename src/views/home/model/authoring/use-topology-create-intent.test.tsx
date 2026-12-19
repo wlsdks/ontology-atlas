@@ -6,7 +6,7 @@ import { useTopologyCreateIntent } from './use-topology-create-intent';
 
 /** The page's own state, as HomePage holds it, and a record of what each commit drew. */
 function Page({ intent, canCreate, seen, setRouteState }: {
-  intent: boolean; canCreate: boolean; seen: boolean[]; setRouteState: ReturnType<typeof vi.fn>;
+  intent: boolean; canCreate: boolean; seen: boolean[]; setRouteState: () => void;
 }) {
   const [createNodeOpen, setCreateNodeOpen] = useState(false);
   const [ontologySearchOpen, setOntologySearchOpen] = useState(true);
