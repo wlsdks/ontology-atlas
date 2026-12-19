@@ -1,6 +1,7 @@
 {
   "ariaLabel": "Primary navigation",
   "organization": "Organization",
+  "forYou": "For you",
   "map": "Map",
   "architecture": "Harness",
   "docs": "Ontology",
@@ -14,6 +15,7 @@
   "changes": "Recheck",
   "workStatus": "Workshop",
   "hints": {
+    "forYou": "What only you can decide, from every agent and screen",
     "map": "What the code does, drawn as connected concepts",
     "changes": "Parts of the map whose code changed, to confirm or update",
     "unknowns": "What the documents say is not known yet",
@@ -48,5 +50,5 @@
   "measures": "Measures",
   "flow": "Flow",
   "today": "Today",
-  "harnessImproveBadge": "{count, plural, one {# change to review in Improve} other {# changes to review in Improve}}"
+  "forYouBadge": "{count, plural, one {# thing waits for you} other {# things wait for you}}"
 }

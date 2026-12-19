@@ -23,6 +23,8 @@ export const DESTINATION_IDS = [
   'measures',
   // What the engineer sends, drafted from the organization folder; only an organization folder shows it.
   'deliverables',
+  // What waits for a person, from every agent and screen; first on a codebase rail, which alone shows it.
+  'forYou',
   'map',
   'architecture',
   // Ontology documents live inside Library; /docs is a link alias.
@@ -44,8 +46,8 @@ export const DESTINATION_IDS = [
 export type DestinationId = (typeof DESTINATION_IDS)[number] | 'docs' | 'mcp';
 
 /**
- * The rail's order: an organization folder's own screens, then the places that read a code folder
- * (Map, Overview, Unknowns, Wiki), then after a gap the loop of one piece of work in time order
+ * The rail's order: an organization folder's own screens, then For you, then the places that read a
+ * code folder (Map, Overview, Unknowns, Wiki), then after a gap the loop of one piece of work in time order
  * (Workshop, Changes, Git: an agent works, you recheck, you commit), then after another gap what
  * is set up once (Agents, Harness, and Automations last so its tile coming and going moves no
  * other). `RAIL_GROUP` names each group. Every id in `DESTINATION_IDS`, once.
@@ -57,6 +59,7 @@ export const RAIL_ORDER = [
   'organization',
   'measures',
   'deliverables',
+  'forYou',
   'map',
   'projects',
   'unknowns',
@@ -122,6 +125,7 @@ export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
   organization: { to: '/$locale/organization/' },
   measures: { to: '/$locale/measures/' },
   deliverables: { to: '/$locale/deliverables/' },
+  forYou: { to: '/$locale/for-you/' },
   map: { to: '/$locale/topology/' },
   architecture: { to: '/$locale/architecture/' },
   docs: { to: '/$locale/docs/' },
@@ -164,6 +168,8 @@ export const DESTINATION_KEY: Record<DestinationId, string> = {
   measures: 'e',
   // `d` belongs to Docs and `l` to Library; `v` is the next letter of the word.
   deliverables: 'v',
+  // `f` belongs to Flow; `y` for the you it waits on.
+  forYou: 'y',
   map: 'm',
   // `a` belongs to Agents; the second consonant keeps Architecture mnemonic.
   architecture: 'r',
@@ -207,7 +213,7 @@ const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filt
 
 /**
  * The rail of the bundled example: what reads a codebase folder. Wiki, Agents, Harness and Git work
- * on a folder of one's own, which the example is not.
+ * on a folder of one's own, which the example is not, and no agent waits in it, so no For you.
  */
 export const EXAMPLE_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['map', 'changes', 'unknowns', 'projects']);
 

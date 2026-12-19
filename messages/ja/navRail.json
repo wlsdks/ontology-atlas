@@ -1,6 +1,7 @@
 {
   "ariaLabel": "メインナビゲーション",
   "organization": "組織",
+  "forYou": "あなたの番",
   "map": "マップ",
   "architecture": "ハーネス",
   "docs": "オントロジー",
@@ -14,6 +15,7 @@
   "changes": "再確認",
   "workStatus": "作業室",
   "hints": {
+    "forYou": "すべてのエージェントと画面から集めた、あなただけが決められること",
     "map": "コードがしていることを、つながった概念で描いた地図",
     "changes": "コードが変わり、確認か更新が必要なマップの部分",
     "unknowns": "ドキュメントにまだわからないと書かれていること",
@@ -48,5 +50,5 @@
   "measures": "指標",
   "flow": "フロー",
   "today": "今日",
-  "harnessImproveBadge": "「改善」タブで確認する変更{count}件"
+  "forYouBadge": "あなたを待っているもの{count}件"
 }
