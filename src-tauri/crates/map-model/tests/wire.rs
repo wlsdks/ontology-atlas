@@ -228,6 +228,8 @@ fn view_of(request: &Value) -> View {
         Some("flat") => View::Flat,
         Some("hex") => View::Hex,
         Some("model") => View::Model,
+        Some("neural") => View::Neural,
+        Some("branch") => View::Branch,
         other => panic!("no view {other:?}"),
     }
 }
@@ -277,7 +279,7 @@ fn written(request: &Value) -> (Vec<u8>, Vec<String>) {
                 }
             }
         }
-        View::Model => {}
+        View::Model | View::Neural | View::Branch => {}
     }
     let beside: Vec<&str> = table.ids[table.concepts..]
         .iter()
@@ -340,7 +342,7 @@ fn flat_reply_json(reply: &Reply) -> Value {
 fn value_of(request: &Value, reply: &[u8], ids: &[String]) -> Value {
     match view_of(request) {
         View::Flat => flat_reply_json(&decode_reply(reply, ids).expect("a Flat reply")),
-        View::Hex => Value::Null,
+        View::Hex | View::Neural | View::Branch => Value::Null,
         View::Model => {
             let mut map = rows_of(request);
             if !request["scope"].is_null() {

@@ -30,7 +30,9 @@
 //! and `u8` reading (0 depends, 1 broader, 2 relates); the domains' order. A list is a `u32` count
 //! and places.
 
+mod branch;
 mod model;
+mod neural;
 mod request;
 
 use std::collections::HashMap;
@@ -69,6 +71,8 @@ pub fn answer(
             let graph = board_graph(&asked.rows, &asked.ids);
             answer_hex(asked.number, &graph, &settings, &asked.ids, stopped)
         }
+        View::Neural => neural::answer(asked, started, stopped),
+        View::Branch => branch::answer(asked, started, stopped),
         View::Model => {
             asked.read.end()?;
             let graph = MapGraph::new(asked.rows.concepts, asked.rows.relations);

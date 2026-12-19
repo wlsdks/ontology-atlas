@@ -54,7 +54,7 @@ export async function answerFlatLayouts(page: Page): Promise<void> {
 function installFakeLayoutCommand(): void {
   const LAYOUT_REQUEST_BYTES_MAX = 8 * 1024 * 1024;
   /** Flat, hex board and the model both are drawn from (`map_model::wire::View`); a model is not numbered. */
-  const LAYOUT_VIEWS = [4, 5, 6];
+  const LAYOUT_VIEWS = [4, 5, 6, 7, 8];
   const MODEL_VIEW = 6;
   /** Byte 5: 0 for a request about the folder held, whose open and revision follow. */
   const GRAPH_SOURCE_AT = 5;

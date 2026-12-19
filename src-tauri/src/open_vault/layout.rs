@@ -51,6 +51,8 @@ const fn kind_of(view: View) -> Option<RequestKind> {
     match view {
         View::Flat => Some(RequestKind::Layout),
         View::Hex => Some(RequestKind::HexLayout),
+        View::Neural => Some(RequestKind::NeuralLayout),
+        View::Branch => Some(RequestKind::BranchLayout),
         View::Model => None,
     }
 }
