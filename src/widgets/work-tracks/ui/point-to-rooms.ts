@@ -1,8 +1,11 @@
 import { MOTION } from '@/shared/motion';
 import type { RoomAlert } from '../model/room-look';
+import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
 
 /** How long the rooms a header warning counts stay outlined after it is clicked. */
 const FLASH_MS = MOTION.choreography.duration * 3000;
+
+const flashEnds = new WeakMap<HTMLElement, CancelDelay>();
 
 /** Scrolls the first room into view and outlines each for a moment; clicking again restarts the outline rather than stacking it. */
 function outline(rooms: readonly HTMLElement[], reduced: boolean): void {
@@ -13,10 +16,10 @@ function outline(rooms: readonly HTMLElement[], reduced: boolean): void {
     room.dataset.flash = 'false';
     void room.offsetWidth;
     room.dataset.flash = 'true';
-    window.clearTimeout(Number(room.dataset.flashTimer));
-    room.dataset.flashTimer = String(window.setTimeout(() => {
+    flashEnds.get(room)?.();
+    flashEnds.set(room, afterDelay(() => {
       delete room.dataset.flash;
-      delete room.dataset.flashTimer;
+      flashEnds.delete(room);
     }, FLASH_MS));
   }
 }

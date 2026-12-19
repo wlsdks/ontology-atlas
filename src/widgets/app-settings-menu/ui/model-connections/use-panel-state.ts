@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 
 import type { Announce, RowKey } from './ModelRow';
+import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
 
 /**
  * Which row is open (one at a time) and how it closes: every way a row closes goes through
@@ -30,7 +31,7 @@ export function useOpenRow() {
  */
 export function useAnnouncer() {
   const [announcement, setAnnouncement] = useState('');
-  const pending = useRef<number | undefined>(undefined);
+  const pending = useRef<CancelDelay | undefined>(undefined);
   const mounted = useRef(false);
 
   // A row's request can finish after the panel closed: nobody is left to read that outcome, and a
@@ -39,7 +40,7 @@ export function useAnnouncer() {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      window.clearTimeout(pending.current);
+      pending.current?.();
     };
   }, []);
 
@@ -48,8 +49,8 @@ export function useAnnouncer() {
     // Cleared first, so the same sentence twice in a row is still read twice; a newer sentence
     // replaces one still waiting.
     setAnnouncement('');
-    window.clearTimeout(pending.current);
-    pending.current = window.setTimeout(() => setAnnouncement(message), 60);
+    pending.current?.();
+    pending.current = afterDelay(() => setAnnouncement(message), 60);
   }, []);
 
   return { announcement, announce };

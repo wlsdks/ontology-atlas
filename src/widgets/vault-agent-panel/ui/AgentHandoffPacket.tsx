@@ -3,6 +3,7 @@ import { shellQuote } from '@/entities/vault-session';
 import { controlClass } from '@/shared/ui';
 import { COPY_FEEDBACK_RESET_MS } from '@/shared/lib/clipboard/use-copy-feedback';
 import { quotedLine } from '@/shared/lib/agent-request/data-block';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
 
 /**
  * Boundary card: this panel's agent sees only the docs folder, so code-dependent questions are
@@ -27,8 +28,8 @@ export function AgentHandoffPacket({
   // looks later.
   useEffect(() => {
     if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), COPY_FEEDBACK_RESET_MS);
-    return () => window.clearTimeout(timer);
+    const timer = afterDelay(() => setCopied(false), COPY_FEEDBACK_RESET_MS);
+    return () => timer();
   }, [copied]);
   // The concept name is exactly what the screen calls it, so it resolves in the vault when pasted.
   const packet = [

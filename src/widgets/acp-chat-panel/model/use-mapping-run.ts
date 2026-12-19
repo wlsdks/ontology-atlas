@@ -21,6 +21,7 @@ import { MOTION } from '@/shared/motion';
 import { askInParts } from '@/shared/lib/open-vault/ask-in-parts';
 import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
 
 /**
  * Drives one press that maps the rest of the code (`docs/specs/2026-11-23-one-press-maps-the-rest.md`):
@@ -178,14 +179,14 @@ export function useFolderMappingFigures(): { resting: MappingProjectLine | null;
 /** The value, or `undefined` once `ms` passed first. */
 function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
   return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => resolve(undefined), ms);
+    const timer = afterDelay(() => resolve(undefined), ms);
     promise.then(
       (value) => {
-        window.clearTimeout(timer);
+        timer();
         resolve(value);
       },
       (error: unknown) => {
-        window.clearTimeout(timer);
+        timer();
         reject(error);
       },
     );
@@ -286,7 +287,7 @@ export function useMappingRun({
       return;
     }
     phase.current = 'switchPending';
-    window.setTimeout(() => {
+    afterDelay(() => {
       if (life.current === lifeAtStart && phase.current === 'switchPending') void beginRequest();
     }, MAPPING_SWITCH_AFTER_MS);
   }, [beginRequest, currentRun, finish, folder, liveRef]);
@@ -421,8 +422,8 @@ export function useMappingRun({
     const goAt = Math.min(stillFrom + MAPPING_FOLDER_STILL_MS, requestEndedAt.current + MAPPING_FOLDER_WAIT_MS);
     const waitMs = goAt - Date.now();
     if (waitMs > 0) {
-      const timer = window.setTimeout(() => setWakes((count) => count + 1), waitMs);
-      return () => window.clearTimeout(timer);
+      const timer = afterDelay(() => setWakes((count) => count + 1), waitMs);
+      return () => timer();
     }
     void concludeRequest();
     return undefined;
@@ -436,12 +437,12 @@ export function useMappingRun({
     const wait = work.asking !== reportedAsking.current
       ? 0
       : Math.max(0, reportedAt.current + MAPPING_REPORT_STEP_MS - Date.now());
-    const timer = window.setTimeout(() => {
+    const timer = afterDelay(() => {
       reportedAt.current = Date.now();
       reportedAsking.current = work.asking;
       workRuns.observeMappingWork(folder, work, reportedAt.current);
     }, wait);
-    return () => window.clearTimeout(timer);
+    return () => timer();
   }, [driving, folder, work, heardAt]);
 
   useEffect(() => {

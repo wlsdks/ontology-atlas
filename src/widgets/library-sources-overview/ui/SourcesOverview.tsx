@@ -20,6 +20,7 @@ import { SourcesTable, type SourcesTableColumn, type SourcesTableRowView } from 
 import { useHeldRowOrder } from "./use-held-row-order";
 import { usePickClearing } from "./use-pick-clearing";
 import { useTableFit } from "./use-table-fit";
+import { afterDelay } from "@/shared/lib/scheduling/sleep";
 
 /** What the band's write button sends next and what is in flight (`ContinueBatch` on the page). */
 export interface SourcesNextBatch {
@@ -95,8 +96,8 @@ export function SourcesOverview({
   const [arrivalOpen, setArrivalOpen] = useState(() => !arrived.has(scope));
   useEffect(() => {
     arrived.add(scope);
-    const id = setTimeout(() => setArrivalOpen(false), ARRIVAL_WINDOW_MS);
-    return () => clearTimeout(id);
+    const id = afterDelay(() => setArrivalOpen(false), ARRIVAL_WINDOW_MS);
+    return () => id();
   }, [scope]);
 
   const [chosen, setChosen] = useState<TableGrouping | null>(null);

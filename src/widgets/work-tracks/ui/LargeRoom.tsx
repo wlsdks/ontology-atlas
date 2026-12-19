@@ -16,6 +16,8 @@ import { SessionLineRow } from './SessionLineRow';
 import { SwapText } from './SwapText';
 import type { MonitorCopy, ScreenArea, ScreenFile, StatusTone, useRoomCopy } from './use-room-copy';
 import styles from './rooms.module.css';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { afterPaint } from '@/shared/lib/scheduling/after-paint';
 
 type RoomCopy = ReturnType<typeof useRoomCopy>;
 
@@ -39,8 +41,8 @@ function useScreenSwap(kind: string, screen: MonitorCopy) {
   else if (JSON.stringify(swap.screen) !== JSON.stringify(screen)) setSwap({ ...swap, screen });
   useEffect(() => {
     if (swap.leaving === null) return;
-    const timer = window.setTimeout(() => setSwap(state => (state.serial === swap.serial ? { ...state, leaving: null } : state)), SCREEN_SWAP_MS);
-    return () => window.clearTimeout(timer);
+    const timer = afterDelay(() => setSwap(state => (state.serial === swap.serial ? { ...state, leaving: null } : state)), SCREEN_SWAP_MS);
+    return () => timer?.();
   }, [swap.leaving, swap.serial]);
   return swap;
 }
@@ -300,14 +302,7 @@ function useFrameAfter<T>(value: T): T {
   const [shown, setShown] = useState(value);
   useEffect(() => {
     if (Object.is(shown, value)) return;
-    let second = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => setShown(value));
-    });
-    return () => {
-      cancelAnimationFrame(first);
-      cancelAnimationFrame(second);
-    };
+    return afterPaint(() => setShown(value));
   }, [value, shown]);
   return shown;
 }

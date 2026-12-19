@@ -6,6 +6,7 @@ import { ChromeDivider, ChromeGroup, ChromeSegment } from '@/shared/ui/controls/
 import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
 import { useMapView } from '@/shared/lib/preferences/map-view-preferences';
 import { View3dMenu, viewMessageKey, type ViewMenuActions } from './View3dMenu';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
 
 interface Props {
   onOpenSearch: () => void;
@@ -92,8 +93,8 @@ export function SearchHint({
 
   useEffect(() => {
     if (!arranging) return;
-    const timer = window.setTimeout(() => setArranging(false), ARRANGE_FEEDBACK_MS);
-    return () => window.clearTimeout(timer);
+    const timer = afterDelay(() => setArranging(false), ARRANGE_FEEDBACK_MS);
+    return () => timer();
   }, [arranging]);
 
   const viewSegment = viewSegmentRef ?? viewSegmentOwnRef;

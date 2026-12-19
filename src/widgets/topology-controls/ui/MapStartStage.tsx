@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 
 import { CONSTELLATION_ARRIVAL_MS, MapConstellationArtwork } from './MapConstellationArtwork';
+import { afterDelay } from '@/shared/lib/scheduling/sleep';
 
 /**
  * The map before it has anything to draw: the constellation it will become, standing on the page
@@ -19,8 +20,8 @@ export function MapStartStage({ showArt = true, children, ...rest }: {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   useEffect(() => {
-    const timer = window.setTimeout(() => setArriving(false), CONSTELLATION_ARRIVAL_MS);
-    return () => window.clearTimeout(timer);
+    const timer = afterDelay(() => setArriving(false), CONSTELLATION_ARRIVAL_MS);
+    return () => timer();
   }, []);
   const engaged = !reduced && (hovered || focused);
 

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TableGrouping, TableRow, TableSort } from "@/shared/lib/open-vault/library-protocol";
 
 import { holdOrder, rowsInHeldOrder, type HeldOrder } from "../model/held-row-order";
+import { afterDelay } from "@/shared/lib/scheduling/sleep";
 
 /** While rows are still arriving they re-order at most this often, and never while a batch runs. */
 const ARRIVAL_RESORT_MS = 500;
@@ -56,11 +57,11 @@ export function useHeldRowOrder({
   useEffect(() => {
     if (!arriving || running) return undefined;
     const wait = Math.max(0, lastArrivalSort.current + ARRIVAL_RESORT_MS - performance.now());
-    const id = setTimeout(() => {
+    const id = afterDelay(() => {
       lastArrivalSort.current = performance.now();
       resort();
     }, wait);
-    return () => clearTimeout(id);
+    return () => id();
   }, [arriving, resort, running]);
 
   return useMemo(() => (order.keys.length === 0 ? rows : rowsInHeldOrder(rows, order.keys)), [order.keys, rows]);
