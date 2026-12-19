@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useState, type RefObject } from 'react';
 
 /**
  * Where an intent lands: a key some element registers through `intent.target(key)`, a ref, or a
@@ -28,7 +28,7 @@ export interface FocusIntent {
   step(step: FocusIntentStep): void;
   /** A stable ref callback that registers an element under `key`; an intent waiting for it lands as it mounts. */
   target(key: string): (element: HTMLElement | null) => void;
-  /** Forgets every waiting intent. */
+  /** Forgets every intent this component recorded that has not landed. */
   cancel(): void;
 }
 
@@ -41,27 +41,74 @@ export interface FocusIntent {
  * commit, once the effects of the commit (a closing dialog's own focus return among them) have run. A
  * target that mounts later, in a commit of its own, fulfils it from its ref callback.
  *
- * Intents run in the order they were recorded; one that lands supersedes those recorded before it.
- * One that cannot land yet waits, and the person's next gesture (a key or a pointer press) drops it,
- * so focus never moves later than the action that asked for it. Nothing here runs on a timer.
+ * Intents run in the order they were recorded, across every component that records them: a page's
+ * scroll restore recorded before its reader's scroll to a passage runs first, although React runs the
+ * reader's effects before the page's. One that lands supersedes those recorded before it. One that
+ * cannot land yet waits, and the person's next gesture (a key or a pointer press) drops it, so focus
+ * never moves later than the action that asked for it. Nothing here runs on a timer.
  */
 export function useFocusIntent(): FocusIntent {
   const [, rerender] = useReducer((tick: number) => tick + 1, 0);
-  const [queue] = useState(() => new IntentQueue(rerender));
-  useEffect(() => { queue.flush(); });
-  useEffect(() => () => queue.cancel(), [queue]);
-  return queue.api;
+  const [owner] = useState(() => new IntentOwner(rerender));
+  /* Layout effects of a commit all run before its first passive effect: by then every owner that
+     re-rendered has marked its intents, so the first flush sees them all, in the order recorded. */
+  useLayoutEffect(() => { markCommitted(owner); });
+  useEffect(() => { flush(); });
+  useEffect(() => () => forget(owner), [owner]);
+  return owner.api;
 }
 
-class IntentQueue {
-  private readonly rerender: () => void;
-  constructor(rerender: () => void) { this.rerender = rerender; }
+interface Entry { owner: IntentOwner; step: FocusIntentStep; committed: boolean }
 
-  private pending: FocusIntentStep[] = [];
+/* One queue for the document: focus is one place, so the order intents were recorded in holds across owners. */
+let entries: Entry[] = [];
+let listening = false;
+const dropAtGesture = () => { entries = []; stopListening(); };
+
+function flush() {
+  if (!entries.some(entry => entry.committed)) return;
+  const current = entries;
+  entries = [];
+  let waiting: Entry[] = [];
+  for (const entry of current) {
+    if (!entry.committed || !entry.step()) waiting.push(entry);
+    else waiting = waiting.filter(earlier => !earlier.committed);
+  }
+  entries = [...waiting, ...entries];
+  if (!entries.length) stopListening();
+}
+
+function markCommitted(owner: IntentOwner) {
+  for (const entry of entries) if (entry.owner === owner) entry.committed = true;
+}
+
+function forget(owner: IntentOwner) {
+  entries = entries.filter(entry => entry.owner !== owner);
+  if (!entries.length) stopListening();
+}
+
+function record(entry: Entry) {
+  entries.push(entry);
+  if (!listening && typeof window !== 'undefined') {
+    window.addEventListener('keydown', dropAtGesture, true);
+    window.addEventListener('pointerdown', dropAtGesture, true);
+    listening = true;
+  }
+}
+
+function stopListening() {
+  if (!listening) return;
+  window.removeEventListener('keydown', dropAtGesture, true);
+  window.removeEventListener('pointerdown', dropAtGesture, true);
+  listening = false;
+}
+
+class IntentOwner {
+  private readonly rerender: () => void;
   private readonly targets = new Map<string, HTMLElement>();
   private readonly targetRefs = new Map<string, (element: HTMLElement | null) => void>();
-  private listening = false;
-  private readonly drop = () => this.cancel();
+
+  constructor(rerender: () => void) { this.rerender = rerender; }
 
   readonly api: FocusIntent = {
     focus: (target, options = {}) => this.push(() => {
@@ -83,49 +130,19 @@ class IntentQueue {
       let ref = this.targetRefs.get(key);
       if (!ref) {
         ref = element => {
-          if (element) { this.targets.set(key, element); this.flush(); }
+          if (element) { this.targets.set(key, element); flush(); }
           else this.targets.delete(key);
         };
         this.targetRefs.set(key, ref);
       }
       return ref;
     },
-    cancel: () => this.cancel(),
+    cancel: () => forget(this),
   };
 
-  flush() {
-    if (!this.pending.length) return;
-    const steps = this.pending;
-    this.pending = [];
-    let waiting: FocusIntentStep[] = [];
-    for (const step of steps) {
-      if (step()) waiting = [];
-      else waiting.push(step);
-    }
-    this.pending = [...waiting, ...this.pending];
-    if (!this.pending.length) this.stopListening();
-  }
-
-  cancel() {
-    this.pending = [];
-    this.stopListening();
-  }
-
   private push(step: FocusIntentStep) {
-    this.pending.push(step);
-    if (!this.listening && typeof window !== 'undefined') {
-      window.addEventListener('keydown', this.drop, true);
-      window.addEventListener('pointerdown', this.drop, true);
-      this.listening = true;
-    }
+    record({ owner: this, step, committed: false });
     this.rerender();
-  }
-
-  private stopListening() {
-    if (!this.listening) return;
-    window.removeEventListener('keydown', this.drop, true);
-    window.removeEventListener('pointerdown', this.drop, true);
-    this.listening = false;
   }
 
   private resolve(target: FocusIntentTarget): HTMLElement | null | undefined {

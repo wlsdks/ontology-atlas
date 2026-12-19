@@ -156,6 +156,23 @@ describe('useFocusIntent', () => {
     expect(screen.getByRole('status').textContent).toBe('2');
   });
 
+  it('runs intents in the order they were recorded across a page and its reader, not the order effects run', () => {
+    const ran: string[] = [];
+    function ReaderPart({ onOpen }: { onOpen: () => void }) {
+      const intent = useFocusIntent();
+      return <button type="button" onClick={() => { onOpen(); intent.step(() => { ran.push('reader scrolls to the passage'); return true; }); }}>read</button>;
+    }
+    function Page() {
+      const [mode, setMode] = useState('summary');
+      const intent = useFocusIntent();
+      const open = () => { setMode('sources'); intent.step(() => { ran.push('page restores its scroll'); return true; }); };
+      return <section aria-label={mode}><ReaderPart onOpen={open} /></section>;
+    }
+    render(<Page />);
+    fireEvent.click(screen.getByRole('button', { name: 'read' }));
+    expect(ran).toEqual(['page restores its scroll', 'reader scrolls to the passage']);
+  });
+
   it('forgets its intents when the owner unmounts', () => {
     const remove = vi.spyOn(window, 'removeEventListener');
     function Owner() {
