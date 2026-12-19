@@ -29,6 +29,7 @@
 | Restructure architecture | `docs/ARCHITECTURE.md` and `AGENTS.md` |
 | Add a design token | `docs/DESIGN-SYSTEM.md`, its `app/styles/` part (`@theme`: `tokens.css`), `cn.ts` |
 | Add or rename an MCP tool | `mcp/README.md`, `docs/ontology/capabilities/mcp-tool-server.md`, and the vault README |
+| Improve speed, memory, reliability or a way of working | Its file in `docs/improvements/` |
 | Add a capability, domain, or element | `docs/ontology/<kind>s/<slug>.md` |
 
 ## Merging a pull request

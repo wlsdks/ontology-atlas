@@ -111,6 +111,7 @@
     "doc:new": "node scripts/docs/new-doc.mjs",
     "doc:history": "node scripts/docs/doc-history.mjs",
     "test:guide-examples": "node --test scripts/docs/check-guide-frontmatter-examples.test.mjs examples/external-judgment/probe.test.mjs",
+    "improvements:index": "node scripts/docs/improvements-index.mjs",
     "docs:links:external": "node scripts/docs/check-doc-links.mjs --external",
     "docs:check": "pnpm docs:surface:check && pnpm design:toc:check && pnpm changelog:check && pnpm dev-checks:check && pnpm docs:language && pnpm source:language && pnpm docs:comment-refs && pnpm docs:links && pnpm docs:meta && pnpm docs:move -- --check",
     "test:docs:checks": "node --test scripts/docs/build-docs-surface.test.mjs scripts/docs/check-doc-links.test.mjs scripts/docs/docs-move.test.mjs scripts/docs/check-doc-meta.test.mjs",
