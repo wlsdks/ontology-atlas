@@ -7,7 +7,7 @@
 // paths. Section headings and prose belong to their authors
 // (`.claude/rules/documentation.md`, "What CI may check about prose").
 
-import { EXPERIMENT_AREAS, EXPERIMENT_KEYS, isExperimentPost } from '../records/experiment-posts.mjs';
+import { EXPERIMENT_AREAS, EXPERIMENT_KEYS, EXPERIMENT_OPTIONAL_KEYS, isExperimentPost } from '../records/experiment-posts.mjs';
 
 /**
  * Files and folders that are history: nothing rewrites them, no template applies, the metadata
@@ -100,7 +100,7 @@ export const DOC_TYPES = Object.freeze({
   },
   spec: { folders: ['specs'], required: ['date', 'decisions'], optional: ['contract_version'] },
   research: { folders: ['research'], required: ['date'], optional: [] },
-  experiment: { folders: ['experiments'], required: EXPERIMENT_KEYS, optional: [] },
+  experiment: { folders: ['experiments'], required: EXPERIMENT_KEYS, optional: EXPERIMENT_OPTIONAL_KEYS },
 });
 
 /** The `area` values a kind accepts: an experiment names what was tested, a document its owner. */
