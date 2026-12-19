@@ -952,3 +952,7 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   `frontmatter-codec.mjs` is in `scripts/lib/`: the site generator runs on install, before any Rust
   is built, so it keeps that reader instead of asking `site-data` (N5 is closed this way). Slice
   6's eleven modules are the only open rows, and the ledger's contract names them.
+- 2026-12-19: a fourth pool, `open-vault-folder`, opens a folder and applies its saves; the read
+  pool answers questions only, so however many a screen asks, a save waits for none of them. A
+  question that names notes names at most 64 (`NOTES_PER_QUESTION_MAX`) and is refused past that;
+  the page asks a longer list in parts, one after another.

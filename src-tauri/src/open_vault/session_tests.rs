@@ -8,6 +8,7 @@ use confined_files::VaultRoot;
 use open_folder::{Cancellation, FolderEvent, FolderMessage, PathBatch};
 
 use super::changes::join;
+use super::pool::{Pool, while_every_thread_is_busy};
 use super::protocol::{OpenVaultError, OpenVaultIdentity};
 use super::session::HeldFolders;
 
@@ -750,6 +751,27 @@ fn a_save_at_the_time_of_the_version_held_is_still_named_as_own() {
     drop(file);
     tauri::async_runtime::block_on(folders.note_written(&root, &["domains/d0.md".into()]));
     assert_eq!(own_writes(&inbox.try_recv().unwrap().event), ["domains/d0"]);
+}
+
+/// Questions hold the read pool while they work, however many a screen asks; a save is applied on
+/// threads of its own.
+#[test]
+fn a_save_is_applied_while_questions_hold_every_read_thread() {
+    let dir = folder(1);
+    let folders = HeldFolders::default();
+    let inbox = start(&folders, "main", dir.path(), 1);
+    until(&inbox, is_ready);
+    let root = dir.path().canonicalize().unwrap();
+    let changed = while_every_thread_is_busy(Pool::Read, || {
+        retitle(dir.path(), 0, "Saved under a long question");
+        let batch = PathBatch {
+            paths: vec!["domains/d0.md".into()],
+            ..PathBatch::default()
+        };
+        folders.tell(&root, &batch);
+        until(&inbox, is_changed)
+    });
+    assert_eq!(changed.len(), 1);
 }
 
 /// No watcher told these: one edit made right after the open, and one in the same minute as a

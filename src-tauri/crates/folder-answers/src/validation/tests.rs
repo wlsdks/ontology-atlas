@@ -440,6 +440,27 @@ fn what_is_not_mapped_is_read_from_the_file_as_it_stands() {
 }
 
 #[test]
+fn a_question_names_no_more_notes_than_its_limit() {
+    let folder = held(&[("a.md", "A note.\n")]);
+    let named = |count| vec!["a".to_string(); count];
+    for (count, refused) in [
+        (NOTES_PER_QUESTION_MAX, None),
+        (NOTES_PER_QUESTION_MAX + 1, Some(TOO_MANY_NOTES)),
+    ] {
+        let slugs = named(count);
+        assert_eq!(
+            folder.ask(ValidationQuestion::NoteDetails { slugs }).err(),
+            refused
+        );
+        let slugs = named(count);
+        assert_eq!(
+            folder.ask(ValidationQuestion::NotMapped { slugs }).err(),
+            refused
+        );
+    }
+}
+
+#[test]
 fn a_concept_whose_file_is_gone_still_starts_where_it_said() {
     let note = concept("capability", UID[0], "path: src/pay.ts\n", "src/pay.ts:L2");
     let folder = held(&[("a.md", &note), ("b.md", "Names no code.\n")]);

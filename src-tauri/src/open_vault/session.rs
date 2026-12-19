@@ -120,7 +120,7 @@ impl Session {
         let Some(told) = told else { return };
         let session = Arc::clone(self);
         tauri::async_runtime::spawn(async move {
-            let ran = run_on(Pool::Read, move || {
+            let ran = run_on(Pool::Folder, move || {
                 session.run_all(told);
                 Ok(())
             })
@@ -519,11 +519,11 @@ pub(crate) async fn open_vault_start(
     let opening = async {
         match (root_path, files) {
             (Some(root_path), None) => {
-                let root = run_on(Pool::Read, move || granted_root(&root_path)).await?;
+                let root = run_on(Pool::Folder, move || granted_root(&root_path)).await?;
                 Ok(Opened::Disk(root))
             }
             (None, Some(files)) => {
-                let sent = run_on(Pool::Read, move || {
+                let sent = run_on(Pool::Folder, move || {
                     SentFolder::new(&files).map_err(|_| OpenVaultError::ReadFailed)
                 });
                 Ok(Opened::Sent(sent.await?))
