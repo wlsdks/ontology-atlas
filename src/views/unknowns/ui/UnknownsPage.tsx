@@ -46,6 +46,7 @@ import { arrivalFigure, figureCounts, figureOf, listBlocks, unknownKey, type Unk
 import { unknownsField } from '../model/unknowns-field';
 import { unknownsListIndex } from '../model/unknowns-list-index';
 import { useExampleUnknowns } from '../model/example/use-example-unknowns';
+import { useLineArrival } from '../model/use-line-arrival';
 import { useRecordedUnknowns } from '../model/use-recorded-unknowns';
 import { useUnknownsAgent, type UnknownsRequestKind } from '../model/use-unknowns-agent';
 import { UnknownDetail, type UnreadPlace } from './UnknownDetail';
@@ -188,21 +189,21 @@ export function UnknownsPage({ search = {} }: { search?: UnknownsSearch } = {}) 
     setEmptyPick(null);
     setSelectedKey(unknownKey(first));
   }, [rows]);
-  // For you names one question on arrival (`?line=<slug>:<line>`): selected once the rows hold it (the
-  // list scrolls a selection into view), then dropped from the address, so a reload keeps it free.
   const replaceSearch = useReplaceSearch<UnknownsSearch>();
-  const arrivingLine = search.line && listIndex.position.has(search.line) ? search.line : null;
-  const arrivalStamp = arrivingLine ? `${rootPath ?? ''}\u0000${arrivingLine}` : null;
-  const [arrivedLine, setArrivedLine] = useState<string | null>(null);
-  if (arrivalStamp && arrivingLine && arrivedLine !== arrivalStamp) {
-    setArrivedLine(arrivalStamp);
+  const holdsLine = useCallback((key: string) => listIndex.position.has(key), [listIndex]);
+  const selectArrivingLine = useCallback((key: string) => {
     setEmptyPick(null);
-    setSelectedKey(arrivingLine);
-  }
-  useEffect(() => {
-    if (!arrivingLine) return;
-    replaceSearch((previous) => ({ ...previous, line: undefined }));
-  }, [arrivingLine, replaceSearch]);
+    setSelectedKey(key);
+  }, []);
+  const dropLine = useCallback(() => replaceSearch((previous) => ({ ...previous, line: undefined })), [replaceSearch]);
+  useLineArrival({
+    line: search.line,
+    read: answer !== null || failed,
+    folder: rootPath ?? '',
+    holds: holdsLine,
+    select: selectArrivingLine,
+    drop: dropLine,
+  });
   const reserved = useMemo(() => reservedDocuments(rows), [rows]);
   // The set is held for the app session; the page renders again when a turn adds to it.
   const [, noteRowsSetAside] = useReducer((count: number) => count + 1, 0);
