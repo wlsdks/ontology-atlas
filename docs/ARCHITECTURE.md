@@ -27,6 +27,8 @@ area: architecture
 │ │                          gateway face in a plain     │
 │ │                          browser, map or first run   │
 │ │                          in the installed app        │
+│ ├─ /for-you                what only the person        │
+│ │                          decides, from every agent   │
 │ ├─ /topology               map + contextual write     │
 │ ├─ /architecture           harness: improve ·         │
 │ │                          context · guardrails ·      │
@@ -347,6 +349,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/docs` | `_app` | yes | `src/app/routes/$locale/_app/docs.tsx` |
 | `/download` | `_site` | no | `src/app/routes/$locale/_site/download.tsx` |
 | `/flow` | `_app` | yes | `src/app/routes/$locale/_app/flow.tsx` |
+| `/for-you` | `_app` | yes | `src/app/routes/$locale/_app/for-you.tsx` |
 | `/git` | `_app` | yes | `src/app/routes/$locale/_app/git.tsx` |
 | `/guide` | `_site` | yes | `src/app/routes/$locale/_site/guide/index.tsx` |
 | `/guide/[segment]` | `_site` | yes | `src/app/routes/$locale/_site/guide/$segment.tsx` |
@@ -1176,12 +1179,21 @@ in a test browser that installs the faked app runtime). The bundled
                            competing for one 280px column. With no folder open it is one
                            centred stage naming the two kinds of file and offering the
                            picker
+/for-you                   what waits for the person in the open folder, first on a codebase
+                           folder's rail (docs/specs/2026-12-19-for-you-tab.md, decision
+                           5439c250): Atlas agent asks from `chatWaits`, Claude Code sessions
+                           from `work_status_agent_sessions` while the page is visible, the
+                           documents' kept concepts and questions from `for_you_rows`, and
+                           Improve's proposals. It decides nothing; each row opens the screen
+                           where it is decided. Its tile carries the rail's one count of what
+                           waits (`for_you_row_count`, the open asks and Improve's proposals).
+                           In an organization folder it opens Today with a toast
 /unknowns                  what the open folder's concept documents record as unknown, for
                            the person's agent to settle and the person to answer
                            (docs/specs/2026-12-04-unknowns-destination.md). The app's reader
-                           (`recorded_unknowns`) gives the rows and `recorded_unknown_counts`
-                           the rail's count; with no folder open it is the open-a-folder
-                           stage, and a wiki without a map leaves it off the rail
+                           (`recorded_unknowns`) gives the rows; its rail tile carries no
+                           count, For you's does; with no folder open it is the open-a-folder stage, and a wiki without a
+                           map leaves it off the rail
 /today                     the first screen of an organization folder each morning
                            (docs/specs/2026-12-05-organization-today.md): what might break,
                            the open promises by day, what arrived in the last seven days, a

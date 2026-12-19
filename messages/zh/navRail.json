@@ -1,6 +1,7 @@
 {
   "ariaLabel": "主导航",
   "organization": "组织",
+  "forYou": "轮到你",
   "map": "地图",
   "architecture": "Harness",
   "docs": "本体",
@@ -14,6 +15,7 @@
   "changes": "复查",
   "workStatus": "工作室",
   "hints": {
+    "forYou": "来自每个智能体和界面、只有你能决定的事",
     "map": "把代码所做的事画成相连概念的地图",
     "changes": "代码已变、需要确认或更新的地图部分",
     "unknowns": "文档中写明尚不清楚的内容",
@@ -48,5 +50,5 @@
   "measures": "指标",
   "flow": "流程",
   "today": "今天",
-  "harnessImproveBadge": "“改进”标签页中有 {count} 项更改待查看"
+  "forYouBadge": "有 {count} 项在等你"
 }

@@ -21,10 +21,9 @@ describes what ships.
 - The rail shows it for a folder that has a map, and for an empty folder or
   none, as it does every destination. A folder holding only wiki pages leaves
   it off, since it reads concept documents.
-- The rail row counts the rows that are for a person, from a read that
-  returns the counts alone. The count is read after the first paint, and again
-  only when the folder changes on disk or an Unknowns turn ends. While a
-  settle or answer turn runs, the row shows the running ring.
+- The rail row carries no count: the questions for a person are counted on
+  For you's tile ([for-you.md](for-you.md)), which lists them with what else
+  waits. While a settle or answer turn runs, the row shows the running ring.
 - It is not one of the destinations the installed app keeps before a folder
   is open (Wiki, Agents, Changes, Workshop), and not on the bottom bar below
   `lg`.

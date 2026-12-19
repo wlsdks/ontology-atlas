@@ -1,0 +1,50 @@
+{
+  "title": "轮到你",
+  "lede": "此刻只有你能决定的事。点一行，就会打开决定它的地方。",
+  "head": "{count} 项在等待 · 最久的已等 {age}",
+  "calm": "现在没有等你的事。当智能体为只有你能做的决定停下时，它会出现在这里。",
+  "privacy": "只在这台电脑上读取。不发送任何内容，也不写入文件。",
+  "noFolder": "打开一个文件夹，查看在等你的事",
+  "groupStopped": "停下来等你的智能体",
+  "groupDecisions": "等待决定的事",
+  "waited": "已等 {age}",
+  "ask": {
+    "execute": "{agent} 想运行一条命令",
+    "edit": "{agent} 想修改 {target}",
+    "delete": "{agent} 想删除 {target}",
+    "read": "{agent} 想读取这个文件夹之外的内容",
+    "other": "{agent} 在继续之前先问你",
+    "evidence": "在处理这个请求时提出：“{request}”"
+  },
+  "session": {
+    "approval": "Claude Code 正在 {worktree} 等你批准",
+    "answer": "Claude Code 正在 {worktree} 等你回答",
+    "unread": "Atlas 不读取会话问的内容。请在运行它的终端或应用中回答。"
+  },
+  "kept": {
+    "title": "{concept} 留给你来决定",
+    "note": "智能体的备注：{note}",
+    "noNote": "没有留下备注。"
+  },
+  "question": {
+    "noAdvice": "智能体没有为这个问题留下建议。"
+  },
+  "harness": {
+    "title": "更改 Claude Code 每次会话开始时读取的内容"
+  },
+  "action": {
+    "conversation": "打开对话",
+    "workshop": "在工作室中查看",
+    "document": "打开文档",
+    "unknowns": "在未知项中回答",
+    "improve": "在改进中查看"
+  },
+  "more": "再显示 {count} 项",
+  "gone": "这件事已在别处决定，所以没有打开任何内容。",
+  "notRead": {
+    "sessions": "暂时无法读取 Claude Code 会话。原因见工作室。",
+    "harness": "暂时无法读取 Harness 提议。原因见 Harness。",
+    "vault": "暂时无法读取文档中的问题。原因见未知项。"
+  },
+  "organizationRedirect": "在组织文件夹中，等你的事在“今天”里，所以打开了“今天”。"
+}

@@ -339,8 +339,9 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
   change is judged once, against the up to 20 sessions before it: Helped, No change or Worse
   against a usual range, or Not enough history to judge; until then it reads Watching with how
   many of 15 sessions followed. Nothing else is summed: no score, points or streak.
-- **Around the view.** The rail's Harness item shows the number of proposals waiting, a number
-  only, and opens Improve while it is above zero, Context otherwise. The Improve tab carries the
+- **Around the view.** The rail's Harness item opens Improve while proposals wait, Context
+  otherwise, and draws no number: the proposals count on For you's tile and stand as rows there
+  ([for-you.md](for-you.md)). The Improve tab carries the
   same count. Settings › Privacy · data › Stored on this computer holds Harness
   history: its size across repositories (kB under a megabyte) and Delete, the background switch, how long numbers stay
   (30 days, 120 days by default, 1 year, or Off, which keeps no number once Claude Code deletes

@@ -10,7 +10,8 @@ routes: []
 
 ### `AppNavRail` (desktop, `lg:` and up — left side, on every page)
 - Destinations of a codebase folder's rail, in `RAIL_ORDER` (`src/shared/config/destinations.ts`)
-  with the hrefs of `src/widgets/app-nav-rail/ui/AppNavRail.tsx`: Map (`/`, `/topology`, and its
+  with the hrefs of `src/widgets/app-nav-rail/ui/AppNavRail.tsx`: For you (`/for-you`, the rail's
+  one count of what waits; [`for-you.md`](../for-you.md)) · Map (`/`, `/topology`, and its
   Documents view `/docs`) · Overview (`/projects` or `/project/*`) · Unknowns (`/unknowns`) ·
   Wiki (`/library`); after a gap the loop of one piece of work, Workshop (`/work-status`) ·
   Changes (`/changes`) · Git (`/git`); after another gap what is set up once, Agents (`/agents`) ·

@@ -159,7 +159,7 @@ label of the tile and title is the owner's; the Korean of every key lives only i
 | `forYou.waited` | row age | waiting {age} |
 | `forYou.ask.execute` | Atlas agent row | {agent} wants to run a command |
 | `forYou.ask.edit` | Atlas agent row | {agent} wants to change {target} |
-| `forYou.ask.delete` | Atlas agent row | {agent} wants to remove more than five concepts in one request |
+| `forYou.ask.delete` | Atlas agent row | {agent} wants to delete {target} |
 | `forYou.ask.read` | Atlas agent row | {agent} wants to read outside this folder |
 | `forYou.ask.other` | Atlas agent row | {agent} asks before it goes on |
 | `forYou.ask.evidence` | detail | Asked while working on: “{request}” |
@@ -275,3 +275,7 @@ stay in slice 1; the exception's When row changes with the build slice's code.
   for a tab of its own.
 - 2026-12-19: the owner answered the session-list question yes (`37ad7ca2`); Claude Code rows
   stay in slice 1.
+- 2026-12-19: built (decision `5439c250`). `forYou.ask.delete` reads for both a file deletion and the
+  over-budget removal of concepts, since one action covers both. The page's head line counts Claude
+  Code sessions; the rail's count leaves them out, since their list is read only while For you or
+  Workshop is visible. Motion uses `--motion-base` (180 ms), the ramp's step nearest 200 ms.
