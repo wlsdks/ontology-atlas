@@ -22,22 +22,42 @@ function focusable(selector: string): HTMLElement | null {
 }
 
 /**
- * Puts focus on the newly shown dock's picker, so a second key press after a pick lands there; a
- * dock drawn a few frames later is waited for. Returns a function that stops waiting.
+ * Puts focus on the newly shown dock's picker, so a second key press after a pick lands there. A dock
+ * drawn later is waited for as the page changes; while the picker is not drawn (a narrow dock hides
+ * it) the dock's close button holds focus. The person's next key or pointer press ends the wait, so
+ * focus never moves later than their own next action. Returns a function that stops waiting.
  */
-export function focusAnswererPicker(dock: AnswererFocusRequest["dock"], maxFrames: number): () => void {
-  let frame = 0;
-  let framesLeft = maxFrames;
+export function focusAnswererPicker(dock: AnswererFocusRequest["dock"]): () => void {
+  let holding = false;
   const attempt = () => {
-    const target = focusable(PICKER_SELECTOR[dock]) ?? (framesLeft === 0 ? focusable(FALLBACK_SELECTOR[dock]) : null);
-    if (target) {
-      target.focus({ preventScroll: true });
-      return;
+    const picker = focusable(PICKER_SELECTOR[dock]);
+    if (picker) {
+      picker.focus({ preventScroll: true });
+      return true;
     }
-    if (framesLeft === 0) return;
-    framesLeft -= 1;
-    frame = window.requestAnimationFrame(attempt);
+    const fallback = holding ? null : focusable(FALLBACK_SELECTOR[dock]);
+    if (fallback) {
+      fallback.focus({ preventScroll: true });
+      holding = true;
+    }
+    return false;
   };
-  attempt();
-  return () => window.cancelAnimationFrame(frame);
+  if (attempt()) return () => {};
+  const observer = new MutationObserver(() => {
+    if (attempt()) stop();
+  });
+  function stop() {
+    observer.disconnect();
+    window.removeEventListener("keydown", stop, true);
+    window.removeEventListener("pointerdown", stop, true);
+  }
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["inert", "hidden", "class", "style", "data-state"],
+  });
+  window.addEventListener("keydown", stop, true);
+  window.addEventListener("pointerdown", stop, true);
+  return stop;
 }

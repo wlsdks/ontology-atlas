@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
@@ -58,7 +58,7 @@ import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
 import { ColdStartCover } from "./ColdStartCover";
 import { VaultOpeningStage, vaultOpeningWords, type VaultOpeningWords } from "./VaultOpeningStage";
-import { beginMapNavigation, cancelMapNavigation, useMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
+import { beginMapNavigation, cancelMapNavigation, landMapNavigationFocus, useMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
 import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
 import { topologyReturnAddress } from "@/entities/knowledge-graph";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
@@ -104,6 +104,10 @@ function ShellColumn({ children }: { children: ReactNode }) {
   );
   const mapPending = useMapNavigationPending();
   const busy = mapPending !== null;
+  // The commit that drops `busy` has lifted `inert` off the page: the canvas can take focus now.
+  useLayoutEffect(() => {
+    if (!busy) landMapNavigationFocus();
+  }, [busy]);
   const paneNavigation = useMemo<PaneNavigation>(() => ({
     pathname,
     crossfadeTo: (href, navigatePane) => {

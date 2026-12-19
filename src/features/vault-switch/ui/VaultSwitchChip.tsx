@@ -74,9 +74,22 @@ export const SwitcherHeaderFactContext = createContext<ReactNode>(null);
 
 /**
  * A switch swaps the page for the opening pane and back, and each pane draws its own chip: a chip
- * that held focus as it left hands it to the chip mounted in the same commit, until the next frame.
+ * that held focus as it left hands it to the next chip that mounts, unless the person presses a key
+ * or the pointer first, so focus never moves later than their own next action.
  */
 let focusPassesToNextChip = false;
+
+function passFocusToNextChip() {
+  if (focusPassesToNextChip) return;
+  focusPassesToNextChip = true;
+  const drop = () => {
+    focusPassesToNextChip = false;
+    window.removeEventListener('keydown', drop, true);
+    window.removeEventListener('pointerdown', drop, true);
+  };
+  window.addEventListener('keydown', drop, true);
+  window.addEventListener('pointerdown', drop, true);
+}
 
 /**
  * The open folder's name as a chip that opens the folder switcher: quiet text at the start of a
@@ -103,10 +116,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   /* A layout cleanup runs before React detaches the trigger, so it still sees the focus. */
   useLayoutEffect(() => () => {
     if (!triggerRef.current || document.activeElement !== triggerRef.current) return;
-    focusPassesToNextChip = true;
-    requestAnimationFrame(() => {
-      focusPassesToNextChip = false;
-    });
+    passFocusToNextChip();
   }, []);
   /* Portalled to `document.body` so INDEX cannot paint over it, hence coordinates; `app-chrome-interaction.spec.ts` measures the placement by elementFromPoint. */
   const [anchor, setAnchor] = useState<SwitcherPlacement | null>(null);

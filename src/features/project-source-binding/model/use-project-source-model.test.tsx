@@ -81,7 +81,6 @@ function setup(overrides: Partial<ProjectSourceRuntime> = {}, inspect = vi.fn(as
     read: vi.fn(program.read),
     propose: vi.fn(program.propose),
     measure: vi.fn(program.measure),
-    restoreFocus: vi.fn(),
     ...overrides,
   };
   return { files, inspect, program, runtime };
@@ -190,9 +189,10 @@ describe("project source model", () => {
   });
 
   it("keeps cancellation silent, preserves the receipt view, and restores trigger focus", async () => {
-    const picker = vi.fn(async () => null);
-    const { runtime, files } = setup({ pickRoot: picker });
     const trigger = document.createElement("button");
+    // The busy trigger loses focus to the page while the picker is open.
+    const picker = vi.fn(async () => { trigger.blur(); return null; });
+    const { runtime, files } = setup({ pickRoot: picker });
     document.body.append(trigger);
     trigger.focus();
     const { result } = renderModel(runtime);
@@ -205,7 +205,7 @@ describe("project source model", () => {
     expect(result.current.view).toEqual(before);
     expect(result.current.error).toBeNull();
     expect(files.has(".ontology-atlas/project-sources.json")).toBe(false);
-    expect(runtime.restoreFocus).toHaveBeenCalledWith(trigger);
+    expect(document.activeElement).toBe(trigger);
     trigger.remove();
   });
 

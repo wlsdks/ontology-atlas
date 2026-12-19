@@ -331,13 +331,22 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
       } else {
         document.querySelector<HTMLElement>("main#main")?.focus({ preventScroll: true });
       }
-      /** Re-check one frame later; the restored element can still unmount right after closing. */
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (document.activeElement && document.activeElement !== document.body) return;
-          document.querySelector<HTMLElement>("main#main")?.focus({ preventScroll: true });
-        });
+      /** The restored element can still unmount right after closing: watch for focus dropping to
+          `body` as the page changes, until the person's next key or pointer press. */
+      const dropped = () => !document.activeElement || document.activeElement === document.body;
+      const observer = new MutationObserver(() => {
+        if (!dropped()) return;
+        stop();
+        document.querySelector<HTMLElement>("main#main")?.focus({ preventScroll: true });
       });
+      const stop = () => {
+        observer.disconnect();
+        window.removeEventListener("keydown", stop, true);
+        window.removeEventListener("pointerdown", stop, true);
+      };
+      observer.observe(document.body, { subtree: true, childList: true });
+      window.addEventListener("keydown", stop, true);
+      window.addEventListener("pointerdown", stop, true);
     };
   }, [open, returnFocusSelector]);
 

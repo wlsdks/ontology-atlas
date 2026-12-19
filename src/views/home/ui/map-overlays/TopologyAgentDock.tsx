@@ -24,8 +24,6 @@ import { createChatDraftStore, reportChatDraftPresence, type ChatDraftPresence }
 import { focusAnswererPicker } from "../../model/agent/answerer-focus";
 import { directAnswererValue } from "@/shared/ui/agent-dock/answerer-picker";
 
-/** About two thirds of a second at 60 Hz: a dock still mounting is drawn well within it. */
-const ANSWERER_FOCUS_MAX_FRAMES = 40;
 const VaultAgentPanel = lazy(() => import("@/widgets/vault-agent-panel").then((m) => ({ default: m.VaultAgentPanel })));
 
 interface TopologyAgentDockProps {
@@ -110,7 +108,7 @@ export function TopologyAgentDock({
   const takesFocusOnOpen = !conversationReturnedOnItsOwn && answererFocus === null;
   useLayoutEffect(() => {
     if (!answererFocus) return undefined;
-    return focusAnswererPicker(answererFocus.dock, ANSWERER_FOCUS_MAX_FRAMES);
+    return focusAnswererPicker(answererFocus.dock);
   }, [answererFocus]);
   const answerers = useMemo(
     () => ({ codingAgents: codingAgentAnswerers, direct: directAnswerers, onChoose: chooseAnswerer }),
