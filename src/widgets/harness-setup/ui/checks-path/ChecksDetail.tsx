@@ -1,4 +1,5 @@
 import { Copy } from 'lucide-react';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
@@ -111,6 +112,7 @@ function CommandWords({ text }: { text: string }) {
 function CheckChips({ list, say }: { list: VerdictList; say: Say }) {
   const [open, setOpen] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
+  const focusIntent = useFocusIntent();
   const { shown, more } = listShown(list.items, open);
   return (
     <div data-checks-verdict-list={list.labelKey} className="flex flex-col gap-1.5">
@@ -128,7 +130,7 @@ function CheckChips({ list, say }: { list: VerdictList; say: Say }) {
               data-testid="checks-list-more"
               onClick={() => {
                 setOpen(true);
-                requestAnimationFrame(() => listRef.current?.focus());
+                focusIntent.focus(listRef);
               }}
               className="text-label text-[color:var(--color-indigo-accent)] underline-offset-2 hover:underline"
             >
