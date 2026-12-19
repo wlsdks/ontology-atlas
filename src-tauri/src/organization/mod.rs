@@ -3,7 +3,8 @@
 //! (`hand.rs`), the measures (`measures.rs`), each process's flow (`flow.rs`), Today and how sure
 //! each answer is (`today.rs`), the deliverables and each one judged line by line, the judge of an
 //! agent's write, a person's ruling and its Undo, and the read log. The rules
-//! are `organization_documents`; reads run on the folder's read pool, and every write goes
+//! are `organization_documents`; questions run on the read pool, what a
+//! write is prepared or judged from on the folder pool, and every write goes
 //! through the path a person's save takes, checked against the text that was read.
 
 pub(crate) mod flow;
@@ -230,7 +231,7 @@ pub(crate) async fn organization_judge_write(
     text: String,
 ) -> Result<WriteJudgement, String> {
     let vault = open(&root_path)?;
-    Ok(run_on(Pool::Read, move || {
+    Ok(run_on(Pool::Folder, move || {
         let folder = read_folder(&vault);
         let current = CurrentText::read(&vault, &path);
         Ok(judge_write(
@@ -327,7 +328,7 @@ pub(crate) async fn organization_rule(
 ) -> Result<Ruling, String> {
     let vault = open(&root_path)?;
     let on = today.clone();
-    let prepared = run_on(Pool::Read, move || {
+    let prepared = run_on(Pool::Folder, move || {
         Ok(prepare_rule(&vault, &slug, &says, &answer, &today))
     })
     .await??;
@@ -345,7 +346,7 @@ pub(crate) async fn organization_restore(
     on: String,
 ) -> Result<usize, String> {
     let vault = open(&root_path)?;
-    let prepared = run_on(Pool::Read, move || {
+    let prepared = run_on(Pool::Folder, move || {
         Ok(prepare_restore(&vault, &slug, &claims, &on))
     })
     .await??;
@@ -363,7 +364,7 @@ pub(crate) async fn organization_log_read(
     let vault = open(&root_path)?;
     let unique: BTreeSet<String> = sources.into_iter().collect();
     let sources: Vec<String> = unique.into_iter().collect();
-    let prepared = run_on(Pool::Read, move || {
+    let prepared = run_on(Pool::Folder, move || {
         Ok(prepare_log_entry(&vault, &sources, &writer, &at))
     })
     .await??;

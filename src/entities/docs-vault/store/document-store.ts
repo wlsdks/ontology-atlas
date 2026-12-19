@@ -1,8 +1,7 @@
+import { NOTES_PER_QUESTION_MAX } from '@/shared/lib/open-vault/validation-protocol';
+
 import { createLruCache, detailCacheKey, DETAIL_CACHE_CAPACITY } from './detail-cache';
 import type { DocumentRef, VaultDocDetail } from './document-detail';
-
-/** The most notes one question asks for, so an answer stays bounded. */
-export const DETAIL_READ_BATCH = 64;
 
 /** Each document's detail, in order; `null` for a file that cannot be read. */
 export type ReadDocumentDetails = (docs: readonly DocumentRef[]) => Promise<readonly (VaultDocDetail | null)[]>;
@@ -10,7 +9,7 @@ export type ReadDocumentDetails = (docs: readonly DocumentRef[]) => Promise<read
 export interface DocumentStore {
   /** The cached answer, without reading or touching recency; `undefined` when not cached. */
   peek(doc: DocumentRef): VaultDocDetail | undefined;
-  /** One answer per document, in order; asks only for the uncached, at most `DETAIL_READ_BATCH` per call. */
+  /** One answer per document, in order; asks only for the uncached, at most `NOTES_PER_QUESTION_MAX` per call. */
   details(docs: readonly DocumentRef[], read: ReadDocumentDetails): Promise<(VaultDocDetail | null)[]>;
 }
 
@@ -42,8 +41,8 @@ export function createDocumentStore(capacity: number = DETAIL_CACHE_CAPACITY): D
       queued.add(key);
       unread.push({ key, doc: docs[index] });
     });
-    for (let start = 0; start < unread.length; start += DETAIL_READ_BATCH) {
-      const batch = unread.slice(start, start + DETAIL_READ_BATCH);
+    for (let start = 0; start < unread.length; start += NOTES_PER_QUESTION_MAX) {
+      const batch = unread.slice(start, start + NOTES_PER_QUESTION_MAX);
       readBatch(batch.map((item) => item.key), batch.map((item) => item.doc), read);
     }
     return Promise.all(keys.map((key) => {

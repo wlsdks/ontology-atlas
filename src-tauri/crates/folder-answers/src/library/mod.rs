@@ -484,9 +484,7 @@ impl Library {
         };
         let files = &parts.held.files;
         let rows = source_rows(files, parts.wiki, &fresh, reader.names()).rows;
-        let check = scope.map(|scope| {
-            round_check::round_check(&parts.held.root, &rows, &parts.wiki.pages, scope)
-        });
+        let check = scope.map(|scope| round_check::round_check(&rows, &parts.wiki.pages, scope));
         let mut wanted: HashSet<&str> = wanted.iter().map(String::as_str).collect();
         wanted.extend(
             check

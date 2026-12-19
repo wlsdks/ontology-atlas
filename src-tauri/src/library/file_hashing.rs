@@ -42,6 +42,11 @@ pub(crate) fn hash_path(path: &Path) -> Result<String, String> {
     hash_and_length(path).map(|(hash, _)| hash)
 }
 
+/// The most files one call hashes: every byte of each is read before it answers.
+pub(crate) const FILES_PER_HASH_CALL_MAX: usize = 256;
+/// A call named more than [`FILES_PER_HASH_CALL_MAX`] files.
+const TOO_MANY_FILES: &str = "too-many-files";
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VaultFileHash {
@@ -55,6 +60,9 @@ pub fn hash_vault_files(
     root_path: String,
     relative_paths: Vec<String>,
 ) -> Result<Vec<VaultFileHash>, String> {
+    if relative_paths.len() > FILES_PER_HASH_CALL_MAX {
+        return Err(TOO_MANY_FILES.into());
+    }
     let mut hashes = Vec::with_capacity(relative_paths.len());
     for relative_path in relative_paths {
         let sha256 = resolve_existing_inside(&root_path, &relative_path)

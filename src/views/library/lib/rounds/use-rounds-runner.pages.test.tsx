@@ -35,7 +35,7 @@ vi.mock('@/entities/library-round', async (importOriginal) => ({
 }));
 vi.mock('@/entities/docs-vault', () => ({ isWikiPage: () => false }));
 vi.mock('./ask-round-library', () => ({
-  askRoundLibrary: vi.fn(async () => ({ check: { checked: 0, stalePages: [], staleSources: [], offTemplate: [], notCompiled: 0 }, sources: [], pages: [] })),
+  askRoundLibrary: vi.fn(async () => ({ check: { checked: 0, stalePages: [], staleSources: [], notCompiled: 0 }, sources: [], pages: [] })),
 }));
 vi.mock('@/features/acp-session', async () => ({
   VAULT_MCP_SERVER_NAME: 'atlas-vault',
