@@ -1,0 +1,109 @@
+import type { FixRecord, PlaceId, WorkaroundReport, WorkaroundWeek } from '@/shared/lib/workarounds';
+
+/** What the flat map draws for one counted concept (`OntologyMap`'s `lensMarks`). */
+export interface WorkaroundLensMark {
+  conceptId: string;
+  count: number;
+  rank: 1 | 2 | 3 | 4 | 5 | null;
+  /** The count it showed before it stepped down, so the map can draw the step once. */
+  stepFrom?: number;
+}
+
+/** The ranks the list and the map number. */
+const RANKED = 5;
+const EIGHT_WEEKS = 8;
+
+const conceptOf = (id: PlaceId): string | null => (id.startsWith('concept:') ? id.slice('concept:'.length) : null);
+const asRank = (rank: number): WorkaroundLensMark['rank'] => (rank >= 1 && rank <= RANKED ? (rank as WorkaroundLensMark['rank']) : null);
+
+/**
+ * The marks for today's count: every counted concept, its rank among mapped and off-map places
+ * together (Rust's order), null when nothing is counted so nothing dims (`empty.none`).
+ */
+export function marksOfReport(report: WorkaroundReport | null): WorkaroundLensMark[] | null {
+  if (!report || report.status !== 'ready' || report.total === 0) return null;
+  return report.places.flatMap((place) =>
+    place.conceptId !== null && place.count > 0 ? [{ conceptId: place.conceptId, count: place.count, rank: place.rank }] : [],
+  );
+}
+
+/**
+ * The marks for one past week the strip shows: its counts ranked most first then by id, the order
+ * `rowsOfWeek` gives the list, so the map and the list number the same five.
+ */
+export function marksOfWeek(week: WorkaroundWeek): WorkaroundLensMark[] | null {
+  const ranked = (Object.entries(week.byPlace) as [PlaceId, number][])
+    .filter(([, count]) => count > 0)
+    .sort(([a, countA], [b, countB]) => countB - countA || (a < b ? -1 : a > b ? 1 : 0));
+  if (ranked.length === 0) return null;
+  return ranked.flatMap(([id, count], index) => {
+    const conceptId = conceptOf(id);
+    return conceptId === null ? [] : [{ conceptId, count, rank: asRank(index + 1) }];
+  });
+}
+
+/**
+ * Lays the step a recount took onto the new marks: a concept whose count fell carries the count it
+ * fell from, and keeps it while the count holds, so later weeks arriving do not redraw it.
+ */
+export function withSteps(next: WorkaroundLensMark[] | null, previous: readonly WorkaroundLensMark[] | null): WorkaroundLensMark[] | null {
+  if (!next || !previous) return next;
+  const before = new Map(previous.map((mark) => [mark.conceptId, mark]));
+  return next.map((mark) => {
+    const was = before.get(mark.conceptId);
+    if (!was) return mark;
+    if (was.count > mark.count) return { ...mark, stepFrom: was.count };
+    if (was.count === mark.count && was.stepFrom !== undefined) return { ...mark, stepFrom: was.stepFrom };
+    return mark;
+  });
+}
+
+/** The place `1`-`5` selects: today's ranked place with that rank. */
+export function placeOfRank(report: WorkaroundReport | null, rank: number): PlaceId | null {
+  if (!report || report.status !== 'ready') return null;
+  return report.places.find((place) => place.rank === rank)?.id ?? null;
+}
+
+/** What the chip in the map's top row says, or null for no chip. */
+export type WorkaroundsChip =
+  | { kind: 'counting'; week: number }
+  | {
+      kind: 'count';
+      count: number;
+      change: { direction: 'up' | 'down' | 'same'; amount: number } | null;
+      /** Workarounds a judged fix removed, waiting for its branch to merge. */
+      fixesWaiting: number;
+    };
+
+/**
+ * The chip: counting while the working tree or a week is counted, then the total and its change
+ * over eight weeks. No repository and no TypeScript show none; zero shows one only while the eight
+ * weeks moved (View and `W` still open the lens).
+ */
+export function chipOf(
+  report: WorkaroundReport | null,
+  counting: { week: number } | null,
+  fixes: readonly FixRecord[],
+): WorkaroundsChip | null {
+  if (counting && (!report || report.status === 'ready')) return { kind: 'counting', week: counting.week };
+  if (!report || report.status !== 'ready') return null;
+  const weeks = report.weeks;
+  const before = weeks.length > EIGHT_WEEKS ? weeks[weeks.length - 1 - EIGHT_WEEKS]!.total : null;
+  const change =
+    before === null
+      ? null
+      : { direction: report.total > before ? 'up' : report.total < before ? 'down' : 'same', amount: Math.abs(report.total - before) } as const;
+  if (report.total === 0 && (!change || change.direction === 'same')) return null;
+  const fixesWaiting = fixes.filter((fix) => fix.state === 'open' && fix.verdict?.kind === 'fixed').length;
+  return { kind: 'count', count: report.total, change, fixesWaiting };
+}
+
+/**
+ * Who a fixing agent's reads go to, for `fixScope`: the two in-app agents' makers by name, any other
+ * agent by its own name.
+ */
+export function providerOfAgent(runtimeId: string, label: string): string {
+  if (runtimeId.startsWith('claude')) return 'Anthropic';
+  if (runtimeId.startsWith('codex')) return 'OpenAI';
+  return label;
+}

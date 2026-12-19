@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useTranslations } from "use-intl";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@/shared/config/destinations";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
+import { isTauriVaultRuntime } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useLocalVaultState } from "@/entities/vault-session";
 import { CloseButton } from "@/shared/ui/controls/close-button";
 import {
@@ -55,6 +56,10 @@ interface ShortcutRow {
   labelKey: string;
   /** The destination the row goes to: listed only while the open folder's rail shows it. */
   destination?: DestinationId;
+  /** The catalogue `labelKey` is read from when the row's words belong to the surface it opens. */
+  labelIn?: "topology.workarounds";
+  /** A key only the installed app answers: the website's sheet leaves it out. */
+  appOnly?: boolean;
 }
 
 interface ShortcutSection {
@@ -69,6 +74,9 @@ interface ShortcutSection {
 }
 
 const k = (i18nKey: string): ShortcutKey => ({ i18nKey });
+
+/** Whether this is the installed app never changes while the page lives. */
+const subscribeToRuntime = () => () => undefined;
 
 function sectionsOnScreen(): readonly string[] {
   if (typeof document === "undefined") return [];
@@ -191,6 +199,7 @@ const SECTIONS: ShortcutSection[] = [
       { keys: [k("rightClick")], labelKey: "rightClickContext" },
       { keys: ["D"], labelKey: "toggleDocsDrawer" },
       { keys: ["N"], labelKey: "addConcept" },
+      { keys: ["W"], labelKey: "shortcut", labelIn: "topology.workarounds", appOnly: true },
       { keys: ["⌘", "Z"], labelKey: "undoHandChange" },
     ],
   },
@@ -237,6 +246,8 @@ const SECTIONS: ShortcutSection[] = [
 
 export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
   const t = useTranslations("searchWidgets.shortcuts");
+  const tWorkarounds = useTranslations("topology.workarounds");
+  const inApp = useSyncExternalStore(subscribeToRuntime, isTauriVaultRuntime, () => false);
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   const currentSurface = surfaceForPathname(pathname, useCommittedSearchText('tab') ?? null);
   const [scope, setScope] = useState<ShortcutScope>("current");
@@ -269,9 +280,11 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
         return section.requiresOnScreen === undefined || onScreen.includes(section.requiresOnScreen);
       }).map((section) => ({
         ...section,
-        rows: section.rows.filter((row) => row.destination === undefined || shownDestinations.has(row.destination)),
+        rows: section.rows.filter(
+          (row) => (row.destination === undefined || shownDestinations.has(row.destination)) && (!row.appOnly || inApp),
+        ),
       })),
-    [scope, currentSurface, onScreen, shownDestinations],
+    [scope, currentSurface, onScreen, shownDestinations, inApp],
   );
   const scopes = SHORTCUT_SCOPES.filter((key) => key !== currentSurface);
   const showRelationGuide =
@@ -482,7 +495,7 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
                           className="flex items-center justify-between gap-4"
                         >
                           <dt className="text-body text-[color:var(--color-text-secondary)]">
-                            {t(`rows.${row.labelKey}`)}
+                            {row.labelIn ? tWorkarounds(row.labelKey) : t(`rows.${row.labelKey}`)}
                           </dt>
                           <dd className="flex shrink-0 items-center gap-1">
                             {row.keys.map((key, i) => (

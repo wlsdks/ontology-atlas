@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+
+import type { FixRecord, PlaceId, WorkaroundPlace, WorkaroundReport, WorkaroundWeek } from '@/shared/lib/workarounds';
+
+import { chipOf, marksOfReport, marksOfWeek, placeOfRank, withSteps } from './lens-marks';
+
+function place(id: PlaceId, count: number, rank: WorkaroundPlace['rank']): WorkaroundPlace {
+  return {
+    id,
+    conceptId: id.startsWith('concept:') ? id.slice('concept:'.length) : null,
+    folder: `src/${id.slice(id.indexOf(':') + 1)}`,
+    count,
+    countEightWeeksAgo: null,
+    rank,
+    shapes: [],
+    files: [],
+  };
+}
+
+function week(weekStart: string, total: number, byPlace: Record<PlaceId, number> = {}): WorkaroundWeek {
+  return { weekStart, commit: weekStart, total, byPlace };
+}
+
+const PLACES = [
+  place('folder:views/change-briefing', 37, 1),
+  place('concept:library-workspace', 21, 2),
+  place('concept:agent-dock', 14, 3),
+  place('folder:views/work-status', 9, 4),
+  place('concept:ontology-map', 6, 5),
+  place('concept:search-palette', 2, null),
+];
+
+function report(overrides: Partial<WorkaroundReport> = {}): WorkaroundReport {
+  return {
+    status: 'ready',
+    total: 89,
+    filesCounted: 2800,
+    unreadable: 0,
+    offMapTotal: 46,
+    places: PLACES,
+    weeks: [],
+    historyStart: null,
+    head: 'abc',
+    ...overrides,
+  };
+}
+
+describe('the map marks the lens draws', () => {
+  it('numbers the mapped places with the rank the list shows, and leaves off-map places to the list', () => {
+    expect(marksOfReport(report())).toEqual([
+      { conceptId: 'library-workspace', count: 21, rank: 2 },
+      { conceptId: 'agent-dock', count: 14, rank: 3 },
+      { conceptId: 'ontology-map', count: 6, rank: 5 },
+      { conceptId: 'search-palette', count: 2, rank: null },
+    ]);
+    expect(placeOfRank(report(), 1)).toBe('folder:views/change-briefing');
+    expect(placeOfRank(report(), 5)).toBe('concept:ontology-map');
+  });
+
+  it('dims nothing when nothing is counted or there is no repository', () => {
+    expect(marksOfReport(report({ total: 0, places: [] }))).toBeNull();
+    expect(marksOfReport(report({ status: 'noRepository', places: [] }))).toBeNull();
+  });
+
+  it("ranks a past week's places most first, then by id, as the list does", () => {
+    const marks = marksOfWeek(
+      week('2026-10-05', 30, { 'concept:b': 10, 'concept:a': 10, 'folder:src/x': 12, 'concept:c': 0 }),
+    );
+    expect(marks).toEqual([
+      { conceptId: 'a', count: 10, rank: 2 },
+      { conceptId: 'b', count: 10, rank: 3 },
+    ]);
+  });
+
+  it('steps a fallen count down once and keeps the step while weeks arrive', () => {
+    const before = withSteps(marksOfReport(report()), null);
+    const fallen = report({ places: PLACES.map((p) => (p.id === 'concept:library-workspace' ? { ...p, count: 9 } : p)) });
+    const stepped = withSteps(marksOfReport(fallen), before);
+    expect(stepped?.find((mark) => mark.conceptId === 'library-workspace')).toMatchObject({ count: 9, stepFrom: 21 });
+    const again = withSteps(marksOfReport({ ...fallen, weeks: [week('2026-12-14', 77)] }), stepped);
+    expect(again?.find((mark) => mark.conceptId === 'library-workspace')?.stepFrom).toBe(21);
+    expect(again?.find((mark) => mark.conceptId === 'agent-dock')?.stepFrom).toBeUndefined();
+  });
+});
+
+describe('the chip', () => {
+  const twelveWeeks = (first: number) =>
+    Array.from({ length: 12 }, (_, index) => week(`2026-${String(9 + Math.floor(index / 4)).padStart(2, '0')}-0${(index % 4) + 1}`, index === 3 ? first : 50));
+
+  it('counts first, then shows the total and the change over eight weeks', () => {
+    expect(chipOf(null, { week: 1 }, [])).toEqual({ kind: 'counting', week: 1 });
+    expect(chipOf(report({ total: 89, weeks: twelveWeeks(66) }), null, [])).toEqual({
+      kind: 'count',
+      count: 89,
+      change: { direction: 'up', amount: 23 },
+      fixesWaiting: 0,
+    });
+  });
+
+  it('shows no chip without a repository, or at zero after eight still weeks', () => {
+    expect(chipOf(report({ status: 'noRepository', places: [] }), null, [])).toBeNull();
+    expect(chipOf(report({ total: 0, places: [], weeks: twelveWeeks(0) }), null, [])).toBeNull();
+    expect(chipOf(report({ total: 0, places: [], weeks: twelveWeeks(5) }), null, [])).toMatchObject({ change: { direction: 'down', amount: 5 } });
+  });
+
+  it('counts the judged fixes still waiting to merge', () => {
+    const fix = (state: FixRecord['state'], fixed: boolean): FixRecord => ({
+      fixId: `atlas/fix-${state}`,
+      branch: `atlas/fix-${state}`,
+      worktree: '/tmp/w',
+      placeId: 'concept:agent-dock',
+      shape: 'focusLater',
+      state,
+      verdict: fixed ? { kind: 'fixed', before: 14, after: 2, removed: [], check: 'x.test.ts' } : { kind: 'noCheck' },
+    });
+    expect(chipOf(report(), null, [fix('open', true), fix('merged', true), fix('open', false)])).toMatchObject({ fixesWaiting: 1 });
+  });
+});
