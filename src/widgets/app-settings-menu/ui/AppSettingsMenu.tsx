@@ -45,6 +45,7 @@ import {
 import { SettingsChangedList } from './settings-changed-list';
 import { markLandedRow, SettingsPaneHead, settingRowFocusTarget } from './settings-primitives';
 import { useSettingsTriggerLabel } from './use-settings-trigger-label';
+import { readStoredJson, removeStoredText, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 type SettingsTriggerVariant = 'header-pill' | 'rail-tile' | 'chrome-tile';
 
@@ -66,12 +67,8 @@ function rememberSettingsLocaleFocus(
   triggerVariant: SettingsTriggerVariant,
   section: SettingsSectionId,
 ) {
-  try {
-    const intent: SettingsLocaleFocusIntent = { locale, triggerVariant, section, createdAt: Date.now() };
-    window.sessionStorage.setItem(SETTINGS_LOCALE_FOCUS_KEY, JSON.stringify(intent));
-  } catch {
-    return;
-  }
+  const intent: SettingsLocaleFocusIntent = { locale, triggerVariant, section, createdAt: Date.now() };
+  writeStoredJson(SETTINGS_LOCALE_FOCUS_KEY, intent, 'session');
 }
 
 /**
@@ -83,27 +80,19 @@ function consumeSettingsLocaleFocus(
   triggerVariant: SettingsTriggerVariant,
   canConsume: () => boolean,
 ): SettingsSectionId | null {
-  try {
-    const raw = window.sessionStorage.getItem(SETTINGS_LOCALE_FOCUS_KEY);
-    if (!raw) return null;
-    const intent = JSON.parse(raw) as Partial<SettingsLocaleFocusIntent>;
-    const age = Date.now() - Number(intent.createdAt);
-    if (!Number.isFinite(age) || age < 0 || age > SETTINGS_LOCALE_FOCUS_MAX_AGE_MS) {
-      window.sessionStorage.removeItem(SETTINGS_LOCALE_FOCUS_KEY);
-      return null;
-    }
-    if (intent.locale !== locale || intent.triggerVariant !== triggerVariant) return null;
-    if (!canConsume()) return null;
-    window.sessionStorage.removeItem(SETTINGS_LOCALE_FOCUS_KEY);
-    return resolveSettingsSection(intent.section) ?? 'screen';
-  } catch {
-    try {
-      window.sessionStorage.removeItem(SETTINGS_LOCALE_FOCUS_KEY);
-    } catch {
-      return null;
-    }
+  const stored = readStoredJson(SETTINGS_LOCALE_FOCUS_KEY, 'session');
+  if (stored === undefined) return null;
+  const intent: Partial<SettingsLocaleFocusIntent> =
+    stored !== null && typeof stored === 'object' ? stored : {};
+  const age = Date.now() - Number(intent.createdAt);
+  if (!Number.isFinite(age) || age < 0 || age > SETTINGS_LOCALE_FOCUS_MAX_AGE_MS) {
+    removeStoredText(SETTINGS_LOCALE_FOCUS_KEY, 'session');
     return null;
   }
+  if (intent.locale !== locale || intent.triggerVariant !== triggerVariant) return null;
+  if (!canConsume()) return null;
+  removeStoredText(SETTINGS_LOCALE_FOCUS_KEY, 'session');
+  return resolveSettingsSection(intent.section) ?? 'screen';
 }
 
 interface AppSettingsScreenControls {
