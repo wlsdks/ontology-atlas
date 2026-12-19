@@ -107,7 +107,13 @@ export async function applyRecheckReply({
     if (answer.verdict === 'unsure') return withText({ ...base, outcome: 'left', leftReason: 'cannot-tell' }, answer);
     const unread = concept.files.find((file) => file.cut && !sourceReads.has(file.path));
     if (unread) return { ...base, outcome: 'left', leftReason: 'cut-unread', leftPath: unread.path };
-    const after = await markEvidenceChecked(concept.text, commit).catch(() => null);
+    const marked = await markEvidenceChecked(concept.text, commit).then(
+      (after) => ({ after }),
+      (error: unknown) => ({ error }),
+    );
+    // Unmarked, the document stays a concept to recheck, and the run says why.
+    if ('error' in marked) return { ...base, outcome: 'left', leftReason: 'mark-failed' };
+    const { after } = marked;
     if (after === null) return { ...base, outcome: 'left' };
     marks.push({ path: concept.path, before: concept.text, after });
     return { ...base, outcome: 'accurate' };

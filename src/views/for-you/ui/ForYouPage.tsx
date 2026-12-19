@@ -13,6 +13,7 @@ import { forYouRowKey, type ForYouRow } from '../model/for-you-row';
 import { useLatestPress } from '../model/use-latest-press';
 import { useForYouSources, vaultRowsOf, type ForYouSourceReads } from '../model/use-for-you-sources';
 import { ForYouView, type ForYouState } from './ForYouView';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** How often the ages move while the page is open. */
 const AGE_TICK_MS = 30_000;
@@ -33,8 +34,11 @@ async function stillWaits(row: ForYouRow, reads: ForYouSourceReads, rootPath: st
     case 'kept':
     case 'question': {
       if (!rootPath) return false;
-      const fresh = await readForYouRows(rootPath, locale).catch(() => null);
       // A read that fails says nothing about the row, so the press goes on.
+      const fresh = await readForYouRows(rootPath, locale).catch((error: unknown) => {
+        reportWebviewError('unhandledrejection', error);
+        return null;
+      });
       return fresh === null || vaultRowsOf(fresh).some((candidate) => forYouRowKey(candidate) === key);
     }
   }

@@ -5,6 +5,7 @@ import { isTurnActive, turnScreen, useWorkRunSnapshot } from '@/features/work-ru
 import { readForYouRowCount } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 
 import { useAskRows } from './use-for-you-sources';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
  * The rail's count before Harness adds its proposals: the Atlas asks open in this folder's docks,
@@ -28,11 +29,13 @@ export function useForYouCount(rootPath: string | null, folderStamp: unknown): n
   useEffect(() => {
     if (!rootPath) return;
     let current = true;
-    void readForYouRowCount(rootPath)
-      .catch(() => null)
-      .then((value) => {
+    void readForYouRowCount(rootPath).then(
+      (value) => {
         if (current) setCount({ rootPath, value: value ?? 0 });
-      });
+      },
+      // Unread, the badge counts the asks alone, as before the first read; For you says the read failed.
+      (error: unknown) => reportWebviewError('unhandledrejection', error),
+    );
     return () => {
       current = false;
     };

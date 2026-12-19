@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { gitReleaseSpan, gitReleaseWalk, gitReleases, type ChangeBriefing, type ReleaseList } from '@/shared/lib/git/tauri-change-briefing';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { appendWalk, EMPTY_WALK, releaseRows, releasesFromTags, sinceChoices, startOnWalk, unreleasedSpan, type LineWalk, type ReleaseRow } from './release-list';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** What the person chose, by tag name so a re-read keeps it: null release is Unreleased; null since is the release's own start, '' the first commit. */
 export interface ReleaseChoice { release: string | null; since: string | null }
@@ -28,13 +29,21 @@ export function useReleaseReading(root: string | null, project: string, enabled:
     if (!enabled || !root) return;
     let cancelled = false;
     void (async () => {
-      const list = await gitReleases(root, project).catch(() => null);
+      // An unread list is `listError`, which the screen words.
+      const list = await gitReleases(root, project).catch((error: unknown) => {
+        reportWebviewError('unhandledrejection', error);
+        return null;
+      });
       if (cancelled) return;
       setRead({ key: listKey, list, line: EMPTY_WALK, counting: Boolean(list && readable(list.status) && list.tags.length), walkFailed: null });
       if (!list || !readable(list.status) || !list.tags.length) return;
       let line = EMPTY_WALK;
       while (!line.ended && line.kinds.length < list.walkLimit) {
-        const step = await gitReleaseWalk(root, project, list.snapshot, list.head, line.kinds.length).catch(() => null);
+        // An unread step is `walkFailed: 'unreadable'`, which the screen words.
+        const step = await gitReleaseWalk(root, project, list.snapshot, list.head, line.kinds.length).catch((error: unknown) => {
+          reportWebviewError('unhandledrejection', error);
+          return null;
+        });
         if (cancelled) return;
         if (!step || step.status !== 'measured' || (!step.kinds.length && !step.ended)) {
           const failed = step?.status ?? 'unreadable';
@@ -74,7 +83,11 @@ export function useReleaseReading(root: string | null, project: string, enabled:
       const byCommit = new Map(releases.map(release => [release.commit, release]));
       const target = byCommit.get(ownCommit);
       while (target && !walk.ended && walk.kinds.length < list.walkLimit) {
-        const step = await gitReleaseWalk(root, project, list.snapshot, ownCommit, walk.kinds.length).catch(() => null);
+        // Unread, the walk stops where it got and the release keeps no start past it.
+        const step = await gitReleaseWalk(root, project, list.snapshot, ownCommit, walk.kinds.length).catch((error: unknown) => {
+          reportWebviewError('unhandledrejection', error);
+          return null;
+        });
         if (cancelled || !step || step.status !== 'measured') break;
         walk = appendWalk(walk, step);
         if (startOnWalk(target, 0, walk, byCommit)) break;

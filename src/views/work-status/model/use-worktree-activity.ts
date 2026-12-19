@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { readActivityStamps, readWorktreeActivity, type WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** How often the visible screen stats each worktree's `HEAD`, `index` and reflog right after a read. */
 export const STAMP_INTERVAL_MS = 1000;
@@ -83,7 +84,11 @@ export function useWorktreeActivity(
       busy = true;
       let didRead = false;
       try {
-        const stamps = await readActivityStamps(root).catch(() => null);
+        // Unread, every worktree is read on its beat instead of when its stamp moves.
+        const stamps = await readActivityStamps(root).catch((error: unknown) => {
+          reportWebviewError('unhandledrejection', error);
+          return null;
+        });
         for (;;) {
           if (cancelled || !visible()) return;
           const { keys: order, running: live, baseBranch: base, changedAt: changed } = wanted.current;

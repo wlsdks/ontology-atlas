@@ -57,7 +57,7 @@ export interface RoundPassEntry {
 export type RecheckConceptOutcome = 'accurate' | 'outdated' | 'left';
 
 /** Why a concept was left "Not decided", when the agent's own reason is not the reason. */
-export type RecheckLeftReason = 'no-answer' | 'changed-meanwhile' | 'refused-path' | 'cut-unread' | 'cannot-tell' | 'too-large';
+export type RecheckLeftReason = 'no-answer' | 'changed-meanwhile' | 'refused-path' | 'cut-unread' | 'cannot-tell' | 'too-large' | 'mark-failed';
 
 export interface RecheckConcept {
   slug: string;
@@ -115,7 +115,7 @@ export function recheckUndonePaths(entries: readonly RoundPassEntry[], runId: st
 }
 
 const RECHECK_OUTCOMES: readonly RecheckConceptOutcome[] = ['accurate', 'outdated', 'left'];
-const RECHECK_LEFT_REASONS: readonly RecheckLeftReason[] = ['no-answer', 'changed-meanwhile', 'refused-path', 'cut-unread', 'cannot-tell', 'too-large'];
+const RECHECK_LEFT_REASONS: readonly RecheckLeftReason[] = ['no-answer', 'changed-meanwhile', 'refused-path', 'cut-unread', 'cannot-tell', 'too-large', 'mark-failed'];
 const RECHECK_HOLDS: readonly RecheckHoldReason[] = ['git', 'branch', 'refused'];
 const RECHECK_ERRORS: readonly RecheckError[] = ['reply-unreadable', 'head-moved', 'commit-held', 'commit-refused', 'commit-rewritten', 'interrupted'];
 
@@ -276,7 +276,7 @@ function createRoundLedger(file: SidecarFile): RoundLedger {
   let tail: Promise<unknown> = Promise.resolve();
   const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
     const run = tail.then(job, job);
-    tail = run.catch(() => undefined);
+    tail = run;
     return run;
   };
   return {

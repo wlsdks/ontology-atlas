@@ -278,7 +278,11 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const [read, checks, lines, git] = await Promise.all([
       store.read(),
       mapCheckStore.read(),
-      ledger.read().catch(() => null),
+      // Unread, the history says so (`unread`).
+      ledger.read().catch((error: unknown) => {
+        reportWebviewError("unhandledrejection", error);
+        return null;
+      }),
       // Refused, whether this folder is in a repository stays unknown (`null`), as before it is asked;
       // a recheck then says itself what Git refused.
       rootPath ? gitRecheckState(rootPath).catch((error: unknown) => {
@@ -730,7 +734,10 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             readDocument: async (path) => {
               workRuns.observeScheduledDocument(seatKey, path, true);
               // Unread, the concept is skipped this run and stays a candidate for the next.
-              return readTauriVaultText(rootPath, path).catch(() => null);
+              return readTauriVaultText(rootPath, path).catch((error: unknown) => {
+                reportWebviewError("unhandledrejection", error);
+                return null;
+              });
             },
             diffs: (requests, maxLines) => gitRecheckDiffs(rootPath, requests, maxLines),
             agentTurn: async (brief) => {
@@ -840,7 +847,12 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const withRoom = new Set<string>();
     for (const schedule of schedules) {
       if (runningRef.current || schedule.kind !== "mapCheck" || !isRoundDue(schedule, now) || !allowedNow(schedule)) continue;
-      if (await mapCheckMayStart({ overdue: isLongOverdue(schedule, now) }).catch(() => false)) withRoom.add(schedule.id);
+      // Unanswered, the check waits for the next tick, as one without room does.
+      const mayStart = await mapCheckMayStart({ overdue: isLongOverdue(schedule, now) }).catch((error: unknown) => {
+        reportWebviewError("unhandledrejection", error);
+        return false;
+      });
+      if (mayStart) withRoom.add(schedule.id);
     }
     if (!isOpenFolder()) return;
     const running = runningRef.current !== null;
