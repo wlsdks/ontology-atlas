@@ -114,6 +114,20 @@ miss and where the idea comes from. The order of the work and its targets are in
   earlier behaviour. It reports and blocks nothing.
 - **Source.** [Meta](https://engineering.fb.com/2026/10/29/security/catching-bugs-before-they-land-jittestings-human-on-the-loop-approach-at-full-scale/).
 
+### A passed step prints one line, a failed one its cause
+
+- **Problem.** One whole local run printed 1.3 MB, and a reader, person or agent, searched it for the
+  one line that mattered.
+- **What we do.** `scripts/lib/ci/step-output.mjs` starts at the place where each runner names its
+  failures, prints at most 101 lines and the path of the whole output. Tests that passed on a retry
+  are still named. `ATLAS_FULL_OUTPUT=1` prints everything as it comes.
+- **Measured.** A planted failure among six steps: 3.6 KB for the whole run (2026-12-19).
+- **Compared with.** Each runner's own quiet reporter, refused: seven runners have seven, and the
+  whole output would be lost.
+- **Can miss.** A warning in a step that passed. The lint and type checks fail on warnings by
+  themselves.
+- **Source.** [Spotify](https://engineering.atspotify.com/2025/12/feedback-loops-background-coding-agents-part-3).
+
 ### A heavy step takes a share of the cores
 
 - **Problem.** Every runner starts a process per core, so two heavy steps at once filled the Mac twice
@@ -137,7 +151,6 @@ Each moves up with its own measurement, or is removed with the reason.
 |---|---|---|
 | Heavy tests every night on GitHub's machines, a red one blocking the release | Needs the list of tests that protect data, which stay on changes to their code | [SQLite](https://sqlite.org/testing.html), [Rust](https://rustc-dev-guide.rust-lang.org/tests/ci.html), [Kubernetes](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-testing/e2e-tests.md) |
 | Map states as files, opened one after another on one page | After the gallery, with the same reset rules | [MapLibre](https://github.com/maplibre/maplibre-gl-js/blob/main/test/integration/render/render.test.ts) |
-| A short line for a passed step, and only the cause for a failed one | 590 KB a run is printed now, which an agent reads to find one line | [Spotify](https://engineering.atspotify.com/2025/12/feedback-loops-background-coding-agents-part-3) |
 | A change that weakens its own check is read by a reviewer | Needs the list of files that hold the checks | [Anthropic](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/) |
 | A history of each test's time and verdict | Feeds the two below | [Google](https://research.google/pubs/taming-google-scale-continuous-testing/) |
 | Choose browser specs by the modules they were seen to run | Needs the history, to show what it would have missed | [Shopify](https://shopify.engineering/spark-joy-by-running-fewer-tests), [Adyen](https://www.adyen.com/en_SG/knowledge-hub/test-selection-at-adyen) |

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 
-import { createSilenceCounter, runWatched, SILENT_EXIT, silentLimitMs } from './watched-step.mjs';
+import { createSilenceCounter, newStepLog, runLogged, runWatched, SILENT_EXIT, silentLimitMs } from './watched-step.mjs';
 
 const MINUTE_MS = 60_000;
 const HANG_DETECTOR_MS = 60_000;
@@ -49,6 +50,23 @@ describe('silence limit', () => {
 });
 
 describe('a watched step', { skip: process.platform === 'win32' && 'the runner does not watch steps on Windows' }, () => {
+  it('with a log prints nothing when it passes, and the cause with the place of the whole output when it fails', async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'step-log-test-'));
+    try {
+      const passed = newStepLog({ folder });
+      const quiet = sink();
+      assert.equal(await runLogged(node('console.log("1 passed")'), { limitMs: HANG_DETECTOR_MS, log: passed, out: quiet.stream }), 0);
+      assert.deepEqual([quiet.text(), existsSync(passed)], ['', false]);
+
+      const failed = newStepLog({ folder });
+      const said = sink();
+      const script = 'console.log("before"); console.error("error[E0308]: the cause"); process.exitCode = 3';
+      assert.equal(await runLogged(node(script), { limitMs: HANG_DETECTOR_MS, log: failed, out: said.stream }), 3);
+      assert.equal(said.text(), `error[E0308]: the cause\n[focused-checks] whole output (1 KB): ${failed}\n`);
+      assert.match(readFileSync(failed, 'utf8'), /^before$/m);
+    } finally { rmSync(folder, { recursive: true, force: true }); }
+  });
+
   it('passes on the exit code and both outputs of a step that ends by itself', async () => {
     const out = sink();
     const error = sink();
@@ -84,5 +102,22 @@ describe('a watched step', { skip: process.platform === 'win32' && 'the runner d
     assert.equal(out.text(), 'started\n');
     assert.equal(error.text(), `[focused-checks] ended after 5 min without output, with every process it started: ${command}\n`);
     assert.deepEqual(readFileSync(pids, 'utf8').split(' ').map(Number).filter(processRuns), []);
+  });
+});
+
+describe('the kept logs', () => {
+  it('lose those older than three days when a run names its first', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'step-log-test-'));
+    const module = path.resolve(import.meta.dirname, 'watched-step.mjs');
+    try {
+      for (const [name, days] of [['old.log', 4], ['new.log', 2]]) {
+        const at = new Date(Date.now() - days * 24 * 60 * MINUTE_MS);
+        writeFileSync(path.join(folder, name), '');
+        utimesSync(path.join(folder, name), at, at);
+      }
+      const asked = spawnSync(process.execPath, ['--input-type=module', '-e', `import { newStepLog } from ${JSON.stringify(module)}; newStepLog({ folder: ${JSON.stringify(folder)} });`]);
+      assert.equal(asked.status, 0, String(asked.stderr));
+      assert.deepEqual(readdirSync(folder), ['new.log']);
+    } finally { rmSync(folder, { recursive: true, force: true }); }
   });
 });

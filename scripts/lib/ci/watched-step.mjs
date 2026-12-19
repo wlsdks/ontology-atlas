@@ -4,15 +4,22 @@
  * has a name instead of holding the run forever. The runner waits in `spawnSync` and cannot watch
  * anything itself, so this process stands between them:
  *
- *   node scripts/lib/ci/watched-step.mjs --silent-limit-ms=<ms> -- <shell command>
+ *   node scripts/lib/ci/watched-step.mjs --silent-limit-ms=<ms> [--log=<file>] -- <shell command>
+ *
+ * With `--log` the step's output goes to that file and only its cause is printed when it fails
+ * (`step-output.mjs`); the file of a step that passed is removed.
  *
  * The step gets a process group of its own and no input. Its exit code is passed on, and is
  * `SILENT_EXIT` when it was ended for silence.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { constants } from 'node:os';
+import { createWriteStream, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { constants, tmpdir } from 'node:os';
 import path from 'node:path';
+import { finished } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+
+import { failureExcerpt, retriedTests } from './step-output.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 
@@ -155,18 +162,53 @@ export async function runWatched(command, { limitMs, graceMs = KILL_GRACE_MS, ou
 
 const quote = (text) => `'${String(text).replace(/'/g, `'\\''`)}'`;
 
-/** The shell command line that runs `command` watched. */
-export function watchedCommandLine(command, limitMs = silentLimitMs(command)) {
-  return [process.execPath, SELF, `--silent-limit-ms=${limitMs}`, '--', command].map(quote).join(' ');
+/** The shell command line that runs `command` watched, its output kept in `log` when one is given. */
+export function watchedCommandLine(command, limitMs = silentLimitMs(command), log = null) {
+  return [process.execPath, SELF, `--silent-limit-ms=${limitMs}`, ...(log ? [`--log=${log}`] : []), '--', command].map(quote).join(' ');
+}
+
+const LOG_FOLDER = path.join(tmpdir(), 'atlas-check-logs');
+const LOG_KEPT_MS = 3 * 24 * 60 * MINUTE_MS;
+let logsNamed = 0;
+
+/** A file for one step's output; logs of failed steps older than three days go. */
+export function newStepLog({ folder = LOG_FOLDER, now = Date.now() } = {}) {
+  mkdirSync(folder, { recursive: true });
+  if (logsNamed === 0) {
+    for (const name of readdirSync(folder)) {
+      const file = path.join(folder, name);
+      if (now - (statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? now) > LOG_KEPT_MS) rmSync(file, { force: true });
+    }
+  }
+  logsNamed += 1;
+  return path.join(folder, `${now}-${process.pid}-${logsNamed}.log`);
+}
+
+/** Runs the step with its output in `log`, then prints its cause, or the tests it had to retry. */
+export async function runLogged(command, { log, out = process.stdout, ...options }) {
+  const file = createWriteStream(log);
+  const code = await runWatched(command, { ...options, out: file, error: file });
+  file.end();
+  await finished(file);
+  const text = readFileSync(log, 'utf8');
+  const said = code === 0 ? retriedTests(text) : failureExcerpt(text);
+  if (said) out.write(`${said}\n`);
+  if (code === 0) rmSync(log, { force: true });
+  else out.write(`[focused-checks] whole output (${Math.ceil(text.length / 1024)} KB): ${log}\n`);
+  return code;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
-  const [limit, separator, command] = process.argv.slice(2);
-  const limitMs = Number(/^--silent-limit-ms=(\d+)$/.exec(limit ?? '')?.[1]);
-  if (!limitMs || separator !== '--' || !command) {
-    console.error('usage: watched-step.mjs --silent-limit-ms=<ms> -- <shell command>');
+  const args = process.argv.slice(2);
+  const separator = args.indexOf('--');
+  const option = (name) => args.slice(0, separator).find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+  const limitMs = Number(option('silent-limit-ms'));
+  const command = args[separator + 1];
+  const log = option('log');
+  if (!limitMs || separator < 0 || !command) {
+    console.error('usage: watched-step.mjs --silent-limit-ms=<ms> [--log=<file>] -- <shell command>');
     process.exitCode = 2;
   } else {
-    process.exitCode = await runWatched(command, { limitMs });
+    process.exitCode = log ? await runLogged(command, { limitMs, log }) : await runWatched(command, { limitMs });
   }
 }

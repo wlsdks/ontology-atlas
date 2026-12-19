@@ -109,6 +109,11 @@ a lower priority (nice 10), so your own programs come first; Playwright and
 `*.perf.*` steps keep the ordinary one, because they measure frames and time.
 CI gets neither.
 
+**What a run prints.** A step that passed prints its time, and only the tests that
+needed a retry; a failed one prints its cause and the path of its whole output,
+kept three days under the temporary folder (`scripts/lib/ci/step-output.mjs`).
+`ATLAS_FULL_OUTPUT=1` prints every line as it comes.
+
 **Silent steps.** A real `--run` ends a step that prints nothing for five
 minutes, with every process it started, counts it as failed and lists it with
 its silence (`scripts/lib/ci/watched-step.mjs`). A shipped-profile release

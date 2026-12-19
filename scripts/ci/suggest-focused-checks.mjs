@@ -11,7 +11,7 @@ import {
 } from '../lib/ci/check-passes.mjs';
 import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
 import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
-import { describeSilence, SILENT_EXIT, silentLimitMs, watchedCommandLine } from '../lib/ci/watched-step.mjs';
+import { describeSilence, newStepLog, SILENT_EXIT, silentLimitMs, watchedCommandLine } from '../lib/ci/watched-step.mjs';
 import { commandName, heavyCommandLine, leasePlan, shareOfMachine } from '../lib/heavy-slots.mjs';
 import { readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
@@ -426,11 +426,12 @@ function formatDuration(seconds) {
 
 /**
  * Runs one command line and returns its exit code. `silentLimit` gives how long it may print nothing
- * (`watched-step.mjs`), null leaves it unwatched. The slot is outside the watch, so a step that
+ * (`watched-step.mjs`), null leaves it unwatched; a watched step prints only why it failed unless
+ * ATLAS_FULL_OUTPUT is 1. The slot is outside the watch, so a step that
  * waits its turn behind another session is not taken for a hung one.
  */
 function runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot = false }) {
-  const watched = silentLimit ? watchedCommandLine(command, silentLimit(command)) : command;
+  const watched = silentLimit ? watchedCommandLine(command, silentLimit(command), process.env.ATLAS_FULL_OUTPUT === '1' ? null : newStepLog()) : command;
   const line = inHeavySlot ? heavyCommandLine(watched, commandName(command)) : watched;
   return spawn(line, { cwd, shell: true, stdio: 'inherit', env: { ...process.env, ...shareOfMachine() } }).status ?? 1;
 }
