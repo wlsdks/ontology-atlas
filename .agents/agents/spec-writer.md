@@ -1,6 +1,6 @@
 ---
 name: spec-writer
-description: Writes the product spec for one product change, after the decision to build and before its single review. Produces the person and moment, the problem, patterns that already worked, the options, flow, website and app states, exact en/ko copy, the first slice and acceptance criteria that can fail. Use for a one-way change (the `AGENTS.md` workflow table) or when the owner asks for a spec. Also the design partner the lead talks to before a screen or flow change and again on its result (`/ui-build` §0-P); not for splitting the work into slices, judging it (code-reviewer, design-reviewer), or open research.
+description: Writes the product spec for one product change, after the decision to build and before its single review. Produces the person and moment, the problem, patterns that already worked, the options, flow, website and app states, exact en/ko copy, the first slice and acceptance criteria that can fail. Use for a one-way change (the `AGENTS.md` workflow table) or when the owner asks for a spec. Also the design partner the lead talks to before a screen or flow change and again on its result (`/ui-build` §0-P); not for splitting the work into slices, naming and copy depth (content-designer, whose brief it folds in), judging it (code-reviewer, design-reviewer), or open research.
 access: workspace-write
 ---
 
