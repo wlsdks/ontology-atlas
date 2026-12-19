@@ -29,7 +29,7 @@ What these files are and how to write one: [README.md](README.md).
 - [The code style check reads only files that changed](checks/lint-reads-only-changed-files.md): a repeated run went from 68 to 76 s to 1.2 to 1.3 s (2026-11-18)
 - [Map motion is tested on a simulated clock, without a browser](checks/map-motion-is-played-on-a-simulated-clock.md): browser time of eleven specs fell from 642 s to 136 s, and more planted faults are caught (2026-12-19)
 - [CI no longer builds for tests in comments that do not exist](checks/no-build-for-tests-in-comments.md): 48 to 66 s less in each Windows and macOS test job (2026-12-19)
-- [A program built in one worktree is used by the others](checks/one-agent-program-for-all-worktrees.md): not measured after; before it, 54 builds in three days at 35 to 45 s each (2026-12-12)
+- [A program built in one worktree is used by the others](checks/one-agent-program-for-all-worktrees.md): a copy of the repository gets its program in 0.28 s, where a build took 33 s (2026-12-12)
 - [Windows and macOS test only the Rust code a change can reach](checks/only-affected-rust-crates-are-tested.md): not measured after; before it, Windows alone cost 1,160 machine minutes in 39 hours (2026-12-11)
 - [CI finds its stored Rust builds again](checks/rust-build-caches-are-found-again.md): the Rust jobs of one pull request went from 15 m 52 s to 7 m 42 s (2026-12-12)
 - [Rust tests run in a process each, many at a time](checks/rust-tests-run-in-one-process-each.md): the whole Rust workspace went from 279 s to 91 s locally (2026-12-11)
@@ -48,6 +48,26 @@ What these files are and how to write one: [README.md](README.md).
 - [Tests that wait for a condition look every millisecond](checks/waiting-tests-look-every-millisecond.md): 128 test files went from 95.9 s to about 69 s of test time (2026-12-11)
 - [The Windows tests run on three machines](checks/windows-tests-run-on-three-machines.md): expected: the longest part from 1,090 s to about 620 s; not measured yet (2026-12-19)
 
+## Speed of the app
+
+- [A folder is read once, by Rust, and the page gets only what it shows](app-speed/a-folder-is-read-once-in-rust.md): 20,000 files: first open from 1.64 s to 1.30 s, peak memory from 1,092 to 819 MB (2026-12-18)
+- [Opening a group of 20,000 documents no longer froze the Library](app-speed/a-group-opens-without-comparing-all-names.md): from 54.6 s to 317 ms until the first picture (2026-11-20, no longer in use)
+- [A long list builds only the rows that can be seen](app-speed/a-long-list-draws-only-what-is-visible.md): 3,000 rows: from 33,000 page elements to 662 (2026-09-18)
+- [Screens ask a question once for each state of the folder](app-speed/a-question-is-asked-once-for-each-state.md): not measured as a whole; a new map layout had waited up to 19 ms behind other questions (2026-12-18)
+- [A folder opened again starts from what was worked out last time](app-speed/a-reopened-folder-starts-from-kept-rows.md): 50,000 files: from 6.5 to 7 s to 1.3 s (2026-11-19)
+- [A save updates only the files it touched](app-speed/a-save-changes-only-its-own-rows.md): 50,000 files: from 350 to 470 ms of processor time a save to 5 to 7 ms (2026-11-19, replaced)
+- [An agent program starts directly and not through its installer](app-speed/an-agent-starts-without-its-wrapper.md): start from 2.4 to 3.9 s to 0.5 to 0.8 s, with 60 MB less memory (2026-09-28)
+- [Asking when a file changed no longer fetches its text](app-speed/asking-for-a-date-does-not-fetch-the-text.md): one changed file among 71: from 71 file reads to 1 (2026-08-09)
+- [A year of changes is sorted into groups through a list of paths](app-speed/changes-are-sorted-through-an-index.md): from 3.7 s to 17 ms (2026-11-29)
+- [Dates from Git are read again only when the history changed](app-speed/commit-dates-are-kept-until-history-changes.md): a repeated health question went from 1,030 to 118 ms (2026-12-16)
+- [Small animated figures were made to cost less processor time](app-speed/decoration-moves-less-often.md): from 13.5 % to 9.5 % of a processor in one step, with more steps after it (2026-11-27, no longer in use)
+- [File hashes are computed by the processor's own instructions](app-speed/file-hashes-use-the-processors-own-instructions.md): from 291 to 1,898 MB a second (2026-11-20)
+- [Nothing in the app wakes up only to look whether something changed](app-speed/nothing-wakes-only-to-look-again.md): hidden window: from 40 calls in ten minutes to 0 (2026-12-15)
+- [Search is told only which names changed](app-speed/search-is-sent-only-changed-names.md): one renamed concept among 20,000: from 12.6 MB to about 530 bytes (2026-12-16)
+- [A key typed into search matches the names once](app-speed/search-matches-once-for-each-key.md): 12,021 concepts: from 29.6 ms to 7.4 ms for each key (2026-11-29)
+- [Slow system work no longer runs on the thread that draws the window](app-speed/slow-system-calls-leave-the-window-thread.md): 15 commands for files and keys, and 26 others before them, no longer stop the window (2026-11-18)
+- [The side rail stays in place while screens change](app-speed/the-side-rail-stays-in-place.md): not measured in time; the rail is no longer rebuilt and no empty frame is shown (2026-07-19)
+
 ## Map
 
 - [Dragging a concept works out its neighbours once, when it is grabbed](map/a-drag-finds-its-neighbours-once.md): 10,000 concepts: that part of a frame went from about 2.4 ms to 0.07 ms (2026-11-29)
@@ -61,3 +81,64 @@ What these files are and how to write one: [README.md](README.md).
 - [Names on an opened map look only at what is near them](map/names-look-for-room-in-a-grid.md): a star with 2,144 marks: from 9.1 to 35.9 ms a frame to 5.0 to 6.2 ms (2026-11-21)
 - [The Neural view appears finished](map/neural-appears-finished.md): 11,081 concepts: from 54 to 56 s to 288 and 332 ms (2026-12-19)
 - [Opening a large folder no longer freezes the page](map/the-map-is-built-in-small-steps.md): 20,000 pages: the longest freeze went from 6.7 s to 274 ms (2026-11-20)
+
+## Memory
+
+- [The app forgets a folder when another one is opened](memory/a-closed-folder-is-forgotten.md): after four changes of folder: from 94.8 to 58.8 MB of page memory (2026-09-28)
+- [A map that is left gives its drawing memory back at once](memory/a-left-map-gives-its-buffers-back.md): 27.5 MB and more, which had still been held seven screens later (2026-12-19)
+- [Changing the screen no longer leaves a picture in memory](memory/a-screen-change-takes-no-picture.md): two tours of all screens end at 452 MB instead of 976 (2026-12-19)
+- [A short piece of text no longer keeps its whole file in memory](memory/a-short-text-lets-go-of-its-file.md): 400 files: from 27.10 to 0.79 MB (2026-09-28)
+- [A thin sliding line no longer makes a layer as wide as the window](memory/a-stretched-line-stays-in-its-layer.md): from 25.7 MB to 5.9 MB for one layer (2026-12-19)
+- [Memory the app has freed goes back to the system](memory/freed-memory-goes-back-to-the-system.md): 20,000 files: peak from 131 to 91 MB in the main process (2026-12-18)
+- [Nothing moves behind the picture shown at the start](memory/no-motion-behind-the-start-picture.md): peak from 581 to 853 MB to under 600 MB (2026-12-14)
+- [Opening a folder keeps only two parts on the way to the page](memory/opening-holds-only-two-parts-at-a-time.md): not given as one total; the prepared names alone went from 14.1 to 6.2 MiB (2026-12-18)
+
+## Agents and MCP
+
+- [A check asked twice does its work once](agents-and-mcp/a-repeated-check-reads-nothing-again.md): 50,000 notes: from 1,150 ms of processor time to about 350 for a repeated check (2026-12-14)
+- [The list of tools an agent reads became a third as long](agents-and-mcp/a-shorter-list-of-tools.md): from 263,560 to 85,784 bytes (2026-11-23)
+- [An agent adds more to the map for less money](agents-and-mcp/an-agent-maps-more-in-fewer-steps.md): from $0.117 to $0.081 for each ability added (2026-11-24)
+- [A coding agent's conversation is shortened at a fixed size](agents-and-mcp/an-agents-memory-has-an-upper-limit.md): expected: 38 % of the tokens read, with the first limit; not measured after (2026-10-10)
+- [An answer to an agent has a limit and says what it left out](agents-and-mcp/an-answer-has-a-size-limit.md): 12,000 concepts: one health answer went from 29.9 MB to 107 KB (2026-09-28)
+- [The state of a code base is read from Git's own list](agents-and-mcp/git-already-knows-the-state-of-the-code.md): connecting a repository: from 940 to 490 ms on ours, and no limit on its size (2026-11-28)
+- [The first answer asks Git in two steps, not in 75](agents-and-mcp/git-is-asked-twice-and-not-75-times.md): from 1,102.8 ms to 130.0 ms (2026-08-28)
+- [The agents' server reads only the notes that changed](agents-and-mcp/only-changed-notes-are-read-again.md): not measured after; a second question had cost 2.6 to 3.6 s of processor time at 50,000 notes (2026-11-19)
+- [The Rust server stores repeated words once and short lists in place](agents-and-mcp/repeated-names-are-stored-once.md): 50,000 notes: from 229 MB to 181 to 183 MB after 20 questions (2026-11-28)
+- [An agent reads a rule only when its work touches it](agents-and-mcp/rules-are-loaded-when-they-apply.md): from 73 KB of rules at every step to 13.6 KB (2026-07-31)
+- [Reading one function from the source parses each file once](agents-and-mcp/source-files-are-parsed-once.md): from 3.1 to 6.5 s to 0.7 to 1.1 s on this repository (2026-11-28)
+- [The server that agents ask was rewritten in Rust](agents-and-mcp/the-agent-server-was-rewritten-in-rust.md): the program went from 62.2 to 17.8 MiB; every session holds its own copy (2026-11-28)
+- [The first search through all texts does less work for each letter](agents-and-mcp/the-first-text-search-does-less-for-each-letter.md): 50,000 notes: from 3.6 to 5 s of processor time to about 1.3 to 1.4 s (2026-12-13)
+- [After a small edit the graph is repaired, not built again](agents-and-mcp/the-graph-is-repaired-and-not-rebuilt.md): 50,000 notes: from 650 to 900 ms of processor time to 220 to 280 ms (2026-12-13)
+- [The agents' server keeps what it needs from a note, not the text](agents-and-mcp/the-server-keeps-facts-and-not-texts.md): 50,000 notes: a target of 175 MB where 336 to 381 MB were held (2026-11-19)
+- [Three threads read the files and all others parse them](agents-and-mcp/three-threads-read-the-files.md): 50,000 notes: from 7.9 to 12.8 s of processor time to 2.8 to 4.3 s, and sooner (2026-11-28)
+
+## Release and website
+
+- [A page of the website carries only the words it shows](release/a-page-carries-only-its-own-words.md): the first page went from 516,936 to 128,241 bytes (2026-11-17)
+- [A page loads only the letters it draws](release/a-page-loads-only-the-letters-it-draws.md): fonts of the Korean download page: from 2,136,146 to 562,874 bytes (2026-11-20)
+- [A release builds and checks each thing once](release/each-step-of-a-release-runs-once.md): one build of 117 s and two type checks of 109 and 100 s are gone (2026-11-18)
+- [The example project and the 3D library load when they are shown](release/examples-and-3d-load-when-shown.md): 876 KB fewer to read on nearly every page (2026-11-19)
+- [The release program is linked the slow way, because size became the limit](release/how-the-program-is-linked.md): 18,074,976 bytes in place of 19,244,032, for about 35 s more build time (2026-12-14)
+- [The download page's pictures are smaller, and hidden ones load later](release/pictures-are-smaller-and-come-later.md): pictures before the first scroll: from 746 to 316 KB (2026-11-20)
+- [Signing the app runs on a machine of its own](release/signing-runs-on-its-own-machine.md): a failed signing repeats about 4 minutes of work, not 25; a good release waits longer (2026-11-18)
+- [The app no longer carries the website inside it](release/the-app-carries-only-what-it-can-open.md): the program went from 45.4 to 29.4 MB, an update from 66.4 to 50.5 MB (2026-11-19)
+- [The screens are built with Vite, not with Next.js](release/vite-replaced-nextjs.md): first build from 17.5 to 8.8 s; peak memory from 6.3 to 2.8 GB (2026-11-28)
+
+## Reliability
+
+- [A change the system did not report is found within a minute](reliability/a-missed-change-is-still-found.md): not measured; changes missed by the folder watcher no longer stay hidden (2026-12-18)
+- [An agent that stops reading can no longer freeze the app](reliability/a-silent-agent-cannot-stop-the-window.md): a frozen window became a message after at most 45 s (2026-12-15)
+- [A strangely written text can no longer stall the survey](reliability/a-strange-text-cannot-stall-the-survey.md): one page of 117 KB went from 4 s to under 16 ms (2026-11-19, no longer in use)
+- [A write names the version of the text it was made from](reliability/a-write-names-the-version-it-read.md): not measured; an edit in the same instant is no longer overwritten unseen (2026-12-16)
+- [What an agent changed can be taken back, also without Git](reliability/an-agents-changes-can-be-taken-back.md): 20,000 notes: 669 ms for the first copy, 56 ms for each later one (2026-11-29)
+- [A file's times are trusted only on disks that really keep them](reliability/file-times-are-trusted-only-where-disks-keep-them.md): correct on every disk; on such a disk 10,000 files reopen in 575 ms, not 23 (2026-11-19)
+
+## Ways of working
+
+- [A pull request merges on its own checks when nothing it touches has moved](ways-of-working/a-change-merges-on-its-own-checks.md): half of them merge within 0.4 minutes after CI; in the queue it was 17 (2026-12-11)
+- [A merge conflict arrives as one short page](ways-of-working/a-merge-conflict-arrives-as-one-page.md): 39 lines to read in the middle case, not 829 (2026-12-12)
+- [Nothing is merged while a release is being made](ways-of-working/main-stands-still-during-a-release.md): not measured; a repeated release no longer picks up changes nobody expected (2026-12-13)
+- [After a failure only the failed jobs run again, and only if that can help](ways-of-working/only-failed-jobs-run-again.md): 5.4 of 11.3 minutes repeated, not all of them (2026-12-12)
+- [Parallel work joins in one branch before it reaches main](ways-of-working/parallel-work-joins-in-one-branch.md): one CI run for a group of changes, where there was one for each (2026-11-21)
+- [The app is measured while nobody sees it](ways-of-working/the-app-is-measured-out-of-sight.md): a measuring run no longer takes the screen, with the same 120 frames a second (2026-12-18)
+- [Two sessions learn early that they change the same file](ways-of-working/two-sessions-learn-that-they-share-a-file.md): not measured after; 12 of 63 changed files were shared on one day (2026-12-12)
