@@ -1,40 +1,47 @@
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import type { PlaceId, WorkaroundReport } from '@/shared/lib/workarounds';
+import type { PlaceId, WorkaroundReport, WorkaroundWeek } from '@/shared/lib/workarounds';
 import { Chip, Disclosure, RowButton } from '@/shared/ui';
 
-import type { LensRow } from '../model/lens-model';
+import { changeOver, offMapOfWeek, splitFolder, type LensRow } from '../model/lens-model';
 import { LENS_PANEL_FRAME } from './lens-frame';
 
 /**
- * The lens's left inset: what the lens is, how it counts, and the ranked five, mapped and off-map
- * together. In the calm state the strip leads the panel, above the few places left.
+ * The lens's left inset: what the lens is, how it counts, the total and its change, and the
+ * ranked five, mapped and off-map together. A shown past week replaces the list and the shares with
+ * that week's.
  */
 export function LensPanel({
   report,
   countingWeek,
   rows,
+  shownWeek,
+  totalLine,
   selectedPlaceId,
   nameOf,
   onSelect,
   onBack,
-  strip,
 }: {
   report: WorkaroundReport | null;
   /** The week being counted, while the count runs. */
   countingWeek: number | null;
   rows: readonly LensRow[];
+  shownWeek: WorkaroundWeek | null;
+  /** The total and its change over eight weeks; the calm strip headlines them itself. */
+  totalLine: { now: number; eightWeeksAgo: number | null } | null;
   selectedPlaceId: PlaceId | null;
   nameOf: (row: Pick<LensRow, 'conceptId' | 'folder'>) => string;
   onSelect: (placeId: PlaceId | null) => void;
   onBack: () => void;
-  /** The calm state's strip: the panel's content, first under the header. */
-  strip: ReactNode;
 }) {
   const t = useTranslations('topology.workarounds');
   const format = useFormatter();
   const status = report?.status ?? 'ready';
+  const change = totalLine ? changeOver(totalLine.now, totalLine.eightWeeksAgo) : null;
+  const offMap = shownWeek ? offMapOfWeek(shownWeek) : (report?.offMapTotal ?? 0);
+  const total = shownWeek ? shownWeek.total : (report?.total ?? 0);
+  const unreadable = shownWeek ? 0 : (report?.unreadable ?? 0);
 
   return (
     <section
@@ -65,7 +72,6 @@ export function LensPanel({
           </Zone>
         ) : (
           <>
-            {strip ? <Zone>{strip}</Zone> : null}
             {countingWeek !== null ? (
               <Zone testId="workarounds-counting">
                 <p role="status" className="text-label tabular-nums text-[color:var(--map-panel-text-secondary)]">
@@ -73,7 +79,15 @@ export function LensPanel({
                 </p>
               </Zone>
             ) : null}
-            {report && report.total === 0 && countingWeek === null ? (
+            {totalLine && !shownWeek ? (
+              <Zone testId="workarounds-total">
+                <p className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]">{t('chip', { count: totalLine.now })}</span>
+                  {change ? <span className="text-label text-[color:var(--map-panel-text-tertiary)]">{t('chipChange', change)}</span> : null}
+                </p>
+              </Zone>
+            ) : null}
+            {report && report.total === 0 && countingWeek === null && !shownWeek ? (
               <Zone testId="workarounds-empty" kind="none">
                 <p className="text-body text-[color:var(--map-panel-text-secondary)]">{t('empty.none', { files: report.filesCounted })}</p>
               </Zone>
@@ -82,8 +96,9 @@ export function LensPanel({
               <Zone heading={t('listTitle')} testId="workarounds-list">
                 <ol className="-mx-1 flex flex-col">
                   {rows.map((row) => {
-                    const offMap = row.conceptId === null;
+                    const isOffMap = row.conceptId === null;
                     const selected = row.id === selectedPlaceId;
+                    const folder = splitFolder(row.folder);
                     return (
                       <li key={row.id}>
                         <RowButton
@@ -94,14 +109,16 @@ export function LensPanel({
                           data-testid="workarounds-row"
                           data-place={row.id}
                           data-rank={row.rank}
+                          aria-label={isOffMap ? `${row.rank} · ${t('offMapRow', { folder: row.folder })} · ${format.number(row.count)}` : undefined}
                           onClick={() => onSelect(selected ? null : row.id)}
                           className="w-full text-left"
                         >
                           <span className="w-3 shrink-0 font-mono text-label tabular-nums text-[color:var(--color-status-warning)]">{row.rank}</span>
                           <span className="flex min-w-0 flex-1 flex-col">
-                            <span className={`line-clamp-2 [overflow-wrap:anywhere] ${offMap ? 'text-[color:var(--map-panel-text-secondary)]' : 'text-[color:var(--map-panel-text-primary)]'}`}>
-                              {offMap ? t('offMapRow', { folder: row.folder }) : nameOf(row)}
-                            </span>
+                            <span className="truncate text-[color:var(--map-panel-text-primary)]">{isOffMap ? folder.name : nameOf(row)}</span>
+                            {isOffMap ? (
+                              <span className="truncate text-caption text-[color:var(--map-panel-text-tertiary)]">{t('offMapWhere', { parent: folder.parent })}</span>
+                            ) : null}
                             {row.growth !== null ? (
                               <span className="text-caption text-[color:var(--map-panel-text-tertiary)]">{t('rowGrowth', { count: row.growth })}</span>
                             ) : null}
@@ -114,15 +131,15 @@ export function LensPanel({
                 </ol>
               </Zone>
             ) : null}
-            {report && (report.offMapTotal > 0 || report.unreadable > 0) ? (
+            {report && (offMap > 0 || unreadable > 0) ? (
               <Zone testId="workarounds-notes">
-                {report.offMapTotal > 0 ? (
-                  <p className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">
-                    {t('offMapShare', { offMap: report.offMapTotal, total: report.total })}
+                {offMap > 0 ? (
+                  <p data-testid="workarounds-off-map-share" className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">
+                    {t('offMapShare', { offMap, total })}
                   </p>
                 ) : null}
-                {report.unreadable > 0 ? (
-                  <p className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">{t('empty.unreadable', { count: report.unreadable })}</p>
+                {unreadable > 0 ? (
+                  <p className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">{t('empty.unreadable', { count: unreadable })}</p>
                 ) : null}
               </Zone>
             ) : null}

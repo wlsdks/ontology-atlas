@@ -14,9 +14,11 @@ import {
   manyReport,
   noLanguageReport,
   noRepositoryReport,
+  mergedReport,
   noneReport,
   shortReport,
 } from '../model/lens.fixture';
+import { byRank, fixBranchOf } from '../model/lens-model';
 import { REPLAY_WEEK_MS } from '../model/use-week-replay';
 import { WorkaroundsLens, type WorkaroundsLensProps } from './WorkaroundsLens';
 
@@ -51,7 +53,6 @@ function renderLens(overrides: Partial<WorkaroundsLensProps> = {}) {
     agentReady: true,
     agent: { name: 'Claude Code', provider: 'Anthropic' },
     conceptName: (id) => id,
-    fixBranch: (placeId, shape) => `atlas/fix-${shape}-${placeId}`,
     ...overrides,
   };
   render(<WorkaroundsLens {...props} />);
@@ -106,15 +107,17 @@ describe('WorkaroundsLens states', () => {
     renderLens({ report: noneReport });
     shown('empty.none');
     shown('strip.replay');
-    expect(screen.getByTestId('workarounds-strip').dataset.variant).toBe('main');
+    expect(screen.getByTestId('workarounds-strip').dataset.size).toBe('large');
   });
 
-  it('few after a fall: only the counted places rank, and the strip is the content', () => {
+  it('few after a fall: only the counted places rank, and the large strip headlines the fall with a reason to come back', () => {
     renderLens({ report: calmReport });
     expect(screen.getAllByTestId('workarounds-row').map((row) => row.dataset.rank)).toEqual(['1', '2']);
-    expect(screen.getByTestId('workarounds-strip').dataset.variant).toBe('main');
-    shown('chip');
-    shown('chipChange');
+    expect(screen.getByTestId('workarounds-strip').dataset.size).toBe('large');
+    expect(screen.getByTestId('workarounds-strip-headline').textContent).toBe('calmHeadline');
+    shown('calmWatch');
+    expect(screen.getByText(/strip\.thisWeek/)).toBeTruthy();
+    expect(screen.queryByTestId('workarounds-total')).toBeNull();
   });
 
   it('some or many: five ranked rows, off-map ones among them, the share and the strip along the bottom', () => {
@@ -123,10 +126,12 @@ describe('WorkaroundsLens states', () => {
     expect(screen.getAllByTestId('workarounds-row').map((row) => row.dataset.place)).toEqual(
       manyReport.places.filter((place) => place.rank !== null).map((place) => place.id),
     );
-    expect(screen.getAllByText('offMapRow')).toHaveLength(2);
+    expect(screen.getAllByText('offMapWhere')).toHaveLength(2);
     expect(screen.getAllByText('rowGrowth').length).toBeGreaterThan(0);
     shown('offMapShare');
-    expect(screen.getByTestId('workarounds-strip').dataset.variant).toBe('bar');
+    within(screen.getByTestId('workarounds-total')).getByText('chip');
+    within(screen.getByTestId('workarounds-total')).getByText('chipChange');
+    expect(screen.getByTestId('workarounds-strip').dataset.size).toBe('compact');
   });
 
   it('some files unreadable and a short history: both are said', () => {
@@ -147,6 +152,7 @@ describe('WorkaroundsLens states', () => {
 
   it('a mapped place: count, most copied shapes with a real line, files, what counts, and the fix press', () => {
     const props = renderLens({ selectedPlaceId: LIBRARY_PLACE });
+    expect(screen.getByTestId('workarounds-fix-press')).toBeTruthy();
     const inspector = within(screen.getByTestId('workarounds-inspector'));
     inspector.getByText('mostCopied');
     inspector.getByText('queueMicrotask(() => setDrawn(true));');
@@ -157,6 +163,16 @@ describe('WorkaroundsLens states', () => {
     expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
   });
 
+  it('the fix press always says what leaves the computer, on the branch Rust will name', () => {
+    renderLens({ selectedPlaceId: LIBRARY_PLACE });
+    shown('fixScope');
+    // The cases of `fix_worktree/tests.rs`: odd characters, a Hangul concept, the root folder.
+    expect(fixBranchOf('folder:src/Ünïcode folder/../x y~^:?*[\\', 'focusLater')).toBe('atlas/fix-focusLater-src-n-code-folder-x-y');
+    expect(fixBranchOf('concept:땜질', 'focusLater')).toBe('atlas/fix-focusLater-place');
+    expect(fixBranchOf('folder:', 'focusLater')).toBe('atlas/fix-focusLater-root');
+    expect(fixBranchOf('folder:src/views', 'focusLater')).toBe('atlas/fix-focusLater-src-views');
+  });
+
   it('no agent ready: says what fixing needs and opens the agents', () => {
     const props = renderLens({ selectedPlaceId: LIBRARY_PLACE, agentReady: false, agent: null });
     shown('fixNeedsAgent');
@@ -165,10 +181,21 @@ describe('WorkaroundsLens states', () => {
     expect(props.onSetUpAgent).toHaveBeenCalledOnce();
   });
 
-  it('a fix already runs for this concept: says so instead of the press', () => {
-    withFix({});
+  it('a fix already runs for this concept: says so instead of the press, and opens it', () => {
+    const onShowFix = vi.fn();
+    renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: [fixRecord()], onShowFix });
     shown('fixAlreadyRunning');
     expect(screen.queryByText('fix')).toBeNull();
+    fireEvent.click(screen.getByText('showRunningFix'));
+    expect(onShowFix).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+  });
+
+  it('once a fix exists its run leads the inspector and the explanation before the press goes', () => {
+    withFix({}, { phase: 'working' });
+    const inspector = screen.getByTestId('workarounds-inspector');
+    expect(within(inspector).queryByText('countsWhen')).toBeNull();
+    const zones = [...inspector.querySelectorAll('[data-testid]')].map((node) => node.getAttribute('data-testid'));
+    expect(zones.indexOf('workarounds-fix-zone')).toBeLessThan(zones.indexOf('workarounds-shape'));
   });
 
   it('agent working: the run, the meanwhile line and Stop', () => {
@@ -184,15 +211,19 @@ describe('WorkaroundsLens states', () => {
     shown('run.checking');
   });
 
-  it('fixed, waiting to merge: before and after, struck lines, the check, the branch, and this week outlined', () => {
+  it('fixed, waiting to merge: before and after, the fixed lines struck in place, the check, the branch, and this week outlined', () => {
     const props = withFix({ verdict: fixedVerdict });
     shown('result.fixed');
     shown('result.beforeAfter');
-    const removed = within(screen.getByTestId('workarounds-removed')).getAllByText(/setDrawn|setReady/);
-    expect(removed.every((line) => line.className.includes('line-through'))).toBe(true);
+    const stateLater = screen.getAllByTestId('workarounds-shape').find((row) => row.dataset.shape === 'stateLater')!;
+    within(stateLater).getByText(/shapeGone/);
+    expect(within(stateLater).getByText('queueMicrotask(() => setDrawn(true));').className).toContain('line-through');
+    const swallowed = screen.getAllByTestId('workarounds-shape').find((row) => row.dataset.shape === 'swallowed')!;
+    expect(within(swallowed).queryByText(/shapeGone/)).toBeNull();
+    expect(screen.queryByTestId('workarounds-removed')).toBeNull();
     shown('result.checkHeld');
     shown('result.waitingMerge');
-    shown('strip.fixed');
+    expect(screen.getByText(/strip\.fixed/)).toBeTruthy();
     expect(screen.getByTestId('workarounds-week-fixed')).toBeTruthy();
     fireEvent.click(screen.getByText('result.seeChange'));
     expect(props.onSeeChange).toHaveBeenCalledOnce();
@@ -200,6 +231,8 @@ describe('WorkaroundsLens states', () => {
 
   it.each<[string, FixVerdict]>([
     ['result.noCheck', { kind: 'noCheck' }],
+    ['result.nothingRemoved', { kind: 'nothingRemoved' }],
+    ['result.checkFailsNew', { kind: 'checkFailsNew', check: 'LibraryGrid.test.tsx' }],
     ['result.checkPassesOld', { kind: 'checkPassesOld', check: 'LibraryGrid.test.tsx' }],
     ['result.newWorkaround', { kind: 'newWorkaround', count: 2, first: { shape: 'focusLater', file: 'a.ts', line: 1, text: 'x' } }],
   ])('not counted (%s): nothing counts, and the sentence goes back to the same agent', (key, verdict) => {
@@ -219,9 +252,10 @@ describe('WorkaroundsLens states', () => {
     expect(props.onCheckAgain).toHaveBeenCalledOnce();
   });
 
-  it('stopped: the branch keeps what changed, and the fix can be discarded', () => {
+  it('stopped: the branch keeps what changed, which can be seen or discarded', () => {
     withFix({}, { phase: 'stopped' });
     shown('result.stopped');
+    shown('result.seeChange');
     shown('result.discard');
   });
 
@@ -230,21 +264,29 @@ describe('WorkaroundsLens states', () => {
     shown('result.startFailed');
     fireEvent.click(screen.getByText('result.openAgents'));
     expect(props.onOpenAgents).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByText('fix'));
+    expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
   });
 
-  it('merged: fewer this week, and removing the worktree asks first', () => {
-    const props = withFix({ state: 'merged', verdict: fixedVerdict });
-    expect(screen.getAllByText('result.merged').length).toBe(2);
+  it('merged: the settled count everywhere, fewer this week, and removing the worktree asks first', () => {
+    const props = renderLens({ report: mergedReport, selectedPlaceId: LIBRARY_PLACE, fixes: [fixRecord({ state: 'merged', verdict: fixedVerdict })] });
+    expect(screen.getByTestId('workarounds-inspector-count').textContent).toBe('9');
+    expect(screen.getAllByTestId('workarounds-row').find((row) => row.dataset.place === LIBRARY_PLACE)!.textContent).toContain('9');
+    expect(screen.getAllByTestId('workarounds-week').at(-1)!.getAttribute('aria-label')).toBe('strip.week');
+    expect(screen.getByText(/strip\.thisWeek/).textContent).toContain(String(mergedReport.total));
+    expect(screen.getAllByText(/result\.merged/).length).toBe(2);
     fireEvent.click(screen.getByText('result.removeWorktree'));
     shown('result.removeConfirm');
     fireEvent.click(screen.getByTestId('workarounds-confirm-yes'));
     expect(props.onRemove).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
   });
 
-  it('worktree moved or deleted: says so and offers nothing that deletes', () => {
-    withFix({ state: 'worktreeGone' });
+  it('worktree moved or deleted: says so, offers nothing that deletes, and the place can be fixed again', () => {
+    const props = withFix({ state: 'worktreeGone' });
     shown('result.worktreeGone');
     expect(screen.queryByText('result.discard')).toBeNull();
+    fireEvent.click(screen.getByText('fix'));
+    expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
   });
 
   it('discard asks with the worktree and branch, and only the confirmation discards', () => {
@@ -308,10 +350,40 @@ describe('WorkaroundsLens replay', () => {
     expect(selectedWeek()).toBe(0);
   });
 
-  it('a shown week steps the list to that week’s counts', () => {
+  it('a shown week shows that week’s ranks and off-map share, and Escape or the button returns to this week', () => {
     renderLens({ report: calmReport });
     expect(screen.getAllByTestId('workarounds-row')).toHaveLength(2);
+    const week = calmReport.weeks[0]!;
     fireEvent.click(screen.getAllByTestId('workarounds-week')[0]!);
-    expect(screen.getAllByTestId('workarounds-row')).toHaveLength(5);
+    const expected = (Object.entries(week.byPlace) as [never, number][]).sort(byRank).slice(0, 5).map(([id]) => id);
+    expect(screen.getAllByTestId('workarounds-row').map((row) => row.dataset.place)).toEqual(expected);
+    expect(screen.getByTestId('workarounds-off-map-share')).toBeTruthy();
+    fireEvent.keyDown(screen.getAllByTestId('workarounds-week')[0]!, { key: 'Escape' });
+    expect(selectedWeek()).toBe(-1);
+    fireEvent.click(screen.getAllByTestId('workarounds-week')[3]!);
+    fireEvent.click(screen.getByText('strip.backToNow'));
+    expect(selectedWeek()).toBe(-1);
+  });
+
+  it('weekly ranks break ties as Rust does: count down, then place id', () => {
+    // The case of `workaround-count` `rank.rs` `places_rank_by_count_then_id_...`.
+    const counts: [`concept:${string}` | `folder:${string}`, number][] = [
+      ['concept:b', 3],
+      ['folder:src/views/change-briefing', 37],
+      ['concept:a', 3],
+      ['concept:c', 12],
+      ['folder:x', 1],
+      ['folder:y', 2],
+      ['folder:z', 2],
+    ];
+    expect([...counts].sort(byRank).map(([id]) => id)).toEqual([
+      'folder:src/views/change-briefing',
+      'concept:c',
+      'concept:a',
+      'concept:b',
+      'folder:y',
+      'folder:z',
+      'folder:x',
+    ]);
   });
 });

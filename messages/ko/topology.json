@@ -524,12 +524,19 @@
     },
     "strip": {
       "title": "주별 땜질",
-      "replay": "12주 다시 보기",
+      "replay": "{weeks, number}주 다시 보기",
       "stop": "다시 보기 멈추기",
       "week": "{date} 주: {count, plural, other {땜질 #곳}}",
       "fixed": "−{count, number} 고침",
       "shortHistory": "기록이 {date}에 시작해서 12주보다 적게 보여요.",
-      "countedWith": "지난 주도 오늘의 개념으로 세어요."
-    }
+      "countedWith": "지난 주도 오늘의 개념으로 세어요.",
+      "thisWeek": "이번 주",
+      "backToNow": "이번 주로 돌아가기"
+    },
+    "offMapWhere": "지도 밖 · {parent}",
+    "calmHeadline": "{count, plural, =0 {하나도 남지 않았어요} other {#곳 남았어요}}. {date}에는 {peak, number}곳이었어요",
+    "calmWatch": "새로 생기면 생긴 주에 여기 나타나요.",
+    "shapeGone": "이번 수정으로 {count, number}곳 사라짐",
+    "showRunningFix": "진행 중인 수정 보기"
   }
 }
