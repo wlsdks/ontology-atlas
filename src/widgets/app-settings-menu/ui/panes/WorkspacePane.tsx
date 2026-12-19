@@ -342,9 +342,8 @@ export function WorkspacePane({
                   label={t('recentForget')}
                   armedLabel={t('recentForgetArmed')}
                   onConfirm={() =>
-                    forgetRecent(record).then(
-                      () => setForgetFailed(null),
-                      () => setForgetFailed(recentKey(record)),
+                    forgetRecent(record).catch(() => 'refused' as const).then((outcome) =>
+                      setForgetFailed(outcome === 'refused' ? recentKey(record) : null),
                     )
                   }
                   testId="app-settings-recent-vault-forget"

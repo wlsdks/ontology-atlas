@@ -5,7 +5,6 @@ import {
   parseAcpWorkReceipts,
   type AcpWorkReceipt,
 } from './acp-work-receipt';
-import { openAppDisk } from '../../../../tests/helpers/app-disk';
 
 function receipt(overrides: Partial<AcpWorkReceipt> = {}): AcpWorkReceipt {
   return {
@@ -113,10 +112,13 @@ describe('ACP work receipts', () => {
   });
 
   it('refuses to append when the receipts cannot be read, instead of writing over them', async () => {
-    const unreadable = Uint8Array.from([0x7b, 0xb0, 0x0a]);
-    const disk = openAppDisk({ '.ontology-atlas/acp-work.jsonl': unreadable });
-    await expect(createVaultAcpWorkReceiptStore(disk.folder).append(receipt())).rejects.toMatchObject({ code: 'not-utf8' });
-    expect(disk.bytes('.ontology-atlas/acp-work.jsonl')).toEqual(unreadable);
+    // Bytes that are not UTF-8: the file is there but its text cannot be read whole.
+    const createWritable = vi.fn();
+    const file = { name: 'acp-work.jsonl', getFile: async () => ({ lastModified: 1, arrayBuffer: async () => Uint8Array.from([0x7b, 0xb0, 0x0a]).buffer }), createWritable };
+    const sidecar = { getFileHandle: async () => file };
+    const root = { getDirectoryHandle: async () => sidecar } as unknown as FileSystemDirectoryHandle;
+    await expect(createVaultAcpWorkReceiptStore(root).append(receipt())).rejects.toMatchObject({ code: 'not-utf8' });
+    expect(createWritable).not.toHaveBeenCalled();
   });
 
   it('serializes concurrent snapshots in call order instead of losing the result', async () => {
