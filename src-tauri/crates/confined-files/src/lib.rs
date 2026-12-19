@@ -107,7 +107,7 @@ pub use vault_root::{
     ConfinedPath, MarkdownListing, SlugError, TOP_FILE_MAX_BYTES, VaultRoot, WritablePath,
 };
 pub use vault_sidecar::{
-    FileNames, Revision, SIDECAR_IGNORE_TEXT, SidecarError, Stored, StoredTail, Unsafe,
+    FileNames, Replaces, Revision, SIDECAR_IGNORE_TEXT, SidecarError, Stored, StoredTail, Unsafe,
     VaultSidecar,
 };
 pub use vault_walk::{
@@ -118,6 +118,6 @@ pub use vault_walk::{
     walk_vault_files, walked_kind,
 };
 pub use write_plan::{
-    Applied, ApplyOptions, PlanEntry, PlannedOperation, Reservations, ReservedForPerson,
-    apply_all_or_nothing,
+    Applied, ApplyOptions, PlanEntry, PlannedChange, PlannedOperation, Reservations,
+    ReservedForPerson, apply_all_or_nothing,
 };

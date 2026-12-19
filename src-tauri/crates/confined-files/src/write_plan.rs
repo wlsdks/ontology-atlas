@@ -3,7 +3,8 @@
 //! original bytes back. Not crash-safe, hence not "atomic": that needs a journal, and the vault is
 //! Git.
 //!
-//! A plan never rewrites a file reserved for a person (`review_state: human_decides`): the
+//! Every change says what it was made from, by type ([`PlannedChange`]): the text that was read, or no
+//! file. A plan never rewrites a file reserved for a person (`review_state: human_decides`): the
 //! caller states how a reservation is read ([`Reservations`]), because only the frontmatter
 //! parser knows. The caller forgets any cached parse of a file when
 //! [`WriteError::ChangedOnDisk`] or [`WriteError::Conflict`] names it.
@@ -30,59 +31,68 @@ pub enum PlannedOperation {
     Delete,
 }
 
+/// A change to one file that does not say yet what it was made from. It is no [`PlanEntry`], so a
+/// tool that forgets to say cannot put it in a plan: an unchecked write replaces whatever a person or
+/// another program wrote since.
+#[derive(Debug, Clone)]
+#[must_use]
+pub struct PlannedChange {
+    path: WritablePath,
+    operation: PlannedOperation,
+}
+
+impl PlannedChange {
+    /// The change was made from `text`, which the file must still hold.
+    pub fn expecting_text(self, text: String) -> PlanEntry {
+        self.made_from(Some(text))
+    }
+
+    /// The file did not exist when the plan was made, and must not exist yet.
+    pub fn expecting_absent(self) -> PlanEntry {
+        self.made_from(None)
+    }
+
+    fn made_from(self, text: Option<String>) -> PlanEntry {
+        PlanEntry {
+            path: self.path,
+            operation: self.operation,
+            made_from: text,
+            expected_modified: None,
+            expected_identity: None,
+            new_file_bits: None,
+        }
+    }
+}
+
 /// One file of a plan, with what the plan saw when it read the file.
 #[derive(Debug, Clone)]
 pub struct PlanEntry {
     pub path: WritablePath,
     pub operation: PlannedOperation,
-    /// The text the plan was made from. `None` skips the check unless revisions are required.
-    pub expected_text: Option<String>,
-    /// The file did not exist when the plan was made.
-    pub expected_absent: bool,
-    pub expected_modified: Option<ModifiedTime>,
+    /// The text the plan was made from, `None` when there was no file.
+    made_from: Option<String>,
+    expected_modified: Option<ModifiedTime>,
     /// The file the plan was made from, by identity: the name must still lead to that file, which
     /// must still be a plain file. Text and time cannot say a file was swapped for a copy.
-    pub expected_identity: Option<FileIdentity>,
+    expected_identity: Option<FileIdentity>,
     /// The permission bits a file this entry creates gets: those of a named file, so a copy is
     /// never more open than its original.
-    pub new_file_bits: Option<u32>,
+    new_file_bits: Option<u32>,
 }
 
 impl PlanEntry {
-    pub fn write(path: WritablePath, content: String) -> Self {
-        Self {
+    pub fn write(path: WritablePath, content: String) -> PlannedChange {
+        PlannedChange {
             path,
             operation: PlannedOperation::Write { content },
-            expected_text: None,
-            expected_absent: false,
-            expected_modified: None,
-            expected_identity: None,
-            new_file_bits: None,
         }
     }
 
-    pub fn delete(path: WritablePath) -> Self {
-        Self {
+    pub fn delete(path: WritablePath) -> PlannedChange {
+        PlannedChange {
             path,
             operation: PlannedOperation::Delete,
-            expected_text: None,
-            expected_absent: false,
-            expected_modified: None,
-            expected_identity: None,
-            new_file_bits: None,
         }
-    }
-
-    #[must_use]
-    pub fn expecting_text(mut self, text: String) -> Self {
-        self.expected_text = Some(text);
-        self
-    }
-
-    #[must_use]
-    pub fn expecting_absent(mut self) -> Self {
-        self.expected_absent = true;
-        self
     }
 
     #[must_use]
@@ -114,12 +124,10 @@ impl PlanEntry {
     }
 
     fn changed_on_disk(&self) -> bool {
-        if self.expected_absent {
+        let Some(text) = &self.made_from else {
             return literal_path(self.path()).exists();
-        }
-        if let Some(text) = &self.expected_text
-            && !file_holds_text(self.path(), text)
-        {
+        };
+        if !file_holds_text(self.path(), text) {
             return true;
         }
         if let Some(identity) = self.expected_identity
@@ -165,8 +173,6 @@ pub enum Reservations<'a> {
 /// How a plan is applied.
 pub struct ApplyOptions<'a> {
     pub reservations: Reservations<'a>,
-    /// Refuse an entry that carries no snapshot of what it replaces.
-    pub require_revisions: bool,
     /// Runs before each entry, with its index; a test parks a racing edit here.
     #[cfg(feature = "test-hooks")]
     pub before_entry: Option<&'a dyn Fn(usize)>,
@@ -179,18 +185,11 @@ impl<'a> ApplyOptions<'a> {
     pub fn new(reservations: Reservations<'a>) -> Self {
         Self {
             reservations,
-            require_revisions: false,
             #[cfg(feature = "test-hooks")]
             before_entry: None,
             #[cfg(feature = "test-hooks")]
             after_check: None,
         }
-    }
-
-    #[must_use]
-    pub fn requiring_revisions(mut self) -> Self {
-        self.require_revisions = true;
-        self
     }
 }
 
@@ -234,16 +233,6 @@ pub fn apply_all_or_nothing(
         }
     }
     let plan = without_deletes_of_written_files(plan);
-    if options.require_revisions {
-        let missing: Vec<PathBuf> = plan
-            .iter()
-            .filter(|entry| lacks_revision(entry))
-            .map(|entry| entry.path().to_path_buf())
-            .collect();
-        if !missing.is_empty() {
-            return Err(WriteError::MissingRevisions(missing));
-        }
-    }
     // If someone edited a target since the planner's snapshot, write nothing.
     let conflicts: Vec<&PlanEntry> = plan
         .iter()
@@ -263,7 +252,7 @@ fn not_as_planned(entries: &[&PlanEntry]) -> WriteError {
         .iter()
         .map(|entry| entry.path().to_path_buf())
         .collect();
-    if entries.iter().all(|entry| entry.expected_absent) {
+    if entries.iter().all(|entry| entry.made_from.is_none()) {
         WriteError::Appeared(paths)
     } else {
         WriteError::ChangedOnDisk(paths)
@@ -312,16 +301,6 @@ fn names_one_file(first: &Path, second: &Path) -> bool {
     match (plain_file::facts_at(first), plain_file::facts_at(second)) {
         (Ok(first), Ok(second)) => first.identity == second.identity,
         _ => false,
-    }
-}
-
-fn lacks_revision(entry: &PlanEntry) -> bool {
-    if literal_path(entry.path()).exists() {
-        entry.expected_text.is_none()
-    } else if entry.is_write() {
-        !entry.expected_absent
-    } else {
-        entry.expected_text.is_none()
     }
 }
 
@@ -412,11 +391,6 @@ fn create_missing_parents(path: &Path, created: &mut Vec<PathBuf>) -> Result<(),
     Ok(())
 }
 
-fn read_text_lossy(path: &Path) -> Result<String, WriteError> {
-    let bytes = std::fs::read(literal_path(path)).map_err(WriteError::io("read", path))?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
-}
-
 fn apply_with_rollback(
     plan: Vec<PlanEntry>,
     options: &ApplyOptions<'_>,
@@ -424,7 +398,7 @@ fn apply_with_rollback(
     let mut done: Vec<Step> = Vec::new();
     let mut created_folders: Vec<PathBuf> = Vec::new();
     let outcome = (|| -> Result<(), WriteError> {
-        for (index, mut entry) in plan.into_iter().enumerate() {
+        for (index, entry) in plan.into_iter().enumerate() {
             #[cfg(feature = "test-hooks")]
             if let Some(before_entry) = options.before_entry {
                 before_entry(index);
@@ -440,17 +414,9 @@ fn apply_with_rollback(
             }
             // What the plan was made from is what the file must hold when it is replaced. Read again
             // here, an edit that landed since the check above would become what is expected.
-            let before = if entry.expected_absent {
-                None
-            } else if let Some(text) = entry.expected_text.take() {
-                Some(text)
-            } else if literal_path(entry.path()).exists() {
-                Some(read_text_lossy(entry.path())?)
-            } else {
-                None
-            };
-            let existed = before.is_some();
             let bits_before = permission_bits_of(entry.path());
+            let before = entry.made_from;
+            let existed = before.is_some();
             match entry.operation {
                 PlannedOperation::Write { content } => {
                     create_missing_parents(entry.path.as_path(), &mut created_folders)?;
@@ -461,8 +427,8 @@ fn apply_with_rollback(
                     write_atomically(
                         &entry.path,
                         &content,
+                        expectation,
                         &AtomicWrite {
-                            expectation,
                             new_file_bits: entry.new_file_bits,
                             ..AtomicWrite::default()
                         },
@@ -572,8 +538,8 @@ fn put_back(
     write_atomically(
         target,
         text,
+        expectation,
         &AtomicWrite {
-            expectation,
             restored_bits: bits,
             ..AtomicWrite::default()
         },

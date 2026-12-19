@@ -52,7 +52,13 @@ fn a_write_replaces_the_file_and_leaves_no_temporary_beside_it() {
     let (_directory, root) = vault();
     let path = target(&root, "note");
     fs::write(path.as_path(), "before").expect("seed");
-    write_atomically(&path, "after", &AtomicWrite::default()).expect("write");
+    write_atomically(
+        &path,
+        "after",
+        Expectation::Text("before"),
+        &AtomicWrite::default(),
+    )
+    .expect("write");
     assert_eq!(fs::read_to_string(path.as_path()).expect("read"), "after");
     assert_eq!(names_in(root.path()), ["note.md"]);
 }
@@ -61,7 +67,8 @@ fn a_write_replaces_the_file_and_leaves_no_temporary_beside_it() {
 fn a_write_to_a_missing_folder_fails_and_leaves_nothing() {
     let (_directory, root) = vault();
     let path = target(&root, "missing/folder/note");
-    let error = write_atomically(&path, "x", &AtomicWrite::default()).expect_err("no folder");
+    let error = write_atomically(&path, "x", Expectation::Absent, &AtomicWrite::default())
+        .expect_err("no folder");
     assert!(matches!(error, WriteError::Io(_)), "{error}");
     assert_eq!(names_in(root.path()), Vec::<String>::new());
 }
@@ -75,8 +82,8 @@ fn an_edit_made_right_before_the_rename_is_kept_and_the_write_stops_with_a_confl
     let error = write_atomically(
         &path,
         "agent text",
+        Expectation::Text("as planned"),
         &AtomicWrite {
-            expectation: Expectation::Text("as planned"),
             conflict: Some(ConflictReport {
                 slug: "note",
                 expected_modified: Some(ModifiedTime::from_milliseconds(1000.0)),
@@ -113,8 +120,8 @@ fn a_create_over_a_file_that_appeared_meanwhile_is_a_taken_name_not_an_overwrite
     let error = write_atomically(
         &path,
         "mine",
+        Expectation::Absent,
         &AtomicWrite {
-            expectation: Expectation::Absent,
             before_commit: Some(&appears),
             ..AtomicWrite::default()
         },
@@ -168,7 +175,13 @@ fn a_private_originals_mode_is_kept_by_the_rewrite() {
     let path = target(&root, "private");
     fs::write(path.as_path(), "secret").expect("seed");
     fs::set_permissions(path.as_path(), fs::Permissions::from_mode(0o600)).expect("chmod");
-    write_atomically(&path, "rewritten", &AtomicWrite::default()).expect("write");
+    write_atomically(
+        &path,
+        "rewritten",
+        Expectation::Text("secret"),
+        &AtomicWrite::default(),
+    )
+    .expect("write");
     let mode = fs::metadata(path.as_path())
         .expect("stat")
         .permissions()
@@ -231,7 +244,11 @@ fn a_copy_over_an_existing_file_is_as_closed_as_the_more_private_of_the_two() {
     made_private(&private, "secret");
     let wide_target = open_file("wide.md");
     apply_all_or_nothing(
-        vec![PlanEntry::write(target(&root, "wide"), "secret".to_string()).as_open_as(&private)],
+        vec![
+            PlanEntry::write(target(&root, "wide"), "secret".to_string())
+                .expecting_text("open".to_string())
+                .as_open_as(&private),
+        ],
         &options(),
     )
     .expect("a private file copied over an open one");
@@ -246,7 +263,9 @@ fn a_copy_over_an_existing_file_is_as_closed_as_the_more_private_of_the_two() {
     made_private(&private_target, "secret");
     apply_all_or_nothing(
         vec![
-            PlanEntry::write(target(&root, "closed"), "open".to_string()).as_open_as(&open_source),
+            PlanEntry::write(target(&root, "closed"), "open".to_string())
+                .expecting_text("secret".to_string())
+                .as_open_as(&open_source),
         ],
         &options(),
     )
@@ -257,15 +276,18 @@ fn a_copy_over_an_existing_file_is_as_closed_as_the_more_private_of_the_two() {
         "the private target is not opened"
     );
 
-    let trap = root.path().join("trap.md");
-    fs::create_dir(&trap).expect("trap");
     let again = open_file("again.md");
     apply_all_or_nothing(
         vec![
-            PlanEntry::write(target(&root, "again"), "secret".to_string()).as_open_as(&private),
-            PlanEntry::write(target(&root, "trap"), "x".to_string()),
+            PlanEntry::write(target(&root, "again"), "secret".to_string())
+                .expecting_text("open".to_string())
+                .as_open_as(&private),
+            PlanEntry::write(target(&root, "trap"), "x".to_string()).expecting_absent(),
         ],
-        &options(),
+        &ApplyOptions {
+            before_entry: Some(&trapped(&root, 1)),
+            ..options()
+        },
     )
     .expect_err("the trap fails the second step");
     assert_eq!(fs::read_to_string(&again).expect("read"), "open");
@@ -281,19 +303,32 @@ fn a_copy_over_an_existing_file_is_as_closed_as_the_more_private_of_the_two() {
 fn a_private_file_deleted_and_put_back_by_a_rollback_is_private_again() {
     let (_directory, root) = vault();
     made_private(&root.path().join("second.md"), "ORIGINAL-2");
-    fs::create_dir(root.path().join("trap.md")).expect("trap");
     let error = apply_all_or_nothing(
         vec![
-            PlanEntry::delete(target(&root, "second")),
-            PlanEntry::write(target(&root, "trap"), "x".to_string()),
+            PlanEntry::delete(target(&root, "second")).expecting_text("ORIGINAL-2".to_string()),
+            PlanEntry::write(target(&root, "trap"), "x".to_string()).expecting_absent(),
         ],
-        &options(),
+        &ApplyOptions {
+            before_entry: Some(&trapped(&root, 1)),
+            ..options()
+        },
     )
     .expect_err("the trap fails the second step");
     assert!(matches!(error, WriteError::RolledBack { .. }), "{error}");
     let back = root.path().join("second.md");
     assert_eq!(fs::read_to_string(&back).expect("read"), "ORIGINAL-2");
     assert_eq!(mode_of(&back), 0o600);
+}
+
+/// Puts a folder where the entry numbered `at` is to make `trap.md`, after the plan was checked: the
+/// plan fails in the middle.
+fn trapped(root: &VaultRoot, at: usize) -> impl Fn(usize) + use<> {
+    let trap = root.path().join("trap.md");
+    move |index| {
+        if index == at {
+            fs::create_dir(&trap).expect("trap");
+        }
+    }
 }
 
 #[test]
@@ -309,9 +344,9 @@ fn an_empty_plan_does_nothing_and_a_mixed_plan_applies_everything() {
     fs::write(root.path().join("gone.md"), "G").expect("gone");
     let applied = apply_all_or_nothing(
         vec![
-            PlanEntry::write(target(&root, "a"), "A2".to_string()),
-            PlanEntry::write(target(&root, "deep/new/b"), "B".to_string()),
-            PlanEntry::delete(target(&root, "gone")),
+            PlanEntry::write(target(&root, "a"), "A2".to_string()).expecting_text("A".to_string()),
+            PlanEntry::write(target(&root, "deep/new/b"), "B".to_string()).expecting_absent(),
+            PlanEntry::delete(target(&root, "gone")).expecting_text("G".to_string()),
         ],
         &options(),
     )
@@ -329,39 +364,30 @@ fn an_empty_plan_does_nothing_and_a_mixed_plan_applies_everything() {
 }
 
 #[test]
-fn deleting_a_missing_file_is_not_an_error() {
-    let (_directory, root) = vault();
-    let applied = apply_all_or_nothing(
-        vec![PlanEntry::delete(target(&root, "never-existed"))],
-        &options(),
-    )
-    .expect("applied");
-    assert_eq!(applied.steps, 1);
-}
-
-#[test]
 fn a_failure_in_the_middle_rolls_back_earlier_writes_deletes_and_created_folders() {
     let (_directory, root) = vault();
     fs::write(root.path().join("first.md"), "ORIGINAL-1").expect("first");
     fs::write(root.path().join("second.md"), "ORIGINAL-2").expect("second");
-    // A folder where a file should go: reading it fails after the pre-check passes.
-    fs::create_dir(root.path().join("trap.md")).expect("trap");
     let error = apply_all_or_nothing(
         vec![
-            PlanEntry::write(target(&root, "first"), "REWRITTEN-1".to_string()),
-            PlanEntry::delete(target(&root, "second")),
-            PlanEntry::write(target(&root, "created"), "x".to_string()),
-            PlanEntry::write(target(&root, "new/nested/node"), "x".to_string()),
-            PlanEntry::write(target(&root, "trap"), "boom".to_string()),
+            PlanEntry::write(target(&root, "first"), "REWRITTEN-1".to_string())
+                .expecting_text("ORIGINAL-1".to_string()),
+            PlanEntry::delete(target(&root, "second")).expecting_text("ORIGINAL-2".to_string()),
+            PlanEntry::write(target(&root, "created"), "x".to_string()).expecting_absent(),
+            PlanEntry::write(target(&root, "new/nested/node"), "x".to_string()).expecting_absent(),
+            PlanEntry::write(target(&root, "trap"), "boom".to_string()).expecting_absent(),
         ],
-        &options(),
+        &ApplyOptions {
+            before_entry: Some(&trapped(&root, 4)),
+            ..options()
+        },
     )
     .expect_err("fails");
     let WriteError::RolledBack { cause } = &error else {
         panic!("{error}");
     };
     assert!(
-        matches!(**cause, WriteError::Io(ref failure) if failure.syscall == "read"),
+        matches!(**cause, WriteError::Appeared(_)),
         "the cause is the typed failure, not its text: {cause:?}"
     );
     let text = error.to_string();
@@ -428,7 +454,11 @@ fn an_expected_modified_time_that_moved_or_a_target_that_was_deleted_stops_the_p
         stamped.expect("stamp").milliseconds() - 5000.0,
     ));
     let moved = apply_all_or_nothing(
-        vec![PlanEntry::write(target(&root, "a"), "A".to_string()).expecting_modified(stale)],
+        vec![
+            PlanEntry::write(target(&root, "a"), "A".to_string())
+                .expecting_text("x".to_string())
+                .expecting_modified(stale),
+        ],
         &options(),
     )
     .expect_err("moved");
@@ -438,6 +468,7 @@ fn an_expected_modified_time_that_moved_or_a_target_that_was_deleted_stops_the_p
     let revived = apply_all_or_nothing(
         vec![
             PlanEntry::write(target(&root, "deleted"), "stale".to_string())
+                .expecting_text("x".to_string())
                 .expecting_modified(stale),
         ],
         &options(),
@@ -543,11 +574,11 @@ fn an_edit_after_the_entrys_check_is_compared_with_what_the_plan_was_made_from()
 }
 
 /// There is no journal: a process killed in the middle of a batch leaves the files written so far.
-/// While the process lives, an I/O error at step 10 is undone, and when one of the undone files was
+/// While the process lives, a failure at step 10 is undone, and when one of the undone files was
 /// edited by someone since, the answer says the vault is inconsistent and names that file, not
 /// "rolled back".
 #[test]
-fn an_io_error_at_step_ten_is_undone_and_a_file_that_cannot_be_put_back_is_named() {
+fn a_failure_at_step_ten_is_undone_and_a_file_that_cannot_be_put_back_is_named() {
     let (_directory, root) = vault();
     let name = |index: usize| format!("n{index}");
     for index in 0..12 {
@@ -561,7 +592,10 @@ fn an_io_error_at_step_ten_is_undone_and_a_file_that_cannot_be_put_back_is_named
         }
     };
     let plan = (0..12)
-        .map(|index| PlanEntry::write(target(&root, &name(index)), format!("REWRITTEN-{index}")))
+        .map(|index| {
+            PlanEntry::write(target(&root, &name(index)), format!("REWRITTEN-{index}"))
+                .expecting_text("ORIGINAL".to_string())
+        })
         .collect();
     let error = apply_all_or_nothing(
         plan,
@@ -574,7 +608,7 @@ fn an_io_error_at_step_ten_is_undone_and_a_file_that_cannot_be_put_back_is_named
     let WriteError::Inconsistent { cause, unrecovered } = &error else {
         panic!("a rollback that could not finish must not be reported as complete: {error}");
     };
-    assert!(matches!(**cause, WriteError::Io(_)), "{cause:?}");
+    assert!(matches!(**cause, WriteError::ChangedOnDisk(_)), "{cause:?}");
     assert_eq!(unrecovered, &vec![root.path().join("n3.md")]);
     assert!(error.to_string().contains("INCONSISTENT"), "{error}");
     for index in (0..10).filter(|index| *index != 3) {
@@ -589,45 +623,14 @@ fn an_io_error_at_step_ten_is_undone_and_a_file_that_cannot_be_put_back_is_named
 }
 
 #[test]
-fn a_plan_that_requires_revisions_refuses_an_entry_without_one_before_starting() {
-    let (_directory, root) = vault();
-    fs::write(root.path().join("old.md"), "x").expect("old");
-    let require = options().requiring_revisions();
-    let error = apply_all_or_nothing(
-        vec![
-            PlanEntry::write(target(&root, "old"), "y".to_string()),
-            PlanEntry::write(target(&root, "new"), "y".to_string()),
-        ],
-        &require,
-    )
-    .expect_err("missing revisions");
-    let WriteError::MissingRevisions(paths) = &error else {
-        panic!("{error}");
-    };
-    assert_eq!(paths.len(), 2);
-    assert_eq!(
-        fs::read_to_string(root.path().join("old.md")).expect("old"),
-        "x"
-    );
-    assert!(!root.path().join("new.md").exists());
-    let accepted = apply_all_or_nothing(
-        vec![
-            PlanEntry::write(target(&root, "old"), "y".to_string()).expecting_text("x".to_string()),
-            PlanEntry::write(target(&root, "new"), "y".to_string()).expecting_absent(),
-        ],
-        &require,
-    );
-    assert!(accepted.is_ok(), "{accepted:?}");
-}
-
-#[test]
 fn a_plan_that_writes_a_file_and_deletes_its_other_spelling_keeps_what_it_wrote() {
     let (_directory, root) = vault();
     fs::write(root.path().join("Auth.md"), "old").expect("seed");
     let applied = apply_all_or_nothing(
         vec![
-            PlanEntry::write(target(&root, "Auth"), "new".to_string()),
-            PlanEntry::delete(target(&root, "Auth")),
+            PlanEntry::write(target(&root, "Auth"), "new".to_string())
+                .expecting_text("old".to_string()),
+            PlanEntry::delete(target(&root, "Auth")).expecting_text("old".to_string()),
         ],
         &options(),
     )
@@ -657,8 +660,9 @@ fn a_case_only_rename_drops_the_delete_only_where_the_disk_ignores_case() {
     let (_directory, root) = vault();
     fs::write(root.path().join("Auth.md"), "old").expect("seed");
     let plan = vec![
-        PlanEntry::write(target(&root, "auth"), "new".to_string()),
-        PlanEntry::delete(target(&root, "Auth")),
+        PlanEntry::write(target(&root, "auth"), "new".to_string())
+            .expecting_text("old".to_string()),
+        PlanEntry::delete(target(&root, "Auth")).expecting_text("old".to_string()),
     ];
     let applied = apply_all_or_nothing(plan, &options()).expect("applied");
     if disk_ignores_letter_case(root.path()) {
@@ -695,8 +699,9 @@ fn two_files_that_differ_only_by_case_stay_two_files() {
     fs::write(root.path().join("auth.md"), "lower").expect("seed");
     let applied = apply_all_or_nothing(
         vec![
-            PlanEntry::write(target(&root, "auth"), "lower, rewritten".to_string()),
-            PlanEntry::delete(target(&root, "Auth")),
+            PlanEntry::write(target(&root, "auth"), "lower, rewritten".to_string())
+                .expecting_text("lower".to_string()),
+            PlanEntry::delete(target(&root, "Auth")).expecting_text("upper".to_string()),
         ],
         &options(),
     )
@@ -736,9 +741,12 @@ mod permissions {
         .expect("chmod");
         let error = apply_all_or_nothing(
             vec![
-                PlanEntry::write(target(&root, "new/nested/node"), "x".to_string()),
-                PlanEntry::write(target(&root, "ok"), "after-ok".to_string()),
-                PlanEntry::write(target(&root, "locked"), "after-locked".to_string()),
+                PlanEntry::write(target(&root, "new/nested/node"), "x".to_string())
+                    .expecting_absent(),
+                PlanEntry::write(target(&root, "ok"), "after-ok".to_string())
+                    .expecting_text("before-ok".to_string()),
+                PlanEntry::write(target(&root, "locked"), "after-locked".to_string())
+                    .expecting_text("before-locked".to_string()),
             ],
             &options(),
         )
@@ -782,14 +790,11 @@ mod permissions {
         )
         .expect("chmod");
         let create = apply_all_or_nothing(
-            vec![PlanEntry::write(
-                target(&root, "frozen/new"),
-                "x".to_string(),
-            )],
+            vec![PlanEntry::write(target(&root, "frozen/new"), "x".to_string()).expecting_absent()],
             &options(),
         );
         let delete = apply_all_or_nothing(
-            vec![PlanEntry::delete(target(&root, "frozen/keep"))],
+            vec![PlanEntry::delete(target(&root, "frozen/keep")).expecting_text("x".to_string())],
             &options(),
         );
         fs::set_permissions(
@@ -809,19 +814,19 @@ mod permissions {
     }
 }
 
+const DECISION: &str = "---\nreview_state: human_decides\n---\nbody";
+
 #[test]
 fn a_plan_that_would_rewrite_a_file_reserved_for_a_person_writes_nothing() {
     let (_directory, root) = vault();
-    fs::write(
-        root.path().join("decision.md"),
-        "---\nreview_state: human_decides\n---\nbody",
-    )
-    .expect("reserved");
+    fs::write(root.path().join("decision.md"), DECISION).expect("reserved");
     fs::write(root.path().join("plain.md"), "plain").expect("plain");
     let plan = || {
         vec![
-            PlanEntry::write(target(&root, "plain"), "rewritten".to_string()),
-            PlanEntry::write(target(&root, "decision"), "rewritten".to_string()),
+            PlanEntry::write(target(&root, "plain"), "rewritten".to_string())
+                .expecting_text("plain".to_string()),
+            PlanEntry::write(target(&root, "decision"), "rewritten".to_string())
+                .expecting_text(DECISION.to_string()),
         ]
     };
     let error = apply_all_or_nothing(plan(), &options()).expect_err("reserved");
@@ -841,7 +846,7 @@ fn a_plan_that_would_rewrite_a_file_reserved_for_a_person_writes_nothing() {
     );
     // A deletion rewrites it just the same.
     let deletion = apply_all_or_nothing(
-        vec![PlanEntry::delete(target(&root, "decision"))],
+        vec![PlanEntry::delete(target(&root, "decision")).expecting_text(DECISION.to_string())],
         &options(),
     );
     assert!(matches!(deletion, Err(WriteError::Reserved(_))));
@@ -940,7 +945,7 @@ fn a_file_whose_name_nearly_fills_the_limit_is_still_written_atomically() {
     // cut to fit, so the write neither fails with a name too long nor leaves debris.
     let slug = "n".repeat(252);
     let path = target(&root, &slug);
-    write_atomically(&path, "long", &AtomicWrite::default()).expect("write");
+    write_atomically(&path, "long", Expectation::Absent, &AtomicWrite::default()).expect("write");
     assert_eq!(fs::read_to_string(path.as_path()).expect("read"), "long");
     assert_eq!(names_in(root.path()).len(), 1);
 }
@@ -950,10 +955,22 @@ fn a_temporary_that_is_not_ours_is_never_removed() {
     let (_directory, root) = vault();
     let path = target(&root, "note");
     fs::write(path.as_path(), "before").expect("seed");
-    write_atomically(&path, "after", &AtomicWrite::default()).expect("write");
+    write_atomically(
+        &path,
+        "after",
+        Expectation::Text("before"),
+        &AtomicWrite::default(),
+    )
+    .expect("write");
     // A stranger's file in the same folder survives every write.
     fs::write(root.path().join(".note.md.oatlas-tmp-1-0-0"), "stranger").expect("stranger");
-    write_atomically(&path, "again", &AtomicWrite::default()).expect("write");
+    write_atomically(
+        &path,
+        "again",
+        Expectation::Text("after"),
+        &AtomicWrite::default(),
+    )
+    .expect("write");
     assert_eq!(
         fs::read_to_string(root.path().join(".note.md.oatlas-tmp-1-0-0")).expect("kept"),
         "stranger"
@@ -999,7 +1016,8 @@ fn a_write_to_a_name_that_is_a_link_loop_is_refused_and_the_link_stays() {
         return;
     }
     let path = target(&root, "loop-a");
-    let error = write_atomically(&path, "x", &AtomicWrite::default()).expect_err("a loop");
+    let error = write_atomically(&path, "x", Expectation::Absent, &AtomicWrite::default())
+        .expect_err("a loop");
     assert!(error.to_string().contains("stat"), "{error}");
     for name in ["loop-a.md", "loop-b.md"] {
         let entry = fs::symlink_metadata(root.path().join(name)).expect("still there");
@@ -1018,7 +1036,13 @@ fn a_file_named_like_a_device_is_rewritten_as_a_file() {
     fs::write(&literal, "before").expect("plants the file as Node does");
     // The name is refused for a new file and allowed for one already there (spec row 133).
     let writable = target(&root, "con");
-    write_atomically(&writable, "after", &AtomicWrite::default()).expect("writes the file");
+    write_atomically(
+        &writable,
+        "after",
+        Expectation::Text("before"),
+        &AtomicWrite::default(),
+    )
+    .expect("writes the file");
     assert_eq!(fs::read_to_string(&literal).expect("reads"), "after");
     assert_eq!(names_in(root.path()), ["con.md"]);
 }
@@ -1030,10 +1054,16 @@ fn two_writers_of_different_files_in_one_folder_never_share_a_temporary_name() {
         for index in 0..8 {
             let root = &root;
             scope.spawn(move || {
+                let mut held: Option<String> = None;
                 for round in 0..20 {
                     let path = root.write_path(&format!("n{index}")).expect("slug");
-                    write_atomically(&path, &format!("{index}-{round}"), &AtomicWrite::default())
+                    let next = format!("{index}-{round}");
+                    let expected = held
+                        .as_deref()
+                        .map_or(Expectation::Absent, Expectation::Text);
+                    write_atomically(&path, &next, expected, &AtomicWrite::default())
                         .expect("write");
+                    held = Some(next);
                 }
             });
         }
