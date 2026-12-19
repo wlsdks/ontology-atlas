@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { answerEscapeInLayer } from '@/shared/lib/overlays/escape-layers';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { useLocale, useTranslations } from 'use-intl';
 import { useNavigate } from '@tanstack/react-router';
@@ -165,8 +166,13 @@ export function AppSettingsMenu({
   const paneRef = useRef<HTMLDivElement | null>(null);
   const scrimPressRef = useRef(false);
   const navRef = useRef<HTMLElement | null>(null);
+  const closePanel = (returnFocus = true) => {
+    setOpen(false);
+    if (returnFocus) window.setTimeout(() => triggerRef.current?.focus(), 0);
+  };
   const panelRef = useDialogFocusTrap<HTMLDivElement>({
     open,
+    onEscape: () => closePanel(),
     initialFocus: 'container',
     // closePanel owns the return target so ⌘K can yield focus to the palette.
     restoreFocus: false,
@@ -266,10 +272,6 @@ export function AppSettingsMenu({
     return markLandedRow(row, reducedMotion);
   }, [section, listing, open, landingTick, reducedMotion]);
 
-  const closePanel = (returnFocus = true) => {
-    setOpen(false);
-    if (returnFocus) window.setTimeout(() => triggerRef.current?.focus(), 0);
-  };
   const leave = () => closePanel(false);
   useSurfacesCloseRequest(open, leave);
 
@@ -313,15 +315,7 @@ export function AppSettingsMenu({
         if (command && event.key === ',' && open) {
           event.preventDefault();
           searchRef.current?.focus();
-          return;
         }
-        if (event.key !== 'Escape' || !open) return;
-        // A pane's own dialog portals into this tree; its Escape closes that dialog, not the sheet.
-        const modal = event.target instanceof Element ? event.target.closest('[aria-modal="true"]') : null;
-        if (modal && modal !== panelRef.current) return;
-        event.preventDefault();
-        event.stopPropagation();
-        closePanel();
       }}
     >
       <summary
@@ -397,6 +391,7 @@ export function AppSettingsMenu({
                 aria-labelledby={titleId}
                 data-surface-role="settings-dock"
                 tabIndex={-1}
+                onKeyDown={answerEscapeInLayer}
                 className={`${settingsPresence.exiting ? 'app-settings-panel-out' : 'app-settings-panel-in'} relative flex h-[min(var(--dialog-h-xl),calc(100dvh-5rem))] w-[min(var(--dialog-w-xl),calc(100vw-6rem))] focus:outline-none flex-col overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] text-body shadow-[var(--shadow-elevation-3)]`}
                 data-testid="app-settings-popover"
               >

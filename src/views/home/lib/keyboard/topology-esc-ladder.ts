@@ -1,19 +1,9 @@
 export interface TopologyEscLadderInput {
   /** The review may be open before its animated surface can take keyboard focus. */
   workbenchOpen?: boolean;
-  /** Leaving a realm outranks any overlay inside it, since it changes the whole view. */
+  /** Leaving a realm outranks what is chosen inside it, since it changes the whole view. */
   realmActive?: boolean;
   selectedEdgeActive?: boolean;
-  /** The newest, most transient overlay closes first, or it reads as stuck chrome. */
-  contextMenuOpen: boolean;
-  /** Defense in depth: focus may have left the composer while it still blocks the page. */
-  createNodeOpen: boolean;
-  /**
-   * The palette closes itself; returning "none" keeps one keypress from also deselecting the node
-   * below.
-   */
-  searchOpen: boolean;
-  fullDetailOpen: boolean;
   selectedRelationActive: boolean;
   hasSelection: boolean;
   /**
@@ -28,9 +18,6 @@ export type TopologyEscLadderAction =
   | "close-workbench"
   | "close-realm"
   | "close-edge-popover"
-  | "close-context-menu"
-  | "close-create-node"
-  | "close-full-detail"
   | "close-relation-lens"
   | "close-node-popover"
   | "deselect"
@@ -38,29 +25,17 @@ export type TopologyEscLadderAction =
   | "none";
 
 /**
- * An open workbench dismisses its nested surfaces before itself. Otherwise the map keeps this
- * priority order: realm, edge popover, context menu,
- * composer, search (deferred), full detail, relation lens, node popover, deselect, local-graph pop,
- * nothing.
+ * What one Escape undoes on the map itself: workbench, realm, edge popover, relation lens, node
+ * popover, deselect, local-graph pop, nothing. A menu, sheet, dialog or form open over the map is
+ * never here; it answers first (`escape-layers.ts`).
  */
 export function resolveTopologyEscLadderAction(
   input: TopologyEscLadderInput,
 ): TopologyEscLadderAction {
   // Match the review's local Escape handler while focus is still on its opener.
-  // A nested surface must retain its own first dismissal.
-  if (input.workbenchOpen) {
-    if (input.searchOpen) return "none";
-    if (input.contextMenuOpen) return "close-context-menu";
-    if (input.createNodeOpen) return "close-create-node";
-    if (input.fullDetailOpen) return "close-full-detail";
-    return "close-workbench";
-  }
+  if (input.workbenchOpen) return "close-workbench";
   if (input.realmActive) return "close-realm";
   if (input.selectedEdgeActive) return "close-edge-popover";
-  if (input.contextMenuOpen) return "close-context-menu";
-  if (input.createNodeOpen) return "close-create-node";
-  if (input.searchOpen) return "none";
-  if (input.fullDetailOpen) return "close-full-detail";
   if (input.selectedRelationActive) return "close-relation-lens";
   if (input.hasSelection && input.nodePopoverOpen) return "close-node-popover";
   if (input.hasSelection) return "deselect";

@@ -13,7 +13,8 @@ import { useFirstRunNoFolderSettled } from "@/features/first-run-starter";
 import { useClaimShellKey } from "@/shared/lib/keyboard/shell-key-claims";
 import { useFlatMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { useTypingShortcuts } from "@/shared/lib/keyboard/use-typing-shortcut";
-import { useCallback, useEffect, useEffectEvent } from "react";
+import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
+import { useCallback } from "react";
 import { shouldSuppressGlobalShortcuts } from "../../lib/keyboard/blocking-surface";
 import { resolveTopologyEscLadderAction } from "../../lib/keyboard/topology-esc-ladder";
 import { useFocusReturnOnClose } from "./use-focus-return-on-close";
@@ -25,7 +26,6 @@ interface Options {
   setOntologySearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setDocsDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  ontologySearchOpen: boolean;
   localGraphRoot: string | null;
   setLocalGraphStack: React.Dispatch<React.SetStateAction<string[]>>;
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
@@ -38,18 +38,14 @@ interface Options {
   topologyInspectorState: Pick<ReturnType<typeof useTopologyInspectorState>, "nodePopoverVisible">;
   topologyCanvasFocus: Pick<
     ReturnType<typeof useTopologyCanvasFocus>,
-    | "contextMenuNode"
     | "fullDetailOpen"
     | "selectedRelationActive"
-    | "closeContextMenu"
-    | "setFullDetailSlug"
     | "setSelectedRelationActive"
     | "setNodePopoverDismissed"
   >;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
     | "setSelectedEdge"
-    | "closeCreateNode"
     | "selectedEdge"
     | "createNodeOpen"
     | "acpTurnActivityFrame"
@@ -60,7 +56,7 @@ interface Options {
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "ontologyMapGraph" | "canvasSelectedSlug" | "resolvedRealmSlug">;
 }
 export function useTopologyKeyboard({
-  setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen, ontologySearchOpen,
+  setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
   localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
   topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
   topologyInspectorState, topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
@@ -68,10 +64,9 @@ export function useTopologyKeyboard({
 }: Options) {
   const { canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose } = topologyNavigationActions;
-  const { setSelectedEdge, closeCreateNode, selectedEdge, createNodeOpen, acpTurnActivityFrame, canCreateNode, undoLastManualWrite } = topologyAuthoring;
+  const { setSelectedEdge, selectedEdge, createNodeOpen, acpTurnActivityFrame, canCreateNode, undoLastManualWrite } = topologyAuthoring;
   const {
-    contextMenuNode, fullDetailOpen, selectedRelationActive, closeContextMenu, setFullDetailSlug,
-    setSelectedRelationActive, setNodePopoverDismissed
+    fullDetailOpen, selectedRelationActive, setSelectedRelationActive, setNodePopoverDismissed
   } = topologyCanvasFocus;
   const { nodePopoverVisible } = topologyInspectorState;
   const flatMap = useFlatMapView();
@@ -81,14 +76,9 @@ export function useTopologyKeyboard({
   const { acpDockFrameOpenRef } = homeWorkbenchController;
 
 
-  // One Escape closes one surface in `resolveTopologyEscLadderAction` order, the shortcut sheet's
-  // promise (`docs/features/keyboard.md`). `defaultPrevented` is checked first because Radix closes
-  // on a capture-phase document listener before this bubble-phase window listener runs; `searchOpen`
-  // stays a testable input for surfaces that do not prevent. The bubble phase keeps it from
-  // reordering local Escape handlers.
-  const handleTopologyEscape = useEffectEvent((event: globalThis.KeyboardEvent) => {
-    if (event.key !== "Escape") return;
-    if (event.defaultPrevented) return;
+  // The map's own states, one a press in `resolveTopologyEscLadderAction` order
+  // (`docs/features/keyboard.md`). Whatever is open over the map has answered before this hears it.
+  useScreenEscape(true, (event) => {
     // An Escape inside the chat panel is not the map's: cancelling an IME composition there must
     // not clear the map selection behind it. The panel closes its own things.
     const target = event.target;
@@ -96,42 +86,26 @@ export function useTopologyKeyboard({
       target instanceof Element &&
       target.closest('[data-testid="acp-chat-panel"], [data-testid="vault-agent-panel"]')
     ) {
-      return;
+      return false;
     }
     const action = resolveTopologyEscLadderAction({
       workbenchOpen: acpDockFrameOpenRef.current,
       realmActive: resolvedRealmSlug !== null,
       selectedEdgeActive: selectedEdge !== null,
-      contextMenuOpen: contextMenuNode !== null,
-      createNodeOpen,
-      searchOpen: ontologySearchOpen,
-      fullDetailOpen,
       selectedRelationActive,
       hasSelection: canvasSelectedSlug != null,
       nodePopoverOpen: !flatMap && nodePopoverVisible,
       hasLocalGraphRoot: localGraphRoot !== null,
     });
-    // With no review above it, Escape leaves the realm before other map states.
-    if (action === "close-realm") {
-      handleExitRealm();
-      return;
-    }
     switch (action) {
       case "close-workbench":
-        event.preventDefault();
         closeVaultAgent();
+        break;
+      case "close-realm":
+        handleExitRealm();
         break;
       case "close-edge-popover":
         setSelectedEdge(null);
-        break;
-      case "close-context-menu":
-        closeContextMenu();
-        break;
-      case "close-create-node":
-        closeCreateNode();
-        break;
-      case "close-full-detail":
-        setFullDetailSlug(null);
         break;
       case "close-relation-lens":
         setSelectedRelationActive(false);
@@ -146,21 +120,13 @@ export function useTopologyKeyboard({
         setLocalGraphStack((stack) => stack.slice(0, -1));
         break;
       case "none":
-        if (routedConstellation) {
-          setActiveConstellation(null);
-          setRouteState({ constellationIntent: null });
-        }
+        if (!routedConstellation) return false;
+        setActiveConstellation(null);
+        setRouteState({ constellationIntent: null });
         break;
     }
+    return true;
   });
-
-  useEffect(() => {
-    const handler = (event: globalThis.KeyboardEvent) => {
-      handleTopologyEscape(event);
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, []);
 
   useFocusReturnOnClose(createNodeOpen, CANVAS_RETURN);
   useFocusReturnOnClose(fullDetailOpen, FULL_DETAIL_RETURN);

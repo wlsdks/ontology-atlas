@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 import { FilePlus2, Library } from "lucide-react";
 
 import type { PageWriteRequest, PageWriteVerdict } from "@/features/library";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { cn } from "@/shared/lib/cn";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
@@ -240,37 +241,25 @@ export function LibraryAgentDock({
   }, [open]);
 
   /*
-   * Escape puts the overlay away below `xl`, where the dock covers the reader; at `xl` it is a column
-   * and Escape stays with whatever else claims it. Listened on `document` in the bubble phase: after
-   * the chat panel's own Escape, before the page's, so one press closes one thing.
+   * Below `xl` the dock covers the reader, so Escape anywhere puts it away. At `xl` it is a column:
+   * Escape inside it puts it away, and elsewhere the key is the reader's. A composer holding a
+   * sentence answers first, so an unsent draft is never taken.
    */
-  useEffect(() => {
-    if (!open || typeof window.matchMedia !== "function") return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (window.matchMedia("(min-width: 1280px)").matches) return;
-      if (document.querySelector('[aria-modal="true"]')) return;
-      event.preventDefault();
+  useEscapeLayer({
+    open,
+    onEscape: (event) => {
+      const column = typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 1280px)").matches;
+      if (column && !(event.target instanceof Node && frameRef.current?.contains(event.target))) return false;
       onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, open]);
+      return true;
+    },
+    within: [frameRef],
+  });
 
   return (
     <div
       ref={frameRef}
       data-testid="library-agent-dock-frame"
-      /*
-       * Escape anywhere in the dock puts it away; a composer holding a sentence claims the key first
-       * (`defaultPrevented`), so an unsent draft is never taken.
-       */
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.defaultPrevented || !open) return;
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-      }}
       data-right-dock={open || presence.mounted ? "library-agent" : undefined}
       data-dock-state={open ? "open" : standing ? "put-away" : "empty"}
       /*

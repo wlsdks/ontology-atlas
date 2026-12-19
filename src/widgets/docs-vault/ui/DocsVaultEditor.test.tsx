@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'use-intl';
 import koMessages from '../../../../messages/ko.json';
 import type { VaultDoc } from '@/entities/docs-vault';
+import { VaultSwitchChip } from '@/features/vault-switch';
+import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
 import { DocsVaultEditor } from './DocsVaultEditor';
 
 // Wrapped in the use-intl provider so useTranslations does not throw; Korean copy assertions use
@@ -382,6 +384,31 @@ describe('DocsVaultEditor', () => {
     expect(onClose).toHaveBeenCalled();
     view.unmount();
     expect(window.localStorage.getItem(draftKey)).toBeNull();
+  });
+
+  it('stays open when Escape closes the folder switcher over it, and answers the next press', async () => {
+    const onClose = vi.fn();
+    const vault = {
+      example: false, status: 'loaded', handle: { kind: 'directory', name: 'shop' }, manifest: { docs: [] }, recentVaults: [],
+      open: vi.fn(), openRecent: vi.fn(), forgetRecent: vi.fn(),
+    } as unknown as FixedVault;
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    render(
+      <FixedLocalVault vault={vault}>
+        <VaultSwitchChip place="bar" />
+        <DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'initial'} onSave={vi.fn()} onClose={onClose} />
+      </FixedLocalVault>,
+    );
+    await screen.findByDisplayValue('initial');
+    const chip = screen.getByTestId('vault-switch-chip');
+    fireEvent.click(chip);
+    expect(chip).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(chip).toHaveAttribute('aria-expanded', 'false');
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 
   it('gives the markdown textarea an accessible name', async () => {

@@ -1,5 +1,6 @@
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, MoreHorizontal } from "lucide-react";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from '@/shared/ui/routing/link';
 import { controlClass, Surface } from "@/shared/ui";
@@ -50,23 +51,20 @@ export function DetailActionMenu({
   const menuRef = useRef<HTMLElement | null>(null);
   const [maxWidthPx, setMaxWidthPx] = useState<number | null>(null);
 
+  useEscapeLayer({
+    open,
+    onEscape: () => {
+      onOpenChange(false);
+      triggerRef.current?.focus();
+    },
+  });
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) onOpenChange(false);
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      onOpenChange(false);
-      triggerRef.current?.focus();
-    };
     document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [open, onOpenChange]);
 
   // The menu keeps its right edge on the trigger's, so its width stops at the panel's left padding.

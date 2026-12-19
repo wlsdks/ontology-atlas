@@ -293,6 +293,25 @@ describe("ProjectDetailPage", () => {
     expect(cell).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("closes Edit project info alone on Escape and keeps the part chosen behind it", async () => {
+    mocks.insightNodes = BASE_NODES;
+    mocks.insightEdges = BASE_EDGES;
+    mocks.canEdit = true;
+    renderPage();
+    const cell = screen.getAllByTestId("project-detail-capability-cell")[0];
+    fireEvent.click(cell);
+    expect(cell).toHaveAttribute("aria-pressed", "true");
+    openMoreMenu();
+    fireEvent.click(screen.getByTestId("project-detail-quick-edit"));
+    const edit = await screen.findByTestId("public-quick-edit-surface");
+    expect(edit).toContainElement(document.activeElement as HTMLElement);
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    await waitFor(() => expect(screen.queryByTestId("public-quick-edit-surface")).toBeNull());
+    expect(cell).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("folds the concepts a domain has no room for into one +N whose list leads to each capability", async () => {
     const giantElements = Array.from({ length: 200 }, (_, index) => ontologyNode(`element:g${index}`, "element", [SLUG], `G ${index}`));
     const tiny = Array.from({ length: 40 }, (_, index) => ontologyNode(`capability:t${index}`, "capability", [SLUG], `Tiny ${String(index).padStart(2, "0")}`));

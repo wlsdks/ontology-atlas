@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { BookOpen, Check, FilePenLine, Pause, TriangleAlert } from "lucide-react";
 import { useTranslations } from "use-intl";
 import type { LibraryWorkActivity, LibraryWorkEvent, LibraryWorkTarget } from "@/features/library";
@@ -40,27 +39,12 @@ export function LibraryWorkActivityStrip({ activity, onSelect, pageTitle, reserv
     event.phase === "complete" && event.kind === "write" ? t("complete.write", { count: 1 }) : t(`${event.phase}.${event.kind}`);
   const wikiTitle = (target: LibraryWorkTarget) => (target.kind === "wiki" ? pageTitle?.(target.ref) ?? null : null);
   const shown = (target: LibraryWorkTarget) => wikiTitle(target) ?? target.ref;
-  const historyTriggerRef = useRef<HTMLButtonElement | null>(null);
   const {
     open: historyOpen,
     setOpen: setHistoryOpen,
     ref: historyRef,
     surfaceRef: historySurfaceRef,
   } = useDismissibleMenu();
-  useEffect(() => {
-    if (!historyOpen) return;
-    const handleHistoryEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      setHistoryOpen(false);
-      historyTriggerRef.current?.focus();
-    };
-    // WKWebView can leave focus on the reader after a pointer opens this surface; capture before
-    // the reader's own Escape handler closes the document.
-    document.addEventListener("keydown", handleHistoryEscape, true);
-    return () => document.removeEventListener("keydown", handleHistoryEscape, true);
-  }, [historyOpen, setHistoryOpen]);
   // Nothing to report and no session: no lane. A receipt outlives its conversation, so the lane
   // stands for one already there.
   if (!reserved && headline === null) return null;
@@ -96,7 +80,6 @@ export function LibraryWorkActivityStrip({ activity, onSelect, pageTitle, reserv
           className="relative flex-none"
         >
           <button
-            ref={historyTriggerRef}
             id="library-work-history-toggle"
             type="button"
             data-testid="library-work-history-toggle"

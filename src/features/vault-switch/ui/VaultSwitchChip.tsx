@@ -157,19 +157,6 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   /* A switch started from the popover ends with focus on the chip, which names the new folder. */
   const switchingRef = useRef(false);
 
-  /* Move focus out when the popover closes, not when its exit ends, or it sits on `<body>` mid-exit. */
-  const wasOpenRef = useRef(open);
-  useEffect(() => {
-    const wasOpen = wasOpenRef.current;
-    wasOpenRef.current = open;
-    if (!wasOpen || open) return;
-    const active = document.activeElement;
-    const inSurface = active instanceof Node && Boolean(surfaceRef.current?.contains(active));
-    if (inSurface || active === null || active === document.body) {
-      triggerRef.current?.focus({ preventScroll: true });
-    }
-  }, [open, surfaceRef]);
-
   useEffect(() => {
     if (!switchingRef.current || busy) return;
     switchingRef.current = false;

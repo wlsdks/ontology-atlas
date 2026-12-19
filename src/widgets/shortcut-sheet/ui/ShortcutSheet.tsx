@@ -8,6 +8,7 @@ import {
   destinationsForVaultShape,
   type DestinationId,
 } from "@/shared/config/destinations";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { useLocalVaultState } from "@/entities/vault-session";
 import { CloseButton } from "@/shared/ui/controls/close-button";
@@ -308,16 +309,7 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
   const currentHasOwnSections =
     scope !== "current" || visibleSections.some((s) => s.surface !== "global");
 
-  useEffect(() => {
-    if (!open) return;
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  useEscapeLayer({ open, onEscape: onClose });
 
   useEffect(() => {
     if (!open) return;
