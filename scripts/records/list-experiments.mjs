@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Prints every experiment post's aggregation fields (`docs/experiments/README.md`) as one JSON
-// array: id, date, title, area, subjects, method, metrics, verdict, links and any schema problems.
+// array: id, date, title, area, subjects, method, metrics, verdict, links, environment and any
+// schema problems.
 // It is the data source a Harness view reads; it exits 1 when a post's frontmatter is unusable.
 //
 //   pnpm experiments:list

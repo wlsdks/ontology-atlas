@@ -1,6 +1,7 @@
 // Experiment posts (`docs/experiments/*.md`): one permanent post per measured test. Two facts
 // live here so the gate, the metadata check and the metrics listing agree: what a post's
-// frontmatter may say, and the only edit a committed post accepts (an appended `Follow-up` line).
+// frontmatter may say, including the machine it ran on, and the only edit a committed post
+// accepts (an appended `Follow-up` line).
 
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -13,6 +14,20 @@ const EXPERIMENT_METHODS = Object.freeze(['five-second-test', 'audit', 'bar', 't
 const EXPERIMENT_VERDICTS = Object.freeze(['adopted', 'rejected', 'inconclusive', 'fixed']);
 /** Keys a post carries beyond the common `title`, `doc_type`, `status`, `area`. */
 export const EXPERIMENT_KEYS = Object.freeze(['id', 'date', 'subjects', 'method', 'metrics', 'verdict', 'links']);
+/** Keys a post may carry that the kind does not require of every post: see `environmentProblems`. */
+export const EXPERIMENT_OPTIONAL_KEYS = Object.freeze(['environment']);
+
+/**
+ * The first post date that must name its environment. Posts are never rewritten, so the ones
+ * written before the key existed stay valid without it.
+ */
+export const ENVIRONMENT_REQUIRED_FROM = '2026-12-21';
+/** Environment keys that hold a number, or `none` when they do not apply. */
+export const ENVIRONMENT_NUMBERS = Object.freeze([
+  'cpu_cores', 'performance_cores', 'memory_gb', 'load_avg_1m_start', 'load_avg_1m_max', 'concurrent_agent_sessions', 'worktrees',
+]);
+/** Environment keys that hold a string, or `none` when they do not apply. */
+export const ENVIRONMENT_STRINGS = Object.freeze(['chip', 'os', 'node', 'pnpm', 'rustc', 'models', 'ci_runner', 'base_commit']);
 
 const POST = /^docs\/experiments\/(\d{4}-\d{2}-\d{2}-[a-z0-9-]+)\.md$/;
 
@@ -70,6 +85,46 @@ export function postHistoryProblems(entries, { readBase, readHead, postExists })
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 const isList = (value) => Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'string' && item !== '');
 
+const isMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+/** `role: model effort` pairs joined by `; `, the one shape a flat frontmatter map can hold. */
+const MODELS = /^[a-z][a-z0-9-]*: [a-z0-9][a-z0-9.-]* [a-z]+(?:; [a-z][a-z0-9-]*: [a-z0-9][a-z0-9.-]* [a-z]+)*$/;
+const COMMIT = /^[0-9a-f]{7,40}$/;
+
+/**
+ * Why a post's `environment` cannot reproduce the run, as messages. Every key is present: one
+ * that does not apply says `none`, so a missing key is a forgotten fact, not a silent default.
+ */
+function environmentProblems(environment, dated) {
+  if (environment === undefined) {
+    return dated >= ENVIRONMENT_REQUIRED_FROM
+      ? [`is required on a post dated ${ENVIRONMENT_REQUIRED_FROM} or later; \`pnpm experiments:env\` prints it`]
+      : [];
+  }
+  if (!isMap(environment)) return ['must be a map of the machine and tools the run used; `pnpm experiments:env` prints it'];
+  const problems = [];
+  for (const key of ENVIRONMENT_NUMBERS) {
+    const value = environment[key];
+    if (value === undefined) problems.push(`${key} is missing; write \`none\` when it does not apply`);
+    else if (!isNumber(value) && value !== 'none') problems.push(`${key} is not a number or \`none\`: ${JSON.stringify(value)}`);
+  }
+  for (const key of ENVIRONMENT_STRINGS) {
+    const value = environment[key];
+    if (value === undefined) problems.push(`${key} is missing; write \`none\` when it does not apply`);
+    else if (typeof value !== 'string' || value.trim() === '') problems.push(`${key} is not a string or \`none\`: ${JSON.stringify(value)}`);
+  }
+  if (typeof environment.models === 'string' && environment.models !== 'none' && !MODELS.test(environment.models)) {
+    problems.push('models is not `role: model effort` pairs joined by `; `, for example "lead: opus xhigh; implementer: opus high"');
+  }
+  if (typeof environment.base_commit === 'string' && environment.base_commit !== 'none' && !COMMIT.test(environment.base_commit)) {
+    problems.push(`base_commit is not a commit hash: ${environment.base_commit}`);
+  }
+  const known = new Set([...ENVIRONMENT_NUMBERS, ...ENVIRONMENT_STRINGS]);
+  for (const key of Object.keys(environment)) {
+    if (!known.has(key)) problems.push(`${key} is not an environment key (allowed: ${[...known].join(', ')})`);
+  }
+  return problems;
+}
+
 /** Frontmatter problems of one post, as `{ key, message }`. */
 export function postSchemaProblems(repoPath, frontmatter) {
   const problems = [];
@@ -92,6 +147,7 @@ export function postSchemaProblems(repoPath, frontmatter) {
       if (!isNumber(value)) report('metrics', `${name} is not a number`);
     }
   }
+  if (id) for (const message of environmentProblems(frontmatter.environment, id.slice(0, 10))) report('environment', message);
   if (frontmatter.status !== 'historical') report('status', 'a post is `historical`: it records a measurement on its date and is never re-statused');
   return problems;
 }
@@ -112,7 +168,7 @@ export function readExperimentPosts(root) {
     .map((file) => {
       const { frontmatter } = parseFrontmatter(readFileSync(path.join(root, file), 'utf8'));
       const problems = postSchemaProblems(file, frontmatter).map(({ key, message }) => `${key} ${message}`);
-      const fields = Object.fromEntries(['id', 'date', 'title', 'area', ...EXPERIMENT_KEYS.slice(2)].map((key) => [key, frontmatter[key] ?? null]));
+      const fields = Object.fromEntries(['id', 'date', 'title', 'area', ...EXPERIMENT_KEYS.slice(2), ...EXPERIMENT_OPTIONAL_KEYS].map((key) => [key, frontmatter[key] ?? null]));
       return { file, ...fields, problems };
     });
 }

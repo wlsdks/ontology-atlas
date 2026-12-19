@@ -6,14 +6,49 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-import { appendOnlyProblem, isExperimentPost, postHistoryProblems, readExperimentPosts } from './experiment-posts.mjs';
+import {
+  appendOnlyProblem,
+  ENVIRONMENT_NUMBERS,
+  ENVIRONMENT_REQUIRED_FROM,
+  ENVIRONMENT_STRINGS,
+  isExperimentPost,
+  postHistoryProblems,
+  postSchemaProblems,
+  readExperimentPosts,
+} from './experiment-posts.mjs';
+import { parseFrontmatter } from '../frontmatter-codec.mjs';
+import { environmentYaml, parseArguments, readEnvironment } from '../../records/experiment-env.mjs';
 import { listExperiments } from '../../records/list-experiments.mjs';
 
 const GATE = fileURLToPath(new URL('../../records/check-decision-record.mjs', import.meta.url));
 
-const post = (id, { metrics = 'metrics:\n  faults_planted: 4\n  faults_caught: 0', body = 'Body.' } = {}) =>
+const post = (id, { metrics = 'metrics:\n  faults_planted: 4\n  faults_caught: 0', body = 'Body.', environment = '' } = {}) =>
   `---\ntitle: Probe ${id}\ndoc_type: experiment\nstatus: historical\narea: formation\nid: ${id}\ndate: ${id.slice(0, 10)}\n`
-  + `subjects:\n  - code-reviewer\nmethod: team-vs-single\n${metrics}\nverdict: rejected\nlinks:\n  - PR #1\n---\n\n# Probe\n\n${body}\n`;
+  + `subjects:\n  - code-reviewer\nmethod: team-vs-single\n${metrics}\n${environment}verdict: rejected\nlinks:\n  - PR #1\n---\n\n# Probe\n\n${body}\n`;
+
+const ENVIRONMENT = `environment:
+  cpu_cores: 18
+  performance_cores: 6
+  memory_gb: 48
+  load_avg_1m_start: 4.32
+  load_avg_1m_max: 7.1
+  concurrent_agent_sessions: 2
+  worktrees: 10
+  chip: "Apple M5 Pro"
+  os: "macOS 27.2.1 (26B8132)"
+  node: "v24.24.0"
+  pnpm: "10.34.9"
+  rustc: "1.100.0 (0ef1bc386 2026-11-09)"
+  models: "lead: opus xhigh; implementer: opus high"
+  ci_runner: none
+  base_commit: "9b0cc3668e1110fac341db56648e92bf882c8cb0"
+`;
+const NEW = '2026-12-21-probe';
+/** The environment messages the schema reports for one post's text. */
+const environmentProblems = (id, text) => {
+  const { frontmatter } = parseFrontmatter(text);
+  return postSchemaProblems(`docs/experiments/${id}.md`, frontmatter).filter(({ key }) => key === 'environment').map(({ message }) => message);
+};
 
 function repo(files) {
   const root = mkdtempSync(path.join(tmpdir(), 'atlas-experiments-'));
@@ -73,6 +108,7 @@ test('experiments:list returns each post\'s metrics and names a broken schema', 
     const { posts, broken } = listExperiments(root);
     assert.deepEqual(posts.map((entry) => entry.id), ['2026-12-19-bar', '2026-12-19-broken']);
     assert.deepEqual(posts[0].metrics, { faults_planted: 4, faults_caught: 0 });
+    assert.equal(posts[0].environment, null, 'a post from before the cutoff lists no environment');
     assert.equal(posts[0].verdict, 'rejected');
     assert.deepEqual(posts[0].problems, []);
     assert.deepEqual(broken.map((entry) => entry.id), ['2026-12-19-broken']);
@@ -81,6 +117,39 @@ test('experiments:list returns each post\'s metrics and names a broken schema', 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('a post dated from the cutoff names every environment key, numbers as numbers; older posts are exempt', () => {
+  assert.equal(NEW.slice(0, 10), ENVIRONMENT_REQUIRED_FROM, 'the probe post sits on the first required date');
+  assert.deepEqual(environmentProblems(NEW, post(NEW, { environment: ENVIRONMENT })), []);
+  assert.deepEqual(environmentProblems('2026-12-20-old', post('2026-12-20-old')), [], 'a post from before the cutoff keeps its frontmatter');
+
+  assert.match(environmentProblems(NEW, post(NEW)).join(), /is required on a post dated 2026-12-21 or later/);
+  assert.match(environmentProblems(NEW, post(NEW, { environment: ENVIRONMENT.replace('memory_gb: 48', 'memory_gb: "48"') })).join(), /memory_gb is not a number or `none`: "48"/);
+  assert.match(environmentProblems(NEW, post(NEW, { environment: ENVIRONMENT.replace('memory_gb: 48', 'memory_gb: about 48') })).join(), /memory_gb is not a number/);
+  assert.match(environmentProblems(NEW, post(NEW, { environment: ENVIRONMENT.replace('  worktrees: 10\n', '') })).join(), /worktrees is missing; write `none`/);
+  assert.match(environmentProblems(NEW, post(NEW, { environment: ENVIRONMENT.replace('pnpm: "10.34.9"', 'pnpm: 10.3') })).join(), /pnpm is not a string/);
+  assert.match(environmentProblems(NEW, post(NEW, { environment: ENVIRONMENT.replace('lead: opus xhigh; ', 'lead opus; ') })).join(), /models is not `role: model effort` pairs/);
+  assert.match(environmentProblems(NEW, post(NEW, { environment: ENVIRONMENT.replace(/models: .*\n/, 'models:\n    lead: opus xhigh\n') })).join(), /models is not a string.*lead is not an environment key/);
+  assert.match(environmentProblems(NEW, post(NEW, { environment: ENVIRONMENT.replace('"9b0cc3668e', '"main 9b0cc3668e') })).join(), /base_commit is not a commit hash/);
+  assert.match(environmentProblems(NEW, post(NEW, { environment: `${ENVIRONMENT}  gpu: none\n` })).join(), /gpu is not an environment key/);
+  const none = ENVIRONMENT.replace('performance_cores: 6', 'performance_cores: none').replace(/models: .*/, 'models: none');
+  assert.deepEqual(environmentProblems(NEW, post(NEW, { environment: none })), [], '`none` stands for a key that does not apply');
+  assert.match(environmentProblems('2026-12-20-old', post('2026-12-20-old', { environment: 'environment:\n  cpu_cores: 18\n' })).join(), /memory_gb is missing/, 'an older post that adds the map is held to it');
+});
+
+test('experiments:env prints a map the schema accepts on this machine, and refuses a run it cannot sample', () => {
+  const printed = environmentYaml(readEnvironment(undefined, { start: 1.5, max: 2.25 }));
+  const { frontmatter } = parseFrontmatter(`---\n${printed}---\n`);
+  assert.deepEqual(Object.keys(frontmatter.environment), [...ENVIRONMENT_NUMBERS, ...ENVIRONMENT_STRINGS]);
+  assert.equal(frontmatter.environment.load_avg_1m_max, 2.25);
+  assert.deepEqual(environmentProblems(NEW, post(NEW, { environment: printed })), []);
+
+  assert.deepEqual(parseArguments(['--', '--sample', '2', '--', 'pnpm', 'test']), { interval: 2, command: ['pnpm', 'test'] });
+  assert.deepEqual(parseArguments([]), { interval: null, command: [] });
+  assert.match(parseArguments(['--sample', '0', '--', 'true']).error, /positive number/);
+  assert.match(parseArguments(['--sample', '2']).error, /-- <command>/);
+  assert.match(parseArguments(['--json']).error, /unknown argument/);
 });
 
 test('decisions:check refuses a deleted, renamed or rewritten post and accepts a new post or a follow-up', () => {
