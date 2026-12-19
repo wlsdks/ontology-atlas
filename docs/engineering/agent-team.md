@@ -28,7 +28,15 @@ agent brief points here instead of restating them (owner, 2026-12-19).
 3. **Say "unknown" plainly.** It is a valid answer; a guess dressed as a fact
    is not.
 4. **People set intent; agents verify facts.**
-5. **The producer never verifies its own work.**
+5. **A producer's own green tests are evidence, never the verdict.** On a
+   one-way change the verdict comes from an independent verifier given the
+   branch and head SHA; otherwise it comes from required CI and the owner's
+   review of the pull request. Every producer checks `git branch
+   --show-current` before each commit and reports its head SHA. The one-way
+   rule stays because of the reviewer incident (E5, PR #4692, experiment
+   `2026-12-19-defects-only-the-reviewer-caught`): the implementer's tests
+   passed while an independent reviewer caught a hidden tab that kept a
+   permission request invisible and a feature committed onto the wrong branch.
 6. **One writer per change.** The lead never writes product code.
 
 Every role shares one language:

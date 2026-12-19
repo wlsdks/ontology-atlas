@@ -472,3 +472,7 @@ restored.
   Revisited as the live trial and real pull requests add data.
 - 2026-12-19: owner request. After the live trial, ask the product-planner whether a one-click
   "build a one-team" action belongs in the Harness tab (Later 10).
+- 2026-12-19: lead decision. Charter 5 now matches the single-implementer default: a producer's own
+  green tests are evidence, never the verdict. A one-way change gets an independent verifier on the
+  branch and head SHA; other changes get required CI and the owner's review of the pull request.
+  The one-way rule stays because of the reviewer incident (Today).
