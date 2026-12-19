@@ -63,8 +63,6 @@ pub(crate) enum Over<'a> {
 pub(crate) enum Unchecked {
     /// See [`SaveOver::UncheckedAppRecord`].
     AppRecord,
-    /// The undo store compares each file with what the agent's turn left before it puts it back.
-    AgentUndo,
 }
 
 impl Over<'_> {
