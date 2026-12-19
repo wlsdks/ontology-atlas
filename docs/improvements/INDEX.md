@@ -146,6 +146,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Every save says what it replaces, and the program refuses one that does not](reliability/every-save-says-what-it-replaces.md): not measured; a new save that does not say what it replaces no longer compiles (2026-12-19)
 - [A file's times are trusted only on disks that really keep them](reliability/file-times-are-trusted-only-where-disks-keep-them.md): correct on every disk; on such a disk 10,000 files reopen in 575 ms, not 23 (2026-11-19)
 - [Sorting and questions work the same on every computer](reliability/text-rules-and-dialogs-do-not-depend-on-the-computer.md): 75 sorts and case changes now name their language; a Delete that never asked works again (2026-12-19)
+- [Unsaved words stay, or Atlas asks before they go](reliability/unsaved-words-stay-or-atlas-asks.md): not measured; four ways to lose typed or finished text without a word are closed (2026-12-19)
 
 ## Ways of working
 

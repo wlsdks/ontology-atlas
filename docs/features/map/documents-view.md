@@ -78,7 +78,8 @@ action, and **Back to concept documents** reopens the list without that slug.
 - **`>` prefix**: command fuzzy match
 - **`#` prefix**: tag fuzzy match
 - **General query**: doc title/slug/tags/description search (15 results; a concept's definition preview stands in for a missing description; in the app with the index on, the body is searched too) + command substring (5)
-- Keyboard: `↑↓` move · `↵` execute · `Tab` cycles mode (`""` → `>` → `#`) · `Esc` close
+- Keyboard: `↑↓` move · `↵` execute · `Tab` cycles mode (`""` → `>` → `#`) · `Esc` close · `⌘⇧P` opens it on the commands
+- **Find tags** writes `#` into the palette's own field and leaves it open
 - Doc rows are `<Link>` (⌘-click → new tab)
 
 #### Editor mode (`DocsVaultEditor`, local only)
@@ -87,6 +88,7 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Format toolbar: Bold / Italic / Code / H1-3 / Bullet / Numbered / Checkbox / Quote / Link
 - Editor: textarea, monospace, optional 50/50 live preview (200 ms debounce)
 - Wikilink autocomplete (`[[…`): top 8 matching docs, `↑↓ Tab Enter`
+- Mention list (`@…`): finds a document by its title or by its name in the screen's language; after `Esc` or a pick it stays closed until the caret leaves that word
 - Inline error red banner on save failure
 - Keyboard: `⌘S` save · `⌘B` bold · `⌘I` italic · `⌘K` insert link · `Esc` close (with discard confirm)
 - `beforeunload` blocks navigation when dirty
@@ -100,6 +102,7 @@ view-doc · pin · unpin · copy file path · print · edit · new doc · rename
 #### Visual / behavioral details
 - Indigo accent (`rgba(139,151,255,…)`) for active, gold star for pinned
 - Markdown: GFM tables/lists/blockquotes/code · callout blocks (`> [!tip]` etc.) · wikilinks (`[[slug]]`, `[[slug|label]]`, `[[slug#anchor]]`, `[[project:slug]]`) · a button beside each heading that copies its place in the file (`capabilities/refund.md#rule`); an address of the window means nothing to another program, so none is ever copied
+- Headings of all six levels, and a code block with or without a language, are drawn as such in the reader and in the editor's preview; print puts every element in one dark ink on white
 - Local images: relative paths resolved to blob URLs via `resolveImage` callback; an SVG as a `data:` URL, so opening it in a tab never runs it in this origin
 - Remote images (`http:`/`https:`) are never loaded: a placeholder names the host and opens the image in a new tab only when pressed
 - Recent + pinned per-vault localStorage (key prefix includes vault folder name)
