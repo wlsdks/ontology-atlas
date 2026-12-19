@@ -2,6 +2,7 @@ import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import type { ListedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
 import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
 import { readVaultMapSummary } from '@/shared/lib/vault-folder/map-summary';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 export interface ListedFolderPictureRun {
   /** The listed folders as they are now: a removal or a picture written meanwhile is seen. */
@@ -61,8 +62,9 @@ export async function readListedFolderPictures(run: ListedFolderPictureRun): Pro
       await run.record(next, { ...read.contents, mapSummary: read.mapSummary });
       if (run.stopped()) return;
       await run.refresh();
-    } catch {
-      /* The row keeps its placeholder; the folder's next open writes its picture. */
+    } catch (error) {
+      // The row keeps its placeholder; the folder's next open writes its picture.
+      reportWebviewError('unhandledrejection', error);
     }
   }
 }
