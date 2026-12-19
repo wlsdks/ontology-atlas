@@ -223,7 +223,7 @@ fn worktree_paths(repo_root: &Path) -> Result<HashMap<String, PathBuf>, String> 
 /// The fix's check worktree (`<leaf>-base`, beside it), when Atlas may delete it: Git records a
 /// worktree at exactly that path, detached or on an `atlas/fix-` branch, and it is a real folder
 /// there. Anything else at that path is left alone.
-pub(super) fn check_worktree(fix: &Fix) -> Result<Option<PathBuf>, String> {
+pub(crate) fn check_worktree(fix: &Fix) -> Result<Option<PathBuf>, String> {
     let Some(name) = fix.worktree.file_name() else {
         return Ok(None);
     };

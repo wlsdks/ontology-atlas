@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use super::{Hidden, RunPlan};
+use crate::acp::session::fix_scope::FixPlaces;
 
 pub(super) const SANDBOX_PROGRAM: &str = "/usr/bin/sandbox-exec";
 
@@ -37,25 +38,98 @@ const CREDENTIAL_PLACES: &[&str] = &[
 const WRITABLE_DEVICES: &str =
     r#"(literal "/dev/null") (literal "/dev/zero") (regex #"^/dev/tty") (regex #"^/dev/fd/")"#;
 
-/// The profile for `roots` fix folders and `hidden` hidden places. Later rules win, so the fix's
-/// folders stay readable inside the hidden app data folder. Only contents are hidden, not names:
-/// resolving a path inside the worktree reads the metadata of every folder above it.
-pub(super) fn profile(roots: usize, hidden: usize) -> String {
-    let writable: String = (0..roots)
-        .map(|index| format!(r#" (subpath (param "ROOT_{index}"))"#))
+/// One place a command may write, named as a sandbox parameter.
+pub(super) struct Writable {
+    name: String,
+    path: PathBuf,
+    /// A whole folder, or exactly one file.
+    folder: bool,
+}
+
+impl Writable {
+    fn folder(name: impl Into<String>, path: &Path) -> Self {
+        Self {
+            name: name.into(),
+            path: path.to_path_buf(),
+            folder: true,
+        }
+    }
+
+    fn file(name: impl Into<String>, path: PathBuf) -> Self {
+        Self {
+            name: name.into(),
+            path,
+            folder: false,
+        }
+    }
+
+    fn rule(&self) -> String {
+        let kind = if self.folder { "subpath" } else { "literal" };
+        format!(r#" ({kind} (param "{}"))"#, self.name)
+    }
+}
+
+/// Where a fix's command may write: the fix's folders and its temporary folder, and what
+/// `git commit` on the fix branch needs: each folder's own administrative folder, the repository's
+/// objects (not `objects/info` or `objects/pack`, which change how every object is found), and the
+/// fix branch's own ref, its lock and its log. No other ref, the config and the hooks stay closed;
+/// so does `packed-refs.lock`, which Git 2.54 tries during a commit and then goes on without: a
+/// lock left there by a killed command would stop the person's own ref updates.
+pub(super) fn writable_places(places: &FixPlaces, temp: &Path) -> Vec<Writable> {
+    let mut writable: Vec<Writable> = places
+        .folders
+        .iter()
+        .enumerate()
+        .map(|(index, folder)| Writable::folder(format!("ROOT_{index}"), folder))
+        .collect();
+    writable.extend(
+        places
+            .admin_folders
+            .iter()
+            .enumerate()
+            .map(|(index, admin)| Writable::folder(format!("ADMIN_{index}"), admin)),
+    );
+    let common = &places.common_folder;
+    let branch_ref = common.join("refs/heads").join(&places.branch);
+    let mut branch_lock = branch_ref.clone().into_os_string();
+    branch_lock.push(".lock");
+    writable.extend([
+        Writable::folder("TEMP", temp),
+        Writable::folder("OBJECTS", &common.join("objects")),
+        Writable::file("BRANCH_REF", branch_ref),
+        Writable::file("BRANCH_LOCK", PathBuf::from(branch_lock)),
+        Writable::file(
+            "BRANCH_LOG",
+            common.join("logs/refs/heads").join(&places.branch),
+        ),
+    ]);
+    writable
+}
+
+/// The profile for `writable` places and `hidden` hidden ones. Later rules win: objects' `info`
+/// and `pack` close again inside the open objects folder, and the fix's folders stay readable
+/// inside the hidden app data folder. Only contents are hidden, not names: resolving a path inside
+/// the worktree reads the metadata of every folder above it.
+pub(super) fn profile(writable: &[Writable], hidden: usize) -> String {
+    let rules: String = writable.iter().map(Writable::rule).collect();
+    let readable: String = writable
+        .iter()
+        .filter(|place| place.name.starts_with("ROOT_") || place.name == "TEMP")
+        .map(Writable::rule)
         .collect();
     let hidden_places: String = (0..hidden)
         .map(|index| format!(r#" (subpath (param "HIDDEN_{index}"))"#))
         .collect();
     let mut text = String::from("(version 1)(allow default)(deny network*)");
     text.push_str(&format!(
-        r#"(deny file-write*)(allow file-write*{writable} (subpath (param "TEMP")) {WRITABLE_DEVICES})"#
+        "(deny file-write*)(allow file-write*{rules} {WRITABLE_DEVICES})"
     ));
+    text.push_str(
+        r#"(deny file-write* (subpath (param "OBJECTS_INFO")) (subpath (param "OBJECTS_PACK")))"#,
+    );
     if hidden > 0 {
         text.push_str(&format!("(deny file-read-data{hidden_places})"));
-        text.push_str(&format!(
-            r#"(allow file-read-data{writable} (subpath (param "TEMP")))"#
-        ));
+        text.push_str(&format!("(allow file-read-data{readable})"));
     }
     text
 }
@@ -74,9 +148,11 @@ fn hidden_places(hidden: &Hidden) -> Vec<PathBuf> {
         .collect()
 }
 
-/// A fresh temporary folder for one command, removed when it is released.
-pub(super) fn temp_folder(terminal_id: &str) -> Result<PathBuf, String> {
-    let folder = std::env::temp_dir().join(format!("atlas-fix-{terminal_id}"));
+/// A fresh temporary folder for one command inside the fix's own `temp_parent`, removed when the
+/// command is released.
+pub(super) fn temp_folder(temp_parent: &Path, terminal_id: &str) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(temp_parent).map_err(|err| format!("temp-failed:{err}"))?;
+    let folder = temp_parent.join(terminal_id);
     std::fs::create_dir(&folder).map_err(|err| format!("temp-failed:{err}"))?;
     std::fs::canonicalize(&folder).map_err(|err| format!("temp-failed:{err}"))
 }
@@ -98,23 +174,25 @@ fn base_environment(command: &mut Command, home: Option<&Path>, path_env: &str) 
     command.env("TERM", "dumb");
 }
 
-/// The command as the agent asked, run in the sandbox from `cwd` (inside the roots).
+/// The command as the agent asked, run in the sandbox from `cwd` (inside the fix's folders).
 pub(super) fn sandboxed_command(
     plan: &RunPlan,
     cwd: &Path,
-    roots: &[PathBuf],
+    places: &FixPlaces,
     temp: &Path,
     hidden: &Hidden,
     path_env: &str,
 ) -> Command {
     let home = hidden.home.as_deref();
     let hidden = hidden_places(hidden);
+    let writable = writable_places(places, temp);
+    let objects = places.common_folder.join("objects");
     let mut command = Command::new(SANDBOX_PROGRAM);
     crate::child_process::no_console::hide_console(&mut command);
-    for (index, root) in roots.iter().enumerate() {
+    for place in &writable {
         command
             .arg("-D")
-            .arg(format!("ROOT_{index}={}", root.display()));
+            .arg(format!("{}={}", place.name, place.path.display()));
     }
     for (index, place) in hidden.iter().enumerate() {
         command
@@ -123,9 +201,11 @@ pub(super) fn sandboxed_command(
     }
     command
         .arg("-D")
-        .arg(format!("TEMP={}", temp.display()))
+        .arg(format!("OBJECTS_INFO={}", objects.join("info").display()))
+        .arg("-D")
+        .arg(format!("OBJECTS_PACK={}", objects.join("pack").display()))
         .arg("-p")
-        .arg(profile(roots.len(), hidden.len()))
+        .arg(profile(&writable, hidden.len()))
         .arg(&plan.command)
         .args(&plan.args);
     base_environment(&mut command, home, path_env);

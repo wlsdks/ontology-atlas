@@ -22,8 +22,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 use workaround_count::{FixRecord, FixStarted, FixState};
 
-pub(crate) use repository::Fix;
 use repository::{BASE_KEY, PLACE_KEY, SHAPE_KEY, git, git_ok, head_commit, read_fixes};
+pub(crate) use repository::{Fix, check_worktree};
 
 /// The folder under the app's data folder that holds every fix's worktree.
 const FIXES_FOLDER: &str = "fix-worktrees";
@@ -95,12 +95,21 @@ pub(crate) fn list(app: &AppHandle, vault_root: &str) -> Result<Vec<FixRecord>, 
     list_in(&app.state::<FixStarts>(), &fixes_root, &repo_root)
 }
 
+/// Ends the fix's running commands first: a sandboxed command must not outlive the folder it writes.
 pub(crate) fn discard(app: &AppHandle, fix_id: &str) -> Result<(), String> {
+    end_fix_commands(app, fix_id);
     discard_in(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
 }
 
 pub(crate) fn remove(app: &AppHandle, fix_id: &str) -> Result<(), String> {
+    end_fix_commands(app, fix_id);
     remove_in(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
+}
+
+fn end_fix_commands(app: &AppHandle, fix_id: &str) {
+    if let Some(terminals) = app.try_state::<crate::acp_terminal::AcpTerminals>() {
+        terminals.release_fix(fix_id);
+    }
 }
 
 /// `<app data>/fix-worktrees`, made when missing and spelled as the file system resolves it, so the
@@ -123,7 +132,7 @@ fn group_of(fixes_root: &Path, repo_root: &Path) -> PathBuf {
     fixes_root.join(names::group_name(repo_root))
 }
 
-pub(super) fn start_in(
+pub(crate) fn start_in(
     starts: &FixStarts,
     fixes_root: &Path,
     repo_root: &Path,

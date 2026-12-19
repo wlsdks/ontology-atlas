@@ -20,7 +20,8 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::acp::session::AcpSessions;
-use crate::acp::session::fix_scope::{self, FixSession};
+use crate::acp::session::fix_scope::{self, FixPlaces, FixSession};
+use crate::workarounds::fix_worktree::FixStarts;
 use running::Terminal;
 
 /// What a command keeps of its output when the agent names no limit, and the most it may keep.
@@ -40,8 +41,14 @@ struct Registry {
 }
 
 struct WaitingCard {
-    session_id: String,
+    owner: Owner,
     plan: RunPlan,
+}
+
+/// The session and fix a command belongs to.
+pub(crate) struct Owner {
+    pub(crate) session_id: String,
+    pub(crate) fix_id: String,
 }
 
 /// One variable of a command's environment, as ACP sends it.
@@ -116,33 +123,48 @@ impl AcpTerminals {
         self.registry()?
             .running
             .get(terminal_id)
-            .filter(|terminal| terminal.session_id == session_id)
+            .filter(|terminal| terminal.owner.session_id == session_id)
             .cloned()
             .ok_or_else(|| "terminal-not-found".to_string())
     }
 
     /// Ends and forgets every command of `session_id`, and its waiting cards.
     pub(crate) fn release_session(&self, session_id: &str) {
+        self.release_where(|owner| owner.session_id == session_id);
+    }
+
+    /// Ends and forgets every command of fix `fix_id` in any session, and its waiting cards:
+    /// discarding the fix calls this before it deletes the worktree.
+    pub(crate) fn release_fix(&self, fix_id: &str) {
+        for parent in self.release_where(|owner| owner.fix_id == fix_id) {
+            // Only an empty folder goes; a command started meanwhile may still use it.
+            let _ = std::fs::remove_dir(parent);
+        }
+    }
+
+    /// Releases every matching command and card; answers its temporary folders' parents.
+    fn release_where(&self, matches: impl Fn(&Owner) -> bool) -> Vec<PathBuf> {
         let ended: Vec<Arc<Terminal>> = match self.0.lock() {
             Ok(mut registry) => {
-                registry
-                    .waiting
-                    .retain(|(_, card)| card.session_id != session_id);
+                registry.waiting.retain(|(_, card)| !matches(&card.owner));
                 let ids: Vec<String> = registry
                     .running
                     .iter()
-                    .filter(|(_, terminal)| terminal.session_id == session_id)
+                    .filter(|(_, terminal)| matches(&terminal.owner))
                     .map(|(id, _)| id.clone())
                     .collect();
                 ids.iter()
                     .filter_map(|id| registry.running.remove(id))
                     .collect()
             }
-            Err(_) => return,
+            Err(_) => return Vec::new(),
         };
+        let mut parents = Vec::new();
         for terminal in ended {
             terminal.release();
+            parents.extend(terminal.temp_parent());
         }
+        parents
     }
 
     /// Ends every command, at app shutdown.
@@ -173,6 +195,7 @@ pub(crate) struct Hidden {
 /// The whole decision for one `terminal/create`. `approval` is a card token the person allowed.
 pub(crate) fn create_terminal(
     sessions: &AcpSessions,
+    starts: &FixStarts,
     terminals: &AcpTerminals,
     session_id: &str,
     plan: RunPlan,
@@ -183,13 +206,13 @@ pub(crate) fn create_terminal(
         .fix_session(session_id)?
         .ok_or("not-a-fix-session")?;
     // A discarded fix has no folders, and nothing of it runs any more, asked or not.
-    let roots = fix.roots()?;
+    let places = fix.places(starts)?;
     if let Some(token) = approval {
         let plan = take_card(terminals, session_id, token)?;
-        return start(terminals, session_id, &fix, &roots, plan, home, false);
+        return start(terminals, session_id, &fix, &places, plan, home, false);
     }
     let reason = needs_card::card_reason(&plan.command, &plan.args).or_else(|| {
-        fix_scope::command_folder(&roots, plan.cwd.as_deref())
+        fix_scope::command_folder(&places.folders, plan.cwd.as_deref())
             .is_none()
             .then_some(CardReason::CwdOutsideFix)
     });
@@ -202,13 +225,16 @@ pub(crate) fn create_terminal(
         registry.waiting.push((
             token.clone(),
             WaitingCard {
-                session_id: session_id.to_string(),
+                owner: Owner {
+                    session_id: session_id.to_string(),
+                    fix_id: fix.fix_id.clone(),
+                },
                 plan,
             },
         ));
         return Ok(TerminalCreated::NeedsCard { token, reason });
     }
-    start(terminals, session_id, &fix, &roots, plan, home, true)
+    start(terminals, session_id, &fix, &places, plan, home, true)
 }
 
 fn take_card(terminals: &AcpTerminals, session_id: &str, token: &str) -> Result<RunPlan, String> {
@@ -216,7 +242,7 @@ fn take_card(terminals: &AcpTerminals, session_id: &str, token: &str) -> Result<
     let index = registry
         .waiting
         .iter()
-        .position(|(kept, card)| kept == token && card.session_id == session_id)
+        .position(|(kept, card)| kept == token && card.owner.session_id == session_id)
         .ok_or("card-not-found")?;
     Ok(registry.waiting.remove(index).1.plan)
 }
@@ -225,24 +251,34 @@ fn start(
     terminals: &AcpTerminals,
     session_id: &str,
     fix: &FixSession,
-    roots: &[PathBuf],
+    places: &FixPlaces,
     plan: RunPlan,
     home: Option<&Path>,
     sandboxed: bool,
 ) -> Result<TerminalCreated, String> {
     let terminal_id = format!("term-{}", uuid::Uuid::new_v4());
+    let owner = Owner {
+        session_id: session_id.to_string(),
+        fix_id: fix.fix_id.clone(),
+    };
     let terminal = if sandboxed {
-        let cwd = fix_scope::command_folder(roots, plan.cwd.as_deref()).ok_or("fix-cwd-outside")?;
-        let temp = sandbox::temp_folder(&terminal_id)?;
+        let cwd = fix_scope::command_folder(&places.folders, plan.cwd.as_deref())
+            .ok_or("fix-cwd-outside")?;
+        let temp = sandbox::temp_folder(&places.temp_parent, &terminal_id)?;
         let hidden = Hidden {
             home: home.map(Path::to_path_buf),
-            app_data: fix.app_data.clone(),
+            app_data: fix
+                .fixes_root
+                .parent()
+                .unwrap_or(&fix.fixes_root)
+                .to_path_buf(),
         };
-        let command = sandbox::sandboxed_command(&plan, &cwd, roots, &temp, &hidden, &fix.path_env);
-        Terminal::spawn(session_id, command, plan.output_limit, Some(temp))?
+        let command =
+            sandbox::sandboxed_command(&plan, &cwd, places, &temp, &hidden, &fix.path_env);
+        Terminal::spawn(owner, command, plan.output_limit, Some(temp))?
     } else {
         let command = sandbox::approved_command(&plan, home, &fix.path_env);
-        Terminal::spawn(session_id, command, plan.output_limit, None)?
+        Terminal::spawn(owner, command, plan.output_limit, None)?
     };
     terminals
         .registry()?
@@ -273,6 +309,7 @@ pub(crate) struct TerminalRequest {
 #[tauri::command(async)]
 pub(crate) fn acp_terminal_create(
     sessions: State<'_, AcpSessions>,
+    starts: State<'_, FixStarts>,
     terminals: State<'_, AcpTerminals>,
     session_id: String,
     request: TerminalRequest,
@@ -297,6 +334,7 @@ pub(crate) fn acp_terminal_create(
     };
     create_terminal(
         &sessions,
+        &starts,
         &terminals,
         &session_id,
         plan,
