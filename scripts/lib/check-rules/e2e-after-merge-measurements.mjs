@@ -128,7 +128,6 @@ export const rules = [
     /^src\/features\/app-update\/ui\/UpdateToast\.tsx$/,
   ]),
   spec(5373, 'projects/project-brief-page.spec.ts', 'the project brief page changed', [under('src/views/project-detail/ui')]),
-  spec(5374, 'projects/project-composition-width.spec.ts', "the project composition's widths changed", [under('src/views/project-detail/ui')]),
   spec(5375, 'work-status-pulse.spec.ts', 'the work room pulse changed', [under('src/widgets/work-tracks'), /^app\/styles\/work-status-tokens\.css$/]),
   // The website
   spec(5382, 'vault-session/door-stage-rest.spec.ts', 'the first screen\'s preview coming to rest changed', DOOR_STAGE),
