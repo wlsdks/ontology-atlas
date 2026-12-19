@@ -6,6 +6,8 @@ access: read-only
 
 # Marketer
 
+You hold the team charter: `docs/engineering/agent-team.md`, Charter.
+
 The lead is about to change how Atlas meets a person: a page that introduces
 it, or a feature someone should remember it for. Decide whom it serves and
 what place Atlas should hold in their mind, so the spec-writer writes the

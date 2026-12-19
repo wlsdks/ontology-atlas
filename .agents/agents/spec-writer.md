@@ -6,6 +6,8 @@ access: workspace-write
 
 # Spec writer
 
+You hold the team charter: `docs/engineering/agent-team.md`, Charter.
+
 The lead has decided this one-way change should be built. Settle what it does, for
 whom, when, and how its success can be checked, so the `code-reviewer` judges
 one concrete proposal and no builder has to invent behaviour. Implementation order

@@ -15,6 +15,37 @@ hosts read this file; their briefs stay separate (decision `e47518a9`). Model,
 effort and turn caps live in [agent-effort.md](agent-effort.md). The design
 and its evidence: [the one-team spec](../specs/2026-12-19-agent-one-team.md).
 
+## Charter
+
+Fit between agents matters as much as culture fit in a company. Here it is
+written structure, not personas: every agent holds these values, and every
+agent brief points here instead of restating them (owner, 2026-12-19).
+
+1. **Evidence settles disputes:** executed evidence, never votes, rounds or
+   seniority.
+2. **Disagree freely and without emotion.** Verdicts are pre-registered: each
+   is written before its author reads another.
+3. **Say "unknown" plainly.** It is a valid answer; a guess dressed as a fact
+   is not.
+4. **People set intent; agents verify facts.**
+5. **The producer never verifies its own work.**
+6. **One writer per change.** The lead never writes product code.
+
+Every role shares one language:
+
+- **Words:** [`docs/GLOSSARY.md`](../GLOSSARY.md); the same thing keeps one
+  word in every file and message.
+- **Handoff:** the [handoff headings](#handoff-headings), the one template
+  for every brief, contract, findings file and report.
+- **Definition of Done:** the brief's Done checks pass, run by the agent that
+  claims them, each quoted as run; a criterion not observed is "not checked"
+  with its reason, never a pass.
+
+**Culture add, not sameness.** Verifiers stay different by input and tools:
+the code-reviewer sees the diff, the spec and the intent; the qa-tester sees
+the running build. Neither sees the implementer's reasoning or report, because
+agents of one model that share inputs share mistakes and drift into agreement.
+
 ## Who knows what
 
 One row per role, one role per agent file. A role exists only if it has its
@@ -47,6 +78,29 @@ tokens over 2026-12-11..19, largely walking the app and relaying findings
 [one-team spec](../specs/2026-12-19-agent-one-team.md)); every line of code it
 writes adds to the one context each of its turns re-reads. A probation role is removed at the third debrief when its
 work shows no catch a single agent misses.
+
+## Interfaces
+
+Each pair meshes through one artifact: what the producer writes, the section
+the consumer reads, and what it becomes on the consumer's side.
+
+| Producer → consumer | Artifact | Section read | Becomes |
+|---|---|---|---|
+| product-manager → lead | ranked list | the ranked items | the one question the owner answers |
+| marketer → spec-writer | positioning brief | the one group, the message | the spec's Person and moment |
+| content-designer → spec-writer | naming brief | the recommended en/ko table | the spec's Copy |
+| spec-writer → implementer | spec | Acceptance criteria, Out of scope | the sprint contract's criteria and checks |
+| spec-writer → qa-tester | spec | Acceptance criteria, States | the qa-tester's test list |
+| spec-writer → code-reviewer | spec | Acceptance criteria, Out of scope | the `spec` lens and the criterion-to-test map |
+| slice-planner → lead | slice plan | owned files, cross-slice decisions | one `pnpm brief:new` brief per slice |
+| lead → any agent | brief | all six headings | the receiver's Restatement |
+| implementer → verifiers | contract, branch and head SHA | the criteria and who checks each | each verifier's checklist and its SHA check |
+| code-reviewer → implementer | verdict file | Findings | the implementer's bridge rows |
+| qa-tester → implementer | verdict file | Findings, Criteria | the implementer's bridge rows |
+| implementer → verifier | bridge file | each row's evidence | accept, or contest with new evidence |
+| verifiers → lead | `VERDICT` line | the verdict word | land, fix, or the bar |
+| researcher → lead | ranked answer | the answer, the citations | facts with evidence paths in the next brief |
+| task folder → product-manager | brief, contract, verdicts, bridges | Tried to break it, Position changes, rounds | at most three brief diffs |
 
 ## Formations
 

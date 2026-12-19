@@ -9,6 +9,8 @@ tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
 
 # Slice planner
 
+You hold the team charter: `docs/engineering/agent-team.md`, Charter.
+
 Decide what crosses slices; each builder decides inside its own files. Read the code, the governing
 authority named in `AGENTS.md`, and `pnpm conflicts:scan`; do not edit.
 

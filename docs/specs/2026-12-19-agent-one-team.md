@@ -408,6 +408,11 @@ A verdict file adds two more:
    loop, or a Rust implementer with `cargo`. A role needs its own context, tools or authority, not
    a persona, so one is split out of `implementer` only if the membership bar shows it beats one
    implementer. Next when a bar for `implementer` exists.
+9. Pair fit, measured per pair (owner, 2026-12-19: fit between agents matters as much as culture
+   fit): restatement accuracy, the receiver's restatement against the sender's intent; findings
+   closed with evidence rather than dropped; and rounds to agreement, where more than three
+   signals a misfit. The membership bar gains these pair tests alongside the individual ones.
+   Next after the verifier bars (criterion 3) hold.
 
 ## Owner question
 
@@ -445,3 +450,7 @@ restored.
   Product code is written only by the formation's `implementer`, one per change or per disjoint
   slice, each in its own worktree, so the mechanical-work formation's writer is now one
   implementer. Role-specialised developers wait for the membership bar (Later 8).
+- 2026-12-19: owner principle. Fit between agents matters as much as culture fit. The registry
+  gains a charter of shared values, one shared language (glossary, handoff headings, one Definition
+  of Done), one interface row per producer and consumer pair, and verifiers kept different by input
+  and tools; pair-fit measurement waits for a later slice (Later 9).
