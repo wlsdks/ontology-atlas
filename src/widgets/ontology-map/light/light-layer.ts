@@ -29,7 +29,7 @@ export interface LightBatch {
 export interface LightLayer {
   readonly canvas: HTMLCanvasElement;
   draw(width: number, height: number, batch: LightBatch, exclusions?: readonly { minX: number; minY: number; maxX: number; maxY: number }[]): void;
-  clear(width: number, height: number): void;
+  clear(): void;
   read(left: number, top: number, width: number, height: number): Uint8Array;
   isLost(): boolean;
   dispose(): void;
@@ -226,7 +226,9 @@ export function createLightLayer(host: HTMLCanvasElement, options: LightLayerOpt
     canvas.style.mixBlendMode = on ? options.blend : "";
     canvas.style.visibility = on ? "visible" : "hidden";
   };
-  fit(host.clientWidth, host.clientHeight);
+  // One pixel until the first light: WebKit keeps the largest buffer a WebGL canvas had while it
+  // is attached, and a map may never light up.
+  fit(1, 1);
   gl.clear(gl.COLOR_BUFFER_BIT);
 
   return {
@@ -253,9 +255,8 @@ export function createLightLayer(host: HTMLCanvasElement, options: LightLayerOpt
       }
       show(true);
     },
-    clear(width, height) {
-      if (lost || disposed) return;
-      fit(width, height);
+    clear() {
+      if (lost || disposed || !visible) return;
       gl.clear(gl.COLOR_BUFFER_BIT);
       show(false);
     },

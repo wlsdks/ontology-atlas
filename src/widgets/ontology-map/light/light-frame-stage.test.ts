@@ -308,6 +308,17 @@ describe("light frame stage", () => {
     h.stage.dispose();
   });
 
+  it("holds one pixel until the first light, the pane while it shines, and nothing once disposed", async () => {
+    const h = harness();
+    await ready(h);
+    const canvas = h.light()!;
+    expect([canvas.width, canvas.height]).toEqual([1, 1]);
+    h.frame(2 * FRAME_MS, "d0");
+    expect([canvas.width, canvas.height]).toEqual([800, 600]);
+    h.stage.dispose();
+    expect([canvas.width, canvas.height]).toEqual([0, 0]);
+  });
+
   it("clears once when the light is spent and then makes no call at all", async () => {
     const h = harness();
     await ready(h);
