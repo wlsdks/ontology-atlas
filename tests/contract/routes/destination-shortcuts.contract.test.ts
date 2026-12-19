@@ -27,10 +27,10 @@ describe("destination shortcuts: the table is canonical", () => {
     for (const key of keys) {
       expect(key, `${key} must be a single letter`).toMatch(/^[a-z]$/);
     }
-    // The reverse table matches the forward one plus two compatibility aliases: `d` (Docs has no tile;
-    // its published shortcut opens Library's Ontology tab) and `c` (MCP; its published `g c` still
-    // lands on the Agents tab).
-    expect(Object.keys(DESTINATION_BY_KEY).sort()).toEqual([...keys, 'd', DESTINATION_KEY.mcp].sort());
+    // The reverse table matches the forward one plus three compatibility aliases: `d` (Docs has no tile;
+    // its published shortcut opens Library's Ontology tab), `c` (MCP; its published `g c` still
+    // lands on the Agents tab) and `q` (Unverified; its `g q` lands on Review's Unverified tab).
+    expect(Object.keys(DESTINATION_BY_KEY).sort()).toEqual([...keys, 'd', DESTINATION_KEY.mcp, DESTINATION_KEY.unverified].sort());
     for (const id of DESTINATION_IDS) {
       expect(DESTINATION_BY_KEY[DESTINATION_KEY[id]]).toBe(id);
     }

@@ -1,11 +1,11 @@
 {
   "selector": {
-    "documentTitle": "概览 · Ontology Atlas",
-    "headerTitle": "概览",
+    "documentTitle": "领域 · Ontology Atlas",
+    "headerTitle": "领域",
     "projectCount": "{count} 个项目",
     "ctaNewProject": "新建项目",
-    "lede": "选择一个项目后，概览标签页会直接打开它。",
-    "ledeSole": "此文件夹只有一个项目。概览标签页会直接打开它。",
+    "lede": "选择一个项目，查看它的领域。",
+    "ledeSole": "此文件夹只有一个项目。按“查看详情”即可查看其领域。",
     "selectedTag": "已选择",
     "activityAgoToday": "今天",
     "activityAgoYesterday": "昨天",
@@ -26,7 +26,7 @@
     "emptyStateDesc": "在文件夹中创建一份项目文档，它就会出现在这里。在文件顶部的信息块中写入 `kind: project`。"
   },
   "detail": {
-    "topBarProjectsLabel": "概览",
+    "topBarProjectsLabel": "领域",
     "topBarNavLabel": "项目导航",
     "topBarSwitch": "查看其他项目",
     "addProject": "添加项目",
@@ -73,10 +73,10 @@
     "previewClose": "关闭",
     "capabilityElementCount": "{count, plural, =0 {没有元素} other {{count} 个元素}}",
     "toCheckHeading": "待确认",
-    "toCheckLink": "需要复查 {count} 项 · 在变更中查看",
+    "toCheckLink": "待审阅 {count} 项 · 在审阅中查看",
     "changedViewOnMap": "在地图上查看",
     "changedToday": "今天",
-    "surfaceOpenChanges": "打开变更",
+    "surfaceOpenChanges": "打开审阅",
     "toCheckEvidenceNeedsFolder": "打开文件夹后，会从 Git 历史中找出文档写成后代码文件有改动的能力。",
     "toCheckEvidenceUnreadable": "无法读取 Git 历史，因此不知道代码文件是否在文档写成后有改动。",
     "toCheckEvidenceNoPaths": "没有能力写明代码文件，因此没有可与 Git 历史比较的内容。",

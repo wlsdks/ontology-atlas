@@ -17,7 +17,7 @@ agents. Without `?tab=` the page opens on its landing tab (`landingTabOf`): MCP 
 whose agents read nothing yet (neither `.mcp.json` nor `.codex/config.toml` connects it), since one
 Connect there lets a coding agent read the map before it works; otherwise, with no folder, and
 before the folder's config files are read, Chat agents. Doors that ask for a chat agent (the map
-dock, a chat that failed to launch, Unknowns' check) name `?tab=agents`
+dock, a chat that failed to launch, Review's Unverified check) name `?tab=agents`
 (`AGENTS_CHAT_ADDRESS` in `src/shared/config/destinations.ts`).
 
 **One sentence on what this screen does**: which agents can reach this folder, and by which of

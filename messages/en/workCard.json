@@ -32,8 +32,8 @@
     "refusedBody": "It asked for something its schedule does not allow. The run names it.",
     "failedTitle": "{name} ended early",
     "failedBody": "The run says why. The schedule runs again at its next time.",
-    "mapCheckTitle": "{count, number} new to recheck",
-    "mapCheckBody": "{name} compared {checked, plural, one {# concept} other {# concepts}}. They are listed in Changes, under To recheck."
+    "mapCheckTitle": "{count, number} new to review",
+    "mapCheckBody": "{name} compared {checked, plural, one {# concept} other {# concepts}}. They are listed in Review, under To review."
   },
   "runsPagesRead": "Pages read",
   "runsDocumentsChecked": "Documents checked",

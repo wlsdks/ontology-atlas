@@ -32,8 +32,8 @@
     "refusedBody": "예약이 허용하지 않는 작업을 요청했어요. 실행 기록에 무엇인지 있어요.",
     "failedTitle": "{name} 일찍 끝남",
     "failedBody": "이유는 실행 기록에 있어요. 다음 예정 시간에 다시 실행돼요.",
-    "mapCheckTitle": "새로 다시 볼 것 {count, number}개",
-    "mapCheckBody": "{name} · 개념 {checked, number}개를 비교했어요. 변경의 다시 볼 것에 모두 있어요."
+    "mapCheckTitle": "새로 검토할 것 {count, number}개",
+    "mapCheckBody": "{name} · 개념 {checked, number}개를 비교했어요. 검토 화면의 검토할 것 탭에 모두 있어요."
   },
   "runsPagesRead": "읽은 문서",
   "runsDocumentsChecked": "점검한 문서",

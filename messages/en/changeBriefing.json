@@ -1,14 +1,16 @@
 {
-  "title": "Recheck",
+  "title": "Review",
   "digestTitle": "Merged",
   "tabs": {
-    "recheck": "Parts to check · {count}",
+    "recheck": "To review · {count}",
+    "unverified": "Unverified · {count}",
+    "unverifiedUncounted": "Unverified",
     "merged": "Merged",
-    "label": "Recheck views"
+    "label": "Review views"
   },
   "recheck": {
-    "title": "To recheck",
-    "empty": "Nothing to recheck. Reviewed documents and their code have not changed since.",
+    "title": "To review",
+    "empty": "Nothing to review. Reviewed documents and their code have not changed since.",
     "unmeasured": "Code not compared yet. Connect the code folder and Atlas marks each concept whose code changed after its document.",
     "exampleNoHistory": "The example has no Git history. Open your folder to see merged changes here.",
     "raisedHeader": "Needs a decision · {count}",
@@ -90,7 +92,7 @@
   "sourceUnavailable": "Cannot read the connected code folder. Check its connection and folder permission, then try again.",
   "noSource": "No code folder is connected to this ontology folder. Choose a Git repository and its commits appear grouped by capability.",
   "sourceUngranted": "Atlas has no permission to read the connected code folder. Choose the same folder again to grant it.",
-  "openProjects": "Open Overview",
+  "openProjects": "Open Domains",
   "retry": "Try again",
   "noHistory": "This repository has no commits to read.",
   "noCommits": {

@@ -116,7 +116,7 @@ an agent's Markdown write in the vault applies without a card while undo is
 ready; any other ACP write, and every write under Ask before every write, waits
 for `allow_once` or `reject_once`. Route additions/removals
 require a decision fragment. `/ontology`, `/ontology/edit`, `/ontology/studio`,
-`/ontology/insights` and `/mcp` are redirects. Check the forbidden rule before
+`/ontology/insights`, `/mcp` and `/unknowns` are redirects. Check the forbidden rule before
 reviving a retired namespace.
 
 ## Source authority and ontology loop

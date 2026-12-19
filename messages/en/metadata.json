@@ -7,7 +7,7 @@
   "pages": {
     "topology": "Map",
     "docs": "Map · Documents",
-    "projects": "Overview",
+    "projects": "Domains",
     "ontology": "Ontology",
     "projectNew": "New project",
     "guide": "Guide",
@@ -26,7 +26,6 @@
     "automations": "Schedule ontology reviews and document checks that run on your computer and leave proposals for you to review.",
     "git": "Review your folder's Git history, read each change as a document, and restore a single file.",
     "workStatus": "See the coding agent sessions and worktrees on this computer, what each one is changing, and what waits for you before a push.",
-    "unknowns": "See what this folder's concept documents record as not yet known, gathered in one place.",
     "today": "What to check first, what is owed and what arrived in the last 7 days in a customer's organization, each row down to the claims it rests on.",
     "organizationMap": "Every document of a customer's organization drawn as a map: what hangs on what, and how each line is known.",
     "flow": "One process of an organization folder drawn left to right: who does each step, what it uses, how long it takes, and where paper and practice part.",

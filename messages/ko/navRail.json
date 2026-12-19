@@ -5,19 +5,17 @@
   "architecture": "하네스",
   "docs": "온톨로지",
   "library": "위키",
-  "unknowns": "모르는 것",
   "automations": "자동화",
-  "projects": "개요",
+  "projects": "도메인",
   "agents": "에이전트",
   "mcp": "MCP",
   "git": "Git",
-  "changes": "다시 확인",
+  "changes": "검토",
   "workStatus": "작업실",
   "hints": {
     "map": "코드가 하는 일을 이어진 개념으로 그린 지도",
-    "changes": "코드가 바뀌어 다시 확인할 지도의 부분",
-    "unknowns": "문서에 아직 모른다고 적힌 것",
-    "projects": "프로젝트 한 장 요약, 이루는 부분과 확인할 것",
+    "changes": "에이전트 작업 뒤에 볼 곳: 검토할 것, 미검증 줄, 머지된 변경",
+    "projects": "프로젝트를 도메인별로 나눠 각 도메인의 개념을 보여 줘요",
     "library": "가진 자료로 만든, 출처가 달린 문서",
     "agents": "이 폴더를 읽고 쓰는 코딩 에이전트",
     "architecture": "에이전트가 읽는 것, 막는 것, 검사하는 것",
@@ -48,5 +46,5 @@
   "measures": "지표",
   "flow": "흐름",
   "today": "오늘",
-  "harnessImproveBadge": "개선 탭에서 살펴볼 변경 {count}개"
+  "harnessImproveBadge": "개선 탭에서 기다리는 제안 {count}개"
 }

@@ -8,13 +8,15 @@ routes: [/projects, /project/new, /project/fallback]
 
 # Projects
 
-The rail calls this destination **Overview**, in each locale's own word, since 2026-12-08, decision
-"The Projects tab becomes Overview": almost every folder holds one project, so the tab is that
-project's overview. The routes keep their names (`/projects`, `/project/...`).
+The rail calls this destination **Domains**, in each locale's own word, since 2026-12-19
+(`docs/specs/2026-12-19-nav-names-ade.md`): almost every folder holds one project, and its page is
+that project arranged by domain, a view of the Map. It stands third on a code folder's rail, after
+Map and Harness. From 2026-12-08 to 2026-12-19 it was Overview, which read as a generic dashboard.
+The routes keep their names (`/projects`, `/project/...`).
 
 ### `/projects` — Project list (rebuilt 2026-07-18)
 
-**The door opens the selected project** (2026-09-19, decision "With one project, the Projects door opens that project", widened 2026-11-17; the door is the Overview tab since 2026-12-08): the rail, its keyboard shortcut and the mobile tab bar open the selected project's page. The selected project is the one whose page was opened last in this app session for the open folder, while it still exists; otherwise the folder's only project; with several projects and none opened yet the door opens this list. The selection is kept in memory only, per open folder, so a folder switch or a reload does not carry it. With several projects the list stays one press away from every project page through the control at its top right; with one project nothing on the project page leads to it, and a project is added from the page's "More" menu. One hook answers for all three doors (`useProjectsDoorHref`), so the rail and the tab bar cannot disagree.
+**The door opens the selected project** (2026-09-19, decision "With one project, the Projects door opens that project", widened 2026-11-17; the door is the Domains tab since 2026-12-19): the rail, its keyboard shortcut and the mobile tab bar open the selected project's page. The selected project is the one whose page was opened last in this app session for the open folder, while it still exists; otherwise the folder's only project; with several projects and none opened yet the door opens this list. The selection is kept in memory only, per open folder, so a folder switch or a reload does not carry it. With several projects the list stays one press away from every project page through the control at its top right; with one project nothing on the project page leads to it, and a project is added from the page's "More" menu. One hook answers for all three doors (`useProjectsDoorHref`), so the rail and the tab bar cannot disagree.
 
 
 The project index uses the shared page frame and compact rows so several project
@@ -22,8 +24,8 @@ documents can be scanned by name and authored purpose. There is currently no
 in-page filtering.
 
 #### Header
-- The shared header bar: the title, which is the tab's name (Overview), the project count on its baseline (hidden below 640px, kept for screen readers); adding a project lives in the section under the cards, or on the stage while no project exists
-- The lede says what choosing does: with several projects that the Overview tab opens the one picked, with one that the folder has one project and the tab opens it
+- The shared header bar: the title, which is the tab's name (Domains), the project count on its baseline (hidden below 640px, kept for screen readers); adding a project lives in the section under the cards, or on the stage while no project exists
+- The lede says what choosing does: with several projects that picking one shows its domains, with one that the folder has one project and opening it shows its domains
 - A folder with no project is a stage centred on the window's body (`PAGE_STAGE_FILL`). One project or more is a list that starts under the bar, two cards to a row from `md` (2026-12-14: a single card centred about 300px down the page). While a folder opens, a centred wait names it (2026-12-12: one card at the left edge left most of a wide window empty)
 
 #### Rows (one `<article>` per project, sorted by `updatedAt` desc, the selected project first)
@@ -39,7 +41,7 @@ in-page filtering.
 #### Empty state
 - No projects at all → one centred stage in place of the lede and the add section: artwork of a project card being composed (name, definition line, domain rows whose bars fill once on arrival), the primary "New project" action, the secondary request to copy for an agent, and the `kind: project` note. When the first project appears the stage fades out where it stood and the card rises; reduced motion shows the composed card still
 
-### `/project/fallback/?slug=<slug>` — Project detail (the Overview: a map of the project, redrawn 2026-12-09)
+### `/project/fallback/?slug=<slug>` — Project detail (Domains: a map of the project, redrawn 2026-12-09)
 
 One page, no tabs, one level below `/projects`. It answers, in order: what the
 project is, what it is made of and how large each part is, what drifted from
@@ -52,10 +54,10 @@ drift and change lists beside it. Nothing on the page unfolds in place: no
 modal.
 
 #### Header
-- The header bar's title is the tab's name, Overview. Only when the folder holds several projects does a chip at its right, "Other projects", lead to the list; with one project, while loading, and on the invalid-address state the bar holds no link (that state keeps its own "Project list" action). There is no breadcrumb: the name is the heading below it
+- The header bar's title is the tab's name, Domains. Only when the folder holds several projects does a chip at its right, "Other projects", lead to the list; with one project, while loading, and on the invalid-address state the bar holds no link (that state keeps its own "Project list" action). There is no breadcrumb: the name is the heading below it
 - Project glyph and inline-editable name (`InlineEditable`, when the project can be managed; the word shown is the locale's `display_<locale>` when present, and editing it in place edits that key, otherwise the canonical name). The name stays the page's level-1 heading, and its accessible name is the project name
 - Under it, in up to three lines with the whole text as its tooltip: the authored description, or the document's first paragraph when there is none. Pressing it opens the whole text as written, and Enter or leaving the field writes it back where it stood; a sentence taken from under a section heading is shown without an edit. Then "Updated 12.09" (ko) or "Updated Dec 9" (the year only when it is not this year). A read-only folder adds one line saying why nothing here is editable, with the door to open the folder
-- At the right: "Open on the map" (filled; the project's own node, `?p=project:<slug>`), "Copy prompt for your agent" (outline), and "More". The menu opens under its trigger with right edges aligned: see the copied prompt (the shared centred `Dialog`), copy link, the Ontology document, quick edit (only when the project can be managed; `ProjectQuickEditPanel`), the overview instructions (copy them, or in the installed app with a guarded runtime open the page's agent dock with them), "Add project" (the form, `/project/new`), the Wiki (only when the folder holds sources), the Harness (only where the desktop app can read the folder), Changes, and the first three connected projects (dependency or `relates` graph)
+- At the right: "Open on the map" (filled; the project's own node, `?p=project:<slug>`), "Copy prompt for your agent" (outline), and "More". The menu opens under its trigger with right edges aligned: see the copied prompt (the shared centred `Dialog`), copy link, the Ontology document, quick edit (only when the project can be managed; `ProjectQuickEditPanel`), the overview instructions (copy them, or in the installed app with a guarded runtime open the page's agent dock with them), "Add project" (the form, `/project/new`), the Wiki (only when the folder holds sources), the Harness (only where the desktop app can read the folder), Review, and the first three connected projects (dependency or `relates` graph)
 
 #### Construction review
 `Import review JSON` reads one local qualification envelope into React session state only and places a full-width review between the identity and the composition. The default depth keeps purpose, current/next decision, first blocker/diagnostic, red/unknown/conflict, human approval, and exact plan counts visible. `View rationale/diagnostics` expands the same artifact's CQs, source-bound witnesses and citations, examples/counterexamples, seven quality axes, diagnostics, exact review/write plans, and digest equality, and a session-only expert draft for CQ wording, witness source references and the exact plan; edits are visibly dirty, can be restored, never mutate the receipt, vault or localStorage, and require qualification again before any write. Malformed, wrong-project, digest-mismatched, or unequal-plan envelopes fail closed. The completed read moves keyboard focus to the result or error region; errors offer another file picker in place. Nothing is uploaded, remembered, or written to the vault.
@@ -72,7 +74,7 @@ modal.
 - Blocks rise in once, staggered, on the placement easing; under reduced motion they only fade
 
 #### Beside the map
-- **To check** (2026-12-14): one row, "{n} to recheck · open in Changes", counting this project's concepts that need a decision, changed after review, or whose code changed after their document, which opens Changes on To recheck ([`change-briefing.md`](change-briefing.md)); the list itself lives there only. While the Git walk or the review read runs the row says it is comparing; with nothing found, one line says Atlas found nothing in what it read, its tooltip saying which evidence that covers.
+- **To check** (2026-12-14): one row, "{n} to review · open in Review", counting this project's concepts that need a decision, changed after review, or whose code changed after their document, which opens Review on To review ([`change-briefing.md`](change-briefing.md)); the list itself lives there only. While the Git walk or the review read runs the row says it is comparing; with nothing found, one line says Atlas found nothing in what it read, its tooltip saying which evidence that covers.
 - **Changed in N days**: this project's concepts changed in the adaptive recent window, newest first, each a teal dot on the window's own axis, opening the concept on the map; four rows, eight from 880px of height, then "N more". "View on the map" opens the map's recent filter. Pointing a row lights its cell
 - Evidence states come from the Git walk the map uses (`useMapEvidenceStates` in `src/features/vault-ontology/`), which also reports when each stale capability's document last changed: a screen that mounts shows the folder's last answer and walks again in the background; a failed walk is never kept, and one folder never shows another's answer. The facts are built only under a found project in the installed app; the page writes nothing and sends nothing
 
@@ -83,7 +85,7 @@ modal.
 #### Empty / missing
 - Invalid slug → "Project not found" panel + back-to-workspace button
 - Loading → "Loading project data" gray panel
-- A slug the open folder does not hold (another folder's link, a folder switch on this page, a project deleted from its editor) is never a landing: once the folder has loaded, the page replaces its address with where the Overview door leads in this folder, the selected project or else the list
+- A slug the open folder does not hold (another folder's link, a folder switch on this page, a project deleted from its editor) is never a landing: once the folder has loaded, the page replaces its address with where the Domains door leads in this folder, the selected project or else the list
 
 ### `/project/fallback/?slug=<slug>&mode=edit` — Full editor
 
@@ -124,7 +126,7 @@ Empty submission focuses the name and leaves the automatic address folded until 
 Create is a **different screen from edit**, not the same one with fewer values. Creating asks for one thing — make a project — so the screen asks for exactly the four fields that make one, and nothing else is on top of them.
 
 - **Three essential fields, first screen, no scroll** — name · status · short description (2026-12-14: the category, which read as a second status, left the create form; it keeps its default and stays editable in the full editor). The whole screen fits without scrolling (verified at 1512×950, 1024 and 768).
-- **The shared title bar** (2026-12-14) reads the folder chip / Overview / New project, as the rest of Overview does.
+- **The shared title bar** (2026-12-14) reads the folder chip / Domains / New project, as the rest of Domains does.
 - **The document address (slug) is a caption, not a field.** It is derived from the name; "Set it myself" opens the real input inline (validation errors targeting it open it automatically).
 - **Everything else is folded into "Fill in more"** — nameEn, detail, tags, stack, links, dependencies, dates, owner, icon, progress, hub flag. The user opens it; a validation error inside it opens it too.
 - **Actions come after the form** — Create & continue / Create & return / Cancel. The old top save cluster is gone in create mode (it let you press "create" before seeing a single input); edit mode keeps its sticky bar.

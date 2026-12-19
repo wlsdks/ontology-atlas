@@ -51,11 +51,19 @@ function withoutQuarantined(command, quarantinedVitest) {
   return `${command}${quarantinedVitest.map((file) => ` --exclude=${shellArgument(vitestExcludeGlob(file))}`).join('')}`;
 }
 
-const RELATED_SWEEP_WITH_AFFECTED_OPTIONS = /^pnpm exec vitest related --run --passWithNoTests --exclude='tests\/contract\/\*\*' ((?:(?:[\w./-]+|'[^' ]+') ?)+)$/;
+const RELATED_SWEEP_WITH_AFFECTED_OPTIONS = "pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ";
+const SWEPT_SOURCE = /^(?:[\w./-]+|'[^' ]+')$/;
 
-/** The sources of a `vitest related` sweep whose options are the affected run's, else none. */
+/**
+ * The sources of a `vitest related` sweep whose options are the affected run's, else none. A
+ * quoted source (`'src/app/routes/$locale/...'`) joins with its quotes on. Each source is tested
+ * alone: one pattern over the whole list (`((?:[\w./-]+ ?)+)$`) backtracked exponentially when
+ * plain sources preceded a quoted one, and the lane hung before it printed a line.
+ */
 function relatedSources(command) {
-  return RELATED_SWEEP_WITH_AFFECTED_OPTIONS.exec(command)?.[1].trim().split(' ') ?? [];
+  if (!command.startsWith(RELATED_SWEEP_WITH_AFFECTED_OPTIONS)) return [];
+  const sources = command.slice(RELATED_SWEEP_WITH_AFFECTED_OPTIONS.length).split(' ');
+  return sources.every((source) => SWEPT_SOURCE.test(source)) ? sources : [];
 }
 
 const NODE_TEST_FILES = /^(?:pnpm exec )?node --test ((?:[\w./-]+\.test\.mjs ?)+)$/;

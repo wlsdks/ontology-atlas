@@ -3,7 +3,7 @@ title: Compatibility redirects
 doc_type: feature
 status: current
 area: map
-routes: [/ontology, /ontology/edit, /ontology/studio, /ontology/insights, /mcp]
+routes: [/ontology, /ontology/edit, /ontology/studio, /ontology/insights, /mcp, /unknowns]
 ---
 
 # Compatibility redirects
@@ -57,3 +57,10 @@ every other parameter; `?tab=connectors` becomes `&mcp=connectors`. The
 installed app's `ontology-atlas://mcp?install=…` deep link therefore still
 opens the connectors dialog. Its canonical address is `/agents/`. See
 [`agents.md`](agents.md).
+
+### `/unknowns` — redirects to Review's Unverified tab
+
+Unknowns left the rail on 2026-12-19 and became the Unverified tab of Review
+([`unknowns.md`](unknowns.md)). `/unknowns` redirects to
+`/changes/?view=unverified`, carrying every other parameter, and `g q` opens the
+same address. While it answers, the rail marks Review.

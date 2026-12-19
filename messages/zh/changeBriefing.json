@@ -1,14 +1,16 @@
 {
-  "title": "复查",
+  "title": "审阅",
   "digestTitle": "已合并的变更",
   "tabs": {
-    "recheck": "要确认的部分 · {count}",
+    "recheck": "待审阅 · {count}",
+    "unverified": "未验证 · {count}",
+    "unverifiedUncounted": "未验证",
     "merged": "已合并的变更",
-    "label": "复查视图"
+    "label": "审阅视图"
   },
   "recheck": {
-    "title": "需要复查",
-    "empty": "没有需要复查的内容。已确认的文档和对应代码之后都没有改动。",
+    "title": "待审阅",
+    "empty": "没有待审阅的内容。已确认的文档和对应代码之后都没有改动。",
     "unmeasured": "还没有与代码对照。连接代码文件夹后，Atlas 会标出文档之后代码有改动的每个概念。",
     "exampleNoHistory": "示例没有 Git 历史。打开你自己的文件夹，就能在这里看到已合并的变更。",
     "raisedHeader": "需要决定 · {count}",
@@ -90,7 +92,7 @@
   "sourceUnavailable": "无法读取已连接的代码文件夹。请检查连接和文件夹访问权限，然后重试。",
   "noSource": "这个本体文件夹没有连接代码文件夹。选择一个 Git 仓库后，会按能力分组显示它的提交。",
   "sourceUngranted": "没有读取已连接代码文件夹的权限。重新选择同一个文件夹即可读取。",
-  "openProjects": "打开概览",
+  "openProjects": "打开领域",
   "retry": "重试",
   "noHistory": "此仓库中没有可读取的提交。",
   "noCommits": {
