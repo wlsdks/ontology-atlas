@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
+import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import type { VaultDoc } from '@/entities/docs-vault';
@@ -427,10 +428,7 @@ export function DocsVaultEditor({
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (discardOpen) return;
-      if (!(e.metaKey || e.ctrlKey)) {
-        if (e.key === 'Escape') requestClose();
-        return;
-      }
+      if (!(e.metaKey || e.ctrlKey)) return;
       const k = e.key.toLowerCase();
       if (k === 's') {
         e.preventDefault();
@@ -448,7 +446,9 @@ export function DocsVaultEditor({
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [discardOpen, doSave, insertLink, requestClose, wrapSelection]);
+  }, [discardOpen, doSave, insertLink, wrapSelection]);
+
+  useScreenEscape(!discardOpen, requestClose);
 
   const caretPlacedForRef = useRef<string | null>(null);
   useEffect(() => {

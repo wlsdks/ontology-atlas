@@ -13,9 +13,11 @@ import {
   type ConstellationDraft,
   type SavedConstellation,
 } from '@/features/saved-constellations';
+import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Button, Checkbox, Dialog, IconButton, RowButton, Surface, Textarea, Tooltip } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { ChromeChip } from '@/shared/ui/controls/chrome-chip';
+import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
 import { cn } from '@/shared/lib/cn';
 import { placeAnchoredPopover } from '@/shared/lib/overlays/anchored-popover';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -192,6 +194,14 @@ export function SavedConstellationsControl({
   const consumedIntentRef = useRef<string | null>(null);
 
   const closeList = useEffectEvent(() => setListOpen(false));
+  useEscapeLayer({
+    open: listOpen,
+    onEscape: () => {
+      setListOpen(false);
+      focusWithoutTooltip(triggerRef.current);
+    },
+    within: [rootRef],
+  });
   useEffect(() => {
     if (!listOpen) return;
     const onPointerDown = (event: PointerEvent) => {
@@ -199,15 +209,8 @@ export function SavedConstellationsControl({
       if (rootRef.current?.contains(target) || anchorRef?.current?.contains(target)) return;
       closeList();
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeList();
-    };
     document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
+    return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [listOpen, anchorRef]);
 
   useLayoutEffect(() => {

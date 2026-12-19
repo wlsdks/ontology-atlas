@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { cn } from '@/shared/lib/cn';
 import type {
   ChartHold,
@@ -112,19 +113,15 @@ export function OrganizationChartView({
   };
 
   const hasState = press !== null || allGoals || panelDocument !== null;
-  useEffect(() => {
-    if (!hasState) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || editable(event.target)) return;
-      // Escape inside a dialog or the agent's dock belongs to them.
-      if (event.target instanceof Element && event.target.closest('[role="dialog"], [data-testid="acp-chat-panel"]')) return;
-      setPress(null);
-      setAllGoals(false);
-      setPanelDocument(null);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [hasState]);
+  useScreenEscape(hasState, (event) => {
+    if (editable(event.target)) return false;
+    // Escape in the agent's dock beside the chart is the conversation's.
+    if (event.target instanceof Element && event.target.closest('[data-testid="acp-chat-panel"]')) return false;
+    setPress(null);
+    setAllGoals(false);
+    setPanelDocument(null);
+    return true;
+  });
 
   const floorRef = useRef<HTMLDivElement | null>(null);
   const roving = useChartRovingFocus(floorRef);

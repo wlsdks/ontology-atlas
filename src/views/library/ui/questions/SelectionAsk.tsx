@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { MessageCircleQuestion } from "lucide-react";
 
 import type { AskQuestionId } from "@/features/library";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { Chip, Surface } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
@@ -147,18 +148,15 @@ export function SelectionAsk({
     return () => bar.removeEventListener("mousedown", onBarDown);
   }, [open]);
 
+  useEscapeLayer({
+    open,
+    onEscape: () => {
+      window.getSelection()?.removeAllRanges();
+      setOpen(false);
+    },
+  });
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        // The page answers Escape by closing the document unless the key was already
-        // spent (`defaultPrevented`); with the bar up, one press closes the bar only.
-        event.preventDefault();
-        event.stopPropagation();
-        window.getSelection()?.removeAllRanges();
-        setOpen(false);
-      }
-    };
     // A press outside the bar and outside the page clears the selection, which closes the
     // bar through `selectionchange`; a press inside the page starts a new selection.
     const onDown = (event: MouseEvent) => {
@@ -169,10 +167,8 @@ export function SelectionAsk({
       window.getSelection()?.removeAllRanges();
       setOpen(false);
     };
-    window.addEventListener("keydown", onKey, true);
     window.addEventListener("mousedown", onDown);
     return () => {
-      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("mousedown", onDown);
     };
   }, [containerRef, open]);

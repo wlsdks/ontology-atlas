@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles, Trash2, X } from "lucide-react";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import {
@@ -131,25 +132,16 @@ export function TopologyTrailChip({
     onClear();
   }, [clearArmed, onClear]);
 
+  useEscapeLayer({ open, onEscape: () => close(true) });
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: MouseEvent) => {
       if (rootRef.current?.contains(event.target as Node)) return;
       close(false);
     };
-    // A window capture Escape closes even with focus outside; stopPropagation keeps the Esc ladder
-    // out.
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-    };
     document.addEventListener("mousedown", handlePointerDown);
-    window.addEventListener("keydown", handleKeyDown, true);
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
-      window.removeEventListener("keydown", handleKeyDown, true);
     };
   }, [open, close]);
 

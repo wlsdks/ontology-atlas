@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject, type Dispatch, type SetStateAction } from "react";
+import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
 import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
-import { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import { usePaneArrival } from "../../lib/use-pane-arrival";
 import {
   type LibrarySelection,
@@ -32,7 +32,7 @@ function ignoreHeldKey(target: HTMLElement): void {
 
 export function useLibraryFocus({
   selected, setSelected, homeSurface, answerComparisonOpen,
-  skipReaderFocusRef, placeSwitchFocusRef, indexSegment, agent, sources, workActivity,
+  skipReaderFocusRef, placeSwitchFocusRef, indexSegment, sources, workActivity,
 }: {
   selected: LibrarySelection;
   setSelected: Dispatch<SetStateAction<LibrarySelection>>;
@@ -42,7 +42,6 @@ export function useLibraryFocus({
   /** What held focus when the person switched between Wiki and Sources. */
   placeSwitchFocusRef: RefObject<Element | null>;
   indexSegment: LibraryIndexSegment;
-  agent: ReturnType<typeof useLibraryAgent>;
   sources: ReturnType<typeof useLibrarySources>;
   workActivity: ReturnType<typeof useLibraryWorkActivity>;
 }) {
@@ -102,16 +101,10 @@ export function useLibraryFocus({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [indexSegment]);
 
-  useEffect(() => {
-    if (localReviewVisible || selected === null || findOpen || answerComparisonOpen || homeSurface !== null) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (document.querySelector('[aria-modal="true"]')) return;
-      setSelected(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [agent.open, answerComparisonOpen, findOpen, homeSurface, localReviewVisible, selected, setSelected]);
+  useScreenEscape(
+    selected !== null && !localReviewVisible && !findOpen && !answerComparisonOpen && homeSurface === null,
+    () => setSelected(null),
+  );
 
   return { readerRef, paneBodyRef, lastFocusedSelection };
 }
