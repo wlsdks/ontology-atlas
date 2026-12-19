@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { useSlidingIndicator } from '@/shared/motion/use-sliding-indicator';
 
@@ -156,12 +156,12 @@ export function TabBar({
     recomputeEdges();
   }, [recomputeEdges, indicatorStyle]);
 
-  useEffect(() => {
+  /* Measured once the committed tabs have their layout, before the frame paints. */
+  useLayoutEffect(() => {
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const frame = requestAnimationFrame(() => scrollActiveIntoView(reduced ? 'auto' : 'smooth'));
-    return () => cancelAnimationFrame(frame);
+    scrollActiveIntoView(reduced ? 'auto' : 'smooth');
   }, [scrollActiveIntoView, items.length]);
 
   /* Focus follows a keyboard activation, or the next arrow press lands on an unrelated tab. */

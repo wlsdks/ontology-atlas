@@ -171,6 +171,14 @@ describe("SearchPalette", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it('puts the cursor in its search field as it opens', () => {
+    render(<Harness />);
+    const trigger = screen.getByRole("button", { name: "open trigger" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(document.querySelector('input[name="project-search"]')).toHaveFocus();
+  });
+
   it('returns focus to the trigger when closed', async () => {
     render(<Harness />);
     const trigger = screen.getByRole("button", { name: "open trigger" });

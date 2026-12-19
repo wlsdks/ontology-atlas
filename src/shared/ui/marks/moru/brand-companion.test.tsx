@@ -339,4 +339,7 @@ it('opens playback only on a context-menu request and restores focus on Escape',
   fireEvent.keyDown(item, { key: 'Escape' });
   expect(pet).toHaveFocus();
   expect(pet).toHaveAttribute('aria-expanded', 'false');
+  // Opened again while the closing menu is still on screen, the same item takes focus.
+  fireEvent.keyDown(pet, { key: 'F10', shiftKey: true });
+  expect(screen.getByRole('menuitem', { name: 'pause' })).toHaveFocus();
 });
