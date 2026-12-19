@@ -42,6 +42,7 @@ checks:
   dogfood-walk: pnpm dogfood:walk
   e2e-sleeps-check: pnpm e2e:sleeps:check
   eslint-on-changed-files: eslint on the files this branch changed
+  experiments-list: pnpm experiments:list
   knip: pnpm knip
   lib-prepush-fast-checks: node scripts/lib/prepush/fast-checks.mjs
   licenses-check: pnpm licenses:check
@@ -208,6 +209,7 @@ programs:
       - dogfood-test
       - dogfood-walk
       - e2e-sleeps-check
+      - experiments-list
       - licenses-check
       - lint
       - mcp-catalogue-check

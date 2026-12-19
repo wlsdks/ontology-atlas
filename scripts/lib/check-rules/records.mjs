@@ -5,7 +5,7 @@ export const rules = [
     order: 150,
     command: 'pnpm test:records',
     reason: 'immutable record composition or writers changed',
-    matches: [/^scripts\/(?:lib\/records\/(?:record-ledgers|po-pilot-records)|records\/new-record)(?:\.test)?\.mjs$/, /^docs\/records\//],
+    matches: [/^scripts\/(?:lib\/records\/(?:record-ledgers|po-pilot-records|experiment-posts)|records\/(?:new-record|list-experiments))(?:\.test)?\.mjs$/, /^docs\/records\//],
   },
   {
     order: 540,
@@ -18,6 +18,12 @@ export const rules = [
       /^scripts\/lib\/records\/decision-record-template(?:\.test)?\.mjs$/,
       /^scripts\/records\/check-decision-record(?:\.test)?\.mjs$/,
     ],
+  },
+  {
+    order: 545,
+    command: 'pnpm experiments:list',
+    reason: 'an experiment post was added or appended; its frontmatter must stay readable as metrics',
+    matches: [/^docs\/experiments\/\d{4}-\d{2}-\d{2}-[^/]+\.md$/],
   },
   {
     order: 550,
@@ -46,7 +52,7 @@ export const rules = [
   {
     order: 1040,
     command: 'pnpm decisions:check',
-    reason: 'a route or design-spec surface moved, or a record was appended: the ledger must move with the surface and a new record must fit the template',
-    matches: [/^src\/app\/routes\/(?:[^/-][^/]*\/)*[^/-][^/]*(?<!\.test)\.tsx$/, /^docs\/DECISIONS\.md$/],
+    reason: 'a route or design-spec surface moved, a record was appended, or an experiment post changed: the ledger must move with the surface, a new record must fit the template, and a committed post only gains a Follow-up line',
+    matches: [/^src\/app\/routes\/(?:[^/-][^/]*\/)*[^/-][^/]*(?<!\.test)\.tsx$/, /^docs\/DECISIONS\.md$/, /^docs\/experiments\/\d{4}-\d{2}-\d{2}-[^/]+\.md$/],
   },
 ];

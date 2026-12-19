@@ -38,6 +38,7 @@ more than the run; no comparison has been made for either yet.
 | design verdict and mockups (scratchpad or pull request, never committed); never edits product code | `design-reviewer` | Opus · high | 300 |
 | one research question from public sources, each claim cited, ranked short answer; never edits | `web-researcher` | Opus · high | 150 |
 | a read-only audit or inventory of the repository, ranked findings; never edits | `repo-inspector` | Opus · high | 150 |
+| the permanent record of finished work, called last: experiment posts in `docs/experiments/` with sourced metrics, and a feat pull request's change record; never judges or edits code, specs, decisions or existing posts | `tech-writer` | Opus · high | 120 |
 | locate files or symbols | Explore | Sonnet (`model: sonnet` on the call) | none |
 | read one public page and answer about it | web-fetch | Haiku (`model: haiku` on the call) | none |
 
@@ -68,7 +69,8 @@ transcripts.
   implementer, code-reviewer and product-planner, and below the longest
   work-splitter, bug-fixer and design-reviewer runs (then named planner,
   investigator and design-guardian), which were missions outside the role.
-  The web-researcher cap is a first setting with no runs behind it yet.
+  The web-researcher and tech-writer caps are first settings with no runs
+  behind them yet.
   At the cap the agent returns a partial result the lead can resume. The
   implementer cap rose to 300 after five slices hit 150 on 2026-11-18/19
   (CI gates, build tuning, dependency audit, construction depth).
