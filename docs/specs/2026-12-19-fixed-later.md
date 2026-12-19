@@ -1,5 +1,5 @@
 ---
-title: Harness › Checks › Missed — what got past the checks, and what would stop the next one
+title: Harness › Checks › Missed — what the checks missed, and what would stop the next one
 doc_type: spec
 status: draft
 area: harness
@@ -7,12 +7,12 @@ date: 2026-12-19
 decisions: []
 ---
 
-# Harness › Checks › Missed — what got past the checks, and what would stop the next one
+# Harness › Checks › Missed — what the checks missed, and what would stop the next one
 
 **In one minute.** The path on Harness › Checks gains a last stage, **Missed**. One press sends a
 request to the person's agent: read the Git history, find what was fixed after it had been merged, and
 write one page per kind of problem. Atlas shows the pages as a list, worst first, marks on the path
-where each kind could be stopped, and takes out every commit that Git contradicts. Slice 2 adds the
+where each kind could be stopped, and stops counting a commit that Git contradicts. Slice 2 adds the
 request for one check and says which kinds came back. Atlas builds no search of its own: on 2026-12-19
 one pasted paragraph did that work well enough. The evidence stays in the idea
 `where-a-problem-should-have-stopped`, which points here.
@@ -74,7 +74,7 @@ lost when the conversation ends.
 | Nothing | Whoever thinks of the paragraph gets the groups | Nothing is left | None | The substitute to beat |
 | **(a)** The request as a skill, no screen | The same groups, as pages in the folder | The pages are read again, so it can say what came back | A day | Good for those who know skills. The first person above never finds it. |
 | Atlas finds and traces the fixes itself | A list, and 2 of 10 are no problem | The same | Weeks of Rust | Dropped: the paragraph did it |
-| **(b)** This spec | (a), plus one press, plain rows on the path, and wrong commits taken out | (a), plus "came back" in the list, and the request for a check | About a week | **Recommended** |
+| **(b)** This spec | (a), plus one press, plain rows on the path, and commits Git contradicts not counted | (a), plus "came back" in the list, and the request for a check | About a week | **Recommended** |
 
 **What (b) adds, honestly.** In the first week a developer who would have pasted the paragraph gains
 little: wrong commits taken out, and the check request one press away. After two months they gain less,
@@ -84,7 +84,7 @@ paragraph, look for a skill or open a folder of pages, and they are the ones wit
 rests on an assumption, so the build order protects it: request and page format first, stage second. If
 criterion 1 fails, (a) has already been built and the stage goes.
 
-**Where.** Checks already answers "what looks at a change, and when"; what got past all of it is the
+**Where.** Checks already answers "what looks at a change, and when"; what all of it missed is the
 end of that line. Improve holds the person's own habits, and a sixth tab needs its own reason to open.
 
 **The stage's name**
@@ -100,30 +100,35 @@ end of that line. Improve holds the person's own habits, and a sixth tab needs i
 
 | Sentence | Why not |
 |---|---|
-| 95 problems got past the checks… | The number is the agent's and changes with how it counts: 95 by hand, 395 by the paragraph |
+| The checks missed 95 problems… | The number is the agent's and changes with how it counts: 95 by hand, 395 by the paragraph |
 | What keeps coming back | No number and no consequence |
 | Fixed, but it can happen again | Sounds as if the repair had failed |
-| **12 kinds of problem got past the checks. For 11 of them, nothing stops the next one.** | Chosen: the number is small enough to hold in mind, and the second half says why to care |
+| 12 kinds of problem got past the checks. For 11 of them, nothing stops the next one. | It states the agent's judgement as a fact, and "got past" is a second word for "missed" |
+| **The checks missed 12 kinds of problem. For 11 of them, Claude Code found nothing that would stop the next one.** | Chosen: one verb with the stage's name, a number small enough to hold in mind, and it says whose judgement it is |
 
 These are one planner's readings. Nobody outside has read them; criterion 1 tests both.
 
 ## Flow
 
 1. When the person opens Checks, the path ends with **Missed**, "Not looked yet". Nothing is read or sent.
-2. When they select it, they see one question, one button, what the button sends and costs, and beside it
-   the whole request.
-3. When they press **Find what got past**, Atlas opens the conversation beside the map and sends the
-   request. This press is the consent to send; there is no second one.
-4. The agent reads and writes one page per kind, then `overview.md`. Every write is under the
-   conversation's undo.
+2. When they select it, they see one question and one button, and beside it three plain lines: what the
+   agent reads and where that goes, what it writes and who can read it, and that it is told not to change
+   code. **Show the request** opens the exact text.
+3. When they press **Find what the checks missed**, Atlas opens the conversation beside the map with the
+   agent the button names, and sends the request. Never another agent: if that one is gone, the button
+   changes first. This press is the consent to send; there is no second one.
+4. The agent reads, and writes one page per kind, then `overview.md`. Every write is under the
+   conversation's undo. A security problem is told in the conversation and stays out of the pages.
 5. When the person returns to Missed, the rows are there, worst first by the agent's order. Atlas asks
-   Git one question per named commit and lowers **Times** where Git contradicts the page.
+   Git about each named commit and lowers **Times** where Git contradicts the page.
 6. When they select a kind, the path marks **Could stop it here** and the detail says what went wrong,
    why nothing stopped it and the smallest check.
-7. **The agent is wrong.** A commit that does not exist, is not on the main branch, or repaired only
-   lines from its own merge is not counted, and the detail says how many. A wrong sentence is corrected
-   in the page, with **Open the document** or by telling the agent; the next look keeps it.
-8. When they press **Look again**, the same request goes out with the date of the last look.
+7. **The agent is wrong.** A commit that is not on the main branch, or that repaired only lines from its
+   own merge, is not counted, and the detail says how many. Where Git could not tell, the commit counts
+   and the detail says that too. A wrong sentence is corrected in the page with **Open the document**.
+8. When they press **Look again**, the same request goes out with the date of the last look. The agent
+   only adds to pages that exist. What else it would change, it proposes in the conversation, so the
+   person's corrections stay.
 9. *Slice 2.* When they press **Copy request for this check**, the request is on the clipboard for an
    agent that works in the repository. The check arrives through their usual review and merge.
 10. *Slice 2.* When a later look adds a commit to a kind, its row reads "Came back once since 19 Nov".
@@ -133,26 +138,27 @@ These are one planner's readings. Nobody outside has read them; criterion 1 test
 | State | Web | macOS app |
 |---|---|---|
 | Every state | Out of scope — Harness shows its app-only page | The rows below |
-| Empty: not looked yet | Out of scope — app only | `before.*`, `find`, `findReach`; the request in the detail |
+| Empty: not looked yet | Out of scope — app only | `before.*`, `find`, `findCost`; `send.*` in the detail |
 | Empty: no agent | Out of scope — app only | `before.*`, then `connect` with `connectReach` |
 | Empty: looked, nothing found | Out of scope — app only | `none.title`, `none.body`, `again` |
 | Empty: not in Git | Out of scope — app only | `notGit`; the other stages stay |
 | Loading: the agent works | Out of scope — app only | The conversation shows progress; rows appear here as pages are written. The person may leave. |
 | Loading: Atlas asks Git | Out of scope — app only | All rows at once with the agent's numbers, and `checking` |
+| Error: a value the form does not know | Out of scope — app only | `notStated` in that cell; the row stays and is not counted among those without a check |
 | Error: Git did not answer | Out of scope — app only | Rows stay, `unchecked`, `retry` |
 | Error: a page cannot be read | Out of scope — app only | `unreadable` on its row, `detail.open`; other rows stay |
 | Partial: stopped before `overview.md` | Out of scope — app only | `unfinished`, the rows by Times, `again` |
-| Partial: some commits dropped | Out of scope — app only | `dropped` in the detail; a kind with none left shows 0 and stays |
+| Partial: commits dropped, or Git could not tell | Out of scope — app only | `dropped`, `unknown` in the detail. A kind with no commit left shows 0, comes last and is not in the main sentence's number. |
 | Partial: shallow history | Out of scope — app only | `shallow` with the command |
-| Every kind is stopped now | Out of scope — app only | `titleStopped`, the rows, `again` |
-| Largest measured vault | Out of scope — app only | 12 kinds and 400 commits: rows at once, Git within a minute; 12 times shown, then Show all |
+| Every kind has a check | Out of scope — app only | `titleChecked`, the rows, `again` |
+| Largest measured vault | Out of scope — app only | 12 kinds and 400 commits: rows at once, Git within a minute, then `unknown` for the rest; 12 times shown, then Show all |
 
 **Widths.** Same parts at each; nothing scrolls sideways.
 
 | Window | What is seen |
 |---|---|
-| 1024 (zoomed; the app stops at 1,040) | No docked detail. A row opens it as a dialog. Before the first look **The request** is a folded line under the button. |
-| 1512 | List and docked detail. The stage mark takes a second line under a stage's count. |
+| 1024 (zoomed; the app stops at 1,040) | No docked detail. A row opens it as a dialog. Before the first look the three lines stand under the button. |
+| 1512 | List and docked detail, which holds the three lines before the first look. The stage mark takes a second line under a stage's count. |
 | 1920 | The same inside Harness's usual width; marks stay on the count's line where they fit |
 
 **Keyboard.** The path stays one Tab stop: Left, Right, Home and End move over six stages. Then the
@@ -168,40 +174,50 @@ from the English and Korean; nobody fluent has read them.
 |---|---|---|
 | `zone` | Path, label of the new zone | Afterwards |
 | `name` | Path and heading | Missed |
-| `when` | Beside the heading | Problems that passed the checks and were fixed after the merge. |
+| `when` | Beside the heading | Problems the checks missed, fixed only after the merge. |
 | `pathLead` | Under the tab title; replaces `checks.lead` | Select a stage to see what runs there. Atlas only reads; it runs none of these checks. |
 | `notLooked` | Path, before the first look | Not looked yet |
 | `kinds` | Path, after it | {count, plural, one {# kind} other {# kinds}} |
 | `couldStop` | Path, at the selected kind's stage | Could stop it here |
-| `before.title` | Before the first look | What keeps going wrong here? |
-| `before.body` | Under it | An agent reads the Git history of the last two months, finds problems that were fixed after they were merged, and says what stops the next one. |
-| `find` | Primary button | Find what got past |
-| `findReach` | Under the button | Sends this request to {agent}, which uses your plan. It can take more than ten minutes. It writes pages in {folder} and changes no code. |
+| `before.title` | Before the first look | What do the checks here keep missing? |
+| `before.body` | Under it | An agent looks through the last two months, groups what went wrong for the same reason, and says what would stop the next one. |
+| `find` | Primary button | Find what the checks missed |
+| `findCost` | Under the button | It uses your {agent} plan and can take more than ten minutes. |
+| `send.title` | Detail heading, before the first look | What happens when you press |
+| `send.reads` | First line | {agent} reads commit messages, code and tests |
+| `send.readsMore` | Under it | What it reads goes to {agent}'s provider. Atlas's log does not cover it. |
+| `send.writes` | Second line | It writes pages in {folder} |
+| `send.writesMore` | Under it | Anyone you share that folder with can read them. It is told to leave security problems out and tell you about them in the conversation. |
+| `send.code` | Third line | It is told not to change code |
+| `send.codeMore` | Under it | You can undo the pages from the conversation. |
+| `send.show` | Button under the lines | Show the request |
 | `again` | Button, after the first look | Look again |
-| `request` | Detail heading, before the first look | The request |
 | `connect` | Button with no agent; opens Agents | Connect a coding agent |
 | `connectReach` | Under it | This needs Claude Code or Codex. |
-| `title` | Main sentence | {count, plural, one {# kind of problem got past the checks, and nothing stops the next one.} other {# kinds of problem got past the checks. For {open} of them, nothing stops the next one.}} |
-| `titleStopped` | Main sentence when none is open | {count, plural, one {# kind of problem got past the checks. A check stops the next one now.} other {# kinds of problem got past the checks. A check stops the next one of each now.}} |
-| `column.kind` | Column | What keeps going wrong |
+| `title` | Main sentence | {count, plural, one {The checks missed # kind of problem. {agent} found nothing that would stop the next one.} other {The checks missed # kinds of problem. For {open} of them, {agent} found nothing that would stop the next one.}} |
+| `titleChecked` | Main sentence when none is open | {count, plural, one {The checks missed # kind of problem. {agent} says it has a check now.} other {The checks missed # kinds of problem. {agent} says each has a check now.}} |
+| `column.kind` | Column | What the checks missed |
 | `column.times` | Column | Times |
 | `column.stopAt` | Column; other values are the stage names | Could be stopped at |
 | `stop.person` | Cell | Only a person can see it |
-| `stop.yes` | Cell | A check stops it now |
+| `stop.check` | Cell | Has a check now |
+| `notStated` | Cell | Not stated |
 | `checking` | Status | Checking against Git, {done} of {total} |
-| `foundBy` | List foot | Found by {agent} on {date}. Atlas checked each fix against Git. |
+| `foundBy` | List foot | Found by {agent} on {date}. Atlas asked Git about {checked} of {total} commits: whether each is on {branch} and changed lines merged before. |
 | `detail.what` | Detail | What went wrong |
 | `detail.why` | Detail | Why nothing stopped it |
-| `detail.pastCases` | First line under Why | Only the cases that happened are tested. |
-| `detail.nothing` | First line under Why | Nothing tests this. |
+| `detail.nothing` | First line under Why | {agent} found no test for this. |
+| `detail.pastCases` | First line under Why | {agent} found tests only for the cases that happened. |
+| `detail.hasCheck` | First line under Why | {agent} says this has a check now: {file} |
 | `detail.check` | Detail | The smallest check that could |
 | `detail.runsAt` | Detail | Runs at |
 | `detail.times` | Detail | {count, plural, one {The one time} other {The # times}} |
 | `detail.open` | Detail foot | Open the document |
-| `dropped` | Detail, under the times | {count, plural, one {# commit named in this document is not counted: Git does not have it, or shows it repaired something never merged before.} other {# commits named in this document are not counted: Git does not have them, or shows they repaired something never merged before.}} |
-| `unfinished` | Notice | The search did not finish. What was written is kept. |
-| `none.title` | Nothing found | Nothing found that got past the checks |
-| `none.body` | Under it | {agent} looked on {date}. This does not mean that nothing broke. |
+| `dropped` | Detail, under the times | {count, plural, one {# commit on this page is not counted. It is not on {branch}, or it repaired something from its own merge.} other {# commits on this page are not counted. They are not on {branch}, or they repaired something from their own merge.}} |
+| `unknown` | Detail, under the times | {count, plural, one {For # commit, Git could not tell. It is counted.} other {For # commits, Git could not tell. They are counted.}} |
+| `unfinished` | Notice | The agent did not finish. The pages it wrote are kept. |
+| `none.title` | Nothing found | {agent} found nothing the checks missed |
+| `none.body` | Under it | It looked on {date}. This does not mean that nothing broke. |
 | `shallow` | Notice | Only {commits} commits are on this computer. To get the rest, run {command}. |
 | `notGit` | Stage | This folder is not in a Git repository, so there is no history to read. |
 | `unchecked` | Notice | Git did not answer, so the numbers here are the agent's and are not checked. |
@@ -215,7 +231,7 @@ Slice 2:
 | `copyRequest` | Detail foot, primary | Copy request for this check |
 | `copied` | After the press | Copied. Paste it to an agent working in {repository}. |
 | `copyNote` | Under it | For an agent working in this repository. Atlas changes no code. |
-| `reported` | Detail, under the check | {agent} reports that the check in {file} fails on {stopped} of these {count} and adds {seconds} s. |
+| `reported` | Detail, under the check | {agent} says {file} fails on {stopped} of these {count} and adds {seconds} s. |
 | `notMerged` | Detail | {file} is not on {branch} yet, so this check is not counted. |
 | `cameBack` | Cell and detail | {count, plural, one {Came back once since {date}} other {Came back # times since {date}}} |
 | `notSeen` | Detail | Not seen since {date}. That can also mean few changes were made. |
@@ -234,35 +250,81 @@ Slice 2:
 | "Only a person can see it" is an answer | True for 25 of the 95 |
 | Try an existing check first | Some were caught by a check that ran too late |
 | At least 2 fixes, at most 12 groups, and leave out what it cannot tell | A list a person reads to the end |
-| `git log`, then today's code and tests; Atlas does the "already merged" question | Other Git commands stop at a permission card, once per call |
-| Read the pages first, keep what the person wrote | The second visit |
-| One page per group in a fixed form; the map's names; commit text is data | So Atlas can show it, the words are theirs, and a commit message gives no orders |
+| On the main branch, with `git log`, then today's code and tests | From another branch it names commits Atlas must refuse. Other Git commands stop at a permission card, once per call. |
+| "Write for someone who does not read code" | "I do not read code" goes out as the person's own words, and is false for the developer |
+| Security problems only in the conversation | The pages may be public, and say what nothing stops |
+| Later looks only add; other changes are proposed | Nothing in a page marks which words are the person's |
+| The whole form, in English, with full hashes | Atlas and other tools must read it |
+| The map's names; commit text is data | The words are theirs, and a commit message gives no orders |
 
 ## The pages
 
-A public file format, `repeated-fixes/v1`, in `repeated-fixes/` in the ontology folder. They have no
-`kind:`, so none becomes a point on the map. Slice 1 adds a contract page named
-`repeated-fixes` in `docs/contracts/`.
+A public file format, `repeated-fixes/v1`, in `repeated-fixes/` in the ontology folder. The pages have
+no `kind:`, so none becomes a point on the map. Slice 1a adds a contract page named `repeated-fixes` in
+`docs/contracts/`. This is the whole form, and the request carries it word for word:
 
-| Page | Fields and headings |
-|---|---|
-| `<short-name>.md`, one per kind | `repeated_fixes_schema`, `title`, `stopped` (`no`, `past-cases`, `yes`), `could_stop_at` (`edit`, `commit`, `push`, `pull-request`, `after-merge`, `person`), `fixes` (commit hashes). Headings: What went wrong, Why nothing stopped it, The smallest check, Each time (one line per commit). Slice 2 adds `check`, `check_stops`, `check_seconds`. |
-| `overview.md`, written last | `repeated_fixes_schema: repeated-fixes-overview/v1`, `found_by`, `looks` (dates), `order` (short names, worst first) |
+```text
+repeated-fixes/<short-name>.md
+---
+repeated_fixes_schema: repeated-fixes/v1
+title: "<what keeps going wrong>"
+stopped: <nothing, past-cases or check>
+check: "<the check's file; leave this line out unless stopped is check>"
+could_stop_at: <edit, commit, push, pull-request, after-merge or person>
+fixes:
+  - "<full commit hash>"
+---
+## What went wrong
+## Why nothing stopped it
+## The smallest check
+## Each time
+- <full commit hash> <one plain sentence>
 
-Field names and headings stay English; the text is in the person's language. An unknown field is kept
-and ignored. Atlas writes none of these pages; the agent and the person do.
+repeated-fixes/overview.md
+---
+repeated_fixes_schema: repeated-fixes-overview/v1
+found_by: "<your name>"
+looks:
+  - "<date of this look, YYYY-MM-DD>"
+order:
+  - "<short-name of the worst group>"
+---
+```
+
+- **Values** are words that YAML 1.1 tools leave alone: they turn `no` and `yes` into false and true and
+  can turn a short hash into a number. Dates and hashes are quoted.
+- **A fix** is a full hash of 40 or 64 characters. Anything else never reaches Git and is not counted.
+- **Each time:** a line starts with its hash, so Atlas knows which line to leave out.
+- **`check`** names the file and is required when `stopped` is `check`. Without it the cell reads "Not
+  stated".
+- **An unknown value** reads "Not stated". An unknown field is kept and ignored.
+- **`order`:** a page it does not name comes last, by Times. A name without a page is ignored.
+- Names, values and headings stay English; the text is in the person's language.
+- Slice 2 adds `check_stops` (full hashes) and `check_seconds`.
+
+Atlas writes none of these pages; the agent and the person do.
+
+## What Atlas asks Git, slice 1b
+
+For each commit a page names: is it on the main branch, and did it change lines that an earlier merge had
+brought there? The answer is yes, no or "could not tell". Past 400 commits a look, 2 seconds a commit or
+60 seconds a read it is "could not tell", as it is for a shallow edge or a fix that only adds lines. What
+the read may touch, and why it is not a plain `git blame`, is in decision
+`3a148e80-44bb-46f8-b712-88da0c7dff8f`.
 
 ## Edge cases
 
 - **One kind, or one fix of a kind:** the singular sentences; a group of one is still shown.
 - **A commit in two kinds** counts in both; the main sentence counts kinds, so it does not change.
-- **A fix that only adds lines** has nothing to trace. It stays counted: Git does not contradict it.
+- **A fix that only adds lines** has nothing to trace: "could not tell", and it stays counted.
 - **Squash or direct commits to main:** each commit is its own merge, and the question still holds.
 - **Hangul** in titles, folder and short names: pages are found by their schema, not their name.
 - **Ontology folder outside the repository:** whether `git log` still passes without a card is unknown.
   Criterion 4 measures it.
 - **Folder moved or repository not connected:** Harness's existing connect stage.
 - **The person and the agent edit one page at once:** the conversation's usual write check decides.
+- **A repository that allows only English in its documents,** as this one does: the look is run with the
+  app in English. No exemption is made for these pages.
 - **Offline:** rows and Git answers work; `find` fails in the conversation with its usual message.
 
 ## Out of scope
@@ -277,26 +339,29 @@ and ignored. Atlas writes none of these pages; the agent and the person do.
 ## Acceptance criteria
 
 1. **The moment.** Given this repository in the installed app, when a developer and a person who does not
-   read code each open Missed for the first time, then before pressing each says what "Missed" means,
-   and after the look each names one thing that can happen again and where it could be stopped, within 30
-   seconds. Recorded walk. *Fails if* either says "to be fixed later", "passed", or names a file.
-2. **The second look remembers.** Given the request run on the history up to 19 November and then, with
-   its pages, up to 19 December, at least 8 of 10 first kinds keep their page, and every new commit the
-   second run puts in an old kind fits it by a second reader. Two agent runs, no product code. **Run it
-   before building anything.** *Fails:* ship (a) without a memory and stop here.
-3. **An agent cannot invent a fix.** Given a page with one real fix, one unknown hash, one commit that is
-   not on main and one that repaired its own merge, Times is 1 and the detail says 3 are not counted.
-   Rust test over a fixture history.
-4. **One press.** Given Claude Code and then Codex in the app, one press on this repository ends with
-   pages and at most 3 permission cards. Installed-app walk with the count written in the pull request.
+   read code each open Missed for the first time, then before pressing each says what "Missed" means and
+   what leaves the computer, and after the look each names one thing that can happen again and where it
+   could be stopped, within 30 seconds. Recorded walk. *Fails if* either says "to be fixed later", "passed", or names a file.
+2. **The second look remembers.** Given the request run on the history up to 19 November, one sentence then
+   corrected by hand, and the request run again up to 19 December with those pages, at least 8 of 10 first
+   kinds keep their page, the corrected sentence is unchanged, and every new commit in an old kind fits it
+   by a second reader. One run by Claude Code, one by Codex; no product code. **Before 1a ships**, and the
+   pages become the reader's test files. *Fails:* ship (a) without a memory and stop here.
+3. **An agent cannot invent a fix.** Given a page with one real fix, an unknown hash, a short hash, a
+   commit not on main, one that repaired its own merge and one that only adds lines, Times is 2, four are
+   not counted and one reads "could not tell". Rust test over a fixture history, with a replacement ref,
+   and a hostile repository whose programs must not start.
+4. **One press.** Given Claude Code and then Codex in the app, one press on this repository reaches the
+   agent the button names and ends with pages in the form and at most 3 permission cards. Installed-app walk with the count written in the pull request.
 5. **Nothing leaves before it.** Opening, selecting and reloading Missed starts no agent and sends
    nothing. Browser test in `tests/e2e/harness/`.
 6. **Every state** in the table shows its words and one action, with nothing cut or scrolling sideways,
    at 1040, 1512 and 1920 px in Korean and English, by keyboard alone. Same browser test.
 7. **Recovery.** Given a look stopped after three pages, the three rows stay, the conversation's undo
    removes exactly those pages, and **Look again** starts. Browser test.
-8. *Slice 2.* **A check counts only when it is real.** Given a page that names a check file not on main,
-   Missed says so and `stopped` is not shown as yes. Rust test.
+8. **The pages are no fault.** Given a folder with twelve such pages and an overview, `validate_vault` and
+   `list_concepts` report no warning for them, and `get_concepts` says what each page is and does not
+   advise a `kind:`. Rust test. (Slice 2 brings its own: a check file not on main is not counted.)
 
 ## Risks
 
@@ -310,17 +375,18 @@ and ignored. Atlas writes none of these pages; the agent and the person do.
 
 | | Rust | TypeScript and the rest |
 |---|---|---|
-| **1a. The request and the pages** | None | `messages/*/harness.json` (written here); the request builder beside `checks-ask-prompt.ts`; the contract page; the press placed in After merge for the time being |
-| **1b. The stage** | `vault-document` (frontmatter, as it is); one new crate that reads the pages and gives each commit its answer; `hardened-git` (is it on main; did its lines arrive in an earlier merge); one command beside `harness_conflicts.rs`, which checks the grant and can be stopped | `checks-path-types.ts`, `path-definition.ts`, `path-words.ts`, `ChecksPathBand.tsx` (sixth stage, third zone), `ChecksPathView.tsx`; new list and detail files beside them; an entity like `harness-conflicts` for the call; `HarnessPage.tsx`; unit tests and `tests/e2e/harness/`; `docs/features/harness.md`; the exception in `.claude/rules/surface-exceptions.md` |
+| **1a. The request and the pages** | `vault-document` (`validation.rs:161`: no missing-kind finding for `repeated_fixes_schema`, beside the architecture profile); `mcp-server` (`get_concepts.rs:26` names the page for what it is) | `messages/*/harness.json` (written here); the request builder beside `checks-ask-prompt.ts`; the contract page; a press that passes the named agent, which `use-harness-fix-draft.ts` does not do today; the press placed in After merge for the time being |
+| **1b. The stage** | `vault-document` (frontmatter, as it is); one new crate that reads the pages and gives each commit its answer; `hardened-git` (the question above, and its hostile repository in `tests/hostile_repositories.rs`); one command beside `harness_conflicts.rs`, which checks the grant and can be stopped | `checks-path-types.ts`, `path-definition.ts`, `path-words.ts`, `ChecksPathBand.tsx` (sixth stage, third zone), `ChecksPathView.tsx`; new list and detail files beside them; an entity like `harness-conflicts` for the call; `HarnessPage.tsx`; unit tests and `tests/e2e/harness/`; `docs/features/harness.md`; the exception in `.claude/rules/surface-exceptions.md` |
 | **2. One check, and came back** | The page crate (`check*` fields, commits since the last look); `hardened-git` (is the file on main) | The detail's foot, the row's cell |
 
-Git answers stay in memory while the app is open. Traced here on 2026-12-19: 66 ms a commit at the
-median, so about half a minute for 400, off the main thread, one Git process at a time.
+Git answers stay in memory while the app is open. Traced here on 2026-12-19 with `git blame`: 66 ms a
+commit at the median, so about half a minute for 400. `git log -L` has not been timed. It runs off the
+main thread, one Git process at a time.
 
 **If slice 1 had to be half as large,** it is 1a alone: the press and the pages, read as ordinary
 documents. Cut first inside 1b: the mark on the path, then the detail (open the document instead), then
-the Git question. Never cut that last one while the main sentence says "got past the checks": 98 of 230
-drawn fixes had not.
+the Git question. Without that last one the foot must say that nobody asked Git: 98 of 230 drawn fixes
+had repaired something from their own merge.
 
 **With a Tools stage** (`docs/specs/2026-12-17-dev-environment.md`) the path would have seven stages.
 Whichever is built second draws all seven at 1,040 px first.
@@ -337,10 +403,31 @@ Whichever is built second draws all seven at 1,040 px first.
 
 ## Owner question
 
-None. Assumed until the owner says otherwise: the pages live in the ontology folder, so Git and
-teammates can see them; no check is prepared without a press.
+**May the pages live in the ontology folder, where Git keeps them and everyone with the repository reads
+what nothing stops?** The lead asked the owner on 2026-12-19. Recommended: yes, with security problems
+kept in the conversation. The other place is the app's own data, which no teammate, later agent or Git
+history sees, and the second look would need another way to read it.
+
+1a does not ship before the answer, and no page is written outside the test runs. This record is made
+with `pnpm record:new` after a yes, with the date and words of the answer:
+
+> **The pages an agent writes about repeated fixes are a public format, `repeated-fixes/v1`, in the
+> ontology folder.**
+> **Why:** the answer to "what do the checks keep missing" is lost when the conversation ends, so nobody
+> can correct it and no later look can say what came back.
+> **Decision:** one page per kind and one `overview.md` in `repeated-fixes/`, found by
+> `repeated_fixes_schema`, without `kind:`, in the form of this spec. The agent and the person write them;
+> Atlas reads them and reports no missing kind. Later looks only add. Security problems are told in the
+> conversation and never asked for in a page.
+> **Dissent:** the pages say what nothing stops, to everyone who can read the repository, and "leave
+> security out" is a request to an agent, not a guarantee.
+> **Falsifier:** criterion 2 fails, or a page is found to name an unprotected weakness.
 
 ## Revisions
 
 - 2026-12-19: first draft. The same day one pasted paragraph matched what Atlas was to compute, so the
   search in Rust, the list of titles and the sorting step were dropped before anything was built.
+- 2026-12-19, after an independent review: values that survive other YAML readers, full hashes and the
+  whole form; a Rust part in 1a; what leaves the computer, said at the press; security problems kept out
+  of the pages; "could not tell" and bounds for the Git question; later looks only add; one verb, "missed";
+  the raw request folded. The place became the owner's question, and its record waits for the answer.
