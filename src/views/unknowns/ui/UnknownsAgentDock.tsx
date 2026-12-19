@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { CircleHelp } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AcpChatPanel, AgentDockFrame } from '@/widgets/acp-chat-panel';
 
@@ -67,6 +68,7 @@ export function UnknownsAgentDock({
             runtimes={runtimes}
             onRuntimeChange={onRuntimeChange}
             vaultRoot={vaultRoot}
+            askDoor={DESTINATION_ADDRESS.unverified}
             mcpServers={mcpServers}
             sessionEnabled={sessionEnabled}
             resumeLatest

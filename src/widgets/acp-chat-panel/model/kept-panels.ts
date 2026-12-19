@@ -9,10 +9,14 @@ export interface KeptPanel {
   readOnly: boolean;
   outlives: boolean;
   stop: (() => void) | null;
+  /** The turn stands on a permission card: paused until the person answers it on its screen. */
+  waiting: boolean;
   held: boolean;
 }
 
-export type BusyReporter = (busy: boolean, readOnly?: boolean, outlives?: boolean, stop?: (() => void) | null) => void;
+export type BusyReporter = (
+  busy: boolean, readOnly?: boolean, outlives?: boolean, stop?: (() => void) | null, waiting?: boolean,
+) => void;
 
 const NONE: readonly KeptPanel[] = [];
 const SCREEN_BOUND = [
@@ -54,8 +58,16 @@ function holdsFolder(panel: KeptPanel): boolean {
   return panel.busy && panel.outlives && !panel.readOnly;
 }
 
+/**
+ * Whether a panel stays once its screen is gone. A turn waiting on its card runs nothing until the
+ * person answers it, which only its seated card can do, so it waits whatever `parksTurns` says.
+ */
+function keptAway(panel: KeptPanel): boolean {
+  return panel.held || mayRunAway(panel) || (panel.busy && panel.waiting);
+}
+
 function prune() {
-  const kept = panels.filter((panel) => panel.seated || panel.held || mayRunAway(panel));
+  const kept = panels.filter((panel) => panel.seated || keptAway(panel));
   if (kept.length === panels.length) return;
   for (const panel of panels) if (!kept.includes(panel)) panel.node.remove();
   publish(kept);
@@ -91,6 +103,12 @@ export function keptAwayRuntimeId(): string | null {
   return panels.find((panel) => !panel.seated)?.props.runtimeId ?? null;
 }
 
+/** The tool of a conversation left while its card waited, among those `keyOf` names; its screen opens it again. */
+export function keptWaitingRuntimeId(keyOf: (runtimeId: string) => string): string | null {
+  return panels.find((panel) => !panel.seated && panel.busy && panel.waiting && panel.key === keyOf(panel.props.runtimeId))
+    ?.props.runtimeId ?? null;
+}
+
 export const keptPanels = {
   subscribe(listener: () => void) {
     listeners.add(listener);
@@ -114,7 +132,7 @@ export const keptPanels = {
     const node = document.createElement('div');
     node.className = 'contents';
     node.dataset.keptAgentPanel = key;
-    publish([...rest, { key, props, node, seated: true, busy: false, readOnly: false, outlives: false, stop: null, held: false }]);
+    publish([...rest, { key, props, node, seated: true, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, held: false }]);
     return node;
   },
   update(key: string, props: AcpChatPanelProps) {
@@ -131,8 +149,15 @@ export const keptPanels = {
   busyReporter(key: string) {
     let reporter = busyReporters.get(key);
     if (!reporter) {
-      reporter = (busy, readOnly = false, outlives = false, stop = null) => {
-        patch(key, { busy, readOnly: busy && readOnly, outlives: busy && outlives, stop: busy ? stop : null });
+      reporter = (busy, readOnly = false, outlives = false, stop = null, waiting = false) => {
+        const before = panels.find((panel) => panel.key === key);
+        patch(key, { busy, readOnly: busy && readOnly, outlives: busy && outlives, stop: busy ? stop : null, waiting: busy && waiting });
+        const after = panels.find((panel) => panel.key === key);
+        // Kept away only while it waited: once it runs again there, it ends as a turn left running would.
+        if (before && after && !after.seated && keptAway(before) && !keptAway(after)) {
+          after.node.remove();
+          publish(panels.filter((panel) => panel !== after));
+        }
       };
       busyReporters.set(key, reporter);
     }

@@ -265,8 +265,8 @@ describe("rail order, groups and hints", () => {
   it("orders a codebase folder's rail by what an agent works from, then the work loop, then what is set up once", () => {
     mocks.pathname = "/topology";
     renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
-    expect(drawnIds()).toEqual(["map", "architecture", "projects", "library", "workStatus", "changes", "git", "agents"]);
-    expect(groupStartIds()).toEqual(["workStatus", "agents"]);
+    expect(drawnIds()).toEqual(["map", "architecture", "projects", "library", "forYou", "workStatus", "changes", "git", "agents"]);
+    expect(groupStartIds()).toEqual(["forYou", "agents"]);
     expect(screen.getByTestId("app-nav-rail-item-changes")).toHaveTextContent(koMessages.navRail.changes);
   });
 
@@ -285,7 +285,7 @@ describe("rail order, groups and hints", () => {
     expect(screen.getAllByRole("listitem").some((item) => item.hasAttribute("data-rail-group-start"))).toBe(false);
   });
 
-  it.each(["map", "architecture", "projects", "library", "workStatus", "changes", "git", "agents"] as const)(
+  it.each(["map", "architecture", "projects", "library", "forYou", "workStatus", "changes", "git", "agents"] as const)(
     "shows %s's one-line meaning on keyboard focus, and Escape puts it away",
     async (id) => {
       renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
@@ -298,6 +298,36 @@ describe("rail order, groups and hints", () => {
       expect(screen.queryByTestId(`app-nav-rail-hint-${id}`)).toBeNull();
     },
   );
+});
+
+describe("For you's one count", () => {
+  const codebaseRail = railDestinationsForVaultShape({ map: true, wiki: false, organization: false });
+
+  it("counts every waiting row on For you's tile and none on Review or Harness", () => {
+    mocks.pathname = "/topology";
+    renderRail(<AppNavRail visibleDestinations={codebaseRail} forYouCount={3} />);
+    expect(screen.getByTestId("app-nav-rail-badge-forYou")).toHaveTextContent(/^3$/);
+    expect(screen.getByTestId("app-nav-rail-item-forYou")).toHaveAccessibleName(`${koMessages.navRail.forYou}, ${koMessages.navRail.forYouBadge.replace("{count}", "3")}`);
+    expect(screen.queryByTestId("app-nav-rail-badge-changes")).toBeNull();
+    expect(screen.queryByTestId("app-nav-rail-badge-architecture")).toBeNull();
+  });
+
+  it("draws no count when nothing waits", () => {
+    renderRail(<AppNavRail visibleDestinations={codebaseRail} forYouCount={0} />);
+    expect(screen.queryByTestId("app-nav-rail-badge-forYou")).toBeNull();
+  });
+
+  it("marks For you active on its own address", () => {
+    mocks.pathname = "/ko/for-you/";
+    renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
+    expect(screen.getByTestId("app-nav-rail-item-forYou")).toHaveAttribute("aria-current", "page");
+    mocks.pathname = "/topology";
+  });
+
+  it("leaves For you off an organization folder's rail", () => {
+    renderRail(<AppNavRail visibleDestinations={railDestinationsForVaultShape({ map: false, wiki: false, organization: true })} />);
+    expect(screen.queryByTestId("app-nav-rail-item-forYou")).toBeNull();
+  });
 });
 
 describe("Git destination preservation", () => {

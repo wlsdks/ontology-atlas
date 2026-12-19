@@ -16,7 +16,7 @@ const head: ScreenHead = {
 export const Route = createFileRoute('/$locale/_app/changes')({ staticData: { head }, validateSearch: reviewSearch, component: ChangesRoute });
 
 function ChangesRoute() {
-  const { view } = Route.useSearch();
+  const { view, line } = Route.useSearch();
   const unverifiedCount = useUnverifiedCount();
   return (
     <>
@@ -24,7 +24,7 @@ function ChangesRoute() {
       <ChangeBriefingPage
         runner={useLibraryRounds()}
         addressedTab={view}
-        unverified={{ count: unverifiedCount, render: (frame) => <UnknownsPage frame={frame} /> }}
+        unverified={{ count: unverifiedCount, render: (frame) => <UnknownsPage frame={frame} search={{ line }} /> }}
       />
     </>
   );

@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 import { FilePlus2, Library } from "lucide-react";
 
 import type { PageWriteRequest, PageWriteVerdict } from "@/features/library";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { cn } from "@/shared/lib/cn";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -11,6 +12,7 @@ import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Chip, Surface, To
 import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, DOCK_SETTLE_FALLBACK_MS } from "@/widgets/acp-chat-panel";
 
 import { LIBRARY_HANDOFF_APPENDIX } from "../../lib/agent/library-handoff";
+import { libraryConversationKey } from "../../lib/turns/conversation-key";
 import type { ComponentProps } from "react";
 import type { LibraryAgentOpeningRequest } from "../../model/turns/library-turn-requests";
 
@@ -325,13 +327,14 @@ export function LibraryAgentDock({
           <AcpDockHeader title={tChat("dockTitle")} onClose={onClose} />
           {panelMounted ? <AcpChatPanel
             key={runtime.id}
-            keepKey={`library:${vaultRoot}:${runtime.id}`}
+            keepKey={libraryConversationKey(vaultRoot, runtime.id)}
             parksTurns="chosen"
             runtimeId={runtime.id}
             runtimeLabel={runtime.label}
             runtimes={runtimes}
             onRuntimeChange={onRuntimeChange}
             vaultRoot={vaultRoot}
+            askDoor={DESTINATION_ADDRESS.library}
             mcpServers={mcpServers}
             sessionEnabled={open && settled}
             resumeLatest

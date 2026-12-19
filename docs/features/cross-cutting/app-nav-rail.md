@@ -13,6 +13,7 @@ routes: []
   with the hrefs of `src/widgets/app-nav-rail/ui/AppNavRail.tsx`: first what an agent works from,
   Map (`/`, `/topology`, and its Documents view `/docs`) · Harness (`/architecture`) · Domains
   (`/projects` or `/project/*`) · Wiki (`/library`); after a gap the loop of one piece of work,
+  For you (`/for-you`, the rail's one count of what waits; [`for-you.md`](../for-you.md)) ·
   Workshop (`/work-status`) · Review (`/changes`) · Git (`/git`); after another gap what is set up
   once, Agents (`/agents`) and Automations. Since 2026-12-19
   (`docs/specs/2026-12-19-nav-names-ade.md`) Unknowns has no tile: it is Review's Unverified tab,

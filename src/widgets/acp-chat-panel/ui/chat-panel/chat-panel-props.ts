@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { useTranslations } from 'use-intl';
 
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
 import type {
@@ -117,6 +118,11 @@ export interface AcpChatPanelProps {
   runtimeId: string;
   runtimeLabel: string;
   vaultRoot: string | null;
+  /**
+   * The screen that seats this conversation, so a card waiting here can be reached from elsewhere in
+   * the app. It is data, not a callback: a parked panel keeps the door of the screen it left.
+   */
+  askDoor?: AppAddress;
   mcpServers?: unknown[];
   /** False renders the scaffold without starting the ACP process. */
   sessionEnabled?: boolean;
@@ -193,7 +199,9 @@ export interface AcpChatPanelProps {
   turnSilenceLimitMs?: number;
   /**
    * Which running turns keep going once the screen leaves: `chosen` keeps a read-only turn and one
-   * `turnOutlivesScreen` chose at its start; any other turn ends with the screen.
+   * `turnOutlivesScreen` chose at its start; any other turn ends with the screen. A turn waiting on
+   * its permission card is paused, not running: it stays with its card until the person answers it
+   * there, and ends if it would run on while its screen is gone.
    */
   parksTurns?: 'any' | 'chosen';
   turnReadOnly?: (turn: AcpTurnStart) => boolean;
@@ -207,7 +215,7 @@ export interface AcpChatPanelProps {
   meaningTransitionContext?: MeaningTransitionContext;
   /**
    * `readOnly` and `outlives` are the running turn's own flags, so they hold whichever screen seats
-   * the panel; `stop` is its enforced Stop.
+   * the panel; `stop` is its enforced Stop; `waiting` says a permission card stands open.
    */
-  onBusyChange?: (busy: boolean, readOnly: boolean, outlives: boolean, stop: (() => void) | null) => void;
+  onBusyChange?: (busy: boolean, readOnly: boolean, outlives: boolean, stop: (() => void) | null, waiting: boolean) => void;
 }

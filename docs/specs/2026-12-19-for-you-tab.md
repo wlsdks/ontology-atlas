@@ -159,7 +159,7 @@ label of the tile and title is the owner's; the Korean of every key lives only i
 | `forYou.waited` | row age | waiting {age} |
 | `forYou.ask.execute` | Atlas agent row | {agent} wants to run a command |
 | `forYou.ask.edit` | Atlas agent row | {agent} wants to change {target} |
-| `forYou.ask.delete` | Atlas agent row | {agent} wants to remove more than five concepts in one request |
+| `forYou.ask.delete` | Atlas agent row | {agent} wants to delete {target} |
 | `forYou.ask.read` | Atlas agent row | {agent} wants to read outside this folder |
 | `forYou.ask.other` | Atlas agent row | {agent} asks before it goes on |
 | `forYou.ask.evidence` | detail | Asked while working on: “{request}” |
@@ -275,3 +275,30 @@ stay in slice 1; the exception's When row changes with the build slice's code.
   for a tab of its own.
 - 2026-12-19: the owner answered the session-list question yes (`37ad7ca2`); Claude Code rows
   stay in slice 1.
+- 2026-12-19: built (decision `5439c250`). `forYou.ask.delete` reads for both a file deletion and the
+  over-budget removal of concepts, since one action covers both. The page's head line counts Claude
+  Code sessions; the rail's count leaves them out, since their list is read only while For you or
+  Workshop is visible. Motion uses `--motion-base` (180 ms), the ramp's step nearest 200 ms.
+- 2026-12-19: design review and criterion 3. Motion stays at `--motion-base` (180 ms), not the
+  200 ms of Flow step 6. The calm sentence is hidden while a source failed, since that source may
+  hold rows. With only document rows (no start time) the head line is the count alone
+  (`forYou.headCount`). `forYou.ask.delete` stays one sentence for a file deletion and a concept
+  removal; its Korean names the target as a file, so no particle depends on it. Workshop rows
+  open Workshop without selecting the room, since it takes no room address. A question row opens
+  Unknowns on its line through a new `?line=<slug>:<line>` address, read once and dropped. Rows
+  name concepts as the map does (`display_<locale>`, `display`, title) with the domain's name on
+  the second line, read by Rust with the rows. A failed source's line links to the screen that
+  shows why. A screen whose conversation waits on a card opens that conversation on arrival, so a
+  row's action shows the card (criterion 3).
+- 2026-12-19: second design review. The rail glyph is a tray holding one thing that waits, not
+  Today's calendar (read as a schedule) and not a person (read as an account, which Atlas has
+  none of); no point of its own, since the rail's count badge marks the waiting. The dock opens
+  once per folder and door; one the person closes stays closed. Opening it adds the dock at the
+  map's right inset without moving the page; the card takes focus on Reject as every card does when
+  it appears, so Enter never accepts. The Korean head line matches the page's plain tone
+  (`messages/ko/forYou.json`, `headCount`).
+- 2026-12-19: merged with the navigation renames (decision `25afd00f`,
+  `docs/specs/2026-12-19-nav-names-ade.md`). For you leads the work group (For you, Workshop,
+  Review, Git), since that decision set the rail to lead with Map and Harness. Unknowns became
+  Review's Unverified tab, so a question row opens `/changes?view=unverified&line=<slug>:<line>`;
+  `/unknowns?line=` still redirects there with its line.

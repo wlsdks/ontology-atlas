@@ -8,6 +8,8 @@ interface TurnHandoverOptions {
   held: boolean;
   readOnly: boolean;
   outlives: boolean;
+  /** A permission card stands open: the turn waits for the person. */
+  waiting: boolean;
   stopping: boolean;
   request: AcpTurnRequest | null;
   activity: () => TurnActivity | null;
@@ -23,7 +25,7 @@ interface TurnHandoverOptions {
  * read-only (the keeper), its facts and its Stop (the run's card). The composer presses that Stop too.
  */
 export function useTurnHandover({
-  busy, held, readOnly, outlives, stopping, request, activity, asking, stop, onTurnWorkChange, onTurnStopChange, onBusyChange,
+  busy, held, readOnly, outlives, waiting, stopping, request, activity, asking, stop, onTurnWorkChange, onTurnStopChange, onBusyChange,
 }: TurnHandoverOptions) {
   const stopRef = useRef(stop);
   useEffect(() => {
@@ -31,8 +33,8 @@ export function useTurnHandover({
   });
   const stopTurn = useCallback(() => stopRef.current(), []);
   useEffect(() => {
-    onBusyChange?.(held, held && readOnly, held && outlives, held ? stopTurn : null);
-  }, [held, readOnly, outlives, onBusyChange, stopTurn]);
+    onBusyChange?.(held, held && readOnly, held && outlives, held ? stopTurn : null, held && waiting);
+  }, [held, readOnly, outlives, waiting, onBusyChange, stopTurn]);
 
   const now = onTurnWorkChange && busy ? activity() : null;
   const kind = now?.kind ?? null;

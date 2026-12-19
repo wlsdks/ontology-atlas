@@ -25,6 +25,8 @@ describes what ships.
 - `/changes/?view=unverified` opens Review on it, and counts as the folder's chosen tab. The
   retired `/unknowns` address and `g q` land there ([compatibility redirects](compatibility-redirects.md)).
   Pressing any tab drops the `view` parameter; the tab chosen last for the folder decides again.
+- The Review tile carries no count of these lines: the questions for a person are counted on
+  For you's tile ([for-you.md](for-you.md)), which lists them with what else waits.
 - Once opened, the tab stays mounted behind the other Review tabs until Review is left, so a
   running check keeps its progress and a typed answer stays in its field. While a settle or
   answer turn runs, the rail's Review tile shows the running ring.
@@ -98,6 +100,13 @@ The lifecycle is drawn once, left to right, and the drawing is the filter.
   and concept count, and within each the lines under each concept's title,
   domain and count. It is one tab stop; Up and Down move the selection
   across sections. Only the concepts in view are drawn.
+- **Arriving at one line:** `/changes?view=unverified&line=<slug>:<line>` (the
+  document's slug and the 1-based line the item starts on) is how For you
+  opens a question; `/unknowns?line=` carries it there. It
+  is read once, when the folder's rows first stand: the line is selected and
+  scrolled into view if the folder holds it, and the address drops it either
+  way, so a reload keeps the selection free and a line that appears later
+  never selects itself (`src/views/unknowns/model/use-line-arrival.ts`).
 - **The detail** shows the selected line's state (and whether the last turn
   wrote it), the line, its concept and domain with **Show on the map** and
   **Open the document**, then what moves it on. A question or a run line

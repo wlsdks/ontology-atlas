@@ -7,6 +7,7 @@ export type AppNavDestinationId =
   | "organization"
   | "measures"
   | "deliverables"
+  | "forYou"
   | "map"
   | "architecture"
   | "docs"
@@ -37,6 +38,7 @@ export function resolveActiveNavDestination(pathname: string): AppNavDestination
   if (path.startsWith("/library")) return "library";
   if (path.startsWith("/unknowns")) return "changes";
   if (path.startsWith("/today")) return "today";
+  if (path.startsWith("/for-you")) return "forYou";
   if (path.startsWith("/organization-map")) return "organizationMap";
   if (path.startsWith("/organization")) return "organization";
   if (path.startsWith("/flow")) return "flow";

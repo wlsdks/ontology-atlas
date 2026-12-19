@@ -1,0 +1,150 @@
+import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
+import { compareText } from '@/shared/lib/locale-text/text-order';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import type { ConceptLabel } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
+
+/** What an Atlas agent asked to do, by the permission it needs (`ask-summary.ts`). */
+export type ForYouAskAction = 'execute' | 'edit' | 'delete' | 'read' | 'other';
+
+/** An Atlas agent stopped on a permission card in a dock of this folder. */
+export interface ForYouAskRow {
+  kind: 'ask';
+  /** The wait's own key in `chatWaits`: its conversation and request. */
+  key: string;
+  agent: string;
+  action: ForYouAskAction;
+  /** The file or concept the ask names; `null` when it names none. */
+  target: string | null;
+  /** The person's request that started the turn, as they wrote it; `null` when none was kept. */
+  request: string | null;
+  since: number;
+  /** The screen and dock that hold the card. */
+  door: AppAddress;
+}
+
+/** A Claude Code session waiting in a worktree of the folder's repository; Atlas never reads its question. */
+export interface ForYouSessionRow {
+  kind: 'session';
+  worktreeId: string;
+  /** The worktree's folder name, as Workshop names it in a sentence. */
+  worktree: string;
+  state: 'approval' | 'answer';
+  /** When this page first saw it waiting: the list gives no start, so the age is a lower bound. */
+  firstSeenMs: number;
+}
+
+/** A concept document kept for a person (`review_state: human_decides`), its open questions folded in. */
+export interface ForYouKeptRow extends ConceptLabel {
+  kind: 'kept';
+  slug: string;
+  note: string | null;
+  questions: readonly string[];
+}
+
+/** A question a concept document asks, outside any kept document. */
+export interface ForYouQuestionRow extends ConceptLabel {
+  kind: 'question';
+  slug: string;
+  line: number | null;
+  statement: string;
+}
+
+/** A Harness › Improve proposal waiting for Keep or Not now. */
+export interface ForYouHarnessRow {
+  kind: 'harness';
+  proposal: HarnessImproveProposal;
+}
+
+export type ForYouRow = ForYouAskRow | ForYouSessionRow | ForYouKeptRow | ForYouQuestionRow | ForYouHarnessRow;
+
+/** One key per row across every source, stable while the row waits. */
+export function forYouRowKey(row: ForYouRow): string {
+  switch (row.kind) {
+    case 'ask':
+      return `ask:${row.key}`;
+    case 'session':
+      return `session:${row.worktreeId}`;
+    case 'kept':
+      return `kept:${row.slug}`;
+    case 'question':
+      return `question:${row.slug}:${row.line ?? ''}:${row.statement}`;
+    case 'harness':
+      return `harness:${row.proposal.kind}`;
+  }
+}
+
+/** When the row began to wait, where its source says; a document's question says nothing of when. */
+export function forYouWaitingSince(row: ForYouRow): number | null {
+  switch (row.kind) {
+    case 'ask':
+      return row.since;
+    case 'session':
+      return row.firstSeenMs;
+    case 'harness':
+      return Number.isFinite(row.proposal.triggerAtMs) && row.proposal.triggerAtMs > 0 ? row.proposal.triggerAtMs : null;
+    default:
+      return null;
+  }
+}
+
+export interface ForYouSources {
+  asks: readonly ForYouAskRow[];
+  sessions: readonly ForYouSessionRow[];
+  kept: readonly ForYouKeptRow[];
+  questions: readonly ForYouQuestionRow[];
+  proposals: readonly HarnessImproveProposal[];
+}
+
+export interface ForYouGroups {
+  /** Agents stopped mid-turn, the longest wait first. */
+  stopped: ForYouRow[];
+  /** Kept concepts, then questions by concept, then Harness proposals. */
+  decisions: ForYouRow[];
+}
+
+const bySince = (a: { since: number }, b: { since: number }) => a.since - b.since;
+
+/**
+ * The page's two groups. A question of a kept document is in that row's detail, never a row of
+ * its own, so one document never asks twice.
+ */
+export function forYouGroups(sources: ForYouSources): ForYouGroups {
+  const stopped = [
+    ...sources.asks.map((row) => ({ row: row as ForYouRow, since: row.since })),
+    ...sources.sessions.map((row) => ({ row: row as ForYouRow, since: row.firstSeenMs })),
+  ]
+    .sort(bySince)
+    .map(({ row }) => row);
+  const keptSlugs = new Set(sources.kept.map((row) => row.slug));
+  const kept = [...sources.kept].sort((a, b) => compareText(a.slug, b.slug));
+  const questions = sources.questions
+    .filter((row) => !keptSlugs.has(row.slug))
+    .map((row, order) => ({ row, order }))
+    .sort((a, b) => compareText(a.row.slug, b.row.slug) || (a.row.line ?? Infinity) - (b.row.line ?? Infinity) || a.order - b.order)
+    .map(({ row }) => row);
+  const harness = sources.proposals.map((proposal): ForYouHarnessRow => ({ kind: 'harness', proposal }));
+  return { stopped, decisions: [...kept, ...questions, ...harness] };
+}
+
+/** How many rows wait, and how long the longest of those with a known start has waited. */
+export function forYouHead(groups: ForYouGroups, nowMs: number): { count: number; longestMs: number | null } {
+  const rows = [...groups.stopped, ...groups.decisions];
+  const starts = rows.map(forYouWaitingSince).filter((since): since is number => since !== null);
+  return { count: rows.length, longestMs: starts.length ? Math.max(0, nowMs - Math.min(...starts)) : null };
+}
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/** A wait in the largest whole unit that reads at a glance: minutes under an hour, hours under two days, then days. */
+export function waitAge(ms: number, locale: string): string {
+  const [value, unit] =
+    ms < HOUR_MS ? [Math.max(1, Math.floor(ms / MINUTE_MS)), 'minute'] : ms < 2 * DAY_MS ? [Math.floor(ms / HOUR_MS), 'hour'] : [Math.floor(ms / DAY_MS), 'day'];
+  return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(value);
+}
+
+/** What a document row calls its concept: the name Rust read, else the slug's last part. */
+export function conceptNameOf(row: ForYouKeptRow | ForYouQuestionRow): string {
+  return row.name ?? row.slug.split('/').at(-1) ?? row.slug;
+}

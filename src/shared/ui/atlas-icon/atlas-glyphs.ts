@@ -128,6 +128,15 @@ export const ATLAS_GLYPHS = {
     ],
     points: [{ cx: 10, cy: 12.75, r: 1.75 }],
   },
+  forYou: {
+    metaphor: "a tray holding one thing that waits to be taken",
+    strokes: [
+      { d: "M2.75 11.25V15.25C2.75 16.35 3.65 17.25 4.75 17.25H15.25C16.35 17.25 17.25 16.35 17.25 15.25V11.25" },
+      { d: "M2.75 11.25H6.5L7.75 13.25H12.25L13.5 11.25H17.25" },
+      { d: roundedRect(6.25, 3.25, 7.5, 5, 1.25) },
+    ],
+    points: [],
+  },
   flow: {
     metaphor: "a route from a start through one step to where it arrives",
     strokes: [

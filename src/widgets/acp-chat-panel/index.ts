@@ -4,7 +4,7 @@ export {
   type AcpOntologyRelationPreview,
 } from './ui/AcpChatPanel';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
-export { keptAwayRuntimeId } from './model/kept-panels';
+export { keptAwayRuntimeId, keptWaitingRuntimeId } from './model/kept-panels';
 export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';
 export { AcpDockHeader } from './ui/AcpDockHeader';
 export { AgentDockFrame } from './ui/AgentDockFrame';

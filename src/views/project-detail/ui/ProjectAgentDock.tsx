@@ -1,3 +1,4 @@
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { OntologyMapKindGlyph } from "@/shared/ui";
 import { AcpChatPanel, AgentDockFrame } from "@/widgets/acp-chat-panel";
 
@@ -7,6 +8,7 @@ import type { ProjectAgentOpeningRequest, ProjectAgentRuntime } from "../lib/use
 export function ProjectAgentDock({
   open,
   projectName,
+  projectDoor,
   runtime,
   runtimes,
   onRuntimeChange,
@@ -19,6 +21,8 @@ export function ProjectAgentDock({
 }: {
   open: boolean;
   projectName: string;
+  /** This project's page, where a card waiting in its conversation is answered. */
+  projectDoor: AppAddress;
   runtime: ProjectAgentRuntime;
   runtimes: readonly ProjectAgentRuntime[];
   onRuntimeChange: (runtimeId: string) => void;
@@ -54,6 +58,7 @@ export function ProjectAgentDock({
           runtimes={runtimes}
           onRuntimeChange={onRuntimeChange}
           vaultRoot={vaultRoot}
+          askDoor={projectDoor}
           mcpServers={mcpServers}
           sessionEnabled={sessionEnabled}
           resumeLatest

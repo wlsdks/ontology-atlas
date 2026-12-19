@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
 import { ontologyOfManifest, useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import {
   turnScreen,
@@ -18,6 +19,8 @@ import {
 import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
+import type { ReviewSearch } from '@/shared/lib/navigation/screen-searches';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
@@ -45,6 +48,7 @@ import { arrivalFigure, figureCounts, figureOf, listBlocks, unknownKey, type Unk
 import { unknownsField } from '../model/unknowns-field';
 import { unknownsListIndex } from '../model/unknowns-list-index';
 import { useExampleUnknowns } from '../model/example/use-example-unknowns';
+import { useLineArrival } from '../model/use-line-arrival';
 import { useRecordedUnknowns } from '../model/use-recorded-unknowns';
 import { useUnknownsAgent, type UnknownsRequestKind } from '../model/use-unknowns-agent';
 import { UnknownDetail, type UnreadPlace } from './UnknownDetail';
@@ -114,8 +118,11 @@ interface UnknownsTabFrame {
   hidden: boolean;
 }
 
-/** Review's Unverified tab: what the folder's concept documents mark as not verified, and the agent turns that settle it. */
-export function UnknownsPage({ frame }: { frame: UnknownsTabFrame }) {
+/**
+ * Review's Unverified tab: what the folder's concept documents mark as not verified, and the agent
+ * turns that settle it. `search.line` names the item an arrival selects (a For you question row).
+ */
+export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; search?: Pick<ReviewSearch, 'line'> }) {
   const t = useTranslations('unknowns');
   const tSwitch = useTranslations('vaultSwitch');
   const tConnect = useTranslations('agentConnect');
@@ -201,6 +208,21 @@ export function UnknownsPage({ frame }: { frame: UnknownsTabFrame }) {
     setEmptyPick(null);
     setSelectedKey(unknownKey(first));
   }, [rows]);
+  const replaceSearch = useReplaceSearch<ReviewSearch>();
+  const holdsLine = useCallback((key: string) => listIndex.position.has(key), [listIndex]);
+  const selectArrivingLine = useCallback((key: string) => {
+    setEmptyPick(null);
+    setSelectedKey(key);
+  }, []);
+  const dropLine = useCallback(() => replaceSearch((previous) => ({ ...previous, line: undefined })), [replaceSearch]);
+  useLineArrival({
+    line: search.line,
+    read: answer !== null || failed,
+    folder: rootPath ?? '',
+    holds: holdsLine,
+    select: selectArrivingLine,
+    drop: dropLine,
+  });
   const reserved = useMemo(() => reservedDocuments(rows), [rows]);
   // The set is held for the app session; the page renders again when a turn adds to it.
   const [, noteRowsSetAside] = useReducer((count: number) => count + 1, 0);
@@ -211,6 +233,7 @@ export function UnknownsPage({ frame }: { frame: UnknownsTabFrame }) {
   );
 
   const agent = useUnknownsAgent(rootPath);
+  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.unverified, () => agent.setOpen(true));
   const chatWidth = useChatWidth();
   const owner = `unknowns:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   // Behind another tab the dock is out of sight: the turn's card takes the notice seat instead.
