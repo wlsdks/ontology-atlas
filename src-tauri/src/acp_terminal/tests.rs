@@ -49,6 +49,7 @@ impl<'a> Run<'a> {
     fn create(&self, plan: RunPlan, approval: Option<&str>) -> Result<TerminalCreated, String> {
         create_terminal(
             &self.sessions,
+            &self.fix.starts,
             &self.terminals,
             SESSION,
             plan,
@@ -101,9 +102,25 @@ fn a_session_without_a_fix_has_no_terminal() {
         .unwrap();
     let terminals = AcpTerminals::default();
     let plan = shell("echo hi", Some(&fix.elsewhere));
-    let refused = create_terminal(&sessions, &terminals, "plain", plan.clone(), None, None);
+    let refused = create_terminal(
+        &sessions,
+        &fix.starts,
+        &terminals,
+        "plain",
+        plan.clone(),
+        None,
+        None,
+    );
     assert_eq!(refused.unwrap_err(), "not-a-fix-session");
-    let unknown = create_terminal(&sessions, &terminals, "invented", plan, None, None);
+    let unknown = create_terminal(
+        &sessions,
+        &fix.starts,
+        &terminals,
+        "invented",
+        plan,
+        None,
+        None,
+    );
     assert_eq!(unknown.unwrap_err(), "session-not-found");
 }
 
@@ -296,6 +313,7 @@ fn an_allowed_card_runs_the_kept_command_once_for_its_own_session() {
         .unwrap();
     let stolen = create_terminal(
         &run.sessions,
+        &fix.starts,
         &run.terminals,
         "second",
         shell("", None),
@@ -397,6 +415,97 @@ fn kept_output_drops_the_front_at_a_character_boundary() {
     kept.push("ab".as_bytes());
     assert_eq!(kept.text(), ("ab".to_string(), false));
     kept.push("가나".as_bytes());
-    // Eight bytes, five kept: the cut lands inside "가", which is dropped whole.
+    // Eight bytes, five kept: the cut lands inside the first syllable, which is dropped whole.
     assert_eq!(kept.text(), ("나".to_string(), true));
+}
+
+/// A fix's own commit runs in the sandbox: its worktree's administrative folder, the objects and
+/// the fix branch open, and nothing else of the repository's `.git`.
+#[test]
+fn a_commit_on_the_fix_branch_runs_and_no_other_ref_or_setting_moves() {
+    let fix = FixFixture::new();
+    let run = Run::new(&fix);
+    let main_before = git(&fix.checkout, &["rev-parse", "refs/heads/main"]);
+    let config_before = std::fs::read_to_string(fix.checkout.join(".git/config")).unwrap();
+    let script =
+        "echo fixed > app.ts && git add app.ts && git commit -q -m fix && git rev-parse HEAD";
+    let committed = run.finished(run.create(shell(script, None), None).unwrap());
+    assert!(succeeded(&committed), "{}", committed.output);
+    let branch_tip = git(&fix.checkout, &["rev-parse", &fix.fix_id]);
+    // Git also prints that `packed-refs.lock` was refused; the commit goes on without it.
+    assert_eq!(committed.output.lines().last(), Some(branch_tip.trim()));
+    assert_ne!(branch_tip, main_before);
+    for attempt in [
+        "git update-ref refs/heads/main HEAD",
+        "git branch -f main HEAD",
+        "git branch atlas/fix-other HEAD",
+        "git config --local core.hooksPath /tmp",
+        "git tag v-fix",
+    ] {
+        let output = run.finished(run.create(shell(attempt, None), None).unwrap());
+        assert!(!succeeded(&output), "{attempt} ran: {}", output.output);
+    }
+    let into_objects = format!(
+        "echo x > {}/objects/info/alternates",
+        fix.checkout.join(".git").display()
+    );
+    let objects = run.finished(run.create(shell(&into_objects, None), None).unwrap());
+    assert!(!succeeded(&objects));
+    assert_eq!(
+        git(&fix.checkout, &["rev-parse", "refs/heads/main"]),
+        main_before
+    );
+    assert_eq!(
+        std::fs::read_to_string(fix.checkout.join(".git/config")).unwrap(),
+        config_before
+    );
+    assert_eq!(git(&fix.checkout, &["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_command_keeps_its_temporary_folder_beside_the_fix_outside_git() {
+    let fix = FixFixture::new();
+    let run = Run::new(&fix);
+    let output = run.finished(
+        run.create(shell("echo $TMPDIR; touch $TMPDIR/scratch", None), None)
+            .unwrap(),
+    );
+    assert!(succeeded(&output), "{}", output.output);
+    let temp = std::path::PathBuf::from(output.output.trim());
+    let places = fix.session().places(&fix.starts).unwrap();
+    assert_eq!(temp.parent(), Some(places.temp_parent.as_path()));
+    assert!(temp.starts_with(&fix.fixes_root));
+    assert!(!places.folders.iter().any(|folder| temp.starts_with(folder)));
+    assert_eq!(git(&fix.worktree, &["status", "--porcelain"]), "");
+}
+
+/// Discarding a fix ends its commands before its folders go, and its waiting cards with them.
+#[test]
+fn ending_a_fix_ends_its_running_commands_and_cards() {
+    let fix = FixFixture::new();
+    let run = Run::new(&fix);
+    let TerminalCreated::Started { terminal_id } =
+        run.create(shell("sleep 30", None), None).unwrap()
+    else {
+        panic!("expected a start");
+    };
+    let (token, _) = run.card(shell("true", Some(&fix.elsewhere)));
+    let terminal = run.terminals.terminal(SESSION, &terminal_id).unwrap();
+    run.terminals.release_fix("atlas/fix-another");
+    assert!(
+        terminal.output().exit_status.is_none(),
+        "another fix ended this one"
+    );
+    run.terminals.release_fix(&fix.fix_id);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while terminal.output().exit_status.is_none() {
+        assert!(Instant::now() < deadline, "the command outlived its fix");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(
+        run.create(shell("true", None), Some(&token)).unwrap_err(),
+        "card-not-found"
+    );
+    let places = fix.session().places(&fix.starts).unwrap();
+    assert!(!places.temp_parent.exists());
 }

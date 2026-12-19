@@ -266,16 +266,14 @@ pub(crate) fn acp_start(
             (root, None)
         }
         Some(fix_id) => {
-            let app_data = app
-                .path()
-                .app_data_dir()
-                .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
             let fix = fix_scope::FixSession {
                 fix_id,
-                app_data,
+                fixes_root: crate::workarounds::fix_worktree::fixes_root(&app)?,
                 path_env: String::new(),
             };
-            (fix_scope::fix_session_folder(&fix, &cwd)?, Some(fix))
+            let starts = app.state::<crate::workarounds::fix_worktree::FixStarts>();
+            let folder = fix_scope::fix_session_folder(&fix, &starts, &cwd)?;
+            (folder, Some(fix))
         }
     };
 
@@ -578,6 +576,7 @@ fn acp_line_text(bytes: Vec<u8>) -> String {
 /// resolve links. The root is the one bound to the session at `acp_start`.
 fn permission_verdict_for_session(
     sessions: &AcpSessions,
+    starts: &crate::workarounds::fix_worktree::FixStarts,
     session_id: &str,
     file_path: Option<&str>,
 ) -> acp::session::permission_verdict::PermissionVerdict {
@@ -587,7 +586,7 @@ fn permission_verdict_for_session(
     // A fix session's own rule replaces the vault's: inside the fix's folders or ask.
     match sessions.fix_session(session_id) {
         Ok(Some(fix)) => {
-            return match fix.roots() {
+            return match fix.roots(starts) {
                 Ok(roots) if fix_scope::inside_fix_roots(&roots, file_path) => {
                     PermissionVerdict::AllowInsideFixWorktree
                 }
@@ -651,13 +650,16 @@ fn bound_projects(vault_root: &Path) -> Vec<String> {
     projects
 }
 
-#[tauri::command]
+/// Off the main thread: for a fix session the answer reads the fix again from Git.
+#[tauri::command(async)]
 pub(crate) fn acp_permission_verdict(
     sessions: State<'_, AcpSessions>,
+    starts: State<'_, crate::workarounds::fix_worktree::FixStarts>,
     session_id: String,
     file_path: Option<String>,
 ) -> String {
-    let verdict = permission_verdict_for_session(&sessions, &session_id, file_path.as_deref());
+    let verdict =
+        permission_verdict_for_session(&sessions, &starts, &session_id, file_path.as_deref());
     verdict_wire_name(verdict).to_string()
 }
 
@@ -1117,17 +1119,28 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
+                &Default::default(),
                 "bound-session",
                 vault.join("inside.md").to_str()
             ),
             acp::session::permission_verdict::PermissionVerdict::AllowInsideVault
         );
         assert_eq!(
-            permission_verdict_for_session(&sessions, "bound-session", outside.to_str()),
+            permission_verdict_for_session(
+                &sessions,
+                &Default::default(),
+                "bound-session",
+                outside.to_str()
+            ),
             acp::session::permission_verdict::PermissionVerdict::Ask
         );
         assert_eq!(
-            permission_verdict_for_session(&sessions, "caller-invented-session", outside.to_str()),
+            permission_verdict_for_session(
+                &sessions,
+                &Default::default(),
+                "caller-invented-session",
+                outside.to_str()
+            ),
             acp::session::permission_verdict::PermissionVerdict::Ask,
             "an unregistered session must not auto-allow any path"
         );
@@ -1149,7 +1162,7 @@ mod tests {
             )
             .unwrap();
         let verdict = |path: &std::path::Path| {
-            permission_verdict_for_session(&sessions, "fix-session", path.to_str())
+            permission_verdict_for_session(&sessions, &fix.starts, "fix-session", path.to_str())
         };
         assert_eq!(
             verdict(&fix.worktree.join("app.ts")),
@@ -1198,6 +1211,7 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
+                &Default::default(),
                 "vault-session",
                 fix.worktree.join("app.ts").to_str()
             ),
@@ -1206,6 +1220,7 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
+                &Default::default(),
                 "vault-session",
                 fix.elsewhere.join("inside.md").to_str()
             ),

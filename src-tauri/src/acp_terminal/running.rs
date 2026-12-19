@@ -9,11 +9,11 @@ use std::sync::{Arc, Mutex};
 
 use tokio::sync::watch;
 
-use super::{TerminalExit, TerminalOutput};
+use super::{Owner, TerminalExit, TerminalOutput};
 use crate::child_process::signal::{Signal, signal_group};
 
 pub(super) struct Terminal {
-    pub(super) session_id: String,
+    pub(super) owner: Owner,
     pid: u32,
     output: Arc<Mutex<Kept>>,
     exit: watch::Receiver<Option<TerminalExit>>,
@@ -74,7 +74,7 @@ fn exit_of(status: std::process::ExitStatus) -> TerminalExit {
 
 impl Terminal {
     pub(super) fn spawn(
-        session_id: &str,
+        owner: Owner,
         mut command: Command,
         limit: usize,
         temp: Option<PathBuf>,
@@ -133,7 +133,7 @@ impl Terminal {
             let _ = ended.send(Some(exit));
         });
         Ok(Self {
-            session_id: session_id.to_string(),
+            owner,
             pid,
             output,
             exit,
@@ -176,6 +176,10 @@ impl Terminal {
         if self.ended().is_none() {
             let _ = signal_group(self.pid, Signal::KILL);
         }
+    }
+
+    pub(super) fn temp_parent(&self) -> Option<PathBuf> {
+        self.temp.as_deref()?.parent().map(PathBuf::from)
     }
 
     /// Kills the command and removes its temporary folder.

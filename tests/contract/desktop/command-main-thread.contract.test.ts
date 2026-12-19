@@ -216,7 +216,6 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
  * become async, and the list may only shrink (`MAIN_THREAD_DEBT_BASELINE`).
  */
 const MAIN_THREAD_DEBT: { file: string; fn: string; because: string }[] = [
-  { file: 'acp/session.rs', fn: 'acp_permission_verdict', because: 'resolves the path and reads the project binding file' },
   { file: 'acp/session.rs', fn: 'acp_command_verdict', because: 'resolves paths and reads the project binding file' },
   { file: 'app_shell/mod.rs', fn: 'open_external_url', because: 'starts the system opener, without waiting for it' },
   { file: 'meaning_transition_archive.rs', fn: 'observe_meaning_transition_root', because: 'resolves the vault folder and reads its metadata' },
