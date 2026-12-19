@@ -44,15 +44,43 @@ check once on the whole change, the slow ones included.
 `messages:build`, then the last run's failures, fast static checks, tests, and
 slow builds, Rust and browsers), runs Vitest files and `node --test` files of
 the same flags in one process each, and stops at the first failure;
-`--keep-going` runs everything and lists every failure at the end. A step that
+`--keep-going` runs everything, unless a generator, a build or the type check
+fails, which ends it since everything after would fail for the same reason. The
+last lines name the command that reruns just what failed, how long the run took
+and what the kept passes saved. A step that
 passed on the same inputs is skipped: its command, the Node version, the
 behaviour-changing environment, the root manifests, and either its unit test's
 import closure with Vitest's setup or the whole content tree plus the
 git-ignored generated output, hashed after the generators ran. Generators,
-failed steps, every member of a batch that exited non-zero, browsers, Rust,
-network and unclassified commands are never recorded.
+failed steps, every member of a batch that exited non-zero, network and
+unclassified commands are never recorded.
 Records live in `atlas-check-passes/` under the Git common directory, shared by
-worktrees and pruned past 2,000; `--fresh` ignores them.
+worktrees and pruned past 5,000; `--fresh` ignores them, and under `CI` none is
+read or written: a pull request and a release run whole.
+
+**Kept browser and Rust passes.** A Playwright step keeps one pass per spec
+file, and a Rust step one per crate for its tests, its clippy and its Windows
+clippy; the next run starts only those without one
+(`scripts/lib/ci/kept-passes/`). A chain such as
+`pnpm build:unless-built && ... playwright test` is run as its build and its
+step, so the build is an input and not a part to repeat.
+
+| Pass | Runs again when one of these changes |
+|---|---|
+| Spec file | its flags; the spec, what it imports and the files and folders its sources name; `playwright.config.ts` and its imports; the built folders' content, or for the dev server every file the bundle is built from; the `site-data` program's sources; the generated data; the lockfile, root manifests and installed packages; Playwright, the browser, Node and the operating system; the variables they read |
+| Crate | its files and those of every workspace crate it depends on; each repository path its Rust names (`../`, `include_str!`, `CARGO_MANIFEST_DIR`); every `Cargo.toml`, `Cargo.lock`, `clippy.toml`, `.cargo/`, `rust-toolchain.toml` and the nextest configuration; the compiler, Cargo, nextest and Git versions; the flags, the target and the variables it reads |
+
+A spec that asks whether a path exists, and a crate that can climb to a folder
+no literal names, are keyed on the whole content tree; one that runs Git there
+also on the commit. Never kept: a spec in `TIMED_SPECS` or one that reads a
+clock, a pass that needed a retry, a pass whose key differs after the run, a
+crate of a failed clippy or a failed build (they name no crate), a spec that
+starts a program other than `site-data` and Git, and a run against a dev server
+that was already listening. What a key cannot see, and so could give a false
+pass: a test that reads the machine outside the repository, a path put together
+at run time from parts no source names, and a crate that compiles only beside
+the others of the whole workspace. Every pull request and release runs whole, so
+such a pass costs a local surprise; when one happens, correct the key.
 
 **Heavy slots.** A real `--run` puts each slow step (Playwright, cargo, the
 builds, `test:contracts`, `desktop:check`) in one of this computer's heavy
@@ -362,7 +390,7 @@ What each contributor command answers, sorted by command.
 | `pnpm build:site` | The site folder alone: data, type check, `vite build --mode site`, the prerender, then the download page's first-load budget (what `deploy-pages.yml` builds) |
 | `pnpm build:unless-built` | `pnpm build`, skipped when the app folder and the site folder were built from exactly the current inputs; fails without writing the reuse stamp if inputs change during the build |
 | `pnpm bundle:plan` · `pnpm bundle:prune` | Plan a merge and its trial conflicts, then delete every branch (local and origin, also origin-only), `worktree-agent-*` twin and worktree whose head `git merge-base --is-ancestor` finds in `origin/main` (a squashed or cherry-picked copy keeps it), close open drafts, and run `git worktree prune` and `git fetch --prune` (`/merge`, `/integrate`) |
-| `pnpm checks:changed` | Which gates this change needs; `-- --run` runs them ordered and batched, skipping steps that passed on the same inputs (`--fresh` ignores the records, `--keep-going` reports every failure, `--also=<command>` adds one, `--deleted=<path>` names a path that is gone) and, before the first browser spec or Vitest file whose imports reach the program's staleness check (`siteDataRefusal`), builds the `site-data` program once when it is missing or older than its sources; `--slice` leaves the slow steps, `knip` and the `test:mcp` suites to `integration:pr` and names them |
+| `pnpm checks:changed` | Which gates this change needs; `-- --run` runs them ordered and batched, skipping steps, browser spec files and crates that passed on the same inputs (`--fresh` ignores the records, `--keep-going` reports every failure, `--also=<command>` adds one, `--deleted=<path>` names a path that is gone) and, before the first browser spec or Vitest file whose imports reach the program's staleness check (`siteDataRefusal`), builds the `site-data` program once when it is missing or older than its sources; `--slice` leaves the slow steps, `knip` and the `test:mcp` suites to `integration:pr` and names them |
 | `pnpm ci:programs` | Rewrites `.github/check-programs.yml`, which tells Harness › Checks what each script a Git hook or workflow calls checks: a CI lane's checks from the planner over the full plan plus the rule rows it passes on as written, and a hand table in `scripts/ci/check-programs.mjs` for every other script (it runs nothing, it is the check, or the check it hands the hook). Fails on a `node scripts/…` call in a workflow or `.githooks/pre-push` that no entry declares, or a table row nothing calls |
 | `pnpm ci:programs:check` | Fails when `.github/check-programs.yml` differs from what `pnpm ci:programs` would write; CI's gates lane runs it, and `node --test scripts/ci/check-programs.test.mjs` runs before a push whenever one of its inputs changes |
 | `pnpm conflicts:resolve` | Merges `origin/main` (`-- --onto=<ref>`) into this branch without committing: generated files go to their generator, a text conflict to [mergiraf](https://mergiraf.org) when it is on PATH or in `ATLAS_MERGIRAF` (optional, external, GPL-3.0) and its answer keeps every line of both sides, and the rest into one packet in the Git folder, each hunk with what both sides did to the merge base and the commits behind it. `--dry-run` merges nothing. `-- --check`, after your edits and before the commit, exits 1 on a line a side wrote that the result lacks; `"--dropped=<file>:<reason>"` accepts one and prints the line for the commit body |
@@ -391,7 +419,7 @@ What each contributor command answers, sorted by command.
 | `pnpm harness:tokens -- --since=<date>` | Where Claude Code tokens went per agent type, from local transcripts, and which runs broke the compaction window or turn caps ([budget](engineering/agent-effort.md#token-budget)) |
 | `pnpm heavy:who` | Who holds this computer's heavy slots now: per slot, the command's name, the worktree's folder name, the process and how long; a holder whose process is gone or whose lock is free is listed as stale (see "Heavy slots" under Default gate) |
 | `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head), stop on a conflict with its files listed, run the light `pnpm checks:changed -- --run --slice --keep-going` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
-| `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run --keep-going` on every path the branch changed with `pnpm test:contracts`, `pnpm knip` and `pnpm typecheck` added once (`--also`), report every failure, push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
+| `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run --keep-going` on every path the branch changed with `pnpm test:contracts`, `pnpm knip` and `pnpm typecheck` added once (`--also`), report every failure with the command that reruns it (a failed generator, build or type check ends the run), push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
 | `pnpm integration:prune -- [<integration branch>] [--apply]` | After the integration pull request merged: the integration branch and every component it merged, through `pnpm bundle:prune`, deleted only when `git merge-base --is-ancestor` puts the head in `origin/main`; exits 1 and names each branch kept |
 | `pnpm integration:start <topic>` | Create `integration/<topic>-<yyyy-mm-dd>` from `origin/main` in `.claude/worktrees/integration-<topic>`, push it, and install that worktree offline; no CI runs |
 | `pnpm knip` | Dead files, exports and types; an export or file only tests reach counts as dead |
@@ -419,7 +447,7 @@ What each contributor command answers, sorted by command.
 | `pnpm record:collation` | Writes `src-tauri/crates/answer-format/tests/fixtures/order-<language>.json`: names in the order `Intl.Collator` gives them per app language, which `tests/ko_collation_parity.rs` asks of the Rust collators. |
 | `pnpm record:folder-views:timing-input -- <count> <file>` | Writes a generated folder of `<count>` notes as the input of `cargo run --release -p folder-views --example list_timing -- <file>`. |
 | `pnpm review:facts -- --base=<ref>` | The mechanical facts a reviewer would otherwise count by hand: line growth, 800-line files, export and dependency changes, untouched sibling tests, security paths |
-| `pnpm rust:lint:windows [-- <cargo args>]` | CI's "Lint Rust on Windows" clippy from macOS or Linux: the platform crates for `x86_64-pc-windows-msvc` with `-D warnings`, so code only Windows compiles (`cfg(windows)`, `cfg(not(unix))`, a test calling a Unix-only helper) is linted before a push. The C build scripts get `scripts/ci/windows-c-stand-in.mjs`, which writes empty objects a check never links, so nothing beyond the Rust target is installed; it exits 1 naming `rustup target add --toolchain <pinned> x86_64-pc-windows-msvc` when that target or rustup is missing. About 50 s and 1 GB the first time, seconds after. `pnpm checks:changed` names it for every Rust change |
+| `pnpm rust:lint:windows [-- <cargo args>]` | CI's "Lint Rust on Windows" clippy from macOS or Linux: the platform crates for `x86_64-pc-windows-msvc` with `-D warnings`, so code only Windows compiles (`cfg(windows)`, `cfg(not(unix))`, a test calling a Unix-only helper) is linted before a push. The C build scripts get `scripts/ci/windows-c-stand-in.mjs`, which writes empty objects a check never links, so nothing beyond the Rust target is installed; it exits 1 naming `rustup target add --toolchain <pinned> x86_64-pc-windows-msvc` when that target or rustup is missing. `RUST_CRATES="<names>"` cuts the crates as in CI. About 50 s and 1 GB the first time, seconds after. `pnpm checks:changed` names it for every Rust change |
 | `pnpm rust:test [-- <nextest args>]` | The Rust tests under cargo-nextest on `src-tauri/Cargo.toml` (`-p <crate>` or `--workspace`; a bare word filters test names as under `cargo test`), each test in its own process, a failure retried once and shown as `FLAKY` when the retry passes (`src-tauri/.config/nextest.toml`). `pnpm checks:changed` names it, with each package a change touched (the app's after `pnpm mcp:build-binary`), for a change under `src-tauri/crates/<crate>/` or to the app's Rust, and leaves it out when `pnpm test:desktop:bridge` already tests every crate; CI tests them, with their dependents, in `windows-beta-check.yml`. Exits 1 with one line naming `brew install cargo-nextest` or `cargo install cargo-nextest --locked` when nextest is missing. The workspace has no doc-test that runs, so it runs none |
 | `pnpm seo:check` | After `pnpm build:site`: every sitemap URL in `out/` canonicalizes to itself, every other indexable page consolidates into a sitemap URL, `/` and each locale root point at `/{locale}/download/`, and titles and descriptions are unique per locale |
 | `pnpm site:diff -- --next=<next out folder> --vite=out` | Page-by-page parity of the site folder with a Next export kept as an artifact: whole heads (minus each side's own scripts, stylesheets and preloads), `<html lang>`, `<a href>` and `<img>` attribute sets in document order, visible text, HTML bytes not larger, the policy meta before any script, and byte-identical `robots.txt`, `sitemap.xml`, `llms.txt` and `llms-full.txt`. `--list-allowed` prints each allowed difference with its reason. Build both from the same commit, since the sitemap's `lastmod` comes from Git |
