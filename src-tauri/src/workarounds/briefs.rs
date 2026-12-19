@@ -14,6 +14,10 @@ use workaround_count::verdict::RESULT_FORMAT;
 /// The counted lines a fix brief lists; the rest are counted in one line.
 const LISTED_FINDINGS: usize = 30;
 
+/// A fix or base worktree holds no installed dependencies; this installs them from the local store,
+/// which works with the sandbox's network turned off.
+const INSTALL: &str = "pnpm install --frozen-lockfile --offline";
+
 /// What the fixing conversation is told.
 pub(crate) struct FixBrief<'a> {
     /// The place as the person sees it: the concept's title, or the folder.
@@ -100,7 +104,8 @@ pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
     }
     let _ = write!(
         text,
-        "\nWork in `{worktree}`, on branch `{branch}`, made from the commit the person has checked out.\n\n\
+        "\nWork in `{worktree}`, on branch `{branch}`, made from the commit the person has checked out. \
+         It has no installed dependencies: run `{INSTALL}` in it before any test or lint.\n\n\
          1. Find what makes each wait or each silenced error necessary, and change that. Moving the \
          call into a helper, renaming it, or adding a timer, a catch or a lint disable elsewhere is \
          still a workaround.\n\
@@ -138,11 +143,13 @@ pub(crate) fn check(brief: &CheckBrief<'_>) -> String {
     }
     let _ = write!(
         text,
-        "\n1. Pick the one command that runs these checks, such as the test runner on these files, \
+        "\n1. Neither worktree has installed dependencies: run `{INSTALL}` in each first. If it \
+         fails in either, run nothing more and report `error` for both sides.\n\
+         2. Pick the one command that runs these checks, such as the test runner on these files, \
          or the linter when a lint rule changed.\n\
-         2. Run it from the root of the old code, then from the root of the new code, the same \
+         3. Run it from the root of the old code, then from the root of the new code, the same \
          command both times.\n\
-         3. For each side, `fail` means the check ran and failed, `pass` that it ran and passed, \
+         4. For each side, `fail` means the check ran and failed, `pass` that it ran and passed, \
          `error` that it could not run.\n\n\
          Without a card: commands in these two worktrees, run through Atlas's terminal, sandboxed \
          with no network. Still asks: push, merge, fetch, remote and `gh`, and any write outside \
@@ -233,6 +240,7 @@ mod tests {
         assert!(text.contains(&format!("`{BRANCH}`")));
         // The verdict counts a test file or a lint rule with its configuration, nothing else.
         assert!(text.contains("a test file, or a lint rule"));
+        assert!(text.contains(&format!("run `{INSTALL}` in it")));
     }
 
     #[test]
@@ -269,6 +277,9 @@ mod tests {
             assert!(text.contains(&format!("- `{file}`")));
         }
         assert_eq!(text.trim_end().lines().last(), Some(RESULT_FORMAT));
+        // An install that fails is reported as an error on both sides, which judges as not run.
+        assert!(text.contains(&format!("run `{INSTALL}` in each first")));
+        assert!(text.contains("report `error` for both sides"));
     }
 
     #[test]

@@ -2,10 +2,9 @@
 //! or changed (test files, lint configuration and lint rules), and the verdict from Atlas's recount
 //! and the checking conversation's result line. Verdicts live only while the app runs.
 //!
-//! A fix is found from Git alone: the worktree under the app's `fix-worktrees` folder whose branch
-//! is the fix's id, and its base the first commit the branch's reflog holds, where it was made. The
-//! recount reads only the files the change touched, at the base commit and in the worktree as the
-//! agent left it, committed or not.
+//! A fix is found by the fix list's own lookup ([`super::fix_worktree::located`]), its base the
+//! commit the branch records it was made from. The recount reads only the files the change
+//! touched, at the base commit and in the worktree as the agent left it, committed or not.
 
 mod changes;
 mod ground;
@@ -20,6 +19,7 @@ use workaround_count::verdict::{self, check_kind, parse_check_line};
 use workaround_count::{CheckPrepared, FixVerdict, WorkaroundFinding};
 
 use super::briefs::{self, CheckBrief};
+use super::fix_worktree::{FixStarts, WORKTREE_GONE, fixes_root};
 
 /// The verdicts judged while the app runs, by fix.
 #[derive(Default)]
@@ -44,15 +44,8 @@ impl FixVerdicts {
 /// Reads a file's workarounds; the app's is `classify_file`, a test's its own.
 type Classify<'a> = &'a dyn Fn(&str, &str) -> Vec<WorkaroundFinding>;
 
-fn fixes_root(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .app_data_dir()
-        .map(|folder| folder.join("fix-worktrees"))
-        .map_err(|_| "worktree-failed:no-app-data".to_string())
-}
-
 pub(crate) fn prepare(app: &AppHandle, fix_id: &str) -> Result<CheckPrepared, String> {
-    prepare_at(&fixes_root(app)?, fix_id)
+    prepare_at(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
 }
 
 pub(crate) fn judge(
@@ -60,7 +53,13 @@ pub(crate) fn judge(
     fix_id: &str,
     check_line: Option<&str>,
 ) -> Result<FixVerdict, String> {
-    let verdict = judge_at(&fixes_root(app)?, fix_id, check_line, &classify_file)?;
+    let verdict = judge_at(
+        &app.state::<FixStarts>(),
+        &fixes_root(app)?,
+        fix_id,
+        check_line,
+        &classify_file,
+    )?;
     app.state::<FixVerdicts>().keep(fix_id, &verdict);
     Ok(verdict)
 }
@@ -74,8 +73,12 @@ fn base_worktree_of(worktree: &Path) -> PathBuf {
 
 /// The fix's check files, ready in a worktree of its base. With none there is nothing to run and no
 /// worktree is made; the page judges at once.
-fn prepare_at(fixes_root: &Path, fix_id: &str) -> Result<CheckPrepared, String> {
-    let fix = ground::locate(fixes_root, fix_id)?;
+fn prepare_at(
+    starts: &FixStarts,
+    fixes_root: &Path,
+    fix_id: &str,
+) -> Result<CheckPrepared, String> {
+    let fix = ground::locate(starts, fixes_root, fix_id)?;
     let changed = changes::changed_files(&fix.worktree, &fix.base_commit)?;
     let check_files = check_files(&fix.worktree, &changed);
     let base = base_worktree_of(&fix.worktree);
@@ -103,14 +106,15 @@ fn prepare_at(fixes_root: &Path, fix_id: &str) -> Result<CheckPrepared, String> 
 /// Recounts the files the fix touched and judges it. A fix whose worktree is gone is judged so; the
 /// base worktree goes once judged, since a new check prepares it again.
 fn judge_at(
+    starts: &FixStarts,
     fixes_root: &Path,
     fix_id: &str,
     check_line: Option<&str>,
     classify: Classify<'_>,
 ) -> Result<FixVerdict, String> {
-    let fix = match ground::locate(fixes_root, fix_id) {
+    let fix = match ground::locate(starts, fixes_root, fix_id) {
         Ok(fix) => fix,
-        Err(code) if code == ground::WORKTREE_GONE => return Ok(FixVerdict::WorktreeGone),
+        Err(code) if code == WORKTREE_GONE => return Ok(FixVerdict::WorktreeGone),
         Err(code) => return Err(code),
     };
     let changed = changes::changed_files(&fix.worktree, &fix.base_commit)?;

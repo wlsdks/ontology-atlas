@@ -26,6 +26,8 @@ pub(crate) struct Fix {
     pub(crate) branch: String,
     pub(crate) place_id: String,
     pub(crate) shape: String,
+    /// The commit the branch was made from (`atlas-fix-base`); empty when the setting is missing.
+    pub(crate) base_commit: String,
     /// Where the worktree belongs: `<fix folder>/<group>/<leaf>`. Atlas acts on no other path.
     pub(crate) worktree: PathBuf,
     pub(crate) state: FixState,
@@ -124,6 +126,7 @@ pub(super) fn read_fixes(repo_root: &Path, group: &Path) -> Result<Vec<Fix>, Str
             branch: branch.clone(),
             place_id: place_id.clone(),
             shape: shape.clone(),
+            base_commit: base_commit.to_string(),
             worktree,
             state,
         });

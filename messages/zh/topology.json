@@ -498,14 +498,16 @@
       "discardYes": "删除工作树和分支",
       "removeWorktree": "清理工作树",
       "removeConfirm": "删除工作树 {path}?它的分支已经合并。",
+      "nothingRemoved": "不计入：改动没有去掉任何一处计入的临时补丁。",
       "noCheck": "不计入：这次改动没有添加检查，临时补丁可能再次出现。",
       "checkPassesOld": "不计入：{check} 在旧代码上也能通过，所以抓不到这个临时补丁。",
+      "checkFailsNew": "不计入：{check} 在新代码上仍然失败，所以还没有修好。",
       "newWorkaround": "不计入：改动新增了 {count, plural, other {# 处}}临时补丁，第一处是 {file} 中的“{shape}”。",
       "notRun": "暂不计入。{reason}",
       "notRunReason": {
         "restarted": "这次修复之后 Atlas 关闭过，检查结果只在 Atlas 打开期间保留。",
         "noReport": "检查对话结束时没有说明检查是否在旧代码上失败、在新代码上通过。",
-        "failedToRun": "检查对话没有启动，所以两个版本上都没有运行检查。"
+        "failedToRun": "检查没能运行：检查对话没有启动，或者检查无法在旧代码上运行。"
       },
       "checkAgain": "重新检查",
       "sendBack": "按这个原因再次交给 {agent}",

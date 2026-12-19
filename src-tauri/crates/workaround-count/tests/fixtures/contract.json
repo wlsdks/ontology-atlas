@@ -112,8 +112,10 @@
       ],
       "check": "pnpm vitest run src/widgets/ontology-map/ui/Canvas.test.tsx"
     },
+    { "kind": "nothingRemoved" },
     { "kind": "noCheck" },
     { "kind": "checkPassesOld", "check": "pnpm vitest run src/widgets/ontology-map/ui/Canvas.test.tsx" },
+    { "kind": "checkFailsNew", "check": "pnpm vitest run src/widgets/ontology-map/ui/Canvas.test.tsx" },
     {
       "kind": "newWorkaround",
       "count": 1,

@@ -5,9 +5,9 @@ use std::process::Command;
 use tempfile::TempDir;
 use workaround_count::{FixVerdict, NotRunReason, WorkaroundFinding};
 
+use super::super::fix_worktree::{FixStarts, start_in};
 use super::{base_worktree_of, judge_at, prepare_at};
 
-const FIX: &str = "atlas/fix-focusLater-map";
 const VIEW: &str = "src/map/View.tsx";
 const TEST: &str = "src/map/View.test.tsx";
 const LINT: &str = "eslint.config.mjs";
@@ -62,6 +62,8 @@ struct Fixture {
     repo: PathBuf,
     fixes: PathBuf,
     worktree: PathBuf,
+    starts: FixStarts,
+    fix_id: String,
 }
 
 impl Fixture {
@@ -87,25 +89,16 @@ impl Fixture {
         git(&repo, &["commit", "-qm", "base"]);
         before_fix(&repo);
         let fixes = root.join("data").join("fix-worktrees");
-        let worktree = fixes.join("repo-0123abcd").join("fix-focusLater-map");
-        fs::create_dir_all(worktree.parent().unwrap()).unwrap();
-        git(
-            &repo,
-            &[
-                "worktree",
-                "add",
-                "-q",
-                "-b",
-                FIX,
-                worktree.to_str().unwrap(),
-                "HEAD",
-            ],
-        );
+        fs::create_dir_all(&fixes).unwrap();
+        let starts = FixStarts::default();
+        let started = start_in(&starts, &fixes, &repo, "folder:src/map", "focusLater").unwrap();
         Self {
             _dir: dir,
             repo,
             fixes,
-            worktree,
+            worktree: PathBuf::from(started.worktree),
+            starts,
+            fix_id: started.fix_id,
         }
     }
 
@@ -127,7 +120,11 @@ impl Fixture {
     }
 
     fn judge(&self, line: Option<&str>) -> FixVerdict {
-        judge_at(&self.fixes, FIX, line, &classify).unwrap()
+        judge_at(&self.starts, &self.fixes, &self.fix_id, line, &classify).unwrap()
+    }
+
+    fn prepare(&self) -> Result<workaround_count::CheckPrepared, String> {
+        prepare_at(&self.starts, &self.fixes, &self.fix_id)
     }
 }
 
@@ -151,7 +148,7 @@ fn prepare_copies_the_added_test_and_the_changed_lint_config_into_a_worktree_of_
     git(&fixture.worktree, &["add", LINT]);
     git(&fixture.worktree, &["commit", "-qm", "lint the late focus"]);
 
-    let prepared = prepare_at(&fixture.fixes, FIX).unwrap();
+    let prepared = fixture.prepare().unwrap();
 
     assert_eq!(
         prepared.check_files,
@@ -189,13 +186,13 @@ fn a_second_prepare_resets_the_base_and_drops_checks_the_fix_no_longer_has() {
     let fixture = Fixture::new();
     fixture.remove_late_focus();
     fixture.add_test();
-    prepare_at(&fixture.fixes, FIX).unwrap();
+    fixture.prepare().unwrap();
     fs::remove_file(fixture.worktree.join(TEST)).unwrap();
     let other = "src/map/Other.test.tsx";
     write(&fixture.worktree, other, "test('x', () => {});\n");
     write(&fixture.base(), VIEW, "edited by the check\n");
 
-    let prepared = prepare_at(&fixture.fixes, FIX).unwrap();
+    let prepared = fixture.prepare().unwrap();
 
     assert_eq!(prepared.check_files, vec![other.to_string()]);
     assert!(!fixture.base().join(TEST).exists());
@@ -211,7 +208,7 @@ fn a_fix_without_a_check_prepares_no_worktree_and_is_judged_no_check() {
     let fixture = Fixture::new();
     fixture.remove_late_focus();
 
-    let prepared = prepare_at(&fixture.fixes, FIX).unwrap();
+    let prepared = fixture.prepare().unwrap();
 
     assert!(prepared.check_files.is_empty());
     assert!(!fixture.base().exists());
@@ -223,7 +220,7 @@ fn a_removal_whose_check_fails_on_the_old_code_is_fixed_and_the_base_goes() {
     let fixture = Fixture::new();
     fixture.remove_late_focus();
     fixture.add_test();
-    prepare_at(&fixture.fixes, FIX).unwrap();
+    fixture.prepare().unwrap();
 
     let verdict = fixture.judge(Some(&result_line("fail", "pass")));
 
@@ -304,13 +301,13 @@ fn a_moved_worktree_is_gone_for_prepare_and_judge() {
     fs::rename(&moved, fixture.fixes.parent().unwrap().join("moved")).unwrap();
 
     assert_eq!(
-        prepare_at(&fixture.fixes, FIX).map(|_| ()),
+        fixture.prepare().map(|_| ()),
         Err("worktree-gone".to_string())
     );
     assert_eq!(fixture.judge(None), FixVerdict::WorktreeGone);
     assert_eq!(
-        judge_at(&fixture.fixes, "main", None, &classify),
-        Ok(FixVerdict::WorktreeGone)
+        judge_at(&fixture.starts, &fixture.fixes, "main", None, &classify),
+        Err("worktree-failed:not-a-fix".to_string())
     );
 }
 
@@ -332,7 +329,7 @@ fn a_check_is_never_copied_through_a_link_out_of_the_base() {
         "test('x', () => {});\n",
     );
 
-    let result = prepare_at(&fixture.fixes, FIX);
+    let result = fixture.prepare();
 
     assert!(
         matches!(&result, Err(code) if code.starts_with("worktree-failed:outside-base")),

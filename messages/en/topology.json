@@ -498,14 +498,16 @@
       "discardYes": "Delete worktree and branch",
       "removeWorktree": "Remove the worktree",
       "removeConfirm": "Delete the worktree {path}? Its branch is already merged.",
+      "nothingRemoved": "Not counted: the change removes none of the counted workarounds.",
       "noCheck": "Not counted: the change adds no check, so the workaround can come back.",
       "checkPassesOld": "Not counted: {check} passes on the old code too, so it would not catch the workaround.",
+      "checkFailsNew": "Not counted: {check} still fails on the new code, so the fix does not hold yet.",
       "newWorkaround": "Not counted: the change adds {count, plural, one {# workaround} other {# workarounds}}, first “{shape}” in {file}.",
       "notRun": "Not counted yet. {reason}",
       "notRunReason": {
         "restarted": "Atlas was closed after this fix ran, and it keeps a check's result only while it is open.",
         "noReport": "The checking conversation ended without saying whether the check failed on the old code and passed on the new.",
-        "failedToRun": "The checking conversation did not start, so the check ran on neither version."
+        "failedToRun": "The check could not run: the checking conversation did not start, or the check could not run on the old code."
       },
       "checkAgain": "Check again",
       "sendBack": "Send this back to {agent}",

@@ -228,7 +228,7 @@ pub enum NotRunReason {
     Restarted,
     /// The checking conversation ended without a well-formed result line.
     NoReport,
-    /// The checking conversation did not start.
+    /// The checking conversation did not start, or the check could not run on the old code.
     FailedToRun,
 }
 
@@ -244,10 +244,16 @@ pub enum FixVerdict {
         removed: Vec<WorkaroundFinding>,
         check: String,
     },
+    /// The change removes none of the counted workarounds.
+    NothingRemoved,
     /// The change adds no check.
     NoCheck,
     /// The added check passes on the old code too.
     CheckPassesOld {
+        check: String,
+    },
+    /// The added check fails on the old code and still fails, or cannot run, on the new.
+    CheckFailsNew {
         check: String,
     },
     /// The change adds workarounds; `first` is the first of them.

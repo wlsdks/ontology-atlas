@@ -498,14 +498,16 @@
       "discardYes": "워크트리와 브랜치 지우기",
       "removeWorktree": "워크트리 정리하기",
       "removeConfirm": "이 워크트리를 지울까요? {path}. 브랜치는 이미 병합되었어요.",
+      "nothingRemoved": "세지 않음: 바뀐 코드가 센 땜질을 하나도 없애지 않았어요.",
       "noCheck": "세지 않음: 검사를 더하지 않아서 땜질이 다시 생길 수 있어요.",
       "checkPassesOld": "세지 않음: {check} 검사가 옛 코드에서도 통과해서 땜질을 잡지 못해요.",
+      "checkFailsNew": "세지 않음: {check} 검사가 새 코드에서도 실패해서 아직 고쳐지지 않았어요.",
       "newWorkaround": "세지 않음: 바뀐 코드에 땜질이 {count, plural, other {#곳}} 새로 생겼어요. 첫째: {file}의 “{shape}”.",
       "notRun": "아직 세지 않음. {reason}",
       "notRunReason": {
         "restarted": "이 고침이 끝난 뒤 Atlas가 닫혔어요. 검사 결과는 Atlas가 열려 있는 동안만 남아요.",
         "noReport": "확인 대화가 결과를 알리지 않고 끝나서, 검사가 옛 코드에서 실패하고 새 코드에서 통과했는지 알 수 없어요.",
-        "failedToRun": "확인 대화가 시작되지 않아서, 어느 버전에서도 검사가 돌지 않았어요."
+        "failedToRun": "검사가 돌지 못했어요. 확인 대화가 시작되지 않았거나, 옛 코드에서 검사를 실행할 수 없었어요."
       },
       "checkAgain": "다시 확인하기",
       "sendBack": "{agent}에게 이 이유로 다시 맡기기",
