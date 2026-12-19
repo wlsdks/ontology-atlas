@@ -435,13 +435,16 @@ sequence. Selecting swaps the right pane and moves focus to it, the back control
 every width, and Escape does the same thing.
 
 **The source search keeps the text in the app** (2026-12-16). Typing in the Library's search
-also looks inside the sources the vault index does not read (PDF, CSV, DOCX and the rest; at most
+also looks inside the sources the vault index does not read (CSV, DOCX, XLSX and HTML; at most
 200 files and 20 MB, in path order). `search_source_units` (`src-tauri/src/source_search.rs`) reads
 the files on the first keystroke, inside the granted folder, and answers each file's first passage
 and how many passages hold the words, in any letter case. Of a file's text only that passage reaches
 the screen, and of a passage over 2 KB only the part around the words. A file gives at most 20 MiB of
 text and three times its own size; a workbook that unpacks past that is left out, and the same notice
 as for the 20 MB limit says files were left out.
+A file whose text was not read, such as a PDF, a damaged DOCX or one that is gone, matches by its
+name and is counted on a line of its own under the field; the empty list then speaks only for the
+sources and pages that were read.
 While files are still being read the rows say so and the count grows; a later keystroke leaves the
 last answer drawn until the next one lands. The app keeps the text, lower-cased and at most 64 MiB,
 until the field is emptied, the Library is left, another folder opens or the window closes, and
@@ -823,8 +826,9 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   remain sequential, with no claim of transactional rollback after an I/O failure.
   Source hashes are computed from the complete buffer read, not a later reopening
   of the source path. A page that fails the contract produces no
-  proposal at all, so the card has nothing to offer and shows the exact problem codes
-  instead. Beyond the shared page rules (`src-tauri/crates/wiki-pages/`) the proposal adds two: every
+  proposal at all, so the card has nothing to offer and says what is wrong in the reader's
+  language instead (`library.wiki.problem.*`). A turn that stops says why and what to do in the
+  same way; the runner's own words stand below it as a quote. Beyond the shared page rules (`src-tauri/crates/wiki-pages/`) the proposal adds two: every
   `## Decisions` bullet cites, and **every citation anchor resolves inside the bytes read
   this turn** — the shared validator captures an anchor and never opens a file, so
   `#p47` in a three-paragraph document would otherwise pass and land as a citation a reader

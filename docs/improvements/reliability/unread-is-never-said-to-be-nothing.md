@@ -4,25 +4,26 @@ doc_type: improvement
 status: current
 area: product
 date: 2026-12-19
-result: "not measured; eight screens no longer call an unread answer empty"
+result: "not measured; ten screens no longer call an unread answer empty"
 ---
 
 # A screen says there is nothing only after it looked
 
 ## The problem
 
-Eight screens said there was nothing when the answer had not arrived or could not be read. The
+Ten screens said there was nothing when the answer had not arrived or could not be read. The
 documents palette said a word was nowhere in any document while the search index was still being
-asked. Settings said nothing was stored after the size could not be read. Each screen had an `if`
-for this, but the value it looked at was already an empty list: the refusal was lost earlier.
+asked. Changes said a repository had no commits when Git had refused to open it. Each screen had an
+`if` for this, but the value it looked at was already an empty list: the refusal was lost earlier.
 
 ## What we did
 
 We wrote a test for each screen first, with the real component, and saw it fail. Then we changed the
 value, not the sentence. A search inside documents now answers `asking`, `refused` or `answered`
 with the state of the index (`src/shared/lib/vault-folder/vault-index/text-search.ts`). The run
-history, the list of services and the sign-in check have the same kind of type. Each screen keeps a
-table with one sentence per value, so a new value does not compile without words.
+history, the list of services and the sign-in check have the same kind of type. Rust tells a
+repository Git refused from a folder without one, and names the sources a search did not read.
+Each screen keeps a table with one sentence per value, so a new value does not compile without words.
 
 ## What it saved
 
@@ -35,9 +36,9 @@ the two other screens that use the same hook.
 
 ## What it can miss, and when to go back
 
-A single source file that cannot be read inside a search that otherwise worked still counts as a
-file without a match. If a search often says it could not look, and people cannot act on it, the
-sentences are wrong, not the values.
+A text file saved as UTF-16 holds NUL bytes, is read as having no text, and still counts as searched.
+If a search often says it could not look, and people cannot act on it, the sentences are wrong, not
+the values.
 
 ## Where the idea came from
 
