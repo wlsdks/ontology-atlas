@@ -331,9 +331,9 @@ fn set_down(all: &[Standing<'_>], places: &mut [Point], fan_most: usize, stop: &
         // On the map whenever this chip is open.
         let in_view =
             |chip: Option<usize>| chip.is_none_or(|chip| chip == number || above.contains(&chip));
-        // Where a free spot was last looked for and how far off the nearest was. Spots only fill,
-        // so none is nearer now.
-        let mut looked: Option<(Point, f64)> = None;
+        // Where a free spot of each lattice was last looked for and how far off the nearest was.
+        // Spots only fill, so none is nearer now.
+        let mut looked: Vec<Option<(Point, f64)>> = vec![None; lattices.len()];
         for &member in &chip.members {
             if stop.now() {
                 return;
@@ -350,13 +350,16 @@ fn set_down(all: &[Standing<'_>], places: &mut [Point], fan_most: usize, stop: &
                     .any(|other| in_view(other.chip))
             };
             let mut at = own;
-            let spots = (lattices.iter()).find(|spots| spots.r.total_cmp(&r).is_eq());
-            if let (Some(spots), true) = (spots, cells.overlapping(own, r, GAP).next().is_some()) {
-                let least = looked.map_or(0.0, |(from, away)| {
+            let lattice = (lattices.iter()).position(|spots| spots.r.total_cmp(&r).is_eq());
+            if let (Some(lattice), true) =
+                (lattice, cells.overlapping(own, r, GAP).next().is_some())
+            {
+                let spots = &lattices[lattice];
+                let least = looked[lattice].map_or(0.0, |(from, away)| {
                     away - hypot(from.x - own.x, from.y - own.y)
                 });
                 let free = spots.nearest(own, (least, reach), |spot, _| !spots.taken[spot]);
-                looked = Some((own, free.map_or(reach, |(_, away)| away)));
+                looked[lattice] = Some((own, free.map_or(reach, |(_, away)| away)));
                 let found = match free {
                     None if !clear_in_view(own) => {
                         spots.nearest(own, (0.0, f64::INFINITY), |_, at| clear_in_view(at))
@@ -473,6 +476,29 @@ mod tests {
         assert!(overlap(&all, &places, 0.0, 0) && !overlap(&all, &places, GAP, all.len()));
         part_folded(&all, &mut places, 12, &Stop::never());
         assert!(!overlap(&all, &places, GAP / 2.0, 0));
+    }
+
+    /// The large concept finds its nearest room far off; the small one after it has room close by.
+    #[test]
+    fn how_far_a_large_concept_looked_does_not_send_a_small_one_away() {
+        let concept = |id, r, parent: Option<usize>| Standing {
+            id,
+            r,
+            parent,
+            shown: parent.is_none(),
+        };
+        let all = [
+            concept("project", 20.0, None),
+            concept("large", 40.0, Some(0)),
+            concept("small", 5.0, Some(0)),
+            concept("edge", 5.0, Some(0)),
+        ];
+        let at = |x| Point { x, y: 0.0 };
+        let mut places = vec![at(0.0), at(10.0), at(10.0), at(200.0)];
+        set_down(&all, &mut places, 12, &Stop::never());
+        let moved = |at: Point| hypot(at.x - 10.0, at.y);
+        assert!(moved(places[1]) > 60.0);
+        assert!(moved(places[2]) < 25.0, "{}", moved(places[2]));
     }
 
     /// The rings skipped hold no spot nearer than what is known to be taken.
