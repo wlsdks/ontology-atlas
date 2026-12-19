@@ -58,6 +58,9 @@ export interface RenameDocTarget {
   referrerCount: number;
 }
 
+/** A table of contents made before, with the blank line that follows it. */
+const OLD_TOC = /<!-- toc:start -->[\s\S]*?<!-- toc:end -->(?:\r?\n){0,2}/;
+
 export const NEW_DOC_KINDS = ['domain', 'capability', 'element', 'document'] as const;
 export type NewDocKind = (typeof NEW_DOC_KINDS)[number];
 
@@ -392,7 +395,12 @@ export function useDocWriteActions({
       const { notes } = await askOpenFolder((at) => askValidation(at, { type: 'noteDetails', slugs: [selectedSlug] }));
       const file = await fh.getFile();
       const raw = await readStrictUtf8Text(file, `${selectedSlug}.md`);
-      const headings = (notes[0]?.headings ?? []).filter((h) => h.depth >= 2 && h.depth <= 3);
+      const oldToc = OLD_TOC.exec(raw)?.[0] ?? '';
+      const listed = (notes[0]?.headings ?? []).filter((h) => h.depth >= 2 && h.depth <= 3);
+      // The old table's own title is no heading of the document.
+      const ownTitle = /^## (.+?)\s*$/m.exec(oldToc)?.[1];
+      const ownAt = listed.findIndex((h) => h.depth === 2 && h.text === ownTitle);
+      const headings = listed.filter((_, index) => index !== ownAt);
       if (headings.length === 0) {
         toast.show(t('dialog.noHeadings'), 'info');
         return;
@@ -409,10 +417,7 @@ export function useDocWriteActions({
         '<!-- toc:end -->',
       ].join('\n');
       const insertAfter = bodyStartOffset(raw);
-      const stripped = raw.replace(
-        /<!-- toc:start -->[\s\S]*?<!-- toc:end -->\n?/,
-        '',
-      );
+      const stripped = raw.replace(oldToc, '');
       // `insertAfter` is not adjusted for the stripped block; safe while the toc sits at the top.
       const head = stripped.slice(0, insertAfter);
       const body = stripped.slice(insertAfter);

@@ -301,6 +301,7 @@ const isolatedUnitFiles = [
 const forkedDomFiles = [
   'src/views/library/lib/rounds/use-rounds-runner.test.tsx',
   'src/views/library/ui/questions/LibraryQuestionDesk.test.tsx',
+  'src/views/docs-vault/ui/DocMetaBar.zone.test.tsx',
 ];
 /*
  * `contract-node` shares one module graph per worker thread too. These replace a module, a global,
