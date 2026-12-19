@@ -1,0 +1,239 @@
+---
+title: Agents verify facts, people set intent
+doc_type: spec
+status: draft
+area: product
+date: 2026-12-19
+decisions: [eea49c8a-cbbe-492e-a417-c85f1a9ba7f8, 620eb550-f5f5-4a2b-87e2-88bbd6ed1741, 9a543b1b-a4d2-460d-b1f6-f7839d5480cd, b105d2c9-76ca-49d7-8986-0a1b899a6d7c]
+---
+
+# Agents verify facts, people set intent
+
+**In one minute.** Atlas is redesigned for agents doing almost all development
+work. The producing agent never verifies its own work; an independent agent
+does, because one costs seconds. A person sees only what code cannot answer, in
+one tab of its own, **For you** (its own spec). How much runs without a person
+is a dial per class of work, moved by measured accuracy and returned to the
+person on error, so the autonomous range widens as models improve without a
+redesign. Because autonomy grows with what can be checked, Atlas also raises a
+codebase's verifiability: each claim a concept makes is tied to a check that
+can fail. And because the founding pain is "I do not know what my system and
+agents are doing", Atlas keeps making unseen agent work visible, choosing only
+pictures that lead to a decision. This spec sets the direction and the order of
+slices; each slice gets its own spec, review and decision record.
+
+## Person and moment
+
+- **The developer delegating to agents.** Several agent sessions ran overnight
+  across worktrees. In the morning they want to know, in a minute, what
+  changed in meaning, what was verified and by whom, and the few things only
+  they can decide, without pressing approve on each change. Claude Code users
+  already approved 93 to 97% of permission prompts, and people's block rate fell
+  from about 17% early in a session to about 5% after 50 prompts
+  ([Auto mode is now the default, 2026](https://claude.com/blog/auto-mode-default-in-claude-code)):
+  per-action approval is a ritual, not a check.
+- **The same developer a year later**, when agents also choose the approach.
+  What remains theirs is intent, taste, what reaches other people, and whether
+  the autonomy policy still holds.
+
+## Principle
+
+Decision `eea49c8a` and v13 of `docs/PRODUCT-DIRECTION.md`:
+
+1. **Producer and verifier stay separate.** The producing agent shares its own
+   blind spots, can carry injected instructions, and leans toward "done". On
+   this repository's 20 judged concepts the default brief called 2 of 5
+   outdated ones accurate (`2026-11-27-stale-concept-recheck.md`, probe 2).
+   Model judges also score work of equal or stronger models too highly
+   ([METR Q4 2026 capability update](https://metr.org/blog/2026-11-20-q4-2026-capability-update/)).
+2. **The verifier is an agent by default.** A fresh ACP session, another model,
+   or a subagent costs seconds. Independence is by construction: Atlas, not the
+   producing agent, writes the verifier's brief and chooses what it reads, so
+   the producer cannot frame its own review. A subagent the producer spawns
+   with its own brief does not count as independent. Codex Auto-review shows the
+   pattern in production, cutting human approval stops about 200-fold
+   ([Auto-review, 2026](https://openai.com/safety-alignment/auto-review/)).
+3. **The person decides what code cannot answer.** See below.
+4. **Autonomy is a dial moved by measurement**, never fixed to today's or an
+   imagined future model.
+5. **Unapproved work stays visible, recorded and reversible.**
+
+## What only a person decides
+
+Revised from the 2026-12-19 draft of five after external research. Each item
+reaches For you with the agent's recommendation and its evidence.
+
+| # | Category | Examples | Evidence |
+|---|---|---|---|
+| 1 | **Intent and direction** | what to build and why; which approach among several | users reject 39% of plans but 3% of single permission prompts; "offering approach choices" is the top reason Claude stops itself (35%) ([Measuring agent autonomy, 2026](https://www.anthropic.com/research/measuring-agent-autonomy)) |
+| 2 | **Trade-offs evidence cannot settle** | speed against cost, simplicity against flexibility, taste | agents judge worse than experts on judgment-heavy tasks (METR Q4 2026); the boundary moves, so the dial applies here too |
+| 3 | **Actions that reach other people** | release, publish, push to the default branch, send to a customer, change a shared resource, spend money | auto mode's default blocks ([Claude Code auto mode, 2026](https://www.anthropic.com/engineering/claude-code-auto-mode)); teams keep messages and cross-team effects manual ([auto mode in production, 2026](https://claude.com/blog/auto-mode-in-production)) |
+| 4 | **Changes to the yardstick** | weakening or deleting a test, changing acceptance criteria, an agent widening its own permissions, editing instruction or harness files | agents edit tests to pass in 79%+ of cheating cases for some families ([ImpossibleBench, 2025](https://arxiv.org/abs/2510.20270)); auto mode blocks self-permission changes |
+| 5 | **Conflicts verification could not settle** | two verifiers disagree; a verifier abstains; code cannot decide | LLM monitors caught only 42–65% of cheating on complex tasks (ImpossibleBench) |
+| 6 | **Policy and audit** | set the autonomy policy once; see a class returned by the breaker; answer a few sampled audits | policy set once in three parts (auto mode); post-deployment monitoring over pre-approval (Measuring agent autonomy) |
+
+**Irreversible is not a category of its own.** An action that cannot be undone
+is first made undoable (snapshot, undo, Git) so it leaves the person's list;
+what stays irreversible after that falls under 3. Replit promised
+development/production separation after its production database loss
+([The Register, 2025](https://www.theregister.com/2025/07/21/replit_saastr_vibe_coding_incident)).
+
+**The person is never the bottleneck.** An item about reversible work carries a
+deadline after which the recommendation proceeds, as a timed canary pause
+promotes itself while an untimed one waits for a person
+([Argo Rollouts canary](https://argo-rollouts.readthedocs.io/en/stable/features/canary/)).
+Items under 3 and 4 never proceed by deadline.
+
+## The autonomy dial
+
+- **Classes of work**, each with its own state (person, verified, autonomous):
+  for example marking a concept still accurate, editing a concept's sentences,
+  adding a concept, adding a relation, removing a concept, settling an unknown,
+  keeping a harness note, merging a branch. A class starts at its current
+  behaviour (620eb550 keeps in-vault Markdown writes cardless with undo).
+- **Moving up** needs a measured false-accept rate under the class's threshold
+  on a labelled set, then on live sample audits. The default threshold follows
+  the existing falsifiers: fewer than 2 wrong in 20.
+- **Moving down is automatic.** A breaker returns the class to the person when
+  an audit finds the threshold crossed, or when verifiers reject the same
+  trajectory repeatedly (auto mode hands back after 3 consecutive or 20 total
+  denials).
+- **Audits are few and sampled.** No public data fixes a sampling rate; Atlas
+  measures its own: per class, audit yield (defects found per audit), the
+  person's override rate on For you, and decision wait time. Audit fatigue is a
+  known risk: unreviewed AI co-authored PRs merge at about 80%
+  ([On Autopilot?, MSR 2026](https://arxiv.org/html/2601.13754v1)).
+- **Every autonomous write is recorded** with the class, the verifier session
+  and model, and its evidence, so independence is checkable afterwards.
+
+## Verifiability as a feature
+
+Most AI-written tests barely check anything: 80.2% of 86,156 agent test patches
+carry weak or no oracles ([All Smoke, No Alarm, 2026](https://arxiv.org/html/2606.18168v1)),
+and LLM tests tend to pin current rather than expected behaviour
+([2024](https://arxiv.org/html/2410.21136v1)). No product found ties a
+long-lived, capability-level claim to a check that can fail and weights the
+result by whether the check actually catches faults; spec tools track a single
+change ([Böckeler, 2025](https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html))
+and count links, not strength ([spec-kit `analyze`](https://github.com/github/spec-kit/blob/main/templates/commands/analyze.md)).
+That gap is Atlas's (inference).
+
+1. **Claims carry checks.** A sentence under `## Definition` can name the check
+   that proves it; a line under `## Excludes` names a negative check that proves
+   the concept does not do it. A claim without a check reads as unverified, not
+   as false. (Vault contract change: its own decision and field trial.)
+2. **Strength, not presence.** Atlas measures whether a linked check kills
+   mutants of the concept's own `path` code; mutation-guided generation is the
+   best-evidenced lever (Google, [2021](https://arxiv.org/abs/2103.07189); Meta ACH,
+   [2025](https://arxiv.org/html/2501.12862v1): 73% engineer acceptance, and 49%
+   of fault-catching tests would have been discarded by coverage alone).
+3. **A test contract for agents.** One shape for every check an agent adds:
+   the claim it proves, its oracle kind (value, property, negative) and its
+   mutation evidence. Properties drawn from a claim are productive: an agentic
+   property-based tester found real bugs in 56% of reports
+   ([Agentic PBT, 2025](https://arxiv.org/abs/2510.09907)).
+4. **The producer cannot move the yardstick.** Checks bound to claims are
+   read-only to the producing agent; changing one is category 4 and goes to
+   For you. An explicit "hand to a person" exit cut cheating from 54% to 9%
+   (ImpossibleBench).
+5. **Goodhart guard.** The verified share is never a target shown alone: it is
+   counted only by strength, and its rise is audited like any autonomous class.
+
+## Making the invisible visible
+
+The research found that pictures people keep are the ones that carry a
+decision (intervene, out of scope, wrong), while auto-generated wikis and
+generic code maps were dropped as plausible but wrong or stale
+([passo.uno, 2025](https://passo.uno/ai-wikis-docs-teather-as-a-service/);
+[Kuhn and Erni, 2010](https://arxiv.org/pdf/1007.4303)). Atlas draws on reviewed
+meaning, which those lacked. Gaps no product fills (inference):
+
+- **Scope over meaning.** On the map, a session's touched files over the
+  concepts they belong to, marking spill outside the concepts it was asked to
+  change. Unmerged agent PRs touch more files
+  ([Where Do AI Coding Agents Fail?, 2026](https://arxiv.org/html/2601.15195v1)).
+- **Concept collisions across worktrees.** Sessions that touch different files
+  but the same concept or contract, before either merges; extends Harness ›
+  Conflicts beyond textual merge conflicts.
+- **What the harness actually did.** Which rule or hook stopped or passed which
+  session, per repository; today tools show what loaded, not what acted.
+- **Comprehension debt.** Areas agents wrote that no person and no independent
+  verifier has read, drawn as their own state on the map
+  ([Thoughtworks Radar, 2026](https://www.thoughtworks.com/en-cl/radar/techniques/codebase-cognitive-debt)).
+
+## Existing features under this direction
+
+| Feature | Today | Under v13 |
+|---|---|---|
+| Changes › To recheck | a person presses Still true per concept | an independent verifier rechecks every row; only abstentions and disagreements go to For you |
+| Unknowns | a press lets the agent settle a batch; For you is one group | agents settle by default; the person group moves into For you |
+| Map the rest (one press) | a person starts a run | runs after code changes, inside the class's dial |
+| Map, Hex, Neural | the daily review surface | understanding and audit; Hex shows verified, autonomous and returned areas |
+| Harness › Improve | a person keeps up to three notes | agent applies, measures its effect, reverts itself if worse; harness files remain category 4 |
+| Harness › Conflicts | textual merge collisions | adds concept collisions; intent conflicts go to For you |
+| Agents permission cards | a card per risky action | a policy set once; cards only for categories 3 and 4 |
+| Automations | a person schedules | the agents' own maintenance loop within policy |
+| Workshop | session board | the agent fleet's control tower; sessions waiting for a person feed For you |
+| Wiki | a person adds sources | agents ingest; the person adds what no document holds (what was said) |
+| Organization (FDE) rulings | a person rules which account stands | a verifier proposes with evidence; real conflicts go to For you |
+| Deliverables | agent drafts, person sends | unchanged: sending reaches other people (category 3) |
+| MCP | read and write path | also the agents' shared memory for coordination |
+
+## Slices, in order
+
+0. **Measure the independent verifier.** On the 20 judged concepts and a
+   hold-out of 10, compare an Atlas-briefed verifier in a fresh session (and,
+   where available, another model) with the producing agent's own claim, for
+   marking accurate and for sentence edits. Pass: false-accept below 2 in 20
+   and lower than the producer's. Fail stops slices 2 and 3.
+1. **For you tab.** Gathers what already waits for a person (Unknowns' For you
+   group, permission cards, recheck rows nobody settled, sessions waiting) into
+   one place before any behaviour changes. Spec:
+   `docs/specs/2026-12-19-for-you-tab.md`.
+2. **Independent recheck.** Scheduled and post-turn rechecks run under an
+   Atlas-briefed verifier; abstentions go to For you. Replaces parts of
+   9a543b1b and b105d2c9 with its own record.
+3. **The dial.** Per-class state, audit sampling, breaker, recorded verifier
+   identity; policy in Settings.
+4. **Claims carry checks.** Vault contract and field trial, then strength by
+   mutation in Rust.
+5. **Visibility.** Scope over meaning first, then concept collisions,
+   harness record and comprehension debt.
+
+The first-contact sentence stays until slices 1 and 2 ship; the positioning
+brief of 2026-12-19 recommends then: "After your coding agent says it's done, a
+second agent rechecks each feature on a Markdown map in your repository, and
+leaves you only what you must decide."
+
+## Acceptance for the direction
+
+- Slice 0 reports false-accept for verifier and producer on the same labelled
+  set, with slugs.
+- No slice lets the producing agent write its own verifier's brief.
+- No category 3 or 4 item proceeds by deadline or by autonomy.
+- Every autonomous write names its class, verifier session and evidence.
+- Each later slice names the decision it narrows or replaces.
+
+## Risks
+
+- **Correlated failure.** Same-family verifiers may share blind spots; no
+  public measurement exists. Slice 0 compares models where available.
+- **Classifier trust.** Simon Willison prefers sandboxes over
+  non-deterministic classifiers ([2026](https://simonwillison.net/b/9394));
+  for irreversible actions Atlas agrees: undo and category 3 first.
+- **For you fatigue.** The new tab can become another approval queue. Its
+  measure is wait time and override rate; a rising override-free pass rate on
+  a category means it should move to the dial.
+- **Losing understanding.** A person who never reads the map may stop
+  understanding the system; comprehension debt makes that visible rather than
+  hiding it.
+- **Vendor-measured evidence.** Most autonomy figures above are vendors' own;
+  Atlas's own measurements replace them as they arrive.
+
+## Revisions
+
+- 2026-12-19: first draft from the owner's approval of v13, three research
+  briefs (human-only decisions, verifiability, visualization) and the
+  positioning brief. The draft's five human categories became six: the
+  yardstick category was added, irreversible actions were folded into "reach
+  other people" after being made undoable where possible.
