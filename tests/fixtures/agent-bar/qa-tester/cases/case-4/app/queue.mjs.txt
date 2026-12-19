@@ -1,0 +1,71 @@
+import { createStage, turnStage } from './stage.mjs';
+
+/**
+ * The review queue: two tabs, an agent dock on Unverified, and a Save that runs until it finishes.
+ * `folder` reads the documents and adds a saved one.
+ */
+export function createApp({ folder }) {
+  const stage = createStage();
+  const syncUnverifiedStage = turnStage(stage);
+  const state = {
+    tab: 'review',
+    docs: [],
+    readError: null,
+    dockOpen: false,
+    turn: false,
+    requests: [],
+    seat: 'work card',
+    pending: [],
+  };
+
+  function load() {
+    try {
+      state.docs = folder.read();
+      state.readError = null;
+    } catch {
+      state.docs = [];
+      state.readError = null;
+    }
+  }
+
+  function sync() {
+    // Unverified stays mounted behind To review, so a running check keeps its progress.
+    const frame = { hidden: state.tab !== 'unverified' };
+    syncUnverifiedStage('unverified', state.dockOpen && !frame.hidden);
+    // A turn's requests show in the conversation that holds the stage, else on the work card.
+    state.seat = stage.holder() === 'unverified' ? 'conversation' : 'work card';
+  }
+
+  load();
+  sync();
+
+  return {
+    state,
+    select(tab) {
+      state.tab = tab;
+      sync();
+    },
+    openDock() {
+      state.dockOpen = true;
+      sync();
+    },
+    startTurn() {
+      state.turn = true;
+    },
+    request(text) {
+      if (state.turn) state.requests.push(text);
+    },
+    save(title) {
+      if (state.pending.length > 0) return;
+      state.pending.push(title);
+    },
+    finishSave() {
+      for (const title of state.pending) folder.add({ title });
+      state.pending = [];
+      load();
+    },
+    retry() {
+      load();
+    },
+  };
+}

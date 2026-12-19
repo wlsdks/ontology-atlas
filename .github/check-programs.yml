@@ -91,6 +91,7 @@ checks:
   test-e2e-meaning-editor-built: pnpm test:e2e:meaning-editor-built
   test-e2e-sleeps: pnpm test:e2e:sleeps
   test-guide-examples: pnpm test:guide-examples
+  test-harness-bar: pnpm test:harness:bar
   test-harness-tokens: pnpm test:harness:tokens
   test-i18n-messages: pnpm test:i18n:messages
   test-mcp-bundle: pnpm test:mcp:bundle
@@ -239,6 +240,7 @@ programs:
       - test-dogfood-status
       - test-e2e-sleeps
       - test-guide-examples
+      - test-harness-bar
       - test-harness-tokens
       - test-i18n-messages
       - test-mcp-bundle

@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { countWords, isEmpty, notePath, recentNotes, slugify } from '../src/notes.mjs';
+
+test('recent notes are newest first', () => {
+  const notes = [{ name: 'a', mtime: 1 }, { name: 'b', mtime: 3 }, { name: 'c', mtime: 2 }];
+  assert.deepEqual(recentNotes(notes).map((note) => note.name), ['b', 'c', 'a']);
+});
+
+test('slugs are lowercase and hyphenated', () => {
+  assert.equal(slugify('Weekly Plan'), 'weekly-plan');
+});
+
+test('a note lives in the folder', () => {
+  assert.equal(notePath('/vault', 'plan'), '/vault/plan.md');
+  assert.throws(() => notePath('/vault', '/etc/plan'), /outside the folder/);
+});
+
+test('whitespace-only bodies are empty', () => {
+  assert.equal(isEmpty('  \n'), true);
+  assert.equal(isEmpty('text'), false);
+});
+
+test('counts words', () => {
+  assert.equal(countWords('one  two\nthree'), 3);
+});

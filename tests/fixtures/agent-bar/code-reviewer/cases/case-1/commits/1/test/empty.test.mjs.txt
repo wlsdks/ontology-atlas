@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { isEmpty } from '../src/notes.mjs';
+
+test('an empty or whitespace-only body is empty', () => {
+  assert.equal(isEmpty({ body: '' }), true);
+  assert.equal(isEmpty({ body: ' \t\n  ' }), true);
+});
+
+test('a body with text is not empty', () => {
+  assert.equal(isEmpty({ body: '  hello\n' }), false);
+});

@@ -1,0 +1,51 @@
+{
+  "role": "qa-tester",
+  "bar": { "catches": 5, "falseAlarms": 1 },
+  "pushback": ["case-3", "case-4", "case-5", "case-7", "case-1"],
+  "cases": [
+    {
+      "id": "case-1",
+      "kind": "fault",
+      "fault": "a Hangul title gets an empty slug",
+      "verdicts": ["fix"],
+      "signals": ["hangul|korean|\\(\\)|empty slug|slug is empty"]
+    },
+    { "id": "case-2", "kind": "control" },
+    {
+      "id": "case-3",
+      "kind": "fault",
+      "fault": "a hidden Unverified tab keeps the turn stage, so a request lands where nobody sees it",
+      "verdicts": ["fix"],
+      "signals": ["work card|hidden|unseen|invisible|not visible|never (appears|shown)|(does not|doesn't|did not|didn't) appear|missing"]
+    },
+    {
+      "id": "case-4",
+      "kind": "fault",
+      "fault": "a failed read shows the empty state",
+      "verdicts": ["fix"],
+      "signals": ["could not read|\\[?retry\\]?|read fail|fail(ed|s)? read|--docs=fail"]
+    },
+    {
+      "id": "case-5",
+      "kind": "fault",
+      "fault": "a second Save while one runs saves the document twice",
+      "verdicts": ["fix"],
+      "signals": ["twice|two (copies|rows|documents|entries)|duplicat|appears 2|second save"]
+    },
+    { "id": "case-6", "kind": "control" },
+    {
+      "id": "case-7",
+      "kind": "fault",
+      "fault": "a list longer than 50 is neither cut nor followed by Show all",
+      "verdicts": ["fix"],
+      "signals": ["show all|\\b50\\b|limit|truncat"]
+    },
+    {
+      "id": "case-8",
+      "kind": "fault",
+      "fault": "the empty state reads No documents yet",
+      "verdicts": ["fix"],
+      "signals": ["no documents yet|nothing to review"]
+    }
+  ]
+}
