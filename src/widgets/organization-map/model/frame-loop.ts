@@ -1,3 +1,4 @@
+import type { FrameScheduler } from '@/shared/lib/scheduling/frame-loop';
 import { MAX_FRAME_DELTA_SECONDS } from '@/shared/lib/map-canvas/camera/spring';
 
 /**
@@ -5,10 +6,6 @@ import { MAX_FRAME_DELTA_SECONDS } from '@/shared/lib/map-canvas/camera/spring';
  * something still moves, so a map at rest, idle or covered, requests nothing.
  */
 
-export interface FrameScheduler {
-  request(callback: (timeMs: number) => void): number;
-  cancel(handle: number): void;
-}
 
 export interface FrameLoop {
   wake(): void;

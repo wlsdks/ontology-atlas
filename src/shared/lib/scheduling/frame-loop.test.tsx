@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createFrameLoop } from "./frame-loop";
+import { createFrameLoop, frameTween } from "./frame-loop";
 
 describe("createFrameLoop", () => {
   let queued: FrameRequestCallback[];
@@ -49,5 +49,33 @@ describe("createFrameLoop", () => {
     loop.request();
     expect(step).not.toHaveBeenCalled();
     expect(queued).toHaveLength(0);
+  });
+});
+
+describe("frameTween", () => {
+  let queued: FrameRequestCallback[];
+  beforeEach(() => {
+    queued = [];
+    vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => queued.push(callback)));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  const runFrame = (now: number) => { const due = queued; queued = []; for (const callback of due) callback(now); };
+
+  it("steps through its share of the time, ends on exactly 1, and asks for no frame after", () => {
+    const step = vi.fn();
+    frameTween(100, step);
+    runFrame(1050);
+    runFrame(1200);
+    expect(step.mock.calls.map(([progress]) => progress)).toEqual([0.5, 1]);
+    expect(queued).toHaveLength(0);
+  });
+
+  it("draws nothing more once stopped", () => {
+    const step = vi.fn();
+    frameTween(100, step)();
+    runFrame(1050);
+    expect(step).not.toHaveBeenCalled();
   });
 });

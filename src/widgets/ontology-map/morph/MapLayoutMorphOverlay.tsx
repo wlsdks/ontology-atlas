@@ -13,7 +13,7 @@ import { cubicBezierAt } from "@/shared/motion/ease";
 import { EXIT_TRANSITION, OVERLAY_SPRING_REDUCED } from "@/shared/motion/tokens";
 import { massForDegree } from "@/shared/lib/map-canvas/node-spring/mass-spring";
 import { readOntologyMapTokens } from "../tokens/read-map-tokens";
-import { createFrameLoop, type FrameLoop } from "../ui/frame-loop/frame-loop";
+import { createFrameLoop, type FrameLoop } from "@/shared/lib/scheduling/frame-loop";
 import { createGlideFrame, glideVelocity, type GlideFrame } from "./glide";
 import { layoutMorphEffect, layoutMorphSize, planLayoutMorph, sampleLayoutMorph, sampleLayoutMorphFrame, type LayoutMorphPlan } from "./layout-morph";
 
