@@ -218,7 +218,10 @@ only merge commits after it, and for every file an attestation GitHub signed
 for that workflow, commit and run over the whole list of files. Before signing,
 `bind-release-digests` lets each build job name only the files it builds. It verifies files the release builds itself
 the same way. Files that fail are never signed; a release that finds no
-prepared run builds them, which takes about 40 minutes longer.
+prepared run builds them, which takes about 40 minutes longer. Before staging, each
+file is compared once more, with the digest the job that verified it or signed it
+reported (`signed_sha256sums` of the two macOS signing jobs): an artifact can be
+replaced by any job of the run, a job's output only by that job.
 
 Three paths use it. **Beta, then promotion**: cut `vX.Y.Z-beta.N`, install it by
 hand, then promote the same bytes to `vX.Y.Z` (steps 1 to 3, then step 7).
