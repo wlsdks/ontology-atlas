@@ -120,6 +120,28 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **Can miss.** Nothing a test reads. A debugger shows no variable until a full build is asked for.
 - **Source.** Cargo, [profile settings](https://doc.rust-lang.org/cargo/reference/profiles.html#debug).
 
+### A large test vault is held in memory
+
+- **Problem.** The tests that hurt a graph walk wrote 272,000 small files into each worktree's
+  build folder and read them in every run. On Windows they took 394 of 2,391 test-seconds, one of
+  them 110 s, though compiling and answering took under 0.2 s of a 50,000-note vault.
+- **What we do.** A test vault of 1,000 files or more is held in memory by `MemoryFolder`, the type
+  the app already reads its bundled example through, so the vault walk, the cache and the reading of
+  a note's text are the same code. Smaller vaults stay on disk, and one test asks every whole-graph
+  operation of the same 500 files both ways and expects equal answers and equal read counts.
+- **Compared with.** A constructor only tests can reach, which would skip the reading code; smaller
+  vaults, which would no longer show a walk that grows with the graph; keeping the files between
+  runs, the state before, which a cache that emptied the folder once broke.
+- **Measured.** The 13 tests took 31.7 s when they wrote the files and 14.2 to 15.2 s with them
+  kept; held in memory, 7.2 to 8.3 s with the new test beside them, alternated on a busy Mac
+  (2026-12-19). A fault planted in each of the three files' subjects (twice the search budget, a
+  neighbour list without its limit, a similar-notes list without its limit, a body read twice) fails
+  it, as it did before.
+- **Can miss.** A file system that is slow or wrong with 50,000 files in one folder; the index's own
+  tests still write 10,000 and 20,000.
+- **Source.** Our own `confined-files`; SQLite's in-memory file layer is the same idea
+  ([testing](https://sqlite.org/testing.html)).
+
 ## Being built
 
 Each moves up with its own measurement, or is removed with the reason.

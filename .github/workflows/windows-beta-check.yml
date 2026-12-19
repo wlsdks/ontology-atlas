@@ -249,7 +249,7 @@ jobs:
   #
   # - **Linux** tests the portable crates once (`scripts/ci/rust-test-crates.mjs --set=portable`):
   #   no OS branch in their files and no file system or process in their sources, so the answer is
-  #   the same on every OS. ontology-graph's adversarial vaults (164 s of the macOS run) are here.
+  #   the same on every OS.
   # - **macOS and Windows** test the app and every crate that branches on the OS or touches files
   #   and processes (`--set=platform`), each in a job of its own beside clippy. Windows also tests
   #   the crates whose tests read the checkout's node_modules (`--set=installed`): it is the one Rust
@@ -292,8 +292,8 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.portable == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: ubuntu-latest
-    # budget: 360s (estimated: the portable crates compile in about 1 minute warm and ontology-graph's
-    # adversarial vaults ran 74 s on an M-series laptop; a Cargo.lock change compiles the dependencies cold)
+    # budget: 360s (measured on 2026-12-18 and 19: 85 to 144 s warm; a Cargo.lock change compiles the
+    # dependencies cold)
     timeout-minutes: 9
     env:
       PLANNED: ${{ needs.plan.outputs.portable }}
@@ -358,15 +358,6 @@ jobs:
           rm cargo-nextest.tgz
           echo "$bin" >> "$GITHUB_PATH"
           ./cargo-nextest --version
-
-      # The cache action keeps each folder under `target/` that is not a build profile but deletes the
-      # files in it, so the large vaults `ontology-graph`'s tests keep in `CARGO_TARGET_TMPDIR` came
-      # back as empty folders the tests took for finished ones, and twelve of them read no node (run
-      # 48935182111). Clearing the folder first lets the tests plant their vaults again.
-      - name: Clear Cargo's test temporary folder
-        if: env.PLANNED == 'true'
-        shell: bash
-        run: rm -rf src-tauri/target/tmp
 
       - name: Rust tests of the portable crates
         if: env.PLANNED == 'true'
@@ -672,12 +663,6 @@ jobs:
           ./cargo-nextest --version
 
       # The `installed` crates read the checkout's node_modules, which only this job installs.
-      # Why: the step of the same name in the portable crates' job.
-      - name: Clear Cargo's test temporary folder
-        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
-        shell: bash
-        run: rm -rf src-tauri/target/tmp
-
       - name: Rust tests of the app and platform crates on Windows
         if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
         shell: bash
@@ -984,12 +969,6 @@ jobs:
           rm cargo-nextest.tgz
           echo "$bin" >> "$GITHUB_PATH"
           ./cargo-nextest --version
-
-      # Why: the step of the same name in the portable crates' job.
-      - name: Clear Cargo's test temporary folder
-        if: env.PLANNED == 'true'
-        shell: bash
-        run: rm -rf src-tauri/target/tmp
 
       - name: Rust tests of the app and platform crates on macOS
         if: env.PLANNED == 'true'
