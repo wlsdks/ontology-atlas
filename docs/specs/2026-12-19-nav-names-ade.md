@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: map
 date: 2026-12-19
-decisions: []
+decisions: [25afd00f-ab82-45dd-b778-45d08eba812c]
 ---
 
 # Rail names that serve the Map and Harness
@@ -144,7 +144,8 @@ because 11505f44 (2026-12-14, later) made Changes the one place that lists what 
 |---|---|---|
 | Rail, code folder with a map | Out of scope — the website draws no rail | Flow step 1; no Unknowns tile |
 | Rail, before a first map | Out of scope — no rail | Unchanged (decision 7645e295) |
-| Rail, the example folder | Out of scope — no rail | Map, Review, Domains; Unknowns leaves `EXAMPLE_DESTINATIONS` (`destinations.ts:212`) |
+| Rail, the example folder | Out of scope — no rail | Map, Domains, Review (the rail registry's order); Unknowns leaves `EXAMPLE_DESTINATIONS` (`destinations.ts:212`) |
+| Unverified tab label while its count is loading or failed | Out of scope | The label shows no number; never "· 0" |
 | `/unknowns`, any folder | App-only page | Redirect to `/changes?view=unverified` |
 | Review, no folder | App-only page | Merged history as today; no tabs, so no Unverified |
 | Unverified, reading or read failed | App-only page | The shared wait; `unknowns.readFailed` with Read again |
@@ -198,7 +199,6 @@ sentence carries the agent's part, which the tests showed no name can. `navRail.
 - Showing a `human_decides` document once instead of under both To review and Unverified: a
   rule change for the list, not a move (Later 2).
 - Changing how lines are classified (`uncertainty_items.rs`) or the settle and answer turns.
-- The Overview tab's new name: pending the content designer; this slice ships with today's.
 - Renaming Wiki, Workshop, Agents, Automations, Git or the organization rail: not raised.
 
 ## Acceptance criteria
@@ -217,7 +217,8 @@ sentence carries the agent's part, which the tests showed no name can. `navRail.
    and the field head and list read Not checked yet. Checked by the capture in criterion 3.
 5. Given a settle turn started in Unverified, when the person switches to To review and back,
    then the turn is still running or its result is shown, and the rail tile shows the ring while
-   it runs. Checked by the existing turn walk in `tests/e2e/unknowns/`, moved to the tab.
+   it runs, and the turn's card can take the notice seat while the tab is hidden. Checked by a
+   component test that switches tabs during a turn (no e2e turn walk exists to move).
 6. Given the catalogues after the slice, when searched, then no string names Recheck, Changes or
    Unknowns as a destination and `harnessImproveBadge` no longer says review. Checked by a grep
    in the pull request's Test plan.
@@ -274,3 +275,6 @@ content designer's Domains name passed its five-second test (below).
   business areas, with the lead sentence adding the drift marks; Structure read first as the
   folder tree; Overview and Summary read as a generic dashboard and Project as a repository
   picker.
+- 2026-12-19: review fixes: the decision id recorded, the example rail order follows the
+  registry, the Overview-name exclusion removed, an unknown count shows no number, and
+  criterion 5 is checked by a component test.
