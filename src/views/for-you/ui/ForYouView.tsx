@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { Button, FeatureStage, PageHeaderBar, RowButton, WaitStage } from '@/shared/ui';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
@@ -351,7 +352,7 @@ function ForYouRowButton({
       onClick={onSelect}
       onFocus={onSelect}
       onKeyDown={(event) => {
-        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+        if (event.key !== 'Enter' || isImeComposing(event)) return;
         event.preventDefault();
         onOpen();
       }}
