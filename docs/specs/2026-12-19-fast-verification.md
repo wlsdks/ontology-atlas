@@ -109,3 +109,6 @@ was compared with, what was measured, what it can miss, its source and its licen
   saving, killed index builds and Git, and stay on every change.
 - 2026-12-19: the runs that seemed to hang had a second cause beside `spawnSync`: a helper program older
   than its Rust sources refused every question, and each test waited out its limit. It is rebuilt first.
+- 2026-12-19: the page of named states is not built. The language sweep takes 23 s, not the recorded 390,
+  and arriving on a real screen without a reload costs 0.19 s. The contrast, hover, accessibility,
+  focus and width sweeps walk one open folder instead: 155 s of test time, then 72.

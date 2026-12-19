@@ -15,5 +15,6 @@ export const WEBSITE_SPECS = [
   "gateway/site-prerender.spec.ts",
   "gateway/touch-target-contract.spec.ts",
   "site/download-files.spec.ts",
+  "site/website-page-fit.spec.ts",
   "web-surface-smoke.spec.ts",
 ] as const;

@@ -126,6 +126,24 @@ miss and where the idea comes from. The order of the work and its targets are in
   [TigerBeetle](https://tigerbeetle.com/blog/2023-07-11-we-put-a-distributed-database-in-the-browser).
   Read for the idea; no code was taken.
 
+### A sweep opens one folder and walks the app's screens without reloading
+
+- **Problem.** A check of contrast, accessibility, focus or width loaded the page again for every
+  screen, and hover checks pointed at the same rail controls on every one of them.
+- **What we do.** `visitInApp` (`tests/e2e/navigate-in-app.ts`) moves the open app to the next screen and
+  waits for the router to be done. The hover check skips a control whose tag, ancestors and resting
+  colours it already hovered. The website's pages are resized through every width from one load.
+- **Measured.** One page load 370 ms a screen, one move 190 ms, with the same content on every screen.
+  Hover 49 s, then 31; accessibility 27, then 11; contrast 18, then 7; widths 53, then 20; focus 8,
+  then 2. Eight planted faults: the new versions caught every one the old ones did (2026-12-19, one
+  run before and the mean of three after, busy machine).
+- **Found on the way.** Four specs read the website's pages in the app's folder, which answers with
+  "not found"; `site/website-page-fit.spec.ts` now reads the real ones. The language sweep's check for
+  sideways scrolling could not fail; it now reads `body.scrollWidth`.
+- **Compared with.** A page that mounts named states, refused below.
+- **Can miss.** A fault that shows only after a fresh load of one address, and a hover rule that depends
+  on the screen and touches only a repeated control. Return to a load per screen if one gets through.
+
 ### A fix's test must fail on the code before the fix
 
 - **Problem.** A test written together with its code can pass without proving anything.
@@ -265,19 +283,11 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **Source.** Our own `confined-files`; SQLite's in-memory file layer is the same idea
   ([testing](https://sqlite.org/testing.html)).
 
-## Being built
-
-Each moves up with its own measurement, or is removed with the reason.
-
-| Technique | Problem here | Compared with | Expected | Can miss | Idea from |
-|---|---|---|---|---|---|
-| One page that opens each named state of a panel, for width, language and contrast checks | Sweeps open every route again for each language and width | The sweeps as they are; a component catalogue tool such as Storybook, a dependency and a second build | the language sweep's 390 s to under 60 | A page assembled differently from the gallery; one sweep of the real routes stays | [VS Code](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/test/browser/componentFixtures/) |
-
 ## Next
 
 | Technique | Why it waits | Idea from |
 |---|---|---|
-| Map states as files, opened one after another on one page | After the gallery, with the same reset rules | [MapLibre](https://github.com/maplibre/maplibre-gl-js/blob/main/test/integration/render/render.test.ts) |
+| Map states as files, opened one after another on one page | Needs the reset rules between two states | [MapLibre](https://github.com/maplibre/maplibre-gl-js/blob/main/test/integration/render/render.test.ts) |
 | A history of each test's time and verdict | Feeds the two below | [Google](https://research.google/pubs/taming-google-scale-continuous-testing/) |
 | Choose browser specs by the modules they were seen to run | Needs the history, to show what it would have missed | [Shopify](https://shopify.engineering/spark-joy-by-running-fewer-tests), [Adyen](https://www.adyen.com/en_SG/knowledge-hub/test-selection-at-adyen) |
 | Small deliberate faults in changed lines of the crates that write notes | Adds time; runs on GitHub and blocks nothing | [Google](https://arxiv.org/abs/2102.11378) |
@@ -287,6 +297,7 @@ Each moves up with its own measurement, or is removed with the reason.
 
 | Technique | Why not here |
 |---|---|
+| A page that mounts each named state of a panel, as [VS Code](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/test/browser/componentFixtures/) does | The language sweep it was meant for took 23 s, not the recorded 390, which was from before 12 December. Moving to a real screen costs 0.19 s, so it would save 2 to 5 s a spec and need a second entry, its states and a guard on the bundle. Look again for a state no route can reach, or once arriving on the screens costs a spec over 30 s |
 | Bazel, Buck or remote execution | Pays across many machines; it would replace a working build for one Mac |
 | A learned model that picks tests | Needs a long history of failures this project lacks |
 | Deleting tests that never failed | A study of real builds found reduced suites missed the fault in [up to 52 % of failed builds](https://mir.cs.illinois.edu/gyori/pubs/issta18.pdf) |
