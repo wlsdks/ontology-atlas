@@ -209,6 +209,9 @@
   },
   "notRepository": "文件夹 {folder} 不是 Git 仓库",
   "notRepositoryBody": "请选择包含项目 .git 的文件夹。",
+  "gitRefused": "Git 无法读取 {repo}",
+  "gitRefusedBody": "在该文件夹中运行 git status 可以看到原因。解决后请重新读取。",
+  "readAgain": "重新读取",
   "header": {
     "waiting": "等你回复 {count}",
     "sameFolder": "同一文件夹 {count}",

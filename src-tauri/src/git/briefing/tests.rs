@@ -583,7 +583,18 @@ fn a_picked_child_cannot_read_a_repository_above_its_grant() {
     let child = f.source.join("child");
     crate::vault::grants::grant_source_root(&child);
     let result = git_source_briefing(child.to_string_lossy().into(), START, START + 10).unwrap();
-    assert_eq!(result.status, "no-history");
+    assert_eq!(result.status, "not-repository");
+}
+
+#[test]
+fn a_picked_folder_without_git_is_called_no_repository() {
+    let f = Fixture::new();
+    let _scope = crate::vault::grants::EnforcedScope::granting(&[]);
+    let plain = f.source.with_file_name("plain");
+    fs::create_dir(&plain).unwrap();
+    crate::vault::grants::grant_source_root(&plain);
+    let result = git_source_briefing(plain.to_string_lossy().into(), START, START + 10).unwrap();
+    assert_eq!(result.status, "not-repository");
 }
 
 #[test]

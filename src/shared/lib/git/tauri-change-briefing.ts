@@ -11,7 +11,7 @@ export interface BriefingCommit {
 }
 
 export interface ChangeBriefing {
-  status: 'measured' | 'partial' | 'stale' | 'ungranted' | 'no-source' | 'no-history' | 'no-commits' | 'unreadable';
+  status: 'measured' | 'partial' | 'stale' | 'ungranted' | 'no-source' | 'git-refused' | 'not-repository' | 'no-commits' | 'unreadable';
   sourceRoot: string;
   snapshot: string;
   head: string;

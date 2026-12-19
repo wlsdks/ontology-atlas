@@ -527,14 +527,13 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
       </div>}
       {view === 'digest' && !sourceMissing && digestStatus && isReadFailure(digestStatus) && <div className={PAGE_STAGE_FILL}>
         <ReadFailedStage data-testid="briefing-status" data-briefing-failure={digestStatus} title={t(`failed.${digestStatus}.title`)} body={t(`failed.${digestStatus}.body`)}
-          action={digestStatus === 'sourceUnavailable'
+          action={needsSourceChoice(digestStatus)
             ? { label: git('chooseRepository'), onClick: () => void chooseRepository(), icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden /> }
             : { label: t('retry'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden /> }} />
       </div>}
       {view === 'digest' && !sourceMissing && digestStatus === 'noCommits' && <NoCommitsStage testId="briefing-status" onRefresh={readAgain} />}
       {view === 'digest' && !sourceMissing && digestStatus && digestStatus !== 'loading' && digestStatus !== 'noCommits' && digestStatus !== 'noTags' && !isReadFailure(digestStatus) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(digestStatus)}</h2>
-        {digestStatus === 'noHistory' && <Button variant="outline" onClick={readAgain}>{t('retry')}</Button>}
       </section>}
       {view === 'digest' && !byRelease && !digestStatus && status === 'empty' && range && <EmptyDigest title={digestCopy('empty')}
         action={latestDay !== null && <Button size="lg" onClick={() => void goLatest()}>{digestCopy('goLatest')}</Button>} />}
@@ -569,7 +568,7 @@ export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | 
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(status)}</h2>
         {status === 'empty' && <p>{t('emptyHint')}</p>}
         {needsSourceChoice(status) && <div className="flex flex-wrap gap-3"><Button variant="outline" onClick={() => { void pickTauriSourceDirectory(t('repository')).then(path => { if (path) { setSourceChoice(path); refresh(); } }); }}>{status === 'sourceUnavailable' ? t('retry') : git('chooseRepository')}</Button><Link className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong' })} to="/$locale/projects/">{t('openProjects')}</Link></div>}
-        {(status === 'readError' || status === 'stale' || status === 'noHistory') && <Button variant="outline" onClick={refresh}>{t('retry')}</Button>}
+        {(status === 'readError' || status === 'stale' || status === 'gitRefused') && <Button variant="outline" onClick={refresh}>{t('retry')}</Button>}
       </section>}
       {validData && <>
         {data.status === 'partial' && section !== 'prs' && <div role="status" className="space-y-1 rounded-panel border border-[color:var(--color-border-soft)] p-[var(--card-pad)] text-[color:var(--color-status-warning)]"><p>{t('partial')}</p><p className="text-body">{t('limit', { limit: data.limit })}</p></div>}

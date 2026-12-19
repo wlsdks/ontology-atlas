@@ -13,6 +13,7 @@ import { WaitStage } from '@/shared/ui/status/wait-stage';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
+import { isReadFailure, needsSourceChoice, type BriefingStatus } from '../../model/briefing-status';
 import { briefingRange, localDate, type CapabilityGroup } from '../../model/briefing-model';
 import type { ChangeDigest as Digest } from '../../model/change-digest';
 import { timelineUnit } from '../../model/digest-timeline';
@@ -32,7 +33,9 @@ const SPLIT = 'grid min-w-0 gap-x-6 gap-y-6 @[61rem]/releases:grid-cols-[20rem_m
 const NARROW_ONLY = '@[61rem]/releases:hidden';
 const WIDE_ONLY = 'hidden @[61rem]/releases:block';
 
-const STATUS_COPY: Record<string, string> = { stale: 'stale', 'no-history': 'noHistory', 'no-source': 'noSource', ungranted: 'sourceUngranted' };
+const STATUS_COPY: Partial<Record<ChangeBriefing['status'], BriefingStatus>> = {
+  stale: 'stale', 'git-refused': 'gitRefused', 'not-repository': 'notRepository', 'no-source': 'noSource', ungranted: 'sourceUngranted',
+};
 
 interface ReleasesViewProps {
   reading: ReleaseReading;
@@ -61,9 +64,9 @@ export function ReleasesView(props: ReleasesViewProps) {
   if (list?.status === 'no-commits' && !reading.listError) return <NoCommitsStage testId="releases-status" onRefresh={reading.refresh} />;
   if (reading.listError || !list || (list.status !== 'measured' && list.status !== 'partial')) {
     const status = reading.listError || !list ? 'readError' : STATUS_COPY[list.status] ?? 'sourceUnavailable';
-    if (status === 'readError' || status === 'stale' || status === 'sourceUnavailable') return <div className={PAGE_STAGE_FILL}>
+    if (isReadFailure(status)) return <div className={PAGE_STAGE_FILL}>
       <ReadFailedStage data-testid="releases-status" title={briefing(`failed.${status}.title`)} body={briefing(`failed.${status}.body`)}
-        action={status === 'sourceUnavailable'
+        action={needsSourceChoice(status)
           ? { label: gitCopy('chooseRepository'), onClick: props.onChooseRepository, icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden /> }
           : { label: briefing('retry'), onClick: reading.refresh, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden /> }} />
     </div>;
