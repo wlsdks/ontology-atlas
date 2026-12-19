@@ -587,6 +587,23 @@ fn a_picked_child_cannot_read_a_repository_above_its_grant() {
 }
 
 #[test]
+fn a_picked_repository_git_refuses_is_not_called_one_without_commits() {
+    let f = Fixture::new();
+    let _scope = crate::vault::grants::EnforcedScope::granting(&[]);
+    crate::vault::grants::grant_source_root(&f.source);
+    f.write("value.ts", "kept");
+    f.commit(START + 1, "a commit that is there");
+    let read = || {
+        git_source_briefing(f.source.to_string_lossy().into(), START, START + 10)
+            .unwrap()
+            .status
+    };
+    assert_eq!(read(), "measured");
+    fs::write(f.source.join(".git/config"), "[core\n").unwrap();
+    assert_eq!(read(), "git-refused");
+}
+
+#[test]
 fn pr_descriptions_require_same_repository_and_new_integration_membership() {
     let f = Fixture::new();
     let _scope = f.grant();

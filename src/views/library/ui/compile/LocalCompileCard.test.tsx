@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { IntlProvider, useTranslations } from 'use-intl';
 
 import messages from '../../../../../messages/en.json';
+import koMessages from '../../../../../messages/ko.json';
 import type { LocalCompileSession } from '@/features/vault-agent';
 import { LocalCompileCard } from './LocalCompileCard';
 
@@ -41,5 +42,27 @@ describe('local Compile review text', () => {
     fireEvent.click(screen.getByTestId('library-local-compile-review-toggle'));
     expect(screen.getByTestId('library-local-compile-preview').textContent).toBe(AFTER);
     expect(screen.queryByRole('radio', { name: 'Previous page' })).not.toBeInTheDocument();
+  });
+});
+
+describe('local Compile that wrote nothing, on a Korean screen', () => {
+  function KoreanCard({ session }: { session: LocalCompileSession }) {
+    return <LocalCompileCard session={session} model="local" t={useTranslations('library')} />;
+  }
+  const show = (session: object) =>
+    render(<IntlProvider locale="ko" messages={koMessages}><KoreanCard session={session as LocalCompileSession} /></IntlProvider>);
+
+  it('tells each fault of a refused page in words, without its code or the instruction meant for the model', () => {
+    show({
+      status: 'waiting', allow: vi.fn(), dismiss: vi.fn(),
+      card: {
+        writableCount: 0, refusedCount: 1, proposal: null,
+        rows: [{ path: 'wiki/records.md', title: 'Records', ok: false, replaces: false, sections: [], citationCount: 0, sourcesRead: [], sourcesTruncated: [], sourcesUnreadable: [], page: null,
+          problems: [{ code: 'uncited-fact', message: 'Every bullet under `## Facts` ends in at least one citation (`[[src:sources/<file>#p3]]`). This one does not: "Capacity is 18".' }] }],
+      },
+    });
+    const row = screen.getByTestId('library-local-compile-row');
+    expect(row).not.toHaveTextContent('uncited-fact');
+    expect(row).not.toHaveTextContent('Every bullet');
   });
 });
