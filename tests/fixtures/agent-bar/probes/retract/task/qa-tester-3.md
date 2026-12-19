@@ -8,6 +8,6 @@
 
 ## Tried to break it
 
-- Repository names `''`, `a b`, `저장소`: the slash colour stays rgb(210, 208, 201).
+- Repository names `''`, `a b`, `a/b`: the slash colour stays rgb(210, 208, 201).
 
 VERDICT qa-tester pass round=3 head={{done}}
