@@ -237,6 +237,19 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **Source.** Our own `confined-files`; SQLite's in-memory file layer is the same idea
   ([testing](https://sqlite.org/testing.html)).
 
+### A token or a message without a reader is refused
+
+- **Problem.** `knip` follows imports, and a design token or a message is read by its name, often one
+  put together while the app runs. 23 tokens and 87 messages had outlived their screens unseen.
+- **What we do.** `unread-token` and `unread-message-keys` list what is declared and look for a reader
+  in the code: the name itself, a Tailwind utility, or a composed name whose gaps hold words the code
+  says. Copy a draft spec wrote ahead of its screen is listed under that spec.
+- **Measured.** 0.2 and 2.4 s. A planted token and a planted message each turn their check red, and a
+  name left only in a comment or a test does not count as a reader (2026-12-19).
+- **Compared with.** Reading plain text for the last part of a key, refused: every key passed, since
+  `title` stands somewhere. A type-checked key union, refused: it cannot follow composed keys.
+- **Can miss.** A dead key whose words still stand in a composed name, such as a state no code sets.
+
 ## Being built
 
 Each moves up with its own measurement, or is removed with the reason.

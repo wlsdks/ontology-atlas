@@ -143,6 +143,7 @@ checks:
   vitest-run-tests-contract-ci-gates-vitest-shared-contex-e7ea464e: vitest run tests/contract/ci-gates/vitest-shared-context.contract.test.ts
   vitest-run-tests-contract-controls-ime-enter-guard-cont-3df2237c: vitest run tests/contract/controls/ime-enter-guard.contract.test.ts
   vitest-run-tests-contract-design-tokens-undeclared-toke-12944d38: vitest run tests/contract/design-tokens/undeclared-token-ref.contract.test.ts tests/contract/design-tokens/design-doc-token-integrity.contract.test.ts tests/contract/design-tokens/quaternary-ink-surface.contract.test.ts
+  vitest-run-tests-contract-design-tokens-unread-token-co-2de01177: vitest run tests/contract/design-tokens/unread-token.contract.test.ts tests/contract/messages/unread-message-keys.contract.test.ts
   vitest-run-tests-contract-harness-agent-files-contract-ba833bdc: vitest run tests/contract/harness/agent-files.contract.test.ts tests/contract/agent-instructions/nested-agents-pointers.contract.test.ts tests/contract/agent-instructions/skill-routing.contract.test.ts tests/contract/agent-instructions/rules-path-scope.contract.test.ts tests/contract/security/secret-read-guard.contract.test.ts tests/contract/ci-gates/node-test-reachability.contract.test.ts tests/contract/agent-instructions/agent-file-citations.contract.test.ts
   vitest-run-tests-contract-routes-gateway-routes-contract-test-ts: vitest run tests/contract/routes/gateway-routes.contract.test.ts
   vitest-run-tests-contract-routes-guide-inbody-links-con-f5327bb5: vitest run tests/contract/routes/guide-inbody-links.contract.test.ts
@@ -311,6 +312,7 @@ programs:
       - vitest-run-tests-contract-ci-gates-vitest-shared-contex-e7ea464e
       - vitest-run-tests-contract-controls-ime-enter-guard-cont-3df2237c
       - vitest-run-tests-contract-design-tokens-undeclared-toke-12944d38
+      - vitest-run-tests-contract-design-tokens-unread-token-co-2de01177
       - vitest-run-tests-contract-harness-agent-files-contract-ba833bdc
       - vitest-run-tests-contract-routes-gateway-routes-contract-test-ts
       - vitest-run-tests-contract-routes-guide-inbody-links-con-f5327bb5

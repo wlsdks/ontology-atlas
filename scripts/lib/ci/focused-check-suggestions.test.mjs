@@ -23,6 +23,9 @@ import {
 const SOURCE_LANGUAGE_COMMAND = 'pnpm source:language';
 const DEAD_CODE_COMMAND = 'pnpm knip';
 const COMMENT_REFS_COMMAND = 'pnpm docs:comment-refs';
+// Removing the last reader of a token or a message is a source change, so every source path gets it.
+const UNREAD_COMMAND =
+  'pnpm exec vitest run tests/contract/design-tokens/unread-token.contract.test.ts tests/contract/messages/unread-message-keys.contract.test.ts';
 
 function commandNames(result) {
   return result.commands.map((row) => row.command);
@@ -55,6 +58,7 @@ function domainCommands(result) {
       command !== SOURCE_LANGUAGE_COMMAND &&
       command !== COMMENT_REFS_COMMAND &&
       command !== DEAD_CODE_COMMAND &&
+      command !== UNREAD_COMMAND &&
       command !== SECURITY_COMMAND &&
       command !== TEST_HYGIENE_COMMAND &&
       command !== LOAD_SAFETY_COMMAND &&
@@ -66,6 +70,14 @@ function domainCommands(result) {
 }
 
 describe('focused check suggestions', () => {
+  it('asks for the unread token and message checks wherever a last reader can go', () => {
+    const asked = (path) => commandNames(suggestFocusedChecks([path])).filter((command) => command === UNREAD_COMMAND).length;
+    for (const path of ['src/shared/ui/logo/new-logo.tsx', 'src/shared/ui/logo/new-logo.module.css', 'app/styles/tokens.css', 'messages/ko/nav.json']) {
+      assert.equal(asked(path), 1, path);
+    }
+    for (const path of ['src/shared/ui/logo/new-logo.test.tsx', 'docs/FEATURES.md']) assert.equal(asked(path), 0, path);
+  });
+
   it('routes shared skill procedures and recording guidance to their existing checks', () => {
     const subjects = [
       ['.agents/skills/ui-build/workflow.md', 'pnpm exec vitest run tests/contract/agent-instructions/design-build-recipe.contract.test.ts'],
