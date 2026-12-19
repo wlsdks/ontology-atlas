@@ -468,6 +468,7 @@ export function ProjectDetailPage({
               fullEditAddress={projectEditAddress(project.slug, { returnTo: projectReturnTo })}
               projectReturnTo={projectReturnTo}
               documentAddress={documentAddress}
+              filePath={`${project.noteSlug}.md`}
               handoffSnippet={buildAgentHandoffSnippet(project.slug)}
               brief={{
                 prompt: t("briefPrompt", { slug: project.slug, doc: projectDoc?.path ?? `${project.slug}.md` }),

@@ -25,7 +25,6 @@ interface MarkdownComponentsInput {
   link: MarkdownLinkContext;
   highlightChildren: MatchHighlighter;
   markSourceLines: boolean;
-  basePath: string;
   resolveImage: ((path: string) => Promise<string | null>) | undefined;
 }
 
@@ -38,7 +37,6 @@ export function createMarkdownComponents({
   link,
   highlightChildren,
   markSourceLines,
-  basePath,
   resolveImage,
 }: MarkdownComponentsInput): Components {
   const docSlug = link.docSlug;
@@ -54,7 +52,7 @@ export function createMarkdownComponents({
     return (
       <Tag className={className} data-line={lineOf(rest)} {...rest}>
         {highlightChildren(children, highlightKey)}
-        {rest.id ? <HeadingAnchor anchor={rest.id} docSlug={docSlug} basePath={basePath} /> : null}
+        {rest.id ? <HeadingAnchor anchor={rest.id} docSlug={docSlug} /> : null}
       </Tag>
     );
   };

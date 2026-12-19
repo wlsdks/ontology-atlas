@@ -316,7 +316,7 @@
     "jsdom:src/features/project-edit/ui/ProjectForm.labels.test.tsx": 2.362,
     "jsdom:src/features/project-edit/ui/ProjectForm.layout.test.tsx": 2.777,
     "jsdom:src/features/project-edit/ui/ProjectForm.missing-taxonomy-default.test.tsx": 1.796,
-    "jsdom:src/features/project-share/ui/CopyProjectLinkButton.test.tsx": 2.056,
+    "jsdom:src/features/project-share/ui/CopyFilePathButton.test.tsx": 2.056,
     "jsdom:src/features/project-source-binding/model/use-project-source-model.test.tsx": 1.506,
     "jsdom:src/features/saved-constellations/model/use-saved-constellations.test.tsx": 1.406,
     "jsdom:src/features/vault-agent/model/compile/use-local-compile.test.tsx": 1.788,

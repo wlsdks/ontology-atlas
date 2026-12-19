@@ -125,7 +125,7 @@ describe("ProjectDetailPage", () => {
     const menu = openMoreMenu();
     expect(within(menu).getAllByRole("menuitem").map((item) => item.getAttribute("data-testid"))).toEqual([
       "project-detail-handoff-preview",
-      "project-detail-copy-link",
+      "project-detail-copy-path",
       "project-detail-docs-vault-link",
       "project-detail-quick-edit",
       "project-detail-brief-ask",
@@ -136,6 +136,21 @@ describe("ProjectDetailPage", () => {
     expect(addProject).toHaveTextContent(detail.addProject);
     expect(addProject.getAttribute("href")).toMatch(/^\/project\/new\//);
     expect(screen.getByTestId("project-detail-changes-link")).toHaveAttribute("href", "/changes/");
+  });
+
+  it("copies the project's file inside the folder, not an address only this window opens", async () => {
+    mocks.insightNodes = BASE_NODES;
+    mocks.insightEdges = BASE_EDGES;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...window.navigator, clipboard: { writeText } });
+    try {
+      renderPage();
+      openMoreMenu();
+      fireEvent.click(screen.getByTestId("project-detail-copy-path"));
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(`${baseProject().noteSlug}.md`));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("is titled with the tab's name and, with one project, offers no door to the list", () => {

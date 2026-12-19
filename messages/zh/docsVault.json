@@ -311,7 +311,6 @@
     "findTags": "查找标签",
     "pinDoc": "固定此文档",
     "unpinDoc": "取消固定",
-    "copyUrl": "复制当前文档的链接",
     "copyAgentVerifyPrompt": "复制智能体检查提示词",
     "print": "打印 · 存为 PDF",
     "edit": "编辑此文件",
@@ -384,8 +383,6 @@
     "similarNodeOpen": "打开该概念",
     "similarNodeCreateAnyway": "仍然新建"
   },
-  "linkCopied": "已复制文档链接",
-  "linkCopyFailed": "无法复制文档链接",
   "proofHealthOpenQueue": "打开本体文档",
   "review": {
     "writeFailed": "无法把你的复核保存到文件，没有任何改动。"

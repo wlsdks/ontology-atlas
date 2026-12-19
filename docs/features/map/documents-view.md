@@ -92,14 +92,14 @@ action, and **Back to concept documents** reopens the list without that slug.
 - `beforeunload` blocks navigation when dirty
 
 #### Commands (~14 in palette, P5a cut 6 — daily note / folder-topology view / scaffold topology / create project / export vault / import vault)
-view-doc · pin · unpin · copy URL · print · edit · new doc · rename · delete · insert TOC · export doc HTML · source-server · source-local · find tags
+view-doc · pin · unpin · copy file path · print · edit · new doc · rename · delete · insert TOC · export doc HTML · source-server · source-local · find tags
 
 #### New document (P5c — kind-first, `NewDocKindDialog`)
 "New doc" no longer opens a bare filename prompt with a generic `title:`-only template. It first asks which kind the document is (domain / capability / element / document — the same four current write flows recognize), then prompts for a title. Rust's new-node writer (`vault_edit_new_file`, shared with the map's create-node flow, `src/views/home/model/authoring/use-topology-authoring.tsx`) places the file under the kind's vault folder (`domains/`, `capabilities/`, `elements/`, `documents/`) and writes normalized `slug`/`kind`/`domain`/`title` frontmatter — so every document created through the palette is a graph node from the moment it exists, not an orphan the growth queue has to catch later.
 
 #### Visual / behavioral details
 - Indigo accent (`rgba(139,151,255,…)`) for active, gold star for pinned
-- Markdown: GFM tables/lists/blockquotes/code · callout blocks (`> [!tip]` etc.) · wikilinks (`[[slug]]`, `[[slug|label]]`, `[[slug#anchor]]`, `[[project:slug]]`) · heading anchor copy buttons
+- Markdown: GFM tables/lists/blockquotes/code · callout blocks (`> [!tip]` etc.) · wikilinks (`[[slug]]`, `[[slug|label]]`, `[[slug#anchor]]`, `[[project:slug]]`) · a button beside each heading that copies its place in the file (`capabilities/refund.md#rule`); an address of the window means nothing to another program, so none is ever copied
 - Local images: relative paths resolved to blob URLs via `resolveImage` callback; an SVG as a `data:` URL, so opening it in a tab never runs it in this origin
 - Remote images (`http:`/`https:`) are never loaded: a placeholder names the host and opens the image in a new tab only when pressed
 - Recent + pinned per-vault localStorage (key prefix includes vault folder name)

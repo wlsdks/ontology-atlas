@@ -1,8 +1,6 @@
 {
   "freshOn": "最近更新",
   "freshOff": "古い",
-  "copyLink": "概念のリンクをコピー",
-  "copyLinkCopied": "概念のリンクをコピーしました",
   "close": "閉じる",
   "groups": {
     "containsTitle": "含む概念",

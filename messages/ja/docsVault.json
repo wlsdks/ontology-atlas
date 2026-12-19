@@ -311,7 +311,6 @@
     "findTags": "タグを探す",
     "pinDoc": "この文書を固定",
     "unpinDoc": "固定を解除",
-    "copyUrl": "現在の文書のURLをコピー",
     "copyAgentVerifyPrompt": "エージェント確認用プロンプトをコピー",
     "print": "印刷 · PDFとして保存",
     "edit": "このファイルを編集",
@@ -384,8 +383,6 @@
     "similarNodeOpen": "その概念を開く",
     "similarNodeCreateAnyway": "それでも新規作成"
   },
-  "linkCopied": "文書のリンクをコピーしました",
-  "linkCopyFailed": "文書のリンクをコピーできませんでした",
   "proofHealthOpenQueue": "オントロジー文書を開く",
   "review": {
     "writeFailed": "レビューをファイルに保存できませんでした。何も変更されていません。"

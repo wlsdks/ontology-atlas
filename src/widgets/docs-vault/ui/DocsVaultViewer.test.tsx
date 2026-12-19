@@ -52,7 +52,7 @@ describe("DocsVaultViewer", () => {
     renderViewer("## Section One\n\nBody text.");
 
     const anchor = await screen.findByRole("button", {
-      name: "Copy link to this section",
+      name: "Copy the file path of this section",
     });
 
     expect(anchor.className).toContain("[@media(hover:hover)]:opacity-0");

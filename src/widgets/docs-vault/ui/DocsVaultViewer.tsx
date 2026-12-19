@@ -25,7 +25,6 @@ interface Props {
   doc: VaultDoc;
   vaultSlugs: Set<string>;
   onNavigate: (slug: string) => void;
-  basePath?: string;
   getDocAddress?: (slug: string, hash?: string) => AppAddress;
   getProjectAddress?: (slug: string) => AppAddress;
   getDocContent?: (slug: string) => Promise<string>;
@@ -67,7 +66,6 @@ export function DocsVaultViewer({
   doc,
   vaultSlugs,
   onNavigate,
-  basePath = '/docs',
   getDocAddress = defaultDocAddress,
   // Map links point to /topology; a locale-less root redirect would drop the query.
   getProjectAddress = topologyProjectAddress,
@@ -197,11 +195,10 @@ export function DocsVaultViewer({
       },
       highlightChildren,
       markSourceLines,
-      basePath,
       resolveImage,
     }),
     [
-      basePath, doc.slug, getDocAddress, getProjectAddress, highlightChildren, libraryT, linkTargets,
+      doc.slug, getDocAddress, getProjectAddress, highlightChildren, libraryT, linkTargets,
       markSourceLines, namedSource, normalizedOriginalPaths, normalizedVaultSlugs, onCitationPress,
       onConceptNavigate, onNavigate, onSourceNavigate, reducedMotion, resolveImage, t,
       vaultSlugs,

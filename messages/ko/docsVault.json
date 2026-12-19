@@ -311,7 +311,6 @@
     "findTags": "태그 찾기",
     "pinDoc": "이 문서 고정",
     "unpinDoc": "고정 해제",
-    "copyUrl": "현재 문서 URL 복사",
     "copyAgentVerifyPrompt": "에이전트 확인 프롬프트 복사",
     "print": "인쇄 · PDF로 저장",
     "edit": "이 파일 편집",
@@ -384,8 +383,6 @@
     "similarNodeOpen": "그 개념 열기",
     "similarNodeCreateAnyway": "그래도 새로 만들기"
   },
-  "linkCopied": "문서 링크를 복사했어요",
-  "linkCopyFailed": "문서 링크 복사 실패",
   "proofHealthOpenQueue": "온톨로지 문서 열기",
   "review": {
     "writeFailed": "검토 표시를 파일에 저장하지 못했어요. 바뀐 건 없어요."
