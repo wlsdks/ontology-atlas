@@ -409,7 +409,13 @@ fn a_profile_folder_name_is_shown_without_bidi_or_format_characters() {
     let folder = &scopes["skipAsking"]["folders"][1];
     assert_eq!(folder["id"], "claude-home-1");
     let path = folder["path"].as_str().unwrap();
-    assert!(path.contains("/aemoh/home"), "{path}");
+    // Separator-free: Windows paths use `\\`.
+    let segments: Vec<&str> = path.split(['/', '\\']).collect();
+    assert!(segments.ends_with(&["aemoh", "home"]), "{path}");
+    assert!(
+        !path.contains('\u{202E}') && !path.contains('\u{200B}'),
+        "{path}"
+    );
     let file = scopes["files"]
         .as_array()
         .unwrap()
