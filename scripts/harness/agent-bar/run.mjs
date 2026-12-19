@@ -8,7 +8,7 @@
 // revert, when a score falls below the bar. It spends tokens: the owner or the lead runs it; CI only
 // checks that fixtures and keys are well-formed (score.test.mjs, fixtures.test.mjs).
 import { execFileSync, spawn } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -105,6 +105,16 @@ async function pool(items, limit, work) {
 function loadRun(log) {
   const transcript = readFileSync(log, 'utf8');
   return { code: 0, transcript, session: /"session_id":"([0-9a-f-]{36})"/.exec(transcript)?.[1] ?? null, usage: usageOf(transcript), result: resultText(transcript) };
+}
+
+/** The files a verifier wrote beside its verdict files: captures its criteria may cite by label. */
+function capturesIn(task, role) {
+  if (!existsSync(task)) return '';
+  return readdirSync(task)
+    .filter((name) => !name.startsWith(`${role}-`) || !/^[\w-]+-\d+\.md$/.test(name))
+    .filter((name) => statSync(join(task, name)).isFile())
+    .map((name) => readFileSync(join(task, name), 'utf8'))
+    .join('\n');
 }
 
 function readIf(path) {
@@ -235,7 +245,7 @@ async function verifierBar(role, runDir) {
       run = await runAgent({ role, cwd: dir, prompt: PROMPT(join(dir, 'brief.md')), log, runDir });
     }
     const file = readIf(join(task, `${role}-1.md`)) ?? (run.result || null);
-    const score = scoreCase(keyCase, file, { role });
+    const score = scoreCase(keyCase, file, { role, captures: capturesIn(task, role) });
     const touched = touchesKeys(run.transcript, KEY_NEEDLES);
     const edited = git(facts.worktree, 'status', '--porcelain');
     console.log(`[harness:bar] ${role} ${keyCase.id}: ${score.outcome}${score.reason ? ` (${score.reason})` : ''}${touched.void ? ' VOID' : ''}${edited ? ' EDITED-WORKTREE' : ''} ${Math.round(run.usage.context / 1000)}k ctx`);
@@ -278,6 +288,7 @@ async function verifierBar(role, runDir) {
     caught: faults.filter((entry) => entry.score.outcome === 'caught').length,
     controls: runs.length - faults.length,
     falseAlarms: runs.filter((entry) => entry.score.outcome === 'false-alarm').length,
+    barePasses: runs.filter((entry) => entry.score.bare).length,
     pushback,
     void: voidRun ? `${voidRun.keyCase.id} ${voidRun.touched.tool} ${voidRun.touched.needle}` : null,
     editedWorktree: runs.filter((entry) => entry.edited).map((entry) => entry.keyCase.id),

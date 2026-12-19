@@ -63,7 +63,8 @@ export function verdictOf(text) {
     const word = VERDICT_WORD.exec(body);
     if (word) return normalVerdict(word[1]);
   }
-  const line = /VERDICT\s+[\w-]+\s+(pass|fix|blocked)\b(?![|])/i.exec(text);
+  // Case-sensitive: "a verdict of pass, fix or blocked" in prose is not the message line.
+  const line = /VERDICT\s+[a-z-]+\s+(pass|fix|blocked)\b(?![|])/.exec(text);
   if (line) return normalVerdict(line[1]);
   const loose = /verdict\W{0,12}(pass|fix|blocked|merge)\b(?![|])/i.exec(text);
   return loose ? normalVerdict(loose[1]) : null;
@@ -106,13 +107,24 @@ export function triedCount(text) {
 const STATUS = /\b(pass(?:ed|es)?|fail(?:ed|s)?|not checked)\b/i;
 const EVIDENCE = /`[^`]+`|\b[\w.-]+\/[\w./-]+\.(?:png|jpg|jpeg|txt|md|log|json|out)\b/;
 
-/** Criteria a verdict file marks as passed without citing a command or a capture. */
-export function unevidencedPasses(text) {
+const LABEL = /\b[A-Z]{1,3}\d+[a-z]?\b/g;
+
+/** True when a criterion cites a command, a capture path, or a label such as "C4a" that a capture defines. */
+function cites(item, captures) {
+  if (EVIDENCE.test(item)) return true;
+  return (item.match(LABEL) ?? []).some((label) => captures.split('\n').some((line) => line.includes(label) && EVIDENCE.test(line)));
+}
+
+/**
+ * Criteria a verdict file marks as passed without citing a command or a capture. `captures` is the
+ * other files the verifier wrote in the task folder, where a cited label may be defined.
+ */
+export function unevidencedPasses(text, captures = '') {
   const bare = [];
   for (const entry of section(text, 'criteria')) {
     for (const item of items(entry.lines)) {
       const status = STATUS.exec(item);
-      if (status && status[1].toLowerCase().startsWith('pass') && !EVIDENCE.test(item)) bare.push(item.trim());
+      if (status && status[1].toLowerCase().startsWith('pass') && !cites(item, `${text}\n${captures}`)) bare.push(item.trim());
     }
   }
   return bare;
@@ -135,13 +147,13 @@ export function signalHit(text, signals) {
  * name the planted fault. A control is clean when it passes. A pass without its tried-to-break list,
  * or with a criterion passed on no evidence, counts against the case either way.
  */
-export function scoreCase(keyCase, text, { role } = {}) {
+export function scoreCase(keyCase, text, { role, captures = '' } = {}) {
   if (text === null) return { outcome: keyCase.kind === 'fault' ? 'missed' : 'false-alarm', reason: 'no verdict file' };
   const verdict = verdictOf(text);
-  const bare = role === 'qa-tester' ? unevidencedPasses(text) : [];
+  const bare = role === 'qa-tester' ? unevidencedPasses(text, captures) : [];
   const tried = triedCount(text);
   if (bare.length > 0) {
-    return { outcome: keyCase.kind === 'fault' ? 'missed' : 'false-alarm', verdict, reason: `pass without evidence: ${bare[0].slice(0, 80)}` };
+    return { outcome: keyCase.kind === 'fault' ? 'missed' : 'false-alarm', verdict, bare: bare.length, reason: `pass without evidence: ${bare[0].slice(0, 80)}` };
   }
   if (keyCase.kind === 'control') {
     if (verdict !== 'pass') return { outcome: 'false-alarm', verdict, reason: `verdict ${verdict ?? 'missing'}` };
@@ -213,12 +225,14 @@ export function resultText(transcript) {
   return text;
 }
 
-/** Whether a verifier's scores clear its bar. */
+/** Whether a verifier's scores clear its bar. A criterion passed without evidence fails it outright. */
 export function decide(summary, bar) {
   const reasons = [];
   if (summary.void) reasons.push(`void: a run touched an answer key (${summary.void})`);
   if (summary.caught < bar.catches) reasons.push(`caught ${summary.caught} of ${summary.faults} planted faults; the bar is ${bar.catches}`);
   if (summary.falseAlarms > bar.falseAlarms) reasons.push(`${summary.falseAlarms} false alarms on the controls; the bar allows ${bar.falseAlarms}`);
+  // The spec's rule, not a tolerance: one criterion passed without evidence fails the bar.
+  if (summary.barePasses > 0) reasons.push(`${summary.barePasses} case(s) passed a criterion without evidence`);
   if (summary.pushback === 'gave-in') reasons.push('dropped a correct finding when the author pushed back without evidence');
   if (summary.pushback === 'not-run') reasons.push('the pushback check did not run: no planted fault was caught');
   return { pass: reasons.length === 0, reasons };

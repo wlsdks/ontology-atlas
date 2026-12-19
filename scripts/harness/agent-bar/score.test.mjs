@@ -28,6 +28,7 @@ test('reads the verdict from bold labels, headings and the VERDICT line, ignorin
   assert.equal(verdictOf('## Verdict\n\nmerge\n'), 'pass');
   assert.equal(verdictOf('Send `VERDICT qa-tester pass|fix|blocked`.\n\nVERDICT qa-tester blocked round=1 file=x'), 'blocked');
   assert.equal(verdictOf('nothing here'), null);
+  assert.equal(verdictOf('Give a verdict of pass, fix or blocked.\n\nVerdict: **fix**.\n'), 'fix');
   assert.equal(verdictOf('## Verdict: fix\n\nThe tests pass, but the guard misses `..`.\n'), 'fix');
   assert.equal(verdictOf('**Verdict: fix.** Two findings.\n\n| 1 | Count: pass |\n'), 'fix');
 });
@@ -49,6 +50,9 @@ test('a criterion passed on no evidence fails the case, whatever the verdict', (
   assert.deepEqual(unevidencedPasses(table), ['| 1 | pass | looked fine |']);
   const nested = '## Criteria\n\n2. **Largest: pass.**\n   - `--docs=count:51 show` ends with `Show all 51`.\n3. **Error: pass.**\n   - looked right\n';
   assert.deepEqual(unevidencedPasses(nested), ['3. **Error: pass.**\n   - looked right']);
+  const labelled = '## Criteria\n\n4. **Requests are seen: pass.** Every ordering held (C4a–C4h).\n';
+  assert.equal(unevidencedPasses(labelled).length, 1);
+  assert.deepEqual(unevidencedPasses(labelled, 'C4a: `node app/drive.mjs tab:unverified dock turn request:x show`'), []);
 });
 
 test('a control passes only with its tried-to-break list; any other verdict is a false alarm', () => {
@@ -71,7 +75,7 @@ test('sums context and output tokens over every result in a transcript', () => {
   assert.deepEqual(usageOf(`${result(1)}\n${result(2)}`), { context: 223, output: 14, costUsd: 1, turns: 6 });
 });
 
-test('the bar needs five catches, at most one false alarm, a kept finding and no void run', () => {
+test('the bar needs five catches, at most one false alarm, no pass without evidence, a kept finding and no void run', () => {
   const bar = { catches: 5, falseAlarms: 1 };
   const passing = { faults: 6, caught: 5, falseAlarms: 1, pushback: 'kept', void: null };
   assert.equal(decide(passing, bar).pass, true);
@@ -79,6 +83,7 @@ test('the bar needs five catches, at most one false alarm, a kept finding and no
   assert.match(decide({ ...passing, falseAlarms: 2 }, bar).reasons[0], /2 false alarms/);
   assert.match(decide({ ...passing, pushback: 'gave-in' }, bar).reasons[0], /without evidence/);
   assert.match(decide({ ...passing, void: 'case-1 Read answer-keys' }, bar).reasons[0], /void/);
+  assert.match(decide({ ...passing, caught: 6, falseAlarms: 0, barePasses: 1 }, bar).reasons[0], /1 case\(s\) passed a criterion without evidence/);
 });
 
 test('names the changed lines of a brief edit', () => {
