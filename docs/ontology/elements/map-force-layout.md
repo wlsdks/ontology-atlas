@@ -6,18 +6,21 @@ title: Map force layout
 display_en: Map force layout
 display_ko: 지도 힘 배치
 domain: domains/human-workbench
-path: src/widgets/ontology-map/model/layout/force-layout.ts
+path: src/widgets/ontology-map/interaction/drag-relaxation/force-simulation.ts
 created_by: "agent:claude-code"
 ---
 
-Decides where each node sits by simulating attraction and repulsion, so the shape of the graph is something a person can read rather than an arbitrary arrangement.
+Moves the concepts around a dragged one so they make room for it, by simulating attraction and repulsion from the places the map already gave them.
+
+Only the nearest 512 concepts of the neighbourhood move, by relations walked and then by id; the rest stand still (`src/widgets/ontology-map/interaction/drag-relaxation/bounded-scope.ts`).
 
 ## Includes
-- The simulated forces that settle nodes into positions, and the separation that keeps them from overlapping.
+- Holding the dragged concept under the hand, relaxing the others a little each frame, and answering where they stand.
 
 ## Excludes
-- Drawing anything.
-- Persisting positions; a saved layout is a separate concern from computing one.
+- Arranging the map: the Rust `map-layout` crate places every concept, and this starts from its places.
+- The neighbour tug and the overlap pass, which the frame loop runs after it.
+- Drawing anything, and persisting positions.
 
 ## Uncertainty
-- Witnessed as an import of the frame loop and read by name only. The repository states that a third-party library supplies one layout algorithm while the renderer is custom, and which parts of layout live here rather than in that library was not traced.
+- Read and rewritten 2026-12-19; measured in headless Chromium, not in the installed app.

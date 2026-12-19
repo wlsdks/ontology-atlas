@@ -24,8 +24,7 @@ meaning to source evidence. Structural health is not accepted meaning.
   file access goes in Rust; TypeScript keeps rendering, interaction, UI
   state, routing and copy. The page reads no note: Rust holds the folder and
   answers; only the Neural and tree layouts still run in TypeScript
-  (`docs/specs/2026-11-29-app-logic-in-rust.md`). Add no new TypeScript copy,
-  nor a new graphology use.
+  (`docs/specs/2026-11-29-app-logic-in-rust.md`). Add no new TypeScript copy.
 - MCP internals split by responsibility.
 - State is React/URL/in-memory; IndexedDB stores only the vault handle. The
   app's derived index (OS cache) is rebuildable and never canonical.

@@ -90,8 +90,8 @@ That last one has since been settled by events rather than by argument. `refacto
 (#344) replaced the Sigma renderer on `/topology` with the custom canvas-2D engine on 2026-07-18,
 and removing the `/docs` folder minimap on 2026-07-24 took Sigma.js and every `@sigma/*` package
 out of the codebase entirely. Rendering belongs to `ontology-map`; the Flat map's layout belongs
-to the Rust `map-layout` crate (ForceAtlas2 and separation, ported in 2026-12), and Graphology's
-ForceAtlas2 is left only moving the dragged concept until the other layouts move. Any Sigma reasoning preserved above is a record of what was
+to the Rust `map-layout` crate (ForceAtlas2 and separation, ported in 2026-12), and
+a small module of Atlas's own relaxes the concepts around a dragged one (graphology left in 2026-12). Any Sigma reasoning preserved above is a record of what was
 true then, not a description of the code today.
 
 ## The 2026-07-17 action list, kept as history

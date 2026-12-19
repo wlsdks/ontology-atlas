@@ -155,8 +155,8 @@ The current renderer contract stands:
   frame work;
 - the Rust `map-layout` crate owns the Flat map's layout, asked once per
   picture through `open_vault_layout`;
-- Graphology's ForceAtlas2 owns only the bounded relaxation while a concept is
-  dragged;
+- `interaction/drag-relaxation/` in `ontology-map` owns only the relaxation
+  while a concept is dragged, over at most 512 concepts;
 - DOM overlays own readable ontology cards, evidence, and MCP handoff.
 
 Sigma.js is retired. `nodeReducer` and `edgeReducer` history is not
