@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: desktop
 date: 2026-12-19
-result: "sixteen ways to lose text closed; a new save that says nothing no longer compiles"
+result: "not measured; a new save that does not say what it replaces no longer compiles"
 ---
 
 # Every save says what it replaces, and the program refuses one that does not
@@ -29,7 +29,7 @@ at each possible moment.
 
 ## What it saved
 
-Sixteen ways to lose text, listed in the commits. The three tests take 10 s together on an M-series
+Not measured as a rate. The commits list each way to lose text that is now closed. The three tests take 10 s together on an M-series
 Mac (one run each, 2026-12-19). They fail when the older faults are put back.
 
 ## What we compared it with
