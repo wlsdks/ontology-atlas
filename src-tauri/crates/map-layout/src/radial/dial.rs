@@ -10,6 +10,7 @@ use libm::{cos, floor, log, sin, sqrt};
 
 use super::number;
 use crate::seed::{golden_angle, hypot};
+use crate::stop::{Stop, Stopped};
 use crate::{Bounds, Point};
 
 /// Lengths below are in pitches.
@@ -309,8 +310,8 @@ impl Standing<'_> {
     }
 
     /// The marks of every cluster, the items a preview hides moved outward where one is taken: with
-    /// several pairs of columns a long row reaches the next pair.
-    fn settle_items(&self, clusters: &mut [DialCluster]) -> Marks {
+    /// several pairs of columns a long row reaches the next pair. Part way once stopped.
+    fn settle_items(&self, clusters: &mut [DialCluster], stop: &Stop<'_>) -> Marks {
         let mut marks = Marks {
             pitch: self.pitch,
             cells: HashMap::new(),
@@ -331,6 +332,9 @@ impl Standing<'_> {
         }
         for cluster in clusters {
             for item in cluster.items.iter_mut().skip(shown) {
+                if stop.now() {
+                    return marks;
+                }
                 if item.concept.is_some() {
                     item.at = marks.settle(item.at, cluster.side);
                 }
@@ -339,8 +343,14 @@ impl Standing<'_> {
         marks
     }
 
-    /// Each item's elements two by two beyond it.
-    fn elements(&self, clusters: &[DialCluster], marks: &mut Marks) -> Vec<(u32, Point)> {
+    /// Each item's elements two by two beyond it. Part way once stopped; asked at each element, for
+    /// one domain may hold them all and a crowded row makes each step over those before it.
+    fn elements(
+        &self,
+        clusters: &[DialCluster],
+        marks: &mut Marks,
+        stop: &Stop<'_>,
+    ) -> Vec<(u32, Point)> {
         let pitch = self.pitch;
         let mut places = Vec::new();
         for (cluster, domain) in clusters.iter().zip(&self.ranked) {
@@ -351,6 +361,9 @@ impl Standing<'_> {
                 let own = item.concept.is_none();
                 let start = item.at.x + sign * if own { 0.0 } else { ELEMENT_REACH } * pitch;
                 for (i, &element) in elements.iter().enumerate() {
+                    if stop.now() {
+                        return places;
+                    }
                     let drop = match i % 2 {
                         _ if own && elements.len() == 1 => 0.0,
                         0 => -0.5,
@@ -368,9 +381,15 @@ impl Standing<'_> {
     }
 }
 
-/// The dial of a branch that holds at least one domain; `None` of one that holds none.
+/// The dial of a branch that holds at least one domain; `None` of one that holds none, and once
+/// stopped.
 /// O(concepts + domains log domains) beside the steps a taken place costs.
-pub fn lay_out_dial(graph: &DialGraph, pitches: &DialPitches) -> Option<Dial> {
+pub fn lay_out_dial(
+    graph: &DialGraph,
+    pitches: &DialPitches,
+    stopped: Stopped<'_>,
+) -> Option<Dial> {
+    let stop = Stop::new(stopped);
     if graph.domains.is_empty() {
         return None;
     }
@@ -384,8 +403,11 @@ pub fn lay_out_dial(graph: &DialGraph, pitches: &DialPitches) -> Option<Dial> {
         preview,
     };
     let mut clusters = standing.clusters();
-    let mut marks = standing.settle_items(&mut clusters);
-    let mut places = standing.elements(&clusters, &mut marks);
+    let mut marks = standing.settle_items(&mut clusters, &stop);
+    let mut places = standing.elements(&clusters, &mut marks, &stop);
+    if stop.now() {
+        return None;
+    }
 
     let shown = |cluster: &DialCluster| -> Vec<Point> {
         let items = cluster.items.iter().take(preview).map(|item| item.at);
@@ -447,5 +469,41 @@ fn loose_disc(count: usize, bottom: f64, pitches: &DialPitches) -> DialOrphans {
             y: bottom + radius,
         },
         radius,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stop::tests::After;
+
+    /// Thirteen domains, the first of which holds `count` elements in one capability.
+    fn heavy(count: u32) -> DialGraph {
+        let mut graph = DialGraph::default();
+        graph.domains.extend((0..13).map(|concept| DialDomain {
+            concept,
+            ..DialDomain::default()
+        }));
+        graph.domains[0].capabilities.push(DialCapability {
+            concept: 13,
+            elements: (14..14 + count).collect(),
+        });
+        graph
+    }
+
+    #[test]
+    fn a_dial_stops_inside_its_one_large_domain() {
+        let pitches = DialPitches {
+            pitch: 34.0,
+            orphan_pitch: 0.5,
+            spiral_c: 0.61,
+            spiral_k0: 4.5,
+        };
+        let graph = heavy(400);
+        let whole = lay_out_dial(&graph, &pitches, &|| false);
+        assert_eq!(whole.map(|dial| dial.places.len()), Some(400));
+        let after = After::new(40);
+        assert_eq!(lay_out_dial(&graph, &pitches, &|| after.ask()), None);
+        assert_eq!(after.calls(), 40);
     }
 }
