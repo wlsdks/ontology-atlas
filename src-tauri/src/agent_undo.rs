@@ -82,11 +82,23 @@ struct PersonWriter {
 }
 
 impl VaultWriter for PersonWriter {
-    fn write(&self, path: &str, bytes: &[u8], mode: Option<u32>) -> Result<(), String> {
+    fn write(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        mode: Option<u32>,
+        replaces: Option<&[u8]>,
+    ) -> Result<(), String> {
         if let Some((folder, _)) = path.rsplit_once('/') {
             ensure_vault_directory_blocking(self.root_path.clone(), folder.to_string())?;
         }
-        write_vault_bytes_blocking(self.root_path.clone(), path.to_string(), bytes, mode)
+        write_vault_bytes_blocking(
+            self.root_path.clone(),
+            path.to_string(),
+            bytes,
+            mode,
+            replaces,
+        )
     }
 
     fn remove(&self, path: &str) -> Result<(), String> {
@@ -275,6 +287,7 @@ mod tests {
                 "notes/latin.md",
                 &[0x63, 0x61, 0x66, 0xe9, 0x0a],
                 Some(0o600),
+                None,
             )
             .unwrap();
         let path = vault.join("notes/latin.md");
@@ -285,6 +298,35 @@ mod tests {
         assert_eq!(
             std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
             0o600
+        );
+    }
+
+    /// A save another program made after the undo looked at the file is kept: the write is refused
+    /// unless the file holds what it was told it replaces.
+    #[test]
+    fn the_person_s_writer_leaves_a_file_that_is_not_what_it_replaces() {
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let vault = std::fs::canonicalize(base_temp.path()).unwrap();
+        std::fs::write(vault.join("a.md"), "saved meanwhile\n").unwrap();
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        let writer = PersonWriter {
+            root_path: vault.to_string_lossy().into_owned(),
+        };
+        for replaces in [Some(&b"the agent's\n"[..]), None] {
+            writer
+                .write("a.md", b"before\n", None, replaces)
+                .unwrap_err();
+            assert_eq!(
+                std::fs::read_to_string(vault.join("a.md")).unwrap(),
+                "saved meanwhile\n"
+            );
+        }
+        writer
+            .write("a.md", b"before\n", None, Some(b"saved meanwhile\n"))
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(vault.join("a.md")).unwrap(),
+            "before\n"
         );
     }
 
