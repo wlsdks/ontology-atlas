@@ -16,14 +16,14 @@ const rename: UndoConversationChanges = {
     {
       id: '1-1',
       turn: 1,
-      undone: false,
+      undone: false, undoUnfinished: false,
       files: [
         { path: 'concepts/new-name.md', change: 'created', editedSince: false },
         { path: 'concepts/old-name.md', change: 'deleted', editedSince: false },
         { path: 'concepts/referrer.md', change: 'modified', editedSince: false },
       ],
     },
-    { id: '2-1', turn: 2, undone: false, files: [{ path: 'concepts/later.md', change: 'modified', editedSince: true }] },
+    { id: '2-1', turn: 2, undone: false, undoUnfinished: false, files: [{ path: 'concepts/later.md', change: 'modified', editedSince: true }] },
   ],
   unrecorded: false,
 };
@@ -43,7 +43,7 @@ describe('Changed this conversation', () => {
     const firstMap: UndoConversationChanges = {
       conversationId: 'chat',
       groups: [{
-        id: '1-1', turn: 1, undone: false,
+        id: '1-1', turn: 1, undone: false, undoUnfinished: false,
         files: [
           { path: 'domains/billing.md', change: 'created', editedSince: false },
           { path: 'capabilities/pay.md', change: 'created', editedSince: false },
@@ -103,6 +103,36 @@ describe('Changed this conversation', () => {
     show();
     fireEvent.click(await screen.findByTestId('agent-undo-all'));
     expect(await screen.findByRole('alert')).toHaveTextContent(en.agentUndo.reason.keptChanging);
+  });
+
+  it('says an undo stopped partway and why, never that the files are as they were, and reads the list again', async () => {
+    let stored = rename;
+    tauri.invoke.mockImplementation((command: string) => {
+      if (command === 'agent_undo_changes') return Promise.resolve(stored);
+      stored = { ...rename, groups: [{ ...rename.groups[0]!, undoUnfinished: true }, { ...rename.groups[1]!, undone: true }] };
+      return Promise.reject('undo-partway: write-failed: concepts/old-name.md: No space left on device (os error 28)');
+    });
+    show();
+    fireEvent.click(await screen.findByTestId('agent-undo-all'));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(en.agentUndo.stoppedPartway.replace('{reason}', en.agentUndo.reason.fileNotWritten));
+    await waitFor(() => expect(screen.getAllByTestId('agent-undo-group')[1]).toHaveAttribute('data-undone', 'true'));
+    expect(screen.getAllByTestId('agent-undo-group-button')[0]).toBeEnabled();
+  });
+
+  it('says an undo the app did not finish is unfinished, and holds no such words over a file the person edited', async () => {
+    const [half, edited] = rename.groups.map((group) => ({ ...group, undoUnfinished: true }));
+    tauri.invoke.mockResolvedValueOnce({ ...rename, groups: [half!] });
+    const { unmount } = show();
+    expect(await screen.findByTestId('agent-undo-unfinished')).toHaveTextContent(en.agentUndo.unfinished);
+    expect(screen.getByTestId('agent-undo-group-button')).toBeEnabled();
+    expect(screen.getByTestId('agent-undo-ok')).toBeDisabled();
+    unmount();
+
+    tauri.invoke.mockResolvedValueOnce({ ...rename, groups: [edited!] });
+    show();
+    expect(await screen.findByTestId('agent-undo-group-button')).toBeDisabled();
+    expect(screen.queryByTestId('agent-undo-unfinished')).toBeNull();
   });
 
   it('says the files are saved, folds to one line on OK without writing, and reopens with undo still offered', async () => {

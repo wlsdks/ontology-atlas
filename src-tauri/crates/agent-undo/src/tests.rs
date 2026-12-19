@@ -9,7 +9,13 @@ use super::*;
 struct PlainWriter(PathBuf);
 
 impl VaultWriter for PlainWriter {
-    fn write(&self, path: &str, bytes: &[u8], mode: Option<u32>) -> Result<(), String> {
+    fn write(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        mode: Option<u32>,
+        _replaces: Option<&[u8]>,
+    ) -> Result<(), String> {
         let target = self.0.join(path);
         if let Some(folder) = target.parent() {
             fs::create_dir_all(folder).map_err(|error| error.to_string())?;

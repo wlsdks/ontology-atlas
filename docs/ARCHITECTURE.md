@@ -470,11 +470,20 @@ pack files. When the turn's tools go quiet the app closes a write group
 (`agent_undo_close_group`) from the scan's difference; the turn's end closes
 the last one. `agent_undo_undo` puts a group, or the whole conversation, back
 through the person's writer, and refuses a group whole when any of its files
-no longer holds the bytes the turn left. The audit and activity logs are never
-tracked. One turn is open per vault at a time; the last 20 conversations per
-vault are kept, and copies only dropped records named are swept. Taking the
-folder off the app's list deletes the store. On 20,000 notes (31 MB, release
-build) the first snapshot took 669 ms and later ones 56 ms.
+no longer holds the bytes the turn left. The record says an undo began before
+the first file moves, so one cut short by a crash is listed as unfinished and
+the next press finishes it. Files that come back are written before files the
+turn created are deleted, so a renamed note is never under no name, and each is
+read again right before it moves, so another program's save is kept. A quit ends
+the open turns first; a crash during a turn loses the undo, never the files, of
+what was written since the last closed group. The audit and activity logs are
+never tracked. One turn is open per vault at a time; a conversation is kept 14
+days after its last change, the copies within 1 GiB, and copies only dropped
+records named are swept. Taking the folder off the app's list deletes the
+store. On 20,000 notes (31 MB, release build) the first snapshot took 669 ms
+and later ones 56 ms. Tests stop an undo, a snapshot, a sweep and every write
+tool at each file operation in turn
+(`src-tauri/crates/confined-files/src/fault_points.rs`).
 
 Architecture intent uses a parallel, non-ontology record. A Markdown file with
 `architecture_schema: architecture-profile/v1` has no `kind:` and therefore

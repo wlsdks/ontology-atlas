@@ -6,7 +6,6 @@ import { Button, controlClass } from '@/shared/ui';
 
 import { useConversationChanges } from '../model/use-conversation-changes';
 import { conceptsMade } from '../model/concepts-made';
-import { undoReasonKey } from '../model/undo-reason';
 
 const filesOf = (groups: readonly UndoChangedGroup[]) => new Set(groups.flatMap((group) => group.files.map((file) => file.path))).size;
 
@@ -45,7 +44,10 @@ export function ChangedThisConversation({
   // What the agent made leads; the file count and the saved state stay beside it.
   const made = conceptsMade(groups);
   const listKey = `${conversationId ?? ''}:${groups.map((group) => group.id).join(',')}`;
-  const needsWords = unrecorded || refusedPaths.length > 0 || failure !== null;
+  // Said until it is finished, and left to the failure's own words right after a press.
+  const unfinished = !blocked && failure === null
+    && standing.some((group) => group.undoUnfinished && !group.files.some((file) => file.editedSince));
+  const needsWords = unrecorded || unfinished || refusedPaths.length > 0 || failure !== null;
   const folded = foldedAt === listKey && !needsWords;
 
   if (folded) {
@@ -117,7 +119,12 @@ export function ChangedThisConversation({
       ) : null}
       {failure ? (
         <p role="alert" className="rounded-chip border border-[color:var(--color-amber-signal-a60)] bg-[color:var(--color-amber-signal-a16)] px-2 py-1 text-label tracking-label text-[color:var(--color-text-secondary)] [word-break:keep-all]">
-          {t('failed', { reason: t(undoReasonKey(failure)) })}
+          {t(failure.partway ? 'stoppedPartway' : 'failed', { reason: t(failure.reason) })}
+        </p>
+      ) : null}
+      {unfinished ? (
+        <p role="status" data-testid="agent-undo-unfinished" className="rounded-chip border border-[color:var(--color-amber-signal-a60)] bg-[color:var(--color-amber-signal-a16)] px-2 py-1 text-label tracking-label text-[color:var(--color-text-secondary)] [word-break:keep-all]">
+          {t('unfinished')}
         </p>
       ) : null}
 

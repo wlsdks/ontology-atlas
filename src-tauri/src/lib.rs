@@ -658,6 +658,8 @@ pub fn run() {
             if let Some(fetches) = app_handle.try_state::<acp::install::adapter::AdapterFetches>() {
                 fetches.terminate_all();
             }
+            // After the agents, so the last scan sees what they left.
+            agent_undo::end_open_turns_on_exit();
         });
         if unfinished > 0 {
             log::warn!("exit cut {unfinished} file or keychain operation(s) short");
@@ -823,6 +825,11 @@ mod shutdown_tests {
         assert!(
             code.contains(&step),
             "quitting no longer ends the Git of a map check"
+        );
+        let step = ["agent_undo::", "end_open_turns_on_exit();"].concat();
+        assert!(
+            code.contains(&step),
+            "quitting during an agent's turn loses the undo of its last writes"
         );
     }
 }

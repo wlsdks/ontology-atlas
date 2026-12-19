@@ -207,7 +207,10 @@ pub fn merge_identity_history(
     let into_uid = into.text("uid").unwrap_or_default().to_string();
     let absorbed: Vec<String> = std::iter::once(from_uid).chain(from_merged).collect();
     let survivor_claims: Vec<&String> = std::iter::once(&into_uid).chain(&into_merged).collect();
-    if let Some(overlap) = absorbed.iter().find(|uid| survivor_claims.contains(uid)) {
+    // A merge cut short between writing the survivor and deleting the absorbed file left the survivor
+    // recording every identity of this node: the same merge asked again finishes it.
+    let recorded = absorbed.iter().all(|uid| into_merged.contains(uid));
+    if !recorded && let Some(overlap) = absorbed.iter().find(|uid| survivor_claims.contains(uid)) {
         return Err(IdentityRefusal::MergeCollision(overlap.clone()));
     }
     let merged = sorted_unique(

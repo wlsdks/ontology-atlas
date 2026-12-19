@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Fixed — a write of several files that is cut short (2026-12-19)
+
+- A full disk or a failed write during `rename_concept`, `merge_concepts` or a
+  `patch_concept` batch changes no file: every new text is written beside its file
+  before the first one is replaced. Before, the call could leave part of it applied
+  and answer `INCONSISTENT`.
+- `merge_concepts` asked again after a merge whose program ended before the old file
+  was deleted finishes that merge. Before, it answered `UID collision during merge`.
+  Arguments, answer fields and error codes are unchanged.
+
 ### Changed — a write that replaces text names the revision it read (2.16.0, 2026-12-16)
 
 What an existing caller must change first:
