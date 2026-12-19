@@ -38,7 +38,7 @@ disagreement the test lists, but it is a change to each screen.
 
 It knows only the questions it was given. Most past defects of this kind were about lists outside the
 folder, such as the safety table for Git commands, which it never reads. Two rules for counting what a
-domain holds still differ; the test lists them. Remove it if a half year brings no finding.
+domain holds still differ where concepts are nested or shared; the test lists them. Remove it if a half year brings no finding.
 
 ## Where the idea came from
 

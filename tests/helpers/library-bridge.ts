@@ -154,8 +154,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   let sessionId = bridgeSessionId;
   let bridgeStarts = 0;
   const conversations: Array<{ sessionId: string; title?: string; updatedAt: string }> = [];
-  /** What was said in each conversation, which the agent tells again when one is loaded. */
-  const transcript: Array<{ sessionId: string; by: 'user_message_chunk' | 'agent_message_chunk'; text: string }> = [];
   let promptId: JsonRpcId | null = null;
   let permissionId: JsonRpcId | null = null;
   let phase: 'idle' | 'read' | 'waiting' | 'approved' | 'rejected' | 'written' | 'finished' = 'idle';
@@ -183,16 +181,15 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     writes.push({ path, content });
   };
   /** The watcher's report: the open folder hears the change first, then the page, as in the app. */
-  const changed = (paths: readonly string[]) => {
+  const changed = () => {
     void openVault.tellChanges().then(() => {
       for (const handler of changeHandlers) handler();
-      const changes = paths.map((path) => (files.has(path) ? { path, kind: 'file', lastModified: mtimes.get(path), size: files.get(path)!.length } : { path, kind: 'missing' }));
-      emit('vault-changed', { root, changes, rescan: false });
+      emit('vault-changed', {});
     });
   };
   const write = (path: string, content: string) => {
     store(path, content);
-    changed([path]);
+    changed();
   };
 
   const emitRead = () => {
@@ -232,7 +229,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   const answer = (reply: string) => {
     if (promptId === null) return;
     phase = 'finished';
-    transcript.push({ sessionId, by: 'agent_message_chunk', text: reply });
     update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: reply } });
     result(promptId, { stopReason: 'end_turn' });
     promptId = null;
@@ -248,11 +244,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     if (method === 'session/list' && id !== null) {
       return result(id, { sessions: [...[...conversations].reverse(), ...(options.pastSessions ?? [])].map((row) => ({ ...row, cwd: root })) });
     }
-    if (method === 'session/load' && id !== null) {
-      const loaded = (message.params as { sessionId?: string } | undefined)?.sessionId;
-      for (const said of transcript.filter((line) => line.sessionId === loaded)) update({ sessionUpdate: said.by, content: { type: 'text', text: said.text } });
-      return result(id, { modes: { availableModes: modes, currentModeId: modes[0]?.id ?? 'default' } });
-    }
+    if (method === 'session/load' && id !== null) return result(id, {});
     if (method === 'session/new' && id !== null) {
       if (options.listsConversations) {
         sessionId = `${bridgeSessionId}-${conversations.length + 1}`;
@@ -271,7 +263,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       const first = params?.prompt?.[0]?.text;
       const conversation = conversations.find((row) => row.sessionId === sessionId);
       if (conversation && conversation.title === undefined && typeof first === 'string') conversation.title = first;
-      if (typeof first === 'string') transcript.push({ sessionId, by: 'user_message_chunk', text: first });
       promptId = id;
       phase = 'idle';
       return;
@@ -377,8 +368,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         return null;
       }
       case 'acp_permission_verdict': return 'ask';
-      case 'start_vault_watch': return root;
-      case 'acp_stop': case 'ensure_vault_directory': case 'arm_source_drop': return null;
+      case 'acp_stop': case 'start_vault_watch': case 'ensure_vault_directory': case 'arm_source_drop': return null;
       case 'agent_undo_begin_turn': return { turnId: '1', cost: { files: 0, readFiles: 0, readBytes: 0, storedBytes: 0 }, elapsedMs: 0, storeBytes: 0 };
       case 'agent_undo_close_group': return 0;
       case 'agent_undo_end_turn': return null;
@@ -485,14 +475,14 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       case 'remove_vault_entry':
         files.delete(relative(args.relativePath));
         mtimes.delete(relative(args.relativePath));
-        changed([relative(args.relativePath)]);
+        changed();
         return null;
       case 'read_library_collections': return text('.ontology-atlas/library-collections.json') ?? null;
       case 'import_source_files': case 'import_offered_sources': {
         const paths = ((args.paths ?? args.sources) as string[]) ?? [];
         const folder = typeof args.targetFolder === 'string' ? args.targetFolder : 'sources';
         const copied = paths.map((absolute) => importSource(absolute, `${folder}/${absolute.split('/').pop()}`));
-        changed(paths.map((absolute) => `${folder}/${absolute.split('/').pop()}`));
+        changed();
         return copied;
       }
       case 'search_source_units': return openVault.searchSources(args, (path) => carried(relative(path)));
@@ -545,7 +535,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     write,
     writeFiles(batch: Record<string, string>) {
       for (const [path, content] of Object.entries(batch)) store(path, content);
-      changed(Object.keys(batch));
+      changed();
     },
     agent: {
       read: emitRead,
