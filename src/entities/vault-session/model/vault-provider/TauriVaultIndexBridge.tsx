@@ -45,14 +45,14 @@ export function TauriVaultIndexBridge() {
     if (!active || rootPath === null) return;
     let cancelled = false;
     let unlisten: (() => void) | undefined;
+    // Refused, the index re-syncs only on open and reload; nothing waits on it, so it reaches the app log.
     void listen("vault-changed", () => {
       void syncVaultIndex(rootPath, false);
     })
       .then((stop) => {
         if (cancelled) stop();
         else unlisten = stop;
-      })
-      .catch(() => undefined);
+      });
     return () => {
       cancelled = true;
       unlisten?.();

@@ -26,12 +26,18 @@ export function AgentConnectionBlock({
   const t = useTranslations('vaultAgentPanel');
   const tChat = useTranslations('acpChat');
   const logExists = useLogExists(vaultPath, auditCount);
+  // A reveal Finder refused says so in the note under the button, not nothing.
+  const [revealFailed, setRevealFailed] = useState(false);
   const log = vaultPath && logExists
     ? {
         label: t('connection.log'),
-        onOpen: () => void revealTauriVaultFile(vaultPath, LLM_AUDIT_LOG_RELATIVE_PATH).catch(() => undefined),
+        onOpen: () => {
+          setRevealFailed(false);
+          void revealTauriVaultFile(vaultPath, LLM_AUDIT_LOG_RELATIVE_PATH).catch(() => setRevealFailed(true));
+        },
       }
     : null;
+  const withReveal = (note: string) => (revealFailed && log ? `${note} ${t('connection.logRevealFailed')}` : note);
   switch (connection.kind) {
     case 'none':
       return <AgentConnectionIdentity kind="none" label={tChat('connection.label')} name={t('connection.noneName')} note={t('connection.noneNote')} />;
@@ -42,7 +48,7 @@ export function AgentConnectionBlock({
           label={tChat('connection.label')}
           name={t(`provider.${connection.provider}`)}
           badge={t('connection.badgeKey')}
-          note={t('connection.noteKey', { host: connection.host })}
+          note={withReveal(t('connection.noteKey', { host: connection.host }))}
           log={log}
         />
       );
@@ -54,7 +60,7 @@ export function AgentConnectionBlock({
           name={connection.host}
           model={connection.model || null}
           badge={connection.onThisComputer ? t('connection.badgeLocal') : t('connection.badgeAddress')}
-          note={connection.onThisComputer ? t('connection.noteLocal', { host: connection.host }) : t('connection.noteAddress', { host: connection.host })}
+          note={withReveal(connection.onThisComputer ? t('connection.noteLocal', { host: connection.host }) : t('connection.noteAddress', { host: connection.host }))}
           log={log}
         />
       );

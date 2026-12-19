@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import {
   onVaultIndexUpdated,
   vaultIndexPreference,
@@ -38,7 +39,11 @@ export function useVaultIndexStatus(rootPath: string | null, active = true): {
       setRead(readOf(update.status));
       if (update.changed) setChanges((count) => count + 1);
     })
-      .catch(() => () => undefined)
+      .catch((error: unknown) => {
+        // Without updates the status is read once and stays as read; the app log says why.
+        reportWebviewError('unhandledrejection', error);
+        return () => undefined;
+      })
       .then(async (unlisten) => {
         if (cancelled) return unlisten();
         stop = unlisten;

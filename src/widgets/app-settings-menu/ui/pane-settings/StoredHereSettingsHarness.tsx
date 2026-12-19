@@ -27,26 +27,33 @@ const RETENTIONS = [
 /**
  * Harness history in Stored on this computer: its size and Delete, the background check's switch,
  * how long numbers stay, and Claude Code's own session retention, which Atlas only reads. App only;
- * a failed settings read shows nothing rather than a guess.
+ * a refused settings read says so in place of the rows, and a change that did not save says so
+ * under the row it was made in.
  */
 export function StoredHereSettingsHarness() {
   const t = useTranslations('settingsPrivacy.storedHere');
   const locale = useLocale();
-  const [settings, setSettings] = useState<HarnessImproveSettings | null>(null);
+  // null while the first read runs; `failed` once a read was refused.
+  const [settings, setSettings] = useState<HarnessImproveSettings | 'failed' | null>(null);
   const [outcome, setOutcome] = useState<Outcome>(null);
+  const [unsaved, setUnsaved] = useState<'enabled' | 'retention' | null>(null);
 
-  const refresh = useCallback(async () => {
-    setSettings(await readHarnessImproveSettings().catch(() => null));
-  }, []);
+  const refresh = useCallback(
+    () => readHarnessImproveSettings().then(setSettings, () => setSettings('failed')),
+    [],
+  );
 
   useEffect(() => {
     let current = true;
     const read = () => {
-      void readHarnessImproveSettings()
-        .catch(() => null)
-        .then((next) => {
+      void readHarnessImproveSettings().then(
+        (next) => {
           if (current) setSettings(next);
-        });
+        },
+        () => {
+          if (current) setSettings('failed');
+        },
+      );
     };
     read();
     // A check grows the history while Settings is open.
@@ -58,16 +65,32 @@ export function StoredHereSettingsHarness() {
   }, []);
 
   if (settings === null) return null;
+  if (settings === 'failed') {
+    return (
+      <SettingsRow
+        settingId="stored-here"
+        testId="app-settings-harness-history"
+        label={t('harnessLabel')}
+        caption={t('harnessUnread')}
+        captionTone="danger"
+        control={null}
+      />
+    );
+  }
 
-  const setEnabled = async (next: boolean) => {
-    setSettings({ ...settings, enabled: next });
-    await setHarnessImproveEnabled(next).catch(() => undefined);
+  // The row shows the choice at once; the read after the save shows what the app kept.
+  const save = async (row: 'enabled' | 'retention', write: () => Promise<unknown>) => {
+    setUnsaved(null);
+    await write().catch(() => setUnsaved(row));
     await refresh();
   };
-  const setRetention = async (next: HarnessImproveRetention) => {
+  const setEnabled = (next: boolean) => {
+    setSettings({ ...settings, enabled: next });
+    return save('enabled', () => setHarnessImproveEnabled(next));
+  };
+  const setRetention = (next: HarnessImproveRetention) => {
     setSettings({ ...settings, retention: next });
-    await setHarnessImproveRetention(next).catch(() => undefined);
-    await refresh();
+    return save('retention', () => setHarnessImproveRetention(next));
   };
   const remove = async () => {
     try {
@@ -115,7 +138,8 @@ export function StoredHereSettingsHarness() {
         settingId="stored-here"
         testId="app-settings-harness-switch-row"
         label={t('harnessSwitch')}
-        caption={t('harnessCaption')}
+        caption={unsaved === 'enabled' ? t('harnessUnsaved') : t('harnessCaption')}
+        captionTone={unsaved === 'enabled' ? 'danger' : 'neutral'}
         control={
           <SegmentSwitch
             ariaLabel={t('harnessSwitch')}
@@ -133,7 +157,8 @@ export function StoredHereSettingsHarness() {
         settingId="stored-here"
         testId="app-settings-harness-retention-row"
         label={t('harnessRetention')}
-        caption={retentionCaption}
+        caption={unsaved === 'retention' ? t('harnessUnsaved') : retentionCaption}
+        captionTone={unsaved === 'retention' ? 'danger' : 'neutral'}
         control={
           <SegmentedControl
             ariaLabel={t('harnessRetention')}

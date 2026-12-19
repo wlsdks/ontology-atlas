@@ -12,6 +12,7 @@
     "title": "To review",
     "empty": "Nothing to review. Reviewed documents and their code have not changed since.",
     "unmeasured": "Code not compared yet. Connect the code folder and Atlas marks each concept whose code changed after its document.",
+    "causesUnread": "Git did not answer which commits changed this code, so the changes below are not grouped by commit. Reopen this page to try again.",
     "exampleNoHistory": "The example has no Git history. Open your folder to see merged changes here.",
     "raisedHeader": "Needs a decision · {count}",
     "changedHeader": "Changed after review · {count}",

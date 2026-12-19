@@ -60,6 +60,7 @@ import {
   type PassPages,
   type ScopeRequest,
 } from "@/features/library-rounds";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue, ServiceList } from "@/features/library-rounds";
 import { useVaultConnectors } from "@/features/mcp-connectors";
 import { workRuns } from "@/features/work-run";
@@ -126,6 +127,7 @@ const NONE_WAITING: ReadonlySet<string> = new Set();
 const SCHEDULE_FILE = ".ontology-atlas/rounds.json";
 const MAP_CHECK_SCHEDULE_FILE = ".ontology-atlas/map-check-schedule.json";
 const LEDGER_FILE = ".ontology-atlas/rounds-ledger.jsonl";
+const WIKI_LOG_FILE = "wiki/_log.md";
 
 const emptyPassData = (): PassData => ({
   sources: [],
@@ -277,7 +279,12 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       store.read(),
       mapCheckStore.read(),
       ledger.read().catch(() => null),
-      rootPath ? gitRecheckState(rootPath).catch(() => null) : Promise.resolve(null),
+      // Refused, whether this folder is in a repository stays unknown (`null`), as before it is asked;
+      // a recheck then says itself what Git refused.
+      rootPath ? gitRecheckState(rootPath).catch((error: unknown) => {
+        reportWebviewError("unhandledrejection", error);
+        return null;
+      }) : Promise.resolve(null),
     ]);
     if (!isOpenFolder()) return;
     const now = new Date();
@@ -347,14 +354,20 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     if (!active || active.claim.stopped || !rootPath) return { reject: "no-round" };
     const path = request.toolKind === "read" ? null : wikiPagePathOf(request.filePath, rootPath);
     if (!path) return decideInPass(active, request, rootPath, null);
-    const decided = pageJudgementsRef.current.then(async (): Promise<PassDecision> => {
+    const judge = async (): Promise<PassDecision> => {
       const held = { page: active.data.pages.current(path), sources: [...active.data.knownSources] };
       const page = await judgePageWrite(rootPath, request, held);
-      const isDraft = page !== null && (await readRoundTexts([page]).catch(() => null))?.[0]?.problem === null;
+      // A refused read cannot show the page is a draft, so it is judged as one that is not.
+      const isDraft = page !== null && (await readRoundTexts([page]).catch((error: unknown) => {
+        reportWebviewError("unhandledrejection", error);
+        return null;
+      }))?.[0]?.problem === null;
       if (activeRef.current !== active || active.claim.stopped) return { reject: "no-round" };
       return decideInPass(active, request, rootPath, page && !active.data.pages.conflict(page.path) ? { ...page, isDraft } : null);
-    });
-    pageJudgementsRef.current = decided.catch(() => undefined);
+    };
+    // The next write is judged after this one settles either way; this one's failure is its caller's.
+    const decided = pageJudgementsRef.current.then(judge, judge);
+    pageJudgementsRef.current = decided;
     return decided;
   }, [rootPath]);
 
@@ -514,13 +527,14 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const file = fileOfKind(schedule.kind);
     if (!file) return [];
     let next = afterPass(schedule, endedAt);
-    const advanced = await file.store
+    // A refused write is a file not written: the run lists it as unrecorded and the time is held here.
+    const saved = await file.store
       .patch(schedule.id, (current) => {
         next = afterPass(current, endedAt);
         return next;
       })
-      .catch(() => null);
-    if (advanced?.status === "saved") {
+      .then((result) => result.status === "saved", () => false);
+    if (saved) {
       file.held.delete(schedule.id);
       return [];
     }
@@ -715,6 +729,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             },
             readDocument: async (path) => {
               workRuns.observeScheduledDocument(seatKey, path, true);
+              // Unread, the concept is skipped this run and stays a candidate for the next.
               return readTauriVaultText(rootPath, path).catch(() => null);
             },
             diffs: (requests, maxLines) => gitRecheckDiffs(rootPath, requests, maxLines),
@@ -777,6 +792,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       const files = staysDue ? [] : await moveOn(round, new Date(entry.endedAt));
       const logged = await ledger.append(entry).then(() => true, () => false);
       if (!logged) files.push(LEDGER_FILE);
+      const logLine = buildRevisedPagesLogLine(round, entry);
+      if (handle && logLine && !(await appendWikiLog(handle, logLine).then(() => true, () => false))) files.push(WIKI_LOG_FILE);
       if (isOpenFolder()) setUnrecorded((current) => {
         if (files.length === 0 && !current.has(round.id)) return current;
         const changed = new Map(current);
@@ -784,11 +801,11 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         else changed.delete(round.id);
         return changed;
       });
-      const logLine = buildRevisedPagesLogLine(round, entry);
-      if (handle && logLine) await appendWikiLog(handle, logLine).catch(() => undefined);
     };
     try {
-      await record().catch(() => undefined);
+      // What `record` could not write it names as unrecorded; anything else it throws reaches the app
+      // log, and the screen still reads what was written.
+      await record().catch((error: unknown) => reportWebviewError("unhandledrejection", error));
       await refresh();
     } finally {
       releaseTurn();
@@ -853,7 +870,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         agentTurns: 0,
         summary: "",
         trigger: "clock",
-      }).catch(() => undefined);
+      }).catch((error: unknown) => reportWebviewError("unhandledrejection", error));
       await refresh();
     }
     for (const planned of plan.due) {
@@ -954,7 +971,10 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   useEffect(() => {
     if (!rootPath || !ledger) return;
     void (async () => {
-      const recovered = await gitRecheckRecover(rootPath).catch(() => null);
+      const recovered = await gitRecheckRecover(rootPath).catch((error: unknown) => {
+        reportWebviewError("unhandledrejection", error);
+        return null;
+      });
       if (!recovered || recovered.restored.length === 0 || !recovered.roundId) return;
       const round = isOpenFolder() ? stateRef.current?.rounds.find((item) => item.id === recovered.roundId) : undefined;
       await ledger.append(buildInterruptedRecheckEntry({
@@ -963,7 +983,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         roundName: round?.name,
         at: new Date(),
         restored: recovered.restored.length,
-      })).catch(() => undefined);
+      })).catch((error: unknown) => reportWebviewError("unhandledrejection", error));
       await refresh();
     })();
   }, [isOpenFolder, ledger, refresh, rootPath]);
@@ -985,11 +1005,13 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       message: recheckUndoMessage(chosen.map((concept) => concept.slug)),
     }).catch((error: unknown) => ({ outcome: "refused" as const, commit: null, undone: [], skipped: [], detail: error instanceof Error ? error.message : String(error) }));
     if (!result) return null;
+    let unrecorded = false;
     if (result.outcome === "undone" && result.undone.length > 0) {
-      await ledger.append(buildRecheckUndoEntry({ id: newId(), run, at: new Date(), commit: result.commit, undone: result.undone })).catch(() => undefined);
+      unrecorded = await ledger.append(buildRecheckUndoEntry({ id: newId(), run, at: new Date(), commit: result.commit, undone: result.undone }))
+        .then(() => false, () => true);
       await refresh();
     }
-    return { outcome: result.outcome, undone: result.undone, skipped: result.skipped, detail: result.detail };
+    return { outcome: result.outcome, undone: result.undone, skipped: result.skipped, detail: result.detail, ...(unrecorded ? { unrecorded } : {}) };
   }, [entriesRef, ledger, refresh, rootPath]);
 
   const runNow = useCallback((id: string) => {
@@ -1093,8 +1115,8 @@ async function changeInPlace(store: RoundStore<ScheduleRecord>, next: ScheduleRe
     connectorName: next.connectorName,
     limit: next.limit,
     nextDueAt: next.nextDueAt,
-  }).catch(() => null);
-  return result?.status === "saved";
+  }).then((written) => written.status === "saved", () => false);
+  return result;
 }
 
 /** An edit that turns a map check into another kind, or back. A refused removal takes the new record out again. */

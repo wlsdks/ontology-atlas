@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
 
-const bridge = { reads: [] as { again: boolean; land: (answer: HarnessConflictsRead) => void; refuse: () => void }[], fingerprint: 'v1', stats: 0 };
+const bridge = { reads: [] as { again: boolean; land: (answer: HarnessConflictsRead) => void; refuse: () => void }[], fingerprint: 'v1', stats: 0, statRefused: false };
 
 vi.mock('@/shared/lib/harness-conflicts/tauri-harness-conflicts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/harness-conflicts/tauri-harness-conflicts')>()),
@@ -15,7 +15,7 @@ vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({
   isWorkStatusAvailable: () => true,
   readWorkStatusFingerprint: () => {
     bridge.stats += 1;
-    return Promise.resolve(bridge.fingerprint);
+    return bridge.statRefused ? Promise.reject(new Error('stat refused')) : Promise.resolve(bridge.fingerprint);
   },
 }));
 
@@ -38,6 +38,7 @@ beforeEach(() => {
   bridge.reads = [];
   bridge.fingerprint = 'v1';
   bridge.stats = 0;
+  bridge.statRefused = false;
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -62,6 +63,15 @@ describe('useHarnessConflicts', () => {
     expect(bridge.reads).toHaveLength(2);
     await pass(5_000);
     expect(bridge.reads).toHaveLength(3);
+  });
+
+  it('compares in full when Git refuses the stat, so a failure is shown instead of a stale count', async () => {
+    renderHook(() => useHarnessConflicts(repository));
+    await answerRead(0, read(2));
+    await pass(4_000);
+    bridge.statRefused = true;
+    await pass(10_000);
+    expect(bridge.reads).toHaveLength(2);
   });
 
   it('starts nothing while the window is hidden', async () => {

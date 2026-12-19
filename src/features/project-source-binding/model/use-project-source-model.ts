@@ -177,10 +177,12 @@ export function useProjectSourceModel(input: {
         }
         if (rootPath === null) return;
       }
-      const result = await runtime.measure({ ...question, rootPath }).catch(() => null);
+      // A refused measure is a failed measure: the panel says so instead of keeping the old reading.
+      const result = await runtime.measure({ ...question, rootPath }).then((answer) => answer, () => "refused" as const);
       if (generation.current !== actionGeneration) return;
-      if (result?.kind === "measured") setHeld(result.reading);
-      else setError(result?.failure ?? "measurement_failed");
+      if (result === "refused" || result === null) setError("measurement_failed");
+      else if (result.kind === "measured") setHeld(result.reading);
+      else setError(result.failure);
     } finally {
       setBusy(false);
       if (trigger) runtime.restoreFocus(trigger);

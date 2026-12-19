@@ -23,6 +23,7 @@ import {
 } from '@/shared/lib/connectors/tauri-connector-runtimes';
 
 import { groupDiscovered } from './discovered-groups';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { addFailureReason, type AddFailureReason } from './add-failure-reason';
 import { pressOutcome, secretsFromAnswers, variantKey } from './catalogue-variant';
 import {
@@ -154,9 +155,12 @@ export function useAddConnectorDialog({
       attempt(async () => {
         const result = await onAddCustom(connector);
         if (result?.status === 'saved') {
-          await Promise.all(
-            secrets.map(({ ref, value }) => connectorSecretSet(ref, value).catch(() => null)),
-          );
+          // The row is saved either way. A token the keychain refused shows on that row as a value
+          // this machine does not have yet, where it can be entered again; the app log says why.
+          const stored = await Promise.allSettled(secrets.map(({ ref, value }) => connectorSecretSet(ref, value)));
+          for (const outcome of stored) {
+            if (outcome.status === 'rejected') reportWebviewError('unhandledrejection', outcome.reason);
+          }
         }
         return result;
       }),

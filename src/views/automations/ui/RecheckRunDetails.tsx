@@ -131,7 +131,8 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
     const skipped = result.skipped.map((path) => t('undo.skipped', { document: path })).join(' ');
     if (result.outcome === 'gone') return { text: t('undo.gone'), warning: true };
     if (result.outcome === 'refused') return { text: [t('undo.failed', { detail: result.detail ?? '' }), skipped].filter(Boolean).join(' '), warning: true };
-    return { text: [t('undo.done', { count: result.undone.length }), skipped].filter(Boolean).join(' '), warning: result.skipped.length > 0 };
+    const unrecorded = result.unrecorded ? t('undo.unrecorded') : '';
+    return { text: [t('undo.done', { count: result.undone.length }), skipped, unrecorded].filter(Boolean).join(' '), warning: result.skipped.length > 0 || unrecorded !== '' };
   };
 
   const reasonOf = (concept: RecheckConcept): string | null => {

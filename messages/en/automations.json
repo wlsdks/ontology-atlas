@@ -225,7 +225,8 @@
       "done": "{count, plural, one {Put # document back as it was before this run and committed that. It counts as a concept whose code changed again.} other {Put # documents back as they were before this run and committed that. They count as concepts whose code changed again.}}",
       "skipped": "{document} changed after this run, so Atlas left it as it is.",
       "failed": "Git refused the commit for the undo: {detail}. No document was changed. Fix what Git reported, then press Undo again.",
-      "gone": "This run's commit is no longer on this branch, so Atlas cannot undo it here. Open Git to restore a document from its history."
+      "gone": "This run's commit is no longer on this branch, so Atlas cannot undo it here. Open Git to restore a document from its history.",
+      "unrecorded": "The run history in .ontology-atlas/rounds-ledger.jsonl could not record this undo, so these documents may still be offered for undo."
     },
     "heldRefused": "Not run: Git refused this schedule's last commit ({detail}). Fix what Git reported, then press Run now. The schedule runs by the clock again once a run commits.",
     "headMoved": "The repository moved to another commit during this run, so Atlas changed no document. Run it again.",

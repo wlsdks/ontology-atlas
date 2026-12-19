@@ -152,6 +152,7 @@
     "questionLabel": "你的问题",
     "questionPlaceholder": "想弄清哪项决定或规则？",
     "folderScope": "在此文件夹中搜索 {pages, number} 个 Wiki 页面和 {sources, number} 份来源",
+    "failed": "无法读取此文件夹来回答这个问题，下方内容并非它的答案。请再问一次。",
     "originalsTitle": "从来源开始",
     "readOriginal": "阅读",
     "originalMeta": "{format} · {size} · 被 {pages, number} 个 Wiki 页面引用",
