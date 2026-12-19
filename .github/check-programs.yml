@@ -99,6 +99,7 @@ checks:
   test-guide-examples: pnpm test:guide-examples
   test-harness-tokens: pnpm test:harness:tokens
   test-i18n-messages: pnpm test:i18n:messages
+  test-lib-benchmark-construction-prompts-test: node --test scripts/lib/benchmark/construction-prompts.test.mjs
   test-mcp-bundle: pnpm test:mcp:bundle
   test-mcp-differential: pnpm test:mcp:differential
   test-mcp-docs: pnpm test:mcp:docs
@@ -231,6 +232,7 @@ programs:
       - test-guide-examples
       - test-harness-tokens
       - test-i18n-messages
+      - test-lib-benchmark-construction-prompts-test
       - test-mcp-bundle
       - test-mcp-docs
       - test-mcp-package
