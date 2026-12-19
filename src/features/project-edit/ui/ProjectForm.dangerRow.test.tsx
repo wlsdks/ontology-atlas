@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render as rtlRender, screen } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import koMessages from "../../../../messages/ko.json";
 import { TaxonomyProvider } from "@/features/taxonomy";
@@ -71,15 +71,18 @@ describe("ProjectForm danger row", () => {
     expect(screen.queryByTestId("project-danger-row")).not.toBeInTheDocument();
   });
 
-  it("calls the delete handler when the danger row's delete button is confirmed", async () => {
+  it("deletes only after its own dialog is confirmed", async () => {
     const onDelete = vi.fn().mockResolvedValue(undefined);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderForm({ onDelete });
 
-    screen.getByTestId("project-delete").click();
+    fireEvent.click(screen.getByTestId("project-delete"));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("ontology-atlas");
+    fireEvent.click(screen.getByTestId("project-delete-cancel"));
+    expect(onDelete).not.toHaveBeenCalled();
 
-    await vi.waitFor(() => {
-      expect(onDelete).toHaveBeenCalledTimes(1);
-    });
+    fireEvent.click(screen.getByTestId("project-delete"));
+    fireEvent.click(screen.getByTestId("project-delete-confirm"));
+    await vi.waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });

@@ -104,6 +104,7 @@
       "saveAndReturn": "保存并返回",
       "cancel": "取消",
       "deleteConfirm": "确定删除项目“{name}”吗？",
+      "deleteConfirmBody": "其文档文件会被删除，指向它的文档会留下失效链接。",
       "createNoticeStay": "项目已创建，可继续编辑。",
       "editNoticeStay": "已保存更改。可在右侧预览和详情页链接中核对。",
       "deleteRowTitle": "删除项目",
