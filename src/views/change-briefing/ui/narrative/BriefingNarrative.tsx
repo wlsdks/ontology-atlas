@@ -5,6 +5,8 @@ import { ChevronRight, FileText, Settings2, Sparkles } from 'lucide-react';
 import { Link } from '@/shared/ui/routing/link';
 import { Button, Chip, Dialog, RowButton, Select } from '@/shared/ui';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { controlClass } from '@/shared/ui/control-class';
 import { gitBriefingPullDescriptions, gitBriefingRepositories, gitBriefingSavedPullDescriptions, type SavedPulls, type ChangeBriefing, type PullDescriptions, type PullLookupFailure } from '@/shared/lib/git/tauri-change-briefing';
@@ -58,15 +60,11 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
   const [prFailure, setPrFailure] = useArrivalMemory<PullLookupFailure | null>(commitOnly ? null : 'git-pr:github-rate-limit', null);
   const [retryNow, setRetryNow] = useState(() => Date.now());
   const prCooldown = pullCooldownActive(prFailure, retryNow);
-  useEffect(() => {
-    const delay = Date.parse(prFailure?.retryAt ?? '') - Date.now();
-    if (!Number.isFinite(delay)) return;
-    const timer = window.setTimeout(() => setRetryNow(Date.now()), Math.max(0, delay));
-    return () => window.clearTimeout(timer);
-  }, [prFailure]);
+  useTimeout(() => setRetryNow(Date.now()), { at: Date.parse(prFailure?.retryAt ?? '') });
   const prController = useRef<AbortController | null>(null);
   useEffect(() => () => prController.current?.abort(), []);
   const resultRef = useRef<HTMLHeadingElement>(null);
+  const intent = useFocusIntent();
   const sourceRef = useRef<HTMLElement>(null);
   const citationRef = useRef<HTMLButtonElement | null>(null);
   const [reader, setReader] = useArrivalMemory<{ id: string; source: NarrativeSource; passage: string | null; head: string; fromList: boolean; returnScroll: number; originIndex: number; reportIdentity: string | null } | null>(`${memory}:reader`, null);
@@ -117,15 +115,13 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
     : firstSources;
   useEffect(() => {
     if (!current?.overview) return;
-    requestAnimationFrame(() => {
-      const modalOpen = Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]'))
-        .some(dialog => getComputedStyle(dialog).pointerEvents !== 'none');
-      if (modalOpen) return;
-      if (sourceRef.current && !sourceRef.current.closest('[hidden]')) return;
-      if (resultRef.current?.closest('[hidden]')) return;
-      resultRef.current?.focus();
-      resultRef.current?.scrollIntoView({ block: 'start' });
-    });
+    const modalOpen = Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]'))
+      .some(dialog => getComputedStyle(dialog).pointerEvents !== 'none');
+    if (modalOpen) return;
+    if (sourceRef.current && !sourceRef.current.closest('[hidden]')) return;
+    if (resultRef.current?.closest('[hidden]')) return;
+    resultRef.current?.focus();
+    resultRef.current?.scrollIntoView({ block: 'start' });
   }, [current?.overview]);
   useEffect(() => {
     if (commitOnly) return;
@@ -156,10 +152,11 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
   }
   function closeScope() {
     setScopeOpen(false);
-    requestAnimationFrame(() => {
-      if (scopeOpener.current?.isConnected) return;
+    intent.step(() => {
+      if (scopeOpener.current?.isConnected) return true;
       const target = sourceRef.current ?? resultRef.current;
       if (!target?.closest('[hidden]')) target?.focus({ preventScroll: true });
+      return true;
     });
   }
   function closeReader() {
@@ -170,7 +167,7 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
     if (reader && !fromList && reader.reportIdentity === null) setPinnedOverviewSource(reader.source.id);
     setReader(null);
     onMode(fromList ? 'sources' : 'summary');
-    requestAnimationFrame(() => {
+    intent.step(() => {
       const rememberedOrigin = reader && main?.querySelectorAll<HTMLElement>(`[data-briefing-origin="${CSS.escape(reader.passage ?? reader.source.id)}"]`)[reader.originIndex];
       const origin = citationRef.current?.isConnected ? citationRef.current : rememberedOrigin;
       if (sameReport && main?.isConnected && returnScroll !== undefined) main.scrollTop = returnScroll;
@@ -180,11 +177,12 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
         target?.focus({ preventScroll: sameReport });
         if (!sameReport) target?.scrollIntoView({ block: 'start' });
       }
+      return true;
     });
   }
   function showSourceList() {
     setReader(null); onMode('sources');
-    requestAnimationFrame(() => { originalsHeading.current?.focus(); originalsHeading.current?.scrollIntoView({ block: 'start' }); });
+    intent.focus(originalsHeading, { scroll: { block: 'start' } });
   }
   function readCitation(passageId: string, button: HTMLButtonElement) {
     const source = current?.packet.sources.find(source => sourcePassages(source).some(passage => passage.id === passageId));
@@ -198,12 +196,13 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
     const originIndex = Array.from(main?.querySelectorAll(`[data-briefing-origin="${CSS.escape(passage ?? source.id)}"]`) ?? []).indexOf(button);
     onMode('sources');
     setReader({ id: crypto.randomUUID(), source, passage, fromList, reportIdentity, returnScroll: main?.scrollTop ?? 0, originIndex, head: api.run?.plan.sources.some(value => value.id === source.id && value.version === source.version) ? api.run.head : data.head });
-    requestAnimationFrame(() => {
+    intent.step(() => {
       const section = sourceRef.current;
-      if (section && document.activeElement !== section && section.contains(document.activeElement)) return;
+      if (section && document.activeElement !== section && section.contains(document.activeElement)) return true;
       section?.focus({ preventScroll: true });
       const target = passage ? section?.querySelector(`[data-source-passage~="${CSS.escape(passage)}"]`) : null;
       (target ?? section)?.scrollIntoView({ block: 'start' });
+      return true;
     });
   }
   const copyLabel = (source: NarrativeSource) => { const copy = prCopyDetails(source, clearedAt, locale); return t(copy.key, { fetchedAt: copy.fetchedAt }); };
@@ -308,7 +307,7 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
         <header className="flex flex-wrap items-center justify-between gap-3"><h2 ref={originalsHeading} tabIndex={-1} className="text-display font-[var(--font-weight-strong)]">{t('sourceListTitle')}</h2>{actions('sources')}</header>
       <div ref={originalsList} className="max-w-4xl space-y-2">{displaySources.slice(0, visibleSources).map(source => <RowButton key={source.id} data-briefing-origin={source.id} onClick={event => openSource(source, null, event.currentTarget, true)}><span className="min-w-0 py-2"><span className="block break-words text-body">{source.title}</span><span className="block text-label text-[color:var(--color-text-secondary)]">{source.kind === 'pr' ? `PR #${source.id.split(':')[1]} · ${copyLabel(source)}` : source.integration.slice(0, 8)}{source.kind === 'commit' && matchedPulls?.uncheckedCommits.includes(source.integration) && ` · ${t('prUnchecked')}`}{api.coverage && !api.stale && ` · ${t(api.coverage.linked.has(source.id) ? 'includedSource' : api.coverage.sent.has(source.id) ? 'unexplainedSource' : api.coverage.uncertain.has(source.id) ? 'periodDeliveryUnknown' : 'excludedSource')}`}</span></span></RowButton>)}{displaySources.length > visibleSources && <Button variant="outline" size="sm" onClick={() => {
         setVisibleSources(visibleSources + 40);
-        requestAnimationFrame(() => { const next = originalsList.current?.querySelectorAll<HTMLElement>('[data-control="row"]')[visibleSources]; next?.focus(); next?.scrollIntoView({ block: 'nearest' }); });
+        intent.focus(() => originalsList.current?.querySelectorAll<HTMLElement>('[data-control="row"]')[visibleSources], { scroll: { block: 'nearest' } });
       }}>{t('moreSources', { count: Math.min(40, displaySources.length - visibleSources) })}</Button>}</div>
       </div>
     {reader && <section data-testid="briefing-original" ref={sourceRef} tabIndex={-1} aria-label={t('sourceHeading')} className="max-w-4xl space-y-4 rounded-panel border border-[color:var(--color-border-soft)] p-[var(--card-pad)]">
@@ -330,7 +329,7 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
       <div className="max-h-[70vh] space-y-6 overflow-y-auto pb-4 pt-5">
         <section className="space-y-3"><h3 className="text-body-lg font-[var(--font-weight-strong)]">{t('collectionHeading')}</h3><p>{t('sourceCount', { count: data.commits.length })}{matchedPulls && ` · ${t('prCount', { count: matchedPulls.descriptions.length })}`}</p>{!commitOnly && prMessages}</section>
         <section className="space-y-3 border-t border-[color:var(--color-border-soft)] pt-5"><h3 className="text-body-lg font-[var(--font-weight-strong)]">{t('processingHeading')}</h3>{api.run ? <PeriodRunStatus api={api} detail /> : <p>{t('summaryNotStarted')}</p>}
-          <PeriodRunDetails api={api} readSource={(source, id, button) => { setScopeOpen(false); openSource(source, id, button); }} select={value => { setReader(null); api.select(value); setScopeOpen(false); onMode('summary'); requestAnimationFrame(() => { resultRef.current?.focus(); resultRef.current?.scrollIntoView({ block: 'start' }); }); }} />
+          <PeriodRunDetails api={api} readSource={(source, id, button) => { setScopeOpen(false); openSource(source, id, button); }} select={value => { setReader(null); api.select(value); setScopeOpen(false); onMode('summary'); intent.focus(resultRef, { scroll: { block: 'start' } }); }} />
         </section>
         <section className="space-y-3 border-t border-[color:var(--color-border-soft)] pt-5"><p>{t('attribution')}</p>{current && current.narrative.themes.map((theme, index) => <div key={index}><h3 className="font-[var(--font-weight-strong)]">{theme.title}</h3>{(!theme.reason || !theme.checks.length || !theme.limits.length) && <p>{t('notRecorded', { fields: [!theme.reason && t('reasonLabel'), !theme.checks.length && t('checksLabel'), !theme.limits.length && t('limitsLabel')].filter(Boolean).join(' · ') })}</p>}</div>)}</section>
         {failure?.response && <section className="space-y-3 border-t border-[color:var(--color-border-soft)] pt-5"><h3 className="text-body-lg font-[var(--font-weight-strong)]">{t('rejectedResponse')}</h3><p>{t('rejectedResponseNote')}</p><pre className="whitespace-pre-wrap break-words font-mono text-body">{failure.detail}{'\n'}{failure.response}</pre></section>}

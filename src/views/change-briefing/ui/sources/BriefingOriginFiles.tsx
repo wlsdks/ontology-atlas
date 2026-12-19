@@ -1,6 +1,7 @@
 import { useRef, useState, type MouseEvent } from 'react';
 import { useTranslations } from 'use-intl';
 import { Button } from '@/shared/ui';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
 import { BriefingFileList } from './BriefingFileList';
 import { BriefingPatch } from './BriefingPatch';
@@ -23,13 +24,14 @@ export function BriefingOriginFiles({ data, root, project, kind, paths, onBack, 
   const scrollPositions = useRef(new Map<string, number>());
   const listRef = useRef<HTMLDivElement>(null);
   const patchRef = useRef<HTMLDivElement>(null);
+  const intent = useFocusIntent();
   const matching = paths.filter(path => !query.trim() || path.toLowerCase().includes(query.trim().toLowerCase()));
   function choose(path: string) {
     const index = matching.indexOf(path);
     if (index >= limit) setLimit(Math.ceil((index + 1) / 40) * 40);
     setSelected(path);
     setShowList(false);
-    requestAnimationFrame(() => patchRef.current?.focus({ preventScroll: true }));
+    intent.focus(patchRef, { preventScroll: true });
   }
   function changeQuery(value: string) {
     const needle = value.trim().toLowerCase();
@@ -42,7 +44,7 @@ export function BriefingOriginFiles({ data, root, project, kind, paths, onBack, 
     const container = event.currentTarget.closest('[data-testid="briefing-file-list"]');
     const previous = limit;
     setLimit(value => value + 40);
-    requestAnimationFrame(() => container?.querySelectorAll<HTMLElement>('[data-control="row"]')[previous]?.focus({ preventScroll: true }));
+    intent.focus(() => container?.querySelectorAll<HTMLElement>('[data-control="row"]')[previous], { preventScroll: true });
   }
   return <section className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -56,7 +58,7 @@ export function BriefingOriginFiles({ data, root, project, kind, paths, onBack, 
           <BriefingFileList paths={paths} selected={selected} limit={limit} query={query} onQuery={changeQuery} viewKey="origin" scrollPositions={scrollPositions} onScrollPosition={() => {}} onChoose={choose} onMore={more} />
         </div>
         <div className={!selected || showList ? 'hidden min-w-0 @[56rem]/briefing-files:block' : 'min-w-0'}>
-          {selected ? <div ref={patchRef} tabIndex={-1}><BriefingPatch key={`${data.snapshot}:${selected}`} root={root} project={project} data={data} path={selected} paths={matching} query={query} onNavigate={choose} onChooseFile={() => { setShowList(true); requestAnimationFrame(() => (listRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? listRef.current?.querySelector<HTMLElement>('input[type="search"]'))?.focus()); }} onRefresh={onRefresh} /></div> : <p className="rounded-card border border-[color:var(--color-border-soft)] p-[var(--card-pad)] text-body text-[color:var(--color-text-secondary)]">{t('chooseFile')}</p>}
+          {selected ? <div ref={patchRef} tabIndex={-1}><BriefingPatch key={`${data.snapshot}:${selected}`} root={root} project={project} data={data} path={selected} paths={matching} query={query} onNavigate={choose} onChooseFile={() => { setShowList(true); intent.focus(() => listRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? listRef.current?.querySelector<HTMLElement>('input[type="search"]')); }} onRefresh={onRefresh} /></div> : <p className="rounded-card border border-[color:var(--color-border-soft)] p-[var(--card-pad)] text-body text-[color:var(--color-text-secondary)]">{t('chooseFile')}</p>}
         </div>
       </div>
     </div>}
