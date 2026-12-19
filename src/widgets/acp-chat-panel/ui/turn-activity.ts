@@ -2,6 +2,7 @@ import { atlasCallIntent, parseAtlasToolCall, readToolCommandArgument, readToolF
 import { isBuildFromCodePrompt } from '@/features/first-run-starter';
 
 import { canonicalToolTitle, commandRowWords, toolLabel, withKindFallback, type ToolLabel } from '@/features/acp-session';
+import { ownValue } from '@/shared/lib/own-value';
 
 /**
  * What the agent is doing right now, read only from what the turn has reported. With no open
@@ -126,8 +127,8 @@ function collectWrites(written: WrittenSets, event: ToolEvent, callId: string): 
 
 function kindOf(event: ToolEvent, label: ToolLabel): TurnActivityKind {
   // Every vault tool this table does not call a read or a search changes the folder.
-  if (label.kind === 'known') return KNOWN_TOOL_KIND[label.text] ?? 'writing';
-  return PROTOCOL_KIND[event.toolKind] ?? 'thinking';
+  if (label.kind === 'known') return ownValue(KNOWN_TOOL_KIND, label.text) ?? 'writing';
+  return ownValue(PROTOCOL_KIND, event.toolKind) ?? 'thinking';
 }
 
 export function turnActivity(

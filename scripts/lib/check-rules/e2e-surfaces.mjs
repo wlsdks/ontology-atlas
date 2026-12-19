@@ -103,7 +103,7 @@ export const rules = [
     matches: [
       /^src\/features\/vault-ontology\/ui\/OntologyLiveBaselineInit\.tsx$/,
       /^src\/entities\/knowledge-graph\/lib\/ontology-tree\/changes\//,
-      /^src\/views\/home\/model\/map-canvas\/(?:hex-board-placement-store|use-flat-ring-memory)\.ts$/,
+      /^src\/views\/home\/model\/map-canvas\/(?:hex-board-placement-store|use-flat-placed-store)\.ts$/,
       /^samples\/storefront(?:\.ko)?\//,
       /^tests\/e2e\/first-run\/example-folder\.spec\.ts$/,
     ],

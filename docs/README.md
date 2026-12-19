@@ -35,10 +35,13 @@ or a test that parses them pins their path.
 |---|---|---|
 | `guide/` | user guide pages shown on the public site | yes |
 | `features/` | the feature inventory, one file per destination or topic | yes |
+| `ideas/` | features nobody has decided yet, one file each ([how](ideas/README.md)) | no |
 | `contracts/` | on-disk formats and their boundaries | yes |
 | `design/` | design rules beyond `DESIGN-SYSTEM.md` | yes |
 | `engineering/` | build, deploy, stack and testability | yes |
+| `improvements/` | what we made faster, lighter or more reliable and how, one file each ([list](improvements/INDEX.md)) | no |
 | `specs/` | dated feature design specs | yes |
+| `research/` | answered questions, each source with its terms | no |
 | `ontology/` | the project's dogfood ontology vault | yes |
 | `records/` | decision, change, release and pilot fragments | `records/README.md` only |
 | `benchmark/` | the agent benchmark protocol, tasks and rubric | no |

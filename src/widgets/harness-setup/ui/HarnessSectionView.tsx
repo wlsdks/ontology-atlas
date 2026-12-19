@@ -34,6 +34,7 @@ import { leadCell, ScopeHookDetail, ScopeHookList, ScopeParityList, type Explain
 import { SECTION_OF_TAB, type HarnessSectionTab, type HarnessSetupModel } from './use-harness-setup-model';
 import type { PathStageId } from '../model/checks-path/checks-path-types';
 import { ChecksPathView } from './checks-path/ChecksPathView';
+import type { MissedPlace } from './checks-path/MissedPress';
 import { HarnessInspector, HarnessListPane, HarnessPanes } from './harness-panes';
 
 const DETAIL_TITLE_ID = 'harness-item-detail-title';
@@ -122,6 +123,7 @@ export function HarnessSectionView({
   onResetFilter,
   onExplainScope,
   onAskAgent = null,
+  missedPlace = null,
   showVendorMarks = true,
 }: {
   tab: HarnessSectionTab;
@@ -138,6 +140,8 @@ export function HarnessSectionView({
   onExplainScope?: ExplainScope;
   /** Drafts a fix request in the agent conversation, never sending it; null where no agent is ready. */
   onAskAgent?: ((prompt: string) => void) | null;
+  /** Where Checks' request for what the checks missed points; null offers none. */
+  missedPlace?: MissedPlace | null;
   /** False keeps each tool's name and leaves out its logo, for a copy of the screen outside the app. */
   showVendorMarks?: boolean;
 }) {
@@ -521,6 +525,7 @@ export function HarnessSectionView({
         onStage={setChecksStage}
         onAskAgent={onAskAgent}
         pushTimesRead={scopes?.pushTimes}
+        missedPlace={missedPlace}
         say={say}
       />
     );

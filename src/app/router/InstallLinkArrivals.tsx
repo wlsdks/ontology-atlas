@@ -5,12 +5,14 @@ import { followInstallLinks } from '@/shared/lib/desktop-shell/tauri-install-lin
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { addressOfText, addressSearch } from '@/shared/lib/navigation/app-address';
 import { cancelMapNavigation } from '@/shared/lib/navigation/map-navigation-pending';
+import { hasUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 
 /**
  * Goes to the connector form a pressed "Add to Atlas" link names, by the router, so the page is not
  * loaded again: the folder stays open, and what outlives a change of screen outlives this one. It
  * stands above every screen of a language, the guide's included. Any open dialog closes first: the
- * form is a dialog too.
+ * form is a dialog too. Where a form holds unsaved text, `LeaveQuestion` asks before the move and closes
+ * the dialogs once the person chose to leave.
  */
 export function InstallLinkArrivals() {
   const navigate = useNavigate({ from: '/$locale' });
@@ -23,7 +25,7 @@ export function InstallLinkArrivals() {
   const openLink = useEffectEvent(async (text: string) => {
     newest.current = text;
     cancelMapNavigation();
-    requestSurfacesClose();
+    if (!hasUnsavedText()) requestSurfacesClose();
     // The press that is still clearing the address opens this one in its own place.
     if (clearing.current) return;
     const address = addressOfText(text);

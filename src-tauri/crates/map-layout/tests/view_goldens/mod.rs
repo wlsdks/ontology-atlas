@@ -126,19 +126,24 @@ impl Case {
             };
             (id.as_str(), kind)
         });
-        let edges = self.edges.iter().map(|(from, to, relation)| {
-            let relation = match relation.as_str() {
-                "contains" => Relation::Contains,
-                "belongs_to" => Relation::BelongsTo,
-                "depends_on" => Relation::DependsOn,
+        let mut contains = Vec::new();
+        let mut depends_on = Vec::new();
+        for (from, to, relation) in &self.edges {
+            let (from, to) = (&self.nodes[*from], &self.nodes[*to]);
+            match relation.as_str() {
+                "contains" => contains.push((from, to)),
+                "belongs_to" => contains.push((to, from)),
+                "depends_on" => depends_on.push((&*from.0, &*to.0, Relation::DependsOn)),
                 other => panic!("{other} is no relation"),
-            };
-            (
-                self.nodes[*from].0.as_str(),
-                self.nodes[*to].0.as_str(),
-                relation,
-            )
-        });
+            }
+        }
+        // The board was recorded under the first holder by id, a capability's before a domain's;
+        // the folder now says which one holds a concept.
+        contains.sort_by_key(|((id, kind), _)| (kind != "capability", id));
+        let edges = contains
+            .into_iter()
+            .map(|(holder, held)| (&*holder.0, &*held.0, Relation::Contains))
+            .chain(depends_on);
         ConceptGraph::new(kinds, edges)
     }
 }

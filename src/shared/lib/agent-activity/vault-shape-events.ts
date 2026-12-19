@@ -4,6 +4,7 @@
  * is invented.
  */
 import { resolveLocaleDisplayName } from "../locale-text/locale-display-name";
+import { compareText } from "../locale-text/text-order";
 
 export interface VaultShapeDoc {
   slug: string;
@@ -136,7 +137,7 @@ export function diffVaultShape(
     if (node) bridges.push({ ...node, childCount });
   }
 
-  const bySlug = (a: VaultShapeNode, b: VaultShapeNode) => a.slug.localeCompare(b.slug);
+  const bySlug = (a: VaultShapeNode, b: VaultShapeNode) => compareText(a.slug, b.slug);
   domainsAdded.sort(bySlug);
   domainsRemoved.sort(bySlug);
   bridges.sort(bySlug);

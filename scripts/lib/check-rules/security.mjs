@@ -1,37 +1,14 @@
-/** Where untrusted input meets a capability. Every match runs the security contracts; the first rule also asks for the code-reviewer's `security` lens. */
-
-const SECURITY_CONTRACTS = [
-  'tests/contract/security/security-surfaces.contract.test.ts',
-  'tests/contract/security/url-scheme-one-door.contract.test.ts',
-  'tests/contract/security/wikilink-url-scheme.contract.test.ts',
-  'tests/contract/security/json-ld-script-safety.contract.test.ts',
-  'tests/contract/security/desktop-connect-src.contract.test.ts',
-  'tests/contract/security/github-action-pins.contract.test.ts',
-  'tests/contract/security/workflow-security.contract.test.ts',
-  'tests/contract/security/vault-freshness-workflow-security.contract.test.ts',
-  'tests/contract/security/secret-read-guard.contract.test.ts',
-  'tests/contract/security/connector-secrets-off-disk.contract.test.ts',
-  'tests/contract/security/connector-secret-ref-parity.contract.test.ts',
-  'tests/contract/security/mcp-vault-safety.contract.test.ts',
-  'tests/contract/security/updater-feed.contract.test.ts',
-  'tests/contract/security/llm-audit-log.contract.test.ts',
-  'tests/contract/security/acp-gate-safe-modes.contract.test.ts',
-  'tests/contract/security/acp-runtime-gate.contract.test.ts',
-  'tests/contract/security/acp-permission-option-choice.contract.test.ts',
-  'tests/contract/security/acp-standing-approval.contract.test.ts',
-  'tests/contract/security/acp-session-scope.contract.test.ts',
-  'tests/contract/security/acp-disk-disclosure.contract.test.ts',
-  'tests/contract/security/web-csp-parity.contract.test.ts',
-  'tests/contract/security/outbound-inventory.contract.test.ts',
-];
-
-const command = `pnpm exec vitest run ${SECURITY_CONTRACTS.join(' ')}`;
+/**
+ * Where untrusted input meets a capability. The command is the one every change runs
+ * (`contracts.mjs`); these rows sort first, so a match says it also needs the code-reviewer's
+ * `security` lens. `review-facts.mjs` reads the same patterns.
+ */
 
 export const rules = [
   {
-    order: 1350,
-    command,
-    reason: 'a security surface changed: the security contracts run, and it lands only after one `code-reviewer` applies the `security` lens',
+    order: 436,
+    command: 'pnpm test:contracts',
+    reason: 'a security surface changed: every contract runs, and it lands only after one `code-reviewer` applies the `security` lens',
     matches: [
       /^mcp\/src\/index\.js$/,
       /^src-tauri\/crates\/mcp-server\/src\/.+\.rs$/,
@@ -61,9 +38,9 @@ export const rules = [
     ],
   },
   {
-    order: 1351,
-    command,
-    reason: 'a file that renders vault or agent text changed: the security contracts run, including the raw-sink ratchet',
+    order: 437,
+    command: 'pnpm test:contracts',
+    reason: 'a file that renders vault or agent text changed: every contract runs, the raw-sink ratchet among them',
     matches: [
       /^src\/features\/mcp-connectors\/ui\/(?!.*\.test\.tsx?$).+\.tsx?$/,
       /^src\/widgets\/acp-chat-panel\/(?!.*\.test\.tsx?$).+\.tsx?$/,

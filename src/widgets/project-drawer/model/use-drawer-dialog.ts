@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useReducedMotion } from "framer-motion";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
 import { focusTrapTarget, isPressOutsideDrawer } from "../lib/drawer-interaction";
 
@@ -25,14 +26,7 @@ export function useDrawerDialog({
 
   useBodyScrollLock(Boolean(subject));
 
-  useEffect(() => {
-    if (!subject) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [subject, onClose]);
+  useEscapeLayer({ open: Boolean(subject), onEscape: onClose, within: [drawerRef] });
 
   const previousFocusRef = useRef<HTMLElement | null>(null);
   useEffect(() => {

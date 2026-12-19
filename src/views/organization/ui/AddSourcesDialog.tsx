@@ -9,6 +9,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { noteIsSavable } from '@/shared/lib/organization/note-source';
 import { todayStamp } from '../model/use-organization-overview';
 import type { useOrganizationSources } from '../model/use-organization-sources';
@@ -48,6 +49,7 @@ export function AddSourcesDialog({
     setOpenedFor(open);
     if (open) setDate(todayStamp());
   }
+  useUnsavedText(text.trim() !== '');
   const savable = canAdd && noteIsSavable(text) && /^\d{4}-\d{2}-\d{2}$/.test(date) && !saving;
 
   const save = async () => {

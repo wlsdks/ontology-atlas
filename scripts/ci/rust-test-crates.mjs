@@ -51,7 +51,7 @@ function anyFileMatches(files, pattern) {
 }
 
 /** The package name a crate's `Cargo.toml` declares under `[package]`. */
-function packageName(manifest) {
+export function packageName(manifest) {
   const section = /^\[package\]\s*$([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(manifest)?.[1] ?? '';
   const name = /^\s*name\s*=\s*"([^"]+)"/m.exec(section)?.[1];
   if (!name) throw new Error('a workspace crate names no package');

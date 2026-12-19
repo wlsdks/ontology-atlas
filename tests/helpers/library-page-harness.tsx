@@ -140,13 +140,12 @@ function setWindowWidth(width: number | undefined) {
  * time and text when the caller names them, and no page over one already there.
  */
 const pageWrites = (bridge: LibraryBridge) => ({
-  saveDoc: async (slug: string, content: string, options: { expectedText?: string; expectedMtime?: number } = {}) => {
+  saveDoc: async (slug: string, content: string, seen: { expectedText: string; expectedMtime?: number }) => {
     const relativePath = `${slug}.md`;
     const text = bridge.text(relativePath);
     if (text === undefined) throw new Error(`Local vault: no file handle for "${slug}"`);
-    if (options.expectedMtime !== undefined && options.expectedMtime !== bridge.mtimes.get(relativePath)) throw new Error(`"${slug}" changed on disk`);
-    if (options.expectedText !== undefined && options.expectedText !== text) throw new Error(`"${slug}" changed on disk`);
-    await bridge.invoke('write_vault_text_file', { rootPath: bridge.root, relativePath, content });
+    if (seen.expectedMtime !== undefined && seen.expectedMtime !== bridge.mtimes.get(relativePath)) throw new Error(`"${slug}" changed on disk`);
+    await bridge.invoke('write_vault_text_file', { rootPath: bridge.root, relativePath, content, over: { text: seen.expectedText } });
   },
   createDoc: async (slug: string, content: string) => {
     const created = await bridge.invoke('create_vault_text_file', { rootPath: bridge.root, relativePath: `${slug}.md`, content });

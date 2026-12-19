@@ -26,7 +26,8 @@ function readDocs(directory: string): Array<{ slug: string; frontmatter: Record<
   });
 }
 
-const docs = readDocs(VAULT_ROOT);
+/** The repeated-fixes pages are no nodes; their overview names who wrote them, in `found_by`. */
+const docs = readDocs(VAULT_ROOT).filter((doc) => doc.frontmatter.repeated_fixes_schema === undefined);
 
 /** A slug under a kind folder is a name, not a location: nothing nests below the folder. */
 function nestsUnderKindFolder(kind: string, slug: string): boolean {

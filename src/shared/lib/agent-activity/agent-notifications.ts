@@ -5,6 +5,7 @@
 import type { AgentWriteCounts, AgentWorkSession } from "./agent-work-session";
 import { hasWrites } from "./agent-work-session";
 import type { VaultShapeNode } from "./vault-shape-events";
+import { compareText } from "../locale-text/text-order";
 
 export type AgentNotificationKind =
   | "task-start"
@@ -109,7 +110,7 @@ export function mergeNotifications(
     for (const item of group) if (!seen.has(item.id)) seen.set(item.id, item);
   }
   return [...seen.values()]
-    .sort((a, b) => b.at - a.at || a.id.localeCompare(b.id))
+    .sort((a, b) => b.at - a.at || compareText(a.id, b.id))
     .slice(0, AGENT_NOTIFICATION_LIMIT);
 }
 

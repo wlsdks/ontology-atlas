@@ -226,6 +226,29 @@ pub fn kind_absent_by_contract(slug: &str) -> bool {
         })
 }
 
+/// A page of `repeated-fixes/v1` (`docs/contracts/repeated-fixes.md`): what an agent wrote about
+/// problems fixed only after they were merged. It is known by the format it names, wherever it
+/// sits, and never carries `kind:`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RepeatedFixesPage {
+    /// One kind of problem, with the commits that fixed it.
+    Problem,
+    /// Who looked, when, and the problems in order.
+    Overview,
+}
+
+impl RepeatedFixesPage {
+    /// What `frontmatter` says the page is; `None` for any other document and for a format this
+    /// version does not know.
+    pub fn of(frontmatter: &Frontmatter) -> Option<Self> {
+        match frontmatter.text("repeated_fixes_schema").map(trim) {
+            Some("repeated-fixes/v1") => Some(Self::Problem),
+            Some("repeated-fixes-overview/v1") => Some(Self::Overview),
+            _ => None,
+        }
+    }
+}
+
 /// A person reserved this node and only a person clears it.
 pub const REVIEW_STATE_HUMAN_DECIDES: &str = "human_decides";
 pub const REVIEW_STATE_CONFIRMED: &str = "confirmed";

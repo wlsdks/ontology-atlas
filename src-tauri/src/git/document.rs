@@ -1,8 +1,8 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use vault_document::Document;
 
-use super::changes::{classify_change, get_porcelain_status};
+use super::changes::{classify_change, file_time, get_porcelain_status};
 use super::classify::first_nonempty_line;
 use super::repo::{require_repo_root, vault_pathspec};
 use super::runner::{run_git, validate_vault_dir};
@@ -249,20 +249,37 @@ fn validate_restore_source(source: &str) -> Result<String, String> {
     }
 }
 
+/// What the page showed of the document when the person confirmed that its content goes: git keeps
+/// no copy of an uncommitted line, so one written since is not given up with it.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RestoreOver {
+    /// The uncommitted changes of the file that had this modification time, in milliseconds.
+    ReadAt(f64),
+    /// A deleted file.
+    Deleted,
+    /// No uncommitted change.
+    Unchanged,
+}
+
 /// Restores one document to `source`, uncommitted. Refuses an untracked path
-/// (restoring would delete it), a missing source, a changed `uid`/`slug`/`merged_uids`
-/// or an unreadable file, since `git restore` is identity-blind. Confirm-button only.
+/// (restoring would delete it), a missing source, a changed `uid`/`slug`/`merged_uids`,
+/// an unreadable file, since `git restore` is identity-blind, and a file that is no longer
+/// what `over` says. Confirm-button only.
 #[tauri::command(async)]
 pub fn git_restore_file(
     vault_path: String,
     relative_path: String,
     source: String,
+    over: RestoreOver,
 ) -> Result<GitRestoreResult, String> {
     let vault_dir = validate_vault_dir(&vault_path)?;
     let repo_root = require_repo_root(&vault_dir)?;
     let vault_spec = vault_pathspec(&repo_root, &vault_dir);
     let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
     let src = validate_restore_source(&source)?;
+    let file = repo_root.join(&repo_rel);
+    let read_at = file_time(&file);
 
     let rows = get_porcelain_status(&repo_root, &repo_rel)?;
     let row = rows.iter().find(|r| r.path == repo_rel);
@@ -278,7 +295,7 @@ pub fn git_restore_file(
     if !show.success {
         return Err(coded("restore-source-missing", ""));
     }
-    match fs::read_to_string(repo_root.join(&repo_rel)) {
+    match fs::read_to_string(&file) {
         Ok(current) => {
             if let Some(difference) =
                 identity_difference(&read_identity(&current), &read_identity(&show.stdout))
@@ -290,6 +307,15 @@ pub fn git_restore_file(
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
         // Any other read failure means the identity guard did not run, so the write stops.
         Err(err) => return Err(coded("restore-identity-check-failed", err)),
+    }
+
+    let as_shown = match over {
+        RestoreOver::ReadAt(shown) => read_at == Some(shown),
+        RestoreOver::Deleted => read_at.is_none(),
+        RestoreOver::Unchanged => row.is_none(),
+    };
+    if !as_shown || file_time(&file) != read_at {
+        return Err(coded("restore-changed-since", ""));
     }
 
     let run = run_git(

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { useLocale } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
@@ -8,6 +9,7 @@ import { folderRoles } from '@/shared/lib/organization/folder-roles';
 import { useOrganizationSeat, writeOrganizationSeat } from '@/shared/lib/preferences/organization-seat-preference';
 import type { OrganizationRisk, OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { removeFile as removeVaultFile } from '@/shared/lib/vault-folder/checked-save';
 import { contentsOfFolder, isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
@@ -58,11 +60,12 @@ export function TodayPage() {
   const readRoot = organizationFolder && !nothingRead && !vaultLoading ? rootPath : null;
   const seatSlug = useOrganizationSeat(readRoot);
   const read = useTodayRead(readRoot, vault.manifest, seatSlug);
-  const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? []), [vault.manifest]);
+  const locale = useLocale();
+  const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? [], locale), [locale, vault.manifest]);
   const toast = useToast();
 
   const handle = vault.handle;
-  const removeFile = useMemo(() => (handle ? (path: string) => handle.removeEntry(path) : null), [handle]);
+  const removeFile = useMemo(() => (handle ? (path: string, written: string) => removeVaultFile(handle, path, { text: written }) : null), [handle]);
   const keepNote = useKeepNote({ rootPath, removeFile, onChanged: read.reread });
 
   const today = read.value;

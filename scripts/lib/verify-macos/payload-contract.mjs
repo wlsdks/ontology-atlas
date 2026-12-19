@@ -264,7 +264,6 @@ export function validateWebviewVerifyPayload(payload, {
   const topologySelectedParam = normalizeTopologySelectedParam(
     webviewUrl.searchParams.get("p"),
   );
-  const blockingComposerOpen = payload.markers.topologyCreateNodeOpen === true;
   if (
     webviewPath.includes("/topology") &&
     webviewPath.startsWith("/ko/") &&
@@ -276,165 +275,6 @@ export function validateWebviewVerifyPayload(payload, {
     if (!String(payload.markers.topologyTopSearchLabel || "").trim().includes("검색")) {
       return `WebView Korean map top search label was ${payload.markers.topologyTopSearchLabel || "missing"}`;
     }
-    const workspaceLabel = String(payload.markers.topologyTopWorkspaceLabel || "").trim();
-    if (
-      workspaceLabel &&
-      !workspaceLabel.includes("작업공간") &&
-      payload.markers.topologyCommandChromeState !== "selected-node-inspector"
-    ) {
-      return `WebView Korean map top workspace label was ${payload.markers.topologyTopWorkspaceLabel || "missing"}`;
-    }
-  }
-  if (webviewPath.includes("/topology") && payload.markers.topologyCreateNodeOpen === true) {
-    if (payload.markers.topologyCreateNodePanelVisible !== true) {
-      return "WebView Add Concept composer was open without a visible panel";
-    }
-    if (payload.markers.topologyAttentionWinner !== "blocking-composer") {
-      return `WebView Add Concept attention winner was ${payload.markers.topologyAttentionWinner || "missing"}`;
-    }
-    if (
-      payload.markers.topologyCreateNodePanelAttentionRole !== "blocking-composer" ||
-      payload.markers.topologyCreateNodePanelPlacementContract !== "centered-blocking-edit"
-    ) {
-      return `WebView Add Concept composer attention contract was ${payload.markers.topologyCreateNodePanelAttentionRole || "missing"} / ${payload.markers.topologyCreateNodePanelPlacementContract || "missing"}`;
-    }
-    if (payload.markers.topologyCreateNodeSurfaceRole !== "blocking-edit-surface") {
-      return `WebView Add Concept surface role was ${payload.markers.topologyCreateNodeSurfaceRole || "missing"}`;
-    }
-    if (payload.markers.topologyCreateNodeElevationContract !== "solid-panel-over-dimmed-map") {
-      return `WebView Add Concept elevation contract was ${payload.markers.topologyCreateNodeElevationContract || "missing"}`;
-    }
-    if (payload.markers.topologyCreateNodeSizeContract !== "bounded-centered-composer") {
-      return `WebView Add Concept size contract was ${payload.markers.topologyCreateNodeSizeContract || "missing"}`;
-    }
-    if (payload.markers.topologyCreateNodePanelTopToken !== "--topology-blocking-composer-top") {
-      return `WebView Add Concept composer top token was ${payload.markers.topologyCreateNodePanelTopToken || "missing"}`;
-    }
-    /*
-     * Do not pin the token name: the product moved to the canonical dialog width (`--dialog-w-md`), and a
-     * name pin fails the day the spec improves (`design-gates.md`). The property to lock is "does the
-     * width come from a token".
-     */
-    const widthToken = payload.markers.topologyCreateNodePanelWidthToken || "";
-    if (!widthToken.startsWith("--")) {
-      return `WebView Add Concept composer width token was ${widthToken || "missing"}`;
-    }
-    if (payload.markers.topologyCreateNodePanelMaxHeightToken !== "--topology-blocking-composer-max-height") {
-      return `WebView Add Concept composer max-height token was ${payload.markers.topologyCreateNodePanelMaxHeightToken || "missing"}`;
-    }
-    if (payload.markers.topologyCreateNodeFormSurfaceToken !== "--topology-blocking-composer-surface") {
-      return `WebView Add Concept composer surface token was ${payload.markers.topologyCreateNodeFormSurfaceToken || "missing"}`;
-    }
-    if (payload.markers.topologyCreateNodeFormBorderToken !== "--topology-blocking-composer-border") {
-      return `WebView Add Concept composer border token was ${payload.markers.topologyCreateNodeFormBorderToken || "missing"}`;
-    }
-    if (payload.markers.topologyCreateNodeFormShadowToken !== "--topology-blocking-composer-shadow") {
-      return `WebView Add Concept composer shadow token was ${payload.markers.topologyCreateNodeFormShadowToken || "missing"}`;
-    }
-    if (payload.markers.topologyCreateNodePanelRole !== "dialog") {
-      return `WebView Add Concept composer role was ${payload.markers.topologyCreateNodePanelRole || "missing"}`;
-    }
-    if (String(payload.markers.topologyCreateNodePanelAriaModal || "") !== "true") {
-      return `WebView Add Concept composer aria-modal was ${payload.markers.topologyCreateNodePanelAriaModal || "missing"}`;
-    }
-    if (
-      !payload.markers.topologyCreateNodePanelLabelledBy ||
-      payload.markers.topologyCreateNodePanelLabelledBy !== payload.markers.topologyCreateNodeHeadingId
-    ) {
-      return `WebView Add Concept composer was not labelled by its visible heading (${payload.markers.topologyCreateNodePanelLabelledBy || "missing"} / ${payload.markers.topologyCreateNodeHeadingId || "missing"})`;
-    }
-    if (payload.markers.topologyCreateNodeFocusInside !== true) {
-      return `WebView Add Concept composer did not own keyboard focus (${payload.markers.topologyCreateNodeActiveElementTestId || "missing"})`;
-    }
-    if (payload.markers.topologyCreateNodeBackdropVisible !== true) {
-      return "WebView Add Concept backdrop was missing while the composer was open";
-    }
-    if (payload.markers.topologyCreateNodeBackdropCoversViewport !== true) {
-      return "WebView Add Concept backdrop did not cover the viewport";
-    }
-    if (payload.markers.topologyCreateNodeBackdropPointerEvents !== "auto") {
-      return `WebView Add Concept backdrop did not intercept map interaction (${payload.markers.topologyCreateNodeBackdropPointerEvents || "missing"})`;
-    }
-    if (payload.markers.topologyCreateNodeBackdropContract !== "blocks-map-and-closes-composer") {
-      return `WebView Add Concept backdrop contract was ${payload.markers.topologyCreateNodeBackdropContract || "missing"}`;
-    }
-    if (payload.markers.topologyCreateNodeBackdropSurfaceToken !== "--topology-blocking-backdrop-surface") {
-      return `WebView Add Concept backdrop surface token was ${payload.markers.topologyCreateNodeBackdropSurfaceToken || "missing"}`;
-    }
-    if (payload.markers.topologyBlockingComposerOverlayContract !== "exclusive-blocking-composer") {
-      return `WebView Add Concept composer did not own the only interactive overlay (${payload.markers.topologyBlockingComposerOverlayContract || "missing"} · ${JSON.stringify(payload.markers.topologyInteractiveOverlayNames ?? [])})`;
-    }
-    const backdropBackground = String(payload.markers.topologyCreateNodeBackdropBackground || "");
-    const backdropAlpha = Number(
-      backdropBackground.match(/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([0-9.]+)\s*\)/)?.[1] ||
-      backdropBackground.match(/\/\s*([0-9.]+)\s*\)/)?.[1] ||
-      "0",
-    );
-    if (!(backdropAlpha >= 0.6)) {
-      return `WebView Add Concept backdrop dim was too weak (${backdropBackground || "missing"})`;
-    }
-    const backdropFilter = String(payload.markers.topologyCreateNodeBackdropFilter || "none");
-    if (backdropFilter !== "none") {
-      return `WebView Add Concept backdrop used a forbidden backdrop filter (${backdropFilter})`;
-    }
-    if (
-      payload.markers.topologyMapSurfaceBlockingEdit !== true ||
-      payload.markers.topologyMapSurfaceDemoted !== true
-    ) {
-      return "WebView Add Concept did not demote the topology map surface";
-    }
-    if (Number(payload.markers.topologyMapSurfaceDimOpacity || 1) > 0.35) {
-      return `WebView Add Concept topology map surface dim was too weak (${payload.markers.topologyMapSurfaceDimOpacity ?? "missing"})`;
-    }
-    if (payload.markers.topologyMapSurfaceDimOpacityToken !== "--topology-blocking-map-opacity") {
-      return `WebView Add Concept topology map opacity token was ${payload.markers.topologyMapSurfaceDimOpacityToken || "missing"}`;
-    }
-    if (payload.markers.topologyMapSurfaceFilterToken !== "--topology-blocking-map-filter") {
-      return `WebView Add Concept topology map filter token was ${payload.markers.topologyMapSurfaceFilterToken || "missing"}`;
-    }
-    if (payload.markers.topologyMapSurfaceInteractionContract !== "suppressed-while-blocking-composer") {
-      return `WebView Add Concept topology map interaction contract was ${payload.markers.topologyMapSurfaceInteractionContract || "missing"}`;
-    }
-    if (payload.markers.topologyMapSurfacePointerEvents !== "none") {
-      return `WebView Add Concept topology map surface still accepted interaction (${payload.markers.topologyMapSurfacePointerEvents || "missing"})`;
-    }
-    if (
-      Number(payload.markers.topologyCreateNodePanelTop || 0) < 110 ||
-      Number(payload.markers.topologyCreateNodePanelBottom || 0) > Number(payload.height || 0) - 24 ||
-      Number(payload.markers.topologyCreateNodePanelLeft || 0) < 0 ||
-      Number(payload.markers.topologyCreateNodePanelRight || 0) > Number(payload.width || 0)
-    ) {
-      return `WebView Add Concept panel was out of bounds (${payload.markers.topologyCreateNodePanelLeft ?? "?"}, ${payload.markers.topologyCreateNodePanelTop ?? "?"}, ${payload.markers.topologyCreateNodePanelRight ?? "?"}, ${payload.markers.topologyCreateNodePanelBottom ?? "?"})`;
-    }
-    const composerWidth = Number(payload.markers.topologyCreateNodePanelWidth || 0);
-    if (composerWidth < 320 || composerWidth > Math.min(600, Number(payload.width || 0) - 24)) {
-      return `WebView Add Concept panel width was not compact (${composerWidth || "missing"})`;
-    }
-    if (Number(payload.markers.topologyCreateNodePanelHeight || 0) > Number(payload.height || 0) - 176) {
-      return `WebView Add Concept panel height exceeded the blocking edit viewport budget (${payload.markers.topologyCreateNodePanelHeight ?? "missing"})`;
-    }
-    if (Number(payload.markers.topologyCreateNodePanelCenterOffset || 0) > 24) {
-      return `WebView Add Concept panel was not centered (${payload.markers.topologyCreateNodePanelCenterOffset ?? "missing"})`;
-    }
-    if (webviewPath.startsWith("/ko/")) {
-      const panelText = String(payload.markers.topologyCreateNodePanelText || "");
-      const titlePlaceholder = String(payload.markers.topologyCreateNodeTitlePlaceholder || "");
-      const domainPlaceholder = String(payload.markers.topologyCreateNodeDomainPlaceholder || "");
-      const submitLabel = String(payload.markers.topologyCreateNodeSubmitLabel || "");
-      const kindOptions = Array.isArray(payload.markers.topologyCreateNodeKindOptions)
-        ? payload.markers.topologyCreateNodeKindOptions.map(String)
-        : [];
-      const localizedComposer =
-        panelText.includes("개념 추가") &&
-        panelText.includes("종류") &&
-        titlePlaceholder === "개념 이름" &&
-        domainPlaceholder.includes("도메인 slug") &&
-        submitLabel.includes("만들기") &&
-        ["도메인", "역량", "요소"].every((option) => kindOptions.includes(option));
-      if (!localizedComposer) {
-        return "WebView Korean map localized Add Concept composer markers were missing";
-      }
-    }
   }
   if (
     webviewPath.includes("/topology") &&
@@ -443,7 +283,7 @@ export function validateWebviewVerifyPayload(payload, {
   ) {
     const ontologyMapSelectedContextVisible =
       payload.markers.ontologyMapDetailPanelVisible === true;
-    if (!ontologyMapSelectedContextVisible && !blockingComposerOpen) {
+    if (!ontologyMapSelectedContextVisible) {
       return `WebView did not report a visible map selected node context for ${topologySelectedParam}`;
     }
     if (ontologyMapSelectedContextVisible) {

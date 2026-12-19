@@ -10,6 +10,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { StateBadge } from '../../index-column/StateBadge';
 import { wikiDayText } from '../../../model/index-column/wiki-day-text';
 import { DeskRecentShelf } from './DeskRecentShelf';
+import { nameOrder } from '@/shared/lib/locale-text/text-order';
 
 const SAVED_ROWS = 3;
 /** Six fill three rows of the two-card shelf; one column shows six as well. */
@@ -66,7 +67,7 @@ export function DeskEntry({ docs, listingVersion, sources, hashes, onOpenWiki, o
   /* eslint-enable react-hooks/exhaustive-deps */
   const known = useMemo(() => new Set(sources.map((source) => source.path)), [sources]);
   const originals = useMemo(() => saved.length || recent.length ? []
-    : sources.toSorted((a, b) => a.path.localeCompare(b.path)).slice(0, ORIGINAL_ROWS), [recent.length, saved.length, sources]);
+    : sources.toSorted((a, b) => nameOrder(locale)(a.path, b.path)).slice(0, ORIGINAL_ROWS), [locale, recent.length, saved.length, sources]);
 
   if (!saved.length && !recent.length) {
     return <div data-testid="question-desk-entry">

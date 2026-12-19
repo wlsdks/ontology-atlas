@@ -10,6 +10,7 @@ export interface AcpMapIntentEvent {
   id: string;
   title?: string;
   rawInput?: unknown;
+  replayed?: true;
   [key: string]: unknown;
 }
 
@@ -42,7 +43,8 @@ export function deriveAcpMapIntent(
   let path: Extract<AcpMapIntent, { kind: 'path' }> | null = null;
   for (let index = turnStart; index < events.length; index += 1) {
     const event = events[index];
-    if (!event || event.kind !== 'tool') continue;
+    // A reopened conversation's calls moved the map when they ran, not now.
+    if (!event || event.kind !== 'tool' || event.replayed) continue;
     const call = parseAtlasToolCall(event.title, event.rawInput);
     const input = call?.input ?? null;
     if (!call || !input) continue;

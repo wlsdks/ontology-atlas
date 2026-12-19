@@ -68,6 +68,6 @@ describe('buildSettleRequest', () => {
     const en = buildSettleRequest({ rows, vaultRoot: '/vault', today: '2026-12-04', locale: 'en' });
     expect(buildSettleRequest({ rows, vaultRoot: '/vault', today: '2026-12-04', locale: 'ja' })).toMatch(/^[\s\S]+Answer in Japanese/);
     expect(en).not.toContain('Answer in');
-    expect(buildSettleRequest({ rows, vaultRoot: '/vault', today: '2026-12-04', locale: 'ko' })).toContain('폴더: /vault');
+    expect(buildSettleRequest({ rows, vaultRoot: '/vault', today: '2026-12-04', locale: 'ko' })).toContain('폴더: `/vault`');
   });
 });

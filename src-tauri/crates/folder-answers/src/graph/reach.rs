@@ -16,6 +16,7 @@ use ts_rs::TS;
 
 use super::places::{Step, Way, places_of, steps};
 use crate::FolderRows;
+use crate::tree_facts::relation_kind;
 
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(TS))]
@@ -160,14 +161,11 @@ fn domains_of(concepts: &[Arc<ConceptRow>], relations: &[Arc<RelationRow>]) -> V
             name: &concept.title,
             projects: &[] as &[&str],
         }),
-        relations
-            .iter()
-            .filter(|relation| relation.relation_type == RelationType::Contains)
-            .map(|relation| Relation {
-                from: &relation.from,
-                to: &relation.to,
-                kind: RelationKind::Contains,
-            }),
+        relations.iter().map(|relation| Relation {
+            from: &relation.from,
+            to: &relation.to,
+            kind: relation_kind(relation),
+        }),
     ))
 }
 

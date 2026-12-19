@@ -12,7 +12,7 @@ export interface WikiTemplateProblem {
   message: string;
   /** 1-based line in the file, when the finding is bound to one. */
   line?: number;
-  /** `{ key, values }` for a localised retelling; absent falls back to `message`. */
+  /** `{ key, values }` for a localised retelling; absent falls back to a general sentence. */
   detail?: { key: string; values?: Record<string, string> };
 }
 
@@ -44,7 +44,7 @@ export interface WikiProblemWords {
   code: string;
   /** The finding as one plain sentence, every name already its title. */
   sentence: string;
-  /** What to do about it. Null when the finding has no localised retelling. */
+  /** What to do about it. Null when the retelling has none. */
   action: string | null;
   where: WikiProblemWhere | null;
   targets: readonly WikiProblemTarget[];
@@ -131,6 +131,8 @@ const MISSING_PATH_KEYS = new Set([
   // Recorded as partly read but not among the page's originals, so nothing here says the
   // folder holds it either.
   "bad-truncation-record-path",
+  // A draft cites a file the model may have invented.
+  "citation-source-not-read",
 ]);
 
 /**
@@ -237,15 +239,17 @@ export function describeWikiProblem(
   const place = context?.place ?? "full";
   const key = problem.detail?.key;
   const what = key ? (`wiki.problem.${key}.what` as ProblemPath) : null;
-  // `t.has`, not a key table: a key the validator adds first shows its English message, not a raw path.
+  // `t.has`, not a key table: a key the validator adds first is said in general words. Its English
+  // message stays in the technical information, which lists every finding.
   if (!what || !t.has(what)) {
+    const sentence = t("wiki.problem.page-not-in-format.what");
     return {
       code: problem.code,
-      sentence: problem.message,
-      action: null,
+      sentence,
+      action: t("wiki.problem.page-not-in-format.do"),
       where: whereOf(problem, key ?? "", t, place),
       targets: [],
-      segments: [{ kind: "text", text: problem.message }],
+      segments: [{ kind: "text", text: sentence }],
       short: false,
     };
   }

@@ -141,7 +141,7 @@ function fakeVault(seed?: string, rootPath?: string) {
             throw new DOMException('not found', 'NotFoundError');
           }
           return {
-            getFile: async () => ({ text: async () => files.get(path)! }),
+            getFile: async () => new File([files.get(path)!], 'file'),
             createWritable: async () => {
               let text = '';
               return {
@@ -240,6 +240,33 @@ describe('connectors panel states the count once', () => {
     draw(<Panel handle={vault.handle} countInHeading />);
     await waitFor(() => expect(screen.getByTestId('connectors-item')).toBeInTheDocument());
     expect(screen.queryByTestId('connectors-on-of-total')).toBeNull();
+  });
+});
+
+describe('connectors panel says where a row came from and goes', () => {
+  const http = { id: 'c2', name: 'github', transport: 'http' as const, args: [], env: [], headers: [], enabled: false };
+
+  it('marks a row a link filled in, on the row and in its detail', async () => {
+    const vault = fakeVault(seeded({ ...http, url: 'https://mcp.example.com/mcp', origin: 'install-link' }));
+    draw(<Panel handle={vault.handle} />);
+    expect(await screen.findByTestId('connectors-item-from-link')).toHaveTextContent(ko.connectors.fromLinkBadge);
+    // Named after the service by its link, so the name earns no service mark.
+    expect(document.querySelector('[data-service-mark]')).toHaveAttribute('data-service-mark', 'fallback');
+    openDetail();
+    expect(screen.getByTestId('connectors-detail-from-link')).toHaveTextContent(ko.connectors.fromLink);
+  });
+
+  it('says nothing of a link for any other row, and names the real host only when it differs', async () => {
+    const vault = fakeVault(seeded({ ...http, url: 'https://mcp.example.com/mcp' }));
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    expect(screen.queryByTestId('connectors-item-from-link')).toBeNull();
+    expect(screen.queryByTestId('connectors-item-real-host')).toBeNull();
+    cleanup();
+
+    const lookalike = fakeVault(seeded({ ...http, url: 'https://ex\u0430mple.com/mcp' }));
+    draw(<Panel handle={lookalike.handle} />);
+    expect(await screen.findByTestId('connectors-item-real-host')).toHaveTextContent('xn--exmple-4nf.com');
   });
 });
 

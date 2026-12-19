@@ -101,7 +101,7 @@ test('a tour of the screens captures no picture of any of them', async ({ page }
   const rail = page.getByRole('navigation', { name: 'Primary navigation' });
 
   let crossfades = 0;
-  for (const [tile, address] of [['unknowns', /\/unknowns\//], ['library', /\/library\//], ['git', /\/git\//], ['agents', /\/agents\//]] as const) {
+  for (const [tile, address] of [['changes', /\/changes\//], ['library', /\/library\//], ['git', /\/git\//], ['agents', /\/agents\//]] as const) {
     const frames = await paneFramesWhile(page, () => rail.getByTestId(`app-nav-rail-item-${tile}`).click(), address);
     if (frames.length > 0) crossfades += 1;
   }
@@ -112,7 +112,7 @@ test('a tour of the screens captures no picture of any of them', async ({ page }
 
 test('leaving the map, the map is gone before the next screen draws, with or without reduced motion', async ({ page }) => {
   const rail = page.getByRole('navigation', { name: 'Primary navigation' });
-  for (const [reducedMotion, tile, address] of [['no-preference', 'unknowns', /\/en\/unknowns\//], ['reduce', 'agents', /\/en\/agents\//]] as const) {
+  for (const [reducedMotion, tile, address] of [['no-preference', 'changes', /\/en\/changes\//], ['reduce', 'agents', /\/en\/agents\//]] as const) {
     await page.emulateMedia({ reducedMotion });
     await page.goto('/en/topology/?guides=off&e2e=1');
     await waitForMapSettled(page);
@@ -189,13 +189,13 @@ test('a press during a fade continues from the opacity on show', async ({ page }
       [first, second, phase] as const,
     );
 
-  const arriving = await turn('unknowns', 'git', 'arriving');
+  const arriving = await turn('changes', 'git', 'arriving');
   const out = arriving.after.slice(0, arriving.after.findIndex((frame) => frame.phase === 'arriving'));
   expect(out.filter((frame) => frame.opacity > 0.02).length, 'the pane fades out after the press').toBeGreaterThan(2);
   expect(Math.max(...out.map((frame) => frame.opacity)), 'the pane never brightens on its way out').toBeLessThanOrEqual(arriving.at + 0.001);
   await expect(page).toHaveURL(/\/git\//);
 
-  const leaving = await turn('unknowns', 'git', 'leaving');
+  const leaving = await turn('changes', 'git', 'leaving');
   expect(leaving.after.filter((frame) => frame.opacity < 0.98).length, 'the pane fades back after the press').toBeGreaterThan(2);
   expect(Math.min(...leaving.after.map((frame) => frame.opacity)), 'the pane never darkens on its way back').toBeGreaterThanOrEqual(leaving.at - 0.02);
   await expect(page).toHaveURL(/\/git\//);

@@ -2,7 +2,6 @@
   "title": "审阅",
   "chooseRepository": "选择 Git 仓库",
   "sourceUnavailable": "无法读取此仓库，或文件夹访问权限已过期。日期已保留，请重新选择。",
-  "noHistory": "此文件夹中没有可读取的 Git 提交。请选择其他仓库，或在第一次提交后重试。",
   "loading": "正在读取此仓库和周期的提交…",
   "readError": "无法读取 Git 历史。仓库和日期已保留，请重试。",
   "empty": "此周期内没有提交。请选择其他周期。",

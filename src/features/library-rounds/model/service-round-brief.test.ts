@@ -24,9 +24,9 @@ describe('service round brief', () => {
   it('names the connector, the folder, and every known source, and says nobody is watching', () => {
     const brief = buildServiceRoundBrief(base);
     expect(brief).toContain('attached as "confluence"');
-    expect(brief).toContain('relative to /Users/probe/Ontology Atlas/launch');
-    expect(brief).toContain('- sources/eng-onboarding.md');
-    expect(brief).toContain('- sources/release-plan.md');
+    expect(brief).toContain('relative to `/Users/probe/Ontology Atlas/launch`');
+    expect(brief).toContain('- `sources/eng-onboarding.md`');
+    expect(brief).toContain('- `sources/release-plan.md`');
     expect(brief).toContain('do not ask questions');
   });
 

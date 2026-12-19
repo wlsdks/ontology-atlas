@@ -266,7 +266,6 @@
     --topology-blocking-map-filter: saturate(0.58);
     --topology-blocking-composer-top: clamp(7.5rem, 12vh, 9.5rem);
     --topology-blocking-composer-width: min(560px, calc(100vw - 2rem));
-    --topology-blocking-composer-max-height: calc(100dvh - 11rem);
     --topology-blocking-composer-surface: var(--color-panel);
     --topology-blocking-composer-border: rgba(139, 151, 255, 0.48);
     --topology-blocking-composer-shadow:

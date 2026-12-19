@@ -26,8 +26,8 @@ describe('buildConstellationAgentPrompt', () => {
   it('hands off the set id while preserving collection, identity, evidence, and write boundaries', () => {
     const prompt = buildConstellationAgentPrompt(saved('Check approval boundaries'), { vaultPath: '/vault' });
     expect(prompt).toContain('11111111-1111-4111-8111-111111111111');
-    expect(prompt).toContain('User-stated purpose: Check approval boundaries');
-    expect(prompt).toContain('Vault path: /vault');
+    expect(prompt).toContain('User-stated purpose: `Check approval boundaries`');
+    expect(prompt).toContain('Vault path: `/vault`');
     expect(prompt).toContain('Prepared snapshot updatedAt: 2026-09-15T00:00:00.000Z');
     expect(prompt).toContain('33333333-3333-4333-8333-333333333333');
     expect(prompt).toContain('If they differ, stop');

@@ -71,6 +71,7 @@ function renderModel(
       agentFocusNodeId: null,
       selfEditTimestamps: new Map(),
       formatEditAgeLabel: (key) => key,
+      locale: "en",
     }),
   ).result.current;
 }
@@ -180,6 +181,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         agentFocusNodeId: null,
         selfEditTimestamps: new Map(),
         formatEditAgeLabel: (key) => key,
+        locale: "en",
       });
     }
     const initial = new Map([["capabilities/alpha", "2026-07-01T00:00:00.000Z"]]);
@@ -241,6 +243,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         agentFocusNodeId: null,
         selfEditTimestamps: selfEdits,
         formatEditAgeLabel: (key) => key,
+        locale: "en",
       });
     }
     const initial = new Map([
@@ -279,6 +282,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         agentFocusNodeId: null,
         selfEditTimestamps: new Map(),
         formatEditAgeLabel: (key) => key,
+        locale: "en",
       });
     }
     const initial = new Map([
@@ -320,6 +324,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         agentFocusNodeId: null,
         selfEditTimestamps,
         formatEditAgeLabel: (key) => key,
+        locale: "en",
       });
     }
     const initial = new Map([
@@ -373,6 +378,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         agentFocusNodeId: null,
         selfEditTimestamps: new Map(),
         formatEditAgeLabel: (key) => key,
+        locale: "en",
       });
     }
     const sampleFreshness = new Map([["capabilities/coupon-issue", "2026-08-23"]]);
@@ -440,6 +446,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
         agentFocusNodeId: null,
         selfEditTimestamps: new Map(),
         formatEditAgeLabel: (key) => key,
+        locale: "en",
       });
     }
     const { result, rerender } = renderHook(

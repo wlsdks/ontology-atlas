@@ -15,7 +15,8 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
 }));
 
-vi.mock('@/entities/vault-session', () => {
+vi.mock('@/entities/vault-session', async () => {
+  const { VaultConflictError } = await vi.importActual<typeof import('@/entities/vault-session')>('@/entities/vault-session');
   const readVault = () => ({
     fileHandles: mocks.fileHandles,
     manifest: { docs: mocks.docs },
@@ -24,6 +25,7 @@ vi.mock('@/entities/vault-session', () => {
     refresh: mocks.refresh,
   });
   return {
+    VaultConflictError,
     useLocalVault: readVault,
     useLocalVaultState: readVault,
     useLocalVaultActions: readVault,
@@ -138,7 +140,7 @@ describe('local Compile reads and applies the same current Wiki snapshot', () =>
     mocks.fileHandles.set('wiki/records', { getFile: async () => { throw new Error('cannot read'); } });
     await act(async () => { await result.current.allow(); });
     expect(result.current.status).toBe('failed');
-    expect(result.current.errorMessage).toContain('cannot read');
+    expect(result.current.failure).toMatchObject({ kind: 'thrown', during: 'write' });
     expect(mocks.saveDoc).not.toHaveBeenCalled();
   });
 
@@ -148,7 +150,7 @@ describe('local Compile reads and applies the same current Wiki snapshot', () =>
     await settle();
     await act(async () => { await result.current.allow(); });
     expect(result.current.status).toBe('failed');
-    expect(result.current.errorMessage).toBe('wiki/records.md');
+    expect(result.current.failure).toEqual({ kind: 'page-changed', paths: ['wiki/records.md'] });
     expect(mocks.createDoc).not.toHaveBeenCalled();
   });
 
@@ -210,8 +212,8 @@ describe('local Compile reads and applies the same current Wiki snapshot', () =>
     await act(async () => { await result.current.allow(); });
     expect(result.current.status).toBe('failed');
     expect(result.current.writtenPaths).toEqual(['wiki/records.md']);
-    expect(result.current.errorMessage).toBe('Error: disk full');
-    expect(result.current.refreshErrorMessage).toBe('Error: cannot reload');
+    expect(result.current.failure).toEqual({ kind: 'thrown', during: 'write', error: new Error('disk full') });
+    expect(result.current.refreshFailed).toBe(true);
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 });
@@ -263,7 +265,7 @@ describe('useLocalCompile normalized failures', () => {
     const { result } = await start();
     await settle({ kind: 'failed', code: 'failed', detail: 'invalid-provider-response: $.choices[0].message' });
     expect(result.current.status).toBe('failed');
-    expect(result.current.errorMessage).toBe('The turn failed. (invalid-provider-response: $.choices[0].message)');
+    expect(result.current.failure).toEqual({ kind: 'turn', code: 'failed', detail: 'invalid-provider-response: $.choices[0].message' });
     expect(result.current.card).toBeNull();
     await act(async () => { await result.current.allow(); });
     expect(mocks.createDoc).not.toHaveBeenCalled();
@@ -272,23 +274,23 @@ describe('useLocalCompile normalized failures', () => {
     await waitFor(() => expect(result.current.status).toBe('running'));
     await settle();
     expect(result.current.status).toBe('waiting');
-    expect(result.current.errorMessage).toBeNull();
+    expect(result.current.failure).toBeNull();
   });
 
-  it('says which refusal it was in one sentence', async () => {
+  it('keeps which refusal it was, and no sentence', async () => {
     const { result } = await start();
     await settle({ kind: 'failed', code: 'audit-blocked', detail: null });
-    expect(result.current.errorMessage).toBe('The audit log could not be written, so nothing was sent.');
+    expect(result.current.failure).toEqual({ kind: 'turn', code: 'audit-blocked', detail: null });
   });
 
   it('says so when there is no app, and when the app refused to start', async () => {
     const { result } = await start();
     await settle(null);
-    expect(result.current.errorMessage).toContain('desktop_bridge_unavailable');
+    expect(result.current.failure).toMatchObject({ kind: 'thrown', error: { code: 'app-required' } });
     act(() => { void result.current.run('again'); });
     await act(async () => { mocks.rejectRun?.('request-too-large: 262144'); });
     expect(result.current.status).toBe('failed');
-    expect(result.current.errorMessage).toContain('request-too-large');
+    expect(result.current.failure).toEqual({ kind: 'thrown', during: 'turn', error: 'request-too-large: 262144' });
   });
 
   it('goes back to rest when the app itself ended the turn', async () => {

@@ -43,6 +43,11 @@ impl Folder {
             .expect("a time");
         crate::vault::read::whole_milliseconds_since_epoch(modified) as f64
     }
+
+    /// The version of the note on the disk, as a person who just opened it saw it.
+    fn seen(&self, slug: &str) -> EditOf {
+        EditOf::SeenAt(self.modified_ms(&format!("{slug}.md")))
+    }
 }
 
 fn text(key: &str, value: &str) -> KeyUpdate {
@@ -70,8 +75,7 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
                 value: KeyValue::Removed(()),
             },
         ],
-        Some(folder.modified_ms("elements/a.md")),
-        None,
+        EditOf::SeenAt(folder.modified_ms("elements/a.md")),
         None,
         None,
         None,
@@ -87,8 +91,7 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
         folder.path(),
         "elements/a".into(),
         vec![text("title", "A one")],
-        None,
-        None,
+        folder.seen("elements/a"),
         None,
         None,
         None,
@@ -135,8 +138,7 @@ fn a_save_sends_the_note_s_new_row_to_the_open_folder_before_it_answers() {
         folder.path(),
         "elements/a".into(),
         vec![text("title", "A one")],
-        None,
-        None,
+        folder.seen("elements/a"),
         None,
         None,
         None,
@@ -169,8 +171,7 @@ fn a_note_reserved_for_a_person_saves_from_the_editor() {
         folder.path(),
         "elements/held".into(),
         vec![text("title", "Decided")],
-        None,
-        None,
+        folder.seen("elements/held"),
         None,
         None,
         None,
@@ -181,7 +182,7 @@ fn a_note_reserved_for_a_person_saves_from_the_editor() {
         folder.path(),
         "elements/held".into(),
         "New\n".into(),
-        None,
+        folder.text(&format!("{}.md", "elements/held")),
     ))
     .expect("and its body");
     assert_eq!(
@@ -200,8 +201,7 @@ fn a_note_changed_since_it_was_seen_is_refused_and_left_as_it_is() {
         folder.path(),
         "elements/a".into(),
         vec![text("title", "B")],
-        Some(folder.modified_ms("elements/a.md") - 5_000.0),
-        None,
+        EditOf::SeenAt(folder.modified_ms("elements/a.md") - 5_000.0),
         None,
         None,
         None,
@@ -213,7 +213,7 @@ fn a_note_changed_since_it_was_seen_is_refused_and_left_as_it_is() {
         folder.path(),
         "elements/a".into(),
         "x".into(),
-        Some("another text".into()),
+        "another text".into(),
     ))
     .expect_err("another text");
     assert!(refused.starts_with("Vault conflict"), "{refused}");
@@ -235,8 +235,7 @@ fn an_identity_change_is_refused_by_its_code() {
         folder.path(),
         "elements/a".into(),
         vec![text("uid", UID_B)],
-        None,
-        None,
+        folder.seen("elements/a"),
         None,
         None,
         None,
@@ -251,8 +250,7 @@ fn an_identity_change_is_refused_by_its_code() {
             key: "merged_uids".into(),
             value: KeyValue::Texts(vec![UID_B.into()]),
         }],
-        None,
-        None,
+        folder.seen("elements/a"),
         None,
         None,
         None,
@@ -264,8 +262,7 @@ fn an_identity_change_is_refused_by_its_code() {
         folder.path(),
         "elements/bare".into(),
         vec![text("uid", UID_B)],
-        None,
-        None,
+        folder.seen("elements/bare"),
         None,
         None,
         None,
@@ -338,9 +335,8 @@ fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() 
         "elements/search".into(),
         "elements/lookup".into(),
         Vec::new(),
-        None,
+        folder.seen("elements/search"),
         Some(true),
-        None,
     ))
     .expect("renames");
     assert!(!folder.has("elements/search.md"));
@@ -366,8 +362,7 @@ fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() 
         "elements/lookup".into(),
         "elements/Lookup".into(),
         Vec::new(),
-        None,
-        None,
+        folder.seen("elements/lookup"),
         None,
     ))
     .expect_err("the same file on macOS");
@@ -388,9 +383,8 @@ fn a_kind_change_in_place_moves_each_referrer_s_entry() {
         folder.path(),
         "elements/search".into(),
         vec![text("kind", "capability")],
-        None,
+        folder.seen("elements/search"),
         Some(true),
-        None,
         None,
         None,
     ))
@@ -432,7 +426,7 @@ fn a_relation_and_the_title_heading_change_with_the_keys_in_one_write() {
         folder.path(),
         "capabilities/pay".into(),
         vec![text("title", "Charge")],
-        None,
+        folder.seen("capabilities/pay"),
         None,
         Some(super::protocol::RelationRequest {
             from: None,
@@ -447,7 +441,6 @@ fn a_relation_and_the_title_heading_change_with_the_keys_in_one_write() {
             previous: "Pay".into(),
             next: "Charge".into(),
         }),
-        None,
     ))
     .expect("written");
     assert_eq!(reply.written, ["capabilities/pay"]);
@@ -474,9 +467,8 @@ fn a_rename_leaves_a_referrer_that_is_not_utf8_as_it_was_and_reports_it() {
         "capabilities/x".into(),
         "capabilities/y".into(),
         Vec::new(),
-        None,
+        folder.seen("capabilities/x"),
         Some(true),
-        None,
     ))
     .expect("renamed");
     assert_eq!(std::fs::read(&legacy).expect("still there"), bytes);
@@ -532,11 +524,10 @@ fn a_preview_names_the_referrers_a_kind_change_would_move_and_writes_nothing() {
         folder.path(),
         "capabilities/card".into(),
         vec![text("kind", "element")],
-        None,
+        EditOf::Preview,
         Some(true),
         None,
         None,
-        Some(true),
     ))
     .expect("previewed");
     assert!(reply.written.is_empty());

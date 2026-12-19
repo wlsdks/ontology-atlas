@@ -9,6 +9,7 @@ import {
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 
 import { cn } from "@/shared/lib/cn";
+import { keepEscapeForTheLayer } from "@/shared/lib/overlays/escape-layers";
 
 /**
  * Radix tooltip used instead of the HTML `title`: it works with touch, keeps styling consistent
@@ -122,7 +123,7 @@ export function Tooltip({
       </TooltipPrimitive.Trigger>
       {/* Unmounted once closed: Radix keeps a closing panel as the top dismissable layer, where it takes the next Escape. */}
       {open && <TooltipPrimitive.Portal>
-        <TooltipContent side={side} align={align} panelClassName={panelClassName}
+        <TooltipContent side={side} align={align} panelClassName={panelClassName} onEscapeKeyDown={keepEscapeForTheLayer}
           onPointerDownOutside={(event) => {
             if (toggleOnPress && triggerRef.current?.contains(event.target as Node)) event.preventDefault();
           }}

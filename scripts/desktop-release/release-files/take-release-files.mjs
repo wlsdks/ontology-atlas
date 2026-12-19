@@ -71,12 +71,18 @@ export function refusalAdvice({ unanswered, runId, thisRun }) {
 /** The outputs the signing and staging jobs compare their bytes with. */
 export function takenOutputs(digests, version) {
   const expected = expectedReleaseFiles(version);
-  const line = (name) => `${digests[name]}  ${name}`;
+  const sums = (output, ...artifacts) => [
+    `${output}<<SHA256SUMS`,
+    ...artifacts.flatMap((artifact) => expected[artifact]).map((name) => `${digests[name]}  ${name}`),
+    "SHA256SUMS",
+  ];
   return [
     `macos_sha256=${digests["macos-unsigned.tar"]}`,
-    "linux_sha256sums<<SHA256SUMS",
-    ...expected["release-files-linux"].map(line),
-    "SHA256SUMS",
+    ...sums("linux_sha256sums", "release-files-linux"),
+    ...sums("windows_sha256sums", "release-files-windows"),
+    ...sums("windows_mcp_sha256sums", "release-files-mcp-windows-x64"),
+    ...sums("linux_mcp_sha256sums", "release-files-mcp-linux-x64", "release-files-mcp-linux-arm64"),
+    ...sums("macos_mcp_sha256sums", "release-files-mcp-macos-x64"),
     "",
   ].join("\n");
 }

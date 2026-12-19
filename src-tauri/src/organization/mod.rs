@@ -27,8 +27,9 @@ use serde::Serialize;
 use crate::coded_error::coded;
 use crate::open_vault::pool::{Pool, run_on};
 use crate::vault::create::create_vault_text_file;
+use crate::vault::save_over::SaveOver;
 use crate::vault::scope::canonical_root;
-use crate::vault::write::write_vault_text_file_over;
+use crate::vault::write::write_vault_text_file;
 
 /// The file changed on disk between the read a write was made from and the write: read again.
 const FILE_CHANGED: &str = "organization-file-changed";
@@ -121,15 +122,20 @@ async fn write_prepared(root_path: String, prepared: PreparedWrite) -> Result<Ve
     let changed_on_disk = || coded(FILE_CHANGED, &relative_path);
     match read {
         Some(before) => {
-            write_vault_text_file_over(root_path, relative_path.clone(), text, before)
-                .await
-                .map_err(|error| {
-                    if error.starts_with("Vault conflict") {
-                        changed_on_disk()
-                    } else {
-                        error
-                    }
-                })?;
+            write_vault_text_file(
+                root_path,
+                relative_path.clone(),
+                text,
+                SaveOver::Text(before),
+            )
+            .await
+            .map_err(|error| {
+                if error.starts_with("Vault conflict") {
+                    changed_on_disk()
+                } else {
+                    error
+                }
+            })?;
         }
         None => {
             let created = create_vault_text_file(root_path, relative_path.clone(), text).await?;

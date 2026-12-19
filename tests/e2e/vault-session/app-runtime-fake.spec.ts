@@ -95,7 +95,7 @@ test("a write survives a reload and the seed is not laid over it again", async (
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: FOLDERS, vaultPick: ALPHA });
   await page.goto("/en/?guides=off", { waitUntil: "domcontentloaded" });
 
-  await native(page, "write_vault_text_file", { rootPath: ALPHA, relativePath: "project.md", content: "# Rewritten\n" });
+  await native(page, "write_vault_text_file", { rootPath: ALPHA, relativePath: "project.md", content: "# Rewritten\n", over: { text: await readDesktopFile(page, "project.md", ALPHA) } });
   await writeDesktopFile(page, "capabilities/ship.md", "# Ship\n", ALPHA);
   await removeDesktopFile(page, "project.md", BETA);
   await native(page, "ensure_vault_directory", { rootPath: ALPHA, relativePath: "empty/inside" });
@@ -126,12 +126,14 @@ test("a file is created once, removed, and renamed, as the native commands answe
   await expect(renameDesktopFile(page, "notes/new.md", "notes/again.md", ALPHA)).rejects.toThrow(/No such file/);
   await expect(renameDesktopFile(page, "notes/renamed.md", "project.md", ALPHA)).rejects.toThrow(/File exists/);
 
-  expect(await nativeError(page, "remove_vault_entry", { rootPath: BETA, relativePath: "notes", recursive: false })).toContain("not empty");
-  await native(page, "remove_vault_entry", { rootPath: BETA, relativePath: "notes/one.md", recursive: false });
+  expect(await nativeError(page, "remove_vault_entry", { rootPath: BETA, relativePath: "notes", over: "newFile" })).toContain("a folder is not removed");
+  expect(await nativeError(page, "remove_vault_entry", { rootPath: BETA, relativePath: "notes/one.md" }), "a removal that states nothing").toContain("over");
+  expect(await nativeError(page, "remove_vault_entry", { rootPath: BETA, relativePath: "notes/one.md", over: { text: "older" } })).toContain("changed on disk");
+  await native(page, "remove_vault_entry", { rootPath: BETA, relativePath: "notes/one.md", over: { text: "# One\n" } });
   expect(await native(page, "vault_path_exists", { rootPath: BETA, relativePath: "notes/one.md", kind: "file" })).toBe(false);
-  await native(page, "remove_vault_entry", { rootPath: ALPHA, relativePath: "notes", recursive: true });
+  await native(page, "remove_vault_entry", { rootPath: ALPHA, relativePath: "notes/renamed.md", over: { text: "# New\n" } });
   expect(await listDesktopFiles(page, ALPHA)).toEqual(["project.md"]);
-  expect(await nativeError(page, "remove_vault_entry", { rootPath: ALPHA, relativePath: "", recursive: true })).toContain("vault root");
+  expect(await nativeError(page, "remove_vault_entry", { rootPath: ALPHA, relativePath: "", over: "newFile" })).toContain("vault root");
 
   const bytes = Uint8Array.of(0x23, 0x20, 0xb0, 0xe1, 0x0a);
   await writeDesktopFile(page, "planning/legacy.md", bytes, ALPHA);

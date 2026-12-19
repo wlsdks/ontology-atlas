@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, posix } from 'node:path';
 
-import { APP_PACKAGE, MCP_PACKAGE, rustTextOf, withSourceReads, workspaceGraph } from '../../../ci/rust-impact.mjs';
+import { APP_PACKAGE, MCP_PACKAGE, rustFilesOf as rustSources, withSourceReads, workspaceGraph } from '../../../ci/rust-impact.mjs';
 import { rustTestCrates } from '../../../ci/rust-test-crates.mjs';
 import { boundedClosure } from '../check-passes.mjs';
 import { climbingPaths } from './named-paths.mjs';
@@ -157,7 +157,7 @@ function cargoWorkspace({ root, spawn = spawnSync }) {
   const metadata = answer(spawn, root, 'cargo', ['metadata', '--no-deps', '--offline', '--format-version', '1', '--manifest-path', MANIFEST]);
   if (metadata === null) return null;
   const graph = workspaceGraph(JSON.parse(metadata), root);
-  const named = new Map(withSourceReads(graph, rustTextOf(root)).packages.map((pkg) => [pkg.name, pkg.deps]));
+  const named = new Map(withSourceReads(graph, rustSources(root)).packages.map((pkg) => [pkg.name, pkg.deps]));
   return { packages: graph.packages.map((pkg) => ({ ...pkg, named: named.get(pkg.name) })) };
 }
 

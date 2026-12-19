@@ -13,6 +13,7 @@ use super::runner::{
     validate_vault_dir,
 };
 use crate::code_reader::refusal::path_refusal;
+use crate::vault::save_over::Over;
 use crate::vault::scope::{normalize_relative_path, resolve_existing_inside};
 use crate::vault::write::{ensure_vault_directory_blocking, write_vault_text_file_blocking};
 
@@ -487,11 +488,24 @@ impl Vault {
         if std::fs::metadata(&path).ok()?.len() > DOCUMENT_MAX_BYTES {
             return None;
         }
-        std::fs::read_to_string(path).ok()
+        let text = std::fs::read_to_string(path).ok();
+        #[cfg(test)]
+        crate::vault::another_writer::may_change(&self.root);
+        text
     }
 
-    fn write(&self, relative: &str, text: &str) -> Result<(), String> {
-        write_vault_text_file_blocking(self.root.clone(), relative.to_string(), text.to_string())
+    /// Replaces a document only while it still holds `over`, the text the change was made from.
+    fn write(&self, relative: &str, text: &str, over: &str) -> Result<(), String> {
+        self.write_over(relative, text, Over::Bytes(over.as_bytes()))
+    }
+
+    fn write_over(&self, relative: &str, text: &str, over: Over<'_>) -> Result<(), String> {
+        write_vault_text_file_blocking(
+            self.root.clone(),
+            relative.to_string(),
+            text.to_string(),
+            over,
+        )
     }
 
     /// The blob at `revision:repo_path` as Git stores it, at most `DOCUMENT_MAX_BYTES`.
@@ -591,7 +605,7 @@ impl Vault {
             .create_folder()
             .ok()?;
         ensure_vault_directory_blocking(self.root.clone(), parent).ok()?;
-        self.write(&target, text).ok()?;
+        self.write_over(&target, text, Over::NewFile).ok()?;
         Some(format!("{folder}/"))
     }
 }
@@ -690,7 +704,7 @@ fn commit_documents(
         documents: taken.iter().map(|(document, _)| document.clone()).collect(),
     })?;
     for (document, _) in &taken {
-        if let Err(error) = vault.write(&document.path, &document.after) {
+        if let Err(error) = vault.write(&document.path, &document.after, &document.before) {
             put_back(vault, pass_id, &taken, &mut result);
             vault.remove_pending();
             result.outcome = "refused";
@@ -752,7 +766,7 @@ fn put_back(
         if let Some(copy) = vault.keep_undone(pass_id, &document.path, &document.after) {
             result.copy = Some(copy);
         }
-        match vault.write(&document.path, &document.before) {
+        match vault.write(&document.path, &document.before, &document.after) {
             Ok(()) => result.restored.push(document.path.clone()),
             Err(_) => result.left.push(document.path.clone()),
         }
@@ -794,7 +808,9 @@ fn recover_run(vault: &Vault) -> Option<RecheckRecovered> {
             vault.read(&document.path).as_deref() == Some(document.after.as_str());
         if holds_atlas_text
             && !vault.clean_at_head(&repo_path)
-            && vault.write(&document.path, &document.before).is_ok()
+            && vault
+                .write(&document.path, &document.before, &document.after)
+                .is_ok()
         {
             restored.push(document.path.clone());
         }
@@ -901,7 +917,7 @@ fn undo_run(
             continue;
         }
         let text = with_line_endings_of(&before_run, &on_disk);
-        if let Err(error) = vault.write(&path, &text) {
+        if let Err(error) = vault.write(&path, &text, &on_disk) {
             restore_undo(vault, &written, &mut result);
             result.outcome = "refused";
             result.detail = Some(short_detail(&error));
@@ -944,8 +960,7 @@ fn restore_undo(
     result: &mut RecheckUndo,
 ) {
     for (path, _, on_disk, text) in written {
-        if vault.read(path).as_deref() != Some(text.as_str()) || vault.write(path, on_disk).is_err()
-        {
+        if vault.write(path, on_disk, text).is_err() {
             result.skipped.push(path.clone());
         }
     }

@@ -204,7 +204,7 @@ describe("useProjectMutations path-agnostic project source", () => {
 
     await act(() => result.current.deleteProject("project"));
 
-    expect(mocks.vault.deleteDoc).toHaveBeenCalledWith("project");
+    expect(mocks.vault.deleteDoc).toHaveBeenCalledWith("project", { expectedMtime: SEEN });
   });
 
   it("offers no create, edit or delete while the read-only example is open", () => {

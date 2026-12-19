@@ -13,7 +13,7 @@ relation_notes: { elements/acp-vault-mcp-wiring: You asked for element nodes nam
 dependencies: [capabilities/mcp-tool-server]
 ---
 
-Runs an external coding agent inside the app over a shared agent protocol, with the person's vault already attached and every write pausing at a permission card they answer.
+Runs an external coding agent inside the app over a shared agent protocol, with the person's vault already attached. In a turn the person started, a Markdown write inside that vault applies at once while the app can undo the turn; every other write waits at a permission card.
 
 ## Includes
 - Starting, driving and stopping a session with a locally installed agent runtime.
@@ -25,7 +25,7 @@ Runs an external coding agent inside the app over a shared agent protocol, with 
 ## Excludes
 - Being the agent; the reasoning belongs to the runtime the person installed.
 - Supplying model credentials, which that runtime owns.
-- Deciding whether a proposed meaning is correct, which stays with the person at the card.
+- Deciding whether a proposed meaning is correct, which stays with the person.
 
 ## Uncertainty
 - Read from the feature's thirty modules by name and from four of them in detail. Its main hook is roughly 1,500 lines and was not read. Its measurements of runtime behaviour date from August 2026 and were not reproduced; no session was started in this scan. This capability was raised as an open placement question at the start of this map and is recorded here because the code makes it an agent interface, not a workbench screen.

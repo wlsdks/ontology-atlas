@@ -1,4 +1,5 @@
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 
 export interface GrayAreaCandidate {
   id: string;
@@ -94,7 +95,7 @@ export function buildGrayAreaCandidates(snapshot: GrayAreaSnapshot): GrayAreaCan
     add({ kind: 'recorded-gap', slug: read.slug, relatedSlug: null, path, statement: read.statement, sourcePaths: read.paths, currency: 'recorded-unverified' });
   }
   const order = { 'missing-link': 0, 'changed-source': 1, 'recorded-gap': 2 };
-  return [...rows.values()].sort((a, b) => a.path.length - b.path.length || order[a.kind] - order[b.kind] || a.slug.localeCompare(b.slug) || a.id.localeCompare(b.id));
+  return [...rows.values()].sort((a, b) => a.path.length - b.path.length || order[a.kind] - order[b.kind] || compareText(a.slug, b.slug) || compareText(a.id, b.id));
 }
 
 export function grayAreaCandidatePage(snapshot: GrayAreaSnapshot, dismissed: ReadonlySet<string> = new Set()) {

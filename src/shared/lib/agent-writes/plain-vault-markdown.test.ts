@@ -21,6 +21,11 @@ describe('plain vault Markdown', () => {
     expect(plain(path)).toBe(false);
   });
 
+  it('keeps its own hidden-character rule, which is narrower than the one for connector text', () => {
+    expect(plain('notes/pay\u200Bment.md')).toBe(false);
+    for (const character of ['\u3164', '\uFE0F', '\u2800']) expect(plain(`notes/pay${character}ment.md`)).toBe(true);
+  });
+
   it('passes a backslash path that names an ordinary note', () => {
     expect(plain('capabilities\\payment.md')).toBe(true);
   });

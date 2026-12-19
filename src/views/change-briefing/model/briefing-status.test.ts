@@ -29,7 +29,8 @@ describe('briefingStatus', () => {
     ['no-source', 'noSource'],
     ['ungranted', 'sourceUngranted'],
     ['unreadable', 'sourceUnavailable'],
-    ['no-history', 'noHistory'],
+    ['git-refused', 'gitRefused'],
+    ['not-repository', 'notRepository'],
     ['no-commits', 'noCommits'],
     ['stale', 'stale'],
   ] as const)('names a %s read by its own cause', (status, expected) => {
@@ -45,7 +46,8 @@ describe('briefingStatus', () => {
   it('offers the folder choice only for a missing, ungranted or unreadable code folder', () => {
     expect(needsSourceChoice('noSource')).toBe(true);
     expect(needsSourceChoice('sourceUngranted')).toBe(true);
-    expect(needsSourceChoice('noHistory')).toBe(false);
+    expect(needsSourceChoice('notRepository')).toBe(true);
+    expect(needsSourceChoice('gitRefused')).toBe(false);
   });
 });
 
@@ -66,6 +68,6 @@ describe('digestPartialCount', () => {
 describe('isReadFailure', () => {
   it('takes the reads that were attempted and failed, never a missing source or an empty answer', () => {
     expect(['readError', 'stale', 'sourceUnavailable'].every(status => isReadFailure(status as never))).toBe(true);
-    expect(['noSource', 'sourceUngranted', 'noHistory', 'invalidRange', 'empty', 'loading', null].some(status => isReadFailure(status as never))).toBe(false);
+    expect(['noSource', 'sourceUngranted', 'invalidRange', 'empty', 'loading', null].some(status => isReadFailure(status as never))).toBe(false);
   });
 });

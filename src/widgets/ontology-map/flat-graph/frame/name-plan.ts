@@ -6,7 +6,7 @@ import { type PlacedName } from "../names/placed-name";
 import { FLAT_TIER_TIMING, tierNameAlpha } from "../../morph/tier-assembly";
 import { addLitBox, addOwnName } from "./exit-tag-place";
 import { endGone, exitedShare } from "./exit-tags";
-import { grownMarks, nameClear, onGrownDot, CAPTION_ROWS } from "./name-room";
+import { grownMarks, nameClear, onGrownDot, onLitLine, CAPTION_ROWS } from "./name-room";
 import { loadInk, ownerStepBack, screenAt, discRadius, dotRadius } from "./place";
 
 /** The share of its ink a domain's title keeps while a concept of its own is selected. */
@@ -211,6 +211,8 @@ export function placeName(row: DrawnName, alphas: ReadonlyMap<string, number>, s
     target *= room;
   }
   if (target <= DRAWN_INK) target = 0;
+  // A lit name draws on its plate while a lit line runs under it, as admission backs one it places across a line.
+  else if (!backed && F.attention.lit?.has(n.id) === true) backed = onLitLine(n, at.x + row.dx - n.dx, at.y + row.dy - n.dy);
   // A name on its way out keeps the plate it drew the frame before while its ink runs out.
   if (target === 0 && !backed) backed = drewPlated(row);
   const ink = drawnNameInk(row, target);

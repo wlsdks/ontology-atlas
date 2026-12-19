@@ -1,5 +1,6 @@
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { OntologyTreeNode } from '@/entities/knowledge-graph';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 
 /**
  * Realm subtree to the vault documents it exports: reverses `deriveDocNode`'s doc-to-id rule, so
@@ -53,5 +54,5 @@ export function selectRealmBlockDocs(
       title: doc.title?.trim() || doc.slug.split('/').pop() || doc.slug,
     });
   }
-  return [...picked.values()].sort((a, b) => a.slug.localeCompare(b.slug));
+  return [...picked.values()].sort((a, b) => compareText(a.slug, b.slug));
 }

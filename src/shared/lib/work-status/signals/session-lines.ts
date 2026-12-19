@@ -1,6 +1,7 @@
 import type { AgentSessionRow, AgentSessionState } from '../tauri-work-status';
 import type { RoomEntry, SessionTool, TrackSession } from '../work-tracks';
 import { sessionNameOf } from './session-name';
+import { compareText } from '../../locale-text/text-order';
 
 /** Lines a room shows on the screen before `sessionLine.more`. */
 export const SESSION_LINES_SHOWN = 3;
@@ -59,7 +60,7 @@ export function lineSinceOf(line: SessionLine, nowMs: number): LineSince | null 
 const LINE_ORDER: readonly SessionLineState[] = ['waitingApproval', 'waitingAnswer', 'failed', 'working', 'replied', 'workingHere', null];
 
 const byNeed = (a: SessionLine, b: SessionLine) =>
-  LINE_ORDER.indexOf(a.state) - LINE_ORDER.indexOf(b.state) || (a.ordinal ?? Number.MAX_SAFE_INTEGER) - (b.ordinal ?? Number.MAX_SAFE_INTEGER) || a.key.localeCompare(b.key);
+  LINE_ORDER.indexOf(a.state) - LINE_ORDER.indexOf(b.state) || (a.ordinal ?? Number.MAX_SAFE_INTEGER) - (b.ordinal ?? Number.MAX_SAFE_INTEGER) || compareText(a.key, b.key);
 
 /** What the screen needs beyond the room to name its sessions. */
 export interface SessionLineContext {

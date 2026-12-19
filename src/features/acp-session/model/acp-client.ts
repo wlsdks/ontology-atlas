@@ -349,6 +349,8 @@ export function createAcpClient(
         mcpServers: params.mcpServers ?? [],
         ...systemPromptParams(params.appendSystemPrompt),
       });
+      // The calls it told again ran long ago: no later request is about one of them.
+      correlation.clear();
       // Some adapters do not return `sessionId`, so the requested value is kept.
       const sessionId =
         typeof result.sessionId === 'string' ? result.sessionId : params.sessionId;

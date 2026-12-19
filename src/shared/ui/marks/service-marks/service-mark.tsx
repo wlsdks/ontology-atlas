@@ -21,25 +21,72 @@ const SERVICE_MARK_PATHS: Record<string, string> = {
 
 export type ServiceMarkName = keyof typeof SERVICE_MARK_PATHS;
 
-/**
- * Matches the connector name and what it runs (command or URL host), so a renamed row still finds
- * its service. Fragments must not occur by accident in ordinary paths. A table even at one row,
- * because a re-added mark drops in as one line once its guideline is read.
- */
-const SERVICE_MARK_HINTS: ReadonlyArray<readonly [ServiceMarkName, readonly string[]]> = [
-  ['github', ['github', 'githubcopilot.com']],
-];
+/** What a connector runs. Its name is left out on purpose: a name is whatever its writer typed. */
+export interface ServiceMarkSubject {
+  url?: string | null;
+  command?: string | null;
+  args?: readonly string[];
+}
 
 /**
- * The `runs` argument is the row's rendered command-or-address line, which keeps this
- * pure; `null` means the caller draws the fallback.
+ * The hosts and container images a service publishes its own MCP server at. A host matches itself and
+ * its subdomains, over `https` only. A table even at one row, because a re-added mark drops in as one
+ * line once its guideline is read.
  */
-export function resolveServiceMark(name: string, runs: string): ServiceMarkName | null {
-  const haystack = `${name} ${runs}`.toLowerCase();
-  for (const [mark, fragments] of SERVICE_MARK_HINTS) {
-    if (fragments.some((fragment) => haystack.includes(fragment))) return mark;
+const SERVICE_MARK_SOURCES: ReadonlyArray<{ mark: ServiceMarkName; hosts: readonly string[]; images: readonly string[] }> = [
+  { mark: 'github', hosts: ['githubcopilot.com'], images: ['ghcr.io/github/github-mcp-server'] },
+];
+
+/** The `docker run` options read here, and whether each takes the next argument as its value. */
+const DOCKER_RUN_OPTIONS: ReadonlyMap<string, boolean> = new Map([
+  ['-i', false],
+  ['--interactive', false],
+  ['--init', false],
+  ['--rm', false],
+  ['-e', true],
+  ['--env', true],
+]);
+
+/** The image `docker run` starts, without tag and digest; `null` when an option this does not read could change it. */
+function dockerImage(command: string, args: readonly string[]): string | null {
+  if (!/^(?:.*[/\\])?docker$/.test(command) || args[0] !== 'run') return null;
+  for (let index = 1; index < args.length; index += 1) {
+    const argument = args[index]!;
+    if (!argument.startsWith('-')) return argument.replace(/@.*$/, '').replace(/:[^:/]*$/, '');
+    const takesValue = DOCKER_RUN_OPTIONS.get(argument);
+    if (takesValue === undefined) return null;
+    if (takesValue) index += 1;
   }
   return null;
+}
+
+function httpsHost(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? parsed.hostname : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The service's own mark, only where the address's host or the container image is the service's own;
+ * `null` means the caller draws the fallback. A name, a path or an argument that merely mentions the
+ * service earns nothing, since a link from outside writes all three.
+ */
+export function resolveServiceMark({ url, command, args = [] }: ServiceMarkSubject): ServiceMarkName | null {
+  const host = url ? httpsHost(url) : null;
+  const image = command ? dockerImage(command, args) : null;
+  for (const { mark, hosts, images } of SERVICE_MARK_SOURCES) {
+    if (host && hosts.some((own) => host === own || host.endsWith(`.${own}`))) return mark;
+    if (image && images.includes(image)) return mark;
+  }
+  return null;
+}
+
+/** The mark of a service Atlas itself lists by `id`, such as a row of its import picker. */
+export function serviceMarkOfListed(id: string): ServiceMarkName | null {
+  return Object.hasOwn(SERVICE_MARK_PATHS, id) ? id : null;
 }
 
 export interface ServiceMarkProps

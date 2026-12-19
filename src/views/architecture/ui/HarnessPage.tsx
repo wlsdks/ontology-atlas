@@ -139,7 +139,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   );
   const scopes = scopesRead.state.status === 'ready' ? scopesRead.state.scopes : null;
   const model = useHarnessSetupModel(reportState.status === 'ready' ? reportState.report : null, scopes, filter);
-  const askAgent = useHarnessFixDraft(localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null);
+  const vaultRoot = localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null;
+  const askAgent = useHarnessFixDraft(vaultRoot);
   const [whereRequest, setWhereRequest] = useState<WhereSettingsRequest | null>(null);
   /*
    * Improve exists only for a connected repository in the app (decision 8e69bcb5). The last known
@@ -282,6 +283,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           onResetFilter={() => setFilter(null)}
           onExplainScope={(tool, row) => setWhereRequest({ tool, kind: 'hooks', row })}
           onAskAgent={askAgent}
+          missedPlace={vaultRoot === null ? null : { vaultRoot, repository: reportState.sourceRoot, docs }}
         />
       </div>
     ) : reportState.status === 'loading' ? (

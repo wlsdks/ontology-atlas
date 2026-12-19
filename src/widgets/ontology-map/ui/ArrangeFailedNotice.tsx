@@ -59,7 +59,7 @@ export function ArrangeFailedNotice({ code, onArrangeAgain, canvasRef }: { code:
       className="motion-swap-in pointer-events-auto absolute z-30 flex w-max flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--map-panel-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] py-2 pl-3.5 pr-2 shadow-[var(--map-panel-shadow)] data-[placed=false]:invisible"
       data-placed={place !== null}
     >
-      <p className="min-w-0 flex-1 text-body leading-body text-[color:var(--map-panel-text-primary)]">{t("arrangeFailed", { code })}</p>
+      <p className="min-w-0 flex-1 text-body leading-body text-[color:var(--map-panel-text-primary)]">{t("arrangeFailed")}</p>
       <Button variant="outline" size="sm" data-testid="map-arrange-again" onClick={() => {
         focusMapCanvasWhenReady();
         onArrangeAgain();

@@ -92,9 +92,9 @@ export async function persistEditorSave(
   saveDoc: (
     slug: string,
     content: string,
-    options: { expectedText?: string },
+    seen: { expectedText: string },
   ) => Promise<unknown>,
-  args: { slug: string; content: string; expectedText?: string },
+  args: { slug: string; content: string; expectedText: string },
   onConflict?: (error: VaultConflictError) => void,
 ): Promise<void> {
   try {

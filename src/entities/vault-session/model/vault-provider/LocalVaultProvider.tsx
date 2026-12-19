@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useLocalVaultInternal } from "../local-vault/use-local-vault";
 import { VaultDiffToaster } from "./VaultDiffToaster";
@@ -37,7 +38,8 @@ function useStableActions(value: LocalVaultValue): LocalVaultActions {
  * consumer renders again only for the fields it names; its actions sit in a context that never changes.
  */
 export function LocalVaultProvider({ children }: { children: ReactNode }) {
-  const value = useLocalVaultInternal();
+  const t = useTranslations('featuresMisc.localVaultPicker');
+  const value = useLocalVaultInternal({ pickerTitle: t('pickerTitle') });
   const state = stateOf(value);
   const [store] = useState(() => createLocalVaultStore(state));
   const actions = useStableActions(value);

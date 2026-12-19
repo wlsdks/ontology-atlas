@@ -219,7 +219,7 @@ export function ConnectorsPanel({
         >
           {linkNotice.kind === 'dropped'
             ? t('linkDroppedValues', { keys: linkNotice.keys.join(', ') })
-            : t('linkRefused', { reason: linkNotice.problem })}
+            : t('linkRefused', { reason: t(`linkRefusedReason.${linkNotice.problem}`) })}
         </p>
       ) : null}
 

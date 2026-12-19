@@ -1,6 +1,7 @@
+import { dataBlock, oneLine, quotedLine } from '@/shared/lib/agent-request/data-block';
+
 import type { ChecksPath, JobRow } from '../../model/checks-path/checks-path-types';
 import { distinctLabels } from './path-words';
-import { visibleLine } from './visible-text';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
@@ -12,11 +13,11 @@ function missedByPush(job: JobRow): string[] {
   return distinctLabels([...job.verdict.ciOnlyChecks.map((check) => check.label), ...job.verdict.unreadScripts]);
 }
 
-/** Repository text enters a draft through `visibleLine`: one line each, nothing a reader cannot see. */
+/** Repository text enters a draft as data, one line each, with nothing a reader cannot see. */
 function jobLine(job: JobRow): string {
-  const where = [job.workflowFile, ...job.verdict.otherSystems].map(visibleLine).join(', ');
-  const missed = missedByPush(job).map(visibleLine);
-  return `- ${visibleLine(job.name)} (${where})${missed.length > 0 ? `: ${missed.join(', ')}` : ''}`;
+  const where = [job.workflowFile, ...job.verdict.otherSystems].map(oneLine).join(', ');
+  const missed = missedByPush(job).map(oneLine);
+  return `- ${oneLine(job.name)} (${where})${missed.length > 0 ? `: ${missed.join(', ')}` : ''}`;
 }
 
 /**
@@ -30,20 +31,18 @@ export function askPushPrompt(path: ChecksPath, say: Say): string | null {
     .flatMap((group) => group.rows as JobRow[]);
   if (jobs.length === 0) return null;
   return say('checks.path.askPushPrompt', {
-    hook: hook?.kind === 'hook' ? visibleLine(hook.path) : 'pre-push',
-    jobs: jobs.map(jobLine).join('\n'),
+    hook: hook?.kind === 'hook' ? quotedLine(hook.path) : 'pre-push',
+    jobs: dataBlock(jobs.map(jobLine)),
   });
 }
 
 /** One job's question: could a check before push catch what it catches. O(commands). */
 export function askJobPrompt(job: JobRow, say: Say): string {
   return say('checks.path.askJobPrompt', {
-    job: visibleLine(job.name),
-    workflow: visibleLine(job.workflowPath),
-    checks: missedByPush(job)
-      .map((label) => `- ${visibleLine(label)}`)
-      .join('\n'),
-    commands: job.commands.map((command) => `$ ${visibleLine(command.written)}`).join('\n'),
+    job: quotedLine(job.name),
+    workflow: quotedLine(job.workflowPath),
+    checks: dataBlock(missedByPush(job).map((label) => `- ${oneLine(label)}`)),
+    commands: dataBlock(job.commands.map((command) => `$ ${oneLine(command.written)}`)),
   });
 }
 
@@ -52,5 +51,5 @@ const TAB_WORD = '<TAB>';
 
 /** The draft that asks an agent to make the repository's pre-push write format 1. O(1). */
 export function askRecordPrompt(hookPath: string | null, say: Say): string {
-  return say('checks.push.askRecordPrompt', { hook: visibleLine(hookPath ?? 'pre-push'), tab: TAB_WORD });
+  return say('checks.push.askRecordPrompt', { hook: hookPath === null ? 'pre-push' : quotedLine(hookPath), tab: TAB_WORD });
 }

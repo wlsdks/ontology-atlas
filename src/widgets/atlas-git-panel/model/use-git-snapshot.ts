@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import type { NativeErrorLookup } from "@/shared/lib/desktop-shell/native-error";
 import { gitErrorMessage, gitSnapshot, type GitSnapshotResult } from "@/shared/lib/git/tauri-git";
 import type { GitRemoteState } from "../lib/remote-state";
@@ -45,6 +46,7 @@ export function useGitSnapshot({
    * automatic subject, as `git_snapshot(message: Option<String>)` expects.
    */
   const [snapshotMessage, setSnapshotMessage] = useState("");
+  useUnsavedText(snapshotMessage.trim() !== "");
 
   const confirmSnapshot = useCallback(async () => {
     if (!vaultPath) return;

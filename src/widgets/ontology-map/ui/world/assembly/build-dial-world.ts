@@ -39,12 +39,12 @@ export function* buildDialWorld(
   const compactTitles = domainTitleBlocks(title, "name");
   yield;
   const frame = { areaPx: input.graphAreaPx ?? null, titles, compactTitles, capDiscPx: paint.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: paint }) };
-  const request = toFlatLayoutRequest(model, input.graph.layout, flatGraphPins(model, face), frame);
+  const request = toFlatLayoutRequest(model, input.graph.layout, flatGraphPins(input.folder, model, face), frame);
   const answer = input.runningLayout?.answered(request) ?? flatLayoutSource(request);
   let reply: FlatLayoutReply;
   if (answer instanceof Promise) {
     input.runningLayout?.asked(request, answer, (settled) => {
-      if (settled.outcome === "settled") settleFlatGraph(model, fromFlatLayoutReply(settled, model), "settled", face);
+      if (settled.outcome === "settled") settleFlatGraph(input.folder, model, fromFlatLayoutReply(settled, model), "settled", face);
     });
     reply = yield* awaitStep(answer);
   } else reply = answer;

@@ -283,7 +283,7 @@ test('quoted test paths stay literal when the emitted command reaches a shell', 
     const output = join(cwd, 'args');
     writeFileSync(join(bin, 'pnpm'), `#!/bin/sh\nprintf '%s\\n' "$@" >'${output}'\n`, { mode: 0o755 });
     const hostile = "src/quote'-$()-probe.test.ts";
-    const command = prepushUnitCommand({ paths: [hostile], base: BASE, exists: () => true });
+    const command = prepushUnitCommand({ paths: [hostile], base: BASE, exists: () => true, reach: { testsReaching: () => ({ unit: [] }) } });
     const result = spawnSync('sh', ['-c', command], { cwd, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
     assert.equal(result.status, 0, result.stderr);
     const args = readFileSync(output, 'utf8').trim().split('\n');

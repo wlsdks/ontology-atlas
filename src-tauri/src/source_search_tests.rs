@@ -200,8 +200,37 @@ fn source_search_reply_is_in_the_shape_the_screen_reads() {
                 "unit": { "anchor": "l1", "text": "One FEE", "kind": "line" },
             }],
             "capped": false,
+            "unread": [],
         })
     );
+}
+
+#[test]
+fn source_search_names_the_files_it_could_not_read_and_not_those_without_the_words() {
+    let library = Library::new(&[
+        ("sources/a.txt", "None\n"),
+        ("sources/torn.docx", "not a document"),
+        ("sources/scan.pdf", "not read here"),
+        ("sources/b.txt", "One fee\n"),
+    ]);
+    let paths = [
+        "sources/a.txt",
+        "sources/torn.docx",
+        "sources/scan.pdf",
+        "sources/gone.txt",
+        "sources/b.txt",
+    ];
+    let ask = || library.ask(&library.request("fee", &paths)).unwrap();
+    for _ in 0..2 {
+        let reply = ask();
+        assert_eq!(reply.unread, [1, 2, 3]);
+        assert_eq!(reply.hits.len(), 1);
+        // The second time from what the first one kept.
+        library.settle();
+    }
+    library.write("sources/torn.docx", b"");
+    library.write("sources/gone.txt", b"fee\n");
+    assert!(!ask().unread.contains(&3));
 }
 
 #[test]

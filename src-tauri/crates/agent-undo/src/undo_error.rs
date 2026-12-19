@@ -28,6 +28,9 @@ pub enum UndoError {
         path: String,
         message: String,
     },
+    /// The undo stopped after some files moved: part of what was asked is back and the rest is not.
+    /// The next undo goes on from there.
+    Partway(Box<UndoError>),
     Io(io::Error),
 }
 
@@ -44,6 +47,7 @@ impl fmt::Display for UndoError {
             Self::UnknownGroup => formatter.write_str("unknown-group"),
             Self::CopyDamaged => formatter.write_str("copy-damaged"),
             Self::Write { path, message } => write!(formatter, "write-failed: {path}: {message}"),
+            Self::Partway(reason) => write!(formatter, "undo-partway: {reason}"),
             Self::Io(error) => write!(formatter, "store-unavailable: {error}"),
         }
     }

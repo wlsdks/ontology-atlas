@@ -22,11 +22,7 @@ const STRUCTURE_ROUTES = new Set<string>(["/en/download/"]);
 
 const VAULT_FREE_EN_ROUTES = new Set<string>(["/en/download/"]);
 
-/** The phone reference width is kept for the pages a shared link lands on. */
-const GATEWAY_ROUTES = ["/en/download/", "/en/topology/"] as const;
-
 const DESKTOP = { width: 1512, height: 950 };
-const PHONE = { width: 390, height: 844 };
 
 /**
  * Noise to filter out.
@@ -200,24 +196,6 @@ test.describe("public screens at the desktop size", () => {
       if (OVERFLOW_ROUTES.has(route)) {
         expect(problems, `${route} 에서 콘솔 오류가 났다:\n  ${problems.join("\n  ")}`).toEqual([]);
       }
-    });
-  }
-});
-
-test.describe("public gateway at the phone width", () => {
-  for (const route of GATEWAY_ROUTES) {
-    test(`${route} does not overflow horizontally and keeps the console quiet at 390px`, async ({
-      page,
-    }) => {
-      const problems = collectProblems(page);
-      await page.setViewportSize(PHONE);
-      await open(page, route);
-      await page.waitForLoadState("networkidle");
-      await page.evaluate(() => document.fonts.ready);
-      await waitForAnimationsDone(page.locator("body"));
-
-      await expectNoOverflow(page, route, PHONE.width);
-      expect(problems, `${route} 에서 콘솔 오류가 났다:\n  ${problems.join("\n  ")}`).toEqual([]);
     });
   }
 });

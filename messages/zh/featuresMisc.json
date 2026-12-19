@@ -4,7 +4,8 @@
     "copyPathCopied": "路径已复制",
     "copyPathFailed": "路径复制失败",
     "revealPathAriaLabel": "在访达中打开本地文件夹：{path}",
-    "openLabel": "打开文件夹"
+    "openLabel": "打开文件夹",
+    "pickerTitle": "打开本体文件夹"
   },
   "vaultDiffToaster": {
     "added": "已新增：{name}",

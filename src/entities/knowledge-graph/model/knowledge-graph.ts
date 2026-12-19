@@ -56,6 +56,8 @@ export interface KnowledgeGraphEdge {
   to: string;
   type: string;
   label?: string;
+  /** A containment whose concept another one holds: `from` lists it, and neither holds nor counts it. */
+  listedOnly?: true;
   projectIds: string[];
   evidenceIds: string[];
   lastApprovedAt: Date;

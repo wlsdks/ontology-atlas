@@ -50,7 +50,7 @@ pub(crate) struct HeldRelation {
 }
 
 impl HeldRelation {
-    /// The container and what it contains.
+    /// The container and what it holds.
     fn containment(&self) -> Option<(Slot, Slot)> {
         match self.kind {
             RelationKind::Contains => Some((self.from, self.to)),
@@ -60,7 +60,8 @@ impl HeldRelation {
     }
 }
 
-/// The first container each concept names, among the concepts of one rule.
+/// The container that holds each concept, among the concepts of one rule: the folder marks every
+/// other file that lists it ([`RelationKind::Lists`]).
 #[derive(Debug, Default)]
 pub(crate) struct Containment {
     /// The container, and the serial of the relation that says so.

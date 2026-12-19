@@ -12,6 +12,7 @@ import {
   type AgentWorkSession,
 } from '@/shared/lib/agent-activity/agent-work-session';
 import type { VaultShapeNode } from '@/shared/lib/agent-activity/vault-shape-events';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 import type { AgentWorkProjection } from './agent-work-projection';
 
 export const BELL_TABS = ['todo', 'results', 'history'] as const;
@@ -317,7 +318,7 @@ export function deriveBellInbox({
   });
 
   const results = foldRepeats(
-    [...taskResults, ...decisionResults].sort((a, b) => b.at - a.at || a.id.localeCompare(b.id)),
+    [...taskResults, ...decisionResults].sort((a, b) => b.at - a.at || compareText(a.id, b.id)),
   );
 
   const historyRows: BellHistoryRow[] = [];
@@ -392,7 +393,7 @@ export function deriveBellInbox({
       result: receipt.result,
     });
   }
-  historyRows.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
+  historyRows.sort((a, b) => b.at - a.at || compareText(a.id, b.id));
 
   const history: BellHistoryGroup[] = [];
   for (const row of historyRows) {

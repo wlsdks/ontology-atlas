@@ -39,8 +39,8 @@
       "scopeFallback": "此地图"
     },
     "searching": "正在搜索…",
-    "searchFailed": "无法搜索（{code}）。你的文件没有改动。",
-    "projectsFailed": "无法搜索项目（{code}）。你的文件没有改动。",
+    "searchFailed": "无法搜索。你的文件没有改动。",
+    "projectsFailed": "无法搜索项目。你的文件没有改动。",
     "searchAgain": "重新搜索"
   },
   "projectSearch": {
@@ -82,8 +82,20 @@
     "footerResults": "{count} 条结果",
     "footerRecent": "最近 10 项",
     "searching": "正在搜索…",
-    "searchFailed": "无法搜索（{code}）。你的文件没有改动。",
+    "searchFailed": "无法搜索。你的文件没有改动。",
     "searchAgain": "重新搜索"
+  },
+  "reach": {
+    "searching": "正在搜索…",
+    "failed": "搜索没有完成。你的文件没有改动。",
+    "again": "重新搜索",
+    "refused": "没能搜索文档正文。请重新搜索。",
+    "off": "没有搜索文档正文。在 设置 › 隐私 · 数据 中打开搜索索引后，也会搜索正文。",
+    "building": "索引还在建立，正文只搜索了一部分。完成后请重新搜索。",
+    "partial": "也搜索了正文，但不包括超出应用读取上限的文档。",
+    "paused": "搜索索引已删除，所以没有搜索文档正文。重新打开此文件夹会重建索引。",
+    "unavailable": "无法在这台电脑上打开搜索索引，所以没能搜索文档正文。请重新打开应用后再搜索。",
+    "unreadable": "无法读取此文件夹，所以没能搜索文档正文。请检查文件夹的访问权限。"
   },
   "shortcuts": {
     "dialogAriaLabel": "键盘快捷键",
@@ -114,10 +126,7 @@
       "topology": "地图",
       "searchPalette": "搜索面板",
       "hubRail": "枢纽栏",
-      "docsPalette": "本体文档 · 面板",
-      "docsGraph": "本体文档 · 图视图",
-      "docsSource": "本体文档 · 文件",
-      "docsActions": "本体文档 · 文档操作"
+      "docsPalette": "本体文档 · 面板"
     },
     "rows": {
       "walkNeighbors": "移到相连的概念",
@@ -153,7 +162,7 @@
       "lastHub": "跳到最后一个枢纽",
       "openPaletteSearchCmdTag": "打开面板（搜索 · 命令 · 标签）",
       "openPaletteAlias": "打开面板（备用键）",
-      "openCommandMode": "以命令模式打开（> 前缀）",
+      "openCommandMode": "打开命令：固定、复制文件路径、重命名、打印等",
       "openPalette": "打开面板",
       "queryCommandPrefix": "在搜索文本前加前缀进入命令模式",
       "queryTagPrefix": "在搜索文本前加前缀进入标签模式",
@@ -161,19 +170,7 @@
       "moveExecuteClose": "移动 · 执行 · 关闭",
       "scrollHeading": "目录跟随当前标题",
       "clickToc": "目录 / 反向链接 / 标签 → 跳转",
-      "clickGraphNode": "选择概念 → 跳到文档",
-      "dragGraphNode": "手动调整概念位置",
-      "hoverNeighbor": "高亮直接相连的概念，其余变淡",
-      "toggleFullNeighbor": "在整张地图与所选概念两步以内的范围之间切换",
-      "togglePillView": "用顶部的切换按钮更换视图",
-      "serverBundle": "浏览随应用附带的文档（默认）",
-      "localVault": "浏览本体文件夹",
-      "manualRefresh": "立即刷新本体文件夹",
-      "focusRefresh": "切回标签页时自动刷新本体文件夹",
-      "pinDoc": "置顶 / 取消置顶（置顶的文档保持在顶部）",
-      "copyDocUrl": "将当前文档的链接复制到剪贴板",
       "tagFilter": "点击标签筛选目录树",
-      "modeToggle": "模式切换：只显示该模式的文档",
       "goTo_changes": "前往审阅",
       "goTo_workStatus": "前往工作室",
       "goTo_today": "前往今天",
@@ -188,13 +185,6 @@
       "rightClick": "右键",
       "click": "点击",
       "scroll": "滚动",
-      "hover": "悬停",
-      "fullNeighbor": "全部/邻近",
-      "pillView": "文档/图",
-      "server": "示例",
-      "local": "本地",
-      "focus": "焦点",
-      "modeToggle": "规划/开发",
       "queryCommandPrefix": "> "
     },
     "scope": {

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import type { TextSearch } from "@/shared/lib/vault-folder/vault-index/text-search";
 import { useVaultIndexHits } from "@/shared/lib/vault-folder/vault-index/use-vault-index-hits";
 
 /** Files asked of the index; the ones already listed by name or summary fall out of them. */
@@ -29,8 +30,8 @@ export function useConceptsByText({
   listed,
   kinds,
   projectIds,
-}: ConceptsByTextInput): { rows: readonly KnowledgeGraphNode[]; settling: boolean } {
-  const { hits, settling } = useVaultIndexHits({ rootPath, query, limit: TEXT_HITS });
+}: ConceptsByTextInput): { rows: readonly KnowledgeGraphNode[]; text: TextSearch } {
+  const { hits, text } = useVaultIndexHits({ rootPath, query, limit: TEXT_HITS });
   const byPath = useMemo(() => {
     const map = new Map<string, KnowledgeGraphNode>();
     if (rootPath === null) return map;
@@ -49,5 +50,5 @@ export function useConceptsByText({
     }
     return rows;
   }, [hits, byPath, listed, kinds, projectIds]);
-  return { rows, settling };
+  return { rows, text };
 }

@@ -4,7 +4,8 @@
     "copyPathCopied": "경로 복사됨",
     "copyPathFailed": "경로 복사 실패",
     "revealPathAriaLabel": "Finder에서 온톨로지 폴더 열기: {path}",
-    "openLabel": "온톨로지 폴더 열기"
+    "openLabel": "온톨로지 폴더 열기",
+    "pickerTitle": "온톨로지 폴더 열기"
   },
   "vaultDiffToaster": {
     "added": "추가: {name}",

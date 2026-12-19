@@ -2,12 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useLocale } from "use-intl";
 import { cn } from "@/shared/lib/cn";
 import type { AtlasGitDiffFile } from "@/shared/lib/git/atlas-git-record";
-import type {
-  GitChangeCounts,
-  GitChangeEntry,
-  GitCommitInfo,
-  GitSnapshotResult,
-  GitStatusResult,
+import {
+  restoreOverOf,
+  type GitChangeCounts,
+  type GitChangeEntry,
+  type GitCommitInfo,
+  type GitRestoreOver,
+  type GitSnapshotResult,
+  type GitStatusResult,
 } from "@/shared/lib/git/tauri-git";
 import type { DocumentFollow } from "../lib/document-follow";
 import type { GitRemoteState, RemoteAction } from "../lib/remote-state";
@@ -99,7 +101,7 @@ export interface GitWorkbenchProps {
   /** The instant the workspace was read; relative words and the last day are measured from it. */
   historyNowMs: number;
   onMoreHistory: () => void;
-  onRestoreDocument: (relativePath: string, source: string, others: number) => Promise<boolean>;
+  onRestoreDocument: (relativePath: string, source: string, others: number, over: GitRestoreOver) => Promise<boolean>;
   /**
    * Selects a step by hash, reading deeper into the list when it is not loaded yet, and keeps
    * following the document the jump was made from.
@@ -240,6 +242,8 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     () => [...documents, ...otherChanges.map((entry) => ({ entry, label: fileName(entry.path), kind: null }))],
     [documents, otherChanges],
   );
+  const shownState = (path: string) =>
+    restoreOverOf(allDocuments.find((document) => document.entry.path === path)?.entry);
   const shownPath = shownPendingPath(
     allDocuments.map((document) => document.entry.path),
     selectedPath,
@@ -515,7 +519,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
                     delta={deltaByPath.get(document.entry.path) ?? null}
                     others={Math.max(0, statusCounts.total - 1)}
                     busy={writeBusy}
-                    onDiscard={(path, others) => props.onRestoreDocument(path, "HEAD", others)}
+                    onDiscard={(path, others) => props.onRestoreDocument(path, "HEAD", others, shownState(path))}
                   />
                 ) : null
               }
@@ -550,7 +554,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
                   concepts={concepts.get(picked.hash) ?? []}
                   files={picked.files ?? []}
                   pendingDelta={deltaByPath}
-                  onRestore={(path, others) => props.onRestoreDocument(path, picked.hash, others)}
+                  onRestore={(path, others) => props.onRestoreDocument(path, picked.hash, others, shownState(path))}
                   restoreBusy={writeBusy}
                   onJumpToCommit={props.onJumpToCommit}
                   follow={props.followed?.hash === picked.hash ? props.followed : null}

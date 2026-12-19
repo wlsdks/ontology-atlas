@@ -12,6 +12,23 @@ export function isTauriVaultRuntime(): boolean {
   return getTauriInvoke() !== null;
 }
 
+/** Where the app's commands find a file: the granted folder and the path below it. */
+export interface NativePlace {
+  rootPath: string;
+  relativePath: string;
+  invoke: TauriInvoke;
+}
+
+/** What the app's own handles answer, so a save knows them without importing their classes. */
+export interface PlacedHandle {
+  placeOf(name: string): NativePlace;
+}
+
+/** The place of a file handle (`name` empty), or of `name` in a folder's; `null` for a handle that is not the app's. */
+export function nativePlaceOf(handle: FileSystemHandle, name = ''): NativePlace | null {
+  return 'placeOf' in handle ? (handle as unknown as PlacedHandle).placeOf(name) : null;
+}
+
 export function getTauriVaultRootPath(handle: FileSystemDirectoryHandle): string | undefined {
   return (handle as unknown as { rootPath?: string }).rootPath;
 }

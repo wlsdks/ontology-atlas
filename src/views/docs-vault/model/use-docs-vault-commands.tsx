@@ -8,7 +8,6 @@ import {
   Pencil,
   Plus,
   Printer,
-  Search,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -32,7 +31,6 @@ export function useDocsVaultCommands({
   selectedSlug,
   activeTag,
   setActiveTag,
-  setPaletteQuery,
   legacyDocumentMode,
 }: {
   src: ReturnType<typeof useDocsVaultFolder>;
@@ -42,7 +40,6 @@ export function useDocsVaultCommands({
   selectedSlug: string | null;
   activeTag: string | null;
   setActiveTag: Dispatch<SetStateAction<string | null>>;
-  setPaletteQuery: Dispatch<SetStateAction<string | null>>;
   legacyDocumentMode: boolean;
 }) {
   const { projectsListAddress } = address;
@@ -57,27 +54,17 @@ export function useDocsVaultCommands({
   } = writes;
   const localVault = useLocalVault('handle', 'status');
   const t = useTranslations('docsVault');
+  const tPath = useTranslations('copyFilePath');
   const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
 
-  const handleCopyUrl = useCallback(
+  // The file's place in the folder, not this window's address: no other program opens that.
+  const handleCopyFilePath = useCallback(
     async (slug: string) => {
-      if (typeof window === 'undefined') return;
-      const url = new URL(window.location.href);
-      url.searchParams.set('slug', slug);
-      let copied = false;
-      try {
-        await navigator.clipboard.writeText(url.toString());
-        copied = true;
-      } catch {
-        copied = false;
-      }
-      toast.show(
-        copied ? t('linkCopied') : t('linkCopyFailed'),
-        copied ? 'success' : 'error',
-      );
+      const copied = await copyText(`${slug}.md`);
+      toast.show(tPath(copied ? 'copied' : 'failed'), copied ? 'success' : 'error');
     },
-    [t, toast],
+    [tPath, toast],
   );
   const handleCopyAgentVerifyPrompt = useCallback(async () => {
     // The builder knows the vault path; a fixed `.` points at whatever folder the agent runs in.
@@ -97,18 +84,11 @@ export function useDocsVaultCommands({
     const selectedDocExists = selectedSlug !== null;
     return [
       {
-        id: 'palette',
-        label: t('commands.openPalette'),
-        icon: <Search size={ICON_SIZE.sm} aria-hidden />,
-        shortcut: '⌘K',
-        onRun: () => setPaletteQuery(''),
-      },
-      {
         id: 'palette-tags',
         label: t('commands.findTags'),
         icon: '#',
         shortcut: '⌘K #',
-        onRun: () => setPaletteQuery('#'),
+        opens: '#',
       },
       {
         id: 'pin-toggle',
@@ -120,11 +100,11 @@ export function useDocsVaultCommands({
         },
       },
       {
-        id: 'copy-url',
-        label: t('commands.copyUrl'),
+        id: 'copy-file-path',
+        label: tPath('label'),
         icon: <Link2 size={ICON_SIZE.sm} aria-hidden />,
         visible: selectedDocExists,
-        onRun: () => selectedSlug && void handleCopyUrl(selectedSlug),
+        onRun: () => selectedSlug && void handleCopyFilePath(selectedSlug),
       },
       {
         id: 'copy-agent-verify-prompt',
@@ -225,7 +205,7 @@ export function useDocsVaultCommands({
     activeTag,
     projectsListAddress,
     localVault,
-    handleCopyUrl,
+    handleCopyFilePath,
     handleCopyAgentVerifyPrompt,
     handleOpenNewDocDialog,
     handleDeleteCurrent,
@@ -234,8 +214,8 @@ export function useDocsVaultCommands({
     handleRenameCurrent,
     handleTogglePin,
     legacyDocumentMode,
-    setPaletteQuery,
     t,
+    tPath,
     setActiveTag,
     setEditing,
   ]);

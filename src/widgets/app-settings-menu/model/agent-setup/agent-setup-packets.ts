@@ -10,6 +10,7 @@ import {
 } from '@/features/docs-vault-local';
 import { formatAgentPostChangeSyncPacket } from '@/entities/knowledge-graph';
 import { vaultPathForPacket } from '@/shared/config/agent/vault-path-for-packet';
+import { quotedLine } from '@/shared/lib/agent-request/data-block';
 
 /**
  * The button the packets point a person to. Connecting is the app's work, so a packet names
@@ -44,7 +45,7 @@ export function buildAgentFirstContactProofPacket(
     'ontology-atlas first-contact agent proof',
     '',
     'Run these before Claude Code, Codex, or Cursor edits the codebase with this ontology.',
-    `Ontology vault: ${vaultPathForPacket(vaultName, vaultPath)}`,
+    `Ontology vault: ${quotedLine(vaultPathForPacket(vaultName, vaultPath))}`,
     '',
     'Setup:',
     `1. ${APP_CONNECT_STEP}`,
@@ -75,7 +76,7 @@ export function buildAgentSetupPacket(vaultName: string, vaultPath?: string | nu
     '',
     'Root check:',
     `- Agent root: ${codebaseRootPlaceholder}`,
-    `- Ontology vault: ${vaultPathLabel}`,
+    `- Ontology vault: ${quotedLine(vaultPathLabel)}`,
     '- Start the agent from the agent root; the config below names the ontology vault by its absolute path.',
     '',
     ...AGENT_FIRST_CONTACT_PROOF_CONTRACT_LINES,

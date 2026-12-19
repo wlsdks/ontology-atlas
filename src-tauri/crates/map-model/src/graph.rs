@@ -1,9 +1,9 @@
 //! The concepts and relations the map reads, each concept with its place among the domains, kept
 //! in step with the rows a saved file changes.
 //!
-//! A concept's place is its [`Home`]. A change settles only the homes it can move: those of the
-//! concepts whose kind or containment changed, of what such a concept contains, and of the
-//! elements of a capability that moved.
+//! The folder says which concept holds each one (`open_folder::RelationRow::listed_only`); the map
+//! reads a concept's [`Home`] off the chain of holders above it. A change settles only the homes it
+//! can move: those of the concepts whose kind or holder changed, and of everything below them.
 #![expect(
     clippy::indexing_slicing,
     reason = "a `Slot` is made by this graph from its own lists and is freed only once nothing names it"
@@ -52,7 +52,10 @@ pub struct Concept {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RelationType {
+    /// `from` holds `to`: `to` sits under it and nowhere else.
     Contains,
+    /// `from` lists `to`, which another concept holds.
+    Lists,
     DependsOn,
     Describes,
     RelatedTo,
@@ -99,9 +102,8 @@ pub struct GraphChange {
 /// A concept's or relation's place in the graph's own storage; it stays while the row does.
 pub(crate) type Slot = usize;
 
-/// Where the map puts a concept: the domain it belongs to, directly or through the capability that
-/// contains it. Of two parents of a kind the first by id holds it, and an element a capability
-/// contains is never a domain's own.
+/// Where the map puts a concept: in the nearest domain above it, an element in the nearest
+/// capability on the way.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Home {
     /// The map does not draw it.
@@ -147,6 +149,13 @@ impl Home {
     }
 }
 
+/// The nearest domain at or above a concept, and the nearest capability on the way to it.
+#[derive(Clone, Copy, Debug, Default)]
+struct Seat {
+    domain: Option<Slot>,
+    capability: Option<Slot>,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct HeldConcept {
     pub id: Arc<str>,
@@ -155,6 +164,7 @@ pub(crate) struct HeldConcept {
     kind: Option<ConceptKind>,
     /// The relations that start or end here.
     relations: Vec<Slot>,
+    seat: Seat,
     pub home: Home,
     /// A domain's capabilities.
     pub capabilities: Vec<Slot>,
@@ -367,7 +377,7 @@ impl MapGraph {
         match relation.relation_type {
             RelationType::Contains => touched.unsettled.push(relation.to),
             RelationType::DependsOn | RelationType::RelatedTo => touched.flows = true,
-            RelationType::Describes | RelationType::IsA => {}
+            RelationType::Lists | RelationType::Describes | RelationType::IsA => {}
         }
     }
 
@@ -388,7 +398,7 @@ impl MapGraph {
         self.free_relations.extend(leaving);
     }
 
-    /// A concept of another kind moves itself and what it contains.
+    /// A concept of another kind moves itself and everything below it.
     fn unsettle_changed_kinds(&self, touched: &mut Touched) {
         // Stable, so the entry from before the change stays a concept's first.
         touched.kinds.sort_by_key(|&(slot, _)| slot);
@@ -398,7 +408,6 @@ impl MapGraph {
                 continue;
             }
             touched.unsettled.push(slot);
-            touched.unsettled.extend(self.contained_by(slot));
         }
     }
 
@@ -413,8 +422,9 @@ impl MapGraph {
             .map(|relation| relation.to)
     }
 
-    /// The first concept of `kind`, by id, that contains `slot`. O(the concept's relations).
-    fn parent(&self, slot: Slot, kind: ConceptKind) -> Option<Slot> {
+    /// The concept that holds `slot`. A folder states one; of several, the first by id.
+    /// O(the concept's relations).
+    fn holder(&self, slot: Slot) -> Option<Slot> {
         self.concepts[slot]
             .relations
             .iter()
@@ -423,70 +433,86 @@ impl MapGraph {
                 relation.relation_type == RelationType::Contains
                     && relation.to == slot
                     && relation.from != slot
-                    && self.concepts[relation.from].kind == Some(kind)
             })
             .map(|relation| relation.from)
             .min_by(|&one, &other| self.by_id_order(one, other))
+    }
+
+    /// The domain that holds the domain `slot`, through any number of steps.
+    pub(crate) fn domain_around(&self, slot: Slot) -> Option<Slot> {
+        self.concepts[self.holder(slot)?].seat.domain
     }
 
     fn by_id_order(&self, one: Slot, other: Slot) -> std::cmp::Ordering {
         utf16::compare(&self.concepts[one].id, &self.concepts[other].id)
     }
 
-    /// Where `slot` belongs now; an element reads its capability's home, so capabilities settle
-    /// first.
-    fn home_of(&self, slot: Slot) -> Home {
+    /// Where `slot` sits now, read off its holder, which settles first.
+    fn seat_of(&self, slot: Slot) -> Seat {
+        let above = self
+            .holder(slot)
+            .map_or_else(Seat::default, |holder| self.concepts[holder].seat);
         match self.concepts[slot].kind {
-            None | Some(ConceptKind::Other) => Home::Off,
-            Some(ConceptKind::Project) => Home::Project,
-            Some(ConceptKind::Domain) => Home::Domain,
-            Some(ConceptKind::Capability) => match self.parent(slot, ConceptKind::Domain) {
-                Some(domain) => Home::Capability { domain },
-                None => Home::Loose,
+            Some(ConceptKind::Domain) => Seat {
+                domain: Some(slot),
+                capability: None,
             },
-            Some(ConceptKind::Element) => match self.parent(slot, ConceptKind::Capability) {
-                Some(capability) => match self.concepts[capability].home {
-                    Home::Capability { domain } => Home::ElementOfCapability { capability, domain },
-                    _ => Home::Loose,
-                },
-                None => match self.parent(slot, ConceptKind::Domain) {
-                    Some(domain) => Home::ElementOfDomain { domain },
-                    None => Home::Loose,
-                },
+            Some(ConceptKind::Capability) => Seat {
+                capability: Some(slot),
+                ..above
             },
+            _ => above,
         }
     }
 
+    fn home_of(&self, slot: Slot) -> Home {
+        let HeldConcept { kind, seat, .. } = &self.concepts[slot];
+        match (kind, seat.domain, seat.capability) {
+            (None | Some(ConceptKind::Other), ..) => Home::Off,
+            (Some(ConceptKind::Project), ..) => Home::Project,
+            (Some(ConceptKind::Domain), ..) => Home::Domain,
+            (Some(_), None, _) => Home::Loose,
+            (Some(ConceptKind::Capability), Some(domain), _) => Home::Capability { domain },
+            (Some(ConceptKind::Element), Some(domain), Some(capability)) => {
+                Home::ElementOfCapability { capability, domain }
+            }
+            (Some(ConceptKind::Element), Some(domain), None) => Home::ElementOfDomain { domain },
+        }
+    }
+
+    /// Settles the concepts a change touched and everything below them, each after its holder.
+    /// O(those concepts and their relations).
     fn settle_homes(&mut self, touched: &mut Touched) {
-        let is_element =
-            |graph: &Self, slot: Slot| graph.concepts[slot].kind == Some(ConceptKind::Element);
-        let mut unsettled = std::mem::take(&mut touched.unsettled);
-        unsettled.sort_unstable();
-        unsettled.dedup();
-        let (mut elements, others): (Vec<Slot>, Vec<Slot>) = unsettled
-            .into_iter()
-            .partition(|&slot| is_element(self, slot));
-        for slot in others {
-            if self.settle(slot, touched) {
-                elements.extend(
-                    self.contained_by(slot)
-                        .filter(|&member| is_element(self, member)),
-                );
+        let mut below = std::mem::take(&mut touched.unsettled);
+        let mut waiting: HashSet<Slot> = HashSet::with_capacity(below.len());
+        below.retain(|&slot| waiting.insert(slot));
+        let mut at = 0;
+        while let Some(&slot) = below.get(at) {
+            self.concepts[slot].seat = Seat::default();
+            let held: Vec<Slot> = self.contained_by(slot).collect();
+            below.extend(held.into_iter().filter(|&held| waiting.insert(held)));
+            at += 1;
+        }
+        let mut path = Vec::new();
+        for slot in below {
+            let mut above = Some(slot);
+            while let Some(slot) = above.filter(|slot| waiting.remove(slot)) {
+                path.push(slot);
+                above = self.holder(slot);
+            }
+            while let Some(slot) = path.pop() {
+                self.settle(slot, touched);
             }
         }
-        elements.sort_unstable();
-        elements.dedup();
-        for slot in elements {
-            self.settle(slot, touched);
-        }
     }
 
-    /// Gives a concept the home it has now; whether it moved.
-    fn settle(&mut self, slot: Slot, touched: &mut Touched) -> bool {
+    /// Gives a concept the home it has now.
+    fn settle(&mut self, slot: Slot, touched: &mut Touched) {
+        self.concepts[slot].seat = self.seat_of(slot);
         let before = self.concepts[slot].home;
         let after = self.home_of(slot);
         if before == after {
-            return false;
+            return;
         }
         self.concepts[slot].home = after;
         touched.flows = true;
@@ -496,7 +522,6 @@ impl MapGraph {
             touched.lists.insert(members);
             touched.joined.push((members, slot));
         }
-        true
     }
 
     fn members_mut(&mut self, members: Members) -> &mut Vec<Slot> {

@@ -52,7 +52,7 @@ describe("tags", () => {
   it("indexes slugs per tag and ranks by count, then alphabetically", () => {
     const index = buildTagIndex(docs);
     expect([...(index.get("rules") ?? [])]).toEqual(["a", "b"]);
-    expect(rankTopTags(index)).toEqual([
+    expect(rankTopTags(index, "en")).toEqual([
       { tag: "design", count: 2 },
       { tag: "rules", count: 2 },
       { tag: "alpha", count: 1 },
@@ -61,7 +61,7 @@ describe("tags", () => {
 
   it("keeps at most twelve tags", () => {
     const many = Array.from({ length: 15 }, (_, index) => flatDoc(`d${index}`, "", [`t${String(index).padStart(2, "0")}`]));
-    expect(rankTopTags(buildTagIndex(many))).toHaveLength(12);
+    expect(rankTopTags(buildTagIndex(many), "en")).toHaveLength(12);
   });
 });
 

@@ -1,21 +1,24 @@
 /**
- * Draws the Moru cast: the rows a Work status room plays, once per character, each a body palette
+ * Draws the Moru cast: eleven rows drawn for a Work status room, once per character, each a body palette
  * and at most one head piece over the shipped poses. Every pose is the catalogue's own work-grid pose;
  * a head piece is typed below, set on the head where that pose carries it, doubled onto the work grid
  * and reduced by the catalogue's own reducer, so the 128px and 64px poses are made the way every other
  * Moru pose is. Only whole-pixel integer operations run here; no image is resampled.
  *
- *   pnpm brand:cast    writes public/brand/mascot-<row>-row-128-<character>.png
+ *   pnpm brand:cast    writes git-ignored output/moru-cast/rows/mascot-<row>-row-128-<character>.png
+ *
+ * No screen plays a cast row, so none ships; a screen that plays one takes its file into `public/brand/`.
  */
 import { createRequire } from 'node:module';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { exportedPose, workGridPoses } from './build-moru-sprites.mjs';
+import { previewPath } from './moru-cast/lib.mjs';
 
 const require = createRequire(import.meta.url);
 const sharp = require('sharp');
 
-/** The rows a room plays, by row name, with the catalogue clip each one is (`build-moru-companion.mjs`). */
+/** The rows the cast is drawn in, by row name, with the catalogue clip each one is (`build-moru-companion.mjs`). */
 export const CAST_ROWS = {
   waiting: 'blink', 'desk-type': 'desk-type', 'monitor-read': 'monitor-read', 'nod-off': 'nod-off', sigh: 'sigh',
   'crate-send': 'crate-send', 'merge-cheer': 'merge-cheer', 'settle-in': 'settle-in', galumph: 'galumph', 'galumph-left': 'galumph-left',
@@ -142,7 +145,7 @@ export function recoloured(frame, { body, belly }) {
 }
 
 /**
- * One character's poses of one row at an exported size. `plain` is the row as shipped at 128px, which
+ * One character's poses of one row at an exported size. `plain` is the grey row at 128px, which
  * says where each pose carries the head, and `rest` the crown of the neutral pose.
  */
 export function castPoses(work, plain, rest, character, exported = SIZE) {
@@ -157,7 +160,7 @@ export function castPoses(work, plain, rest, character, exported = SIZE) {
   });
 }
 
-/** Each room row's work-grid poses and its 128px poses as shipped, and the neutral pose's crown. */
+/** Each row's work-grid poses and its grey 128px poses, and the neutral pose's crown. */
 export async function castSources() {
   const rows = {};
   for (const [row, clip] of Object.entries(CAST_ROWS)) {
@@ -173,16 +176,17 @@ const stripOf = frames => {
   return { data, width };
 };
 
-export const castFile = (row, character) => `public/brand/mascot-${row}-row-128-${character}.png`;
+const castFile = (row, character) => previewPath('rows', `mascot-${row}-row-128-${character}.png`);
 
-/** Every cast row as raw pixels, drawn in memory: `{ row, character, data, width }`. */
+/** Every cast row as raw pixels, drawn in memory: `{ row, character, data, width }`, with `grey` the same row undressed. */
 export async function drawCast() {
   const { rows, rest } = await castSources();
-  return Object.entries(rows).flatMap(([row, { work, plain }]) => Object.keys(CAST).map(character => ({ row, character, ...stripOf(castPoses(work, plain, rest, character)) })));
+  return Object.entries(rows).flatMap(([row, { work, plain }]) => Object.keys(CAST).map(character => ({ row, character, grey: stripOf(plain).data, ...stripOf(castPoses(work, plain, rest, character)) })));
 }
 
 export async function buildCast() {
   let bytes = 0;
+  await mkdir(previewPath('rows'), { recursive: true });
   for (const { row, character, data, width } of await drawCast()) {
     const png = await sharp(data, { raw: { width, height: SIZE, channels: 4 } }).png({ compressionLevel: 9, palette: false }).toBuffer();
     await writeFile(castFile(row, character), png);

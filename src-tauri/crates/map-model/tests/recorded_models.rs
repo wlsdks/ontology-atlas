@@ -4,12 +4,15 @@
 
 mod support;
 
-use map_model::{ConceptKind, GraphChange};
+use map_model::{ConceptKind, GraphChange, MapModel};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use support::{ConceptRow, RelationRow, concepts, edited, graph, recorded, relations, splices};
+use support::{
+    ConceptRow, RelationRow, concepts, edited, graph, held_relations, recorded, run_between,
+    splices,
+};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -47,6 +50,22 @@ fn recorded_graphs() -> Vec<RecordedGraph> {
     graphs
 }
 
+/// A model as the TypeScript wrote one, which counted no capabilities apart from its list. No
+/// recorded graph has a domain inside another, where the two differ.
+fn as_recorded(model: &MapModel<'_>) -> String {
+    const COUNT: &str = "\"capabilityCount\":";
+    for domain in &model.domains {
+        assert_eq!(domain.capability_count, domain.capabilities.len());
+    }
+    let text = serde_json::to_string(model).expect("a model is JSON");
+    let mut parts = text.split(COUNT);
+    let mut recorded = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        recorded.push_str(part.split_once(',').map_or(part, |(_, rest)| rest));
+    }
+    recorded
+}
+
 /// The first row that differs, so a failure does not print two whole models.
 fn difference(made: &Value, recorded: &Value) -> Option<String> {
     if let (Value::Object(lists), Value::Object(of)) = (made, recorded)
@@ -82,7 +101,8 @@ fn each_model_is_the_recorded_one() {
     for recorded in recorded_graphs() {
         let graph = graph(&recorded.concepts, &recorded.relations);
         let model = graph.model();
-        assert_same(&recorded.name, &json!(model), &recorded.model);
+        let made: Value = serde_json::from_str(&as_recorded(&model)).unwrap();
+        assert_same(&recorded.name, &made, &recorded.model);
         let partners: Vec<_> = model
             .domains
             .iter()
@@ -122,20 +142,20 @@ fn a_changed_graph_is_the_one_read_again() {
     assert_eq!(edits.len(), 200);
     let mut held = graph(&concept_rows, &relation_rows);
     for (at, edit) in edits.iter().enumerate() {
-        held.apply(GraphChange {
-            concepts: splices(&edit.concepts, concepts),
-            relations: splices(&edit.relations, relations),
-        });
+        let before = held_relations(&concept_rows, &relation_rows);
         concept_rows = edited(&concept_rows, &edit.concepts);
         relation_rows = edited(&relation_rows, &edit.relations);
+        held.apply(GraphChange {
+            concepts: splices(&edit.concepts, concepts),
+            relations: run_between(&before, &held_relations(&concept_rows, &relation_rows)),
+        });
         let again = graph(&concept_rows, &relation_rows);
         assert_same(
             &format!("edit {at}"),
             &json!(held.model()),
             &json!(again.model()),
         );
-        let text = serde_json::to_string(&held.model()).unwrap();
-        let digest: String = Sha256::digest(&text)
+        let digest: String = Sha256::digest(as_recorded(&held.model()))
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();

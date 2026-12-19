@@ -65,12 +65,15 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: vi.fn() }) };
 });
+const saveTextFile = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@/shared/ui', () => ({ useToast: () => toast }));
+vi.mock('@/features/save-text-file', () => ({ useSaveTextFile: () => saveTextFile }));
 vi.mock('@/widgets/docs-vault', async () => ({
   bodyStartOffset: (await import('@/widgets/docs-vault/lib/editor/editor-text-edit')).bodyStartOffset,
   PINNED_DOCS_STORAGE_PREFIX: 'pinned:',
   RECENT_DOCS_STORAGE_PREFIX: 'recent:',
   pushRecentDoc: vi.fn(),
+  moveEditorDraft: vi.fn(async () => {}),
 }));
 
 const { useDocWriteActions } = await import('./use-doc-write-actions');
@@ -125,6 +128,22 @@ describe('inserting a table of contents', () => {
     expect(slug).toBe(SLUG);
     expect(next.match(/<!-- toc:start -->/g)).toHaveLength(1);
     expect(options).toEqual({ expectedText: raw });
+  });
+
+  it('writes the same text when it is refreshed over a table it made', async () => {
+    const insertInto = async (raw: string): Promise<string> => {
+      localVault.saveDoc.mockClear();
+      held.text = raw;
+      localVault.fileHandles.set(SLUG, { getFile: async () => new File([raw], 'legacy.md', { lastModified: 1000 }) });
+      const { result } = renderActions();
+      await act(async () => {
+        await result.current.handleInsertToc();
+      });
+      return (localVault.saveDoc.mock.calls[0] as unknown as [string, string])[1];
+    };
+    const first = await insertInto('---\ntitle: Legacy\n---\n\n# Legacy\n\n## Part\n\nBody.\n');
+    expect(first).toContain('- [Part](#part)');
+    expect(await insertInto(first)).toBe(first);
   });
 });
 

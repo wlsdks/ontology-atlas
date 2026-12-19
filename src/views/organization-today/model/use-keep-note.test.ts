@@ -27,19 +27,17 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
     world.files.set(path, content);
     return true;
   },
-  readTauriVaultText: async (_root: string, path: string) => {
-    const text = world.files.get(path);
-    if (text === undefined) throw new Error('missing');
-    return text;
-  },
 }));
+
+import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 
 import { useKeepNote } from './use-keep-note';
 
 const NOTE = 'sources/notes/2026-12-05-1.md';
 
 async function keep(text: string) {
-  const removeFile = async (path: string) => {
+  const removeFile = async (path: string, written: string) => {
+    if (world.files.get(path) !== written) throw new ChangedOnDiskError(path, NaN, NaN, 'changed on disk');
     world.removed.push(path);
     world.files.delete(path);
   };

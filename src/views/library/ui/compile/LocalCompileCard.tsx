@@ -3,7 +3,9 @@ import { useId, useState } from "react";
 import { AlertTriangle, FileText } from "lucide-react";
 
 import type { CompileCardRow, LocalCompileSession } from "@/features/vault-agent";
+import { describeWikiProblem } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
+import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { Button } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
@@ -11,7 +13,7 @@ import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
 /**
  * The card the local Compile turn ends at, under step two: per page the path, sections, citations
- * and sources. A page that failed validation has no button and shows its problem codes. Both
+ * and sources. A page that failed validation has no button and says each fault in words. Both
  * decision buttons stay outside the scroller.
  */
 export function LocalCompileCard({
@@ -53,18 +55,7 @@ export function LocalCompileCard({
     );
   }
 
-  if (session.status === "failed") {
-    return (
-      <p
-        data-testid="library-local-compile-failed"
-        className="rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[var(--card-pad)] text-label leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]"
-      >
-        {t("localCompile.failed", { reason: session.errorMessage ?? "" })}
-        {session.writtenPaths.length ? <> {t("localCompile.partialWrites", { paths: session.writtenPaths.join(", ") })}</> : null}
-        {session.refreshErrorMessage ? <> {t("localCompile.refreshFailed", { reason: session.refreshErrorMessage })}</> : null}
-      </p>
-    );
-  }
+  if (session.status === "failed") return <FailedCard session={session} t={t} />;
 
   const card = session.card;
   if (!card || (session.status !== "waiting" && session.status !== "applying")) return null;
@@ -118,6 +109,36 @@ export function LocalCompileCard({
           </Button>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** Why it stopped and what to do, then what was saved before that; the runner's own answer is quoted under it. */
+function FailedCard({ session, t }: { session: LocalCompileSession; t: ReturnType<typeof useTranslations<"library">> }) {
+  const failureSentence = useFailureSentence();
+  const { failure } = session;
+  const reason = failure === null || (failure.kind === "thrown" && failure.during === "turn")
+    ? failureSentence(failure?.error, t("localCompile.failure.failed")).sentence
+    : failure.kind === "thrown"
+      ? failureSentence(failure.error, t("localCompile.failure.write")).sentence
+      : failure.kind === "page-changed"
+        ? t("localCompile.failure.page-changed", { paths: failure.paths.join(", ") })
+        : t(`localCompile.failure.${failure.code}`);
+  return (
+    <div
+      data-testid="library-local-compile-failed"
+      className="flex flex-col gap-1 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[var(--card-pad)] text-label leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]"
+    >
+      <p>
+        {t("localCompile.failed", { reason })}
+        {session.writtenPaths.length ? <> {t("localCompile.partialWrites", { paths: session.writtenPaths.join(", ") })}</> : null}
+        {session.refreshFailed ? <> {t("localCompile.refreshFailed")}</> : null}
+      </p>
+      {failure?.kind === "turn" && failure.detail ? (
+        <p data-testid="library-local-compile-runner-said" className="text-caption text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">
+          {t("localCompile.runnerSaid", { detail: failure.detail })}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -211,12 +232,9 @@ function CompileRow({
             {row.problems.map((problem, index) => (
               <li
                 key={`${problem.code}-${index}`}
-                className="text-caption leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]"
+                className="break-words text-caption leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]"
               >
-                <span className="font-mono text-[color:var(--color-text-quaternary)]">
-                  {problem.code}
-                </span>{" "}
-                {problem.message}
+                {describeWikiProblem(problem, t).sentence}
               </li>
             ))}
           </ul>
