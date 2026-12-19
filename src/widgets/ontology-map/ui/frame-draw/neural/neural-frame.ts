@@ -1,5 +1,6 @@
 import { projectDomeEdgeControl } from "../../../model/dome-view/dome-edge";
-import { isNeuralDependency, neuralCellIsStale, neuralFocusSets, neuralGraphOf, type NeuralGraph } from "../../../model/dome-view/neural/neural-cells";
+import { isNeuralDependency, neuralCellIsStale, neuralFocusSets } from "../../../model/dome-view/neural/neural-cells";
+import { neuralGraphOf, type NeuralGraph } from "../../../model/dome-view/neural/neural-graph";
 import { isOutwardHop, type NeuralImpact } from "../../../model/dome-view/neural/impact-spread";
 import { isPathLensEdge } from "../../../model/visibility/path-lens";
 import type { NeuralTokens } from "../../../tokens/read-neural-tokens";
@@ -235,7 +236,7 @@ export function buildNeuralFrame(frame: NeuralFrameInputs, camera: ScreenCamera)
   const { camX, camY, camScale, halfW, halfH } = camera;
   const f = reusedFrame(t);
   const evidence = domeLight?.evidence ?? null;
-  const graph = neuralGraphOf(world.nodes, world.edges);
+  const graph = neuralGraphOf(world.edges);
   const n = world.nodes.length;
   ensureCells(f, n);
   ensureAxons(f, world.edges.length);

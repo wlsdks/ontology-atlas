@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildDomeModel } from '../dome-model.fixture';
-import type { DomeInputNode } from '../dome-shapes';
+import { layOutDome, type DomeInputNode } from '../dome-model.fixture';
 import { DOME_PITCH_DEFAULT, DOME_PITCH_MAX, DOME_PITCH_MIN, DOME_YAW_DEFAULT } from './orbit';
 import { domeWorldBounds } from './projection';
 import { domeTurnBounds, turnFitCentre, turnFitScale, type TurnFitRoom, type ViewBox } from './turn-fit';
@@ -15,8 +14,7 @@ function unevenCloud() {
     nodes.push({ id: `d${d}`, kind: 'domain', x: d, y: 0, parentId: 'p' });
     for (let c = 0; c < members; c += 1) nodes.push({ id: `d${d}c${c}`, kind: 'capability', x: c, y: 1, parentId: `d${d}` });
   });
-  const edges = nodes.flatMap((node) => (node.parentId === null ? [] : [{ sourceId: node.parentId, targetId: node.id }]));
-  return buildDomeModel(nodes, edges);
+  return layOutDome(nodes);
 }
 
 describe('domeTurnBounds', () => {

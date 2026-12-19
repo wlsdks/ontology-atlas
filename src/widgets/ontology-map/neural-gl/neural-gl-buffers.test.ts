@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { holdNeuralGraph } from "../model/dome-view/neural/neural-graph";
 import type { DomeNodeFrame } from "../model/dome-view/runtime";
 import type { NeuralTokens } from "../tokens/read-neural-tokens";
 import { impactOfDependents } from "../model/dome-view/neural/impact-spread";
@@ -55,6 +56,11 @@ function inputs(overrides: Partial<NeuralFrameInputs> = {}): NeuralFrameInputs {
     node("e", "element", "domain", 0, 120),
   ];
   const edges = [dependency("b", "a", nodes), dependency("e", "a", nodes), dependency("c", "b", nodes)];
+  holdNeuralGraph(edges, {
+    clusterOf: new Map(nodes.map((n) => [n.id, "domain"])),
+    dependencyCount: new Map([["a", 2], ["b", 2], ["c", 1], ["e", 1]]),
+    domainIds: ["domain"],
+  });
   const world = { nodes, edges, nodeById: new Map(nodes.map((n) => [n.id, n])) } as unknown as TopologyWorld;
   const domeFrame = new Map<string, DomeNodeFrame>(nodes.map((n, i) => [n.id, { dx: 0, dy: 0, s: 1, a: 1, u: [0.5, 0.1, 0.9, 0.3, 0.7][i] }]));
   const frames = nodes.map((n) => domeFrame.get(n.id)!);

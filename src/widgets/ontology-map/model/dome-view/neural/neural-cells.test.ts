@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { layOutNeuralCloud } from '@/tests/helpers/neural-cloud';
 import {
   neuralAxonControl,
   neuralCellIsStale,
   neuralCellRadiusPx,
   neuralFocusSets,
-  neuralGraphOf,
   neuralTracts,
 } from './neural-cells';
 
@@ -27,7 +27,10 @@ const edges = [
   depends('c1', 'c2'), depends('c1', 'c3'), depends('c2', 'c4'), depends('e1', 'c1'), depends('c4', 'c1'),
   depends('c3', 'c2', 'related_to'),
 ];
-const graph = neuralGraphOf(nodes, edges);
+const { graph } = layOutNeuralCloud(
+  nodes.map(({ id, kind }) => ({ id, label: id, kind })),
+  edges.map(({ sourceId, targetId, relationType }) => ({ source: sourceId, target: targetId, relationType })),
+);
 const hubs: Record<string, { x: number; y: number }> = { d1: { x: 0, y: 0 }, d2: { x: 400, y: 0 }, d3: { x: 200, y: 400 } };
 const shape = { bow: 0.25, pull: 0.35, gain: 1.5 };
 const tracts = neuralTracts(graph, (id) => hubs[id] ?? null, shape);

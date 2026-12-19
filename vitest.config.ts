@@ -270,6 +270,7 @@ const isolatedUnitFiles = [
   'src/widgets/ontology-map/flat-graph/flat-graph.test.ts',
   'src/widgets/ontology-map/flat-graph/open-star-frame.test.ts',
   'src/widgets/ontology-map/light/light-sources.test.ts',
+  'src/widgets/ontology-map/model/dome-view/neural-cloud.test.ts',
   'src/widgets/ontology-map/neural-gl/neural-gl-buffers.test.ts',
   'src/widgets/ontology-map/ui/camera/branch-frame/graph-selection-zoom.test.ts',
   'src/widgets/ontology-map/ui/camera/branch-frame/selection-margin.test.ts',

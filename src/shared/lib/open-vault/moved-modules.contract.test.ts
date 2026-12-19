@@ -25,13 +25,6 @@ interface MovedModule {
 const OPEN = [
   'src/widgets/ontology-map/dial/branches/layout.ts',
   'src/widgets/ontology-map/dial/layout.ts',
-  'src/widgets/ontology-map/model/dome-view/coupling/cloud-spatial-index.ts',
-  'src/widgets/ontology-map/model/dome-view/coupling/cluster-volume.ts',
-  'src/widgets/ontology-map/model/dome-view/coupling/coupling-cloud.ts',
-  'src/widgets/ontology-map/model/dome-view/coupling/coupling-groups.ts',
-  'src/widgets/ontology-map/model/dome-view/dome-seed.ts',
-  'src/widgets/ontology-map/model/dome-view/model-build.ts',
-  'src/widgets/ontology-map/model/dome-view/neural/neural-cells.ts',
   'src/widgets/ontology-map/model/layout/layout.ts',
 ];
 
