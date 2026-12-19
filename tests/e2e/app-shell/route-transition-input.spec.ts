@@ -211,6 +211,6 @@ test("the two fades of a route change together take the declared crossfade", asy
     return raw.endsWith("ms") ? Number.parseFloat(raw) : Number.parseFloat(raw) * 1000;
   });
   expect(declared, "could not read --motion-base").toBeGreaterThan(0);
-  expect(fades.map((fade) => fade.name)).toEqual(["overlayFadeOut", "panelCrossfadeIn"]);
+  expect(fades.map((fade) => fade.name)).toEqual(["routePaneLeave", "routePaneArrive"]);
   expect(fades.reduce((sum, fade) => sum + fade.duration, 0), JSON.stringify(fades)).toBeCloseTo(declared, 0);
 });

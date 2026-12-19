@@ -11,10 +11,11 @@ import { keepsRoute } from "./nav-destination";
 import { screenPathOf, type AppAddress } from "./app-address";
 
 /**
- * How long the pane may stand empty waiting for the next route. Longer than a cold screen takes to
- * commit (65 ms measured); past it the screen that was there comes back.
+ * How long the pane may stand empty waiting for the next route; a screen's first visit takes about
+ * 100 ms. Past it the screen that was there comes back, and the late one replaces it with a cut, so
+ * a shorter wait would turn one crossfade into two changes.
  */
-export const ROUTE_CROSSFADE_COMMIT_TIMEOUT_MS = 400;
+export const ROUTE_CROSSFADE_COMMIT_TIMEOUT_MS = 900;
 
 export const ROUTE_CROSSFADE_FALLBACK_MS = 180;
 
@@ -37,6 +38,9 @@ const PANE_FRAME_SELECTOR = "[data-app-shell-pane-frame]";
 /** On the document element while a crossfade runs; the phase beside it picks the fade. */
 const ROUTE_CROSSFADE_CLASS = "route-crossfade";
 const PHASE_ATTRIBUTE = "data-route-crossfade";
+const FADE_KEYFRAMES = { leaving: "routePaneLeave", arriving: "routePaneArrive" } as const;
+/** The opacity the running fade starts from, read by its keyframes. */
+const FADE_FROM_PROPERTY = "--route-crossfade-from";
 
 interface Crossfade {
   phase: "leaving" | "empty" | "arriving";
@@ -44,11 +48,15 @@ interface Crossfade {
   href: string;
   navigate: () => void;
   pane: HTMLElement;
+  /** The fade out ran to its end, so the pane shows nothing. */
+  bare: boolean;
   /** Detaches what the current phase waits on. */
   stopWaiting: () => void;
 }
 
 let current: Crossfade | null = null;
+/** The pathname of the screen on show; history may already name the next one. */
+let committedPathname: string | null = null;
 const listeners = new Set<() => void>();
 
 function announce(): void {
@@ -61,14 +69,27 @@ function announce(): void {
   for (const listener of listeners) listener();
 }
 
-/** Runs `then` once, when the pane's fade ends or at the bound: a starved or stopped animation ends nothing. */
-function afterFade(crossfade: Crossfade, then: () => void): void {
+/**
+ * Fades the pane from the opacity on show, so a press during one fade turns it round instead of
+ * jumping it to an end. `then` runs once, when the fade ends or at the bound: a starved or stopped
+ * animation ends nothing.
+ */
+function fade(crossfade: Crossfade, phase: "leaving" | "arriving", then: () => void): void {
+  crossfade.stopWaiting();
+  const from = crossfade.bare ? "0" : getComputedStyle(crossfade.pane).opacity;
+  crossfade.pane.style.setProperty(FADE_FROM_PROPERTY, from);
+  crossfade.phase = phase;
+  crossfade.bare = false;
+  announce();
   const settle = () => {
     crossfade.stopWaiting();
     if (current === crossfade) then();
   };
-  const onEnd = (event: Event) => {
-    if (event.target === crossfade.pane) settle();
+  const onEnd = (event: AnimationEvent) => {
+    // The fade before this one may end in the frame that starts it.
+    if (event.target !== crossfade.pane || event.animationName !== FADE_KEYFRAMES[phase]) return;
+    crossfade.bare = phase === "leaving";
+    settle();
   };
   const timer = setTimeout(settle, readCrossfadeBudgetMs());
   crossfade.pane.addEventListener("animationend", onEnd);
@@ -80,18 +101,17 @@ function afterFade(crossfade: Crossfade, then: () => void): void {
 
 function end(): void {
   current?.stopWaiting();
+  current?.pane.style.removeProperty(FADE_FROM_PROPERTY);
   current = null;
   announce();
 }
 
 function arrive(crossfade: Crossfade): void {
-  crossfade.stopWaiting();
-  crossfade.phase = "arriving";
-  announce();
-  afterFade(crossfade, end);
+  fade(crossfade, "arriving", end);
 }
 
 function changeRoute(crossfade: Crossfade): void {
+  crossfade.stopWaiting();
   crossfade.phase = "empty";
   announce();
   const timer = setTimeout(() => {
@@ -99,10 +119,11 @@ function changeRoute(crossfade: Crossfade): void {
   }, ROUTE_CROSSFADE_COMMIT_TIMEOUT_MS);
   crossfade.stopWaiting = () => clearTimeout(timer);
   const { href, navigate } = crossfade;
-  // Another navigation may have reached the route during the fade; then no commit follows.
-  const alreadyThere = keepsRoute(href, window.location.pathname);
   navigate();
-  if (alreadyThere && current === crossfade && crossfade.phase === "empty") arrive(crossfade);
+  // The screen on show is the one asked for, so no commit follows: a press back, or one another
+  // navigation answered during the fade.
+  const onShow = committedPathname !== null && keepsRoute(href, committedPathname);
+  if (onShow && current === crossfade && crossfade.phase === "empty") arrive(crossfade);
 }
 
 /**
@@ -119,32 +140,35 @@ export function navigateWithCrossfade(
   const pane = typeof document === "undefined" ? null : document.querySelector<HTMLElement>(PANE_FRAME_SELECTOR);
   const href = typeof target === "string" ? target : screenPathOf(target);
   // A hidden page draws no frame, so a fade would only delay the navigation.
-  if (!pane || document.hidden || keepsRoute(href, options?.currentPathname ?? window.location.pathname)) {
+  if (!pane || document.hidden) {
     if (current) end();
     navigate();
     return "direct";
   }
-  if (current?.phase === "leaving" && current.pane === pane) {
-    current.href = href;
-    current.navigate = navigate;
-    announce();
+  const running = current?.pane === pane ? current : null;
+  if (keepsRoute(href, options?.currentPathname ?? window.location.pathname)) {
+    // Staying drops the departure: the pane turns back from where it stands.
+    if (running?.phase === "leaving") arrive(running);
+    navigate();
+    return "direct";
+  }
+  if (running && running.phase !== "arriving") {
+    running.href = href;
+    running.navigate = navigate;
+    if (running.phase === "empty") changeRoute(running);
+    else announce();
     return "crossfade";
   }
-  const emptied = current?.phase === "empty" && current.pane === pane;
   current?.stopWaiting();
-  const crossfade: Crossfade = { phase: "leaving", href, navigate, pane, stopWaiting: () => undefined };
+  const crossfade: Crossfade = { phase: "leaving", href, navigate, pane, bare: false, stopWaiting: () => undefined };
   current = crossfade;
-  if (emptied) {
-    changeRoute(crossfade);
-    return "crossfade";
-  }
-  announce();
-  afterFade(crossfade, () => changeRoute(crossfade));
+  fade(crossfade, "leaving", () => changeRoute(crossfade));
   return "crossfade";
 }
 
-/** The committed route's screen exists and is not painted yet: the shell calls this on every pathname change. */
-export function settleRouteCrossfade(): void {
+/** The screen at `pathname` is committed and not painted yet: the shell calls this on every pathname change. */
+export function settleRouteCrossfade(pathname: string): void {
+  committedPathname = pathname;
   if (current?.phase === "empty") arrive(current);
 }
 

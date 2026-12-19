@@ -127,3 +127,51 @@ test('leaving the map, the map is gone before the next screen draws, with or wit
     expect(arriving.filter((frame) => frame.screen === 'map'), `${reducedMotion}: the map is gone when the next screen arrives`).toEqual([]);
   }
 });
+
+// A press turns the pane round from the opacity it shows: an interrupted fade that started over
+// would flash the pane to full in one frame. Slowed down so every fade has frames to sample.
+test('a press during a fade continues from the opacity on show', async ({ page }) => {
+  await page.goto('/en/agents/?guides=off');
+  await expect(page.getByTestId('agents-page')).toBeVisible();
+
+  /** Presses `first`, then `second` once the pane's `phase` has drawn between 0.2 and 0.6. */
+  const turn = (first: string, second: string, phase: string) =>
+    page.evaluate(
+      ([firstId, secondId, turnPhase]) =>
+        new Promise<{ at: number; after: { phase: string | null; opacity: number }[] }>((resolve) => {
+          const root = document.documentElement;
+          root.style.setProperty('--motion-base', '1200ms');
+          const pane = document.querySelector('[data-app-shell-pane-frame]')!;
+          const press = (id: string) => document.querySelector<HTMLElement>(`[data-testid="app-nav-rail-item-${id}"]`)!.click();
+          let at: number | null = null;
+          const after: { phase: string | null; opacity: number }[] = [];
+          const tick = () => {
+            const opacity = Number(getComputedStyle(pane).opacity);
+            const now = root.getAttribute('data-route-crossfade');
+            if (at !== null) after.push({ phase: now, opacity });
+            else if (now === turnPhase && opacity > 0.2 && opacity < 0.6) {
+              at = opacity;
+              press(secondId);
+            }
+            if (at !== null && now === null) {
+              root.style.removeProperty('--motion-base');
+              resolve({ at, after });
+            } else requestAnimationFrame(tick);
+          };
+          press(firstId);
+          requestAnimationFrame(tick);
+        }),
+      [first, second, phase] as const,
+    );
+
+  const arriving = await turn('unknowns', 'git', 'arriving');
+  const out = arriving.after.slice(0, arriving.after.findIndex((frame) => frame.phase === 'arriving'));
+  expect(out.filter((frame) => frame.opacity > 0.02).length, 'the pane fades out after the press').toBeGreaterThan(2);
+  expect(Math.max(...out.map((frame) => frame.opacity)), 'the pane never brightens on its way out').toBeLessThanOrEqual(arriving.at + 0.001);
+  await expect(page).toHaveURL(/\/git\//);
+
+  const leaving = await turn('unknowns', 'git', 'leaving');
+  expect(leaving.after.filter((frame) => frame.opacity < 0.98).length, 'the pane fades back after the press').toBeGreaterThan(2);
+  expect(Math.min(...leaving.after.map((frame) => frame.opacity)), 'the pane never darkens on its way back').toBeGreaterThanOrEqual(leaving.at - 0.02);
+  await expect(page).toHaveURL(/\/git\//);
+});

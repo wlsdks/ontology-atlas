@@ -4,15 +4,37 @@
    * dissolve of two, and the two fades together take `--motion-base`: the leaving pane fades out, the
    * route changes while the pane is the bare canvas (`both` holds it there), then the arriving one
    * fades in. The fades are on the live pane, since WebKit keeps every picture a view transition
-   * draws. The leaving pane takes no press; the rail is outside the frame and keeps taking them.
+   * draws. Each starts from the opacity on show (`--route-crossfade-from`), so a press during one
+   * turns the pane round where it stands. The leaving pane takes no press; the rail is outside the
+   * frame and keeps taking them.
    */
   html[data-route-crossfade='leaving'] [data-app-shell-pane-frame] {
-    animation: overlayFadeOut calc(var(--motion-base) / 2) var(--motion-ease) both;
+    animation: routePaneLeave calc(var(--motion-base) / 2) var(--motion-ease) both;
     pointer-events: none;
   }
 
   html[data-route-crossfade='arriving'] [data-app-shell-pane-frame] {
-    animation: panelCrossfadeIn calc(var(--motion-base) / 2) var(--motion-ease) both;
+    animation: routePaneArrive calc(var(--motion-base) / 2) var(--motion-ease) both;
+  }
+
+  @keyframes routePaneLeave {
+    from {
+      opacity: var(--route-crossfade-from, 1);
+    }
+
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes routePaneArrive {
+    from {
+      opacity: var(--route-crossfade-from, 0);
+    }
+
+    to {
+      opacity: 1;
+    }
   }
 
   /*

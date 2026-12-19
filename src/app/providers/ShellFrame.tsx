@@ -73,7 +73,7 @@ export function ShellFrame({
 function RouteCrossfadeSettle() {
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   useLayoutEffect(() => {
-    settleRouteCrossfade();
+    settleRouteCrossfade(pathname);
   }, [pathname]);
   return null;
 }
