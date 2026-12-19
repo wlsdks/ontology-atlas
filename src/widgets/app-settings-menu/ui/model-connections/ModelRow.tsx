@@ -1,6 +1,7 @@
 import { Globe } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
 import { useTranslations } from 'use-intl';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import type { SecretProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import { Chip } from '@/shared/ui/controls/controls';
 import { TermHint } from '@/shared/ui/hints/term-hint';
@@ -60,13 +61,19 @@ function RowMarkView({ mark, name }: { mark: RowMark; name: string }) {
 
 /**
  * A control that turns `disabled` while it works drops focus to `<body>` in Chromium and WebKit.
- * After the work, put focus back on it — but only if nothing else took focus meanwhile.
+ * The returned call puts focus back on it once the commit that ends the work has enabled it again,
+ * but only if nothing else took focus meanwhile.
  */
-export function refocusIfLost(ref: RefObject<HTMLElement | null>) {
-  window.setTimeout(() => {
+export function useRefocusIfLost(): (ref: RefObject<HTMLElement | null>) => void {
+  const focusIntent = useFocusIntent();
+  return (ref) => focusIntent.step(() => {
     const active = document.activeElement;
-    if (!active || active === document.body) ref.current?.focus({ preventScroll: true });
-  }, 0);
+    if (active && active !== document.body) return true;
+    const element = ref.current;
+    if (!element) return false;
+    element.focus({ preventScroll: true });
+    return document.activeElement === element;
+  });
 }
 
 export function ModelGroup({
