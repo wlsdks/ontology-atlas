@@ -84,7 +84,7 @@ describe("the lens's marks on Flat", () => {
     expect([Math.round(ranks[0]!.x), Math.sign(Math.round(ranks[0]!.y - 200))]).toEqual([200, -1]);
   });
 
-  it("never lays a tag over another concept's name: with each side away from its name taken it takes a far corner, and with every place taken it gives way", () => {
+  it("never lays a tag over another concept's name: with each side away from its name taken it takes a far corner, and with every place taken it stands on its own mark", () => {
     const marks: MapLensMark[] = [{ conceptId: "a", count: 14, rank: 1 }];
     const left = { nodeId: "l", minX: 150, maxX: 178, minY: 201, maxY: 206 };
     const up = { nodeId: "u", minX: 193, maxX: 207, minY: 170, maxY: 185 };
@@ -93,7 +93,7 @@ describe("the lens's marks on Flat", () => {
     const corner = plan(marks, { ...over, occupied: { labels: [left, up, down], discs: [] } });
     expect([Math.sign(corner.ranks[0]!.x - 200), Math.sign(corner.ranks[0]!.y - 200)]).toEqual([-1, -1]);
     const crowded = plan(marks, { ...over, occupied: { labels: [left, up, down, { nodeId: "w", minX: 140, maxX: 192, minY: 150, maxY: 240 }], discs: [] } });
-    expect(crowded.ranks).toEqual([]);
+    expect(crowded.ranks.map((r) => [r.x, r.y])).toEqual([[200, 200]]);
     expect(crowded.counts.map((c) => c.text), "the count stays after the name").toEqual(["14"]);
   });
 
@@ -117,6 +117,21 @@ describe("the lens's marks on Flat", () => {
     expect(Math.round(between.ranks[0]!.x), "above the mark").toBe(200);
   });
 
+  it("draws a tag for each of five ranks packed close at the whole map's zoom, no two overlapping", () => {
+    // Five marks 7 px apart in a row, each named to the right over the next one's room, every side taken.
+    const ids = ["a", "b", "c", "d", "e"];
+    const marks: MapLensMark[] = ids.map((conceptId, i) => ({ conceptId, count: 10 - i, rank: (i + 1) as 1 | 2 | 3 | 4 | 5 }));
+    const discs = ids.map((id, i) => ({ id, x: 300 + i * 7, y: 300, r: 3 }));
+    const names = ids.map((id, i) => nameRight(id, 300 + i * 7, 300));
+    const labels = [{ nodeId: "x", minX: 260, maxX: 360, minY: 270, maxY: 292 }, { nodeId: "y", minX: 260, maxX: 360, minY: 308, maxY: 330 }];
+    const { ranks, tagBoxes } = plan(marks, { discs, names, occupied: { labels, discs } });
+    expect(ranks.map((r) => r.rank)).toEqual([1, 2, 3, 4, 5]);
+    for (let i = 0; i < tagBoxes.length; i += 1) for (let j = i + 1; j < tagBoxes.length; j += 1) {
+      const [p, q] = [tagBoxes[i]!, tagBoxes[j]!];
+      expect(p.minX < q.maxX && p.maxX > q.minX && p.minY < q.maxY && p.maxY > q.minY, `ranks ${i + 1} and ${j + 1}`).toBe(false);
+    }
+  });
+
   it("rings the concept the lens selected as the map rings its selection, and not under chrome", () => {
     const marks: MapLensMark[] = [{ conceptId: "a", count: 14, rank: 1 }];
     const planned = plan(marks, { discs: [disc("a", 200, 200)], selection: { x: 200, y: 200, r: 9 } });
@@ -130,7 +145,7 @@ describe("the lens's marks on Flat", () => {
         return true;
       },
     }) as unknown as CanvasRenderingContext2D;
-    paintLensMarks(ctx, { counts: [], ranks: [], ring: planned.ring }, TOKENS, measure);
+    paintLensMarks(ctx, { counts: [], ranks: [], tagBoxes: [], ring: planned.ring }, TOKENS, measure);
     expect(calls.slice(1, 6)).toEqual([`strokeStyle=${TOKENS.selection}`, `lineWidth=${TOKENS.outlinePx}`, "beginPath()", `arc(200,200,9,0,${Math.PI * 2})`, "stroke()"]);
     expect(plan(marks, { discs: [disc("a", 200, 200)], selection: { x: 200, y: 200, r: 9 }, obstacles: [{ minX: 150, maxX: 250, minY: 150, maxY: 250 }] }).ring).toBeNull();
   });
@@ -142,7 +157,7 @@ describe("the lens's marks on Flat", () => {
       { conceptId: "c", count: 7, rank: 3 },
     ];
     const planned = plan(marks, {
-      discs: [disc("a", 200, 200), disc("b", 4, 200), disc("c", 400, 500)],
+      discs: [disc("a", 200, 200), disc("b", -4, 200), disc("c", 400, 500)],
       obstacles: [{ minX: 350, maxX: 450, minY: 450, maxY: 550 }],
     });
     expect(planned.ranks.map((r) => r.id)).toEqual(["a"]);
@@ -178,7 +193,7 @@ describe("the lens's marks on Flat", () => {
       get: (target, key: string) => target[key] ?? (key === "fillText" ? (text: string, _x: number, y: number) => fills.push({ text, y }) : () => undefined),
       set: (target, key: string, value) => ((target[key] = value), true),
     }) as unknown as CanvasRenderingContext2D;
-    paintLensMarks(ctx, { counts: [mid], ranks: [], ring: null }, TOKENS, measure);
+    paintLensMarks(ctx, { counts: [mid], ranks: [], tagBoxes: [], ring: null }, TOKENS, measure);
     // Tabular figures draw one digit per cell.
     expect(fills.filter((f) => f.text === "4")[0]!.y).toBeGreaterThan(200);
     expect(fills.filter((f) => f.text === "0")[0]!.y).toBeLessThan(200);
@@ -193,7 +208,7 @@ describe("the lens's marks on Flat", () => {
   });
 
   it("plans nothing while the lens is closed or counts nothing", () => {
-    expect(plan([], { discs: [disc("a", 200, 200)] })).toEqual({ counts: [], ranks: [], ring: null });
-    expect(plan([{ conceptId: "a", count: 3, rank: 1 }], { ramp: 0, discs: [disc("a", 200, 200)] })).toEqual({ counts: [], ranks: [], ring: null });
+    expect(plan([], { discs: [disc("a", 200, 200)] })).toEqual({ counts: [], ranks: [], tagBoxes: [], ring: null });
+    expect(plan([{ conceptId: "a", count: 3, rank: 1 }], { ramp: 0, discs: [disc("a", 200, 200)] })).toEqual({ counts: [], ranks: [], tagBoxes: [], ring: null });
   });
 });

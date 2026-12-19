@@ -204,6 +204,8 @@ export interface DialFrameInput {
    * for the count, and never sink below `lensNameInk`, so a counted place always says what it is.
    */
   lensTails?: ReadonlyMap<string, number>; lensNameInk?: number;
+  /** The lens's rank tags as the last frame drew them: a name the selection does not light gives way to one. */
+  lensTagBoxes?: readonly Box[];
   ctx: CanvasRenderingContext2D; dial: DialWorld; worldKey: object;
   nodeScreen(id: string): Point | null; nodeAt?(id: string): Point | undefined; toScreen(x: number, y: number): Point; scale: number; zoomRatio: number;
   viewportWidth: number; viewportHeight: number; freeRect: Box;

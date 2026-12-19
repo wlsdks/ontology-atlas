@@ -1,7 +1,7 @@
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import type { Box, MeasureText } from "../../../dial/dial-shapes";
 import { sunk } from "../../../flat-graph/marks";
-import { rankTagBox, rankTagHalf, rankTagSpots } from "./rank-tag";
+import { rankTagBox, rankTagHalf, rankTagSpots, type TagSpot } from "./rank-tag";
 import { segmentCrossesBox } from "../../../flat-graph/names/lit-lines";
 import { font, tabularPieces } from "../../../flat-graph/names/titles";
 import { stepProgress, type MapLensView } from "./lens-view";
@@ -103,6 +103,8 @@ export interface LensRank {
 export interface LensPlan {
   counts: LensCount[];
   ranks: LensRank[];
+  /** Each rank's tag box, in `ranks` order: the names of the next frame give way to them. */
+  tagBoxes: Box[];
   ring: { x: number; y: number; r: number; alpha: number } | null;
 }
 /** How far a stepping figure travels, against its line height. */
@@ -141,6 +143,23 @@ function touches(box: Box, d: LensDisc): boolean {
   return Math.hypot(d.x - nx, d.y - ny) < d.r;
 }
 
+/** Steps a tag may take out from its mark before it stands where the last step put it. */
+const MAX_TAG_STEPS = 8;
+
+/**
+ * A tag on its own mark, stepped out a tag's side at a time toward `away` (the side away from its
+ * name) while it covers another tag. O(steps × tags).
+ */
+function onMark(disc: LensDisc, away: TagSpot, half: number, tags: readonly Box[]): Box {
+  const length = Math.hypot(away.x, away.y) || 1;
+  const step = 2 * half + 1;
+  let box = rankTagBox({ x: 0, y: 0 }, half, disc.x, disc.y);
+  for (let k = 1; k <= MAX_TAG_STEPS && tags.some((t) => overlaps(box, t)); k += 1) {
+    box = rankTagBox({ x: (away.x / length) * step * k, y: (away.y / length) * step * k }, half, disc.x, disc.y);
+  }
+  return box;
+}
+
 function fontPx(f: string, fallback: number): number {
   const match = /(\d+(?:\.\d+)?)px/.exec(f);
   return match ? Number(match[1]) : fallback;
@@ -155,7 +174,7 @@ function fontPx(f: string, fallback: number): number {
  */
 export function planLensMarks(input: LensPlanInput): LensPlan {
   const { view, ramp, tokens } = input;
-  const plan: LensPlan = { counts: [], ranks: [], ring: null };
+  const plan: LensPlan = { counts: [], ranks: [], tagBoxes: [], ring: null };
   if (ramp <= 0.001 || view.marks.size === 0) return plan;
   const ring = input.selection;
   if (ring) {
@@ -196,21 +215,26 @@ export function planLensMarks(input: LensPlanInput): LensPlan {
   }
   // Rank order, so the first rank takes its place before a lower one beside it.
   ranked.sort((x, y) => x.rank - y.rank);
-  const tags: Box[] = [];
+  const tags = plan.tagBoxes;
   for (const { disc, rank, name } of ranked) {
-    // Away from the name (`rankTagSpots`): the first place clear of every other name, tag, mark and
-    // dot, with no other name between it and its own mark. With none, the tag gives way and the list
-    // alone says the rank.
+    // A rank is never dropped: the list and the 1 to 5 keys point at it. Away from the name
+    // (`rankTagSpots`): the first place clear of every other name, tag, mark and dot, with no other
+    // name between it and its own mark. With none, the tag stands on its own mark, stepping out on the
+    // side away from its name while it would cover another tag. Names below a tag give way to it in
+    // the next frame (`lensTagBoxes`). Only a mark off the free map or under chrome draws no tag.
+    const centre = rankTagBox({ x: 0, y: 0 }, 0, disc.x, disc.y);
+    if (!inside(centre, input.free) || under(centre, input.obstacles)) continue;
     const lean = name ? { x: (name.box.minX + name.box.maxX) / 2 - disc.x, y: (name.box.minY + name.box.maxY) / 2 - disc.y } : null;
+    const spots = rankTagSpots(lean, disc.r + gap + half);
     let box: Box | null = null;
-    for (const spot of rankTagSpots(lean, disc.r + gap + half)) {
+    for (const spot of spots) {
       const b = rankTagBox(spot, half, disc.x, disc.y);
       if (inside(b, input.free) && !under(b, input.obstacles) && !(name && overlaps(b, name.box)) && !tags.some((t) => overlaps(b, t)) && !crowds(b, disc, input.occupied)) {
         box = b;
         break;
       }
     }
-    if (box === null) continue;
+    if (box === null) box = onMark(disc, spots[0]!, half, tags);
     tags.push(box);
     plan.ranks.push({ id: disc.id, rank, x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2, half, alpha: ramp, font: rankFont });
   }
