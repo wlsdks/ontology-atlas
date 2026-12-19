@@ -8,7 +8,7 @@ import { resolveDialAttention } from "../dial-model";
 import { resolveDialDisclosure } from "../frame/disclosure";
 import { createMeasureText, dialOverviewPad } from "../fit";
 import { resolveDialInks } from "../ink";
-import { layoutDial } from "../layout";
+import { branchDialOf } from "@/tests/helpers/radial-layouts";
 import { buildDialMarks, emptyDialFrameMarks } from "../frame/marks";
 import { resolveDialTokens } from "../tokens";
 import type { Box, DialLabels, DialModel, Point } from "../dial-shapes";
@@ -34,7 +34,6 @@ const LABELS: DialLabels = {
   stale: (n) => `${n} stale`,
   orphans: (n) => `${n} ${n === 1 ? "element belongs" : "elements belong"} to no domain`,
   more: (n) => `+${n} more`,
-  ring: (min, max) => (max === null ? `used by ${min}+` : `used by ${min}–${max}`),
   reading: (r, t) => `${r} of ${t}`,
   settling: () => "settling",
   linksShown: (s, t) => `${s} of ${t} links`,
@@ -76,7 +75,7 @@ interface Count { restCounted: number; shown: number; previewBudget: number; for
 function measure(name: string, width: number, zoom: number): Count {
   const { model, labelOf } = vault(name);
   const H = HEIGHT[width]!;
-  const scene = layoutDial(model, model.order, TOKENS, null);
+  const scene = branchDialOf(model, TOKENS);
   const text = createMeasureText();
   const free: Box = { minX: 8 + INDEX_PX, minY: 70, maxX: width - 64, maxY: H - 36 };
   const pad = dialOverviewPad(scene, model, LABELS, text, TOKENS);

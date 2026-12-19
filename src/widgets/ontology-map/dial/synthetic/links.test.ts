@@ -13,10 +13,10 @@ import { applyBranchMemberAction } from "../branches/member-disclosure";
 import { createMeasureText } from "../fit";
 import { resolveDialDisclosure } from "../frame/disclosure";
 import { resolveDialInks } from "../ink";
-import { layoutDial } from "../layout";
+import { branchDialOf } from "@/tests/helpers/radial-layouts";
 import { aggregateLinks, domainOfEnd, type DialLink } from "../links";
 import { resolveDialTokens } from "../tokens";
-import type { DialMemory, DialModel, DialScene, DialTokens } from "../dial-shapes";
+import type { DialModel } from "../dial-shapes";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 
 import { synthesizeVaultGraph } from "@/tests/helpers/synth-vault";
@@ -27,9 +27,6 @@ const STOREFRONT_ONTOLOGY = await storefrontOntology();
 const KINDS = new Set(["project", "domain", "capability", "element"]);
 const css = readFileSync("app/styles/map-dial-tokens.css", "utf8");
 const TOKENS = resolveDialTokens((v) => (v === "--map-panel-text-primary" ? "#f4f4f8" : css.match(new RegExp(`${v}:\\s*([^;]+);`))?.[1] ?? ""));
-
-type RingLayout = (model: DialModel, order: readonly string[], tokens: DialTokens, memory: DialMemory | null) => DialScene;
-const layoutReady = layoutDial.length >= 4;
 
 function load(nodes: readonly { id: string; kind: string; title?: string }[], edges: readonly { from: string; to: string; type: string }[]) {
   const treeNodes: MapConcept[] = nodes
@@ -111,7 +108,7 @@ const MAP = {
 } as unknown as OntologyMapTokens;
 
 function overview(model: DialModel, focus: string | null = null, pose?: { x: number; y: number; scale: number }) {
-  const scene = (layoutDial as unknown as RingLayout)(model, model.order, TOKENS, null);
+  const scene = branchDialOf(model, TOKENS);
   if (pose && focus) applyBranchMemberAction(scene, { type: "branch-members", domainId: focus, direction: "more" }, 0);
   const W = pose ? 976 : 1512;
   const H = pose ? 720 : 982;
@@ -131,7 +128,7 @@ function overview(model: DialModel, focus: string | null = null, pose?: { x: num
   const out = emptyDialFrameMarks();
   const result = buildDialMarks({ ...input, mapTokens: MAP, labels: pose ? {
     units: (c, e) => `${c} capabilities · ${e} elements`, stale: n => `${n} stale`, orphans: n => `${n} elements`, more: n => `+${n} more`,
-    ring: (min, max) => `${min}–${max}`, reading: (r, t) => `${r} of ${t}`, settling: () => "settling", linksShown: (s, t) => `${s} of ${t} links`,
+    reading: (r, t) => `${r} of ${t}`, settling: () => "settling", linksShown: (s, t) => `${s} of ${t} links`,
   } : null, evidence: null, zoomRatio: 1,
     focusedNodeId: focus, hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null, hubCount: null,
     elementLabel: () => null, disclosure: resolveDialDisclosure(model, scene, { scale, viewportWidth: W, viewportHeight: H, toScreen }, free, input.attention, TOKENS),
@@ -151,7 +148,7 @@ describe("link budget on the production branch layout", () => {
     expect(result.crossings).toBe(0);
     expect(result.namesCrossed).toBe(0);
   });
-  it.skipIf(!layoutReady)("layered 10,000 overview: at most 40 lines, at most 6 per end", () => {
+  it("layered 10,000 overview: at most 40 lines, at most 6 per end", () => {
     const { model } = VAULTS["layered 10,000"]();
     const result = overview(model);
     const shown = result.links.filter((l) => !l.relatesOnly && result.drawn.includes(l.key));
@@ -161,7 +158,7 @@ describe("link budget on the production branch layout", () => {
     expect(Math.max(...per.values())).toBeLessThanOrEqual(6);
   });
 
-  it.skipIf(!layoutReady)("storefront overview: keeps all counts and reveals omitted rest pairs when selected", () => {
+  it("storefront overview: keeps all counts and reveals omitted rest pairs when selected", () => {
     const { model } = VAULTS.storefront();
     const result = overview(model);
     const drawn = new Set(result.drawn);

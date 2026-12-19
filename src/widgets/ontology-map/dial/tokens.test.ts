@@ -12,16 +12,16 @@ const values = (): Map<string, string> => {
 describe("resolveDialTokens", () => {
   it("fills every key and borrows the attended name ink", () => {
     const tokens = resolveDialTokens((v) => values().get(v) ?? "");
-    expect(Object.keys(tokens)).toHaveLength(71);
-    expect(tokens.ring).toBe("#666672");
+    expect(Object.keys(tokens)).toHaveLength(69);
+    expect(tokens.strokeElement).toBe("#666672");
     expect(tokens.pitch).toBe(1);
-    expect(tokens.labelScale).toBe(64);
+    expect(tokens.labelScale).toBe(63);
     expect(tokens.attendedNameInk).toBe("#ececf0");
   });
 
-  it("names the 64 tokens once each, in camelCase of the css name", () => {
-    expect(DIAL_TOKEN_SPECS).toHaveLength(64);
-    expect(new Set(DIAL_TOKEN_SPECS.map((s) => s.key)).size).toBe(64);
+  it("names the 63 tokens once each, in camelCase of the css name", () => {
+    expect(DIAL_TOKEN_SPECS).toHaveLength(63);
+    expect(new Set(DIAL_TOKEN_SPECS.map((s) => s.key)).size).toBe(63);
     for (const { key, cssVar } of [...DIAL_TOKEN_SPECS, ...DIAL_INK_SPECS]) {
       expect(cssVar.replace("--map-dial-", "").replace(/-(\w)/g, (_, c: string) => c.toUpperCase())).toBe(key);
     }
@@ -36,8 +36,8 @@ describe("resolveDialTokens", () => {
     expect(() => resolveDialTokens((v) => bad.get(v) ?? "")).toThrow(/--map-dial-pitch/);
     const ink = values();
     ink.delete("--map-panel-text-primary");
-    ink.delete("--map-dial-ring");
-    expect(() => resolveDialTokens((v) => ink.get(v) ?? "")).toThrow(/--map-dial-ring, --map-panel-text-primary/);
+    ink.delete("--map-dial-stroke-element");
+    expect(() => resolveDialTokens((v) => ink.get(v) ?? "")).toThrow(/--map-dial-stroke-element, --map-panel-text-primary/);
   });
 });
 

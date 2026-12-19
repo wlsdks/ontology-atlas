@@ -2,9 +2,9 @@
 /**
  * `pnpm integration:<step>`: one integration branch carries parallel slices to `main` (`/integrate`).
  * `start` pushes `integration/<topic>-<date>` from `origin/main` in its own installed worktree;
- * `add` merges one slice with `--no-ff` and runs that slice's checks, locally; `pr` merges
- * `origin/main`, runs the repo-wide lanes once, pushes and opens one draft; `prune` deletes only
- * what `main`'s history contains.
+ * `add` merges one slice with `--no-ff` and runs its light slice checks on the merged tree; `pr`
+ * merges `origin/main`, runs every check once, the slow ones no slice ran included, pushes and
+ * opens one draft; `prune` deletes only what `main`'s history contains.
  * Every step merges; none squashes, rebases or cherry-picks, so each slice commit reaches `main`.
  */
 
@@ -56,10 +56,18 @@ function shellQuote(text) {
   return `'${text.replace(/'/g, `'\\''`)}'`;
 }
 
-/** `checks:changed` over the paths that still exist, so a deleted file is not handed to a linter. */
+/**
+ * `checks:changed` over every changed path. A deleted one goes as `--deleted`, so no linter opens it
+ * while the checks it selects still run.
+ */
 function checksChangedCommand(cwd, paths, extra) {
-  const present = paths.filter((path) => existsSync(resolve(cwd, path)));
-  return present.length === 0 ? null : `pnpm checks:changed -- --run${extra} ${present.map(shellQuote).join(' ')}`;
+  const words = paths.map((path) => shellQuote(existsSync(resolve(cwd, path)) ? path : `--deleted=${path}`));
+  return words.length === 0 ? null : `pnpm checks:changed -- --run${extra} ${words.join(' ')}`;
+}
+
+/** `--no-renames` keeps a renamed file's old path, whose rules must be selected too. */
+function changedPaths(git, range) {
+  return lines(git.out('-c', 'core.quotePath=false', 'diff', '--name-only', '--no-renames', ...range));
 }
 
 /**
@@ -105,7 +113,7 @@ export function add(git, branch) {
   }
   const merge = mergeOf(git, head);
   if (!merge) return { state: 'already', head };
-  const paths = lines(git.out('-c', 'core.quotePath=false', 'diff', '--name-only', `${merge}^1`, 'HEAD'));
+  const paths = changedPaths(git, [`${merge}^1`, 'HEAD']);
   return { state: 'merged', head, merge, paths };
 }
 
@@ -191,7 +199,7 @@ export function runIntegration(argv, { cwd = process.cwd(), io = console, exec =
       for (const file of result.conflicts) io.log(`  ${file}`);
       return 1;
     }
-    io.log(`merged ${args[0]} @ ${result.head.slice(0, 9)} with --no-ff in ${result.merge.slice(0, 9)}; running its slice checks`);
+    io.log(`merged ${args[0]} @ ${result.head.slice(0, 9)} with --no-ff in ${result.merge.slice(0, 9)}; running its light slice checks (integration:pr runs the slow ones once)`);
     const checks = checksChangedCommand(cwd, result.paths, ' --slice --keep-going');
     if (checks && exec(checks, cwd) !== 0) {
       io.log(`slice checks failed on the merged tree; fix it here, commit, and run pnpm integration:add ${args[0]} again`);
@@ -214,7 +222,7 @@ export function runIntegration(argv, { cwd = process.cwd(), io = console, exec =
         return 1;
       }
     }
-    const changed = lines(git.out('-c', 'core.quotePath=false', 'diff', '--name-only', `${BASE}...HEAD`));
+    const changed = changedPaths(git, [`${BASE}...HEAD`]);
     // One run reports every failure, and a lane the plan already holds runs once, not twice.
     const lanes = REPO_WIDE_LANES.map((lane) => shellQuote(`--also=${lane}`)).join(' ');
     const checks = checksChangedCommand(cwd, changed, ` --keep-going ${lanes}`);

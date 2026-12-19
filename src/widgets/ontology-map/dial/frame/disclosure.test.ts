@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { resolveDialAttention } from "../dial-model";
 import { RESOLVE_SLIDE_PX, resolveDialDisclosure, type DialCamera } from "./disclosure";
-import { layoutDial } from "../layout";
+import { branchDialOf } from "@/tests/helpers/radial-layouts";
 import { resolveDialTokens } from "../tokens";
 import type { Box, DialModel, DialScene } from "../dial-shapes";
 
@@ -35,7 +35,7 @@ function modelOf(domains: number, caps: number, deps: [string, string][]): DialM
 }
 
 function sceneOf(model: DialModel): DialScene {
-  return layoutDial(model, model.order, TOKENS, null);
+  return branchDialOf(model, TOKENS);
 }
 
 function camera(scene: DialScene, pitchPx: number, at: { x: number; y: number } = { x: 0, y: 0 }): DialCamera {

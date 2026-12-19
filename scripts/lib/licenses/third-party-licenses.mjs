@@ -104,6 +104,9 @@ function renderAdapted(number, markers) {
   for (const marker of markers) {
     lines.push(`${marker.path}`, `  Adapted from ${marker.url}`, `  License: ${marker.license}, © ${marker.holder}`, '');
   }
+  const texts = new Map();
+  for (const { url, license, licenseText } of markers) texts.set(url, { license, body: normalizeLicenseText(licenseText) });
+  for (const [url, { license, body }] of texts) lines.push(DIVIDER, `License: ${license}`, 'Adapted from:', `  ${url}`, '', body, '');
   return lines;
 }
 

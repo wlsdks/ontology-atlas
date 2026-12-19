@@ -81,7 +81,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
     onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange,
     relationCaptions, flatRingMemory = null, loadProgress = null, placingTierRead = false,
-    flatLayoutSource, mapModelSource, onArrangeFailureChange,
+    flatLayoutSource, mapModelSource, radialLayoutSource, onArrangeFailureChange, onCloudFailureChange,
   } = args;
   const nodes = useEqualRecordsKept(givenNodes, dataSourceKey);
   const edges = useEqualRecordsKept(givenEdges, dataSourceKey);
@@ -366,6 +366,8 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     openBranchRootRef: previousRealmRootIdRef,
     flatLayoutSource,
     mapModelSource,
+    radialLayoutSource,
+    view3dRef,
     onArrangeFailureChange,
   });
 
@@ -541,7 +543,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     selectionReframeToken,
   });
   useTopologyRealmTransition({
-    view3d, cameraTokens, dialLabels, mapModelSource, realmRootId,
+    view3d, cameraTokens, dialLabels, radialLayoutSource, realmRootId,
     previousRealmRootIdRef,
     lastActiveMsRef,
     worldRef,
@@ -603,6 +605,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       beginCameraTween,
       cameraTokens,
       domeFitTarget,
+      onCloudFailureChange,
     },
     worldMotionFrameStage: {
       simRef,
@@ -718,7 +721,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       batchAppearRef,
       batchAppearStartRef,
       expandRevealRef,
-      clusteredIdsRef,
       reducedMotionRef,
     },
     frameGate: {

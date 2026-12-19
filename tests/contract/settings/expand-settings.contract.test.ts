@@ -31,16 +31,16 @@ import {
 import {
   selectDiscLabelEligible,
 } from "@/widgets/ontology-map/model/visibility/label-lod";
-import {
-  computeConcentricLayout,
-  type LayoutGraphNode,
-  type LayoutRings,
-} from "@/widgets/ontology-map/model/layout/layout";
+import { DENSITY_GATE_THRESHOLD } from "@/widgets/ontology-map/model/layout/density-gate";
+import { ringSettings, type LayoutGraphNode } from "@/widgets/ontology-map/model/layout/layout";
+import type { OntologyMapTokens } from "@/widgets/ontology-map/tokens/read-map-tokens";
 import {
   limitExpandedParents,
   toggleExpandedParent,
   parseExpandedParentsParam,
 } from "@/views/home/model/route-state/url-state";
+
+import { mapRingsOf } from "../../helpers/radial-layouts";
 
 /**
  * Expand-settings contract — **evidence that the settings are not decoration**.
@@ -326,7 +326,6 @@ describe("parents kept expanded at once: the cap really moves", () => {
 });
 
 describe("expand structure: child coordinates really change", () => {
-  const rings: LayoutRings = { domain: 300, capability: 120, element: 70 };
   /** More children than the threshold (12) — exactly the parent the expand structure applies to. */
   const nodes: LayoutGraphNode[] = [
     { id: "p", kind: "project", parentId: null },
@@ -337,12 +336,13 @@ describe("expand structure: child coordinates really change", () => {
       parentId: "d",
     })),
   ];
-  const place = (expandStructure: ExpandStructure) =>
-    new Map(
-      computeConcentricLayout(nodes, rings, { expandStructure, relaxIterations: 0 }).map((p) => [
-        p.id,
-        p,
-      ]),
+  /** The crowd where its structure sets it out: what stays folded is not parted. */
+  const place = (structure: ExpandStructure) =>
+    mapRingsOf(
+      nodes,
+      { rings: { domain: 300, capability: 120, element: 70 }, radii: { project: 25, domain: 17, capability: 11, element: 7 }, fanMost: DENSITY_GATE_THRESHOLD, structure },
+      new Set(["p", "d"]),
+      false,
     );
 
   it("the four produce different arrangements", () => {
@@ -360,30 +360,8 @@ describe("expand structure: child coordinates really change", () => {
     );
   });
 
-  /**
-   * A call passing no option must equal the default (fan), else call sites unaware of the setting draw
-   * a different map.
-   */
-  it("without options the default arrangement comes out", () => {
-    const withOption = computeConcentricLayout(nodes, rings, {
-      expandStructure: DEFAULT_EXPAND.structure,
-      relaxIterations: 0,
-    });
-    const withoutOption = computeConcentricLayout(nodes, rings, { relaxIterations: 0 });
-    expect(withOption).toEqual(withoutOption);
-  });
-
-  /**
-   * **Is it reversible** — choosing the spiral disc must reproduce the previous
-   * coordinates. Since the default moved to fan, that is precisely why `disc`
-   * exists.
-   */
-  it("choosing the spiral disc gives coordinates different from the fan", () => {
-    const disc = computeConcentricLayout(nodes, rings, { expandStructure: "disc", relaxIterations: 0 });
-    const fan = computeConcentricLayout(nodes, rings, { expandStructure: "fan", relaxIterations: 0 });
-    const sig = (pts: ReturnType<typeof computeConcentricLayout>) =>
-      pts.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join("|");
-    expect(sig(disc)).not.toBe(sig(fan));
+  it("a map drawn without the setting uses the default arrangement", () => {
+    expect(ringSettings({} as OntologyMapTokens).structure).toBe(DEFAULT_EXPAND.structure);
   });
 
   /**

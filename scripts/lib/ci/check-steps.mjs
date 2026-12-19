@@ -89,9 +89,9 @@ const FAST_STATIC = [
   /^pnpm records?:[a-z0-9:-]+(?:\s|$)/,
 ];
 const SLOW = [
-  /\bplaywright\b/,
+  /\bplaywright test\b/,
   /\bcargo\b/,
-  /^pnpm (?:build|build:[a-z0-9:-]+|mcp:build-binary|test:contracts|test:mcp:bundle|desktop:check|dogfood:walk|rust:lint:windows)(?:\s|$)/,
+  /^pnpm (?:build|build:[a-z0-9:-]+|mcp:build-binary|mcp:differential:build|test:contracts|test:desktop:check|test:mcp:bundle|desktop:check|dogfood:walk|rust:lint:windows)(?:\s|$)/,
 ];
 
 /** -1: generators, 0: failed last time, 1: fast static, 2: tests, 3: slow builds, Rust and browsers. */
@@ -101,6 +101,21 @@ export function stepTier(command, { recentFailures = new Set() } = {}) {
   if (FAST_STATIC.some((pattern) => pattern.test(command))) return 1;
   if (SLOW.some((pattern) => pattern.test(command))) return 3;
   return 2;
+}
+
+/** Clippy and the tests of the crates a change touches: slow, yet the proof its author needs first. */
+const CRATE_PROOF = /\bcargo (?:clippy|test)\b|\bpnpm rust:test\b/;
+/** Below the slow tier, but a sweep of the whole tree or of the built MCP program. */
+const WHOLE_TREE = /^pnpm (?:knip|test:mcp:[\w:-]+)(?:\s|$)/;
+
+/**
+ * Whether a parallel slice leaves this step to the one run on the integration tree
+ * (`checks:changed --slice`, `integration:pr`): every slow step but a crate's own proof, and the
+ * whole-tree sweeps. A step added to `SLOW` is left out of slices without a second edit.
+ */
+export function leftForIntegration(command) {
+  if (CRATE_PROOF.test(command)) return false;
+  return stepTier(command) === 3 || WHOLE_TREE.test(command);
 }
 
 /**

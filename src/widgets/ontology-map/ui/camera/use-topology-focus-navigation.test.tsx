@@ -92,7 +92,7 @@ function world(): TopologyWorld {
 /** `world()` drawn as the Flat graph, its dial scene carrying what an overview fit reads. */
 function flatGraphWorld(): TopologyWorld {
   const base = world();
-  const dial = { scene: { graph: {}, rings: [], extent: base.bounds }, overviewPadPx: { left: 0, right: 0, top: 0, bottom: 0 }, model: { projectId: "p" } };
+  const dial = { scene: { graph: {}, extent: base.bounds }, overviewPadPx: { left: 0, right: 0, top: 0, bottom: 0 }, model: { projectId: "p" } };
   return { ...base, dial } as unknown as TopologyWorld;
 }
 

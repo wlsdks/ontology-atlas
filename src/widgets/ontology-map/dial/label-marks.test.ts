@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLabelMarks, crossesBox, domainLabelBlock, overlaps, wrapDialName, type Circle, type LabelMarksInput, type LabelMarksOut } from "./label-marks";
-import type { Box, DialAttention, DialCluster, DialItem, DialLabels, DialModel, DialRing, DialScene, DialTokens, Point } from "./dial-shapes";
+import type { Box, DialAttention, DialCluster, DialItem, DialLabels, DialModel, DialScene, DialTokens, Point } from "./dial-shapes";
 
 const TOKENS = { nameMaxPx: 160, labelScale: 1.1, pitch: 34, capName: 22, elementName: 26, chipMinPx: 12, chipMaxPx: 12, discMinPx: 4, discMaxPx: 4, discPitchShare: 0.2, discCapShare: 1 } as DialTokens;
 const LABELS: DialLabels = {
@@ -8,7 +8,6 @@ const LABELS: DialLabels = {
   stale: (n) => `${n} stale`,
   orphans: (n) => `${n} without a domain`,
   more: (n) => `+${n} more`,
-  ring: (min, max) => (max === null ? `used by ${min}+` : `used by ${min}–${max}`),
   reading: (r, t) => `${r}/${t}`,
   settling: () => "settling",
   linksShown: (s, t) => `${s} of ${t}`,
@@ -41,10 +40,9 @@ function fixture(names: string[], caps = 0, ring = 300) {
     projectId: "p", projectLabel: "Project", domains, domainById: new Map(domains.map((d) => [d.id, d])),
     capabilityById: new Map(capabilities.map((c) => [c.id, { ...c, elementIds: [], needsAcross: 0, usedAcross: 0 }])),
   } as unknown as DialModel;
-  const rings: DialRing[] = [{ step: 0, min: 2, max: 3, radius: ring }];
   const scene = {
-    order: domains.map((d) => d.id), rings, clusters, clusterByDomain: new Map(clusters.map((c) => [c.domainId, c])),
-    orphans: { ids: [], centre: { x: 0, y: ring + 120 }, pitch: 5, radius: 20 }, axisAngle: -Math.PI / 4,
+    order: domains.map((d) => d.id), clusters, clusterByDomain: new Map(clusters.map((c) => [c.domainId, c])),
+    orphans: { ids: [], centre: { x: 0, y: ring + 120 }, pitch: 5, radius: 20 },
     extent: { minX: -ring - 140, minY: -ring - 140, maxX: ring + 140, maxY: ring + 140 }, positions,
   } as unknown as DialScene;
   return { model, scene };
@@ -61,7 +59,7 @@ function run({ names = ["Payments", "Catalog", "Shipping", "Accounts"], caps = 0
   for (const c of scene.clusters) for (const it of c.items) discs.set(it.id, { ...toScreen(it.x, it.y), r: 4 });
   const input: LabelMarksInput = {
     model, scene, labels: LABELS, evidence: null, attention: REST, tokens: TOKENS,
-    inks: { project: "#1", domain: "#2", domainReceded: "#3", domainAttended: "#4", units: "#5", stale: "#6", capability: "#7", needs: "#8", usedBy: "#9", orphans: "#a", ring: "#b", element: "#c", halo: "#d" },
+    inks: { project: "#1", domain: "#2", domainReceded: "#3", domainAttended: "#4", units: "#5", stale: "#6", capability: "#7", needs: "#8", usedBy: "#9", orphans: "#a", element: "#c", halo: "#d" },
     ink: (c) => { const i = inks.indexOf(c); return i >= 0 ? i : inks.push(c) - 1; },
     measureText: measure, scale: 1, toScreen,
     hub: { x: 0, y: 0, r: 20 }, chips, discs, capAlpha: caps > 0 ? 1 : 0, lines: [], occupied: [], freeRect: WIDE, ledgerIds: new Set(),
@@ -230,34 +228,11 @@ describe("buildLabelMarks", () => {
     expect(occupied.length).toBe(all.length);
   });
 
-  it("leaves units and ring labels out without labels", () => {
+  it("leaves units out without labels", () => {
     const { model } = fixture(["Payments"]);
     expect(domainLabelBlock("d0", model, null, null, measure, TOKENS).units).toBeNull();
     const { all } = run({ labels: null });
-    expect(all.some((t) => t.role === "units" || t.role === "ring")).toBe(false);
-  });
-
-  it("labels a ring near its axis with a halo, clear of names", () => {
-    const { extraTexts } = run();
-    const ring = extraTexts.find((t) => t.role === "ring");
-    expect(ring?.text).toBe("used by 2–3");
-    expect(ring?.halo).not.toBeNull();
-    expect(Math.abs(Math.atan2(ring!.y, ring!.x) - -Math.PI / 4)).toBeLessThan(1);
-  });
-
-  it("leaves the ring label out when every slot on its circle crosses a line", () => {
-    const lines: Point[][] = [];
-    for (let y = -600; y <= 600; y += 5) lines.push([{ x: -600, y }, { x: 600, y }]);
-    expect(run({ lines }).extraTexts.some((t) => t.role === "ring")).toBe(false);
-  });
-
-  it("moves the ring label around its circle when every slot on its axis crosses a line", () => {
-    const lines: Point[][] = [];
-    for (let y = -600; y <= 120; y += 5) lines.push([{ x: -600, y }, { x: 600, y }]);
-    const ring = run({ lines }).extraTexts.find((t) => t.role === "ring");
-    expect(ring?.text).toBe("used by 2–3");
-    expect(ring!.box.minY).toBeGreaterThan(120);
-    expect(Math.abs(Math.hypot(ring!.x, ring!.y + 11 * 0.9) - 300)).toBeLessThan(40);
+    expect(all.some((t) => t.role === "units")).toBe(false);
   });
 
   it("names capabilities only from cap-name px of pitch, skipping the ledger", () => {

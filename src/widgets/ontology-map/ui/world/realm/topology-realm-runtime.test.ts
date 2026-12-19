@@ -3,12 +3,13 @@ import { describe, expect, it } from "vitest";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { buildTopologyWorld } from "../drained-world.fixture";
 import type { OntologyMapEdge, OntologyMapNode } from "../../OntologyMap";
-import { buildRealmRuntimeData, realmCameraTarget, realmVisibleBounds } from "./topology-realm-runtime";
+import { buildRealmRuntimeData as buildDrawnRealm, realmCameraTarget, realmVisibleBounds } from "./topology-realm-runtime";
 import { DENSITY_GATE_THRESHOLD } from "../../../model/layout/density-gate";
-import { computeRealmLayout, extractRealmSubtree } from "../../../model/realm/realm";
-import { mapModelOf } from "@/tests/helpers/map-model";
-import { branchOf } from "./branch-model";
-import type { LayoutRings } from "../../../model/layout/layout";
+import { flatDialInput } from "@/tests/helpers/flat-world-inputs";
+import { radialLayoutOf } from "@/tests/helpers/radial-layouts";
+import { branchDrawing, type BranchDrawing } from "./branch-model";
+import type { BranchDialInput } from "../../../dial/dial-shapes";
+import type { TopologyWorld } from "../topology-world";
 
 const tokens = {
   radiusProject: 20,
@@ -35,6 +36,13 @@ const tokens = {
   safeInsetBottom: 0,
 } as unknown as OntologyMapTokens;
 
+/** The branch as it is drawn, flat with `dialInput` and for Neural without. */
+function buildRealmRuntimeData(world: TopologyWorld, rootId: string, _tokens: OntologyMapTokens, expanded?: ReadonlySet<string>, dialInput?: BranchDialInput) {
+  const dial = { pitch: 34, orphanPitch: 0.5, spiralC: 0.61, spiralK0: 4.5 };
+  const { drawing } = branchDrawing(world, rootId, { flat: dialInput !== undefined, dial, map: tokens }, radialLayoutOf) as { drawing: BranchDrawing };
+  return buildDrawnRealm(world, rootId, tokens, drawing, expanded, dialInput);
+}
+
 function inputNode(partial: Partial<OntologyMapNode> & Pick<OntologyMapNode, "id" | "kind">): OntologyMapNode {
   return {
     label: partial.id,
@@ -58,24 +66,22 @@ function containsEdge(source: string, target: string): OntologyMapEdge {
  * Fixture: project p ⊃ domain d (⊃ cap c ⊃ el e) + sibling domain d2 (⊃ el x).
  * With the realm root at d, the members are {d, c, e} and the outside is {p, d2, x}.
  */
-function buildFixtureWorld() {
-  const nodes: OntologyMapNode[] = [
-    inputNode({ id: "p", kind: "project" }),
-    inputNode({ id: "d", kind: "domain" }),
-    inputNode({ id: "c", kind: "capability" }),
-    inputNode({ id: "e", kind: "element" }),
-    inputNode({ id: "d2", kind: "domain" }),
-    inputNode({ id: "x", kind: "element" }),
-  ];
-  const edges: OntologyMapEdge[] = [
-    containsEdge("p", "d"),
-    containsEdge("d", "c"),
-    containsEdge("c", "e"),
-    containsEdge("p", "d2"),
-    containsEdge("d2", "x"),
-  ];
-  return buildTopologyWorld(nodes, edges, tokens);
-}
+const NODES: OntologyMapNode[] = [
+  inputNode({ id: "p", kind: "project" }),
+  inputNode({ id: "d", kind: "domain" }),
+  inputNode({ id: "c", kind: "capability" }),
+  inputNode({ id: "e", kind: "element" }),
+  inputNode({ id: "d2", kind: "domain" }),
+  inputNode({ id: "x", kind: "element" }),
+];
+const EDGES: OntologyMapEdge[] = [
+  containsEdge("p", "d"),
+  containsEdge("d", "c"),
+  containsEdge("c", "e"),
+  containsEdge("p", "d2"),
+  containsEdge("d2", "x"),
+];
+const buildFixtureWorld = () => buildTopologyWorld(NODES, EDGES, tokens);
 
 describe("buildRealmRuntimeData", () => {
   it("splits members from outside and re-roots the subtree at the origin", () => {
@@ -162,32 +168,11 @@ describe("buildRealmRuntimeData — depth-derived realm ring fill (Slice A)", ()
     expect(shallow.wardingRadius).toBeLessThan(tokens.layoutRingDomain);
   });
 
-  it("leaves a deep (maxDepth≥3) realm's coordinates identical to the unscaled base rings — regression guard", () => {
-    const world = buildFixtureWorld();
-    const data = buildRealmRuntimeData(world, "p", tokens)!;
-    // p ⊃ d(⊃ c ⊃ e) + p ⊃ d2(⊃ x) — maxDepth from "p" is 3 (p→d→c→e), so
-    // realmRingsForDepth caps at depth3 → s=1 → base rings unscaled.
-    const childrenByParent = new Map<string, string[]>([
-      ["p", ["d", "d2"]],
-      ["d", ["c"]],
-      ["c", ["e"]],
-      ["d2", ["x"]],
-    ]);
-    const subtree = extractRealmSubtree("p", childrenByParent);
-    const baseRings: LayoutRings = {
-      domain: tokens.layoutRingDomain,
-      capability: tokens.layoutRingCapability,
-      element: tokens.layoutRingElement,
-    };
-    const expected = computeRealmLayout(subtree, baseRings, {
-      project: tokens.radiusProject,
-      domain: tokens.radiusDomain,
-      capability: tokens.radiusCapability,
-      element: tokens.radiusElement,
-    });
-    for (const [id, p] of expected) {
-      expect(data.insideTargets.get(id)).toEqual({ x: p.x, y: p.y });
-    }
+  it("leaves a deep (maxDepth≥3) realm on the map's own rings", () => {
+    // p ⊃ d(⊃ c ⊃ e) + p ⊃ d2(⊃ x): three deep from p, two children right below it, so level.
+    const data = buildRealmRuntimeData(buildFixtureWorld(), "p", tokens)!;
+    expect(data.insideTargets.get("d")!.x).toBeCloseTo(-tokens.layoutRingDomain, 6);
+    expect(data.insideTargets.get("d2")!.x).toBeCloseTo(tokens.layoutRingDomain, 6);
   });
 });
 
@@ -239,12 +224,11 @@ describe("buildRealmRuntimeData: realm boundary and framing based on visible mem
 describe('Flat scoped branches', () => {
   const dialInput = {
     tokens: { pitch: 34, spiralC: 0.61, spiralK0: 4.5, elementRoom: 0.42, elementHole: 0.13, angularGap: 0.9, ringGap: 2.1, hubClearance: 78, orphanPitch: 0.5, nameMaxPx: 164, labelScale: 1, chipMinPx: 8, ledgerGapPx: 16 },
-    labels: null, measureText: (text: string) => text.length * 8, memory: null,
-  } as unknown as import('../../../dial/dial-shapes').DialWorldInput;
+    labels: null, measureText: (text: string) => text.length * 8,
+  } as unknown as BranchDialInput;
   it('keeps domain and member kinds in a scoped branch scene instead of promoting their depth', () => {
-    const world = buildFixtureWorld();
-    const branch = mapModelOf(world.nodes, world.edges.map((e) => ({ source: e.sourceId, target: e.targetId, relationType: e.relationType })), [...branchOf(world, 'd').memberIds]);
-    const data = buildRealmRuntimeData(world, 'd', tokens, new Set(['d']), dialInput, branch)!;
+    const world = buildTopologyWorld(NODES, EDGES, tokens, 'disc', flatDialInput());
+    const data = buildRealmRuntimeData(world, 'd', tokens, new Set(['d']), dialInput)!;
     expect(data.flat).toBe(true);
     expect(data.dial?.scene.branches).toBe(true);
     expect(data.dial?.model.projectId).toBeNull();

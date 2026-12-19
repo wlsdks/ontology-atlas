@@ -507,6 +507,8 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
   const EDGES: never[] = [];
   const concept = (id: string, label = id, more: Partial<MapNode> = {}): MapNode => ({ id, kind: "capability", label, ...more });
 
+  const domain = (id: string, label = id): MapNode => concept(id, label, { kind: "domain" });
+
   /** A list of concepts and the world a whole build makes of it, `id` standing at `x` = its place * 100. */
   function graphOf(nodes: MapNode[], dial: unknown = null) {
     const placed = nodes.map((node, at) => ({ ...node, stale: node.stale ?? false, x: at * 100, y: 0, homeX: at * 100, homeY: 0, parentId: null }));
@@ -606,9 +608,9 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
   });
 
   it("builds whole for another folder, and for a name the drawn layout measured", () => {
-    const first = graphOf([concept("a"), concept("b")], { model: { domainById: new Map(), capabilityById: new Map() }, scene: { memory: {}, graph: null } });
-    const renamed = graphOf([concept("a", "Pay"), concept("b")]);
-    const elsewhere = graphOf([concept("a", "Pay"), concept("b")]);
+    const first = graphOf([domain("a"), concept("b")], { model: { domainById: new Map(), capabilityById: new Map() }, scene: { memory: {}, graph: null } });
+    const renamed = graphOf([domain("a", "Pay"), concept("b")]);
+    const elsewhere = graphOf([domain("a", "Pay"), concept("b")]);
     const { hook, worldRef, ...map } = openFolder(first.nodes);
     hook.rerender({ nodes: renamed.nodes });
     turn();

@@ -39,7 +39,7 @@ test('a slice commits for the integration branch, pushes nothing and runs only i
   assert.equal(brief.code, 0);
   assert.match(brief.out, /do not push and open no pull request/);
   assert.match(brief.out, /merges it into the integration branch with `--no-ff` as soon as it returns; never squash, rebase or cherry-pick/);
-  assert.match(brief.out, /`pnpm checks:changed -- --run --slice`/);
+  assert.match(brief.out, /run `pnpm checks:changed -- --run --slice` once\. After a small fix, rerun only what failed\. Once the lead has merged the slice, do not run slice checks again\./);
   assert.doesNotMatch(brief.out, /gh pr create/);
   assert.equal((await run(['--slug=feat/x', '--owns=a.mjs', '--path=integration'])).code, 0);
   const train = await run(['--slug=feat/x', '--owns=a.mjs', '--path=train']);
@@ -50,7 +50,7 @@ test('a slice commits for the integration branch, pushes nothing and runs only i
 test('a brief lists only slice checks: the repo-wide lanes wait for the integration tree', () => {
   const checks = suggestedChecks(['src/shared/lib/cn.ts', 'scripts/harness/brief-new.mjs']);
   assert.ok(checks.some((command) => command.startsWith('pnpm exec eslint')), 'the planner ran and printed slice checks');
-  for (const repoWide of [/^pnpm knip\b/, /^pnpm test:contracts\b/, /^pnpm build\b/, /^pnpm test:mcp:/]) {
+  for (const repoWide of [/^pnpm knip\b/, /^pnpm test:contracts\b/, /^pnpm build\b/, /^pnpm test:mcp:/, /playwright test/]) {
     assert.ok(!checks.some((command) => repoWide.test(command)), `${repoWide} must not be a slice's must-stay-green line`);
   }
 });

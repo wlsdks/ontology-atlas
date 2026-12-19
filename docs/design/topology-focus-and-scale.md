@@ -116,9 +116,9 @@ are explicit and measured before a renderer change:
 
 1. **Force/layout** — the Flat map's positions come from the Rust
    `map-layout` crate (ForceAtlas2 from deterministic seeds, then separation),
-   asked once per picture off the WebView's main thread; Graphology-backed
-   ForceAtlas2 moves only a dragged concept, with a bounded synchronous
-   warm/release budget restricted to the relevant local subgraph.
+   asked once per picture off the WebView's main thread; while a concept is
+   dragged, Atlas's own ForceAtlas2 step relaxes at most 512 concepts around it
+   on the main thread.
 2. **Camera** — spring, momentum, zoom clamps, and visible-tier pan bounds keep
    navigation inside the drawable world.
 3. **Focus and visibility** — ego focus, semantic-zoom tiers, density gates,
@@ -173,8 +173,9 @@ Current implementation:
 
 - `src/widgets/ontology-map/` — custom canvas-2D renderer, camera, focus,
   attention layers, pointer handling, and DOM overlay coordination.
-- `src-tauri/crates/map-layout` — the Flat map's layout; Graphology + ForceAtlas2 —
-  the drag's relaxation only.
+- `src-tauri/crates/map-layout` — the Flat map's layout.
+- `src/widgets/ontology-map/interaction/drag-relaxation/` — how the concepts
+  around a dragged one make room.
 - The Sigma.js note from the initial spec is historical; Sigma has no current
   dependency or runtime consumer. Its public documentation remains a principle
   source only, not an API contract for this renderer.

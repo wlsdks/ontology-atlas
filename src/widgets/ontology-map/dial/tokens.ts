@@ -1,6 +1,6 @@
 import type { DialTokens } from "./dial-shapes";
 
-type InkKey = "fillDomain" | "fillCapability" | "strokeDomain" | "strokeCapability" | "strokeElement" | "ring";
+type InkKey = "fillDomain" | "fillCapability" | "strokeDomain" | "strokeCapability" | "strokeElement";
 type NumericKey = Exclude<keyof DialTokens, "attendedNameInk" | InkKey>;
 
 export const DIAL_TOKEN_SPECS: readonly { key: NumericKey; cssVar: string }[] = [
@@ -48,7 +48,6 @@ export const DIAL_TOKEN_SPECS: readonly { key: NumericKey; cssVar: string }[] = 
   { key: "elementRoom", cssVar: "--map-dial-element-room" },
   { key: "elementHole", cssVar: "--map-dial-element-hole" },
   { key: "angularGap", cssVar: "--map-dial-angular-gap" },
-  { key: "ringGap", cssVar: "--map-dial-ring-gap" },
   { key: "capOnFrom", cssVar: "--map-dial-cap-on-from" },
   { key: "capOnFull", cssVar: "--map-dial-cap-on-full" },
   { key: "elementsAfterCapFrom", cssVar: "--map-dial-elements-after-cap-from" },
@@ -76,7 +75,6 @@ export const DIAL_INK_SPECS: readonly { key: InkKey; cssVar: string }[] = [
   { key: "strokeDomain", cssVar: "--map-dial-stroke-domain" },
   { key: "strokeCapability", cssVar: "--map-dial-stroke-capability" },
   { key: "strokeElement", cssVar: "--map-dial-stroke-element" },
-  { key: "ring", cssVar: "--map-dial-ring" },
 ];
 
 const ATTENDED_NAME_INK = "--map-panel-text-primary";

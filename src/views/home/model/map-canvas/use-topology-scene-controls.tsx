@@ -184,8 +184,6 @@ export function useTopologySceneControls({
       moreMembers: (count) => tDial("moreMembers", { count }),
       lessMembers: (count) => tDial("lessMembers", { count }),
       connectionCount: (count) => tDial("connectionCount", { count }),
-      ring: (min, max) =>
-        max === null ? tDial("ringAtLeast", { min }) : min === 0 ? tDial("ringAtMostOne") : tDial("ringBetween", { min, max }),
       reading: (read, total) => tDial("reading", { read, total }),
       settling: () => tDial("settling"),
       linksShown: (shown, total) => tDial("linksShown", { shown, total }),

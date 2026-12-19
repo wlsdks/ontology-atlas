@@ -17,7 +17,7 @@ const probeDiscList = new FrameList(pool.discs);
 const probeStripList = new FrameList(pool.strips);
 const probeTextList = new FrameList(pool.texts);
 const probeGlyphList = new FrameList(pool.glyphs);
-const UNUSED_PROBE_LISTS = [pool.squares, pool.ticks, pool.rails, pool.numerals, pool.leaders, pool.plates, pool.extraTexts];
+const UNUSED_PROBE_LISTS = [pool.squares, pool.ticks, pool.numerals, pool.leaders, pool.plates, pool.extraTexts];
 
 function inkIndex(ink: string): number {
   const at = probeInks.indexOf(ink);

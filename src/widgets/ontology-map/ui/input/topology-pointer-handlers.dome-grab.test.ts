@@ -5,9 +5,8 @@ vi.mock("../../tokens/topology-read-tokens", () => ({
   readOntologyMapTokensOrNull: vi.fn(() => ({ hysteresisPx: 4 }) as unknown),
 }));
 
-import { buildDomeModel } from "../../model/dome-view/dome-model.fixture";
+import { standDome, type DomeInputNode } from "../../model/dome-view/dome-model.fixture";
 import { createDomeRuntime } from "../../model/dome-view/runtime";
-import type { DomeInputNode } from "../../model/dome-view/dome-shapes";
 import { createTopologyPointerHandlers } from "./topology-pointer-handlers";
 import type { PointerHandlerRefs } from "./topology-pointer-types";
 
@@ -22,7 +21,7 @@ const nodes: DomeInputNode[] = [
 ];
 
 function pressOnNode(settling: boolean, grip = true, nodeId: string | null = "c") {
-  const dome = createDomeRuntime(buildDomeModel(nodes));
+  const dome = createDomeRuntime(standDome(nodes));
   dome.active = true;
   dome.settling = settling;
   const sim = { hasNode: () => true, pin: vi.fn(), movePin: vi.fn(), clearPin: vi.fn() };

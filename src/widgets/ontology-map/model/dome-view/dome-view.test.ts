@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import { worldToScreen } from "../../ui/camera/topology-camera-math";
-import { findCouplingGroups } from "./coupling/coupling-groups";
-import { DOME_PLANE } from "./dome-seed";
-import { CLOUD_ITERATIONS } from "./coupling/coupling-cloud";
 import {
   DOME_ASSEMBLE_TOTAL_MS,
   chargeTierLag,
@@ -31,8 +28,7 @@ import {
   domeHaloPx,
   domeLineWidthFactor,
 } from "./ink";
-import { beginDomeModelBuild } from "./model-build";
-import { buildDomeModel } from "./dome-model.fixture";
+import { standDome, type DomeInputNode } from "./dome-model.fixture";
 import {
   clampDomePitch,
   decayOrbitVelocity,
@@ -58,7 +54,6 @@ import {
 import {
   DOME_FOCAL,
   domeEgoWorldBounds,
-  DOME_FIT_RADIUS,
   DOME_GRIP_MARGIN,
   isInsideDomeGrip,
   domeReachesRect,
@@ -73,7 +68,7 @@ import {
   settleDomeRuntimeOffscreen,
   type DomeRuntime,
 } from "./runtime";
-import { type DomeInputNode, type DomeViewKind } from "./dome-shapes";
+import { DOME_PLANE, type DomeCoord, type DomeViewKind } from "./dome-shapes";
 
 const cam = (x: number, y: number, scale: number): CameraAxes => ({
   x: { value: x, velocity: 0 },
@@ -112,34 +107,11 @@ describe("dome-view heights and angles carry type facts", () => {
     expect(domeLineWidthFactor(0)).toBeCloseTo(0.9, 12);
     expect(domeLineWidthFactor(1)).toBeCloseTo(0.35, 12);
   });
-
-  it("lays out deterministically, taking angles from the containment parent", () => {
-    const a = buildDomeModel(NODES);
-    const b = buildDomeModel(NODES);
-    for (const [id, coord] of a.coords) {
-      expect(b.coords.get(id)).toEqual(coord);
-    }
-    expect(a.coords.get("atlas")).toEqual({ px: 0, py: DOME_PLANE.project.y, pz: 0 });
-    // Children of one parent are angularly closer to it than to the other parent's children.
-    const angleOf = (id: string) => {
-      const c = a.coords.get(id)!;
-      return Math.atan2(c.pz, c.px);
-    };
-    const angDist = (x: number, y: number) => {
-      const d = Math.abs(x - y) % (Math.PI * 2);
-      return d > Math.PI ? Math.PI * 2 - d : d;
-    };
-    expect(angDist(angleOf("cap-a1"), angleOf("dom-a"))).toBeLessThan(angDist(angleOf("cap-a1"), angleOf("dom-b")));
-    expect(angDist(angleOf("el-2"), angleOf("cap-b1"))).toBeLessThan(angDist(angleOf("el-2"), angleOf("cap-a1")));
-    for (const n of NODES) {
-      expect(a.coords.get(n.id)!.py).toBe(DOME_PLANE[n.kind].y);
-    }
-  });
 });
 
 describe("dome-view frame map equals worldToScreen, one source for draw and hit", () => {
   it("worldToScreen(w + off) passes through the dome projection at ramp 1", () => {
-    const model = buildDomeModel(NODES);
+    const model = standDome(NODES);
     const runtime = createDomeRuntime(model);
     runtime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
     runtime.yaw = 1.234;
@@ -170,7 +142,7 @@ describe("dome-view frame map equals worldToScreen, one source for draw and hit"
   });
 
   it("gives offset 0 and scale 1 at ramp 0, the same as 2D", () => {
-    const model = buildDomeModel(NODES);
+    const model = standDome(NODES);
     const runtime = createDomeRuntime(model);
     runtime.rampClock = 0;
     updateDomeFrame(runtime, NODES as unknown as Array<{ id: string; kind: DomeViewKind; x: number; y: number }>, () => 10);
@@ -202,7 +174,7 @@ describe("dome-view frame map equals worldToScreen, one source for draw and hit"
   });
 
   it("keeps every tier's value when the clock changes direction mid-way", () => {
-    const runtime = createDomeRuntime(buildDomeModel(NODES));
+    const runtime = createDomeRuntime(standDome(NODES));
     runtime.rampClock = 700;
     for (const kind of KINDS) runtime.kindRamp[kind] = domeTierRamp(700, kind);
     const assembled = { ...runtime.kindRamp };
@@ -224,7 +196,7 @@ describe("dome-view frame map equals worldToScreen, one source for draw and hit"
 
 describe("dome-view in-plane unprojection, the coordinate contract of 3D node drag", () => {
   it("solve(project(p)) returns the in-plane coordinate", () => {
-    const model = buildDomeModel(NODES);
+    const model = standDome(NODES);
     for (const [yaw, pitch] of [
       [0.55, DOME_PITCH_DEFAULT],
       [2.1, 0.2],
@@ -244,7 +216,7 @@ describe("dome-view in-plane unprojection, the coordinate contract of 3D node dr
   it("solve(project(p)) returns the in-plane coordinate from below (negative pitch)", () => {
     // From below the denominator's sign flips negative, so the viewpoint decides the expected
     // sign (`solveDomePlanePoint`) instead of an unconditional positive floor.
-    const model = buildDomeModel(NODES);
+    const model = standDome(NODES);
     for (const [yaw, pitch] of [
       [0.55, -DOME_PITCH_DEFAULT],
       [2.1, -0.9],
@@ -262,7 +234,7 @@ describe("dome-view in-plane unprojection, the coordinate contract of 3D node dr
   });
 
   it("caps the radius: a throw off screen keeps its direction within 1.5x the floor ring", () => {
-    const model = buildDomeModel(NODES);
+    const model = standDome(NODES);
     const solved = solveDomePlanePoint(model, DOME_PLANE.element.y, model.centerX + model.unit * 5000, model.centerY, 0.55, DOME_PITCH_DEFAULT);
     expect(solved).not.toBeNull();
     expect(Math.hypot(solved!.px, solved!.pz)).toBeLessThanOrEqual(DOME_PLANE.element.r * 1.5 + 1e-9);
@@ -272,7 +244,7 @@ describe("dome-view in-plane unprojection, the coordinate contract of 3D node dr
     // At low pitch dragging upward takes the denominator through 0; returning null freezes
     // the node and a solution behind the camera flings it. A full-height sweep must stay
     // non-null, finite and inside the radius cap.
-    const model = buildDomeModel(NODES);
+    const model = standDome(NODES);
     for (const pitch of [DOME_PITCH_MIN, DOME_PITCH_DEFAULT, DOME_PITCH_MAX]) {
       for (const planeY of [DOME_PLANE.project.y, DOME_PLANE.domain.y, DOME_PLANE.element.y]) {
         for (let wy = -3000; wy <= 3000; wy += 60) {
@@ -287,7 +259,7 @@ describe("dome-view in-plane unprojection, the coordinate contract of 3D node dr
   });
 
   it("returns non-null for a pointer exactly on the horizon where the denominator is 0", () => {
-    const model = buildDomeModel(NODES);
+    const model = standDome(NODES);
     const pitch = DOME_PITCH_MIN;
     const cp = Math.cos(pitch);
     const sp = Math.sin(pitch);
@@ -303,7 +275,7 @@ describe("dome-view in-plane unprojection, the coordinate contract of 3D node dr
   it("does not teleport to the opposite rim when the pointer moves one pixel across the horizon", () => {
     // Past 0− the solution flipped behind the camera to the opposite rim, teleporting the
     // node; a one-unit pointer step may move it at most one step along the rim.
-    const model = buildDomeModel(NODES);
+    const model = standDome(NODES);
     const pitch = DOME_PITCH_MIN;
     const cp = Math.cos(pitch);
     const sp = Math.sin(pitch);
@@ -365,14 +337,14 @@ describe("dome-view physics: inertia, rubber band and spring", () => {
   });
 
   it("domeWorldBounds yields a finite bbox, the input of return to home", () => {
-    const model = buildDomeModel(NODES);
+    const model = standDome(NODES);
     const bounds = domeWorldBounds(model, 0.55, DOME_PITCH_DEFAULT)!;
     expect(bounds.minX).toBeLessThan(bounds.maxX);
     expect(bounds.minY).toBeLessThan(bounds.maxY);
   });
 
   it("updateDomeFrame keeps the bbox of the drawn positions, the input of the pan leash anchor", () => {
-    const model = buildDomeModel(NODES);
+    const model = standDome(NODES);
     const runtime = createDomeRuntime(model);
     runtime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
     updateDomeFrame(runtime, NODES as unknown as Array<{ id: string; kind: DomeViewKind; x: number; y: number }>, () => 10);
@@ -408,7 +380,7 @@ describe("dome-view selection reframe and auto-rotate arming", () => {
   });
 
   it("domeFocusYaw brings the node to the front of the dome (minimum depth)", () => {
-    const model = buildDomeModel(NODES);
+    const model = standDome(NODES);
     for (const id of ["dom-a", "cap-b1", "el-2"]) {
       const coord = model.coords.get(id)!;
       const yaw = domeFocusYaw(coord, 0.9);
@@ -425,7 +397,7 @@ describe("dome-view selection reframe and auto-rotate arming", () => {
   });
 
   it("domeEgoWorldBounds yields a finite bbox from ids in the model and null when none are", () => {
-    const model = buildDomeModel(NODES);
+    const model = standDome(NODES);
     const b = domeEgoWorldBounds(model, ["dom-a", "cap-a1", "ghost-id"], 0.55, DOME_PITCH_DEFAULT);
     expect(b).not.toBeNull();
     expect(b!.minX).toBeLessThanOrEqual(b!.maxX);
@@ -434,7 +406,7 @@ describe("dome-view selection reframe and auto-rotate arming", () => {
   });
 
   it("starts a new runtime with no pose movement", () => {
-    const runtime = createDomeRuntime(buildDomeModel(NODES));
+    const runtime = createDomeRuntime(standDome(NODES));
     expect(runtime.poseTween).toBeNull();
   });
 });
@@ -597,7 +569,7 @@ describe("entry sweep is the single source of the drawn pose", () => {
   ];
 
   it("the drawn pose differs from the raw pose while the sweep lives, and the frame follows the drawn one", () => {
-    const model = buildDomeModel(nodes);
+    const model = standDome(nodes);
     const runtime = createDomeRuntime(model);
     runtime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
     runtime.yaw = 0.3;
@@ -613,7 +585,7 @@ describe("entry sweep is the single source of the drawn pose", () => {
   });
 
   it("the drawn pose equals the raw pose once the sweep is spent", () => {
-    const model = buildDomeModel(nodes);
+    const model = standDome(nodes);
     const runtime = createDomeRuntime(model);
     runtime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
     runtime.yaw = 0.3;
@@ -628,7 +600,7 @@ describe("entry sweep is the single source of the drawn pose", () => {
    * a gesture takes over from where things are now.
    */
   it("folds the sweep into the pose on touch, keeping the drawn pose byte for byte", () => {
-    const model = buildDomeModel(nodes);
+    const model = standDome(nodes);
     const runtime = createDomeRuntime(model);
     runtime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
     runtime.yaw = 0.3;
@@ -649,7 +621,7 @@ describe("entry sweep is the single source of the drawn pose", () => {
   });
 
   it("does nothing when already disarmed, or a second call adds the angle twice", () => {
-    const model = buildDomeModel(nodes);
+    const model = standDome(nodes);
     const runtime = createDomeRuntime(model);
     runtime.entryClock = 400;
     commitDomeEntrySweep(runtime);
@@ -675,7 +647,7 @@ describe("release projection lands inertia where it means something", () => {
       { id: "d2", kind: "domain", x: -100, y: 0, parentId: "p" },
       { id: "d3", kind: "domain", x: 0, y: 100, parentId: "p" },
     ];
-    const model = buildDomeModel(nodes);
+    const model = standDome(nodes);
     const yaws = domeFacingYaws(model);
     expect(yaws).toHaveLength(3);
     // Checks the nearest domain at each candidate yaw, so a wrong yaw = −π/2 − θ turns red.
@@ -731,106 +703,6 @@ describe("release projection lands inertia where it means something", () => {
   });
 });
 
-
-describe("coupling cloud lets relations decide positions", () => {
-  const nodes: DomeInputNode[] = [
-    { id: "p", kind: "project", x: 0, y: 0, parentId: null },
-    { id: "a1", kind: "domain", x: 10, y: 0, parentId: "p" },
-    { id: "a2", kind: "capability", x: 20, y: 10, parentId: "a1" },
-    { id: "a3", kind: "capability", x: 30, y: 20, parentId: "a1" },
-    { id: "b1", kind: "domain", x: -10, y: 0, parentId: "p" },
-    { id: "b2", kind: "capability", x: -20, y: 10, parentId: "b1" },
-    { id: "b3", kind: "capability", x: -30, y: 20, parentId: "b1" },
-  ];
-  const edges = [
-    { sourceId: "a1", targetId: "a2" },
-    { sourceId: "a1", targetId: "a3" },
-    { sourceId: "a2", targetId: "a3" },
-    { sourceId: "b1", targetId: "b2" },
-    { sourceId: "b1", targetId: "b3" },
-    { sourceId: "b2", targetId: "b3" },
-    { sourceId: "a1", targetId: "b1" },
-  ];
-
-  const dist = (m: ReturnType<typeof buildDomeModel>, x: string, y: string) => {
-    const a = m.coords.get(x)!;
-    const b = m.coords.get(y)!;
-    return Math.hypot(a.px - b.px, a.py - b.py, a.pz - b.pz);
-  };
-
-  /*
-   * The cloud reads as a different shape only when connection decides height too; pinning
-   * tier heights again turns this red.
-   */
-  it("releases height from the kind plane, where the shape departs from the dome", () => {
-    const cloud = buildDomeModel(nodes, edges);
-    const offPlane = nodes.filter((n) => {
-      const c = cloud.coords.get(n.id)!;
-      return Math.abs(c.py - DOME_PLANE[n.kind].y) > 1;
-    });
-    expect(offPlane.length, "every node still sits on its kind plane, so this is only a dome variant").toBeGreaterThan(
-      nodes.length / 2,
-    );
-  });
-
-  it("places members of one group closer than members of different groups", () => {
-    const cloud = buildDomeModel(nodes, edges);
-    const within = (dist(cloud, "a2", "a3") + dist(cloud, "b2", "b3")) / 2;
-    const across = (dist(cloud, "a2", "b2") + dist(cloud, "a3", "b3")) / 2;
-    expect(within, `within group ${within.toFixed(1)}, across groups ${across.toFixed(1)}`).toBeLessThan(across);
-  });
-
-  it("leaves no overlap, so repulsion does work", () => {
-    const cloud = buildDomeModel(nodes, edges);
-    for (const a of nodes) {
-      for (const b of nodes) {
-        if (a.id >= b.id) continue;
-        expect(dist(cloud, a.id, b.id), `${a.id} and ${b.id} overlap`).toBeGreaterThan(1);
-      }
-    }
-  });
-
-  it("keeps the clusters' centre near the spin axis, or a small rotation swings the cloud off screen", () => {
-    const cloud = buildDomeModel(nodes, edges);
-    const hearts = nodes.filter((node) => node.kind === "domain").map((node) => cloud.coords.get(node.id)!);
-    expect(hearts.length).toBeGreaterThan(1);
-    const mx = hearts.reduce((sum, c) => sum + c.px, 0) / hearts.length;
-    const mz = hearts.reduce((sum, c) => sum + c.pz, 0) / hearts.length;
-    expect(Math.hypot(mx, mz)).toBeLessThan(DOME_FIT_RADIUS * 0.1);
-  });
-
-  it("keeps the radius on the dome scale, so camera fit and fog apply alike to both layouts", () => {
-    const cloud = buildDomeModel(nodes, edges);
-    let maxR = 0;
-    for (const c of cloud.coords.values()) maxR = Math.max(maxR, Math.hypot(c.px, c.py, c.pz));
-    expect(maxR).toBeCloseTo(DOME_FIT_RADIUS, 6);
-  });
-
-  it("is deterministic: the same input gives the same bytes (no randomness)", () => {
-    const a = buildDomeModel(nodes, edges);
-    const b = buildDomeModel(nodes, edges);
-    for (const [id, coordsA] of a.coords) {
-      const coordsB = b.coords.get(id)!;
-      expect(coordsB.px).toBe(coordsA.px);
-      expect(coordsB.py).toBe(coordsA.py);
-      expect(coordsB.pz).toBe(coordsA.pz);
-    }
-  });
-
-  it("keeps the seed layout without relations, having no ground to move it", () => {
-    const plain = buildDomeModel(nodes);
-    const cloud = buildDomeModel(nodes, []);
-    for (const [id, c] of plain.coords) {
-      expect(cloud.coords.get(id)).toEqual(c);
-    }
-  });
-
-  it("fixes the iteration count, or each machine draws a different picture", () => {
-    expect(CLOUD_ITERATIONS).toBeGreaterThan(50);
-  });
-
-});
-
 describe("layout morph moves nodes instead of cutting", () => {
   const nodes: DomeInputNode[] = [
     { id: "p", kind: "project", x: 0, y: 0, parentId: null },
@@ -839,21 +711,23 @@ describe("layout morph moves nodes instead of cutting", () => {
     { id: "c1", kind: "capability", x: 120, y: 40, parentId: "d1" },
     { id: "c2", kind: "capability", x: 140, y: 40, parentId: "d1" },
   ];
-  const edges = [
-    { sourceId: "d1", targetId: "c1" },
-    { sourceId: "d2", targetId: "c2" },
-  ];
+  /** The same concepts somewhere else, as a new cloud stands them. */
+  const movedDome = () => {
+    const model = standDome(nodes);
+    const moved = ({ px, py, pz }: DomeCoord) => ({ px: -px, py: py / 2, pz: pz + 60 });
+    return { ...model, coords: new Map([...model.coords].map(([id, coord]) => [id, moved(coord)])) };
+  };
   const drawnOffset = (runtime: DomeRuntime, id: string) => {
     const f = runtime.frame.get(id)!;
     return { dx: f.dx, dy: f.dy };
   };
 
   it("keeps middle frames between from and to and clears morph at the end", () => {
-    const runtime = createDomeRuntime(buildDomeModel(nodes));
+    const runtime = createDomeRuntime(standDome(nodes));
     runtime.rampClock = DOME_ASSEMBLE_TOTAL_MS;
     updateDomeFrame(runtime, nodes, () => 10, 0);
     const before = drawnOffset(runtime, "c2");
-    const cloud = buildDomeModel(nodes, edges);
+    const cloud = movedDome();
     beginDomeMorph(runtime, cloud, 1000, 750);
     expect(runtime.morph).not.toBeNull();
     updateDomeFrame(runtime, nodes, () => 10, 1000 + 375);
@@ -868,8 +742,8 @@ describe("layout morph moves nodes instead of cutting", () => {
   });
 
   it("a duration of 0 is a cut, for reduced motion", () => {
-    const runtime = createDomeRuntime(buildDomeModel(nodes));
-    const cloud = buildDomeModel(nodes, edges);
+    const runtime = createDomeRuntime(standDome(nodes));
+    const cloud = movedDome();
     beginDomeMorph(runtime, cloud, 1000, 0);
     expect(runtime.morph).toBeNull();
     expect(runtime.model).toBe(cloud);
@@ -878,7 +752,7 @@ describe("layout morph moves nodes instead of cutting", () => {
 
 describe("dome-view rest fit", () => {
   it("records the whole-cloud fit and its pose as a copy that later camera writes cannot change", () => {
-    const runtime = createDomeRuntime(buildDomeModel(NODES));
+    const runtime = createDomeRuntime(standDome(NODES));
     const target = { tx: 10, ty: -20, tscale: 0.8 };
     restDomeAtFit(runtime, target, 0.5, 0.3);
     expect(runtime.fitScale).toBe(0.8);
@@ -887,7 +761,7 @@ describe("dome-view rest fit", () => {
   });
 
   it("leaves no earlier nudge to undo: a deselect after a new fit stays on it", () => {
-    const runtime = createDomeRuntime(buildDomeModel(NODES));
+    const runtime = createDomeRuntime(standDome(NODES));
     runtime.nudgeReturn = { before: { tx: 0, ty: 0, tscale: 1 }, landed: { tx: 10, ty: -20, tscale: 0.8 } };
     restDomeAtFit(runtime, { tx: 10, ty: -20, tscale: 0.8 }, 0.5, 0.3);
     expect(runtime.nudgeReturn).toBeNull();
@@ -897,7 +771,7 @@ describe("dome-view rest fit", () => {
 describe("off-screen settling lets the 2D map sleep again after a 3D visit", () => {
   it("rests every remaining motion state", () => {
     const runtime = createDomeRuntime(
-      buildDomeModel([{ id: "p", kind: "project", x: 0, y: 0, parentId: null }]),
+      standDome([{ id: "p", kind: "project", x: 0, y: 0, parentId: null }]),
     );
     runtime.poseTween = { startYaw: 0, startPitch: 0, targetYaw: 1, targetPitch: 0.3, startMs: 0, durationMs: 750 };
     runtime.lag.element = -0.036;
@@ -929,72 +803,6 @@ describe("flick coast cap: inertia past half a turn carries no information", () 
 
   it("caps at half a turn, past which the front face is lost", () => {
     expect(ORBIT_COAST_MAX_RAD).toBeCloseTo(Math.PI, 12);
-  });
-});
-
-describe("cloud relaxation slices give the same bytes when cut inside the pair loop", () => {
-  const nodes: DomeInputNode[] = [
-    { id: "p", kind: "project", x: 0, y: 0, parentId: null },
-    ...Array.from({ length: 6 }, (_, i) => ({ id: `d${i}`, kind: "domain" as const, x: i * 40, y: 0, parentId: "p" })),
-    ...Array.from({ length: 60 }, (_, i) => ({ id: `c${i}`, kind: "capability" as const, x: i * 7, y: 30 + (i % 5) * 9, parentId: `d${i % 6}` })),
-  ];
-  const edges = Array.from({ length: 90 }, (_, i) => ({ sourceId: `c${i % 60}`, targetId: `c${(i * 7 + 3) % 60}` }));
-
-  it("gives the same coordinates run in many tiny budgets as run at once", () => {
-    const whole = buildDomeModel(nodes, edges);
-    const build = beginDomeModelBuild(nodes, edges);
-    let calls = 0;
-    while (!build.step!(0.02)) {
-      calls += 1;
-      if (calls > 100000) throw new Error("slicing never finishes");
-    }
-    expect(calls).toBeGreaterThan(10);
-    for (const [id, coord] of whole.coords) expect(build.model.coords.get(id)).toEqual(coord);
-  });
-});
-
-describe("the cloud past the exact pair ceiling", () => {
-  const nodes: DomeInputNode[] = [
-    { id: "p", kind: "project", x: 0, y: 0, parentId: null },
-    ...Array.from({ length: 12 }, (_, i) => ({ id: `d${i}`, kind: "domain" as const, x: i, y: 0, parentId: "p" })),
-    ...Array.from({ length: 150 }, (_, i) => ({ id: `c${i}`, kind: "capability" as const, x: i, y: 1, parentId: `d${i % 12}` })),
-    ...Array.from({ length: 800 }, (_, i) => ({ id: `e${i}`, kind: "element" as const, x: i, y: 2, parentId: `c${(i * 37) % 150}` })),
-    ...Array.from({ length: 450 }, (_, i) => ({ id: `h${i}`, kind: "element" as const, x: i, y: 3, parentId: "c0" })),
-  ];
-  const edges = [
-    ...nodes.flatMap((node) => (node.parentId === null ? [] : [{ sourceId: node.parentId, targetId: node.id }])),
-    ...Array.from({ length: 120 }, (_, i) => ({ sourceId: `e${i * 6}`, targetId: `c${(i * 53) % 150}` })),
-  ];
-
-  it("gives the same bytes on every run and however finely it is sliced", () => {
-    const members = new Map<number, number>();
-    for (const group of findCouplingGroups(nodes.map((node) => node.id), edges)) members.set(group, (members.get(group) ?? 0) + 1);
-    expect(Math.max(...members.values()), "a community past the exact ceiling repels on its own octree").toBeGreaterThan(400);
-    const whole = buildDomeModel(nodes, edges);
-    const again = buildDomeModel(nodes, edges);
-    const build = beginDomeModelBuild(nodes, edges);
-    let calls = 1;
-    while (!build.step!(0.5)) calls += 1;
-    expect(calls).toBeGreaterThan(10);
-    expect(whole.coords.size).toBe(nodes.length);
-    for (const [id, coord] of whole.coords) {
-      expect(again.coords.get(id)).toEqual(coord);
-      expect(build.model.coords.get(id)).toEqual(coord);
-    }
-  });
-
-  it("can be drawn before its first step and moves toward the final cloud as iterations finish", () => {
-    const build = beginDomeModelBuild(nodes, edges);
-    const seed = new Map([...build.model.coords].map(([id, coord]) => [id, { ...coord }]));
-    expect(seed.size).toBe(nodes.length);
-    expect(Math.max(...[...seed.values()].map((c) => Math.hypot(c.px, c.py, c.pz)))).toBeCloseTo(DOME_FIT_RADIUS, 6);
-    const moved = () => [...build.model.coords].some(([id, coord]) => coord.px !== seed.get(id)!.px);
-    let done = false;
-    while (!done && !moved()) done = build.step!(0.5);
-    expect(done).toBe(false);
-    while (!build.step!(Number.POSITIVE_INFINITY));
-    const final = buildDomeModel(nodes, edges);
-    for (const [id, coord] of final.coords) expect(build.model.coords.get(id)).toEqual(coord);
   });
 });
 
@@ -1073,7 +881,7 @@ describe("domeEdgeMinWidthPx", () => {
  * fit frames.
  */
 describe("domeReachesRect", () => {
-  const model = buildDomeModel(NODES);
+  const model = standDome(NODES);
   const yaw = 0.55;
   const pitch = DOME_PITCH_DEFAULT;
   const bounds = domeWorldBounds(model, yaw, pitch)!;

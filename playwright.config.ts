@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 
 import { defineConfig, type Project } from '@playwright/test';
 
-import { POST_MERGE_SPECS } from './tests/e2e/post-merge-specs';
+import { POST_MERGE_SPECS, UNTIMED_SPECS } from './tests/e2e/post-merge-specs';
 import { WEBSITE_SPECS } from './tests/e2e/website-specs';
 import { APP_FOLDER, SITE_FOLDER } from './scripts/lib/web/built-folders.mjs';
 import { foreignServer, pickPort } from './scripts/lib/ci/playwright-server-owner.mjs';
@@ -89,6 +89,8 @@ const runsProbes = process.env.PLAYWRIGHT_PROBES === '1';
 
 const globs = (files: readonly string[]) => files.map((file) => `**/${file}`);
 const inBoth = POST_MERGE_SPECS.filter((file) => (WEBSITE_SPECS as readonly string[]).includes(file));
+const appMeasurements = POST_MERGE_SPECS.filter((file) => !inBoth.includes(file));
+const isUntimed = (file: string) => (UNTIMED_SPECS as readonly string[]).includes(file);
 const journeysOnly = runsJourneysOnly(process.env);
 
 function projects(): Project[] {
@@ -102,10 +104,13 @@ function projects(): Project[] {
       testIgnore: globs([...POST_MERGE_SPECS, ...WEBSITE_SPECS]),
       use: { baseURL: appOrigin.origin, contextOptions: { reducedMotion: 'reduce' } },
     },
+    // Playwright starts files in project order, so this stands before `post-merge`: by the time the
+    // timed specs start, at most the last files of the parallel projects still run beside them.
+    { name: 'post-merge-untimed', testMatch: globs(appMeasurements.filter(isUntimed)), use: { baseURL: appOrigin.origin } },
     {
       name: 'post-merge',
-      testMatch: globs(POST_MERGE_SPECS.filter((file) => !inBoth.includes(file))),
-      // These specs time frames, so outside CI they do not share the machine with other workers.
+      testMatch: globs(appMeasurements.filter((file) => !isUntimed(file))),
+      // These specs sample time or frames, so outside CI no two of them run at once.
       ...(isCI ? {} : { workers: 1 }),
       use: { baseURL: appOrigin.origin },
     },
@@ -119,7 +124,7 @@ function projects(): Project[] {
       use: { baseURL: siteOrigin.origin },
     },
   ];
-  const measures = (project: Project) => project.name === 'post-merge' || project.name === 'website-post-merge';
+  const measures = (project: Project) => ['post-merge', 'post-merge-untimed', 'website-post-merge'].includes(project.name ?? '');
   return [...(runsApp ? app : []), ...(runsSite ? site : [])].filter((project) => !(journeysOnly && measures(project)));
 }
 
@@ -164,7 +169,8 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
   reporter: [['list']],
   /**
-   * Journeys and measurements, each on the surface it reads: four projects, two lists.
+   * Journeys and measurements, each on the surface it reads: five projects, two lists. The app's
+   * measurements are two projects, so only the specs that sample time or frames run one at a time.
    *
    * `tests/e2e/post-merge-specs.ts` draws the boundary between the gate and the measurements (why is
    * documented there), and `tests/e2e/website-specs.ts` the one between the website's pages and the app's

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 
+import { runSuggestFocusedChecks } from '../ci/suggest-focused-checks.mjs';
 import { makeGit } from './bundle-branches.mjs';
 import { add, components, integrationBranch, prBody, prunePlanFor, runIntegration, start } from './integration.mjs';
 
@@ -101,6 +102,58 @@ test('pr checks every path the integration branch changed, untracked files aside
   const status = runIntegration(['pr', '--title=chore: topic'], { cwd: path, io: { log() {} }, exec: (command) => { ran.push(command); return 1; } });
   assert.equal(status, 1);
   assert.deepEqual(ran, ["pnpm checks:changed -- --run --keep-going '--also=pnpm test:contracts' '--also=pnpm knip' '--also=pnpm typecheck' 'a.txt' 'a.txt.note'"], 'explicit paths, so an untracked file never widens or narrows the run');
+}));
+
+/** The commands a captured `pnpm checks:changed` line would run, with a runner that starts none. */
+function stepsOf(line) {
+  const words = execFileSync('sh', ['-c', `printf '%s\\0' ${line.slice('pnpm checks:changed '.length)}`], { encoding: 'utf8' }).split('\0').slice(0, -1);
+  const ran = [];
+  const status = runSuggestFocusedChecks({
+    argv: words,
+    stdout: { write() {} },
+    spawn: (command) => { ran.push(command); return { status: 0, stdout: '' }; },
+    siteDataRefusal: () => null,
+  });
+  assert.equal(status, 0);
+  return ran;
+}
+
+test('add runs none of the slow steps and pr runs every one of them once', () => fixture(({ root, at, commitIn, sh, slice }) => {
+  const deleted = 'scripts/desktop/desktop-doctor.mjs';
+  const rust = 'src-tauri/crates/mcp-server/src/main.rs';
+  mkdirSync(join(root, dirname(deleted)), { recursive: true });
+  commitIn(root, deleted, 'old\n', 'a file the slice deletes');
+  sh('push', '-q', 'origin', 'main');
+  const { path } = start(makeGit(root), 'topic', { now: NOW, exec: idle });
+  const { dir } = slice('feat/a', 'package.json', '{}\n');
+  for (const file of [rust, 'tests/e2e/app-shell/title-band-moves-window.spec.ts']) {
+    mkdirSync(join(dir, dirname(file)), { recursive: true });
+    commitIn(dir, file, '\n', file);
+  }
+  at(dir)('rm', '-q', deleted);
+  at(dir)('commit', '-q', '-m', 'delete it');
+  const lines = [];
+  const exec = (command) => { lines.push(command); return lines.length > 1 ? 1 : 0; };
+  runIntegration(['add', 'feat/a'], { cwd: path, io: { log() {} }, exec });
+  runIntegration(['pr', '--title=chore: topic'], { cwd: path, io: { log() {} }, exec });
+  assert.equal(lines.length, 2);
+  const [added, opened] = lines.map(stepsOf);
+  const slow = {
+    'browser specs': /playwright test .*title-band-moves-window/,
+    'the Windows Rust lint': /^pnpm rust:lint:windows$/,
+    'the MCP comparison': /^pnpm mcp:differential:build && pnpm test:mcp:differential && pnpm mcp:differential$/,
+    'the release MCP build and its size': /^cargo build --release -p mcp-server .*mcp:program-size:check$/,
+    'desktop readiness, which only the deleted file selects': /^pnpm test:desktop:check$/,
+    'the contract sweep': /^pnpm test:contracts$/,
+    knip: /^pnpm knip$/,
+  };
+  for (const [name, pattern] of Object.entries(slow)) {
+    assert.deepEqual(added.filter((command) => pattern.test(command)), [], `integration:add and a slice leave ${name} out`);
+    assert.equal(opened.filter((command) => pattern.test(command)).length, 1, `integration:pr runs ${name} once`);
+  }
+  assert.ok(added.some((command) => command.includes('cargo clippy')), 'a slice still lints its crates');
+  const missing = added.filter((command) => !opened.includes(command) && !/^pnpm exec (?:vitest|node --test)/.test(command));
+  assert.deepEqual(missing, [], 'integration:pr runs whatever add ran');
 }));
 
 test('add stops on a conflict with the files listed and the merge left for the lead', () => fixture(({ root, at, slice }) => {

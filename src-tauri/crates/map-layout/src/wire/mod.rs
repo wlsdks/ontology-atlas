@@ -52,16 +52,28 @@ pub enum View {
     Hex,
     /// What every view is drawn from, without a layout (`map-model/src/wire`).
     Model,
+    /// Neural's cloud.
+    Neural,
+    /// What no Flat layout draws: an open branch, and a map without a domain.
+    Branch,
 }
 
 impl View {
-    pub const ALL: [View; 3] = [View::Flat, View::Hex, View::Model];
+    pub const ALL: [View; 5] = [
+        View::Flat,
+        View::Hex,
+        View::Model,
+        View::Neural,
+        View::Branch,
+    ];
 
     pub const fn tag(self) -> u8 {
         match self {
             View::Flat => 4,
             View::Hex => 5,
             View::Model => 6,
+            View::Neural => 7,
+            View::Branch => 8,
         }
     }
 

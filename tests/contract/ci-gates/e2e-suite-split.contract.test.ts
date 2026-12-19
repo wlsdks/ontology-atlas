@@ -15,7 +15,7 @@ vi.hoisted(() => {
 import playwrightConfig, { resolvePlaywrightWorkers } from '../../../playwright.config';
 import { importCheckRules } from '../../../scripts/lib/ci/focused-check-suggestions.mjs';
 import { MERGE_SMOKE_SPECS } from '../../../scripts/ci/merge-smoke-specs.mjs';
-import { POST_MERGE_SPECS } from '../../e2e/post-merge-specs';
+import { POST_MERGE_SPECS, TIMED_SPECS, UNTIMED_SPECS } from '../../e2e/post-merge-specs';
 import { WEBSITE_SPECS } from '../../e2e/website-specs';
 
 /**
@@ -157,8 +157,8 @@ describe('Playwright projects come from those two lists', () => {
   const projects = playwrightConfig.projects ?? [];
   const bothLists = POST_MERGE_SPECS.filter((file) => (WEBSITE_SPECS as readonly string[]).includes(file));
 
-  it('there are four projects: the gate and the measurements, each on the app folder and on the site folder', () => {
-    expect(projects.map((p) => p.name).sort()).toEqual(['post-merge', 'smoke', 'website', 'website-post-merge']);
+  it('there are five projects: the gate and the measurements on each folder, the app measurements split by whether they sample time', () => {
+    expect(projects.map((p) => p.name).sort()).toEqual(['post-merge', 'post-merge-untimed', 'smoke', 'website', 'website-post-merge']);
   });
 
   it('every spec file on disk is in exactly one project: nothing is left over and nothing runs twice', () => {
@@ -189,13 +189,40 @@ describe('Playwright projects come from those two lists', () => {
     try {
       const { default: built } = await import('../../../playwright.config');
       expect(Object.fromEntries((built.projects ?? []).map((p) => [p.name, p.use?.baseURL]))).toEqual({
-        smoke: 'http://127.0.0.1:3110', 'post-merge': 'http://127.0.0.1:3110',
+        smoke: 'http://127.0.0.1:3110', 'post-merge': 'http://127.0.0.1:3110', 'post-merge-untimed': 'http://127.0.0.1:3110',
         website: 'http://127.0.0.1:3111', 'website-post-merge': 'http://127.0.0.1:3111',
       });
     } finally {
       vi.unstubAllEnvs();
       vi.resetModules();
     }
+  });
+});
+
+describe('only the measurements that sample time run one at a time', () => {
+  it('outside CI, the timed projects take one worker and the untimed one takes the run\'s count', async () => {
+    vi.resetModules();
+    for (const [name, value] of Object.entries({ CI: '', PLAYWRIGHT_STATIC: '', PLAYWRIGHT_BASE_URL: 'http://127.0.0.1:3998', PLAYWRIGHT_SITE_BASE_URL: '', PLAYWRIGHT_SURFACE: '' })) vi.stubEnv(name, value);
+    try {
+      const { default: local } = await import('../../../playwright.config');
+      const locals = local.projects ?? [];
+      expect(Object.fromEntries(locals.map((p) => [p.name, p.workers]))).toEqual({
+        smoke: undefined, 'post-merge-untimed': undefined, 'post-merge': 1, website: undefined, 'website-post-merge': 1,
+      });
+      expect(locals.findIndex((p) => p.name === 'post-merge-untimed'), 'the parallel specs start first, so the timed ones end the run nearly alone')
+        .toBeLessThan(locals.findIndex((p) => p.name === 'post-merge'));
+      expect(locals.find((p) => p.name === 'post-merge-untimed')?.testMatch).toEqual(UNTIMED_SPECS.map((file) => `**/${file}`));
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
+  it('no untimed spec reads a clock or waits out a window itself', () => {
+    const sampling = /performance\.now|PerformanceObserver|waitForTimeout|page\.clock/;
+    const samples = (file: string) => sampling.test(readFileSync(join(E2E_DIR, file), 'utf8'));
+    expect(TIMED_SPECS.filter(samples).length, 'the pattern no longer finds a timed spec').toBeGreaterThan(10);
+    expect(UNTIMED_SPECS.filter(samples), 'move it to TIMED_SPECS').toEqual([]);
   });
 });
 

@@ -40,12 +40,11 @@ function sameBeside(a: object, b: object, patched: ReadonlySet<string>): boolean
 
 /**
  * Whether a name can change without the picture being laid out again. The Flat layout keeps room for
- * the project's and the domains' title blocks and for no other name; the dial measures them all; a
- * world without a domain measures none.
+ * the project's and the domains' title blocks and for no other name; a world without a domain
+ * measures none.
  */
 function nameMovesNothing(world: TopologyWorld, node: OntologyMapNode): boolean {
-  if (!world.dial) return true;
-  return Boolean(world.dial.scene.graph) && node.kind !== "project" && node.kind !== "domain";
+  return !world.dial || (node.kind !== "project" && node.kind !== "domain");
 }
 
 /** The changed places of two lists of one length, or null when one of them differs beside `patched`. O(items) pointer reads. */

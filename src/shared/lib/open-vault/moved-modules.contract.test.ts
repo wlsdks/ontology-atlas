@@ -8,8 +8,8 @@ import movedModules from './moved-modules.json';
 /**
  * The TypeScript modules whose work moves to Rust or duplicates a Rust crate
  * (`docs/specs/2026-11-29-app-logic-in-rust.md`, "Inventory and slices"). Every row is `deleted`, and
- * may not come back, or `stays` with the reason it is the WebView's own work; only the modules
- * named in `OPEN` still wait, and the change that moves one drops it from there.
+ * may not come back, or `stays` with the reason it is the WebView's own work; none
+ * still waits.
  */
 
 interface MovedModule {
@@ -20,21 +20,6 @@ interface MovedModule {
   /** Why a `stays` module is the WebView's own work. */
   reason?: string;
 }
-
-/** The modules whose slice has not landed: slice 6's layouts. */
-const OPEN = [
-  'src/widgets/ontology-map/dial/branches/layout.ts',
-  'src/widgets/ontology-map/dial/layout.ts',
-  'src/widgets/ontology-map/model/dome-view/coupling/cloud-spatial-index.ts',
-  'src/widgets/ontology-map/model/dome-view/coupling/cluster-volume.ts',
-  'src/widgets/ontology-map/model/dome-view/coupling/coupling-cloud.ts',
-  'src/widgets/ontology-map/model/dome-view/coupling/coupling-groups.ts',
-  'src/widgets/ontology-map/model/dome-view/dome-seed.ts',
-  'src/widgets/ontology-map/model/dome-view/model-build.ts',
-  'src/widgets/ontology-map/model/dome-view/neural/neural-cells.ts',
-  'src/widgets/ontology-map/model/layout/force-layout.ts',
-  'src/widgets/ontology-map/model/layout/layout.ts',
-];
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..', '..');
 const modules = movedModules.modules as MovedModule[];
@@ -61,9 +46,9 @@ describe('modules moving to Rust', () => {
     expect(goneButListed, 'set `deleted: true` for these in moved-modules.json').toEqual([]);
   });
 
-  it('leaves open only the modules it names', () => {
+  it('leaves none waiting to move', () => {
     const open = modules.filter((module) => module.verdict !== 'stays' && !module.deleted).map((module) => module.path);
-    expect(open.sort()).toEqual([...OPEN].sort());
+    expect(open).toEqual([]);
   });
 
   it('never brings a deleted module back', () => {

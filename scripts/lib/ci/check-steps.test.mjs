@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { batchSteps, orderSteps, parseStep, stepTier } from './check-steps.mjs';
+import { batchSteps, leftForIntegration, orderSteps, parseStep, stepTier } from './check-steps.mjs';
 
 const rows = (...commands) => commands.map((command) => ({ command }));
 
@@ -85,8 +85,34 @@ describe('orderSteps', () => {
 
   it('keeps a build and the spec that needs it as one step in the slow tier', () => {
     assert.equal(stepTier('pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test a.spec.ts'), 3);
+    assert.equal(stepTier('node --test scripts/ci/run-playwright-ci.test.mjs'), 2, 'a unit test named after Playwright starts no browser');
     assert.equal(stepTier('something unknown'), 2);
     assert.equal(stepTier('pnpm messages:build', { recentFailures: new Set(['pnpm messages:build']) }), -1);
     assert.equal(stepTier('pnpm messages:build-check'), 2, 'only the generator itself');
+  });
+});
+
+describe('leftForIntegration', () => {
+  it('leaves a slice its fast gates and the proof of its own crates, however slow', () => {
+    for (const command of [
+      'pnpm exec eslint --max-warnings 0 src/a.ts',
+      'pnpm exec vitest related --run src/a.ts',
+      'pnpm typecheck',
+      'pnpm rust:test -p vault-document',
+      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas',
+      'pnpm mcp:build-binary && cargo clippy --workspace && cargo fmt --all --check',
+      'cargo test -p confined-files --test family_boundary',
+    ]) assert.equal(leftForIntegration(command), false, command);
+  });
+
+  it('leaves every other slow step and whole-tree sweep to the integration tree', () => {
+    for (const command of [
+      'pnpm exec playwright test tests/e2e/a.spec.ts',
+      'cargo build --release -p mcp-server && pnpm mcp:program-size:check',
+      'pnpm build:unless-built && pnpm desktop:perf',
+      'pnpm test:contracts',
+      'pnpm knip',
+      'pnpm test:mcp:unit',
+    ]) assert.equal(leftForIntegration(command), true, command);
   });
 });

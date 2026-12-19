@@ -1,10 +1,5 @@
 import type { DomeViewKind } from '../dome-shapes';
-
-interface NeuralNodeInput {
-  id: string;
-  kind: DomeViewKind;
-  parentId: string | null;
-}
+import type { NeuralGraph } from './neural-graph';
 
 interface NeuralEdgeInput {
   sourceId: string;
@@ -16,52 +11,6 @@ interface NeuralEdgeInput {
 /** The only relation Neural draws: membership is the cluster, and other relations stay in the panel. */
 export function isNeuralDependency(edge: NeuralEdgeInput): boolean {
   return edge.kind === 'depends' && edge.relationType === 'depends_on';
-}
-
-/** Neural's reading of the graph: which cluster a concept sits in and how many dependencies it carries. */
-export interface NeuralGraph {
-  /** Concept id → id of the domain whose cluster it belongs to; a domain maps to itself. */
-  clusterOf: ReadonlyMap<string, string>;
-  /** Dependencies in either direction, per concept. */
-  dependencyCount: ReadonlyMap<string, number>;
-  domainIds: readonly string[];
-}
-
-const MAX_PARENT_HOPS = 8;
-const graphs = new WeakMap<readonly NeuralEdgeInput[], NeuralGraph>();
-
-/** Concept id → the domain whose cluster holds it, walking `parentId`; a domain maps to itself. O(n · parent depth). */
-export function clusterDomainOf(nodes: readonly NeuralNodeInput[]): Map<string, string> {
-  const byId = new Map(nodes.map((node) => [node.id, node]));
-  const clusterOf = new Map<string, string>();
-  for (const node of nodes) {
-    let cursor: NeuralNodeInput | undefined = node;
-    for (let hop = 0; cursor && hop < MAX_PARENT_HOPS; hop += 1) {
-      if (cursor.kind === 'domain') {
-        clusterOf.set(node.id, cursor.id);
-        break;
-      }
-      cursor = cursor.parentId === null ? undefined : byId.get(cursor.parentId);
-    }
-  }
-  return clusterOf;
-}
-
-/** O(n · parent depth + e), cached per edge list: a world rebuild makes a new list. */
-export function neuralGraphOf(nodes: readonly NeuralNodeInput[], edges: readonly NeuralEdgeInput[]): NeuralGraph {
-  const cached = graphs.get(edges);
-  if (cached) return cached;
-  const clusterOf = clusterDomainOf(nodes);
-  const domainIds = nodes.filter((node) => node.kind === 'domain').map((node) => node.id);
-  const dependencyCount = new Map<string, number>();
-  for (const edge of edges) {
-    if (!isNeuralDependency(edge)) continue;
-    dependencyCount.set(edge.sourceId, (dependencyCount.get(edge.sourceId) ?? 0) + 1);
-    dependencyCount.set(edge.targetId, (dependencyCount.get(edge.targetId) ?? 0) + 1);
-  }
-  const graph = { clusterOf, dependencyCount, domainIds: domainIds.sort() };
-  graphs.set(edges, graph);
-  return graph;
 }
 
 export interface NeuralCellSizes {

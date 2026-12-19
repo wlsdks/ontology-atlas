@@ -288,7 +288,8 @@ test("Neural: turned with a concept selected, a slow drag of the window's edge k
   test.setTimeout(180_000);
   await page.clock.install();
   await openNeural(page, THREE_DOMAINS_OF_SIX);
-  const concept = "capability:d1c1";
+  // Four turns bring it close to the panel and still clear of it.
+  const concept = "capability:d1c2";
   const stage = await selectConcept(page, { id: concept });
   for (let turn = 0; turn < 4; turn += 1) await turnBy120(stage);
   const narrower = Array.from({ length: 12 }, (_, step) => 1416 - step * 8);

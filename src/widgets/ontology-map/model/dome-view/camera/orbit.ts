@@ -1,10 +1,9 @@
-import { DOME_PLANE, TAU } from '../dome-seed';
 import { MOMENTUM_TAU_MS } from '../../motion-physics';
-import type { DomeCoord, DomeModel, DomeViewKind } from '../dome-shapes';
+import { DOME_PLANE, TAU, type DomeCoord, type DomeModel, type DomeViewKind } from '../dome-shapes';
 
 /**
  * Neural's clusters are seen from well above, so neighbours stay apart at most turns
- * while each cluster keeps a large share of the frame (`cluster-volume.ts`).
+ * while each cluster keeps a large share of the frame (`map_layout::neural::volume`).
  */
 export const DOME_PITCH_DEFAULT = 0.85;
 /** The yaw a dome opens at, before anyone turns it. */

@@ -9,7 +9,7 @@ import { dialHubRadiusPx } from "../dial/frame/marks";
 import { dialChipRadiusPx, dialDiscRadiusPx } from "../dial/tokens";
 import { createMeasureText } from "../dial/fit";
 import { readDialTokens } from "../dial/tokens";
-import type { DialLabels, DialMemory, DialTokens, DialWorld } from "../dial/dial-shapes";
+import type { DialLabels, DialTokens, DialWorld } from "../dial/dial-shapes";
 import { capabilityDiscRadiusPx, graphDiscRadiusPx } from "../flat-graph/marks";
 import { readFlatGraphTokens } from "../flat-graph/tokens";
 import type { FlatGraphTokens } from "../flat-graph/flat-graph-shapes";
@@ -230,7 +230,6 @@ function predictOntologyMapMarks({
   overviewFit,
   expandedParents,
   dialLabels,
-  dialMemory,
   signal,
 }: {
   nodes: readonly OntologyMapNode[];
@@ -241,7 +240,6 @@ function predictOntologyMapMarks({
   overviewFit: "spine" | "full";
   expandedParents: ReadonlySet<string>;
   dialLabels?: DialLabels | null;
-  dialMemory?: DialMemory | null;
   signal: AbortSignal;
 }): Promise<MapLayoutMark[]> | null {
   const box = host.getBoundingClientRect();
@@ -253,7 +251,7 @@ function predictOntologyMapMarks({
   // The layout size, as the map measures its own viewport, so both ask for one picture.
   const size = layoutSizeOf(host, box);
   const graphAreaPx = graphTokens ? overviewEntryArea(size.width, size.height, fitTokens, { padPx: { left: pad, right: pad, top: pad, bottom: pad } }) : null;
-  const dialInput = dialTokens ? { graph: graphTokens, graphAreaPx, labels: dialLabels ?? null, tokens: dialTokens, measureText: createMeasureText(), memory: dialMemory ?? null } : null;
+  const dialInput = dialTokens && graphTokens ? { graph: graphTokens, graphAreaPx, labels: dialLabels ?? null, tokens: dialTokens, measureText: createMeasureText() } : null;
   const steps = buildTopologyWorldSteps(nodes, edges, tokens, expandStructure, dialInput, null, settledFlatLayout);
   return layOutPredictedWorld(steps, signal).then((world) => {
     const bounds = overviewBoundsFor(overviewFit, world, tokens, expandedParents, null);
@@ -288,7 +286,6 @@ export interface MapLayoutTargetInput {
   overviewFit: "spine" | "full";
   expandedParents: ReadonlySet<string>;
   dialLabels?: DialLabels | null;
-  dialMemory?: DialMemory | null;
 }
 
 /**

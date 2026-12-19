@@ -84,7 +84,7 @@ export interface OntologyMapTokens {
   layoutRingDomain: number;
   layoutRingCapability: number;
   layoutRingElement: number;
-  /** `--map-realm-fill-radius-1`: the domain ring for a maxDepth=1 realm-expansion subtree, world units (`model/realm/realm.ts#realmRingsForDepth`). */
+  /** `--map-realm-fill-radius-1`: the domain ring for a maxDepth=1 realm-expansion subtree, world units (`ui/world/realm/branch-model.ts` sends all three). */
   realmFillRadius1: number;
   /** `--map-realm-fill-radius-2` — the domain ring for a maxDepth=2 realm-expansion subtree. */
   realmFillRadius2: number;

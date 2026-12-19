@@ -7,7 +7,7 @@ import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/ca
 import {
   type SpringOffset,
 } from "@/shared/lib/map-canvas/node-spring/release-offsets";
-import { createForceSimulation, type ForceSimulation } from "../../../model/layout/force-layout";
+import { createForceSimulation, type ForceSimulation } from "../../../interaction/drag-relaxation/force-simulation";
 import {
   isRealmOutsideCulled,
   REALM_EXIT_OUTSIDE_RETURN_DELAY_MS,
@@ -26,8 +26,8 @@ import {
 } from "../../camera/topology-overview-fit";
 import type { NodeDragState } from "../../input/topology-pointer-types";
 import { readOntologyMapTokensOrNull } from "../../../tokens/topology-read-tokens";
-import type { MapModelSource } from "../../../model/map-model";
-import { branchModel } from "./branch-model";
+import type { RadialLayoutSource } from "../../../model/layout/layout";
+import { branchDrawing } from "./branch-model";
 import { buildRealmRuntimeData, realmCameraTarget, type RealmRuntimeData } from "./topology-realm-runtime";
 import { dialOverviewFit } from "../framing/dial-world-framing";
 import { type TopologyWorld } from "../topology-world";
@@ -41,7 +41,7 @@ interface Dependencies {
   view3d?: boolean;
   cameraTokens?: <T extends { safeInsetLeft: number; safeInsetRight: number }>(tokens: T) => T;
   dialLabels?: DialLabels | null;
-  mapModelSource: MapModelSource;
+  radialLayoutSource: RadialLayoutSource;
   realmRootId: string | null;
   previousRealmRootIdRef: RefObject<string | null>;
   lastActiveMsRef: RefObject<number>;
@@ -76,7 +76,7 @@ interface Dependencies {
 
 /** Coordinate realm entry, root switches, and return to overview. */
 export function useTopologyRealmTransition({
-  view3d = false, cameraTokens, dialLabels, mapModelSource,
+  view3d = false, cameraTokens, dialLabels, radialLayoutSource,
   realmRootId,
   previousRealmRootIdRef,
   lastActiveMsRef,
@@ -120,8 +120,11 @@ export function useTopologyRealmTransition({
       const world = worldRef.current;
       const sameRoot = realmRootId === previousRealmRootIdRef.current;
       if (sameRoot && (realmRootId === null || (world === realmWorldRef.current && realmDataRef.current?.rootId === realmRootId && Boolean(realmDataRef.current.flat) === !view3d))) return;
-      // What is drawn stays until the branch's own model is here; the entry starts then, from where the map stands.
-      const branch = realmRootId !== null && world && !view3d ? branchModel(world, realmRootId, mapModelSource) : null;
+      const tokens = readOntologyMapTokensOrNull();
+      // What is drawn stays until the branch's own layout is here; the entry starts then, from where the map stands.
+      const branch = realmRootId !== null && world && tokens
+        ? branchDrawing(world, realmRootId, { flat: !view3d, dial: readDialTokens(), map: tokens }, radialLayoutSource)
+        : null;
       if (branch && "answer" in branch) {
         previousRealmRootIdRef.current = realmRootId;
         void branch.changed.then(() => followRef.current?.());
@@ -137,7 +140,6 @@ export function useTopologyRealmTransition({
       previousRealmRootIdRef.current = realmRootId;
       lastActiveMsRef.current = performance.now();
 
-      const tokens = readOntologyMapTokensOrNull();
       const { width, height } = viewportRef.current;
       if (!world || !tokens) return;
       realmWorldRef.current = world;
@@ -154,7 +156,7 @@ export function useTopologyRealmTransition({
       // A new transition (either direction) resets the coordinate-ownership handoff.
       realmActiveHandedOffRef.current = false;
 
-      if (realmRootId !== null) {
+      if (realmRootId !== null && branch) {
         // --- Entering ---
         // The warding ring and framing use the members visible under the
         // expansion state at entry. The realm root is always treated as expanded,
@@ -163,9 +165,9 @@ export function useTopologyRealmTransition({
           world,
           realmRootId,
           tokens,
+          branch.drawing,
           new Set([...expandedParentsRef.current, realmRootId]),
-          !view3d ? { tokens: readDialTokens(), labels: dialLabels ?? null, measureText: createMeasureText(), memory: null } : undefined,
-          branch?.model,
+          !view3d ? { tokens: readDialTokens(), labels: dialLabels ?? null, measureText: createMeasureText() } : undefined,
         );
         if (!data) return;
         data.returnPositions = savedPositions ?? new Map(world.nodes.map(n => [n.id, { x: n.x, y: n.y }]));

@@ -1,12 +1,11 @@
 import { MOTION } from "@/shared/motion/tokens";
 import type { DialRowAction, DialScene } from "../dial-shapes";
-import { branchPreviewRows } from "./layout";
 
 interface Disclosure { target: number; from: readonly number[]; started: number }
 const totals = new WeakMap<DialScene, Map<string, number>>();
 const disclosed = new WeakMap<DialScene, Map<string, Disclosure>>();
 const DURATION_MS = MOTION.base.duration * 1000;
-const previewOf = (scene: DialScene) => scene.branchPreviewRows ?? branchPreviewRows(scene.clusters.length);
+const previewOf = (scene: DialScene) => scene.branchPreviewRows ?? 0;
 function totalOf(scene: DialScene, id: string): number {
   let counts = totals.get(scene);
   if (!counts) {

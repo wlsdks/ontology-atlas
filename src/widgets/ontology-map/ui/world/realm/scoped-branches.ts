@@ -1,20 +1,15 @@
 import { SELECTION_NUDGE_MARGIN_PX } from "../../../model/camera/flat-selection-camera";
-import { layoutDial } from '../../../dial/layout';
-import { branchPreviewRows } from '../../../dial/branches/layout';
 import { dialOverviewPad } from '../../../dial/fit';
-import type { DialModel, DialWorld, DialWorldInput, Point } from '../../../dial/dial-shapes';
+import type { DialWorld, BranchDialInput, Point } from '../../../dial/dial-shapes';
+import type { BranchDrawing } from './branch-model';
 
-/** The dial of one branch, laid out on the model of the concepts it holds. O(concepts). */
-export function scopedBranches(model: DialModel, input: DialWorldInput): DialWorld {
-  const scene = layoutDial(model, model.order, input.tokens, null);
-  if (model.projectId === null) {
-    const shown = scene.clusters.flatMap(c => [c.chip, ...c.items.slice(0, scene.branchPreviewRows ?? branchPreviewRows(scene.clusters.length))]);
-    scene.extent = { ...scene.extent, minY: Math.min(...shown.map(p => p.y)) - input.tokens.pitch };
-  }
+/** The dial of one branch, with the room its names take round it. O(clusters). */
+export function scopedBranches({ model, scene }: NonNullable<BranchDrawing["dial"]>, input: BranchDialInput): DialWorld {
   const pad = dialOverviewPad(scene, model, input.labels, input.measureText, input.tokens);
   return { model, scene, overviewPadPx: { ...pad, left: pad.left + SELECTION_NUDGE_MARGIN_PX, right: pad.right + SELECTION_NUDGE_MARGIN_PX } };
 }
 
+/** A branch without a domain: a column for each depth, its concepts by id. O(n log n). */
 export function scopedTreePositions(rootId: string, memberIds: ReadonlySet<string>, depthById: ReadonlyMap<string, number>, pitch: number): Map<string, Point> {
   const columns = new Map<number, string[]>();
   for (const id of memberIds) {
