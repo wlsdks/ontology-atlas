@@ -1,8 +1,6 @@
 ---
 repeated_fixes_schema: repeated-fixes/v1
 title: "Controls overlap or get cut off when space is short or text is long"
-stopped: past-cases
-could_stop_at: pull-request
 fixes:
   - "f0701a63688aec52a62c94bb4a0b57e0e4f47797"
   - "79ccc1321212bd42ec673f426f42a01f166e1db8"
@@ -14,10 +12,6 @@ When a panel was open, the window was narrow or a word was long, buttons lay on 
 ## Why nothing stopped it
 
 Two browser tests visit many screens at several widths. They visit screens at rest, without opening a panel or using long names.
-
-## The smallest check
-
-Widen the browser test of screens by width. Visit each screen with a side panel open and a long name in place, and press the middle of every visible control: that control itself must answer.
 
 ## Each time
 

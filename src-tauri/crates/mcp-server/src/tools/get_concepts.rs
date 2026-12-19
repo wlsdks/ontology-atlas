@@ -25,7 +25,7 @@ use crate::revision::Revision;
 const MAXIMUM_SELECTORS: usize = 50;
 const NOT_A_NODE: &str = "This doc is not a graph node — it has no `kind:`, so it has no relations, no UID, and never appears on the map. Ordinary markdown (meeting notes, memos, drafts) lives in the same folder by design. Cite it as a note, not as graph evidence. To promote it, add a `kind:` or use absorb_document.";
 
-const REPEATED_FIXES_PROBLEM: &str = "This doc is a repeated-fixes page (`repeated-fixes/v1`), not a graph node: one kind of problem that was fixed only after it had been merged, why nothing stopped it, the smallest check that could, and the commits under `fixes:`. An agent wrote it and a person may have corrected it. It has no `kind:` by its format; leave it so, and cite it as a note, not as graph evidence.";
+const REPEATED_FIXES_PROBLEM: &str = "This doc is a repeated-fixes page (`repeated-fixes/v1`), not a graph node: one kind of problem that was fixed only after it had been merged, why nothing stopped it, and the commits under `fixes:`. An agent wrote it and a person may have corrected it. It has no `kind:` by its format; leave it so, and cite it as a note, not as graph evidence.";
 const REPEATED_FIXES_OVERVIEW: &str = "This doc is the overview of the repeated-fixes pages (`repeated-fixes-overview/v1`), not a graph node: which agent looked, on which dates, and the kinds of problem in order, the worst first. It has no `kind:` by its format; leave it so.";
 
 /// What a document that is no node is: a page of a known format by its name, else ordinary Markdown.

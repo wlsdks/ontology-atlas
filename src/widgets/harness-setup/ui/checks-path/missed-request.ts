@@ -12,15 +12,11 @@ export const REPEATED_FIXES_FORM = `repeated-fixes/<short-name>.md
 ---
 repeated_fixes_schema: repeated-fixes/v1
 title: "<what keeps going wrong>"
-stopped: <nothing, past-cases, late or check>
-check: "<the check's file; leave this line out unless stopped is late or check>"
-could_stop_at: <edit, commit, push, pull-request, after-merge or person>
 fixes:
   - "<full commit hash>"
 ---
 ## What went wrong
 ## Why nothing stopped it
-## The smallest check
 ## Each time
 - <full commit hash> <one plain sentence>
 

@@ -133,7 +133,7 @@ export const VALIDATE_CASES = [
   },
   {
     name: 'a repeated-fixes page is a clean non-graph document',
-    input: '---\nrepeated_fixes_schema: repeated-fixes/v1\ntitle: "Two counts disagree"\nstopped: past-cases\ncould_stop_at: push\nfixes:\n  - "532765fc06e093d05816b3e92e9721713b2124ce"\n---\n',
+    input: '---\nrepeated_fixes_schema: repeated-fixes/v1\ntitle: "Two counts disagree"\nfixes:\n  - "532765fc06e093d05816b3e92e9721713b2124ce"\n---\n',
     expectedCodes: [],
     expectedOk: true,
   },

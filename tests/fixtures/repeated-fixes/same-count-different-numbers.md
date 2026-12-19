@@ -1,8 +1,6 @@
 ---
 repeated_fixes_schema: repeated-fixes/v1
 title: "The same thing is counted differently on two screens"
-stopped: past-cases
-could_stop_at: pull-request
 fixes:
   - "532765fc06e093d05816b3e92e9721713b2124ce"
   - "ad47c62cda3a8d658f9a774d9e15e87af3d8170e"
@@ -15,10 +13,6 @@ A number on one screen disagreed with the same number on another. One folder of 
 ## Why nothing stopped it
 
 Each screen's test checked its own number and never put two screens side by side.
-
-## The smallest check
-
-Widen the browser test that every screen change already runs on the map. It opens one folder and reads the number of concepts from the folder chooser, the list and the map. All must be equal.
 
 ## Each time
 
