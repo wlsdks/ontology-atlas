@@ -14,6 +14,9 @@ export function claimFlatGraphFolder(folder: string): void {
   rememberedFolder = folder;
 }
 
+/** Whether `folder` is the one remembered; a map not told its folder yet (`null`) still shows the last one named. */
+const isRemembered = (folder: string | null) => folder === null || folder === rememberedFolder;
+
 function domainSignature(model: DialModel, domainId: string): string {
   const d = model.domainById.get(domainId)!;
   const caps = d.capabilityIds.toSorted(byId).map((id) => `${id}(${(model.capabilityById.get(id)?.elementIds ?? []).toSorted(byId).join(",")})`);
@@ -23,11 +26,12 @@ function domainSignature(model: DialModel, domainId: string): string {
 /**
  * Positions this session already showed: an unchanged domain keeps its own and its members'
  * places, a changed one starts its single re-run from where it stood. Names measured in another
- * face (the product font arriving after the folder settled) pin nothing. Pins are not stored yet.
+ * face (the product font arriving after the folder settled) pin nothing, and neither does another folder.
+ * Pins are not stored yet.
  */
-export function flatGraphPins(model: DialModel, face: string): RememberedPins | null {
+export function flatGraphPins(folder: string | null, model: DialModel, face: string): RememberedPins | null {
   const memory = remembered;
-  if (memory === null || memory.face !== face) return null;
+  if (memory === null || memory.face !== face || !isRemembered(folder)) return null;
   const positions = new Map<string, Point>();
   const seeds = new Map<string, Point>();
   for (const d of model.domains) {
@@ -52,10 +56,11 @@ export function flatGraphPins(model: DialModel, face: string): RememberedPins | 
 
 /**
  * Remembers a graph only once its folder has settled: a provisional build mid-read never pins the
- * next one, so a streamed read and a one-shot open of the same folder land on the same picture.
+ * next one, so a streamed read and a one-shot open of the same folder land on the same picture. A
+ * layout that answers after the person moved to another folder is not remembered.
  */
-export function settleFlatGraph(model: DialModel, layout: FlatGraphLayout, state: DialPlacementState, face: string): void {
-  if (state === "settled") rememberFlatGraph(model, layout, face);
+export function settleFlatGraph(folder: string | null, model: DialModel, layout: FlatGraphLayout, state: DialPlacementState, face: string): void {
+  if (state === "settled" && isRemembered(folder)) rememberFlatGraph(model, layout, face);
 }
 
 function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: string): void {

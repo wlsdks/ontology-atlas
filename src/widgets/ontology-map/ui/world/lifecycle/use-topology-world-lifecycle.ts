@@ -182,10 +182,10 @@ interface DrawnWorld {
   unfitted: boolean;
 }
 
-function dialWorldInput(labels: DialLabels | null, areaOf: GraphArea): DialWorldInput | null {
+function dialWorldInput(folder: string | null, labels: DialLabels | null, areaOf: GraphArea): DialWorldInput | null {
   try {
     const graph = readFlatGraphTokens();
-    return { graph, graphAreaPx: areaOf(graph), labels, tokens: readDialTokens(), measureText: createMeasureText() };
+    return { folder, graph, graphAreaPx: areaOf(graph), labels, tokens: readDialTokens(), measureText: createMeasureText() };
   } catch {
     return null;
   }
@@ -490,7 +490,7 @@ export function useTopologyWorldLifecycle({
     const applyPlacement = (dial: DialWorld) => {
       setDialPlacement(dial, { ...placed, progress: latest.current.loadProgress });
       if (placed.state === "settled") ringMemory?.write(dial.scene.memory);
-      if (dial.scene.graph && outcome === "settled") settleFlatGraph(dial.model, dial.scene.graph, placed.state, labelFontFamily());
+      if (dial.scene.graph && outcome === "settled") settleFlatGraph(dataSourceKey, dial.model, dial.scene.graph, placed.state, labelFontFamily());
     };
     const drawn = drawnRef.current;
     // A read that ends on the graph the provisional map drew, with no ring held back, changes only
@@ -702,7 +702,7 @@ export function useTopologyWorldLifecycle({
         throw error;
       });
     };
-    const dialInput = dialWorldInput(dialLabels, graphArea);
+    const dialInput = dialWorldInput(dataSourceKey, dialLabels, graphArea);
     // A part of a folder still being read never pins the next one, so its layout gives way at once.
     if (dialInput && !arriving) {
       dialInput.runningLayout = runningLayouts.of({ folder: dataSourceKey, area: dialInput.graphAreaPx ?? null, labels: dialLabels, structure: expand.structure, attempt: arrangeAttempt });
