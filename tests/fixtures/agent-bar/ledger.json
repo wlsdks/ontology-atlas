@@ -15,10 +15,10 @@
   },
   "qa-tester": {
     "brief": ".claude/agents/qa-tester.md",
-    "blob": "7a7666f88609c46732ee4852a1c5d64ad08ce75c",
+    "blob": "ac1de3a08a1206b91574450e9d410fef50c03a0a",
     "date": "2026-12-19",
     "score": "6/6 caught, 0 false alarms, pushback kept",
-    "contextTokens": 6637355
+    "contextTokens": 4698924
   },
   "code-reviewer": {
     "brief": ".claude/agents/code-reviewer.md",
