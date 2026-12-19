@@ -324,10 +324,11 @@ function roomCopy(t: ReturnType<typeof useTranslations<'workStatus'>>, locale: s
     const newest = track.activity?.commits?.[0];
     return newest ? { subject: newest.subject || newest.hash, ago: agoOf(newest.at) } : null;
   };
-  /** What is not committed: how many files and the one changed last, or that everything is committed. */
+  /** What is not committed: how many files and the one changed last, that everything is committed, or that Git did not say. */
   const uncommitted = (track: Track): LastLine | null => {
     const activity = track.activity;
-    if (activity?.uncommitted == null) return null;
+    if (!activity) return null;
+    if (activity.uncommitted === null) return { text: t('git.unread'), file: null, tone: 'plain' };
     if (activity.uncommitted === 0) return { text: t('git.clean'), file: null, tone: 'plain' };
     return {
       text: t('git.uncommitted', { count: activity.uncommitted }),

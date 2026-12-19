@@ -127,6 +127,17 @@ describe('useWorktreeLoad', () => {
     expect(native.readLoad).toHaveBeenCalledTimes(3);
   });
 
+  it('counts a switch that failed to turn on as a failed sample, and tells Rust on again with the next', async () => {
+    native.setLoadRead.mockRejectedValueOnce(new Error('ipc closed'));
+    const { result } = renderHook(() => useWorktreeLoad('/repo', true));
+    await settle(0);
+    expect(result.current).toMatchObject({ status: 'failed', sample: null });
+    expect(native.readLoad).not.toHaveBeenCalled();
+    await settle(LOAD_SAMPLE_MS);
+    expect(result.current.status).toBe('read');
+    expect(native.setLoadRead.mock.calls.filter(([on]) => on === true)).toHaveLength(2);
+  });
+
   it('asks again, telling Rust on, after one null answer from a switch held off', async () => {
     native.readLoad.mockResolvedValueOnce(null).mockResolvedValue(SAMPLE);
     const { result } = renderHook(() => useWorktreeLoad('/repo', true));
