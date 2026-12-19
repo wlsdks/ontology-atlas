@@ -167,8 +167,14 @@ is narrowed by this repository's `docs/experiments/README.md`.
 **Bounds.** Rust reuses `resolve_inside` and `read_bounded_text`, so a link out
 of the root, a secret-named path or a non-text file is refused as today. A
 record over 256 KiB is not read and is named "too large". The longest post
-today is under 900 words, about 6 KiB. At most the newest 2,000 candidates are
-read, newest by file name. Past that the line says "N more not read". The list
+today is under 900 words, about 6 KiB. The shared listing fails the whole
+reading past 20,000 entries (`src-tauri/src/harness_source/mod.rs:157-159`,
+propagated at `src-tauri/crates/agent-file-scan/src/scan.rs:211`), so
+Experiments lists `docs/experiments` in its own pass. That pass counts every
+name and keeps the 2,000 greatest `*.md` names in a bounded heap. Those are the
+newest, because names start with the date. Past them, the line says "N more
+not read". This pass never fails the rest of the scan: its failure is
+Experiments' read-failed state alone. The list
 answer carries each record's fields only. A record's text is sent only when it
 is selected.
 
@@ -272,7 +278,6 @@ and ko drafts are with the lead.
 | `reason.newerFormat` | Not-read line | It is written in a newer format (experiment_schema: {value}). Update Atlas to read it. |
 | `reason.tooLarge` | Not-read line | It is larger than 256 KB. |
 | `capped` | Not-read line | {count, plural, one {# more file not read} other {# more files not read}}; Atlas reads the newest 2,000. |
-| `cappedOver` | Not-read line, past the 20,000-entry listing | More than {count} more files not read; Atlas reads the newest 2,000. |
 | `error.kept` | Read failed | docs/experiments could not be read this time ({reason}). The list below is from {time}. |
 | `error.none` | Read failed | docs/experiments could not be read ({reason}). Read it again, or check that the folder still exists. |
 
@@ -314,7 +319,7 @@ and ko drafts are with the lead.
    Follow-up to round 2. Recording attached to the PR.
 2. **Contract read.** Given a fixture folder `experiment-records` under
    `tests/fixtures/` holding:
-   - 4 valid records: one per optional key, one Hangul, one with an unknown key,
+   - 4 valid records: one holding every optional key, one Hangul, one with an unknown key,
      one with `experiment_schema: 1`;
    - 2 records that still show: an unknown verdict, and a non-scalar metric;
    - 4 passed over silently: `doc_type: index`, no info block, a `README.md`
@@ -335,9 +340,9 @@ and ko drafts are with the lead.
    - a 50 MiB file;
    - 25,000 files.
 
-   No planted text is returned, and the 50 MiB file is named too large. The
-   listing stops at 20,000 entries (`src-tauri/src/harness_source/mod.rs:15`),
-   so the answer says more than 18,000 more were not read (`cappedOver`). The cases join
+   No planted text is returned, and the 50 MiB file is named too large. With
+   25,000 files the answer reads "23,000 more files not read" and lists the
+   2,000 greatest names, and Context, Guardrails and Checks still read. The cases join
    `tests/fixtures/harness-read-scope-cases.json`.
 4. **Follow-up is one-way.** Given A holding a Follow-up line to B, C named in
    D's `links`, and E's Follow-up naming a missing file, only A and E read
@@ -348,7 +353,8 @@ and ko drafts are with the lead.
    Every post `pnpm experiments:list` prints is a record (9 on 2026-12-20), and
    0 are not read. The posts marked are exactly those holding a `Follow-up (`
    line (3 today). The expected sets come from the files, so a new post does
-   not break the test.
+   not break the test. A floor of at least 9 records and 3 marked stops an
+   empty or wrong folder from passing as empty equals empty.
 6. **Costs non-users nothing.** A connected repository without
    `docs/experiments`, or one holding only plain notes, draws today's five
    tabs, and `?view=experiments` shows the empty state (`HarnessPage.test.tsx`).
@@ -399,15 +405,17 @@ and ko drafts are with the lead.
   means 1, and any other value is named, not read.
 - **Follow-up meaning:** only a record's own Follow-up line marks it, quoted as
   written. Naming another record is Cites / Cited by and claims no change.
-- **Bounds:** `resolve_inside` and `read_bounded_text`, 256 KiB a record, the
-  newest 2,000, fields in the list and text on selection only.
+- **Bounds:** `resolve_inside` and `read_bounded_text`, 256 KiB a record, its
+  own listing pass keeping the 2,000 greatest names and never failing the rest
+  of the scan, fields in the list and text on selection only.
 - **Never:** a write, rename or delete of a record; an undeclared file's text or
   name reaching the page; a link scheme other than `http(s)` opened; record
   text acted on as instruction; a record moving a permission, autonomy setting
   or Keep.
 - **Prior:** as in Prior above.
-- **Gate:** criteria 2 to 7, and the second exception's row in
-  `.claude/rules/surface-exceptions.md`.
+- **Gate:** criteria 2 to 7; the contract page's `enforced_by` names the Rust
+  tests of criteria 2 to 5 in `src-tauri/src/harness_source/tests.rs`; and the
+  second exception's row in `.claude/rules/surface-exceptions.md`.
 - **Dissent:** a public format with one known writer. A same-date order may
   still read as a sequence.
 - **Falsifier:** an undeclared file's text reaches the page; a record is marked
@@ -431,3 +439,7 @@ record above.
   `experiment_schema` reserved. Only declared files count. Bounds and fixtures
   are named. Priors and a draft record are added, criteria fixed, the progress
   counter cut, and the content-designer's copy folded in.
+- 2026-12-20: re-review. Experiments lists its folder in its own bounded pass,
+  because the shared listing fails the whole reading past 20,000 entries.
+  `cappedOver` is cut, the Gate names `enforced_by`, and criteria 2 and 5 are
+  tightened.
