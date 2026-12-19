@@ -553,7 +553,11 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       frame="page"
       title={pageTitle}
       tabs={tabs}
-      meta={sourceMissing || showsRecheck ? undefined : <Button variant="ghost" size="sm" aria-label={git('changeRepository')} onClick={() => void chooseRepository()}>{(sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1) || git('chooseRepository')}</Button>}
+      /* The repository continues the bar's breadcrumb, after the same quiet slash the folder's name ends in. */
+      meta={sourceMissing || showsRecheck ? undefined : <span className="flex items-baseline gap-2">
+        <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>
+        <Button variant="ghost" size="sm" aria-label={git('changeRepository')} onClick={() => void chooseRepository()}>{(sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1) || git('chooseRepository')}</Button>
+      </span>}
       actions={<>
         {sourceMissing || showsRecheck ? null : <Button ref={originalsButtonRef} variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>}
         <IconButton label={git('briefingSettings')} data-testid="briefing-settings" onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }}><Settings2 size={16} aria-hidden /></IconButton>
