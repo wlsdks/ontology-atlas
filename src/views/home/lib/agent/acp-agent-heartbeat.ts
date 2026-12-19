@@ -77,7 +77,7 @@ export function createVaultAcpHeartbeatStore(
   // Serializes writes so a stage update and the end-of-turn clear cannot overtake each other.
   let tail: Promise<void> = Promise.resolve();
   const enqueue = (operation: () => Promise<void>): Promise<void> => {
-    const next = tail.catch(() => undefined).then(operation);
+    const next = tail.then(operation, operation);
     tail = next;
     return next;
   };

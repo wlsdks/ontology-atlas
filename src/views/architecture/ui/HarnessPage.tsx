@@ -173,7 +173,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         ? () => {
             if (noticeReported.current === improveRoot) return;
             noticeReported.current = improveRoot;
-            void noticeActions.noticeShown().catch(() => undefined);
+            void noticeActions.noticeShown();
           }
         : null,
     [improveRoot, improveState?.noticeShown, noticeActions],

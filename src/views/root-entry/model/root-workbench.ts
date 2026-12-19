@@ -34,7 +34,7 @@ function loadViews(): Promise<RootWorkbenchViews> {
 }
 
 export function requestRootWorkbench(): void {
-  void loadViews().catch(() => undefined);
+  void loadViews();
 }
 
 function subscribe(listener: () => void) {

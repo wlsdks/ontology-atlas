@@ -92,9 +92,6 @@ export function useTopologyCanvasFocus({ topologyVaultReadModel }: Options) {
       .then((mod) => {
         // Wrapped so the function is not taken for a state updater.
         if (!cancelled) setFullDetailCard(() => mod.FullDetail);
-      })
-      .catch(() => {
-        // A failed chunk leaves the render gate closed.
       });
     return () => {
       cancelled = true;
