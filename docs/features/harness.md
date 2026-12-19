@@ -8,7 +8,7 @@ routes: [/architecture]
 
 # Harness
 
-### `/architecture` — Harness: Improve, Context, Guardrails, Checks, Conflicts
+### `/architecture` — Harness: Improve, Context, Guardrails, Checks, Conflicts, Experiments
 
 **The tab is Harness (`harness.title`) and it answers "what does an agent meet in this repository"**
 (2026-09-13, `docs/records/decisions/2026-09-13-architecture-tab-becomes-harness-3a63ada4-031c-41af-8b9d-6d6f7f2a5138.md`).
@@ -17,7 +17,19 @@ Since 2026-12-11 it is four tabs on `?view=` (`docs/specs/2026-12-11-harness-fou
 **Guardrails** (`guardrails`) and **Checks** (`checks`), one step of the agent's loop each: what it
 reads, what stops it before it acts, what checks its work afterwards. Since 2026-12-12 a fifth tab,
 **Conflicts** (`conflicts`), comes last while the repository has two or more worktrees: whose work
-an agent's branch runs into.
+an agent's branch runs into. Since 2026-12-20 **Experiments** (`experiments`, app only) comes after
+it while one file in `docs/experiments/` declares itself a record
+(`docs/specs/2026-12-20-harness-experiment-records.md`, format in
+`docs/contracts/experiment-records.md`): what earlier tests of the repository's agents and checks
+found, read before a brief changes. The list is newest first, with date, verdict, Followed up and
+what was tested; a Tested filter writes `?subject=`. The inspector shows the numbers as the file
+writes them, each tested name's file in Context (exact name, NFC, one link per file), the record's
+links (http(s) through the app's external opener), each Follow-up line quoted, which records it
+cites and which cite it, and the file. A file that declares itself but cannot be read is named on
+the skipped line with its reason; a failed read keeps the earlier list under a line naming the
+failure. Atlas only reads these files; the agent writes them. With no declared record the tab is
+not drawn and `?view=experiments` shows an empty state; in a browser the address is the app-only
+page and no command is sent.
 
 **The Architecture view was removed on 2026-12-11** (owner,
 `docs/records/decisions/2026-12-11-harness-drops-architecture-view-f28c5ff9-d23e-4926-b334-d8e71487ee84.md`).

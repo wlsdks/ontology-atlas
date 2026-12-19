@@ -12,7 +12,8 @@
     "context": "上下文",
     "guardrails": "护栏",
     "checks": "检查",
-    "conflicts": "冲突"
+    "conflicts": "冲突",
+    "experiments": "实验记录"
   },
   "retry": "重新读取",
   "toolsSource": "来源",

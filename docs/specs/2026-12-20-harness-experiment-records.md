@@ -443,3 +443,12 @@ record above.
   because the shared listing fails the whole reading past 20,000 entries.
   `cappedOver` is cut, the Gate names `enforced_by`, and criteria 2 and 5 are
   tightened.
+- 2026-12-20: build. Following the code: the folder tests sit in
+  `src-tauri/src/harness_source/tests/experiments.rs` and the crowded-folder
+  test in `src-tauri/src/agent_files/tests.rs`, next to the reads they test.
+  The link-escape fixture points at the fixture's own outside folder, not
+  at home, so the test never reads a real home file. Each Follow-up line
+  comes with the selected record's text, not in the list, so the list stays
+  free of record text. ja and zh copy ships with the tab, because the
+  message check refuses a namespace one locale lacks. A failed text read
+  leaves out the preview; there is no Ask-an-agent line.

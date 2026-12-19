@@ -12,7 +12,8 @@
     "context": "컨텍스트",
     "guardrails": "가드레일",
     "checks": "검증",
-    "conflicts": "충돌"
+    "conflicts": "충돌",
+    "experiments": "실험 기록"
   },
   "retry": "다시 읽기",
   "toolsSource": "출처",

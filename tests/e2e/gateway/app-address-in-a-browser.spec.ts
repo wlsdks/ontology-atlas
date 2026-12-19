@@ -99,6 +99,16 @@ test.describe("an app address in a plain browser", () => {
     await expect(page.getByTestId("harness-improve-notice")).toHaveCount(0);
   });
 
+  test("Harness's Experiments address is the app-only page, with no Experiments command sent", async ({ page }) => {
+    // Experiments reads a connected repository's docs/experiments through the app; a browser has neither.
+    await page.goto("/en/architecture/?view=experiments&subject=code-reviewer");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("app-only-page")).toBeVisible();
+    await expect(page.getByTestId("app-nav-rail")).toBeHidden();
+    await expect(page.getByTestId("harness-experiments")).toHaveCount(0);
+    await expect(page.getByTestId("harness-experiments-empty")).toHaveCount(0);
+  });
+
   test("offers the download and the MCP server from source, and no map", async ({ page }) => {
     await page.goto("/ko/topology/");
     await expect(page.getByTestId("app-only-download")).toHaveAttribute("href", /\/download\/?$/);

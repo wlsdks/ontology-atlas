@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../messages/ko.json';
 import type { HarnessReport } from '@/entities/agent-files';
+import type { HarnessExperimentsState } from '@/features/harness-report';
 import type { HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
+import type { ExperimentRecord, ExperimentRecords, ExperimentText } from '@/shared/lib/project-source/tauri-harness-experiments';
 import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
 import { improveStateFixture } from './improve/improve-state.fixture';
@@ -40,7 +42,10 @@ const state = {
   conflicts: { answer: null, count: null, drawn: false } as { answer: HarnessConflictsRead | null; count: number | null; drawn: boolean },
   /** The repository the page last asked to compare. */
   conflictsRoot: null as string | null,
+  /** What Experiments' own read of the repository last answered. */
+  experiments: { status: 'off' } as HarnessExperimentsState,
 };
+const readExperimentText = vi.fn<(file: string) => Promise<ExperimentText>>();
 const noticeShown = vi.fn(() => Promise.resolve());
 const pickSourceDirectory = vi.fn<(title?: string) => Promise<string | null>>();
 
@@ -55,13 +60,24 @@ vi.mock('@/entities/vault-session', () => {
   };
 });
 // The report sits behind its feature's public API, so this mock names the slice, not the file.
-vi.mock('@/features/harness-report', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/features/harness-report')>()),
-  useHarnessReport: (_handle: unknown, _slugs: unknown, reloadNonce = 0) => {
-    state.reloadNonce = reloadNonce;
-    return state.report ?? { status: 'unsupported' };
-  },
-}));
+vi.mock('@/features/harness-report', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/features/harness-report')>();
+  return {
+    ...original,
+    useHarnessReport: (_handle: unknown, _slugs: unknown, reloadNonce = 0) => {
+      state.reloadNonce = reloadNonce;
+      return state.report ?? { status: 'unsupported' };
+    },
+    useHarnessExperiments: () => {
+      const held = original.heldList(state.experiments);
+      return {
+        state: state.experiments,
+        drawn: held !== null && original.declaresAny(held.list),
+        readText: state.experiments.status === 'off' ? null : readExperimentText,
+      };
+    },
+  };
+});
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-project-source')>()),
   pickTauriSourceDirectory: (title?: string) => pickSourceDirectory(title),
@@ -164,6 +180,9 @@ beforeEach(() => {
   state.improveRoot = null;
   state.conflicts = { answer: null, count: null, drawn: false };
   state.conflictsRoot = null;
+  state.experiments = { status: 'off' };
+  readExperimentText.mockReset();
+  readExperimentText.mockImplementation((file) => Promise.resolve({ file, text: `# ${file}\n`, bytes: 0, followUps: [] }));
   noticeShown.mockClear();
   pickSourceDirectory.mockReset();
   /* Only the wait-screen tests fake timers; they must not leak into the arrival's count-up. */
@@ -577,5 +596,175 @@ describe('the Conflicts tab', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.id)).not.toContain('harness-tab-conflicts');
     expect(screen.getByRole('tabpanel')).toHaveAccessibleName('충돌');
     expect(screen.getByTestId('harness-conflicts-title')).toHaveTextContent('이 저장소에는 워크트리가 하나예요');
+  });
+});
+
+describe('the Experiments tab', () => {
+  const record = (file: string, overrides: Partial<ExperimentRecord> = {}): ExperimentRecord => ({
+    file,
+    title: file,
+    date: file.slice(0, 10),
+    verdict: { kind: 'none' },
+    subjects: [],
+    metrics: [],
+    links: [],
+    followedUp: null,
+    cites: [],
+    citedBy: [],
+    ...overrides,
+  });
+  const list = (records: ExperimentRecord[], rest: Partial<ExperimentRecords> = {}): ExperimentRecords => ({
+    records,
+    notRead: [],
+    moreNotRead: 0,
+    ...rest,
+  });
+  const READ_AT = Date.UTC(2026, 11, 20, 9, 30);
+  const connect = () => {
+    state.app = true;
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    state.conflicts = { answer: { state: 'failed', repository: 'repo' }, count: 0, drawn: true };
+  };
+  const tabIds = () => screen.getAllByRole('tab').map((tab) => tab.id);
+
+  it('costs a repository without records nothing: today\'s five tabs, and its address shows the empty state', async () => {
+    connect();
+    state.experiments = { status: 'ready', list: list([]), readAtMs: READ_AT };
+    window.history.replaceState(null, '', '/ko/architecture/?view=experiments');
+    await mount();
+    expect(tabIds()).toEqual([
+      'harness-tab-improve',
+      'harness-tab-context',
+      'harness-tab-guardrails',
+      'harness-tab-checks',
+      'harness-tab-conflicts',
+    ]);
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('실험 기록');
+    expect(screen.getByTestId('harness-experiments-empty')).toHaveTextContent(koMessages.harnessExperiments.empty.title);
+  });
+
+  it('is drawn last, with no number, once one record is declared, even one that could not be read', async () => {
+    connect();
+    state.experiments = {
+      status: 'ready',
+      list: list([], { notRead: [{ file: 'no-date.md', reason: 'noDate', value: null }] }),
+      readAtMs: READ_AT,
+    };
+    await mount();
+    const last = screen.getAllByRole('tab').at(-1)!;
+    expect(last.id).toBe('harness-tab-experiments');
+    expect(last).toHaveAccessibleName('실험 기록');
+    fireEvent.click(last);
+    await vi.waitFor(() => expect(window.location.search).toBe('?view=experiments'));
+    expect(await screen.findByTestId('harness-experiments-skipped')).toHaveTextContent(
+      `no-date.md (${koMessages.harnessExperiments.reason.noDate})`,
+    );
+  });
+
+  it('lists newest first and keeps the Tested filter in the address', async () => {
+    connect();
+    state.experiments = {
+      status: 'ready',
+      list: list([
+        record('2026-12-20-rerun.md', { subjects: ['code-reviewer'], verdict: { kind: 'adopted' } }),
+        record('2026-12-19-round-1.md', { subjects: ['code-reviewer', 'qa-tester'], followedUp: '2026-12-19' }),
+        record('2026-12-19-audit.md', { subjects: ['lead'] }),
+      ]),
+      readAtMs: READ_AT,
+    };
+    window.history.replaceState(null, '', '/ko/architecture/?view=experiments');
+    await mount();
+    const rows = () => screen.getAllByTestId('harness-experiments-row').map((row) => row.dataset.file);
+    expect(rows()).toEqual(['2026-12-20-rerun.md', '2026-12-19-round-1.md', '2026-12-19-audit.md']);
+    expect(screen.getAllByTestId('harness-experiments-row')[1]).toHaveTextContent('2026-12-19 후속 기록 있음');
+
+    fireEvent.click(screen.getByRole('combobox', { name: koMessages.harnessExperiments.filter.label }));
+    fireEvent.click(await screen.findByRole('option', { name: 'code-reviewer (2)' }));
+    await vi.waitFor(() => expect(new URLSearchParams(window.location.search).get('subject')).toBe('code-reviewer'));
+    expect(rows()).toEqual(['2026-12-20-rerun.md', '2026-12-19-round-1.md']);
+  });
+
+  it('says when a filter matches nothing, and clears it', async () => {
+    connect();
+    state.experiments = { status: 'ready', list: list([record('2026-12-20-a.md', { subjects: ['lead'] })]), readAtMs: READ_AT };
+    window.history.replaceState(null, '', '/ko/architecture/?view=experiments&subject=nobody');
+    await mount();
+    const none = screen.getByTestId('harness-experiments-filter-none');
+    expect(none).toHaveTextContent('시험 대상이 nobody인 실험이 없어요.');
+    fireEvent.click(within(none).getByRole('button'));
+    await vi.waitFor(() => expect(new URLSearchParams(window.location.search).get('subject')).toBeNull());
+    expect(screen.getAllByTestId('harness-experiments-row')).toHaveLength(1);
+  });
+
+  it('shows numbers as written, quotes a Follow-up and names a target that was not read', async () => {
+    connect();
+    state.experiments = {
+      status: 'ready',
+      list: list([
+        record('2026-12-19-round-1.md', {
+          verdict: { kind: 'unknown', value: 'promising' },
+          metrics: [
+            { name: 'ratio_vs_single', written: '18.80', number: true },
+            { name: 'samples', written: '', number: false },
+          ],
+          links: ['https://example.com/pull/1', 'docs/specs/x.md'],
+          followedUp: '2026-12-20',
+          cites: ['2026-12-18-older.md'],
+        }),
+        record('2026-12-18-older.md', { citedBy: ['2026-12-19-round-1.md'] }),
+      ]),
+      readAtMs: READ_AT,
+    };
+    const line = 'Follow-up (2026-12-20): rescored [round 2](2026-12-20-round-2.md).';
+    readExperimentText.mockImplementation((file) =>
+      Promise.resolve({ file, text: `# ${file}\n\n${line}\n`, bytes: 0, followUps: [{ date: '2026-12-20', line, target: '2026-12-20-round-2.md' }] }),
+    );
+    window.history.replaceState(null, '', '/ko/architecture/?view=experiments');
+    await mount();
+    const detail = screen.getByTestId('harness-experiments-detail');
+    expect(screen.getByTestId('harness-experiments-verdict')).toHaveTextContent('판정 없음 (파일에는 promising)');
+    const metrics = within(detail).getByTestId('harness-experiments-metrics');
+    expect(metrics).toHaveTextContent('18.80');
+    expect(metrics.querySelector('[data-number="false"]')).toHaveTextContent(koMessages.harnessExperiments.detail.metricNotNumber);
+    expect(within(detail).getByRole('link', { name: 'https://example.com/pull/1' })).toHaveAttribute('href', 'https://example.com/pull/1');
+    expect(within(detail).queryByRole('link', { name: 'docs/specs/x.md' })).toBeNull();
+    expect(await within(detail).findByTestId('harness-experiments-follow-up')).toHaveTextContent(line);
+    expect(within(detail).getByTestId('harness-experiments-follow-up-missing')).toHaveTextContent('2026-12-20-round-2.md');
+    expect(within(detail).queryByRole('button', { name: /에이전트/ })).toBeNull();
+
+    fireEvent.click(within(detail).getByTestId('harness-experiments-cite'));
+    expect(screen.getByTestId('harness-experiments-detail')).toHaveAttribute('data-file', '2026-12-18-older.md');
+    expect(screen.getByTestId('harness-experiments-cited-by')).toHaveTextContent('2026-12-19-round-1.md');
+  });
+
+  it('keeps the earlier list under the failure, and shows a fresh one once reading works again', async () => {
+    connect();
+    const earlier = list([record('2026-12-19-a.md')]);
+    state.experiments = { status: 'ready', list: earlier, readAtMs: READ_AT };
+    window.history.replaceState(null, '', '/ko/architecture/?view=experiments');
+    await mount();
+    expect(screen.getAllByTestId('harness-experiments-row')).toHaveLength(1);
+
+    state.experiments = { status: 'failed', reason: 'Permission denied (os error 13)', held: { list: earlier, readAtMs: READ_AT } };
+    fireEvent.click(screen.getByTestId('harness-overview-retry'));
+    expect(await screen.findByTestId('harness-experiments-error-kept')).toHaveTextContent('Permission denied (os error 13)');
+    expect(screen.getAllByTestId('harness-experiments-row')).toHaveLength(1);
+
+    state.experiments = { status: 'ready', list: list([record('2026-12-20-b.md'), record('2026-12-19-a.md')]), readAtMs: READ_AT + 60_000 };
+    fireEvent.click(screen.getByTestId('harness-overview-retry'));
+    expect(await screen.findAllByTestId('harness-experiments-row')).toHaveLength(2);
+    expect(screen.queryByTestId('harness-experiments-error-kept')).toBeNull();
+  });
+
+  it('names a first read that failed and offers reading it again', async () => {
+    connect();
+    state.experiments = { status: 'failed', reason: 'Permission denied (os error 13)', held: null };
+    window.history.replaceState(null, '', '/ko/architecture/?view=experiments');
+    await mount();
+    const failed = screen.getByTestId('harness-experiments-failed');
+    expect(failed).toHaveTextContent('Permission denied (os error 13)');
+    const before = state.reloadNonce;
+    fireEvent.click(within(failed).getByTestId('harness-experiments-retry'));
+    expect(state.reloadNonce).toBe(before + 1);
   });
 });

@@ -1,6 +1,8 @@
 export { HarnessSectionView } from './ui/HarnessSectionView';
 export { moveInPane } from './ui/HarnessItemList';
 export { HarnessScanProgressPanel } from './ui/HarnessScanProgressPanel';
-export { sectionProblemCount, useHarnessSetupModel, type HarnessSectionTab } from './ui/use-harness-setup-model';
+export { sectionArea, sectionProblemCount, useHarnessSetupModel, type HarnessSectionTab } from './ui/use-harness-setup-model';
+export { contextFilesNamed, type ContextFile } from './lib/context-files-named';
+export { HarnessFileText } from './ui/HarnessFileText';
 export { type ToolFilter } from './model/harness-setup';
 export { HARNESS_PANES_HOST, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from './ui/harness-panes';
