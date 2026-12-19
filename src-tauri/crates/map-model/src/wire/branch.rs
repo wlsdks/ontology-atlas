@@ -197,11 +197,11 @@ fn dial(
     let graph = MapGraph::new(asked.rows.concepts, asked.rows.relations);
     let model = graph.model();
     let places = MapRows::places(&asked.ids);
-    let dial = lay_out_dial(&dial_graph(&model, &places), &pitches)
-        .ok_or_else(|| asked.read.refuse("a branch that holds no domain"))?;
-    if stopped() {
-        return Err(WireError::Stopped);
+    let held = dial_graph(&model, &places);
+    if held.domains.is_empty() {
+        return Err(asked.read.refuse("a branch that holds no domain"));
     }
+    let dial = lay_out_dial(&held, &pitches, stopped).ok_or(WireError::Stopped)?;
     let e = dial.extent;
     // Every place of the dial lies inside what these bound or a whole number of pitches beyond it.
     if ![e.min_x, e.min_y, e.max_x, e.max_y]
