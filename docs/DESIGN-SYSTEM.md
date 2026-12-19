@@ -186,7 +186,7 @@ Atlas's destinations wear their own icon set, `AtlasIcon` (`src/shared/ui/atlas-
 
 ### Touch & responsive contract (website)
 
-Atlas ships no phone or tablet app: the app's smallest window is 1040×720, so app screens have no layout below `lg`, no bottom tab bar and no touch-only floor; every control keeps the WCAG 24px target, and trackpad pinch zooms the map. The website (gateway, `/download`, guide, changelog, the app-only page) stays responsive down to a phone. Touch is its own axis there, not a width: `--touch-target-min` promotes control heights, the chrome tile and overlay close under the coarse-pointer query in `app/styles/`, and `.touch-hit-expand` widens icon and link hit areas; fine pointers keep density.
+Atlas ships no phone or tablet app: the app's smallest window is 1040×720, so app screens have no layout below `lg`, no bottom tab bar and no touch-only floor; every control keeps the WCAG 24px target, and trackpad pinch zooms the map. The website (gateway, `/download`, guide, changelog, the app-only page) is supported and checked from a tablet held upright (768 px) up; a phone version is separate, later work. Touch is its own axis there, not a width: `--touch-target-min` promotes control heights, the chrome tile and overlay close under the coarse-pointer query in `app/styles/`, and `.touch-hit-expand` widens icon and link hit areas; fine pointers keep density.
 
 ## Controls
 
