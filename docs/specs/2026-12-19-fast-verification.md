@@ -1,0 +1,105 @@
+---
+title: A change is checked once, and a failure costs only itself
+doc_type: spec
+status: draft
+area: engineering
+date: 2026-12-19
+---
+
+# A change is checked once, and a failure costs only itself
+
+Checking a change takes longer than writing it. This spec says what the time goes to, what each
+part must cost, and the order of the work. Nothing here lowers what must pass before a release.
+
+## Measured on 2026-12-19
+
+One 18-core Mac, several agents working in parallel worktrees, 50 check logs of the last 24 hours.
+
+| What | Cost |
+|---|---|
+| All local check runs together | 965 min, of which 137 min the Mac was asleep |
+| Playwright, 52 runs | 347 min; the longest 29.5 min |
+| Vitest files related to a change, 83 runs | 341 min, most of it in three runs that hung |
+| Desktop bridge tests; the MCP comparison | 69 min in 22 runs; 64 min in 38 runs |
+| One slice's checks: for its worker, for the lead, when added | 14.8, 8.1 and 5.3 min |
+| Whole browser run in GitHub Actions | 20 to 26 min |
+| Longest pull request job | Rust on Windows, 16.6 min |
+
+Four causes:
+
+1. **The same check runs again for each reader.** The worker, the lead, the integration branch and
+   the pull request each start from nothing.
+2. **One failure restarts everything slow.** Unit and static steps that passed on the same inputs
+   are skipped; browser and Rust steps are never recorded.
+3. **Programs that wait forever.** Three runs took 33 min, 12 min and over an hour because
+   `spawnSync` with `input` can leave the program and its caller waiting for each other on macOS.
+4. **Heavy tests run with ordinary ones.** 4,226 Rust tests include builds killed half-way, 20,000
+   notes and 50,000 concepts; nextest starts one process a core, for each of two slots.
+
+## Targets
+
+| After | Result within |
+|---|---|
+| A small fix to code a worker just checked | 1 min |
+| A slice is finished | 3 min |
+| A failed browser spec is fixed in its own file | 1 min, not the whole run |
+| The integration branch is ready, all local checks | 10 min |
+| Any step that stops making progress | named and ended in 5 min |
+
+## Work, in order
+
+1. **Slow steps run once for parallel work; untimed browser specs run side by side.** Built in this
+   change.
+2. **Nothing waits forever.** Every `spawnSync` that writes input goes through one helper that
+   cannot hang, with a time limit; a step without output past its limit is ended and named.
+3. **A pass is kept per browser spec file and per Rust crate.** The key hashes everything that can
+   change the verdict: the spec and what it imports, the built app, its helper programs, fixtures,
+   lock files, the browser and toolchain versions and the environment. An unknown input means run.
+   A pass that came on a retry, one that measured time, and one whose files changed during the run
+   are never kept. The release commit always has one complete run in GitHub Actions.
+4. **Every failure in one round** on the integration branch; stop at once only when the build or
+   the type check fails.
+5. **Heavy tests run after the merge, on GitHub's machines,** and locally only when the code they
+   protect changed. One small case of each stays on every change. A red heavy run names its test
+   and its seed in `pnpm main:health` and blocks the release.
+6. **The Mac stays usable:** eight test processes and eight compile jobs a slot, at lower priority,
+   except specs that measure time.
+7. **Review starts when a slice returns,** beside its tests; the final review reads the joins.
+8. **Release files are built before the tag,** and the tag publishes those files.
+
+## Not chosen
+
+- One Cargo target folder for every worktree: builds of different branches can use each other's
+  output. A shared compile cache (sccache) is tried last, with its gain measured first.
+- Nx, Turborepo or Bazel: the repository already has the keys and the store.
+- Selecting tests by a learned model: it needs a history of failures this project lacks.
+- Retrying local browser specs until they pass: it hides the instability it meets.
+
+## What would prove this wrong
+
+- A defect reaches `main` that a skipped or moved check would have caught: that check returns to
+  every change, and its key is corrected.
+- After items 1 to 4, the integration branch still needs over 15 min locally: the cost is in the
+  tests themselves, and the next work is making them smaller rather than rerunning fewer.
+
+## Sources
+
+Read 2026-12-19, methods only; no code, configuration or text was taken.
+
+- Playwright, [Parallelism](https://playwright.dev/docs/test-parallel)
+- Nx, [Skip unaffected e2e tests](https://nx.dev/docs/kb/skip-unaffected-e2e-tests)
+- nextest, [Record and rerun](https://nexte.st/docs/features/record-replay-rerun/): a rerun of what
+  failed does not track code changes, so it is feedback and not proof
+- SQLite, [How SQLite is tested](https://sqlite.org/testing.html): quick tests before each check-in,
+  soak tests before a release
+- Rust, [Testing with CI](https://rustc-dev-guide.rust-lang.org/tests/ci.html) and
+  [performance testing](https://rustc-dev-guide.rust-lang.org/tests/perf.html): benchmarks after
+  each merge
+- Kubernetes, [Writing end-to-end tests](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-testing/e2e-tests.md):
+  labels for slow and serial tests
+- Chromium, [Performance waterfall](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/speed/perf_waterfall.md):
+  a late failure is bisected to a change and assigned
+
+## Revisions
+
+- 2026-12-19: first draft, with item 1 built.
