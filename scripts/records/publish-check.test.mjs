@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -111,7 +111,10 @@ function repo() {
 test('by default it checks the posts this branch added, committed or not, and no other file', () => {
   const root = repo();
   try {
-    assert.deepEqual(changedPosts(root, 'main'), ['docs/experiments/2026-12-02-committed.md', 'docs/experiments/2026-12-03-untracked.md']);
+    assert.deepEqual(changedPosts(root, 'main'), [
+      { post: 'docs/experiments/2026-12-02-committed.md', addedLines: null },
+      { post: 'docs/experiments/2026-12-03-untracked.md', addedLines: null },
+    ]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -144,5 +147,74 @@ test('the command fails on a finding with file and line, passes a clean post, an
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const OLD_QUOTE = 'The page said "measure twice and cut once, then measure again" about it.';
+const FOLLOW_UP = 'Follow-up (2026-12-21): a rerun held the result, [the rerun](2026-12-21-rerun.md).';
+
+/** A base with a published post whose old text breaks a rule, and a branch that appends to it. */
+function repoWithPublishedPost() {
+  const root = mkdtempSync(path.join(tmpdir(), 'atlas-publish-followup-'));
+  const run = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  run('init', '-q', '-b', 'main');
+  run('config', 'user.email', 'probe@example.com');
+  run('config', 'user.name', 'probe');
+  mkdirSync(path.join(root, 'docs/experiments'), { recursive: true });
+  writeFileSync(path.join(root, 'docs/experiments/2026-12-01-old.md'), post(OLD_QUOTE));
+  run('add', '.');
+  run('commit', '-q', '-m', 'base');
+  run('checkout', '-q', '-b', 'feature');
+  return { root, run, file: path.join(root, 'docs/experiments/2026-12-01-old.md') };
+}
+
+const check = (root) => spawnSync(process.execPath, [SCRIPT, '--base=main'], { cwd: root, encoding: 'utf8' });
+
+test('a changed post is checked on its added lines only, so a clean Follow-up passes over old text', () => {
+  const { root, run, file } = repoWithPublishedPost();
+  try {
+    appendFileSync(file, `\n${FOLLOW_UP}\n`);
+    run('commit', '-q', '-am', 'follow-up');
+    assert.deepEqual(changedPosts(root, 'main'), [{ post: 'docs/experiments/2026-12-01-old.md', addedLines: new Set([20, 21]) }]);
+    const green = check(root);
+    assert.equal(green.status, 0, green.stderr);
+    const named = spawnSync(process.execPath, [SCRIPT, 'docs/experiments/2026-12-01-old.md'], { cwd: root, encoding: 'utf8' });
+    assert.match(named.stderr, /2026-12-01-old\.md:11: quotation/, 'a post named on the command line is checked whole');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('an added line of a changed post, committed or not, is reported with its line', () => {
+  const { root, run, file } = repoWithPublishedPost();
+  try {
+    appendFileSync(file, `\n${FOLLOW_UP} Run in /Users/alice/dev.\n`);
+    run('commit', '-q', '-am', 'follow-up');
+    appendFileSync(file, `${OLD_QUOTE}\n`);
+    const red = check(root);
+    assert.equal(red.status, 1);
+    const findings = red.stderr.split('\n').filter((line) => line.startsWith('docs/'));
+    assert.deepEqual(findings.map((line) => line.split(': ')[0] + ': ' + line.split(': ')[1]), [
+      'docs/experiments/2026-12-01-old.md:21: personal data',
+      'docs/experiments/2026-12-01-old.md:22: quotation',
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a post the branch adds is still checked whole, its limits section included', () => {
+  const { root, run } = repoWithPublishedPost();
+  try {
+    writeFileSync(path.join(root, 'docs/experiments/2026-12-02-new.md'), post(OLD_QUOTE, { limits: false }));
+    run('add', '.');
+    run('commit', '-q', '-m', 'new post');
+    const red = check(root);
+    assert.equal(red.status, 1);
+    assert.match(red.stderr, /2026-12-02-new\.md:11: quotation/);
+    assert.match(red.stderr, /2026-12-02-new\.md:\d+: limits/);
+    assert.doesNotMatch(red.stderr, /2026-12-01-old\.md/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
