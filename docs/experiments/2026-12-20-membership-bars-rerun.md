@@ -150,5 +150,3 @@ to 68,890). With one run each, these differences may be noise.
 - Debrief texts and falsifiers: the live trial's implementer, qa-tester and
   code-reviewer transcripts, sent 2026-12-19 (#4710).
 - The one-team spec (`2026-12-19-agent-one-team`) and #4714.
-
-Follow-up (2026-12-20): rule probes removed the qa-tester measuring rule and kept the other two; the qa-tester bar passed 2 of 3 reruns [rule probes](2026-12-20-debrief-rule-probes-and-bar-variance.md).
