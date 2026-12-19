@@ -34,6 +34,7 @@ more than the run; no comparison has been made for either yet.
 | who a page or feature is for and what Atlas should be remembered for: segment, target, persona, journey stage, one-sentence message; never edits | `marketer` | Opus · high | 150 |
 | split a decided change into slices: file ownership, cross-slice decisions, order, acceptance | `slice-planner` | Opus · high | 200 |
 | independent review of a diff or a routed decision: correctness, security, contracts; never edits | `code-reviewer` | Opus · xhigh | 150 |
+| what a tab, screen, action and state are called in en and ko, the screen's lead sentence and its place in the nav; works with the spec-writer; never edits | `content-designer` | Opus · high | 120 |
 | design verdict and mockups (scratchpad or pull request, never committed); never edits product code | `design-reviewer` | Opus · high | 300 |
 | one research question from public sources, each claim cited, ranked short answer; never edits | `researcher` | Opus · high | 150 |
 | a read-only audit or inventory of the repository, ranked findings; never edits | `auditor` | Opus · high | 150 |
