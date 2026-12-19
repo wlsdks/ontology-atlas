@@ -132,6 +132,18 @@ export const VALIDATE_CASES = [
     expectedOk: true,
   },
   {
+    name: 'a repeated-fixes page is a clean non-graph document',
+    input: '---\nrepeated_fixes_schema: repeated-fixes/v1\ntitle: "Two counts disagree"\nfixes:\n  - "532765fc06e093d05816b3e92e9721713b2124ce"\n---\n',
+    expectedCodes: [],
+    expectedOk: true,
+  },
+  {
+    name: 'unknown repeated-fixes version does not bypass missing-kind',
+    input: '---\nrepeated_fixes_schema: repeated-fixes/v0\ntitle: "Two counts disagree"\n---\n',
+    expectedCodes: ['missing-kind'],
+    expectedOk: true,
+  },
+  {
     name: 'unknown kind value → unknown-kind (warning, ok=true)',
     input: '---\nuid: 21890f3e-7b5d-4c0a-8f14-123456789abc\nkind: bogus\ntitle: Foo\n---\n',
     expectedCodes: ['unknown-kind'],

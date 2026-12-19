@@ -33,7 +33,7 @@ function folderOf(files: Map<string, string>, refuses?: string): FileSystemDirec
       const path = `${prefix}${name}`;
       if (!files.has(path) && !options?.create) throw missing();
       return {
-        getFile: async () => ({ text: async () => files.get(path) ?? "" }),
+        getFile: async () => new File([files.get(path) ?? ""], "file"),
         createWritable: async () => {
           let text = "";
           return {

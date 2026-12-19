@@ -4,7 +4,8 @@ import { useTranslations } from 'use-intl';
 import { useLocalVaultActions } from '@/entities/vault-session';
 import { saveNoteSource } from '@/shared/lib/organization/note-source';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
-import { createTauriVaultTextFile, readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
+import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
+import { createTauriVaultTextFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { useToast } from '@/shared/ui';
 
 const noteSlug = (path: string) => path.replace(/\.md$/u, '');
@@ -19,8 +20,8 @@ const noteSlug = (path: string) => path.replace(/\.md$/u, '');
  */
 export function useKeepNote({ rootPath, removeFile, onChanged }: {
   rootPath: string | null;
-  /** Removes one file of the folder (its relative path); the vault handle's own removal. */
-  removeFile: ((path: string) => Promise<void>) | null;
+  /** Removes one file of the folder (its relative path) while it still holds `written`; throws `ChangedOnDiskError` otherwise. */
+  removeFile: ((path: string, written: string) => Promise<void>) | null;
   onChanged: () => void;
 }) {
   const t = useTranslations('organization.today.field');
@@ -31,16 +32,15 @@ export function useKeepNote({ rootPath, removeFile, onChanged }: {
 
   const undo = useCallback(async (path: string, text: string) => {
     if (!rootPath || !removeFile) return;
-    const now = await readTauriVaultText(rootPath, path).catch(() => null);
-    if (now !== text) {
-      toast.show(t('undoRefused'), 'warning');
-      return;
-    }
     markSelfWrite(noteSlug(path));
     try {
-      await removeFile(path);
+      await removeFile(path, text);
     } catch (error) {
       unmarkSelfWrite(noteSlug(path));
+      if (error instanceof ChangedOnDiskError) {
+        toast.show(t('undoRefused'), 'warning');
+        return;
+      }
       toast.show(t('failed', { reason: error instanceof Error ? error.message : String(error) }), 'error');
       return;
     }

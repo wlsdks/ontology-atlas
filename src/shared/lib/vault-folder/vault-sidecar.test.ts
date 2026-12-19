@@ -29,7 +29,7 @@ function memoryVault() {
           files.set(file, '');
         }
         return {
-          getFile: async () => ({ text: async () => files.get(file) ?? '' }),
+          getFile: async () => new File([files.get(file) ?? ''], 'file'),
           createWritable: async () => {
             let written = '';
             return {

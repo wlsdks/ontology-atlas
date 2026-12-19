@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
@@ -80,6 +81,7 @@ export function RelationDialog({
     values: options.map((_, index) => index),
     onChange: (option) => change({ option }, 'relation'),
   });
+  useUnsavedText(draft.sentence.trim() !== '');
   const ready = relationDraftReady(draft, today) && !saving;
   const length = sentenceLength(draft.sentence);
 

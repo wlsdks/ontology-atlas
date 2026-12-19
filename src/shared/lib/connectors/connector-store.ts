@@ -10,15 +10,13 @@ import {
   deserializeConnectorState,
   serializeConnectorState,
 } from './connector-record';
-import { isNotFoundError, openVaultSidecar, VAULT_SIDECAR_DIR } from '../vault-folder/vault-sidecar';
+import { retryOnceIfChanged } from '../vault-folder/checked-save';
+import { ChangedOnDiskError } from '../vault-folder/native-vault/changed-on-disk';
+import { openSharedSidecarFile, type SidecarFile } from '../vault-folder/sidecar-file';
+import { VAULT_SIDECAR_DIR } from '../vault-folder/vault-sidecar';
 
 export const CONNECTORS_VAULT_FILE = 'connectors.json';
 export const CONNECTORS_RELATIVE_PATH = `${VAULT_SIDECAR_DIR}/${CONNECTORS_VAULT_FILE}`;
-
-export interface ConnectorMedium {
-  read(): Promise<string | null>;
-  write(text: string): Promise<void>;
-}
 
 export type ConnectorReadResult =
   | {
@@ -54,7 +52,7 @@ export interface ConnectorStore {
     isCurrent: () => boolean): Promise<ConnectorWriteResult>;
 }
 
-export function createConnectorStore(medium: ConnectorMedium): ConnectorStore {
+export function createConnectorStore(medium: SidecarFile): ConnectorStore {
   let queue: Promise<unknown> = Promise.resolve();
   const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
     const run = queue.then(job, job);
@@ -104,24 +102,38 @@ export function createConnectorStore(medium: ConnectorMedium): ConnectorStore {
     }
     try {
       await medium.write(text);
-    } catch {
+    } catch (error) {
+      if (error instanceof ChangedOnDiskError) throw error;
       return { status: 'write_failed', connectors: current.connectors };
     }
     return { status: 'saved', connectors };
   };
 
-  /** Read, transform, write — all inside one queue slot, so nothing lands between the two. */
+  /**
+   * Read, transform, write, all inside one queue slot, so no write of this copy lands between the
+   * two. When another program's did, the change is made once more over what it wrote.
+   */
+  const enqueueChange = <T,>(change: () => Promise<T>): Promise<T | ConnectorWriteResult> =>
+    enqueue(async () => {
+      try {
+        return await retryOnceIfChanged(change);
+      } catch (error) {
+        if (!(error instanceof ChangedOnDiskError)) throw error;
+        return { status: 'write_failed', connectors: (await readCurrent()).connectors };
+      }
+    });
+
   const mutate = (
     change: (current: ConnectorRecord[]) => ConnectorRecord[],
   ): Promise<ConnectorWriteResult> =>
-    enqueue(async () => {
+    enqueueChange(async () => {
       const current = await readCurrent();
       return commit(current, change(current.connectors));
     });
 
   return {
     read: () => enqueue(readCurrent),
-    guardSetup: (record, expected, activate, isCurrent) => enqueue(async () => {
+    guardSetup: (record, expected, activate, isCurrent) => enqueueChange(async () => {
       if (!isCurrent()) return { status: 'cancelled', connectors: [] };
       const current = await readCurrent();
       if (!isCurrent()) return { status: 'cancelled', connectors: current.connectors };
@@ -164,24 +176,5 @@ export function createConnectorStore(medium: ConnectorMedium): ConnectorStore {
 export function createVaultFileConnectorStore(
   handle: FileSystemDirectoryHandle,
 ): ConnectorStore {
-  const sidecar = (create: boolean) => openVaultSidecar(handle, { create });
-  return createConnectorStore({
-    read: async () => {
-      try {
-        const directory = await sidecar(false);
-        const file = await directory.getFileHandle(CONNECTORS_VAULT_FILE);
-        return await (await file.getFile()).text();
-      } catch (error) {
-        if (isNotFoundError(error)) return null;
-        throw error;
-      }
-    },
-    write: async (text) => {
-      const directory = await sidecar(true);
-      const file = await directory.getFileHandle(CONNECTORS_VAULT_FILE, { create: true });
-      const writable = await file.createWritable();
-      await writable.write(text);
-      await writable.close();
-    },
-  });
+  return createConnectorStore(openSharedSidecarFile(handle, CONNECTORS_VAULT_FILE));
 }

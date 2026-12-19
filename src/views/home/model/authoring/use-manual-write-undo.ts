@@ -83,9 +83,9 @@ export function useManualWriteUndo({
       }
       const writer = vaultRef.current;
       try {
-        if (step.action === "delete") await writer.deleteDoc(write.slug);
+        if (step.action === "delete") await writer.deleteDoc(write.slug, { expectedText: step.written });
         else if (step.action === "create") await writer.createDoc(write.slug, step.content);
-        else await writer.saveDoc(write.slug, step.content, { expectedText: write.after ?? undefined });
+        else await writer.saveDoc(write.slug, step.content, { expectedText: step.written });
         lastWriteRef.current = null;
         withdrawUndoToast();
         toast.show(t("manualWrite.undone"), "info");

@@ -95,6 +95,7 @@ const NOT_TOLD_A_PERSON: Readonly<Record<string, readonly string[]>> = {
   '닫는 --- 빠짐 → unclosed-frontmatter (error, ok=false)': ['unclosed-frontmatter'],
   'frontmatter 있는데 kind 자체 없음 → missing-kind (warning, ok=true)': ['missing-kind'],
   'unknown architecture profile contract does not bypass missing-kind': ['missing-kind'],
+  'unknown repeated-fixes version does not bypass missing-kind': ['missing-kind'],
   'frontmatter 블록은 있는데 키 0 → parse-zero-keys (warning, ok=true)': ['parse-zero-keys'],
   '키 없이 malformed frontmatter만 있으면 parser diagnostics가 error를 유지': ['parse-zero-keys'],
   'element written flat at the vault root → slug-outside-kind-folder': ['slug-outside-kind-folder'],

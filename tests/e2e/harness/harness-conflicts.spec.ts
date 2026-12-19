@@ -77,8 +77,8 @@ const COUPON = colliding("src/features/cart/lib/cart-total.ts", [
   {
     lineA: 12,
     lineB: 12,
-    a: ["import { mergeCoupons } from './merge-coupons';", "", "export function cartTotal(cart: Cart, saved: Cart | null) {", "  const coupons = mergeCoupons(cart.coupons, saved?.coupons ?? []);"],
-    b: ["import { isExpired } from './coupon-dates';", "", "export function cartTotal(cart: Cart, now: Date) {", "  const coupons = cart.coupons.filter((coupon) => !isExpired(coupon, now));"],
+    a: ["import { mergeCoupons } from '@cart/merge-coupons';", "", "export function cartTotal(cart: Cart, saved: Cart | null) {", "  const coupons = mergeCoupons(cart.coupons, saved?.coupons ?? []);"],
+    b: ["import { isExpired } from '@cart/coupon-dates';", "", "export function cartTotal(cart: Cart, now: Date) {", "  const coupons = cart.coupons.filter((coupon) => !isExpired(coupon, now));"],
     before: ["export function cartTotal(cart: Cart) {", "  const coupons = cart.coupons;"],
   },
   {

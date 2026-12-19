@@ -32,10 +32,12 @@ impl VaultWriter for PlainWriter {
         Ok(())
     }
 
-    fn remove(&self, path: &str) -> Result<(), String> {
-        match fs::remove_file(self.0.join(path)) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
-            _ => Ok(()),
+    fn remove(&self, path: &str, replaces: &[u8]) -> Result<(), String> {
+        let target = self.0.join(path);
+        match fs::read(&target) {
+            Ok(held) if held != replaces => Err("the file changed".to_string()),
+            Ok(_) => fs::remove_file(&target).map_err(|error| error.to_string()),
+            Err(_) => Ok(()),
         }
     }
 }

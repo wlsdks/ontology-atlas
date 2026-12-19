@@ -196,24 +196,24 @@ pub fn write_through_checkpoint(
     let path = permit
         .write_path(&slug)
         .map_err(|error| ToolError::invalid(error.to_string()))?;
-    let entry = match appended {
+    let before = permit
+        .vault()
+        .read_path(&slug)
+        .ok()
+        .and_then(|file| file.read_snapshot().ok().flatten())
+        .map(|snapshot| String::from_utf8_lossy(&snapshot.bytes).into_owned());
+    let next = match appended {
         Some(appended) => {
-            let before = permit
-                .vault()
-                .read_path(&slug)
-                .ok()
-                .and_then(|file| file.read_snapshot().ok().flatten())
-                .map(|snapshot| String::from_utf8_lossy(&snapshot.bytes).into_owned());
             // Long enough for a second call to read the same text if nothing kept it out.
             std::thread::sleep(Duration::from_millis(150));
-            match before {
-                Some(before) => {
-                    PlanEntry::write(path, format!("{before}{appended}")).expecting_text(before)
-                }
-                None => PlanEntry::write(path, appended).expecting_absent(),
-            }
+            format!("{}{appended}", before.as_deref().unwrap_or_default())
         }
-        None => PlanEntry::write(path, text),
+        None => text,
+    };
+    let change = PlanEntry::write(path, next);
+    let entry = match before {
+        Some(before) => change.expecting_text(before),
+        None => change.expecting_absent(),
     };
     permit.apply(vec![entry], Reservations::Refuse(&reserved))?;
     let output = ToolOutput::json(&Written { written: true })?;

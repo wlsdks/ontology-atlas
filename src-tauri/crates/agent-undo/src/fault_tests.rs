@@ -75,13 +75,18 @@ impl VaultWriter for CountedWriter {
             .map_err(|error| error.to_string())
     }
 
-    fn remove(&self, path: &str) -> Result<(), String> {
+    fn remove(&self, path: &str, replaces: &[u8]) -> Result<(), String> {
         let target = self.0.join(path);
         if !target.exists() {
             return Ok(());
         }
-        perform(Operation::Remove, &target, || fs::remove_file(&target))
-            .map_err(|error| error.to_string())
+        perform(Operation::Remove, &target, || {
+            if fs::read(&target)? != replaces {
+                return Err(std::io::Error::other("the file changed"));
+            }
+            fs::remove_file(&target)
+        })
+        .map_err(|error| error.to_string())
     }
 }
 
@@ -382,7 +387,7 @@ fn a_snapshot_cut_short_anywhere_leaves_the_next_turn_its_undo() {
 
 /// Another program saves a file at any one moment of an undo. Its words are never written over, the
 /// write that holds the file is refused whole and the file named. The one gap a file system leaves
-/// is the operation that moves the file itself, between its check and its rename or removal.
+/// is the operation that moves the file itself, between its check and its rename.
 #[test]
 fn a_save_by_another_program_during_an_undo_is_kept() {
     const THEIRS: &str = "saved by another program\n";
@@ -418,8 +423,8 @@ fn a_save_by_another_program_during_an_undo_is_kept() {
             let case = format!("{saved} saved at {at} ({operation:?} {})", path.display());
             let mut folder = place.folder();
             let held = folder.remove(saved);
-            let in_the_gap = path.file_name() == target.file_name()
-                && matches!(operation, Operation::Rename | Operation::Remove);
+            let in_the_gap =
+                path.file_name() == target.file_name() && matches!(operation, Operation::Rename);
             if in_the_gap {
                 last_instant += 1;
             } else {

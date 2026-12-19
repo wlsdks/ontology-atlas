@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { openAppDisk } from '../../../../tests/helpers/app-disk';
 import {
+  BlockTargetHoldsOtherTextError,
   readBlockDirectory,
   writeBlockToDirectory,
   type BlockDirectoryHandleLike,
   type BlockDirEntryLike,
 } from './block-fsa';
+import { BLOCK_MANIFEST_SCHEMA_VERSION } from './block-manifest';
+
+afterEach(() => vi.unstubAllGlobals());
 
 /** An in-memory fake implementing only the structural minimum of an FSA DirectoryHandle. */
 interface FakeDir {
@@ -32,32 +38,6 @@ function dirHandle(directory: FakeDir): BlockDirectoryHandleLike {
             getFile: async () => ({ text: async () => child.content }),
           };
       }
-    },
-    getDirectoryHandle: async (name: string, options?: { create?: boolean }) => {
-      const existing = directory.children.get(name);
-      if (existing?.kind === 'directory') return dirHandle(existing);
-      if (!options?.create) throw new Error(`no dir ${name}`);
-      const next: FakeDir = { kind: 'directory', name, children: new Map() };
-      directory.children.set(name, next);
-      return dirHandle(next);
-    },
-    getFileHandle: async (name: string, options?: { create?: boolean }) => {
-      const existing = directory.children.get(name);
-      if (!existing && !options?.create) throw new Error(`no file ${name}`);
-      const file: FakeFile =
-        existing?.kind === 'file' ? existing : { kind: 'file', name, content: '' };
-      directory.children.set(name, file);
-      return {
-        kind: 'file',
-        name,
-        getFile: async () => ({ text: async () => file.content }),
-        createWritable: async () => ({
-          write: async (c: string) => {
-            file.content = c;
-          },
-          close: async () => undefined,
-        }),
-      };
     },
   };
 }
@@ -101,16 +81,35 @@ describe('readBlockDirectory', () => {
 });
 
 describe('writeBlockToDirectory', () => {
-  it('writes each doc under its slug path (creating folders) plus the manifest json', async () => {
-    const { fake, handle } = makeDir('target');
-    await writeBlockToDirectory(handle, [
-      { slug: 'capabilities/login', content: 'LOGIN' },
-      { slug: 'top', content: 'TOP' },
-    ], '{"m":1}');
+  const docs = [{ slug: 'capabilities/login', content: 'LOGIN' }, { slug: 'top', content: 'TOP' }];
+  const manifest = (exportedAt: string) =>
+    JSON.stringify({ schemaVersion: BLOCK_MANIFEST_SCHEMA_VERSION, blockName: 'b', sourceProject: 'p', exportedAt, census: {}, nodes: [] });
 
-    const caps = fake.children.get('capabilities') as FakeDir;
-    expect((caps.children.get('login.md') as FakeFile).content).toBe('LOGIN');
-    expect((fake.children.get('top.md') as FakeFile).content).toBe('TOP');
-    expect((fake.children.get('block-manifest.json') as FakeFile).content).toBe('{"m":1}');
+  it('writes each doc under its slug path (creating folders) plus the manifest json', async () => {
+    const disk = openAppDisk();
+    await writeBlockToDirectory(disk.folder, docs, manifest('first'));
+    expect(disk.text('capabilities/login.md')).toBe('LOGIN');
+    expect(disk.text('top.md')).toBe('TOP');
+    expect(disk.text('block-manifest.json')).toBe(manifest('first'));
+  });
+
+  it('writes nothing and names the files when the picked folder holds other text under an exported name', async () => {
+    const disk = openAppDisk({ 'top.md': 'Notes of another vault.\n' });
+    const refusal = await writeBlockToDirectory(disk.folder, docs, manifest('first')).catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(BlockTargetHoldsOtherTextError);
+    expect(refusal).toMatchObject({ paths: ['top.md'] });
+    expect(disk.paths()).toEqual(['top.md']);
+    expect(disk.text('top.md')).toBe('Notes of another vault.\n');
+  });
+
+  it('exports again into the folder of an earlier export nobody edited, renewing the app\'s own manifest', async () => {
+    const disk = openAppDisk();
+    await writeBlockToDirectory(disk.folder, docs.slice(0, 1), manifest('first'));
+    await writeBlockToDirectory(disk.folder, docs, manifest('second'));
+    expect(disk.text('block-manifest.json')).toBe(manifest('second'));
+    expect(disk.text('top.md')).toBe('TOP');
+
+    disk.write('block-manifest.json', '{"mine": true}');
+    await expect(writeBlockToDirectory(disk.folder, docs, manifest('third'))).rejects.toMatchObject({ paths: ['block-manifest.json'] });
   });
 });

@@ -1,4 +1,5 @@
 import {
+  INSTALL_LINK_ORIGIN,
   looksLikeSecretKey,
   type ConnectorRecord,
   type ConnectorTransport,
@@ -39,6 +40,8 @@ export interface CustomPrefill {
   url: string;
   variables: DraftVariable[];
   provenance?: { title: string; detail: string; docsUrl?: string };
+  /** Filled in by a link from outside Atlas: the form says so, and the saved record keeps it. */
+  fromLink?: boolean;
 }
 
 export const EMPTY_PREFILL: CustomPrefill = {
@@ -96,6 +99,7 @@ export function prefillFromRecord(record: ConnectorRecord): CustomPrefill {
       value: '',
       secret: typeof entry.secretRef === 'string' || looksLikeSecretKey(entry.name),
     })),
+    ...(record.origin === INSTALL_LINK_ORIGIN ? { fromLink: true } : {}),
   };
 }
 
@@ -111,6 +115,7 @@ export interface DraftFields {
   args: string;
   url: string;
   variables: DraftVariable[];
+  fromLink?: boolean;
 }
 
 export function buildDraftRecord({
@@ -120,6 +125,7 @@ export function buildDraftRecord({
   args,
   url,
   variables,
+  fromLink,
 }: DraftFields): ConnectorRecord {
   const id = 'draft';
   const entries: ConnectorValueEntry[] = variables
@@ -146,6 +152,8 @@ export function buildDraftRecord({
     env: transport === 'stdio' ? entries : [],
     headers: transport === 'http' ? entries : [],
     enabled: false,
+    // Kept however much the person changed in the form: the link is still where it began.
+    ...(fromLink ? { origin: INSTALL_LINK_ORIGIN } : {}),
   };
 }
 

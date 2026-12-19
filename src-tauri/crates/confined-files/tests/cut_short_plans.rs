@@ -62,10 +62,8 @@ fn a_save_by_another_program_during_a_plan_is_kept() {
                 Box::new(move || std::fs::write(target, THEIRS).unwrap())
             };
             let run = FaultRun::under(&root, at, Fault::Meanwhile(other_program));
-            let applied = apply_all_or_nothing(
-                plan,
-                &ApplyOptions::new(Reservations::AllowReserved).requiring_revisions(),
-            );
+            let applied =
+                apply_all_or_nothing(plan, &ApplyOptions::new(Reservations::AllowReserved));
             let Some((operation, met)) = run.reached() else {
                 break;
             };

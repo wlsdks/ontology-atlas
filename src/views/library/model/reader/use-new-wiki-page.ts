@@ -1,8 +1,9 @@
 import { useCallback, type Dispatch, type SetStateAction } from "react";
 import type { useTranslations } from "use-intl";
 
-import { buildHumanPage, createWikiFile, deleteWikiFile, writeWikiFile } from "@/features/library";
+import { buildHumanPage, createWikiFile, deleteWikiFile } from "@/features/library";
 import type { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
+import { ChangedOnDiskError } from "@/shared/lib/vault-folder/native-vault/changed-on-disk";
 import type { useToast } from "@/shared/ui";
 
 import type { LibrarySelection } from "../library-selection";
@@ -14,13 +15,12 @@ import { listedSlug } from "./existing-page";
  * the file again.
  */
 export function useNewWikiPage({
-  t, toast, failureSentence, handle, nativeVaultRootPath, knownSlugs, markSelfWrite, unmarkSelfWrite, setSelected,
+  t, toast, failureSentence, handle, knownSlugs, markSelfWrite, unmarkSelfWrite, setSelected,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   toast: ReturnType<typeof useToast>;
   failureSentence: ReturnType<typeof useFailureSentence>;
   handle: FileSystemDirectoryHandle | null;
-  nativeVaultRootPath: string | null;
   knownSlugs: Set<string>;
   markSelfWrite: (slug: string) => void;
   unmarkSelfWrite: (slug: string) => void;
@@ -36,16 +36,11 @@ export function useNewWikiPage({
         setSelected({ kind: "wiki", slug: existing });
         return true;
       }
-      let nativeWriteReserved = false;
+      let reserved = false;
       try {
-        if (nativeVaultRootPath) {
-          markSelfWrite(page.slug);
-          nativeWriteReserved = true;
-          if (!await createWikiFile(handle, page.path, page.text)) throw new Error(`Document already exists: "${page.slug}"`);
-        } else {
-          await writeWikiFile(handle, page.path, page.text);
-          markSelfWrite(page.slug);
-        }
+        markSelfWrite(page.slug);
+        reserved = true;
+        if (!await createWikiFile(handle, page.path, page.text)) throw new Error(`Document already exists: "${page.slug}"`);
         setSelected({ kind: "wiki", slug: page.slug });
         toast.show(
           t("wiki.newPageDone"),
@@ -53,12 +48,13 @@ export function useNewWikiPage({
           {
             label: t("wiki.undo"),
             onClick: () => {
-              void deleteWikiFile(handle, page.path).then(
+              void deleteWikiFile(handle, page.path, page.text).then(
                 () => {
                   setSelected((current) => (current?.kind === "wiki" && current.slug === page.slug ? null : current));
                   toast.show(t("wiki.undone", { page: page.slug }), "success");
                 },
-                () => toast.show(t("wiki.undoFailed"), "error"),
+                (error: unknown) =>
+              toast.show(t(error instanceof ChangedOnDiskError ? "wiki.undoChanged" : "wiki.undoFailed"), "error"),
               );
             },
           },
@@ -66,11 +62,11 @@ export function useNewWikiPage({
         );
         return true;
       } catch (err) {
-        if (nativeWriteReserved) unmarkSelfWrite(page.slug);
+        if (reserved) unmarkSelfWrite(page.slug);
         toast.show(failureSentence(err, t("wiki.newPageFailed")).sentence, "error");
         return false;
       }
     },
-    [failureSentence, handle, knownSlugs, markSelfWrite, nativeVaultRootPath, setSelected, t, toast, unmarkSelfWrite],
+    [failureSentence, handle, knownSlugs, markSelfWrite, setSelected, t, toast, unmarkSelfWrite],
   );
 }

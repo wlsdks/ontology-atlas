@@ -1,4 +1,5 @@
 import type { RoundUndoReason, RoundUndone } from '@/entities/library-round';
+import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 
 import { roundDraftProblem } from './tauri-round-texts';
 
@@ -126,8 +127,9 @@ export interface SettleInput {
   pages: PassPages;
   read(path: string): Promise<string | null>;
   keep(path: string, text: string): Promise<string>;
-  restore(path: string, text: string): Promise<void>;
-  remove(path: string): Promise<void>;
+  /** Both act only on a page that still holds `over`, the text judged, and throw `ChangedOnDiskError` otherwise. */
+  restore(path: string, text: string, over: string): Promise<void>;
+  remove(path: string, over: string): Promise<void>;
 }
 
 export async function settlePassPages({ pages, read, keep, restore, remove }: SettleInput): Promise<{ undone: RoundUndone[]; leftAsIs: string[] }> {
@@ -159,12 +161,13 @@ export async function settlePassPages({ pages, read, keep, restore, remove }: Se
     undone.push(item);
     try {
       item.copy = await keep(path, now);
-      if (start !== null) await restore(path, start);
-      else await remove(path);
+      if (start !== null) await restore(path, start, now);
+      else await remove(path, now);
       const after = await read(path);
       if (start !== null ? after === start : after === null) item.action = start !== null ? 'restored' : 'removed';
-    } catch {
-      item.action = 'failed';
+    } catch (error) {
+      // Somebody wrote the page since it was judged: their text stays.
+      item.action = error instanceof ChangedOnDiskError ? 'left' : 'failed';
     }
   }
   return { undone, leftAsIs };

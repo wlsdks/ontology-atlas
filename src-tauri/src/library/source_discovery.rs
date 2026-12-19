@@ -8,6 +8,7 @@ use std::path::Path;
 
 use confined_files::{VAULT_SOURCES_DIR, VaultRoot, WalkedKind, vault_walk_lists};
 use vault_document::LoadedVault;
+use vault_document::schema::RepeatedFixesPage;
 
 use crate::canonical_source_root;
 
@@ -197,8 +198,9 @@ fn bound_roots(vault: &Path) -> Vec<DiscoveryRoot> {
         .collect()
 }
 
-/// Whether the vault already reads `relative` as a concept, or lists no note there to ask.
-fn is_a_concept_or_unlisted(vault: &VaultRoot, relative: &str) -> bool {
+/// Whether the vault already reads `relative` as a concept or as an agent's page of repeated fixes,
+/// which is no document to import, or lists no note there to ask.
+fn is_read_already_or_unlisted(vault: &VaultRoot, relative: &str) -> bool {
     let Some(slug) = relative.strip_suffix(".md") else {
         return true;
     };
@@ -206,6 +208,7 @@ fn is_a_concept_or_unlisted(vault: &VaultRoot, relative: &str) -> bool {
         || !matches!(
             LoadedVault::read_named(vault, slug),
             Ok(Some(note)) if note.node_kind().is_none()
+                && RepeatedFixesPage::of(note.frontmatter()).is_none()
         )
 }
 
@@ -221,7 +224,7 @@ fn not_yet_held(vault: &VaultRoot, vault_path: &str, candidates: &mut Vec<Source
         !held.contains(candidate.name.as_str())
             && (candidate.extension != "md"
                 || candidate.root_path != vault_path
-                || !is_a_concept_or_unlisted(vault, &candidate.relative_path))
+                || !is_read_already_or_unlisted(vault, &candidate.relative_path))
     });
 }
 

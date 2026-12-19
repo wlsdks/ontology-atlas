@@ -667,6 +667,7 @@ mod tests {
         crate::atomic_write::write_atomically(
             &path,
             "written",
+            crate::atomic_write::Expectation::Absent,
             &crate::atomic_write::AtomicWrite::default(),
         )
         .expect("the write goes through");

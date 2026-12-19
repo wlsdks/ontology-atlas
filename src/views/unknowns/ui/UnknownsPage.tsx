@@ -15,6 +15,7 @@ import {
   type TurnToolEvent,
   type TurnWorkReport,
 } from '@/features/work-run';
+import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
@@ -229,6 +230,7 @@ export function UnknownsPage() {
   // The lines of the settle turn this page started, until it ends: the node counts them as reached.
   const [inFlight, setInFlight] = useState<{ rootPath: string; rows: readonly RecordedUnknown[] } | null>(null);
   const [answerDraft, setAnswerDraft] = useState<{ key: string; text: string } | null>(null);
+  useUnsavedText((answerDraft?.text ?? '').trim() !== '');
   const startingRef = useRef(starting);
   const rowsRef = useRef(rows);
   const openRootRef = useRef(rootPath);

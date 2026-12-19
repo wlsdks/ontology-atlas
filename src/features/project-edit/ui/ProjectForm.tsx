@@ -218,8 +218,8 @@ export function ProjectForm({
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
-  // Browsers show a generic message whatever `returnValue` says; in-app Link navigation
-  // is not covered here.
+  // Browsers show a generic message whatever `returnValue` says. A move inside the app is asked about
+  // by the page, which hears `onDirtyChange`.
   useEffect(() => {
     if (!isDirty) return;
     const handler = (event: BeforeUnloadEvent) => {
