@@ -2,6 +2,7 @@ import { toErrorMessage } from '@/shared/lib/failures/error-message';
 
 import type {
   EditErrorCode,
+  EditOf,
   EditReply,
   HeadingRename,
   KeyUpdate,
@@ -18,6 +19,7 @@ import { getTauriInvoke } from './tauri-vault-runtime';
  */
 export type {
   EditErrorCode,
+  EditOf,
   EditReply,
   HeadingRename,
   NewFileReply,
@@ -72,29 +74,27 @@ export function editFrontmatter(
   slug: string,
   updates: Readonly<Record<string, FrontmatterUpdateValue>>,
   options: {
-    expectedModifiedMs?: number;
+    /** The version edited, or a preview, which writes nothing: the reply names the referrers and what each would get. */
+    of: EditOf;
     moveReferrers?: boolean;
     relation?: RelationRequest;
     heading?: HeadingRename;
-    /** Plans and writes nothing: the reply names the referrers and what each would get. */
-    preview?: boolean;
-  } = {},
+  },
 ): Promise<EditReply> {
   return invokeOrRefuse()<EditReply>('vault_edit_frontmatter', {
     rootPath,
     slug,
     updates: keyUpdatesOf(updates),
-    expectedModifiedMs: options.expectedModifiedMs ?? null,
+    of: options.of,
     moveReferrers: options.moveReferrers ?? false,
     relation: options.relation ?? null,
     heading: options.heading ?? null,
-    preview: options.preview ?? false,
   });
 }
 
 /** `expectedText` is the text the person edited; a note that no longer holds it is refused. */
-export function editBody(rootPath: string, slug: string, body: string, expectedText?: string): Promise<EditReply> {
-  return invokeOrRefuse()<EditReply>('vault_edit_body', { rootPath, slug, body, expectedText: expectedText ?? null });
+export function editBody(rootPath: string, slug: string, body: string, expectedText: string): Promise<EditReply> {
+  return invokeOrRefuse()<EditReply>('vault_edit_body', { rootPath, slug, body, expectedText });
 }
 
 export function createNodeFile(rootPath: string, node: NewNodeRequest): Promise<NewFileReply> {
@@ -111,20 +111,18 @@ export function renameNote(
   oldSlug: string,
   newSlug: string,
   options: {
+    of: EditOf;
     updates?: Readonly<Record<string, FrontmatterUpdateValue>>;
-    expectedModifiedMs?: number;
     moveReferrers?: boolean;
-    preview?: boolean;
-  } = {},
+  },
 ): Promise<EditReply> {
   return invokeOrRefuse()<EditReply>('vault_edit_rename', {
     rootPath,
     oldSlug,
     newSlug,
     updates: keyUpdatesOf(options.updates ?? {}),
-    expectedModifiedMs: options.expectedModifiedMs ?? null,
+    of: options.of,
     moveReferrers: options.moveReferrers ?? false,
-    preview: options.preview ?? false,
   });
 }
 
@@ -134,6 +132,19 @@ export function renameNote(
  */
 export function editText(text: string, updates: Readonly<Record<string, FrontmatterUpdateValue>>): Promise<string> {
   return invokeOrRefuse()<string>('vault_edit_text', { text, updates: keyUpdatesOf(updates) });
+}
+
+/**
+ * An unsaved draft of a note that moved from `oldSlug` to `newSlug`, with what the move wrote into
+ * the note itself, so the draft is again an edit of the text the file holds.
+ */
+export function editMovedText(
+  text: string,
+  oldSlug: string,
+  newSlug: string,
+  updates: Readonly<Record<string, FrontmatterUpdateValue>> = {},
+): Promise<string> {
+  return invokeOrRefuse()<string>('vault_edit_moved_text', { text, oldSlug, newSlug, updates: keyUpdatesOf(updates) });
 }
 
 /** The editor's slug of a title; with `kind`, the address a new node of that kind gets. */

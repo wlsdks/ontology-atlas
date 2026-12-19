@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
-import type { useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
+import { Chip } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
+import { unsearchedText, type TextSearch } from "@/shared/lib/vault-folder/vault-index/text-search";
 import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
+import type { SourceSearchState } from "../../lib/sources/use-source-search";
 import { OTHER_PLACE_MATCHES_TEST_ID } from "../../model/index-column/index-home-row";
 
 /** `answer`: the note stands alone where the first match would, so it reads as the column's answer, not a caption under a list. */
@@ -48,5 +51,48 @@ export function OtherSegmentLink({
         {t(segment === "wiki" ? "search.showPages" : "search.showSources", { count })}
       </button>
     </>
+  );
+}
+
+/**
+ * The line under a search that lists nothing in either half. It says nothing matches only once the
+ * pages' text and the sources were searched; until then, and after a refusal, it says what was not.
+ */
+export function EmptySearchNote({
+  needle,
+  text,
+  sources,
+  unreadSources,
+  answer = false,
+  onAgain,
+  t,
+}: {
+  needle: string;
+  text: TextSearch;
+  sources: SourceSearchState["phase"];
+  /** Sources a search that answered could not read; the line under the field counts them. */
+  unreadSources: number;
+  answer?: boolean;
+  onAgain: () => void;
+  t: ReturnType<typeof useTranslations<"library">>;
+}) {
+  const tReach = useTranslations("searchWidgets.reach");
+  if (text.kind === "asking" || sources === "reading") return null;
+  const unsearched = unsearchedText(text);
+  if (unsearched === null && sources !== "refused") {
+    return <ListNote answer={answer} testId="library-search-nothing-note">{t(unreadSources > 0 ? "search.nothingInRead" : "search.nothing", { needle })}</ListNote>;
+  }
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <ListNote answer={answer} testId="library-search-unsearched-note">
+        {t("search.nothingByName", { needle })}
+        {unsearched ? ` ${tReach(unsearched)}` : null}
+      </ListNote>
+      {text.kind === "refused" || sources === "refused" ? (
+        <Chip data-testid="library-search-again" onClick={onAgain} tone="muted" className={answer ? "ml-4" : "ml-3"}>
+          {tReach("again")}
+        </Chip>
+      ) : null}
+    </div>
   );
 }

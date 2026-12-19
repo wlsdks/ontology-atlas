@@ -8,7 +8,7 @@ describe("buildAskBrief", () => {
   it("carries the passage, the page, the chosen question, and the read-only rule", () => {
     const brief = buildAskBrief({ ...base, question: "evidence" });
     expect(brief).toContain("> The budget becomes 221,400.");
-    expect(brief).toContain("Page being read: wiki/change-request.md");
+    expect(brief).toContain("Page being read: `wiki/change-request.md`");
     expect(brief).toContain("Where does this come from?");
     expect(brief).toContain("Write nothing.");
     // The answer can be filed as a page, so the brief names the one citation form that counts.

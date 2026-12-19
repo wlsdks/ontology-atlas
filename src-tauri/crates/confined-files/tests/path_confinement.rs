@@ -9,8 +9,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use confined_files::{
-    ApplyOptions, AtomicWrite, PlanEntry, Reservations, ScanRoots, SlugError, VAULT_SOURCES_DIR,
-    VaultRoot, apply_all_or_nothing, write_atomically,
+    ApplyOptions, AtomicWrite, Expectation, PlanEntry, Reservations, ScanRoots, SlugError,
+    VAULT_SOURCES_DIR, VaultRoot, apply_all_or_nothing, write_atomically,
 };
 use proptest::prelude::*;
 
@@ -168,6 +168,17 @@ fn slug() -> impl Strategy<Value = String> {
         })
 }
 
+/// What the file holds, so a write over it is allowed and only where it lands is in question.
+fn held_at(path: &Path) -> Option<String> {
+    let bytes = fs::read(path).ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn over(held: &Option<String>) -> Expectation<'_> {
+    held.as_deref()
+        .map_or(Expectation::Absent, Expectation::Text)
+}
+
 /// The nearest existing ancestor's real path, with the missing tail put back: where a write
 /// would land.
 fn where_it_lands(path: &Path) -> PathBuf {
@@ -222,7 +233,7 @@ proptest! {
             let landed = where_it_lands(path.as_path());
             prop_assert!(landed.starts_with(&fixture.real_root), "{slug:?} lands at {}", landed.display());
             // The folder may not exist: the write then fails, which is also safe.
-            let _ = write_atomically(&path, "planted", &AtomicWrite::default());
+            let _ = write_atomically(&path, "planted", over(&held_at(path.as_path())), &AtomicWrite::default());
         }
         prop_assert_eq!(&contents_of(&fixture.outside), &fixture.outside_before);
     }
@@ -238,7 +249,14 @@ proptest! {
         let plan: Vec<PlanEntry> = slugs
             .iter()
             .filter_map(|slug| fixture.root.write_path(slug).ok())
-            .map(|path| PlanEntry::write(path, "planted".to_string()))
+            .map(|path| {
+                let held = held_at(path.as_path());
+                let change = PlanEntry::write(path, "planted".to_string());
+                match held {
+                    Some(text) => change.expecting_text(text),
+                    None => change.expecting_absent(),
+                }
+            })
             .collect();
         let _ = apply_all_or_nothing(plan, &ApplyOptions::new(Reservations::AllowReserved));
         prop_assert_eq!(&contents_of(&fixture.outside), &fixture.outside_before);
@@ -328,7 +346,9 @@ fn a_link_loop_is_refused_not_followed_forever() {
     );
     // Writing through the loop never creates anything.
     if let Ok(path) = fixture.root.write_path("loop/x") {
-        assert!(write_atomically(&path, "x", &AtomicWrite::default()).is_err());
+        assert!(
+            write_atomically(&path, "x", Expectation::Absent, &AtomicWrite::default()).is_err()
+        );
     }
     assert_eq!(contents_of(&fixture.outside), fixture.outside_before);
 }

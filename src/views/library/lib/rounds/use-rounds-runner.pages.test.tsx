@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../../messages/ko.json';
 import { type RoundLedger, type RoundRecord, createMemoryRoundLedger, createMemoryRoundStore, parseRoundLedger, roundFingerprint } from '@/entities/library-round';
-import { writeWikiFile } from '@/features/library';
+import { replaceWikiFile } from '@/features/library';
 import { proposedPageText } from '@/shared/lib/agent-writes/proposed-page-text';
 import { recordApproval } from '@/shared/lib/connectors/machine-approvals';
 import { WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
@@ -55,7 +55,10 @@ vi.mock('@/features/library', async () => ({
   buildCompileBrief: () => 'compile brief',
   judgePageWrite: (await import('@/tests/helpers/page-write-judge-through-rust')).judgePageWriteThroughRust(() => h.files),
   wikiPagePathOf: (await import('@/features/library/lib/wiki/tauri-wiki-judgement')).wikiPagePathOf,
-  writeWikiFile: vi.fn(async (_vault: unknown, path: string, text: string) => {
+  keepCopy: vi.fn(async (_vault: unknown, path: string, text: string) => {
+    h.files[path] = text;
+  }),
+  replaceWikiFile: vi.fn(async (_vault: unknown, path: string, text: string) => {
     h.files[path] = text;
   }),
   deleteWikiFile: vi.fn(async (_vault: unknown, path: string) => {
@@ -244,7 +247,7 @@ describe('after the turn, the pass reads back every page it wrote', () => {
     const decisions = await pass([write(`/vault/${path}`, onDisk)], { apply: () => { h.files[path] = planted; }, files: { [path]: onDisk } });
     expect(decisions).toEqual([`write ${path}`]);
     expect(h.files[path]).toBe(onDisk);
-    expect(writeWikiFile).toHaveBeenCalledWith(h.vault.handle, path, onDisk);
+    expect(replaceWikiFile).toHaveBeenCalledWith(h.vault.handle, path, onDisk, expect.any(String));
     expect(h.files[copyOf(path)!]).toBe(planted);
     expect(lines()[0]).toMatchObject({ outcome: 'failed', written: [], undone: [{ path, ...problem, action: 'restored', copy: copyOf(path) }] });
   });

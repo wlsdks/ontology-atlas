@@ -117,7 +117,6 @@
                                 ontologyMapEdgePanelStyle?.visibility !== "hidden" &&
                                 Number(ontologyMapEdgePanelStyle?.opacity || "1") > 0.01
                               );
-                              const guidedTourOverlayVisible = false;
                               const ontologyMapPrefersReducedMotion =
                                 window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
                               const mapViewport = document.querySelector('[data-testid="ontology-map"]');
@@ -134,11 +133,6 @@
                                     return { width: rect.width, height: rect.height };
                                   })
                                 : [];
-                              const topologyTopWorkspaceButton = Array.from(document.querySelectorAll("button")).find(
-                                (button) =>
-                                  (button.getAttribute("aria-label") || "").includes("workspace") ||
-                                  (button.getAttribute("aria-label") || "").includes("워크스페이스")
-                              );
                               const topologyTopRelayoutButton = document.querySelector('[data-testid="topology-auto-arrange"]');
                               const topologyTopSearchButton = document.querySelector('[data-testid="topology-concept-search"]');
                               const topologySearchActionLane =
@@ -169,86 +163,7 @@
                               const topologyUtilityActionLaneStyle = topologyUtilityActionLane
                                 ? getComputedStyle(topologyUtilityActionLane)
                                 : null;
-                              const topologyMapSurface = document.querySelector('[data-testid="topology-map-surface"]');
-                              const topologyMapSurfaceStyle = topologyMapSurface
-                                ? getComputedStyle(topologyMapSurface)
-                                : null;
-                              const topologyCreateNodePanel = document.querySelector('[data-testid="topology-create-node-panel"]');
-                              // The create card sits beside the map with no scrim, so there is no backdrop to measure.
-                              const topologyCreateNodeBackdrop = null;
-                              const topologyCreateNodeTitleInput = topologyCreateNodePanel?.querySelector('[data-testid="create-node-title"]');
-                              const topologyCreateNodeDomainInput = topologyCreateNodePanel?.querySelector('[data-testid="create-node-parent"]');
-                              const topologyCreateNodeKindSelect = topologyCreateNodePanel?.querySelector('[data-testid="create-node-kind"]');
-                              const topologyCreateNodeSubmit = topologyCreateNodePanel?.querySelector('[data-testid="create-node-submit"]');
-                              const topologyCreateNodeActiveElement = document.activeElement;
-                              const topologyCreateNodeActiveElementTestId =
-                                topologyCreateNodeActiveElement?.getAttribute("data-testid") || "";
-                              const topologyCreateNodeFocusInside =
-                                Boolean(
-                                  topologyCreateNodePanel &&
-                                  topologyCreateNodeActiveElement &&
-                                  topologyCreateNodePanel.contains(topologyCreateNodeActiveElement)
-                                );
-                              const topologyCreateNodePanelRect = topologyCreateNodePanel?.getBoundingClientRect();
-                              const topologyCreateNodePanelStyle = topologyCreateNodePanel ? getComputedStyle(topologyCreateNodePanel) : null;
-                              const topologyCreateNodeForm = topologyCreateNodePanel?.querySelector('[data-testid="create-node-form"]');
-                              const topologyCreateNodeBackdropRect = topologyCreateNodeBackdrop?.getBoundingClientRect();
-                              const topologyCreateNodeBackdropStyle = topologyCreateNodeBackdrop ? getComputedStyle(topologyCreateNodeBackdrop) : null;
-                              const topologyCreateNodeBackdropVisible = Boolean(
-                                topologyCreateNodeBackdropRect &&
-                                topologyCreateNodeBackdropStyle &&
-                                topologyCreateNodeBackdropStyle.display !== "none" &&
-                                topologyCreateNodeBackdropStyle.visibility !== "hidden" &&
-                                Number(topologyCreateNodeBackdropStyle.opacity || "1") > 0.01 &&
-                                topologyCreateNodeBackdropRect.width > 0 &&
-                                topologyCreateNodeBackdropRect.height > 0
-                              );
-                              // The backdrop blocks the map and leaves the rail alive
-                              // (`data-backdrop-contract`), so compare against the map rect, not the viewport.
-                              const topologyCreateNodeBackdropTargetRect = (
-                                document.querySelector('[data-surface-role="map-canvas"]') ||
-                                document.querySelector('[data-testid="ontology-map"]')
-                              )?.getBoundingClientRect();
-                              const topologyCreateNodeBackdropCoversViewport =
-                                topologyCreateNodeBackdropVisible &&
-                                (topologyCreateNodeBackdropTargetRect
-                                  ? topologyCreateNodeBackdropRect.left <= topologyCreateNodeBackdropTargetRect.left + 1 &&
-                                    topologyCreateNodeBackdropRect.top <= topologyCreateNodeBackdropTargetRect.top + 1 &&
-                                    topologyCreateNodeBackdropRect.right >= topologyCreateNodeBackdropTargetRect.right - 1 &&
-                                    topologyCreateNodeBackdropRect.bottom >= topologyCreateNodeBackdropTargetRect.bottom - 1
-                                  : topologyCreateNodeBackdropRect.left <= 1 &&
-                                    topologyCreateNodeBackdropRect.top <= 1 &&
-                                    topologyCreateNodeBackdropRect.right >= innerWidth - 1 &&
-                                    topologyCreateNodeBackdropRect.bottom >= innerHeight - 1);
-                              const topologyInteractiveOverlays = Array.from(document.querySelectorAll("[data-interactive-overlay]"))
-                                .map((overlay) => {
-                                  const style = getComputedStyle(overlay);
-                                  const rect = overlay.getBoundingClientRect();
-                                  return {
-                                    testId: overlay.getAttribute("data-testid") || "",
-                                    role: overlay.getAttribute("role") || "",
-                                    visible:
-                                      style.display !== "none" &&
-                                      style.visibility !== "hidden" &&
-                                      Number(style.opacity || "1") > 0.01 &&
-                                      rect.width > 0 &&
-                                      rect.height > 0
-                                  };
-                                })
-                                .filter((overlay) => overlay.visible);
-                              const topologyInteractiveOverlayNames = topologyInteractiveOverlays
-                                .map((overlay) => overlay.testId || overlay.role || "interactive-overlay");
-                              const topologyBlockingComposerOverlayContract =
-                                topologyCreateNodePanel
-                                  ? topologyInteractiveOverlayNames.length === 0
-                                    ? "beside-map-composer"
-                                    : "stacked-interactive-overlays"
-                                  : topologyInteractiveOverlayNames.length <= 1
-                                    ? "single-interactive-overlay"
-                                    : "stacked-interactive-overlays";
-                              const topologyAttentionWinner = topologyCreateNodePanel
-                                ? "blocking-composer"
-                                : new URLSearchParams(location.search).get("mode") === "path"
+                              const topologyAttentionWinner = new URLSearchParams(location.search).get("mode") === "path"
                                   ? "focus-path-state"
                                   : ontologyMapDetailPanel
                                     ? "focus-state"
@@ -307,8 +222,6 @@
                                   topologyMapCanvasCount: mapCanvases.length,
                                   topologyMapCanvasSizes: mapCanvases,
                                   topologyStagePanClickCancelPx,
-                                  topologyTopWorkspaceLabel:
-                                    topologyTopWorkspaceButton?.textContent?.trim() || "",
                                   topologyTopRelayoutLabel:
                                     topologyTopRelayoutButton?.textContent?.trim() || "",
                                   topologyTopSearchLabel:
@@ -325,10 +238,6 @@
                                     ),
                                   topologySearchActionLaneDensity:
                                     topologySearchActionLane?.getAttribute("data-search-lane-density") || "",
-                                  topologySearchActionLaneContract:
-                                    topologySearchActionLane?.getAttribute("data-search-lane-contract") || "",
-                                  topologySearchLaneCompactWidthToken:
-                                    topologySearchActionLane?.getAttribute("data-search-lane-compact-width-token") || "",
                                   topologySearchActionLaneWidth:
                                     topologySearchActionLaneRect?.width || 0,
                                   topologySearchActionLaneHeight:
@@ -343,10 +252,6 @@
                                       topologyShortcutsHelpButtonRect.width > 0 &&
                                       topologyShortcutsHelpButtonRect.height > 0
                                     ),
-                                  topologyShortcutsHelpButtonDensity:
-                                    topologyShortcutsHelpButton?.getAttribute("data-controls-density") || "",
-                                  topologyShortcutsHelpButtonContract:
-                                    topologyShortcutsHelpButton?.getAttribute("data-controls-contract") || "",
                                   topologyShortcutsHelpButtonWidth:
                                     topologyShortcutsHelpButtonRect?.width || 0,
                                   topologyShortcutsHelpButtonHeight:
@@ -371,121 +276,10 @@
                                     ),
                                   topologyUtilityActionLaneDensity:
                                     topologyUtilityActionLane?.getAttribute("data-utility-lane-density") || "",
-                                  topologyUtilityActionLaneContract:
-                                    topologyUtilityActionLane?.getAttribute("data-utility-lane-contract") || "",
                                   topologyUtilityActionLaneWidth:
                                     topologyUtilityActionLaneRect?.width || 0,
                                   topologyUtilityActionLaneHeight:
                                     topologyUtilityActionLaneRect?.height || 0,
-                                  topologyCreateNodeOpen:
-                                    Boolean(topologyCreateNodePanel),
-                                  topologyCreateNodePanelVisible:
-                                    Boolean(
-                                      topologyCreateNodePanelRect &&
-                                      topologyCreateNodePanelStyle &&
-                                      topologyCreateNodePanelStyle.display !== "none" &&
-                                      topologyCreateNodePanelStyle.visibility !== "hidden" &&
-                                      Number(topologyCreateNodePanelStyle.opacity || "1") > 0.01 &&
-                                      topologyCreateNodePanelRect.width > 0 &&
-                                      topologyCreateNodePanelRect.height > 0
-                                    ),
-                                  topologyCreateNodePanelAttentionRole:
-                                    topologyCreateNodePanel?.getAttribute("data-attention-role") || "",
-                                  topologyCreateNodePanelPlacementContract:
-                                    topologyCreateNodePanel?.getAttribute("data-placement-contract") || "",
-                                  topologyCreateNodeSurfaceRole:
-                                    topologyCreateNodePanel?.getAttribute("data-surface-role") || "",
-                                  topologyCreateNodeElevationContract:
-                                    topologyCreateNodePanel?.getAttribute("data-elevation-contract") || "",
-                                  topologyCreateNodeSizeContract:
-                                    topologyCreateNodePanel?.getAttribute("data-size-contract") || "",
-                                  topologyCreateNodePanelTopToken:
-                                    topologyCreateNodePanel?.getAttribute("data-top-token") || "",
-                                  topologyCreateNodePanelWidthToken:
-                                    topologyCreateNodePanel?.getAttribute("data-width-token") || "",
-                                  topologyCreateNodePanelMaxHeightToken:
-                                    topologyCreateNodePanel?.getAttribute("data-max-height-token") || "",
-                                  topologyCreateNodeFormSurfaceToken:
-                                    topologyCreateNodeForm?.getAttribute("data-surface-token") || "",
-                                  topologyCreateNodeFormBorderToken:
-                                    topologyCreateNodeForm?.getAttribute("data-border-token") || "",
-                                  topologyCreateNodeFormShadowToken:
-                                    topologyCreateNodeForm?.getAttribute("data-shadow-token") || "",
-                                  topologyCreateNodePanelRole:
-                                    topologyCreateNodePanel?.getAttribute("role") || "",
-                                  topologyCreateNodePanelAriaModal:
-                                    topologyCreateNodePanel?.getAttribute("aria-modal") || "",
-                                  topologyCreateNodePanelLabelledBy:
-                                    topologyCreateNodePanel?.getAttribute("aria-labelledby") || "",
-                                  topologyCreateNodeHeadingId:
-                                    topologyCreateNodePanel?.querySelector("[id]")?.getAttribute("id") || "",
-                                  topologyCreateNodeFocusInside,
-                                  topologyCreateNodeActiveElementTestId,
-                                  topologyCreateNodePanelTop:
-                                    topologyCreateNodePanelRect?.top || 0,
-                                  topologyCreateNodePanelBottom:
-                                    topologyCreateNodePanelRect?.bottom || 0,
-                                  topologyCreateNodePanelLeft:
-                                    topologyCreateNodePanelRect?.left || 0,
-                                  topologyCreateNodePanelRight:
-                                    topologyCreateNodePanelRect?.right || 0,
-                                  topologyCreateNodePanelWidth:
-                                    topologyCreateNodePanelRect?.width || 0,
-                                  topologyCreateNodePanelHeight:
-                                    topologyCreateNodePanelRect?.height || 0,
-                                  // The composer centres on the map region it blocks, not the viewport.
-                                  topologyCreateNodePanelCenterOffset:
-                                    topologyCreateNodePanelRect
-                                      ? Math.abs(
-                                          (topologyCreateNodePanelRect.left + (topologyCreateNodePanelRect.width / 2)) -
-                                            (topologyCreateNodeBackdropTargetRect
-                                              ? topologyCreateNodeBackdropTargetRect.left +
-                                                topologyCreateNodeBackdropTargetRect.width / 2
-                                              : innerWidth / 2),
-                                        )
-                                      : 0,
-                                  topologyCreateNodeBackdropVisible,
-                                  topologyCreateNodeBackdropCoversViewport,
-                                  topologyCreateNodeBackdropPointerEvents:
-                                    topologyCreateNodeBackdropStyle?.pointerEvents || "",
-                                  topologyCreateNodeBackdropContract:
-                                    topologyCreateNodeBackdrop?.getAttribute("data-backdrop-contract") || "",
-                                  topologyCreateNodeBackdropSurfaceToken:
-                                    topologyCreateNodeBackdrop?.getAttribute("data-backdrop-surface-token") || "",
-                                  topologyCreateNodeBackdropBackground:
-                                    topologyCreateNodeBackdropStyle?.backgroundColor || "",
-                                  topologyCreateNodeBackdropFilter:
-                                    topologyCreateNodeBackdropStyle?.backdropFilter || "",
-                                  topologyInteractiveOverlayCount:
-                                    topologyInteractiveOverlayNames.length,
-                                  topologyInteractiveOverlayNames,
-                                  topologyBlockingComposerOverlayContract,
-                                  topologyMapSurfaceBlockingEdit:
-                                    topologyMapSurface?.getAttribute("data-blocking-edit") === "true",
-                                  topologyMapSurfaceDemoted:
-                                    topologyMapSurface?.getAttribute("data-map-demoted") === "true",
-                                  topologyMapSurfaceDimOpacity:
-                                    Number(topologyMapSurface?.getAttribute("data-map-dim-opacity") || "1"),
-                                  topologyMapSurfaceDimOpacityToken:
-                                    topologyMapSurface?.getAttribute("data-map-dim-opacity-token") || "",
-                                  topologyMapSurfaceFilterToken:
-                                    topologyMapSurface?.getAttribute("data-map-filter-token") || "",
-                                  topologyMapSurfaceInteractionContract:
-                                    topologyMapSurface?.getAttribute("data-map-interaction-contract") || "",
-                                  topologyMapSurfaceOpacity:
-                                    Number(topologyMapSurfaceStyle?.opacity || "1"),
-                                  topologyMapSurfacePointerEvents:
-                                    topologyMapSurfaceStyle?.pointerEvents || "",
-                                  topologyCreateNodePanelText:
-                                    topologyCreateNodePanel?.textContent?.trim() || "",
-                                  topologyCreateNodeTitlePlaceholder:
-                                    topologyCreateNodeTitleInput?.getAttribute("placeholder") || "",
-                                  topologyCreateNodeDomainPlaceholder:
-                                    topologyCreateNodeDomainInput?.getAttribute("placeholder") || "",
-                                  topologyCreateNodeKindOptions:
-                                    Array.from(topologyCreateNodeKindSelect?.querySelectorAll("option") || []).map((option) => option.textContent?.trim() || ""),
-                                  topologyCreateNodeSubmitLabel:
-                                    topologyCreateNodeSubmit?.textContent?.trim() || "",
                                   topologyNodePopoverPositionContract:
                                     topologyNodePopoverPositioner?.getAttribute("data-position-contract") || "",
                                   topologyNodePopoverGutterContract:
@@ -533,7 +327,6 @@
                                     ontologyMapEdgePanelRect?.width || 0,
                                   ontologyMapEdgePanelHeight:
                                     ontologyMapEdgePanelRect?.height || 0,
-                                  guidedTourOverlayVisible,
                                   ontologyMapPrefersReducedMotion,
                                 }
                               });

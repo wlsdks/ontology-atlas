@@ -57,7 +57,7 @@ check again* in place of its door until the next check re-judges the pages; Fix 
 wait while any turn runs. The *auto-allowed* notice in the conversation carries two doors —
 *Open* the page that landed, and *Ask next time*, which writes the same setting Settings
 owns. *New page* and *File the answer* toasts carry *Undo*, which removes the file just
-written. The *Check results* page has the reader's outline rail from two sections up and
+written, and keeps it and says so once somebody has changed it. The *Check results* page has the reader's outline rail from two sections up and
 the same back-to-top. Below 420px of reading column at `lg` and above the index folds on
 its own and unfolds above 460px; unfolding it while narrow is the person's choice and
 stands. The fold is one icon control in one place — the panel glyph on the column's
@@ -128,7 +128,8 @@ Passive source hashes do not establish which bytes the answer used. Filing an
 older answer after its source changed therefore keeps that answer unverified
 and does not clear the outstanding source revision. Its citations still need
 review; a cited sentence is not automatically a supported claim. Undo removes
-the newly filed answer while preserving the original source and existing pages.
+the newly filed answer, unless it was changed meanwhile, while preserving the
+original source and existing pages.
 
 **Reading a DOCX without a shell** (2026-09-07). The MCP server's `read_source` returns the
 text of one file under `sources/` in the units a citation names — a DOCX by heading, an

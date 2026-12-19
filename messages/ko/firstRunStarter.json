@@ -6,6 +6,7 @@
   "buildFromCodeLabel": "코드로 온톨로지 만들기",
   "buildFromCodeHint": "파일마다 승인하지 않고 첫 지도를 받아요. 코드 폴더를 고르면 atlas 폴더를 어디에 만들지 먼저 보여 주고, 코딩 에이전트가 코드를 읽고 지도를 한 번에 써요. 바뀐 건 되돌리기로 거둘 수 있고, 쓰기마다 먼저 확인하려면 설정에서 '쓰기 전에 매번 묻기'를 켜세요.",
   "buildFromCodeBusy": "폴더 여는 중…",
+  "projectPickerTitle": "프로젝트 폴더 고르기",
   "createLabel": "새 폴더 만들기",
   "createBusy": "시작 구조 작성 중…",
   "closeLabel": "닫기",

@@ -5,10 +5,6 @@ import {
 } from "./topology-esc-ladder";
 
 const BASE: TopologyEscLadderInput = {
-  contextMenuOpen: false,
-  createNodeOpen: false,
-  searchOpen: false,
-  fullDetailOpen: false,
   selectedRelationActive: false,
   hasSelection: false,
   nodePopoverOpen: false,
@@ -21,23 +17,16 @@ describe("resolveTopologyEscLadderAction", () => {
       realmActive: true, selectedEdgeActive: true, hasSelection: true })).toBe('close-workbench');
   });
 
-  it('leaves nested search and document surfaces ahead of the workbench', () => {
-    expect(resolveTopologyEscLadderAction({ ...BASE, workbenchOpen: true, searchOpen: true })).toBe('none');
-    expect(resolveTopologyEscLadderAction({ ...BASE, workbenchOpen: true, fullDetailOpen: true })).toBe('close-full-detail');
-  });
-
   it("returns none when nothing is open", () => {
     expect(resolveTopologyEscLadderAction(BASE)).toBe("none");
   });
 
-  it("S4: closes the realm first, above every other tier including the context menu", () => {
+  it("S4: closes the realm first, above every other tier", () => {
     expect(
       resolveTopologyEscLadderAction({
         ...BASE,
         realmActive: true,
-        contextMenuOpen: true,
-        createNodeOpen: true,
-        fullDetailOpen: true,
+        selectedRelationActive: true,
         hasSelection: true,
         nodePopoverOpen: true,
       }),
@@ -48,15 +37,13 @@ describe("resolveTopologyEscLadderAction", () => {
     expect(resolveTopologyEscLadderAction({ ...BASE, realmActive: false, hasSelection: true })).toBe("deselect");
   });
 
-  it("R-1: closes the edge popover right after the realm, above the context menu and every other tier", () => {
+  it("R-1: closes the edge popover right after the realm, above every other tier", () => {
     // The edge popover (role=dialog) must close on Escape, or focus falls to <body>.
     expect(
       resolveTopologyEscLadderAction({
         ...BASE,
         selectedEdgeActive: true,
-        contextMenuOpen: true,
-        createNodeOpen: true,
-        fullDetailOpen: true,
+        selectedRelationActive: true,
         hasSelection: true,
         nodePopoverOpen: true,
       }),
@@ -67,81 +54,6 @@ describe("resolveTopologyEscLadderAction", () => {
     expect(
       resolveTopologyEscLadderAction({ ...BASE, realmActive: true, selectedEdgeActive: true }),
     ).toBe("close-realm");
-  });
-
-  it("R-1: with no edge popover the ladder is unchanged (no regression)", () => {
-    expect(
-      resolveTopologyEscLadderAction({ ...BASE, selectedEdgeActive: false, contextMenuOpen: true }),
-    ).toBe("close-context-menu");
-  });
-
-  it("closes the context menu ahead of the composer and selection surfaces", () => {
-    expect(resolveTopologyEscLadderAction({ ...BASE, contextMenuOpen: true,
-      createNodeOpen: true, fullDetailOpen: true, selectedRelationActive: true,
-      hasSelection: true, hasLocalGraphRoot: true })).toBe("close-context-menu");
-  });
-
-  it("closes the composer ahead of full detail and selection surfaces", () => {
-    expect(resolveTopologyEscLadderAction({ ...BASE, createNodeOpen: true,
-      fullDetailOpen: true, selectedRelationActive: true,
-      hasSelection: true, hasLocalGraphRoot: true })).toBe("close-create-node");
-  });
-
-  it("returns none when the search/ontology palette is open, even with a selection and every other tier open — the palette's own Escape handler (Radix Dialog) owns this keypress, not the window ladder", () => {
-    // Without this input the ladder also deselects on the keypress the palette handles, closing
-    // two things.
-    expect(
-      resolveTopologyEscLadderAction({
-        ...BASE,
-        searchOpen: true,
-        fullDetailOpen: true,
-        selectedRelationActive: true,
-        hasSelection: true,
-        hasLocalGraphRoot: true,
-      }),
-    ).toBe("none");
-  });
-
-  it("the create-node composer still wins over an open search palette", () => {
-    expect(
-      resolveTopologyEscLadderAction({
-        ...BASE,
-        createNodeOpen: true,
-        searchOpen: true,
-      }),
-    ).toBe("close-create-node");
-  });
-
-  it("a second Escape, after the palette has closed, deselects the surviving selection", () => {
-    // Step 1: palette open + node selected — ladder does nothing, palette's
-    // own handler closes it.
-    const step1 = resolveTopologyEscLadderAction({
-      ...BASE,
-      searchOpen: true,
-      hasSelection: true,
-    });
-    expect(step1).toBe("none");
-
-    // Step 2: palette is now closed — the SAME selection survived step 1 and
-    // deselects on this next keypress.
-    const step2 = resolveTopologyEscLadderAction({
-      ...BASE,
-      searchOpen: false,
-      hasSelection: true,
-    });
-    expect(step2).toBe("deselect");
-  });
-
-  it("closes the full-detail drawer before the relation lens or deselecting", () => {
-    expect(
-      resolveTopologyEscLadderAction({
-        ...BASE,
-        fullDetailOpen: true,
-        selectedRelationActive: true,
-        hasSelection: true,
-        hasLocalGraphRoot: true,
-      }),
-    ).toBe("close-full-detail");
   });
 
   it("closes the relation lens before deselecting", () => {
@@ -207,26 +119,16 @@ describe("resolveTopologyEscLadderAction", () => {
   });
 
   it("resolves one step at a time — closing a tier reveals the next on a later call", () => {
-    // Step 1: full detail is open on top of a selection — closes full detail only.
     const step1 = resolveTopologyEscLadderAction({
       ...BASE,
-      fullDetailOpen: true,
       hasSelection: true,
     });
-    expect(step1).toBe("close-full-detail");
+    expect(step1).toBe("deselect");
 
-    // Step 2: full detail is now closed — the same selection deselects next.
     const step2 = resolveTopologyEscLadderAction({
-      ...BASE,
-      hasSelection: true,
-    });
-    expect(step2).toBe("deselect");
-
-    // Step 3: nothing selected anymore — local graph pops next.
-    const step3 = resolveTopologyEscLadderAction({
       ...BASE,
       hasLocalGraphRoot: true,
     });
-    expect(step3).toBe("pop-local-graph");
+    expect(step2).toBe("pop-local-graph");
   });
 });

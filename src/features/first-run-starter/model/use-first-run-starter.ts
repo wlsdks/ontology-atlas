@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useLocalVault, useVaultCreateFlow } from '@/entities/vault-session';
 import {
@@ -6,6 +6,7 @@ import {
   readFirstRunStarterDismissed,
   writeFirstRunStarterDismissed,
 } from './first-run-starter-dismiss';
+import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
@@ -86,18 +87,12 @@ export function useFirstRunStarter({ mapSelectionActive = false }: { mapSelectio
   const errorText = failure?.sentence ?? null;
   const errorDetail = failure?.detail ?? null;
 
-  useEffect(() => {
-    // Escape belongs first to a map selection, a modal or an edge panel.
-    if (!visible || mapSelectionActive) return;
-    const handler = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      if (document.querySelector('[data-testid="map-edge-panel"], [role="dialog"][aria-modal="true"]') !== null) return;
-      event.preventDefault();
-      dismiss();
-    };
-    window.addEventListener('keydown', handler, { capture: true });
-    return () => window.removeEventListener('keydown', handler, { capture: true });
-  }, [visible, mapSelectionActive, dismiss]);
+  // Escape belongs first to a map selection or an edge panel.
+  useScreenEscape(visible && !mapSelectionActive, () => {
+    if (document.querySelector('[data-testid="map-edge-panel"]') !== null) return false;
+    dismiss();
+    return true;
+  });
 
   return {
     visible,

@@ -14,8 +14,11 @@ import {
   type VectorStatus,
 } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 
+import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
+
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
 import { createOpenVaultBridge } from './open-vault-bridge';
+import { saveConflict } from './save-conflict';
 import { askTextCommand, TEXT_COMMANDS } from './text-commands';
 
 type JsonRecord = Record<string, unknown>;
@@ -186,6 +189,11 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       for (const handler of changeHandlers) handler();
       emit('vault-changed', {});
     });
+  };
+  const refuseUnlessAsStated = (path: string, over: SaveOver) => {
+    const bytes = files.get(path);
+    const conflict = saveConflict(path, over, bytes === undefined ? null : { bytes, modifiedMs: mtimes.get(path) ?? nextMtime });
+    if (conflict) throw conflict;
   };
   const write = (path: string, content: string) => {
     store(path, content);
@@ -470,9 +478,11 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         return true;
       }
       case 'write_vault_text_file':
+        refuseUnlessAsStated(relative(args.relativePath), args.over as SaveOver);
         write(relative(args.relativePath), String(args.content ?? ''));
         return null;
       case 'remove_vault_entry':
+        refuseUnlessAsStated(relative(args.relativePath), args.over as SaveOver);
         files.delete(relative(args.relativePath));
         mtimes.delete(relative(args.relativePath));
         changed();

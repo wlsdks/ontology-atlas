@@ -1,4 +1,5 @@
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 
 /**
  * Classifies a polling result into added and modified slugs from (slug, mtime|null) maps: absent
@@ -88,7 +89,7 @@ function countByKind(nodes: VaultDiffNode[]): VaultDiffActionCount {
     byKind.set(node.kind, (byKind.get(node.kind) ?? 0) + 1);
   }
   const rows: VaultDiffKindCount[] = [...byKind.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]))
     .map(([kind, count]) => ({ kind, count }));
   if (untyped > 0) rows.push({ count: untyped });
   return { total: nodes.length, byKind: rows };

@@ -461,8 +461,8 @@
       "tests": 1
     },
     "map/frame-loop/map-layout-morph.spec.ts": {
-      "seconds": 138.423,
-      "tests": 17
+      "seconds": 4.035,
+      "tests": 1
     },
     "map/frame-loop/map-navigation-wait.spec.ts": {
       "seconds": 33.045,

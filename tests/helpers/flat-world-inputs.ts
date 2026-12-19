@@ -30,7 +30,7 @@ export const flatMapTokens = {
 
 /** The dial input of the app's Flat map, its tokens read from the shipped styles. */
 export const flatDialInput = (): DialWorldInput => ({
-  graph, graphAreaPx: { width: 1600, height: 900 }, labels, tokens: dialTokens,
+  folder: null, graph, graphAreaPx: { width: 1600, height: 900 }, labels, tokens: dialTokens,
   measureText: (text, font) => text.length * (Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) || 12) * 0.6,
 });
 

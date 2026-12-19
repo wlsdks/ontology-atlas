@@ -395,6 +395,7 @@ pub fn run() {
             acp::session::acp_command_verdict,
             acp::task_baseline::acp_task_baseline_capture,
             vault::location::pick_vault_directory,
+            app_shell::save_text_file::save_text_file,
             project_source::access::pick_source_directory,
             agent_files::scan_agent_files,
             code_reader::read_code_window,
@@ -503,6 +504,7 @@ pub fn run() {
             vault::edit::vault_edit_slug,
             vault::edit::vault_edit_check_text,
             vault::edit::vault_edit_text,
+            vault::edit::vault_edit_moved_text,
             vault::edit::vault_edit_description,
             vault::edit::vault_edit_evidence_mark,
             vault::edit::vault_edit_patch_preview,
@@ -658,6 +660,8 @@ pub fn run() {
             if let Some(fetches) = app_handle.try_state::<acp::install::adapter::AdapterFetches>() {
                 fetches.terminate_all();
             }
+            // After the agents, so the last scan sees what they left.
+            agent_undo::end_open_turns_on_exit();
         });
         if unfinished > 0 {
             log::warn!("exit cut {unfinished} file or keychain operation(s) short");
@@ -823,6 +827,11 @@ mod shutdown_tests {
         assert!(
             code.contains(&step),
             "quitting no longer ends the Git of a map check"
+        );
+        let step = ["agent_undo::", "end_open_turns_on_exit();"].concat();
+        assert!(
+            code.contains(&step),
+            "quitting during an agent's turn loses the undo of its last writes"
         );
     }
 }

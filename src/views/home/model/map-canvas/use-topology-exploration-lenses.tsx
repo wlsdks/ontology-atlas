@@ -4,8 +4,9 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 
 import { resolveNodeDocument } from "@/entities/knowledge-graph";
 import { type ConstellationCandidate } from "@/features/saved-constellations";
+import { resolveContainsParents } from "@/widgets/ontology-map";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { buildContainmentParentMap, deriveDeeplinkAncestorExpansion } from "../route-state/url-state";
+import { deriveDeeplinkAncestorExpansion } from "../route-state/url-state";
 import { deriveSpotlightLens } from "./spotlight-lens";
 
 interface Options {
@@ -56,7 +57,7 @@ export function useTopologyExplorationLenses({ routeState, setRouteState, topolo
   // restores the user's own.
   const spotlightLens = useMemo(() => {
     if (!spotlightIds || spotlightIds.size === 0 || ontologyMapGraph.edges.length === 0) return null;
-    return deriveSpotlightLens(spotlightIds, buildContainmentParentMap(ontologyMapGraph.edges), expandedParentSet);
+    return deriveSpotlightLens(spotlightIds, resolveContainsParents(ontologyMapGraph.edges), expandedParentSet);
   }, [spotlightIds, ontologyMapGraph, expandedParentSet]);
   const spotlightExpandedParents = spotlightLens?.expandedParents ?? null;
   const spotlightLitIds = spotlightLens?.litIds ?? spotlightIds;
@@ -78,7 +79,7 @@ export function useTopologyExplorationLenses({ routeState, setRouteState, topolo
     if (!canvasSelectedSlug || !foldsApply) return;
     if (deeplinkExpandedForRef.current === canvasSelectedSlug) return;
     if (ontologyMapGraph.edges.length === 0) return;
-    const parentOf = buildContainmentParentMap(ontologyMapGraph.edges);
+    const parentOf = resolveContainsParents(ontologyMapGraph.edges);
     deeplinkExpandedForRef.current = canvasSelectedSlug;
     // `replace`: normalising the arrival link must not add a Back entry the user never made.
     setRouteState((current) => {

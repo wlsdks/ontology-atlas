@@ -117,12 +117,13 @@ const lockFile = (directory, slot) => path.join(directory, `slot-${slot}.lock`);
 const holderFile = (directory, slot) => path.join(directory, `slot-${slot}.json`);
 
 /**
- * Starts a `lockf` process that holds one slot's lock for as long as this process keeps its input
- * open. `ready` resolves true once the lock is held, false when it was busy (`wait: false`) or
- * the process ended.
+ * Starts a `lockf` process that holds one file's lock for as long as this process keeps its input
+ * open. `ready` resolves true once the lock is held, false when it was busy (`wait: false`, or a
+ * number of seconds to wait) or the process ended.
  */
-function holdLock(file, { wait }) {
-  const child = spawn('lockf', ['-k', '-s', ...(wait ? [] : ['-t', '0']), file, 'sh', '-c', HOLD], {
+export function holdLock(file, { wait }) {
+  const limit = wait === true ? [] : ['-t', String(Number(wait))];
+  const child = spawn('lockf', ['-k', '-s', ...limit, file, 'sh', '-c', HOLD], {
     stdio: ['pipe', 'pipe', 'ignore'],
   });
   const ready = new Promise((resolve) => {

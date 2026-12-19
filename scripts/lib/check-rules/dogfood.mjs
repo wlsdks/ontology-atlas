@@ -95,22 +95,3 @@ export const rules = [
     matches: [/^scripts\/dogfood\/dogfood-mcp-walk\.(?:mjs|test\.mjs)$/],
   },
 ];
-
-export const directTests = {
-  script: [
-    ['scripts/dogfood/dogfood-mcp-walk.mjs', 'scripts/dogfood/dogfood-mcp-walk.test.mjs'],
-    ['scripts/dogfood/dogfood-mcp-walk.test.mjs', 'scripts/dogfood/dogfood-mcp-walk.test.mjs'],
-    ['scripts/dogfood/dogfood-status.mjs', 'scripts/dogfood/dogfood-status.test.mjs'],
-    ['scripts/dogfood/dogfood-status.test.mjs', 'scripts/dogfood/dogfood-status.test.mjs'],
-    ['scripts/dogfood/dogfood-query.mjs', 'scripts/dogfood/dogfood-query.test.mjs'],
-    ['scripts/dogfood/dogfood-query.test.mjs', 'scripts/dogfood/dogfood-query.test.mjs'],
-    ['scripts/ci/run-focused-node-test.mjs', 'scripts/ci/run-focused-node-test.test.mjs'],
-    ['scripts/ci/run-focused-node-test.test.mjs', 'scripts/ci/run-focused-node-test.test.mjs'],
-    ['scripts/lib/dogfood-walk/dogfood-args.mjs', 'scripts/lib/dogfood-walk/dogfood-args.test.mjs'],
-    ['scripts/lib/dogfood-walk/dogfood-args.test.mjs', 'scripts/lib/dogfood-walk/dogfood-args.test.mjs'],
-    ['scripts/lib/pnpm-script-refs.mjs', 'scripts/lib/pnpm-script-refs.test.mjs'],
-    ['scripts/lib/ci/test-name-pattern.mjs', 'scripts/lib/ci/test-name-pattern.test.mjs'],
-    // The test spawns its subject by path, so the import scan cannot find it.
-    ['scripts/benchmark/evaluate-wiki-accumulation.mjs', 'scripts/benchmark/evaluate-wiki-accumulation.test.mjs'],
-  ],
-};

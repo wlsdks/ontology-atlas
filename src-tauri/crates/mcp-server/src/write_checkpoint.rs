@@ -202,23 +202,16 @@ impl<'a> Permit<'a> {
         file.writable_backup()
     }
 
-    /// Applies `plan` all or nothing. `reservations` is the tool's statement of how a file reserved
-    /// for a person is read; a plan that would rewrite one is refused.
+    /// Applies `plan` all or nothing, then keeps what each file now is as this session's version of
+    /// it, so the time a write answers with is checked against the bytes it wrote
+    /// (`served_versions`). `reservations` is the tool's statement of how a file reserved for a
+    /// person is read; a plan that would rewrite one is refused.
     pub fn apply(
         &self,
         plan: Vec<PlanEntry>,
         reservations: Reservations<'_>,
     ) -> Result<Applied, ToolError> {
-        self.apply_with(plan, ApplyOptions::new(reservations))
-    }
-
-    /// Applies `plan`, then keeps what each file now is as this session's version of it, so the
-    /// time a write answers with is checked against the bytes it wrote (`served_versions`).
-    fn apply_with(
-        &self,
-        plan: Vec<PlanEntry>,
-        options: ApplyOptions<'_>,
-    ) -> Result<Applied, ToolError> {
+        let options = ApplyOptions::new(reservations);
         let outcomes: Vec<(ConfinedPath, Option<BytesDigest>)> = plan
             .iter()
             .map(|entry| {
@@ -237,7 +230,7 @@ impl<'a> Permit<'a> {
         };
         let applied = apply_all_or_nothing(plan, &options).map_err(failure_answer)?;
         #[cfg(feature = "test-hooks")]
-        crate::planted_edits::after_commit();
+        crate::planted_edits::after_commit(outcomes.first().map(|(file, _)| file.as_path()));
         let served = self.context.served();
         for (file, digest) in outcomes {
             let Some(slug) = self.vault.slug_of(&file) else {
@@ -249,18 +242,6 @@ impl<'a> Permit<'a> {
             }
         }
         Ok(applied)
-    }
-}
-
-impl Permit<'_> {
-    /// [`Self::apply`] for a plan that rewrites files the tool did not name (a rename or a merge
-    /// reaches every referrer): each entry must carry what it was made from, or the plan is refused.
-    pub fn apply_requiring_revisions(
-        &self,
-        plan: Vec<PlanEntry>,
-        reservations: Reservations<'_>,
-    ) -> Result<Applied, ToolError> {
-        self.apply_with(plan, ApplyOptions::new(reservations).requiring_revisions())
     }
 }
 

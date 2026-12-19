@@ -12,6 +12,8 @@ use super::protocol::{
     RelationRequest, RelationSide,
 };
 
+use crate::vault::save_over::{EditOf, SaveOver};
+
 const BINDINGS: &str = "src/shared/lib/vault-folder/native-vault/vault-edit-protocol.ts";
 const WRITE_ENV: &str = "VAULT_EDIT_WRITE_BINDINGS";
 
@@ -27,8 +29,10 @@ fn generated_bindings() -> String {
     let config = Config::new();
     [
         format!(
-            "// Generated from `src-tauri/src/vault/edit/protocol.rs` by ts-rs; do not edit. Regenerate with\n// `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml vault::edit::bindings`.\n"
+            "// Generated from `src-tauri/src/vault/{{save_over,edit/protocol}}.rs` by ts-rs; do not\n// edit. Regenerate with `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml vault::edit::bindings`.\n"
         ),
+        declaration::<SaveOver>(&config),
+        declaration::<EditOf>(&config),
         declaration::<MemberValue>(&config),
         declaration::<MapMember>(&config),
         declaration::<KeyValue>(&config),

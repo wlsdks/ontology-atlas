@@ -3,7 +3,7 @@
 // whether the launcher's marker was there while it ran.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unwatchFile, watchFile, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -94,18 +94,19 @@ function mergeChange({ root, env, git, quiet }, files) {
 /** The hook's one line when it starts a build; it prints it before Git returns, so its absence is final. */
 const STARTED = /\[mcp\] The MCP server's sources changed; building it in the background/;
 
-/** Resolves once `check()` holds, rechecking whenever a file under `folder` changes. */
-function whenTrue(check, folder) {
+/**
+ * Resolves once `check()` holds, looking again whenever one of `files` appears, changes or goes. It
+ * polls their state: macOS can drop the last file event, and a wait on events then never ends.
+ */
+function whenTrue(check, files) {
   return new Promise((resolve) => {
-    const watcher = watch(folder, { recursive: true }, () => {
+    const look = () => {
       if (!check()) return;
-      watcher.close();
+      for (const file of files) unwatchFile(file, look);
       resolve();
-    });
-    if (check()) {
-      watcher.close();
-      resolve();
-    }
+    };
+    for (const file of files) watchFile(file, { interval: 50 }, look);
+    look();
   });
 }
 
@@ -117,7 +118,7 @@ test('a merge that changes a crate the server is built from starts the build in 
   const ran = path.join(checkout.root, 'build-ran.txt');
   const marker = path.join(checkout.root, 'src-tauri', 'binaries', '.ontology-atlas-mcp-build.json');
   // The stub writes its file while the marker stands; the marker goes when the build ends.
-  await whenTrue(() => existsSync(ran) && !existsSync(marker), checkout.root);
+  await whenTrue(() => existsSync(ran) && !existsSync(marker), [ran, marker]);
   assert.deepEqual(JSON.parse(readFileSync(ran, 'utf8')), { marker: true }, 'the launcher could see the build running');
   assert.ok(existsSync(path.join(checkout.root, '.git', 'mcp-server-build.log')), 'the log is in the Git folder');
 });

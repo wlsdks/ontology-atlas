@@ -144,6 +144,11 @@ export function placeShowingAConcept<Place extends { x: number; y: number }>(at:
   return nearest;
 }
 
+/** The least box that holds both. */
+export function boundsOfBoth(a: PanBounds, b: PanBounds): PanBounds {
+  return { minX: Math.min(a.minX, b.minX), minY: Math.min(a.minY, b.minY), maxX: Math.max(a.maxX, b.maxX), maxY: Math.max(a.maxY, b.maxY) };
+}
+
 /** `bounds` grown just enough to hold the camera at `target`. */
 export function panBoundsHolding(bounds: PanBounds, target: CameraTarget): PanBounds {
   return {

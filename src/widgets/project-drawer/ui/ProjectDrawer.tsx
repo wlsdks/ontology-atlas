@@ -8,6 +8,7 @@ import {
 } from "@/shared/motion";
 import { mergeRefs } from "@/shared/lib/merge-refs";
 import { formatDate } from "@/shared/lib/locale-text/format-date";
+import type { FolderProject } from "@/entities/docs-vault";
 import type { Project, ProjectImpactMode } from "@/entities/project";
 import { PublicQuickActions } from "@/widgets/public-quick-actions";
 import { shouldDismissOnDrag } from "../lib/drawer-interaction";
@@ -19,7 +20,7 @@ import { ProjectNextProjects } from "./overview/ProjectNextProjects";
 import { ProjectOverviewCard } from "./overview/ProjectOverviewCard";
 
 interface Props {
-  project: Project | null;
+  project: FolderProject | null;
   allProjects: Project[];
   activeProjectId?: string | null;
   impactMode: ProjectImpactMode;

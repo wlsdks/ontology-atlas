@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-import { browserContext, parseBrowserStep, playwrightOutcomes, specKey, timedSpecs } from './browser-passes.mjs';
+import { browserContext, PACING_HELPERS, parseBrowserStep, playwrightOutcomes, specKey, specRefusal, timedSpecs } from './browser-passes.mjs';
 import { checkout, diskSnapshot } from './fixture-checkout.mjs';
 
 const A = 'tests/e2e/a.spec.ts';
 const B = 'tests/e2e/b.spec.ts';
+const REPOSITORY = fileURLToPath(new URL('../../../../', import.meta.url));
 const DEV = `pnpm exec playwright test ${A}`;
 const STATIC = `PLAYWRIGHT_STATIC=1 ${DEV}`;
 
@@ -78,7 +80,7 @@ describe('a browser spec\'s key', () => {
   }));
 
   it('is none for a timed spec and for one whose inputs cannot be told', () => checkout(({ root, write }) => {
-    for (const name of ['timed', 'clock', 'program', 'lost']) assert.equal(keyOf(root, { spec: `tests/e2e/${name}.spec.ts` }), null, name);
+    for (const name of ['timed', 'clock', 'frames', 'elapsed', 'judged', 'program', 'opened', 'lost']) assert.equal(keyOf(root, { spec: `tests/e2e/${name}.spec.ts` }), null, name);
     assert.equal(keyOf(root, { command: DEV, listening: () => root }), null, 'a dev server that was already running');
     assert.equal(keyOf(root, { command: DEV, env: { PLAYWRIGHT_BASE_URL: 'http://example.test' } }), null, 'another host');
     write('.env.local', 'X=1\n');
@@ -86,6 +88,30 @@ describe('a browser spec\'s key', () => {
     write('tests/e2e/post-merge-specs.ts', 'export {};\n');
     assert.equal(keyOf(root), null, 'a timed list nobody can read');
   }));
+
+  it('is given to a spec whose helpers only pace a fake or ask the site-data program', () => checkout(({ root, write }) => {
+    for (const [name, helper] of Object.entries({ paced: 'tests/e2e/settle.ts', asked: 'scripts/lib/spawn-with-input.mjs' })) {
+      const spec = `tests/e2e/${name}.spec.ts`;
+      const first = keyOf(root, { spec });
+      assert.ok(first, name);
+      write(helper, `${readFileSync(`${root}/${helper}`, 'utf8')}export const more = 1;\n`);
+      assert.notEqual(keyOf(root, { spec }), first, `${name}, its helper changed`);
+    }
+  }));
+
+  // One helper every spec imports once took the key of 132 specs, and each rerun then repeated them all.
+  it('is missing in this repository only where a spec samples time or runs its own program', () => {
+    const read = (path) => readFileSync(`${REPOSITORY}${path}`, 'utf8');
+    const snapshot = { tree: '', head: '', isFile: () => false, isFolder: () => false, fileDigest: () => '', folderDigest: () => '' };
+    const context = { root: REPOSITORY, read, snapshot, env: {}, configFiles: [], timed: timedSpecs(read('tests/e2e/post-merge-specs.ts')) };
+    const specs = globSync('tests/e2e/**/*.spec.ts', { cwd: REPOSITORY });
+    assert.ok(specs.length > 100);
+    const others = specs.map((spec) => [spec, specRefusal(spec, context)]).filter(([, reason]) => reason && !reason.startsWith('samples time'));
+    assert.deepEqual(others.map(([spec]) => spec), ['tests/e2e/design-audits/ui-audit-probe.spec.ts'], others.map((each) => each.join(': ')).join('\n'));
+    const helpers = specs.map((spec) => [spec, specRefusal(spec, context)]).filter(([spec, reason]) => reason && !reason.includes(spec) && !reason.includes('post-merge-specs')).map(([, reason]) => reason);
+    assert.deepEqual([...new Set(helpers)], ['samples time (tests/e2e/motion-sampler.ts)'], 'a shared helper reads a clock: name it in PACING_HELPERS when no verdict is a time');
+    for (const helper of PACING_HELPERS) assert.match(read(helper), /\bperformance\.now\b/, `${helper} reads no clock any more`);
+  });
 
   it('finds the timed specs of this repository', () => {
     const specs = timedSpecs(readFileSync(new URL('../../../../tests/e2e/post-merge-specs.ts', import.meta.url), 'utf8'));

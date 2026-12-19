@@ -2,6 +2,7 @@ import {
   useEffect,
   type RefObject
 } from "react";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { lastDialFrame } from "../../../dial/frame/frame";
 import type { DomeRuntime } from "../../../model/dome-view/runtime";
@@ -98,19 +99,16 @@ export function useTopologyGrowthReplay({
     onGrowthReplayingChangeRef.current?.(true);
   }, [appearRef, cameraTargetRef, clusteredIdsRef, domeRuntimeRef, endGrowthReplay, growthReplayAppearRef, growthReplayRef, growthReplayToken, growthReplayTokenSeenRef, lastActiveMsRef, onGrowthReplayingChangeRef, overviewScaleRef, reducedMotionRef, runOverviewFit, tierRevealRef, worldRef]);
 
-  // Esc — the app-wide "put this away" key, and the one exit that needs no
-  // pointer. Registered only while a replay is in flight so it never competes
-  // with the dismissal order that owns Esc the rest of the time.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || growthReplayRef.current === null || growthReplayRef.current.settling) return;
-      e.stopPropagation();
+  // Escape is the one exit that needs no pointer. The replay lives in a ref, so this stands from mount,
+  // behind whatever opens later, and leaves the key alone while nothing plays.
+  useEscapeLayer({
+    open: true,
+    onEscape: () => {
+      if (growthReplayRef.current === null || growthReplayRef.current.settling) return false;
       endGrowthReplay();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [endGrowthReplay, growthReplayRef]);
+      return true;
+    },
+  });
 
   /**
    * A press on the canvas ends it. One listener, because `onPaneClick` fires only with a selection to

@@ -104,6 +104,7 @@
       "saveAndReturn": "保存して戻る",
       "cancel": "キャンセル",
       "deleteConfirm": "プロジェクト「{name}」を本当に削除しますか？",
+      "deleteConfirmBody": "ドキュメントファイルが削除されます。このドキュメントを指していたドキュメントにはリンク切れが残ります。",
       "createNoticeStay": "プロジェクトを作成しました。そのまま編集を続けられます。",
       "editNoticeStay": "変更を保存しました。右のプレビューと詳細ページのリンクで確認できます。",
       "deleteRowTitle": "プロジェクトを削除",

@@ -3,6 +3,8 @@
  * meaning; other servers' tools show as is with only the prefix stripped, since a guess would lie.
  */
 
+import { ownValue } from '@/shared/lib/own-value';
+
 import { atlasCallIntent } from './atlas-tool-call';
 
 /**
@@ -126,10 +128,10 @@ export function toolLabel(title: string, vaultServerName: string, rawInput?: unk
   const ourPrefix = `mcp__${vaultServerName}__`;
   if (trimmed.startsWith(ourPrefix)) {
     const bare = trimmed.slice(ourPrefix.length);
-    const known = VAULT_TOOL_KEYS[bare];
+    const known = ownValue(VAULT_TOOL_KEYS, bare);
     if (known) {
       const intent = atlasCallIntent(bare, rawInput);
-      return { kind: 'known', text: INTENT_LABEL_KEYS[intent] ?? known };
+      return { kind: 'known', text: ownValue(INTENT_LABEL_KEYS, intent) ?? known };
     }
     // Our server but not in this table — meaning the tool set grew. Nothing is
     // invented; only the name is shown (and we chose that name, so it still reads).

@@ -12,10 +12,11 @@
  * (`crates/<name>/`), is selected too. The selection is then split by `rust-test-crates.mjs` into
  * the portable, platform and installed sets.
  *
- * A file outside `src-tauri/` selects the crates whose Rust files name it or a folder above it in a
- * string literal (`"../../../templates/organization"`, `"/../app/styles/tokens.css"`); a crate that
- * names `node_modules/` also reads `package.json` and `pnpm-lock.yaml`. A path a test builds at run
- * time from pieces is not seen; the manual run each release requires tests every crate.
+ * A file outside `src-tauri/` selects the crates whose Rust files name it or a folder above it
+ * (`pathsReadBy`). One that only a crate's tests name selects that crate without its dependents, whose
+ * programs cannot differ. A path a test builds at run time from pieces is not seen; the manual run
+ * each release requires tests every crate. The workflow's `paths:` filter has to let each such file
+ * start it, which `rust-impact.test.mjs` holds.
  *
  * Every crate runs for a manual run, a push with no earlier commit, a planner that cannot
  * read the change, and a change to the toolchain, Cargo configuration, the workspace manifest or
@@ -290,40 +291,65 @@ export function repositoryPathOf(literal) {
   return candidate;
 }
 
+/** A Rust file that climbs from its package to the checkout, so a plain literal in it can be a repository path. */
+const findsCheckout = (text) =>
+  /\brepository_root\(/.test(text) || (text.includes('CARGO_MANIFEST_DIR') && /"\/?\.\.(?:\/\.\.)*\/?"/.test(text));
+const CLIMBS = /^\/?(?:\.\.\/)+/;
+const TEST_FILE = /(?:^|\/)tests\/|(?:^|[/_])tests\.rs$/;
+
 /**
- * Each package with the members whose folder (`crates/<name>/`) its Rust `text` names added to its
- * `deps`, and the repository paths its string literals name as `reads`.
+ * The repository paths one Rust file reads: each string literal that climbs out of its package
+ * (`"../../../templates/organization"`, `"/../app/styles/tokens.css"`), and any other literal path
+ * in a file that climbs to the checkout itself (`"src/shared/x-protocol.ts"` joined to `"../../.."`).
+ * Elsewhere a plain path is test data. A file of the installed dependencies stands for the manifest
+ * and the lockfile.
  */
-export function withSourceReads(graph, textOf) {
+export function pathsReadBy(text) {
+  const plainToo = findsCheckout(text);
+  return [...text.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)].flatMap(([, literal]) => {
+    const read = plainToo || CLIMBS.test(literal) ? repositoryPathOf(literal) : null;
+    if (!read) return [];
+    return read.startsWith('node_modules/') ? [read, 'package.json', 'pnpm-lock.yaml'] : [read];
+  });
+}
+
+/**
+ * Each package with the members whose folder (`crates/<name>/`) its Rust names added to its `deps`,
+ * the repository paths its sources read as `reads` and those only its tests read as `testReads`.
+ * `filesOf` gives a package's Rust as `[{ file, text }]`.
+ */
+export function withSourceReads(graph, filesOf) {
   const folders = graph.packages
     .filter((pkg) => pkg.name !== APP_PACKAGE)
     .map((pkg) => ({ name: pkg.name, marker: `crates/${path.posix.basename(pkg.dir)}/` }));
   return {
     packages: graph.packages.map((pkg) => {
-      const text = textOf(pkg);
-      const folderReads = folders.filter(({ name, marker }) => name !== pkg.name && text.includes(marker)).map(({ name }) => name);
-      const reads = new Set();
-      for (const match of text.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {
-        const read = repositoryPathOf(match[1]);
-        if (!read) continue;
-        reads.add(read);
-        if (read.startsWith('node_modules/')) ['package.json', 'pnpm-lock.yaml'].forEach((file) => reads.add(file));
-      }
-      return { ...pkg, deps: [...new Set([...pkg.deps, ...folderReads])], reads: [...reads].sort() };
+      const files = filesOf(pkg);
+      const folderReads = folders.filter(({ name, marker }) => name !== pkg.name && files.some(({ text }) => text.includes(marker))).map(({ name }) => name);
+      const readIn = (isTest) => new Set(files.filter(({ file }) => TEST_FILE.test(file) === isTest).flatMap(({ text }) => pathsReadBy(text)));
+      const reads = readIn(false);
+      const testReads = [...readIn(true)].filter((read) => !reads.has(read));
+      return { ...pkg, deps: [...new Set([...pkg.deps, ...folderReads])], reads: [...reads].sort(), testReads: testReads.sort() };
     }),
   };
 }
 
-/** The text of every Rust file of a package, the app's without its member crates. */
-export function rustTextOf(root) {
+/** Every Rust file of a package with its text, the app's without its member crates. */
+export function rustFilesOf(root) {
   return (pkg) => {
     const skip = pkg.name === APP_PACKAGE ? new Set(['crates', 'target']) : new Set(['target']);
-    return rustFiles(path.join(root, pkg.dir), skip).map((file) => readFileSync(file, 'utf8')).join('\n');
+    const folder = path.join(root, pkg.dir);
+    return rustFiles(folder, skip).map((file) => ({ file: path.relative(folder, file).split(path.sep).join('/'), text: readFileSync(file, 'utf8') }));
   };
 }
 
-/** The packages a changed file selects: `{ every: reason }`, `{ crates: [...] }`, or `{ crates: [] }`. */
+const covers = (read, file) => file === read || file.startsWith(`${read}/`);
 const BOUNDARY_PACKAGE = 'confined-files';
+
+/**
+ * The packages a changed file selects: `{ every: reason }`, or `{ crates }` with, for a file only
+ * their tests read, `alone`: crates selected without their dependents.
+ */
 
 export function cratesOfPath(file, graph) {
   if (EVERY_CRATE.some((pattern) => pattern.test(file))) return { every: `${file} changed` };
@@ -340,10 +366,8 @@ export function cratesOfPath(file, graph) {
     }
     return { crates: [owner.name] };
   }
-  const readers = graph.packages.filter((pkg) =>
-    (pkg.reads ?? []).some((read) => file === read || file.startsWith(`${read}/`)),
-  );
-  return { crates: readers.map((pkg) => pkg.name) };
+  const readers = (key) => graph.packages.filter((pkg) => (pkg[key] ?? []).some((read) => covers(read, file))).map((pkg) => pkg.name);
+  return { crates: readers('reads'), alone: readers('testReads') };
 }
 
 /**
@@ -367,7 +391,7 @@ export function gitattributesSelection(diff, graph) {
       if (owner) crates.add(owner.name);
       for (const pkg of graph.packages) {
         const inside = pkg.dir.startsWith(`${folder}/`);
-        const reads = (pkg.reads ?? []).some((read) => read === folder || read.startsWith(`${folder}/`) || folder.startsWith(`${read}/`));
+        const reads = [...(pkg.reads ?? []), ...(pkg.testReads ?? [])].some((read) => covers(read, folder) || covers(folder, read));
         if (inside || reads) crates.add(pkg.name);
       }
     }
@@ -399,6 +423,7 @@ export function withDependents(selected, graph) {
 export function planChanges(changes, graph) {
   const all = graph.packages.map((pkg) => pkg.name);
   const direct = new Set();
+  const alone = new Set();
   const versionOnly = [];
   let every = null;
   let goldens = false;
@@ -412,12 +437,15 @@ export function planChanges(changes, graph) {
     if (WINDOWS_SCRIPT_INPUTS.some((pattern) => pattern.test(change.path))) windowsScripts = true;
     const target = change.selection ?? cratesOfPath(change.path, graph);
     if (target.every) every ??= target.every;
-    else for (const name of target.crates) direct.add(name);
+    else {
+      for (const name of target.crates) direct.add(name);
+      for (const name of target.alone ?? []) alone.add(name);
+    }
   }
   if (every) return { mode: 'all', reason: `every crate: ${every}`, crates: all, goldens: true, windowsScripts: true };
-  const crates = [...withDependents(direct, graph)].sort();
+  const crates = [...new Set([...withDependents(direct, graph), ...alone])].sort();
   if (crates.length > 0) {
-    const named = [...direct].sort().join(', ');
+    const named = [...new Set([...direct, ...alone])].sort().join(', ');
     return { mode: 'affected', reason: `${named} changed; ${crates.length} of ${all.length} crates with their dependents`, crates, goldens, windowsScripts };
   }
   if (versionOnly.length > 0) {
@@ -568,7 +596,7 @@ function main() {
       ? readFileSync(options.metadata, 'utf8')
       : execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1', '--manifest-path', path.join(workspace, 'Cargo.toml')], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }),
   );
-  const graph = withSourceReads(workspaceGraph(metadata, ROOT), rustTextOf(ROOT));
+  const graph = withSourceReads(workspaceGraph(metadata, ROOT), rustFilesOf(ROOT));
   const sets = rustTestCrates(workspace);
   const target = baseFor(options);
   let plan;

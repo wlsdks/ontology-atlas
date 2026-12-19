@@ -16,6 +16,8 @@ import type { ProjectRow, RankProjectsReply, RankProjectsRequest } from "@/share
 import { FixedLocalVault, type FixedVault } from "@/tests/helpers/fixed-local-vault";
 import enMessages from "../../../../messages/en.json";
 
+const SEARCH_FAILED = enMessages.searchWidgets.projectSearch.searchFailed;
+
 /**
  * The answering side stands in for Rust with canned replies: `canned` answers a query as written,
  * any other query keeps the cards whose name holds it. It answers at once unless `hold` is set,
@@ -361,15 +363,18 @@ describe("SearchPalette while Rust answers", () => {
     });
   });
 
-  it("holds a failure with its code until the next answer, asking once per input", async () => {
+  it("says a failure in words until the next answer, asking once per input", async () => {
     renderPalette();
     answering.failWith = "search-failed";
     fireEvent.change(field(), { target: { value: "che" } });
-    expect(await screen.findByTestId("project-search-failed")).toHaveTextContent("search-failed");
+    const failed = await screen.findByTestId("project-search-failed");
+    expect(failed).toHaveAttribute("data-code", "search-failed");
+    expect(failed).toHaveTextContent(SEARCH_FAILED);
+    expect(failed).not.toHaveTextContent("search-failed");
     expect(answering.asked).toHaveLength(1);
     expect(options()).toEqual([]);
     expect(screen.getAllByRole("status")).toHaveLength(1);
-    expect(status()).toHaveTextContent("search-failed");
+    expect(status()).toHaveTextContent(SEARCH_FAILED);
 
     answering.failWith = null;
     answering.hold = true;

@@ -11,7 +11,7 @@ import { settleTierAssembly, tierAssemblyAppear } from "../../morph/tier-assembl
 import { selectEgoContainsComets, updateParticles, type ParticleEdge } from "../../render/edge-fireflies";
 import { computeZoomRatio, DEFAULT_TIER_REVEAL, isSpineOnlyZoom, type TierRevealConfig } from "../../model/visibility/tier-visibility";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
-import { computeUnfocusedPanBounds, focusPanBounds, leashReleasedTarget, panBoundsHolding, placeShowingAConcept, type FocusLeashPx, type ResizedCanvas } from "../camera/target/pan-leash";
+import { boundsOfBoth, computeUnfocusedPanBounds, focusPanBounds, leashReleasedTarget, panBoundsHolding, placeShowingAConcept, type FocusLeashPx, type ResizedCanvas } from "../camera/target/pan-leash";
 import { computeEffectiveCameraScaleMax, computeEffectiveCameraScaleMin, drawsFlatGraph } from "../camera/target/zoom-range";
 import type { TopologyWorld } from "../world/topology-world";
 
@@ -218,21 +218,19 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
   // so the camera centre stays within `cameraFocusPanMargin` world units of the FOCUSED NODE (not the ego bbox, whose far corner
   // would slide the node off the opposite edge); overshooting rubber-bands back. The zoom gate keeps fit-view, which springs out
   // with the node still selected, from being fought: below the overview fit scale the clamp reverts to the world bounds.
-  const focusNode = focusedNodeId !== null && camera.scale.value > overviewScale
-    ? world.nodeById.get(focusedNodeId)
-    : undefined;
+  const selectedNode = focusedNodeId !== null ? world.nodeById.get(focusedNodeId) : undefined;
+  const focusNode = camera.scale.value > overviewScale ? selectedNode : undefined;
   // Unfocused clamp uses the visible tier's bounds: at spine-only zoom the full-graph bounds include
   // empty de-pileup space and would strand the camera. Uses the pre-step scale.
   const preStepZoomRatio = computeZoomRatio(camera.scale.value, overviewScale * tokens.overviewEntryRatio);
   // 3D dome — the leash follows where the node is «drawn» (see the two overrides' JSDoc above).
   // The dome always draws every tier, so the override replaces the spine-only special case too.
+  const focusBox = (node: { x: number; y: number }) => focusPanBounds(node, focusLeashPx, camera.scale.value, tokens.cameraFocusPanMargin);
+  const unfocusedBox = () => computeUnfocusedPanBounds(isSpineOnlyZoom(preStepZoomRatio, tierReveal) ? world.spineBounds : world.bounds, camera.scale.value, tokens);
+  // A selection made at the overview zoom frames past the world's edge when its node stands near one: the box holds that frame too.
   const panBox = focusNode
-    ? focusBoundsOverride ?? focusPanBounds(focusNode, focusLeashPx, camera.scale.value, tokens.cameraFocusPanMargin)
-    : cloudBoundsOverride ?? computeUnfocusedPanBounds(
-        isSpineOnlyZoom(preStepZoomRatio, tierReveal) ? world.spineBounds : world.bounds,
-        camera.scale.value,
-        tokens,
-      );
+    ? focusBoundsOverride ?? focusBox(focusNode)
+    : cloudBoundsOverride ?? (selectedNode && focusLeashPx ? boundsOfBoth(unfocusedBox(), focusBox(selectedNode)) : unfocusedBox());
 
   // The camera's real zoom-in ceiling is now ratio-based (viewport-
   // relative), not the absolute `cameraScaleMax` token — see

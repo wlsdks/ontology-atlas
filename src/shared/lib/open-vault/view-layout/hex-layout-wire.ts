@@ -57,7 +57,7 @@ export interface HexLayoutReply {
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
   tiles: HexReplyTile[];
   /** A region's capabilities are tiles in a row from `firstCapability`. */
-  regions: { domain: number; firstCapability: number; capabilityCount: number; elementCount: number }[];
+  regions: { domain: number; firstCapability: number; capabilityTiles: number; capabilityCount: number; elementCount: number }[];
   dependencies: { from: number; to: number }[];
   canals: { from: number; to: number; count: number; twoWay: boolean }[];
   record: HexPlacementRecord;
@@ -111,7 +111,7 @@ export function decodeHexLayoutReply(bytes: Uint8Array, ids: readonly string[]):
     bucket: read.u8(),
     elements: read.places(read.count(4)),
   }));
-  const regions = list(16, () => ({ domain: read.u32(), firstCapability: read.u32(), capabilityCount: read.u32(), elementCount: read.u32() }));
+  const regions = list(20, () => ({ domain: read.u32(), firstCapability: read.u32(), capabilityTiles: read.u32(), capabilityCount: read.u32(), elementCount: read.u32() }));
   const dependencies = list(8, () => ({ from: read.u32(), to: read.u32() }));
   const canals = list(13, () => ({ from: read.u32(), to: read.u32(), count: read.u32(), twoWay: read.flag() }));
   const record: HexPlacementRecord = { version: 1, reg: read.u32(), seeds: placed(), cells: placed() };

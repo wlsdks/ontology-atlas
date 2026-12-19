@@ -1,6 +1,6 @@
 import type { MapCheckFinding, MapCheckRule } from '@/shared/lib/automations/tauri-map-check';
 
-import { type SidecarFile, openSidecarFile } from './sidecar-file';
+import { type SidecarFile, openAppRecordFile } from '@/shared/lib/vault-folder/sidecar-file';
 
 /**
  * `.ontology-atlas/map-check-result.json`: the last finished map check, the one the next check's
@@ -116,5 +116,5 @@ export function createFinishedMapCheckFile(file: SidecarFile): FinishedMapCheckF
 }
 
 export function openFinishedMapCheckFile(handle: FileSystemDirectoryHandle): FinishedMapCheckFile {
-  return createFinishedMapCheckFile(openSidecarFile(handle, MAP_CHECK_RESULT_FILE));
+  return createFinishedMapCheckFile(openAppRecordFile(handle, MAP_CHECK_RESULT_FILE));
 }

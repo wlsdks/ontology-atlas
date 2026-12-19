@@ -51,11 +51,17 @@ export function bodySections(body: string) {
   return { units, uncovered };
 }
 
-export function proposedMeaningUnits(item: ReviewItem | null): { units: MeaningUnit[]; bodyUncovered: boolean } {
+/** The reader's words for what a request names by its schema key. */
+export interface MeaningNames {
+  relation: (type: string) => string;
+  relationNotes: string;
+}
+
+export function proposedMeaningUnits(item: ReviewItem | null, names: MeaningNames): { units: MeaningUnit[]; bodyUncovered: boolean } {
   if (!item) return { units: [], bodyUncovered: false };
   const relationUnits: MeaningUnit[] = item.relation ? [{
     id: `relation:${item.relation.from}:${item.relation.type}:${item.relation.to}`,
-    label: `${item.relation.from} → ${item.relation.type} → ${item.relation.to}`,
+    label: `${item.relation.from} → ${names.relation(item.relation.type)} → ${item.relation.to}`,
     text: item.relation.why ?? '',
     displayText: item.relation.why ?? '',
   }].filter((unit) => unit.text.length > 0) : [];
@@ -70,7 +76,7 @@ export function proposedMeaningUnits(item: ReviewItem | null): { units: MeaningU
     if (field.key !== 'relation_notes' || !isPlainRecord(field.after)) return [];
     return Object.entries(field.after).map(([target, value]) => ({
       id: `relation_notes:${target}`,
-      label: `relation_notes · ${target}`,
+      label: `${names.relationNotes} · ${target}`,
       text: typeof value === 'string' ? value : '',
       displayText: typeof value === 'string' ? value : '',
       ...(typeof value === 'string' && value.length > 0 ? {} : { value: formatValue(value) }),
@@ -89,8 +95,8 @@ export function requestedValueFields(item: ReviewItem | null) {
 }
 
 /** What the summary view of one proposed change shows, and how much of it was left out. */
-export function summarizeProposal(item: ReviewItem | null) {
-  const { units: meaningUnits, bodyUncovered } = proposedMeaningUnits(item);
+export function summarizeProposal(item: ReviewItem | null, names: MeaningNames) {
+  const { units: meaningUnits, bodyUncovered } = proposedMeaningUnits(item, names);
   const visibleMeaningUnits = meaningUnits.slice(0, MEANING_SUMMARY_LIMIT);
   const omittedMeaningUnits = Math.max(0, meaningUnits.length - visibleMeaningUnits.length);
   const valueFields = requestedValueFields(item);

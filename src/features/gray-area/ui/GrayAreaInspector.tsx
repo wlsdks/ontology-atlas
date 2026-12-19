@@ -1,5 +1,6 @@
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { cn } from '@/shared/lib/cn';
+import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
@@ -75,15 +76,7 @@ export function GrayAreaInspector({ open, vaultPath, vaultHandle, selection, onC
     void read();
     return () => { cancelled = true; sequence.current+=1; };
   }, [open, requestKey, vaultPath, selection]);
-  useEffect(() => {
-    if (!open) return;
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      event.preventDefault(); event.stopPropagation(); if(!escapeFirstRef.current?.())onClose();
-    };
-    document.addEventListener('keydown',key,true);
-    return () => document.removeEventListener('keydown',key,true);
-  }, [open,onClose]);
+  useEscapeLayer({ open, onEscape: () => { if (!escapeFirstRef.current?.()) onClose(); } });
   const current = result?.key === requestKey ? result : null;
   const proposal = preview?.key===requestKey?preview:null;
   const sourceAccess = grayAreaSourceAccessRequired(proposal?.error);

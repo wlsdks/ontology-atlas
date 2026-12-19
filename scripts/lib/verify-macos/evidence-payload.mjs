@@ -1,7 +1,7 @@
 import path from "node:path";
 import fs from "node:fs";
 import { ONTOLOGY_MAP_ENGINE } from "./payload-contract.mjs";
-import { evidenceRoute, extractBackdropAlpha, markerNumber, markerText } from "./relation-marker-validators.mjs";
+import { evidenceRoute, markerNumber, markerText } from "./relation-marker-validators.mjs";
 
 
 export function normalizeVisualEvidenceReference(visualEvidence, visualEvidencePath = null) {
@@ -59,83 +59,6 @@ export function buildWebviewEvidencePayload(
 ) {
   const markers = payload?.markers ?? {};
   const visualEvidenceReference = normalizeVisualEvidenceReference(visualEvidence, visualEvidencePath);
-  const composerBlockingProof = markers.topologyCreateNodeOpen === true
-    ? {
-      proof: "topology-add-concept-composer-blocking",
-      status: "proved",
-      route: evidenceRoute(payload?.href),
-      attention: {
-        winner: markers.topologyAttentionWinner ?? null,
-        panelRole: markers.topologyCreateNodePanelAttentionRole ?? null,
-        placementContract: markers.topologyCreateNodePanelPlacementContract ?? null,
-        surfaceRole: markers.topologyCreateNodeSurfaceRole ?? null,
-        elevationContract: markers.topologyCreateNodeElevationContract ?? null,
-        sizeContract: markers.topologyCreateNodeSizeContract ?? null,
-        topToken: markers.topologyCreateNodePanelTopToken ?? null,
-        widthToken: markers.topologyCreateNodePanelWidthToken ?? null,
-        maxHeightToken: markers.topologyCreateNodePanelMaxHeightToken ?? null,
-        surfaceToken: markers.topologyCreateNodeFormSurfaceToken ?? null,
-        borderToken: markers.topologyCreateNodeFormBorderToken ?? null,
-        shadowToken: markers.topologyCreateNodeFormShadowToken ?? null,
-        role: markers.topologyCreateNodePanelRole ?? null,
-        ariaModal: markers.topologyCreateNodePanelAriaModal ?? null,
-        focusInside: markers.topologyCreateNodeFocusInside === true,
-        activeElementTestId: markers.topologyCreateNodeActiveElementTestId ?? null,
-      },
-      backdrop: {
-        visible: markers.topologyCreateNodeBackdropVisible === true,
-        coversViewport: markers.topologyCreateNodeBackdropCoversViewport === true,
-        pointerEvents: markers.topologyCreateNodeBackdropPointerEvents ?? null,
-        contract: markers.topologyCreateNodeBackdropContract ?? null,
-        surfaceToken: markers.topologyCreateNodeBackdropSurfaceToken ?? null,
-        background: markers.topologyCreateNodeBackdropBackground ?? null,
-        dimAlpha: extractBackdropAlpha(markers.topologyCreateNodeBackdropBackground),
-        filter: markers.topologyCreateNodeBackdropFilter ?? null,
-      },
-      map: {
-        blockingEdit: markers.topologyMapSurfaceBlockingEdit === true,
-        demoted: markers.topologyMapSurfaceDemoted === true,
-        dimOpacity: markerNumber(markers, "topologyMapSurfaceDimOpacity"),
-        dimOpacityToken: markers.topologyMapSurfaceDimOpacityToken ?? null,
-        filterToken: markers.topologyMapSurfaceFilterToken ?? null,
-        interactionContract: markers.topologyMapSurfaceInteractionContract ?? null,
-        pointerEvents: markers.topologyMapSurfacePointerEvents ?? null,
-      },
-      overlays: {
-        contract: markers.topologyBlockingComposerOverlayContract ?? null,
-        count: markerNumber(markers, "topologyInteractiveOverlayCount"),
-        names: Array.isArray(markers.topologyInteractiveOverlayNames)
-          ? markers.topologyInteractiveOverlayNames
-          : [],
-      },
-      panel: {
-        top: markerNumber(markers, "topologyCreateNodePanelTop"),
-        bottom: markerNumber(markers, "topologyCreateNodePanelBottom"),
-        left: markerNumber(markers, "topologyCreateNodePanelLeft"),
-        right: markerNumber(markers, "topologyCreateNodePanelRight"),
-        width: markerNumber(markers, "topologyCreateNodePanelWidth"),
-        height: markerNumber(markers, "topologyCreateNodePanelHeight"),
-        centerOffset: markerNumber(markers, "topologyCreateNodePanelCenterOffset"),
-      },
-      visualSeparation: {
-        status: "proved",
-        attentionLayer: "blocking-composer-over-dimmed-map",
-        scrim: "strong-opaque-scrim",
-        map: "demoted-context-only",
-        panel: "solid-bounded-centered",
-        interaction: "background-blocked",
-        viewport: "14-inch-fullscreen-safe",
-      },
-      agentNextAction: "treat-add-concept-composer-as-current-work-surface",
-      agentHandoff: {
-        currentSurface: "topology-add-concept-composer",
-        mapState: "dimmed-and-interaction-blocked",
-        blockedUntil: "create-or-cancel",
-        ...(visualEvidenceReference ? { visualEvidence: visualEvidenceReference } : {}),
-        nextActions: ["complete-create-node-form", "cancel-composer"],
-      },
-    }
-    : null;
   const topologyRenderProof =
     markers.topologyMapEngine === ONTOLOGY_MAP_ENGINE
       ? {
@@ -191,7 +114,7 @@ export function buildWebviewEvidencePayload(
   return {
     capturedAt,
     payload,
-    composerBlockingProof,
+    ...(visualEvidenceReference ? { visualEvidence: visualEvidenceReference } : {}),
     topologyRenderProof,
     librarySurfaceProof,
     mapDocumentsProof,

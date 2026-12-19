@@ -61,8 +61,8 @@ merge cheer, a galumph along the floor in each direction and settling into a new
 room. They are
 drawn in code from the neutral pose (see "Rebuild"), so the body, face and
 outline are the catalogue's own pixels. The conversation panel's work stage plays
-`monitor-read`, `desk-type`, the two galumphs and `settle-in`; no surface plays the others, and
-Work status draws no Moru.
+`monitor-read`, `desk-type`, the two galumphs and `settle-in`. No surface plays the other six, so
+they stay in the catalogue and do not ship (`unplayed-mascot-rows` refuses one that does).
 
 Four organization gestures show Moru at an organization folder's work rather than at code, each
 read at 128px by one prop that rises from the floor line: jotting on an upright notepad while
@@ -82,7 +82,8 @@ approves anything, and none shows a person.
 | Rabbit | `#E8CEC2` / `#FEF0E6` | two upright ears with pink insides |
 | Builder | `#D1CCC0` / `#F7EDD9` | a hard hat |
 
-No surface draws the cast today: Work status draws no Moru. A palette swaps only the body fill and
+No surface draws the cast, so none of its rows ships; `pnpm brand:cast` draws them into
+git-ignored `output/moru-cast/rows/`. A palette swaps only the body fill and
 the belly tone, and a head piece drawn in them; the outline, the eyes, the indigo
 flippers and tail and the shading stay, so the cast reads as one family. Each
 tint has the original tone's luminance (the builder's body 7% less), so contrast
@@ -375,7 +376,6 @@ and personal-record surfaces remain retired; existing local saves are untouched.
 # Only after changing a clip in scripts/brand/moru-work-clips.mjs:
 pnpm brand:work-clips
 pnpm brand:sprites
-pnpm brand:cast
 node scripts/brand/build-brand-assets.mjs
 node scripts/brand/build-brand-raster.mjs
 # Open the printed loopback URL once to bake the PNG family.

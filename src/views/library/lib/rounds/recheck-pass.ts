@@ -145,7 +145,7 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
   });
 
   if (!state || !state.repository || !head) {
-    record.hold = { reason: "git", detail: state?.repository === false ? "not a Git repository" : "no commit yet" };
+    record.hold = { reason: "git", detail: state === null ? "not read" : state.repository ? "no commit yet" : "not a Git repository" };
     return finish("held");
   }
   if (state.hold) {

@@ -259,6 +259,8 @@ mod tests {
     #[cfg(unix)]
     use crate::vault::read::read_vault_text_file;
     #[cfg(unix)]
+    use crate::vault::save_over::Over;
+    #[cfg(unix)]
     use crate::vault::write::{
         ensure_vault_directory_blocking as ensure_vault_directory,
         remove_vault_entry_blocking as remove_vault_entry,
@@ -450,9 +452,13 @@ mod tests {
             "resolved path must stay inside the selected vault"
         );
 
-        let write_error =
-            write_vault_text_file(root_path.clone(), "linked.md".into(), "changed".into())
-                .unwrap_err();
+        let write_error = write_vault_text_file(
+            root_path.clone(),
+            "linked.md".into(),
+            "changed".into(),
+            Over::NewFile,
+        )
+        .unwrap_err();
         assert_eq!(
             write_error,
             "resolved path must stay inside the selected vault"
@@ -481,6 +487,7 @@ mod tests {
             root_path.clone(),
             "linked-dir/new/created-outside.md".into(),
             "outside".into(),
+            Over::NewFile,
         )
         .unwrap_err();
         assert_eq!(
@@ -490,7 +497,7 @@ mod tests {
         assert!(!outside.join("new").exists());
 
         let remove_error =
-            remove_vault_entry(root_path, "linked.md".into(), Some(false)).unwrap_err();
+            remove_vault_entry(root_path, "linked.md".into(), Over::Bytes(b"outside")).unwrap_err();
         assert_eq!(
             remove_error,
             "resolved path must stay inside the selected vault"

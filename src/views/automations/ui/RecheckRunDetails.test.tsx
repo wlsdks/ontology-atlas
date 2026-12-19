@@ -3,6 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
 import enMessages from '../../../../messages/en.json';
+import koMessages from '../../../../messages/ko.json';
 import type { RecheckRecord, RoundPassEntry } from '@/entities/library-round';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
@@ -19,7 +20,7 @@ vi.mock('@/entities/vault-session', () => ({
   }),
 }));
 
-const { RecheckResults, RecheckRunLines } = await import('./RecheckRunDetails');
+const { RecheckResults, RecheckRunLines, useRecheckLead } = await import('./RecheckRunDetails');
 
 const RECHECK: RecheckRecord = {
   head: 'a'.repeat(40),
@@ -76,4 +77,22 @@ describe('a recheck run', () => {
     expect(onUndo).toHaveBeenCalledWith('p-recheck', ['capabilities/pay.md']);
     await waitFor(() => expect(pay).toHaveFocus());
   });
+});
+
+describe('a recheck Git holds back, on a Korean screen', () => {
+  function Lead({ recheck }: { recheck: RecheckRecord }) {
+    return <p data-testid="lead">{useRecheckLead()(RUN, recheck).text}</p>;
+  }
+
+  it.each(['no commit yet', 'detached HEAD', 'rebase in progress', 'merge in progress', 'cherry-pick in progress', 'revert in progress', 'bisect in progress', 'not a Git repository'])(
+    'says in words that it waits because of %s', (detail) => {
+      for (const recheck of [
+        { ...RECHECK, hold: { reason: 'git', detail } },
+        { ...RECHECK, error: 'commit-held', hold: { reason: 'git', detail } },
+      ] as RecheckRecord[]) {
+        const { unmount } = render(<IntlProvider locale="ko" messages={koMessages}><Lead recheck={recheck} /></IntlProvider>);
+        expect(screen.getByTestId('lead')).not.toHaveTextContent(detail);
+        unmount();
+      }
+    });
 });

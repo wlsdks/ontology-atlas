@@ -1,12 +1,12 @@
 import { withAnswerLanguage } from "@/i18n/answer-language";
 import type { LibrarySourceRow, LibraryWikiPage } from "@/entities/docs-vault";
+import { oneLine, quotedLine } from "@/shared/lib/agent-request/data-block";
 import { WIKI_DIR, WIKI_PAGE_TEMPLATE, WIKI_SECTION_ORDER } from "@/shared/lib/library/wiki-page-schema";
 
 import { selectCompileTargets } from "./compile-batch";
 import {
   byteLength,
   isLocallyReadableWikiSlug,
-  oneLine,
   selectBriefPages,
   type BriefPage,
 } from "./compile-brief-pages";
@@ -193,7 +193,7 @@ function composeCompileBrief({
   const sections = WIKI_SECTION_ORDER.join(" → ");
   const rules = compileRuleLines(locale, oneLine(writerId), hashLines, compiledAt, execution).join("\n");
   const assemble = (existing: string, review: readonly string[]) =>
-    assembleCompileBrief({ locale, execution, vaultRoot: oneLine(vaultRoot), paths, existing, review, sections, rules });
+    assembleCompileBrief({ locale, execution, vaultRoot: quotedLine(vaultRoot), paths, existing, review, sections, rules });
 
   // The fixed part is measured; the review list, then the page list, share what it leaves.
   let available = COMPILE_BRIEF_BYTE_LIMIT - BRIEF_BYTE_MARGIN - byteLength(assemble("", []));

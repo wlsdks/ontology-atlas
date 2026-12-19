@@ -131,8 +131,8 @@ function PublicPullInventoryScope({ data, memory, onActivity, onFiles }: Props) 
     ...session.sessionOmissions.map(item => ({ ...item, label: 'sessionOmittedLimit' as const, origin: 'session' })),
   ];
   const selected = session.versions.find(version => `${version.number}:${version.digest}` === selectedKey) ?? null;
-  const needle = session.versions.length > 0 ? query.trim().toLocaleLowerCase() : '';
-  const matches = session.versions.filter(version => !needle || `${version.title} #${version.number}`.toLocaleLowerCase().includes(needle));
+  const needle = session.versions.length > 0 ? query.trim().toLowerCase() : '';
+  const matches = session.versions.filter(version => !needle || `${version.title} #${version.number}`.toLowerCase().includes(needle));
   const clock = (value: string) => {
     const parsed = new Date(value);
     return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);

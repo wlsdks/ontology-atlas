@@ -117,7 +117,7 @@ describe('ACP work receipts', () => {
     const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
     let writes = 0;
     const fileHandle = {
-      getFile: vi.fn(async () => ({ text: async () => text })),
+      getFile: vi.fn(async () => new File([text], 'receipts')),
       createWritable: vi.fn(async () => {
         let next = '';
         return {

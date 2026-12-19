@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'use-intl';
 import koMessages from '../../../../messages/ko.json';
 import type { VaultDoc } from '@/entities/docs-vault';
+import { VaultSwitchChip } from '@/features/vault-switch';
+import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
 import { DocsVaultEditor } from './DocsVaultEditor';
 
 // Wrapped in the use-intl provider so useTranslations does not throw; Korean copy assertions use
@@ -384,6 +386,31 @@ describe('DocsVaultEditor', () => {
     expect(window.localStorage.getItem(draftKey)).toBeNull();
   });
 
+  it('stays open when Escape closes the folder switcher over it, and answers the next press', async () => {
+    const onClose = vi.fn();
+    const vault = {
+      example: false, status: 'loaded', handle: { kind: 'directory', name: 'shop' }, manifest: { docs: [] }, recentVaults: [],
+      open: vi.fn(), openRecent: vi.fn(), forgetRecent: vi.fn(),
+    } as unknown as FixedVault;
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    render(
+      <FixedLocalVault vault={vault}>
+        <VaultSwitchChip place="bar" />
+        <DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'initial'} onSave={vi.fn()} onClose={onClose} />
+      </FixedLocalVault>,
+    );
+    await screen.findByDisplayValue('initial');
+    const chip = screen.getByTestId('vault-switch-chip');
+    fireEvent.click(chip);
+    expect(chip).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(chip).toHaveAttribute('aria-expanded', 'false');
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
   it('gives the markdown textarea an accessible name', async () => {
     render(
       <DocsVaultEditor vaultScope={VAULT_SCOPE}
@@ -506,4 +533,61 @@ describe('DocsVaultEditor', () => {
     ).toBeNull();
   });
 
+});
+
+describe('DocsVaultEditor - the list a typed @ opens', () => {
+  const target: VaultDoc = {
+    ...doc,
+    slug: 'capabilities/mcp-server',
+    path: 'capabilities/mcp-server.md',
+    title: 'MCP server',
+    frontmatter: { kind: 'capability', title: 'MCP server', display_ko: '도구 서버' },
+  };
+  const editor = () => screen.getByLabelText('마크다운 편집기') as HTMLTextAreaElement;
+  const listShown = () => screen.queryByText(/Esc 닫기/) !== null;
+
+  async function typeMention(text: string) {
+    render(
+      <DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} allDocs={[doc, target]} getDocContent={async () => 'Body '} onSave={vi.fn()} onClose={vi.fn()} />,
+    );
+    await screen.findByDisplayValue('Body');
+    const value = `Body ${text}`;
+    fireEvent.change(editor(), { target: { value, selectionStart: value.length, selectionEnd: value.length } });
+    fireEvent.keyUp(editor(), { key: text.at(-1) });
+  }
+  const press = (key: string) => {
+    fireEvent.keyDown(editor(), { key });
+    fireEvent.keyUp(editor(), { key });
+  };
+
+  it('stays closed after Escape is pressed and released, and while the same word is typed on', async () => {
+    await typeMention('@mc');
+    expect(listShown()).toBe(true);
+    press('Escape');
+    await waitFor(() => expect(listShown()).toBe(false));
+    fireEvent.change(editor(), { target: { value: 'Body @mcp', selectionStart: 9, selectionEnd: 9 } });
+    fireEvent.keyUp(editor(), { key: 'p' });
+    expect(listShown()).toBe(false);
+  });
+
+  it('opens again for a new @ after one was dismissed', async () => {
+    await typeMention('@mc');
+    press('Escape');
+    await waitFor(() => expect(listShown()).toBe(false));
+    const next = 'Body @mc and @mc';
+    fireEvent.change(editor(), { target: { value: next, selectionStart: next.length, selectionEnd: next.length } });
+    expect(listShown()).toBe(true);
+  });
+
+  it('shows only the relations once Enter picked a document', async () => {
+    await typeMention('@mc');
+    press('Enter');
+    await waitFor(() => expect(listShown()).toBe(false));
+    expect(screen.getByText(koMessages.vaultWidgets.editor.mentionRelationLabel.split('{')[0].trim(), { exact: false })).toBeInTheDocument();
+  });
+
+  it('finds a document by the name it is listed under in the person\'s language', async () => {
+    await typeMention('@도구');
+    expect(screen.getByRole('button', { name: /도구 서버/ })).toBeInTheDocument();
+  });
 });

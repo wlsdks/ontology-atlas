@@ -312,7 +312,7 @@ test('dated evidence, drafts, plans and launch copy stay in the repository but l
   const root = await mkdtemp(path.join(os.tmpdir(), 'docs-vault-unshipped-'));
   try {
     const docs = path.join(root, 'docs');
-    for (const directory of ['archive', 'audits', 'benchmark', 'plans', 'prototypes', 'launch', 'guide/plans']) {
+    for (const directory of ['archive', 'audits', 'benchmark', 'improvements', 'plans', 'prototypes', 'launch', 'research', 'guide/plans']) {
       await mkdir(path.join(docs, directory), { recursive: true });
       await writeFile(path.join(docs, directory, 'NOTE.md'), `# ${directory}\n`, 'utf8');
     }
@@ -322,6 +322,20 @@ test('dated evidence, drafts, plans and launch copy stay in the repository but l
     // Only the top-level folder name is excluded; a nested folder that happens to
     // share the name still ships.
     assert.deepEqual(Object.keys(result.content).sort(), ['GUIDE', 'guide/plans/NOTE']);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('an undecided idea stays in the repository but leaves the app', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'docs-vault-ideas-'));
+  try {
+    const docs = path.join(root, 'docs');
+    await mkdir(path.join(docs, 'ideas'), { recursive: true });
+    await writeFile(path.join(docs, 'ideas', 'README.md'), '# Ideas\n', 'utf8');
+    await writeFile(path.join(docs, 'GUIDE.md'), '# Guide\n', 'utf8');
+    const result = await scanVaultDir(docs, { rootDir: root, check: true, publicOutDir: null });
+    assert.deepEqual(Object.keys(result.content), ['GUIDE']);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -361,7 +361,12 @@ label?: string,
 /**
  * The slug of the note that declares it.
  */
-source: string, };
+source: string,
+/**
+ * On a containment whose concept sits under another one (`crate::holders`): `from` lists it,
+ * and neither holds nor counts it.
+ */
+listedOnly?: true, };
 
 export type RelationType = "contains" | "depends_on" | "describes" | "related_to" | "is_a";
 

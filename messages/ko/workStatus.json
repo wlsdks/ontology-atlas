@@ -210,6 +210,9 @@
   },
   "notRepository": "{folder} 폴더는 Git 저장소가 아니에요",
   "notRepositoryBody": "프로젝트의 .git이 있는 폴더를 고르세요.",
+  "gitRefused": "Git이 {repo} 저장소를 읽지 못했어요",
+  "gitRefusedBody": "그 폴더에서 git status를 실행하면 이유가 보여요. 해결한 뒤 다시 읽어 주세요.",
+  "readAgain": "다시 읽기",
   "header": {
     "waiting": "내 답 대기 {count}",
     "sameFolder": "같은 폴더 {count}",

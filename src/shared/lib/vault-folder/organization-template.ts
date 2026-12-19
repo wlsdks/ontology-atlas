@@ -1,6 +1,6 @@
 import organizationTemplate from '../../../../templates/organization/_template.md?raw';
 
-import { isNotFoundError } from './vault-sidecar';
+import { openToChange } from './checked-save';
 
 /** Where an organization folder keeps its documents; they never carry `kind:` and no code reader reads them. */
 const ORGANIZATION_DIR = 'organization';
@@ -31,16 +31,8 @@ export type ShapeFileRefresh = 'written' | 'replaced' | 'current';
  */
 export async function refreshOrganizationShapeFile(root: FileSystemDirectoryHandle): Promise<ShapeFileRefresh> {
   const folder = await root.getDirectoryHandle(ORGANIZATION_DIR, { create: true });
-  let file: FileSystemFileHandle | null = null;
-  try {
-    file = await folder.getFileHandle(TEMPLATE_FILE_NAME);
-  } catch (error) {
-    if (!isNotFoundError(error)) throw error;
-  }
-  if (file && (await (await file.getFile()).text()) === ORGANIZATION_TEMPLATE) return 'current';
-  const target = file ?? (await folder.getFileHandle(TEMPLATE_FILE_NAME, { create: true }));
-  const writable = await target.createWritable();
-  await writable.write(ORGANIZATION_TEMPLATE);
-  await writable.close();
-  return file ? 'replaced' : 'written';
+  const file = await openToChange(folder, TEMPLATE_FILE_NAME);
+  if (file.text === ORGANIZATION_TEMPLATE) return 'current';
+  await file.write(ORGANIZATION_TEMPLATE);
+  return file.text === null ? 'written' : 'replaced';
 }

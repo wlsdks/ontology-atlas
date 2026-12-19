@@ -323,6 +323,71 @@ fn a_vault_of_nodes_skips_nothing() {
     assert_eq!(summary["skippedNonNodeCount"], 0, "{summary}");
 }
 
+/// Twelve pages of repeated fixes and their overview, as an agent writes them: no tool calls them a
+/// fault, the graph leaves them out, a search finds them as no node, and the one tool that reads
+/// them names what they are without advising a `kind:`.
+#[test]
+fn pages_of_repeated_fixes_are_no_fault_and_are_named_for_what_they_are() {
+    let vault = tempfile::tempdir().expect("vault");
+    plant(
+        &vault.path().join("shop.md"),
+        "---\nuid: 21890f3e-7b5d-4c0a-8f14-123456789abc\nkind: project\ntitle: Shop\n---\nSells things.\n",
+    );
+    let ask = |pages: &str| {
+        let mut session = Session::over(vault.path());
+        let listed = session.call("list_concepts", r#"{"limit":1}"#).value;
+        let validated = session.call("validate_vault", "{}").value;
+        let summary = session.compile_summary();
+        assert_eq!(summary["nodeCount"], 1, "{pages}: {summary}");
+        (
+            listed["vaultWarnings"].clone(),
+            listed["census"].clone(),
+            validated["summary"]["byCode"].clone(),
+        )
+    };
+    let before = ask("no page");
+
+    let folder = vault.path().join("repeated-fixes");
+    std::fs::create_dir(&folder).expect("folder");
+    plant(
+        &folder.join("overview.md"),
+        include_str!("../../../../tests/fixtures/repeated-fixes/overview.md"),
+    );
+    for number in 1..=12 {
+        plant(
+            &folder.join(format!("problem-{number}.md")),
+            include_str!(
+                "../../../../tests/fixtures/repeated-fixes/same-count-different-numbers.md"
+            ),
+        );
+    }
+    assert_eq!(ask("twelve pages"), before);
+
+    let mut session = Session::over(vault.path());
+    let read = session.call(
+        "get_concepts",
+        r#"{"slugs":["repeated-fixes/problem-1","repeated-fixes/overview"]}"#,
+    );
+    let said = |row: usize| {
+        let warnings = &read.value["concepts"][row]["warnings"];
+        assert_eq!(warnings.as_array().map(Vec::len), Some(1), "{warnings}");
+        warnings[0]["message"]
+            .as_str()
+            .expect("a sentence")
+            .to_string()
+    };
+    assert!(said(0).contains("repeated-fixes page"), "{}", said(0));
+    assert!(said(1).contains("overview"), "{}", said(1));
+    for row in 0..2 {
+        assert!(!said(row).contains("add a `kind:`"), "{}", said(row));
+    }
+    let found = session.call(
+        "list_concepts",
+        r#"{"mentions":"counted differently","limit":1}"#,
+    );
+    assert_eq!(found.value["nodes"][0]["isNode"], false, "{}", found.value);
+}
+
 /// One unreadable `.md` must fail the compile rather than leave a clean-looking count. Running as
 /// root, `chmod 000` blocks nothing, so the test confirms the block before it judges.
 #[cfg(unix)]

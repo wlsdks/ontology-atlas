@@ -297,8 +297,22 @@ fn every_tool_reply_is_the_recorded_one() {
 }
 
 /// A proposal as the WebView gets it. An unopened source was recorded with every field of a read;
-/// the card shows only the path and the reason.
+/// the card shows only the path and the reason. The recordings predate `detail`, which must name a
+/// sentence the screens have.
 fn assert_proposals(proposals: &[super::protocol::WikiPageProposal], recorded: &Json, name: &str) {
+    let words: Value =
+        serde_json::from_str(include_str!("../../../../../messages/en/library.json")).unwrap();
+    let mut proposed = serde_json::to_value(proposals).unwrap();
+    for proposal in proposed.as_array_mut().unwrap() {
+        for problem in proposal["problems"].as_array_mut().unwrap() {
+            let detail = problem.as_object_mut().unwrap().remove("detail").unwrap();
+            let key = detail["key"].as_str().unwrap();
+            assert!(
+                words["wiki"]["problem"][key]["what"].is_string(),
+                "{name}: no sentence for {key}"
+            );
+        }
+    }
     let mut recorded = value(recorded);
     for proposal in recorded.as_array_mut().unwrap() {
         for source in proposal["sourcesUnreadable"].as_array_mut().unwrap() {
@@ -306,11 +320,7 @@ fn assert_proposals(proposals: &[super::protocol::WikiPageProposal], recorded: &
             source.retain(|key, _| ["path", "refusal", "truncated"].contains(&key.as_str()));
         }
     }
-    assert_eq!(
-        serde_json::to_value(proposals).unwrap(),
-        recorded,
-        "{name}: proposals"
-    );
+    assert_eq!(proposed, recorded, "{name}: proposals");
 }
 
 /// The folder the test changes while the tools hold it.

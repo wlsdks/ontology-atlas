@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+
+import { parse } from "yaml";
 
 import { chooseRun, waitForRun } from "./find-release-files.mjs";
 import { RELEASE_FILES_WORKFLOW_PATH as FILES_WORKFLOW_PATH } from "../../lib/release-workflows.mjs";
@@ -78,7 +80,66 @@ test("files one dispatched run built from the release's tree are taken, with the
     assert.equal(Object.keys(digests).length, 10);
     const outputs = takenOutputs(digests, version);
     assert.match(outputs, new RegExp(`^macos_sha256=${sha256Of(path.join(dir, "release-files-macos/macos-unsigned.tar"))}$`, "m"));
-    assert.equal(outputs.match(/^[0-9a-f]{64} {2}ontology-atlas/gm).length, 3);
+    // Every file leaves under some output, or the job that downloads it has nothing to compare it with.
+    const reported = [...outputs.matchAll(/^([0-9a-f]{64}) {2}(\S+)$/gm)].map(([, sha256, name]) => [name, sha256]);
+    assert.deepEqual({ ...Object.fromEntries(reported), "macos-unsigned.tar": digests["macos-unsigned.tar"] }, digests);
+    assert.equal(reported.length, Object.keys(digests).length - 1);
+  });
+});
+
+test("the staging job refuses a file that changed after it was verified or signed", () => {
+  withFiles((dir) => {
+    const { jobs } = parse(readFileSync(".github/workflows/release-macos.yml", "utf8"));
+    const run = (script, cwd, env) => spawnSync("bash", ["-euo", "pipefail", "-c", script], { cwd, env: { PATH: process.env.PATH, ...env }, encoding: "utf8" });
+    const taken = takenOutputs(judge(dir).digests, version);
+    // What the two signing jobs upload; each reports its digests with its own step.
+    const signed = { "sign-macos": "signed/release-upload", "sign-macos-mcp-program": "signed/mcp-program" };
+    const macosFiles = [`ontology-atlas_${version}_aarch64.dmg`, `ontology-atlas_${version}_aarch64.dmg.sha256`, `ontology-atlas_${version}_aarch64.app.tar.gz`, `ontology-atlas_${version}_aarch64.app.tar.gz.sig`, `Ontology-Atlas-${version}-aarch64.dSYM.zip`];
+    for (const folder of Object.values(signed)) mkdirSync(path.join(dir, folder), { recursive: true });
+    for (const name of macosFiles) writeFileSync(path.join(dir, signed["sign-macos"], name), `signed bytes of ${name}`);
+    writeFileSync(path.join(dir, signed["sign-macos-mcp-program"], "ontology-atlas-mcp-x86_64-apple-darwin"), "signed program");
+    /** The output `name` of `job` as a later job reads it: from the step that wrote it, not from the artifact. */
+    const outputOf = (job, name) => {
+      const [, step, output] = /^\$\{\{ steps\.(\w+)\.outputs\.(\w+) \}\}$/.exec(jobs[job].outputs[name]);
+      let written = taken;
+      if (job !== "take-release-files") {
+        const file = path.join(dir, `${job}-output`);
+        const reported = run(jobs[job].steps.find(({ id }) => id === step).run, path.join(dir, "signed"), { GITHUB_OUTPUT: file, RUNNER_TEMP: path.join(dir, "signed") });
+        assert.equal(reported.status, 0, reported.stderr);
+        written = readFileSync(file, "utf8");
+      }
+      return new RegExp(`^${output}<<SHA256SUMS\\n([\\s\\S]*?)\\nSHA256SUMS$`, "m").exec(written)[1];
+    };
+    const step = jobs["stage-macos"].steps.find(({ run: script }) => script?.includes("require release-assets/windows"));
+    const env = Object.fromEntries(Object.entries(step.env).map(([name, from]) => {
+      const [, job, output] = /^\$\{\{ needs\.([\w-]+)\.outputs\.(\w+) \}\}$/.exec(from);
+      return [name, outputOf(job, output)];
+    }));
+    const copies = {
+      "release-assets/ontology-atlas-macos-aarch64": [signed["sign-macos"]],
+      "release-assets/windows": ["release-files-windows"],
+      ".tmp/mcp-programs/macos-x64": [signed["sign-macos-mcp-program"]],
+      ".tmp/mcp-programs/windows": ["release-files-mcp-windows-x64"],
+      ".tmp/mcp-programs/linux": ["release-files-mcp-linux-x64", "release-files-mcp-linux-arm64"],
+    };
+    for (const [to, from] of Object.entries(copies)) for (const part of from) cpSync(path.join(dir, part), path.join(dir, to), { recursive: true });
+    const stage = () => run(step.run, dir, env);
+    assert.equal(stage().status, 0, stage().stderr);
+    for (const to of Object.keys(copies)) {
+      for (const name of readdirSync(path.join(dir, to))) {
+        const file = path.join(dir, to, name);
+        const bytes = readFileSync(file);
+        writeFileSync(file, "other bytes");
+        assert.notEqual(stage().status, 0, `${name} was taken with other bytes`);
+        writeFileSync(file, bytes);
+      }
+      writeFileSync(path.join(dir, to, "extra"), "");
+      assert.notEqual(stage().status, 0, `${to} was taken with a file nobody verified`);
+      rmSync(path.join(dir, to, "extra"));
+    }
+    assert.equal(stage().status, 0);
+    // A job that reported nothing is refused, not taken as nothing to compare.
+    for (const name of Object.keys(env)) assert.notEqual(run(step.run, dir, { ...env, [name]: "" }).status, 0, `${name} was empty`);
   });
 });
 

@@ -1,11 +1,11 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { posix } from 'node:path';
+import { existsSync, readdirSync } from 'node:fs';
 
 import { isSupportedSourcePath } from '../../quality/source-language/source-paths.mjs';
-import { readTestReach } from '../import-graph/test-reach.mjs';
+import { importClosure, readTestReach } from '../import-graph/test-reach.mjs';
 import { RUST_LINT_COMMAND, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { commandName } from '../heavy-slots.mjs';
 import { leftForIntegration } from './check-steps.mjs';
+import { filesNamedBy } from './package-script-files.mjs';
 import { rustReadersOf } from './rust-named-paths.mjs';
 
 /**
@@ -22,8 +22,6 @@ import { rustReadersOf } from './rust-named-paths.mjs';
  * - `rules`: `{ order?, command, reason, matches: RegExp[], additive? }[]`, the
  *   first checks. An `additive` rule never counts as a path's browser coverage.
  * - `escalations`: the same shape, printed as "escalate when needed".
- * - `directTests`: `{ mcp?, script?, focusedCheck?: [source, test][] }`,
- *   sibling tests run directly when their source or the test itself changes.
  *
  * `order` decides the printed order across every file, and, when two rules
  * name the same command, which rule's reason and paths are shown (the lower
@@ -35,8 +33,6 @@ import { rustReadersOf } from './rust-named-paths.mjs';
 export const CHECK_RULES_DIRECTORY = new URL('../check-rules/', import.meta.url);
 
 export { BROWSER_EXECUTION_SURFACE_PATTERNS, CI_PLANNER_SURFACE_PATTERNS } from '../check-rules/ci.mjs';
-
-const DIRECT_TEST_KINDS = ['mcp', 'script', 'focusedCheck'];
 
 /** Lists the rule files of `directory`, sorted by name; helpers and tests are not rule files. */
 function listCheckRuleFiles(directory = CHECK_RULES_DIRECTORY) {
@@ -56,10 +52,8 @@ export async function importCheckRules(directory = CHECK_RULES_DIRECTORY) {
 }
 
 /**
- * Merges `{ name, module }` pairs into sorted rule and escalation lists plus one
- * source-to-test map per direct-test kind. Throws on a malformed rule or on two
- * files mapping one source to different tests, so a bad file fails loudly here
- * rather than silently recommending nothing.
+ * Merges `{ name, module }` pairs into sorted rule and escalation lists. Throws on a malformed
+ * rule, so a bad file fails loudly here rather than silently recommending nothing.
  */
 export function composeCheckRules(modules) {
   const collect = (key) => {
@@ -91,29 +85,13 @@ export function composeCheckRules(modules) {
       )
       .map(({ rule }) => rule);
   };
-  const directTests = Object.fromEntries(DIRECT_TEST_KINDS.map((kind) => [kind, new Map()]));
-  for (const { name, module } of modules) {
-    for (const [kind, pairs] of Object.entries(module.directTests ?? {})) {
-      const map = directTests[kind];
-      if (!map) throw new Error(`check-rules/${name}: unknown directTests kind "${kind}"`);
-      for (const [source, test] of pairs) {
-        if (map.has(source) && map.get(source) !== test) {
-          throw new Error(`check-rules/${name}: ${source} already maps to ${map.get(source)}`);
-        }
-        map.set(source, test);
-      }
-    }
-  }
   return {
     rules: collect('rules'),
     escalations: collect('escalations'),
-    directTests: Object.fromEntries(
-      Object.entries(directTests).map(([kind, map]) => [kind, { bySource: map, testFiles: new Set(map.values()) }]),
-    ),
   };
 }
 
-const { rules: RULES, escalations: ESCALATIONS, directTests: DIRECT_TESTS } = await importCheckRules();
+const { rules: RULES, escalations: ESCALATIONS } = await importCheckRules();
 
 export function normalizeChangedPath(path) {
   const normalized = String(path || '').trim().replace(/\\/g, '/').replace(/^\.\//, '');
@@ -142,9 +120,7 @@ export function suggestFocusedChecks(paths = [], { deletedPaths = [], commentOnl
   );
   const withVitestDirect = prependSuggestions(
     withSourceLanguage,
-    directVitestTestSuggestions(behaviorPaths, normalizedDeleted, {
-      allContractsRun: staticCommands.some((item) => item.command === 'pnpm test:contracts'),
-    }),
+    directVitestTestSuggestions(behaviorPaths, normalizedDeleted),
   );
   const withPlaywrightDirect = prependSuggestions(
     withVitestDirect,
@@ -161,16 +137,11 @@ export function suggestFocusedChecks(paths = [], { deletedPaths = [], commentOnl
   );
   const withScriptDirect = insertBeforeCommand(
     withMcpDirect,
-    directMappedTestSuggestions(behaviorPaths, 'script', 'direct script helper unit test for changed helper'),
+    groupByTestFile(behaviorPaths, scriptTestsFor, 'this script test imports or starts a changed file'),
     'pnpm test:dogfood:script-refs',
   );
-  const withFocusedCheckDirect = insertBeforeCommand(
-    withScriptDirect,
-    directMappedTestSuggestions(behaviorPaths, 'focusedCheck', 'direct focused-check advisor test for changed helper'),
-    'pnpm test:checks:changed',
-  );
   const withRustCrateTests = insertBeforeCommand(
-    withFocusedCheckDirect,
+    withScriptDirect,
     directRustCrateTestSuggestions(rulePaths.filter((path) => !commentOnly.has(path)), staticCommands),
     RUST_LINT_COMMAND,
   );
@@ -201,11 +172,12 @@ function directSourceLanguageSuggestions(paths) {
 }
 
 /**
- * A changed test runs itself, and a changed file runs every suite whose imports reach it
- * (`import-graph/test-reach.mjs`). Contracts run by exact name, unit suites through `vitest
- * related`; a deleted file's importers run by name.
+ * A changed unit test runs itself, and a changed file runs every unit suite whose imports or disk
+ * reads reach it (`import-graph/test-reach.mjs`) through `vitest related`, which sees imports only,
+ * so `unseenSources` joins them. A deleted file's suites run by name.
+ * Contracts need no row here: every change runs them all (`check-rules/contracts.mjs`).
  */
-function directVitestTestSuggestions(paths, deletedPaths, { allContractsRun }) {
+function directVitestTestSuggestions(paths, deletedPaths) {
   const reach = readTestReach();
   const rows = [];
   const sources = [];
@@ -217,9 +189,10 @@ function directVitestTestSuggestions(paths, deletedPaths, { allContractsRun }) {
     }
   }
   if (sources.length > 0) {
+    const related = [...new Set([...sources, ...reach.unseenSources(sources)])];
     rows.push({
-      command: `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${shellPaths(sources)}`,
-      reason: 'every Vitest suite that imports a changed file (module graph), not only its sibling',
+      command: `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${shellPaths(related)}`,
+      reason: 'every Vitest suite that imports a changed file or reads it from the disk, not only its sibling',
       paths: sources,
       importGraph: true,
     });
@@ -229,24 +202,8 @@ function directVitestTestSuggestions(paths, deletedPaths, { allContractsRun }) {
   if (staleUnits.length > 0) {
     rows.push({
       command: `pnpm exec vitest run ${shellPaths(staleUnits)}`,
-      reason: 'these suites still import a deleted file, which Vitest no longer sees',
+      reason: 'these suites still import or read a deleted file, which Vitest no longer sees',
       paths: deletedPaths,
-      importGraph: true,
-    });
-  }
-  const contracts = new Set();
-  const contractInputs = [];
-  for (const path of [...paths, ...deletedPaths]) {
-    const reached = reach.testsReaching([path]).contract.filter((test) => !deletedPaths.includes(test));
-    if (reached.length === 0) continue;
-    contractInputs.push(path);
-    for (const test of reached) contracts.add(test);
-  }
-  if (contracts.size > 0 && !allContractsRun) {
-    rows.push({
-      command: `pnpm exec vitest run ${shellPaths([...contracts].sort())}`,
-      reason: 'every contract that imports, spawns or names a changed file',
-      paths: contractInputs,
       importGraph: true,
     });
   }
@@ -329,10 +286,6 @@ function isVitestUnitTest(path) {
 }
 
 function resolveMcpUnitTestFile(path, pathSet) {
-  const { bySource, testFiles } = DIRECT_TESTS.mcp;
-  const mapped = bySource.get(path);
-  if (mapped) return mapped;
-  if (testFiles.has(path)) return path;
   if (/^mcp\/.+\.test\.mjs$/.test(path)) return path;
   if (!/^mcp\/.+\.(?:mjs|js)$/.test(path)) return null;
   const testFile = path.replace(/\.(?:mjs|js)$/, '.test.mjs');
@@ -348,8 +301,7 @@ function directMcpUnitTestSuggestions(paths) {
   );
 }
 
-/** A source maps to its declared test; a declared test maps to itself. */
-let scriptTestImports = null;
+let scriptTestClosures = null;
 
 function scriptTestFiles(directory = 'scripts') {
   if (!existsSync(directory)) return [];
@@ -360,26 +312,12 @@ function scriptTestFiles(directory = 'scripts') {
   });
 }
 
-function importedModules(testFile) {
-  const directory = posix.dirname(testFile);
-  const text = readFileSync(testFile, 'utf8');
-  return [...text.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g)].map((match) => posix.normalize(posix.join(directory, match[1])));
-}
-
+/** The script tests a change reaches: through any chain of imports from the test, or from a script the test starts. */
 function scriptTestsFor(path) {
-  if (!/^scripts\/.+\.mjs$/.test(path)) return [];
-  if (path.endsWith('.test.mjs')) return existsSync(path) ? [path] : [];
-  scriptTestImports ??= scriptTestFiles().map((file) => [file, new Set(importedModules(file))]);
-  return scriptTestImports.filter(([, modules]) => modules.has(path)).map(([file]) => file);
-}
-
-function directMappedTestSuggestions(paths, kind, reason) {
-  const { bySource, testFiles } = DIRECT_TESTS[kind];
-  return groupByTestFile(paths, (path) => {
-    const mapped = bySource.get(path) ?? (testFiles.has(path) ? path : null);
-    if (mapped) return [mapped];
-    return kind === 'script' ? scriptTestsFor(path) : [];
-  }, reason);
+  if (!/^(?:scripts|mcp)\/.+\.mjs$/.test(path)) return [];
+  if (path.endsWith('.test.mjs')) return path.startsWith('scripts/') && existsSync(path) ? [path] : [];
+  scriptTestClosures ??= scriptTestFiles().map((file) => [file, importClosure([file, ...filesNamedBy([file])])]);
+  return scriptTestClosures.filter(([, closure]) => closure.has(path)).map(([file]) => file);
 }
 
 function uniqueCommands(suggestions) {

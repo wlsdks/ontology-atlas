@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::fs;
 use std::io::Read;
+use std::iter;
 use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
@@ -11,7 +12,7 @@ use crate::lower_hex::lower_hex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use super::runner::{git_command, validate_vault_dir};
+use super::runner::{git_command, refusal_status, validate_vault_dir};
 use crate::gray_area::scope::{resolve_binding_metadata, verify_identity};
 
 pub(crate) mod prs;
@@ -177,7 +178,7 @@ fn merged_line_tip(root: &Path) -> Result<(String, Option<String>), String> {
         // not read a history from.
         match text_git(root, &["for-each-ref", "--count=1"]) {
             Ok(references) if references.is_empty() => "no-commits".into(),
-            _ => "no-history".into(),
+            _ => "git-refused".into(),
         }
     })
 }
@@ -193,7 +194,7 @@ pub(super) fn identity(vault_path: &str, project: &str) -> Result<Identity, Stri
     })?;
     verify_identity(&binding).map_err(|_| "stale")?;
     if binding.kind != "git" {
-        return Err("no-history".into());
+        return Err("not-repository".into());
     }
     let (head, line) = merged_line_tip(&binding.root)?;
     let metadata = fs::metadata(&binding.root).map_err(|_| "unreadable")?;
@@ -239,10 +240,10 @@ pub(super) fn picked_identity(source_path: &str) -> Result<Identity, String> {
             "unreadable"
         }
     })?;
-    let repository =
-        text_git(&root, &["rev-parse", "--show-toplevel"]).map_err(|_| "no-history")?;
+    let repository = text_git(&root, &["rev-parse", "--show-toplevel"])
+        .map_err(|_| refusal_status(iter::once(root.as_path())))?;
     if fs::canonicalize(repository).ok().as_ref() != Some(&root) {
-        return Err("no-history".into());
+        return Err("not-repository".into());
     }
     let (head, line) = merged_line_tip(&root)?;
     let metadata = fs::metadata(&root).map_err(|_| "unreadable")?;

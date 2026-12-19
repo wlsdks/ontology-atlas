@@ -36,7 +36,7 @@ routes: [/topology]
   coloured fill. The Library keeps its pane-corner claim. An outcome the pressed control
   already shows is not repeated in a toast (2026-09-26): saving, replacing or removing a
   model key and choosing or dropping a local runner change their row in Agents → Models,
-  and copying a project's link changes its button; each is read out by a polite live region
+  and copying a project's file path changes its button; each is read out by a polite live region
   instead. On those tall pages the toast had stood over the page's own text.
 - Target links visibly state `Current Target:`/`Last Change:`
   and directly update node selection for `HomePage` on the map already. Route remount

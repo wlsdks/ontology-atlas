@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 import { Plus } from 'lucide-react';
 
-import { Chip, ServiceMark, resolveServiceMark } from '@/shared/ui';
+import { Chip, ServiceMark, serviceMarkOfListed } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import {
@@ -78,14 +78,8 @@ export function CatalogueSection({
             >
               <div className="flex items-start gap-3">
                 <ServiceMark
-                  /*
-                   * Not the docs URL: vendors' docs live on github.com. The command or address cannot
-                   * lie about which service is on the other end.
-                   */
-                  mark={resolveServiceMark(
-                    entry.name,
-                    entry.variants.map((variant) => variantRuns(variant)).join(' '),
-                  )}
+                  // The catalogue is Atlas's own list, so its id names the service.
+                  mark={serviceMarkOfListed(entry.id)}
                   className="mt-0.5 text-[color:var(--color-text-tertiary)]"
                 />
                 <div className="min-w-0 flex-1">

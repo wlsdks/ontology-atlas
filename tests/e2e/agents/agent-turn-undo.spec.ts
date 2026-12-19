@@ -19,10 +19,10 @@ async function installUndoStore(page: Page) {
   await page.addInitScript(() => {
     type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
     const log: { command: string; args: Record<string, unknown> }[] = [];
-    const groups: { id: string; turn: number; undone: boolean; files: { path: string; change: string; editedSince: boolean }[] }[] = [];
+    const groups: { id: string; turn: number; undone: boolean; undoUnfinished: boolean; files: { path: string; change: string; heldBack: string | null }[] }[] = [];
     let turns = 0;
     let open: number | null = null;
-    const changes = (conversationId: unknown) => ({ conversationId, groups: groups.map((group) => ({ ...group, files: [...group.files] })), unrecorded: false });
+    const changes = (conversationId: unknown) => ({ conversationId, groups: groups.map((group) => ({ ...group, files: [...group.files] })), unrecorded: false, cutShort: null });
     const answer = (command: string, args: Record<string, unknown>): unknown => {
       if (command === 'agent_undo_begin_turn') {
         turns += 1;
@@ -32,7 +32,7 @@ async function installUndoStore(page: Page) {
       if (command === 'agent_undo_close_group') return 0;
       if (command === 'agent_undo_tracks') return (args.paths as unknown[]).map(() => true);
       if (command === 'agent_undo_end_turn') {
-        if (open !== null) groups.push({ id: `${open}-1`, turn: open, undone: false, files: [{ path: 'wiki/architecture.md', change: 'created', editedSince: false }] });
+        if (open !== null) groups.push({ id: `${open}-1`, turn: open, undone: false, undoUnfinished: false, files: [{ path: 'wiki/architecture.md', change: 'created', heldBack: null }] });
         open = null;
         return null;
       }

@@ -1,4 +1,5 @@
 import { WIKI_DIR, WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
+import { createFileUnlessThere } from '@/shared/lib/vault-folder/checked-save';
 import { ORGANIZATION_TEMPLATE, ORGANIZATION_TEMPLATE_PATH } from '@/shared/lib/vault-folder/organization-template';
 import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 import {
@@ -61,16 +62,6 @@ async function starterFileParent(
   return { parent, fileName };
 }
 
-async function starterFileExists(parent: FileSystemDirectoryHandle, name: string): Promise<boolean> {
-  try {
-    await parent.getFileHandle(name);
-    return true;
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'NotFoundError') return false;
-    throw error;
-  }
-}
-
 /** The text of each guide the scaffold names, in its order. */
 function starterGuideFiles(paths: readonly string[], starterLocale: string): { relPath: string; content: string }[] {
   const texts = new Map<string, string>(
@@ -108,14 +99,10 @@ export async function writeVaultStarter(
   for (const { relPath, content } of scaffold.concepts.length > 0 ? materializeStarterFiles(starterLocale) : []) {
     try {
       const { parent, fileName } = await starterFileParent(root, relPath);
-      if (await starterFileExists(parent, fileName)) {
+      if (!(await createFileUnlessThere(parent, fileName, content))) {
         skipped += 1;
         continue;
       }
-      const fh = await parent.getFileHandle(fileName, { create: true });
-      const writable = await fh.createWritable();
-      await writable.write(content);
-      await writable.close();
       markdownCreated += 1;
       onFileWritten?.(relPath);
     } catch (error) {
@@ -131,15 +118,10 @@ export async function writeVaultStarter(
   for (const guide of starterGuideFiles(scaffold.guides, starterLocale)) {
     try {
       const { parent, fileName } = await starterFileParent(root, guide.relPath);
-      const existing = await starterFileExists(parent, fileName);
-      if (existing) {
+      if (!(await createFileUnlessThere(parent, fileName, guide.content))) {
         skipped += 1;
         continue;
       }
-      const fh = await parent.getFileHandle(fileName, { create: true });
-      const writable = await fh.createWritable();
-      await writable.write(guide.content);
-      await writable.close();
       guideCreated += 1;
       onFileWritten?.(guide.relPath);
     } catch (error) {

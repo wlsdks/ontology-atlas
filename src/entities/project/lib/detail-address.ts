@@ -1,7 +1,5 @@
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
-const PROJECT_FALLBACK_PATH = "/project/fallback/";
-
 export interface ProjectFallbackRoute {
   mode: "detail" | "edit";
   slug: string;
@@ -33,19 +31,6 @@ function projectFallbackSearch(
 /** The project's detail page, through the query-addressed fallback route. */
 export function projectDetailAddress(slug: string): AppAddress {
   return { to: "/$locale/project/fallback/", search: projectFallbackSearch(slug) };
-}
-
-/** The address a copied link carries: absolute, with the language. */
-export function buildProjectRuntimeDetailUrl(
-  origin: string,
-  slug: string,
-  options: { locale?: string } = {},
-): string {
-  const locale = options.locale
-    ? `/${encodeURIComponent(options.locale.replace(/^\/+|\/+$/g, ""))}`
-    : "";
-  const query = new URLSearchParams(projectFallbackSearch(slug)).toString();
-  return new URL(`${locale}${PROJECT_FALLBACK_PATH}?${query}`, origin).toString();
 }
 
 export function projectEditAddress(

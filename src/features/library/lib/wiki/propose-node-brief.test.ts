@@ -12,8 +12,8 @@ describe("the propose-node brief writes one node through the card and nothing el
     it(`${locale}: names the candidate, its kind, its pages and the folder`, () => {
       expect(brief).toContain("Export Worker");
       expect(brief).toContain("element");
-      expect(brief).toContain("- wiki/architecture.md");
-      expect(brief).toContain("- wiki/runbook.md");
+      expect(brief).toContain("- `wiki/architecture.md`");
+      expect(brief).toContain("- `wiki/runbook.md`");
       expect(brief).toContain(VAULT_ROOT);
     });
 

@@ -87,7 +87,9 @@ impl Tile {
 pub struct Region {
     pub domain: usize,
     pub capabilities: Range<usize>,
-    /// The domain's own elements and its capabilities'.
+    /// What the domain holds through any number of steps, so the domains inside it are counted
+    /// though they have regions of their own.
+    pub capability_count: u32,
     pub element_count: u32,
 }
 
@@ -215,9 +217,12 @@ pub fn lay_out_board<'a>(
         regions.push(Region {
             domain: first_domain + k,
             capabilities: start..next,
+            capability_count: u32::try_from(next - start).unwrap_or(u32::MAX),
             element_count: u32::try_from(element_count).unwrap_or(u32::MAX),
         });
     }
+
+    count_inner_domains(&containment, &mut regions);
 
     let mut tile_of: Vec<Option<usize>> = vec![None; graph.concepts().len()];
     for (at, tile) in tiles.iter().enumerate() {
@@ -236,6 +241,28 @@ pub fn lay_out_board<'a>(
         canals,
         reflowed,
     })
+}
+
+/// Adds to each region what the domains inside its domain hold. O(domains, and the ones around
+/// each).
+fn count_inner_domains(containment: &Containment, regions: &mut [Region]) {
+    let own: Vec<(u32, u32)> = regions
+        .iter()
+        .map(|region| (region.capability_count, region.element_count))
+        .collect();
+    for (&domain, (capabilities, elements)) in containment.domains.iter().zip(own) {
+        let mut around = containment.owner_of(domain);
+        // A circle of domains still ends.
+        for _ in 0..containment.domains.len() {
+            let Some(outer) = around else { break };
+            let at = containment.domains.binary_search(&outer);
+            if let Some(region) = at.ok().and_then(|at| regions.get_mut(at)) {
+                region.capability_count += capabilities;
+                region.element_count += elements;
+            }
+            around = containment.owner_of(outer);
+        }
+    }
 }
 
 /// The record's cells by domain and capability. O(record + V).

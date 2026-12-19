@@ -691,16 +691,16 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.deepEqual([run[1].head, run[1].prFiles, run[1].mainFiles], [component(37).headRefOid, ['src/change-37.ts'], ['src/elsewhere.ts']]);
     assert.equal(typeof run[1].onExit, 'function', 'a signal mid-run still removes the trial worktree');
     assert.equal(called(world, 'sharedTests').length, 1, 'the check under the fast lock reuses the proof for the same main');
-    assert.ok(world.out.some((line) => /pass shared-tests-pass: 1 test file\(s\) reaching both sides pass on the trial merge: pnpm exec vitest run src\/both\.test\.ts/.test(line)));
+    assert.ok(world.out.some((line) => /pass shared-tests-pass: all contract tests and 1 test file\(s\) reaching both sides pass on the trial merge: pnpm exec vitest run src\/both\.test\.ts/.test(line)));
     assert.equal(called(world, 'mergePr')[0][1], 37);
     assert.equal(called(world, 'mergePr')[0][2].sha, component(37).headRefOid);
     assert.equal(called(world, 'openPr').length, 0, 'no train ran');
   });
 
-  it('merges a head behind main directly when no test reaches both sides, and says so', () => {
+  it('merges a head behind main directly on the contracts alone when no other test reaches both sides', () => {
     const world = fakeWorld({ prs: [component(38, { isDraft: false, statusCheckRollup: green() })], mainMoves: () => ['docs/other.md'] });
     assert.equal(land(world, ['38']), 0);
-    assert.ok(world.out.some((line) => /pass shared-tests-pass: its head is behind main, no test reaches both its files and main's and no changed TypeScript imports the other side: nothing to run/.test(line)));
+    assert.ok(world.out.some((line) => /pass shared-tests-pass: all contract tests pass on the trial merge: pnpm exec vitest run tests\/contract/.test(line)));
     assert.equal(called(world, 'mergePr')[0][1], 38);
   });
 
@@ -711,7 +711,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
       sharedTests: () => ({ state: 'failed', count: 1, command: 'node --test scripts/both.test.mjs', detail: 'node --test scripts/both.test.mjs: exit 1' }),
     });
     assert.equal(land(world, ['39']), 0);
-    assert.ok(world.out.some((line) => /FAIL shared-tests-pass: 1 test file\(s\) reaching both sides fail on the trial merge/.test(line)));
+    assert.ok(world.out.some((line) => /FAIL shared-tests-pass: all contract tests and 1 test file\(s\) reaching both sides fail on the trial merge/.test(line)));
     assert.ok(world.out.some((line) => /taking the train: shared-tests-pass/.test(line)));
     assert.ok(called(world, 'mergePr').every(([, number]) => number !== 39), 'the train merged it, on the tree that lands');
     assert.ok(world.out.some((line) => /PR #39 landed through a train/.test(line)));
@@ -1083,7 +1083,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
   it('plans the shared-tests run for a green head behind main without running it', () => {
     const world = fakeWorld({ prs: [component(34, { isDraft: false, statusCheckRollup: green() })], mainMoves: () => ['src/elsewhere.ts'], readOnly: true });
     assert.equal(land(world, ['--plan', '34']), 0);
-    assert.match(world.out.join('\n'), /PR #34: would run the tests it shares with main on the trial merge, then merge directly if they pass/);
+    assert.match(world.out.join('\n'), /PR #34: would run every contract and the tests it shares with main on the trial merge, then merge directly if they pass/);
     assert.equal(called(world, 'sharedTests').length, 0);
   });
 
@@ -1244,6 +1244,8 @@ describe('a job no runner ever took is runner capacity, not a verdict on the cod
 });
 
 describe('the tests a head behind main shares with main', () => {
+  /** Stands in for the contract run, which a planted repository does not hold. */
+  const CONTRACTS_PASS = [['node', ['-e', '']]];
   const setup = () => {
     const root = mkdtempSync(join(tmpdir(), 'atlas-shared-'));
     const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -1263,8 +1265,10 @@ describe('the tests a head behind main shares with main', () => {
       '',
     ].join('\n'));
     writeFileSync(join(root, 'scripts/c.test.mjs'), "import { test } from 'node:test';\nimport { c } from './c.mjs';\ntest('c', () => { if (c !== 3) throw new Error('c'); });\n");
+    writeFileSync(join(root, '.gitignore'), 'node_modules\n');
     git('add', '.');
     git('commit', '-qm', 'chore: base');
+    mkdirSync(join(root, 'node_modules'));
     const commit = (branch, from, file, text) => {
       git('switch', '-q', '-c', branch, from);
       writeFileSync(join(root, file), text);
@@ -1280,33 +1284,37 @@ describe('the tests a head behind main shares with main', () => {
       const main = commit('next', 'main', 'scripts/b.mjs', 'export const b = 3;\n');
       const head = commit('feature', 'main', 'scripts/a.mjs', 'export const a = 2;\n');
       const lines = [];
-      const passed = runSharedTests({ repo: root, main, head, prFiles: ['scripts/a.mjs'], mainFiles: ['scripts/b.mjs'], log: (l) => lines.push(l) });
+      const passed = runSharedTests({ repo: root, main, head, prFiles: ['scripts/a.mjs'], mainFiles: ['scripts/b.mjs'], contractCommands: CONTRACTS_PASS, log: (l) => lines.push(l) });
       assert.equal(passed.state, 'passed', JSON.stringify(passed));
       assert.equal(passed.count, 1);
       assert.match(passed.command, /node --test scripts\/both\.test\.mjs$/);
       const broken = commit('broken', 'main', 'scripts/a.mjs', 'export const a = 5;\n');
-      const failed = runSharedTests({ repo: root, main, head: broken, prFiles: ['scripts/a.mjs'], mainFiles: ['scripts/b.mjs'], log: (l) => lines.push(l) });
+      const failed = runSharedTests({ repo: root, main, head: broken, prFiles: ['scripts/a.mjs'], mainFiles: ['scripts/b.mjs'], contractCommands: CONTRACTS_PASS, log: (l) => lines.push(l) });
       assert.equal(failed.state, 'failed');
       assert.match(failed.detail, /exit 1/);
-      const empty = runSharedTests({ repo: root, main, head, prFiles: ['scripts/c.mjs'], mainFiles: ['scripts/b.mjs'] });
-      assert.equal(empty.state, 'empty');
+      const apart = { repo: root, main, head, prFiles: ['scripts/c.mjs'], mainFiles: ['scripts/b.mjs'] };
+      assert.deepEqual([runSharedTests({ ...apart, contractCommands: CONTRACTS_PASS })].map(({ state, count }) => [state, count]), [['passed', 0]]);
+      const broke = runSharedTests({ ...apart, contractCommands: [['node', ['-e', "process.exit(require('node:fs').readFileSync('scripts/b.mjs', 'utf8').includes('3') ? 1 : 0)"]]] });
+      assert.equal(broke.state, 'failed', 'a contract that reads the merged tree from disk fails it, though nothing imports it');
       assert.equal(execFileSync('git', ['worktree', 'list'], { cwd: root, encoding: 'utf8' }).trim().split('\n').length, 1, 'every trial worktree is removed');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
   });
 
-  it('plans unit, contract and node tests that reach both sides', () => {
+  it('runs every contract, and the unit and node tests that reach both sides', () => {
     const reach = { testsReaching: (paths) => (paths.includes('src/a.ts')
-      ? { unit: ['src/a.test.ts', 'src/ab.test.ts'], contract: ['tests/contract/x.contract.test.ts'], perf: [] }
-      : { unit: ['src/ab.test.ts'], contract: ['tests/contract/x.contract.test.ts'], perf: ['src/p.perf.test.ts'] }) };
+      ? { unit: ['src/a.test.ts', 'src/ab.test.ts'], perf: [] }
+      : { unit: ['src/ab.test.ts'], perf: ['src/p.perf.test.ts'] }) };
     const nodeTests = [['scripts/n.test.mjs', new Set(['scripts/n.test.mjs', 'src/a.ts', 'scripts/m.mjs'])], ['scripts/o.test.mjs', new Set(['src/a.ts'])]];
     const plan = sharedTestPlan({ reach, nodeTests, prFiles: ['src/a.ts'], mainFiles: ['scripts/m.mjs'] });
-    assert.deepEqual(plan, { vitest: ['src/ab.test.ts', 'tests/contract/x.contract.test.ts'], node: ['scripts/n.test.mjs'] });
-    assert.deepEqual(sharedTestCommands(plan).map(([program, args]) => [program, args[0]]), [['node', 'scripts/docs-vault/build-docs-vault.mjs'], ['node', 'scripts/i18n/build-messages.mjs'], ['pnpm', 'exec'], ['node', '--test']]);
-    assert.deepEqual(sharedTestCommands({ vitest: [], node: [] }), []);
-    const typed = sharedTestCommands({ vitest: [], node: [], typecheck: true }).map(([program, args]) => [program, ...args].join(' '));
-    assert.deepEqual(typed.slice(2), ['tsconfig.app.json', 'tsconfig.node.json', 'tsconfig.test.json'].map((project) => `pnpm exec tsc -p ${project} --incremental false`));
+    assert.deepEqual(plan, { unit: ['src/ab.test.ts'], node: ['scripts/n.test.mjs'] });
+    const lines = (shared) => sharedTestCommands(shared).map(([program, args]) => [program, ...args].join(' '));
+    const always = ['node scripts/docs-vault/build-docs-vault.mjs', 'node scripts/i18n/build-messages.mjs', 'pnpm exec vitest run tests/contract'];
+    assert.deepEqual(lines(plan), [...always, 'pnpm exec vitest run src/ab.test.ts', 'node --test scripts/n.test.mjs']);
+    assert.deepEqual(lines({ unit: [], node: [] }), always);
+    const typed = sharedTestCommands({ unit: [], node: [], typecheck: true }).map(([program, args]) => [program, ...args].join(' '));
+    assert.deepEqual(typed.slice(3), ['tsconfig.app.json', 'tsconfig.node.json', 'tsconfig.test.json'].map((project) => `pnpm exec tsc -p ${project} --incremental false`));
   });
 
   describe('the type check on the trial merge', () => {
@@ -1319,10 +1327,8 @@ describe('the tests a head behind main shares with main', () => {
       writeFileSync(join(root, 'src/a.ts'), 'export const a = (x: number): number => x;\n');
       writeFileSync(join(root, 'src/c.ts'), 'export const c = 1;\n');
       writeFileSync(join(root, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n");
-      writeFileSync(join(root, '.gitignore'), 'node_modules\n');
       git('add', '.');
       git('commit', '-qm', 'chore: typed base');
-      mkdirSync(join(root, 'node_modules'));
       const main = commit('typed-main', 'main', 'src/a.ts', 'export const a = (x: string): string => x;\n');
       git('switch', '-q', '-c', 'typed-head', 'main');
       writeFileSync(join(root, 'src/b.ts'), "import { a } from '@/src/a';\nexport const b = a(1);\n");
@@ -1338,14 +1344,14 @@ describe('the tests a head behind main shares with main', () => {
       const { root, main, head } = typedRepo();
       try {
         const lines = [];
-        const failed = runSharedTests({ repo: root, main, head, prFiles: ['src/b.ts'], mainFiles: ['src/a.ts'], typecheckCommands: FAIL, log: (l) => lines.push(l) });
+        const failed = runSharedTests({ repo: root, main, head, prFiles: ['src/b.ts'], mainFiles: ['src/a.ts'], typecheckCommands: FAIL, contractCommands: CONTRACTS_PASS, log: (l) => lines.push(l) });
         assert.equal(failed.state, 'failed', JSON.stringify(failed));
         assert.equal(failed.count, 0);
         assert.equal(failed.typecheck, "its TypeScript imports main's src/a.ts");
         assert.match(failed.command, /node -e 'process\.exit\(2\)'$/);
         assert.ok(lines.some((l) => /shared tests: type check, because its TypeScript imports main's src\/a\.ts/.test(l)));
         assert.ok(lines.some((l) => /shared tests: node -e process\.exit\(2\): exit 2/.test(l)), lines.join('\n'));
-        const reverse = runSharedTests({ repo: root, main: head, head: main, prFiles: ['src/a.ts'], mainFiles: ['src/b.ts'], typecheckCommands: PASS });
+        const reverse = runSharedTests({ repo: root, main: head, head: main, prFiles: ['src/a.ts'], mainFiles: ['src/b.ts'], typecheckCommands: PASS, contractCommands: CONTRACTS_PASS });
         assert.deepEqual([reverse.state, reverse.typecheck], ['passed', "main's TypeScript imports its src/a.ts"]);
       } finally {
         rmSync(root, { recursive: true, force: true });
@@ -1355,8 +1361,8 @@ describe('the tests a head behind main shares with main', () => {
     it('skips the type check when neither side imports what the other changed', () => {
       const { root, main, disjoint } = typedRepo();
       try {
-        const empty = runSharedTests({ repo: root, main, head: disjoint, prFiles: ['src/c.ts'], mainFiles: ['src/a.ts'], typecheckCommands: FAIL });
-        assert.deepEqual([empty.state, empty.typecheck, empty.command], ['empty', null, null]);
+        const untyped = runSharedTests({ repo: root, main, head: disjoint, prFiles: ['src/c.ts'], mainFiles: ['src/a.ts'], typecheckCommands: FAIL, contractCommands: CONTRACTS_PASS });
+        assert.deepEqual([untyped.state, untyped.typecheck], ['passed', null]);
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
@@ -1366,7 +1372,7 @@ describe('the tests a head behind main shares with main', () => {
       const { root, main, head } = typedRepo();
       try {
         writeFileSync(join(root, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\nchanged: true\n");
-        const result = runSharedTests({ repo: root, main, head, prFiles: ['src/b.ts'], mainFiles: ['src/a.ts'], typecheckCommands: PASS });
+        const result = runSharedTests({ repo: root, main, head, prFiles: ['src/b.ts'], mainFiles: ['src/a.ts'], typecheckCommands: PASS, contractCommands: CONTRACTS_PASS });
         assert.equal(result.state, 'error');
         assert.match(result.detail, /pnpm-lock\.yaml differs from the trial merge's/);
       } finally {
@@ -1384,7 +1390,7 @@ describe('the tests a head behind main shares with main', () => {
           seen += 1;
           return () => handlers.delete(handler);
         };
-        runSharedTests({ repo: root, main, head, prFiles: ['src/b.ts'], mainFiles: ['src/a.ts'], typecheckCommands: PASS, onExit });
+        runSharedTests({ repo: root, main, head, prFiles: ['src/b.ts'], mainFiles: ['src/a.ts'], typecheckCommands: PASS, contractCommands: CONTRACTS_PASS, onExit });
         assert.equal(seen, 1);
         assert.equal(handlers.size, 0);
         assert.equal(execFileSync('git', ['worktree', 'list'], { cwd: root, encoding: 'utf8' }).trim().split('\n').length, 1, 'the trial worktree is removed');

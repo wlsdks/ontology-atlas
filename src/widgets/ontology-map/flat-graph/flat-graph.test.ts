@@ -181,8 +181,8 @@ describe.each(VAULTS)("names and captions on the laid out map: %s", (_, model) =
     for (const d of model.domains) expect(captions(compact, scale, d.id), d.id).toEqual(shown.includes(d.id) ? [d.id] : []);
 
     claimFlatGraphFolder("captions-rest");
-    settleFlatGraph(model, compact, "settled", "sans-serif");
-    const rebuilt = placedLayout(model, TOKENS.layout, flatGraphPins(model, "sans-serif"), tight);
+    settleFlatGraph("captions-rest", model, compact, "settled", "sans-serif");
+    const rebuilt = placedLayout(model, TOKENS.layout, flatGraphPins("captions-rest", model, "sans-serif"), tight);
     claimFlatGraphFolder("captions-rest-done");
     expect(rebuilt.compactTitles, "a pinned rebuild keeps the captions resting").toBe(true);
     expect(captions(rebuilt, scale, null)).toEqual([]);
@@ -631,11 +631,24 @@ describe("session memory", () => {
       hubPx: 0,
     });
     claimFlatGraphFolder("face-fresh");
-    const fresh = placedScene(full, TOKENS.layout, flatGraphPins(full, "product"), frameAt(7)).graph!;
+    const fresh = placedScene(full, TOKENS.layout, flatGraphPins("face-fresh", full, "product"), frameAt(7)).graph!;
     claimFlatGraphFolder("face-late");
-    settleFlatGraph(full, placedScene(full, TOKENS.layout, flatGraphPins(full, "fallback"), frameAt(5)).graph!, "settled", "fallback");
-    const late = placedScene(full, TOKENS.layout, flatGraphPins(full, "product"), frameAt(7)).graph!;
+    settleFlatGraph("face-late", full, placedScene(full, TOKENS.layout, flatGraphPins("face-late", full, "fallback"), frameAt(5)).graph!, "settled", "fallback");
+    const late = placedScene(full, TOKENS.layout, flatGraphPins("face-late", full, "product"), frameAt(7)).graph!;
     expect([...late.positions]).toEqual([...fresh.positions]);
+  });
+
+  it("remembers one folder at a time: another's places pin nothing, and a layout that answers after the person left is dropped", () => {
+    const model = modelOf(nodes, edges);
+    const frame: FlatGraphFrame = { areaPx: { width: 1600, height: 900 }, titles: new Map(), capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: 0 };
+    const layout = placedScene(model, TOKENS.layout, null, frame).graph!;
+    claimFlatGraphFolder("worktree-a");
+    settleFlatGraph("worktree-a", model, layout, "settled", "product");
+    expect(flatGraphPins("worktree-a", model, "product")).not.toBeNull();
+    expect(flatGraphPins("worktree-b", model, "product"), "the same concepts in another folder").toBeNull();
+    claimFlatGraphFolder("worktree-b");
+    settleFlatGraph("worktree-a", model, layout, "settled", "product");
+    expect(flatGraphPins("worktree-b", model, "product"), "worktree-a's late answer").toBeNull();
   });
 
 

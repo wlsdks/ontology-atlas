@@ -27,7 +27,7 @@ const store = vi.hoisted(() => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => tauri);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauri);
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => tauri);
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({ ...(await importOriginal<object>()), ...tauri }));
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
   (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
@@ -104,10 +104,10 @@ describe('the example', () => {
     const hook = await openedExample();
     const vault = () => hook.result.current;
 
-    await expect(vault().saveDoc('capabilities/refund', 'changed')).rejects.toBeInstanceOf(ExampleReadOnlyError);
+    await expect(vault().saveDoc('capabilities/refund', 'changed', { expectedText: 'as it was' })).rejects.toBeInstanceOf(ExampleReadOnlyError);
     await expect(vault().createDoc('capabilities/new', 'new')).rejects.toBeInstanceOf(ExampleReadOnlyError);
-    await expect(vault().updateFrontmatter('capabilities/refund', { title: 'Changed' })).rejects.toBeInstanceOf(ExampleReadOnlyError);
-    await expect(vault().deleteDoc('capabilities/refund')).rejects.toBeInstanceOf(ExampleReadOnlyError);
+    await expect(vault().updateFrontmatter('capabilities/refund', { title: 'Changed' }, { expectedMtime: 1 })).rejects.toBeInstanceOf(ExampleReadOnlyError);
+    await expect(vault().deleteDoc('capabilities/refund', { expectedMtime: 1 })).rejects.toBeInstanceOf(ExampleReadOnlyError);
     await expect(vault().ensureAgentConfigs()).rejects.toBeInstanceOf(ExampleReadOnlyError);
     await expect(vault().fileHandles.get('capabilities/refund')!.createWritable()).rejects.toBeInstanceOf(ExampleReadOnlyError);
 

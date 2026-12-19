@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { checkDoc, citationProblems, contractBumpProblems, datedDocProblems, listLivingDocs, routeExists, run } from './check-doc-meta.mjs';
 import { createDoc } from './new-doc.mjs';
 import { formerPaths } from './doc-history.mjs';
+import { IMPROVEMENTS_INDEX, improvementsIndex } from './improvements-index.mjs';
 import { DOC_TYPES } from '../lib/docs/doc-types.mjs';
 
 const SOURCE_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
@@ -112,9 +113,11 @@ test('doc:new writes a document docs:meta accepts, for every creatable kind', ()
       );
     }
     const created = [];
-    for (const type of ['authority', 'guide', 'feature', 'design', 'runbook', 'spec']) {
+    for (const type of ['authority', 'guide', 'feature', 'design', 'runbook', 'spec', 'research']) {
       created.push(createDoc({ type, area: 'library', slug: `probe-${type}`, date: '2026-09-26', root }));
     }
+    created.push(createDoc({ type: 'improvement', area: 'library', group: 'app-speed', slug: 'probe-improvement', date: '2026-09-26', root }));
+    assert.throws(() => createDoc({ type: 'improvement', area: 'library', slug: 'no-group', root }), /--group/);
     assert.throws(() => createDoc({ type: 'feature', area: 'library', slug: 'probe-feature', root }), /EEXIST/);
     assert.throws(() => createDoc({ type: 'index', area: 'library', slug: 'x', root }), /--type/);
     assert.throws(() => createDoc({ type: 'feature', area: 'marketing', slug: 'x', root }), /--area/);
@@ -125,9 +128,29 @@ test('doc:new writes a document docs:meta accepts, for every creatable kind', ()
       assert.deepEqual(problems, [], `${file}: ${JSON.stringify(problems)}`);
     }
     assert.ok(created.includes('docs/specs/2026-09-26-probe-spec.md'));
+    const idea = createDoc({ type: 'idea', area: 'library', slug: 'probe-idea', date: '2026-09-26', root });
+    const ideaText = readFileSync(path.join(root, idea), 'utf8');
+    assert.equal(idea, 'docs/ideas/probe-idea.md');
+    assert.deepEqual(checkDoc(idea, ideaText, { root }), []);
+    assert.deepEqual(checkDoc(idea, ideaText.replace(/^description:.*\n/m, ''), { root }).map(({ key }) => key), ['description']);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('docs:meta refuses a research file whose source was read against its terms', () => {
+  const research = (link) => `---\ntitle: R\ndoc_type: research\nstatus: current\narea: process\ndate: 2026-12-19\n---\n\n# R\n\nA finding (S1).\n\n## Sources\n\n`
+    + '| Id | Source | Author, published | Read | Licence or terms | What we took | Words | Strength |\n|---|---|---|---|---|---|---|---|\n'
+    + `| S1 | [A](${link}) | B, 2026 | 2026-12-19, full | no licence seen | a fact | ours | asserted |\n`;
+  for (const [link, keys] of [['https://open.example/a', []], ['https://www.reddit.com/r/a', ['S1']]]) {
+    const root = fixture({ 'docs/research/2026-12-19-r.md': research(link) });
+    try {
+      assert.deepEqual(keysOf(run(root).problems), keys);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+  assert.deepEqual(datedDocProblems(['docs/research/2026-12-19-r.md']), []);
 });
 
 test('a changed contract_version needs a new decision record that cites the contract', () => {
@@ -163,6 +186,38 @@ test('doc:history follows a document back through every path it had', () => {
     ['docs/c/new.md', 'docs/b/mid.md', 'docs/OLD.md'],
   );
   assert.deepEqual(formerPaths('docs/A.md', {}), ['docs/A.md']);
+});
+
+test('the list of improvements is generated, and a hand edit or an unlisted file fails docs:meta', () => {
+  const improvement = (title, status) =>
+    `---\ntitle: ${title}\ndoc_type: improvement\nstatus: ${status}\narea: map\ndate: 2026-12-19\nresult: "from 4 s to 1 s: measured"\n---\n`;
+  const root = fixture({
+    'docs/improvements/map/b-second.md': improvement('Second', 'historical'),
+    'docs/improvements/map/a-first.md': improvement('First', 'current'),
+  });
+  const index = path.join(root, IMPROVEMENTS_INDEX);
+  const keys = () => run(root).problems.map(({ file, key }) => `${file}:${key}`);
+  const stale = [`${IMPROVEMENTS_INDEX}:index`];
+  try {
+    assert.deepEqual(keys(), stale);
+    writeFileSync(index, improvementsIndex(root));
+    assert.deepEqual(keys(), []);
+    assert.deepEqual(readFileSync(index, 'utf8').match(/^- .*$/gm), [
+      '- [First](map/a-first.md): from 4 s to 1 s: measured (2026-12-19)',
+      '- [Second](map/b-second.md): from 4 s to 1 s: measured (2026-12-19, no longer in use)',
+    ]);
+    writeFileSync(index, improvementsIndex(root).replace('4 s', '3 s'));
+    assert.deepEqual(keys(), stale);
+    writeFileSync(index, improvementsIndex(root));
+    writeFileSync(path.join(root, 'docs/improvements/map/c-third.md'), improvement('Third', 'current'));
+    assert.deepEqual(keys(), stale);
+    // A folder that is no group would be left out of the list, so the kind check refuses it.
+    mkdirSync(path.join(root, 'docs/improvements/other'));
+    writeFileSync(path.join(root, 'docs/improvements/other/d.md'), improvement('Fourth', 'current'));
+    assert.ok(keys().includes('docs/improvements/other/d.md:doc_type'));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('run reports problems with the file and the key', () => {

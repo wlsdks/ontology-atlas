@@ -90,7 +90,7 @@ function setup(overrides: Partial<ProjectSourceRuntime> = {}, inspect = vi.fn(as
 function renderModel(runtime: ProjectSourceRuntime, initial: { projectSlug?: string | null; handle?: FileSystemDirectoryHandle | null; docs?: VaultDoc[] } = {}) {
   return renderHook(
     (props: { projectSlug: string | null; handle: FileSystemDirectoryHandle | null; docs: VaultDoc[] }) => useProjectSourceModel({
-      projectSlug: props.projectSlug, vaultHandle: props.handle, nodes, docs: props.docs, runtime,
+      projectSlug: props.projectSlug, vaultHandle: props.handle, nodes, docs: props.docs, runtime, pickerTitle: 'Choose the code folder',
     }),
     { initialProps: { projectSlug: "music", handle: vaultHandle, docs, ...initial } },
   );

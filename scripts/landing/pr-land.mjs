@@ -3,9 +3,9 @@
  * `pnpm pr:land <n>` is the only way a PR reaches `main`. A head that overlaps neither `main`'s
  * changes nor a train in flight takes the lock-free fast path on its own CI: a draft is marked
  * ready, its one run is awaited, and green merges it directly; red goes back to its author
- * unqueued. A head behind `main` also runs the tests reaching both sides on the trial merge.
- * Anything else enqueues with the `landing-queue` label, and the lock-holding conductor merges
- * queued PRs into a train with one CI run, bisecting red trains.
+ * unqueued. A head behind `main` also runs every contract and the tests reaching both sides on the
+ * trial merge. Anything else enqueues with the `landing-queue` label, and the lock-holding conductor
+ * merges queued PRs into a train with one CI run, bisecting red trains.
  */
 
 import { fileURLToPath } from 'node:url';

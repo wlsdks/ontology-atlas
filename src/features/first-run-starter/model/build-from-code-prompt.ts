@@ -1,3 +1,5 @@
+import { quotedLine } from '@/shared/lib/agent-request/data-block';
+
 /**
  * The first turn the 「make a map from my code」 door sends. A sentence, not a call: the app never calls MCP, and analysing the repository here would be a second `analyze_repo_structure`, which `AGENTS.md` forbids.
  * Breadth before depth, in one run: the agent lists every ability from the outlines and docs (the survey's list is a floor, not the inventory) and places each; then each capability is read by symbol, and the prompt asks for the rule with the cite of the lines that hold it.
@@ -21,16 +23,17 @@ export function buildFromCodePrompt(
   /** The app's locale: the agent answers in its language, which an English turn would not set. */
   locale?: string,
 ): string {
-  const target = rootPath ?? (folderName ? `the folder named "${folderName}"` : 'this folder');
+  const codeFolder = rootPath === null ? null : quotedLine(rootPath);
+  const target = codeFolder ?? (folderName ? `the folder named ${quotedLine(folderName)}` : 'this folder');
   // With the vault at `<project>/atlas` the survey target is its parent, or an agent surveys only
   // the files Atlas just seeded.
   const vaultIsTheCodeFolder = Boolean(rootPath && vaultPath && vaultPath === rootPath);
   const codeRoot = !rootPath
     ? target
     : vaultIsTheCodeFolder
-      ? `${rootPath} (the vault is this folder too: write only its Markdown, never its code)`
-      : `${rootPath} (the vault sits inside it, at ${rootPath}/atlas)`;
-  const readInside = rootPath ?? 'that folder';
+      ? `${codeFolder} (the vault is this folder too: write only its Markdown, never its code)`
+      : `${codeFolder} (the vault sits inside it, at ${quotedLine(`${rootPath}/atlas`)})`;
+  const readInside = codeFolder ?? 'that folder';
   return [
     `${FIRST_MAP_OPENING}${codeRoot}.`,
     '',

@@ -41,7 +41,7 @@ export function TaskReviewSummary({
         <div className="grid gap-2">
           {visibleMeaningUnits.map((unit, index) => (
             <div key={unit.id} data-testid={`task-review-meaning-unit-${index}`} className="grid gap-0.5">
-              <span className="break-words font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">{unit.label}</span>
+              <span className="break-words text-label leading-label text-[color:var(--color-text-tertiary)]">{unit.label}</span>
               {unit.value ? (
                 <FormattedValueView value={unit.value} className="text-body leading-prose" />
               ) : (

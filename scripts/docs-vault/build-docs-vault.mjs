@@ -124,11 +124,11 @@ async function buildDocsVault({ check = false } = {}) {
     return;
   }
 
-  await writeFile(MANIFEST_OUT, JSON.stringify(manifest, null, 2), 'utf8');
-  await writeFile(MANIFEST_HEADINGS_OUT, JSON.stringify(headingsBySlug, null, 2), 'utf8');
-  await writeFile(CONTENT_OUT, JSON.stringify(content, null, 2), 'utf8');
-  await writeFile(GATEWAY_CONTENT_OUT, JSON.stringify(gatewayContent, null, 2), 'utf8');
-  await writeFile(GATEWAY_CHANGELOG_OUT, JSON.stringify(gatewayChangelog, null, 2), 'utf8');
+  await writeFile(MANIFEST_OUT, JSON.stringify(manifest), 'utf8');
+  await writeFile(MANIFEST_HEADINGS_OUT, JSON.stringify(headingsBySlug), 'utf8');
+  await writeFile(CONTENT_OUT, JSON.stringify(content), 'utf8');
+  await writeFile(GATEWAY_CONTENT_OUT, JSON.stringify(gatewayContent), 'utf8');
+  await writeFile(GATEWAY_CHANGELOG_OUT, JSON.stringify(gatewayChangelog), 'utf8');
   console.log(
     `[docs-vault] ${docs.length} docs · ${Object.keys(backlinksDetail).length} backlinked · ${Object.keys(tags).length} tags → ${path.relative(ROOT, MANIFEST_OUT)}`,
   );
@@ -175,11 +175,11 @@ async function buildStorefrontSample({ check = false } = {}) {
     return;
   }
 
-  await writeFile(STOREFRONT_MANIFEST_OUT, JSON.stringify(manifest, null, 2), 'utf8');
-  await writeFile(STOREFRONT_HEADINGS_OUT, JSON.stringify(headingsBySlug, null, 2), 'utf8');
-  await writeFile(STOREFRONT_CONTENT_OUT, JSON.stringify(content, null, 2), 'utf8');
+  await writeFile(STOREFRONT_MANIFEST_OUT, JSON.stringify(manifest), 'utf8');
+  await writeFile(STOREFRONT_HEADINGS_OUT, JSON.stringify(headingsBySlug), 'utf8');
+  await writeFile(STOREFRONT_CONTENT_OUT, JSON.stringify(content), 'utf8');
   for (const overlay of overlays) {
-    await writeFile(storefrontOverlayOut(overlay.locale), JSON.stringify(overlay, null, 2), 'utf8');
+    await writeFile(storefrontOverlayOut(overlay.locale), JSON.stringify(overlay), 'utf8');
   }
   console.log(
     `[docs-vault] storefront sample ${manifest.docs.length} docs → ${path.relative(ROOT, STOREFRONT_MANIFEST_OUT)}`
