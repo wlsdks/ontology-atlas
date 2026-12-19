@@ -13,29 +13,13 @@ export function useProjectBody(slug: string | null): UseProjectBodyState {
     null,
   );
 
+  const doc = slug ? projectNoteOfManifest(vault.manifest, slug)?.doc : undefined;
+  const fileHandle = doc ? vault.fileHandles.get(doc.slug) ?? null : null;
+
   useEffect(() => {
+    if (!slug || !fileHandle) return;
     let cancelled = false;
-
-    if (!slug) {
-      window.queueMicrotask(() => {
-        if (!cancelled) setResolved(null);
-      });
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    const doc = projectNoteOfManifest(vault.manifest, slug)?.doc;
-    const fh = doc ? vault.fileHandles.get(doc.slug) : null;
-    if (!fh) {
-      window.queueMicrotask(() => {
-        if (!cancelled) setResolved({ slug, body: null });
-      });
-      return () => {
-        cancelled = true;
-      };
-    }
-    fh.getFile()
+    fileHandle.getFile()
       .then((file) => file.text())
       .then(readNoteText)
       /* Display only: kept out of `Project.detail`, or the editor would save the body as frontmatter. */
@@ -48,8 +32,10 @@ export function useProjectBody(slug: string | null): UseProjectBodyState {
     return () => {
       cancelled = true;
     };
-  }, [slug, vault.manifest, vault.fileHandles]);
+  }, [slug, fileHandle, vault.manifest]);
 
+  // No project, or a project without a note, has no body to read: settled at once.
+  if (!slug || !fileHandle) return { body: null, settled: true };
   const current = resolved && resolved.slug === slug ? resolved : null;
-  return { body: current ? current.body : null, settled: slug === null || current !== null };
+  return { body: current ? current.body : null, settled: current !== null };
 }

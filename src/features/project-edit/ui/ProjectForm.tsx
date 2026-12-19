@@ -10,6 +10,7 @@ import { useLocale, useTranslations } from "use-intl";
 
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import type { FailureCopy } from "@/shared/lib/failures/use-failure-sentence";
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { cn } from "@/shared/lib/cn";
 import { useEditorSlug } from "@/shared/lib/vault-folder/native-vault/use-editor-slug";
@@ -108,6 +109,7 @@ export function ProjectForm({
   const locale = useLocale();
   const failureSentence = useFailureSentence();
   const reducedMotion = usePrefersReducedMotion();
+  const focusIntent = useFocusIntent();
   const { categories, statuses, getCategory, getStatus, categoryLabel, statusLabel } =
     useTaxonomy();
   const initialValues = useMemo(
@@ -230,11 +232,11 @@ export function ProjectForm({
     return () => window.removeEventListener("beforeunload", handler);
   }, [isDirty]);
 
-  useEffect(() => {
-    queueMicrotask(() => {
-      setSectionOpen(initialSectionOpen(mode));
-    });
-  }, [mode]);
+  const [sectionsMode, setSectionsMode] = useState(mode);
+  if (sectionsMode !== mode) {
+    setSectionsMode(mode);
+    setSectionOpen(initialSectionOpen(mode));
+  }
 
   const setValue = <K extends keyof ProjectFormValues>(
     key: K,
@@ -253,13 +255,14 @@ export function ProjectForm({
     else if (!CREATE_ESSENTIAL_FIELDS.has(field)) setCreateExtrasOpen(true);
     const fieldId = PROJECT_FIELD_IDS[field];
     if (!fieldId || typeof document === "undefined") return;
-    window.requestAnimationFrame(() => {
+    // The field lands once the section it opens has rendered.
+    focusIntent.step(() => {
       const target = document.getElementById(fieldId);
-      if (target instanceof HTMLElement) {
-        target.focus();
-        // jsdom lacks `scrollIntoView`; focus is what matters.
-        target.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
-      }
+      if (!(target instanceof HTMLElement)) return false;
+      target.focus();
+      // jsdom lacks `scrollIntoView`; focus is what matters.
+      target.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+      return true;
     });
   };
 
