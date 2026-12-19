@@ -155,6 +155,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'open_vault/search.rs', fn: 'open_vault_rank_projects', because: 'scores every project of the open folder' },
   { file: 'open_vault/search/documents.rs', fn: 'open_vault_rank_documents', because: 'ranks every document of the open folder and reads up to 15 of their files' },
   { file: 'app_shell/app_log.rs', fn: 'reveal_app_log_dir', because: 'waits on the file manager, over D-Bus on Linux' },
+  { file: 'connectors/runtimes.rs', fn: 'resolve_connector_runtimes', because: 'looks for five programs in every PATH folder' },
 ];
 
 /** Commands that must stay on the main thread, with the reason they are exceptions. */
@@ -209,11 +210,13 @@ const MAIN_THREAD_DEBT: { file: string; fn: string; because: string }[] = [
   { file: 'acp/session.rs', fn: 'acp_permission_verdict', because: 'resolves the path and reads the project binding file' },
   { file: 'acp/session.rs', fn: 'acp_command_verdict', because: 'resolves paths and reads the project binding file' },
   { file: 'app_shell/mod.rs', fn: 'open_external_url', because: 'starts the system opener, without waiting for it' },
-  { file: 'connectors/runtimes.rs', fn: 'resolve_connector_runtimes', because: 'looks for five programs in the PATH folders' },
   { file: 'meaning_transition_archive.rs', fn: 'observe_meaning_transition_root', because: 'resolves the vault folder and reads its metadata' },
   { file: 'vault/location.rs', fn: 'ensure_default_vault_parent_dir', because: 'creates and resolves a folder' },
 ];
-const MAIN_THREAD_DEBT_BASELINE = 6;
+const MAIN_THREAD_DEBT_BASELINE = 5;
+
+/** Steps of `setup` in `lib.rs`, which runs on the main thread before the window shows, so a wait there delays every launch. */
+const LAUNCH_STEPS: { file: string; fn: string }[] = [{ file: 'app_shell/tray.rs', fn: 'install_native_tray' }];
 
 function source(file: string): string {
   return readFileSync(join(crateSource, file), 'utf8').replace(/\r\n/g, '\n');
@@ -379,6 +382,14 @@ describe('slow Tauri commands do not hold the macOS main thread', () => {
     );
 
     expect(contradicted, 'a command that waits belongs off the main thread').toEqual([]);
+  });
+
+  it('waits on no program, file or other thread in a step the launch runs on the main thread', () => {
+    const launch = source('lib.rs');
+    for (const { fn } of LAUNCH_STEPS) expect(launch, `${fn} is no longer a launch step`).toContain(`${fn}(app)`);
+    expect(
+      LAUNCH_STEPS.flatMap(({ file, fn }) => blockingCallsOf(source(file), fn).map((call) => `${file}::${fn}: ${call}`)),
+    ).toEqual([]);
   });
 });
 
