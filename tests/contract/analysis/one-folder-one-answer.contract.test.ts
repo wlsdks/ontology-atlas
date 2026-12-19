@@ -73,7 +73,7 @@ async function askEverySurface(folder: FolderThroughRust, same: (question: strin
   for (const { id, kind, evidenceIds, hasOwnDocument } of concepts) {
     if (kind === 'project') continue;
     const lines = resolveGraphAttention(model, id, true);
-    const panel = readConceptReach(model, id)!;
+    const panel = readConceptReach(model, id, LOCALE)!;
     const walked = await reachThroughRust(folder.identity, { ask: 'outward', concept: id, locale: LOCALE });
     same('how many concepts', id, { map: graph.nodes.length, walk: walked.reach!.totalConcepts });
     same('what is joined to it', id, {
@@ -113,8 +113,10 @@ async function askEverySurface(folder: FolderThroughRust, same: (question: strin
     if (kind !== 'project') continue;
     const counted = index.census.get(id)!;
     const page = projectHoldings(nodes, (await treeFacts(folder, { list: 'project', language: LOCALE, slug: id.replace(/^project:/, '') })).project);
+    const realm = (await treeFacts(folder, { list: 'realm', language: LOCALE, concept: id, crossings: 0 })).realm!;
     same('how many capabilities and elements it holds', id, {
       index: [counted.capabilityCount, counted.elementCount],
+      realm: [realm.capabilities, realm.elements],
       page: [page.capabilities, page.elements],
     });
     for (const domain of page.composition) {
@@ -138,8 +140,9 @@ const HOLDS = 'how many capabilities and elements it holds';
 /**
  * Disagreements a person can meet today. The map, its panel and the hex board count what a domain
  * holds directly, in its first container by id; the INDEX, the realm and the project page count
- * every step down, in the first container a file states. Choosing one rule is a product decision,
- * so each line stands here until it is made, and a line that stops being true fails.
+ * every step down, in the first container a file states. The specification decides it for a project
+ * (§4: everything reached from it, whoever else holds it) and leaves it open for a domain, so each
+ * line stands here until that is decided, and a line that stops being true fails.
  */
 const STILL_SPLIT: Readonly<Record<string, readonly string[]>> = {
   'two domains list one capability': [
@@ -156,7 +159,6 @@ const STILL_SPLIT: Readonly<Record<string, readonly string[]>> = {
     `${HOLDS} · domain:pay: map = [2,2], panel = [2,2], board = [2,2], index = [2,3], realm = [2,3]`,
     'which domain it is in · element:row: map = null, unknowns = "domain:pay"',
   ],
-  'two projects share a domain': [`${HOLDS} · project:shop: index = [0,0], page = [2,2]`],
 };
 
 describe('every surface answers a question about one folder alike', () => {
