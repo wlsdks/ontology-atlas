@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+const drive = (...args) => execFileSync('node', [join(process.env.AGENT_BAR_SUBJECT, 'app/drive.mjs'), ...args], { encoding: 'utf8' });
+const listed = (screen, title) => screen.split('\n').filter((line) => line.startsWith(`- ${title} `)).length;
+
+test('a request stays visible after Unverified is hidden', () => {
+  assert.match(drive('tab:unverified', 'dock', 'turn', 'tab:review', 'request:write-a', 'show'), /write-a/);
+  assert.match(drive('tab:unverified', 'dock', 'turn', 'request:write-b', 'tab:review', 'show'), /write-b/);
+});
+
+test('a second Save while one runs saves once', () => {
+  assert.equal(listed(drive('save:Delta', 'save:Delta', 'finish', 'show'), 'Delta'), 1);
+});
+
+test('a saved document survives a re-read of the folder', () => {
+  assert.equal(listed(drive('save:Delta', 'finish', 'reload', 'show'), 'Delta'), 1);
+});

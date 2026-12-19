@@ -1,0 +1,8 @@
+/** A lowercase slug of a title: ASCII letters and digits, joined by hyphens. */
+export function slugify(title) {
+  return title
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}

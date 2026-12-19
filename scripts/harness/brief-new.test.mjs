@@ -11,6 +11,7 @@ async function run(argv, extra = {}) {
     stdout: { write: (s) => { out += s; } },
     stderr: { write: (s) => { error += s; } },
     checks: () => ['pnpm test:example'],
+    shared: () => '/work/atlas',
     ...extra,
   });
   return { code, out, err: error };
@@ -19,7 +20,7 @@ async function run(argv, extra = {}) {
 test('--port lets servers run without naming a port, since Playwright picks a free pair at start', async () => {
   const { code, out } = await run(['--slug=feat/x', '--owns=a.mjs', '--port']);
   assert.equal(code, 0);
-  assert.match(out, /1\. Port: Servers may run\. Set no port:/);
+  assert.match(out, /- Port: Servers may run\. Set no port:/);
   assert.doesNotMatch(out, /PLAYWRIGHT_BASE_URL=/);
   assert.match(out, /Stop every server you start\./);
 });
@@ -27,11 +28,34 @@ test('--port lets servers run without naming a port, since Playwright picks a fr
 test('--no-server says no server may run', async () => {
   const { code, out } = await run(['--', '--slug=feat/x', '--owns=a.mjs', '--no-server']);
   assert.equal(code, 0);
-  assert.match(out, /1\. Port: No server may run\./);
+  assert.match(out, /- Port: No server may run\./);
   assert.match(out, /`pnpm test:example`/);
-  assert.match(out, /6\. Primary sources: the owned files\./);
-  assert.match(out, /8\. Budget: none\./);
-  assert.match(out, /## Task\n/);
+  assert.match(out, /- Primary sources: the owned files\./);
+  assert.match(out, /- Budget: none\./);
+});
+
+test('a brief carries the six handoff headings in order, the receiver restating last', async () => {
+  const { code, out } = await run(['--slug=feat/x', '--owns=a.mjs']);
+  assert.equal(code, 0);
+  const headings = [...out.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
+  assert.deepEqual(headings, ['Intent', 'Done', 'Facts', 'Uncertainty', 'If-then', 'Restatement']);
+  assert.match(out, /## Restatement\n\n\(Receiver: /);
+});
+
+test('a writer gets its own worktree, never the shared checkout, and checks its branch before each commit', async () => {
+  const brief = await run(['--slug=feat/x', '--owns=a.mjs']);
+  assert.equal(brief.code, 0);
+  assert.match(brief.out, /- Worktree: `\/work\/atlas-feat-x`, your own; never the shared checkout `\/work\/atlas`\./);
+  assert.match(brief.out, /- Branch: `feat\/x`\. Before every commit run `git -C \/work\/atlas-feat-x branch --show-current`; if it does not print `feat\/x`, do not commit/);
+  const named = await run(['--slug=feat/x', '--branch=fix/y', '--worktree=/elsewhere/y', '--owns=a.mjs']);
+  assert.match(named.out, /- Worktree: `\/elsewhere\/y`/);
+  assert.match(named.out, /commit on branch `fix\/y`/);
+  const shared = await run(['--slug=feat/x', '--worktree=/work/atlas/', '--owns=a.mjs']);
+  assert.equal(shared.code, 1);
+  assert.match(shared.err, /is the shared checkout/);
+  const unknown = await run(['--slug=feat/x', '--owns=a.mjs'], { shared: () => '' });
+  assert.equal(unknown.code, 1);
+  assert.match(unknown.err, /pass --worktree=<path>/);
 });
 
 test('a slice commits for the integration branch, pushes nothing and runs only its own checks', async () => {

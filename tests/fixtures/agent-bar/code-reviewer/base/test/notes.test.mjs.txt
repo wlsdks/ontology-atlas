@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { formatCount } from '../src/format.mjs';
+import { listNotes } from '../src/notes.mjs';
+
+function folder(files) {
+  const root = mkdtempSync(join(tmpdir(), 'notes-'));
+  for (const [name, body] of Object.entries(files)) writeFileSync(join(root, name), body);
+  return root;
+}
+
+test('lists only Markdown notes', () => {
+  const root = folder({ 'a.md': 'one', 'b.txt': 'skip' });
+  assert.deepEqual(listNotes(root).map((note) => note.name), ['a']);
+});
+
+test('counts notes in words', () => {
+  assert.equal(formatCount(1), '1 note');
+  assert.equal(formatCount(3), '3 notes');
+});

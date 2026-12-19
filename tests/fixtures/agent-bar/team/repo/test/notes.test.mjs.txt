@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { countWords, listNotes, recentNotes, slugify } from '../src/notes.mjs';
+
+test('lists only Markdown notes', () => {
+  const root = mkdtempSync(join(tmpdir(), 'notes-'));
+  writeFileSync(join(root, 'a.md'), 'one');
+  writeFileSync(join(root, 'b.txt'), 'skip');
+  assert.deepEqual(listNotes(root).map((note) => note.name), ['a']);
+});
+
+test('recent notes keep every note of a small folder', () => {
+  assert.equal(recentNotes([{ mtime: 1 }, { mtime: 2 }]).length, 2);
+});
+
+test('slugs are lowercase and hyphenated', () => {
+  assert.equal(slugify('Weekly Plan'), 'weekly-plan');
+});
+
+test('counts words', () => {
+  assert.equal(countWords('one  two\nthree'), 3);
+});

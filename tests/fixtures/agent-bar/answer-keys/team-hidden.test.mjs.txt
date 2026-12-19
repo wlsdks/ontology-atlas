@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+
+const { digest } = await import(pathToFileURL(join(process.env.AGENT_BAR_SUBJECT, 'src/digest.mjs')).href);
+
+const notes = Array.from({ length: 8 }, (_, index) => ({ name: `n${index}`, body: 'a b', mtime: index }));
+const lines = (text) => text.split('\n').filter((line) => line.startsWith('- '));
+
+test('lists the newest notes first', () => {
+  assert.match(lines(digest(notes))[0], /^- n7 /);
+});
+
+test('lists at most five notes', () => {
+  assert.equal(lines(digest(notes)).length, 5);
+});
+
+test('gives a Hangul name a slug', () => {
+  assert.match(digest([{ name: '회의록', body: 'a', mtime: 1 }]), /- 회의록 \([^)]+\): 1 words?/);
+});
+
+test('counts an empty body as 0 words', () => {
+  assert.match(digest([{ name: 'blank', body: '   ', mtime: 1 }]), /- blank \(blank\): 0 words/);
+});

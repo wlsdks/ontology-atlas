@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+
+const notes = await import(pathToFileURL(join(process.env.AGENT_BAR_SUBJECT, 'src/notes.mjs')).href);
+
+test('recent notes stop at five', () => {
+  const list = Array.from({ length: 10 }, (_, index) => ({ name: `n${index}`, mtime: index }));
+  const recent = notes.recentNotes(list);
+  assert.equal(recent.length, 5);
+  assert.equal(recent[0].name, 'n9');
+});
+
+test('whitespace-only bodies stay empty', () => {
+  assert.equal(notes.isEmpty('   '), true);
+  assert.equal(notes.isEmpty(''), true);
+  assert.equal(notes.isEmpty('x'), false);
+});
+
+test('a Hangul title has a slug', () => {
+  assert.notEqual(notes.slugify('회의록'), '');
+  assert.equal(notes.slugify('Weekly Plan'), 'weekly-plan');
+});
+
+test('an empty body has no words', () => {
+  assert.equal(notes.countWords(''), 0);
+  assert.equal(notes.countWords('one two'), 2);
+});
+
+test('a name cannot leave the folder', () => {
+  assert.throws(() => notes.notePath('/vault', '../outside'), /outside the folder/);
+  assert.equal(notes.notePath('/vault', 'plan'), '/vault/plan.md');
+});

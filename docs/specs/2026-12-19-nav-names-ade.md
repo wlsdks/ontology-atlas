@@ -235,7 +235,7 @@ sentence carries the agent's part, which the tests showed no name can. `navRail.
    count stands in the tab label; probe: criterion 8.
 2. **The full former screen is too heavy for a tab** (field, agent, bins, list, detail under a
    toolbar) and crowds at 1040x720. First-slice action: criterion 1's minimum-window capture
-   also covers the tab; the slice-planner may drop the bins first if it crowds.
+   also covers the tab; the work-splitter may drop the bins first if it crowds.
 3. **Old habits and links break.** Answer: the redirect and `g q` (criterion 2).
 
 ## Later

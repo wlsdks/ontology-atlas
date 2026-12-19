@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { folderStats } from '../src/stats.mjs';
+
+test('an empty folder has no notes and no words', () => {
+  assert.deepEqual(folderStats(mkdtempSync(join(tmpdir(), 'notes-'))), { notes: 0, words: 0 });
+});
+
+test('totals the words of every note', () => {
+  const root = mkdtempSync(join(tmpdir(), 'notes-'));
+  writeFileSync(join(root, 'a.md'), 'one two');
+  writeFileSync(join(root, 'b.md'), 'three\nfour five');
+  assert.deepEqual(folderStats(root), { notes: 2, words: 5 });
+});
