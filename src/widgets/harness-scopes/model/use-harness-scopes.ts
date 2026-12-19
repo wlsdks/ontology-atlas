@@ -71,7 +71,8 @@ export function useHarnessScopes(
   }, [active, handle, vaultPath, slugKey, key]);
 
   const pick = useCallback(async (dialogTitle: string) => {
-    const outcome = await pickHarnessScopeFile(dialogTitle).catch(() => null);
+    // A refused pick says the file could not be opened, rather than nothing happening.
+    const outcome = await pickHarnessScopeFile(dialogTitle).catch((): PickOutcome => ({ outcome: 'refused', reason: 'unreadable', path: '' }));
     if (!outcome || outcome.outcome === 'cancelled') return;
     setLastPick(outcome);
     if (outcome.outcome === 'held') setPickNonce((n) => n + 1);

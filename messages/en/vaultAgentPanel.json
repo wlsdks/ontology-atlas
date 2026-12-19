@@ -98,6 +98,7 @@
     "noteLocal": "What it reads goes to {host} on this computer and no further. Each request is logged in this folder.",
     "noteAddress": "What it reads goes to {host}, off this computer. Each request is logged in this folder.",
     "log": "Log",
+    "logRevealFailed": "Finder could not show the log file. Try again.",
     "noneName": "Not connected",
     "noneNote": "Nothing is sent until you choose who answers."
   },

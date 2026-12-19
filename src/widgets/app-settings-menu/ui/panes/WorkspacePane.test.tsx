@@ -197,6 +197,22 @@ describe('the Ontology folder pane', () => {
     expect(vault.forgetRecent).toHaveBeenCalledWith(vault.recentVaults[0]);
   });
 
+  it('says under the row when a folder could not be taken off the list', async () => {
+    vault.status = 'idle';
+    vault.handle = null;
+    vault.recentVaults = [{ id: '1', name: 'older' }];
+    vault.forgetRecent.mockRejectedValueOnce(new Error('store locked'));
+    mount();
+    const forget = screen.getByTestId('app-settings-recent-vault-forget');
+    fireEvent.click(forget);
+    await act(async () => {
+      fireEvent.click(forget);
+    });
+    expect(await screen.findByTestId('app-settings-recent-vault-forget-failed')).toHaveTextContent(
+      'Could not remove older from the list. Try again.',
+    );
+  });
+
   it('anchors every desktop catalog entry it draws, and draws in Korean', async () => {
     vault.manifest = { docs: [{ slug: 'project', path: 'project.md', frontmatter: { kind: 'project' } }] };
     mount('ko');

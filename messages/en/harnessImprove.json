@@ -127,6 +127,7 @@
     "dismiss": "Dismiss",
     "notNow": "Not now",
     "notNowHint": "Shown again only if it grows by half",
+    "refused": "Atlas could not do that. Try again.",
     "never": "Never for this",
     "neverHint": "Not proposed again for {target}",
     "undo": "Undo",

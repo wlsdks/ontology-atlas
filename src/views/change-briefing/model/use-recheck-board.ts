@@ -44,6 +44,8 @@ export interface RecheckBoard {
   settled: number;
   /** Causes are being read: until then every row stands in the first tier. */
   readingCauses: boolean;
+  /** Git refused the read of the commits behind the rows: they stand without their subjects. */
+  causesUnread: boolean;
   areaOf: (row: RecheckRow) => string | null;
   presses: Readonly<Record<string, ScopedPress>>;
   notices: Readonly<Record<string, BoardNotice>>;
@@ -76,21 +78,25 @@ export function useRecheckBoard(recheck: Recheck): RecheckBoard {
     return [...named].sort();
   }, [recheck]);
   const commitsKey = rootPath ? `${rootPath}\0${commits.join(',')}` : '';
-  const [causes, setCauses] = useState<{ key: string; map: ReadonlyMap<string, RecheckCauseInfo> }>({ key: '', map: NO_CAUSES });
+  const [causes, setCauses] = useState<{ key: string; map: ReadonlyMap<string, RecheckCauseInfo>; unread?: boolean }>({ key: '', map: NO_CAUSES });
   useEffect(() => {
     if (!rootPath || commits.length === 0) return;
     let live = true;
-    void gitRecheckCauses(rootPath, commits)
-      .catch(() => null)
-      .then((answer) => {
+    void gitRecheckCauses(rootPath, commits).then(
+      (answer) => {
         if (live) setCauses({ key: commitsKey, map: new Map((answer ?? []).map((cause) => [cause.commit, { subject: cause.subject, committedAt: cause.committedAt }])) });
-      });
+      },
+      () => {
+        if (live) setCauses({ key: commitsKey, map: NO_CAUSES, unread: true });
+      },
+    );
     return () => {
       live = false;
     };
   }, [commits, commitsKey, rootPath]);
   const causeMap = causes.key === commitsKey ? causes.map : NO_CAUSES;
   const readingCauses = commits.length > 0 && rootPath !== null && causes.key !== commitsKey;
+  const causesUnread = causes.key === commitsKey && causes.unread === true;
 
   const [presses, setPresses] = useArrivalMemory<Record<string, ScopedPress>>(`${identity}:recheck-presses`, NO_PRESSES);
   const pressesRef = useRef(presses);
@@ -168,5 +174,5 @@ export function useRecheckBoard(recheck: Recheck): RecheckBoard {
     });
   }, [bridge, notice, run, setPresses]);
 
-  return { triage, settled: hidden.size, readingCauses, areaOf, presses, notices, busy, canWrite: bridge !== null, settle, undo };
+  return { triage, settled: hidden.size, readingCauses, causesUnread, areaOf, presses, notices, busy, canWrite: bridge !== null, settle, undo };
 }

@@ -58,8 +58,12 @@ describe('forgetSecrets', () => {
     expect(deletes).toEqual([OWN.secretRef]);
   });
 
-  it('does not stop the removal when the keychain refuses', async () => {
+  it('does not stop the removal when the keychain refuses, and names the token it kept', async () => {
     refuseDelete = true;
-    await expect(forgetSecrets('mine', [OWN])).resolves.toBeUndefined();
+    await expect(forgetSecrets('mine', [OWN, OTHERS])).resolves.toEqual([OWN.secretRef]);
+  });
+
+  it('names nothing when every delete went through', async () => {
+    await expect(forgetSecrets('mine', [OWN])).resolves.toEqual([]);
   });
 });

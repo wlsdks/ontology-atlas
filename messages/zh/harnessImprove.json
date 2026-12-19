@@ -127,6 +127,7 @@
     "dismiss": "忽略",
     "notNow": "暂不",
     "notNowHint": "只有增长一半以上时才会再次显示",
+    "refused": "无法完成该操作，请重试。",
     "never": "不再提议",
     "neverHint": "不再针对 {target} 提议",
     "undo": "撤销",

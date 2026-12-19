@@ -3,6 +3,7 @@ import { HardDrive, Plug } from 'lucide-react';
 import { DESTINATION_ICON } from '@/shared/config/destination-icon';
 import { useTranslations } from 'use-intl';
 import { Link } from '@/shared/ui/routing/link';
+import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { createVaultFileRoundStore } from '@/entities/library-round';
 import { useVaultConnectors } from '@/features/mcp-connectors';
@@ -41,6 +42,10 @@ interface Kept {
   rounds: { count: number; paused: number } | null | 'failed';
   projectSources: number | null | 'failed';
   git: GitStatusResult | null | 'none' | 'failed';
+}
+
+function recentKey(record: LocalFsHandleRecord): string {
+  return record.desktopRootPath ?? `${record.id}:${record.name}`;
 }
 
 /** A damaged or refused file answers with an empty list beside its status; only these two mean the list is the folder's. */
@@ -102,6 +107,8 @@ export function WorkspacePane({
   const { state: copyState, copy } = useCopyFeedback();
   const localVault = useLocalVaultState('errorCode', 'handle', 'manifest', 'recentVaults', 'status');
   const { forgetRecent, open, openRecent, requestPermission } = useLocalVaultActions();
+  // The row whose removal was refused: it is still listed, and says why under itself.
+  const [forgetFailed, setForgetFailed] = useState<string | null>(null);
   const scopeTag = (
     <span className={SETTINGS_SECTION_LABEL}>
       {tNav(`settingsMenu.scope.${SETTINGS_SECTION_SCOPE.workspace}`)}
@@ -301,8 +308,8 @@ export function WorkspacePane({
         {!isLoaded && localVault.recentVaults.length > 0
           ? localVault.recentVaults.map((record) => (
               <div
-                key={record.desktopRootPath ?? `${record.id}:${record.name}`}
-                className="flex min-h-11 items-center gap-2 px-3 py-1.5"
+                key={recentKey(record)}
+                className="flex min-h-11 flex-wrap items-center gap-2 px-3 py-1.5"
                 data-testid="app-settings-recent-vault"
                 data-setting-id="folder"
               >
@@ -334,9 +341,22 @@ export function WorkspacePane({
                 <ArmedChip
                   label={t('recentForget')}
                   armedLabel={t('recentForgetArmed')}
-                  onConfirm={() => forgetRecent(record).catch(() => undefined)}
+                  onConfirm={() =>
+                    forgetRecent(record).catch(() => 'refused' as const).then((outcome) =>
+                      setForgetFailed(outcome === 'refused' ? recentKey(record) : null),
+                    )
+                  }
                   testId="app-settings-recent-vault-forget"
                 />
+                {forgetFailed === recentKey(record) ? (
+                  <p
+                    role="alert"
+                    className="basis-full text-caption text-[color:var(--color-danger-text)]"
+                    data-testid="app-settings-recent-vault-forget-failed"
+                  >
+                    {t('recentForgetFailed', { name: record.name })}
+                  </p>
+                ) : null}
               </div>
             ))
           : null}

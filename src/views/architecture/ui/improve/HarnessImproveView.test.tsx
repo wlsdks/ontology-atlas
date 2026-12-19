@@ -9,6 +9,11 @@ import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-har
 
 import { BIG_OUTPUT_PROPOSAL, improveStateFixture, keptFixture, OVERLAP_PROPOSAL } from './improve-state.fixture';
 
+const toasts = vi.hoisted(() => ({ warning: vi.fn() }));
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), message: vi.fn(), warning: toasts.warning },
+  Toaster: () => null,
+}));
 const bridge = vi.hoisted(() => ({ setEnabled: vi.fn(() => Promise.resolve()), setInterval: vi.fn(() => Promise.resolve()) }));
 vi.mock('@/shared/lib/harness-improve/tauri-harness-improve', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/harness-improve/tauri-harness-improve')>()),
@@ -193,6 +198,14 @@ describe('Keep, Undo and Skip', () => {
     expect(screen.getByTestId('harness-improve-dismiss-choice')).toHaveTextContent('storefront');
     fireEvent.click(screen.getByTestId('harness-improve-never'));
     await waitFor(() => expect(improve.actions.dismiss).toHaveBeenCalledWith('longSession', 'never'));
+  });
+
+  it('says a Never the app refused did not happen', async () => {
+    const { improve } = mount(improveStateFixture());
+    vi.mocked(improve.actions.dismiss).mockRejectedValueOnce(new Error('state file locked'));
+    fireEvent.click(within(detail()).getByTestId('harness-improve-dismiss'));
+    fireEvent.click(screen.getByTestId('harness-improve-never'));
+    await waitFor(() => expect(toasts.warning).toHaveBeenCalledWith(en.harnessImprove.action.refused, expect.anything()));
   });
 
   it('starts the next proposal with its skip choices closed and focus on its row', async () => {

@@ -30,6 +30,8 @@ export function VariableFields({
 }) {
   const t = useTranslations('connectors');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // Variables whose last keychain write or delete was refused, keyed like `drafts`.
+  const [refused, setRefused] = useState<Record<string, boolean>>({});
 
   const slots = [
     { slot: 'env' as const, entries: connector.env },
@@ -77,9 +79,12 @@ export function VariableFields({
                   }
                   // Turning the choice off means the value should not be on this machine; dropping only the
                   // reference would orphan it.
-                  void forgetSecrets(connector.id, [entry]).then(() =>
-                    rewriteVariable(slot, entry.name, (current) => ({ name: current.name })),
-                  );
+                  // A delete the keychain refused keeps the reference, so the box stays ticked over a
+                  // value that is still on this machine.
+                  void forgetSecrets(connector.id, [entry]).then((kept) => {
+                    setRefused((previous) => ({ ...previous, [draftKey]: kept.length > 0 }));
+                    if (kept.length === 0) rewriteVariable(slot, entry.name, (current) => ({ name: current.name }));
+                  });
                 }}
                 className="text-label text-[color:var(--color-text-secondary)]"
               />
@@ -120,16 +125,30 @@ export function VariableFields({
                       onClick={() => {
                         const value = (drafts[draftKey] ?? '').trim();
                         if (!value || !entry.secretRef) return;
-                        void connectorSecretSet(entry.secretRef, value).then(() => {
-                          // Cleared once stored; the keychain has no read path back.
-                          setDrafts((previous) => ({ ...previous, [draftKey]: '' }));
-                        });
+                        void connectorSecretSet(entry.secretRef, value).then(
+                          () => {
+                            // Cleared once stored; the keychain has no read path back.
+                            setDrafts((previous) => ({ ...previous, [draftKey]: '' }));
+                            setRefused((previous) => ({ ...previous, [draftKey]: false }));
+                          },
+                          // Kept in the box, so trying again needs no retyping.
+                          () => setRefused((previous) => ({ ...previous, [draftKey]: true })),
+                        );
                       }}
                     >
                       {t('secretSave')}
                     </Chip>
                   </div>
                 </>
+              ) : null}
+              {refused[draftKey] ? (
+                <p
+                  role="alert"
+                  data-testid={`${testIdPrefix}-item-keychain-refused`}
+                  className="text-label leading-label text-[color:var(--color-status-danger)]"
+                >
+                  {t('keychainRefused')}
+                </p>
               ) : null}
               {!inKeychain && looksLikeSecretKey(entry.name) ? (
                 /* No box: the writer refuses a literal under this name. */
