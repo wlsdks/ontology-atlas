@@ -49,7 +49,7 @@ export { answerHistoryUnreadable, answerObservation, answerRefreshBrief, automat
 export type { AnswerObservation, RetainedAnswerHead } from './lib/questions/answer-revision';
 export { answerRevisionStore, prepareAnswerRefresh, saveAnswerRevision } from './lib/questions/answer-revision-store';
 export type { AnswerRefreshSnapshot } from './lib/questions/answer-revision-store';
-export { createWikiFile, deleteWikiFile, writeWikiFile } from "./lib/wiki/write-wiki-file";
+export { createWikiFile, deleteWikiFile, keepCopy, replaceWikiFile } from "./lib/wiki/write-wiki-file";
 export { buildHumanPage, humanPageSlug } from "./lib/wiki/human-page";
 export {
   EMPTY_LIBRARY_WORK_ACTIVITY,
