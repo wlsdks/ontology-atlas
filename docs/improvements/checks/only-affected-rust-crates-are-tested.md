@@ -35,8 +35,9 @@ its own commit.
 ## What it can miss, and when to go back
 
 A file that a test reads through a path no Rust text names. The full run before a release is the
-safety net. When it finds such a case, the path is added to the rule; this happened once for
-fixtures (`f7adc98f2d`).
+safety net. Until 2026-12-19 the list of files that start the workflow was kept by hand and missed
+the files Rust reads elsewhere: a hand edit of a type file that Rust writes ran no Rust test. A test
+now fails when a file a crate reads does not start the workflow, and a local check runs that crate.
 
 ## Where the idea came from
 

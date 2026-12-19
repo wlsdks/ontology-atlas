@@ -130,6 +130,7 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['docs/ontology/capabilities/mcp-server.md']);
 
     assert.deepEqual(domainCommands(result), [
+      'pnpm mcp:build-binary && pnpm rust:test -p mcp-server -p ontology-atlas -p open-folder -p vault-document',
       'pnpm docs-vault:build',
       'pnpm docs:language',
       'pnpm docs:links',
@@ -321,6 +322,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
+      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas',
       'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-document/heading-anchor.ts',
       'pnpm typecheck',
     ]);
@@ -665,16 +667,15 @@ describe('focused check suggestions', () => {
 
   it('runs the tests of a crate whose Rust names a changed file, as a shared case table', () => {
     const crateTests = (paths) => commandNames(suggestFocusedChecks(paths)).filter(isRustCrateTestCommand);
+    // The app's own tests name the whole `tests/fixtures/` folder.
     assert.deepEqual(crateTests(['tests/fixtures/project-graph-hash-cases.json']), [
-      'pnpm rust:test -p project-source',
+      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas -p project-source',
     ]);
-    assert.deepEqual(crateTests(['tests/fixtures/frontmatter-cases.json']), [
-      'pnpm rust:test -p vault-document',
-    ]);
+    assert.deepEqual(crateTests(['src/shared/lib/project-source/agent-file-scan-protocol.ts']), ['pnpm rust:test -p agent-file-scan'], 'the types a crate writes');
     assert.deepEqual(
       crateTests(['src/features/map/ui/Map.tsx']),
       [],
-      'a folder a Rust literal names (`src/features`) selects no crate',
+      'a folder a crate names as test data (`src/features`) selects no crate',
     );
   });
 
@@ -818,6 +819,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
+      'pnpm rust:test -p confined-files',
       'pnpm exec eslint --max-warnings 0 src/app/routes/__root.tsx src/app/routes/index.tsx src/app/routes/docs.tsx',
       'pnpm typecheck',
       'pnpm exec playwright test tests/e2e/design-audits/a11y-ratchet.spec.ts tests/e2e/design-audits/contrast-ratchet.spec.ts',
@@ -848,6 +850,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
+      'pnpm rust:test -p confined-files',
       'pnpm exec eslint --max-warnings 0 src/views/brand-new-surface/ui/BrandNewPage.tsx src/app/routes/brand-new.tsx',
       'pnpm typecheck',
       'pnpm exec playwright test tests/e2e/design-audits/a11y-ratchet.spec.ts tests/e2e/design-audits/contrast-ratchet.spec.ts',

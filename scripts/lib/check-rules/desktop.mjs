@@ -39,7 +39,7 @@ const PACKAGE_NAME = /^\[package\]\s*$[\s\S]*?^\s*name\s*=\s*"([^"]+)"/m;
  * `src-tauri/crates/<folder>/` (prose and the lint file aside) selects the package its manifest
  * names, a Rust file of the app selects the app, whose build needs the MCP sidecar first, and any
  * other file selects the packages `readersOf` gives for it (`rust-named-paths.mjs`: the packages
- * whose Rust names it, such as a shared case table).
+ * whose Rust reads it, as CI's plan decides).
  * Null when no package is selected. Crates that depend on a selected one are left to
  * `windows-beta-check.yml`, which tests them with the change on every OS; clippy above compiles
  * them here either way.
