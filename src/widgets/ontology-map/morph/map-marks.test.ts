@@ -15,7 +15,7 @@ const graphTokens = resolveFlatGraphTokens((v) => graphCss.match(new RegExp(`${v
 const mapTokens = {
   radiusProject: 20, radiusDomain: 14, radiusCapability: 8, radiusElement: 5,
   layoutRingDomain: 250, layoutRingCapability: 145, layoutRingElement: 90,
-  edgeBowContains: 70, edgeBowDepends: 92, edgeBlendContains: 0.46, edgeBlendDepends: 0.62, starCount: 2,
+  edgeBowContains: 70, edgeBowDepends: 92, edgeBlendContains: 0.46, starCount: 2,
   cameraScaleMax: 4, cameraScaleMin: 0.05, cameraSmallGraphScaleMax: 2, overviewEntryRatio: 0.95,
   safeInsetTop: 0, safeInsetBottom: 0, safeInsetLeft: 0, safeInsetRight: 0,
 } as unknown as OntologyMapTokens;

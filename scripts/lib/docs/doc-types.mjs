@@ -53,6 +53,18 @@ export const DOC_AREAS = Object.freeze([
   'release',
 ]);
 
+/** The folders of `docs/improvements/`, in the order its index shows them, with their headings. */
+export const IMPROVEMENT_GROUPS = Object.freeze({
+  checks: 'Checks and tests',
+  'app-speed': 'Speed of the app',
+  map: 'Map',
+  memory: 'Memory',
+  'agents-and-mcp': 'Agents and MCP',
+  release: 'Release and website',
+  reliability: 'Reliability',
+  'ways-of-working': 'Ways of working',
+});
+
 const LIVING_STATUS = Object.freeze(['current', 'draft', 'superseded', 'historical']);
 
 /**
@@ -63,7 +75,7 @@ const LIVING_STATUS = Object.freeze(['current', 'draft', 'superseded', 'historic
  */
 export const DOC_TYPES = Object.freeze({
   authority: { folders: [''], required: [], optional: ['decisions', 'contract_version'] },
-  index: { folders: ['', 'features'], required: [], optional: [] },
+  index: { folders: ['', 'features', 'improvements'], required: [], optional: [] },
   guide: { folders: ['guide'], required: [], optional: ['gateway'] },
   // A feature nobody has decided yet; `docs/ideas/README.md` says what each status means for one.
   idea: { folders: ['ideas'], required: ['date', 'description'], optional: [] },
@@ -75,7 +87,13 @@ export const DOC_TYPES = Object.freeze({
   },
   design: { folders: ['design'], required: [], optional: ['enforced_by', 'decisions'] },
   runbook: { folders: ['', 'engineering', 'records'], required: [], optional: [] },
+  improvement: {
+    folders: Object.keys(IMPROVEMENT_GROUPS).map((group) => `improvements/${group}`),
+    required: ['date', 'result'],
+    optional: [],
+  },
   spec: { folders: ['specs'], required: ['date', 'decisions'], optional: ['contract_version'] },
+  research: { folders: ['research'], required: ['date'], optional: [] },
 });
 
 /** Keys every living document carries. */
@@ -141,7 +159,7 @@ export function typeFitsFolder(docType, repoPath) {
 }
 
 /** The docs/ path `pnpm doc:new` gives a new document of this kind. */
-export function newDocPath(docType, { slug, area, date, featureDirs = [] }) {
+export function newDocPath(docType, { slug, area, group, date, featureDirs = [] }) {
   switch (docType) {
     case 'authority':
       return `docs/${slug.toUpperCase()}.md`;
@@ -157,8 +175,13 @@ export function newDocPath(docType, { slug, area, date, featureDirs = [] }) {
       return `docs/design/${slug}.md`;
     case 'runbook':
       return `docs/engineering/${slug}.md`;
+    case 'improvement':
+      if (!IMPROVEMENT_GROUPS[group]) throw new Error(`--group must be one of ${Object.keys(IMPROVEMENT_GROUPS).join(', ')}`);
+      return `docs/improvements/${group}/${slug}.md`;
     case 'spec':
       return `docs/specs/${date}-${slug}.md`;
+    case 'research':
+      return `docs/research/${date}-${slug}.md`;
     default:
       throw new Error(`doc_type must be one of ${Object.keys(DOC_TYPES).filter((type) => type !== 'index').join(', ')}`);
   }

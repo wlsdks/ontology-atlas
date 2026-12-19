@@ -42,7 +42,6 @@ const SURFACE_TOKEN = '--map-panel-surface';
  */
 const INK_LEDGER: ReadonlyArray<readonly [token: string, ratio: number]> = [
   ['--map-panel-text-primary', 15.16],
-  ['--map-panel-metric-text', 8.88],
   ['--map-panel-text-secondary', 7.14],
   ['--map-panel-text-tertiary', 4.96],
   ['--map-panel-text-quaternary', 4.78],

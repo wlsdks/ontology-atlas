@@ -26,6 +26,7 @@ pub struct Modes {
     pub write_consent: bool,
 }
 
+#[cfg(test)]
 impl Modes {
     pub const FULL: Modes = Modes {
         read_only: false,
@@ -168,7 +169,8 @@ impl Config {
     }
 
     /// A configuration for the vault folder alone: the vault is also the repository root, and the
-    /// environment is not read. For tests and for a program that embeds the server.
+    /// environment is not read.
+    #[cfg(test)]
     pub fn at_vault(modes: Modes, vault_root: PathBuf) -> Self {
         Self {
             modes,

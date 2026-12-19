@@ -18,8 +18,8 @@ describe("folder watch bridge", () => {
     const reported = [...(listed?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((match) => match[1]);
     const outsideSidecarFolder = Object.values(SIDECAR_PATHS).flat().filter((path) => !path.startsWith(".ontology-atlas/"));
     expect(outsideSidecarFolder.toSorted()).toEqual(reported.toSorted());
-    const record = read("src-tauri/crates/map-analysis-record/src/lib.rs").match(/RECORD_PATH: &str = "([^"]+)"/);
-    expect(SIDECAR_PATHS.mapAnalysisRecord).toEqual([record?.[1]]);
+    const record = read("src-tauri/crates/map-analysis-record/src/lib.rs").match(/RECORD_FILE: &str = "([^"]+)"/);
+    expect(SIDECAR_PATHS.mapAnalysisRecord).toEqual([`.ontology-atlas/${record?.[1]}`]);
   });
 
   it("app side: the Rust watcher emits vault-changed", () => {

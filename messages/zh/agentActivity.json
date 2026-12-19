@@ -62,7 +62,6 @@
   },
   "tabTodoTitle": "等待批准",
   "tabResultsTitle": "更改了文件的已完成工作",
-  "markAllRead": "全部标为已读",
   "markAllReadCount": "将全部 {count} 条标为已读",
   "unreadRow": "未读",
   "todoEmpty": "没有等待处理的事项。",
@@ -97,6 +96,5 @@
   "dayToday": "今天",
   "dayYesterday": "昨天",
   "bellTodoAria": "打开通知：{count} 项等你处理",
-  "openRecord": "打开 {name}",
   "runningTask": "运行中"
 }

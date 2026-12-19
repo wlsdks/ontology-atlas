@@ -4,7 +4,6 @@ import path from 'node:path';
 import test from 'node:test';
 
 import {
-  ALWAYS_EXEMPT_JOBS,
   APP_PACKAGE,
   IDLE_JOBS_TITLE,
   JOB_OF_OUTPUT,
@@ -15,7 +14,6 @@ import {
   idleJobs,
   idleJobsNotice,
   isVersionOnlyChange,
-  jobsLeftIdle,
   jobsOfIdleNotice,
   lockfileOwnEntries,
   manifestSections,
@@ -218,7 +216,7 @@ test('the v2.10.14 release changed only version fields, so it runs no Rust job',
   assert.match(plan.reason, /^only version fields changed \(mcp\/package\.json, /);
   const outputs = planOutputs(plan, SETS);
   for (const output of Object.keys(JOB_OF_OUTPUT)) assert.equal(outputs[output], false, `${output} stays idle`);
-  assert.deepEqual(idleJobs(outputs).filter((name) => !name.includes(', part ')), [...ALWAYS_EXEMPT_JOBS, ...Object.values(JOB_OF_OUTPUT)]);
+  assert.deepEqual(idleJobs(outputs).filter((name) => !name.includes(', part ')), Object.values(JOB_OF_OUTPUT));
 });
 
 test('the v2.10.13 release moved pinned versions in Rust source too, so the app alone runs', () => {
@@ -312,7 +310,7 @@ test('the plan splits the selection by OS set and starts only the jobs it needs'
   assert.equal(script.windowsLint, false, 'a script change gives Windows clippy no crate to lint');
   const every = planOutputs(planChanges([{ path: 'rust-toolchain.toml', versionOnly: false }], GRAPH), SETS);
   assert.deepEqual([every.mode, every.full, every.goldens, every.windows], ['all', true, true, true]);
-  assert.deepEqual(idleJobs(every), ALWAYS_EXEMPT_JOBS);
+  assert.deepEqual(idleJobs(every), []);
   const reused = reusedOutputs(every, 42);
   assert.deepEqual([reused.mode, reused.run, reused.full, reused.windows], ['reused', '42', false, false]);
 });
@@ -332,7 +330,6 @@ test('the plan names the jobs it leaves idle in a notice a reader of the run par
     [1, 2, 3].map((part) => `Test Rust on Windows, part ${part} of 3`),
     'an idle divided job leaves each of its parts idle',
   );
-  assert.ok(!jobsLeftIdle(reused).includes(ALWAYS_EXEMPT_JOBS[0]), 'the installer job runs on a manual run whatever the plan');
   const every = planOutputs(planChanges([{ path: 'rust-toolchain.toml', versionOnly: false }], GRAPH), SETS);
   assert.equal(idleJobsNotice(every), null, 'a plan that runs every job writes no notice');
 });
@@ -381,7 +378,6 @@ test('each plan output starts the workflow job named for it, and nothing else st
     assert.match(job, PARTS_OF_JOB[name] ? /\n    needs: \[plan, [\w-]+\]\n/ : /\n    needs: plan\n/, `${name} waits for the plan`);
     assert.match(job.split('\n').find((line) => line.startsWith('    if: ')) ?? '', new RegExp(`^    if: \\$\\{\\{ needs\\.plan\\.outputs\\.${output} == 'true' && `), `${name} runs on its plan output`);
   }
-  for (const name of ALWAYS_EXEMPT_JOBS) assert.ok(workflow.includes(`\n    name: ${name}\n`), `no job is named ${name}`);
   const plan = workflowJobs(workflow).get('plan');
   assert.ok(plan.includes(`\n    name: ${PLAN_JOB}\n`), `the plan job is named ${PLAN_JOB}`);
   assert.match(plan, /\n {8}run: >-\n {10}node scripts\/ci\/rust-impact\.mjs /, 'the plan job runs this script, which writes its idle notice');

@@ -9,7 +9,8 @@ import { resolveDialDisclosure } from "../frame/disclosure";
 import { createMeasureText, dialOverviewPad } from "../fit";
 import { resolveDialInks } from "../ink";
 import { branchDialOf } from "@/tests/helpers/radial-layouts";
-import { buildDialMarks, emptyDialFrameMarks } from "../frame/marks";
+import { buildBranchMarks } from "../branches/marks";
+import { emptyDialFrameMarks } from "../frame/marks";
 import { resolveDialTokens } from "../tokens";
 import type { Box, DialLabels, DialModel, Point } from "../dial-shapes";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
@@ -78,7 +79,7 @@ function measure(name: string, width: number, zoom: number): Count {
   const scene = branchDialOf(model, TOKENS);
   const text = createMeasureText();
   const free: Box = { minX: 8 + INDEX_PX, minY: 70, maxX: width - 64, maxY: H - 36 };
-  const pad = dialOverviewPad(scene, model, LABELS, text, TOKENS);
+  const pad = dialOverviewPad(scene, model, text, TOKENS);
   const e = scene.extent;
   const fit = Math.min(
     (free.maxX - free.minX - pad.left - pad.right) / (e.maxX - e.minX),
@@ -98,7 +99,7 @@ function measure(name: string, width: number, zoom: number): Count {
   const attention = resolveDialAttention(model, null, null);
   const disclosure = resolveDialDisclosure(model, scene, { scale, viewportWidth: width, viewportHeight: H, toScreen }, free, attention, TOKENS);
   const out = emptyDialFrameMarks();
-  const result = buildDialMarks({
+  const result = buildBranchMarks({
     model, scene, tokens: TOKENS, mapTokens: MAP, inks: INKS, labels: LABELS, evidence: null, attention, inkAttention: attention, previous: null, inkMix: 1, chordPresence: 1,
     scale, zoomRatio: zoom, viewportWidth: width, viewportHeight: H, freeRect: free, nodeScreen, toScreen,
     appearOf: () => 1, measureText: text, elementLabel: (id) => labelOf.get(id) ?? null,

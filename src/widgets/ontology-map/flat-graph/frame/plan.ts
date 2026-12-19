@@ -1,6 +1,6 @@
 import { dialEvidenceView } from "../../dial/dial-model";
 import { createMeasureText } from "../../dial/fit";
-import type { MeasureText } from "../../dial/label-marks";
+import type { MeasureText } from "../../dial/dial-shapes";
 import { dialChordPresence } from "../../dial/frame/frame";
 import { dialPlacementLine, dialPlacementOf } from "../../dial/placement";
 import type { Box, DialFrameInput, DialFrameResult, DialModel, DialPick, DialRowPick, Point } from "../../dial/dial-shapes";
@@ -511,7 +511,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   }
   for (let i = 0; i < elementPicks; i += 1) rows.add(dotRow(picks.items[i]!));
 
-  return { plan, alphas, picks: picks.seal(), rows: rows.seal(), labelBoxes: labelBoxes.seal(), presence, tier: (dotAlpha > 0.5 ? "element" : "circuit") as DialFrameResult["tier"] };
+  return { plan, alphas, picks: picks.seal(), rows: rows.seal(), labelBoxes: labelBoxes.seal(), tier: (dotAlpha > 0.5 ? "element" : "circuit") as DialFrameResult["tier"] };
 }
 
 const hubFonts = new Map<string, string>();

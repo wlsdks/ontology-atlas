@@ -28,7 +28,7 @@ const CHROME = chromeRecord as unknown as Record<string, Around>;
 export type Room = "1410x840" | "1280x800" | "1512x949" | "1920x1080";
 
 const tDial = createTranslator({ locale: "en", messages, namespace: "mapDial" });
-const LABELS: DialLabels = {
+export const DIAL_LABELS: DialLabels = {
   units: (capabilities, elements) => tDial("units", { capabilities, elements }),
   stale: (count) => tDial("stale", { count }),
   orphans: (count) => tDial("orphans", { count }),
@@ -75,7 +75,7 @@ function Host({ graph, neural, state, folder, around, onSelect, onReplaying }: {
   return (
     <>
       <div data-map-box=""><OntologyMap
-        nodes={graph.nodes} edges={graph.edges} dialLabels={LABELS} view3d={neural} neuralLabels={NEURAL_LABELS} domeEvidence={NO_EVIDENCE} focus={{ selectedSlug: state.selected }}
+        nodes={graph.nodes} edges={graph.edges} dialLabels={DIAL_LABELS} view3d={neural} neuralLabels={NEURAL_LABELS} domeEvidence={NO_EVIDENCE} focus={{ selectedSlug: state.selected }}
         dataSourceKey={folder} assembleOnOpen={false} fitViewToken={state.fits} relayoutToken={0} canvasLabel="Map"
         growthReplayToken={state.replays} onGrowthReplayingChange={onReplaying}
         onSelect={onSelect} onPaneClick={() => onSelect(null)} detailPanelVisible={state.panel}

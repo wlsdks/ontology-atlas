@@ -29,6 +29,7 @@
 | Restructure architecture | `docs/ARCHITECTURE.md` and `AGENTS.md` |
 | Add a design token | `docs/DESIGN-SYSTEM.md`, its `app/styles/` part (`@theme`: `tokens.css`), `cn.ts` |
 | Add or rename an MCP tool | `mcp/README.md`, `docs/ontology/capabilities/mcp-tool-server.md`, and the vault README |
+| Improve speed, memory, reliability or a way of working | Its file in `docs/improvements/` |
 | Add a capability, domain, or element | `docs/ontology/<kind>s/<slug>.md` |
 
 ## Merging a pull request
@@ -49,7 +50,7 @@
 - Several branches merge through one integration branch (`/integrate`), each
   by `git merge --no-ff`; never squash, rebase or cherry-pick a component.
   Its CI run is Checks; rendered slices attach their local spec runs.
-- Title: a conventional prefix. Body: `Summary` and `Test plan`, naming the
+- Title: a conventional prefix. Body: the template's parts; `Test plan` names the
   checks that passed. Attach dark-mode before/after screenshots of visual
   changes to the PR; never commit them.
 

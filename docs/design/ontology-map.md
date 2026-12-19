@@ -155,7 +155,6 @@ A new token family `--map-*` is introduced (separated from the existing 657 toke
 | `--map-edge-contains` | `#28282e` | `COL.edgeContains` |
 | `--map-edge-depends` | `#39394a` | `COL.edgeDepends` |
 | `--map-edge-dim` | `#1e1e22` | `COL.dimEdge` |
-| `--map-hull-stroke` | `#3a3a42` | `COL.hull` (domain cluster boundary) |
 | `--map-label-domain` | `#b8b8c1` | `COL.labelDomain` |
 | `--map-label-capability` | `#a3a3ac` | `COL.labelCap` (7.90:1) |
 | `--map-label-element` | `#9a9aa3` | `COL.labelEl` (7.08:1) |
@@ -183,7 +182,6 @@ is confirmed for dark-only; no light variant P3 gate exists anymore.
 | `--map-edge-bow-contains` | `70` | `buildEdges` maxBow (contains) |
 | `--map-edge-bow-depends` | `92` | `buildEdges` maxBow (depends) |
 | `--map-edge-blend-contains` | `0.46` | bow blend coefficient |
-| `--map-edge-blend-depends` | `0.62` | bow blend coefficient |
 | `--map-star-count` | `4` | Diffraction spike top N |
 | `--map-dust-area-per-point` | `5200` (px²) | `buildStarDust` density |
 
@@ -202,7 +200,6 @@ Given that these are "tokens but consumed by canvas," the principle "no hardcodi
 | `--map-camera-scale-max` | `2.6` | `MAX_SCALE` |
 | `--map-altitude-far-high-ratio` | `0.92` | `FAR_HIGH = OVERVIEW_SCALE * 0.92` |
 | `--map-altitude-far-low-ratio` | `0.62` | `FAR_LOW = OVERVIEW_SCALE * 0.62` |
-| `--map-focus-fit-max-scale` | `1.9` | `setFocus` focus dive upper bound |
 | `--map-focus-bbox-margin` | `70` | `setFocus` bbox margin |
 | `--map-hysteresis-px` | `7` | Click=safe contract (drag decision threshold) — interaction.md §1 recommends "~10px"; prototype measurement adopted 7px (both in safe range, exact value prioritizes prototype) |
 | `--map-emphasis-rise-tau` | `0.09` (s) | hover ripple rise time constant |
@@ -210,7 +207,6 @@ Given that these are "tokens but consumed by canvas," the principle "no hardcodi
 | `--map-ripple-stagger-ms` | `55` (+`12`/neighbor) | `startRipple` neighbor delay |
 | `--map-breathe-amplitude` | `0.04` | fresh node breathing amplitude |
 | `--map-breathe-freq-rad` | `1.15` | breathing angular frequency |
-| `--map-pulse-duration-ms` | `420` | depends signal pulse lifespan |
 | `--map-tip-fade-ms` | `120` | popup opacity transition (DOM, adheres to charter `transition-opacity`) |
 
 `prefers-reduced-motion` branching already exists in the prototype (spring skip → immediate
