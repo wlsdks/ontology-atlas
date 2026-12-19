@@ -23,6 +23,7 @@ import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tau
 import { buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
@@ -195,6 +196,7 @@ export function UnknownsPage() {
   );
 
   const agent = useUnknownsAgent(rootPath);
+  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.unknowns, () => agent.setOpen(true));
   const chatWidth = useChatWidth();
   const owner = `unknowns:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);
