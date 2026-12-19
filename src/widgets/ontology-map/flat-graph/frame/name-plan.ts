@@ -51,7 +51,7 @@ function loadNameInk(n: PlacedName): void {
   const attention = F.attention;
   const focus = F.settled ? inkUnder(attention, n.id, 0) : F.motion.ink(n.id, 0, 1);
   const brightened = attention.selected && n.id === input.hoveredNodeId ? 1 : focus;
-  const lens = F.contextMode ? input.contextInkAlphas?.get(n.id) ?? 1 : 1;
+  const lens = (F.contextMode ? input.contextInkAlphas?.get(n.id) ?? 1 : 1) * (input.lensInk?.(n.id) ?? 1);
   const elementShare = n.role === "element" && attention.lit?.has(n.id) !== true ? F.dotAlpha : 1;
   scratch[0] = brightened * lens * elementShare * nameLanded(n.id);
 }
