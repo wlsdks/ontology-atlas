@@ -22,7 +22,8 @@
 //! domain, `f64` x, y, a flag, 1 when it opens rightward, `u32` pair, `f64` corridor x and
 //! footprint, `u32` item count, each a capability or [`NONE`] for the domain's own elements and
 //! `f64` x, y; `u32` count of the other concepts, each a place and `f64` x, y; then `u32` length and
-//! the model's reply about the same scope, so one answer opens the branch.
+//! the model's reply about the same scope, its duration 0 since the head's covers both, so one
+//! answer opens the branch.
 
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -46,6 +47,9 @@ use crate::rows::MapRows;
 const DIAL: u8 = 0;
 const BRANCH_RINGS: u8 = 1;
 const MAP_RINGS: u8 = 2;
+
+/// Where a reply's head holds how long it took.
+const DURATION: std::ops::Range<usize> = 6..10;
 
 pub(super) fn answer(
     mut asked: Asked<'_>,
@@ -208,7 +212,11 @@ fn dial(
     }
     let mut out = begin_reply(View::Branch, asked.number, started);
     write_dial(&mut out, &dial);
-    let model = model::encode(asked.number, &model, &places, started);
+    let mut model = model::encode(asked.number, &model, &places, started);
+    // A second duration would make the same request's replies differ past their own head.
+    if let Some(duration) = model.get_mut(DURATION) {
+        duration.fill(0);
+    }
     out.count(model.len());
     out.bytes.extend_from_slice(&model);
     Ok(out.bytes)

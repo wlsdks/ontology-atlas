@@ -354,17 +354,9 @@ fn held_rows(request: &Value) -> Option<MapRows> {
     (!request["held"].is_null()).then(|| rows_of(request))
 }
 
-/// A reply with its duration, bytes 6 to 9, set to zero: the one field that differs run to run. A
-/// dial carries the model's reply, whose head repeats the number and says its own.
+/// A reply with its duration, bytes 6 to 9, set to zero: the one field that differs run to run.
 fn without_duration(mut bytes: Vec<u8>) -> Vec<u8> {
     bytes[6..10].fill(0);
-    if bytes[0] == View::Branch.tag() {
-        let head = [&[View::Model.tag()], &bytes[1..6]].concat();
-        let model = bytes.windows(head.len()).position(|at| at == head);
-        if let Some(at) = model {
-            bytes[at + 6..at + 10].fill(0);
-        }
-    }
     bytes
 }
 
