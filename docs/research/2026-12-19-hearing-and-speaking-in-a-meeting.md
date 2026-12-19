@@ -47,7 +47,7 @@ Neither tells the people on the other end. Law on recording differs by place and
 
 | Service | What it takes |
 |---|---|
-| Google Meet | Its live sound interface was a preview, and closes on 15 January 2027. The advised successor is for work after the meeting (S6). |
+| Google Meet | Its live sound interface was a preview, and closes on 15 January 2027. Google points to its Meet REST API instead, and the uses it names are records, summaries and tasks (S6). |
 | Teams | A program in Microsoft's language on Windows Server in Microsoft's cloud, reachable from the internet (S7). |
 | Zoom | Since 2 March 2026 the person who allowed the app must be in the meeting. The app needs a server part, and some kinds a review by Zoom (S8). |
 | All three | Paid services send a visible participant that can talk (S9). They hear the whole meeting. |
