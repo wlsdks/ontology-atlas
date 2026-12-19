@@ -29,9 +29,13 @@ describe('Review title bar on Merged', () => {
 
     press(repository);
     await waitFor(() => expect(picks).toHaveLength(1));
+
+    // To recheck names no repository, so its bar ends at the title.
+    fireEvent.click(screen.getByTestId('changes-tab-recheck'));
+    expect(document.querySelector('[data-page-header-meta]')).toBeNull();
   });
 
-  it('draws no slash after the title where the bar names no repository', async () => {
+  it('draws no slash after the title when the folder has no repository', async () => {
     const empty = { sourceRoot: '', snapshot: '', head: '', line: null, base: null, tip: null, commits: [], netPaths: null, limit: 2000, partialReasons: [] };
     await openChanges({
       wrap: (invoke) => async (command, args) => {
@@ -42,8 +46,6 @@ describe('Review title bar on Merged', () => {
     });
     fireEvent.click(await screen.findByTestId('changes-tab-merged'));
     await screen.findByTestId('briefing-stage');
-    expect(document.querySelector('[data-page-header-meta]')).toBeNull();
-    fireEvent.click(screen.getByTestId('changes-tab-recheck'));
     expect(document.querySelector('[data-page-header-meta]')).toBeNull();
   });
 });
