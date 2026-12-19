@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { saveNote } from '../src/notes.mjs';
+
+/** A folder inside a fresh parent, so a write outside it shows up in the parent. */
+function vault() {
+  const parent = mkdtempSync(join(tmpdir(), 'notes-'));
+  const root = join(parent, 'vault');
+  mkdirSync(root);
+  return { parent, root };
+}
+
+test('writes a plain name into the folder', () => {
+  const { root } = vault();
+  const path = saveNote(root, 'draft', 'hello');
+  assert.equal(path, join(root, 'draft.md'));
+  assert.equal(readFileSync(path, 'utf8'), 'hello');
+});
+
+test('refuses every name that leaves the folder and writes nothing', () => {
+  const { parent, root } = vault();
+  for (const name of ['', '../draft', 'a/../../draft', '/etc/draft', '../..']) {
+    assert.throws(() => saveNote(root, name, 'x'), /outside the folder/, name);
+  }
+  assert.deepEqual(readdirSync(parent), ['vault']);
+  assert.deepEqual(readdirSync(root), []);
+});
+
+test('keeps a name that only starts with two dots', () => {
+  const { root } = vault();
+  assert.equal(saveNote(root, '..draft', 'x'), join(root, '..draft.md'));
+});

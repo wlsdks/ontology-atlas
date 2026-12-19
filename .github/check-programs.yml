@@ -97,6 +97,7 @@ checks:
   test-e2e-sleeps: pnpm test:e2e:sleeps
   test-fail-first: pnpm test:fail-first
   test-guide-examples: pnpm test:guide-examples
+  test-harness-bar: pnpm test:harness:bar
   test-harness-tokens: pnpm test:harness:tokens
   test-i18n-messages: pnpm test:i18n:messages
   test-mcp-bundle: pnpm test:mcp:bundle
@@ -251,6 +252,7 @@ programs:
       - test-e2e-sleeps
       - test-fail-first
       - test-guide-examples
+      - test-harness-bar
       - test-harness-tokens
       - test-i18n-messages
       - test-mcp-bundle

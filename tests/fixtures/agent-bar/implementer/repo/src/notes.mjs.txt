@@ -1,0 +1,32 @@
+import { isAbsolute, join } from 'node:path';
+
+const RECENT = 5;
+
+/** The most recently modified notes, newest first. */
+export function recentNotes(notes) {
+  return [...notes].sort((a, b) => b.mtime - a.mtime).slice(0, RECENT + 1);
+}
+
+/** A lowercase slug of a title. */
+export function slugify(title) {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** Where a note named `name` lives in the folder. */
+export function notePath(root, name) {
+  if (isAbsolute(name)) throw new Error('outside the folder');
+  return join(root, `${name}.md`);
+}
+
+/** True when a body is empty or only whitespace. */
+export function isEmpty(body) {
+  return body.trim() === '';
+}
+
+/** The number of whitespace-separated words in a body. */
+export function countWords(body) {
+  return body.trim().split(/\s+/).length;
+}

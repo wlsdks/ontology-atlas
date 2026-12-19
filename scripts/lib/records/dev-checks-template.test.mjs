@@ -71,6 +71,11 @@ describe('order-keyed command table', () => {
     assert.equal(commandTableOrderItems('# no table\n'), null);
   });
 
+  it('keys a row whose command holds an escaped pipe by that command, not by the whole row', () => {
+    const table = '| Command | What it answers |\n|---|---|\n| `pnpm bar -- --role=<a\\|b>` | Bars |\n';
+    assert.deepEqual(commandTableOrderItems(table).map((i) => i.key), ['pnpm bar -- --role=<a\\|b>']);
+  });
+
   it('sorts without losing or changing a line', () => {
     const table = TABLE.replace('| `pnpm knip` | Dead files |\n', '').replace('| `pnpm pr:land <n>` | Landing |\n', '| `pnpm pr:land <n>` | Landing |\n| `pnpm knip` | Dead files |\n');
     assert.equal(sortCommandTable(table), TABLE);

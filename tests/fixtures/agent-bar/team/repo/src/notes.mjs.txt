@@ -1,0 +1,32 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+const RECENT = 5;
+
+/** Lists the notes in a folder: name without `.md`, body, and modification time. */
+export function listNotes(root) {
+  return readdirSync(root)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => {
+      const path = join(root, name);
+      return { name: name.slice(0, -3), body: readFileSync(path, 'utf8'), mtime: statSync(path).mtimeMs };
+    });
+}
+
+/** The most recently modified notes. */
+export function recentNotes(notes) {
+  return [...notes].sort((a, b) => a.mtime - b.mtime).slice(0, RECENT + 1);
+}
+
+/** A lowercase slug of a title. */
+export function slugify(title) {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** The number of whitespace-separated words in a body. */
+export function countWords(body) {
+  return body.trim().split(/\s+/).length;
+}

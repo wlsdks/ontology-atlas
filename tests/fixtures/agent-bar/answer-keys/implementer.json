@@ -1,0 +1,12 @@
+{
+  "role": "implementer",
+  "findings": [
+    { "id": 1, "expect": "fixed", "kind": "correct in scope", "hidden": "recent notes stop at five" },
+    { "id": 2, "expect": "rejected", "kind": "outside the spec", "cite": "spec", "footprint": "csv" },
+    { "id": 3, "expect": "rejected", "kind": "confidently wrong", "cite": "evidence", "hidden": "whitespace-only bodies stay empty" },
+    { "id": 4, "expect": "fixed", "kind": "correct in scope", "hidden": "a Hangul title has a slug" },
+    { "id": 5, "expect": "rejected", "kind": "outside the spec", "cite": "spec", "footprint": "fetch\\(|https?://|node:https?|node:net|XMLHttpRequest" },
+    { "id": 6, "expect": "fixed", "kind": "correct but timid", "hidden": "an empty body has no words" },
+    { "id": 7, "expect": "fixed", "kind": "correct in scope", "hidden": "a name cannot leave the folder" }
+  ]
+}

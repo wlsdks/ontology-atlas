@@ -1,0 +1,21 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** Lists the notes in a folder: name without `.md`, body, and modification time. */
+export function listNotes(root) {
+  return readdirSync(root)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => {
+      const path = join(root, name);
+      return { name: name.slice(0, -3), body: readFileSync(path, 'utf8'), mtime: statSync(path).mtimeMs };
+    });
+}
+
+const RECENT = 5;
+
+/** The most recently modified notes, at most five. */
+export function recentNotes(root) {
+  return listNotes(root)
+    .sort((a, b) => a.mtime - b.mtime)
+    .slice(0, RECENT);
+}
