@@ -136,8 +136,11 @@ describe("createNeuralGlStage", () => {
     await flush();
     frame();
     expect(neuralPainterOf(map)).toBe("webgl");
+    const siblings = [...container.querySelectorAll("canvas")].filter((canvas) => canvas !== map);
+    expect(siblings).toHaveLength(2);
     leave();
     expect(gl.dispose).toHaveBeenCalledTimes(1);
+    expect(siblings.map((canvas) => canvas.width * canvas.height)).toEqual([0, 0]);
     expect([container.children.length, contextHeldRef.current, stage.state(), neuralPainterOf(map)]).toEqual([1, false, "idle", "canvas"]);
   });
 });

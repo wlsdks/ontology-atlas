@@ -333,6 +333,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "ontology-atlas:open-settings", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that a visible settings trigger open the sheet" },
   { key: "ontology-atlas:open-shortcuts", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that the keyboard shortcut sheet open" },
   { key: "ontology-atlas:open-search", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that the search palette open" },
+  { key: "ontology-atlas:close-surfaces", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that open modal surfaces close, for an arrival from outside the app" },
   { key: "ontology-atlas:local-endpoint-change", kind: "event", scope: "global", note: "" },
   {
     key: "ontology-atlas:navigation-intent",

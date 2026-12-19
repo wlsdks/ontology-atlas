@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "organization"
 
+[lib]
+doctest = false
+
 [dependencies]
 # Every file read: the folder's listing, a document, a source under `sources/`.
 confined-files = { path = "../confined-files" }

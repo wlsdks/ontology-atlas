@@ -1,7 +1,6 @@
 {
   "stage": {
     "title": "에이전트가 읽는 파일 개선",
-    "folder": "{path}의 메모 {count}개",
     "proposals": "검토할 제안 {count}개",
     "nothing": "검토할 것이 없어요",
     "checking": "점검하고 있어요"
@@ -23,8 +22,6 @@
     "unreadable": "파일 {count}개를 읽지 못했어요."
   },
   "error": {
-    "git": "이 저장소의 Git 기록을 읽지 못해서 어떤 경로도 판단하지 않았어요: {reason}",
-    "folder": "{path} 폴더를 열지 못했어요: {reason}. 바뀐 것은 없어요.",
     "changedSince": "점검 뒤에 {file} 파일이 바뀌어서 Atlas는 바꾸지 않았어요. 다음 점검이 지금 줄을 기준으로 다시 제안해요.",
     "writeFailed": "{file}에 쓰지 못했어요: {reason}. 파일은 그대로예요.",
     "undoChanged": "Atlas가 쓴 뒤에 {file} 파일이 바뀌어 Atlas가 바꾼 부분이 더 이상 없어서 아무것도 되돌리지 않았어요.",
@@ -32,16 +29,6 @@
   },
   "managed": {
     "body": "이 컴퓨터의 Claude Code는 조직이 관리해서 Atlas는 여기서 파일을 바꾸지 않아요. 대신 변경을 하나씩 복사해 주세요."
-  },
-  "agent": {
-    "switch": "내 에이전트로 반복된 정정도 찾기",
-    "what": "Atlas가 이 컴퓨터에 있는 이 저장소의 최근 30일 Claude Code 세션을 읽고, 에이전트가 작업한 직후 내가 입력한 메시지를 골라요. 보내기 전에 모두 보여 드려요. 그다음 글만 {agent}에 가고, {agent}는 Atlas에서 쓰는 계정으로 {provider}에 보내요. 그 계정은 그 세션들에서 쓴 계정과 다를 수 있어요.",
-    "send": "메시지 {count}개를 {agent}에 보내기",
-    "skip": "건너뛰기",
-    "none": "에이전트 탭에서 에이전트를 연결하면 반복해서 한 정정을 규칙 제안으로 바꿀 수 있어요.",
-    "openAgents": "에이전트 열기",
-    "failed": "{agent}가 끝내지 못했어요: {reason}. 다른 제안에는 영향이 없어요.",
-    "dropped": "제안 {count}개를 버렸어요: 내 글을 그대로 옮겼거나, 명령·링크·숨은 문자가 들어 있었거나, 세션이 두 개 미만이었어요."
   },
   "status": {
     "never": "아직 점검하지 않았어요. Mac이 바쁘지 않을 때 첫 점검을 시작해요.",
@@ -147,7 +134,6 @@
     "copy": "복사"
   },
   "kept": {
-    "line": "{time}에 적용했어요. Atlas가 {file}에 쓰고 이전 버전을 저장했어요.",
     "undone": "{file} 파일을 원래대로 돌렸어요.",
     "beforeAvg": "적용 전 세션 20개 평균",
     "afterAvg": "이후 세션 {count}개 평균",
@@ -162,8 +148,6 @@
   "noticed": {
     "title": "발견했지만 바꿀 것은 없음",
     "slowHook": "{hook} 훅이 {runs}번 실행에 평균 {average} 걸렸어요. 전체 훅은 턴 시간의 {share}를 썼어요. 어느 설정 파일이 실행하는지는 가드레일이나 검증 탭에 있어요.",
-    "gone": "{note}의 {old}는 커밋 {commit}에서 삭제됐고 Git에 새 위치가 없어요. 그 줄은 직접 고쳐 주세요.",
-    "similar": "{first}와 {second}는 거의 같은 내용이에요. 같다면 직접 합쳐 주세요.",
     "overLimit": "Claude Code는 목차의 처음 {lineLimit}줄 또는 {byteLimit}까지만 읽어요. {line}번째 줄부터는 읽히지 않아요."
   },
   "read": {

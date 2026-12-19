@@ -11,6 +11,9 @@ publish = false
 kind = "foundation"
 domain = "shared"
 
+[lib]
+doctest = false
+
 [dependencies]
 # The order `Intl.Collator('en')` gives, which every list the server sorts follows. Unicode-3.0; on
 # the ICU 2.4 line the workspace already links (`icu_normalizer` 2.4.0), so the ICU crates stay one

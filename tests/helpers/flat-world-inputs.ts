@@ -25,7 +25,7 @@ const labels: DialLabels = {
 export const flatMapTokens = {
   radiusProject: 20, radiusDomain: 14, radiusCapability: 8, radiusElement: 5,
   layoutRingDomain: 250, layoutRingCapability: 145, layoutRingElement: 90,
-  edgeBowContains: 70, edgeBowDepends: 92, edgeBlendContains: 0.46, edgeBlendDepends: 0.62, starCount: 2,
+  edgeBowContains: 70, edgeBowDepends: 92, edgeBlendContains: 0.46, starCount: 2,
 } as unknown as OntologyMapTokens;
 
 /** The dial input of the app's Flat map, its tokens read from the shipped styles. */

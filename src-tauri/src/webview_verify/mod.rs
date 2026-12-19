@@ -45,7 +45,7 @@ pub(crate) fn stays_out_of_sight() -> bool {
         && std::env::var_os(WEBVIEW_VERIFY_OUT_OF_SIGHT_ENV).is_some()
 }
 
-pub(crate) fn js_string_literal(value: &str) -> String {
+fn js_string_literal(value: &str) -> String {
     let escaped = value
         .replace('\\', "\\\\")
         .replace('"', "\\\"")

@@ -3,7 +3,7 @@ import { PAGE_FRAME_FORM, PAGE_LEDE, PAGE_TITLE } from "@/shared/ui/tokens/page-
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { addressOfText, screenPathOf, type AppAddress } from "@/shared/lib/navigation/app-address";
-import { navigateWithViewTransition } from "@/shared/lib/navigation/route-view-transition";
+import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
 import { ArrowLeft, ArrowUpRight, CopyPlus } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useLocale, useTranslations } from "use-intl";
@@ -130,7 +130,7 @@ function EditorContent({
         if (options.behavior === "stay") {
           toast.show(t("createdToast", { name: input.name }), "success");
           const detailAddress = projectDetailAddress(input.slug);
-          navigateWithViewTransition(screenPathOf(detailAddress), () => void navigate({ ...detailAddress, replace: true }));
+          navigateWithCrossfade(screenPathOf(detailAddress), () => void navigate({ ...detailAddress, replace: true }));
           return;
         }
       } else {

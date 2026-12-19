@@ -64,7 +64,6 @@ export interface OntologyMapTokens {
   edgeSelected: string;
   /** Expansion-cohort membership ring ink: the third, desaturated step of the indigo ramp, told from node selection's solid indigo and edge selection's pale indigo by saturation and geometry (zero new hues). */
   expandedCohort: string;
-  hullStroke: string;
   labelProject: string;
   labelDomain: string;
   labelCapability: string;
@@ -93,7 +92,6 @@ export interface OntologyMapTokens {
   edgeBowContains: number;
   edgeBowDepends: number;
   edgeBlendContains: number;
-  edgeBlendDepends: number;
   starCount: number;
   dustAreaPerPoint: number;
 
@@ -137,7 +135,6 @@ export interface OntologyMapTokens {
   domeFitInsetTop: number;
   /** Screen px the cloud fit leaves below itself for the instrument readout. */
   domeFitInsetBottom: number;
-  focusFitMaxScale: number;
   focusBboxMargin: number;
   /** The zoom-in ceiling for selection (ego) framing — a ratio against overviewEntryScale. */
   focusMaxZoomRatio: number;
@@ -166,8 +163,7 @@ export interface OntologyMapTokens {
   rippleStaggerMs: number;
   breatheAmplitude: number;
   breatheFreqRad: number;
-  pulseDurationMs: number;
-  /** Duration of the just-selected node's one-shot commit pulse (`computeSelectionPulse`), separate from `pulseDurationMs`; the ceiling is 200 ms. */
+  /** Duration of the just-selected node's one-shot commit pulse (`computeSelectionPulse`); the ceiling is 200 ms. */
   selectPulseDurationMs: number;
   tipFadeMs: number;
   edgePulseSpeed: number;
@@ -297,7 +293,6 @@ const TOKEN_SPECS: readonly TokenSpec[] = [
   { key: "edgeDim", cssVar: "--map-edge-dim", kind: "color" },
   { key: "edgeSelected", cssVar: "--map-edge-selected", kind: "color" },
   { key: "expandedCohort", cssVar: "--map-expanded-cohort", kind: "color" },
-  { key: "hullStroke", cssVar: "--map-hull-stroke", kind: "color" },
   { key: "labelProject", cssVar: "--map-label-project", kind: "color" },
   { key: "labelDomain", cssVar: "--map-label-domain", kind: "color" },
   { key: "labelCapability", cssVar: "--map-label-capability", kind: "color" },
@@ -323,7 +318,6 @@ const TOKEN_SPECS: readonly TokenSpec[] = [
   { key: "edgeBowContains", cssVar: "--map-edge-bow-contains", kind: "number" },
   { key: "edgeBowDepends", cssVar: "--map-edge-bow-depends", kind: "number" },
   { key: "edgeBlendContains", cssVar: "--map-edge-blend-contains", kind: "number" },
-  { key: "edgeBlendDepends", cssVar: "--map-edge-blend-depends", kind: "number" },
   { key: "starCount", cssVar: "--map-star-count", kind: "number" },
   { key: "dustAreaPerPoint", cssVar: "--map-dust-area-per-point", kind: "number" },
 
@@ -345,7 +339,6 @@ const TOKEN_SPECS: readonly TokenSpec[] = [
   { key: "domeFitFill", cssVar: "--map-dome-fit-fill", kind: "number" },
   { key: "domeFitInsetTop", cssVar: "--map-dome-fit-inset-top", kind: "number" },
   { key: "domeFitInsetBottom", cssVar: "--map-dome-fit-inset-bottom", kind: "number" },
-  { key: "focusFitMaxScale", cssVar: "--map-focus-fit-max-scale", kind: "number" },
   { key: "focusBboxMargin", cssVar: "--map-focus-bbox-margin", kind: "number" },
   { key: "focusMaxZoomRatio", cssVar: "--map-focus-max-zoom-ratio", kind: "number" },
   { key: "hysteresisPx", cssVar: "--map-hysteresis-px", kind: "number" },
@@ -360,7 +353,6 @@ const TOKEN_SPECS: readonly TokenSpec[] = [
   { key: "rippleStaggerMs", cssVar: "--map-ripple-stagger-ms", kind: "number" },
   { key: "breatheAmplitude", cssVar: "--map-breathe-amplitude", kind: "number" },
   { key: "breatheFreqRad", cssVar: "--map-breathe-freq-rad", kind: "number" },
-  { key: "pulseDurationMs", cssVar: "--map-pulse-duration-ms", kind: "number" },
   { key: "selectPulseDurationMs", cssVar: "--map-select-pulse-duration-ms", kind: "number" },
   { key: "tipFadeMs", cssVar: "--map-tip-fade-ms", kind: "number" },
   { key: "edgePulseSpeed", cssVar: "--map-edge-pulse-speed", kind: "number" },

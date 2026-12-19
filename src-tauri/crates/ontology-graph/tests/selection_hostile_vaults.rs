@@ -5,7 +5,7 @@
 mod support;
 
 use ontology_graph::{CompiledGraph, Operation, QueryRequest, compile, run_query};
-use support::{node, plant};
+use support::{held_in_memory, node, plant, planted_on_disk};
 
 const LONG: usize = 10_000;
 const HUB: usize = 50_000;
@@ -25,8 +25,8 @@ fn slug(number: usize) -> String {
     format!("capabilities/n{number:06}")
 }
 
-fn vault(count: usize, depends_on: impl Fn(usize) -> Vec<usize>) -> CompiledGraph {
-    let files: Vec<(String, String)> = (0..count)
+fn files(count: usize, depends_on: impl Fn(usize) -> Vec<usize>) -> Vec<(String, String)> {
+    (0..count)
         .map(|number| {
             let lines: String = depends_on(number)
                 .into_iter()
@@ -42,8 +42,11 @@ fn vault(count: usize, depends_on: impl Fn(usize) -> Vec<usize>) -> CompiledGrap
                 node(number, "capability", &extra),
             )
         })
-        .collect();
-    compile(&plant(&files).documents).expect("compiles")
+        .collect()
+}
+
+fn vault(count: usize, depends_on: impl Fn(usize) -> Vec<usize>) -> CompiledGraph {
+    compile(&plant(&files(count, depends_on)).documents).expect("compiles")
 }
 
 fn ask(graph: &CompiledGraph, operation: &str) -> String {
@@ -126,4 +129,37 @@ fn maintenance_plan_on_the_hub_reads_each_body_once() {
         reads, HUB,
         "maintenance_plan read {reads} bodies for {HUB} nodes"
     );
+}
+
+/// The large vaults of these tests are held in memory, so this one reads the same files both ways:
+/// a fault in reading a folder on disk, or an answer only memory gives, shows here.
+#[test]
+fn a_vault_held_in_memory_answers_as_its_files_on_disk_do() {
+    let _reads = BODY_READS
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // Every note leans on note 0, which leans back on the last, and every seventh on its neighbour.
+    let files = files(500, |number| match number {
+        0 => vec![499],
+        _ if number % 7 == 0 => vec![0, number - 1],
+        _ => vec![0],
+    });
+    let on_disk = planted_on_disk(&files);
+    let in_memory = held_in_memory(&files);
+    let [on_disk_graph, in_memory_graph] =
+        [&on_disk, &in_memory].map(|vault| compile(&vault.documents).expect("compiles"));
+    assert_eq!(on_disk_graph.nodes().len(), 500);
+    assert_eq!(on_disk_graph.graph_hash(), in_memory_graph.graph_hash());
+    for operation in WHOLE_GRAPH {
+        let before = vault_document::body_reads();
+        let from_disk = ask(&on_disk_graph, operation);
+        let between = vault_document::body_reads();
+        let from_memory = ask(&in_memory_graph, operation);
+        assert_eq!(from_disk, from_memory, "{operation}");
+        assert_eq!(
+            between - before,
+            vault_document::body_reads() - between,
+            "{operation} reads as many bodies of either"
+        );
+    }
 }

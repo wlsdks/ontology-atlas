@@ -199,6 +199,10 @@
       /* Slot swaps retain an opacity-only acknowledgement after the global travel stop. */
       animation-duration: var(--motion-fast) !important;
     }
+    html[data-route-crossfade] [data-app-shell-pane-frame] {
+      /* The route crossfade is opacity only, so it keeps both halves. */
+      animation-duration: calc(var(--motion-base) / 2) !important;
+    }
   }
 
   /*

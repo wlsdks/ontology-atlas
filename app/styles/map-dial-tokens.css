@@ -1,11 +1,8 @@
 @layer base {
   :root {
     --map-dial-pitch: 34;
-    --map-dial-hub-clearance: 78;
     --map-dial-orphan-pitch: 0.5;
     --map-dial-flow-rest-base: 0.9;
-    --map-dial-flow-rest-gain: 1.15;
-    --map-dial-flow-rest-max: 4.6;
     --map-dial-flow-focus-base: 1;
     --map-dial-flow-focus-gain: 1.5;
     --map-dial-flow-focus-max: 6;
@@ -17,20 +14,11 @@
     --map-dial-flow-trim-end-px: 7;
     --map-dial-numeral-halo-px: 4;
     --map-dial-numeral-gap-px: 5;
-    --map-dial-rest-numbers-share: 0.6;
-    --map-dial-rest-numbers-min: 4;
-    --map-dial-rest-numbers-max: 9;
-    --map-dial-rest-number-min-count: 2;
-    --map-dial-pin-min-px: 6;
-    --map-dial-pins-max: 12;
     --map-dial-chord-arrival: 0.7;
     --map-dial-stub-gap-deg: 14;
     --map-dial-stub-min-px: 56;
     --map-dial-stub-max-px: 120;
     --map-dial-disc-min-px: 2.6;
-    --map-dial-disc-max-px: 7;
-    --map-dial-disc-pitch-share: 0.2;
-    --map-dial-disc-cap-share: 0.32;
     --map-dial-disc-glyph-px: 7.5;
     --map-dial-chip-min-px: 8;
     --map-dial-chip-max-px: 17;
@@ -41,9 +29,6 @@
     --map-dial-ledger-gap-px: 24;
     --map-dial-spiral-c: 0.61;
     --map-dial-spiral-k0: 4.5;
-    --map-dial-element-room: 0.42;
-    --map-dial-element-hole: 0.13;
-    --map-dial-angular-gap: 0.9;
     --map-dial-cap-on-from: 8;
     --map-dial-cap-on-full: 13;
     --map-dial-elements-after-cap-from: 40;

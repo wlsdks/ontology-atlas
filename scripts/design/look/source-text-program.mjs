@@ -25,6 +25,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
  */
 export function startSourceTextProgram(root) {
   const refusal = siteDataRefusal(root);
+  if (refusal) globalThis[Symbol.for("atlas.site-data-refused")]?.();
   if (refusal) throw new Error(`The faked app reads sources and searches names with the app's Rust code, and ${refusal}`);
   const child = spawn(siteDataProgramPath(root), ["serve"], { stdio: ["pipe", "pipe", "inherit"] });
   /** By the number its line starts with: an answer is written when it is ready, not in turn. */

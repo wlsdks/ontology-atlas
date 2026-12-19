@@ -1,7 +1,6 @@
 {
   "pill": {
     "noShare": "第 {number, number} 次分析 · {when}",
-    "changed": "代码功能已有 {percent, number}% 上地图 · 第 {number, number} 次分析后有 {files, number} 个文件变更",
     "label": "代码分析。{summary}。按下可查看每次分析。"
   },
   "fact": {
@@ -31,13 +30,6 @@
     "unreadable": "Atlas 无法读取 .ontology-atlas/map-analysis.jsonl，所以无法列出各次分析。上面的比例来自项目笔记。下次分析会按原样接着写入这个文件。"
   },
   "action": {
-    "mapRestHelp": "打开地图对话，预计用时和开始按钮都在那里。",
-    "catchUp": "分析新增和变更的代码"
-  },
-  "changed": {
-    "none": "第 {number, number} 次分析之后，代码里没有文件变更。",
-    "some": "第 {number, number} 次分析之后，代码里新增了 {added, number} 个文件，变更了 {changed, number} 个文件。上面的比例还没有计入它们。",
-    "behind": "有 {count, number} 个概念是在它们指向的代码变更之前写的。",
-    "noGit": "无法统计变更的文件：连接的代码文件夹不是 Git 仓库。"
+    "mapRestHelp": "打开地图对话，预计用时和开始按钮都在那里。"
   }
 }

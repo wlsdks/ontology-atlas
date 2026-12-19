@@ -4,7 +4,6 @@
   "viewsAria": "ハーネスの表示",
   "tabs": {
     "improveAria": "{label}、{count, plural, =0 {確認する提案なし} other {確認する提案#件}}",
-    "sectionAria": "{label}、{count}件{problems, plural, =0 {} other {、直すもの#件}}",
     "problemsAria": "{label}、直すもの{problems}件",
     "conflictsAria": "{label}、{count, plural, =0 {なし} other {#組がコンフリクト}}"
   },
@@ -112,8 +111,6 @@
   "importedByClaudeMd": "CLAUDE.mdが読み込む",
   "detailReadBy": "読むツール",
   "detailSize": "サイズ",
-  "detailEvent": "イベント",
-  "detailStatus": "状態",
   "detailDeclared": "宣言",
   "close": "閉じる",
   "scopes": {

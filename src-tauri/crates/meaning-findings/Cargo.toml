@@ -11,11 +11,13 @@ publish = false
 kind = "rule"
 domain = "connected-source"
 
+[lib]
+doctest = false
+
 [dependencies]
 answer-format = { path = "../answer-format" }
 confined-files = { path = "../confined-files" }
 vault-document = { path = "../vault-document" }
-serde_json = "1.0.157"
 # Import specifiers are found with patterns; the engine matches in linear time.
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 

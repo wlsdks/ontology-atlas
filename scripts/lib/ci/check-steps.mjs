@@ -13,6 +13,8 @@ const RUNNERS = [
 ];
 /** Flags that would collide with the reporters a batch adds, or change what runs per file. */
 const UNBATCHABLE_FLAG = /^--(?:reporter|outputFile|test-reporter|test-reporter-destination|shard|changed|related|watch|project|config|root|dir|maxWorkers|test-concurrency|test-only|test-name-pattern|testNamePattern|update|coverage)\b|^-[A-Za-z]$/;
+/** A folder or name filter: the report names the files inside it, never the filter itself. */
+const ONE_TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 const PERF_TEST = /\.perf\.test\.[cm]?[jt]sx?$/;
 
 /** Parses the few runner shapes the runner may batch or key by file; anything else is `other`. */
@@ -37,7 +39,7 @@ function batchGroup(step) {
   if (step.flags.some((flag) => UNBATCHABLE_FLAG.test(flag))) return null;
   // A performance file measures a ratio and must run without company (`vitest.config.ts`, `perf`).
   if (step.kind === 'vitest-run' && step.files.some((file) => PERF_TEST.test(file))) return null;
-  if (step.files.some((file) => file.includes('..') || file.startsWith('/'))) return null;
+  if (step.files.some((file) => file.includes('..') || file.startsWith('/') || !ONE_TEST_FILE.test(file))) return null;
   return `${step.prefix}\0${[...step.flags].sort().join(' ')}`;
 }
 
@@ -118,6 +120,12 @@ export function leftForIntegration(command) {
   return stepTier(command) === 3 || WHOLE_TREE.test(command);
 }
 
+/** A part of a split chain keeps the chain's tier (`splitSlowSteps`) unless it failed last time. */
+function tierOf(step, options) {
+  const tier = stepTier(step.command, options);
+  return tier > 0 && step.tier !== undefined ? step.tier : tier;
+}
+
 /**
  * Generators first, so no step reads output older than the tree; then cheapest and most likely to
  * fail first. A stable sort keeps the list's own order inside a tier,
@@ -125,7 +133,7 @@ export function leftForIntegration(command) {
  */
 export function orderSteps(steps, options = {}) {
   return steps
-    .map((step, index) => ({ step, index, tier: stepTier(step.command, options) }))
+    .map((step, index) => ({ step, index, tier: tierOf(step, options) }))
     .sort((a, b) => a.tier - b.tier || a.index - b.index)
     .map(({ step }) => step);
 }

@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "connected-source"
 
+[lib]
+doctest = false
+
 [dependencies]
 
 [lints]

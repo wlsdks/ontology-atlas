@@ -9,6 +9,8 @@ import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-s
 
 const VIEWPORT = { width: 1920, height: 1080 };
 const IDLE_WINDOW_MS = 3_000;
+/** Capabilities the mouse is moved onto. */
+const POINTED = 3;
 
 test.use({ viewport: VIEWPORT });
 
@@ -40,10 +42,6 @@ async function canvasPoint(page: Page, at: { x: number; y: number }): Promise<{ 
   return { x: box.x + at.x, y: box.y + at.y };
 }
 
-/** The project's ink, the one colour on this canvas: a mark drawn in it belongs to the lit domain. */
-const projectInk = (page: Page) =>
-  page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--map-graph-project").trim());
-
 /** What a lit mark paints: the project's ink inside the focus's own domain, the neutral name ink elsewhere. */
 const litInks = (page: Page) => page.evaluate(() => {
   const style = getComputedStyle(document.documentElement);
@@ -53,7 +51,7 @@ const litInks = (page: Page) => page.evaluate(() => {
 const hovered = (page: Page) =>
   page.evaluate(() => new Promise<string | null>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.__atlasMap!.hover())))));
 
-test("Flat draws the domain graph: every capability is pointable, names never overlap, idle draws nothing", async ({ page }) => {
+test("Flat draws the domain graph: capabilities answer the mouse, names never overlap, idle draws nothing", async ({ page }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -66,7 +64,8 @@ test("Flat draws the domain graph: every capability is pointable, names never ov
 
   const discs = new Map(dial.discs.map((d) => [d.id, d]));
   expect(capabilityIds.filter((id) => !discs.has(id)), "every capability has a disc on screen").toEqual([]);
-  for (const id of capabilityIds) {
+  // Every one is pointed at in `src/widgets/ontology-map/ui/flat-motion/pointing.test.tsx`; these prove the mouse reaches the map.
+  for (const id of capabilityIds.slice(0, POINTED)) {
     const at = await canvasPoint(page, discs.get(id)!);
     await page.mouse.move(at.x, at.y);
     expect(await hovered(page), `${id} answers the pointer`).toBe(id);
@@ -80,52 +79,6 @@ test("Flat draws the domain graph: every capability is pointable, names never ov
   );
   expect(errors).toEqual([]);
 });
-
-test("pointing at a domain sinks every other domain; selecting a capability names it and keeps its reach lit", async ({ page }) => {
-  test.setTimeout(180_000);
-  const rest = await openGraph(page);
-  const restInk = new Map(rest.discs.map((d) => [d.id, d.ink]));
-  const target = [...rest.clusters].sort((a, b) => b.capabilityIds.length - a.capabilityIds.length)[0]!;
-  const own = new Set(target.capabilityIds);
-  const foreign = rest.clusters.filter((c) => c !== target).flatMap((c) => c.capabilityIds).filter((id) => restInk.has(id));
-  expect(foreign.length, "the sample has capabilities outside the target domain").toBeGreaterThan(0);
-
-  const chip = await canvasPoint(page, target.chip);
-  await page.mouse.move(chip.x, chip.y);
-  expect(await hovered(page)).toBe(target.domainId);
-  await waitForMapStill(page);
-  const lit = await readDial(page);
-  const litInk = new Map(lit.discs.map((d) => [d.id, d.ink]));
-  const ink = await projectInk(page);
-  for (const id of own) if (restInk.has(id)) expect(litInk.get(id), `${id} is lit in the project's ink`).toBe(ink);
-  const sunkCount = foreign.filter((id) => litInk.get(id) !== restInk.get(id)).length;
-  expect(sunkCount, "every foreign capability sinks").toBe(foreign.length);
-
-  const capability = [...own].find((id) => restInk.has(id))!;
-  const disc = lit.discs.find((d) => d.id === capability)!;
-  const at = await canvasPoint(page, disc);
-  await page.mouse.click(at.x, at.y);
-  await page.mouse.move(5, VIEWPORT.height / 2);
-  await waitForMapStill(page);
-  expect(await page.evaluate(() => window.__atlasMap!.selection().nodeId)).toBe(capability);
-  const selected = await readDial(page);
-  expect(selected.texts.some((t) => t.id === capability && t.role === "capability"), "the selected capability is named").toBe(true);
-  expect(selected.textOverlaps, "no admitted name crosses another under a selection").toBe(0);
-  const selectedInk = new Map(selected.discs.map((d) => [d.id, d.ink]));
-  expect(selectedInk.get(capability), "the selected capability stays lit in the project's ink").toBe(ink);
-  // Its domain steps back to its resting ink below the selection, yet never sinks like an unrelated
-  // concept (docs/specs/2026-11-25-map-selection-scene.md, hierarchy step 3).
-  const domainLuma = luma(selectedInk.get(target.domainId)!);
-  const sunkLuma = Math.min(...selected.discs.map((d) => luma(d.ink)));
-  expect(domainLuma, "the selected capability's domain steps back below the selection's ink").toBeLessThan(luma(ink));
-  expect(domainLuma, "the selected capability's domain stays above the ink unrelated concepts sink to").toBeGreaterThan(sunkLuma);
-});
-
-/** Rec. 709 luma of a `#rrggbb` ink, 0 to 255: which of two drawn inks reads brighter. */
-function luma(hex: string): number {
-  const channel = (at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-}
 
 const tokenPx = (page: Page, name: string) => page.evaluate((v) => Number(getComputedStyle(document.documentElement).getPropertyValue(v)), name);
 
@@ -152,23 +105,6 @@ test("a capability drawn smaller than the least pick radius answers a pointer th
     expect(await hovered(page), `${p.id} at ${reach} px from its centre`).toBe(p.id);
     await expect(page.getByTestId("ontology-map-canvas"), "the cursor offers the press").toHaveCSS("cursor", "pointer");
   }
-});
-
-test("the capability under the pointer draws larger by the hover growth and gives it back when the pointer leaves", async ({ page }) => {
-  test.setTimeout(180_000);
-  const rest = await openGraph(page);
-  const grow = await tokenPx(page, "--map-graph-hover-grow-px");
-  const capabilities = new Set(rest.clusters.flatMap((c) => c.capabilityIds));
-  const smallest = rest.discs.filter((d) => capabilities.has(d.id)).reduce((a, b) => (b.r < a.r ? b : a));
-  const radiusOf = async () => (await readDial(page)).discs.find((d) => d.id === smallest.id)!.r;
-  const at = await canvasPoint(page, smallest);
-  await page.mouse.move(at.x, at.y);
-  expect(await hovered(page)).toBe(smallest.id);
-  await waitForMapStill(page);
-  expect(await radiusOf(), `${smallest.id} grows from ${smallest.r.toFixed(2)} px`).toBeCloseTo(smallest.r + grow, 1);
-  await page.mouse.move(5, VIEWPORT.height / 2);
-  await waitForMapStill(page);
-  expect(await radiusOf(), `${smallest.id} returns to its resting radius`).toBeCloseTo(smallest.r, 1);
 });
 
 test("under a path lens a concept outside the lens draws no disc and answers no pointer", async ({ page }) => {

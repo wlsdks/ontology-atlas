@@ -4,9 +4,6 @@ import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex
 import type { ExpandStructure } from "@/shared/lib/preferences/expand-preferences";
 import type { MapLayoutMark, MapLayoutMarkShape, MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { lastDialFrame } from "../dial/frame/frame";
-import { smoothstep } from "../dial/frame/disclosure";
-import { dialHubRadiusPx } from "../dial/frame/marks";
-import { dialChipRadiusPx, dialDiscRadiusPx } from "../dial/tokens";
 import { createMeasureText } from "../dial/fit";
 import { readDialTokens } from "../dial/tokens";
 import type { DialLabels, DialTokens, DialWorld } from "../dial/dial-shapes";
@@ -147,9 +144,7 @@ function measuredCameraTokens(
   };
 }
 
-const DIAL_DISCS_DRAWN = 0.5;
-
-function dialMarks(world: TopologyWorld, dial: DialWorld, dialTokens: DialTokens, graphTokens: FlatGraphTokens | null, camera: CameraAxes, width: number, height: number, tokens: OntologyMapTokens): MapLayoutMark[] {
+function flatGraphMarks(world: TopologyWorld, dial: DialWorld, graphTokens: FlatGraphTokens, camera: CameraAxes, width: number, height: number, tokens: OntologyMapTokens): MapLayoutMark[] {
   const { model, scene } = dial;
   const s = camera.scale.value;
   const screen = (p: { x: number; y: number;
@@ -160,22 +155,11 @@ function dialMarks(world: TopologyWorld, dial: DialWorld, dialTokens: DialTokens
     const node = world.nodeById.get(id);
     if (node) marks.push({ id, ...screen(at), size, ...markStyle(node.kind, tokens), alpha: 1 });
   };
-  if (scene.graph && graphTokens) {
-    const P = graphTokens.paint;
-    if (model.projectId) push(model.projectId, scene.positions.get(model.projectId) ?? { x: 0, y: 0 }, graphDiscRadiusPx("project", 0, P, 1));
-    for (const c of scene.clusters) {
-      push(c.domainId, scene.positions.get(c.domainId) ?? c.chip, graphDiscRadiusPx("domain", 0, P, 1));
-      for (const it of c.items) if (model.capabilityById.has(it.id)) push(it.id, scene.positions.get(it.id) ?? it, capabilityDiscRadiusPx(scene.graph, c.domainId, it.elementIds.length, P, s, 1));
-    }
-    return marks;
-  }
-  if (model.projectId) push(model.projectId, scene.positions.get(model.projectId) ?? { x: 0, y: 0 }, dialHubRadiusPx(dialTokens, tokens, s));
-  const maxItems = Math.max(1, ...scene.clusters.map((c) => c.items.length));
-  const discsDrawn = smoothstep(dialTokens.capOnFrom, dialTokens.capOnFull, dialTokens.pitch * s) > DIAL_DISCS_DRAWN;
+  const P = graphTokens.paint;
+  if (model.projectId) push(model.projectId, scene.positions.get(model.projectId) ?? { x: 0, y: 0 }, graphDiscRadiusPx("project", 0, P, 1));
   for (const c of scene.clusters) {
-    push(c.domainId, scene.positions.get(c.domainId) ?? c.chip, dialChipRadiusPx(dialTokens, c.items.length, maxItems));
-    if (!discsDrawn) continue;
-    for (const it of c.items) if (model.capabilityById.has(it.id)) push(it.id, scene.positions.get(it.id) ?? it, dialDiscRadiusPx(dialTokens, s, it.elementIds.length));
+    push(c.domainId, scene.positions.get(c.domainId) ?? c.chip, graphDiscRadiusPx("domain", 0, P, 1));
+    for (const it of c.items) if (model.capabilityById.has(it.id)) push(it.id, scene.positions.get(it.id) ?? it, capabilityDiscRadiusPx(scene.graph!, c.domainId, it.elementIds.length, P, s, 1));
   }
   return marks;
 }
@@ -265,7 +249,7 @@ function predictOntologyMapMarks({
       y: { value: target.ty, velocity: 0 },
       scale: { value: target.tscale, velocity: 0 },
     };
-    if (world.dial && dialTokens) return dialMarks(world, world.dial, dialTokens, graphTokens, camera, box.width, box.height, tokens);
+    if (world.dial && graphTokens) return flatGraphMarks(world, world.dial, graphTokens, camera, box.width, box.height, tokens);
     const folded = computeFoldedIds(world, expandedParents);
     const drawn = (id: string) => {
       const node = world.nodeById.get(id);

@@ -53,20 +53,19 @@ describe("resolveDialDisclosure", () => {
   it("derives every alpha from the camera scale alone", () => {
     const ramp = (pitch: number) => {
       const d = resolveDialDisclosure(model, scene, camera(scene, pitch), FREE, rest, TOKENS);
-      return [d.capAlpha, d.plateAlpha, d.elementsAlpha, d.orphanAlpha, d.elementAlphaFor(scene.clusters[0]!.items[0]!)];
+      return [d.capAlpha, d.elementsAlpha, d.orphanAlpha, d.elementAlphaFor(scene.clusters[0]!.items[0]!)];
     };
     const pitches = [4, TOKENS.capOnFrom, TOKENS.capOnFrom + 1, TOKENS.capOnFull, 30, TOKENS.elementsAfterCapFrom + 8, 80];
     const forward = pitches.map(ramp);
     const backward = [...pitches].reverse().map(ramp).reverse();
     expect(backward).toEqual(forward);
     const elsewhere = resolveDialDisclosure(model, scene, camera(scene, 30, { x: 400, y: -300 }), FREE, resolveDialAttention(model, "d2", null), TOKENS);
-    expect([elsewhere.capAlpha, elsewhere.plateAlpha, elsewhere.elementsAlpha]).toEqual(forward[4]!.slice(0, 3));
+    expect([elsewhere.capAlpha, elsewhere.elementsAlpha]).toEqual(forward[4]!.slice(0, 2));
   });
 
-  it("dissolves the plate before the discs fill and holds elements until capabilities stand apart", () => {
+  it("fills the discs first and holds elements until capabilities stand apart", () => {
     const at = (pitch: number) => resolveDialDisclosure(model, scene, camera(scene, pitch), FREE, rest, TOKENS);
-    expect(at(TOKENS.capOnFrom - 1)).toMatchObject({ capAlpha: 0, plateAlpha: 1, elementsAlpha: 0 });
-    expect(at(TOKENS.capOnFrom + 2).plateAlpha).toBe(0);
+    expect(at(TOKENS.capOnFrom - 1)).toMatchObject({ capAlpha: 0, elementsAlpha: 0 });
     expect(at(TOKENS.capOnFrom + 2).capAlpha).toBeLessThan(0.5);
     expect(at(TOKENS.capOnFull).capAlpha).toBe(1);
     expect(at(TOKENS.elementsAfterCapFrom).elementsAlpha).toBe(0);
@@ -104,7 +103,9 @@ describe("resolveDialDisclosure", () => {
 
   it("resolves from the resolve pitch and slides the endpoints over the next 12 px", () => {
     const target = scene.clusterByDomain.get("d0")!.chip;
-    const at = (pitch: number) => resolveDialDisclosure(model, { ...scene, branches: false }, camera(scene, pitch, target), FREE, rest, TOKENS);
+    const attended = resolveDialAttention(model, null, "d0c0");
+    const at = (pitch: number) => resolveDialDisclosure(model, scene, camera(scene, pitch, target), FREE, attended, TOKENS);
+    expect(resolveDialDisclosure(model, scene, camera(scene, TOKENS.resolve, target), FREE, rest, TOKENS)).toMatchObject({ entered: "d0", resolved: false });
     expect(at(TOKENS.resolve - 1)).toMatchObject({ entered: "d0", resolved: false, endpointSlide: 0 });
     expect(at(TOKENS.resolve)).toMatchObject({ entered: "d0", resolved: true, endpointSlide: 0 });
     expect(at(TOKENS.resolve + RESOLVE_SLIDE_PX / 2).endpointSlide).toBeCloseTo(0.5);

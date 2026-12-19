@@ -168,9 +168,8 @@ export function FullDetail({
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    // A host dialog records its opener in its own effect, which runs after this child's; focusing
-    // in the same task but after that effect keeps the opener as the focus-return target.
-    queueMicrotask(() => headingRef.current?.focus({ preventScroll: true }));
+    // Passive: the host dialog records its opener in a layout effect, before this moves focus.
+    headingRef.current?.focus({ preventScroll: true });
   }, []);
 
   const handoffChain = useMemo(() => {

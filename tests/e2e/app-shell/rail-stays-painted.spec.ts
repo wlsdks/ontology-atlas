@@ -4,9 +4,8 @@ import { installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS } from 
 import { waitForAnimationsDone } from "../settle";
 
 /**
- * Hit-tests instead of reading pixels: the defect is WebKit-only and CI installs Chromium alone.
- * A captured element is not painted and an unpainted element is not hit-tested, so ask whether the
- * document is being captured and whether a press aimed at the rail reaches it.
+ * Hit-tests instead of reading pixels. The rail stands outside the pane that crossfades, so a press
+ * aimed at it must reach it on every frame, and nothing on the page may be a picture of itself.
  */
 
 /** The shell's neutral pane. It exists on purpose, but it must never reach a frame. */
@@ -15,7 +14,7 @@ const SHELL_NEUTRAL_PANE = '[data-testid="vault-route-identity-pending"]';
 interface Crossing {
   /** Frames sampled from the click until the transition was over. */
   frames: number;
-  /** Frames during which at least one `::view-transition` animation was running. */
+  /** Frames during which the pane crossfaded. */
   transitionFrames: number;
   /** Frames showing the live map preparation surface. */
   pendingFrames: number;
@@ -72,13 +71,13 @@ async function sampleCrossing(page: Page, maxMs: number): Promise<void> {
       let sawActivity = false;
       const tick = () => {
         state.frames += 1;
-        const pseudos = transitionPseudos();
-        if (pseudos.length > 0) {
+        const crossfading = document.documentElement.classList.contains("route-crossfade");
+        if (crossfading) {
           sawActivity = true;
           state.transitionFrames += 1;
-          for (const pseudo of pseudos) {
-            if (!state.captured.includes(pseudo)) state.captured.push(pseudo);
-          }
+        }
+        for (const pseudo of transitionPseudos()) {
+          if (!state.captured.includes(pseudo)) state.captured.push(pseudo);
         }
         const pending = document.querySelector('[data-testid="map-navigation-wait"]:not([inert])');
         const pendingBox = pending?.getBoundingClientRect();
@@ -86,13 +85,13 @@ async function sampleCrossing(page: Page, maxMs: number): Promise<void> {
         if (waiting) { state.pendingFrames += 1; sawActivity = true; }
         // The rail must answer throughout preparation as well as crossfade frames.
         const hit = document.elementFromPoint(x, y);
-        if ((pseudos.length > 0 || waiting) && !hit?.closest('[data-testid="app-nav-rail"]')) {
+        if ((crossfading || waiting) && !hit?.closest('[data-testid="app-nav-rail"]')) {
           state.railMissFrames += 1;
           const name = hit ? hit.tagName : "null";
           if (!state.railMissed.includes(name)) state.railMissed.push(name);
         }
         if (document.querySelector(neutralPane as string)) state.neutralPaneFrames += 1;
-        const over = sawActivity && pseudos.length === 0 && !waiting;
+        const over = sawActivity && !crossfading && !waiting;
         if (!over && performance.now() - started < (maxMs_ as number)) {
           requestAnimationFrame(tick);
         } else {
@@ -158,29 +157,21 @@ test("the rail stays painted and pressable across every rail navigation", async 
 
   for (const [destination, crossing] of Object.entries(crossings)) {
     /*
-     * ★ The idling guard. If no frame carried a transition or map preparation, every count below is
+     * ★ The idling guard. If no frame carried a crossfade or map preparation, every count below is
      * zero for the wrong reason and this gate is blind.
      */
     expect(
       destination === "map" ? crossing.pendingFrames : crossing.transitionFrames,
-      `${destination}: no frame carried ${destination === "map" ? "map preparation" : "a running view transition"} — nothing was measured`,
+      `${destination}: no frame carried ${destination === "map" ? "map preparation" : "a crossfade"} — nothing was measured`,
     ).toBeGreaterThan(0);
 
-    /*
-     * ★ The document must not be captured. Capturing it is what put the rail underneath the
-     * departing screen's snapshot in WebKit, and it is the one fact a Chromium runner can
-     * check for a WebKit-only blank.
-     */
-    const capturedRoot = crossing.captured.filter((pseudo) => pseudo.includes("(root)"));
     expect(
-      capturedRoot,
-      `${destination}: the route crossfade captured the document itself, so the rail and the ` +
-        `page frame are a snapshot rather than the live screen — ${crossing.captured.join(" ")}`,
+      crossing.captured,
+      `${destination}: the route change drew a picture of the screen, which WebKit keeps — ${crossing.captured.join(" ")}`,
     ).toEqual([]);
 
     /*
-     * ★ And the rail must answer. A captured element is not painted and therefore not
-     * hit-tested, so a rail that takes a press is a rail that is on screen.
+     * ★ The rail must answer: a rail that takes a press is a rail that is on screen.
      */
     expect(
       crossing.railMissFrames,
@@ -191,13 +182,12 @@ test("the rail stays painted and pressable across every rail navigation", async 
 
     /*
      * ★ The shell's neutral pane is released inside the commit that schedules it, so it never
-     * reaches a frame. When it did, the crossfade captured *it* as the arriving screen, which
-     * is why the body band measured 0.0000 alongside the rail.
+     * reaches a frame: the crossfade would fade it in as the arriving screen.
      */
     expect(
       crossing.neutralPaneFrames,
       `${destination}: the shell's neutral pane was painted on ${crossing.neutralPaneFrames} ` +
-        `frames, so the crossfade can capture a blank pane as the arriving screen`,
+        `frames, so the crossfade can fade in a blank pane as the arriving screen`,
     ).toBe(0);
   }
 });

@@ -97,7 +97,8 @@ test.describe("Neural on the dogfood vault", () => {
   test.setTimeout(180_000);
 
   test("a stale concept's cell is amber in the desktop runtime and a current one is not", async ({ page }) => {
-    const { vault } = await openNeural(page);
+    // `countAmber` reads the canvas painter's pixels; `map-neural-painter.spec.ts` holds the WebGL painter to the same cells.
+    const { vault } = await openNeural(page, undefined, "&neuralgl=off");
     const box = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
     // A pointer resting on empty canvas, so no hover lights a cell while the pixels are read.
     await page.mouse.move(box.x + box.width - 8, box.y + box.height / 2);

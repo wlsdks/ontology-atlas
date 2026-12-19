@@ -1,55 +1,43 @@
 @layer base {
   /*
-   * The crossfade captures the pane, not the root: in WebKit the root group paints over every other
-   * group, hiding a named sibling like the rail. `shared/lib/navigation/route-view-transition.ts` owns
-   * the `route-crossfade` class, present only while a transition runs.
+   * The route crossfade (`shared/lib/navigation/route-crossfade.ts`). One screen at a time, never a
+   * dissolve of two, and the two fades together take `--motion-base`: the leaving pane fades out, the
+   * route changes while the pane is the bare canvas (`both` holds it there), then the arriving one
+   * fades in. The fades are on the live pane, since WebKit keeps every picture a view transition
+   * draws. Each starts from the opacity on show (`--route-crossfade-from`), so a press during one
+   * turns the pane round where it stands. The leaving pane takes no press, the controls that take
+   * theirs back from a frame without any (the map's chips and panels) included: a menu opened there
+   * would go with the screen. The rail is outside the frame and keeps taking them.
    */
-  html.route-crossfade {
-    view-transition-name: none;
+  html[data-route-crossfade='leaving'] [data-app-shell-pane-frame] {
+    animation: routePaneLeave calc(var(--motion-base) / 2) var(--motion-ease) both;
   }
 
-  /*
-   * The name sits on the pane's frame, which does not scroll: WebKit stops painting the sticky
-   * header and composited children of a scroll container in the frame it is named.
-   */
-  html.route-crossfade [data-app-shell-pane-frame] {
-    view-transition-name: app-pane;
+  html[data-route-crossfade='leaving'] :is([data-app-shell-pane-frame], [data-app-shell-pane-frame] *) {
+    pointer-events: none !important;
   }
 
-  /*
-   * One screen at a time, never a dissolve of two, and the whole swap within `--motion-base`: the
-   * leaving image fades out over its first half, the arriving one holds at 0 (`both`) and fades in
-   * over the second, so between them the pane is the canvas. Own `animation`s drop the UA blend.
-   */
-  ::view-transition-old(app-pane) {
-    animation: overlayFadeOut calc(var(--motion-base) / 2) var(--motion-ease) both;
+  html[data-route-crossfade='arriving'] [data-app-shell-pane-frame] {
+    animation: routePaneArrive calc(var(--motion-base) / 2) var(--motion-ease) both;
   }
 
-  ::view-transition-new(app-pane) {
-    animation: panelCrossfadeIn calc(var(--motion-base) / 2) var(--motion-ease) calc(var(--motion-base) / 2) both;
+  @keyframes routePaneLeave {
+    from {
+      opacity: var(--route-crossfade-from, 1);
+    }
+
+    to {
+      opacity: 0;
+    }
   }
 
-  /*
-   * The UA runs a group animation per captured name at 250 ms and the transition waits for all of
-   * them; disabling it keeps the transition as long as the declared crossfade.
-   */
-  ::view-transition-group(app-pane) {
-    animation: none;
-  }
+  @keyframes routePaneArrive {
+    from {
+      opacity: var(--route-crossfade-from, 0);
+    }
 
-  /*
-   * The overlay declines pointer events so the live frame keeps taking presses while the pane
-   * crossfades.
-   */
-  ::view-transition {
-    pointer-events: none;
-  }
-
-  /* Reduced motion keeps the two opacity-only halves: a crossfade reclaims its duration token. */
-  @media (prefers-reduced-motion: reduce) {
-    ::view-transition-old(app-pane),
-    ::view-transition-new(app-pane) {
-      animation-duration: calc(var(--motion-base) / 2);
+    to {
+      opacity: 1;
     }
   }
 

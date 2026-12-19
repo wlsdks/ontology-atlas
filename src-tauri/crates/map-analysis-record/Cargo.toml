@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "record"
 
+[lib]
+doctest = false
+
 [dependencies]
 # The record state is sent to the page as JSON in today's field names.
 serde = { version = "1", features = ["derive"] }

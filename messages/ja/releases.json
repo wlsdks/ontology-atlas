@@ -6,7 +6,6 @@
   "choose": "リリース",
   "unreleased": "未リリース",
   "row": {
-    "count": "変更{count}件",
     "name": "{release}、{date}：変更{count}件",
     "uncounted": "{release}、{date}：まだ数えていません"
   },

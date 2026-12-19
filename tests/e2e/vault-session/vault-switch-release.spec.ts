@@ -12,6 +12,23 @@ const LARGE = 900;
 /** The same documents in three folders, so each switch reads a folder the page has not read before. */
 const FOLDERS = ["/Users/probe/release-one", "/Users/probe/release-two", "/Users/probe/release-three"] as const;
 
+/**
+ * Waits until the map holds all it keeps while it rests. The simulation a drag needs is built on a timer
+ * after the concepts assemble, in an index of every concept, so a map read sooner holds one large Map less.
+ */
+async function mapComplete(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const map = window.__atlasMap;
+      const dial = map?.dial?.();
+      return !!dial && dial.owns && dial.placement.state === "settled" && map!.nodes().some((node) => node.draggable);
+    },
+    undefined,
+    { polling: "raf", timeout: 60_000 },
+  );
+  await waitForMapStill(page);
+}
+
 async function folderOpen(page: Page, previous: string | null): Promise<string> {
   const tile = page.getByTestId("vault-switch-chip");
   if (previous !== null) await expect(tile).not.toHaveAttribute("aria-label", previous, { timeout: 60_000 });
@@ -23,16 +40,7 @@ async function folderOpen(page: Page, previous: string | null): Promise<string> 
   );
   await expect(tile).not.toHaveAttribute("data-busy", "true");
   await waitForDomQuiet(page);
-  await page.waitForFunction(
-    () => {
-      const map = window.__atlasMap;
-      const dial = map?.dial?.();
-      return !!dial && dial.owns && dial.placement.state === "settled" && map!.nodes().some((node) => node.draggable);
-    },
-    undefined,
-    { polling: "raf", timeout: 60_000 },
-  );
-  await waitForMapStill(page);
+  await mapComplete(page);
   return (await tile.getAttribute("aria-label")) ?? "";
 }
 
@@ -67,7 +75,7 @@ async function readOneDocument(page: Page): Promise<void> {
     { timeout: 60_000 },
   );
   await waitForDomQuiet(page);
-  await waitForMapStill(page);
+  await mapComplete(page);
 }
 
 // A text-width memo (keys join font and text with NUL) passes LARGE only as names draw, and its model owns it.

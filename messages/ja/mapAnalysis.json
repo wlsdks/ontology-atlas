@@ -1,7 +1,6 @@
 {
   "pill": {
     "noShare": "{number, number}回目の分析 · {when}",
-    "changed": "コード機能の{percent, number}%がマップに · {number, number}回目の分析以降に{files, number}ファイル変更",
     "label": "コード分析。{summary}。押すと各回の分析を表示します。"
   },
   "fact": {
@@ -31,13 +30,6 @@
     "unreadable": "Atlasが「.ontology-atlas/map-analysis.jsonl」を読めなかったため、分析の一覧を表示できません。上の割合はプロジェクトノートから読んだ値です。次の分析はこのファイルにそのまま追記されます。"
   },
   "action": {
-    "mapRestHelp": "マップの会話を開きます。見積もりと開始ボタンはそこにあります。",
-    "catchUp": "新規・変更されたコードを分析"
-  },
-  "changed": {
-    "none": "{number, number}回目の分析以降、変更されたコードファイルはありません。",
-    "some": "{number, number}回目の分析以降、コードに新しいファイルが{added, number}件、変更されたファイルが{changed, number}件あります。上の割合にはまだ含まれていません。",
-    "behind": "概念{count, number}件は、指しているコードが変更される前に書かれました。",
-    "noGit": "変更されたファイルを数えられません。接続されたコードフォルダはGitリポジトリではありません。"
+    "mapRestHelp": "マップの会話を開きます。見積もりと開始ボタンはそこにあります。"
   }
 }

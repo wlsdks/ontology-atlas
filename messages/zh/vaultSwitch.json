@@ -35,7 +35,6 @@
   },
   "choose": {
     "openAction": "浏览…",
-    "createAction": "新建…",
     "eyebrow": "哪个文件夹",
     "title": "选择要使用的文件夹",
     "bodyDesktop": "在最近打开的文件夹里继续工作，或打开其他文件夹。",
