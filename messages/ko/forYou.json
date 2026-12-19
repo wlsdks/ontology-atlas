@@ -43,9 +43,14 @@
   "more": "{count}개 더 보기",
   "gone": "다른 곳에서 이미 정해져서 아무것도 열지 않았어요.",
   "notRead": {
-    "sessions": "지금은 Claude Code 세션을 읽지 못했어요. 이유는 <link>작업실</link>에서 볼 수 있어요.",
-    "harness": "지금은 하네스 제안을 읽지 못했어요. 이유는 <link>하네스</link>에서 볼 수 있어요.",
-    "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 <link>미검증</link>에서 볼 수 있어요."
+    "sessions": "지금은 Claude Code 세션을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
+    "harness": "지금은 하네스 제안을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
+    "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요."
+  },
+  "notReadPlace": {
+    "sessions": "작업실",
+    "harness": "하네스",
+    "vault": "미검증"
   },
   "organizationRedirect": "조직 폴더에서는 당신을 기다리는 것이 오늘 화면에 있어서 오늘을 열었어요."
 }

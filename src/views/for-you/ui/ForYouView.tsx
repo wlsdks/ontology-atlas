@@ -138,6 +138,7 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
                   {notRead.map((source) => (
                     <li key={source} data-source={source} className="text-body leading-body break-keep text-[color:var(--color-text-secondary)]">
                       {t.rich(`notRead.${source}`, {
+                        place: t(`notReadPlace.${source}`),
                         link: (chunks) => (
                           <Link {...NOT_READ_DOOR[source]} data-testid="for-you-not-read-door" className={controlClass({ shape: 'link', size: 'lg', tone: 'accent', hoverInk: 'strong' })}>
                             {chunks}

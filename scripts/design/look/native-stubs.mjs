@@ -75,7 +75,7 @@ export async function recordedUnknowns(files) {
 const FOR_YOU_LOCALES = ["en", "ko", "ja", "zh"];
 
 /** For you's document rows of `files` in each language, as the app's `for_you_rows` answers them. */
-export async function forYouRows(files) {
+async function forYouRows(files) {
   const notes = Object.entries(files)
     .filter(([path]) => path.endsWith(".md") && !path.startsWith("sources/"))
     .map(([path, text]) => [path.replace(/\.md$/, ""), text]);
