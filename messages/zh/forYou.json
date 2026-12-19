@@ -43,9 +43,9 @@
   "more": "再显示 {count} 项",
   "gone": "这件事已在别处决定，所以没有打开任何内容。",
   "notRead": {
-    "sessions": "暂时无法读取 Claude Code 会话。原因见工作室。",
-    "harness": "暂时无法读取 Harness 提议。原因见 Harness。",
-    "vault": "暂时无法读取文档中的问题。原因见未知项。"
+    "sessions": "暂时无法读取 Claude Code 会话。原因见<link>工作室</link>。",
+    "harness": "暂时无法读取 Harness 提议。原因见<link>Harness</link>。",
+    "vault": "暂时无法读取文档中的问题。原因见<link>未知项</link>。"
   },
   "organizationRedirect": "在组织文件夹中，等你的事在“今天”里，所以打开了“今天”。"
 }

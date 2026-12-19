@@ -20,14 +20,14 @@ function recordingInvoke(answers: Record<string, unknown>): { invoke: TauriInvok
 }
 
 describe('readForYouRows', () => {
-  it('asks the folder reader by its root path and returns its rows', async () => {
+  it('asks the folder reader by its root path and the reader\'s language, and returns its rows', async () => {
     const answer = {
-      kept: [{ slug: 'domains/billing', note: null, questions: [{ line: 9, statement: 'Who approves?' }] }],
-      questions: [{ slug: 'capabilities/import', line: 7, statement: 'Stop on a bad row?' }],
+      kept: [{ slug: 'domains/billing', note: null, questions: [{ line: 9, statement: 'Who approves?' }], name: '결제', domain: null }],
+      questions: [{ slug: 'capabilities/import', line: 7, statement: 'Stop on a bad row?', name: '가져오기', domain: '결제' }],
     };
     const { invoke, calls } = recordingInvoke({ for_you_rows: answer });
-    await expect(readForYouRows('/vault', invoke)).resolves.toEqual(answer);
-    expect(calls).toEqual([{ command: 'for_you_rows', args: { rootPath: '/vault' } }]);
+    await expect(readForYouRows('/vault', 'ko', invoke)).resolves.toEqual(answer);
+    expect(calls).toEqual([{ command: 'for_you_rows', args: { rootPath: '/vault', locale: 'ko' } }]);
   });
 
   it('asks for the count alone by the same root path', async () => {
@@ -37,7 +37,7 @@ describe('readForYouRows', () => {
   });
 
   it('answers null without the installed app', async () => {
-    await expect(readForYouRows('/vault')).resolves.toBeNull();
+    await expect(readForYouRows('/vault', 'en')).resolves.toBeNull();
     await expect(readForYouRowCount('/vault')).resolves.toBeNull();
   });
 });

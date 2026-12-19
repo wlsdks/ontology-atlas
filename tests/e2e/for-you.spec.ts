@@ -10,8 +10,8 @@ import { openFolderFromFirstRun } from './open-folder';
  * answers them, and every command the page sends is recorded so the visit is shown to write nothing.
  */
 const VAULT_ROWS = {
-  kept: [{ slug: 'capabilities/payment', note: null, questions: [{ line: 12, statement: 'Who owns refunds?' }, { line: 14, statement: 'Which currency first?' }] }],
-  questions: [{ slug: 'capabilities/catalog', line: 8, statement: 'Is the catalog cached per region?' }],
+  kept: [{ slug: 'capabilities/payment', note: null, questions: [{ line: 12, statement: 'Who owns refunds?' }, { line: 14, statement: 'Which currency first?' }], name: 'Payment', domain: 'Checkout' }],
+  questions: [{ slug: 'capabilities/catalog', line: 8, statement: 'Is the catalog cached per region?', name: 'Catalog', domain: null }],
 };
 
 type CommandLog = { __forYouCommands: string[] };
@@ -46,6 +46,8 @@ test('admits a question and a kept concept, its questions in its detail, and wri
   const rows = page.getByTestId('for-you-row');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toHaveAttribute('data-row-kind', 'kept');
+  await expect(rows.nth(0)).toContainText('Payment is kept for your decision');
+  await expect(rows.nth(1)).toContainText('Catalog');
   await expect(rows.nth(1)).toHaveText(/Is the catalog cached per region\?/);
   await expect(page.getByTestId('for-you-evidence')).toContainText('Who owns refunds?');
   await expect(page.getByTestId('for-you-evidence')).toContainText('Which currency first?');

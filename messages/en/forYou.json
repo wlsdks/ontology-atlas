@@ -43,9 +43,9 @@
   "more": "Show {count} more",
   "gone": "This was settled elsewhere, so nothing opened.",
   "notRead": {
-    "sessions": "Claude Code sessions could not be read just now. Workshop shows why.",
-    "harness": "Harness proposals could not be read just now. Harness shows why.",
-    "vault": "The documents' questions could not be read just now. Unknowns shows why."
+    "sessions": "Claude Code sessions could not be read just now. <link>Workshop shows why</link>.",
+    "harness": "Harness proposals could not be read just now. <link>Harness shows why</link>.",
+    "vault": "The documents' questions could not be read just now. <link>Unknowns shows why</link>."
   },
   "organizationRedirect": "In an organization folder, what waits for you is on Today, so this opened Today."
 }

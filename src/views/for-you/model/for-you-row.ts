@@ -1,5 +1,6 @@
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import type { ConceptLabel } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 
 /** What an Atlas agent asked to do, by the permission it needs (`ask-summary.ts`). */
 export type ForYouAskAction = 'execute' | 'edit' | 'delete' | 'read' | 'other';
@@ -32,7 +33,7 @@ export interface ForYouSessionRow {
 }
 
 /** A concept document kept for a person (`review_state: human_decides`), its open questions folded in. */
-export interface ForYouKeptRow {
+export interface ForYouKeptRow extends ConceptLabel {
   kind: 'kept';
   slug: string;
   note: string | null;
@@ -40,7 +41,7 @@ export interface ForYouKeptRow {
 }
 
 /** A question a concept document asks, outside any kept document. */
-export interface ForYouQuestionRow {
+export interface ForYouQuestionRow extends ConceptLabel {
   kind: 'question';
   slug: string;
   line: number | null;
@@ -140,4 +141,9 @@ export function waitAge(ms: number, locale: string): string {
   const [value, unit] =
     ms < HOUR_MS ? [Math.max(1, Math.floor(ms / MINUTE_MS)), 'minute'] : ms < 2 * DAY_MS ? [Math.floor(ms / HOUR_MS), 'hour'] : [Math.floor(ms / DAY_MS), 'day'];
   return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(value);
+}
+
+/** What a document row calls its concept: the name Rust read, else the slug's last part. */
+export function conceptNameOf(row: ForYouKeptRow | ForYouQuestionRow): string {
+  return row.name ?? row.slug.split('/').at(-1) ?? row.slug;
 }

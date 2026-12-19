@@ -12,7 +12,7 @@
   "ask": {
     "execute": "{agent}가 명령을 실행하려고 해요",
     "edit": "{agent}가 {target} 파일을 바꾸려고 해요",
-    "delete": "{agent}가 {target}을(를) 지우려고 해요",
+    "delete": "{agent}가 {target} 파일을 지우려고 해요",
     "read": "{agent}가 이 폴더 밖을 읽으려고 해요",
     "other": "{agent}가 계속하기 전에 묻고 있어요",
     "evidence": "이 요청을 하던 중에 물었어요: “{request}”"
@@ -43,9 +43,9 @@
   "more": "{count}개 더 보기",
   "gone": "다른 곳에서 이미 정해져서 아무것도 열지 않았어요.",
   "notRead": {
-    "sessions": "지금은 Claude Code 세션을 읽지 못했어요. 이유는 작업실에서 볼 수 있어요.",
-    "harness": "지금은 하네스 제안을 읽지 못했어요. 이유는 하네스에서 볼 수 있어요.",
-    "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 모르는 것에서 볼 수 있어요."
+    "sessions": "지금은 Claude Code 세션을 읽지 못했어요. 이유는 <link>작업실</link>에서 볼 수 있어요.",
+    "harness": "지금은 하네스 제안을 읽지 못했어요. 이유는 <link>하네스</link>에서 볼 수 있어요.",
+    "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 <link>모르는 것</link>에서 볼 수 있어요."
   },
   "organizationRedirect": "조직 폴더에서는 당신을 기다리는 것이 오늘 화면에 있어서 오늘을 열었어요."
 }

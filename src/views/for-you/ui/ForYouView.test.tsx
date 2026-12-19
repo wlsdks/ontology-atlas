@@ -29,8 +29,8 @@ const waiting: ForYouSourceReads = {
   vault: {
     status: 'ready',
     rows: [
-      { kind: 'question', slug: 'capabilities/cache', line: 3, statement: 'Is the cache shared?' },
-      { kind: 'kept', slug: 'capabilities/billing', note: null, questions: ['Who owns refunds?', 'Which currency?'] },
+      { kind: 'question', slug: 'capabilities/cache', line: 3, statement: 'Is the cache shared?', name: 'Cache', domain: 'Storage' },
+      { kind: 'kept', slug: 'capabilities/billing', note: null, questions: ['Who owns refunds?', 'Which currency?'], name: 'Billing', domain: null },
     ],
   },
   harness: { status: 'ready', rows: [proposal] },
@@ -39,7 +39,7 @@ const waiting: ForYouSourceReads = {
 function renderView(reads: ForYouSourceReads, onOpen: (row: ForYouRow) => void = () => undefined) {
   const view = (next: ForYouSourceReads) => (
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
-      <ForYouView state="ready" reads={next} nowMs={NOW} conceptTitle={(slug) => (slug === 'capabilities/billing' ? 'Billing' : 'Cache')} onOpen={onOpen} />
+      <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={onOpen} />
     </IntlProvider>
   );
   const rendered = render(view(reads));
@@ -62,6 +62,8 @@ describe('For you', () => {
     renderView(waiting);
     expect(screen.getByTestId('for-you-head')).toHaveTextContent('5 wait · the longest for 2 hours');
     expect(within(screen.getByTestId('for-you-group-stopped')).getByRole('heading', { level: 2 })).toHaveTextContent(enMessages.forYou.groupStopped);
+    // A document row is named as the map names its concept; a question's second line adds its domain.
+    expect(screen.getAllByTestId('for-you-row')[3]).toHaveTextContent('Cache · Storage');
     expect(rowTitles()).toEqual([
       'Claude wants to run a command',
       'Claude Code waits for your answer in feat-a',
@@ -100,7 +102,8 @@ describe('For you', () => {
 
   it('draws the other rows with one line naming Harness while its read fails, and its proposals once it reads again', () => {
     const { update } = renderView({ ...waiting, harness: { status: 'failed' } });
-    expect(screen.getByTestId('for-you-not-read')).toHaveTextContent(enMessages.forYou.notRead.harness);
+    expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Harness proposals could not be read just now. Harness shows why.');
+    expect(screen.getByRole('link', { name: 'Harness shows why' })).toHaveAttribute('href', '/architecture/');
     expect(screen.getAllByTestId('for-you-row')).toHaveLength(4);
     expect(screen.queryByText(enMessages.forYou.harness.title)).toBeNull();
 
@@ -119,7 +122,7 @@ describe('For you', () => {
   });
 
   it('draws forty rows a group and forty more at a press', () => {
-    const questions = Array.from({ length: GROUP_PAGE + 3 }, (_, line) => ({ kind: 'question' as const, slug: 'capabilities/cache', line, statement: `Question ${line}?` }));
+    const questions = Array.from({ length: GROUP_PAGE + 3 }, (_, line) => ({ kind: 'question' as const, slug: 'capabilities/cache', line, statement: `Question ${line}?`, name: null, domain: null }));
     renderView({ ...calm, vault: { status: 'ready', rows: questions } });
     expect(screen.getAllByTestId('for-you-row')).toHaveLength(GROUP_PAGE);
     fireEvent.click(screen.getByTestId('for-you-more-decisions'));
