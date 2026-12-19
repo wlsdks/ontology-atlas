@@ -1,6 +1,7 @@
 import type { DialScene } from "../dial-shapes";
 import type { FlowMarksInput } from "../flow-marks";
 import { domainOfEnd } from "../links";
+import { compareText } from "@/shared/lib/locale-text/text-order";
 
 const branchPorts = new WeakMap<DialScene, Map<string, Map<string, number>>>();
 
@@ -14,7 +15,7 @@ export function branchPortFraction(input: FlowMarksInput, id: string, other: str
       peers.set(from, list);
     }
     ports = new Map([...peers].map(([domain, list]) => {
-      list.sort((a, b) => (input.scene.positions.get(a)?.y ?? 0) - (input.scene.positions.get(b)?.y ?? 0) || a.localeCompare(b));
+      list.sort((a, b) => (input.scene.positions.get(a)?.y ?? 0) - (input.scene.positions.get(b)?.y ?? 0) || compareText(a, b));
       return [domain, new Map(list.map((peer, i) => [peer, list.length < 2 ? 0.5 : (i + 1) / (list.length + 1)]))];
     }));
     branchPorts.set(input.scene, ports);

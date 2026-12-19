@@ -64,10 +64,10 @@ integration branch at once (`/integrate`); do not hold slices for the end.
 
 `pnpm pr:land` marks the draft ready, waits for its CI run and merges it green.
 A head behind `main` still merges directly when it shares no file with `main`
-and the tests reaching both sides pass on the trial merge; a shared file takes
-the train, so merge `origin/main` first there. `pnpm pr:land` merges with a
-merge commit and refuses squash and rebase. Do not poll GitHub in a loop:
-every merge shares one API quota.
+and every contract and the tests reaching both sides pass on the trial merge; a
+shared file takes the train, so merge `origin/main` first there. `pnpm pr:land`
+merges with a merge commit and refuses squash and rebase. Do not poll GitHub in
+a loop: every merge shares one API quota.
 
 - **Refused on a conflict**: in the branch worktree run
   `pnpm conflicts:resolve`. It merges `origin/main` uncommitted, settles what a

@@ -72,6 +72,7 @@ export interface UseNodeDatasheetModelArgs {
    */
   selfEditTimestamps: ReadonlyMap<string, number>;
   formatEditAgeLabel: (key: string, count: number) => string;
+  locale: string;
 }
 
 export interface NodeDatasheetDerivation {
@@ -139,6 +140,7 @@ export function useNodeDatasheetModel({
   agentFocusNodeId,
   selfEditTimestamps,
   formatEditAgeLabel,
+  locale,
 }: UseNodeDatasheetModelArgs): NodeDatasheetDerivation {
   const nodeFocusData = useMemo(() => {
     if (!selectedOntologyNode || !insight) return null;
@@ -200,8 +202,8 @@ export function useNodeDatasheetModel({
   );
 
   const reach = useMemo(
-    () => (mapModel && selectedOntologyNode ? readConceptReach(mapModel, selectedOntologyNode.id) : null),
-    [mapModel, selectedOntologyNode],
+    () => (mapModel && selectedOntologyNode ? readConceptReach(mapModel, selectedOntologyNode.id, locale) : null),
+    [locale, mapModel, selectedOntologyNode],
   );
 
   const datasheetModel = useMemo(() => {

@@ -18,6 +18,7 @@ import { release } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 
 import { siteDataInputsDigest } from '../../../packaging/build-site-data.mjs';
+import { SITE_DATA_MODULE } from '../../import-graph/test-reach.mjs';
 import { isBuildInput } from '../../../web/build-unless-built.mjs';
 import { APP_FOLDER, SITE_FOLDER } from '../../web/built-folders.mjs';
 import { boundedClosure, environmentFingerprint, generatedFingerprint, rootFiles } from '../check-passes.mjs';
@@ -37,8 +38,6 @@ const STATIC_SERVER = 'scripts/web/serve-built-folder.mjs';
 /** The build's stamp names every file of the checkout, also those the folders hold nothing of. */
 const BUILD_STAMP = '.build-inputs';
 const DEV_PORT = 3100;
-/** The module every caller of the `site-data` program imports; the program's own digest stands for it. */
-const SITE_DATA_MODULE = 'scripts/packaging/build-site-data.mjs';
 const INSTALLED = ['node_modules/.pnpm/lock.yaml', 'node_modules/@playwright/test/package.json'];
 
 /** A spec outside the timed list that still reads a clock or waits out a window. */

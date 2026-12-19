@@ -1,7 +1,7 @@
 import { notFound, useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
@@ -9,6 +9,7 @@ import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/l
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import type { Basis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { nameOrder } from '@/shared/lib/locale-text/text-order';
 import { Button, controlClass, FeatureStage, useToast, WaitStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { OrganizationMap, TypeGlyphSvg, wayCardSide, type CaptionWords, type MapPicking, type MapPosition, type MapWays, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType, type WayCardSide } from '@/widgets/organization-map';
@@ -125,7 +126,8 @@ export function OrganizationMapPage() {
     };
   }, [canWrite]);
   const documentOf = useCallback((slug: string) => mapDocuments.get(slug) ?? null, [mapDocuments]);
-  const roles = useMemo(() => (documents ?? []).filter((document) => document.type === 'role').sort((a, b) => a.title.localeCompare(b.title)), [documents]);
+  const locale = useLocale();
+  const roles = useMemo(() => (documents ?? []).filter((document) => document.type === 'role').sort((a, b) => nameOrder(locale)(a.title, b.title)), [documents, locale]);
 
   const [heldJoining, setJoining] = useState<Joining | null>(null);
   const joining = ofOpenFolder(heldJoining, rootPath);

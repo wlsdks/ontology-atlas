@@ -17,14 +17,18 @@ What these files are and how to write one: [README.md](README.md).
 - [A cache for test code was tried and dropped after one day](checks/a-disk-cache-for-test-code-was-dropped.md): about 4 % less waiting, against runs that broke each other (2026-12-12, no longer in use)
 - [The test of a fix is shown to fail on the code before the fix](checks/a-fix-brings-a-test-that-failed-before.md): 12 of 29 merged fixes had a new test that also passed on the old code (2026-12-19)
 - [A test folder of 50,000 notes is held in memory](checks/a-large-test-folder-is-held-in-memory.md): 13 tests went from 14.2 s or more to 8.3 s or less (2026-12-19)
+- [A new worktree starts with the outside libraries another one compiled](checks/a-new-worktree-starts-with-built-libraries.md): a third less processor time for the first whole Rust test build (2026-12-19)
 - [A test that passed is not run again until something it read changes](checks/a-pass-is-kept-until-its-input-changes.md): second run of one crate's tests 38 s, then 4 s; of one browser spec 23 s, then 3 s (2026-12-19)
 - [A passed check prints one line, a failed one its cause](checks/a-passed-step-prints-one-line.md): a run that printed 1.3 MB prints 3.6 KB when one step fails (2026-12-19)
 - [A check that stops answering is ended and named](checks/a-silent-step-is-ended-and-named.md): a hang met 2 times in 180,000 runs became 0 in 240,000 (2026-12-19)
 - [Tests rebuild an outdated helper program before they start](checks/a-stale-helper-is-rebuilt-first.md): a run that looked hung for minutes passes in seconds (2026-12-19)
 - [A style value or a text that no screen reads is refused](checks/a-style-value-or-text-nobody-reads-is-refused.md): 23 style values and 87 texts had stayed behind unseen (2026-12-19)
+- [A test is chosen by what it reads, not only by what it imports](checks/a-test-is-chosen-by-what-it-reads.md): every disk read of the 1,590 unit test files is named; a change runs a few tests more (2026-12-19)
 - [A change that makes a check weaker is named to its reviewer](checks/a-weakened-check-is-named.md): 46 places named in a change of 334 files (2026-12-19)
 - [All tests run in one time zone, like the CI machines](checks/all-tests-run-in-one-time-zone.md): a fault that only CI could see now shows on the own machine (2026-12-15)
 - [An unsteady test is set aside for at most 14 days, with a named owner](checks/an-unsteady-test-is-set-aside-with-an-owner.md): not measured; one unsteady file no longer stops every merge (2026-11-22)
+- [Old build output goes when nothing uses it, not when it is old](checks/build-output-goes-when-nothing-uses-it.md): 19.4 GB listed as removable, and the next build compiles nothing again (2026-12-19)
+- [Every change runs every contract test](checks/every-change-runs-every-contract-test.md): 260 test files in 24 s for any change, in place of 60 chosen by a list that missed some (2026-12-19)
 - [Every screen is compared with the app started anew](checks/every-screen-is-held-against-a-new-start.md): stopped 1 of 8 past defects it was tried on; found one live defect on its first run (2026-12-19)
 - [Every screen answers the same question about a folder alike](checks/every-surface-answers-one-folder-alike.md): stopped 1 of 7 past defects it was tried on; found one live defect on its first run (2026-12-19)
 - [The browser tests before a merge were cut and spread evenly](checks/fewer-and-better-balanced-browser-tests.md): a full run went from 19.5 to about 10.5 minutes (2026-09-27)
@@ -138,6 +142,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A write names the version of the text it was made from](reliability/a-write-names-the-version-it-read.md): not measured; an edit in the same instant is no longer overwritten unseen (2026-12-16)
 - [What an agent changed can be taken back, also without Git](reliability/an-agents-changes-can-be-taken-back.md): 20,000 notes: 669 ms for the first copy, 56 ms for each later one (2026-11-29)
 - [A file's times are trusted only on disks that really keep them](reliability/file-times-are-trusted-only-where-disks-keep-them.md): correct on every disk; on such a disk 10,000 files reopen in 575 ms, not 23 (2026-11-19)
+- [Sorting and questions work the same on every computer](reliability/text-rules-and-dialogs-do-not-depend-on-the-computer.md): 75 sorts and case changes now name their language; a Delete that never asked works again (2026-12-19)
 
 ## Ways of working
 

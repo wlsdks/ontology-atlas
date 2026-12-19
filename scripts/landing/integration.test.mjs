@@ -101,7 +101,7 @@ test('pr checks every path the integration branch changed, untracked files aside
   const ran = [];
   const status = runIntegration(['pr', '--title=chore: topic'], { cwd: path, io: { log() {} }, exec: (command) => { ran.push(command); return 1; } });
   assert.equal(status, 1);
-  assert.deepEqual(ran, ["pnpm checks:changed -- --run --keep-going '--also=pnpm test:contracts' '--also=pnpm knip' '--also=pnpm typecheck' 'a.txt' 'a.txt.note'"], 'explicit paths, so an untracked file never widens or narrows the run');
+  assert.deepEqual(ran, ["pnpm checks:changed -- --run --keep-going '--also=pnpm knip' '--also=pnpm typecheck' 'a.txt' 'a.txt.note'"], 'explicit paths, so an untracked file never widens or narrows the run');
 }));
 
 /** The commands a captured `pnpm checks:changed` line would run, with a runner that starts none. */
@@ -144,7 +144,6 @@ test('add runs none of the slow steps and pr runs every one of them once', () =>
     'the MCP comparison': /^pnpm test:mcp:differential && pnpm mcp:differential$/,
     'the release MCP build and its size': /^pnpm mcp:program-size:check$/,
     'desktop readiness, which only the deleted file selects': /^pnpm test:desktop:check$/,
-    'the contract sweep': /^pnpm test:contracts$/,
     knip: /^pnpm knip$/,
   };
   for (const [name, pattern] of Object.entries(slow)) {
@@ -152,6 +151,7 @@ test('add runs none of the slow steps and pr runs every one of them once', () =>
     assert.equal(opened.filter((command) => pattern.test(command)).length, 1, `integration:pr runs ${name} once`);
   }
   assert.ok(added.some((command) => command.includes('cargo clippy')), 'a slice still lints its crates');
+  for (const ran of [added, opened]) assert.equal(ran.filter((command) => command === 'pnpm test:contracts').length, 1, 'every contract runs on the slice and on the integration tree');
   const missing = added.filter((command) => !opened.includes(command) && !/^pnpm exec (?:vitest|node --test)/.test(command));
   assert.deepEqual(missing, [], 'integration:pr runs whatever add ran');
 }));

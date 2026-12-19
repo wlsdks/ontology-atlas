@@ -10,14 +10,13 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { comparableBranch, usablePushBefore } from './plan-base.mjs';
 import { verifyReviewedMainPush } from './reviewed-main-push.mjs';
-import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
-import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
+import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
+import { commandFiles, filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
-import { LAYOUT_CRATES, LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP, SOURCE_TEXT_CLIENT } from '../lib/check-rules/map-layout.mjs';
 
 import {
   CI_PLANNER_SURFACE_PATTERNS,
@@ -148,7 +147,6 @@ export const PACKAGE_SCRIPT_CHECKS = Object.freeze([
   'pnpm test:dev-checks',
   'pnpm test:checks:changed',
   'pnpm test:dogfood:script-refs',
-  'pnpm exec vitest run tests/contract/ci-gates/node-test-reachability.contract.test.ts',
   // A script body can decide which checks share an id in `.github/check-programs.yml`.
   'node --test scripts/ci/check-programs.test.mjs',
 ]);
@@ -335,79 +333,17 @@ function vitestFileArguments(command) {
   return selection[1].split(/\s+/).filter((token) => token && !token.startsWith('-'));
 }
 
-function coversOnly(files, changed) {
-  return files.length > 0 && files.every((path) => changed.has(path));
-}
-
-function exactContractFiles(command) {
-  if (!/^pnpm (?:exec vitest run|test:run)\b/.test(command)) return [];
-  return command
-    .split(/\s+/)
-    .filter((token) => /^tests\/contract\/(?:vault-format|design-tokens|agent-chat|security|desktop|control-adoption|layout|routes|controls|harness|agent-instructions|mcp|analysis|architecture|brand|vault-data|map|typography|messages|ci-gates|cli|library|copy|motion|settings|release\/)?[A-Za-z0-9._/-]+\.test\.ts$/.test(token));
-}
-
 /**
- * Contracts that run before every merge whatever the change: the security boundary and the
- * vault write format. Every other contract runs only when the import graph says it reaches a changed
- * file, and in full on a manual run.
+ * A Vitest row beside the sharded affected run, which already selects every suite importing a
+ * changed file: `null` when it names nothing else, and a related sweep keeps its other sources.
  */
-export const CORE_CONTRACT_DIRECTORIES = Object.freeze(['tests/contract/security', 'tests/contract/vault-format']);
-
-/**
- * The forbidden patterns `.claude/rules/forbidden.md` says are rejected before merge, and the
- * parity check that keeps that list in step with `docs/DESIGN-SYSTEM.md`. They read the tree or
- * the composed catalogues, so no import edge reaches them; together they take about a second.
- */
-export const FORBIDDEN_PATTERN_CONTRACTS = Object.freeze([
-  'tests/contract/agent-instructions/design-donts-parity.contract.test.ts',
-  'tests/contract/copy/label-decoration.contract.test.ts',
-  'tests/contract/design-tokens/design-inline-hex-guard.test.ts',
-  'tests/contract/motion/infinite-motion.contract.test.ts',
-  'tests/contract/motion/reduced-motion-equivalent.contract.test.ts',
-  'tests/contract/routes/retired-routes.contract.test.ts',
-]);
-
-/**
- * Each part of the app loads a listed set of message files, and a part that reads one more shows a
- * raw key. These walk the source from each screen and page, so no import edge reaches them.
- */
-export const LOADED_MESSAGE_CONTRACTS = Object.freeze([
-  'tests/contract/messages/gateway-messages.contract.test.ts',
-  'tests/contract/messages/workbench-namespaces.contract.test.ts',
-]);
-
-export function coreContractFiles(list = (directory) => (existsSync(directory) ? readdirSync(directory, { recursive: true }) : [])) {
-  return unique([
-    ...CORE_CONTRACT_DIRECTORIES.flatMap((directory) =>
-      list(directory).map((name) => `${directory}/${String(name).replaceAll('\\', '/')}`),
-    ),
-    ...[...FORBIDDEN_PATTERN_CONTRACTS, ...LOADED_MESSAGE_CONTRACTS].filter((path) => list(path.slice(0, path.lastIndexOf('/'))).some((name) => path.endsWith(`/${name}`))),
-  ]).filter((path) => CONTRACT_FILE.test(path)).sort();
-}
-
-/**
- * Ratchets count a pattern across the tree and compare with the merge base, so no import edge
- * reaches them; a change to a kind of file they count runs them all (about 6 s). A ratchet is a
- * contract named `*ratchet*` or one that reads `tests/contract/lib/ratchet-base.ts`.
- */
-const RATCHET_INPUTS = [/^(?:src|app)\/.+\.(?:tsx?|css)$/, /^messages\//];
-
-export function ratchetContractFiles(root = '.') {
-  const directory = `${root}/tests/contract`;
-  if (!existsSync(directory)) return [];
-  return readdirSync(directory, { recursive: true })
-    .map((name) => `tests/contract/${String(name).replaceAll('\\', '/')}`)
-    .filter((path) => CONTRACT_FILE.test(path))
-    .filter((path) => path.includes('ratchet') || readFileSync(`${root}/${path}`, 'utf8').includes('lib/ratchet-base'))
-    .sort();
-}
-
-/** A message part reaches its readers through the composed catalogue built from it. */
-function withMessageComposites(list) {
-  return unique([
-    ...list,
-    ...list.filter((path) => /^messages\/[^/]+\/[^/]+\.json$/.test(path)).map((path) => `messages/${path.split('/')[1]}.json`),
-  ]);
+function besideAffected(command, changed) {
+  const files = vitestFileArguments(command);
+  const bare = (token) => token.replace(/^'(.*)'$/, '$1');
+  const left = files.filter((token) => !changed.has(bare(token)));
+  if (files.length === 0 || left.length === files.length) return command;
+  if (left.length === 0) return null;
+  return isRelatedSweep(command) ? command.split(' ').filter((token) => !changed.has(bare(token))).join(' ') : command;
 }
 
 /**
@@ -416,105 +352,31 @@ function withMessageComposites(list) {
  */
 const KNIP_SELF_INPUTS = [/^scripts\/quality\/dead-code\//];
 
-const CONTRACT_FILE = /^tests\/contract\/(?:vault-format|design-tokens|agent-chat|security|desktop|control-adoption|layout|routes|controls|harness|agent-instructions|mcp|analysis|architecture|brand|vault-data|map|typography|messages|ci-gates|cli|library|copy|motion|settings|release\/)?.+\.test\.ts$/;
-
-function unitPlan({ paths, existingPaths, deletedPaths, suggestions, full }) {
+/**
+ * Every change but regenerated output runs every contract test: most read the tree from disk, so
+ * neither the import graph nor a kept list can name the changes each one judges. Every mode but
+ * `skip` therefore includes them. The unit suites are the ones whose imports or disk reads reach it.
+ */
+function unitPlan({ paths, existingPaths, suggestions, full }) {
   if (full || paths.some((path) => matchesAny(path, ROOT_UNIT_FULL_INPUTS))) {
-    return {
-      mode: 'full',
-      affected: false,
-      contract: 'full',
-      contractFiles: [],
-      knip: true,
-      extraCommands: [],
-      needsMcp: true,
-      needsLayoutProgram: testsReachingLayoutProgram(readTestReach()).size > 0,
-    };
+    return { mode: 'full', affected: false, knip: true, extraCommands: [] };
   }
+  if (paths.every(isGenerated)) return { mode: 'skip', affected: false, knip: false, extraCommands: [] };
 
-  const rows = suggestions.commands.filter(
-    (row) => commandLane(row.command) === 'unit' && !(row.paths.length > 0 && row.paths.every(isGenerated)),
-  );
-  /*
-   * `checks:changed` recommends the full `pnpm test:contracts` locally because some contracts scan
-   * the tree from disk. Before merge the planner narrows it to the contracts the import graph
-   * reaches plus the core; the full sweep runs after the merge.
-   */
-  const reach = readTestReach();
-  const sources = (list) => list.filter((path) => !isGenerated(path));
-  const reachedContracts = reach
-    .testsReaching(withMessageComposites([...sources(existingPaths), ...sources(deletedPaths)]))
-    .contract.filter((path) => !deletedPaths.includes(path));
-  const contractFiles = unique([
-    ...existingPaths.filter((path) => CONTRACT_FILE.test(path)),
-    ...rows.flatMap((row) => exactContractFiles(row.command)),
-    ...reachedContracts,
-    ...(paths.some((path) => !isGenerated(path) && matchesAny(path, RATCHET_INPUTS)) ? ratchetContractFiles() : []),
-    // The core runs for every change that is not only regenerated output.
-    ...(paths.some((path) => !isGenerated(path)) ? coreContractFiles() : []),
-  ]).sort();
-  const knip = rows.some((row) => row.command === 'pnpm knip') && paths.some((path) => matchesAny(path, KNIP_SELF_INPUTS));
+  const commands = suggestions.commands
+    .filter((row) => commandLane(row.command) === 'unit' && !(row.paths.length > 0 && row.paths.every(isGenerated)))
+    .map((row) => row.command);
+  const knip = commands.includes('pnpm knip') && paths.some((path) => matchesAny(path, KNIP_SELF_INPUTS));
   const graphPaths = existingPaths.filter((path) => !isGenerated(path) && !matchesAny(path, ROOT_VITEST_INPUTS));
   const affected =
     paths.some((path) => !isGenerated(path) && matchesAny(path, ROOT_VITEST_INPUTS)) ||
-    (graphPaths.length > 0 && reach.testsReaching(graphPaths).unit.length > 0);
+    (graphPaths.length > 0 && readTestReach().testsReaching(graphPaths).unit.length > 0);
   const changed = new Set(paths);
-  // A superset of what the lane runs: every unit file a changed file reaches, generated or not.
-  const layout = layoutProgramUse({
-    paths,
-    reached: [...reach.testsReaching(existingPaths).unit, ...contractFiles],
-    layoutTests: testsReachingLayoutProgram(reach),
-  });
-  const extraCommands = unique(
-    rows
-      .map((row) => row.command)
-      .filter(
-        (command) =>
-          command !== 'pnpm knip' &&
-          command !== 'pnpm test:contracts' &&
-          exactContractFiles(command).length === 0 &&
-          // The layout rule's sweep (`check-rules/map-layout.mjs`) runs once a file lays the map out.
-          (command !== LAYOUT_PROGRAM_SWEEP || layout.rerun) &&
-          // The sharded `vitest run --changed` already selects every suite importing a changed
-          // file; a row naming only changed files would repeat it unsharded on shard 1.
-          !(affected && coversOnly(vitestFileArguments(command), changed)),
-      ),
-  );
-  const contract = contractFiles.length > 0 ? 'focused' : 'skip';
-  const mode =
-    affected ? 'affected' : contract !== 'skip' || knip || extraCommands.length > 0 ? 'focused' : 'skip';
-
-  return {
-    mode,
-    affected,
-    contract,
-    contractFiles,
-    knip,
-    extraCommands,
-    needsMcp: contract !== 'skip' || knip,
-    needsLayoutProgram: mode !== 'skip' && layout.needed,
-  };
-}
-
-/**
- * How a change uses the layout program: `rerun` every test in `layoutTests` (a crate it is built
- * from changed), and whether the lane `needed` the program for those or for a test in `reached`.
- * O(paths + reached).
- */
-export function layoutProgramUse({ paths, reached, layoutTests }) {
-  if (layoutTests.size === 0) return { rerun: false, needed: false };
-  const rerun = paths.some((path) => matchesAny(path, LAYOUT_CRATES));
-  return { rerun, needed: rerun || reached.some((test) => layoutTests.has(test)) };
-}
-
-/**
- * The Vitest files that can start the program, directly or through a helper: contracts too, some of
- * which run for every change. One that only reads the faked runtime is counted with them, since the
- * import graph cannot tell; it costs a restore of the built program.
- */
-function testsReachingLayoutProgram(reach) {
-  const { unit, contract } = reach.testsReaching([LAYOUT_PROGRAM_CLIENT, SOURCE_TEXT_CLIENT]);
-  return new Set([...unit, ...contract]);
+  const extraCommands = unique(commands
+    .filter((command) => command !== 'pnpm knip' && command !== 'pnpm test:contracts')
+    .map((command) => (affected ? besideAffected(command, changed) : command))
+    .filter(Boolean));
+  return { mode: affected ? 'affected' : 'focused', affected, knip, extraCommands };
 }
 
 /**
@@ -666,7 +528,6 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
   const unit = unitPlan({
     paths,
     existingPaths: existing,
-    deletedPaths: deleted,
     suggestions,
     full,
   });
@@ -787,15 +648,6 @@ export function fullBrowserAfterMerge(plan, { eventName } = {}) {
   };
 }
 
-export function unitUsesAllShards(unit) {
-  return (
-    unit.mode === 'full' ||
-    unit.affected === true ||
-    unit.contract === 'full' ||
-    (unit.extraCommands ?? []).some(isRelatedSweep)
-  );
-}
-
 /** A `vitest related` row is a file sweep like the affected run, so every shard takes a share. */
 export function isRelatedSweep(command) {
   return /^pnpm exec vitest related /.test(command);
@@ -872,25 +724,15 @@ export function validatePlan(plan) {
     !unit ||
     !['skip', 'focused', 'affected', 'full'].includes(unit.mode) ||
     typeof unit.affected !== 'boolean' ||
-    !['skip', 'focused', 'full'].includes(unit.contract) ||
-    typeof unit.knip !== 'boolean' ||
-    typeof unit.needsMcp !== 'boolean' ||
-    typeof unit.needsLayoutProgram !== 'boolean'
+    typeof unit.knip !== 'boolean'
   ) {
     reject('unit verdict');
   }
-  requireStringArray(unit.contractFiles, 'unit.contractFiles');
   requireStringArray(unit.extraCommands, 'unit.extraCommands');
-  if (unit.contractFiles.some((path) => !/^tests\/contract\/(?:vault-format|design-tokens|agent-chat|security|desktop|control-adoption|layout|routes|controls|harness|agent-instructions|mcp|analysis|architecture|brand|vault-data|map|typography|messages|ci-gates|cli|library|copy|motion|settings|release\/)?[A-Za-z0-9._/-]+\.test\.ts$/.test(path))) {
-    reject('unsafe contract file');
-  }
-  if (unit.mode === 'skip' && (unit.affected || unit.contract !== 'skip' || unit.knip || unit.extraCommands.length > 0 || unit.needsLayoutProgram)) {
+  if (unit.mode === 'skip' && (unit.affected || unit.knip || unit.extraCommands.length > 0)) {
     reject('unit skip contains work');
   }
   if (unit.mode === 'affected' && !unit.affected) reject('affected unit mode has no graph work');
-  if (unit.contract === 'focused' && unit.contractFiles.length === 0) {
-    reject('focused contract mode has no files');
-  }
 
   if (!perf || !['skip', 'affected', 'full'].includes(perf.mode)) reject('perf verdict');
 
@@ -987,22 +829,18 @@ export function gatesUseCargo(commands) {
   return compilesRust(own) || own.some((command) => CARGO_METADATA_GATES.includes(command));
 }
 
-/** Gates whose Node tests lay the Flat map out through the layout program. */
-export const LAYOUT_PROGRAM_GATES = Object.freeze(['pnpm test:desktop:check']);
+/** The scripts that start the `site-data` program: to lay the map out, to read a note, to validate the vault. */
+const SITE_DATA_CLIENTS = [
+  'scripts/design/look/layout-program.mjs',
+  'scripts/design/look/source-text-program.mjs',
+  'scripts/vault/validate-vault.mjs',
+];
 
-/** The script whose findings come from the same `site-data` program (`site-data validate`). */
-export const VAULT_VALIDATOR_CLIENT = 'scripts/vault/validate-vault.mjs';
-
-/** Gates that run the vault validator, or a test that starts it, so they need the program too. */
-export const VAULT_VALIDATOR_GATES = Object.freeze([
-  'pnpm vault:validate',
-  'pnpm test:vault:validate',
-  'pnpm exec node --test scripts/vault/validate-vault-script.test.mjs',
-]);
-
-/** Whether a gate starts the `site-data` program, to lay the map out or to validate the vault. */
-function gateRunsSiteData(command) {
-  return LAYOUT_PROGRAM_GATES.includes(command) || VAULT_VALIDATOR_GATES.includes(command);
+/** Whether a gate runs a file that starts the `site-data` program; lint only names the files it reads. */
+export function gateRunsSiteData(command) {
+  if (command.startsWith('pnpm exec eslint ')) return false;
+  const loaded = importClosure(commandFiles(command));
+  return SITE_DATA_CLIENTS.some((client) => loaded.has(client));
 }
 
 /**
@@ -1015,14 +853,14 @@ export function lanesNeedingLayoutProgram(plan) {
   const gateCommands = plan.full ? FULL_LANE_COMMANDS.gates : gates.commands;
   return {
     gates: gates.run && gateCommands.some(gateRunsSiteData),
-    unit: unit.needsLayoutProgram,
-    perf: perf.mode !== 'skip' && readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).perf.length > 0,
+    unit: unit.mode !== 'skip',
+    perf: perf.mode !== 'skip' && readTestReach().testsReaching([SITE_DATA_MODULE]).perf.length > 0,
   };
 }
 
 export function needsMcpProgram(plan) {
   const { gates, unit, mcp } = plan.lanes;
-  return (gates.run && gates.needsMcp) || (unit.mode !== 'skip' && unit.needsMcp) || mcp.mode !== 'skip';
+  return (gates.run && gates.needsMcp) || unit.mode !== 'skip' || mcp.mode !== 'skip';
 }
 
 function emit(plan, base = null) {
@@ -1049,13 +887,10 @@ function emit(plan, base = null) {
     gates_uses_cargo: gatesUseCargo(gates.commands),
     program_size: programSizePlanned(plan),
     unit: unit.mode,
-    unit_needs_mcp: unit.needsMcp,
     // Whether any lane lays the Flat map out, so the `Layout program` job builds it, and which.
     layout_program: layout.gates || layout.unit || layout.perf,
     gates_needs_layout_program: layout.gates,
-    unit_needs_layout_program: layout.unit,
     perf_needs_layout_program: layout.perf,
-    unit_sharded: unitUsesAllShards(unit),
     // The exact commit every lane compares with, so a lane never re-reads a moved branch.
     base: base && /^[a-f0-9]{40}$/.test(base) ? base : '',
     perf: perf.mode,

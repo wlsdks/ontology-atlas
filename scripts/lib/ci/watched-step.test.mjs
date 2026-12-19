@@ -83,7 +83,7 @@ describe('a watched step', { skip: process.platform === 'win32' && 'the runner d
     assert.equal(code, 0);
   });
 
-  it('ends a silent step with every process it started, in other groups and past an ignored interrupt', async (t) => {
+  it('ends a silent step with every process it started, in other groups and past an ignored interrupt, and names the one it waited for', async (t) => {
     const folder = mkdtempSync(path.join(tmpdir(), 'atlas-watched-'));
     t.after(() => rmSync(folder, { recursive: true, force: true }));
     const pids = path.join(folder, 'pids');
@@ -100,8 +100,12 @@ describe('a watched step', { skip: process.platform === 'win32' && 'the runner d
     const code = await runWatched(command, { limitMs: 5 * MINUTE_MS, graceMs: 100, out: out.stream, error: error.stream });
     assert.equal(code, SILENT_EXIT);
     assert.equal(out.text(), 'started\n');
-    assert.equal(error.text(), `[focused-checks] ended after 5 min without output, with every process it started: ${command}\n`);
-    assert.deepEqual(readFileSync(pids, 'utf8').split(' ').map(Number).filter(processRuns), []);
+    const started = readFileSync(pids, 'utf8').split(' ').map(Number);
+    const [ended, waiting] = error.text().split('[focused-checks] it was waiting for:\n');
+    assert.equal(ended, `[focused-checks] ended after 5 min without output, with every process it started: ${command}\n`);
+    // Only the innermost process is named: the one the others wait for.
+    assert.match(waiting, new RegExp(`^  ${started[1]} \\(processor [\\d:.]+\\): .*setInterval.*\\n$`));
+    assert.deepEqual(started.filter(processRuns), []);
   });
 });
 

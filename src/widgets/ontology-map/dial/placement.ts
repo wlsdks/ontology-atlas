@@ -1,5 +1,5 @@
 import { ladderStep } from "./rings";
-import type { DialLabels, DialMemory, DialModel, DialWorld } from "./dial-shapes";
+import type { DialLabels, DialModel, DialWorld } from "./dial-shapes";
 
 export type DialPlacementState = "reading" | "provisional" | "settled";
 
@@ -14,7 +14,8 @@ export interface DialPlacementInput {
   model: DialModel;
   reading: boolean;
   capabilityTierRead: boolean;
-  memory: DialMemory | null;
+  /** This folder's map has settled before, so its first part is drawn at once instead of after the capability tier. */
+  placedBefore: boolean;
 }
 
 const LATE_FOLDERS = ["elements/"];
@@ -63,7 +64,7 @@ export function createDialPlacement(): { next(input: DialPlacementInput): DialPl
   let held = 0;
   let settledHeld = 0;
   return {
-    next({ model, reading, capabilityTierRead: tierRead, memory }) {
+    next({ model, reading, capabilityTierRead: tierRead, placedBefore }) {
       if (!reading) {
         if (state === "settled") return { state, held: settledHeld, released: false, model };
         let applied = 0;
@@ -83,7 +84,7 @@ export function createDialPlacement(): { next(input: DialPlacementInput): DialPl
         baseline.clear();
         settledHeld = 0;
       }
-      if (!tierRead && memory === null) {
+      if (!tierRead && !placedBefore) {
         state = "reading";
         held = 0;
         return { state, held, released: false, model: emptyDialModel(model) };
@@ -95,7 +96,7 @@ export function createDialPlacement(): { next(input: DialPlacementInput): DialPl
         const now = ladderStep(model.dependents.get(d.id) ?? 0);
         let shown = baseline.get(d.id);
         if (shown === undefined) {
-          shown = memory?.angleById.get(d.id)?.step ?? now;
+          shown = now;
           baseline.set(d.id, shown);
         }
         if (shown !== now) {

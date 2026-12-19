@@ -27,6 +27,8 @@
   },
   "refused": "Kept as you left them: {paths}. You edited them after the agent, so that write was not undone.",
   "failed": "Undo stopped: {reason}. The files are as they were before you pressed it.",
+  "stoppedPartway": "Undo stopped partway: {reason}. Writes below that still offer Undo are not fully back; press it to try again.",
+  "unfinished": "An earlier undo did not finish, so only some files are back. Press Undo again to finish it.",
   "turnUnavailable": "This turn has no undo: {reason}. Each change it makes asks you first.",
   "applyUnavailable": "The last change has no undo: {reason}.",
   "reason": {
@@ -36,6 +38,7 @@
     "keptChanging": "a file kept changing while it was copied",
     "copyDamaged": "a kept copy is missing or damaged",
     "notGranted": "this folder is no longer open in Atlas",
+    "fileNotWritten": "a file in the folder could not be written",
     "storeUnavailable": "the undo store in the app's data folder could not be written"
   }
 }

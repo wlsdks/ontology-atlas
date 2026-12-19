@@ -130,7 +130,7 @@ export function useDocsQuickDrawer({
 
   const docs = useMemo(() => buildFlatDocs(activeManifest, locale), [activeManifest, locale]);
   const tagIndex = useMemo(() => buildTagIndex(docs), [docs]);
-  const topTags = useMemo(() => rankTopTags(tagIndex), [tagIndex]);
+  const topTags = useMemo(() => rankTopTags(tagIndex, locale), [locale, tagIndex]);
   const docBySlug = useMemo(() => new Map(docs.map((doc) => [doc.slug, doc])), [docs]);
   const modifiedDocs = useMemo(() => latestModifiedDocs(docs), [docs]);
   const pinnedDocs = useMemo(() => docsForSlugs(pinnedSlugs, docBySlug), [pinnedSlugs, docBySlug]);

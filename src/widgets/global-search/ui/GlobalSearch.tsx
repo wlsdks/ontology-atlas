@@ -235,7 +235,7 @@ export function GlobalSearch({
 
   // Project chips come from the projects prop, or from distinct node projectIds when only nodes
   // flow; a horizontal virtualizer renders only visible chips, most relevant first.
-  const projectChipSource = useMemo(() => buildProjectChips(projects, nodes), [projects, nodes]);
+  const projectChipSource = useMemo(() => buildProjectChips(projects, nodes, locale), [locale, projects, nodes]);
 
   // Chip widths vary with Korean labels: estimateSize is an average, measureElement corrects it,
   // overscan 4 avoids stutter.

@@ -8,7 +8,6 @@ import { writeHexRelief, writeMapView } from "@/shared/lib/preferences/map-view-
 import { useTopologyPreferences } from "@/views/home/model/use-topology-preferences";
 import { TopologyMapRenderer, type TopologyMapRendererProps } from "@/views/home/ui/map-surfaces/TopologyMapRenderer";
 import { useMapModel } from "@/widgets/ontology-map";
-import { claimFlatGraphFolder } from "@/widgets/ontology-map/flat-graph/scene";
 
 import messages from "../../../messages/en.json";
 import chromeRecord from "../../fixtures/map-vault/flat-map-chrome.json";
@@ -50,7 +49,7 @@ class RecordedPath {
 }
 
 export type View = "flat" | "hex";
-/** The map remembers the places of the folder it last drew, so each opening is its own folder, as each page load is a fresh one. */
+/** Each folder opened has its own name, so what the map remembers of one is never another's. */
 let opened = 0;
 
 /**
@@ -98,11 +97,10 @@ export async function openSimulatedSwitch({ graph, from, relief = false, reduced
     },
   });
 
-  const vaultIdentity = `switch-folder-${(opened += 1)}`;
-  claimFlatGraphFolder(vaultIdentity);
+  let folder = { name: `switch-folder-${(opened += 1)}`, graph };
   // The first pick of Hex fetches its screen, in real time the stopped clock does not see.
   await import("@/views/home/ui/map-surfaces/TopologyHexBoardSurface");
-  function Page({ chosen }: { chosen: string | null }) {
+  function Page({ chosen, name: vaultIdentity, graph }: { chosen: string | null } & typeof folder) {
     const props = {
       localGraphRoot: null, mapEntryTicket: null, expandAllActive: false, mapAssemblesOnOpen: false, combinedFitToken: 0, growthReplayToken: 0,
       setGrowthReplaying: nothing, topologyRelayoutToken: 0, setTopologyVisibleCount: nothing, footprintVisitedIds: NO_IDS,
@@ -126,7 +124,7 @@ export async function openSimulatedSwitch({ graph, from, relief = false, reduced
   }
   const host = (mapShown: boolean) => (
     <IntlProvider locale="en" messages={messages}>
-      <FixedLocalVault vault={NO_VAULT}>{mapShown ? <Page chosen={selected} /> : null}</FixedLocalVault>
+      <FixedLocalVault vault={NO_VAULT}>{mapShown ? <Page chosen={selected} {...folder} /> : null}</FixedLocalVault>
       <Chrome boxes={MAP.boxes} />
     </IntlProvider>
   );
@@ -187,6 +185,8 @@ export async function openSimulatedSwitch({ graph, from, relief = false, reduced
     releaseLayouts: () => { gate = null; openGate(); },
     refuseLayouts: (on: boolean) => { refused = on; },
     resize: () => { canvas = { ...canvas, width: canvas.width - 80 }; act(() => void window.dispatchEvent(new Event("resize"))); },
+    /** The person opens another folder, and the map stays on the view it is on. */
+    openFolder: (next: typeof FROZEN_GRAPH) => { folder = { name: `switch-folder-${(opened += 1)}`, graph: next }; view.rerender(host(true)); },
     /** The person leaves the map, or comes back to it. */
     showMap: (shown: boolean) => view.rerender(host(shown)),
   };

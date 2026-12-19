@@ -241,9 +241,9 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
     kind: "storage",
     scope: "vault-scoped",
     scopedBy: "useVaultIdentityScope",
-    file: "src/views/home/model/map-canvas/flat-ring-memory-store.ts",
-    provenBy: "src/views/home/model/map-canvas/flat-ring-memory-store.test.ts",
-    note: "Flat dial memory per folder: ring radii, domain angles and order, capability order — view state, never meaning",
+    file: "src/views/home/model/map-canvas/flat-placed-store.ts",
+    provenBy: "src/views/home/model/map-canvas/flat-placed-store.test.ts",
+    note: "whether this folder's Flat map has settled before, so a reopened one draws its first part at once — view state, never meaning",
   },
   {
     key: "atlas.agentActivity.readAt:",

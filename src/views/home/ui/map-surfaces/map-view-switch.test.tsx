@@ -198,3 +198,24 @@ it.each([["hex", "flat", 130], ["flat", "hex", 140]] as const)("a pick from %s i
   expect(frames.filter((f) => f.phase === "travel"), "concepts travelled without a layout").toEqual([]);
   expect(bareFrames(frames)).toEqual([]);
 });
+
+it("lands on a second folder's own places after the first was seen on Flat, though both hold the same concepts", async () => {
+  const first = synthesizedGraph(150);
+  await open("flat", { graph: first });
+  page.pick("hex");
+  await page.settle();
+  // Another worktree of the same repository: the same concepts, and one more in one domain.
+  const domain = first.nodes.find((n) => n.kind === "domain")!;
+  const capability = { ...first.nodes.find((n) => n.kind === "capability")!, id: "capability:only-here", label: "Only here" };
+  const contains = first.edges.find((e) => e.source === domain.id && e.kind === "contains")!;
+  page.openFolder({ ...first, nodes: [...first.nodes, capability], edges: [...first.edges, { ...contains, target: capability.id }] });
+  await page.settle();
+
+  const asked = page.layoutsAsked();
+  const frames = page.pick("flat");
+  await page.drawUntil(inPhase("travel"), "a travel");
+  const [starts, ends] = [page.probe().marks(0), page.probe().marks(page.probe().live()!.durationMs + 2000)];
+  await page.settle();
+  expect(carriedSwitchFaults(frames, lastRun(), starts, ends)).toEqual([]);
+  expect(page.layoutsAsked() - asked, "the prediction and the map ask for one picture").toBe(1);
+});

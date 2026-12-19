@@ -7,8 +7,6 @@ import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
-import { relatedMessagesCommand } from '../check-rules/i18n.mjs';
-import { LAYOUT_PROGRAM_SWEEP } from '../check-rules/map-layout.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
 
 import {
@@ -23,10 +21,6 @@ import {
 const SOURCE_LANGUAGE_COMMAND = 'pnpm source:language';
 const DEAD_CODE_COMMAND = 'pnpm knip';
 const COMMENT_REFS_COMMAND = 'pnpm docs:comment-refs';
-// Removing the last reader of a token or a message is a source change, so every source path gets it.
-const UNREAD_COMMAND =
-  'pnpm exec vitest run tests/contract/design-tokens/unread-token.contract.test.ts tests/contract/messages/unread-message-keys.contract.test.ts';
-
 function commandNames(result) {
   return result.commands.map((row) => row.command);
 }
@@ -38,15 +32,11 @@ function commandNames(result) {
 // source-language scan, so domain assertions leave it out; its own test pins it.
 const isScriptLint = (command) => command.startsWith('pnpm exec eslint --max-warnings 0 --no-warn-ignored ');
 
-const SECURITY_COMMAND = SECURITY_RULES[0].command;
-const TEST_HYGIENE_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/test-title-language.contract.test.ts';
-const UNREAD_FIXTURES_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/unread-fixtures.contract.test.ts';
-const LOAD_SAFETY_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts';
-const SHARED_CONTEXT_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/vitest-shared-context.contract.test.ts';
-const CHILD_INPUT_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/child-process-input.contract.test.ts';
-const IME_ENTER_GUARD_COMMAND = 'pnpm exec vitest run tests/contract/controls/ime-enter-guard.contract.test.ts';
-const TOKEN_GATES_COMMAND =
-  'pnpm exec vitest run tests/contract/design-tokens/undeclared-token-ref.contract.test.ts tests/contract/design-tokens/design-doc-token-integrity.contract.test.ts tests/contract/design-tokens/quaternary-ink-surface.contract.test.ts';
+/** Every change runs every contract, so domain assertions leave the row out; its own test pins it. */
+const CONTRACTS_COMMAND = 'pnpm test:contracts';
+/** The security rows share that command and differ by their reason. */
+const securityRow = (path) =>
+  suggestFocusedChecks([path]).commands.find((row) => SECURITY_RULES.some((rule) => rule.reason === row.reason));
 
 // Import-graph rows are facts about this repository's imports; one test below owns them.
 function ruleCommands(result) {
@@ -59,39 +49,37 @@ function domainCommands(result) {
       command !== SOURCE_LANGUAGE_COMMAND &&
       command !== COMMENT_REFS_COMMAND &&
       command !== DEAD_CODE_COMMAND &&
-      command !== UNREAD_COMMAND &&
-      command !== SECURITY_COMMAND &&
-      command !== TEST_HYGIENE_COMMAND &&
-      command !== UNREAD_FIXTURES_COMMAND &&
-      command !== LOAD_SAFETY_COMMAND &&
-      command !== SHARED_CONTEXT_COMMAND &&
-      command !== CHILD_INPUT_COMMAND &&
-      command !== IME_ENTER_GUARD_COMMAND &&
-      !isScriptLint(command),
+      command !== CONTRACTS_COMMAND &&
+      !isScriptLint(command) &&
+      !isScriptTest(command),
   );
 }
 
+/** A script test a changed script reaches; `node tests for a changed script` judges those. */
+function isScriptTest(command) {
+  return /^pnpm exec node --test scripts\//.test(command);
+}
+
 describe('focused check suggestions', () => {
-  it('asks for the unread token and message checks wherever a last reader can go', () => {
-    const asked = (path) => commandNames(suggestFocusedChecks([path])).filter((command) => command === UNREAD_COMMAND).length;
-    for (const path of ['src/shared/ui/logo/new-logo.tsx', 'src/shared/ui/logo/new-logo.module.css', 'app/styles/tokens.css', 'messages/ko/nav.json']) {
-      assert.equal(asked(path), 1, path);
+  it('runs every contract test once for any path, changed, deleted or edited in comments only', () => {
+    const planned = (...args) => commandNames(suggestFocusedChecks(...args)).filter((command) => command === CONTRACTS_COMMAND).length;
+    for (const path of ['messages/ja/changeBriefing.json', 'docs/FEATURES.md', 'src/shared/lib/cn.ts', 'src-tauri/src/lib.rs', '.gitignore', 'a-kind-of-file-nobody-listed.xyz']) {
+      assert.equal(planned([path]), 1, path);
+      assert.equal(planned([], { deletedPaths: [path] }), 1, `deleted ${path}`);
+      assert.equal(planned([path], { commentOnlyPaths: [path] }), 1, `comments of ${path}`);
     }
-    for (const path of ['src/shared/ui/logo/new-logo.test.tsx', 'docs/FEATURES.md']) assert.equal(asked(path), 0, path);
+    assert.equal(planned([]), 0);
   });
 
-  it('asks for the unread fixture check wherever a fixture or its last reader can change', () => {
-    const isAsked = (path) => commandNames(suggestFocusedChecks([path])).includes(UNREAD_FIXTURES_COMMAND);
-    for (const path of ['tests/fixtures/new-case.json', 'tests/contract/vault-data/new.contract.test.ts', 'scripts/lib/new.test.mjs', 'src-tauri/crates/map-model/tests/wire.rs', 'src-tauri/src/llm/chat/tests.rs']) {
-      assert.equal(isAsked(path), true, path);
-    }
-    for (const path of ['src/shared/ui/logo/new-logo.tsx', 'docs/FEATURES.md']) assert.equal(isAsked(path), false, path);
+  it('names no contract file in any rule, so no list can leave one out', async () => {
+    const { rules, escalations } = await importCheckRules();
+    assert.ok(rules.length > 50);
+    const naming = [...rules, ...escalations].map((rule) => rule.command).filter((command) => command.replaceAll("--exclude='tests/contract/**'", '').includes('tests/contract/'));
+    assert.deepEqual(naming, []);
   });
 
   it('routes shared skill procedures and recording guidance to their existing checks', () => {
     const subjects = [
-      ['.agents/skills/ui-build/workflow.md', 'pnpm exec vitest run tests/contract/agent-instructions/design-build-recipe.contract.test.ts'],
-      ['.agents/skills/ui-proof/guides/motion-verify.md', 'pnpm exec vitest run tests/contract/agent-instructions/design-build-recipe.contract.test.ts'],
       ['.agents/skills/ontology-bootstrap/workflow.md', 'pnpm test:dogfood:script-refs'],
     ];
     assert.ok(subjects.length > 0);
@@ -109,9 +97,6 @@ describe('focused check suggestions', () => {
       ['src-tauri/crates/mcp-server/surface/guides.json', 'pnpm dogfood:walk'],
       ['mcp/src/index.js', 'pnpm test:mcp:unit'],
       ['scripts/mcp/server-build/rebuild-after-pull.mjs', 'pnpm test:mcp:unit'],
-      ['.claude/skills/ontology-field-trial/scripts/acp-replay.sh', 'pnpm exec vitest run tests/contract/agent-instructions/field-trial-replay-scripts.contract.test.ts'],
-      ['scripts/lib/benchmark/construction-prompts.mjs', 'pnpm exec vitest run tests/contract/agent-instructions/field-trial-replay-scripts.contract.test.ts'],
-      ['docs/guide/body-backed-construction.md', 'pnpm exec vitest run tests/contract/routes/guide-inbody-links.contract.test.ts'],
     ];
     assert.ok(subjects.length > 0);
     for (const [path, command] of subjects) {
@@ -149,14 +134,12 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['docs/ontology/capabilities/mcp-server.md']);
 
     assert.deepEqual(domainCommands(result), [
+      'pnpm mcp:build-binary && pnpm rust:test -p mcp-server -p ontology-atlas -p open-folder -p vault-document',
       'pnpm docs-vault:build',
-      'pnpm exec vitest run tests/contract/vault-data/bundled-vault-budget.contract.test.ts',
       'pnpm docs:language',
       'pnpm docs:links',
       'pnpm test:mcp:docs',
       'pnpm vault:validate',
-      'pnpm test:run tests/contract/copy/em-dash-ratchet.contract.test.ts',
-      'pnpm test:run tests/contract/vault-data/vault-section-shape.contract.test.ts',
     ]);
   });
 
@@ -165,7 +148,6 @@ describe('focused check suggestions', () => {
 
     assert.deepEqual(domainCommands(result), [
       'pnpm docs-vault:build',
-      'pnpm exec vitest run tests/contract/vault-data/bundled-vault-budget.contract.test.ts',
       'pnpm docs:language',
       'pnpm docs:links',
       'pnpm docs:meta && pnpm docs:move -- --check',
@@ -194,7 +176,6 @@ describe('focused check suggestions', () => {
       'scripts/quality/markdown-language/inventory.test.mjs',
     ]);
     assert.deepEqual(domainCommands(gate), [
-      'pnpm exec node --test scripts/quality/markdown-language/inventory.test.mjs',
       'pnpm docs:language',
       'pnpm test:docs:language',
     ]);
@@ -219,8 +200,7 @@ describe('focused check suggestions', () => {
       'scripts/quality/source-language/source-paths.mjs',
       'scripts/quality/source-language/inventory.test.mjs',
     ]);
-    assert.deepEqual(ruleCommands(gate).filter((command) => command !== DEAD_CODE_COMMAND && command !== COMMENT_REFS_COMMAND && command !== TEST_HYGIENE_COMMAND && command !== UNREAD_FIXTURES_COMMAND && command !== CHILD_INPUT_COMMAND && !isScriptLint(command)), [
-      'pnpm exec node --test scripts/quality/source-language/inventory.test.mjs',
+    assert.deepEqual(ruleCommands(gate).filter((command) => command !== DEAD_CODE_COMMAND && command !== COMMENT_REFS_COMMAND && command !== CONTRACTS_COMMAND && !isScriptLint(command) && !isScriptTest(command)), [
       SOURCE_LANGUAGE_COMMAND,
       'node --test scripts/ci/check-programs.test.mjs',
       'pnpm test:source:language',
@@ -239,47 +219,6 @@ describe('focused check suggestions', () => {
     ];
     for (const [paths, expected] of CASES) {
       assert.equal(commandNames(suggestFocusedChecks(paths)).filter((command) => command === COMMENT_REFS_COMMAND).length, expected, paths.join(', '));
-    }
-  });
-
-  it('suggests the test-source ratchets once for every test source and never for other code', () => {
-    const tests = [
-      'src/shared/lib/cn.test.ts',
-      'src/widgets/example/ui/Example.test.tsx',
-      'tests/e2e/app-shell/rail-destinations.spec.ts',
-      'tests/contract/ci-gates/test-title-language.contract.test.ts',
-      'scripts/desktop/desktop-smoke.test.mjs',
-      'mcp/scripts/call-tool.test.mjs',
-    ];
-    assert.equal(
-      commandNames(suggestFocusedChecks(tests)).filter((command) => command === TEST_HYGIENE_COMMAND).length,
-      1,
-    );
-    for (const path of tests) {
-      assert.ok(commandNames(suggestFocusedChecks([path])).includes(TEST_HYGIENE_COMMAND), path);
-    }
-    for (const path of ['src/shared/lib/cn.ts', 'scripts/desktop/desktop-smoke.mjs', 'tests/e2e/settle.ts', 'app/globals.css']) {
-      assert.ok(!commandNames(suggestFocusedChecks([path])).includes(TEST_HYGIENE_COMMAND), path);
-    }
-    // The load-safety gate reads the Vitest sources the unit suite runs, not browser specs or node:test files.
-    const vitestSources = tests.slice(0, 2).concat('tests/contract/ci-gates/test-title-language.contract.test.ts');
-    assert.equal(commandNames(suggestFocusedChecks(vitestSources)).filter((command) => command === LOAD_SAFETY_COMMAND).length, 1);
-    for (const path of vitestSources) assert.ok(commandNames(suggestFocusedChecks([path])).includes(LOAD_SAFETY_COMMAND), path);
-    for (const path of [...vitestSources, 'vitest.config.ts']) assert.ok(commandNames(suggestFocusedChecks([path])).includes(SHARED_CONTEXT_COMMAND), path);
-    for (const path of ['tests/e2e/app-shell/rail-destinations.spec.ts', 'scripts/desktop/desktop-smoke.test.mjs', 'src/shared/lib/cn.ts']) {
-      assert.ok(!commandNames(suggestFocusedChecks([path])).includes(LOAD_SAFETY_COMMAND), path);
-    }
-  });
-
-  it('suggests the child-process input gate where a child process can be started, and not for product source', () => {
-    const CASES = [
-      [['scripts/web/build-unless-built.mjs', 'mcp/src/index.test.mjs', '.githooks/pre-push', '.claude/hooks/fast-sensor.sh', '.agents/check-instructions.mjs', 'tests/helpers/flat-layout.ts'], 1],
-      [['src/shared/lib/cn.ts', 'app/globals.css', '.claude/rules/testing.md', 'mcp/README.md'], 0],
-    ];
-    for (const [paths, expected] of CASES) {
-      for (const path of paths) {
-        assert.equal(commandNames(suggestFocusedChecks([path])).filter((command) => command === CHILD_INPUT_COMMAND).length, expected, path);
-      }
     }
   });
 
@@ -307,15 +246,6 @@ describe('focused check suggestions', () => {
     }
   });
 
-  it('plans the IME Enter guard for TypeScript sources that the full contract suite misses', () => {
-    const plans = (path) => commandNames(suggestFocusedChecks([path]));
-    for (const path of ['src/shared/lib/example.ts', 'src/widgets/example/ui/use-example-keys.ts', 'src/app/routes/index.tsx']) {
-      assert.equal(plans(path).filter((command) => command === IME_ENTER_GUARD_COMMAND).length, 1, path);
-    }
-    assert.ok(plans('src/widgets/example/ui/Example.tsx').includes('pnpm test:contracts'));
-    assert.ok(!plans('src/shared/lib/example.test.ts').includes(IME_ENTER_GUARD_COMMAND));
-  });
-
   it('suggests narrow vault tooling tests for vault helper scripts', () => {
     const result = suggestFocusedChecks([
       'scripts/docs-vault/build-docs-vault.mjs',
@@ -326,9 +256,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/docs-vault/build-docs-vault.test.mjs',
-      'pnpm exec node --test scripts/vault/validate-vault-script.test.mjs',
-      'pnpm exec node --test scripts/vault/audit-vault-paths.test.mjs',
       'pnpm test:docs-vault',
       'pnpm test:vault:validate',
       'pnpm test:vault:audit',
@@ -337,7 +264,6 @@ describe('focused check suggestions', () => {
       'pnpm build:unless-built && pnpm desktop:perf',
       'pnpm test:vault:migrate',
       'pnpm vault:migrate --list',
-      'pnpm test:contracts',
     ]);
   });
 
@@ -356,7 +282,6 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['scripts/i18n/validate-messages.test.mjs']);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/i18n/validate-messages.test.mjs',
       'pnpm test:i18n:messages',
     ]);
   });
@@ -366,26 +291,19 @@ describe('focused check suggestions', () => {
 
     assert.deepEqual(domainCommands(result), [
       'pnpm docs-vault:build',
-      'pnpm exec vitest run tests/contract/vault-data/bundled-vault-budget.contract.test.ts',
       'pnpm docs:language',
       'pnpm docs:links',
       'pnpm docs:meta && pnpm docs:move -- --check',
       'pnpm test:guide-examples',
-      'pnpm exec vitest run tests/contract/routes/guide-inbody-links.contract.test.ts',
-      'pnpm exec vitest run tests/contract/routes/gateway-routes.contract.test.ts',
-      'pnpm test:run tests/contract/copy/em-dash-ratchet.contract.test.ts',
     ]);
   });
 
-  it('runs the chapter, link and copy contracts when only a translated guide chapter changes', () => {
+  it('runs the prose and link checks when only a translated guide chapter changes', () => {
     const result = suggestFocusedChecks(['docs-i18n/guide/ko/relations.md']);
 
     assert.deepEqual(domainCommands(result), [
       'pnpm docs:language',
       'pnpm docs:links',
-      'pnpm exec vitest run tests/contract/routes/guide-inbody-links.contract.test.ts',
-      'pnpm exec vitest run tests/contract/routes/gateway-routes.contract.test.ts',
-      'pnpm test:run tests/contract/copy/em-dash-ratchet.contract.test.ts',
     ]);
   });
 
@@ -395,15 +313,15 @@ describe('focused check suggestions', () => {
     }
   });
 
-  it('suggests cross-package contracts for parser and validator-table drift', () => {
+  it('suggests lint and the type check for parser and validator-table drift', () => {
     const result = suggestFocusedChecks([
       'src/shared/lib/vault-document/heading-anchor.ts',
       'tests/fixtures/validate-vault-cases.mjs',
     ]);
 
     assert.deepEqual(domainCommands(result), [
+      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas',
       'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-document/heading-anchor.ts',
-      'pnpm test:contracts',
       'pnpm typecheck',
     ]);
   });
@@ -414,7 +332,6 @@ describe('focused check suggestions', () => {
     assert.deepEqual(domainCommands(result), [
       'pnpm exec eslint --max-warnings 0 src/views/architecture/ui/HarnessPage.tsx',
       'pnpm exec playwright test tests/e2e/harness/harness-tab.spec.ts',
-      'pnpm test:contracts',
       'pnpm typecheck',
     ]);
   });
@@ -426,8 +343,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/lib/dogfood-walk/dogfood-args.test.mjs',
-      'pnpm exec node --test scripts/dogfood/dogfood-status.test.mjs',
       'pnpm test:dogfood:args',
       'pnpm test:dogfood:status',
       'pnpm test:mcp:maintenance',
@@ -448,10 +363,6 @@ describe('focused check suggestions', () => {
     assert.deepEqual(domainCommands(result), [
       'pnpm test:ci:impact',
       'node --test scripts/ci/check-programs.test.mjs',
-      'pnpm exec node --test scripts/ci/run-focused-node-test.test.mjs',
-      'pnpm exec node --test scripts/lib/ci/focused-check-suggestions.test.mjs',
-      'pnpm exec node --test scripts/lib/pnpm-script-refs.test.mjs',
-      'pnpm exec node --test scripts/lib/ci/test-name-pattern.test.mjs',
       'pnpm test:dogfood:script-refs',
       'pnpm test:checks:changed',
     ]);
@@ -462,6 +373,7 @@ describe('focused check suggestions', () => {
       [
       'scripts/ci/run-focused-node-test.mjs',
       'scripts/ci/run-focused-node-test.test.mjs',
+      'scripts/lib/ci/test-name-pattern.mjs',
       ],
     );
     assert.deepEqual(
@@ -479,7 +391,6 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['scripts/dogfood/dogfood-mcp-walk.mjs']);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/dogfood/dogfood-mcp-walk.test.mjs',
       'pnpm test:dogfood:script-refs',
       'pnpm test:mcp:dogfood:timeout',
       'pnpm test:mcp:dogfood',
@@ -502,10 +413,8 @@ describe('focused check suggestions', () => {
     // carries the `permissions.deny` rules the secret-read guard derives from
     // `.gitignore`, so all three gates apply.
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/harness/claude-hooks.test.mjs',
       'pnpm test:claude:hooks',
       'pnpm agents:check',
-      'pnpm exec vitest run tests/contract/harness/agent-files.contract.test.ts tests/contract/agent-instructions/nested-agents-pointers.contract.test.ts tests/contract/agent-instructions/skill-routing.contract.test.ts tests/contract/agent-instructions/rules-path-scope.contract.test.ts tests/contract/security/secret-read-guard.contract.test.ts tests/contract/ci-gates/node-test-reachability.contract.test.ts tests/contract/agent-instructions/agent-file-citations.contract.test.ts',
     ]);
   });
 
@@ -590,12 +499,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/desktop/check-desktop-readiness.test.mjs',
-      'pnpm exec node --test scripts/desktop/desktop-doctor.test.mjs',
-      'pnpm exec node --test scripts/desktop/desktop-smoke.test.mjs',
-      'pnpm exec node --test scripts/verify-macos/verify-macos-install-smoke.test.mjs',
-      'pnpm exec node --test scripts/lib/macos-artifact/macos-dmg-layout.test.mjs',
-      'pnpm exec node --test scripts/lib/desktop-release/redact-command.test.mjs',
       'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts src/shared/lib/vault-folder/native-vault/tauri-vault-handle.test.ts ' +
         'src/views/root-entry/ui/RootEntryPage.tsx src/views/root-entry/ui/RootEntryPage.test.tsx ' +
         'src/views/docs-vault/lib/persistence.ts src/views/docs-vault/ui/DocsVaultPage.tsx ' +
@@ -603,7 +506,6 @@ describe('focused check suggestions', () => {
       'pnpm exec vitest run src/shared/lib/vault-folder/native-vault/tauri-vault-handle.test.ts',
       'pnpm exec vitest run src/views/root-entry/ui/RootEntryPage.test.tsx',
       'pnpm docs-vault:build',
-      'pnpm exec vitest run tests/contract/vault-data/bundled-vault-budget.contract.test.ts',
       'pnpm docs:language',
       'pnpm docs:links',
       'pnpm docs:meta && pnpm docs:move -- --check',
@@ -612,9 +514,7 @@ describe('focused check suggestions', () => {
       'pnpm test:desktop:bridge',
       RUST_LINT_COMMAND,
       WINDOWS_RUST_LINT_COMMAND,
-      'pnpm exec vitest run tests/contract/ci-gates/rust-doc-tests.contract.test.ts tests/contract/ci-gates/unread-rust-code.contract.test.ts',
       'pnpm desktop:check',
-      'pnpm test:contracts',
       // This set includes `src/views/docs-vault/**`, so the docs e2e comes with it.
       'pnpm exec playwright test tests/e2e/library/docs/docs-deeplink.spec.ts ' +
         'tests/e2e/design-audits/document-scroll-lock.spec.ts',
@@ -622,10 +522,6 @@ describe('focused check suggestions', () => {
       // the same set.
       'pnpm exec playwright test tests/e2e/web-surface-smoke.spec.ts',
       'pnpm typecheck',
-    ]);
-    assert.deepEqual(result.commands[0].paths, [
-      'scripts/desktop/check-desktop-readiness.mjs',
-      'scripts/desktop/check-desktop-readiness.test.mjs',
     ]);
   });
 
@@ -650,7 +546,7 @@ describe('focused check suggestions', () => {
     }
   });
 
-  it('runs the native bridge tests, the readiness check and the security contracts for every native vault bridge file', () => {
+  it('runs the native bridge tests and the readiness check for every native vault bridge file, a security surface', () => {
     const folder = 'src/shared/lib/vault-folder/native-vault';
     for (const name of ['tauri-vault-files', 'tauri-library-sources', 'tauri-audit-source']) {
       const path = `${folder}/${name}.ts`;
@@ -658,7 +554,7 @@ describe('focused check suggestions', () => {
       const suggested = suggestFocusedChecks([path]);
       assert.ok(commandNames(suggested).includes('pnpm test:desktop:bridge'), path);
       assert.ok(commandNames(suggested).includes('pnpm desktop:check'), path);
-      assert.ok(commandNames(suggested).includes(SECURITY_COMMAND), path);
+      assert.ok(securityRow(path), path);
     }
   });
 
@@ -735,33 +631,31 @@ describe('focused check suggestions', () => {
     assert.equal(rustCrateTestRow(['src-tauri/crates/removed/src/lib.rs'], { readManifest }), null, 'a removed crate has nothing to test');
   });
 
-  it('reruns every Vitest file that lays the map out when a crate the layout program is built from changes', () => {
-    // CI's planner takes the same row from the same rule file, so a Rust-only change runs these locally too.
-    const sweeps = (paths) => commandNames(suggestFocusedChecks(paths)).includes(LAYOUT_PROGRAM_SWEEP);
-    for (const path of [
-      'src-tauri/crates/map-layout/src/cluster.rs',
-      'src-tauri/crates/map-layout/Cargo.toml',
-      'src-tauri/crates/site-data/src/layout.rs',
-    ]) {
-      assert.ok(sweeps([path]), path);
+  it('names the modules that read a changed file from the disk, which Vitest cannot find by itself', () => {
+    const sources = (path) => commandNames(suggestFocusedChecks([path])).find((command) => command.includes(' related ') && command.includes(path))?.split(' ') ?? [];
+    assert.ok(sources('app/styles/lang-cjk.css').includes('src/app/fonts.test.ts'));
+    // Every crate the program is built from, as `siteDataBuildInputs` answers.
+    for (const path of ['src-tauri/crates/map-layout/src/cluster.rs', 'src-tauri/crates/vault-document/src/lib.rs']) {
+      assert.ok(sources(path).includes('scripts/packaging/build-site-data.mjs'), path);
     }
-    for (const path of ['src-tauri/crates/vault-index/src/lib.rs', 'src-tauri/src/lib.rs', 'src/shared/lib/cn.ts']) {
-      assert.ok(!sweeps([path]), path);
+    assert.ok(sources('messages/ja/library.json').includes('messages/ja.json'), 'the catalogue a part is composed into');
+    assert.ok(!sources('messages/ja/library.json').includes('messages/en.json'), 'another language imports nothing of it');
+    for (const path of ['src-tauri/crates/mcp-server/src/tools.rs', 'src/shared/lib/cn.ts']) {
+      assert.ok(!sources(path).includes('scripts/packaging/build-site-data.mjs'), path);
     }
   });
 
   it('runs the tests of a crate whose Rust names a changed file, as a shared case table', () => {
     const crateTests = (paths) => commandNames(suggestFocusedChecks(paths)).filter(isRustCrateTestCommand);
+    // The app's own tests name the whole `tests/fixtures/` folder.
     assert.deepEqual(crateTests(['tests/fixtures/project-graph-hash-cases.json']), [
-      'pnpm rust:test -p project-source',
+      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas -p project-source',
     ]);
-    assert.deepEqual(crateTests(['tests/fixtures/frontmatter-cases.json']), [
-      'pnpm rust:test -p vault-document',
-    ]);
+    assert.deepEqual(crateTests(['src/shared/lib/project-source/agent-file-scan-protocol.ts']), ['pnpm rust:test -p agent-file-scan'], 'the types a crate writes');
     assert.deepEqual(
       crateTests(['src/features/map/ui/Map.tsx']),
       [],
-      'a folder a Rust literal names (`src/features`) selects no crate',
+      'a folder a crate names as test data (`src/features`) selects no crate',
     );
   });
 
@@ -859,7 +753,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/design/check-ontology-design-surface.test.mjs',
       'pnpm design:ontology',
     ]);
     assert.deepEqual(result.commands[0].paths, [
@@ -905,8 +798,8 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
+      'pnpm rust:test -p confined-files',
       'pnpm exec eslint --max-warnings 0 src/app/routes/__root.tsx src/app/routes/index.tsx src/app/routes/docs.tsx',
-      'pnpm test:contracts',
       'pnpm typecheck',
       'pnpm exec playwright test tests/e2e/design-audits/a11y-ratchet.spec.ts tests/e2e/design-audits/contrast-ratchet.spec.ts',
       'pnpm decisions:check',
@@ -936,8 +829,8 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
+      'pnpm rust:test -p confined-files',
       'pnpm exec eslint --max-warnings 0 src/views/brand-new-surface/ui/BrandNewPage.tsx src/app/routes/brand-new.tsx',
-      'pnpm test:contracts',
       'pnpm typecheck',
       'pnpm exec playwright test tests/e2e/design-audits/a11y-ratchet.spec.ts tests/e2e/design-audits/contrast-ratchet.spec.ts',
       'pnpm decisions:check',
@@ -954,12 +847,10 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/i18n/validate-messages.test.mjs',
       'pnpm exec eslint --max-warnings 0 src/i18n/routing.ts src/i18n/locales.ts',
       'pnpm typecheck',
       'pnpm test:desktop:check',
       'pnpm test:i18n:messages',
-      'pnpm test:contracts',
     ]);
   });
 
@@ -973,26 +864,6 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['tsconfig.json']);
 
     assert.deepEqual(domainCommands(result), ['pnpm typecheck']);
-  });
-
-  it('routes every E2E scope surface to the direct workflow contracts', () => {
-    const command =
-      'pnpm exec vitest run tests/contract/ci-gates/e2e-change-scope.contract.test.ts tests/contract/ci-gates/e2e-suite-split.contract.test.ts tests/contract/ci-gates/ci-bounded-network.contract.test.ts';
-    const paths = [
-      '.github/workflows/e2e.yml',
-      '.github/actions/setup-playwright/action.yml',
-      'tests/contract/ci-gates/e2e-change-scope.contract.test.ts',
-      'tests/contract/ci-gates/e2e-suite-split.contract.test.ts',
-      'tests/contract/ci-gates/ci-bounded-network.contract.test.ts',
-    ];
-
-    assert.ok(paths.length > 0, 'the E2E scope surface inventory must not be empty');
-    for (const path of paths) {
-      assert.ok(
-        commandNames(suggestFocusedChecks([path])).includes(command),
-        `${path} must recommend the E2E workflow contracts`,
-      );
-    }
   });
 
   it('suggests docs and package contracts for GitHub quality-gate files', () => {
@@ -1011,9 +882,6 @@ describe('focused check suggestions', () => {
       'pnpm docs:links',
       'pnpm test:mcp:docs',
       'pnpm acp:registry:check',
-      // A workflow is where a node:test suite becomes reachable or stops being
-      // reachable, so editing one re-checks that nothing now runs nowhere.
-      'pnpm exec vitest run tests/contract/harness/agent-files.contract.test.ts tests/contract/agent-instructions/nested-agents-pointers.contract.test.ts tests/contract/agent-instructions/skill-routing.contract.test.ts tests/contract/agent-instructions/rules-path-scope.contract.test.ts tests/contract/security/secret-read-guard.contract.test.ts tests/contract/ci-gates/node-test-reachability.contract.test.ts tests/contract/agent-instructions/agent-file-citations.contract.test.ts',
       'pnpm test:mcp:package',
     ]);
     assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm package:check']);
@@ -1036,7 +904,7 @@ describe('focused check suggestions', () => {
     assert.deepEqual(result.escalations, []);
   });
 
-  it('runs a changed test and every suite and contract that reaches a changed file through imports', () => {
+  it('runs a changed test and every unit suite that reaches a changed file through imports', () => {
     const result = suggestFocusedChecks([
       'src/shared/lib/cn.ts',
       'src/shared/lib/cn.test.ts',
@@ -1046,20 +914,12 @@ describe('focused check suggestions', () => {
     assert.deepEqual(row('pnpm exec vitest run src/').paths, ['src/shared/lib/cn.test.ts']);
     assert.deepEqual(row('pnpm exec vitest related ').paths, ['src/shared/lib/cn.ts', 'src/widgets/docs-vault/ui/DocsVaultEditor.tsx']);
     assert.match(row('pnpm exec vitest related ').command, /--exclude='tests\/contract\/\*\*'/);
-    // A `.tsx` change already runs the whole contract suite, so no contract is named.
-    assert.ok(commandNames(result).includes('pnpm test:contracts'));
     assert.equal(result.commands.filter((item) => item.importGraph).length, 1);
 
-    // Code outside src joins the Vitest rows when a suite or contract reaches it.
+    // Code outside src joins the Vitest rows when a suite reaches it.
     const script = suggestFocusedChecks(['scripts/lib/desktop-release/release-secret-env.mjs']).commands.filter((item) => item.importGraph);
-    assert.match(script[0].command, /^pnpm exec vitest related .* scripts\/lib\/desktop-release\/release-secret-env\.mjs$/);
-    assert.ok(script[1].command.split(' ').includes('tests/contract/release/release-preflight.contract.test.ts'));
-    assert.deepEqual(script[1].paths, ['scripts/lib/desktop-release/release-secret-env.mjs']);
-
-    // Contracts start the launcher by its path, so they run beside its own node test.
-    const mcp = suggestFocusedChecks(['mcp/src/index.js']).commands;
-    assert.ok(mcp.some((item) => item.importGraph && item.command.includes('tests/contract/')));
-    assert.ok(mcp.some((item) => item.command.includes('mcp/src/index.test.mjs')));
+    assert.match(script[0].command, /^pnpm exec vitest related .* scripts\/lib\/desktop-release\/release-secret-env\.mjs /);
+    assert.equal(script.length, 1);
 
     // A deleted file is gone from Vitest's graph; the suites still importing it run by name.
     const deleted = suggestFocusedChecks([], { deletedPaths: ['scripts/lib/desktop-release/release-secret-env.mjs'] }).commands;
@@ -1153,7 +1013,7 @@ describe('focused check suggestions', () => {
     const vitest = suggestFocusedChecks(['vitest.config.ts', 'vitest.setup.ts']);
 
     assert.deepEqual(domainCommands(vitest), [
-      'pnpm exec vitest run src/shared/lib/cn.test.ts tests/contract/vault-format/vault-schema.contract.test.ts',
+      'pnpm exec vitest run src/shared/lib/cn.test.ts',
     ]);
 
     const playwright = suggestFocusedChecks(['playwright.config.ts']);
@@ -1170,7 +1030,6 @@ describe('focused check suggestions', () => {
       // The title bar's Rust test reads `--app-title-bar-height` from tokens.css.
       'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas',
       'pnpm check:tokens',
-      TOKEN_GATES_COMMAND,
       'pnpm exec playwright test tests/e2e/design-audits/overflow-sweep.spec.ts',
       'pnpm exec playwright test tests/e2e/site/website-page-fit.spec.ts',
       'pnpm exec playwright test tests/e2e/design-audits/responsive-overflow-audit.spec.ts',
@@ -1189,7 +1048,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/benchmark/benchmark-change-flow.test.mjs',
       'pnpm benchmark --dry-run',
       'pnpm benchmark:change-flow --dry-run',
       'pnpm benchmark:scale --dry-run',
@@ -1213,7 +1071,6 @@ describe('focused check suggestions', () => {
 
     assert.deepEqual(domainCommands(result), [
       'pnpm docs-vault:build',
-      'pnpm exec vitest run tests/contract/vault-data/bundled-vault-budget.contract.test.ts',
       'pnpm docs:language',
       'pnpm docs:links',
       'pnpm docs:meta && pnpm docs:move -- --check',
@@ -1224,7 +1081,6 @@ describe('focused check suggestions', () => {
       // `.claude/rules/testing.md` and the skill are agent files, and a rule's
       // globs are what the nested `AGENTS.md` pointers derive from.
       'pnpm agents:check',
-      'pnpm exec vitest run tests/contract/harness/agent-files.contract.test.ts tests/contract/agent-instructions/nested-agents-pointers.contract.test.ts tests/contract/agent-instructions/skill-routing.contract.test.ts tests/contract/agent-instructions/rules-path-scope.contract.test.ts tests/contract/security/secret-read-guard.contract.test.ts tests/contract/ci-gates/node-test-reachability.contract.test.ts tests/contract/agent-instructions/agent-file-citations.contract.test.ts',
       'pnpm test:mcp:docs',
       'pnpm vault:validate',
     ]);
@@ -1249,8 +1105,6 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/lib/ci/focused-check-suggestions.test.mjs',
-      'pnpm exec node --test scripts/ci/suggest-focused-checks.test.mjs',
       'pnpm test:ci:impact',
       'node --test scripts/ci/check-programs.test.mjs',
       'pnpm test:checks:changed',
@@ -1307,13 +1161,8 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test scripts/packaging/check-package-contracts.test.mjs',
       'pnpm test:mcp:package',
       'pnpm test:mcp:docs',
-    ]);
-    assert.deepEqual(result.commands[0].paths, [
-      'scripts/packaging/check-package-contracts.mjs',
-      'scripts/packaging/check-package-contracts.test.mjs',
     ]);
   });
 
@@ -1377,24 +1226,6 @@ describe('focused check suggestions', () => {
    * Do not use a readout as a gate: `dogfood:status` exits 1 on an immature graph, which would block
    * every vault-editing push for an unrelated reason.
    */
-  it('also recommends the copy gate for Markdown rendered on screen', () => {
-    // The integrity check and the copy check measure different things: an em dash in vault prose
-    // passes `vault:validate`.
-    const prose = 'pnpm test:run tests/contract/copy/em-dash-ratchet.contract.test.ts';
-    for (const path of [
-      'docs/ontology/elements/agents-destination.md',
-      'docs/guide/getting-started.md',
-      'samples/storefront/domains/catalog.md',
-      'docs/CHANGELOG.md',
-    ]) {
-      const commands = domainCommands(suggestFocusedChecks([path]));
-      assert.ok(commands.includes(prose), `the copy gate is not recommended for ${path}`);
-    }
-    // Does not drag in the vault's non-markdown files.
-    const other = commandNames(suggestFocusedChecks(['src/views/agents/ui/AgentsPage.tsx']));
-    assert.ok(!other.includes(prose), 'the copy gate is recommended for an unrelated code change');
-  });
-
   it('recommends the check that reports only what is broken for vault changes', () => {
     const commands = commandNames(suggestFocusedChecks(['docs/ontology/README.md']));
     assert.ok(commands.includes('pnpm vault:validate'), 'the integrity check is not recommended');
@@ -1457,28 +1288,6 @@ describe('agent-file surface', () => {
     }
   });
 
-  it('recommends the agent-files and nested-pointer contracts for either input', () => {
-    const contract =
-      'pnpm exec vitest run tests/contract/harness/agent-files.contract.test.ts tests/contract/agent-instructions/nested-agents-pointers.contract.test.ts tests/contract/agent-instructions/skill-routing.contract.test.ts tests/contract/agent-instructions/rules-path-scope.contract.test.ts tests/contract/security/secret-read-guard.contract.test.ts tests/contract/ci-gates/node-test-reachability.contract.test.ts tests/contract/agent-instructions/agent-file-citations.contract.test.ts';
-    for (const path of [
-      'src/entities/agent-files/model/agent-files.ts',
-      'tests/fixtures/agent-files-cases.mjs',
-      '.claude/rules/testing.md',
-      'src/AGENTS.md',
-      'AGENTS.md',
-      'CLAUDE.md',
-      '.claude/rules/forbidden.md',
-      '.claude/settings.json',
-      '.gitignore',
-      '.claude/skills/ui-build/SKILL.md',
-      '.agents/skills/ui-build/SKILL.md',
-    ]) {
-      assert.ok(
-        domainCommands(suggestFocusedChecks([path])).includes(contract),
-        `${path} must recommend the agent-files and nested-pointer contracts`,
-      );
-    }
-  });
 });
 
 describe('deleted paths participate in rule matching without reaching file-reading commands', () => {
@@ -1532,9 +1341,6 @@ describe('rule files under scripts/lib/check-rules are the registry', () => {
           'export const rules = [',
           "  { command: 'pnpm test:new-area', reason: 'new area changed', matches: [/^new-area\\//] },",
           '];',
-          'export const directTests = {',
-          "  script: [['scripts/new-area.mjs', 'scripts/new-area.test.mjs']],",
-          '};',
           '',
         ].join('\n'),
       );
@@ -1543,7 +1349,6 @@ describe('rule files under scripts/lib/check-rules are the registry', () => {
       assert.deepEqual(after.rules.slice(0, -1), before.rules);
       assert.equal(after.rules.at(-1).command, 'pnpm test:new-area');
       assert.ok(after.rules.at(-1).matches[0].test('new-area/x.mjs'));
-      assert.equal(after.directTests.script.bySource.get('scripts/new-area.mjs'), 'scripts/new-area.test.mjs');
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
@@ -1561,18 +1366,10 @@ describe('rule files under scripts/lib/check-rules are the registry', () => {
     );
   });
 
-  it('refuses a malformed rule or two files mapping one source to different tests', () => {
+  it('refuses a malformed rule', () => {
     assert.throws(
       () => composeCheckRules([{ name: 'bad.mjs', module: { rules: [{ command: 'x', reason: 'y', matches: ['not-a-regexp'] }] } }]),
       /check-rules\/bad\.mjs: rules\[0\]/,
-    );
-    assert.throws(
-      () =>
-        composeCheckRules([
-          { name: 'a.mjs', module: { directTests: { script: [['s.mjs', 'a.test.mjs']] } } },
-          { name: 'b.mjs', module: { directTests: { script: [['s.mjs', 'b.test.mjs']] } } },
-        ]),
-      /check-rules\/b\.mjs: s\.mjs already maps to a\.test\.mjs/,
     );
   });
 
@@ -1584,9 +1381,6 @@ describe('rule files under scripts/lib/check-rules are the registry', () => {
 });
 
 describe('security surfaces', () => {
-  const securityRow = (path) =>
-    suggestFocusedChecks([path]).commands.find((row) => row.command === SECURITY_COMMAND);
-
   it('asks for the security lens where untrusted input meets a capability', () => {
     for (const path of [
       'mcp/src/index.js',
@@ -1602,7 +1396,7 @@ describe('security surfaces', () => {
     }
   });
 
-  it('runs the security contracts without the lens where vault or agent text is rendered', () => {
+  it('marks, without the lens, the files where vault or agent text is rendered', () => {
     for (const path of ['src/widgets/docs-vault/ui/DocsVaultViewer.tsx', 'src/widgets/acp-chat-panel/ui/AcpChatPanel.tsx']) {
       const row = securityRow(path);
       assert.ok(row, path);
@@ -1610,7 +1404,7 @@ describe('security surfaces', () => {
     }
   });
 
-  it('keeps the Library screens and the model files behind them on the security contracts', () => {
+  it('keeps the Library screens and the model files behind them security surfaces', () => {
     for (const path of [
       'src/views/library/ui/wiki/WikiCitationPopover.tsx',
       'src/views/library/ui/check-report/SemanticLedger.tsx',
@@ -1629,18 +1423,16 @@ describe('security surfaces', () => {
   });
 });
 
-describe('message catalogue related-tests rule', () => {
-  it('names the composite of every locale it is given', () => {
-    assert.equal(
-      relatedMessagesCommand(['en', 'ja', 'ko', 'zh']),
-      "pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' messages/en.json messages/ja.json messages/ko.json messages/zh.json",
-    );
-    assert.equal(relatedMessagesCommand(), relatedMessagesCommand(['en', 'ja', 'ko', 'zh']));
-  });
-});
-
 describe('node tests for a changed script', () => {
   const commandsFor = (paths) => suggestFocusedChecks(paths).commands.map((item) => item.command);
+
+  it('suggests the tests that reach the script through another module, or start it by path', () => {
+    for (const [script, test] of [
+      ['scripts/benchmark/lifecycle/definitions.mjs', 'scripts/benchmark/benchmark-lifecycle.test.mjs'],
+      ['scripts/lib/landing/pr-land/conductor-supervisor.mjs', 'scripts/lib/landing/pr-land/conductor-supervisor.test.mjs'],
+      ['scripts/vault/audit-vault-paths.mjs', 'scripts/vault/audit-vault-paths.test.mjs'],
+    ]) assert.ok(commandsFor([script]).includes(`pnpm exec node --test ${test}`), script);
+  });
 
   it('suggests the tests that import the script by its resolved path, not by its file name', () => {
     const markdown = commandsFor(['scripts/quality/markdown-language/inventory.mjs']);
@@ -1663,7 +1455,7 @@ describe('files changed only in comments', () => {
     const tests = (commands) => commands.filter((command) => /playwright test|vitest related|node --test/.test(command));
     assert.ok(tests(all).length >= 3);
     assert.deepEqual(tests(skipped), []);
-    assert.ok(skipped.includes(TEST_HYGIENE_COMMAND), 'the test-title ratchet still runs');
+    assert.ok(skipped.includes(CONTRACTS_COMMAND), 'a contract can read a comment');
     const config = suggestFocusedChecks(['eslint.config.mjs'], { commentOnlyPaths: ['eslint.config.mjs'] }).commands.map((item) => item.command);
     assert.ok(!config.includes('pnpm lint'), 'a comment in the lint config does not rerun the whole lint');
     assert.ok(skipped.includes(SOURCE_LANGUAGE_COMMAND));
@@ -1690,34 +1482,23 @@ describe('rendered UI audit coverage', () => {
 });
 
 describe('files moved into a subfolder keep their rules', () => {
-  it('checks the committed MCP catalogue and runs the security contracts for the site content security policy', () => {
-    const subjects = [
-      ['src/shared/config/mcp/mcp-catalogue.generated.ts', 'pnpm mcp:catalogue:check'],
-      ['src/shared/config/site/web-content-security-policy.ts', SECURITY_COMMAND],
-    ];
-    for (const [path, command] of subjects) {
-      assert.ok(existsSync(path), path);
-      assert.ok(commandNames(suggestFocusedChecks([path])).includes(command), `${path} -> ${command}`);
-    }
+  it('checks the committed MCP catalogue, and marks the site content security policy as a security surface', () => {
+    const [catalogue, policy] = ['src/shared/config/mcp/mcp-catalogue.generated.ts', 'src/shared/config/site/web-content-security-policy.ts'];
+    for (const path of [catalogue, policy]) assert.ok(existsSync(path), path);
+    assert.ok(commandNames(suggestFocusedChecks([catalogue])).includes('pnpm mcp:catalogue:check'));
+    assert.ok(securityRow(policy));
   });
 
-  it('runs the security contracts for a native bridge in a nested folder such as the vector search commands', () => {
+  it('marks a native bridge in a nested folder as a security surface, such as the vector search commands', () => {
     const path = 'src/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors.ts';
     assert.ok(existsSync(path), path);
-    assert.ok(commandNames(suggestFocusedChecks([path])).includes(SECURITY_COMMAND));
+    assert.ok(securityRow(path));
   });
 
-  it('runs the security contracts for the folder watch bridge and the folder-name proof for the vault provider', () => {
-    const subjects = [
-      ['src/entities/vault-session/model/vault-provider/TauriVaultWatchBridge.tsx', SECURITY_COMMAND],
-      [
-        'src/entities/vault-session/model/vault-provider/LocalVaultProvider.tsx',
-        'pnpm exec playwright test tests/e2e/map/map-open-folder-stays-named.spec.ts',
-      ],
-    ];
-    for (const [path, command] of subjects) {
-      assert.ok(existsSync(path), path);
-      assert.ok(commandNames(suggestFocusedChecks([path])).includes(command), `${path} -> ${command}`);
-    }
+  it('marks the folder watch bridge as a security surface and runs the folder-name proof for the vault provider', () => {
+    const [watch, provider] = ['TauriVaultWatchBridge', 'LocalVaultProvider'].map((name) => `src/entities/vault-session/model/vault-provider/${name}.tsx`);
+    for (const path of [watch, provider]) assert.ok(existsSync(path), path);
+    assert.ok(securityRow(watch));
+    assert.ok(commandNames(suggestFocusedChecks([provider])).includes('pnpm exec playwright test tests/e2e/map/map-open-folder-stays-named.spec.ts'));
   });
 });

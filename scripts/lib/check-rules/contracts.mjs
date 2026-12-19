@@ -1,4 +1,4 @@
-/** Cross-package contracts: the architecture profile and the contract suite that scans UI files from disk. */
+/** The architecture profile, and every contract test for every change. */
 
 export const rules = [
   {
@@ -10,25 +10,11 @@ export const rules = [
   {
     order: 440,
     command: 'pnpm test:contracts',
-    reason:
-      'cross-package parser/schema contract, or a UI file the design-system and a11y contracts scan from disk',
-    matches: [
-      // Several gates in `tests/contract/` read the file system directly (ramp coverage, ratchets,
-      // forbidden classes, `audited-route-coverage`), so a newly created UI file is their input.
-      /^(?:src|app)\/.*\.tsx$/,
-      // The starter vault the app writes; its contracts read the folder from disk.
-      /^templates\/starter-vault\//,
-      /^tests\/contract\/(?:vault-format|design-tokens|agent-chat|security|desktop|control-adoption|layout|routes|controls|harness|agent-instructions|mcp|analysis|architecture|brand|vault-data|map|typography|messages|ci-gates|library|copy|motion|settings|release\/)?/,
-      /^tests\/fixtures\/(?:frontmatter|frontmatter-writer|validate-vault)-cases\.mjs$/,
-      /^scripts\/lib\/frontmatter-codec\.mjs$/,
-      /^scripts\/vault\/migrate-vault\.mjs$/,
-      /^scripts\/migrations\/[^/]+\.mjs$/,
-    ],
-  },
-  {
-    order: 445,
-    command: 'pnpm exec vitest run tests/contract/controls/ime-enter-guard.contract.test.ts',
-    reason: 'a TypeScript or TSX source can hold an Enter handler, which must wait for IME composition to end',
-    matches: [/^(?:src|app)\/(?!.*\.(?:test|spec)\.tsx?$).*\.tsx?$/],
+    /*
+     * Never a list of paths or of files: a contract that reads the tree from disk judges changes no
+     * pattern names. The whole suite takes about 25 s on an 18-core Mac (2026-12-19).
+     */
+    reason: 'every change runs every contract test',
+    matches: [/./],
   },
 ];
