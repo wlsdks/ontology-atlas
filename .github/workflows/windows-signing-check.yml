@@ -118,7 +118,7 @@ jobs:
           name: windows-installer-test-signed
           path: signed/*-setup.exe
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 30
 
   verify:
     name: Check and install the signed installer
