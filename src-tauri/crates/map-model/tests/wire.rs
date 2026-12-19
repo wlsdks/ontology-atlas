@@ -16,7 +16,7 @@ use std::cell::Cell;
 use std::collections::HashMap;
 
 use map_layout::hex::{BoardRecord, Cell as HexCell};
-use map_layout::wire::bytes::Writer;
+use map_layout::wire::bytes::{Reader, Writer};
 use map_layout::wire::{
     FlatSettings, MAX_DOMAINS, Outcome, Reply, View, WireError, decode_reply, write_settings,
 };
@@ -337,12 +337,42 @@ fn flat_reply_json(reply: &Reply) -> Value {
     })
 }
 
+/// Every column of a cloud, its concepts called by their ids.
+fn neural_reply_json(reply: &[u8], ids: &[String]) -> Result<Value, WireError> {
+    let mut read = Reader::new(&reply[10..]);
+    let count = read.count(5 * 4)?;
+    let mut axis = || {
+        (0..count)
+            .map(|_| read.f32().map(f64::from))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let (x, y, z) = (axis()?, axis()?, axis()?);
+    let id = |place: u32| ids.get(usize::try_from(place).ok()?);
+    let mut column = |length: usize| {
+        (0..length)
+            .map(|_| read.u32())
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let clusters = column(count)?;
+    let dependencies = column(count)?;
+    let length = column(1)?[0];
+    let domains = column(usize::try_from(length).expect("a short reply"))?;
+    read.end()?;
+    Ok(json!({
+        "x": x, "y": y, "z": z,
+        "clusters": clusters.into_iter().map(id).collect::<Vec<_>>(),
+        "dependencies": dependencies,
+        "domains": domains.into_iter().map(id).collect::<Vec<_>>(),
+    }))
+}
+
 /// What a reply says, as the WebView reads it: a Flat layout, or the model as the crate makes it
 /// of the request's concepts; a board's is left to the tests that draw one.
 fn value_of(request: &Value, reply: &[u8], ids: &[String]) -> Value {
     match view_of(request) {
         View::Flat => flat_reply_json(&decode_reply(reply, ids).expect("a Flat reply")),
-        View::Hex | View::Neural | View::Branch => Value::Null,
+        View::Hex | View::Branch => Value::Null,
+        View::Neural => neural_reply_json(reply, ids).expect("a Neural reply"),
         View::Model => {
             let mut map = rows_of(request);
             if !request["scope"].is_null() {
@@ -546,7 +576,7 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
     let same = [&2_u32.to_le_bytes()[..], &same, &same].concat();
     let cases = [
         ("a view of a retired format", spliced(&empty, 0, 1, &[1])),
-        ("a view no format names", spliced(&empty, 0, 1, &[7])),
+        ("a view no format names", spliced(&empty, 0, 1, &[0xff])),
         ("a graph no format names", spliced(&empty, source, 1, &[2])),
         (
             "a folder no caller holds",

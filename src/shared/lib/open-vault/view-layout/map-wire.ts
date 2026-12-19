@@ -9,6 +9,7 @@ import type { HeldMapGraph, MapConceptKind, MapGraph } from './map-graph';
 export const FLAT_VIEW = 4;
 export const HEX_VIEW = 5;
 export const MODEL_VIEW = 6;
+export const NEURAL_VIEW = 7;
 
 const HELD = 0;
 const CARRIED = 1;
@@ -271,6 +272,11 @@ export class ReplyReader {
 
   f64s(length: number): Float64Array {
     return new Float64Array(this.column(length, 8));
+  }
+
+  f32s(length: number): Float32Array {
+    const values = new Float32Array(this.column(length, 4));
+    return values.every(Number.isFinite) ? values : this.refuse('a number is not finite');
   }
 
   /** The head of every reply but the Flat one, whose sixth byte is its outcome; the number it answers. */

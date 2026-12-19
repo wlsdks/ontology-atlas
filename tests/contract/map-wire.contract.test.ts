@@ -12,7 +12,8 @@ import {
 import { writeHexSettings, type HexLayoutSettings } from '@/shared/lib/open-vault/view-layout/hex-layout-wire';
 import type { HeldMapGraph, MapConceptKind, MapGraph } from '@/shared/lib/open-vault/view-layout/map-graph';
 import { decodeMapModelReply } from '@/shared/lib/open-vault/view-layout/map-model-client';
-import { conceptPlaces, FLAT_VIEW, HEX_VIEW, MODEL_VIEW, numberRequest, writeMapRequest } from '@/shared/lib/open-vault/view-layout/map-wire';
+import { conceptPlaces, FLAT_VIEW, HEX_VIEW, MODEL_VIEW, NEURAL_VIEW, numberRequest, writeMapRequest } from '@/shared/lib/open-vault/view-layout/map-wire';
+import { decodeNeuralLayoutReply, writeNeuralSettings } from '@/shared/lib/open-vault/view-layout/neural-layout-wire';
 import { mapModelOf } from '../helpers/map-model';
 
 import table from '../fixtures/map-wire-cases.json';
@@ -38,7 +39,7 @@ interface FlatJson {
 }
 interface HexJson { aspect: number; kept: { reg: number; seeds: Row<[number, number]>; cells: Row<[number, number]> } | null }
 interface RequestJson {
-  view: 'flat' | 'hex' | 'model';
+  view: 'flat' | 'hex' | 'model' | 'neural';
   number: number;
   held: HeldMapGraph | null;
   concepts: [id: string, name: string, kind: MapConceptKind][];
@@ -89,9 +90,10 @@ describe('the map wire, as Rust writes and reads it', () => {
     const graph = graphOf(request);
     const places = conceptPlaces(graph.nodes);
     const part = request.view === 'flat' ? writeFlatSettings(places, flatSettings(request.settings as FlatJson))
-      : request.view === 'hex' ? writeHexSettings(places, hexSettings(request.settings as HexJson)) : null;
+      : request.view === 'hex' ? writeHexSettings(places, hexSettings(request.settings as HexJson))
+      : request.view === 'neural' ? writeNeuralSettings(places) : null;
     const scope = request.scope && request.scope.map((id) => places.get(id)!);
-    const bytes = writeMapRequest({ flat: FLAT_VIEW, hex: HEX_VIEW, model: MODEL_VIEW }[request.view], graph, request.held, scope, part);
+    const bytes = writeMapRequest({ flat: FLAT_VIEW, hex: HEX_VIEW, model: MODEL_VIEW, neural: NEURAL_VIEW }[request.view], graph, request.held, scope, part);
     numberRequest(bytes, request.number);
     expect([...graph.nodes.map((node) => node.id), ...(part?.beside ?? [])]).toEqual(ids);
     expect(hex(bytes)).toBe(expected);
@@ -118,6 +120,23 @@ describe('the map wire, as Rust writes and reads it', () => {
     const model = mapModelOf(nodes, edges, request.scope);
     expect(model.domains.map(({ id, label }) => [id, label])).toEqual(value.domains.map(({ id, name }) => [id, name]));
     expect([...model.capabilityById.values()].map(({ id, label }) => [id, label]).sort()).toEqual(value.capabilities.map(({ id, name }) => [id, name]).sort());
+  });
+
+  it.each(named(requests.filter(({ request }) => request.view === 'neural')))('reads "%s", its domains by name', (_, { request, ids, reply }) => {
+    const { requestNumber, xs, ys, zs, clusters, dependencies, domains } = decodeNeuralLayoutReply(unhex(reply.hex), ids);
+    const idOf = (place: number) => ids[place] ?? null;
+    expect(requestNumber).toBe(request.number);
+    expect({ x: [...xs], y: [...ys], z: [...zs], clusters: Array.from(clusters, idOf), dependencies: [...dependencies], domains: Array.from(domains, idOf) }).toEqual(reply.value);
+  });
+
+  it.each([
+    ['cut short', (bytes: Uint8Array) => bytes.slice(0, -1)],
+    ['of another view', (bytes: Uint8Array) => bytes.with(0, HEX_VIEW)],
+    ['with bytes after its end', (bytes: Uint8Array) => Uint8Array.from([...bytes, 0])],
+    ['with a coordinate that is no number', (bytes: Uint8Array) => bytes.with(16, 0xc0).with(17, 0x7f)],
+  ])('refuses a cloud %s', (_, damage) => {
+    const { ids, reply } = requests.find(({ request }) => request.view === 'neural')!;
+    expect(() => decodeNeuralLayoutReply(damage(unhex(reply.hex)), ids)).toThrow('layout reply: ');
   });
 
   it.each(named(table.malformedReplies))('refuses a reply with %s', (_, one) => {
