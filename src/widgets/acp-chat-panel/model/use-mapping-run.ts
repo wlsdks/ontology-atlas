@@ -21,6 +21,7 @@ import { MOTION } from '@/shared/motion';
 import { askInParts } from '@/shared/lib/open-vault/ask-in-parts';
 import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /**
  * Drives one press that maps the rest of the code (`docs/specs/2026-11-23-one-press-maps-the-rest.md`):
@@ -161,7 +162,10 @@ export function useFolderMappingFigures(): { resting: MappingProjectLine | null;
       widest: async () => {
         if (projects.length === 0) return widestProjectLine(lines);
         // At a press a note Rust cannot open keeps its manifest line, so the choice of project still sees it.
-        const notes = await readNotes(projects.map((doc) => doc.slug)).catch(() => []);
+        const notes = await readNotes(projects.map((doc) => doc.slug)).catch((error: unknown) => {
+          reportWebviewError('unhandledrejection', error);
+          return [];
+        });
         const now = new Map(notes.filter((note) => note.read).map((note) => [note.slug, note.areas]));
         return widestProjectLine(lines.map((line) => (now.has(line.project) ? { ...line, counts: now.get(line.project) ?? null } : line)));
       },
@@ -342,7 +346,11 @@ export function useMappingRun({
     const lifeAtStart = life.current;
     phase.current = 'switching';
     void (async () => {
-      const line = await within(liveRef.current.figures.widest(), MAPPING_FOLDER_WAIT_MS).catch(() => undefined);
+      // Unanswered in time, the mapping starts without naming a project or its figures.
+      const line = await within(liveRef.current.figures.widest(), MAPPING_FOLDER_WAIT_MS).catch((error: unknown) => {
+        reportWebviewError('unhandledrejection', error);
+        return undefined;
+      });
       if (life.current !== lifeAtStart || phase.current !== 'switching') return;
       const begun = workRuns.beginMapping({
         folder, folderName, agent, project: line?.project ?? null, figures: line?.figures ?? null, startedAt: Date.now(),

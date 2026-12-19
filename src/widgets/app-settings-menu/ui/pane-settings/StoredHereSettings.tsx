@@ -16,6 +16,7 @@ import { harnessImproveAvailable } from '@/shared/lib/harness-improve/tauri-harn
 import { ArmedChip, SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
 import { StoredHereSettingsHarness } from './StoredHereSettingsHarness';
 import { formatStoredBytes } from './stored-bytes';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 type Outcome = 'deleted' | 'failed' | null;
 
@@ -134,7 +135,10 @@ export function StoredHereSettings() {
   const [outcome, setOutcome] = useState<Outcome>(null);
 
   // `show` takes a refused read's null as a failure, which the size row words.
-  const refresh = async () => showStatus(await vaultIndexStatus(rootPath).catch(() => null));
+  const refresh = () => vaultIndexStatus(rootPath).then(showStatus, (error: unknown) => {
+    reportWebviewError('unhandledrejection', error);
+    showStatus(null);
+  });
 
   const on = indexSwitch === 'on';
   const setOn = async (next: boolean) => {
