@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AutomationListing, ListedAutomation } from '@/shared/lib/automations/automation-listing';
 import { listAutomations, readyMadeAutomations } from '@/shared/lib/automations/tauri-automations';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** A burst of folder changes (an agent writing several files) is read once, this long after its last change. */
 const SETTLE_MS = 300;
@@ -81,7 +81,7 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
     if (stampRef.current === folderStamp) return undefined;
     stampRef.current = folderStamp;
     clear();
-    timerRef.current = afterDelay(() => {
+    timerRef.current = afterRest(() => {
       timerRef.current = null;
       readNow(rootPath);
     }, SETTLE_MS);

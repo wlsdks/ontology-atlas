@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { afterPaint } from './after-paint';
-import { afterDelay, sleep } from './sleep';
+import { deadline, holdFor, pollAgain, afterRest } from './delays';
+import { sleep } from './sleep';
 import { TimeoutError, withTimeout } from './with-timeout';
 import { whenIdle } from './when-idle';
 
@@ -25,19 +25,22 @@ describe('sleep', () => {
   });
 });
 
-describe('afterDelay', () => {
-  it('runs once its time has passed, and a cancel before then withdraws it', () => {
-    const run = vi.fn();
-    afterDelay(run, 200);
-    vi.advanceTimersByTime(199);
-    expect(run).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(run).toHaveBeenCalledTimes(1);
-    const withdrawn = vi.fn();
-    afterDelay(withdrawn, 200)();
-    vi.advanceTimersByTime(200);
-    expect(withdrawn).not.toHaveBeenCalled();
-  });
+describe('the named delays', () => {
+  it.each([['pollAgain', pollAgain], ['deadline', deadline], ['holdFor', holdFor], ['afterRest', afterRest]] as const)(
+    '%s runs once its time has passed, and a cancel before then withdraws it',
+    (_name, delay) => {
+      const run = vi.fn();
+      delay(run, 200);
+      vi.advanceTimersByTime(199);
+      expect(run).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(run).toHaveBeenCalledTimes(1);
+      const withdrawn = vi.fn();
+      delay(withdrawn, 200)();
+      vi.advanceTimersByTime(200);
+      expect(withdrawn).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('withTimeout', () => {
@@ -51,37 +54,6 @@ describe('withTimeout', () => {
     const outcome = expect(waiting).rejects.toBeInstanceOf(TimeoutError);
     await vi.advanceTimersByTimeAsync(1000);
     await outcome;
-  });
-});
-
-describe('afterPaint', () => {
-  it('runs after the frame that was being drawn has painted, not before', () => {
-    const run = vi.fn();
-    afterPaint(run);
-    vi.advanceTimersToNextFrame();
-    expect(run).not.toHaveBeenCalled();
-    vi.advanceTimersToNextFrame();
-    expect(run).toHaveBeenCalledTimes(1);
-  });
-
-  it('runs nothing once cancelled', () => {
-    const run = vi.fn();
-    const cancel = afterPaint(run);
-    vi.advanceTimersToNextFrame();
-    cancel();
-    vi.advanceTimersToNextFrame();
-    expect(run).not.toHaveBeenCalled();
-  });
-
-  it('works where frames run at once, as some test stubs run them', () => {
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-      callback(0);
-      return 1;
-    });
-    const run = vi.fn();
-    afterPaint(run);
-    expect(run).toHaveBeenCalledTimes(1);
-    vi.unstubAllGlobals();
   });
 });
 

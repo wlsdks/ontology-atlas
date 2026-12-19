@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 /**
  * The behaviour side of `.ai-row-disclosure` (`app/globals.css`). The row stays mounted until its
@@ -30,7 +30,7 @@ export function useRowDisclosure(open: boolean): {
     if (open || !mounted) return undefined;
     // Exit: unmount after the transition ends. The CSS token owns the duration, so
     // it is read rather than copied here — a copy would drift silently.
-    const timer = afterDelay(() => {
+    const timer = holdFor(() => {
       if (boxRef.current) boxRef.current.style.height = '0px';
       setMounted(false);
     }, readDisclosureExitMs());

@@ -25,7 +25,7 @@ import {
   type SavedPackage,
   type UpdatePhase,
 } from './update-state';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { deadline, holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 const FIRST_CHECK_DELAY_MS = 4_000;
 
@@ -114,7 +114,7 @@ async function fetchUpdate() {
   let timer: CancelDelay | undefined;
   // The plugin's own timeout covers the network; the race also covers a bridge that never answers.
   const unanswered = new Promise<never>((_, reject) => {
-    timer = afterDelay(() => reject(new Error('update check timed out')), CHECK_TIMEOUT_MS);
+    timer = deadline(() => reject(new Error('update check timed out')), CHECK_TIMEOUT_MS);
   });
   try {
     return await Promise.race([check({ timeout: CHECK_TIMEOUT_MS }), unanswered]);
@@ -380,7 +380,7 @@ export function useAppUpdate() {
       if (document.visibilityState === 'visible') evaluate();
     };
     // A beat after entry, so it does not compete with the first screen.
-    const firstCheck = afterDelay(evaluate, FIRST_CHECK_DELAY_MS);
+    const firstCheck = holdFor(evaluate, FIRST_CHECK_DELAY_MS);
     const tick = window.setInterval(evaluate, AUTO_CHECK_TICK_MS);
     document.addEventListener('visibilitychange', evaluateWhenShown);
     window.addEventListener('focus', evaluate);

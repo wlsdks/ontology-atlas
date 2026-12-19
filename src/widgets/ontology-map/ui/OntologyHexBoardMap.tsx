@@ -46,7 +46,7 @@ import { HexBoardFooter } from "./hex-board/HexBoardFooter";
 import type { HexBoardLabels } from "./hex-board/hex-board-labels";
 import { HexTileList } from "./hex-board/HexTileList";
 import { useHeldLayout } from "./use-held-layout";
-import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
+import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
 
 export interface OntologyHexBoardMapProps {
   nodes: readonly OntologyMapNode[];
@@ -320,7 +320,7 @@ export function OntologyHexBoardMap({
       }
       if (wrap.dataset.hexReady !== "false") wrap.dataset.hexReady = "false";
       const textBoxes = textBoxesRef.current;
-      mirrorTimerRef.current = afterDelay(() => {
+      mirrorTimerRef.current = afterRest(() => {
         mirrorTimerRef.current = null;
         mirrorKeyRef.current = key;
         const byId = new Map<string, HTMLElement>();
@@ -857,7 +857,7 @@ export function OntologyHexBoardMap({
     setHoverId(null);
     requestDraw();
     wheelFrameRef.current?.();
-    wheelFrameRef.current = afterDelay(() => {
+    wheelFrameRef.current = afterRest(() => {
       wheelFrameRef.current = null;
       frameRoutes(destination);
     }, 160);

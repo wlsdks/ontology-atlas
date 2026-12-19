@@ -45,7 +45,7 @@ const WALK_NOTICE_HOLD_MS = 1900;
 const WALK_NOTICE_NODE_GAP = 38;
 import { useReducedMotion } from "framer-motion";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
-import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
+import { holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
 
 export interface OntologyMapNode {
   id: string;
@@ -444,7 +444,7 @@ export function OntologyMap(props: OntologyMapProps) {
       if (!walkNoticeLabel || !point) return;
       noticeTimerRef.current?.();
       setNotice({ x: point.x, y: point.y, key: performance.now() });
-      noticeTimerRef.current = afterDelay(() => {
+      noticeTimerRef.current = holdFor(() => {
         noticeTimerRef.current = null;
         setNotice(null);
       }, WALK_NOTICE_HOLD_MS);

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** Catches a commit made elsewhere while this window keeps the focus, as the folder's own check does. */
 const CHECK_MS = 60_000;
@@ -29,7 +29,7 @@ function watch(): () => void {
     if (document.visibilityState === 'visible') lookAtGitAgain();
   };
   const returned = () => {
-    returning ??= afterDelay(check, RETURN_MS);
+    returning ??= pollAgain(check, RETURN_MS);
   };
   window.addEventListener('focus', returned);
   document.addEventListener('visibilitychange', returned);

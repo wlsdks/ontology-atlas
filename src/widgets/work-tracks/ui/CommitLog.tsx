@@ -4,7 +4,7 @@ import { MOTION } from '@/shared/motion';
 import { SwapText } from './SwapText';
 import type { ScreenCommit } from './use-room-copy';
 import styles from './rooms.module.css';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 /** How long a row takes to move one place down, and a new or old row to fade: `--motion-slow`. */
 const SLIDE_MS = MOTION.slow.duration * 1000;
@@ -32,7 +32,7 @@ export function CommitLog({ commits, rows, className }: { commits: readonly Scre
   const leavingCount = drawn.rows.filter(row => row.leaving).length;
   useEffect(() => {
     if (leavingCount === 0) return;
-    const timer = afterDelay(() => setDrawn(state => ({ ...state, rows: state.rows.filter(row => !row.leaving) })), SLIDE_MS);
+    const timer = holdFor(() => setDrawn(state => ({ ...state, rows: state.rows.filter(row => !row.leaving) })), SLIDE_MS);
     return () => timer();
   }, [leavingCount, drawn.source]);
   const mounted = useRef(false);

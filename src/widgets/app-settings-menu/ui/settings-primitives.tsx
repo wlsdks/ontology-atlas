@@ -17,7 +17,7 @@ import { settingsEntryOf } from '../model/catalog';
 import type { SettingId } from '../model/catalog/settings-catalog-entry';
 import { useSettingChanged } from '../model/setting-preference';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { deadline, holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export const DETAIL_TOGGLE_CHIP =
   'justify-self-start border-[color:var(--color-border-soft)] hover:border-[color:var(--color-border-strong)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
@@ -64,7 +64,7 @@ export function markLandedRow(row: HTMLElement, reducedMotion: boolean): () => v
   };
   const tint = getComputedStyle(row).getPropertyValue(LANDING_TINT_TOKEN).trim();
   if (typeof row.animate !== 'function' || tint === '') {
-    timer = afterDelay(clear, total);
+    timer = deadline(clear, total);
     return clear;
   }
   // No closing keyframe: the fade ends on the row's own background, whatever its ground is.
@@ -526,7 +526,7 @@ export function ArmedChip({
         if (!armed) {
           armedAt.current = Date.now();
           setArmed(true);
-          timer.current = afterDelay(() => setArmed(false), ARM_MS);
+          timer.current = holdFor(() => setArmed(false), ARM_MS);
           return;
         }
         if (Date.now() - armedAt.current < CONFIRM_GUARD_MS) return;

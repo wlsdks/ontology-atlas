@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { readWorkStatus, readWorkStatusFingerprint, type WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** How often the visible screen stats Git's worktree records right after a change; a change shows within one interval plus one read. */
 export const WATCH_INTERVAL_MS = 1000;
@@ -62,7 +62,7 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
       // A hidden screen asks nothing; showing it again starts the watch anew.
       if (document.visibilityState !== 'visible') return;
       if (busy) {
-        timer = afterDelay(() => void tick(), wait);
+        timer = pollAgain(() => void tick(), wait);
         return;
       }
       busy = true;
@@ -73,14 +73,14 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
         wait = changed ? WATCH_INTERVAL_MS : Math.min(WATCH_SLOWEST_MS, wait * 2);
       } finally {
         busy = false;
-        if (!cancelled && timer !== undefined) timer = afterDelay(() => void tick(), wait);
+        if (!cancelled && timer !== undefined) timer = pollAgain(() => void tick(), wait);
       }
     };
 
     const schedule = () => {
       timer?.();
       wait = WATCH_INTERVAL_MS;
-      timer = document.visibilityState === 'visible' ? afterDelay(() => void tick(), wait) : undefined;
+      timer = document.visibilityState === 'visible' ? pollAgain(() => void tick(), wait) : undefined;
     };
 
     /** A session can end while the screen is hidden; coming back reads everything once. */

@@ -1,4 +1,4 @@
-import type { CancelDelay } from '@/shared/lib/scheduling/sleep';
+import type { CancelDelay } from '@/shared/lib/scheduling/delays';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import type { PendingPermission } from './ask-permission';

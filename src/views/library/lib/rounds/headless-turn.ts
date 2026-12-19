@@ -1,5 +1,5 @@
 import type { AcpTurnCompletion } from "@/features/acp-session";
-import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
+import { deadline, type CancelDelay } from "@/shared/lib/scheduling/delays";
 
 /**
  * Every step races one `over` promise (the person's stop or the pass ceiling) and the session is
@@ -61,7 +61,7 @@ export async function runHeadlessTurn(input: HeadlessTurnInput): Promise<Headles
   const timers = new Set<CancelDelay>();
   const after = (ms: number) =>
     new Promise<void>((resolve) => {
-      const timer = afterDelay(() => {
+      const timer = deadline(() => {
         timers.delete(timer);
         resolve();
       }, ms);

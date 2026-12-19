@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { afterDelay } from "@/shared/lib/scheduling/sleep";
+import { deadline, holdFor } from "@/shared/lib/scheduling/delays";
 
 /**
  * The one exit window surfaces on the map share. An unmount timer, not a `--motion-*` value: CSS
@@ -24,7 +24,7 @@ export function useDelayedVisible(
   const [elapsed, setElapsed] = useState(false);
   useEffect(() => {
     if (!active) return;
-    const timer = afterDelay(() => setElapsed(true), delayMs);
+    const timer = holdFor(() => setElapsed(true), delayMs);
     /*
      * Reset during cleanup: setting state synchronously in the effect body
      * chains renders (lint warns). The return value is also multiplied by
@@ -55,7 +55,7 @@ export function usePanelPresence(
       return;
     }
     // open=false: open the exit-animation window instead of unmounting now.
-    const id = afterDelay(() => {
+    const id = holdFor(() => {
       setMounted(false);
     }, exitMs);
     return () => id();
@@ -81,7 +81,7 @@ export function useSurfaceSwap<T>(
   }
   useEffect(() => {
     if (swap.leaving === null) return;
-    const id = afterDelay(
+    const id = holdFor(
       () => setSwap((state) => (state.leaving === null ? state : { current: state.current, leaving: null })),
       exitMs,
     );
@@ -145,7 +145,7 @@ export function useSwapHeight<T>(token: T) {
     host.addEventListener("transitionend", settle);
     // Safety net: an interrupted transition (rapid tab clicks, unmount) would
     // otherwise leave the height pinned.
-    const id = afterDelay(settle, 400);
+    const id = deadline(settle, 400);
     return () => {
       id();
       settle();

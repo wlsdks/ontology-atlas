@@ -7,7 +7,7 @@ import {
   isVerifiedMascotRead,
   type AgentMascotState,
 } from '../model/mascot-state';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 const ROW_SOURCE: Readonly<Record<Exclude<AgentMascotState, 'hidden'>, string>> = {
   walk: '/brand/mascot-walk-row.png',
@@ -65,7 +65,7 @@ export function AgentMascotPresence({ feed }: { feed: Pick<AgentActivityFeed, 's
         readSequenceRef.current = true;
         setTraveling(true);
         setState('walk');
-        walkTimerRef.current = afterDelay(() => {
+        walkTimerRef.current = holdFor(() => {
           walkTimerRef.current = null;
           setTraveling(false);
           setState((current) => (current === 'walk' ? 'read' : current));
@@ -87,7 +87,7 @@ export function AgentMascotPresence({ feed }: { feed: Pick<AgentActivityFeed, 's
       if (walkTimerRef.current === null) setTraveling(false);
       setState('success');
       successTimerRef.current?.();
-      successTimerRef.current = afterDelay(() => {
+      successTimerRef.current = holdFor(() => {
         successTimerRef.current = null;
         setState('hidden');
       }, MASCOT_SUCCESS_HOLD_MS);

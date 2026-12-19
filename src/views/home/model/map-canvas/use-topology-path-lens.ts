@@ -11,7 +11,7 @@ import { resolveTopologyNodeTitle } from "../../lib/map-canvas/resolve-topology-
 import { formatTopologyPathAgentPacket } from "../../lib/map-canvas/topology-path-packet";
 import { canCopyTopologyPathPacket, resolveTopologyPathChipState } from "../../lib/map-canvas/topology-path-chip-state";
 import { deriveDeeplinkAncestorExpansion } from "../route-state/url-state";
-import { afterDelay } from "@/shared/lib/scheduling/sleep";
+import { holdFor } from "@/shared/lib/scheduling/delays";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -96,7 +96,7 @@ export function useTopologyPathLens({
   const [packetCopied, setPacketCopied] = useState(false);
   useEffect(() => {
     if (!packetCopied) return;
-    const timer = afterDelay(() => setPacketCopied(false), COPY_FEEDBACK_RESET_MS);
+    const timer = holdFor(() => setPacketCopied(false), COPY_FEEDBACK_RESET_MS);
     return () => timer();
   }, [packetCopied]);
   const copyPacket = useCallback(async () => {

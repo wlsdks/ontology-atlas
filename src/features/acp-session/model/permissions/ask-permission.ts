@@ -15,7 +15,7 @@ import { workReceipt } from '../work-receipts/work-receipt';
 import { isCodeFolderLookup } from './code-folder-read';
 import { organizationWriteDecision, type OrganizationWriteDecision, type OrganizationWriteJudge } from './organization-write-judge';
 import { REMOVALS_PER_TURN_WITHOUT_CARD, standingApproval } from './standing-approval';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export interface PendingPermission {
   request: AcpPermissionRequest;
@@ -263,7 +263,7 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       );
       setPending(null);
       if (settlesBeforeWrite) {
-        permissionDecisionTimerRef.current = afterDelay(() => {
+        permissionDecisionTimerRef.current = holdFor(() => {
           permissionDecisionTimerRef.current = null;
           pendingResolverRef.current = null;
           resolve(optionId);

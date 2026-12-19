@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { afterDelay } from "@/shared/lib/scheduling/sleep";
+import { holdFor } from "@/shared/lib/scheduling/delays";
 
 /**
  * A flag that turns on at once and off only after it has stayed off for `holdMs`, so a drop of a
@@ -12,7 +12,7 @@ export function useHeldFlag(value: boolean, holdMs: number, release = false): bo
   if (!value && held && release) setHeld(false);
   useEffect(() => {
     if (value || !held) return undefined;
-    const timer = afterDelay(() => setHeld(false), holdMs);
+    const timer = holdFor(() => setHeld(false), holdMs);
     return () => timer();
   }, [value, held, holdMs]);
   return value || held;

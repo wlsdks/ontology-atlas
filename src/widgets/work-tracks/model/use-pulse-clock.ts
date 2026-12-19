@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { PULSE_RECENT_MS } from '@/shared/lib/work-status/signals/pulse';
 import type { WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 /** The newest counted change in any room, in milliseconds; 0 with none. O(rooms). */
 export function newestChangeOf(worktrees: ReadonlyMap<string, WorktreePulse>): number {
@@ -22,7 +22,7 @@ export function usePulseClock(worktrees: ReadonlyMap<string, WorktreePulse>, now
     if (newest === 0) return;
     const untilOldMs = newest + PULSE_RECENT_MS - Date.now();
     if (untilOldMs <= 0) return;
-    const timer = afterDelay(() => setExpiredAtMs(Date.now()), untilOldMs);
+    const timer = holdFor(() => setExpiredAtMs(Date.now()), untilOldMs);
     return () => timer();
   }, [newest]);
   return Math.max(nowMs, newest, expiredAtMs);

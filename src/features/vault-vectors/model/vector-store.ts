@@ -12,7 +12,7 @@ import {
 } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
 import { measureBytes, STALL_MS, type ByteSample } from '../lib/byte-rate';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** One event subscription feeds every screen, so leaving the Library and coming back reads the job where it is. */
 const statuses = new Map<string, VectorStatus>();
@@ -46,7 +46,7 @@ function meterBytes(rootPath: string, status: VectorStatus): void {
   if (bytes === null && meter.samples.length === 0) return;
   meter.stall?.();
   const measured = measureBytes(meter.samples, bytes, performance.now());
-  const stall = bytes === null ? null : afterDelay(() => {
+  const stall = bytes === null ? null : deadline(() => {
     const now = meters.get(rootPath);
     if (now === undefined || now.rate === null) return;
     meters.set(rootPath, { ...now, rate: null, stall: null });
@@ -127,7 +127,7 @@ export function useVectorStatusArrived(rootPath: string | null): boolean {
   const [waitedFor, setWaitedFor] = useState<string | null>(null);
   useEffect(() => {
     if (rootPath === null || known) return;
-    const id = afterDelay(() => setWaitedFor(rootPath), ARRIVAL_LIMIT_MS);
+    const id = deadline(() => setWaitedFor(rootPath), ARRIVAL_LIMIT_MS);
     return () => id();
   }, [known, rootPath]);
   return rootPath === null || known || waitedFor === rootPath;

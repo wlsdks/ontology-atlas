@@ -39,7 +39,7 @@ import { EditorToolbar } from './editor/EditorToolbar';
 import { MENTION_MENU_MAX_HEIGHT, MENTION_MENU_WIDTH } from './editor/mention-menu-box';
 import { MentionRelationMenu } from './editor/MentionRelationMenu';
 import { MentionTargetMenu } from './editor/MentionTargetMenu';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor, afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 
 interface Props {
@@ -156,7 +156,7 @@ export function DocsVaultEditor({
   // off.
   useEffect(() => {
     if (!preview || content === null) return;
-    const handle = afterDelay(() => setDebounced(content), 200);
+    const handle = afterRest(() => setDebounced(content), 200);
     return () => handle();
   }, [preview, content]);
 
@@ -200,7 +200,7 @@ export function DocsVaultEditor({
   }, [content]);
   useEffect(() => {
     if (!mentionNotice) return;
-    const timer = afterDelay(() => setMentionNotice(null), 2600);
+    const timer = holdFor(() => setMentionNotice(null), 2600);
     return () => timer();
   }, [mentionNotice]);
 
@@ -312,7 +312,7 @@ export function DocsVaultEditor({
       if (savedFlashTimerRef.current) {
         savedFlashTimerRef.current?.();
       }
-      savedFlashTimerRef.current = afterDelay(() => {
+      savedFlashTimerRef.current = holdFor(() => {
         setSavedFlash(false);
       }, 1500);
     } catch (caughtError) {
@@ -433,7 +433,7 @@ export function DocsVaultEditor({
         updatedAt: Date.now(),
     };
     pendingDraftRef.current = { vaultScope, draft };
-    const handle = afterDelay(() => {
+    const handle = afterRest(() => {
       writeEditorDraft(vaultScope, draft);
       pendingDraftRef.current = null;
       setDraftSavedAt(draft.updatedAt);

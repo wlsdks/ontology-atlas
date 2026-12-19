@@ -8,7 +8,7 @@ import {
 } from './tauri-vault-index';
 import type { TextSearch } from './text-search';
 import { useVaultIndexStatus } from './use-vault-index-status';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { afterRest } from '@/shared/lib/scheduling/delays';
 
 const QUERY_SETTLE_MS = 120;
 /** While the first build runs, an open query asks again every this many newly indexed files. */
@@ -56,7 +56,7 @@ export function useVaultIndexHits({
   useEffect(() => {
     if (!active || rootPath === null || trimmed === '') return;
     let cancelled = false;
-    const timer = afterDelay(async () => {
+    const timer = afterRest(async () => {
       const next = await searchVaultIndex(rootPath, trimmed, limit).catch(() => null);
       if (cancelled) return;
       // A refused search found nothing out: the hits of the query before it go too.

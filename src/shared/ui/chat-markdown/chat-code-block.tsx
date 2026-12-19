@@ -4,7 +4,7 @@ import { Chip } from '@/shared/ui';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 
 import { useHorizontalOverflowEdges } from './use-horizontal-overflow-edges';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 /** The copy action's words, before and after a copy. */
 export interface ChatCodeLabels {
@@ -17,7 +17,7 @@ export function ChatCodeBlock({ labels, children, ...rest }: { labels: ChatCodeL
   const edges = useHorizontalOverflowEdges<HTMLPreElement>();
   useEffect(() => {
     if (!copied) return;
-    const timer = afterDelay(() => setCopied(false), 1600);
+    const timer = holdFor(() => setCopied(false), 1600);
     return () => timer();
   }, [copied]);
   return (

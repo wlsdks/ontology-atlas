@@ -21,7 +21,7 @@ import {
   useSessionTrailSteps,
   visitSessionTrail,
 } from "./session-trail-store";
-import { afterDelay } from "@/shared/lib/scheduling/sleep";
+import { holdFor } from "@/shared/lib/scheduling/delays";
 
 type InsightNode = { id: string } & NonNullable<Parameters<typeof resolveNodeAgentTarget>[0]>;
 
@@ -131,7 +131,7 @@ export function useFootprintTrail({
   const [footprintPacketCopied, setFootprintPacketCopied] = useState(false);
   useEffect(() => {
     if (!footprintPacketCopied) return;
-    const timer = afterDelay(() => setFootprintPacketCopied(false), COPY_FEEDBACK_RESET_MS);
+    const timer = holdFor(() => setFootprintPacketCopied(false), COPY_FEEDBACK_RESET_MS);
     return () => timer();
   }, [footprintPacketCopied]);
   const copyFootprintPacket = useCallback(async () => {

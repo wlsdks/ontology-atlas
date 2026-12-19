@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { nextFlashes, type FlashMark } from '@/shared/lib/work-status/signals/pulse';
 import { pauseFilePulse, readFilePulse, setFilePulseRead, type WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** How often the visible screen asks; Rust answers from memory, so every notice in between arrives in one answer. */
 export const PULSE_ASK_MS = 2000;
@@ -91,7 +91,7 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
             : { root, status: 'read', worktrees, flashes };
         });
       }
-      if (visible()) timer = afterDelay(() => void ask(), PULSE_ASK_MS);
+      if (visible()) timer = pollAgain(() => void ask(), PULSE_ASK_MS);
     };
 
     const onVisibility = () => {

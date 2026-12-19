@@ -18,7 +18,7 @@ import { selectTopologyNodeRouteState } from "../route-state/url-state";
 import type { ConceptIndexView } from "../../lib/index-panel/concept-index-view";
 import { useTopologyIndexReadModel } from "../index-panel/use-topology-index-read-model";
 import { useTopologyPathLens } from "./use-topology-path-lens";
-import { nextFrame } from "@/shared/lib/scheduling/frame-loop";
+import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 
 function reportTopologyGraphStats(
   setStats: React.Dispatch<React.SetStateAction<{ key:string;nodes:number;relations:number }|null>>,
@@ -218,12 +218,18 @@ export function useTopologySceneControls({
   const currentTopologyGraphStats =
     topologyGraphStats?.key === visibleTopologyStatsKey ? topologyGraphStats : null;
   /**
-   * Deferring the map mount by one rAF splits the boot long task (page commit vs map mount)
-   * without changing the first paint, which is an empty canvas either way.
+   * The map mounts after the browser has had a turn, which splits the boot long task (page commit
+   * vs map mount) without changing the first paint, an empty canvas either way.
    */
   const [mapMountTaskReady, setMapMountTaskReady] = useState(false);
   useEffect(() => {
-    return nextFrame(() => setMapMountTaskReady(true));
+    let live = true;
+    void yieldToFrame().then(() => {
+      if (live) setMapMountTaskReady(true);
+    });
+    return () => {
+      live = false;
+    };
   }, []);
   // Until Rust has counted the folder, the canvas draws it and nothing calls it empty.
   const countsKnown = projectsQuery.loaded && (localGraphRoot !== null || conceptIndex !== null);

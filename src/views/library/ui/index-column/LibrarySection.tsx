@@ -34,7 +34,7 @@ import { NewPageControl } from "./NewPageControl";
 import { SourceRow } from "./SourceRow";
 import { WikiIndex } from "./WikiIndex";
 import { WikiViewRows } from "./WikiViewRows";
-import { afterDelay } from "@/shared/lib/scheduling/sleep";
+import { holdFor } from "@/shared/lib/scheduling/delays";
 
 /** A source row before it is measured: one line of `text-body` in `RowButton` with its inset. */
 const SOURCE_ROW_ESTIMATE_PX = 36;
@@ -152,7 +152,7 @@ export function LibrarySection({
   const [readingHeld, setReadingHeld] = useState<string | null>(null);
   useEffect(() => {
     if (search.phase !== "reading") return;
-    const timer = afterDelay(() => setReadingHeld(needle), READING_TEXT_DELAY_MS);
+    const timer = holdFor(() => setReadingHeld(needle), READING_TEXT_DELAY_MS);
     return () => timer();
   }, [needle, search.phase]);
   // Names which query waited long enough, so a phase or query change makes it false without a second `setState` in an effect.

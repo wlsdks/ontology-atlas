@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { daysBefore, todayStamp } from '@/shared/lib/organization/today-stamp';
 import { nativeOrganizationToday, type OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** A burst of folder changes (an agent writing several files) is read once, this long after its last change. */
 const SETTLE_MS = 300;
@@ -80,7 +80,7 @@ export function useTodayRead(rootPath: string | null, folderStamp: unknown, seat
     if (stampRef.current === folderStamp) return undefined;
     stampRef.current = folderStamp;
     clear();
-    timerRef.current = afterDelay(() => {
+    timerRef.current = afterRest(() => {
       timerRef.current = null;
       readNow(rootPath, key, seat);
     }, SETTLE_MS);

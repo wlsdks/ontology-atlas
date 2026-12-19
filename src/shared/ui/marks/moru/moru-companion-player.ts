@@ -2,7 +2,7 @@ import reactions from './moru-reactions.json';
 import { companionMotion, type CompanionContext } from './moru-companion-motion';
 import { moruFrame } from './moru-frame';
 import { companionChoices, type CompanionGesture } from './moru-companion-choices';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** A local, finite response to touch; it never projects agent or folder status. */
 export function companionPlayer({ image, reactionImage, reactionSrc, body, bubble, bounds, animations, context, variation, reducedMotion, intent }: {
@@ -97,7 +97,7 @@ export function companionPlayer({ image, reactionImage, reactionSrc, body, bubbl
       if (rest.delay > 0) {
         // Finish the airborne hop even when the pointer now holds the actor.
         playAmbient();
-        timer = afterDelay(() => { timer = null; if (!disposed && requested) begin(requested, rest.at); }, rest.delay);
+        timer = holdFor(() => { timer = null; if (!disposed && requested) begin(requested, rest.at); }, rest.delay);
       } else begin(requested, rest.at);
     } else if (onScreen && !paused && held) {
       const rest = motion.restAt(Number(animations[0].currentTime ?? 0));
@@ -105,7 +105,7 @@ export function companionPlayer({ image, reactionImage, reactionSrc, body, bubbl
         // Attention is a grounded rest, not a freeze in the air. Explicit pause
         // and hidden-document handling still stop immediately via the branches below.
         playAmbient();
-        timer = afterDelay(() => {
+        timer = holdFor(() => {
           timer = null;
           if (disposed) return;
           for (const animation of animations) animation.currentTime = rest.at;

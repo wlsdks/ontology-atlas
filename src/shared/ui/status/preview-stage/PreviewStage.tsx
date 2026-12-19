@@ -8,7 +8,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PREVIEW_SPRING, ms, runEnd, type PreviewRun } from './preview-clock';
 import { PreviewCopyContext, type PreviewCopy } from './preview-copy';
 import { SPECIMENS, type SpecimenName } from './specimens/registry';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 /** The quiet second way in beside the stage's primary action. */
 export const PREVIEW_STAGE_LINK_CLASS = controlClass({
@@ -57,7 +57,7 @@ export function PreviewStage({ specimen, copy, folder, reserveFolderLine = false
 
   useEffect(() => {
     if (reduced) return;
-    const timer = afterDelay(() => setRested(true), runEnd(timeline, 'arrive'));
+    const timer = holdFor(() => setRested(true), runEnd(timeline, 'arrive'));
     return () => timer();
   }, [reduced, timeline]);
 

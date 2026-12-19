@@ -6,7 +6,7 @@ import {
   type AgentSessionRow,
   type AgentSessionsReadStatus,
 } from './tauri-work-status';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */
 export const SESSIONS_ASK_MS = 2000;
@@ -87,7 +87,7 @@ export function useAgentSessions(
           }
         }
       }
-      timer = afterDelay(() => void ask(), SESSIONS_ASK_MS);
+      timer = pollAgain(() => void ask(), SESSIONS_ASK_MS);
     };
     // Rust hears "on" before the first ask, since it refuses asks while it holds "off".
     void setAgentSessionsRead(true)

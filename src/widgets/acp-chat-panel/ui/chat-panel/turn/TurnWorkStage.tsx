@@ -10,7 +10,7 @@ import { workingShimmer } from '@/shared/lib/agent-chat/working-ink';
 import { MoruFloor } from './moru-stage/MoruFloor';
 import { FIRST_STAGE_MEMORY, type FolderKind } from './moru-stage/moru-playlist';
 import type { ChatT, SessionState } from '../chat-panel-props';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 const BUILD_STEP_NAMES = ['read', 'concepts', 'relations', 'finish'] as const;
 
@@ -75,7 +75,7 @@ export function TurnWorkStage({ t, work, folder }: { t: ChatT; work: TurnWork | 
 
   useEffect(() => {
     if (doneTurnId === null || finishingTurnId !== doneTurnId) return undefined;
-    const timer = afterDelay(() => setDancedTurnId(doneTurnId), TURN_DONE_HOLD_MS);
+    const timer = holdFor(() => setDancedTurnId(doneTurnId), TURN_DONE_HOLD_MS);
     return () => timer();
   }, [doneTurnId, finishingTurnId]);
 

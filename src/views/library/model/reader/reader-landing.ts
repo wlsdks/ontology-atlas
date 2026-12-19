@@ -1,5 +1,5 @@
 import { MOTION } from "@/shared/motion";
-import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
+import { deadline, holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
 
 /**
  * Where an opened page should stand once its body is painted: at a claim (a desk row: its sentence
@@ -125,7 +125,7 @@ export function landAtLine(
   };
   const startFade = () => {
     if (reduced) {
-      timer = afterDelay(remove, MARK_HOLD_MS);
+      timer = holdFor(remove, MARK_HOLD_MS);
       return;
     }
     fade = mark.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -149,7 +149,7 @@ export function landAtLine(
     startFade();
   };
   scroller.addEventListener("scrollend", settle, { once: true });
-  timer = afterDelay(settle, 900);
+  timer = deadline(settle, 900);
   return () => {
     scroller.removeEventListener("scrollend", settle);
     remove();

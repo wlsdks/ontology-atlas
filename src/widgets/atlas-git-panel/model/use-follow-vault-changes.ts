@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
+import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
 
 /**
  * How long after the watcher's last `vault-changed` the screen re-reads. The Rust watcher
@@ -46,7 +46,7 @@ export function useFollowVaultChanges({
     let timer: CancelDelay | undefined;
     void listen("vault-changed", () => {
       timer?.();
-      timer = afterDelay(() => {
+      timer = afterRest(() => {
         timer = undefined;
         if (cancelled) return;
         followVaultChange();

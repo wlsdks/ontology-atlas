@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { copyText } from "./copy-text";
-import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
+import { holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
 
 export type CopyFeedbackState = "idle" | "copied" | "done" | "failed";
 
@@ -50,7 +50,7 @@ export function useCopyFeedback(resetMs = COPY_FEEDBACK_RESET_MS): {
   const land = useCallback(
     (next: Outcome) => {
       show(next);
-      resetTimer.current = afterDelay(() => show("idle"), resetMs);
+      resetTimer.current = holdFor(() => show("idle"), resetMs);
     },
     [resetMs, show],
   );

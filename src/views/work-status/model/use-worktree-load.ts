@@ -3,7 +3,7 @@ import { FIRST_JUDGEMENT, nextJudgement, type ComputerJudgement } from '@/shared
 import { NO_PRESSURE, nextPressure, type LoadPressure } from '@/shared/lib/work-status/signals/load';
 import { recordLoadSample } from '@/shared/lib/work-status/signals/load-history';
 import { readLoad, setLoadRead, type LoadRead } from '@/shared/lib/work-status/tauri-work-status';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** One sample in this long while the screen is visible and load is on, counted from the last answer. */
 export const LOAD_SAMPLE_MS = 5000;
@@ -88,7 +88,7 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
           return;
         }
         toldOn = false;
-        if (visible()) timer = afterDelay(() => void run(sample), LOAD_SAMPLE_MS);
+        if (visible()) timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
         return;
       }
       nullsInARow = 0;
@@ -102,7 +102,7 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
           ? { root, status: 'read', sample: read, pressure, judgement }
           : { root, status: 'failed', sample: null, pressure, judgement };
       });
-      if (visible()) timer = afterDelay(() => void run(sample), LOAD_SAMPLE_MS);
+      if (visible()) timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
     };
 
     const run = async (step: () => Promise<void>) => {

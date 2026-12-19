@@ -2,7 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { useLocalVaultActions } from '@/entities/vault-session';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { recordListedLocalFsHandleContents, type LocalFsHandleRecord } from '@/entities/local-fs-handle';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { afterRest } from '@/shared/lib/scheduling/delays';
 
 /** The door's own arrival plays first; reads start once it has rested this long. */
 export const IDLE_PICTURES_START_MS = 1200;
@@ -55,7 +55,7 @@ export function useIdleFolderPictures({
     };
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown, true);
-    const start = afterDelay(() => {
+    const start = afterRest(() => {
       // An idle read never surfaces a failure: a folder it cannot read keeps its placeholder.
       Promise.resolve()
         .then(() =>

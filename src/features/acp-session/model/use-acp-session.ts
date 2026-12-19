@@ -46,7 +46,7 @@ import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn } from './turns/acp-turn';
 import { sendTurn } from './turns/send-turn';
 import { finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { deadline, afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export type { AcpEvent, AcpSessionStatus } from './conversation/acp-events';
 export type { AcpAutoDecision, PendingPermission } from './permissions/ask-permission';
@@ -672,7 +672,7 @@ export function useAcpSession({
     active.stopping = true;
     setTurnStopping(true);
     cancel();
-    turnStopTimerRef.current = afterDelay(() => {
+    turnStopTimerRef.current = deadline(() => {
       turnStopTimerRef.current = null;
       if (activeTurnRef.current !== active) return;
       resumeIdRef.current = sessionIdRef.current;
@@ -724,7 +724,7 @@ export function useAcpSession({
   const idleWhilePutAway = putAway && (status === 'ready' || status === 'error') && pending === null;
   useEffect(() => {
     if (!idleWhilePutAway) return;
-    const timer = afterDelay(() => void stopIdleChain(), PUT_AWAY_IDLE_STOP_MS);
+    const timer = afterRest(() => void stopIdleChain(), PUT_AWAY_IDLE_STOP_MS);
     return () => timer();
   }, [idleWhilePutAway, stopIdleChain]);
 

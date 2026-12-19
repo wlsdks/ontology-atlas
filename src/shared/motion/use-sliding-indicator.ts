@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useState, type CSSProperties } from "react";
 
 import { SPRING, springEasing, springSettleMs } from "./spring";
-import { nextFrame } from "@/shared/lib/scheduling/frame-loop";
 
 type IndicatorShape = "underline-x" | "surface-x" | "surface-y";
 
@@ -86,10 +85,14 @@ export function useSlidingIndicator(
   }, [container, measure]);
 
   const placed = box !== null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!placed || animated) return;
-    return nextFrame(() => setAnimated(true));
-  }, [placed, animated]);
+    // The first place is resolved before motion is allowed, so the indicator never slides in from
+    // where it stood unplaced: reading layout commits the placed style without a transition.
+    container?.getBoundingClientRect();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAnimated(true);
+  }, [container, placed, animated]);
 
   const itemRef = useCallback(
     (key: string) => (element: HTMLElement | null) => {

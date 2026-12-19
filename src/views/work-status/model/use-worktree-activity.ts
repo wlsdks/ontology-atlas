@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { readActivityStamps, readWorktreeActivity, type WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** How often the visible screen stats each worktree's `HEAD`, `index` and reflog right after a read. */
 export const STAMP_INTERVAL_MS = 1000;
@@ -79,7 +79,7 @@ export function useWorktreeActivity(
     const tick = async () => {
       if (!visible()) return;
       if (busy) {
-        timer = afterDelay(() => void tick(), wait);
+        timer = pollAgain(() => void tick(), wait);
         return;
       }
       busy = true;
@@ -112,7 +112,7 @@ export function useWorktreeActivity(
       } finally {
         busy = false;
         wait = didRead ? STAMP_INTERVAL_MS : Math.min(STAMP_SLOWEST_MS, wait * 2);
-        if (!cancelled && watching) timer = afterDelay(() => void tick(), wait);
+        if (!cancelled && watching) timer = pollAgain(() => void tick(), wait);
       }
     };
 

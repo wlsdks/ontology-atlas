@@ -76,14 +76,3 @@ export function frameTween(durationMs: number, step: (progress: number) => void)
   loop.request();
   return loop.stop;
 }
-
-/**
- * Runs `callback` at the next animation frame, before that frame paints; returns a cancel. Serves
- * two things only: an entry transition, whose start state must be on screen before the end state is
- * set, and work split off a long task so the first picture is not held behind it. Never a wait for
- * React, layout or focus: a commit has already placed them (`useFocusIntent`, a layout effect).
- */
-export function nextFrame(callback: () => void): () => void {
-  const frame = requestAnimationFrame(() => callback());
-  return () => cancelAnimationFrame(frame);
-}

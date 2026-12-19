@@ -6,7 +6,7 @@ import { EXIT_WINDOW_MS, useHeldValue } from '@/shared/lib/render-timing/use-pre
 import { MOTION } from '@/shared/motion';
 
 import type { ChatT, SessionState } from '../chat-panel-props';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 export function usePermissionReview({
   pending,
@@ -54,7 +54,7 @@ export function usePermissionReview({
   const [answerHold, setAnswerHold] = useState(0);
   useEffect(() => {
     if (answerHold === 0) return;
-    const id = afterDelay(() => setAnswerHold(0), EXIT_WINDOW_MS + MOTION.settle.duration * 1000);
+    const id = holdFor(() => setAnswerHold(0), EXIT_WINDOW_MS + MOTION.settle.duration * 1000);
     return () => id();
   }, [answerHold]);
   const pendingForCard = useMemo(

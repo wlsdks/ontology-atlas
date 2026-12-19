@@ -18,7 +18,7 @@ import { ConnectionGroup, type ReachListRow, type ReachRowHandlers } from "./Con
 import { reasonsByRelation, type ConnectionGroupsView } from "./map-datasheet";
 import { RelationGroupShell } from "./RelationGroupShell";
 import type { OntologyMapDetailPanelLabels, OntologyMapDetailPanelProps } from "./detail-panel-props";
-import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
+import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
 
 /** How long the pointer rests on a row before its reason shows, so a pass over the list stays quiet. */
 const REASON_REST_MS = 150;
@@ -133,7 +133,7 @@ export function RelationsZone({
       onHoverConnection?.(row.id);
       clearRest();
       const button = event.currentTarget;
-      restTimer.current = afterDelay(() => pointAt(row, button), REASON_REST_MS);
+      restTimer.current = afterRest(() => pointAt(row, button), REASON_REST_MS);
     },
     onPointerLeave: () => {
       clearRest();

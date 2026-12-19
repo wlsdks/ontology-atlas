@@ -35,7 +35,7 @@ import { useVaultChoice } from './use-vault-choice';
 import { useVaultDocWrites } from './use-vault-doc-writes';
 import { folderOnDisk, HeldOpen, type HeldFolderState } from '../held-folder/held-open';
 import { dotPathsOf } from '../held-folder/dot-paths';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** Throttle: every quick trip to an IDE and back would otherwise flash the UI. */
 const AUTO_REFRESH_DEBOUNCE_MS = 2000;
@@ -435,7 +435,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
       const last = tracker.lastAt;
       if (now - last < AUTO_REFRESH_DEBOUNCE_MS) {
         tracker.timer?.();
-        tracker.timer = afterDelay(() => {
+        tracker.timer = pollAgain(() => {
           tracker.lastAt = Date.now();
           void syncWithDisk();
         }, AUTO_REFRESH_DEBOUNCE_MS - (now - last));
@@ -478,7 +478,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     if (!freshHeartbeatAt) return;
     const staleAt =
       Date.parse(freshHeartbeatAt) + AGENT_ACTIVITY_STALE_AFTER_MS + HEARTBEAT_STALE_MARGIN_MS;
-    const timer = afterDelay(() => void syncWithDisk(), Math.max(0, staleAt - Date.now()));
+    const timer = pollAgain(() => void syncWithDisk(), Math.max(0, staleAt - Date.now()));
     return () => timer();
   }, [freshHeartbeatAt, syncWithDisk]);
 

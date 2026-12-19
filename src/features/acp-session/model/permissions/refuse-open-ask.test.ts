@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { refuseOpenAsk, type OpenAskSlots } from './refuse-open-ask';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 function slots(overrides: Partial<{ resolver: ((optionId: string | null) => void) | null; timer: CancelDelay | null }> = {}) {
   const resolver = 'resolver' in overrides ? overrides.resolver ?? null : vi.fn();
@@ -29,7 +29,7 @@ describe('refusing the card that is waiting for an answer', () => {
   it('cancels a write that was waiting out its settle delay before it is answered', () => {
     vi.useFakeTimers();
     const answered = vi.fn();
-    const timer = afterDelay(() => answered('allow'), 500);
+    const timer = holdFor(() => answered('allow'), 500);
     const { open } = slots({ timer });
     refuseOpenAsk(open);
     vi.advanceTimersByTime(1000);

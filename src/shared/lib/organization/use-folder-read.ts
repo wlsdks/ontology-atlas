@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { todayStamp } from './today-stamp';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** A burst of folder changes (an agent writing several files) is read once, this long after its last change. */
 const SETTLE_MS = 300;
@@ -95,7 +95,7 @@ export function useFolderRead<T>(
     if (stampRef.current === folderStamp) return undefined;
     stampRef.current = folderStamp;
     clear();
-    timerRef.current = afterDelay(() => {
+    timerRef.current = afterRest(() => {
       timerRef.current = null;
       void readNow(rootPath);
     }, SETTLE_MS);

@@ -1,7 +1,7 @@
 import type { TurnActivityKind } from '../../../turn-activity';
 import { CELL_PX, actPoses, floorReach, travelPoses, type FloorPose } from './moru-floor';
 import { nextCelebration, nextStep, type FolderKind, type StageMemory, type StageStep } from './moru-playlist';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export interface FloorScene {
   kind: TurnActivityKind;
@@ -115,7 +115,7 @@ export function moruFloorPlayer({
     if (timer !== null || ended || !visible || !plan) return;
     const pose = plan.poses[index]!;
     const hurried = calledOff && (plan.yields || scene.finishing);
-    timer = afterDelay(advance, hurried ? pose.ms / HURRY : pose.ms);
+    timer = holdFor(advance, hurried ? pose.ms / HURRY : pose.ms);
   };
 
   function advance() {

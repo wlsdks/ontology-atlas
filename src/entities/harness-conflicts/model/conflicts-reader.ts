@@ -1,5 +1,5 @@
 import { readHarnessConflicts, type HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** At most one comparison starts in this long, a person's press included (`surface-exceptions.md`). */
 export const READ_INTERVAL_MS = 10_000;
@@ -87,7 +87,7 @@ export function createConflictsReader(repository: string): ConflictsReader {
     if (timer !== undefined) return;
     const wait = startedAtMs + READ_INTERVAL_MS - Date.now();
     if (wait <= 0) return start();
-    timer = afterDelay(() => {
+    timer = pollAgain(() => {
       timer = undefined;
       if (wanted()) start();
       else if (state.again) publish({ ...state, again: false });

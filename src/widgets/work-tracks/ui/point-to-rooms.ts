@@ -1,6 +1,6 @@
 import { MOTION } from '@/shared/motion';
 import type { RoomAlert } from '../model/room-look';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** How long the rooms a header warning counts stay outlined after it is clicked. */
 const FLASH_MS = MOTION.choreography.duration * 3000;
@@ -17,7 +17,7 @@ function outline(rooms: readonly HTMLElement[], reduced: boolean): void {
     void room.offsetWidth;
     room.dataset.flash = 'true';
     flashEnds.get(room)?.();
-    flashEnds.set(room, afterDelay(() => {
+    flashEnds.set(room, holdFor(() => {
       delete room.dataset.flash;
       flashEnds.delete(room);
     }, FLASH_MS));

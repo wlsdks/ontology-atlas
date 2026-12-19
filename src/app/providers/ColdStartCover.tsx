@@ -8,7 +8,7 @@ import { MOTION } from "@/shared/motion/tokens";
 
 import { msUntilCoverGivesWay, msUntilCoverLifts, msUntilWaitShows } from "./cold-start-cover";
 import { VaultOpeningStage, vaultOpeningWords } from "./VaultOpeningStage";
-import { afterDelay } from "@/shared/lib/scheduling/sleep";
+import { holdFor } from "@/shared/lib/scheduling/delays";
 
 /** The wait enters on `map-overlay-in` and the cover leaves on `launch-cover-out`, both within `--motion-base`. */
 const MOTION_BASE_MS = MOTION.base.duration * 1000;
@@ -99,7 +99,7 @@ function LaunchCover({ pathname }: { pathname: string }) {
     if (!up || !folderOpening || wait !== null || screenStands) return;
     const now = performance.now();
     openingSinceMs.current ??= now;
-    const id = afterDelay(() => setWait({ map, shownAtMs: performance.now() }), msUntilWaitShows(now, openingSinceMs.current));
+    const id = holdFor(() => setWait({ map, shownAtMs: performance.now() }), msUntilWaitShows(now, openingSinceMs.current));
     return () => id();
   }, [up, folderOpening, wait, screenStands, map]);
 
@@ -109,7 +109,7 @@ function LaunchCover({ pathname }: { pathname: string }) {
     const now = performance.now();
     coverSinceMs.current ??= now;
     const shownAtMs = wait?.shownAtMs ?? null;
-    const id = afterDelay(
+    const id = holdFor(
       () => setLiftedBy(screenStands ? "screen" : "limit"),
       screenStands
         ? msUntilCoverLifts(now, shownAtMs, MOTION_BASE_MS)

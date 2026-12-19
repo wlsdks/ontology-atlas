@@ -16,7 +16,7 @@ import { readSessionChoices, type AcpSessionChoices } from './session-choices/ac
 import { asRecord, textValue } from './adapter-json';
 import { readSessionSummaries, type AcpSessionSummary } from './session-summaries';
 import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export interface AcpTransport {
   send(line: string): void | Promise<void>;
@@ -120,7 +120,7 @@ export function createAcpClient(
       const arm = () => {
         if (timeoutMs <= 0) return;
         timer?.();
-        timer = afterDelay(() => {
+        timer = deadline(() => {
           if (!pending.has(id)) return;
           pending.delete(id);
           reject(new Error(`acp-timeout: ${method}`));

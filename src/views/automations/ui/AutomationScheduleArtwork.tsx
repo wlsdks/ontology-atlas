@@ -8,7 +8,7 @@ import type { FeatureStageMotion } from '@/shared/ui';
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { frameTween } from '@/shared/lib/scheduling/frame-loop';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 export type AutomationClip = 'waiting' | 'read' | 'curious';
 export const REVIEW_TRAY_LIMIT = 3;
@@ -125,7 +125,7 @@ export function AutomationScheduleArtwork({ engaged, reduced, name, cadence }: F
   const full = scene.tray.slips === REVIEW_TRAY_LIMIT;
   useEffect(() => {
     if (!full) return undefined;
-    const timer = afterDelay(() => dispatch({ type: 'tray-cleared' }), FULL_TRAY_HOLD_MS);
+    const timer = holdFor(() => dispatch({ type: 'tray-cleared' }), FULL_TRAY_HOLD_MS);
     return () => timer?.();
   }, [full]);
 

@@ -38,7 +38,7 @@ import { DeskResultsHead } from './desk/DeskResultsHead';
 import { useDeskSwap } from './desk/use-desk-swap';
 import { useKeptDeskState } from '../../model/turns/kept-desk-state';
 import type { QuestionDeskReportRequest } from "../../model/turns/library-turn-requests";
-import { afterDelay } from "@/shared/lib/scheduling/sleep";
+import { deadline } from "@/shared/lib/scheduling/delays";
 
 export type { QuestionDeskReportDraft } from './desk/DeskReport';
 
@@ -154,7 +154,7 @@ export function LibraryQuestionDesk({
    * refused; `null` once the question changed or none came within the time a question may take.
    */
   const heldRevision = async (id: number): Promise<OpenVaultRevision | null> => {
-    const deadline = performance.now() + REVISION_WAIT_MS;
+    const waitEndsAt = performance.now() + REVISION_WAIT_MS;
     let resent = false;
     while (id === searchId.current) {
       const state = revisionNow.current;
@@ -164,11 +164,11 @@ export function LibraryQuestionDesk({
         resent = true;
         state.resendSnapshot();
       }
-      const left = deadline - performance.now();
+      const left = waitEndsAt - performance.now();
       if (left <= 0) return null;
       await new Promise<void>((resolve) => {
         revisionArrived.current = resolve;
-        afterDelay(resolve, left);
+        deadline(resolve, left);
       });
     }
     return null;

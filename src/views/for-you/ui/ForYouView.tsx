@@ -296,9 +296,12 @@ function GroupRows({
   );
 }
 
-/** A row that opens and closes in height and opacity once as it arrives or goes; it is simply there otherwise. */
+/**
+ * A row that opens and closes in height and opacity once as it arrives or goes; it is simply there
+ * otherwise. An arriving row opens from its `@starting-style`.
+ */
 function PresentRowItem({ phase, children }: { phase: RowPhase; children: ReactNode }) {
-  const closed = phase !== 'shown';
+  const closed = phase === 'leave';
   return (
     <li
       data-row-phase={phase}
@@ -306,6 +309,7 @@ function PresentRowItem({ phase, children }: { phase: RowPhase; children: ReactN
       className={cn(
         'grid transition-[grid-template-rows,opacity] duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none',
         closed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100',
+        phase === 'enter' && 'starting:grid-rows-[0fr] starting:opacity-0',
       )}
     >
       <div className="min-h-0 overflow-hidden">{children}</div>

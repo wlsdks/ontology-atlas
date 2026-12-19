@@ -6,7 +6,7 @@ import {
   recentVaultRowKey,
   type RecentVaultReachability,
 } from '../lib/recent-vault-row';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { deadline } from '@/shared/lib/scheduling/delays';
 
 /** Past this deadline the list draws anyway, so one unresponsive network volume cannot hold it. */
 const FIRST_ANSWER_DEADLINE_MS = 400;
@@ -28,7 +28,7 @@ export function useRecentVaultReachability(
       drawn = true;
       setStates((current) => ({ ...(current ?? {}), ...answers }));
     };
-    const deadline = afterDelay(draw, FIRST_ANSWER_DEADLINE_MS);
+    const cancelDeadline = deadline(draw, FIRST_ANSWER_DEADLINE_MS);
     (async () => {
       await Promise.all(
         records.map(async (record) => {
@@ -38,16 +38,16 @@ export function useRecentVaultReachability(
           if (drawn && !cancelled) setStates((current) => ({ ...(current ?? {}), [key]: answers[key] }));
         }),
       );
-      deadline();
+      cancelDeadline();
       draw();
     })().catch(() => {
       /* An unreadable list is not a failed screen; every row falls back to `unknown`. */
-      deadline();
+      cancelDeadline();
       draw();
     });
     return () => {
       cancelled = true;
-      deadline();
+      cancelDeadline();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on `identity`, see above.
   }, [identity]);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { adoptBodyLabelFont, bodyLabelFontAdopted, bodyLabelFontSettled, type DialLabels, type OntologyMapNode } from "@/widgets/ontology-map";
-import { afterDelay } from "@/shared/lib/scheduling/sleep";
+import { deadline } from "@/shared/lib/scheduling/delays";
 
 export const LABEL_FONT_WAIT_MS = 1_000;
 
@@ -30,7 +30,7 @@ export function useBodyLabelFont(text = ""): BodyLabelFont {
   useEffect(() => {
     if (bodyLabelFontSettled()) return;
     let live = true;
-    const cap = afterDelay(() => {
+    const cap = deadline(() => {
       if (live) setFont((was) => (was.ready ? was : { ...was, ready: true }));
     }, LABEL_FONT_WAIT_MS);
     void adoptBodyLabelFont().then((adopted) => {

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { MOTION, STAGGER } from './tokens';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 export const STAGGER_MAX_STEPS = 3;
 
@@ -62,7 +62,7 @@ export function useStaggerOnce({ vaultKey, listKey, ids, role = 'rise' }: Stagge
       entry.done = true;
       setEntering(null);
     };
-    const cancelSettle = afterDelay(settle, ENTRANCE_WINDOW_MS);
+    const cancelSettle = holdFor(settle, ENTRANCE_WINDOW_MS);
     const stop = () => {
       cancelSettle();
       for (const type of SETTLING_INPUTS) window.removeEventListener(type, settle, true);

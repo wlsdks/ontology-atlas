@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { isAgentTurnRunning, type LocalVaultState } from "@/entities/vault-session";
 import { isMappingActive, useFolderMappingRun, useWidestProjectLine } from "@/features/work-run";
 import { mapAnalysisChipModel, type MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-chip";
-import { afterDelay } from "@/shared/lib/scheduling/sleep";
+import { holdFor } from "@/shared/lib/scheduling/delays";
 
 type LocalVault = Pick<LocalVaultState, "status" | "manifest" | "mapAnalysisRecord" | "agentActivityStatus">;
 
@@ -67,7 +67,7 @@ export function useMapAnalysisChip(vault: LocalVault, folderPath: string | null)
   const wakeAtMs = model ? Math.min(model.runningUntilMs ?? Number.POSITIVE_INFINITY, nextLocalMidnightMs(nowMs)) : null;
   useEffect(() => {
     if (wakeAtMs === null) return undefined;
-    const timer = afterDelay(() => setNowMs(Date.now()), Math.max(0, wakeAtMs - Date.now()));
+    const timer = holdFor(() => setNowMs(Date.now()), Math.max(0, wakeAtMs - Date.now()));
     return () => timer();
   }, [wakeAtMs]);
   return model;

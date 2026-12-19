@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { EXIT_WINDOW_MS } from '@/shared/lib/render-timing/use-presence';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 export type Answer = 'allow' | 'reject' | 'correct' | 'always';
 
@@ -21,7 +21,7 @@ export function usePermissionAnswer(reviewStateKey: string) {
   const receiptReady = settled && receiptKey === reviewStateKey;
   useEffect(() => {
     if (!settled) return;
-    const id = afterDelay(() => setReceiptKey(reviewStateKey), EXIT_WINDOW_MS * 2);
+    const id = holdFor(() => setReceiptKey(reviewStateKey), EXIT_WINDOW_MS * 2);
     return () => id();
   }, [settled, reviewStateKey]);
 

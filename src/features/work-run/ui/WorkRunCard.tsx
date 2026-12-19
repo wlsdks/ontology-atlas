@@ -34,7 +34,7 @@ import { useSeatStepAside } from './use-seat-step-aside';
 import { WORK_CARD_ATTRIBUTE } from './use-clear-of-work-card';
 import { mappingTint, useMappingRunCopy, usePacedLine } from './use-mapping-run-copy';
 import { installWorkRunProbe } from './work-run-probe';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 /** `.app-update-card[data-state='closed']` and `.app-update-layer-out` fade over `--motion-base`. */
 const FADE_OUT_MS = Math.round(MOTION.base.duration * 1_000);
@@ -79,7 +79,7 @@ function useLeavingLayer(entry: SeatRun) {
   const leavingId = layers.leaving ? layerOf(layers.leaving) : null;
   useEffect(() => {
     if (!leavingId) return;
-    const timer = afterDelay(() => setLayers((state) => ({ ...state, leaving: null })), FADE_OUT_MS);
+    const timer = holdFor(() => setLayers((state) => ({ ...state, leaving: null })), FADE_OUT_MS);
     return () => timer();
   }, [leavingId]);
   return layers;

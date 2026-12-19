@@ -69,7 +69,7 @@ import {
   type MappingRun,
   type MappingStopCause,
 } from './mapping-run';
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export type WorkRunDoor = 'results' | 'conversation';
 
@@ -227,7 +227,7 @@ function paceProgress(next: MeaningProgress, at: number) {
     return;
   }
   pendingProgress = next;
-  progressTimer ??= afterDelay(() => {
+  progressTimer ??= pollAgain(() => {
     progressTimer = null;
     if (pendingProgress) setProgress(pendingProgress, progressAt + MEANING_PROGRESS_INTERVAL_MS);
   }, wait);

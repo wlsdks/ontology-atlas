@@ -24,7 +24,7 @@ import {
   type ListboxGrowth,
 } from "./select-growth";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
-import { afterDelay, type CancelDelay } from "@/shared/lib/scheduling/sleep";
+import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
 
 export interface SelectOption {
   value: string;
@@ -370,7 +370,7 @@ export function Select({
           break;
         }
       }
-      state.timer = afterDelay(() => {
+      state.timer = afterRest(() => {
         state.query = "";
         state.timer = null;
       }, 600);

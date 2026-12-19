@@ -25,7 +25,7 @@ import { RoomPanel } from './RoomPanel';
 import { RoomShelf } from './RoomShelf';
 import { BASE_SCREEN_COMMITS, useRoomCopy } from './use-room-copy';
 import styles from './rooms.module.css';
-import { afterDelay } from '@/shared/lib/scheduling/sleep';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 
 /** From this width a mini room spreads its newest commits and what is not committed into columns. */
 const SPREAD_MINI_W = 900;
@@ -357,7 +357,7 @@ function useRetirees(plan: RoomPlan, stageLimit: number, reduced: boolean) {
   const keys = retirees.map(retiree => retiree.entry.key).join('\u0000');
   useEffect(() => {
     if (!keys) return;
-    const timer = afterDelay(() => {
+    const timer = holdFor(() => {
       setState(current => ({ ...current, retirees: current.retirees.filter(retiree => !keys.split('\u0000').includes(retiree.entry.key)) }));
     }, RETIRE_MS);
     return () => timer();

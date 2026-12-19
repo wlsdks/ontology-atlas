@@ -1,4 +1,4 @@
-import { afterDelay, type CancelDelay } from '@/shared/lib/scheduling/sleep';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 // Adaptive poll cadence: after a detected change poll fast for a short window, then decay to the idle interval. Pure, so it is testable without the hook or timers.
 
 export interface PollCadenceConfig {
@@ -53,7 +53,7 @@ export function createAdaptivePoller(options: {
 }): AdaptivePoller {
   const config = options.config ?? DEFAULT_POLL_CADENCE;
   const now = options.now ?? (() => Date.now());
-  const setTimer = options.setTimer ?? ((callback, ms) => afterDelay(callback, ms));
+  const setTimer = options.setTimer ?? ((callback, ms) => pollAgain(callback, ms));
   const clearTimer = options.clearTimer ?? ((cancel) => (cancel as CancelDelay)());
 
   let generation = 0; // bumped on every start AND stop; stale callbacks bail

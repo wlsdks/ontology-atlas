@@ -9,7 +9,7 @@
 import { useSyncExternalStore } from "react";
 import { keepsRoute } from "./nav-destination";
 import { screenPathOf, type AppAddress } from "./app-address";
-import { afterDelay } from "@/shared/lib/scheduling/sleep";
+import { deadline, holdFor } from "@/shared/lib/scheduling/delays";
 
 /**
  * How long the pane may stand empty waiting for the next route; a screen's first visit takes about
@@ -92,7 +92,7 @@ function fade(crossfade: Crossfade, phase: "leaving" | "arriving", then: () => v
     crossfade.bare = phase === "leaving";
     settle();
   };
-  const timer = afterDelay(settle, readCrossfadeBudgetMs());
+  const timer = holdFor(settle, readCrossfadeBudgetMs());
   crossfade.pane.addEventListener("animationend", onEnd);
   crossfade.stopWaiting = () => {
     timer();
@@ -115,7 +115,7 @@ function changeRoute(crossfade: Crossfade): void {
   crossfade.stopWaiting();
   crossfade.phase = "empty";
   announce();
-  const timer = afterDelay(() => {
+  const timer = deadline(() => {
     if (current === crossfade && crossfade.phase === "empty") arrive(crossfade);
   }, ROUTE_CROSSFADE_COMMIT_TIMEOUT_MS);
   crossfade.stopWaiting = () => timer();
