@@ -13,6 +13,8 @@ pub enum ReadClass {
     CodexHooks,
     TomlMcpHeaders,
     PackageScripts,
+    /// A candidate record in `docs/experiments`, read only by Harness › Experiments' own pass.
+    ExperimentRecord,
     NotAllowed,
     Denied,
     Invalid,
@@ -60,6 +62,7 @@ impl ReadClass {
             Self::CodexHooks => "codex-hooks",
             Self::TomlMcpHeaders => "toml-mcp-headers",
             Self::PackageScripts => "package-scripts",
+            Self::ExperimentRecord => "experiment-record",
             Self::NotAllowed => "not-allowed",
             Self::Denied => "denied",
             Self::Invalid => "invalid",
@@ -219,6 +222,9 @@ pub fn read_class(path: &str) -> ReadClass {
         [".githooks", _] => ReadClass::Text,
         [".github", "workflows", file] if file.ends_with(".yml") || file.ends_with(".yaml") => {
             ReadClass::Text
+        }
+        ["docs", "experiments", file] if crate::experiments::is_candidate_name(file) => {
+            ReadClass::ExperimentRecord
         }
         _ if TEXT_TREES.iter().any(|tree| within(&parts, tree, true)) => ReadClass::Text,
         _ => ReadClass::NotAllowed,

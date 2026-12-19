@@ -1,0 +1,55 @@
+{
+  "title": "{count} 条实验记录",
+  "lead": "按 docs/experiments 中各条记录的原文，列出此前对本仓库的代理和检查做过的测试结果。修改被测对象之前，请先读一读。",
+  "about": "Atlas 只读取 docs/experiments 文件夹中的 Markdown 文件，不做任何修改。数字和结论按文件原文显示，Atlas 不做判断，也不求和。",
+  "reading": "正在读取实验记录",
+  "filter": {
+    "label": "测试对象",
+    "all": "全部",
+    "option": "{subject} ({count})",
+    "none": "没有测试过 {subject} 的实验。"
+  },
+  "verdict": {
+    "adopted": "采纳",
+    "rejected": "否决",
+    "inconclusive": "无定论",
+    "fixed": "已修复",
+    "none": "无结论",
+    "unknown": "无结论（文件中为 {value}）"
+  },
+  "row": {
+    "more": "另有 {count} 个"
+  },
+  "followUp": {
+    "row": "{date} 有后续记录",
+    "heading": "后续记录",
+    "open": "打开 {file}",
+    "missing": "已读取的记录中没有 {file}。"
+  },
+  "cites": "引用的记录",
+  "citedBy": "被引用于",
+  "detail": {
+    "metrics": "原文数字",
+    "metricNotNumber": "不是数字",
+    "metricsNone": "这条记录没有列出数字。",
+    "subjects": "测试对象",
+    "subjectOpen": "在上下文中打开 {file}",
+    "subjectNote": "这些数字描述的是该文件在 {date} 时的状态，之后可能已有变化。",
+    "links": "链接"
+  },
+  "empty": {
+    "title": "此仓库中没有实验记录",
+    "body": "在信息块 (frontmatter) 中写有 doc_type: experiment 的 Markdown 文件保存到 docs/experiments 后，测试会显示在这里。文件由你的代理编写，Atlas 只读取。"
+  },
+  "reason": {
+    "unparsed": "无法读取开头的信息块 (frontmatter)。",
+    "noDate": "信息块 (frontmatter) 和文件名中都没有日期。",
+    "newerFormat": "它使用了更新的格式 (experiment_schema: {value})。请更新 Atlas 后再读取。",
+    "tooLarge": "文件大于 256 KB。"
+  },
+  "capped": "另有 {count} 个文件未读取；Atlas 读取最新的 2,000 个。",
+  "error": {
+    "kept": "这次无法读取 docs/experiments（{reason}）。下面的列表来自 {time}。",
+    "none": "无法读取 docs/experiments（{reason}）。请重新读取，或确认该文件夹仍然存在。"
+  }
+}

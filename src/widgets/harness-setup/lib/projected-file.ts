@@ -4,7 +4,7 @@ import { harnessReadClass, type HarnessReadClass } from '@/entities/agent-files'
  * Files Atlas reads only a part of (`surface-exceptions.md`, the second exception): Rust hands the
  * page that part as one-line JSON or header lines, never the file as written. Pure.
  */
-type ProjectedClass = Exclude<HarnessReadClass, 'text' | 'not-allowed' | 'denied' | 'invalid'>;
+type ProjectedClass = Exclude<HarnessReadClass, 'text' | 'experiment-record' | 'not-allowed' | 'denied' | 'invalid'>;
 
 const PROJECTED: ReadonlySet<HarnessReadClass> = new Set<ProjectedClass>([
   'claude-settings',
