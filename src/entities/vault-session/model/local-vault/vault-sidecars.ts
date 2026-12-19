@@ -12,7 +12,11 @@ import {
   type MapAnalysis,
   type MapAnalysisRecordState,
 } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
-import { parseAgentActivityLog, type AgentActivityEntry } from '@/shared/lib/agent-activity/agent-activity-log';
+import {
+  ABSENT_AGENT_ACTIVITY_LOG,
+  parseAgentActivityLog,
+  type AgentActivityLogRead,
+} from '@/shared/lib/agent-activity/agent-activity-log';
 import {
   parseAcpWorkReceipts,
   type AcpWorkReceipt,
@@ -33,6 +37,8 @@ import {
   VAULT_SIDECARS,
   type VaultSidecar,
 } from './sidecar-paths';
+import { failureCodeOf } from '@/shared/lib/failures/failure-code';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 export interface AgentConfigStatus {
   mcpJson: boolean;
@@ -207,7 +213,7 @@ export function structurallyEqualStatus(a: unknown, b: unknown): boolean {
 export interface VaultSidecarStatuses {
   agentConfigStatus: AgentConfigStatus;
   agentActivityStatus: AgentActivityStatus;
-  agentActivityLog: AgentActivityEntry[];
+  agentActivityLog: AgentActivityLogRead;
   acpWorkReceipts: AcpWorkReceipt[];
   mapAnalysisRecord: MapAnalysisRecordState;
 }
@@ -237,16 +243,25 @@ export async function readVaultSidecarStatuses(handle: FileSystemDirectoryHandle
 
 const ACTIVITY_LOG_SHOWN_ENTRIES = 50;
 
-async function readAgentActivityLog(handle: FileSystemDirectoryHandle): Promise<AgentActivityEntry[]> {
+/**
+ * The log's last entries. A folder no agent has written to has no log, which is `absent`; any other
+ * failed read is `unreadable`, so the inbox says it could not read rather than "nothing on record".
+ * The folder still opens either way.
+ */
+export async function readAgentActivityLog(handle: FileSystemDirectoryHandle): Promise<AgentActivityLogRead> {
+  let raw: string | null;
   try {
     const rootPath = getTauriVaultRootPath(handle);
-    const raw = rootPath
+    raw = rootPath
       ? await readTauriVaultTextTail(rootPath, ACTIVITY_LOG_PATH, ACTIVITY_LOG_SHOWN_ENTRIES)
       : await readTextFileIfPresent(handle, ACTIVITY_LOG_PATH);
-    return raw ? parseAgentActivityLog(raw, { limit: ACTIVITY_LOG_SHOWN_ENTRIES }) : [];
-  } catch {
-    return [];
+  } catch (error) {
+    if (failureCodeOf(error) === 'target-missing') return ABSENT_AGENT_ACTIVITY_LOG;
+    reportWebviewError('unhandledrejection', error);
+    return { kind: 'unreadable' };
   }
+  if (raw === null) return ABSENT_AGENT_ACTIVITY_LOG;
+  return { kind: 'read', entries: parseAgentActivityLog(raw, { limit: ACTIVITY_LOG_SHOWN_ENTRIES }) };
 }
 
 /**

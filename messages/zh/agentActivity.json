@@ -68,6 +68,7 @@
   "todoEmptyRepair": "看看文件夹里有没有需要修复的地方",
   "resultsEmpty": "还没有完成的工作。",
   "historyEmpty": "还没有任何记录。",
+  "activityLogUnreadable": "无法读取代理活动记录，这里可能缺少部分工作。",
   "askSentence": "{agent} 正在请求权限",
   "askSentenceUnknown": "智能体正在请求权限",
   "askDoor": "审阅",
