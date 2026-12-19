@@ -9,5 +9,6 @@ Follow the [shared workflow](../../../.agents/skills/integrate/workflow.md) at t
 Read supporting references only for the current phase.
 
 Use Claude's named `code-reviewer` when the workflow requires one, and
-`implementer` for a fix on the integration branch. Keep the existing agent
-effort tiers.
+`implementer` for a fix on the integration branch. When the work ran an
+experiment, `tech-writer` writes its post before the lead reports done. Keep
+the existing agent effort tiers.

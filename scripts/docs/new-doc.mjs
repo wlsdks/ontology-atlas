@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { DOC_AREAS, DOC_TYPES, newDocPath } from '../lib/docs/doc-types.mjs';
+import { DOC_TYPES, areasFor, newDocPath } from '../lib/docs/doc-types.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -42,7 +42,7 @@ function yamlScalar(value) {
 export function createDoc({ type, area, group, slug, title, date = today(), root = ROOT }) {
   const creatable = Object.keys(DOC_TYPES).filter((kind) => kind !== 'index');
   if (!creatable.includes(type)) throw new Error(`--type must be one of ${creatable.join(', ')}`);
-  if (!DOC_AREAS.includes(area)) throw new Error(`--area must be one of ${DOC_AREAS.join(', ')}`);
+  if (!areasFor(type).includes(area)) throw new Error(`--area must be one of ${areasFor(type).join(', ')}`);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug ?? '')) throw new Error('--slug must be lowercase-kebab ASCII');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('--date must be YYYY-MM-DD');
   const featuresDir = path.join(root, 'docs', 'features');
@@ -56,6 +56,7 @@ export function createDoc({ type, area, group, slug, title, date = today(), root
     .replace('title: {{title}}', `title: ${yamlScalar(docTitle)}`)
     .replaceAll('{{title}}', docTitle)
     .replaceAll('{{area}}', area)
+    .replaceAll('{{slug}}', slug)
     .replaceAll('{{date}}', date);
   const absolute = path.join(root, relativePath);
   mkdirSync(path.dirname(absolute), { recursive: true });

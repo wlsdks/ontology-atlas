@@ -15,9 +15,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   COMMON_REQUIRED,
-  DOC_AREAS,
   DOC_TYPES,
   allowedKeys,
+  areasFor,
   isForbiddenKey,
   isFrozenDocPath,
   statusValues,
@@ -27,6 +27,7 @@ import { collectMarkdownLinks, collectProseDocRefs, isExternalTarget } from '../
 import { parseFrontmatter } from '../lib/frontmatter-codec.mjs';
 import { improvementsIndexProblems } from './improvements-index.mjs';
 import { researchProblems } from '../research/check.mjs';
+import { postSchemaProblems } from '../lib/records/experiment-posts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -119,8 +120,12 @@ export function checkDoc(repoPath, raw, { root = ROOT, decisions = decisionIds(r
   if (frontmatter.status !== undefined && !statusValues().includes(frontmatter.status)) {
     report('status', `"${frontmatter.status}" is not one of ${statusValues().join(', ')}`);
   }
-  if (frontmatter.area !== undefined && !DOC_AREAS.includes(frontmatter.area)) {
-    report('area', `"${frontmatter.area}" is not one of ${DOC_AREAS.join(', ')}`);
+  const areas = areasFor(docType);
+  if (frontmatter.area !== undefined && !areas.includes(frontmatter.area)) {
+    report('area', `"${frontmatter.area}" is not one of ${areas.join(', ')}`);
+  }
+  if (docType === 'experiment') {
+    for (const { key, message } of postSchemaProblems(repoPath, frontmatter)) if (key !== 'area') report(key, message);
   }
   const allowed = allowedKeys(docType);
   for (const key of Object.keys(frontmatter)) {
@@ -321,7 +326,7 @@ export function citationProblems(root = ROOT) {
 }
 
 const DATED_NAME = /20\d{2}-?[01]\d-?[0-3]\d/;
-const DATED_HOMES = /^docs\/(?:specs|records|research|ontology|benchmark\/results)\//;
+const DATED_HOMES = /^docs\/(?:specs|records|experiments|research|ontology|benchmark\/results)\//;
 
 export function datedDocProblems(trackedDocs) {
   return trackedDocs

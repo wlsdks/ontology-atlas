@@ -55,13 +55,14 @@ During a long turn, say in a line what you are doing every few tool calls.
 A fact the source can answer comes from a script: run or extend the `pnpm`
 command (`docs/DEVELOPMENT-CHECKS.md` lists them) and read its output instead
 of re-deriving it.
-An undecided feature is one file in `docs/ideas/`, a researched answer one in
-`docs/research/`; a decided plan is a `docs/specs/` spec with a dated
-`## Revisions` log. Write no other plans, retrospectives, handoffs or notes into the
-repository or `~/scratch`; reasons go in commit bodies and pull requests,
-working files in the session scratchpad. Screenshots, recordings and image drafts are working
-files: attach them to the pull request. Git keeps only media the product
-ships (`committed-media.contract.test.ts`). Skill design:
+An undecided feature goes in `docs/ideas/`, research in `docs/research/`, a
+decided plan in a `docs/specs/` spec with a dated `## Revisions` log. A measured
+experiment gets one post in `docs/experiments/`, never rewritten, by
+`tech-writer`. Write no other plans or notes into the repository or `~/scratch`;
+reasons go in commits and pull requests, working files in the session
+scratchpad. Attach images and recordings to the pull request: Git keeps only
+media the product ships
+(`committed-media.contract.test.ts`). Skill design:
 `docs/engineering/agent-instructions.md`.
 
 ## Choose the relevant workflow

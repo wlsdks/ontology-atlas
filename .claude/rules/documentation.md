@@ -56,3 +56,8 @@ An improvement in speed, memory, reliability or a way of working, or one tried
 and dropped for a reason worth knowing, has one living file in
 `docs/improvements/`. The same change adds or updates it, with real
 measurements, then runs `pnpm improvements:index` (`docs/improvements/README.md`).
+
+Experiment posts in `docs/experiments/` are permanent the same way: never
+delete, rename or rewrite one; the only edit is an appended dated `Follow-up`
+line linking a newer post (`docs/experiments/README.md`). `pnpm decisions:check`
+enforces it against the branch base.

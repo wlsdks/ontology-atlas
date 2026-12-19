@@ -14,7 +14,8 @@ const armedVectorRoots = new Set<string>();
  * from the watcher, and each re-read the slow poll triggers start a stamp pass on a background
  * thread. No changed-path list crosses the bridge; a pass finds what changed by itself. A folder
  * with a stored search-by-meaning choice sends it once, so Rust updates its changed passages
- * without the Library being visited, and keeps a job the person stopped stopped.
+ * without the Library being visited, and keeps a job the person stopped stopped. Nothing on screen
+ * waits on these commands; one that fails reaches the app log (`WebviewErrorReporter`).
  */
 export function TauriVaultIndexBridge() {
   const { status, handle, lastLoadedAt } = useLocalVaultState("status", "handle", "lastLoadedAt");
@@ -24,7 +25,7 @@ export function TauriVaultIndexBridge() {
 
   useEffect(() => {
     if (!active || rootPath === null) return;
-    void syncVaultIndex(rootPath, true).catch(() => undefined);
+    void syncVaultIndex(rootPath, true);
   }, [active, rootPath, indexSwitch]);
 
   useEffect(() => {
@@ -32,12 +33,12 @@ export function TauriVaultIndexBridge() {
     const choice = vaultVectorSource.read(rootPath);
     if (choice === null) return;
     armedVectorRoots.add(rootPath);
-    void vectorStatus(rootPath, choice.source, choice.paused).catch(() => undefined);
+    void vectorStatus(rootPath, choice.source, choice.paused);
   }, [active, rootPath]);
 
   useEffect(() => {
     if (!active || rootPath === null || lastLoadedAt === null) return;
-    void syncVaultIndex(rootPath, false).catch(() => undefined);
+    void syncVaultIndex(rootPath, false);
   }, [active, rootPath, lastLoadedAt]);
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export function TauriVaultIndexBridge() {
     let cancelled = false;
     let unlisten: (() => void) | undefined;
     void listen("vault-changed", () => {
-      void syncVaultIndex(rootPath, false).catch(() => undefined);
+      void syncVaultIndex(rootPath, false);
     })
       .then((stop) => {
         if (cancelled) stop();

@@ -55,8 +55,9 @@ export interface ConnectorStore {
 export function createConnectorStore(medium: SidecarFile): ConnectorStore {
   let queue: Promise<unknown> = Promise.resolve();
   const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
+    // The next job runs after this one settles either way; its caller holds its failure.
     const run = queue.then(job, job);
-    queue = run.catch(() => undefined);
+    queue = run;
     return run;
   };
 
