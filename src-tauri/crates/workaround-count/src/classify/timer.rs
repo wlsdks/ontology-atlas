@@ -47,10 +47,6 @@ const TIMING_FOLDERS: [&str; 2] = ["shared/lib/scheduling/", "shared/lib/render-
 /// The shared helpers that run their callback every frame: a loop or a tween, never a deferral.
 const LOOP_HELPERS: [&str; 2] = ["createFrameLoop", "frameTween"];
 
-/// A local helper's body holds at most this many statements besides its deferral, unless the
-/// callback it defers is one of its parameters.
-const HELPER_STATEMENTS: usize = 3;
-
 /// Why a deferral does not count.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Legitimate {
@@ -445,7 +441,10 @@ impl<'t> Reader<'_, 't, '_> {
     }
 
     /// The local helper the deferral sits in, with the places the file names it: a named
-    /// function, not a component or hook, holding the deferral as one of a few statements.
+    /// function, not a component or hook, whose whole body is the deferral, or that defers a
+    /// callback it takes as a parameter. A handler that also defers something (`onClick` that
+    /// closes a panel, then focuses a frame later) is no helper: its deferral counts once, where
+    /// it is written, however many places name the handler.
     fn local_helper(&self, call: Node<'t>) -> Option<(Node<'t>, Vec<Node<'t>>)> {
         let function = enclosing_function(call)?;
         let name = function_name(function, self.scope.source)?;
@@ -453,19 +452,13 @@ impl<'t> Reader<'_, 't, '_> {
             return None;
         }
         let statements = statements(body(function)?);
-        let direct = statements.iter().any(|statement| {
-            contains(*statement, call) && enclosing_function(call) == Some(function)
-        });
-        if !direct {
-            return None;
-        }
+        let whole_body = matches!(statements.as_slice(), [only] if contains(*only, call));
         let argument = arguments(call).first().copied()?;
-        let small = statements.len() <= HELPER_STATEMENTS + 1;
         let passes_parameter = matches!(
             self.resolve(argument, Some(function)),
             Callback::Parameter(_)
         );
-        (small || passes_parameter).then(|| (function, self.scope.uses(function)))
+        (whole_body || passes_parameter).then(|| (function, self.scope.uses(function)))
     }
 
     /// The loop a self-rescheduling deferral belongs to: the named function around the call that

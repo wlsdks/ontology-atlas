@@ -344,3 +344,36 @@ fn classify_catches_and_disables_by_the_definition() {
         disagreements.len()
     );
 }
+
+/// A handler that defers a focus counts once, where the deferral is written, not at every place
+/// that names the handler: `src/views/change-briefing` holds exactly the audit's 37 P3 lines,
+/// not the 50 counted when each `onClick={returnToChange}` counted again.
+#[test]
+fn classify_counts_a_handler_once_however_often_it_is_named() {
+    let raw = fixture(RAW);
+    let folder = "src/views/change-briefing/";
+    let patches: Vec<(String, u32)> = raw
+        .calls
+        .iter()
+        .filter(|call| call.file.starts_with(folder) && call.audit.starts_with('P'))
+        .map(|call| (call.file.clone(), call.line))
+        .collect();
+    let timer_rows: Vec<String> = workaround_count::shapes()
+        .iter()
+        .filter(|row| row.family == workaround_count::ShapeFamily::Timer)
+        .map(|row| row.id.clone())
+        .collect();
+    let mut found: Vec<(String, u32)> = raw
+        .files
+        .iter()
+        .filter(|(file, _)| file.starts_with(folder))
+        .flat_map(|(file, text)| classify_file(file, text))
+        .filter(|finding| timer_rows.contains(&finding.shape))
+        .map(|finding| (finding.file, finding.line))
+        .collect();
+    found.sort();
+    let mut expected = patches;
+    expected.sort();
+    assert_eq!(expected.len(), 37, "the audit's P calls in {folder}");
+    assert_eq!(found, expected);
+}
