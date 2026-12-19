@@ -154,3 +154,5 @@ The round cap needs a rule: a new head after a pass restarts the count.
   for the 167 relays and 0 peer messages.
 - [Team vs single, round 2](2026-12-19-team-vs-single-round-2.md) for why the
   formation stays reserved for one-way changes.
+
+Follow-up (2026-12-20): its 0 relays counted only relayed findings, not every lead message [lead tokens per landed PR](2026-12-20-lead-tokens-per-landed-pr.md).
