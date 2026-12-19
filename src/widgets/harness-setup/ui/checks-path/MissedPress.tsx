@@ -40,9 +40,10 @@ export function MissedPress({ place, say }: { place: MissedPlace; say: Say }) {
   const requestId = useId();
   const headingId = useId();
   const last = useMemo(() => lastLook(place.docs, today), [place.docs, today]);
-  const words = { agent: agent?.label ?? '', folder: REPEATED_FIXES_FOLDER };
+  const since = lookSince(last, today);
+  const words = { agent: agent?.label ?? '', folder: REPEATED_FIXES_FOLDER, since };
   const request = agent
-    ? missedRequest({ agent: agent.label, repository: place.repository, folder: `${place.vaultRoot}/${REPEATED_FIXES_FOLDER}`, since: lookSince(last, today) }, say)
+    ? missedRequest({ agent: agent.label, repository: place.repository, folder: `${place.vaultRoot}/${REPEATED_FIXES_FOLDER}`, since }, say)
     : null;
   const press = async () => {
     if (request !== null && (await send(request))) void navigate(DESTINATION_ADDRESS.map);
@@ -55,7 +56,7 @@ export function MissedPress({ place, say }: { place: MissedPlace; say: Say }) {
         <span className={NOTE}>{say('checks.missed.when')}</span>
       </div>
       <p className="mt-4 text-pretty text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('checks.missed.before.title')}</p>
-      <p className={cn(NOTE, 'mt-1')}>{say('checks.missed.before.body')}</p>
+      <p className={cn(NOTE, 'mt-1')}>{say('checks.missed.before.body', words)}</p>
       {agent === null ? (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <Link

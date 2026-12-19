@@ -47,6 +47,7 @@ describe('MissedPress', () => {
     await waitFor(() => expect(screen.getByTestId('checks-missed')).toHaveTextContent('Codex'));
     expect(screen.getByTestId('checks-missed')).not.toHaveTextContent('Claude');
     expect(button()).toHaveTextContent('놓친 문제 찾기');
+    expect(screen.getByTestId('checks-missed')).toHaveTextContent('2026-10-19 이후의 기록');
     fireEvent.click(screen.getByTestId('checks-missed-show'));
     const request = screen.getByTestId('checks-missed-request').textContent!;
     expect(request).toContain('2026-10-19부터');
@@ -62,6 +63,7 @@ describe('MissedPress', () => {
     const overview = { path: 'repeated-fixes/overview.md', frontmatter: { repeated_fixes_schema: 'repeated-fixes-overview/v1', looks: ['2026-11-19'] } };
     await show([overview as unknown as VaultDoc]);
     await waitFor(() => expect(button()).toHaveTextContent('다시 찾아보기'));
+    expect(screen.getByTestId('checks-missed')).toHaveTextContent('2026-11-19 이후의 기록');
     fireEvent.click(screen.getByTestId('checks-missed-show'));
     expect(screen.getByTestId('checks-missed-request')).toHaveTextContent('2026-11-19부터');
   });
