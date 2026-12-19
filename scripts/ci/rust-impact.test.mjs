@@ -8,6 +8,7 @@ import {
   APP_PACKAGE,
   IDLE_JOBS_TITLE,
   JOB_OF_OUTPUT,
+  PARTS_OF_JOB,
   PLAN_JOB,
   cratesOfPath,
   gitattributesSelection,
@@ -19,6 +20,7 @@ import {
   lockfileOwnEntries,
   manifestSections,
   parsePatch,
+  partName,
   planChanges,
   planOutputs,
   repositoryPathOf,
@@ -28,6 +30,7 @@ import {
   withSourceReads,
   workspaceGraph,
 } from './rust-impact.mjs';
+import { passingRunOfTree } from '../desktop/find-passing-run-of-tree.mjs';
 import { rustTestCrates, workspaceMembers } from './rust-test-crates.mjs';
 
 /**
@@ -215,7 +218,7 @@ test('the v2.10.14 release changed only version fields, so it runs no Rust job',
   assert.match(plan.reason, /^only version fields changed \(mcp\/package\.json, /);
   const outputs = planOutputs(plan, SETS);
   for (const output of Object.keys(JOB_OF_OUTPUT)) assert.equal(outputs[output], false, `${output} stays idle`);
-  assert.deepEqual(idleJobs(outputs), [...ALWAYS_EXEMPT_JOBS, ...Object.values(JOB_OF_OUTPUT)]);
+  assert.deepEqual(idleJobs(outputs).filter((name) => !name.includes(', part ')), [...ALWAYS_EXEMPT_JOBS, ...Object.values(JOB_OF_OUTPUT)]);
 });
 
 test('the v2.10.13 release moved pinned versions in Rust source too, so the app alone runs', () => {
@@ -322,7 +325,13 @@ test('the plan names the jobs it leaves idle in a notice a reader of the run par
   const store = planOutputs(planChanges([{ path: 'src-tauri/crates/store/src/lib.rs', versionOnly: false }], GRAPH), SETS);
   assert.deepEqual(jobsOfIdleNotice(messageOf(idleJobsNotice(store))), [JOB_OF_OUTPUT.full]);
   const reused = reusedOutputs(store, 42);
-  assert.deepEqual(jobsOfIdleNotice(messageOf(idleJobsNotice(reused))), Object.values(JOB_OF_OUTPUT), 'a reused verdict leaves every job idle');
+  const idle = jobsOfIdleNotice(messageOf(idleJobsNotice(reused)));
+  assert.deepEqual(idle.filter((name) => !name.includes(', part ')), Object.values(JOB_OF_OUTPUT), 'a reused verdict leaves every job idle');
+  assert.deepEqual(
+    idle.filter((name) => name.includes(', part ')),
+    [1, 2, 3].map((part) => `Test Rust on Windows, part ${part} of 3`),
+    'an idle divided job leaves each of its parts idle',
+  );
   assert.ok(!jobsLeftIdle(reused).includes(ALWAYS_EXEMPT_JOBS[0]), 'the installer job runs on a manual run whatever the plan');
   const every = planOutputs(planChanges([{ path: 'rust-toolchain.toml', versionOnly: false }], GRAPH), SETS);
   assert.equal(idleJobsNotice(every), null, 'a plan that runs every job writes no notice');
@@ -369,7 +378,7 @@ test('each plan output starts the workflow job named for it, and nothing else st
   for (const [output, name] of Object.entries(JOB_OF_OUTPUT)) {
     const job = jobs.find((block) => block.includes(`\n    name: ${name}\n`));
     assert.ok(job, `no job is named ${name}`);
-    assert.match(job, /\n    needs: plan\n/, `${name} waits for the plan`);
+    assert.match(job, PARTS_OF_JOB[name] ? /\n    needs: \[plan, [\w-]+\]\n/ : /\n    needs: plan\n/, `${name} waits for the plan`);
     assert.match(job.split('\n').find((line) => line.startsWith('    if: ')) ?? '', new RegExp(`^    if: \\$\\{\\{ needs\\.plan\\.outputs\\.${output} == 'true' && `), `${name} runs on its plan output`);
   }
   for (const name of ALWAYS_EXEMPT_JOBS) assert.ok(workflow.includes(`\n    name: ${name}\n`), `no job is named ${name}`);
@@ -379,4 +388,36 @@ test('each plan output starts the workflow job named for it, and nothing else st
   for (const output of [...Object.keys(JOB_OF_OUTPUT), 'installed', 'app', 'crates', 'run']) {
     assert.ok(plan.includes(`      ${output}: \${{ steps.impact.outputs.${output} }}`), `the plan job exports ${output}`);
   }
+});
+
+test('a divided job passes only when every part did, and its parts cover every test', () => {
+  const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
+  const jobs = workflowJobs(workflow);
+  const name = JOB_OF_OUTPUT.windows;
+  const total = PARTS_OF_JOB[name];
+  const named = [...jobs].filter(([, block]) => block.includes(`\n    name: ${partName(name)}\n`));
+  assert.equal(named.length, 1, `one job is named ${partName(name)}`);
+  const [[id, parts]] = named;
+  const all = Array.from({ length: total }, (_, index) => index + 1).join(', ');
+  const runsTests = "needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true'";
+  assert.ok(parts.includes(`\n        part: \${{ fromJSON((${runsTests}) && '[${all}]' || '[1]') }}\n`), 'every part runs when a crate is tested');
+  assert.ok(parts.includes('\n      fail-fast: false\n'), 'one part failing must not cancel the others');
+  const partitions = [...parts.matchAll(/--partition (\S+(?: matrix\.part \}\}\S*)?)/g)].map((match) => match[1]);
+  assert.deepEqual(partitions, [`hash:\${{ matrix.part }}/${total}`], 'the test step runs its part and no other');
+  const tests = parts.slice(0, parts.indexOf('--partition')).split('\n      - name: ').at(-1);
+  assert.ok(tests.includes(`if: env.PLANNED == 'true' && (${runsTests})\n`), 'no part skips its tests while the plan selects a crate');
+  const verdict = [...jobs.values()].find((block) => block.includes(`\n    name: ${name}\n`));
+  assert.ok(verdict.includes(`\n    needs: [plan, ${id}]\n`), 'the verdict waits for the parts');
+  assert.match(verdict, /\n    if: [^\n]*!cancelled\(\)/, 'a failed part must not skip the verdict, which would read as no failure');
+  assert.ok(verdict.includes(`PARTS: \${{ needs.${id}.result }}`), 'the verdict reads the parts');
+  assert.ok(verdict.includes('if [ "$PARTS" != "success" ]; then'), '"not failure" would pass a skipped or cancelled part');
+});
+
+test('a run whose Windows tests were idle is reused only by a plan that leaves them idle', () => {
+  const skipped = (jobName) => ({ name: jobName, conclusion: 'skipped' });
+  const jobs = [{ name: PLAN_JOB, conclusion: 'success' }, skipped(JOB_OF_OUTPUT.windows), skipped(partName(JOB_OF_OUTPUT.windows))];
+  const find = (exemptJobs) => passingRunOfTree({ runs: [{ databaseId: 9, headSha: 'head' }], tree: 't', treeOf: () => 't', jobsOf: () => jobs, exemptJobs });
+  const outputs = Object.fromEntries(Object.keys(JOB_OF_OUTPUT).map((output) => [output, true]));
+  assert.equal(find(idleJobs({ ...outputs, windows: false })), 9);
+  assert.equal(find(idleJobs(outputs)), null);
 });

@@ -126,7 +126,11 @@ Locally `pnpm rust:test`
 runs the same nextest with the default profile, which retries a failed test once
 and reports a pass on the retry as `FLAKY`; the `ci` profile does not retry. `RUST_CRATES` sits on the cargo steps alone, because
 `Swatinem/rust-cache` hashes every `CARGO*` and `RUST*` variable into its key
-and a job-level selection kept pull requests from reading main's cache. The goldens comparison runs on Windows in two shards. Test
+and a job-level selection kept pull requests from reading main's cache. The goldens comparison runs on Windows in one job. The
+Windows tests run on three machines: each builds every test program and runs
+the third nextest gives it by the hash of the test's name, with temporary files
+on the D: drive the checkout is on, and `Test Rust on Windows` is the one
+verdict of the three. Test
 and lint jobs place a debug sidecar (`pnpm mcp:build-binary -- --debug`) for
 Tauri's `externalBin`, so no pull-request job compiles the release profile it
 does not ship. A push reuses a run that passed every job its plan would run on the same tree (the train's or the pull request's,
@@ -307,7 +311,7 @@ shows each lane's last time and the range of its recent passes from it.
 | Native · test Rust on macOS | 480 s | estimated; the whole workspace's debug test build took 3m52s | the app and the platform crates on the shipped OS |
 | Native · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 151 that touch the file system | the program answers the goldens on Windows where file systems differ |
 | Native · lint Rust on Windows | 420 s | measured 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold | `windows` lint findings, beside the tests rather than before them |
-| Native · test Rust on Windows | 900 s | measured 2026-12-12: 417 and 667 s on an exact cache key, 839 s cold | the app and the platform crates on Windows |
+| Native · test Rust on Windows (x3, then one verdict) | 660 s per part | estimated from one machine's 1,090 s (run 50441913770, 2026-12-19: 150 s of setup, 230 s of build, 617 s for 2,841 tests) | the app and the platform crates on Windows |
 | Native · check, lint and test the app on Linux (`linux-check.yml`) | 1500 s | estimated; a cold check of the app crate took 77 s on a 17-core arm64 machine (2026-12-11) | `target_os = "linux"` code and Tauri's GTK/WebKitGTK half compile and lint clean in `ubuntu:22.04` (glibc 2.35), and its Linux-only tests pass |
 | Native · reuse a passing run of the same tree (push, manual; `linux-check.yml` on push) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
 | Windows beta · installer (manual) | 1800 s | 1,378 s median over 4 runs (2026-11-16 to 11-30) | the unsigned installer installs, launches and is clean |

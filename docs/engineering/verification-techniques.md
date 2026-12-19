@@ -85,6 +85,25 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **Source.** Tauri, [project structure](https://v2.tauri.app/start/project-structure/), and Cargo,
   [crate types](https://doc.rust-lang.org/cargo/reference/cargo-targets.html#the-crate-type-field).
 
+### The Windows tests run on three machines
+
+- **Problem.** The Rust test job on Windows was the longest of a pull request: 1,090 s in run
+  50441913770, of which 617 s ran 2,841 tests and 228 s built them.
+- **What we do.** nextest gives each test to one of three machines by the hash of its name, and the
+  job `Test Rust on Windows` passes only when all three did. Temporary files go to the D: drive,
+  where the checkout is, rather than the system disk.
+- **Compared with.** One machine that builds an archive for the others, which waits for a build and
+  an upload before any test starts; splitting by crate, uneven because the app holds a quarter of
+  the time; one machine with the tests of fewer crates, which the plan already selects.
+- **Expected.** About 620 s for the longest part. By that run's times, the parts hold 960, 672 and
+  748 of its 2,391 test-seconds. Each part still builds every test program, so three machines work
+  for about 28 minutes where one worked for 18. Whether D: is faster is not measured yet.
+- **Can miss.** A test that fails only beside one now in another part, and one that relies on the
+  temporary folder being on another drive than the checkout. Return to one machine when the build,
+  not the tests, is most of a part.
+- **Source.** nextest, [partitioning](https://nexte.st/docs/ci-features/partitioning/); GitHub,
+  [the runner's drives](https://github.com/actions/runner-images).
+
 ## Being built
 
 Each moves up with its own measurement, or is removed with the reason.
