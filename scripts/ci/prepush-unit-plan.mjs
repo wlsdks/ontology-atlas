@@ -45,7 +45,6 @@ function changedBetween(fromTree, toTree) {
 /** Plans the files a recorded pass does not cover and leaves the plan for `prepush-unit-record`. */
 function planAgainstRecord(tests) {
   const gitDir = git(['rev-parse', '--absolute-git-dir']).trim();
-  const root = git(['rev-parse', '--show-toplevel']).trim();
   const [pending, results] = [join(gitDir, PENDING_NAME), join(gitDir, RESULTS_NAME)];
   removeFile(pending);
   removeFile(results);

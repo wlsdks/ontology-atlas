@@ -75,8 +75,8 @@ checks:
   test-ci-gate-yield-test: node --test scripts/ci/gate-yield.test.mjs
   test-ci-impact: pnpm test:ci:impact
   test-ci-prepush-test: node --test scripts/ci/prepush.test.mjs
-  test-ci-prepush-test-ci-prepush-times-record-test-lib-p-51d47d7f: node --test scripts/ci/prepush.test.mjs scripts/ci/prepush-times-record.test.mjs scripts/lib/prepush/push-times-record.test.mjs scripts/lib/prepush/unit-pass-record.test.mjs
   test-ci-run-playwright-ci-test: node --test scripts/ci/run-playwright-ci.test.mjs
+  test-ci-run-playwright-ci-test-ci-vitest-shard-sequence-1ac6ce01: node --test scripts/ci/run-playwright-ci.test.mjs scripts/ci/vitest-shard-sequencer.test.mjs scripts/ci/prepush.test.mjs scripts/ci/prepush-times-record.test.mjs scripts/lib/prepush/push-times-record.test.mjs scripts/lib/prepush/unit-pass-record.test.mjs
   test-ci-vitest-shard-sequencer-test: node --test scripts/ci/vitest-shard-sequencer.test.mjs
   test-claude-hooks: pnpm test:claude:hooks
   test-contracts: pnpm test:contracts
@@ -208,8 +208,8 @@ programs:
       - test-ci-gate-yield-test
       - test-ci-impact
       - test-ci-prepush-test
-      - test-ci-prepush-test-ci-prepush-times-record-test-lib-p-51d47d7f
       - test-ci-run-playwright-ci-test
+      - test-ci-run-playwright-ci-test-ci-vitest-shard-sequence-1ac6ce01
       - test-ci-vitest-shard-sequencer-test
       - test-claude-hooks
       - test-decisions

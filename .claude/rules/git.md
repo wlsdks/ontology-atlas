@@ -38,7 +38,7 @@
 - `pnpm pr:land <number>` is the only way to `main`: it marks a draft ready,
   awaits its CI run and merges green; red returns. A head behind `main` still
   merges directly when it shares no file with `main` and, on the trial merge,
-  every contract and the tests reaching both sides pass; else it takes the train.
+  all contracts, and tests reaching both sides, pass; else it takes the train.
   `pnpm pr:ci <number>` starts that run early; `--plan <n...>` previews.
   Preserve original commits with merge commits; never squash or rebase during
   landing. It merges nothing while a release runs, and waits by itself.

@@ -15,7 +15,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { comparableBranch, usablePushBefore } from './plan-base.mjs';
 import { verifyReviewedMainPush } from './reviewed-main-push.mjs';
 import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
-import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
+import { commandFiles, filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 
 import {
@@ -829,22 +829,18 @@ export function gatesUseCargo(commands) {
   return compilesRust(own) || own.some((command) => CARGO_METADATA_GATES.includes(command));
 }
 
-/** Gates whose Node tests lay the Flat map out through the layout program. */
-export const LAYOUT_PROGRAM_GATES = Object.freeze(['pnpm test:desktop:check']);
+/** The scripts that start the `site-data` program: to lay the map out, to read a note, to validate the vault. */
+const SITE_DATA_CLIENTS = [
+  'scripts/design/look/layout-program.mjs',
+  'scripts/design/look/source-text-program.mjs',
+  'scripts/vault/validate-vault.mjs',
+];
 
-/** The script whose findings come from the same `site-data` program (`site-data validate`). */
-export const VAULT_VALIDATOR_CLIENT = 'scripts/vault/validate-vault.mjs';
-
-/** Gates that run the vault validator, or a test that starts it, so they need the program too. */
-export const VAULT_VALIDATOR_GATES = Object.freeze([
-  'pnpm vault:validate',
-  'pnpm test:vault:validate',
-  'pnpm exec node --test scripts/vault/validate-vault-script.test.mjs',
-]);
-
-/** Whether a gate starts the `site-data` program, to lay the map out or to validate the vault. */
-function gateRunsSiteData(command) {
-  return LAYOUT_PROGRAM_GATES.includes(command) || VAULT_VALIDATOR_GATES.includes(command);
+/** Whether a gate runs a file that starts the `site-data` program; lint only names the files it reads. */
+export function gateRunsSiteData(command) {
+  if (command.startsWith('pnpm exec eslint ')) return false;
+  const loaded = importClosure(commandFiles(command));
+  return SITE_DATA_CLIENTS.some((client) => loaded.has(client));
 }
 
 /**

@@ -6,13 +6,14 @@ import test from 'node:test';
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { commandsForLane } from './run-ci-lane.mjs';
-import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
+import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { siteDataProgramPath } from '../packaging/build-site-data.mjs';
 import { JOB_OF_OUTPUT } from './rust-impact.mjs';
 import {
   browserBuildFiles,
   buildImpactPlan,
   compilesRust,
+  gateRunsSiteData,
   withoutSubsetsOfWholeFiles,
   decide,
   decodePlan,
@@ -23,9 +24,6 @@ import {
   PROGRAM_SIZE_COMMAND,
   isRelatedSweep,
   lanesNeedingLayoutProgram,
-  LAYOUT_PROGRAM_GATES,
-  VAULT_VALIDATOR_CLIENT,
-  VAULT_VALIDATOR_GATES,
   needsMcpProgram,
   programSizePlanned,
   gatesLaneCommands,
@@ -903,14 +901,11 @@ test('a crate the layout program is built from reruns every test asking it, and 
   assert.equal(lanesNeedingLayoutProgram(idle).unit, false, 'a reused tree builds no layout program');
 });
 
-test('each lane whose tests reach the layout program asks for it', () => {
-  const scripts = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).scripts;
-  const laysOut = FULL_LANE_COMMANDS.gates.filter((command) => {
-    const body = scripts[/^pnpm ([\w:-]+)$/.exec(command)?.[1]] ?? '';
-    const files = body.startsWith('node --test ') ? body.match(/\S+\.test\.mjs/g) ?? [] : [];
-    return files.some((file) => importClosure([file]).has('scripts/design/look/layout-program.mjs'));
-  });
-  assert.deepEqual(laysOut, [...LAYOUT_PROGRAM_GATES], 'a gate that lays the map out is not listed, or a listed one stopped');
+test('each lane whose tests or checks start the site-data program asks for it', () => {
+  for (const gate of ['pnpm test:desktop:check', 'pnpm vault:validate', 'pnpm exec node --test scripts/vault/validate-vault-script.test.mjs', 'pnpm exec node --test scripts/design/look/search-program.test.mjs']) {
+    assert.equal(gateRunsSiteData(gate), true, gate);
+  }
+  for (const gate of ['pnpm docs:links', 'pnpm exec eslint --max-warnings 0 --no-warn-ignored scripts/design/look/layout-program.mjs']) assert.equal(gateRunsSiteData(gate), false, gate);
 
   const full = lanesNeedingLayoutProgram(buildImpactPlan({ files: [], forceFull: true }));
   assert.deepEqual(full, { gates: true, unit: true, perf: true });
@@ -918,28 +913,7 @@ test('each lane whose tests reach the layout program asks for it', () => {
   const measured = readTestReach().testsReaching([SITE_DATA_MODULE]).perf;
   assert.ok(measured.length > 0);
   assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files: [measured[0]] })).perf, true);
-});
-
-test('each gate that runs the vault validator asks for the site-data program', () => {
-  const scripts = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).scripts;
-  const runsValidator = (command) => {
-    const body = scripts[/^pnpm ([\w:-]+)$/.exec(command)?.[1]] ?? command.replace(/^pnpm exec /, '');
-    if (body === `node ${VAULT_VALIDATOR_CLIENT}`) return true;
-    const files = body.startsWith('node --test ') ? body.match(/\S+\.test\.mjs/g) ?? [] : [];
-    return files.some((file) => importClosure([file]).has(VAULT_VALIDATOR_CLIENT));
-  };
-  // Every gate a full run, a vault change or a validator change plans.
-  const planned = [
-    ...FULL_LANE_COMMANDS.gates,
-    ...buildImpactPlan({ files: ['docs/ontology/README.md'] }).lanes.gates.commands,
-    ...buildImpactPlan({ files: [VAULT_VALIDATOR_CLIENT] }).lanes.gates.commands,
-  ];
-  const validating = [...new Set(planned.filter(runsValidator))].sort();
-  assert.deepEqual(validating, [...VAULT_VALIDATOR_GATES].sort(), 'a gate that runs the validator is not listed, or a listed one stopped');
-
-  for (const files of [['docs/ontology/README.md'], [VAULT_VALIDATOR_CLIENT]]) {
-    assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files })).gates, true, files[0]);
-  }
+  assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files: ['docs/ontology/README.md'] })).gates, true, 'the vault validator');
 });
 
 test('the readers of a changed file join the affected run as one related sweep, split over every shard', () => {

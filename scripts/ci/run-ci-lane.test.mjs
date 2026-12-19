@@ -311,10 +311,11 @@ test('the Tauri bridge gate leaves the gates lane on a host without a Tauri tool
 
 test('a full plan keeps every full gate on Linux, because the bridge is not among them', () => {
   const plan = { full: true, lanes: { gates: { commands: [] } } };
-  assert.deepEqual(
-    [...commandsForLane({ lane: 'gates', plan, platform: 'linux' }), ...commandsForLane({ lane: 'program-size', plan })].sort(),
-    [...FULL_LANE_COMMANDS.gates].sort(),
-  );
+  const gates = commandsForLane({ lane: 'gates', plan, platform: 'linux' });
+  // The plain `node --test` files share one command, so Node runs them beside each other.
+  assert.equal(gates.filter((command) => command.includes('node --test ')).length, 1);
+  const checks = (commands) => commands.flatMap((command) => command.split('node --test ')[1]?.split(' ') ?? [command]).sort();
+  assert.deepEqual(checks([...gates, ...commandsForLane({ lane: 'program-size', plan })]), checks(FULL_LANE_COMMANDS.gates));
 });
 
 test('the program-size check the gates lane plans runs once, in its own job and never in the lane', () => {

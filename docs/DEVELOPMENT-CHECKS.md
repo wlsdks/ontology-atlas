@@ -276,7 +276,10 @@ history stay exhaustive. A unit test runs when its runtime imports reach a
 changed file, or when it reads that file from the disk: a module on the way to a
 `node:fs` import names the file or a folder above it
 (`scripts/lib/import-graph/test-reach.mjs`). A path put together from data is
-not seen, so such a test also names the folder. Exact default Node test files run
+not seen, so such a test also names the folder. A script's change runs every
+script test that loads it through any chain of imports or starts it by path; no
+rule lists them. The gates lane runs all its plain `node --test` files in one
+command, beside each other. Exact default Node test files run
 once across command aliases; flags and lifecycle hooks keep their semantics.
 
 Merging waits for one context, `Required checks` in `checks.yml`, which passes
