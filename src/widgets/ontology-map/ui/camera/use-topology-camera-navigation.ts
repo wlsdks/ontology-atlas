@@ -21,6 +21,7 @@ import { resolveViewportReframeMode } from "../../model/camera/viewport-reframe"
 import { spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
 import { landTierAssembly } from "../../morph/tier-assembly";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
+import { measureBottomFitObstacle } from "../../interaction/free-area";
 import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale } from "./target/fit-targets";
 import { computeFocusCameraTarget } from "./target/focus-fit";
 import { type FocusLeashPx } from "./target/pan-leash";
@@ -209,7 +210,9 @@ export function useTopologyCameraNavigation({
         { ...cameraTokens(tokens), overviewEntryRatio: 1 })
       // Fit beside the panels, not on the raw viewport, which would leave expand-all off the free
       // centre; never closer than the overview, which on a large Flat graph sits below the token floor.
-      : computeLensFitTarget(focusBounds, width, height, { ...cameraTokens(tokens), cameraScaleMin: Math.min(tokens.cameraScaleMin, overviewScaleRef.current) });
+      // A lens's ranks fit above a strip it stands over the map's bottom (`data-map-fit-obstacle="bottom"`).
+      : computeLensFitTarget(focusBounds, width, height, { ...cameraTokens(tokens), cameraScaleMin: Math.min(tokens.cameraScaleMin, overviewScaleRef.current) },
+        lensFit && canvasRef.current ? measureBottomFitObstacle(canvasRef.current) : 0);
     if (constellationFocusId !== null && constellationCameraRef.current === null) {
       constellationCameraRef.current = {
         returnTarget: { ...cameraTargetRef.current },
