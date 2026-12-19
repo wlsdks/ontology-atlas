@@ -100,7 +100,8 @@
     "url-not-http": "주소는 http:// 또는 https://로 시작해야 해요.",
     "secret-literal": "토큰이 그대로 적혀 있어요. 먼저 키체인으로 옮겨 주세요.",
     "secret-ref-foreign": "변수 하나가 다른 MCP 서버의 키체인 항목을 가리키고 있어서 이 서버는 꺼 둬요. 그 변수의 키체인 선택을 껐다 켜면 자기 항목을 갖게 돼요.",
-    "value-missing": "키체인에서 가져오기로 한 변수인데 그 뒤에 아직 아무것도 없어요."
+    "value-missing": "키체인에서 가져오기로 한 변수인데 그 뒤에 아직 아무것도 없어요.",
+    "hidden-character": "실행될 내용에 보이지 않는 문자가 들어 있어요. 지우거나 그 부분을 직접 입력해 주세요."
   },
   "catalogueDocs": "{title} 공식 안내",
   "sourceRegistry": "공식 레지스트리",
