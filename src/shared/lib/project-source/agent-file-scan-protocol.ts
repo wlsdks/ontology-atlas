@@ -79,3 +79,63 @@ export type ScanStage = "roots" | "nested" | "agent-directories" | "hooks";
  * How far a stage is; `total` is there only when it is known before the stage starts.
  */
 export type ScanProgress = { stage: ScanStage, done: number, total: number | null, };
+
+/**
+ * A record's verdict as its file writes it.
+ */
+export type Verdict = { "kind": "adopted" } | { "kind": "rejected" } | { "kind": "inconclusive" } | { "kind": "fixed" } | { "kind": "none" } | { "kind": "unknown", value: string, };
+
+/**
+ * One entry of a record's `metrics`, as its line writes it. `number` is false for text, a list or
+ * a map: the record still shows, and only this row says so.
+ */
+export type Metric = { name: string, written: string, number: boolean, };
+
+/**
+ * A record's own `Follow-up (YYYY-MM-DD): …` line, quoted whole, and the record file it names.
+ */
+export type FollowUp = { date: string, line: string, target: string | null, };
+
+/**
+ * One record in the list: its fields, never its text.
+ */
+export type ExperimentRecord = {
+/**
+ * Its file name in `docs/experiments`.
+ */
+file: string, title: string,
+/**
+ * `YYYY-MM-DD`: its `date`, or else its file name's prefix.
+ */
+date: string, verdict: Verdict, subjects: Array<string>, metrics: Array<Metric>, links: Array<string>,
+/**
+ * The date of its last own Follow-up line; only such a line marks a record.
+ */
+followedUp: string | null,
+/**
+ * Other records its links or body name, by file name. Claims no change of result.
+ */
+cites: Array<string>, citedBy: Array<string>, };
+
+/**
+ * Why a declared record was not read.
+ */
+export type NotReadReason = "unparsed" | "noDate" | "newerFormat" | "tooLarge" | "changed";
+
+export type RecordNotRead = { file: string, reason: NotReadReason,
+/**
+ * The `experiment_schema` value of a newer format.
+ */
+value: string | null, };
+
+/**
+ * The list Harness › Experiments draws: records newest first (date, then file name, both
+ * descending), the declared files not read, and how many candidates past the newest
+ * [`RECORDS_READ_MAX`] were not read at all.
+ */
+export type ExperimentRecords = { records: Array<ExperimentRecord>, notRead: Array<RecordNotRead>, moreNotRead: number, };
+
+/**
+ * One selected record's whole text, with its Follow-up lines read from it.
+ */
+export type ExperimentText = { file: string, text: string, bytes: number, followUps: Array<FollowUp>, };

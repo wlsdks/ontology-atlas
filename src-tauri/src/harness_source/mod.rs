@@ -1,10 +1,13 @@
 //! Read-only harness files of a vault project's one bound folder. The page never sends a source
 //! path; a scan derives the root once and checks every request and its link target.
 
+mod experiments;
 pub(crate) mod read;
 pub(crate) use agent_file_scan::read_scope as scope;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use experiments::{read_experiment_records, read_experiment_text};
 
 use crate::gray_area::scope::resolve_binding_metadata;
 use crate::vault::scope::normalize_relative_path;
