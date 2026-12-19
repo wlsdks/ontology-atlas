@@ -6,9 +6,9 @@ use std::path::Path;
 
 use folder_answers::validation::{
     CodeEntry, CodeRange, DocumentCollection, DocumentDraft, DocumentIssue, DocumentLists,
-    DocumentProblems, IssueSeverity, ListCounts, MeaningGaps, MisfiledReference, NotMappedNote,
-    NoteDetails, NoteHeading, PositionSet, ProblemCounts, ReviewQueueReason, ReviewQueueRow,
-    ReviewStanding, ValidationAnswer, ValidationQuestion,
+    DocumentProblems, IssueSeverity, ListCounts, MeaningGaps, MisfiledReference,
+    NOTES_PER_QUESTION_MAX, NotMappedNote, NoteDetails, NoteHeading, PositionSet, ProblemCounts,
+    ReviewQueueReason, ReviewQueueRow, ReviewStanding, ValidationAnswer, ValidationQuestion,
 };
 use ts_rs::{Config, TS};
 use vault_document::schema::{CONTAINMENT_LISTS, MAP_KINDS, folder_for_kind};
@@ -102,6 +102,9 @@ fn generated_bindings() -> String {
         declaration::<NoteHeading>(&config),
         declaration::<CodeEntry>(&config),
         declaration::<CodeRange>(&config),
+        format!(
+            "/** The most notes one question may name; `askInParts` asks a longer list in parts. */\nexport const NOTES_PER_QUESTION_MAX = {NOTES_PER_QUESTION_MAX};\n"
+        ),
         kind_folders(),
         map_kinds(),
         containment_lists(),
