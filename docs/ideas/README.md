@@ -80,9 +80,8 @@ Who decides: the owner. An agent may write, test and recommend.
 One planner's opinion on 2026-12-19, not a decision. Rewrite it when a test comes back. The rule: first
 the one whose next step costs a day or less and could end it.
 
-1. **[Where a problem should have been stopped](where-a-problem-should-have-stopped.md).** It has the
-   most evidence, and what it found hurts people: 74 of 95 problems were in a published release. Next:
-   compare it with one pasted paragraph. If the paragraph is as good, there is no screen to build.
+1. **[Where a problem should have been stopped](where-a-problem-should-have-stopped.md).** Chosen the
+   same day and now [a spec](../specs/2026-12-19-fixed-later.md). One pasted paragraph did most of it, which made the spec much smaller.
 2. **[What the agent decided for you](what-the-agent-decided-for-you.md).** The trial is one
    instruction and two weeks of reading. It also belongs nearest to what Atlas is for: a settled
    choice becomes part of the map.

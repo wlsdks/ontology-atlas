@@ -129,6 +129,7 @@ export function TopologyMapRenderer({
   const { deeplinkSourceReady, vaultIdentity, spotlightFitToken, selectedOntologyNode, ontologyInsight, vault } = topologyVaultReadModel;
   const arrivingDocuments = vault.partialTotal;
   const arriving = arrivingDocuments > 0;
+  const dataSourceKey = deeplinkSourceReady || arriving ? vaultIdentity : null;
   const loadProgress = useVaultLoadProgress();
   const placingTierRead = useMemo(
     () => arriving && capabilityTierRead((ontologyInsight?.nodes ?? []).flatMap((node) => node.evidenceIds)),
@@ -188,7 +189,7 @@ export function TopologyMapRenderer({
     targetFor: (to) => (host, signal) =>
       predictMapLayoutTarget(
         to,
-        { nodes, edges, hexPlacement: readHexPlacement(vaultIdentity), hexRelief: readHexRelief(), expandStructure: expand.structure, overviewFit, expandedParents, dialLabels },
+        { dataSourceKey, nodes, edges, hexPlacement: readHexPlacement(vaultIdentity), hexRelief: readHexRelief(), expandStructure: expand.structure, overviewFit, expandedParents, dialLabels },
         host,
         signal,
       ),
@@ -269,7 +270,7 @@ export function TopologyMapRenderer({
             relationCaptions={mapRelationCaptions}
             walkNoticeLabel={tTopologyKeyboardWalk("deadEnd")}
             focus={{ selectedSlug: canvasSelectedSlug }}
-            dataSourceKey={deeplinkSourceReady || arriving ? vaultIdentity : null}
+            dataSourceKey={dataSourceKey}
             assembleOnOpen={mapAssemblesOnOpen && !morph.arrivedByMorph}
             arrivingDocuments={arrivingDocuments}
             overviewFit={overviewFit}
