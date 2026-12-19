@@ -111,6 +111,22 @@ describe('useFilePulse', () => {
     expect(native.readFilePulse).toHaveBeenCalledTimes(1);
   });
 
+  it('says a read that failed failed, drops the counts it held, and asks again in two seconds', async () => {
+    native.readFilePulse.mockResolvedValue(changedA(Date.now()));
+    const { result } = renderHook(() => useFilePulse('/repo', IDS, true));
+    await settle(0);
+    expect(result.current.status).toBe('read');
+
+    native.readFilePulse.mockRejectedValue(new Error('ipc closed'));
+    await settle(PULSE_ASK_MS);
+    expect(result.current.status).toBe('failed');
+    expect(result.current.worktrees.size).toBe(0);
+
+    native.readFilePulse.mockResolvedValue(quiet);
+    await settle(PULSE_ASK_MS);
+    expect(result.current.status).toBe('read');
+  });
+
   it('sends Rust only the repository and worktree ids, never a file name', async () => {
     renderHook(() => useFilePulse('/repo', IDS, true));
     await settle(PULSE_ASK_MS * 2);

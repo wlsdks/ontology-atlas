@@ -1,0 +1,849 @@
+# Builds every unsigned file a desktop release ships, from one commit, and records which run and
+# commit built each one. `release-macos.yml` takes them, so this can run before the tag: when the
+# version pull request is ready, `pnpm desktop:release-prepare` dispatches it on that branch, and
+# the release takes the files when main's head has the same Git tree. The tree holds this workflow, the
+# toolchain pin and the lock files, so an equal tree means equal inputs. A release that finds no such
+# run calls this workflow itself and builds the same way
+# (`docs/records/decisions/2026-12-19-release-files-before-the-tag-9a9afc20-62b0-48d8-a4b0-3ac148532101.md`).
+#
+# - It starts by a dispatch or by the release's call, never from a pull request, so a fork's code
+#   never builds here. A dispatch needs write access and takes no input: the commit alone decides the
+#   files.
+# - No job names a secret or an environment, and no build cache is restored.
+# - `attest-release-files` needs every build and smoke job, so an attested file passed them all, and it
+#   signs only names `bind-release-digests` found in the report of the job that builds them. The
+#   release refuses a file without an attestation that names this workflow, the exact commit, the run
+#   it was taken from and the whole list of files (`scripts/desktop-release/release-files/`).
+name: Release Files
+run-name: "Release files of ${{ github.ref_name }}"
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  # The `.mcpb` bundle carries a program for each system and architecture it has carried, each
+  # built on a runner of that architecture (no cross-compiling): the macOS arm64 and Windows x64
+  # programs come from the app builds. A static musl program starts on any Linux of its
+  # architecture, where a program built on a glibc runner would need that runner's glibc. No secret is read here.
+  build-mcp-programs:
+    name: Build the ${{ matrix.target }} MCP program for the bundle
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-latest
+            artifact: linux-x64
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+            artifact: linux-arm64
+    # budget: 300s (cold, 3m07s and 3m54s in run 50382102373)
+    timeout-minutes: 20
+    outputs:
+      linux-x64: ${{ steps.digest.outputs.linux-x64 }}
+      linux-arm64: ${{ steps.digest.outputs.linux-arm64 }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Enable Corepack pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+          targets: ${{ matrix.target }}
+
+      # No build cache, like the app builds: any job on main can write a main-scope entry, and it
+      # would reach a program a release signs.
+      - name: Install the musl C compiler
+        run: sudo apt-get install --no-install-recommends -y musl-tools
+
+      - name: Build the MCP program
+        run: pnpm mcp:build-binary -- --target ${{ matrix.target }}
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CC_aarch64_unknown_linux_musl: musl-gcc
+
+      # Each leg fills the one output named after it.
+      - name: Report the program's digest
+        id: digest
+        env:
+          ARTIFACT: ${{ matrix.artifact }}
+          PROGRAM: ontology-atlas-mcp-${{ matrix.target }}
+        run: |
+          digest="$(cd src-tauri/binaries && shasum -a 256 "$PROGRAM")"
+          echo "$ARTIFACT=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the MCP program
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: release-files-mcp-${{ matrix.artifact }}
+          path: src-tauri/binaries/ontology-atlas-mcp-${{ matrix.target }}
+          if-no-files-found: error
+          retention-days: 3
+
+  # The Intel program is a job of its own: it takes three times as long as the Linux ones, and the
+  # Linux packages embed only a Linux program, so in the matrix they waited seven minutes for nothing.
+  build-intel-mcp-program:
+    name: Build the x86_64-apple-darwin MCP program for the bundle
+    runs-on: macos-15-intel
+    # budget: 700s (cold, 11m26s in run 50382102373)
+    # A slow macos-15-intel runner was still compiling at 12 minutes in run 48949452448.
+    timeout-minutes: 30
+    outputs:
+      sha256sums: ${{ steps.digest.outputs.sha256sums }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Enable Corepack pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+          targets: x86_64-apple-darwin
+
+      - name: Build the MCP program
+        run: pnpm mcp:build-binary -- --target x86_64-apple-darwin
+
+      - name: Report the program's digest
+        id: digest
+        run: |
+          digest="$(cd src-tauri/binaries && shasum -a 256 ontology-atlas-mcp-x86_64-apple-darwin)"
+          echo "sha256sums=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the MCP program
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: release-files-mcp-macos-x64
+          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-apple-darwin
+          if-no-files-found: error
+          retention-days: 3
+
+  # The build steps run third-party build code in a job that references no secret. The
+  # bundle they produce is still executed in the release's `sign-macos` (exact-case probe, install smoke).
+  # A signing or notarization failure reruns that short job alone.
+  build-macos:
+    name: Build unsigned macOS app (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    # Four runs on 2026-12-12 took 1385 to 1805 s, the last cut off by a 30-minute limit while it
+    # uploaded. A timeout cancels the build and the rerun repeats all of it.
+    # budget: 1800s
+    timeout-minutes: 60
+    outputs:
+      sha256sums: ${{ steps.archive.outputs.sha256sums }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            runner: macos-15
+    env:
+      TAURI_ARCH: ${{ matrix.arch }}
+
+    steps:
+      # fetch-depth: 0 is required — below `docs-vault:check` and `pnpm build` read the
+      # "last changed date" per document from git history (shallow clone groups all documents
+      # into the same date).
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Enable Corepack pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Desktop readiness
+        run: pnpm desktop:check
+
+      - name: Docs vault freshness
+        run: pnpm docs-vault:check
+
+      - name: Desktop runtime doctor
+        run: pnpm desktop:doctor -- --require-runtime
+
+      # Two cases in this file run `codesign` and skip themselves off macOS, so the Linux
+      # run of the checker tests does not cover them.
+      - name: Checker tests that need codesign
+        run: node --test scripts/verify-macos/verify-macos-install-smoke.test.mjs
+
+      # The release's admission compares the tag with these files; here no tag exists yet.
+      - name: Verify the version files agree
+        run: node scripts/desktop-release/release-rehearsal.mjs --check-versions
+
+      # The app embeds its source tree, so the updater can tell two builds of one version apart
+      # (src-tauri/src/update_offer.rs). The tree is the same on the branch and on the merge commit.
+      - name: Name the source tree the app embeds
+        id: tree
+        shell: bash
+        run: |
+          tree="$(git rev-parse --verify 'HEAD^{tree}')"
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || { echo "no source tree: $tree" >&2; exit 1; }
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+
+      # A release takes these files only for main's head, and the required Checks gate ran
+      # `pnpm typecheck` on that program when it merged (the build script's type check).
+      - name: Build release app bundle
+        run: pnpm desktop:release-artifact -- --phase=build
+        env:
+          ATLAS_BUILD_SKIP_TYPECHECK: "1"
+          ATLAS_BUILD_TREE: ${{ steps.tree.outputs.tree }}
+
+      # tar keeps the bundle's modes and extended attributes, which the artifact's zip would
+      # drop. Staging needs the symbols of this binary; Cargo leaves the dSYM as a symlink
+      # into `deps/`, so it is appended with `-L` to carry the directory, not the link.
+      # `/usr/bin/tar` is bsdtar: a GNU tar on PATH reads `-L` as a tape length.
+      - name: Archive unsigned app bundle
+        id: archive
+        run: |
+          /usr/bin/tar -cf "$RUNNER_TEMP/macos-unsigned.tar" -C src-tauri/target/release bundle/macos
+          /usr/bin/tar -rLf "$RUNNER_TEMP/macos-unsigned.tar" -C src-tauri/target/release ontology-atlas.dSYM
+          digest="$(cd "$RUNNER_TEMP" && shasum -a 256 macos-unsigned.tar)"
+          echo "sha256sums=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Upload unsigned app bundle
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: release-files-macos
+          path: ${{ runner.temp }}/macos-unsigned.tar
+          if-no-files-found: error
+          retention-days: 3
+
+      # The bundle build left the shipped MCP program, in the true release profile, where the
+      # program-size gate reads it.
+      - name: Keep the shipped MCP program within its size ceiling
+        run: pnpm mcp:program-size:check
+
+  # The release's own install smoke, on the signed DMG, sees a window and its name but not the map. This
+  # job opens the map in the unsigned app before anything is attested. It is a job of its own so that a
+  # failed launch is rerun without the 29-minute build.
+  smoke-macos:
+    name: Smoke the unsigned macOS app
+    needs: build-macos
+    runs-on: macos-15
+    # budget: 120s (estimated: the release's sign-macos job takes about as long for a checkout, the same
+    # download and a launch; the wait for a macOS runner comes on top)
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Download the unsigned app bundle
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-files-macos
+          path: ${{ runner.temp }}/macos-unsigned
+
+      - name: Require the app bundle build-macos built
+        env:
+          UNSIGNED_SHA256SUMS: ${{ needs.build-macos.outputs.sha256sums }}
+        run: |
+          cd "$RUNNER_TEMP/macos-unsigned"
+          [[ "$UNSIGNED_SHA256SUMS" =~ ^[0-9a-f]{64}\ \ macos-unsigned\.tar$ ]] || { echo "build-macos reported no archive digest" >&2; exit 1; }
+          echo "$UNSIGNED_SHA256SUMS" | shasum -a 256 --check --strict
+          /usr/bin/tar -xf macos-unsigned.tar
+
+      # The app's own verifier opens the map of this repository's vault, and the driver requires drawn
+      # pixels on the map's canvas. It needs no Screen Recording or Accessibility grant: the app prints
+      # what it rendered. A cold runner's first WebView is slow, so the wait is longer than a person's Mac needs.
+      - name: Launch the built app and require the map to render
+        run: |
+          app="$RUNNER_TEMP/macos-unsigned/bundle/macos/Ontology Atlas.app"
+          report="$(node scripts/verify-macos/verify-macos-app-launch.mjs "$app" --hold-ms=1000 --require-webview-content --require-webview-route=/en/topology/ "--webview-fixture-vault=$PWD/docs/ontology" --webview-timeout-ms=60000)"
+          printf '%s\n' "$report"
+          grep -F '[desktop-app-verify] launched ' <<<"$report" | grep -qF 'and loaded WebView content' || { echo "The verifier exited 0 without its success line, so nothing was proven." >&2; exit 1; }
+
+  build-windows:
+    name: Build unsigned Windows x64 beta
+    runs-on: windows-2022
+    # budget: 1550s (v2.10.12 took 1540 s and v2.10.14 took 1541 s, runs 48468330614 and 48650824020)
+    timeout-minutes: 45
+    outputs:
+      sha256sums: ${{ steps.digest.outputs.sha256sums }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Enable Corepack pnpm
+        shell: pwsh
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Desktop readiness
+        run: pnpm desktop:check
+
+      # The release's admission compares the tag with these files; here no tag exists yet.
+      - name: Verify the version files agree
+        run: node scripts/desktop-release/release-rehearsal.mjs --check-versions
+
+      # The app embeds its source tree, so the updater can tell two builds of one version apart
+      # (src-tauri/src/update_offer.rs). The tree is the same on the branch and on the merge commit.
+      - name: Name the source tree the app embeds
+        id: tree
+        shell: bash
+        run: |
+          tree="$(git rev-parse --verify 'HEAD^{tree}')"
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || { echo "no source tree: $tree" >&2; exit 1; }
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+
+      # No updater key: the Windows beta ships no in-app update (latest.json lists macOS and Linux only),
+      # so the build makes no updater signature for anything to publish.
+      # The release that takes it requires a green Checks run of this tree (the build script's type check).
+      - name: Build Windows NSIS installer
+        run: pnpm desktop:build:windows
+        env:
+          ATLAS_BUILD_SKIP_TYPECHECK: "1"
+          ATLAS_BUILD_TREE: ${{ steps.tree.outputs.tree }}
+
+      - name: Require the beta installer to be unsigned
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe"
+          if ($installer.Count -ne 1) { throw "Expected exactly one NSIS installer, found $($installer.Count)." }
+          $signature = Get-AuthenticodeSignature $installer.FullName
+          if ($signature.Status -ne "NotSigned") {
+            throw "The public copy says unsigned, but Authenticode status is $($signature.Status)."
+          }
+          "Unsigned status verified: $($installer.Name)"
+
+      - name: Scan installer with Microsoft Defender
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe").FullName
+          $platformRoot = "$env:ProgramData\Microsoft\Windows Defender\Platform"
+          $scanner = $null
+          if (Test-Path $platformRoot) {
+            $scanner = Get-ChildItem $platformRoot -Filter MpCmdRun.exe -Recurse |
+              Sort-Object FullName -Descending |
+              Select-Object -First 1
+          }
+          if (-not $scanner) {
+            $fallback = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+            if (Test-Path $fallback) { $scanner = Get-Item $fallback }
+          }
+          if (-not $scanner) { throw "Microsoft Defender scanner is unavailable on the Windows runner." }
+          & $scanner.FullName -Scan -ScanType 3 -File $installer -DisableRemediation
+          if ($LASTEXITCODE -ne 0) { throw "Microsoft Defender scan failed or found a threat (exit $LASTEXITCODE)." }
+
+      - name: Silent install and installed-app smoke
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe").FullName
+          $install = Start-Process $installer -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "NSIS silent install failed with exit $($install.ExitCode)." }
+
+          $candidates = @(
+            "$env:LOCALAPPDATA\Ontology Atlas\ontology-atlas.exe",
+            "$env:LOCALAPPDATA\Programs\Ontology Atlas\ontology-atlas.exe"
+          )
+          $app = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $app) {
+            $app = Get-ChildItem $env:LOCALAPPDATA -Filter 'ontology-atlas.exe' -File -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $app) { throw "The installer completed but ontology-atlas.exe was not found." }
+
+          $sidecar = Join-Path (Split-Path $app) 'ontology-atlas-mcp.exe'
+          if (-not (Test-Path $sidecar)) { throw "The installed app is missing ontology-atlas-mcp.exe." }
+          $vault = (Resolve-Path 'docs/ontology').Path
+          node scripts/packaging/verify-mcp-binary.mjs "--binary=$sidecar" "--vault=$vault"
+
+          # The app's own verifier opens the map under a fixture vault and prints what rendered; the script
+          # ends the app. It fails when the app exits early, reaches another route, or prints nothing over its
+          # pipes (a GUI-subsystem process inherits only the handles its parent names).
+          # The success line is required as well as the exit code: a script that never reached its entry
+          # point also exits 0.
+          $report = (node scripts/verify-windows/verify-windows-app-launch.mjs "--app=$app" "--vault=$vault" --route=/en/topology/) -join "`n"
+          $verifierExit = $LASTEXITCODE
+          Write-Host $report
+          if ($verifierExit -ne 0) { throw "The installed app did not render /en/topology/ (exit $verifierExit)." }
+          if ($report -notmatch '(?m)^\[verify-windows\] /en/topology/ rendered in the installed app\s*$') { throw "The verifier exited 0 without its success line, so nothing was proven." }
+
+      - name: Stage Windows release assets
+        shell: pwsh
+        run: |
+          $packageVersion = (Get-Content package.json | ConvertFrom-Json).version
+          node scripts/download/stage-windows-release-assets.mjs "--version=$packageVersion"
+
+      - name: Report the digests
+        id: digest
+        shell: bash
+        run: |
+          installer="$(cd release-upload && sha256sum -- *)"
+          program="$(cd src-tauri/binaries && sha256sum ontology-atlas-mcp-x86_64-pc-windows-msvc.exe)"
+          {
+            echo "sha256sums<<SHA256SUMS"
+            echo "$installer"
+            echo "$program"
+            echo "SHA256SUMS"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload the Windows MCP program
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: release-files-mcp-windows-x64
+          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload the Windows installer
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: release-files-windows
+          path: release-upload
+          if-no-files-found: error
+          retention-days: 3
+
+  # Linux follows the macOS split (records (63), (64), (65), `docs/DECISIONS.md`): this job runs the
+  # third-party build code and holds no secret and no updater key; `smoke-linux` installs and runs what
+  # it built; the release's `sign-linux` alone receives the updater key and signs those bytes. A program links to the
+  # glibc of the system it is built on, so `ubuntu:22.04` (glibc 2.35) is the oldest the release names.
+  build-linux:
+    name: Build unsigned Linux x64 packages
+    needs: build-mcp-programs
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+    # A container's default run shell is sh, dash on Debian and Ubuntu; these steps are bash.
+    defaults: { run: { shell: bash } }
+    # budget: 1200s (19 min in run 50382102373: 14m43s compile the app; no build cache, like every build here)
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    outputs:
+      sha256sums: ${{ steps.stage.outputs.sha256sums }}
+      mcp_program_sha256: ${{ steps.sidecar.outputs.sha256 }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      APPIMAGE_TOOLS: /opt/appimage-tools
+    steps:
+      # Git for the full history the docs build reads; xdg-utils because the AppImage step runs
+      # `xdg-mime`; libarchive-tools (bsdtar) to unpack the .rpm for the glibc check.
+      - name: Install the build system packages
+        run: |
+          apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
+          apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install --no-install-recommends -y \
+            ca-certificates curl git build-essential pkg-config file binutils xdg-utils libarchive-tools \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
+
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      # The container runs as root in a workspace the runner owns, so Git refuses it as dubious
+      # ownership and the docs-vault build would date every document by file time instead.
+      - name: Let Git read the checkout as the container's root
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git log -1 --format=%H
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Enable Corepack pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The release's admission compares the tag with these files; here no tag exists yet.
+      - name: Verify the version files agree
+        run: node scripts/desktop-release/release-rehearsal.mjs --check-versions
+
+      # The app embeds its source tree, so the updater can tell two builds of one version apart
+      # (src-tauri/src/update_offer.rs). The tree is the same on the branch and on the merge commit.
+      - name: Name the source tree the app embeds
+        id: tree
+        shell: bash
+        run: |
+          tree="$(git rev-parse --verify 'HEAD^{tree}')"
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || { echo "no source tree: $tree" >&2; exit 1; }
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+
+      - name: Download the static x86_64 MCP program
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-files-mcp-linux-x64
+          path: .tmp/mcp-program
+
+      # The packages carry the static musl program the `.mcpb` carries, byte for byte, so it starts on
+      # any Linux the app does; its bytes are checked against the digest that gets attested. Tauri
+      # looks for the sidecar under the build's own target triple.
+      # `src-tauri/binaries/` is ignored by Git, so a fresh checkout has no such folder; -D makes it.
+      - name: Embed the static MCP program as the sidecar
+        id: sidecar
+        env:
+          BUILT_PROGRAM: ${{ needs.build-mcp-programs.outputs.linux-x64 }}
+        run: |
+          (cd .tmp/mcp-program && echo "$BUILT_PROGRAM" | sha256sum --check --strict)
+          install -D -m 0755 .tmp/mcp-program/ontology-atlas-mcp-x86_64-unknown-linux-musl src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          echo "sha256=$(sha256sum src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      # Tauri's bundler (2.9.4 inside @tauri-apps/cli 2.11.4) downloads these at bundle time from moving
+      # addresses, a `master` branch and a `continuous` release among them, and skips each file already
+      # in its tool cache, `$XDG_CACHE_HOME/tauri` (crates/tauri-bundler/src/bundle/linux/appimage/linuxdeploy.rs:222-262).
+      # Seeding that cache with files pinned here keeps the AppImage to bytes this workflow chose, and a
+      # changed file fails this step. The appimage plugin would fetch its runtime, so that is pinned too.
+      - name: Seed the AppImage tools pinned by SHA-256
+        run: |
+          set -euo pipefail
+          tools="${APPIMAGE_TOOLS}/tauri"
+          mkdir -p "$tools"
+          fetch() {
+            curl -fsSL --retry 3 --max-time 300 -o "$2" "$1"
+            echo "$3  $2" | sha256sum --check --strict
+            chmod 0755 "$2"
+          }
+          fetch https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64 \
+            "$tools/AppRun-x86_64" f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f
+          fetch https://github.com/tauri-apps/binary-releases/releases/download/linuxdeploy/linuxdeploy-x86_64.AppImage \
+            "$tools/linuxdeploy-x86_64.AppImage" e762bea85c8eb0d4b3508d46e5c1f037f717d0f9303ae3b4aafc8b04991fa1ef
+          fetch https://raw.githubusercontent.com/tauri-apps/linuxdeploy-plugin-gtk/dda522bce37387f1b853d9095713bfaa924c8423/linuxdeploy-plugin-gtk.sh \
+            "$tools/linuxdeploy-plugin-gtk.sh" 7804c9eef13e59bf2783aad9882ef9db8f3f3f9e8d631874b1d348d550a3693f
+          fetch https://raw.githubusercontent.com/tauri-apps/linuxdeploy-plugin-gstreamer/2a2e67491c32995a3f279ad0ecbe77abd512b42a/linuxdeploy-plugin-gstreamer.sh \
+            "$tools/linuxdeploy-plugin-gstreamer.sh" c107b49d84edbffc6ab226ed1007e0626a4f7aa2c3a36b7782bef62351d49e94
+          fetch https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-x86_64.AppImage \
+            "$tools/linuxdeploy-plugin-appimage.AppImage" 992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3
+          fetch https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 \
+            "${APPIMAGE_TOOLS}/runtime-x86_64" 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+
+      # No updater key and `createUpdaterArtifacts` off (tauri.conf.json): `sign-linux` signs the
+      # packages after they pass the smoke. The release requires a green Checks run of this tree.
+      - name: Build the Linux packages
+        run: pnpm tauri build --bundles appimage,deb,rpm
+        env:
+          ATLAS_BUILD_SKIP_TYPECHECK: "1"
+          ATLAS_BUILD_TREE: ${{ steps.tree.outputs.tree }}
+          XDG_CACHE_HOME: /opt/appimage-tools
+          LDAI_RUNTIME_FILE: /opt/appimage-tools/runtime-x86_64
+
+      # linuxdeploy copies the build system's libwayland client libraries into the AppImage, and with a
+      # newer Mesa on the host the WebView cannot create an EGL display and aborts (Fedora 45:
+      # EGL_BAD_PARAMETER). GTK on every desktop brings them, so the AppImage uses the host's: this
+      # removes them from the AppDir the bundler left and packs it again with the pins above.
+      # libwayland-server stays bundled: WebKit links it, and a desktop need not have it.
+      # linuxdeploy also writes a RUNPATH into the static MCP program, which then crashes at start, so
+      # the built program goes back in its place.
+      - name: Repack the AppImage to use the host's libwayland
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          bundle=src-tauri/target/release/bundle/appimage
+          appdirs=("$bundle"/*.AppDir)
+          images=("$bundle"/*.AppImage)
+          [[ ${#appdirs[@]} == 1 && -d "${appdirs[0]}" && ${#images[@]} == 1 && -f "${images[0]}" ]] || { echo "expected one AppDir and one AppImage in $bundle" >&2; exit 1; }
+          host_libraries=(libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1)
+          for library in "${host_libraries[@]}"; do
+            rm "${appdirs[0]}/usr/lib/$library" || { echo "the AppDir carries no $library; revisit this step" >&2; exit 1; }
+          done
+          mcp_program=src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          install -m 0755 "$mcp_program" "${appdirs[0]}/usr/bin/ontology-atlas-mcp"
+          image="$(realpath "${images[0]}")"
+          rm "$image"
+          epoch="$(git show -s --format=%ct "$SOURCE_SHA")"
+          [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "no commit time for $SOURCE_SHA" >&2; exit 1; }
+          OUTPUT="$image" ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64" \
+            SOURCE_DATE_EPOCH="$epoch" \
+            "${APPIMAGE_TOOLS}/tauri/linuxdeploy-plugin-appimage.AppImage" --appdir "${appdirs[0]}"
+          listing="$RUNNER_TEMP/appimage-repacked"
+          mkdir -p "$listing"
+          (cd "$listing" && "$image" --appimage-extract >/dev/null)
+          [[ -x "$listing/squashfs-root/usr/bin/ontology-atlas" ]] || { echo "the repacked AppImage lost the app" >&2; exit 1; }
+          cmp "$mcp_program" "$listing/squashfs-root/usr/bin/ontology-atlas-mcp" || { echo "the repacked AppImage changed the MCP program" >&2; exit 1; }
+          for library in "${host_libraries[@]}"; do
+            [[ ! -e "$listing/squashfs-root/usr/lib/$library" ]] || { echo "the repacked AppImage still carries $library" >&2; exit 1; }
+          done
+
+      - name: Stage the Linux packages under their public names
+        id: stage
+        run: |
+          set -euo pipefail
+          version="$(node -p 'require("./package.json").version')"
+          node scripts/release/stage-linux-release-assets.mjs --bundle-dir=src-tauri/target/release/bundle --out=linux-upload --version="$version"
+          {
+            echo "sha256sums<<SHA256SUMS"
+            (cd linux-upload && sha256sum -- *)
+            echo "SHA256SUMS"
+          } >> "$GITHUB_OUTPUT"
+
+      # Every ELF file the three packages carry, read from the packages themselves.
+      - name: Refuse a program that needs a glibc newer than 2.35
+        run: |
+          set -euo pipefail
+          unpacked="$RUNNER_TEMP/linux-unpacked"
+          mkdir -p "$unpacked/deb" "$unpacked/rpm" "$unpacked/appimage"
+          dpkg-deb -x linux-upload/*.deb "$unpacked/deb"
+          # rpm2cpio 4.17 exits 1, silently, on the rpm Tauri writes after unpacking all of it; bsdtar reads it whole.
+          bsdtar -xf linux-upload/*.rpm -C "$unpacked/rpm"
+          appimage="$(realpath linux-upload/*.AppImage)"
+          (cd "$unpacked/appimage" && "$appimage" --appimage-extract >/dev/null)
+          node scripts/verify-linux/check-glibc-floor.mjs --max=2.35 "$unpacked/deb" "$unpacked/rpm" "$unpacked/appimage/squashfs-root"
+
+      - name: Upload the unsigned Linux packages
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: release-files-linux
+          path: linux-upload
+          if-no-files-found: error
+          retention-days: 3
+
+  # Each format is installed the way its users install it and launched with the app's own WebView
+  # verifier, on the systems the download page names. A container has no display, session bus or
+  # FUSE, so the driver starts Xvfb and `dbus-run-session`, and an AppImage runs extracted. A failed
+  # cell fails this job, and no attestation is made without it.
+  smoke-linux:
+    name: Smoke the Linux ${{ matrix.format }} on ${{ matrix.system }}
+    needs: build-linux
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ matrix.image }}
+    # A container's default run shell is sh, dash on Debian and Ubuntu; these steps are bash.
+    defaults: { run: { shell: bash } }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - format: deb
+            system: Ubuntu 22.04
+            image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+          - format: deb
+            system: Debian 12
+            image: debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+          - format: rpm
+            system: Fedora 45
+            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+          - format: AppImage
+            system: Ubuntu 22.04
+            image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+          - format: AppImage
+            system: Ubuntu 24.04
+            image: ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+          - format: AppImage
+            system: Debian 12
+            image: debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+          - format: AppImage
+            system: Fedora 45
+            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    # budget: 480s (not timed on a runner yet: system packages, one install and one launch)
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      FORMAT: ${{ matrix.format }}
+    steps:
+      # What a desktop already has and a container lacks: a display server, a session bus, Mesa,
+      # fonts, and the libraries the AppImage leaves to the host: text shaping (linuxdeploy's exclude
+      # list) and libwayland's client side (build-linux). The .deb and .rpm bring their own dependencies.
+      - name: Install the display and session packages
+        run: |
+          if command -v apt-get >/dev/null; then
+            apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
+            apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install --no-install-recommends -y \
+              ca-certificates tar gzip xz-utils xvfb dbus libgl1 libegl1 libgles2 libgbm1 libwayland-client0 libwayland-cursor0 libwayland-egl1 fontconfig fonts-dejavu-core libfribidi0 libharfbuzz0b
+          else
+            dnf install -y --setopt=install_weak_deps=False \
+              tar gzip xz findutils xorg-x11-server-Xvfb dbus-daemon mesa-libGL mesa-libEGL libglvnd-gles mesa-libgbm libwayland-client libwayland-cursor libwayland-egl mesa-dri-drivers fontconfig dejavu-sans-fonts fribidi harfbuzz
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Download the unsigned Linux packages
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-files-linux
+          path: linux-upload
+
+      - name: Require the packages build-linux built
+        env:
+          LINUX_SHA256SUMS: ${{ needs.build-linux.outputs.sha256sums }}
+        run: |
+          [[ "$(printf '%s\n' "$LINUX_SHA256SUMS" | grep -cE '^[0-9a-f]{64}  ontology-atlas')" == 3 ]] || { echo "build-linux reported no three package digests" >&2; exit 1; }
+          (cd linux-upload && printf '%s\n' "$LINUX_SHA256SUMS" | sha256sum --check --strict)
+
+      - name: Install the package
+        run: |
+          case "$FORMAT" in
+            deb) apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install --no-install-recommends -y "$PWD"/linux-upload/*.deb ;;
+            rpm) dnf install -y --setopt=install_weak_deps=False "$PWD"/linux-upload/*.rpm ;;
+            AppImage) chmod 0755 linux-upload/*.AppImage ;;
+            *) echo "unknown format $FORMAT" >&2; exit 1 ;;
+          esac
+
+      - name: Launch the installed app and require the map to render
+        run: |
+          case "$FORMAT" in
+            AppImage) app="$(realpath linux-upload/*.AppImage)" ;;
+            *) app=/usr/bin/ontology-atlas ;;
+          esac
+          report="$(node scripts/verify-linux/verify-linux-app-launch.mjs "--app=$app" "--vault=$PWD/docs/ontology" --route=/en/topology/)"
+          printf '%s\n' "$report"
+          grep -qx '\[verify-linux\] /en/topology/ rendered in the installed app' <<<"$report" || { echo "The verifier exited 0 without its success line, so nothing was proven." >&2; exit 1; }
+
+      # The program Connect writes into an agent's config is the one the `.mcpb` ships for linux-x64.
+      - name: Check the installed MCP program
+        env:
+          MCP_PROGRAM_SHA256: ${{ needs.build-linux.outputs.mcp_program_sha256 }}
+        run: |
+          case "$FORMAT" in
+            AppImage)
+              appimage="$(realpath linux-upload/*.AppImage)"
+              (cd "$RUNNER_TEMP" && "$appimage" --appimage-extract usr/bin/ontology-atlas-mcp >/dev/null)
+              program="$RUNNER_TEMP/squashfs-root/usr/bin/ontology-atlas-mcp" ;;
+            *) program=/usr/bin/ontology-atlas-mcp ;;
+          esac
+          [[ "$MCP_PROGRAM_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "build-linux reported no MCP program digest" >&2; exit 1; }
+          echo "${MCP_PROGRAM_SHA256}  ${program}" | sha256sum --check --strict
+          node scripts/packaging/verify-mcp-binary.mjs "--binary=$program" "--vault=$PWD/docs/ontology"
+
+  # Each build job may name only the files it builds, each once. A job's report is the only thing the
+  # signing job below would otherwise believe, so this repository's own script checks it first, in a
+  # job that installs nothing and holds no write.
+  bind-release-digests:
+    name: Bind each digest to the job that built it
+    needs: [build-mcp-programs, build-intel-mcp-program, build-macos, build-windows, build-linux]
+    runs-on: ubuntu-latest
+    # budget: 20s (estimated: a sparse checkout and one script)
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    outputs:
+      subjects: ${{ steps.bind.outputs.subjects }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts
+
+      - name: Require each job to report its own files
+        id: bind
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/desktop-release/release-files/bind-release-digests.mjs
+
+  # Signs which run and commit built each file. The digests come from the build jobs' outputs, not from
+  # the uploaded files, so a file replaced after its job reported it has no attestation. The job holds
+  # the token that signs, so it checks out nothing and runs one official action.
+  attest-release-files:
+    name: Attest the release files
+    needs: [build-mcp-programs, build-intel-mcp-program, build-macos, build-windows, build-linux, smoke-macos, smoke-linux, bind-release-digests]
+    runs-on: ubuntu-latest
+    # budget: 30s (attest-release took 14 s in run 50382102373)
+    timeout-minutes: 3
+    permissions:
+      # Mints the short-lived OIDC token Sigstore exchanges for a signing certificate.
+      id-token: write
+      # Stores the signed attestation with the repository; no write over its contents.
+      attestations: write
+    steps:
+      # `sha256sum`'s own format; the pinned action reads it as text when no such file exists.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: ${{ needs.bind-release-digests.outputs.subjects }}

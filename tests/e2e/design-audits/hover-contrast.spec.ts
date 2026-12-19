@@ -5,6 +5,7 @@ import { judgeText } from "../../../scripts/lib/design/contrast.mjs";
 import { APP_AUDITED_ROUTES, CODE_FOLDER_ROUTES, ORGANIZATION_ROUTES } from "../audited-routes";
 import { openOrganizationAuditWindow } from "./organization-audit-window";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { visitInApp } from "../navigate-in-app";
 import { waitForPageSettled } from "../settle";
 
 /**
@@ -37,15 +38,28 @@ const SOLID_FN = `(el) => {
   return 'rgb(' + base.map(Math.round).join(', ') + ')';
 }`;
 
-type Sample = { fg: string; bg: string; fontSizePx: number; fontWeight: string; label: string; tag: string };
+/**
+ * Everything a stylesheet can select a control by: its own opening tag and every ancestor's, without the
+ * ids React numbers afresh for each mount. Two controls with one key and one resting state get one hover state.
+ */
+const STYLE_KEY_FN = `(el) => {
+  const generated = /\\s(?:id|for|aria-(?:controls|labelledby|describedby|owns|activedescendant))="[^"]*"/g;
+  let key = '';
+  for (let n = el; n; n = n.parentElement) key += n.cloneNode(false).outerHTML.replace(generated, '') + '\\n';
+  return key;
+}`;
+
+type Sample = { key: string; fg: string; bg: string; fontSizePx: number; fontWeight: string; label: string; tag: string };
 
 async function readState(el: ElementHandle<Element>): Promise<Sample | null> {
   return el
-    .evaluate((node, S) => {
+    .evaluate((node, { S, K }) => {
       if (!node.isConnected) return null;
       const solid = eval(S) as (n: Element) => string;
+      const styleKey = eval(K) as (n: Element) => string;
       const c = getComputedStyle(node);
       return {
+        key: styleKey(node),
         fg: c.color,
         bg: solid(node),
         fontSizePx: parseFloat(c.fontSize),
@@ -53,7 +67,7 @@ async function readState(el: ElementHandle<Element>): Promise<Sample | null> {
         label: (node.textContent || node.getAttribute("aria-label") || "").trim().replace(/\s+/g, " ").slice(0, 30),
         tag: node.tagName.toLowerCase(),
       };
-    }, SOLID_FN)
+    }, { S: SOLID_FN, K: STYLE_KEY_FN })
     .catch(() => null);
 }
 
@@ -110,9 +124,15 @@ async function parkPointer(page: Page): Promise<void> {
   throw new Error("no empty spot to move the pointer to, so the resting state may be read while hovered");
 }
 
-async function auditRoute(page: Page) {
+/**
+ * `hovered` carries the controls earlier routes measured: the rail and the header stand on every route, so a
+ * sweep that hovers them again pays most of its time for one answer. A repeat counts as compared, and an
+ * offender is reported on the route it was first seen on.
+ */
+async function auditRoute(page: Page, hovered: Set<string> = new Set()) {
   const offenders: string[] = [];
   let compared = 0;
+  let repeated = 0;
   let colorChanged = 0;
   let mainCompared = 0;
   await parkPointer(page);
@@ -147,8 +167,15 @@ async function auditRoute(page: Page) {
 
     const rest = resting[i];
     if (!rest) continue;
-    const hovered = await el.hover({ timeout: 1500 }).then(() => true).catch(() => false);
-    if (!hovered) continue;
+    const identity = `${rest.fg} ${rest.bg} ${rest.fontSizePx} ${rest.fontWeight} ${rest.key}`;
+    if (hovered.has(identity)) {
+      compared++;
+      repeated++;
+      if (rest.key.includes("<main")) mainCompared++;
+      continue;
+    }
+    const reached = await el.hover({ timeout: 1500 }).then(() => true).catch(() => false);
+    if (!reached) continue;
     await waitForFiniteAnimations(page);
     const hover = await readState(el);
     if (!hover) continue;
@@ -156,6 +183,7 @@ async function auditRoute(page: Page) {
     // changes made the compact Projects index look unmeasured, although all four
     // body links keep their text/background colours steady by design.
     compared++;
+    hovered.add(identity);
     if (await el.evaluate(node => !!node.closest("main"))) mainCompared++;
     if (hover.fg !== rest.fg || hover.bg !== rest.bg) colorChanged++;
     const R = judgeText(rest);
@@ -167,7 +195,7 @@ async function auditRoute(page: Page) {
       offenders.push(`${rest.tag}«${rest.label}» ${R!.ratio} → ${H!.ratio} (required ${H!.required})`);
   }
   await Promise.all(controls.map((el) => el.dispose()));
-  return { offenders, compared, colorChanged, mainCompared };
+  return { offenders, compared, repeated, colorChanged, mainCompared };
 }
 
 const HOVER_ROUTES = APP_AUDITED_ROUTES;
@@ -185,15 +213,14 @@ test("every app route keeps AA contrast on hover, and the instrument catches a p
   await mountDesktopVault(page, "ko");
   let homeColorChanged = 0;
   const organization = await openOrganizationAuditWindow(browser, baseURL, VIEWPORT);
+  const hovered = new Set<string>();
   const visits = [
     ...CODE_FOLDER_ROUTES.map((route) => ({ app: page, route })),
     ...ORGANIZATION_ROUTES.map((route) => ({ app: organization, route })),
   ];
   for (const { app, route } of visits) {
     await test.step(route, async () => {
-      await app.goto(`${route}${route.includes("?") ? "&" : "?"}guides=off`, {
-        waitUntil: "domcontentloaded",
-      });
+      await visitInApp(app, `${route}${route.includes("?") ? "&" : "?"}guides=off`);
       if (route === "/ko/docs/") {
         await expect(
           app.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
@@ -205,8 +232,8 @@ test("every app route keeps AA contrast on hover, and the instrument catches a p
       // A screen that needs the folder waits on the opening pane, marked busy, until the folder is read.
       await waitForPageSettled(app);
       await waitForDocumentPaint(app);
-      const { offenders, compared, colorChanged, mainCompared } = await auditRoute(app);
-      console.info(JSON.stringify({ route, compared, colorChanged, mainCompared }));
+      const { offenders, compared, repeated, colorChanged, mainCompared } = await auditRoute(app, hovered);
+      console.info(JSON.stringify({ route, compared, repeated, colorChanged, mainCompared }));
       if (route === "/ko/") homeColorChanged = colorChanged;
       // Require actual successful hover/read pairs, not a minimum number of
       // style changes. The planted probe at the end proves the detector moves.

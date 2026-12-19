@@ -232,7 +232,7 @@ test("does not infer a flattened archive's architecture from the requested targe
   }
 });
 
-test("the stable cut writes the release commit into the manifest version, and refuses without it", () => {
+test("the stable cut writes the release's source tree into the manifest version, and refuses without it", () => {
   const root = mkdtempSync(join(tmpdir(), "updater-manifest-cli-"));
   try {
     const dir = join(root, "aarch64");
@@ -244,7 +244,7 @@ test("the stable cut writes the release commit into the manifest version, and re
     const run = (...args) =>
       spawnSync(process.execPath, [script, `--dir=${root}`, `--out=${out}`, "--repo=wlsdks/ontology-atlas", ...args], { encoding: "utf8" });
 
-    const written = run("--tag=v1.0.1", "--commit=0123456789abcdef0123456789abcdef01234567");
+    const written = run("--tag=v1.0.1", "--tree=0123456789abcdef0123456789abcdef01234567");
     assert.equal(written.status, 0, written.stderr);
     const manifest = JSON.parse(readFileSync(out, "utf8"));
     assert.equal(manifest.version, "1.0.1+0123456789ab");
@@ -253,7 +253,7 @@ test("the stable cut writes the release commit into the manifest version, and re
     assert.equal(manifest.platforms["darwin-aarch64"].minimum_system_version, configured);
 
     rmSync(out);
-    for (const args of [["--tag=v1.0.1"], ["--tag=v1.0.1", "--commit=0123456789ab"], ["--tag=v1.0.1-beta.1", "--commit=0123456789abcdef0123456789abcdef01234567"]]) {
+    for (const args of [["--tag=v1.0.1"], ["--tag=v1.0.1", "--tree=0123456789ab"], ["--tag=v1.0.1-beta.1", "--tree=0123456789abcdef0123456789abcdef01234567"]]) {
       const refused = run(...args);
       assert.equal(refused.status, 1, args.join(" "));
       assert.throws(() => readFileSync(out), /ENOENT/, args.join(" "));
@@ -318,7 +318,7 @@ function runCli(root) {
   const script = fileURLToPath(new URL("./build-updater-manifest.mjs", import.meta.url));
   const result = spawnSync(
     process.execPath,
-    [script, `--dir=${root}`, `--out=${out}`, "--repo=wlsdks/ontology-atlas", "--tag=v1.0.1", "--commit=0123456789abcdef0123456789abcdef01234567"],
+    [script, `--dir=${root}`, `--out=${out}`, "--repo=wlsdks/ontology-atlas", "--tag=v1.0.1", "--tree=0123456789abcdef0123456789abcdef01234567"],
     { encoding: "utf8" },
   );
   return { result, manifest: () => JSON.parse(readFileSync(out, "utf8")) };

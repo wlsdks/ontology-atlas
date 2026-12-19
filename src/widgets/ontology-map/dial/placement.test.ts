@@ -11,7 +11,7 @@ function model(dependents: Record<string, number>): DialModel {
   return {
     about: { graph: { nodes: [], edges: [] }, places: new Map(), picture: {} }, only: null, order: domains.map((d) => d.id), ownLinks: new Map(),
     projectId: "project", projectLabel: "P", domains, domainById: new Map(domains.map((d) => [d.id, d])),
-    capabilityById: new Map(), domainOf: new Map(), capabilityOf: new Map(), flows: [], flowByKey: new Map(),
+    capabilityById: new Map(), domainOf: new Map(), capabilityOf: new Map(), flows: [],
     capabilityDependencies: [], capabilityRelates: [], conceptRelations: [], orphanIds: [], dependents: new Map(Object.entries(dependents)),
   };
 }

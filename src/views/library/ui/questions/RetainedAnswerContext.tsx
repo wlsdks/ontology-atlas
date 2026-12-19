@@ -23,7 +23,7 @@ export function RetainedAnswerContext({ observation, phase, historyState, older,
    */
   agentDoor?: boolean;
   /**
-   * The page already knows this press would throw: a malformed thread edge reads `answers.version.unresolved`
+   * The page already knows this press would throw: a malformed thread edge reads `answers.historyProblem`
    * on the index card. Set from the predicate `prepareAnswerRefresh` refuses on, so the two cannot disagree.
    */
   historyBlocked?: boolean;
@@ -119,7 +119,7 @@ export function RetainedAnswerContext({ observation, phase, historyState, older,
         {historyState !== 'none' ? <p data-testid="answer-history-state" className="mt-2 text-label leading-body text-[color:var(--color-text-tertiary)]">{t(`answers.history.${historyState}`)}</p> : null}
         {/*
           The reason the press is not offered, on the row that holds the press. It carries the
-          index card's own `answers.version.unresolved` opening, so a reader meets one wording for one fact.
+          index card's own `answers.historyProblem` opening, so a reader meets one wording for one fact.
         */}
         {historyBlocked ? (
           <p

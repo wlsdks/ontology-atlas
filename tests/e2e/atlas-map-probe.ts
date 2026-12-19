@@ -74,6 +74,8 @@ export interface AtlasMapProbe {
    * the screen.
    */
   hover: () => string | null;
+  /** The last frame the idle gate kept awake, and why. */
+  idleDebug: () => { lastActive: { t: number; causes: string[] } | null };
 }
 
 /** The ellipse a press turns Neural from, canvas CSS px: `__atlasMap.dome().grip`. */

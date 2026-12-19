@@ -35,7 +35,9 @@ export function PulseSection({ live }: { live: RoomLive }) {
   return (
     <Section title={t('panel.pulseTitle')}>
       <div className="flex flex-col gap-1" data-testid="work-room-panel-pulse">
-        {pulse === null ? (
+        {live.pulseStatus === 'failed' ? (
+          <p className={NOTE} data-testid="work-room-panel-pulse-failed">{t('pulse.failed')}</p>
+        ) : pulse === null ? (
           <p className={NOTE}>{t('panel.reading')}</p>
         ) : !pulse.watched ? (
           <p className={NOTE}>{t('pulse.unwatched')}</p>

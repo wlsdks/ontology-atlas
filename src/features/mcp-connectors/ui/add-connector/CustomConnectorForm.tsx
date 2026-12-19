@@ -10,6 +10,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import {
   connectorProblems,
   looksLikeSecretKey,
+  runsHiddenCharacter,
   type ConnectorProblem,
   type ConnectorRecord,
   type ConnectorTransport,
@@ -28,7 +29,9 @@ import {
 import { whatRuns } from '../../model/connector-summary';
 import { CONNECTOR_SUBMIT_CLASS } from './connector-button-class';
 
-type ProblemKey = `problem.${ConnectorProblem}`;
+/** Asked of the form alone: a server already saved may hold a line break on purpose. */
+type FormProblem = ConnectorProblem | 'hidden-character';
+type ProblemKey = `problem.${FormProblem}`;
 
 export function CustomConnectorForm({
   prefill,
@@ -57,7 +60,10 @@ export function CustomConnectorForm({
     [args, command, name, transport, url, variables],
   );
 
-  const problems = connectorProblems(draft);
+  const problems: FormProblem[] = [
+    ...connectorProblems(draft),
+    ...(runsHiddenCharacter(draft) ? (['hidden-character'] as const) : []),
+  ];
   const runs = whatRuns(draft);
   const changeVariable = (index: number, next: Partial<DraftVariable>) =>
     setVariables((current) =>

@@ -173,13 +173,14 @@ export function collectProseDocRefs(markdown) {
   return refs;
 }
 
-/** Naming deleted files is the job of a historical document, so the prose path-citation check is skipped here; links are not skipped, since a link must open when clicked. Record fragments are immutable, so a dated document they cite can leave the tree. */
+/** Naming deleted files is the job of a historical document, so the prose path-citation check is skipped here; links are not skipped, since a link must open when clicked. Record fragments and experiment posts are immutable, so a dated document they cite can leave the tree. */
 export function isHistoricalDoc(relativePath) {
   const normalized = relativePath.split('\\').join('/');
   return (
     /(^|\/)CHANGELOG\.md$/.test(normalized) ||
     normalized === 'docs/DECISIONS.md' ||
     /^docs\/records\/[^/]+\/.+\.md$/.test(normalized) ||
+    /^docs\/experiments\/\d{4}-\d{2}-\d{2}-[^/]+\.md$/.test(normalized) ||
     /^docs\/(archive|audits|plans|prototypes)\//.test(normalized) ||
     /^docs\/benchmark\/results\//.test(normalized)
   );

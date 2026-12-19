@@ -201,8 +201,7 @@ export function placeName(row: DrawnName, alphas: ReadonlyMap<string, number>, s
   // A name arrives only where it is clear and leaves at full pace where it is not. The selection's name
   // gives way only to a disc drawn past its resting radius: names below it give way to it, and its plate covers dots.
   if (target > DRAWN_INK && grownMarks.size > 0) {
-    // A domain's census and reach rows share one slot and give way; a capability's reach row is part of its name.
-    const held = n.id === F.attention.focusId && (!CAPTION_ROWS.has(n.role) || !F.model.domainById.has(n.id));
+    const held = ofSelectionsName(n);
     const fromX = at.x + row.dx - n.dx;
     const fromY = at.y + row.dy - n.dy;
     if (!held && !backed) backed = platedOverDots(row, fromX, fromY);
@@ -262,9 +261,15 @@ export const plannedNames: PlacedName[] = [];
 /** Whether each of `plannedNames` draws this frame. */
 export const plannedShows: boolean[] = [];
 
+/** Whether `n` is a row of the selection's name, whose reach row is part of it; a domain's census and reach rows are captions that give way. */
+function ofSelectionsName(n: PlacedName): boolean {
+  return n.id === F.attention.focusId && (!CAPTION_ROWS.has(n.role) || !F.model.domainById.has(n.id));
+}
+
 /** Which names win where two would cross: places held, then names the lit picture asks for, capabilities, elements, and captions last. */
 export function nameRank(n: PlacedName): number {
-  if (holdsPlace(n)) return n.id === F.attention.focusId || TITLE_ROLES.has(n.role) ? 0 : 1;
+  if (ofSelectionsName(n)) return 0;
+  if (holdsPlace(n)) return TITLE_ROLES.has(n.role) ? 0 : 1;
   if (n.role !== "capability" && n.role !== "element") return 4;
   return n.role === "capability" ? 2 : 3;
 }

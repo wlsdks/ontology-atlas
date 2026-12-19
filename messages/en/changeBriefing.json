@@ -1,6 +1,5 @@
 {
   "title": "Review",
-  "navLabel": "Review",
   "digestTitle": "Merged",
   "tabs": {
     "recheck": "To review · {count}",
@@ -11,7 +10,6 @@
   },
   "recheck": {
     "title": "To review",
-    "staleHeader": "Code changed after its document · {count}",
     "empty": "Nothing to review. Reviewed documents and their code have not changed since.",
     "unmeasured": "Code not compared yet. Connect the code folder and Atlas marks each concept whose code changed after its document.",
     "exampleNoHistory": "The example has no Git history. Open your folder to see merged changes here.",
@@ -46,7 +44,6 @@
     "firstNote": "Behaviour changed, a file is gone, or a decision is waiting.",
     "tidyHeader": "Tidy-ups · {count}",
     "tidyNote": "These changes say they only tidied code, such as formatting. The documents usually still hold.",
-    "groupMeta": "{kind} · {date} · {count}",
     "causeMeta": "{kind} · {date}",
     "otherChanges": "Other changes · {count}",
     "rowLine": "{area} · changed {when} · {file}",
@@ -124,7 +121,6 @@
   "headOnLine": "Read at {hash} on {branch}",
   "head": "Read at {hash}",
   "scope": "Commits on the branch your work merges into (first-parent). Commits inside merged branches are not counted separately. Uncommitted changes are excluded.",
-  "totals": "{commits, plural, one {# commit} other {# commits}} · {files, plural, one {# file} other {# files}} changed · {groups, plural, one {# capability} other {# capabilities}}",
   "coverage": "{mapped, plural, one {# file} other {# files}} linked to a capability · {unmapped} not linked",
   "partial": "Only part of this period was read. Narrow the dates to see all of it.",
   "limit": "Read limits: {limit, plural, one {# commit} other {# commits}} · 8 MiB of output · 20,000 file paths. Totals count only what was read.",

@@ -1,0 +1,256 @@
+{
+ "1512x982": {
+  "topDown": {
+   "canvas": {
+    "x": 64,
+    "y": 0,
+    "width": 1448,
+    "height": 982
+   },
+   "lanes": {
+    "left": 376,
+    "right": 112,
+    "top": 148,
+    "bottom": 96
+   },
+   "boxes": [
+    {
+     "roles": {
+      "data-map-name-obstacle": "controls"
+     },
+     "box": {
+      "x": 412,
+      "y": 24,
+      "width": 1076,
+      "height": 36
+     },
+     "takesPointer": false,
+     "controls": [
+      {
+       "x": 412,
+       "y": 24,
+       "width": 681.1875,
+       "height": 36
+      },
+      {
+       "x": 1404.921875,
+       "y": 24,
+       "width": 83.078125,
+       "height": 36
+      }
+     ],
+     "testId": "topology-top-toolbar"
+    },
+    {
+     "roles": {
+      "data-map-name-obstacle": "controls"
+     },
+     "box": {
+      "x": 88,
+      "y": 24,
+      "width": 300,
+      "height": 886
+     },
+     "takesPointer": false,
+     "controls": [
+      {
+       "x": 88,
+       "y": 24,
+       "width": 300,
+       "height": 378
+      }
+     ],
+     "testId": null
+    },
+    {
+     "roles": {
+      "data-topology-camera-obstacle": "side-panel"
+     },
+     "box": {
+      "x": 88,
+      "y": 24,
+      "width": 300,
+      "height": 378
+     },
+     "takesPointer": true,
+     "controls": [],
+     "testId": "topology-index-panel"
+    },
+    {
+     "roles": {
+      "data-map-name-obstacle": ""
+     },
+     "box": {
+      "x": 88,
+      "y": 922,
+      "width": 280.703125,
+      "height": 36
+     },
+     "takesPointer": false,
+     "controls": [],
+     "testId": "map-legend"
+    },
+    {
+     "roles": {
+      "data-map-name-obstacle": ""
+     },
+     "box": {
+      "x": 967.8125,
+      "y": 922,
+      "width": 520.1875,
+      "height": 36
+     },
+     "takesPointer": false,
+     "controls": [],
+     "testId": "map-camera-line"
+    }
+   ],
+   "footer": [
+    {
+     "x": 440,
+     "y": 818,
+     "width": 960,
+     "height": 96
+    },
+    {
+     "x": 805.140625,
+     "y": 818,
+     "width": 229.703125,
+     "height": 40
+    },
+    {
+     "x": 756.171875,
+     "y": 866,
+     "width": 327.65625,
+     "height": 48
+    }
+   ]
+  },
+  "relief": {
+   "canvas": {
+    "x": 64,
+    "y": 0,
+    "width": 1448,
+    "height": 982
+   },
+   "lanes": {
+    "left": 376,
+    "right": 112,
+    "top": 148,
+    "bottom": 96
+   },
+   "boxes": [
+    {
+     "roles": {
+      "data-map-name-obstacle": "controls"
+     },
+     "box": {
+      "x": 412,
+      "y": 24,
+      "width": 1076,
+      "height": 36
+     },
+     "takesPointer": false,
+     "controls": [
+      {
+       "x": 412,
+       "y": 24,
+       "width": 681.1875,
+       "height": 36
+      },
+      {
+       "x": 1404.921875,
+       "y": 24,
+       "width": 83.078125,
+       "height": 36
+      }
+     ],
+     "testId": "topology-top-toolbar"
+    },
+    {
+     "roles": {
+      "data-map-name-obstacle": "controls"
+     },
+     "box": {
+      "x": 88,
+      "y": 24,
+      "width": 300,
+      "height": 886
+     },
+     "takesPointer": false,
+     "controls": [
+      {
+       "x": 88,
+       "y": 24,
+       "width": 300,
+       "height": 378
+      }
+     ],
+     "testId": null
+    },
+    {
+     "roles": {
+      "data-topology-camera-obstacle": "side-panel"
+     },
+     "box": {
+      "x": 88,
+      "y": 24,
+      "width": 300,
+      "height": 378
+     },
+     "takesPointer": true,
+     "controls": [],
+     "testId": "topology-index-panel"
+    },
+    {
+     "roles": {
+      "data-map-name-obstacle": ""
+     },
+     "box": {
+      "x": 88,
+      "y": 922,
+      "width": 280.703125,
+      "height": 36
+     },
+     "takesPointer": false,
+     "controls": [],
+     "testId": "map-legend"
+    },
+    {
+     "roles": {
+      "data-map-name-obstacle": ""
+     },
+     "box": {
+      "x": 967.8125,
+      "y": 922,
+      "width": 520.1875,
+      "height": 36
+     },
+     "takesPointer": false,
+     "controls": [],
+     "testId": "map-camera-line"
+    }
+   ],
+   "footer": [
+    {
+     "x": 440,
+     "y": 818,
+     "width": 960,
+     "height": 96
+    },
+    {
+     "x": 805.140625,
+     "y": 818,
+     "width": 229.703125,
+     "height": 40
+    },
+    {
+     "x": 617.296875,
+     "y": 866,
+     "width": 605.40625,
+     "height": 48
+    }
+   ]
+  }
+ }
+}

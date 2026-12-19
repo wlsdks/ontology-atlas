@@ -711,7 +711,6 @@
     },
     "brainAgent": "{name}",
     "brainLocal": "{model} on {host}",
-    "brainNone": "Nothing set up yet",
     "transferLocal": "Source text and existing wiki pages it reads go to {host} on this computer. {file} records every request.",
     "blockedChecking": "Still looking for a coding agent on this computer.",
     "blockedLocalRemote": "The local model server saved for this folder is {host}, which is not this computer. Writing wiki pages sends the contents of your documents, so it runs only with a model server on this machine. Change the address in Agents › Models.",
@@ -763,7 +762,6 @@
     "refusedLede": "Nothing is offered for this one. Write the wiki page again, or write it yourself.",
     "allowCount": "Allow once ({count, number})",
     "deny": "Deny",
-    "dismiss": "Close",
     "applying": "Writing…",
     "written": "Written: {paths}",
     "failed": "Could not finish writing. {reason}",
@@ -884,12 +882,6 @@
       "missing": "Missing sources",
       "added": "New sources to review",
       "rewritten": "Rewritten from"
-    },
-    "version": {
-      "head": "Latest draft",
-      "older": "Earlier version",
-      "alternative": "Alternative draft",
-      "unresolved": "History incomplete"
     },
     "evidenceMore": "Show what was observed",
     "refreshBlockedHistory": "Revision history needs review. The link to earlier versions is not valid, so a refresh cannot be asked for. Fix answer_thread in the info block at the top of the file, then reopen this answer.",

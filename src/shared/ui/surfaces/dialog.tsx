@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 
 import { cn } from "@/shared/lib/cn";
 import { mergeRefs } from "@/shared/lib/merge-refs";
+import { useSurfacesCloseRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
 import { useDialogFocusTrap } from "@/shared/lib/overlays/use-dialog-focus-trap";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
@@ -94,6 +95,7 @@ export function Dialog({
   const { ref: scrimLockoutRef, onAnimationStart: scrimLockoutOnAnimationStart } = useExitLockout<HTMLDivElement>();
   const { ref: containerLockoutRef, onAnimationStart: containerLockoutOnAnimationStart } = useExitLockout<HTMLDivElement>();
   useBodyScrollLock(open);
+  useSurfacesCloseRequest(open, onClose);
   const mounted = useIsMounted();
 
   if (!mounted) return null;

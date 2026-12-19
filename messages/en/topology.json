@@ -49,8 +49,6 @@
   },
   "nodeDatasheet": {
     "noConnections": "no relations recorded yet",
-    "directLinks": "Direct relations {count, number}",
-    "domainCount": "{count, plural, one {# domain} other {# domains}}",
     "domainLinks": "{count, plural, one {# relation} other {# relations}} with this domain",
     "handoffCopied": "Prompt copied. Paste it into your agent.",
     "handoffCopyFailed": "Could not copy. Try again.",

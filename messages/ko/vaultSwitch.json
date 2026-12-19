@@ -35,7 +35,6 @@
   },
   "choose": {
     "openAction": "찾아보기…",
-    "createAction": "새로 만들기…",
     "eyebrow": "어느 폴더",
     "title": "작업할 폴더를 고르세요",
     "bodyDesktop": "최근에 연 폴더에서 이어서 작업하거나, 다른 폴더를 여세요.",

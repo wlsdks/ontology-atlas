@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * The browser gate of a stable release: the newest finished `e2e.yml` run on the release commit must
- * be a whole run that concluded `success`. A run still going, a red run, a partial run, a run whose
+ * be a whole run that concluded `success`. With `--tree`, a manual run on another commit with that
+ * exact Git tree counts too. A run still going, a red run, a partial run, a run whose
  * evidence expired and no run at all each refuse and print the command that starts a whole run.
  * No flag skips it.
  *
@@ -13,26 +14,27 @@
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
+import { listWorkflowRuns } from "./release-run-gate.mjs";
 import { WHOLE_RUN_TITLE, fullBrowserRunKind } from "../lib/landing/pr-land/main-health.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 const WORKFLOW = "e2e.yml";
 const FULL_SHA = /^[0-9a-f]{40}$/i;
-export const RUN_LIMIT = 30;
 /** The `run-name` `e2e.yml` gives a dispatch with no `plan_from`. */
 export { WHOLE_RUN_TITLE };
 /** Runs this repository started; a pull-request or merge-group run never counts. */
 export const COUNTED_EVENTS = new Set(["push", "schedule", "workflow_dispatch"]);
 
 function printHelp() {
-  console.log(`Usage: pnpm desktop:release-browser-gate -- --sha=COMMIT [--tag=vX.Y.Z] [--repo=${DEFAULT_REPO}]
+  console.log(`Usage: pnpm desktop:release-browser-gate -- --sha=COMMIT [--tree=TREE] [--tag=vX.Y.Z] [--repo=${DEFAULT_REPO}]
 
 Passes only when the newest finished ${WORKFLOW} run on COMMIT, among push
 and workflow_dispatch runs, is a whole run that concluded success.
 Its title "${WHOLE_RUN_TITLE}" marks it whole; a run without that title counts
 only while its playwright-timings-full-* artifacts exist. A running, red,
 partial, expired or absent run refuses, and the refusal prints the dispatch
-command for a whole run. --tag names the ref that command uses.
+command for a whole run. --tag names the ref that command uses. --tree also
+counts a manual run on another commit that holds that exact Git tree.
 `);
 }
 
@@ -109,7 +111,7 @@ function fail(message) {
 }
 
 function parseArgs(argv) {
-  const options = { repo: DEFAULT_REPO, sha: "", tag: "" };
+  const options = { repo: DEFAULT_REPO, sha: "", tree: "", tag: "" };
   for (const arg of argv) {
     if (arg === "--") continue;
     if (arg === "--help" || arg === "-h") {
@@ -118,11 +120,13 @@ function parseArgs(argv) {
     }
     if (arg.startsWith("--repo=")) options.repo = arg.slice("--repo=".length).trim();
     else if (arg.startsWith("--sha=")) options.sha = arg.slice("--sha=".length).trim().toLowerCase();
+    else if (arg.startsWith("--tree=")) options.tree = arg.slice("--tree=".length).trim().toLowerCase();
     else if (arg.startsWith("--tag=")) options.tag = arg.slice("--tag=".length).trim();
     else fail(`unknown argument: ${arg}`);
   }
   if (!/^[^/\s]+\/[^/\s]+$/.test(options.repo)) fail("--repo must use owner/name format.");
   if (!FULL_SHA.test(options.sha)) fail(`--sha must be a full 40-character commit SHA, got ${options.sha || "(empty)"}.`);
+  if (options.tree && !FULL_SHA.test(options.tree)) fail(`--tree must be a full 40-character Git tree id, got ${options.tree}.`);
   if (options.tag && !/^v[0-9A-Za-z.-]+$/.test(options.tag)) fail(`--tag must be a v-prefixed tag, got ${options.tag}.`);
   return options;
 }
@@ -139,17 +143,14 @@ function gh(args) {
 
 function main() {
   const options = parseArgs(process.argv.slice(2));
-  let runs;
-  try {
-    runs = JSON.parse(
-      gh([
-        "run", "list", "--repo", options.repo, "--workflow", WORKFLOW, "--commit", options.sha,
-        "--limit", String(RUN_LIMIT), "--json", "databaseId,status,conclusion,createdAt,url,event,displayTitle",
-      ]),
-    );
-  } catch (error) {
-    fail(`gh run list returned invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  const runs = listWorkflowRuns({
+    repo: options.repo,
+    workflow: WORKFLOW,
+    sha: options.sha,
+    tree: options.tree,
+    fields: "databaseId,status,conclusion,createdAt,url,event,displayTitle",
+    fail,
+  });
   const artifactsOf = (id) =>
     gh(["api", `repos/${options.repo}/actions/runs/${id}/artifacts?per_page=100`, "--jq", ".artifacts[].name"])
       .split("\n")

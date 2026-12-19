@@ -14,9 +14,7 @@ export interface DialResolution {
 }
 
 export interface DialDisclosure extends DialResolution {
-  pitchPx: number;
   capAlpha: number;
-  plateAlpha: number;
   elementsAlpha: number;
   orphanAlpha: number;
   elementAlphaFor(item: DialItem): number;
@@ -34,7 +32,6 @@ interface ScaleRamps {
   scale: number;
   pitchPx: number;
   capAlpha: number;
-  plateAlpha: number;
   elementsAlpha: number;
   orphanAlpha: number;
   elementAlphaFor(item: DialItem): number;
@@ -53,8 +50,7 @@ function rampsOf(scene: DialScene, scale: number, tokens: DialTokens): ScaleRamp
     scale,
     pitchPx,
     capAlpha,
-    plateAlpha: 1 - smoothstep(tokens.capOnFrom, tokens.capOnFrom + 2, pitchPx),
-    elementsAlpha,
+      elementsAlpha,
     orphanAlpha: smoothstep(tokens.elementOnFrom, tokens.elementOnFull, scene.orphans.pitch * scale) * after,
     elementAlphaFor: (item) => (elementsAlpha > 0 ? smoothstep(tokens.elementOnFrom, tokens.elementOnFull, item.elementPitch * scale) * elementsAlpha : 0),
   };
@@ -93,12 +89,10 @@ export function resolveDialDisclosure(
 ): DialDisclosure {
   const ramps = rampsOf(scene, camera.scale, tokens);
   const entered = enteredOf(scene, camera, freeRect, attention, ramps.capAlpha > CAPS_DRAWN_ALPHA);
-  const resolved = (!scene.branches || attention.capabilityId !== null) && entered !== null && ramps.pitchPx >= tokens.resolve && (model.ownLinks.get(entered) ?? 0) <= tokens.resolveBudget;
+  const resolved = attention.capabilityId !== null && entered !== null && ramps.pitchPx >= tokens.resolve && (model.ownLinks.get(entered) ?? 0) <= tokens.resolveBudget;
   return {
-    pitchPx: ramps.pitchPx,
     capAlpha: ramps.capAlpha,
-    plateAlpha: ramps.plateAlpha,
-    elementsAlpha: ramps.elementsAlpha,
+      elementsAlpha: ramps.elementsAlpha,
     orphanAlpha: ramps.orphanAlpha,
     elementAlphaFor: ramps.elementAlphaFor,
     entered,

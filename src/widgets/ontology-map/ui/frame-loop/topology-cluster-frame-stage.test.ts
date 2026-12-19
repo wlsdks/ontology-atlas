@@ -30,7 +30,6 @@ const worldTokens = {
   edgeBowContains: 70,
   edgeBowDepends: 92,
   edgeBlendContains: 0.46,
-  edgeBlendDepends: 0.62,
   starCount: 2,
   radiusMagnitudeK: 0,
   rippleStaggerMs: 12,

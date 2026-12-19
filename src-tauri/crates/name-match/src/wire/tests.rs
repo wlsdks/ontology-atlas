@@ -274,22 +274,3 @@ fn a_name_filter_reply_is_the_stamp_the_count_and_a_bit_per_entry() {
     assert_eq!(reply, expected);
     assert_eq!(encode_name_filter_reply([0, 0, 0], &[]).len(), 16);
 }
-
-#[test]
-fn bytes_alone_are_answered_and_malformed_bytes_are_refused() {
-    let mut body = vec![SNAPSHOT_FORMAT_VERSION];
-    body.extend([0u8; 20]);
-    assert_eq!(
-        answer_snapshot(&body, &ask_search("x", &[]), || false),
-        Ok(Answer::Search(SearchPage {
-            hits: Vec::new(),
-            total: 0,
-            total_by_kind: Default::default(),
-        }))
-    );
-    body.push(0);
-    assert_eq!(
-        answer_snapshot(&body, &ask_search("x", &[]), || false),
-        Err(WireError::Malformed)
-    );
-}

@@ -43,6 +43,12 @@ describe('the web policy beside the app policy', () => {
     expect(narrowed).toEqual([]);
   });
 
+  it('states the rules no default covers in both, since a fallback to default-src reaches neither', () => {
+    const ownRules = [...web.keys()].filter((directive) => directive !== 'default-src' && !FETCH_DIRECTIVES.has(directive));
+    expect(ownRules.toSorted()).toEqual(['base-uri', 'form-action']);
+    for (const directive of ownRules) expect(app[directive]?.split(/\s+/), directive).toEqual(web.get(directive));
+  });
+
   it('keeps images, connections, plugins, the base and form targets at home', () => {
     expect(web.get('img-src')).toEqual(["'self'", 'blob:', 'data:']);
     expect(web.get('connect-src')).toEqual(["'self'", 'ipc:', 'http://ipc.localhost']);

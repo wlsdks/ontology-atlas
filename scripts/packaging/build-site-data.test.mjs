@@ -11,6 +11,7 @@ import {
   siteDataProgramPath,
   siteDataRefusal,
 } from './build-site-data.mjs';
+import { refreshSiteData } from './site-data.global-setup.mjs';
 
 let root;
 
@@ -109,4 +110,21 @@ test('the digest moves with a source, a renamed source and the toolchain, and no
 test('the program on Windows carries the exe extension', () => {
   assert.equal(path.basename(siteDataProgramPath(root, 'win32')), 'site-data.exe');
   assert.equal(path.basename(siteDataProgramPath(root, 'linux')), 'site-data');
+});
+
+test('a test run rebuilds a stale program once, and leaves a current, a missing and a CI one alone', async () => {
+  const builds = [];
+  const refresh = (code, env = {}) => refreshSiteData(root, { build: (at) => { builds.push(at); return code; }, env, say: () => {} });
+  assert.equal(await refresh(0), true);
+  for (const file of siteDataBuildInputs(root)) dated(file, 1_000);
+  const program = plant(path.relative(root, siteDataProgramPath(root)));
+  assert.equal(await refresh(0), true);
+  assert.deepEqual(builds, []);
+
+  dated(program, 500);
+  assert.equal(await refresh(0, { CI: 'true' }), true);
+  assert.deepEqual(builds, []);
+  assert.equal(await refresh(0), true);
+  assert.equal(await refresh(1), false);
+  assert.deepEqual(builds, [root, root]);
 });

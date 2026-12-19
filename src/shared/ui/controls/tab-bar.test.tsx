@@ -177,6 +177,16 @@ describe('TabBar', () => {
     expect(tab.querySelector('[data-indicator-item]')).toContainElement(screen.getByText('관계'));
   });
 
+  it('keeps its stretched underline in its own stacking context, which bounds the layer WebKit gives it', () => {
+    for (const placement of ['default', 'header', 'toolbar'] as const) {
+      const { unmount } = render(
+        <TabBar items={ITEMS} activeKey="relations" onSelect={() => {}} ariaLabel="탭" placement={placement} />,
+      );
+      expect(screen.getByRole('tablist')).toHaveClass('isolate');
+      unmount();
+    }
+  });
+
   it('a segmented strip keeps the tab roles and slides one raised thumb, with no underline', () => {
     render(
       <TabBar items={ITEMS} activeKey="relations" onSelect={() => {}} ariaLabel="탭" variant="segmented" />,

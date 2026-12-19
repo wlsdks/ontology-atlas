@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginMapNavigation, cancelMapNavigation, completeMapNavigation, readMapNavigationPending } from './map-navigation-pending';
-import { ROUTE_VIEW_TRANSITION_CROSSFADE_FALLBACK_MS as COVER_MS } from './route-view-transition';
+import { ROUTE_CROSSFADE_FALLBACK_MS as COVER_MS } from './route-crossfade';
 
 describe('map navigation pending', () => {
   let frames: FrameRequestCallback[];

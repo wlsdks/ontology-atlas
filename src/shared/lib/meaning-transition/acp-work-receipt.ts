@@ -209,7 +209,7 @@ export function createVaultAcpWorkReceiptStore(
 ): AcpWorkReceiptStore {
   let tail: Promise<void> = Promise.resolve();
   const enqueue = (operation: () => Promise<void>) => {
-    const next = tail.catch(() => undefined).then(operation);
+    const next = tail.then(operation, operation);
     tail = next;
     return next;
   };

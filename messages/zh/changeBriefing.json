@@ -1,6 +1,5 @@
 {
   "title": "审阅",
-  "navLabel": "审阅",
   "digestTitle": "已合并的变更",
   "tabs": {
     "recheck": "待审阅 · {count}",
@@ -11,7 +10,6 @@
   },
   "recheck": {
     "title": "待审阅",
-    "staleHeader": "文档之后代码有改动 · {count}",
     "empty": "没有待审阅的内容。已确认的文档和对应代码之后都没有改动。",
     "unmeasured": "还没有与代码对照。连接代码文件夹后，Atlas 会标出文档之后代码有改动的每个概念。",
     "exampleNoHistory": "示例没有 Git 历史。打开你自己的文件夹，就能在这里看到已合并的变更。",
@@ -46,7 +44,6 @@
     "firstNote": "行为变了、文件不在了，或者有决定在等待。",
     "tidyHeader": "只做整理的变更 · {count}",
     "tidyNote": "这些变更说明只整理了代码，例如格式化。文档通常依然正确。",
-    "groupMeta": "{kind} · {date} · {count} 项",
     "causeMeta": "{kind} · {date}",
     "otherChanges": "其他变更 · {count}",
     "rowLine": "{area} · {when} 变更 · {file}",
@@ -124,7 +121,6 @@
   "headOnLine": "{branch} 分支的基准提交 {hash}",
   "head": "基准提交 {hash}",
   "scope": "只统计合并目标分支的提交（first-parent）。已合并分支中的提交不单独计数，也不包含未提交的更改。",
-  "totals": "{commits} 个提交 · {files} 个更改的文件 · {groups} 个能力",
   "coverage": "{mapped} 个文件关联到能力 · {unmapped} 个未关联",
   "partial": "只读取了此周期的一部分。缩小日期范围即可查看全部。",
   "limit": "读取上限：{limit} 个提交 · 8 MiB 输出 · 20,000 个文件路径。合计只统计已读取的部分。",

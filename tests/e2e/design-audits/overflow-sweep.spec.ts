@@ -1,44 +1,18 @@
 import { waitForDocumentPaint } from '../visual-ready';
 import { test, expect } from "@playwright/test";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { visitInApp } from "../navigate-in-app";
+import { isOverflowing, measureOverflow, mediaBandFloors } from "../page-fit";
 
-/**
- * Widths follow the stylesheets: one window at the narrowest width of every band their width media
- * queries cut, from the app's 1040x720 floor (`src-tauri/tauri.conf.json`) up. Overflow appears at a
- * band's narrow edge, and two widths in one band render the same rules, so a width between two
- * queries measures nothing a band's floor did not.
- */
+// A screen is measured where its entrance ends, and an entrance moves no width.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+/** The app's window floor (`src-tauri/tauri.conf.json`); the sweep starts there and follows the stylesheets' bands up. */
 const APP_FLOOR = { width: 1040, height: 720 };
-
-/** The window widths at which a loaded stylesheet's width media query starts to hold, sorted. */
-async function mediaBandFloors(page: import("@playwright/test").Page): Promise<number[]> {
-  return page.evaluate((floor) => {
-    const starts = new Set<number>();
-    const px = (value: string, unit: string) => Number(value) * (unit === "rem" ? 16 : 1);
-    const visit = (rules: CSSRuleList) => {
-      for (const rule of [...rules]) {
-        if (rule instanceof CSSMediaRule) {
-          const text = rule.conditionText;
-          for (const [, value, unit] of text.matchAll(/(?:min-width:\s*|width\s*>=\s*)([\d.]+)(px|rem)/g)) starts.add(Math.ceil(px(value!, unit!)));
-          for (const [, value, unit] of text.matchAll(/max-width:\s*([\d.]+)(px|rem)/g)) starts.add(Math.floor(px(value!, unit!)) + 1);
-          for (const [, value, unit] of text.matchAll(/width\s*<\s*([\d.]+)(px|rem)/g)) starts.add(Math.ceil(px(value!, unit!)));
-        }
-        if ("cssRules" in rule) visit((rule as CSSGroupingRule).cssRules);
-      }
-    };
-    for (const sheet of [...document.styleSheets]) {
-      try {
-        visit(sheet.cssRules);
-      } catch {
-        // A sheet from another origin keeps its rules to itself; the app serves none.
-      }
-    }
-    return [floor, ...[...starts].filter((width) => width > floor)].sort((x, y) => x - y);
-  }, APP_FLOOR.width);
-}
 
 const MAP_DOCUMENTS_ROUTE = "/en/docs/?guides=off";
 
+/** The app's addresses. The website's own pages are the not-found screen here, so `site/website-page-fit.spec.ts` measures them. */
 const ROUTES = [
   "/en/",
   "/en/projects/",
@@ -49,8 +23,6 @@ const ROUTES = [
   "/en/ontology/",
   "/en/architecture/?view=overview&guides=off",
   MAP_DOCUMENTS_ROUTE,
-  "/en/overview/",
-  "/en/download/",
 ];
 
 async function waitForOverflowSurface(
@@ -63,34 +35,13 @@ async function waitForOverflowSurface(
   ).toBeVisible();
 }
 
-async function measureOverflow(page: import("@playwright/test").Page) {
-  return page.evaluate(() => ({
-    scroll: document.documentElement.scrollWidth,
-    bodyScroll: document.body.scrollWidth,
-    client: document.documentElement.clientWidth,
-  }));
-}
-
-/** Named so the probe calls the same predicate as the gate; deleting a term then turns the probe red. */
-function isOverflowing({
-  scroll,
-  bodyScroll,
-  client,
-}: {
-  scroll: number;
-  bodyScroll: number;
-  client: number;
-}) {
-  return scroll > client || bodyScroll > client;
-}
-
 test("no route overflows sideways at the narrowest width of any band the stylesheets declare", async ({ page }) => {
   // A hang detector: about two seconds a route at each width.
   test.setTimeout(600_000);
   await installDesktopRailRuntime(page);
   await page.setViewportSize(APP_FLOOR);
   await mountDesktopVault(page);
-  const widths = await mediaBandFloors(page);
+  const widths = await mediaBandFloors(page, APP_FLOOR.width);
   console.log(`[OVF] widths: ${widths.join(", ")}`);
   expect(widths.length, "the stylesheets declare width bands; none read means the reader broke").toBeGreaterThan(3);
   for (const width of widths) {
@@ -98,7 +49,7 @@ test("no route overflows sideways at the narrowest width of any band the stylesh
       await page.setViewportSize({ width, height: Math.max(APP_FLOOR.height, Math.round((width * 9) / 16)) });
       const violations: Array<{ route: string; scroll: number; bodyScroll: number; client: number }> = [];
       for (const url of ROUTES) {
-        await page.goto(url, { waitUntil: "domcontentloaded" });
+        await visitInApp(page, url);
         await waitForDocumentPaint(page);
         await waitForOverflowSurface(page, url);
         const measured = await measureOverflow(page);
@@ -163,21 +114,21 @@ test("no route overflows while the window crosses the 2400 zoom query and back",
   await mountDesktopVault(page);
   for (const url of ROUTES) {
     await test.step(url, async () => {
-      const violations: Array<{ step: string; scroll: number; client: number }> = [];
+      const violations: Array<{ step: string; scroll: number; bodyScroll: number; client: number }> = [];
       await page.setViewportSize({ width: 1920, height: 1080 });
-      await page.goto(url, { waitUntil: "domcontentloaded" });
+      await visitInApp(page, url);
       await waitForDocumentPaint(page);
       await waitForOverflowSurface(page, url);
 
       await page.setViewportSize({ width: 2560, height: 1440 });
       await waitForDocumentPaint(page);
       const afterGrow = await measureOverflow(page);
-      if (afterGrow.scroll > afterGrow.client) violations.push({ step: "1920->2560", ...afterGrow });
+      if (isOverflowing(afterGrow)) violations.push({ step: "1920->2560", ...afterGrow });
 
       await page.setViewportSize({ width: 1920, height: 1080 });
       await waitForDocumentPaint(page);
       const afterShrink = await measureOverflow(page);
-      if (afterShrink.scroll > afterShrink.client) violations.push({ step: "2560->1920", ...afterShrink });
+      if (isOverflowing(afterShrink)) violations.push({ step: "2560->1920", ...afterShrink });
 
       expect.soft(violations, `resize-transition overflow on ${url}: ${JSON.stringify(violations)}`).toHaveLength(0);
     });

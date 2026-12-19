@@ -166,6 +166,12 @@ export const rules = [
     matches: [...RUST_LINT_INPUTS, /^scripts\/ci\/(?:lint-rust-windows|windows-c-stand-in|rust-test-crates)\.mjs$/],
   },
   {
+    order: 377,
+    command: 'pnpm exec vitest run tests/contract/ci-gates/rust-doc-tests.contract.test.ts tests/contract/ci-gates/unread-rust-code.contract.test.ts',
+    reason: 'Rust source or a library manifest changed: a doc example no job compiles, a public item no shipped code names and a dependency its crate never names are refused',
+    matches: RUST_LINT_INPUTS,
+  },
+  {
     order: 380,
     command: 'pnpm desktop:check',
     reason: 'macOS desktop readiness inputs changed',
@@ -223,6 +229,8 @@ export const directTests = {
     ['scripts/verify-windows/verify-windows-app-launch.test.mjs', 'scripts/verify-windows/verify-windows-app-launch.test.mjs'],
     ['scripts/lib/macos-artifact/macos-dmg-layout.mjs', 'scripts/lib/macos-artifact/macos-dmg-layout.test.mjs'],
     ['scripts/lib/macos-artifact/macos-dmg-layout.test.mjs', 'scripts/lib/macos-artifact/macos-dmg-layout.test.mjs'],
+    ['scripts/lib/macos-artifact/bundle-languages.mjs', 'scripts/lib/macos-artifact/bundle-languages.test.mjs'],
+    ['scripts/lib/macos-artifact/bundle-languages.test.mjs', 'scripts/lib/macos-artifact/bundle-languages.test.mjs'],
     ['scripts/lib/desktop-release/redact-command.mjs', 'scripts/lib/desktop-release/redact-command.test.mjs'],
     ['scripts/lib/desktop-release/redact-command.test.mjs', 'scripts/lib/desktop-release/redact-command.test.mjs'],
     ['scripts/download/gateway-capture/capture-context.mjs', 'scripts/download/gateway-capture/gateway-capture.test.mjs'],

@@ -29,6 +29,8 @@ const NOT_ASKED: WorktreeLoadState & { root: string | null } = { root: null, sta
 const OFF: WorktreeLoadState = { status: 'off', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
 const PENDING: WorktreeLoadState = { status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
 const NO_PIDS: readonly number[] = [];
+/** A sample that did not arrive, said as Rust says one it could not read. */
+const FAILED_SAMPLE: LoadRead = { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
 
 /**
  * Memory, CPU and GPU use for each room, each session in `sessionPids` and this Mac, sampled while
@@ -45,7 +47,7 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
   }, [sessionPids]);
 
   useEffect(() => {
-    if (!enabled) void setLoadRead(false).catch(() => undefined);
+    if (!enabled) void setLoadRead(false);
   }, [enabled]);
 
   useEffect(() => {
@@ -62,13 +64,20 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
     const sample = async () => {
       timer = undefined;
       if (!visible() || cancelled) return;
-      if (!toldOn) {
-        // Rust refuses a sample while it holds "off", so it hears "on" first.
-        toldOn = true;
-        await setLoadRead(true).catch(() => undefined);
-        if (!visible() || cancelled) return;
+      let answer: LoadRead | null;
+      try {
+        if (!toldOn) {
+          // Rust refuses a sample while it holds "off", so it hears "on" first.
+          toldOn = true;
+          await setLoadRead(true);
+          if (!visible() || cancelled) return;
+        }
+        answer = await readLoad(root, pids.current);
+      } catch {
+        // Telling Rust "on" or the sample failed: this sample failed, and the next tells "on" again.
+        toldOn = false;
+        answer = FAILED_SAMPLE;
       }
-      const answer = await readLoad(root, pids.current).catch(() => undefined);
       if (cancelled) return;
       if (answer === null) {
         // Off or busy in Rust answers null too; only a run of nulls means this system has none.
@@ -82,7 +91,7 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
         return;
       }
       nullsInARow = 0;
-      const read: LoadRead = answer ?? { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
+      const read = answer;
       recordLoadSample(root, read, Date.now());
       setState(current => {
         const same = current.root === root;
@@ -110,7 +119,7 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
         window.clearTimeout(timer);
         timer = undefined;
         toldOn = false;
-        void setLoadRead(false).catch(() => undefined);
+        void setLoadRead(false);
       } else if (timer === undefined) {
         void run(sample);
       }
@@ -122,7 +131,7 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
       cancelled = true;
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
-      void setLoadRead(false).catch(() => undefined);
+      void setLoadRead(false);
       setState(NOT_ASKED);
     };
   }, [root, enabled]);

@@ -129,16 +129,10 @@ fn every_read_answers_what_git_says_about_a_repository() {
         commit: first.clone(),
         path: path("note.md"),
     };
-    assert_eq!(
-        reader.show_blob(&old).expect("show"),
-        Some(b"# one\n".to_vec())
-    );
     let absent = BlobAt {
         commit: first.clone(),
         path: path("docs/guide.md"),
     };
-    assert_eq!(reader.show_blob(&absent).expect("show"), None);
-
     let asked = [
         old.clone(),
         absent.clone(),
@@ -159,15 +153,6 @@ fn every_read_answers_what_git_says_about_a_repository() {
         reader.blobs(&[]).expect("none"),
         Vec::<Option<Vec<u8>>>::new()
     );
-
-    let mut changed = reader
-        .changed_names_since_head(&path("."))
-        .expect("changed");
-    changed.sort();
-    assert_eq!(changed, ["docs/guide.md", "note.md"]);
-    let mut listed = reader.listed_files(&path(".")).expect("listed");
-    listed.sort();
-    assert_eq!(listed, ["docs/guide.md", "note.md", "untracked file.md"]);
 }
 
 /// Git for Windows prints the top of a repository as `C:/Users/me/repo`, with forward slashes
@@ -478,15 +463,10 @@ mod hostile_config {
         reader
             .file_commits(None, &path("note.md"), 5)
             .expect("file commits");
-        reader.show_blob(&blob).expect("show");
         reader.blobs(std::slice::from_ref(&blob)).expect("blobs");
         reader
             .blob_sizes(std::slice::from_ref(&blob))
             .expect("sizes");
-        reader
-            .changed_names_since_head(&path("."))
-            .expect("changed");
-        reader.listed_files(&path(".")).expect("listed");
         assert!(
             !marker.exists(),
             "a typed read must never run a program the repository's config names"

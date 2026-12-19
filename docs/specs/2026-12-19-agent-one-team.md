@@ -322,7 +322,7 @@ A verdict file adds two more:
 1. **Roster and registry.** Given the roster edit, when `pnpm agents:check` and
    `rules-path-scope.contract.test.ts` run, then:
    - both pass;
-   - `docs/engineering/agent-team.md` has one registry row for each of the 12 agent files and no
+   - `docs/engineering/agent-team.md` has one registry row for each of the 13 agent files and no
      other rows;
    - `repo-inspector` covers repository audits and `web-researcher` public sources, one row each;
    - the always-loaded set stays at or under 20,000 bytes.
@@ -476,3 +476,6 @@ restored.
   green tests are evidence, never the verdict. A one-way change gets an independent verifier on the
   branch and head SHA; other changes get required CI and the owner's review of the pull request.
   The one-way rule stays because of the reviewer incident (Today).
+- 2026-12-19: `tech-writer` joined from main (#4707). The registry gains its row and a lead →
+  tech-writer interface, called last before the lead reports done (criterion 1 now counts 13
+  agent files), and Charter 5 links the reviewer incident's experiment post.

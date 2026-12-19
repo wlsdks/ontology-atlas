@@ -33,10 +33,11 @@ agent brief points here instead of restating them (owner, 2026-12-19).
    branch and head SHA; otherwise it comes from required CI and the owner's
    review of the pull request. Every producer checks `git branch
    --show-current` before each commit and reports its head SHA. The one-way
-   rule stays because of the reviewer incident (E5, PR #4692, experiment
-   `2026-12-19-defects-only-the-reviewer-caught`): the implementer's tests
-   passed while an independent reviewer caught a hidden tab that kept a
-   permission request invisible and a feature committed onto the wrong branch.
+   rule stays because of the
+   [reviewer incident](../experiments/2026-12-19-defects-only-the-reviewer-caught.md)
+   (PR #4692): the implementer's tests passed while an independent reviewer
+   caught a hidden tab that kept a permission request invisible and a feature
+   committed onto the wrong branch.
 6. **One writer per change.** The lead never writes product code.
 
 Every role shares one language:
@@ -73,6 +74,7 @@ brief; "worktree" is the writer's own Git worktree, never the shared checkout.
 | `product-planner` | `.claude/agents/product-planner.md`, `.agents/agents/product-planner.md` | the product spec in `docs/specs/` and the catalogue entries it lists | read, edit, shell, web, ontology reads, `SendMessage` | the spec and its catalogue entries | the spec to the lead; questions to the content-designer, directly | lead |
 | `qa-tester` | `.claude/agents/qa-tester.md`, `.agents/agents/qa-tester.md` | the QA verdict on the spec's criteria against the running build | read, shell, Write, browser, `SendMessage` | its verdict file and captures in the task folder; never the repository | `FINDINGS` to the implementer; `VERDICT` to the lead | lead |
 | `repo-inspector` | `.claude/agents/repo-inspector.md` | a read-only repository audit or inventory: ranked findings with `file:line` and the commands run | read, shell | nothing outside the scratchpad | the ranked findings to the lead | lead |
+| `tech-writer` | `.claude/agents/tech-writer.md`, `.agents/agents/tech-writer.md` | the permanent record of finished work: experiment posts in `docs/experiments/` and a feat pull request's change record | read, shell, Write, Edit | new posts in `docs/experiments/` and the change record; never code, specs, decisions or existing posts | the post and record paths to the lead | lead |
 | `web-researcher` | `.claude/agents/web-researcher.md` | one question answered from public sources, each claim cited with title, year and link | read, shell, web | nothing outside the scratchpad | the ranked answer to the lead | lead |
 | `work-splitter` (probation) | `.claude/agents/work-splitter.md` | the slice plan: owned files, cross-slice decisions, order | read, shell, web | nothing | the plan to the lead, which writes one brief per slice | lead |
 
@@ -111,6 +113,7 @@ the consumer reads, and what it becomes on the consumer's side.
 | web-researcher → lead | ranked answer | the answer, the citations | facts with evidence paths in the next brief |
 | repo-inspector → lead | ranked findings | each finding's `file:line` and command | facts with evidence paths in the next brief |
 | task folder → product-manager | brief, contract, verdicts, bridges | Tried to break it, Position changes, rounds | at most three brief diffs |
+| lead → tech-writer | the facts of the finished work, each with its source | every number and its source | the permanent post in `docs/experiments/`, written last, before the lead reports done |
 
 ## Formations
 

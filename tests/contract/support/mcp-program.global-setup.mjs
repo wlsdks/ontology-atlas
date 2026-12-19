@@ -7,6 +7,7 @@
  *
  * CI places a current program before the sweep, so there this returns before touching the disk.
  */
+import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,8 +26,34 @@ function sayFor(lines) {
   };
 }
 
+const SAYS_FOR_MINUTES = 30;
+
+/**
+ * Says each minute that the program is being prepared, until `stop`. The build writes to a log and
+ * may first wait for a heavy slot, and the focused checks end a step that prints nothing. It is a
+ * process of its own because the build blocks this one, and it falls silent after half an hour, so
+ * a build that hangs is still ended.
+ */
+function sayStillPreparing() {
+  const script = `let minutes = 0; setInterval(() => {
+    if (process.ppid !== ${process.pid} || ++minutes > ${SAYS_FOR_MINUTES}) process.exit();
+    console.error("[contract-node] still preparing the MCP program (" + minutes + " min)");
+  }, 60000);`;
+  const speaker = spawn(process.execPath, ['-e', script], { stdio: ['ignore', 'ignore', 'inherit'] });
+  return { stop: () => speaker.kill() };
+}
+
 export default async function setup() {
   if (process.env.CI) return;
+  const speaker = sayStillPreparing();
+  try {
+    await prepareProgram();
+  } finally {
+    speaker.stop();
+  }
+}
+
+async function prepareProgram() {
   const lines = [];
   await waitForServerBuild(checkout, { say: sayFor(lines) });
   const state = buildStaleServer(checkout, { say: sayFor(lines) });

@@ -6,6 +6,12 @@ export const WATCH_INTERVAL_MS = 1000;
 /** While nothing changes the interval doubles up to this. */
 export const WATCH_SLOWEST_MS = 4000;
 
+/**
+ * A digest that could not be taken. It differs from every real one, so the first failure reads the
+ * repository in full, and that read's own failure is what the screen shows (`unreadable`).
+ */
+const UNREAD_DIGEST = 'unread';
+
 export interface WorkStatusRead {
   snapshot: WorkStatusSnapshot | null;
   failed: boolean;
@@ -32,7 +38,7 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
     let timer: number | undefined;
     let wait = WATCH_INTERVAL_MS;
 
-    const fingerprintOf = (root: string) => readWorkStatusFingerprint(root).catch(() => null);
+    const fingerprintOf = (root: string) => readWorkStatusFingerprint(root).catch(() => UNREAD_DIGEST);
 
     /** The digest is taken before the read, so a change during the read shows on the next tick. */
     const load = async () => {

@@ -711,7 +711,6 @@
     },
     "brainAgent": "{name}",
     "brainLocal": "{host}上の{model}",
-    "brainNone": "まだ設定されていません",
     "transferLocal": "資料のテキストと、読み込む既存のWikiページは、このコンピュータ上の{host}に送られます。{file}にすべてのリクエストが記録されます。",
     "blockedChecking": "このコンピュータ上のコーディングエージェントを探しています。",
     "blockedLocalRemote": "このフォルダに保存されているモデルのアドレスは{host}で、このコンピュータではありません。Wikiページを作るときは文書の内容を送るため、このコンピュータで動くモデルでのみ実行します。エージェント › モデルでアドレスを変更してください。",
@@ -763,7 +762,6 @@
     "refusedLede": "このページには提案がありません。Wikiページを作り直すか、自分で書いてください。",
     "allowCount": "1回だけ許可（{count, number}）",
     "deny": "拒否",
-    "dismiss": "閉じる",
     "applying": "書き込み中…",
     "written": "書き込み済み：{paths}",
     "failed": "書き込みを完了できませんでした。{reason}",
@@ -884,12 +882,6 @@
       "missing": "見つからない資料",
       "added": "確認する新しい資料",
       "rewritten": "書き直しの元"
-    },
-    "version": {
-      "head": "最新の下書き",
-      "older": "以前のバージョン",
-      "alternative": "別の下書き",
-      "unresolved": "履歴が不完全"
     },
     "evidenceMore": "観察された内容を表示",
     "refreshBlockedHistory": "改訂履歴の確認が必要です。以前のバージョンへのリンクが無効なため、更新を依頼できません。ファイル先頭の情報ブロックにあるanswer_threadを直してから、この回答を開き直してください。",

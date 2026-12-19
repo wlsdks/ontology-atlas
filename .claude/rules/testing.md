@@ -67,7 +67,8 @@ sleeping.
   sleeps and new per-case limits outside the perf project.
 - Wait for the state the screen shows (for example `data-dock-state`), not past
   a constant. Prove an order by observing it, not by sleeping first.
-- `*.perf.test.*` runs only in the Vitest `perf` project (`pnpm test:perf`,
+- `*.perf.test.*` runs only in the Vitest `perf` project, in CI or when a command
+  names the file or the project (`pnpm test:perf`,
   `fileParallelism: false`), never in the pre-push hook or a sharded sweep.
 - In e2e, settle conditions live in `tests/e2e/settle.ts`: canvas stillness from
   the `?e2e=1` probe, DOM reveals from `Element.getAnimations()`. A remaining

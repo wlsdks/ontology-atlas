@@ -41,7 +41,6 @@ describe("buildTopologyWorld — homeX/homeY", () => {
     edgeBowContains: 70,
     edgeBowDepends: 92,
     edgeBlendContains: 0.46,
-    edgeBlendDepends: 0.62,
     starCount: 2,
   } as unknown as OntologyMapTokens;
 
@@ -144,7 +143,7 @@ describe("buildTopologyWorld with the Flat dial", () => {
     const fullTokens = {
         radiusProject: 20, radiusDomain: 14, radiusCapability: 8, radiusElement: 5,
         layoutRingDomain: 250, layoutRingCapability: 145, layoutRingElement: 90,
-        edgeBowContains: 70, edgeBowDepends: 92, edgeBlendContains: 0.46, edgeBlendDepends: 0.62, starCount: 2,
+        edgeBowContains: 70, edgeBowDepends: 92, edgeBlendContains: 0.46, starCount: 2,
     } as unknown as OntologyMapTokens;
     const mapNode = (id: string, kind: OntologyMapNode["kind"]): OntologyMapNode => ({
         id, label: id, kind, size: 1, x: 0, y: 0, isHub: false, ownerKey: null, recentlyUpdated: false, fullDegree: 0, descendantCount: 0,

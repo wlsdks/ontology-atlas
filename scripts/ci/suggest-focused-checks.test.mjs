@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { createPassStore } from '../lib/ci/check-passes.mjs';
 import { LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP } from '../lib/check-rules/map-layout.mjs';
+import { SILENT_EXIT } from '../lib/ci/watched-step.mjs';
 import { readTestReach } from '../lib/import-graph/test-reach.mjs';
 
 import {
@@ -529,7 +530,9 @@ describe('focused checks --slice', () => {
       stdout: { write() {} },
       spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
     });
-    assert.ok(ran.some((c) => /^pnpm build:unless-built && PLAYWRIGHT_STATIC=1 .*web-surface-smoke/.test(c)), ran.join('\n'));
+    const spec = ran.findIndex((c) => /^PLAYWRIGHT_STATIC=1 .*web-surface-smoke/.test(c));
+    assert.ok(spec > 0, ran.join('\n'));
+    assert.equal(ran[spec - 1], 'pnpm build:unless-built');
   });
 
   it('names another worktree changing the same file, on a local run only', (t) => {
@@ -812,6 +815,8 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     const output = [];
     const code = runFocusedChecks({
       commands: [{ command: A }, { command: B }, { command: KNIP }],
+      // This file runs in CI too, where the runner itself would ignore the records it tests.
+      env: {},
       cwd: root, stdout: { write: (text) => output.push(text) }, spawn: play.spawn, scripts: { knip: 'node knip.mjs' }, store,
       ...options,
     });
@@ -841,7 +846,7 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     const failed = go(ctx, failing, { keepGoing: true });
     assert.equal(failed.code, 1);
     assert.match(failed.output, /in this batch, failed: src\/a\.test\.ts/);
-    assert.match(failed.output, /1 failed:\n {2}pnpm exec vitest run src\/a\.test\.ts\n {2}pnpm exec vitest run src\/b\.test\.ts\n/);
+    assert.match(failed.output, /1 failed; [^\n]*:\n {2}pnpm exec vitest run src\/a\.test\.ts\n\[/, 'only the file that failed');
 
     const next = fixSpawnCwd(runner(), ctx.root);
     go(ctx, next);
@@ -865,8 +870,65 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     const kept = go(ctx, all, { keepGoing: true });
     assert.equal(kept.code, 4, 'the first failure\'s exit code');
     assert.match(kept.output, /in this batch, failed: src\/b\.test\.ts;/);
-    assert.match(kept.output, /2 failed:\n {2}pnpm knip\n {2}pnpm exec vitest run src\/a\.test\.ts\n {2}pnpm exec vitest run src\/b\.test\.ts\n/,
-      'a batch that exited non-zero lists every member, since none counts as passed');
+    assert.match(kept.output, /2 failed; [^\n]*:\n {2}pnpm knip\n {2}pnpm exec vitest run src\/b\.test\.ts\n\[/,
+      'every failure with the command that reruns just the file that failed');
+  }));
+
+  it('reads and writes no record under CI', () => repository((ctx) => {
+    go(ctx, fixSpawnCwd(runner(), ctx.root));
+    const inCi = fixSpawnCwd(runner(), ctx.root);
+    const run = go(ctx, inCi, { env: { CI: 'true' } });
+    assert.equal(inCi.ran.length, 2, 'a kept pass is not read');
+    assert.match(run.output, /took \d+s; no kept pass was used\n$/);
+
+    writeFileSync(join(ctx.root, 'src/a.ts'), 'export const a = 3;\n');
+    go(ctx, fixSpawnCwd(runner(), ctx.root), { env: { CI: 'true' } });
+    const local = fixSpawnCwd(runner(), ctx.root);
+    go(ctx, local);
+    assert.deepEqual(local.ran, [KNIP, A], 'what passed in CI was not kept');
+  }));
+
+  it('says what the kept passes saved, from the time each took when it passed', () => repository((ctx) => {
+    go(ctx, fixSpawnCwd(runner(), ctx.root));
+    const passes = join(ctx.root, '.git/atlas-check-passes/passes');
+    for (const name of readdirSync(passes)) {
+      const record = JSON.parse(readFileSync(join(passes, name), 'utf8'));
+      assert.equal(typeof record.seconds, 'number');
+      writeFileSync(join(passes, name), JSON.stringify({ ...record, seconds: 61 }));
+    }
+    assert.match(go(ctx, fixSpawnCwd(runner(), ctx.root)).output, /took \d+s; 3 kept passes saved about 3m 03s\n$/);
+  }));
+
+  it('ends a keep-going run at a failing generator, build or type check, and at nothing else', () => repository((ctx) => {
+    const TYPES = 'pnpm typecheck';
+    const DOCS = 'pnpm docs-vault:build';
+    const BUILD = 'pnpm build:unless-built';
+    const PERF = 'pnpm desktop:perf';
+    const commands = [{ command: DOCS }, { command: TYPES }, { command: A }, { command: `${BUILD} && ${PERF}` }, { command: 'pnpm test:contracts' }];
+    const played = (exit) => {
+      const all = fixSpawnCwd(runner({ exit }), ctx.root);
+      return { ...go(ctx, all, { commands, keepGoing: true, fresh: true }), ran: all.ran };
+    };
+    for (const [failing, ran] of [[DOCS, [DOCS]], [TYPES, [DOCS, TYPES]], [BUILD, [DOCS, TYPES, A, BUILD]]]) {
+      const run = played({ [failing]: 2 });
+      assert.deepEqual([run.code, run.ran], [2, ran], failing);
+      assert.match(run.output, new RegExp(`the run ended at \`${failing}\``));
+    }
+    const run = played({ [PERF]: 2 });
+    assert.equal(run.ran.at(-1), 'pnpm test:contracts', 'the rest still runs');
+    assert.match(run.output, /reruns just what failed:\n {2}pnpm build:unless-built && pnpm desktop:perf\n/);
+  }));
+
+  it('ends a step that stops printing, names it with its silence, and goes on', { skip: process.platform === 'win32' }, () => repository(({ root }) => {
+    const hung = `'${process.execPath}' -e 'setInterval(() => {}, 1000)'`;
+    const output = [];
+    const code = runFocusedChecks({
+      commands: [{ command: hung }, { command: 'true' }], cwd: root, stdout: { write: (text) => output.push(text) },
+      scripts: {}, store: null, heavySlots: false, silentLimit: (command) => (command === hung ? 300 : 60_000), keepGoing: true,
+    });
+    assert.equal(code, SILENT_EXIT);
+    assert.match(output.join(''), /\(2\/2\) true\n\[focused-checks\] PASS/);
+    assert.ok(output.join('').includes(`just what failed:\n  ${hung}  # ended after 0.3 s without output\n`), output.join(''));
   }));
 
   it('fails a batched file Vitest did not run, as it fails alone', () => repository((ctx) => {

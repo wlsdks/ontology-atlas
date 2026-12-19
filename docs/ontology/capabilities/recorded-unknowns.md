@@ -3,22 +3,22 @@ uid: 51f7d21e-f742-4443-b48d-271aaeac81f3
 slug: capabilities/recorded-unknowns
 kind: capability
 title: Recorded unknowns
-display_en: Unknowns
-display_ko: 모르는 것
+display_en: Unverified
+display_ko: 미검증
 domain: domains/human-workbench
 elements: []
 path: src/views/unknowns/ui/UnknownsPage.tsx
 created_by: "agent:ontology-atlas-scripts"
 relates: [capabilities/gray-area-discovery]
-relation_notes: { capabilities/gray-area-discovery: "Both read the Uncertainty sections of concept documents: Gray Area around one selected concept as a reason to investigate, Unknowns across the whole folder as rows to settle; neither calls the other." }
+relation_notes: { capabilities/gray-area-discovery: "Both read the Uncertainty sections of concept documents: Gray Area around one selected concept as a reason to investigate, the Unverified tab across the whole folder as rows to settle; neither calls the other." }
 ---
 
-Gathers what the folder's concept documents record under Uncertainty onto one screen, lets the person's coding agent settle lines by reading code, and records a person's answer to a question.
+Gathers what the folder's concept documents record under Uncertainty into the Unverified tab of the Review screen, lets the person's coding agent settle lines by reading code, and records a person's answer to a question. The old `/unknowns` address redirects to that tab.
 
-An item's state follows its form: a done task records nothing, a line ending in a question mark asks a person, an open task needs a run, any other line is not read yet (`src-tauri/crates/vault-document/src/uncertainty_items.rs:L144-L159`).
+An item's state follows its form: a done task records nothing, a line ending in a question mark asks a person, an open task needs a run, any other line is not checked yet (`src-tauri/crates/vault-document/src/uncertainty_items.rs:L144-L159`).
 
 ## Includes
-- Three figures that select the list: not read yet, needs a run, for a person.
+- Three figures that select the list: not checked yet, needs a run, for a person.
 - A settle turn over at most 12 lines, and the after-turn difference computed from two reads.
 - A failed read of the folder shown as the shared failed-read stage, one sentence and one retry, never the native error text (`src/shared/ui/status/read-failed-stage.tsx`).
 
@@ -28,4 +28,4 @@ An item's state follows its form: a done task records nothing, a line ending in 
 
 ## Uncertainty
 - Not run in the installed app with a real agent; the settle request was replayed once on seven lines.
-- Re-read 2026-12-12 where `UnknownsPage.tsx` moved its failed read onto the shared stage; the settle and record roles above are unchanged.
+- Re-read 2026-12-19 after the fold into Review (#4692): the settle and record roles above are unchanged; the tab's own wiring in the Review page was not re-read line by line.

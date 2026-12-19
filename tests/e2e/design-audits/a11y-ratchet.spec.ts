@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { CODE_FOLDER_ROUTES, ORGANIZATION_ROUTES } from "../audited-routes";
 import { openOrganizationAuditWindow } from "./organization-audit-window";
 import { atlasSampleFiles, installDesktopRailRuntime, mountDesktopVault, storefrontSampleFiles } from "../desktop-rail-arrival-harness";
+import { visitInApp } from "../navigate-in-app";
 import { waitForPageSettled } from "../settle";
 import { AXE_PATH } from "../axe-source-path";
 
@@ -80,7 +81,8 @@ test("accessibility ratchet: zero new rule violations and no growth in existing 
   async function measure(app: Page, route: string) {
     // Measuring before the route has arrived measures an intermediate state.
     await waitForPageSettled(app);
-    await app.addScriptTag({ path: AXE_PATH });
+    // One load serves every route, so the script is there from the first.
+    if (!(await app.evaluate(() => "axe" in window))) await app.addScriptTag({ path: AXE_PATH });
     const result = await app.evaluate(async (tags) => {
       type Run = {
         violations: Array<{ id: string; nodes: Array<{ target: string[] }> }>;
@@ -122,9 +124,7 @@ test("accessibility ratchet: zero new rule violations and no growth in existing 
   }
 
   for (const route of ROUTES) {
-    await page.goto(`${route}${route.includes("?") ? "&" : "?"}guides=off`, {
-      waitUntil: "domcontentloaded",
-    });
+    await visitInApp(page, `${route}${route.includes("?") ? "&" : "?"}guides=off`);
     if (route === "/ko/docs/") {
       await expect(
         page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
@@ -136,7 +136,7 @@ test("accessibility ratchet: zero new rule violations and no growth in existing 
   const organization = await openOrganizationAuditWindow(browser, baseURL, { width: 1512, height: 900 });
   try {
     for (const route of ORGANIZATION_ROUTES) {
-      await organization.goto(`${route}?guides=off`, { waitUntil: "domcontentloaded" });
+      await visitInApp(organization, `${route}?guides=off`);
       await measure(organization, route);
     }
   } finally {

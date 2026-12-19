@@ -5,7 +5,7 @@ import { useLocalVaultState, useVaultSessionIdentityScope } from "@/entities/vau
 import { deskSentence, useVectorRun, useVectorRunStageShown, type VectorRun } from "@/features/vault-vectors";
 import { workRuns, type MeaningRunObservation } from "@/features/work-run";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
-import { navigateWithViewTransition } from "@/shared/lib/navigation/route-view-transition";
+import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { withSearch } from "@/shared/lib/navigation/app-address";
 
@@ -74,7 +74,7 @@ export function MeaningRunSeat() {
 
   useEffect(() => {
     workRuns.setMeaningDoor((kind) => {
-      navigateWithViewTransition(WIKI_DESK_ADDRESS, () => void navigate(WIKI_DESK_ADDRESS));
+      navigateWithCrossfade(WIKI_DESK_ADDRESS, () => void navigate(WIKI_DESK_ADDRESS));
       if (kind === "ask") focusDeskFieldWhenDrawn();
     });
     return () => workRuns.setMeaningDoor(null);

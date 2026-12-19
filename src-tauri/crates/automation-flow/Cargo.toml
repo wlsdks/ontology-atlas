@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "standing-work"
 
+[lib]
+doctest = false
+
 [dependencies]
 # The folder's listing and each file under `automations/`.
 confined-files = { path = "../confined-files" }

@@ -110,18 +110,6 @@
       "witness": "resetGitAnswers"
     },
     {
-      "key": "frontend:runtime:exports:src/shared/lib/navigation/route-view-transition.ts:hasPendingRouteViewTransition",
-      "reason": "Tests read whether a transition still holds the old snapshot, a module-private settle handle no rendered state shows; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/shared/lib/navigation/route-view-transition.test.ts",
-      "witness": "hasPendingRouteViewTransition"
-    },
-    {
-      "key": "frontend:runtime:exports:src/shared/lib/navigation/route-view-transition.ts:hasPendingRouteViewTransitionBound",
-      "reason": "Tests read whether the crossfade budget is armed, a module-private timer no rendered state shows; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/shared/lib/navigation/route-view-transition.test.ts",
-      "witness": "hasPendingRouteViewTransitionBound"
-    },
-    {
       "key": "frontend:runtime:exports:src/widgets/ontology-map/tokens/read-map-tokens.ts:clearOntologyMapTokensCache",
       "reason": "Tests drop the module's cached token read between cases; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "src/widgets/ontology-map/tokens/read-map-tokens.test.ts",

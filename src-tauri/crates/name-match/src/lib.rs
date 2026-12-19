@@ -28,7 +28,7 @@ pub use hangul::{
 pub use node_name::{NameMatch, NameQuery, NameTier, NodeNames, id_search_text};
 pub use ontology_search::{
     MatchEvidence, MatchField, NODES_PER_CANCELLATION_CHECK, OntologyIndex, SearchFilter,
-    SearchHit, SearchNode, SearchPage, is_path_like_title,
+    SearchHit, SearchNode, SearchPage,
 };
 pub use project_search::{
     ProjectIndex, ProjectMatch, ProjectMatchSource, ProjectPage, SearchProject,
