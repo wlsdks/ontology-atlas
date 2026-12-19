@@ -196,9 +196,6 @@
     --map-label-max-width: 168;
     --map-canvas-bg-near: var(--color-map-ground);
     --map-canvas-bg-far: #050507;
-    /* A fact drawn as ink on the map (the code-analysis line, the concept count) keeps a halo of
-       the canvas round its glyphs, so an edge or a name passing under it never cuts a letter. */
-    --map-ink-halo: 0 0 6px var(--map-canvas-bg-near), 0 0 2px var(--map-canvas-bg-near);
     --map-grid-minor: #0e0e13;
     --map-grid-major: #121218;
     --map-vignette-base-alpha: 0.32;
@@ -442,10 +439,8 @@ No transform/scale — surface darkens as if pressed during pointer down, return
      * the bright side.
      */
     --map-panel-recess-a35: rgba(6, 6, 9, 0.35);
-    --map-panel-recess-a45: rgba(6, 6, 9, 0.45);
     /* The metric surface derives from the action surface: a 0.002 alpha difference is imperceptible. */
     --map-panel-metric-surface: var(--map-panel-action-surface);
-    --map-panel-metric-text: #b6b6c0;
     --map-panel-action-surface: rgba(255, 255, 255, 0.03);
     --map-panel-action-border: #2f2f37;
     /* "Power" indicator — powered (recently updated)=indigo signal, unpowered=neutral low-chroma */
@@ -466,23 +461,10 @@ still recedes compared to primary. Guardian follow-up #2. */
      * Node popover surfaces live only in the `--map-panel-*` namespace and reference the global
      * monochrome and single-indigo ladder (`--color-indigo-a*`), adding no new hue.
      */
-    /* Rhythm between groups — much larger than spacing between rows within a group (space encodes grouping) */
-    --map-panel-zone-gap: 28px;
     /* Full-bleed zone divider — major structural separation (reuse panel divider) */
     --map-panel-zone-divider: var(--map-panel-divider);
-    /* Kind badge field — quiet elevated surface + thin border */
-    /* Domain chip — single indigo low-chroma tint (navigation affordance) */
-    --map-panel-domain-surface: var(--color-indigo-a08);
-    --map-panel-domain-surface-hover: var(--color-indigo-a12);
-    --map-panel-domain-border: var(--color-indigo-a16);
+    /* Hovered action border — single indigo, low chroma */
     --map-panel-domain-border-hover: var(--color-indigo-a24);
-    --map-panel-domain-text: var(--color-indigo-text-soft);
-    /* Relationship group header underline + direction glyph ink */
-    --map-panel-group-underline: var(--map-panel-divider);
-    --map-panel-group-dir: var(--map-panel-text-tertiary);
-    /* Relationship count chip — indigo low-chroma (same indigo 1st generation) */
-    --map-panel-count-surface: var(--color-indigo-a08);
-    --map-panel-count-text: var(--color-indigo-text-soft);
     /* Footer primary — Indigo fill (single accent within panel) */
     --map-panel-primary-surface: var(--color-indigo-a12);
     --map-panel-primary-surface-hover: var(--color-indigo-a16);
@@ -490,13 +472,11 @@ still recedes compared to primary. Guardian follow-up #2. */
     --map-panel-primary-border-hover: var(--color-indigo-a46);
     --map-panel-primary-text: var(--color-indigo-text-strong);
 
-    /* Connection group trace mini-line — same family as canvas edges (contains solid / depends dashed) */
     /* A1 full detail indigo border — tokenizing the two literal rgba(94,106,210,0.5)s
        (Guardian A1 follow-up P2). */
     --map-indigo-border: rgba(94, 106, 210, 0.5);
 
     --map-edge-contains-mark: #4a4a54;
-    --map-edge-depends-mark: #5c5c72;
 
     /*
      * Reuses the 2.6 `--map-panel-*` tokens so both dashboards read as one material.
