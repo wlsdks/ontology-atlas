@@ -348,7 +348,9 @@ export async function waitForPageSettled(page: Page, timeout = HANG_TIMEOUT_MS):
   await notBusy();
   await waitForDomQuiet(page, { timeout });
   await notBusy();
-  // `html`, not `body`: a route change's view transition animates pseudo-elements of the root.
+  // A route's crossfade holds the pane out of reach of a press from the click until it has arrived,
+  // also between its two fades, when nothing animates.
+  await page.waitForFunction(() => !document.documentElement.hasAttribute("data-route-crossfade"), undefined, { polling: "raf", timeout });
   await waitForAnimationsDone(page.locator("html"), timeout);
   const main = page.locator("main").first();
   if ((await main.count()) > 0) await waitForBoxStill(main, { timeout });

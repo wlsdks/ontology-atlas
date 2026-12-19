@@ -120,6 +120,21 @@ fn rename_unless_held(from: &std::path::Path, to: &std::path::Path) -> bool {
     }
     renamed.is_ok()
 }
+/// Returns once a file written now gets another write time than the log has. Windows moves its file
+/// clock about every 15 ms, and where the volume answers no change number, time alone tells.
+#[cfg(any(unix, windows))]
+fn wait_for_a_later_write_time(vault: &Vault) {
+    let probe = vault.0.with_extension("clock");
+    let written = fs::metadata(vault.log()).unwrap().modified().unwrap();
+    for _ in 0..1_000 {
+        fs::write(&probe, b"tick").unwrap();
+        if fs::metadata(&probe).unwrap().modified().unwrap() != written {
+            break;
+        }
+        std::thread::yield_now();
+    }
+    fs::remove_file(&probe).unwrap();
+}
 #[cfg(any(unix, windows))]
 #[test]
 fn changes_at_middle_and_eof_never_validate() {
@@ -131,6 +146,9 @@ fn changes_at_middle_and_eof_never_validate() {
         fs::write(vault.log(), b"pending\n").unwrap();
         let mut session = Session::open(vault.root()).unwrap().unwrap();
         session.pull(0).unwrap();
+        if session.initial.changed.1 == 0 {
+            wait_for_a_later_write_time(&vault);
+        }
         match action {
             "append" => {
                 use std::io::Write;
@@ -174,7 +192,8 @@ fn changes_at_middle_and_eof_never_validate() {
         assert_eq!(
             session.validate().err().as_deref(),
             Some(CHANGED),
-            "{action}"
+            "{action}: opened with {:?}",
+            session.initial
         );
     }
 }
