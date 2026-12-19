@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use confined_files::fault_points::{Operation, perform};
 use serde::Serialize;
 
 use crate::content_store::{ContentStore, content_hash};
@@ -810,7 +811,7 @@ impl UndoStore {
         };
         let dropped = records.split_off(kept);
         for (path, _) in &dropped {
-            fs::remove_file(path)?;
+            perform(Operation::Remove, path, || fs::remove_file(path))?;
         }
         if dropped.is_empty() && state.dropped_versions < SWEEP_AFTER_DROPPED {
             return Ok(());

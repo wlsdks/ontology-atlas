@@ -237,7 +237,7 @@ impl<'a> Permit<'a> {
         };
         let applied = apply_all_or_nothing(plan, &options).map_err(failure_answer)?;
         #[cfg(feature = "test-hooks")]
-        crate::planted_edits::after_commit();
+        crate::planted_edits::after_commit(outcomes.first().map(|(file, _)| file.as_path()));
         let served = self.context.served();
         for (file, digest) in outcomes {
             let Some(slug) = self.vault.slug_of(&file) else {

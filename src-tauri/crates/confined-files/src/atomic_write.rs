@@ -3,9 +3,10 @@
 //! never a truncated user file. A write may state what it expects to find, and a file that is
 //! something else at the moment of the rename is a conflict, not an overwrite.
 
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::fault_points::{Operation, flush, perform, write_whole};
 use crate::literal_path::literal_path;
 use crate::modified_time::{ModifiedTime, reading_text};
 use crate::os_error::{IoFailure, OsErrorCode};
@@ -279,7 +280,9 @@ struct CreatedFile<'a> {
 impl Drop for CreatedFile<'_> {
     fn drop(&mut self) {
         if !self.renamed {
-            let _ = std::fs::remove_file(literal_path(self.path));
+            let _ = perform(Operation::Remove, self.path, || {
+                std::fs::remove_file(literal_path(self.path))
+            });
         }
     }
 }
@@ -313,11 +316,13 @@ pub fn write_atomically(
         (None, Some(existing), Some(copied)) => Some(existing & copied),
         (None, existing, copied) => existing.or(copied),
     };
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(literal_path(&temporary))
-        .map_err(WriteError::io("open", &temporary))?;
+    let mut file = perform(Operation::Create, &temporary, || {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(literal_path(&temporary))
+    })
+    .map_err(WriteError::io("open", &temporary))?;
     let mut created = CreatedFile {
         path: &temporary,
         renamed: false,
@@ -327,15 +332,16 @@ pub fn write_atomically(
     #[cfg(unix)]
     if let Some(mode) = existing_mode {
         use std::os::unix::fs::PermissionsExt;
-        file.set_permissions(std::fs::Permissions::from_mode(mode))
-            .map_err(WriteError::io("chmod", &temporary))?;
+        perform(Operation::SetMode, &temporary, || {
+            file.set_permissions(std::fs::Permissions::from_mode(mode))
+        })
+        .map_err(WriteError::io("chmod", &temporary))?;
     }
-    file.write_all(text.as_bytes())
+    write_whole(&mut file, text.as_bytes(), &temporary)
         .map_err(WriteError::io("write", &temporary))?;
     // Flush before the rename, or a power loss can leave the new name with the contents still
     // in the cache.
-    file.sync_all()
-        .map_err(WriteError::io("fsync", &temporary))?;
+    flush(&temporary, || file.sync_all()).map_err(WriteError::io("fsync", &temporary))?;
     drop(file);
     #[cfg(feature = "test-hooks")]
     if let Some(before_commit) = options.before_commit {
@@ -354,15 +360,17 @@ pub fn write_atomically(
             None => WriteError::ChangedOnDisk(vec![path.to_path_buf()]),
         });
     }
-    std::fs::rename(literal_path(&temporary), literal_path(path))
-        .map_err(WriteError::io("rename", path))?;
+    perform(Operation::Rename, path, || {
+        std::fs::rename(literal_path(&temporary), literal_path(path))
+    })
+    .map_err(WriteError::io("rename", path))?;
     created.renamed = true;
     #[cfg(unix)]
     if let Some(folder) = path
         .parent()
         .and_then(|parent| std::fs::File::open(parent).ok())
     {
-        let _ = folder.sync_all();
+        let _ = flush(path, || folder.sync_all());
     }
     Ok(())
 }

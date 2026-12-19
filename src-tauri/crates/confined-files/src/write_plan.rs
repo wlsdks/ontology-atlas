@@ -17,6 +17,7 @@ use crate::atomic_write::{
     AtomicWrite, Expectation, WriteError, file_holds_text, modified_time_of, permission_bits_of,
     write_atomically,
 };
+use crate::fault_points::{Operation, perform};
 use crate::literal_path::literal_path;
 use crate::modified_time::ModifiedTime;
 use crate::os_error::{IoFailure, OsErrorCode};
@@ -403,7 +404,9 @@ fn create_missing_parents(path: &Path, created: &mut Vec<PathBuf>) -> Result<(),
         }
     }
     for folder in missing.into_iter().rev() {
-        match std::fs::create_dir(literal_path(&folder)) {
+        match perform(Operation::MakeFolder, &folder, || {
+            std::fs::create_dir(literal_path(&folder))
+        }) {
             Ok(()) => created.push(folder),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(WriteError::io("mkdir", &folder)(error)),
@@ -482,8 +485,10 @@ fn apply_with_rollback(
                                 entry.path.as_path().to_path_buf(),
                             ]));
                         }
-                        std::fs::remove_file(literal_path(entry.path.as_path()))
-                            .map_err(WriteError::io("unlink", entry.path.as_path()))?;
+                        perform(Operation::Remove, entry.path.as_path(), || {
+                            std::fs::remove_file(literal_path(entry.path.as_path()))
+                        })
+                        .map_err(WriteError::io("unlink", entry.path.as_path()))?;
                     }
                     done.push(Step {
                         path: entry.path,
@@ -511,8 +516,9 @@ fn roll_back(done: Vec<Step>, created_folders: Vec<PathBuf>, cause: WriteError) 
         }
     }
     for folder in created_folders.into_iter().rev() {
-        if let Err(error) = std::fs::remove_dir(literal_path(&folder))
-            && error.kind() != io::ErrorKind::NotFound
+        if let Err(error) = perform(Operation::Remove, &folder, || {
+            std::fs::remove_dir(literal_path(&folder))
+        }) && error.kind() != io::ErrorKind::NotFound
         {
             unrecovered.push(folder);
         }
@@ -542,8 +548,10 @@ fn restore_step(step: &Step) -> Result<(), WriteError> {
                     step.bits_before,
                 )
             } else if literal_path(path).exists() {
-                std::fs::remove_file(literal_path(path))
-                    .map_err(|source| WriteError::Io(IoFailure::new("unlink", path, source)))
+                perform(Operation::Remove, path, || {
+                    std::fs::remove_file(literal_path(path))
+                })
+                .map_err(|source| WriteError::Io(IoFailure::new("unlink", path, source)))
             } else {
                 Ok(())
             }

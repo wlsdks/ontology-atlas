@@ -6,10 +6,11 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
+use confined_files::fault_points::{Operation, flush, perform, write_whole};
 use sha2::{Digest, Sha256};
 
 use crate::durable_write::write_durably;
@@ -118,7 +119,9 @@ impl ContentStore {
             .as_ref()
             .is_some_and(|open| open.end + adding > PACK_LIMIT_BYTES);
         if packs.appender.is_none() || full {
-            fs::create_dir_all(&self.dir)?;
+            perform(Operation::MakeFolder, &self.dir, || {
+                fs::create_dir_all(&self.dir)
+            })?;
             let mut pack = packs
                 .appender
                 .as_ref()
@@ -129,12 +132,14 @@ impl ContentStore {
                 pack += 1;
                 path = self.dir.join(pack_name(pack));
             }
-            let file = OpenOptions::new().create(true).append(true).open(&path)?;
+            let open_to_append = |path: &Path| {
+                perform(Operation::Create, path, || {
+                    OpenOptions::new().create(true).append(true).open(path)
+                })
+            };
+            let file = open_to_append(&path)?;
             let end = file.metadata()?.len();
-            let index = OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(self.dir.join(INDEX_FILE))?;
+            let index = open_to_append(&self.dir.join(INDEX_FILE))?;
             packs.appender = Some(Appender {
                 pack,
                 file,
@@ -156,7 +161,7 @@ impl ContentStore {
         }
         let length = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
         let appender = self.appender(&mut packs, length)?;
-        appender.file.write_all(bytes)?;
+        write_whole(&mut appender.file, bytes, &self.dir)?;
         let location = Location {
             pack: appender.pack,
             offset: appender.end,
@@ -164,11 +169,11 @@ impl ContentStore {
         };
         appender.end += length;
         // The index line follows its bytes, so a line never names bytes not yet written.
-        writeln!(
-            appender.index,
-            "{hash} {} {} {}",
+        let line = format!(
+            "{hash} {} {} {}\n",
             location.pack, location.offset, location.length
-        )?;
+        );
+        write_whole(&mut appender.index, line.as_bytes(), &self.dir)?;
         packs.index.insert(hash.to_string(), location);
         Ok(length)
     }
@@ -179,8 +184,8 @@ impl ContentStore {
     pub(crate) fn flush(&self) -> io::Result<()> {
         let packs = self.packs();
         if let Some(appender) = &packs.appender {
-            appender.file.sync_data()?;
-            appender.index.sync_data()?;
+            flush(&self.dir, || appender.file.sync_data())?;
+            flush(&self.dir, || appender.index.sync_data())?;
         }
         Ok(())
     }
@@ -237,7 +242,8 @@ impl ContentStore {
             .collect();
         packs.appender = None;
         let pack = self.last_pack() + 1;
-        let mut file = File::create(self.dir.join(pack_name(pack)))?;
+        let path = self.dir.join(pack_name(pack));
+        let mut file = perform(Operation::Create, &path, || File::create(&path))?;
         let mut index_text = String::new();
         let mut index = HashMap::with_capacity(old.len());
         let mut end = 0;
@@ -248,7 +254,7 @@ impl ContentStore {
             if content_hash(&bytes) != hash {
                 continue;
             }
-            file.write_all(&bytes)?;
+            write_whole(&mut file, &bytes, &path)?;
             index_text.push_str(&format!("{hash} {pack} {end} {}\n", location.length));
             index.insert(
                 hash,
@@ -260,7 +266,7 @@ impl ContentStore {
             );
             end += location.length;
         }
-        file.sync_all()?;
+        flush(&path, || file.sync_all())?;
         write_durably(&self.dir.join(INDEX_FILE), index_text.as_bytes())?;
         for entry in fs::read_dir(&self.dir)?.flatten() {
             let name = entry.file_name();
@@ -269,7 +275,8 @@ impl ContentStore {
                 .and_then(|name| name.strip_suffix(".pack")?.parse::<u32>().ok())
                 .is_some_and(|number| number < pack);
             if older {
-                fs::remove_file(entry.path())?;
+                let older = entry.path();
+                perform(Operation::Remove, &older, || fs::remove_file(&older))?;
             }
         }
         packs.index = index;
