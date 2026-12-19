@@ -3,9 +3,10 @@ import { installDesktopRailRuntime } from '../../desktop-rail-arrival-harness';
 import { openMapOnApp } from '../open-map-on-app';
 import { waitForDomeEntered, waitForMapStill } from '../../settle';
 
-// Record the actual canvas paths, independently of __atlasMap.edges(). Neural strokes each axon in
-// tapered pieces, each a piece of one quadratic, so every painted piece must lie on the curve the
-// probe reports and a pointer picks.
+// Record the actual canvas paths, independently of __atlasMap.edges(). The address names the canvas
+// painter: a machine with a graphics chip draws Neural through WebGL, which strokes no path. Neural
+// strokes each axon in tapered pieces, each a piece of one quadratic, so every painted piece must lie
+// on the curve the probe reports and a pointer picks.
 test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion: 'reduce' } });
 
 test('Neural: visible dependency strokes lie on the curves a pointer selects', async ({ page }) => {
@@ -45,7 +46,7 @@ test('Neural: visible dependency strokes lie on the curves a pointer selects', a
       if (path) stroke.call(this, path); else strokePlain.call(this);
     };
   });
-  await openMapOnApp(page, '/en/topology/?synth=31&synthDeps=1&e2e=1&guides=off');
+  await openMapOnApp(page, '/en/topology/?synth=31&synthDeps=1&e2e=1&guides=off&neuralgl=off');
   await waitForDomeEntered(page);
   await waitForMapStill(page);
   const result = await page.evaluate(() => {
