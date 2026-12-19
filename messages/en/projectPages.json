@@ -1,11 +1,11 @@
 {
   "selector": {
-    "documentTitle": "Overview · Ontology Atlas",
-    "headerTitle": "Overview",
+    "documentTitle": "Domains · Ontology Atlas",
+    "headerTitle": "Domains",
     "projectCount": "{count, plural, one {# project} other {# projects}}",
     "ctaNewProject": "New project",
-    "lede": "Pick a project and the Overview tab opens on it.",
-    "ledeSole": "This folder has one project. The Overview tab opens on it.",
+    "lede": "Pick a project to see its domains.",
+    "ledeSole": "This folder has one project. Open it to see its domains.",
     "selectedTag": "Selected",
     "activityAgoToday": "Today",
     "activityAgoYesterday": "Yesterday",
@@ -26,7 +26,7 @@
     "emptyStateDesc": "Create a project document in your folder and it appears here. Put `kind: project` in the info block at the top of the file."
   },
   "detail": {
-    "topBarProjectsLabel": "Overview",
+    "topBarProjectsLabel": "Domains",
     "topBarNavLabel": "Project navigation",
     "topBarSwitch": "Other projects",
     "addProject": "Add project",
@@ -73,10 +73,10 @@
     "previewClose": "Close",
     "capabilityElementCount": "{count, plural, =0 {No elements} one {# element} other {# elements}}",
     "toCheckHeading": "To check",
-    "toCheckLink": "{count, plural, one {# to recheck} other {# to recheck}} · open in Changes",
+    "toCheckLink": "{count, plural, one {# to review} other {# to review}} · open in Review",
     "changedViewOnMap": "View on the map",
     "changedToday": "today",
-    "surfaceOpenChanges": "Open Changes",
+    "surfaceOpenChanges": "Open Review",
     "toCheckEvidenceNeedsFolder": "Open a folder to find, from its Git history, capabilities whose source file changed after their document.",
     "toCheckEvidenceUnreadable": "Git history could not be read, so it is unknown whether source files changed after their documents.",
     "toCheckEvidenceNoPaths": "No capability names a source file, so there is nothing to compare with Git history.",

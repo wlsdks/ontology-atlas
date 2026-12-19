@@ -216,7 +216,7 @@ either compared its concept or ended before its change. One in a concept that ch
 later change, is listed without the mark. The sentence says Atlas cannot say which findings are new
 when the check before could not be read or kept only part of what it found, or when nothing is known
 to be new and that check was given only part of the folder. The numbers are the check's own, named as
-"this check": To recheck also counts what a person raised and what changed since. **Open Changes** shows once a check found
+"this check": To review also counts what a person raised and what changed since. **Open Review** shows once a check found
 something. Stop is on the run card above the list and on the rail's card, as for every run. The runs join the lane's run history, and
 the rail's card and count appear only for a check that found something new.
 

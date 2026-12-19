@@ -294,7 +294,7 @@
       "importDraft": "{cadence}, while Atlas is open, the agent reads {service} and copies new or changed documents into sources/, at most {limit, plural, one {# document} other {# documents}} per run, then writes wiki pages from them as drafts. It never changes the ontology.",
       "reviewOntology": "{cadence}, while Atlas is open, the agent reads the ontology and its code and proposes one small improvement under Run history. No file changes; you apply a proposal on the map yourself.",
       "recheckMark": "{cadence}, while Atlas is open, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, never pushing. One press under Run history undoes the run.",
-      "checkMapReview": "{cadence}, while Atlas is open, Atlas compares every concept with your files and Git by fixed rules and lists what is new under Changes, To recheck. No agent and no AI run, and nothing leaves this computer. No document changes."
+      "checkMapReview": "{cadence}, while Atlas is open, Atlas compares every concept with your files and Git by fixed rules and lists what is new in Review, under To review. No agent and no AI run, and nothing leaves this computer. No document changes."
     },
     "noAgent": "No coding agent is ready on this computer. You can save this automation; its runs stop until you sign an agent in under Agents.",
     "running": "Running now. Changes you save apply from the next run.",
@@ -314,7 +314,7 @@
     "noGit": "This folder is not in a Git repository, so nothing could be compared.",
     "otherBranch": "The last check ran on {branch}, so “new” compares that branch with this one.",
     "tooMany": "More than {limit, number} things were found, so Atlas counted them without marking which are new.",
-    "openChanges": "Open Changes",
+    "openChanges": "Open Review",
     "waiting": "Waiting to start: this computer is busy right now. The check starts when it is free.",
     "working": "Checking the map. This usually ends within a minute. You can keep working.",
     "stopped": "Stopped before it finished, so this check does not count. No document was changed, and the last finished check still stands.",

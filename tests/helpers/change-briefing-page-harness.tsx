@@ -5,6 +5,7 @@
  * `visit()` draws it again, which is what a route away and back does: arrival memory outlives both.
  */
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { IntlProvider } from 'use-intl';
 import { expect, vi } from 'vitest';
 
@@ -29,6 +30,10 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {}, emit: async () => {} }));
 
 const { ChangeBriefingPage } = await import('@/views/change-briefing');
+type UnverifiedTab = ComponentProps<typeof ChangeBriefingPage>['unverified'];
+
+/** Review's Unverified tab when a spec does not draw one: no count and nothing drawn. */
+const NO_UNVERIFIED: UnverifiedTab = { count: null, render: () => null };
 
 // jsdom lays nothing out; the page's reveals scroll, which here only needs to exist.
 Element.prototype.scrollIntoView = function scrollIntoView() {};
@@ -67,9 +72,11 @@ export interface ChangesOptions {
   vault?: FixedVault;
   /** Wraps the bridge before the first read, for an answer the browser fake does not give. */
   wrap?: (invoke: Invoke) => Invoke;
+  /** The Unverified tab the route hands the page; its own screen is proven beside it. */
+  unverified?: UnverifiedTab;
 }
 
-export async function openChanges({ mode = 'ready', vault = {}, wrap }: ChangesOptions = {}): Promise<ChangesPage> {
+export async function openChanges({ mode = 'ready', vault = {}, wrap, unverified = NO_UNVERIFIED }: ChangesOptions = {}): Promise<ChangesPage> {
   localStorage.clear();
   sessionStorage.clear();
   clearPublicPullLedger();
@@ -91,7 +98,7 @@ export async function openChanges({ mode = 'ready', vault = {}, wrap }: ChangesO
     await renderInAppRouter(
       <FixedLocalVault vault={fixed}>
         <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
-          <ChangeBriefingPage runner={null} />
+          <ChangeBriefingPage runner={null} unverified={unverified} />
         </IntlProvider>
       </FixedLocalVault>,
       { address: '/en/changes/' },

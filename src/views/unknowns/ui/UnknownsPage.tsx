@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, RefreshCw } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useLocale, useTranslations } from 'use-intl';
@@ -25,7 +25,7 @@ import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Link } from '@/shared/ui/routing/link';
-import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
 
 import { buildAnswerRequest, type AnswerSubject } from '../lib/answer-request';
@@ -102,8 +102,18 @@ interface StartingRequest {
   answered: RecordedUnknown | null;
 }
 
-/** What the folder's concept documents record as unknown, and the agent turns that settle it. */
-export function UnknownsPage() {
+/**
+ * Review's title and tabs, which this tab draws in its own title bar. `hidden` keeps the tab mounted
+ * while another Review tab shows, so a running check keeps its progress and a typed answer survives.
+ */
+interface UnknownsTabFrame {
+  title: string;
+  tabs: ReactNode;
+  hidden: boolean;
+}
+
+/** Review's Unverified tab: what the folder's concept documents mark as not verified, and the agent turns that settle it. */
+export function UnknownsPage({ frame }: { frame: UnknownsTabFrame }) {
   const t = useTranslations('unknowns');
   const tSwitch = useTranslations('vaultSwitch');
   const tConnect = useTranslations('agentConnect');
@@ -213,7 +223,7 @@ export function UnknownsPage() {
   useEffect(() => {
     const door = snapshot.turnDoor;
     const entry = door ? snapshot.runs.get(`turn:${door.turnId}`) : null;
-    if (!door || entry?.kind !== 'turn' || turnScreen(entry.run) !== 'unknowns' || entry.run.folder !== folder) return;
+    if (!door || entry?.kind !== 'turn' || turnScreen(entry.run) !== 'unverified' || entry.run.folder !== folder) return;
     workRuns.takeTurnDoor(door.turnId);
     setDockOpen(true);
   }, [folder, setDockOpen, snapshot]);
@@ -397,9 +407,9 @@ export function UnknownsPage() {
   const showsPipeline = hasRows;
 
   return (
-    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+    <div hidden={frame.hidden} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
-        id="main"
+        id={frame.hidden ? undefined : 'main'}
         tabIndex={-1}
         inert={dockCoversPage}
         data-testid="unknowns"
@@ -413,7 +423,8 @@ export function UnknownsPage() {
       >
         <PageHeaderBar
           frame="page"
-          title={t('title')}
+          title={frame.title}
+          tabs={frame.tabs}
           meta={hasRows ? (
             <span data-testid="unknowns-total" className="text-body leading-body text-[color:var(--color-text-tertiary)]">
               {t('lineCount', { rows: rows.length, concepts: new Set(rows.map((row) => row.slug)).size })}
@@ -421,7 +432,12 @@ export function UnknownsPage() {
           ) : null}
           actions={hasRows || state === 'empty' ? unreadable : null}
         />
-        <div className={cn(PAGE_FRAME, !showsPipeline && PAGE_STAGE_FILL, hasRows && 'flex min-h-0 flex-1 flex-col')}>
+        <div
+          role="tabpanel"
+          id="changes-tabpanel-unverified"
+          aria-labelledby="changes-tab-unverified"
+          className={cn(PAGE_FRAME, !showsPipeline && PAGE_STAGE_FILL, hasRows && 'flex min-h-0 flex-1 flex-col pt-0 md:pt-0')}
+        >
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
               mark="reading"
@@ -458,6 +474,8 @@ export function UnknownsPage() {
               )}
             />
           ) : (
+            <>
+            <p data-testid="unknowns-lead" className={cn('max-w-[var(--measure-doc-column)] shrink-0 pt-5 pb-4', PAGE_LEDE)}>{t('lead')}</p>
             <div className={cn(styles.page, 'min-h-0 flex-1')}>
               <UnknownsPipeline
                 field={{
@@ -524,6 +542,7 @@ export function UnknownsPage() {
                 </div>
               </div>
             </div>
+            </>
           )}
         </div>
       </main>

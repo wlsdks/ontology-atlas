@@ -11,18 +11,18 @@ export type AppNavDestinationId =
   | "architecture"
   | "docs"
   | "library"
-  | "unknowns"
   | "automations"
   | "projects"
   | "agents"
   | "mcp"
   | "git"
   | "changes"
+  | "unverified"
   | "workStatus";
 
 /**
  * `AppNavRail` and every other surface must agree on the active destination. `/ontology/edit` and
- * `/ontology/studio` fold into `map`; other redirects match nothing.
+ * `/ontology/studio` fold into `map`, `/unknowns` into `changes`; other redirects match nothing.
  */
 export function resolveActiveNavDestination(pathname: string): AppNavDestinationId | null {
   const path = stripLocalePrefix(pathname || "/");
@@ -35,7 +35,7 @@ export function resolveActiveNavDestination(pathname: string): AppNavDestination
   if (path.startsWith("/agents")) return "agents";
   if (path.startsWith("/mcp")) return "mcp";
   if (path.startsWith("/library")) return "library";
-  if (path.startsWith("/unknowns")) return "unknowns";
+  if (path.startsWith("/unknowns")) return "changes";
   if (path.startsWith("/today")) return "today";
   if (path.startsWith("/organization-map")) return "organizationMap";
   if (path.startsWith("/organization")) return "organization";

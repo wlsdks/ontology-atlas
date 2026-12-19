@@ -4,7 +4,7 @@ import type { AppLocale } from '@/i18n/locales';
 
 import type { RetiredAddressSearch } from './retired-address-targets';
 
-export type RetiredAddress = 'ontology' | 'ontology-edit' | 'insights' | 'mcp';
+export type RetiredAddress = 'ontology' | 'ontology-edit' | 'insights' | 'mcp' | 'unknowns';
 
 /**
  * A retired address answers with its target before any screen renders, replacing its own history
@@ -21,6 +21,7 @@ export async function redirectRetiredAddress(
     'ontology-edit': targets.ontologyEditTarget,
     insights: targets.insightsTarget,
     mcp: targets.mcpTarget,
+    unknowns: targets.unknownsTarget,
   }[retired](from.search);
   throw redirect({
     ...address,

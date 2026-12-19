@@ -29,9 +29,9 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   (`DoorExampleRow`): its data chunks are fetched on the press, never before, and sent to the app,
   which holds them in memory and reads them as any folder; nothing is written to the computer:
   not to disk, IndexedDB or the recent-folder list. While it is open the folder
-  chip reads "Example · Online store" with **Open my folder**, the rail shows Map, Changes,
-  Unknowns and Overview, an edit shows the sample notice, and Unknowns' answers are disabled with
-  the reason. A failed fetch keeps the door and says so, with Try again;
+  chip reads "Example · Online store" with **Open my folder**, the rail shows Map, Domains
+  and Review, an edit shows the sample notice, and answers on Review's Unverified tab are disabled
+  with the reason. A failed fetch keeps the door and says so, with Try again;
 - **New**: three cards of one height, Code, FDE and Empty, pressed by 1, 2 and
   3. Code picks the project and confirms `<project>/atlas` (below). FDE and
   Empty then ask where in the pane: the home folder (`~/Ontology Atlas/`, no

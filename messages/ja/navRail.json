@@ -5,19 +5,17 @@
   "architecture": "ハーネス",
   "docs": "オントロジー",
   "library": "Wiki",
-  "unknowns": "不明点",
   "automations": "自動化",
-  "projects": "概要",
+  "projects": "ドメイン",
   "agents": "エージェント",
   "mcp": "MCP",
   "git": "Git",
-  "changes": "再確認",
+  "changes": "レビュー",
   "workStatus": "作業室",
   "hints": {
     "map": "コードがしていることを、つながった概念で描いた地図",
-    "changes": "コードが変わり、確認か更新が必要なマップの部分",
-    "unknowns": "ドキュメントにまだわからないと書かれていること",
-    "projects": "プロジェクトごとの1ページ要約：構成する部分と確認すること",
+    "changes": "エージェントの作業のあとに見直すもの、検証する行、マージされたもの",
+    "projects": "このプロジェクトをドメインごとに、それぞれが持つ概念とともに",
     "library": "手持ちの資料から作った、出典つきのページ",
     "agents": "このフォルダーを読み書きするコーディングエージェント",
     "architecture": "エージェントが読むもの、止めるもの、検査するもの",
@@ -48,5 +46,5 @@
   "measures": "指標",
   "flow": "フロー",
   "today": "今日",
-  "harnessImproveBadge": "「改善」タブで確認する変更{count}件"
+  "harnessImproveBadge": "「改善」タブで待っている提案{count}件"
 }

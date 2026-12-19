@@ -52,7 +52,7 @@ export const DEFAULT_ROUTES = [
   "/ko/agents/?tab=mcp",
   "/ko/agents/?tab=models",
   "/ko/library/",
-  "/ko/unknowns/",
+  "/ko/changes/?view=unverified",
   "/ko/organization/",
   "/ko/flow/",
   "/ko/measures/",

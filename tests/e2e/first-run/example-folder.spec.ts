@@ -82,9 +82,9 @@ test('the door opens the example as a read-only map, named Example, in General, 
   await expect(page.getByTestId('vault-switch-chip')).toHaveText(/Example · Online store/);
   await expect(page.getByTestId('vault-switch-chip')).toHaveAttribute('data-example', 'true');
   const railItems = page.locator('[data-testid^="app-nav-rail-item-"]');
-  await expect(railItems).toHaveCount(4);
+  await expect(railItems).toHaveCount(3);
   expect(await railItems.evaluateAll((items) => items.map((item) => item.getAttribute('data-testid')))).toEqual(
-    ['map', 'projects', 'unknowns', 'changes'].map((id) => `app-nav-rail-item-${id}`),
+    ['map', 'projects', 'changes'].map((id) => `app-nav-rail-item-${id}`),
   );
   await page.getByTestId('topology-view-3d').click();
   await expect(page.getByTestId('topology-view-menu-words-general')).toHaveAttribute('aria-checked', 'true');
@@ -101,14 +101,14 @@ test('a write in the example is refused with the reason and the way to a folder'
   await page.getByTestId('map-detail-panel-action-edit').first().click();
   await expect(page.getByRole('dialog')).toContainText('Open ontology folder');
 
-  await navigateInApp(page, '/en/unknowns/?guides=off');
+  await navigateInApp(page, '/en/changes/?view=unverified&guides=off');
   await expect(page.getByTestId('unknowns')).toHaveAttribute('data-unknowns-state', 'rows');
   await page.getByTestId('unknowns-list').getByText('Does a partial refund give back the points earned on the refunded items?').click();
   await expect(page.getByTestId('unknowns-answer')).toBeDisabled();
   await expect(page.getByTestId('unknowns-answer-form')).toContainText('The example is read only.');
   await expect(page.getByTestId('unknowns-settle')).toBeDisabled();
 
-  await navigateInApp(page, '/en/changes/?guides=off');
+  await page.getByTestId('changes-tab-recheck').click();
   await expect(page.getByTestId('recheck-section')).toBeVisible();
   await expect(page.getByTestId('recheck-pane-still-true')).toHaveCount(0);
   await page.getByTestId('changes-tab-merged').click();
@@ -127,7 +127,7 @@ test('opening and leaving the example changes nothing stored on the computer', a
   await navigateInApp(page, '/en/changes/?guides=off');
   await page.getByTestId('changes-tab-merged').click();
   await expect(page.getByTestId('change-example-no-history')).toBeVisible();
-  await navigateInApp(page, '/en/unknowns/?guides=off');
+  await page.getByTestId('changes-tab-unverified').click();
   await expect(page.getByTestId('unknowns')).toHaveAttribute('data-unknowns-state', 'rows');
 
   await expectNothingStored(page, before);
@@ -172,20 +172,23 @@ test('the example on the hex board lays it out afresh and remembers no placement
 test('a known folder opened from the example takes the chip and the whole rail', async ({ page }) => {
   await seedKnownFolders(page);
   await openExample(page, 'en');
-  await expect(page.locator('[data-testid^="app-nav-rail-item-"]')).toHaveCount(4);
+  await expect(page.locator('[data-testid^="app-nav-rail-item-"]')).toHaveCount(3);
 
   await page.getByTestId('vault-switch-chip').click();
   await page.getByTestId('vault-switch-popover').getByRole('button', { name: /shop/ }).first().click();
 
   await expect(page.getByTestId('vault-switch-chip')).toHaveText(/shop/, { timeout: 30_000 });
   await expect(page.getByTestId('vault-switch-chip')).not.toHaveAttribute('data-example', 'true');
-  await expect.poll(() => page.locator('[data-testid^="app-nav-rail-item-"]').count()).toBeGreaterThan(4);
+  await expect.poll(() => page.locator('[data-testid^="app-nav-rail-item-"]').count()).toBeGreaterThan(3);
 });
 
 test('in Korean the example reads the Korean overlay', async ({ page }) => {
   await openExample(page, 'ko');
 
+  // The retired address opens Review's Unverified tab.
   await navigateInApp(page, '/ko/unknowns/?guides=off');
+  await expect(page).toHaveURL(/\/ko\/changes\/\?(?:.*&)?view=unverified/);
+  await expect(page.getByTestId('changes-tab-unverified')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('unknowns')).toHaveAttribute('data-unknowns-state', 'rows');
   await expect(page.getByTestId('unknowns-list')).toContainText('결제가 끝나지 않으면 예약한 재고를 얼마 동안 잡아 두는지.');
   await navigateInApp(page, '/ko/?p=domains/inventory&guides=off');
