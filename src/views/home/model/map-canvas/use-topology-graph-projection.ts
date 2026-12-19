@@ -1,10 +1,10 @@
 import type { DomainCensusRow, KnowledgeProjectInsight } from "@/entities/knowledge-graph";
 import type { Project } from "@/entities/project";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { createKeeper, sharesItem } from "@/shared/lib/identity/keep-if-equal";
 import { buildOntologyMapGraph, keepOntologyMapGraph, type OntologyMapGraph } from "../../lib/map-canvas/map-adapter";
 import { resolveCanvasSelectedSlug } from "../../lib/selection/resolve-canvas-selection";
-import { holdMapGraph, type HeldMapGraph } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { holdMapGraph, mapGraphsNamed, type HeldMapGraph } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { useMapModel } from "@/widgets/ontology-map";
 import { resolveRealmNodeId } from "../route-state/url-state";
 
@@ -108,6 +108,8 @@ export function useTopologyGraphProjection({
   }).graph, [census, dustySlugs, freshChannelSlugs, insight, keep]);
   // Named as the list is made: the map's effects ask about it before any effect here would run.
   if (heldGraph && graph.nodes.length > 0) holdMapGraph(graph.nodes, heldGraph);
+  // The map below names its own lists in the same render; by this layout effect every list is named.
+  useLayoutEffect(() => { mapGraphsNamed(); });
   const mapModel = useMapModel(graph.nodes, graph.edges);
   const selectedProjectNodeId = useMemo(() => {
     if (!selectedProject) return null;
