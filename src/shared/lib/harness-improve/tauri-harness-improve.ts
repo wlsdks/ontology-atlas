@@ -371,14 +371,14 @@ export function subscribeHarnessImproveChanged(
   if (!isTauri()) return () => undefined;
   let unsubscribed = false;
   let unlisten: (() => void) | null = null;
-  listen<HarnessImproveChangedEvent>(HARNESS_IMPROVE_CHANGED_EVENT, (event) => {
+  // A refused listen leaves the screen at its last read; nothing waits on it, so it reaches the app log.
+  void listen<HarnessImproveChangedEvent>(HARNESS_IMPROVE_CHANGED_EVENT, (event) => {
     if (!unsubscribed) listener(event.payload);
   })
     .then((stop) => {
       if (unsubscribed) stop();
       else unlisten = stop;
-    })
-    .catch(() => undefined);
+    });
   return () => {
     unsubscribed = true;
     unlisten?.();
