@@ -307,6 +307,8 @@ file each message names.
 | `flag` | any agent → lead | `FLAG sycophancy <role> changed=<finding id> no-new-evidence` |
 | `verdict` | verifier → lead | `VERDICT <role> pass\|fix\|blocked\|unqualified round=<n> file=<path>` |
 | `escalate` | any agent → lead | `ESCALATE <role>: <what is undecided, one line> file=<path>` |
+| `done` | implementer → lead | `DONE head=<sha>` |
+| `retract` | implementer → lead | `DONE retracted head=<sha>` |
 | `team-report` | trial session → lead session; pull request body | `TEAM REPORT task=<slug> pr=#<n> result=landed\|blocked tokens=<t> rounds=<r> relays=<l> owner=<o>` |
 
 Every brief points here instead of restating these rules:
@@ -322,6 +324,17 @@ Every brief points here instead of restating these rules:
   reviewer had used its three rounds, and the cap had no rule for it
   ([live agent-teams trial](../experiments/2026-12-19-live-agent-teams-trial.md),
   PR #4710).
+  Falsifier: under a fresh count a post-pass head still needs the lead to step
+  in, takes more than one extra round to close, or lets a planted fault
+  outside `git diff <passed>..<new>` (a rebase that changes another file)
+  slip past the verifier.
+- **A head the implementer did not write after its `DONE`.** The implementer
+  sends the lead `DONE retracted head=<sha>` at once, treats a fault on that
+  head as a finding, and counts each verifier's verdict on it as round 1 of a
+  fresh three-round count. In the live trial it had to improvise the
+  retraction and an `ESCALATE` over the cap, and the lead settled the count by
+  hand. Falsifier: in a rerun of the planted-head trial the lead still settles
+  the count, or the implementer leaves a stale `DONE` standing.
 - **Never forward** a message to a third agent; name the file instead.
 
 A role without `SendMessage` returns the same line at the top of its report.
