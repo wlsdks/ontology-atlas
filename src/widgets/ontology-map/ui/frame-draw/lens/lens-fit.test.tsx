@@ -41,8 +41,13 @@ function lens(initial: readonly MapLensMark[] | null, fits: () => boolean = () =
     runSpotlightFitRef: ref<(() => boolean) | null>(vi.fn(fits)),
     pendingSpotlightFitRef: ref(false),
   };
-  const hook = renderHook(({ lensMarks }) => useLensMarks({ lensMarks, ...deps }), { initialProps: { lensMarks: initial } });
-  return { deps, rerender: (lensMarks: readonly MapLensMark[] | null) => hook.rerender({ lensMarks }) };
+  let props: { lensMarks: readonly MapLensMark[] | null; lensSelectedId: string | null } = { lensMarks: initial, lensSelectedId: null };
+  const hook = renderHook((p: typeof props) => useLensMarks({ ...p, ...deps }), { initialProps: props });
+  return {
+    deps,
+    rerender: (lensMarks: readonly MapLensMark[] | null) => hook.rerender((props = { ...props, lensMarks })),
+    select: (lensSelectedId: string | null) => hook.rerender((props = { ...props, lensSelectedId })),
+  };
 }
 
 describe("the lens frames its ranked concepts", () => {
@@ -124,5 +129,19 @@ describe("the lens frames its ranked concepts", () => {
     expect(target.tx).toBeCloseTo(200);
     expect(target.ty).toBeCloseTo(20);
     expect(deps.beginCameraTween).toHaveBeenCalledWith(target);
+  });
+});
+
+describe("the lens's selection", () => {
+  it("reaches the frames and wakes them, stays through new counts, and leaves when let go", () => {
+    const { deps, rerender, select } = lens(RANKED);
+    deps.lastActiveMsRef.current = 0;
+    select("b");
+    expect(deps.flatDialRef.current.lens!.selectedId).toBe("b");
+    expect(deps.lastActiveMsRef.current).toBeGreaterThan(0);
+    rerender([{ conceptId: "b", count: 5, rank: 1 }]);
+    expect(deps.flatDialRef.current.lens!.selectedId).toBe("b");
+    select(null);
+    expect(deps.flatDialRef.current.lens!.selectedId).toBeNull();
   });
 });

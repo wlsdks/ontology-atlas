@@ -5,7 +5,7 @@ import { paintLensMarks, planLensMarks, type LensDisc, type LensName, type LensP
 
 const TOKENS: LensPaintTokens = {
   warning: "#f4b731", halo: "#07080c", ground: "#0b0c12", name: "#c9cdd8",
-  namePx: 11.5, nameGapPx: 6, nameHaloPx: 3, namePadPx: 3, countInk: 0.66, outlinePx: 1.5, tagRadiusPx: 4, fontFamily: "Inter",
+  selection: "#e8ebf2", namePx: 11.5, nameGapPx: 6, nameHaloPx: 3, namePadPx: 3, countInk: 0.66, outlinePx: 1.5, tagRadiusPx: 4, fontFamily: "Inter",
 };
 const FREE = { minX: 0, minY: 0, maxX: 1000, maxY: 800 };
 /** Every character 6 px wide: enough to place a count against a name box. */
@@ -84,6 +84,57 @@ describe("the lens's marks on Flat", () => {
     expect([Math.round(ranks[0]!.x), Math.sign(Math.round(ranks[0]!.y - 200))]).toEqual([200, -1]);
   });
 
+  it("never lays a tag over another concept's name: with each side away from its name taken it takes a far corner, and with every place taken it gives way", () => {
+    const marks: MapLensMark[] = [{ conceptId: "a", count: 14, rank: 1 }];
+    const left = { nodeId: "l", minX: 150, maxX: 178, minY: 201, maxY: 206 };
+    const up = { nodeId: "u", minX: 193, maxX: 207, minY: 170, maxY: 185 };
+    const down = { nodeId: "d", minX: 193, maxX: 207, minY: 215, maxY: 225 };
+    const over = { discs: [disc("a", 200, 200)], names: [nameRight("a", 200, 200)] };
+    const corner = plan(marks, { ...over, occupied: { labels: [left, up, down], discs: [] } });
+    expect([Math.sign(corner.ranks[0]!.x - 200), Math.sign(corner.ranks[0]!.y - 200)]).toEqual([-1, -1]);
+    const crowded = plan(marks, { ...over, occupied: { labels: [left, up, down, { nodeId: "w", minX: 140, maxX: 192, minY: 150, maxY: 240 }], discs: [] } });
+    expect(crowded.ranks).toEqual([]);
+    expect(crowded.counts.map((c) => c.text), "the count stays after the name").toEqual(["14"]);
+  });
+
+  it("keeps a tag off another rank's tag, off every other mark and dot, and off a name that runs between it and its own mark", () => {
+    // Two ranked concepts one above the other, both named to the right: rank 1 takes its place first,
+    // rank 2's place beside it would overlap it and above it is rank 1's mark, so it stands below.
+    const pair = plan([{ conceptId: "b", count: 9, rank: 2 }, { conceptId: "a", count: 14, rank: 1 }], {
+      discs: [disc("b", 200, 212), disc("a", 200, 200)], names: [nameRight("a", 200, 200), nameRight("b", 200, 212)],
+      occupied: { labels: [], discs: [disc("a", 200, 200), disc("b", 200, 212)] },
+    });
+    expect(pair.ranks.map((r) => [r.id, Math.sign(Math.round(r.x - 200)), Math.sign(Math.round(r.y - (r.id === "a" ? 200 : 212)))])).toEqual([["a", -1, 0], ["b", 0, 1]]);
+    // A dot where the tag would go sends it to the next place.
+    const dotted = plan([{ conceptId: "a", count: 14, rank: 1 }], {
+      discs: [disc("a", 200, 200)], names: [nameRight("a", 200, 200)], occupied: { labels: [], discs: [{ id: "e", x: 181, y: 200, r: 2 }] },
+    });
+    expect(Math.round(dotted.ranks[0]!.x), "above the mark").toBe(200);
+    // A neighbour's name running under the mark toward the tag's place: the tag goes elsewhere.
+    const between = plan([{ conceptId: "a", count: 14, rank: 1 }], {
+      discs: [disc("a", 200, 200)], names: [nameRight("a", 200, 200)], occupied: { labels: [{ nodeId: "n", minX: 190, maxX: 196, minY: 196, maxY: 204 }], discs: [] },
+    });
+    expect(Math.round(between.ranks[0]!.x), "above the mark").toBe(200);
+  });
+
+  it("rings the concept the lens selected as the map rings its selection, and not under chrome", () => {
+    const marks: MapLensMark[] = [{ conceptId: "a", count: 14, rank: 1 }];
+    const planned = plan(marks, { discs: [disc("a", 200, 200)], selection: { x: 200, y: 200, r: 9 } });
+    expect(planned.ring).toEqual({ x: 200, y: 200, r: 9, alpha: 1 });
+    const calls: string[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (target, key: string) => target[key] ?? ((...args: unknown[]) => calls.push(`${key}(${args.join(",")})`)),
+      set: (target, key: string, value) => {
+        target[key] = value;
+        if (key === "strokeStyle" || key === "lineWidth") calls.push(`${key}=${value}`);
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
+    paintLensMarks(ctx, { counts: [], ranks: [], ring: planned.ring }, TOKENS, measure);
+    expect(calls.slice(1, 6)).toEqual([`strokeStyle=${TOKENS.selection}`, `lineWidth=${TOKENS.outlinePx}`, "beginPath()", `arc(200,200,9,0,${Math.PI * 2})`, "stroke()"]);
+    expect(plan(marks, { discs: [disc("a", 200, 200)], selection: { x: 200, y: 200, r: 9 }, obstacles: [{ minX: 150, maxX: 250, minY: 150, maxY: 250 }] }).ring).toBeNull();
+  });
+
   it("paints a rank as a square tag outlined in warning amber on the ground, never a filled badge, and nothing outside the free map or under chrome", () => {
     const marks: MapLensMark[] = [
       { conceptId: "a", count: 14, rank: 1 },
@@ -127,7 +178,7 @@ describe("the lens's marks on Flat", () => {
       get: (target, key: string) => target[key] ?? (key === "fillText" ? (text: string, _x: number, y: number) => fills.push({ text, y }) : () => undefined),
       set: (target, key: string, value) => ((target[key] = value), true),
     }) as unknown as CanvasRenderingContext2D;
-    paintLensMarks(ctx, { counts: [mid], ranks: [] }, TOKENS, measure);
+    paintLensMarks(ctx, { counts: [mid], ranks: [], ring: null }, TOKENS, measure);
     // Tabular figures draw one digit per cell.
     expect(fills.filter((f) => f.text === "4")[0]!.y).toBeGreaterThan(200);
     expect(fills.filter((f) => f.text === "0")[0]!.y).toBeLessThan(200);
@@ -142,7 +193,7 @@ describe("the lens's marks on Flat", () => {
   });
 
   it("plans nothing while the lens is closed or counts nothing", () => {
-    expect(plan([], { discs: [disc("a", 200, 200)] })).toEqual({ counts: [], ranks: [] });
-    expect(plan([{ conceptId: "a", count: 3, rank: 1 }], { ramp: 0, discs: [disc("a", 200, 200)] })).toEqual({ counts: [], ranks: [] });
+    expect(plan([], { discs: [disc("a", 200, 200)] })).toEqual({ counts: [], ranks: [], ring: null });
+    expect(plan([{ conceptId: "a", count: 3, rank: 1 }], { ramp: 0, discs: [disc("a", 200, 200)] })).toEqual({ counts: [], ranks: [], ring: null });
   });
 });

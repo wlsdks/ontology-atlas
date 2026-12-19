@@ -32,6 +32,11 @@ export function lastDrawnDiscs(): readonly Disc[] {
   return framePlan.discs;
 }
 
+/** The element dots the last Flat frame drew. */
+export function lastDrawnDots(): readonly { id: string; x: number; y: number; r: number; alpha: number }[] {
+  return framePlan.dots;
+}
+
 /** The rings the last Flat frame drew around a mark: the selection's and the agent's focus. */
 export function lastDrawnRings(): readonly { x: number; y: number; r: number }[] {
   const rings = [];

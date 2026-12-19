@@ -1,6 +1,8 @@
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import type { Box, MeasureText } from "../../../dial/dial-shapes";
 import { sunk } from "../../../flat-graph/marks";
+import { rankTagBox, rankTagHalf, rankTagSpots } from "./rank-tag";
+import { segmentCrossesBox } from "../../../flat-graph/names/lit-lines";
 import { font, tabularPieces } from "../../../flat-graph/names/titles";
 import { stepProgress, type MapLensView } from "./lens-view";
 
@@ -31,6 +33,8 @@ export interface LensDisc {
 export interface LensPaintTokens {
   /** Warning amber: the rank tags. */
   warning: string;
+  /** The ink of the map's selection ring. */
+  selection: string;
   /** The halo every map name draws over the ground. */
   halo: string;
   ground: string;
@@ -59,8 +63,10 @@ export interface LensPlanInput {
   free: Box;
   obstacles?: readonly Box[];
   tokens: LensPaintTokens;
-  /** Every name and mark this frame drew: a rank tag takes a place on its side clear of them where it can. */
+  /** Every name, mark and dot this frame drew: a rank tag stands only where it touches none of them. */
   occupied?: { labels: readonly (Box & { nodeId: string })[]; discs: readonly LensDisc[] };
+  /** The ring round the concept the lens selected, as the map rings its selection; null for none. */
+  selection?: { x: number; y: number; r: number } | null;
 }
 
 /**
@@ -97,12 +103,14 @@ export interface LensRank {
 export interface LensPlan {
   counts: LensCount[];
   ranks: LensRank[];
+  ring: { x: number; y: number; r: number; alpha: number } | null;
 }
-
-/** The rank tag's side against the name size: the figure with a pad of ground on each side. */
-const RANK_TAG_PER_NAME_PX = 1.3;
 /** How far a stepping figure travels, against its line height. */
 const STEP_TRAVEL_PER_PX = 0.55;
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
+}
 
 function under(box: Box, obstacles: readonly Box[] | undefined): boolean {
   if (!obstacles) return false;
@@ -114,13 +122,23 @@ function inside(box: Box, free: Box): boolean {
   return box.minX >= free.minX && box.maxX <= free.maxX && box.minY >= free.minY && box.maxY <= free.maxY;
 }
 
-/** Whether a tag at `box` would cover another concept's name or the centre of its mark. O(names + marks). */
-function crowds(box: Box, id: string, occupied: LensPlanInput["occupied"]): boolean {
+/**
+ * Whether a tag at `box` would touch another concept's mark or dot, or another concept's name would
+ * touch it or cross the line from it to the centre of its own `mark`. O(names + marks).
+ */
+function crowds(box: Box, mark: LensDisc, occupied: LensPlanInput["occupied"]): boolean {
   if (!occupied) return false;
-  for (const l of occupied.labels) if (l.nodeId !== id && box.minX < l.maxX && box.maxX > l.minX && box.minY < l.maxY && box.maxY > l.minY) return true;
-  // A tag may graze a neighbour's mark; it may not hide it.
-  for (const d of occupied.discs) if (d.id !== id && d.x > box.minX && d.x < box.maxX && d.y > box.minY && d.y < box.maxY) return true;
+  const cx = (box.minX + box.maxX) / 2;
+  const cy = (box.minY + box.maxY) / 2;
+  for (const l of occupied.labels) if (l.nodeId !== mark.id && (overlaps(box, l) || segmentCrossesBox(mark.x, mark.y, cx, cy, l))) return true;
+  for (const d of occupied.discs) if (d.id !== mark.id && touches(box, d)) return true;
   return false;
+}
+
+function touches(box: Box, d: LensDisc): boolean {
+  const nx = Math.min(box.maxX, Math.max(box.minX, d.x));
+  const ny = Math.min(box.maxY, Math.max(box.minY, d.y));
+  return Math.hypot(d.x - nx, d.y - ny) < d.r;
 }
 
 function fontPx(f: string, fallback: number): number {
@@ -137,8 +155,13 @@ function fontPx(f: string, fallback: number): number {
  */
 export function planLensMarks(input: LensPlanInput): LensPlan {
   const { view, ramp, tokens } = input;
-  const plan: LensPlan = { counts: [], ranks: [] };
+  const plan: LensPlan = { counts: [], ranks: [], ring: null };
   if (ramp <= 0.001 || view.marks.size === 0) return plan;
+  const ring = input.selection;
+  if (ring) {
+    const box: Box = { minX: ring.x - ring.r, maxX: ring.x + ring.r, minY: ring.y - ring.r, maxY: ring.y + ring.r };
+    if (inside(box, input.free) && !under(box, input.obstacles)) plan.ring = { ...ring, alpha: ramp };
+  }
   const named = new Map<string, LensName>();
   for (const name of input.names) {
     if (view.marks.has(name.id) && name.ink > 0.001 && !named.has(name.id)) named.set(name.id, name);
@@ -155,8 +178,9 @@ export function planLensMarks(input: LensPlanInput): LensPlan {
     plan.counts.push({ id, text, from, share, x, y, font: f, color, alpha, halo, box });
   };
   const gap = tokens.nameGapPx;
-  const half = (tokens.namePx * RANK_TAG_PER_NAME_PX) / 2;
+  const half = rankTagHalf(tokens.namePx);
   const rankFont = font(FONT_WEIGHT.strong, tokens.namePx, tokens.fontFamily);
+  const ranked: { disc: LensDisc; rank: number; name: LensName | undefined }[] = [];
   for (const disc of input.discs) {
     const mark = view.marks.get(disc.id);
     if (!mark) continue;
@@ -168,25 +192,27 @@ export function planLensMarks(input: LensPlanInput): LensPlan {
     } else if (!name && mark.rank !== null && counted) {
       place(disc.id, mark.count, disc.x + disc.r + gap, disc.y, font(FONT_WEIGHT.signature, tokens.namePx, tokens.fontFamily), tokens.name, ramp * tokens.countInk, tokens.nameHaloPx);
     }
-    if (mark.rank === null) continue;
-    // Away from the name: opposite the side it leans on, else the two sides across from that (the
-    // upper first), never the name's own; with no name, before the mark as a list reads. The first
-    // place clear of every other name and mark wins; with none clear, the opposite side.
-    const cx = name ? (name.box.minX + name.box.maxX) / 2 - disc.x : 1;
-    const cy = name ? (name.box.minY + name.box.maxY) / 2 - disc.y : 0;
-    const reach = disc.r + gap + half;
-    const across = Math.abs(cx) >= Math.abs(cy);
-    const away = -Math.sign((across ? cx : cy) || 1);
-    const at = (dx: number, dy: number): Box => {
-      const x = disc.x + dx * reach;
-      const y = disc.y + dy * reach;
-      return { minX: x - half, maxX: x + half, minY: y - half, maxY: y + half };
-    };
-    const candidates = across ? [at(away, 0), at(0, -1), at(0, 1)] : [at(0, away), at(-1, 0), at(1, 0)];
-    const fits = (b: Box) => inside(b, input.free) && !under(b, input.obstacles);
-    const box = candidates.find((b) => fits(b) && !crowds(b, disc.id, input.occupied)) ?? (fits(candidates[0]!) ? candidates[0]! : null);
+    if (mark.rank !== null) ranked.push({ disc, rank: mark.rank, name });
+  }
+  // Rank order, so the first rank takes its place before a lower one beside it.
+  ranked.sort((x, y) => x.rank - y.rank);
+  const tags: Box[] = [];
+  for (const { disc, rank, name } of ranked) {
+    // Away from the name (`rankTagSpots`): the first place clear of every other name, tag, mark and
+    // dot, with no other name between it and its own mark. With none, the tag gives way and the list
+    // alone says the rank.
+    const lean = name ? { x: (name.box.minX + name.box.maxX) / 2 - disc.x, y: (name.box.minY + name.box.maxY) / 2 - disc.y } : null;
+    let box: Box | null = null;
+    for (const spot of rankTagSpots(lean, disc.r + gap + half)) {
+      const b = rankTagBox(spot, half, disc.x, disc.y);
+      if (inside(b, input.free) && !under(b, input.obstacles) && !(name && overlaps(b, name.box)) && !tags.some((t) => overlaps(b, t)) && !crowds(b, disc, input.occupied)) {
+        box = b;
+        break;
+      }
+    }
     if (box === null) continue;
-    plan.ranks.push({ id: disc.id, rank: mark.rank, x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2, half, alpha: ramp, font: rankFont });
+    tags.push(box);
+    plan.ranks.push({ id: disc.id, rank, x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2, half, alpha: ramp, font: rankFont });
   }
   return plan;
 }
@@ -205,8 +231,17 @@ function figures(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
 
 /** Paints a lens plan over the drawn map: counts in their name's quieter tone, ranks as amber-outlined tags. O(planned). */
 export function paintLensMarks(ctx: CanvasRenderingContext2D, plan: LensPlan, tokens: LensPaintTokens, measure: MeasureText): void {
-  if (plan.counts.length === 0 && plan.ranks.length === 0) return;
+  if (plan.counts.length === 0 && plan.ranks.length === 0 && plan.ring === null) return;
   ctx.save();
+  if (plan.ring) {
+    ctx.globalAlpha = plan.ring.alpha;
+    ctx.strokeStyle = tokens.selection;
+    ctx.lineWidth = tokens.outlinePx;
+    ctx.beginPath();
+    ctx.arc(plan.ring.x, plan.ring.y, plan.ring.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
   ctx.textAlign = "left";
