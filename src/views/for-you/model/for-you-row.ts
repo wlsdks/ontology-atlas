@@ -1,4 +1,5 @@
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import type { ConceptLabel } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 
@@ -115,11 +116,11 @@ export function forYouGroups(sources: ForYouSources): ForYouGroups {
     .sort(bySince)
     .map(({ row }) => row);
   const keptSlugs = new Set(sources.kept.map((row) => row.slug));
-  const kept = [...sources.kept].sort((a, b) => a.slug.localeCompare(b.slug));
+  const kept = [...sources.kept].sort((a, b) => compareText(a.slug, b.slug));
   const questions = sources.questions
     .filter((row) => !keptSlugs.has(row.slug))
     .map((row, order) => ({ row, order }))
-    .sort((a, b) => a.row.slug.localeCompare(b.row.slug) || (a.row.line ?? Infinity) - (b.row.line ?? Infinity) || a.order - b.order)
+    .sort((a, b) => compareText(a.row.slug, b.row.slug) || (a.row.line ?? Infinity) - (b.row.line ?? Infinity) || a.order - b.order)
     .map(({ row }) => row);
   const harness = sources.proposals.map((proposal): ForYouHarnessRow => ({ kind: 'harness', proposal }));
   return { stopped, decisions: [...kept, ...questions, ...harness] };

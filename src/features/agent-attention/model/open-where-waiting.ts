@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import { compareText } from '@/shared/lib/locale-text/text-order';
 import { addressSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { stringifySearch } from '@/shared/lib/navigation/atlas-search';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
@@ -9,7 +10,7 @@ import { chatWaits, type ChatWait } from './chat-waits';
 function paramsText(address: AppAddress): string {
   const { params } = address;
   if (typeof params !== 'object' || params === null) return '';
-  return JSON.stringify(Object.entries(params).sort(([a], [b]) => a.localeCompare(b)));
+  return JSON.stringify(Object.entries(params).sort(([a], [b]) => compareText(a, b)));
 }
 
 /** Whether two doors open the same screen: one path, the same parameters and the same query. */
