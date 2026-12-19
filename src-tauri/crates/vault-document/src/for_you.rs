@@ -102,6 +102,10 @@ fn folded(rows: Vec<UnknownRow>) -> ForYouRows {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test plants a temporary vault and reads every byte of it back to see nothing was written"
+)]
 mod tests {
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
