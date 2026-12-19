@@ -14,10 +14,9 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { comparableBranch, usablePushBefore } from './plan-base.mjs';
 import { verifyReviewedMainPush } from './reviewed-main-push.mjs';
-import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
+import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
-import { LAYOUT_PROGRAM_CLIENT } from '../lib/check-rules/map-layout.mjs';
 
 import {
   CI_PLANNER_SURFACE_PATTERNS,
@@ -859,7 +858,7 @@ export function lanesNeedingLayoutProgram(plan) {
   return {
     gates: gates.run && gateCommands.some(gateRunsSiteData),
     unit: unit.mode !== 'skip',
-    perf: perf.mode !== 'skip' && readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).perf.length > 0,
+    perf: perf.mode !== 'skip' && readTestReach().testsReaching([SITE_DATA_MODULE]).perf.length > 0,
   };
 }
 

@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { LAYOUT_PROGRAM_SWEEP } from '../check-rules/map-layout.mjs';
 import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
 
@@ -649,18 +648,17 @@ describe('focused check suggestions', () => {
     assert.equal(rustCrateTestRow(['src-tauri/crates/removed/src/lib.rs'], { readManifest }), null, 'a removed crate has nothing to test');
   });
 
-  it('reruns every Vitest file that lays the map out when a crate the layout program is built from changes', () => {
-    // CI's planner takes the same row from the same rule file, so a Rust-only change runs these locally too.
-    const sweeps = (paths) => commandNames(suggestFocusedChecks(paths)).includes(LAYOUT_PROGRAM_SWEEP);
-    for (const path of [
-      'src-tauri/crates/map-layout/src/cluster.rs',
-      'src-tauri/crates/map-layout/Cargo.toml',
-      'src-tauri/crates/site-data/src/layout.rs',
-    ]) {
-      assert.ok(sweeps([path]), path);
+  it('names the modules that read a changed file from the disk, which Vitest cannot find by itself', () => {
+    const sources = (path) => commandNames(suggestFocusedChecks([path])).find((command) => command.includes(' related ') && command.includes(path))?.split(' ') ?? [];
+    assert.ok(sources('app/styles/lang-cjk.css').includes('src/app/fonts.test.ts'));
+    // Every crate the program is built from, as `siteDataBuildInputs` answers.
+    for (const path of ['src-tauri/crates/map-layout/src/cluster.rs', 'src-tauri/crates/vault-document/src/lib.rs']) {
+      assert.ok(sources(path).includes('scripts/packaging/build-site-data.mjs'), path);
     }
-    for (const path of ['src-tauri/crates/vault-index/src/lib.rs', 'src-tauri/src/lib.rs', 'src/shared/lib/cn.ts']) {
-      assert.ok(!sweeps([path]), path);
+    assert.ok(sources('messages/ja/library.json').includes('messages/ja.json'), 'the catalogue a part is composed into');
+    assert.ok(!sources('messages/ja/library.json').includes('messages/en.json'), 'another language imports nothing of it');
+    for (const path of ['src-tauri/crates/mcp-server/src/tools.rs', 'src/shared/lib/cn.ts']) {
+      assert.ok(!sources(path).includes('scripts/packaging/build-site-data.mjs'), path);
     }
   });
 

@@ -6,9 +6,8 @@ import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { createPassStore } from '../lib/ci/check-passes.mjs';
-import { LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP } from '../lib/check-rules/map-layout.mjs';
 import { SILENT_EXIT } from '../lib/ci/watched-step.mjs';
-import { readTestReach } from '../lib/import-graph/test-reach.mjs';
+import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 
 import {
   branchRangePathsFromGit,
@@ -695,9 +694,9 @@ describe('focused checks --run prepares the site-data program for the checks tha
     assert.equal(asked, 0, 'a command that is not Vitest never reads the import graph');
   });
 
-  it('builds the program before the layout sweep whenever a file in this checkout lays the map out', () => {
-    const laysOut = readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).unit.length > 0;
-    assert.equal(vitestRunsSiteData(LAYOUT_PROGRAM_SWEEP, () => readTestReach()), laysOut);
+  it('builds the program before a sweep of its readers whenever a file in this checkout lays the map out', () => {
+    const laysOut = readTestReach().testsReaching([SITE_DATA_MODULE]).unit.length > 0;
+    assert.equal(vitestRunsSiteData(`pnpm exec vitest related --run ${SITE_DATA_MODULE}`, () => readTestReach()), laysOut);
   });
 
   it('lists the build a copied browser spec needs only while the program is not ready', () => {

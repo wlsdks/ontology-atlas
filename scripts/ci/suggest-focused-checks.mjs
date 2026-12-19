@@ -13,7 +13,7 @@ import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/che
 import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
 import { describeSilence, newStepLog, SILENT_EXIT, silentLimitMs, watchedCommandLine } from '../lib/ci/watched-step.mjs';
 import { commandName, heavyCommandLine, leasePlan, shareOfMachine } from '../lib/heavy-slots.mjs';
-import { readTestReach } from '../lib/import-graph/test-reach.mjs';
+import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
 import { SITE_DATA_BUILD_COMMAND, siteDataRefusal as readSiteDataRefusal } from '../packaging/build-site-data.mjs';
 import { contentTree, proofFile, proofToRecord, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
@@ -161,12 +161,6 @@ const PLAYWRIGHT_RUN = /\bplaywright test\b/;
  */
 const NODE_TEST_RUN = /\bnode --test\b|\bpnpm (?:agents:check|vault:validate|test:(?!run\b)[a-z0-9:-]+)/;
 
-/**
- * The module whose `siteDataRefusal` every caller of the `site-data` program asks first, so a
- * Vitest file runs the program exactly when its imports reach this module: one source of truth,
- * no list of files. Contracts only name it as text, so they never count.
- */
-const SITE_DATA_MODULE = 'scripts/packaging/build-site-data.mjs';
 const VITEST_SELECTION = /^(?:pnpm (?:exec )?)?vitest (run|related)(?:\s+(.*))?$|^pnpm test:run(?:\s+(.*))?$/;
 
 /**

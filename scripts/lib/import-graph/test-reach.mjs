@@ -1,5 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, posix } from 'node:path';
+import { join, posix, relative, sep } from 'node:path';
+
+import { siteDataBuildInputs } from '../../packaging/build-site-data.mjs';
 
 const PERF_TEST = /^(?:app|src)\/.+\.perf\.test\.tsx?$/;
 const UNIT_TEST = /^(?:app|src)\/.+\.(?:test|spec)\.tsx?$/;
@@ -21,6 +23,8 @@ const READS_DISK = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\(\s*)['"](?:node:)?f
 const NAMED_PATH = /(['"`])(?![./]*(?:\1|\$))([\w.@()[\]-]+(?:\/[\w.@()[\]-]+)*)\/?(?:\1|(?<=\/)\$\{)/g;
 /** The folder a Vite glob import lists, before its first wildcard. */
 const GLOBBED_FOLDER = /\bimport\.meta\.glob(?:<[^(]*>)?\(\s*['"]\/([^'"*]+)\/[^'"]*\*/g;
+/** Every reader of the `site-data` program asks it through this module, which computes what the program is built from. */
+export const SITE_DATA_MODULE = 'scripts/packaging/build-site-data.mjs';
 
 /**
  * Which unit and performance tests a change reaches: through their runtime imports, and for unit
@@ -89,13 +93,16 @@ export function createTestReach(root = process.cwd()) {
   // on the way to a disk read is asked what it names, in the repository or beside itself.
   const namedBy = new Map();
   for (const from of reachable([...sources.keys()].filter((path) => READS_DISK.test(sources.get(path))), graph)) {
-    if (!sources.has(from)) continue;
+    if (from === SITE_DATA_MODULE || !sources.has(from)) continue;
     for (const [, , name] of sources.get(from).matchAll(NAMED_PATH)) {
       for (const path of [posix.normalize(name), posix.join(posix.dirname(from), name)]) addEdge(namedBy, path, from);
     }
   }
   for (const [from, text] of sources) {
     for (const [, folder] of text.matchAll(GLOBBED_FOLDER)) addEdge(namedBy, folder, from);
+  }
+  if (sources.has(SITE_DATA_MODULE)) {
+    for (const file of siteDataBuildInputs(root)) addEdge(namedBy, relative(root, file).split(sep).join('/'), SITE_DATA_MODULE);
   }
 
   /**
