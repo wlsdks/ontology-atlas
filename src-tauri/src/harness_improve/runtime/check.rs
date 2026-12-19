@@ -371,32 +371,69 @@ const FIRST_CWD_MAX_BYTES: u64 = 4 * 1024 * 1024;
 /// Records looked at to find it.
 const FIRST_CWD_MAX_LINES: usize = 64;
 
-/// The first `cwd` a session file records, read through `fs` and dropped once compared.
-fn first_cwd(fs: &dyn ConfigFs, path: &Path) -> Option<String> {
+/// What a session file records up to its first `cwd`: that folder, and the `teamName` an
+/// agent-teams teammate's records carry. A teammate's conversation records all carry it, the first
+/// one with its `cwd`; its lead's never do. Read through `fs` and dropped once compared.
+#[derive(Debug, Default)]
+struct Head {
+    cwd: Option<String>,
+    team: Option<String>,
+}
+
+fn head(fs: &dyn ConfigFs, path: &Path) -> Head {
     use std::io::BufRead;
-    let reader = fs.open_read(path).ok()?;
+    let mut head = Head::default();
+    let Ok(reader) = fs.open_read(path) else {
+        return head;
+    };
     let reader = io::BufReader::new(reader.take(FIRST_CWD_MAX_BYTES));
     for line in reader.split(b'\n').take(FIRST_CWD_MAX_LINES) {
-        let line = line.ok()?;
+        let Ok(line) = line else {
+            return head;
+        };
         let Ok(record) = serde_json::from_slice::<serde_json::Value>(&line) else {
             continue;
         };
+        if head.team.is_none() {
+            head.team = record
+                .get("teamName")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned);
+        }
         if let Some(cwd) = record.get("cwd").and_then(serde_json::Value::as_str) {
-            return Some(cwd.to_string());
+            head.cwd = Some(cwd.to_string());
+            return head;
         }
     }
-    None
+    head
+}
+
+/// The lead's short session id in a team Claude Code named after its lead: `session-` and the
+/// first 8 characters of the lead's session id. A team given its own name names no lead.
+fn lead8(team: &str) -> Option<String> {
+    team.strip_prefix("session-")
+        .filter(|id| id.len() == 8 && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .map(str::to_ascii_lowercase)
+}
+
+/// Where a session's files go: whether they are this repository's, and for an agent-teams
+/// teammate, the lead it works for. `Some(None)` is a teammate whose lead is not named.
+#[derive(Debug, Clone)]
+struct Place {
+    inside: bool,
+    teammate: Option<Option<String>>,
 }
 
 /// Which sessions are this repository's: a session counts when its main file's first `cwd` is
 /// the checkout, one of its listed worktrees, or a path under one; a subagent file follows its
 /// session's main file, or its own first `cwd` when the main file is gone. A folder name alone
-/// decides nothing, since two working folders can share one.
+/// decides nothing, since two working folders can share one. The same lines tell an agent-teams
+/// teammate, whose own top-level session is a run of its lead's, and its subagents follow it.
 struct Boundary<'a> {
     fs: &'a dyn ConfigFs,
     roots: &'a [PathBuf],
     mains: std::collections::HashMap<&'a str, &'a SessionFile>,
-    verdicts: std::collections::HashMap<String, bool>,
+    places: std::collections::HashMap<String, Place>,
 }
 
 impl<'a> Boundary<'a> {
@@ -411,28 +448,36 @@ impl<'a> Boundary<'a> {
             fs,
             roots: &found.roots,
             mains,
-            verdicts: std::collections::HashMap::new(),
+            places: std::collections::HashMap::new(),
         }
     }
 
-    fn inside(&self, path: &Path) -> bool {
-        first_cwd(self.fs, path).is_some_and(|cwd| {
-            self.roots
-                .iter()
-                .any(|root| Path::new(&cwd).starts_with(root))
-        })
+    fn place(&mut self, found: &FoundFile) -> &Place {
+        let (fs, roots, mains) = (self.fs, self.roots, &self.mains);
+        self.places
+            .entry(found.session_id.clone())
+            .or_insert_with(|| {
+                let path = mains
+                    .get(found.session_id.as_str())
+                    .map_or(&found.file.path, |main| &main.path);
+                let head = head(fs, path);
+                Place {
+                    inside: head.cwd.is_some_and(|cwd| {
+                        roots.iter().any(|root| Path::new(&cwd).starts_with(root))
+                    }),
+                    teammate: head.team.map(|team| lead8(&team)),
+                }
+            })
     }
 
     fn belongs(&mut self, found: &FoundFile) -> bool {
-        if let Some(verdict) = self.verdicts.get(&found.session_id) {
-            return *verdict;
-        }
-        let verdict = match self.mains.get(found.session_id.as_str()) {
-            Some(main) => self.inside(&main.path),
-            None => self.inside(&found.file.path),
-        };
-        self.verdicts.insert(found.session_id.clone(), verdict);
-        verdict
+        self.place(found).inside
+    }
+
+    /// A teammate's file, or a subagent run inside one: `Some` with the lead's short session id
+    /// when its team names one.
+    fn teammate(&mut self, found: &FoundFile) -> Option<Option<String>> {
+        self.place(found).teammate.clone()
     }
 }
 
@@ -562,11 +607,23 @@ fn read(
         .collect();
     to_read.sort_by_key(|entry| std::cmp::Reverse(entry.1.file.changed_at_ms));
     to_read.retain(|(_, found)| boundary.belongs(found));
+    // A teammate's file is read as a run of its lead's session, as a subagent run is.
+    let to_read: Vec<(&String, SessionFile, Option<String>)> = to_read
+        .into_iter()
+        .map(|(id, found)| {
+            let teammate = boundary.teammate(found);
+            let file = SessionFile {
+                subagent: found.file.subagent || teammate.is_some(),
+                ..found.file.clone()
+            };
+            (id, file, teammate.flatten())
+        })
+        .collect();
     let mut waiting = Waiting::default();
     for (_, found) in &present {
         let going = found.file.changed_at_ms.saturating_add(SESSION_IDLE_MS) > now;
         if going && boundary.belongs(found) {
-            let count = if found.file.subagent {
+            let count = if found.file.subagent || boundary.teammate(found).is_some() {
                 &mut waiting.subagents
             } else {
                 &mut waiting.sessions
@@ -589,7 +646,7 @@ fn read(
     };
     let command_key = CommandKey(random_bytes::<32>());
     let mut rows = Vec::new();
-    for (index, (id, found)) in to_read.into_iter().enumerate() {
+    for (index, (id, file, lead8)) in to_read.into_iter().enumerate() {
         let done = u32::try_from(index).unwrap_or(u32::MAX);
         loop {
             if runtime.generation(key) != generation {
@@ -602,7 +659,7 @@ fn read(
             }
             let result = env
                 .parts
-                .read_session(&gated, &found.file, &command_key, salt.as_bytes());
+                .read_session(&gated, &file, &command_key, salt.as_bytes());
             // A read the gate cut is never kept, even when the reader returned what it had.
             if gate.tripped.load(Ordering::SeqCst) {
                 if let Some(end) = stopped(pause(runtime, key, &gate, generation, done, total)) {
@@ -613,9 +670,12 @@ fn read(
             match result {
                 Ok(mut row) => {
                     row.id_hash = id.clone();
-                    row.subagent = found.file.subagent;
-                    row.size = found.file.size;
-                    row.changed_at_ms = found.file.changed_at_ms;
+                    row.subagent = file.subagent;
+                    row.size = file.size;
+                    row.changed_at_ms = file.changed_at_ms;
+                    if let Some(lead8) = &lead8 {
+                        row.session8.clone_from(lead8);
+                    }
                     row.gone = false;
                     rows.push(row);
                 }
@@ -891,6 +951,13 @@ mod tests {
             "-Users-me-dev-ontology-atlas"
         );
         assert_eq!(folder_name("/a/한"), "-a--");
+    }
+
+    #[test]
+    fn a_team_named_after_its_lead_names_the_leads_short_session_id() {
+        assert_eq!(lead8("session-7B1990d3").as_deref(), Some("7b1990d3"));
+        assert_eq!(lead8("release-team"), None);
+        assert_eq!(lead8("session-7b1990d"), None);
     }
 
     #[test]

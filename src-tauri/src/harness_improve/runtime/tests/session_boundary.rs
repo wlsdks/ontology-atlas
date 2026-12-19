@@ -274,3 +274,112 @@ fn a_granted_linked_worktree_finds_its_checkout_and_siblings() {
     );
     std::fs::remove_dir_all(base).ok();
 }
+
+/// A teammate's file as Claude Code's agent teams write it beside its lead's: its type on the
+/// first line, then records that carry its team, named after the lead's first 8 characters.
+fn teammate_body(own: &str, lead: &str, cwd: &Path) -> String {
+    let team = format!("session-{}", &lead[..8]);
+    let cwd = cwd.to_string_lossy();
+    [
+        serde_json::json!({ "type": "agent-setting", "agentSetting": "implementer", "sessionId": own }),
+        serde_json::json!({ "type": "session-owner", "sessionId": own }),
+        serde_json::json!({
+            "type": "user", "sessionId": own, "teamName": team, "agentName": "builder",
+            "cwd": cwd, "timestamp": "2027-01-14T10:00:00.000Z",
+            "message": { "role": "user", "content": "Build it" },
+        }),
+        serde_json::json!({
+            "type": "assistant", "sessionId": own, "teamName": team, "agentName": "builder",
+            "cwd": cwd, "timestamp": "2027-01-14T10:00:05.000Z",
+            "message": {
+                "id": "m1", "role": "assistant",
+                "usage": { "input_tokens": 1000, "output_tokens": 5 },
+                "content": [{ "type": "text", "text": "Done" }],
+            },
+        }),
+    ]
+    .map(|record| format!("{record}\n"))
+    .concat()
+}
+
+#[test]
+fn a_teammate_is_a_run_of_its_leads_session_not_a_session_of_its_own() {
+    let world = World::new("teammates");
+    let runtime = world.runtime_with(Arc::new(KeyedContractParts {
+        keys: Mutex::new(Vec::new()),
+    }));
+    let folder = world.project_folder(&world.repo);
+    let lead = id(1);
+    let turn = |own: &str| {
+        format!(
+            "{}\n{}\n",
+            serde_json::json!({
+                "type": "user", "sessionId": own, "timestamp": "2027-01-14T09:00:00.000Z",
+                "message": { "role": "user", "content": "Plan it" },
+            }),
+            serde_json::json!({
+                "type": "assistant", "sessionId": own, "timestamp": "2027-01-14T09:00:05.000Z",
+                "message": {
+                    "id": "m1", "role": "assistant",
+                    "usage": { "input_tokens": 900, "output_tokens": 5 },
+                    "content": [{ "type": "text", "text": "Planned" }],
+                },
+            })
+        )
+    };
+    world.session_of(&world.repo.clone(), &lead, &turn(&lead), T0 - HOUR_MS);
+    let teammate = folder.join(format!("{}.jsonl", id(2)));
+    std::fs::write(&teammate, teammate_body(&id(2), &lead, &world.repo)).expect("teammate");
+    set_changed(&teammate, T0 - HOUR_MS);
+    // A teammate still being written waits as a run, not as a session.
+    let going = folder.join(format!("{}.jsonl", id(3)));
+    std::fs::write(&going, teammate_body(&id(3), &lead, &world.repo)).expect("going");
+    set_changed(&going, T0 + 2 * MINUTE_MS);
+    for (session, n) in [(lead.clone(), 1), (id(2), 2)] {
+        let subagents = folder.join(&session).join("subagents");
+        std::fs::create_dir_all(&subagents).expect("subagents");
+        let agent = subagents.join(format!("agent-{n}.jsonl"));
+        std::fs::write(&agent, turn(&session)).expect("agent");
+        set_changed(&agent, T0 - HOUR_MS);
+    }
+
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    world.clock.set(T0 + 3 * MINUTE_MS);
+    check(&world, &runtime);
+    let ledger = world.store().ledger(&world.key());
+    assert_eq!(
+        ledger.sessions.len(),
+        4,
+        "the lead, its run, the teammate and its run"
+    );
+    assert_eq!(
+        ledger.sessions.iter().filter(|row| !row.subagent).count(),
+        1,
+        "only the lead is a session"
+    );
+    assert!(
+        ledger.sessions.iter().all(|row| row.session8 == lead[..8]),
+        "every file attaches to the lead's session: {:?}",
+        ledger
+            .sessions
+            .iter()
+            .map(|row| &row.session8)
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        ledger.sessions.iter().any(|row| row
+            .largest
+            .iter()
+            .any(|instance| instance.kind == Kind::WideSubagent && instance.name == "implementer")),
+        "the teammate's run carries the type its first line names"
+    );
+    let read = world.state().read;
+    assert_eq!((read.sessions, read.subagents), (1, 3));
+    assert_eq!((read.waiting_sessions, read.waiting_subagents), (0, 1));
+    let opened = world.fs.opened();
+    assert_eq!(
+        opened.iter().filter(|path| **path == teammate).count(),
+        2,
+        "the lines up to its first cwd, then the read: telling a teammate opens nothing more"
+    );
+}

@@ -156,6 +156,8 @@ struct Tally<'k> {
     key: &'k CommandKey,
     seq: u64,
     session_id: Option<String>,
+    /// The type an `agent-setting` record names, for a run with no `.meta.json`.
+    agent_setting: Option<String>,
     first_ms: Option<u64>,
     turns: Vec<Turn>,
     /// Turns by a hash of their message id.
@@ -191,6 +193,7 @@ impl<'k> Tally<'k> {
             key,
             seq: 0,
             session_id: None,
+            agent_setting: None,
             first_ms: None,
             turns: Vec::new(),
             turn_index: HashMap::new(),
@@ -223,6 +226,9 @@ impl<'k> Tally<'k> {
         let Some(kind) = record.kind.as_ref().and_then(|word| word.0.as_deref()) else {
             return;
         };
+        if kind == "agent-setting" && self.agent_setting.is_none() {
+            self.agent_setting = record.agent_setting.as_ref().map(|name| name.0.clone());
+        }
         if !matches!(kind, "assistant" | "user" | "system" | "attachment") {
             return;
         }
@@ -549,8 +555,11 @@ impl<'k> Tally<'k> {
             .max_by_key(|turn| turn.context);
         let max_context = max_turn.and_then(|turn| turn.context).unwrap_or(0);
         let started_at_ms = self.first_ms.unwrap_or(file.changed_at_ms);
+        // A teammate has no `.meta.json`: its `agent-setting` line names its type.
         let own_name = if file.subagent {
-            agent.unwrap_or_else(|| OTHER.to_owned())
+            agent
+                .or_else(|| self.agent_setting.clone())
+                .unwrap_or_else(|| OTHER.to_owned())
         } else {
             SESSION.to_owned()
         };

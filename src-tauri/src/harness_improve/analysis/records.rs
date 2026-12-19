@@ -35,6 +35,9 @@ pub(super) struct Line {
     pub timestamp: Option<Word>,
     #[serde(rename = "sessionId")]
     pub session_id: Option<Word>,
+    /// An `agent-setting` record's agent type: an agent-teams teammate's first line.
+    #[serde(rename = "agentSetting")]
+    pub agent_setting: Option<Name>,
     #[serde(rename = "isMeta")]
     pub is_meta: Option<Flag>,
     #[serde(rename = "isCompactSummary")]
