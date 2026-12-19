@@ -124,21 +124,6 @@ export function DocsVaultEditor({
   }, [autocomplete, allDocs, doc.slug, locale]);
   /** Where the `@` starts whose list was closed or answered: it stays closed until the caret leaves the word. */
   const closedMentionRef = useRef<number | null>(null);
-  const closeMentionList = () => {
-    closedMentionRef.current = autocomplete?.start ?? null;
-    setAutocomplete(null);
-  };
-  const followMention = (source: string, caret: number) => {
-    const match = detectMentionTrigger(source, caret);
-    if (match?.start === closedMentionRef.current) return;
-    closedMentionRef.current = null;
-    if (match) placeMenuAtCaret(caret);
-    setAutocomplete((cur) => {
-      if (!match) return null;
-      if (cur && cur.start === match.start && cur.query === match.query) return cur;
-      return { ...match, active: 0 };
-    });
-  };
 
   /** `useHeldValue` takes a key because the model is a fresh object each render; without it React #301 loops. */
   /**
@@ -281,6 +266,21 @@ export function DocsVaultEditor({
     [content, doc.slug, locale, pendingMention],
   );
 
+  const closeMentionList = () => {
+    closedMentionRef.current = autocomplete?.start ?? null;
+    setAutocomplete(null);
+  };
+  const followMention = (source: string, caret: number) => {
+    const match = detectMentionTrigger(source, caret);
+    if (match?.start === closedMentionRef.current) return;
+    closedMentionRef.current = null;
+    if (match) placeMenuAtCaret(caret);
+    setAutocomplete((cur) => {
+      if (!match) return null;
+      if (cur && cur.start === match.start && cur.query === match.query) return cur;
+      return { ...match, active: 0 };
+    });
+  };
 
   const insertLink = useCallback(() => {
     const ta = taRef.current;
