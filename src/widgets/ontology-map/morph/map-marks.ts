@@ -9,7 +9,7 @@ import { dialHubRadiusPx } from "../dial/frame/marks";
 import { dialChipRadiusPx, dialDiscRadiusPx } from "../dial/tokens";
 import { createMeasureText } from "../dial/fit";
 import { readDialTokens } from "../dial/tokens";
-import type { DialLabels, DialMemory, DialTokens, DialWorld } from "../dial/dial-shapes";
+import type { DialLabels, DialTokens, DialWorld } from "../dial/dial-shapes";
 import { capabilityDiscRadiusPx, graphDiscRadiusPx } from "../flat-graph/marks";
 import { readFlatGraphTokens } from "../flat-graph/tokens";
 import type { FlatGraphTokens } from "../flat-graph/flat-graph-shapes";

@@ -52,7 +52,7 @@ import { readFlatGraphTokens } from "../../../flat-graph/tokens";
 import { labelFontFamily } from "../../../render/labels";
 import type { FlatGraphTokens } from "../../../flat-graph/flat-graph-shapes";
 import { createDialPlacement, dialPlacementLine, dialPlacementOf, setDialPlacement, type DialPlacementState } from "../../../dial/placement";
-import type { DialLabels, DialMemory, DialWorld, DialWorldInput } from "../../../dial/dial-shapes";
+import type { DialLabels, DialWorld, DialWorldInput } from "../../../dial/dial-shapes";
 
 interface Dependencies {
   worldRef: RefObject<TopologyWorld | null>;
