@@ -54,7 +54,7 @@ posts narrow it further in [`docs/experiments/README.md`](../experiments/README.
   screen offers no Ask an agent on a record.
 
 A declared record that cannot be read is named with its reason: an info block that does not
-parse, no date, a newer format, larger than 256 KiB, or changed while it was read. Every other
+parse, no date, a newer format, or larger than 256 KiB. Every other
 record still shows.
 
 ## Boundaries
