@@ -877,7 +877,7 @@
     "nothingByName": "Nothing named or described with “{needle}”.",
     "sourcesUnread": "The sources could not be read, so they were matched by name only.",
     "nothingInRead": "Nothing matches “{needle}” in the sources and pages that were read.",
-    "unread": "{count, plural, one {# source} other {# sources}} could not be read, so only the name was searched.",
+    "unread": "{count, plural, one {# source} other {# sources}} could not be read, so {count, plural, one {it was} other {they were}} matched by name only.",
     "showPages": "Show {count, plural, one {# wiki page} other {# wiki pages}}",
     "showSources": "Show {count, plural, one {# source} other {# sources}}",
     "reading": "Reading the sources<count> · {read, number}/{total, number}</count>",

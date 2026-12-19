@@ -162,7 +162,8 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
     const answers = await Promise.all(paths.map(async (relativePath, file) => {
       const carried = fileAt(relativePath);
       const answered = carried && (await askServeProgram({ command: 'search_source_units', relativePath, needle, mtimeMs: carried.mtimeMs, content: [...carried.bytes] }));
-      const told = answered && 'ok' in answered ? answered : null;
+      // No reader takes a PDF's text; the program answers one as a file without the words.
+      const told = answered && 'ok' in answered && !relativePath.endsWith('.pdf') ? answered : null;
       const hits = told?.ok ? [{ file, ...(told.ok as object) }] : [];
       if (number === newestSourceSearch) progress.onmessage({ read: [file], hits });
       return { hits, unread: told ? [] : [file] };

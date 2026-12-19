@@ -101,9 +101,9 @@ impl SourceSearchProgress {
 #[derive(Debug, PartialEq)]
 enum FileAnswer {
     Found(UnitMatches),
-    /// It does not hold the needle, or is of a kind no reader takes text from.
+    /// It was read and does not hold the needle.
     Nothing,
-    /// It may hold the needle: the file could not be read.
+    /// It may hold the needle: it could not be read, or is of a kind no reader takes text from.
     Unread,
     /// It holds more text than a search takes from a file, and was not searched.
     PastLimit,
@@ -256,9 +256,7 @@ struct KeptSource {
 
 enum SourceText {
     Units(SearchableUnits),
-    /// No reader cuts the file.
-    None,
-    /// A reader took these bytes and found no text it can cut, as in a damaged file.
+    /// No reader cuts this kind of file, as a PDF, or its reader found these bytes damaged.
     Unreadable,
     /// More than a search takes from one file. Only that is kept, so the file is not unpacked again at
     /// the next keystroke.
@@ -279,7 +277,6 @@ impl SourceText {
             Self::Units(units) => units
                 .find(needle)
                 .map_or(FileAnswer::Nothing, FileAnswer::Found),
-            Self::None => FileAnswer::Nothing,
             Self::Unreadable => FileAnswer::Unread,
             Self::PastLimit => FileAnswer::PastLimit,
         }
@@ -288,7 +285,7 @@ impl SourceText {
     fn kept_bytes(&self) -> usize {
         match self {
             Self::Units(units) => units.kept_bytes(),
-            Self::None | Self::Unreadable | Self::PastLimit => 0,
+            Self::Unreadable | Self::PastLimit => 0,
         }
     }
 }
@@ -374,7 +371,7 @@ impl KeptSources {
         // The old version's room is free before the new one asks for its own.
         *kept = None;
         let (stamp, text) = if !SourceFormat::of_file(planned.path).has_reader() {
-            (planned.stamp, SourceText::None)
+            (planned.stamp, SourceText::Unreadable)
         } else {
             match folder.snapshot(planned.path) {
                 Ok(read) => (read.stamp, SourceText::read(planned.path, &read.bytes)),

@@ -46,7 +46,8 @@ function installFakeSourceSearch(): void {
         paths.map(async (relativePath, file) => {
           const sent = await fileAt(relativePath).catch(() => null);
           const answered = sent && (await host.__readSourceText({ command: "search_source_units", relativePath, needle, ...sent }));
-          const told = answered && "ok" in answered ? answered : null;
+          // No reader takes a PDF's text; the program answers one as a file without the words.
+          const told = answered && "ok" in answered && !relativePath.endsWith(".pdf") ? answered : null;
           const hits = told?.ok ? [{ file, ...told.ok }] : [];
           if (number === newest) progress.onmessage({ read: [file], hits });
           return { hits, unread: told ? [] : [file] };

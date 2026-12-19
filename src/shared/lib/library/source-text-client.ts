@@ -105,7 +105,7 @@ export interface SourceSearchReply {
   hits: FoundSource[];
   /** Files were left out: the last ones, when they had grown past what one search reads, or one with more text than it takes from a file. */
   capped: boolean;
-  /** Their places among the paths asked about: files with a reader that could not be read, so nothing is known of their text. */
+  /** Their places among the paths asked about: those that could not be read or are of a kind the app takes no text from, as a PDF, so nothing is known of their text. */
   unread: number[];
 }
 

@@ -877,7 +877,7 @@
     "nothingByName": "名前・要約・タグに「{needle}」はありません。",
     "sourcesUnread": "資料の中身を読めなかったため、名前だけで探しました。",
     "nothingInRead": "読めた資料とページに「{needle}」に一致するものはありません。",
-    "unread": "資料{count, number}件は読めなかったため、名前だけで検索しました。",
+    "unread": "資料{count, number}件は中身を読めなかったため、名前だけで探しました。",
     "showPages": "Wikiページ{count, number}件を表示",
     "showSources": "資料{count, number}件を表示",
     "reading": "資料を読み込み中<count> · {read, number}/{total, number}</count>",

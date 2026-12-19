@@ -63,7 +63,7 @@ export interface SourceSearchState {
   passageCount: number;
   /** True when the file or byte cap kept files out of this search. */
   capped: boolean;
-  /** Files that could not be read, so a word in them was not found for that reason. */
+  /** Files whose text was not read, a PDF among them: a word in them was not looked for. */
   unreadCount: number;
   /** How many files this search is allowed to read at all. */
   plannedCount: number;

@@ -877,7 +877,7 @@
     "nothingByName": "名称、摘要和标签中没有“{needle}”。",
     "sourcesUnread": "没能读取来源内容，只按名称查找。",
     "nothingInRead": "在已读取的来源和页面中，没有与“{needle}”匹配的内容。",
-    "unread": "有 {count, number} 个来源无法读取，只按名称搜索。",
+    "unread": "有 {count, number} 个来源没能读取，只按名称查找。",
     "showPages": "显示 {count} 个 Wiki 页面",
     "showSources": "显示 {count} 份来源",
     "reading": "正在读取来源 <count> · {read, number}/{total, number}</count>",
