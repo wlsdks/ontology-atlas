@@ -3,7 +3,10 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** Open Tab-trapping surfaces, oldest first. Only the last one answers Tab, or two traps fight over one press. */
+/**
+ * Open Tab-trapping surfaces, oldest first. Only the last one answers Tab and Escape: two traps would
+ * fight over one Tab, and one Escape would close a question and the form it asks about.
+ */
 const openTabTraps: symbol[] = [];
 
 /** A hidden control takes no focus; where the browser cannot tell (jsdom), every control counts as shown. */
@@ -96,6 +99,7 @@ export function useDialogFocusTrap<T extends HTMLElement>({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && onEscapeRef.current) {
+        if (trapTab && openTabTraps.at(-1) !== trapId) return;
         event.preventDefault();
         event.stopPropagation();
         onEscapeRef.current();

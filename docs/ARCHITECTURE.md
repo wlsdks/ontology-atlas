@@ -609,7 +609,9 @@ until the page takes it (`take_install_link`), telling a page already up by the
 (`src/app/router/InstallLinkArrivals.tsx`, above every screen of a language), so the page
 is not loaded again: the folder stays open, a coding agent's conversation goes on, and
 an API-key turn on the map ends as it does when the person leaves the map by the rail.
-Any open dialog closes first, and the same link pressed again opens its form again.
+Any open dialog closes first, and the same link pressed again opens its form again. Where a
+form holds unsaved text, the move waits for one question (`src/app/router/LeaveQuestion.tsx`,
+fed by `src/shared/lib/navigation/unsaved-text.ts`), which every other router move asks too.
 There `parseMcpInstallLink` pre-fills the
 add-connector form and stops: nothing is written, nothing is enabled, and the
 person still presses Add. The deep-link plugin is registered immediately after
