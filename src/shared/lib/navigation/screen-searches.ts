@@ -125,9 +125,15 @@ export const REVIEW_VIEWS = ["unverified"] as const;
 
 const reviewFields = {
   view: oneOf(REVIEW_VIEWS),
+  line: anyText,
 };
 
-/** The Review route's query: the tab an arrival opens on. */
+/**
+ * The Review route's query: `view`, the tab an arrival opens on, and `line`, one Unverified item's
+ * key (`<slug>:<line>`, a reservation's `<slug>:raised`) to select and scroll to on arrival (a For
+ * you question row). The Unverified tab reads `line` once and drops it; a line the folder does not
+ * hold is ignored and the arrival rule selects as before.
+ */
 export type ReviewSearch = ScreenSearch<typeof reviewFields>;
 
 export const reviewSearch = screenSearch(reviewFields);

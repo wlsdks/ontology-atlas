@@ -7,6 +7,7 @@ import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-s
 import { useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { appLocaleOf } from '@/i18n/locales';
+import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { turnScreen, useActiveTurn, useTurnStage, useWorkRunSnapshot, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
@@ -161,6 +162,7 @@ export function DeliverablesPage() {
   };
 
   const agent = useOrganizationAgent(rootPath);
+  useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.deliverables, () => agent.setOpen(true));
   const chatWidth = useChatWidth();
   const owner = `deliverables:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);
@@ -545,6 +547,7 @@ export function DeliverablesPage() {
       </main>
       {dockReady && agent.runtime && rootPath ? (
         <OrganizationAgentDock
+          askDoor={DESTINATION_ADDRESS.deliverables}
           label={t('deliverables.title')}
           open={agent.open}
           runtime={agent.runtime}

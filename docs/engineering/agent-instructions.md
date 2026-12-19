@@ -74,6 +74,7 @@ the agent file would need a separate trust and does not run under `claude -p`.
 | `.claude/skills/*/SKILL.md` | Claude discovery metadata and entrypoint |
 | Existing owner guide or skill reference | One maintained procedure, read only when needed |
 | `.agents/agents/`, `.claude/agents/` | Host-specific delegation metadata and briefs |
+| [`agent-team.md`](agent-team.md) | Who owns what, formations, the message protocol and handoff headings both hosts' briefs follow |
 | `.codex/hooks.json`, `.claude/settings.json` | Host-specific enforcement; keep separate |
 
 Claude discovers project skills under `.claude/skills`; Codex discovers

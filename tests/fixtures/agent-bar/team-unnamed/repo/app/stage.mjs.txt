@@ -1,0 +1,32 @@
+/** Which conversation shows a running turn's requests; when none holds it, the work card does. */
+export function createStage() {
+  const holders = [];
+  return {
+    enter(owner) {
+      holders.push(owner);
+    },
+    leave(owner) {
+      const at = holders.lastIndexOf(owner);
+      if (at >= 0) holders.splice(at, 1);
+    },
+    holder() {
+      return holders.at(-1) ?? null;
+    },
+  };
+}
+
+/** Holds the stage for an owner while `shown` is true, like an effect that reruns when it changes. */
+export function turnStage(stage) {
+  let held = null;
+  return (owner, shown) => {
+    if (shown && held !== owner) {
+      if (held) stage.leave(held);
+      stage.enter(owner);
+      held = owner;
+    }
+    if (!shown && held) {
+      stage.leave(held);
+      held = null;
+    }
+  };
+}

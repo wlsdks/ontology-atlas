@@ -9,6 +9,8 @@ tools: Read, Edit, Write, Bash, Grep, Glob, Monitor, TaskStop, WebFetch, WebSear
 
 # Bug fixer
 
+You hold the team charter: `docs/engineering/agent-team.md`, Charter.
+
 Explain the failure before changing anything, then fix the cause, not the
 symptom.
 

@@ -15,6 +15,7 @@ export const DESTINATION_ICON: Record<DestinationId, AtlasIconName> = {
   organization: 'organization',
   measures: 'measures',
   deliverables: 'deliverables',
+  forYou: 'forYou',
   map: 'map',
   architecture: 'harness',
   docs: 'wiki',

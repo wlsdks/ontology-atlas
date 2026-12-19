@@ -57,3 +57,11 @@ test("renders only the concepts in view, and keeps the selected row rendered and
   await expectSelectedShown(page, lastKey);
   await expect(options.count()).resolves.toBeLessThan(200);
 });
+
+test("an address naming one line selects it on arrival, shown, and leaves the address", async ({ page }) => {
+  await openUnknowns(page, MANY_CONCEPTS);
+  const far = QUESTION_KEYS[2400]!;
+  await page.goto(`/en/changes/?view=unverified&guides=off&line=${encodeURIComponent(far)}`);
+  await expectSelectedShown(page, far);
+  await expect(page).not.toHaveURL(/[?&]line=/);
+});

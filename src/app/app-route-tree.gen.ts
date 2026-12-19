@@ -22,6 +22,7 @@ import { Route as LocaleAppChangesRouteImport } from './routes/$locale/_app/chan
 import { Route as LocaleAppDeliverablesRouteImport } from './routes/$locale/_app/deliverables';
 import { Route as LocaleAppDocsRouteImport } from './routes/$locale/_app/docs';
 import { Route as LocaleAppFlowRouteImport } from './routes/$locale/_app/flow';
+import { Route as LocaleAppForYouRouteImport } from './routes/$locale/_app/for-you';
 import { Route as LocaleAppGitRouteImport } from './routes/$locale/_app/git';
 import { Route as LocaleAppLibraryRouteImport } from './routes/$locale/_app/library';
 import { Route as LocaleAppMcpRouteImport } from './routes/$locale/_app/mcp';
@@ -104,6 +105,11 @@ const LocaleAppDocsRoute = LocaleAppDocsRouteImport.update({
 const LocaleAppFlowRoute = LocaleAppFlowRouteImport.update({
   id: '/flow',
   path: '/flow',
+  getParentRoute: () => LocaleAppRouteRoute,
+} as any);
+const LocaleAppForYouRoute = LocaleAppForYouRouteImport.update({
+  id: '/for-you',
+  path: '/for-you',
   getParentRoute: () => LocaleAppRouteRoute,
 } as any);
 const LocaleAppGitRoute = LocaleAppGitRouteImport.update({
@@ -221,6 +227,7 @@ export interface FileRoutesByFullPath {
   '/$locale/deliverables': typeof LocaleAppDeliverablesRoute;
   '/$locale/docs': typeof LocaleAppDocsRoute;
   '/$locale/flow': typeof LocaleAppFlowRoute;
+  '/$locale/for-you': typeof LocaleAppForYouRoute;
   '/$locale/git': typeof LocaleAppGitRoute;
   '/$locale/library': typeof LocaleAppLibraryRoute;
   '/$locale/mcp': typeof LocaleAppMcpRoute;
@@ -254,6 +261,7 @@ export interface FileRoutesByTo {
   '/$locale/deliverables': typeof LocaleAppDeliverablesRoute;
   '/$locale/docs': typeof LocaleAppDocsRoute;
   '/$locale/flow': typeof LocaleAppFlowRoute;
+  '/$locale/for-you': typeof LocaleAppForYouRoute;
   '/$locale/git': typeof LocaleAppGitRoute;
   '/$locale/library': typeof LocaleAppLibraryRoute;
   '/$locale/mcp': typeof LocaleAppMcpRoute;
@@ -289,6 +297,7 @@ export interface FileRoutesById {
   '/$locale/_app/deliverables': typeof LocaleAppDeliverablesRoute;
   '/$locale/_app/docs': typeof LocaleAppDocsRoute;
   '/$locale/_app/flow': typeof LocaleAppFlowRoute;
+  '/$locale/_app/for-you': typeof LocaleAppForYouRoute;
   '/$locale/_app/git': typeof LocaleAppGitRoute;
   '/$locale/_app/library': typeof LocaleAppLibraryRoute;
   '/$locale/_app/mcp': typeof LocaleAppMcpRoute;
@@ -324,6 +333,7 @@ export interface FileRouteTypes {
     | '/$locale/deliverables'
     | '/$locale/docs'
     | '/$locale/flow'
+    | '/$locale/for-you'
     | '/$locale/git'
     | '/$locale/library'
     | '/$locale/mcp'
@@ -357,6 +367,7 @@ export interface FileRouteTypes {
     | '/$locale/deliverables'
     | '/$locale/docs'
     | '/$locale/flow'
+    | '/$locale/for-you'
     | '/$locale/git'
     | '/$locale/library'
     | '/$locale/mcp'
@@ -391,6 +402,7 @@ export interface FileRouteTypes {
     | '/$locale/_app/deliverables'
     | '/$locale/_app/docs'
     | '/$locale/_app/flow'
+    | '/$locale/_app/for-you'
     | '/$locale/_app/git'
     | '/$locale/_app/library'
     | '/$locale/_app/mcp'
@@ -510,6 +522,13 @@ declare module '@tanstack/react-router' {
       path: '/flow';
       fullPath: '/$locale/flow';
       preLoaderRoute: typeof LocaleAppFlowRouteImport;
+      parentRoute: typeof LocaleAppRouteRoute;
+    };
+    '/$locale/_app/for-you': {
+      id: '/$locale/_app/for-you';
+      path: '/for-you';
+      fullPath: '/$locale/for-you';
+      preLoaderRoute: typeof LocaleAppForYouRouteImport;
       parentRoute: typeof LocaleAppRouteRoute;
     };
     '/$locale/_app/git': {
@@ -664,6 +683,7 @@ interface LocaleAppRouteRouteChildren {
   LocaleAppDeliverablesRoute: typeof LocaleAppDeliverablesRoute;
   LocaleAppDocsRoute: typeof LocaleAppDocsRoute;
   LocaleAppFlowRoute: typeof LocaleAppFlowRoute;
+  LocaleAppForYouRoute: typeof LocaleAppForYouRoute;
   LocaleAppGitRoute: typeof LocaleAppGitRoute;
   LocaleAppLibraryRoute: typeof LocaleAppLibraryRoute;
   LocaleAppMcpRoute: typeof LocaleAppMcpRoute;
@@ -693,6 +713,7 @@ const LocaleAppRouteRouteChildren: LocaleAppRouteRouteChildren = {
   LocaleAppDeliverablesRoute: LocaleAppDeliverablesRoute,
   LocaleAppDocsRoute: LocaleAppDocsRoute,
   LocaleAppFlowRoute: LocaleAppFlowRoute,
+  LocaleAppForYouRoute: LocaleAppForYouRoute,
   LocaleAppGitRoute: LocaleAppGitRoute,
   LocaleAppLibraryRoute: LocaleAppLibraryRoute,
   LocaleAppMcpRoute: LocaleAppMcpRoute,

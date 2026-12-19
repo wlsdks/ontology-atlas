@@ -34,6 +34,8 @@ test("nativeStubScripts takes the e2e stubs beyond the faked runtime, the Worksh
 
   assert.ok(sources.some((source) => source.includes("recorded_unknowns")), "the Unknowns stub");
   assert.ok(sources.some((source) => source.includes("git_change_briefing")), "the change briefing stub");
+  const forYou = scripts.find(({ script }) => String(script).includes("for_you_rows"));
+  assert.deepEqual(Object.keys(forYou.arg), ["en", "ko", "ja", "zh"], "the For you stub, read in every language");
   const workshop = sources.findIndex((source) => source.includes("work_status_read"));
   assert.ok(workshop > 0 && sources[workshop - 1].includes("keepRuntimeBridge") && sources[workshop + 1].includes("routeWorkshopCommands"));
   assert.ok(!sources.some((source) => source.includes("pick_vault_directory")), "the faked runtime itself stays the look's own");

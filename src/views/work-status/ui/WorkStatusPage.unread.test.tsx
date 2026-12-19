@@ -26,7 +26,10 @@ vi.mock('../model/use-work-status', async (importOriginal) => ({
     return { snapshot: { status: env.status, root: '/work/shop', worktrees: [], baseBranch: null }, failed: false, readAtMs: 0 };
   },
 }));
-vi.mock('../model/use-harness-repository', () => ({ useHarnessRepository: () => null }));
+vi.mock('@/features/harness-report', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useHarnessRepository: () => null,
+}));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
 import { WorkStatusPage } from './WorkStatusPage';

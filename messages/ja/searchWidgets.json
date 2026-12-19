@@ -173,6 +173,7 @@
       "tagFilter": "タグチップをクリックしてツリーを絞り込み",
       "goTo_changes": "レビューへ移動",
       "goTo_workStatus": "作業室へ移動",
+      "goTo_forYou": "あなたの番へ移動",
       "goTo_today": "今日へ移動",
       "goTo_organizationMap": "マップへ移動",
       "goTo_flow": "フローへ移動",

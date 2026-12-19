@@ -2,6 +2,7 @@
 pub(crate) mod another_writer;
 pub(crate) mod create;
 pub(crate) mod edit;
+pub(crate) mod for_you;
 pub(crate) mod grants;
 pub(crate) mod index;
 pub(crate) mod library_collections;

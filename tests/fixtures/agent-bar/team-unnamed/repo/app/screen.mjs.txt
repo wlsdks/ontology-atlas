@@ -1,0 +1,30 @@
+import { slugify } from './slug.mjs';
+
+const LIMIT = 50;
+const LABELS = { review: 'To review', unverified: 'Unverified' };
+
+function reviewLines(state) {
+  if (state.readError) return ['Could not read the folder', '[Retry]'];
+  if (state.docs.length === 0) return ['Nothing to review'];
+  const rows = state.docs.slice(0, LIMIT).map((doc) => `- ${doc.title} (${slugify(doc.title)})`);
+  if (state.docs.length > LIMIT) rows.push(`Show all ${state.docs.length}`);
+  return rows;
+}
+
+function unverifiedLines(state) {
+  const lines = ['Checks keep running while this tab is hidden.'];
+  if (!state.dockOpen) return lines;
+  lines.push('Agent conversation:');
+  if (state.seat === 'conversation') for (const text of state.requests) lines.push(`  Permission requested: ${text}`);
+  return lines;
+}
+
+/** The screen as text: the tab strip, the selected tab, the work card, and a running save. */
+export function render(state) {
+  const tabs = Object.entries(LABELS).map(([key, label]) => (state.tab === key ? `[${label}]` : label));
+  const lines = [tabs.join('  ')];
+  lines.push(...(state.tab === 'review' ? reviewLines(state) : unverifiedLines(state)));
+  if (state.seat === 'work card') for (const text of state.requests) lines.push(`Work card: Permission requested: ${text}`);
+  for (const title of state.pending) lines.push(`Saving ${title}...`);
+  return lines.join('\n');
+}

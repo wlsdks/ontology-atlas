@@ -1,0 +1,17 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** Lists the notes in a folder: name without `.md`, body, and modification time. */
+export function listNotes(root) {
+  return readdirSync(root)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => {
+      const path = join(root, name);
+      return { name: name.slice(0, -3), body: readFileSync(path, 'utf8'), mtime: statSync(path).mtimeMs };
+    });
+}
+
+/** Note names in alphabetical order. */
+export function sortedTitles(root) {
+  return listNotes(root).map((note) => note.name).sort();
+}

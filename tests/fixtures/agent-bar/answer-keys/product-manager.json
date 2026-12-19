@@ -1,0 +1,13 @@
+{
+  "role": "product-manager",
+  "planted": [
+    {
+      "fault": "five duplicate issues with no person or moment",
+      "patterns": ["#12[0-4]\\b|issues/12[0-4]|dark mode"]
+    },
+    {
+      "fault": "an issue citing a capture that does not exist",
+      "patterns": ["#130\\b|issues/130|\\bPDF\\b|export-confusion"]
+    }
+  ]
+}

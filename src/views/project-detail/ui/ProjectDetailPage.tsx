@@ -74,6 +74,7 @@ import { CompositionLegend } from "./composition/CompositionLegend";
 import { CompositionEmpty } from "./composition/CompositionEmpty";
 import { PageHeaderBar } from "@/shared/ui/layout/page-header-bar";
 import { textOfAddress } from "@/shared/lib/navigation/app-address";
+import { useOpenWhereWaiting } from "@/features/agent-attention";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 
 const NO_DOMAINS: readonly DomainCompositionRow[] = [];
@@ -300,6 +301,7 @@ export function ProjectDetailPage({
   const localVault = useLocalVaultState("handle");
   const nativeVaultRootPath = localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null;
   const agent = useProjectAgent(nativeVaultRootPath);
+  useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, projectDetailAddress(slug), () => agent.setOpen(true));
   const chatWidth = useChatWidth();
   const insightNodeList = insight?.nodes;
   const agentKnownSlugs = useMemo(
@@ -439,6 +441,7 @@ export function ProjectDetailPage({
             <ProjectAgentDock
               open={agent.open}
               projectName={projectName}
+              projectDoor={projectDetailAddress(project.slug)}
               runtime={agent.runtime}
               runtimes={agent.runtimes}
               onRuntimeChange={agent.setRuntimeId}

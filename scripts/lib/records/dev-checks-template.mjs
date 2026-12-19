@@ -78,7 +78,8 @@ function commandTableRange(lines) {
   return { start: header + 2, end };
 }
 
-const rowCommand = (row) => /`([^`]+)`/.exec(row.split('|')[1] ?? '')?.[1] ?? row;
+/** The first code span of a row's first cell; a `\|` inside the span escapes the cell divider. */
+const rowCommand = (row) => /`([^`]+)`/.exec(row.split(/(?<!\\)\|/)[1] ?? '')?.[1] ?? row;
 
 /** Command-table rows as order items, keyed by the first command they name; null without the table. */
 export function commandTableOrderItems(text) {

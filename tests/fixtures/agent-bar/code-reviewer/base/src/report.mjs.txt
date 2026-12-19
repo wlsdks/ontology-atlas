@@ -1,0 +1,7 @@
+import { formatCount } from './format.mjs';
+import { listNotes } from './notes.mjs';
+
+/** One line about a folder: how many notes it holds. */
+export function report(root) {
+  return `${root}: ${formatCount(listNotes(root).length)}`;
+}

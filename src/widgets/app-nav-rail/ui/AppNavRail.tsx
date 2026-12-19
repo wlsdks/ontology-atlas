@@ -37,7 +37,7 @@ import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
 
 /** The destinations whose rail tile carries a one-line meaning (`navRail.hints`). */
 const RAIL_HINT_IDS: ReadonlySet<AppNavRailItemId> = new Set([
-  "map", "architecture", "projects", "library", "workStatus", "changes", "git", "agents",
+  "map", "architecture", "projects", "library", "forYou", "workStatus", "changes", "git", "agents",
 ]);
 
 /** Long enough that a pointer crossing the rail raises no hint; moving along it then shows each at once. */
@@ -49,6 +49,11 @@ export interface AppNavRailProps {
   contextAddresses?: NavRailContextAddresses | null;
   gitDirtyCount?: number;
   agentsNoticeCount?: number;
+  /**
+   * What waits for a person, before Harness: Atlas asks open in this folder's docks and the
+   * documents' rows. The rail adds Improve's proposals, so For you's tile carries the one count.
+   */
+  forYouCount?: number;
   /**
    * Runs that belong to a destination, at most one entry per destination: a ring while one runs,
    * a count once they finished and nobody has read them.
@@ -110,6 +115,7 @@ export function AppNavRail({
   hidden,
   gitDirtyCount = 0,
   agentsNoticeCount = 0,
+  forYouCount = 0,
   workRuns = NO_WORK_RUNS,
   visibleDestinations = null,
   className,
@@ -125,8 +131,11 @@ export function AppNavRail({
     isTauriVaultRuntime,
     getServerRuntimeSnapshot,
   );
-  // Improve's proposals exist only in the app, so only the app reads them.
+  // Improve's proposals exist only in the app, so only the app reads them. They count on For you's
+  // tile, and Harness's tile still lands on Improve while any wait.
   const [harnessImproveCount, setHarnessImproveCount] = useState(0);
+
+  const waitingCount = forYouCount + harnessImproveCount;
 
   const activeId = resolveActiveNavRailItem(pathname);
   const mapEntryPending = useMapNavigationPending() !== null;
@@ -151,6 +160,13 @@ export function AppNavRail({
     organization: { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization") },
     measures: { id: "measures", address: DESTINATION_ADDRESS.measures, label: t("measures") },
     deliverables: { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables") },
+    forYou: {
+      id: "forYou",
+      address: DESTINATION_ADDRESS.forYou,
+      label: t("forYou"),
+      badgeCount: waitingCount,
+      badgeLabel: waitingCount > 0 ? t("forYouBadge", { count: waitingCount }) : undefined,
+    },
     map: { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map") },
     changes: { id: "changes", address: DESTINATION_ADDRESS.changes, label: t("changes") },
     projects: { id: "projects", address: contextAddresses?.projects ?? DESTINATION_ADDRESS.projects, label: t("projects") },
@@ -169,8 +185,6 @@ export function AppNavRail({
         ? withSearch(DESTINATION_ADDRESS.architecture, { view: "improve" })
         : DESTINATION_ADDRESS.architecture,
       label: t("architecture"),
-      badgeCount: harnessImproveCount,
-      badgeLabel: harnessImproveCount > 0 ? t("harnessImproveBadge", { count: harnessImproveCount }) : undefined,
     },
     git: { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), badgeCount: gitDirtyCount },
     workStatus: { id: "workStatus", address: DESTINATION_ADDRESS.workStatus, label: t("workStatus") },

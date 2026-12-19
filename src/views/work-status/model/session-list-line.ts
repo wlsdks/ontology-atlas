@@ -1,4 +1,4 @@
-import type { SessionListStatus } from './use-agent-sessions';
+import type { SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 
 export type UnreadableReason = 'notFound' | 'timedOut' | 'failed' | 'unknownForm';
 

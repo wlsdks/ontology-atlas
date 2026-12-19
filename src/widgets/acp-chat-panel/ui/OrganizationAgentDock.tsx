@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { Building2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { OrganizationOpeningRequest } from '../model/organization-turn/use-organization-agent';
 import { AcpChatPanel } from './AcpChatPanel';
@@ -28,9 +29,12 @@ export function OrganizationAgentDock({
   turnSilenceLimitMs,
   chatWidth,
   label,
+  askDoor,
 }: {
   /** The screen the dock stands beside; Organization when absent. */
   label?: string;
+  /** The screen the dock stands beside, where a card waiting in its conversation is answered. */
+  askDoor: AppAddress;
   open: boolean;
   runtime: { id: string; label: string };
   runtimes: AcpChatPanelProps['runtimes'];
@@ -73,6 +77,7 @@ export function OrganizationAgentDock({
             runtimes={runtimes}
             onRuntimeChange={onRuntimeChange}
             vaultRoot={vaultRoot}
+            askDoor={askDoor}
             mcpServers={mcpServers}
             sessionEnabled={sessionEnabled}
             resumeLatest
