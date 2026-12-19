@@ -18,7 +18,11 @@ const tauriMocks = vi.hoisted(() => ({
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: tauriMocks.invoke,
+  isTauri: () => true,
 }));
+
+/** Starts of the watcher only: a failed start also writes its reason to the app log through `invoke`. */
+const watchStarts = () => tauriMocks.invoke.mock.calls.filter(([command]) => command === 'start_vault_watch').length;
 
 vi.mock('@tauri-apps/api/event', () => ({
   listen: tauriMocks.listen,
@@ -159,7 +163,7 @@ describe('TauriVaultWatchBridge', () => {
     expect(firstApply).not.toHaveBeenCalled();
   });
 
-  it('does not throw when invoke fails (permission denied and the like); the polling fallback must keep covering', async () => {
+  it('does not throw when invoke fails (permission denied and the like) and writes why to the app log; the polling fallback must keep covering', async () => {
     tauriFsMocks.getTauriVaultRootPath.mockReturnValue('/Users/me/vault');
     tauriMocks.invoke.mockRejectedValue(new Error('permission denied'));
     localVaultMocks.useLocalVault.mockReturnValue({
@@ -169,7 +173,13 @@ describe('TauriVaultWatchBridge', () => {
     });
 
     expect(() => render(<TauriVaultWatchBridge />)).not.toThrow();
-    await waitFor(() => expect(tauriMocks.invoke).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(tauriMocks.invoke).toHaveBeenCalledWith(
+        'log_webview_error',
+        expect.objectContaining({ message: 'permission denied', kind: 'unhandledrejection' }),
+      ),
+    );
+    expect(tauriMocks.invoke).toHaveBeenCalledWith('start_vault_watch', expect.anything());
     expect(tauriMocks.listen).not.toHaveBeenCalled();
   });
 
@@ -189,7 +199,7 @@ describe('TauriVaultWatchBridge', () => {
       await vi.advanceTimersByTimeAsync(60_000);
       window.dispatchEvent(new Event('focus'));
       await vi.advanceTimersByTimeAsync(0);
-      expect(tauriMocks.invoke).toHaveBeenCalledTimes(3);
+      expect(watchStarts()).toBe(3);
       expect(tauriMocks.listen).toHaveBeenCalledTimes(1);
 
       visibility.mockReturnValue('hidden');
@@ -198,7 +208,7 @@ describe('TauriVaultWatchBridge', () => {
       unmount();
       window.dispatchEvent(new Event('focus'));
       await vi.advanceTimersByTimeAsync(60_000);
-      expect(tauriMocks.invoke).toHaveBeenCalledTimes(3);
+      expect(watchStarts()).toBe(3);
       visibility.mockRestore();
     } finally {
       vi.useRealTimers();

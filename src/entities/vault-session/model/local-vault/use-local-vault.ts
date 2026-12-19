@@ -36,6 +36,7 @@ import { useVaultChoice } from './use-vault-choice';
 import { useVaultDocWrites } from './use-vault-doc-writes';
 import { folderOnDisk, HeldOpen, type HeldFolderState } from '../held-folder/held-open';
 import { dotPathsOf } from '../held-folder/dot-paths';
+import { activityEntriesOf } from '@/shared/lib/agent-activity/agent-activity-log';
 
 /** Throttle: every quick trip to an IDE and back would otherwise flash the UI. */
 const AUTO_REFRESH_DEBOUNCE_MS = 2000;
@@ -384,8 +385,9 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
           comparableAgentActivityStatus(sidecars.agentActivityStatus),
         ) &&
         // The log is read capped at 50 entries, so an append can keep its length.
-        s.agentActivityLog.length === sidecars.agentActivityLog.length &&
-        structurallyEqualStatus(s.agentActivityLog.at(-1), sidecars.agentActivityLog.at(-1)) &&
+        s.agentActivityLog.kind === sidecars.agentActivityLog.kind &&
+        activityEntriesOf(s.agentActivityLog).length === activityEntriesOf(sidecars.agentActivityLog).length &&
+        structurallyEqualStatus(activityEntriesOf(s.agentActivityLog).at(-1), activityEntriesOf(sidecars.agentActivityLog).at(-1)) &&
         s.acpWorkReceipts.length === sidecars.acpWorkReceipts.length &&
         s.acpWorkReceipts.at(-1)?.updatedAt === sidecars.acpWorkReceipts.at(-1)?.updatedAt &&
         structurallyEqualStatus(comparableMapAnalysisRecord(s.mapAnalysisRecord), comparableMapAnalysisRecord(sidecars.mapAnalysisRecord));

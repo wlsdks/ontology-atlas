@@ -63,6 +63,7 @@ import { refreshIndexDependentTokens } from "@/widgets/ontology-map";
 import { type IndexPanelState } from "@/widgets/topology-index-panel";
 import { useFootprintTrail } from "../model/trail/use-footprint-trail";
 import { TopologyBlockingOverlays } from "./map-overlays/TopologyBlockingOverlays";
+import { readStoredText, removeStoredText } from "@/shared/lib/preferences/preference-storage/browser-storage";
 
 
 
@@ -158,28 +159,14 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   // ⌘K on a project page leaves a sessionStorage flag; the lazy initializer opens the palette on
   // the first render. It runs only on the client, so SSR and hydration both see `false`.
   const [ontologySearchOpen, setOntologySearchOpen] = useState(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      if (window.sessionStorage.getItem("demo:open-search") === "1") {
-        window.sessionStorage.removeItem("demo:open-search");
-        return true;
-      }
-    } catch {
-      // Private mode: skip.
-    }
-    return false;
+    if (readStoredText("demo:open-search", "session") !== "1") return false;
+    removeStoredText("demo:open-search", "session");
+    return true;
   });
   const [shortcutsOpen, setShortcutsOpen] = useState(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      if (window.sessionStorage.getItem("demo:open-shortcuts") === "1") {
-        window.sessionStorage.removeItem("demo:open-shortcuts");
-        return true;
-      }
-    } catch {
-      // Private mode.
-    }
-    return false;
+    if (readStoredText("demo:open-shortcuts", "session") !== "1") return false;
+    removeStoredText("demo:open-shortcuts", "session");
+    return true;
   });
   useSurfaceRequest(OPEN_SHORTCUTS_EVENT, () => {
     setShortcutsOpen(true);

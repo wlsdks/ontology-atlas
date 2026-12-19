@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const session = vi.hoisted(() => ({
-  vault: { agentActivityLog: [], agentActivityStatus: null, acpWorkReceipts: [], manifest: null, status: 'idle' } as Record<string, unknown>,
+  vault: { agentActivityLog: { kind: 'absent' }, agentActivityStatus: null, acpWorkReceipts: [], manifest: null, status: 'idle' } as Record<string, unknown>,
 }));
 const health = vi.hoisted(() => ({ ask: vi.fn() }));
 vi.mock('@/entities/vault-session', () => ({
@@ -67,21 +67,21 @@ describe('what a finished piece of work did to the folder\'s health', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    session.vault = { ...session.vault, agentActivityLog: [], manifest: null, status: 'idle' };
+    session.vault = { ...session.vault, agentActivityLog: { kind: 'absent' }, manifest: null, status: 'idle' };
   });
 
   it('is measured once per work, at a revision Rust still holds, and told only when it got worse', async () => {
     vi.useFakeTimers({ now: NOW });
     health.ask.mockReset();
     health.ask.mockResolvedValueOnce(answer(1, 0));
-    session.vault = { ...session.vault, status: 'loaded', agentActivityLog: [entry(60)], manifest: revision(1) };
+    session.vault = { ...session.vault, status: 'loaded', agentActivityLog: { kind: 'read', entries: [entry(60)] }, manifest: revision(1) };
     const { result, rerender } = renderHook(() => useAgentActivityFeed());
     await settle();
     expect(problemsOf(result.current)).toEqual([]);
 
     // The second work's last write makes a revision the page hears of only after it asked.
     health.ask.mockRejectedValueOnce('stale-revision').mockResolvedValueOnce(answer(3, 1));
-    session.vault = { ...session.vault, agentActivityLog: [entry(60), entry(10)], manifest: revision(2) };
+    session.vault = { ...session.vault, agentActivityLog: { kind: 'read', entries: [entry(60), entry(10)] }, manifest: revision(2) };
     rerender();
     await settle();
     expect(problemsOf(result.current)).toEqual([]);

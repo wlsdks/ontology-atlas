@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { notifyPreferenceChange, subscribeToPreferenceChange } from "./preference-storage/preference-change-event";
+import { readStoredText, writeStoredText } from "./preference-storage/browser-storage";
 
 export const MAP_SPEEDS = [0.5, 0.75, 1, 1.5, 2] as const;
 
@@ -28,20 +29,11 @@ export function resolveMapSpeed(saved: string | null): MapSpeed {
 
 function readMapSpeed(key: string): MapSpeed {
   if (typeof window === "undefined") return DEFAULT_MAP_SPEED;
-  try {
-    return resolveMapSpeed(window.localStorage.getItem(key));
-  } catch {
-    return DEFAULT_MAP_SPEED;
-  }
+  return resolveMapSpeed(readStoredText(key));
 }
 
 function storeMapSpeed(key: string, value: MapSpeed): boolean {
-  try {
-    window.localStorage.setItem(key, String(value));
-    return true;
-  } catch {
-    return false;
-  }
+  return writeStoredText(key, String(value));
 }
 
 function writeMapSpeed(key: string, value: MapSpeed): void {

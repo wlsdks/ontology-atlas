@@ -195,6 +195,7 @@
   "startingSuggestions": "Good first requests",
   "composerHint": "Enter to send · ⇧Enter for a new line",
   "history": "Past chats",
+  "historyUnreadable": "Could not read past chats from the agent.",
   "newChat": "New chat",
   "newChatWhenReady": "You can start a new chat once the agent is connected",
   "sendWhenReady": "Sent as soon as the agent is connected",

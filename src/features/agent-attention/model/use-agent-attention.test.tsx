@@ -13,7 +13,7 @@ const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => tauri);
 const vault = vi.hoisted(() => ({ log: [] as AgentActivityEntry[] }));
 vi.mock('@/entities/vault-session', () => ({
-  useLocalVaultState: () => ({ agentActivityLog: vault.log, handle: { name: 'launch' } }),
+  useLocalVaultState: () => ({ agentActivityLog: { kind: 'read', entries: vault.log }, handle: { name: 'launch' } }),
   useVaultSessionIdentityScope: () => 'local:launch',
 }));
 

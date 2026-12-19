@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import { createStoredSnapshot } from "./preference-storage/stored-snapshot";
+import { readStoredJson, removeStoredText, writeStoredJson } from "./preference-storage/browser-storage";
 
 /**
  * The tool and model a new conversation starts on, and the tool automations run on, when a folder
@@ -26,14 +27,7 @@ const CHANGE_EVENT = "ontology-atlas:agent-defaults-change";
 const choiceOf = (value: unknown): string =>
   typeof value === "string" && value.trim().length > 0 ? value : AUTOMATIC;
 
-function parseAgentDefaults(raw: string | null): AgentDefaults {
-  if (!raw) return DEFAULT_AGENT_DEFAULTS;
-  let value: unknown;
-  try {
-    value = JSON.parse(raw);
-  } catch {
-    return DEFAULT_AGENT_DEFAULTS;
-  }
+function parseAgentDefaults(value: unknown): AgentDefaults {
   if (!value || typeof value !== "object" || Array.isArray(value)) return DEFAULT_AGENT_DEFAULTS;
   const record = value as { conversation?: unknown; automations?: unknown };
   const conversation = (record.conversation && typeof record.conversation === "object" ? record.conversation : {}) as {
@@ -51,16 +45,9 @@ function parseAgentDefaults(raw: string | null): AgentDefaults {
   };
 }
 
-function rawValue(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(AGENT_DEFAULTS_KEY);
-  } catch {
-    return null;
-  }
-}
-
-const snapshot = createStoredSnapshot(AGENT_DEFAULTS_KEY, DEFAULT_AGENT_DEFAULTS, () => parseAgentDefaults(rawValue()));
+const snapshot = createStoredSnapshot(AGENT_DEFAULTS_KEY, DEFAULT_AGENT_DEFAULTS, () =>
+  parseAgentDefaults(readStoredJson(AGENT_DEFAULTS_KEY)),
+);
 
 export function readAgentDefaults(): AgentDefaults {
   return snapshot();
@@ -77,14 +64,10 @@ function announce(): void {
 
 function writeAgentDefaults(next: AgentDefaults): void {
   if (typeof window === "undefined") return;
-  const value = parseAgentDefaults(JSON.stringify(next));
-  try {
-    // Nothing stored and "everything automatic" read the same; an empty key keeps the store clean.
-    if (isDefault(value)) window.localStorage.removeItem(AGENT_DEFAULTS_KEY);
-    else window.localStorage.setItem(AGENT_DEFAULTS_KEY, JSON.stringify(value));
-  } catch {
-    // Storage refused: the choice lasts until the window reloads at most.
-  }
+  const value = parseAgentDefaults(next);
+  // Nothing stored and "everything automatic" read the same; an empty key keeps the store clean.
+  if (isDefault(value)) removeStoredText(AGENT_DEFAULTS_KEY);
+  else writeStoredJson(AGENT_DEFAULTS_KEY, value);
   announce();
 }
 

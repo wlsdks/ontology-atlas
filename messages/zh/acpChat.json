@@ -195,6 +195,7 @@
   "startingSuggestions": "不错的首批请求",
   "composerHint": "Enter 发送 · ⇧Enter 换行",
   "history": "历史对话",
+  "historyUnreadable": "无法从代理读取历史对话。",
   "newChat": "新对话",
   "newChatWhenReady": "智能体连接后即可开始新对话",
   "sendWhenReady": "智能体连接后立即发送",

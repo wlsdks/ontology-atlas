@@ -15,6 +15,7 @@ import {
 import { EMPTY_ATTENTION_LEDGER, nextAttention, type AttentionAlert, type AttentionMoment } from './attention-moments';
 import { observeChatWaits, observeHostedRuns, observeLogSessions, type ObservedRunsStore } from './attention-sources';
 import { chatWaits } from './chat-waits';
+import { activityEntriesOf } from '@/shared/lib/agent-activity/agent-activity-log';
 
 /** A log session ends after five quiet minutes; this is how often that is re-judged. */
 const LOG_TICK_MS = 30_000;
@@ -85,7 +86,7 @@ export function useAgentAttentionWatch(store: ObservedRunsStore): void {
   const folderName = handle?.name ?? null;
   const tasks = useMemo(() => {
     if (!desktop) return [];
-    const sessions = deriveAgentWorkSessions(agentActivityLog ?? [], nowMs);
+    const sessions = deriveAgentWorkSessions(activityEntriesOf(agentActivityLog), nowMs);
     return [
       ...observeHostedRuns(snapshot, { scope, name: folderName }),
       ...observeChatWaits(waits),

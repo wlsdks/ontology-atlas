@@ -19,6 +19,7 @@ import {
   useIsDesktopShell,
 } from './standalone-locale';
 import type { StandaloneMessages } from '@/i18n/standalone-messages';
+import { writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 export function NotFoundScreen({
   standaloneMessages,
@@ -49,10 +50,7 @@ function NotFoundBody() {
   // Here when the shell carries the search; otherwise on the map, which opens it on arrival.
   const openSearch = () => {
     if (requestSearchOpen()) return;
-    try {
-      window.sessionStorage.setItem('demo:open-search', '1');
-    } catch {
-    }
+    writeStoredText('demo:open-search', '1', 'session');
     void navigate({ to: '/$locale/topology/', params });
   };
 

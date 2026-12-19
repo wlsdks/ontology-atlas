@@ -2,13 +2,10 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 
 import { detectLocale } from '@/i18n/detect-locale';
 import { LOCALE_STORAGE_KEY } from '@/i18n/locales';
+import { readStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 function storedLocale(): string | null {
-  try {
-    return window.localStorage.getItem(LOCALE_STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  return readStoredText(LOCALE_STORAGE_KEY);
 }
 
 /**

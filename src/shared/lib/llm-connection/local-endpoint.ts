@@ -3,6 +3,7 @@ import {
   type LlmVerifyResult,
 } from './tauri-secrets';
 import { compareText } from '../locale-text/text-order';
+import { readStoredJson, removeStoredText, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 /**
  * Client-side knowledge for the "Connect by address" path. Address and chosen model are preferences
@@ -29,46 +30,29 @@ export function isLocalEndpointReady(settings: LocalEndpointSettings): boolean {
 
 export function readLocalEndpoint(): LocalEndpointSettings {
   if (typeof window === 'undefined') return EMPTY_LOCAL_ENDPOINT;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return EMPTY_LOCAL_ENDPOINT;
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return EMPTY_LOCAL_ENDPOINT;
-    const record = parsed as Record<string, unknown>;
-    return {
-      baseUrl:
-        typeof record.baseUrl === 'string' && record.baseUrl.trim()
-          ? record.baseUrl.trim()
-          : LOCAL_DEFAULT_BASE_URL,
-      model: typeof record.model === 'string' ? record.model.trim() : '',
-    };
-  } catch {
-    // A corrupt value can render as an absent one — the user's next action (re-check
-    // the address, press verify) is identical either way.
-    return EMPTY_LOCAL_ENDPOINT;
-  }
+  // A corrupt value renders as an absent one: the person's next action (re-check the address,
+  // press verify) is identical either way.
+  const parsed = readStoredJson(STORAGE_KEY);
+  if (!parsed || typeof parsed !== 'object') return EMPTY_LOCAL_ENDPOINT;
+  const record = parsed as Record<string, unknown>;
+  return {
+    baseUrl:
+      typeof record.baseUrl === 'string' && record.baseUrl.trim()
+        ? record.baseUrl.trim()
+        : LOCAL_DEFAULT_BASE_URL,
+    model: typeof record.model === 'string' ? record.model.trim() : '',
+  };
 }
 
 export function writeLocalEndpoint(settings: LocalEndpointSettings): void {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ baseUrl: settings.baseUrl.trim(), model: settings.model.trim() }),
-    );
-  } catch {
-    // A failed write is no reason to block the screen — this session keeps using the value.
-  }
+  writeStoredJson(STORAGE_KEY, { baseUrl: settings.baseUrl.trim(), model: settings.model.trim() });
   notifyLocalEndpointChange();
 }
 
 export function clearLocalEndpoint(): void {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    /* Ignored for the same reason. */
-  }
+  removeStoredText(STORAGE_KEY);
   notifyLocalEndpointChange();
 }
 

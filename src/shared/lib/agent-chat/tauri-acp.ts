@@ -114,8 +114,9 @@ export async function prepareAcpAdapter(
       const bytes = adapterBytes(event.payload, runtimeId);
       if (bytes !== undefined) onProgress(bytes);
     });
-  } catch {
+  } catch (error) {
     // Without the listener only the megabytes go missing; the fetch itself still runs.
+    reportWebviewError('unhandledrejection', error);
   }
   try {
     // A fetch already running (started before the panel reopened) shows at once, not after a second.
@@ -274,8 +275,9 @@ async function refuseOverflow(sessionId: string, stream: AcpSessionStream): Prom
   sessionStreams.delete(sessionId);
   try {
     await nativeInvoke()?.('acp_stop', { sessionId });
-  } catch {
-    // Refuse a partial replay even if stop fails.
+  } catch (error) {
+    // The partial replay is refused below either way; a child left running is the log's to tell.
+    reportWebviewError('unhandledrejection', error);
   }
   throw new Error('acp-startup-buffer-overflow');
 }

@@ -10,6 +10,7 @@ import {
   type VaultDiffToast,
 } from '../../lib/diff-manifest';
 import { useLocalVaultActions, useLocalVaultState } from './local-vault-context';
+import { activityEntriesOf } from '@/shared/lib/agent-activity/agent-activity-log';
 
 /**
  * The app's own bookkeeping files, never news: only the app appends to the wiki log and the
@@ -79,7 +80,7 @@ export function VaultDiffToaster() {
 
     // A rename or merge looks like "deleted + added" in the manifest; the tool name knows the intent, so only `delete_concept`
     // entries inside this burst's window are counted.
-    const removed = countRecentDeletes(agentActivityLog, prevSeenAtRef.current ?? 0);
+    const removed = countRecentDeletes(activityEntriesOf(agentActivityLog), prevSeenAtRef.current ?? 0);
     prevSeenAtRef.current = Date.now();
 
     if (externalAdded.length === 0 && externalModified.length === 0 && removed === 0) return;

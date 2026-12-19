@@ -1,4 +1,5 @@
 import { recentDocsStorageKey as storageKey } from '@/entities/docs-vault';
+import { readStoredJson, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 // Up to 5 recently opened slugs in localStorage, namespaced per vault so lists and slugs do not
 // tangle.
@@ -12,17 +13,9 @@ export type VaultRecentKey = `local:${string}`;
 
 export function readRecentDocs(key: VaultRecentKey): string[] {
   if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(storageKey(key));
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((x): x is string => typeof x === 'string')
-      .slice(0, MAX_RECENTS);
-  } catch {
-    return [];
-  }
+  const parsed = readStoredJson(storageKey(key));
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((x): x is string => typeof x === 'string').slice(0, MAX_RECENTS);
 }
 
 export function pushRecentDoc(
@@ -32,11 +25,7 @@ export function pushRecentDoc(
   if (typeof window === 'undefined') return [];
   const current = readRecentDocs(key).filter((s) => s !== slug);
   const next = [slug, ...current].slice(0, MAX_RECENTS);
-  try {
-    window.localStorage.setItem(storageKey(key), JSON.stringify(next));
-  } catch {
-    /* private mode — ignore */
-  }
+  writeStoredJson(storageKey(key), next);
   return next;
 }
 
@@ -52,10 +41,6 @@ export function replaceRecentDoc(
   replacement: string | null,
 ): string[] {
   const next = replaceSlug(readRecentDocs(key), slug, replacement);
-  try {
-    window.localStorage.setItem(storageKey(key), JSON.stringify(next));
-  } catch {
-    /* private mode — ignore */
-  }
+  writeStoredJson(storageKey(key), next);
   return next;
 }
