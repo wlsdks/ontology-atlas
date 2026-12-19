@@ -97,9 +97,13 @@ session list, and on macOS Work status reads it:
   anything it started are killed when it ends, or after five seconds or one
   mebibyte of output. Why:
   [the decision](../records/decisions/2026-11-23-work-status-session-list-no-network-929c2179-7882-4c40-a4bc-83cfbb2612cf.md).
-- **When.** Only while Work status is visible and a Claude Code process is
-  seen: once in ten seconds, or a second after such a process appears or ends,
-  never two at once. A state can therefore show up to ten seconds late.
+- **When.** Only when a visible page asks: Work status, or For you, which
+  shows the sessions waiting for you
+  ([the decision](../records/decisions/2026-12-19-for-you-reads-claude-sessions-37ad7ca2-e4bc-4da2-a0af-a31c35a8afaa.md)),
+  while the session-list switch is on and a Claude Code process is seen: once
+  in ten seconds, or a second after such a process appears or ends, one read
+  serving both and never two at once. With neither page visible, nothing runs.
+  A state can therefore show up to ten seconds late.
 - **What is kept.** For each session: its process id, its folder, its start,
   what it says of itself and, while **Show session names** is on, its name.
   Its ids are dropped as the list is parsed and reach nothing that is kept. A

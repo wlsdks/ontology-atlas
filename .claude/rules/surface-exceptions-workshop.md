@@ -36,13 +36,13 @@ A new field, a signal or a send needs a record.
 
 ## Running the person's Claude Code for its session list
 
-The fifth, for Work status only:
+The fifth, for Work status and For you:
 
 | | |
 |---|---|
 | Run | `claude agents --json`, the first file among `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`; never a `PATH` lookup, an argument or a path from the page |
 | How | under `/usr/bin/sandbox-exec` with every network operation denied; environment `HOME` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`; working folder Atlas's app data; no input, error output discarded; its process group is killed when it ends, or after 5 s or 1 MiB |
-| When | while Work status is visible, its session-list switch is on (the default) and a Claude Code process is seen: once in 10 s, or 1 s after one appears or ends; one at a time. Switched off, the page asks nothing, Rust holds the choice and refuses an ask, and the last list leaves memory |
+| When | only for a page's ask, while Work status or For you is visible (`37ad7ca2`), its session-list switch is on (the default) and a Claude Code process is seen: once in 10 s, or 1 s after one appears or ends; one at a time, one read serving both screens. Switched off, neither page asks, Rust holds the choice and refuses an ask, and the last list leaves memory |
 | Returned to the page | how the read went (one word of a closed list), and for a session whose folder lies in a listed worktree: the worktree's id, its pid, one of five states, under Name below its name, and under Session files and Subagents below its model, tool-use counts and subagents; with each answer a read serial that rises when what it says changes. The page sends back only the serial it holds, a plain integer, and an answer unchanged since carries no rows |
 | Name | read with each list while the session-list switch and Show session names (on by default) are both on; only a string; control and direction-override characters removed, cut to one line of at most 60 characters, never inside a Hangul syllable; empty means no name, and the room says `{tool} {number}`. Held in Rust with the last list and dropped with it, or at once when either switch goes off; the page holds it in view state only and draws it as plain text |
 | A name never reaches | a file, a log, error text, storage, a URL, an argument the page sends back to Rust, an agent session, or the network |
@@ -50,9 +50,9 @@ The fifth, for Work status only:
 | Subagents | in the same homes, `projects/<cwd>/<sessionId>/subagents/`: from `agent-*.meta.json` (64 KiB at most, no link), only the 21 key names measured on 2026-12-10 (another key: unknown) and only the values of `agentType`, `model`, `worktreePath` and the boolean `finished` (`true`: finished, whatever the notifications say); file times; from a running subagent's `agent-<id>.jsonl`, read as the session's, its tool-use times as the same counts and its first and last record times; one quiet since before the first read's tail of the session's file, whose meta does not say `finished`, counts as unknown; the page gets type, model, worktree id or none, start and last record times, counts, or unknown. Never `description` or other text (`67a26c36`, `845f421c`). A session whose root is a hosted session's root (thirteenth exception) is skipped: its `.jsonl`, `agent-*.meta.json` and `agent-*.jsonl` are never opened (`d3de3e43`) |
 | Never read | a session's `id`; `sessionId` stays in Rust; any field outside the documented ones makes its entry unknown |
 | Platforms | macOS; no other platform runs it |
-| Gate | `src-tauri/src/work_status/agent_sessions/tests.rs` (`the_program_cannot_open_a_connection` and the planted-name tests); the tests under `src-tauri/src/work_status/agent_sessions/session_files/` (the planted cases A to G, no planted string, session id or path in a payload); `src/shared/lib/work-status/signals/sessions.test.ts` |
+| Gate | `src-tauri/src/work_status/agent_sessions/tests.rs` (`the_program_cannot_open_a_connection`, `no_ask_runs_no_program` and the planted-name tests); the tests under `src-tauri/src/work_status/agent_sessions/session_files/` (the planted cases A to G, no planted string, session id or path in a payload); `src/shared/lib/work-status/signals/sessions.test.ts` |
 | Specified, not built | with the What each agent is doing switch (on by default) and its drawing (TW-18): while that switch and the session-list switch are both on, the newest tool-use record's tool name and one field from a closed list: Bash `command`; Read, Edit, Write, MultiEdit `file_path`; NotebookEdit `notebook_path`; Grep, Glob `pattern`; WebFetch `url`; WebSearch `query`; Task, Agent `subagent_type`; any other tool, MCP tools included, its name alone. That line is cleaned and cut as a name is, to one line of at most 160 characters, and held, dropped and kept from everything a name never reaches (`docs/specs/2026-12-09-workshop-tower.md`) |
-| Record | `929c2179`; names: `3c8614d6`; model, tool use: `80f8a6cb`; meta keys, `finished`: `845f421c` |
+| Record | `929c2179`; names: `3c8614d6`; model, tool use: `80f8a6cb`; meta keys, `finished`: `845f421c`; For you: `37ad7ca2` |
 
 Another program, argument or variable, or a run without the sandbox, needs a
 new decision record.

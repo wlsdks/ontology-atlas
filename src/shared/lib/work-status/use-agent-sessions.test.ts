@@ -1,6 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetSessionWatch, sessionWatchSnapshot, UNWATCHED_AFTER_MS } from './session-watch';
 import { SESSIONS_ASK_MS, useAgentSessions } from './use-agent-sessions';
 
 const native = vi.hoisted(() => ({ readAgentSessions: vi.fn(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn() }));
@@ -16,7 +15,6 @@ describe('useAgentSessions', () => {
     native.setAgentSessionsRead.mockReset().mockResolvedValue(undefined);
     native.setSessionNamesRead.mockReset().mockResolvedValue(undefined);
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
-    forgetSessionWatch();
   });
   afterEach(() => vi.useRealTimers());
 
@@ -139,21 +137,28 @@ describe('useAgentSessions', () => {
     expect(result.current.rows).toEqual([{ worktreeId: 'feat-a', pid: 41, state: 'working', model: 'claude-opus-5-5', toolUses: [{ atMs: 20_000, count: 3 }], subagents }]);
   });
 
-  it('restarts the session watch from the first answer after a hidden span, and forgets it when switched off', async () => {
-    const { rerender } = renderHook(({ enabled }) => useAgentSessions('/repo', enabled), { initialProps: { enabled: true } });
+  it('asks nothing once the screen that asked is gone', async () => {
+    const { unmount } = renderHook(() => useAgentSessions('/repo', true));
     await settle(0);
-    const firstWatch = sessionWatchSnapshot().watchedFromMs;
+    unmount();
+    const asked = native.readAgentSessions.mock.calls.length;
+    await settle(SESSIONS_ASK_MS * 30);
+    expect(native.readAgentSessions).toHaveBeenCalledTimes(asked);
+  });
+
+  it('tells the watch of each answer but none while hidden, and that it was switched off', async () => {
+    const watch = { noteAnswer: vi.fn(), forget: vi.fn() };
+    const { rerender } = renderHook(({ enabled }) => useAgentSessions('/repo', enabled, true, watch), { initialProps: { enabled: true } });
     await settle(SESSIONS_ASK_MS * 3);
-    expect(sessionWatchSnapshot().watchedFromMs).toBe(firstWatch);
+    expect(watch.noteAnswer).toHaveBeenCalledTimes(native.readAgentSessions.mock.calls.length);
 
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
-    await settle(UNWATCHED_AFTER_MS * 4);
-    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
-    await settle(SESSIONS_ASK_MS);
-    expect(sessionWatchSnapshot().watchedFromMs).toBeGreaterThan((firstWatch ?? 0) + UNWATCHED_AFTER_MS * 4);
+    const noted = watch.noteAnswer.mock.calls.length;
+    await settle(SESSIONS_ASK_MS * 30);
+    expect(watch.noteAnswer).toHaveBeenCalledTimes(noted);
+    expect(watch.forget).not.toHaveBeenCalled();
 
-    const generation = sessionWatchSnapshot().generation;
     rerender({ enabled: false });
-    expect(sessionWatchSnapshot()).toEqual({ generation: generation + 1, watchedFromMs: null });
+    expect(watch.forget).toHaveBeenCalledTimes(1);
   });
 });
