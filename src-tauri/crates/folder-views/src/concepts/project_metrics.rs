@@ -15,17 +15,31 @@ pub struct ProjectMetrics {
     pub relations: u32,
 }
 
+/// Which concepts belong to `project`, through any number of steps and whoever else holds them
+/// (the specification's §4). O(concepts).
+pub(super) fn members(graph: &ConceptGraph, project: &str) -> BySlot<bool> {
+    let mut belongs = BySlot::filled(graph.slot_count(), false);
+    for &slot in graph.concepts() {
+        belongs[slot] = graph
+            .concept(slot)
+            .projects
+            .iter()
+            .any(|id| **id == *project);
+    }
+    belongs
+}
+
+/// The name its members carry, when the concept at `slot` is a project.
+pub(super) fn project_at(graph: &ConceptGraph, slot: Slot) -> Option<&str> {
+    graph.concept(slot).id.strip_prefix("project:")
+}
+
 /// O(concepts + relations).
 pub fn project_metrics(graph: &ConceptGraph, project: &str) -> ProjectMetrics {
     let mut metrics = ProjectMetrics::default();
-    let mut belongs = BySlot::filled(graph.slot_count(), false);
-    for &slot in graph.concepts() {
-        let concept = graph.concept(slot);
-        if !concept.projects.iter().any(|id| **id == *project) {
-            continue;
-        }
-        belongs[slot] = true;
-        match concept.kind {
+    let belongs = members(graph, project);
+    for &slot in graph.concepts().iter().filter(|&&slot| belongs[slot]) {
+        match graph.concept(slot).kind {
             ConceptKind::Domain => metrics.domains += 1,
             ConceptKind::Capability => metrics.capabilities += 1,
             ConceptKind::Element => metrics.elements += 1,

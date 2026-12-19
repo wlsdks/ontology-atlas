@@ -42,6 +42,7 @@ import {
 import type { OrganizationWriteJudge } from './permissions/organization-write-judge';
 import { refuseOpenAsk } from './permissions/refuse-open-ask';
 import { applySessionUpdate } from './session-updates/apply-session-update';
+import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn } from './turns/acp-turn';
 import { sendTurn } from './turns/send-turn';
 import { finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
@@ -179,6 +180,8 @@ export function useAcpSession({
   const clientRef = useRef<AcpClient | null>(null);
   const resumeIdRef = useRef<string | null>(null);
   const idleStoppedSessionIdRef = useRef<string | null>(null);
+  const shownSessionIdRef = useRef<string | null>(null);
+  const replayRef = useRef<SessionReplay | null>(null);
   const openAsksRef = useRef(0);
   // Without this, `switchSession(null)` clearing `resumeIdRef` and a `start()` resuming the latest
   // conversation cancel each other: a new conversation has to mean new.
@@ -302,6 +305,7 @@ export function useAcpSession({
   const applyUpdate = useCallback(
     (update: Record<string, unknown>, updateContext: { sessionId: string | null }) => applySessionUpdate(update, updateContext, {
       sessionIdRef,
+      replayRef,
       activeTurnRef,
       onToolSettledRef: {
         current: (toolCallId: string, status: string) => {
@@ -453,7 +457,11 @@ export function useAcpSession({
       // By name: external connectors share the array, so non-empty does not mean the vault server is wired.
       const hasVaultMcp = hasVaultMcpServer(mcpServers);
       const client = createAcpClient(transport, {
-        onUpdate: applyUpdate,
+        onUpdate: (update, updateContext) => {
+          // A long history is not a hang: each line of it restarts the deadline of the load it answers.
+          if (replayRef.current?.loading) clientRef.current?.extendPendingDeadlines();
+          applyUpdate(update, updateContext);
+        },
         onAutoAllowed: (request) => {
           // Atlas reads are answered inside the protocol client and skip `askUser`'s standing-round
           // receipt, so the active surface classifies them here.
@@ -491,6 +499,8 @@ export function useAcpSession({
         idleStoppedSessionIdRef,
         systemPromptAppendixRef,
         sessionIdRef,
+        shownSessionIdRef,
+        replayRef,
         sessionConsentRef,
         latestUserRequestRef,
         setSessions,
@@ -565,6 +575,8 @@ export function useAcpSession({
     async (sessionId: string | null) => {
       await stopRef.current?.();
       updateEvents(() => []);
+      shownSessionIdRef.current = null;
+      idleStoppedSessionIdRef.current = null;
       latestUserRequestRef.current = null;
       setApprovedOntologyWriteTracked(null);
       setError(null);
