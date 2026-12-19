@@ -563,3 +563,21 @@ describe("DocsVaultViewer in the Library reader", () => {
     expect(screen.getByRole("link", { name: "Settlement reconciliation check" })).toBe(link);
   });
 });
+
+describe("DocsVaultViewer - blocks and small headings", () => {
+  it("draws a fence without a language as a block, like one that names its language", async () => {
+    const { container } = renderViewer("```\na  b\nc  d\n```\n\n```js\nlet a;\n```\n\nA `word` inline.");
+    await screen.findByText(/let a;/);
+    const [plain, named] = [...container.querySelectorAll("pre > code")];
+    expect(plain!.className).not.toMatch(/\bbg-|\bpx-/u);
+    expect(plain!.className.replace(/language-\S+ ?/u, "")).toBe(named!.className.replace(/language-\S+ ?/u, ""));
+    expect(screen.getByText("word").className).toMatch(/\bpx-1\b/u);
+  });
+
+  it.each([4, 5, 6])("draws a level %i heading as a heading, not as the text around it", async (level) => {
+    renderViewer(`${"#".repeat(level)} Small part\n\nBody text.`);
+    const heading = await screen.findByRole("heading", { level, name: /Small part/ });
+    expect(heading.className).toContain("--font-weight-strong");
+    expect(heading.className).toMatch(/\bmt-\d/u);
+  });
+});

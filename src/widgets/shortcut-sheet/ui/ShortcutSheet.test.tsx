@@ -181,8 +181,14 @@ describe('ShortcutSheet context tabs', () => {
     fireEvent.click(screen.getByTestId("shortcut-sheet-scope-all"));
 
     expect(screen.getByText(enMessages.searchWidgets.shortcuts.sections.docsPalette)).toBeInTheDocument();
-    expect(screen.getByText(enMessages.searchWidgets.shortcuts.sections.docsGraph)).toBeInTheDocument();
     expect(screen.getByText(enMessages.searchWidgets.shortcuts.sections.topology, { selector: "p" })).toBeInTheDocument();
+  });
+
+  it('names only what the documents screen has: no graph view, no source switch and no mode switch', () => {
+    renderSheet();
+    fireEvent.click(screen.getByTestId("shortcut-sheet-scope-docs"));
+
+    expect(screen.queryAllByText(/graph view|Doc\/Graph|Full\/Neighbor|Planner\/Dev|^Server$|^Local$/u)).toEqual([]);
   });
 
   it('keeps global shortcuts on the docs tab', () => {
