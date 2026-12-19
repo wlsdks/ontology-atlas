@@ -25,15 +25,16 @@ export function isExperimentPost(repoPath) {
  * The one edit a committed post accepts: `Follow-up (YYYY-MM-DD): ... [text](YYYY-MM-DD-slug.md)`,
  * a dated line that links a newer post in the same folder.
  */
-const FOLLOW_UP = /^Follow-up \((\d{4}-\d{2}-\d{2})\): .*\]\((?:\.\/)?(\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md)\)/;
+const FOLLOW_UP = /^Follow-up \((\d{4}-\d{2}-\d{2})\): .*\]\((?:\.\/)?(\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md)\)\.?$/;
 
 const normalize = (text) => text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
 
 /**
  * Why `head` is not `base` plus appended follow-up lines, or null when it is. `postExists` answers
- * whether a linked post is present on the head side, so a follow-up cannot point at nothing.
+ * whether a linked post is present on the head side, so a follow-up cannot point at nothing; `self`
+ * is the post's own path, whose file name a linked post must sort after (dated names sort by date).
  */
-export function appendOnlyProblem(base, head, { postExists = () => true } = {}) {
+export function appendOnlyProblem(base, head, { postExists = () => true, self = '' } = {}) {
   const before = normalize(base).trimEnd();
   const after = normalize(head);
   if (!after.startsWith(before)) return 'its committed text changed; only an appended `Follow-up (YYYY-MM-DD): ... [newer post](YYYY-MM-DD-slug.md)` line is allowed';
@@ -41,6 +42,7 @@ export function appendOnlyProblem(base, head, { postExists = () => true } = {}) 
   for (const line of added) {
     const match = FOLLOW_UP.exec(line.trim());
     if (!match) return `appended a line that is not a dated Follow-up linking a newer post: ${line.trim().slice(0, 80)}`;
+    if (match[2] <= path.posix.basename(self)) return `its follow-up links ${match[2]}, which is not newer than the post itself`;
     if (!postExists(`${EXPERIMENTS_DIR}/${match[2]}`)) return `its follow-up links ${match[2]}, which does not exist`;
   }
   return null;
@@ -54,9 +56,11 @@ export function postHistoryProblems(entries, { readBase, readHead, postExists })
   const problems = [];
   for (const { status, path: file } of entries) {
     if (!isExperimentPost(file)) continue;
+    if (status === 'A') continue;
     if (status === 'D') problems.push(`${file}: a committed experiment post was deleted or renamed; posts are permanent`);
-    else if (status === 'M') {
-      const problem = appendOnlyProblem(readBase(file), readHead(file), { postExists });
+    else if (status !== 'M') problems.push(`${file}: a committed experiment post changed its file type or state (git status ${status}); posts are permanent`);
+    else {
+      const problem = appendOnlyProblem(readBase(file), readHead(file), { postExists, self: file });
       if (problem) problems.push(`${file}: ${problem}`);
     }
   }
