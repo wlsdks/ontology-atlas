@@ -323,7 +323,8 @@ same generator, at 1280, 1512 and 1920 wide.
 5. **Places and motion hold.** Then every tile's cell equals its cell before the slice
    (`src/widgets/ontology-map/model/board/hex-board.test.ts`); no size, position or opacity changes
    by more than one frame's share, and reduced motion lands on the first frame
-   (`tests/e2e/map/hex-board/map-hex-frame-work.spec.ts`).
+   (`src/widgets/ontology-map/ui/hex-motion/`, and a real pointer in
+   `tests/e2e/map/hex-board/map-hex-frame-work.spec.ts`).
 6. **Every view is measured.** Given the four kept views at rest, hovered, selected and lit, at the
    overview and at 1.6 and 2.4 times it, then the probe reports the least gap per view and state;
    Flat and Hex fail under 6 px; 3D fails above 2 overlapping pairs and Neural above 6 on the

@@ -59,7 +59,7 @@ export async function findGround(stage: GestureStage, canvasSelector: string): P
 }
 
 /** Which zone a hover at `point` names, as the person reads it. */
-export async function zoneAt(stage: GestureStage, canvasSelector: string, point: Point): Promise<string> {
+async function zoneAt(stage: GestureStage, canvasSelector: string, point: Point): Promise<string> {
   await stage.hover(point.x, point.y);
   return stage.page.evaluate((selector) => document.querySelector<HTMLElement>(selector)!.style.cursor, canvasSelector);
 }
@@ -70,42 +70,4 @@ export async function findZone(stage: GestureStage, canvasSelector: string, zone
   if (zone === "move") points.reverse();
   for (const point of points) if ((await zoneAt(stage, canvasSelector, point)) === zone) return point;
   throw new Error(`No bare map where the cursor reads "${zone}".`);
-}
-
-export interface Rim {
-  /** Bare map the same distance inside and outside the edge, on one ray from the dome's middle. */
-  inside: Point;
-  outside: Point;
-  isInside: (pointer: Point) => boolean;
-}
-
-/** Where Neural's two zones meet, with a press point on either side `marginPx` from the edge, found by hovering. */
-export async function findRim(stage: GestureStage, canvasSelector: string, marginPx: number): Promise<Rim> {
-  const middle = await findZone(stage, canvasSelector, "grab");
-  const size = stage.page.viewportSize()!;
-  const isGround = (point: Point) =>
-    stage.page.evaluate(
-      ({ selector, x, y }) => {
-        const canvas = document.querySelector(selector)!;
-        const box = canvas.getBoundingClientRect();
-        return document.elementFromPoint(x, y) === canvas && !window.__atlasMap!.nodeAt?.(x - box.left, y - box.top);
-      },
-      { selector: canvasSelector, ...point },
-    );
-  for (let degrees = 0; degrees < 360; degrees += 15) {
-    const ray = { x: Math.cos((degrees * Math.PI) / 180), y: Math.sin((degrees * Math.PI) / 180) };
-    const at = (px: number) => ({ x: middle.x + ray.x * px, y: middle.y + ray.y * px });
-    let near = 0;
-    let far = Math.min(size.width, size.height) / 2;
-    if (!(await isGround(at(far))) || (await zoneAt(stage, canvasSelector, at(far))) !== "move") continue;
-    while (far - near > 1) {
-      const half = (near + far) / 2;
-      if ((await zoneAt(stage, canvasSelector, at(half))) === "move") far = half;
-      else near = half;
-    }
-    const [inside, outside] = [at(near - marginPx), at(near + marginPx)];
-    if (!(await isGround(inside)) || !(await isGround(outside))) continue;
-    return { inside, outside, isInside: (pointer) => (pointer.x - middle.x) * ray.x + (pointer.y - middle.y) * ray.y < near };
-  }
-  throw new Error("No ray crosses from the dome to bare ground with room to press on both sides.");
 }

@@ -25,3 +25,20 @@ export function silentContext(measure: (text: string, font: string) => number = 
   ctx.getTransform = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
   return ctx as unknown as CanvasRenderingContext2D;
 }
+
+/** A silent context that counts the calls the paint makes on it, so a test can say a frame drew nothing. */
+export function countingContext() {
+  const context = silentContext();
+  const methods = context as unknown as Record<string, unknown>;
+  let calls = 0;
+  for (const name of PAINT_METHODS) methods[name] = () => void (calls += 1);
+  return {
+    context,
+    /** The calls since the last `take`. */
+    take: () => {
+      const made = calls;
+      calls = 0;
+      return made;
+    },
+  };
+}

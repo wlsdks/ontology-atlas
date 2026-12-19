@@ -5,6 +5,7 @@ import { atlasSampleFiles, installDesktopRailRuntime } from "../../desktop-rail-
 import { openMapOnApp, READY_AGENT } from "../open-map-on-app";
 import { waitForMapSettled, waitForMapStill } from "../../settle";
 import { elementsByContainer as elementsOfContainers, OPEN_TOKEN_NAMES, type OpenTokens } from "../../../helpers/map-motion/open-star-judge";
+import { busyHubFiles, HUB_DISCS } from "../../../helpers/map-motion/busy-hubs";
 import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
 
 export const readDial = (page: Page) => page.evaluate(() => window.__atlasMap!.dial!() as DialProbe);
@@ -40,6 +41,19 @@ export async function openDogfoodFlat(page: Page, viewport: { width: number; hei
     const canvas = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
     expect(canvas.x + canvas.width, "the dock takes the map's right side").toBeLessThanOrEqual(dockLeft + 1);
   }
+  await waitForMapStill(page);
+}
+
+/** Opens the vault of busy hubs (`busy-hubs.ts`) on Flat at `viewport`, every concept read and placed. */
+export async function openBusyHubs(page: Page, viewport: { width: number; height: number }, elementNeeds = false): Promise<void> {
+  await page.setViewportSize(viewport);
+  await installDesktopRailRuntime(page, busyHubFiles(elementNeeds), undefined, { replaceFixture: true });
+  await openMapOnApp(page, FLAT_ADDRESS, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction((discs) => {
+    const dial = window.__atlasMap?.dial?.();
+    const drawn = window.__atlasMap?.nodes().filter((n) => n.kind === "domain" || n.kind === "capability").length;
+    return dial?.owns === true && (dial as DialProbe).placement.state === "settled" && drawn === discs && document.querySelector("[data-vault-load-progress]") === null;
+  }, HUB_DISCS, { timeout: 120_000 });
   await waitForMapStill(page);
 }
 

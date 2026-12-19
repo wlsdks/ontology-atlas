@@ -37,19 +37,25 @@ export function stopClock(startMs = 10_000) {
   vi.stubGlobal("clearTimeout", clearTimer);
   vi.stubGlobal("clearInterval", clearTimer);
 
+  /** The time passes `ms`: the timers due by then run. */
+  const pass = (ms: number): void => {
+    now += ms;
+    for (const timer of [...timers.values()].sort((a, b) => a.at - b.at)) {
+      if (timer.at > now || !timers.has(timer.id)) continue;
+      if (timer.every === null) timers.delete(timer.id);
+      else timer.at = now + timer.every;
+      timer.run();
+    }
+  };
+
   return {
     now: () => now,
+    pass,
     /** Runs `callback` after each frame's callbacks, where a browser lays out and reports sizes. */
     afterEachFrame: (callback: () => void) => void afterFrame.add(callback),
     /** The time passes one frame: due timers run, then the frame's callbacks, as a page runs them. */
     drawFrame(ms = FRAME_MS): void {
-      now += ms;
-      for (const timer of [...timers.values()].sort((a, b) => a.at - b.at)) {
-        if (timer.at > now || !timers.has(timer.id)) continue;
-        if (timer.every === null) timers.delete(timer.id);
-        else timer.at = now + timer.every;
-        timer.run();
-      }
+      pass(ms);
       const due = (running = frames);
       frames = new Map();
       for (const [id, run] of due) {
