@@ -278,7 +278,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ Tauri native vault commands and browser handle shim are wired, including file and directory removal/,
+    /✓ Tauri native vault commands and browser handle shim are wired, including file removal/,
   );
   assert.match(result.stdout, /✓ Tauri vault bridge uses the supported JavaScript invoke API/);
   assert.match(
