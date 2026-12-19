@@ -188,21 +188,6 @@ export function toggleExpandedParent(
 }
 
 /**
- * Child id to parent id over `contains` edges, so a deep-link focus can walk the ancestors a
- * density gate folded. The first of several parents wins: one valid chain reveals the target. O(E).
- */
-export function buildContainmentParentMap(
-  edges: readonly { source: string; target: string; kind: string }[],
-): Map<string, string> {
-  const parentOf = new Map<string, string>();
-  for (const edge of edges) {
-    if (edge.kind !== "contains") continue;
-    if (!parentOf.has(edge.target)) parentOf.set(edge.target, edge.source);
-  }
-  return parentOf;
-}
-
-/**
  * Appends every `contains` ancestor of `targetId` nearest-first, skipping expanded ones; a visited
  * set blocks cycles. O(depth). HomePage applies it once on load and round-trips the URL.
  */

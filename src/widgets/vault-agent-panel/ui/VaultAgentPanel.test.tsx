@@ -420,7 +420,7 @@ describe('VaultAgentPanel', () => {
     fireEvent.click(screen.getByTestId('vault-agent-more'));
     fireEvent.click(screen.getByTestId('agent-meta-handoff'));
     const packet = await screen.findByTestId('agent-handoff-packet');
-    expect(packet).toHaveTextContent('cd /vault');
+    expect(packet).toHaveTextContent("cd '/vault'");
     // The concept being viewed rides in the request sentence — it has to resolve in the vault the moment it is pasted.
     expect(packet).toHaveTextContent('capabilities/payment');
     expect(screen.getByTestId('agent-handoff-copy')).toBeInTheDocument();

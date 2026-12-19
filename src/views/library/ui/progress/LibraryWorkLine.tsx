@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import type { LibraryWorkActivity, LibraryWorkEvent, LibraryWorkTarget } from "@/features/library";
@@ -83,7 +83,6 @@ export function LibraryWorkLine({
   const t = useTranslations("library.workActivity");
   const headline = activity.current ?? activity.recent[0] ?? null;
   const leaving = useEventSwap(headline);
-  const historyTriggerRef = useRef<HTMLButtonElement | null>(null);
   const targetPathId = useId();
   const {
     open: historyOpen,
@@ -91,20 +90,6 @@ export function LibraryWorkLine({
     ref: historyRef,
     surfaceRef: historySurfaceRef,
   } = useDismissibleMenu();
-  useEffect(() => {
-    if (!historyOpen) return;
-    const handleHistoryEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      setHistoryOpen(false);
-      historyTriggerRef.current?.focus();
-    };
-    // WKWebView can leave focus on the reader after a pointer opens this surface; capture before
-    // the reader's own Escape handler closes the document.
-    document.addEventListener("keydown", handleHistoryEscape, true);
-    return () => document.removeEventListener("keydown", handleHistoryEscape, true);
-  }, [historyOpen, setHistoryOpen]);
 
   if (!reserved && headline === null) return null;
   /** What happened, in words. A change line counts `pages`; one receipt alone is one page. */
@@ -184,7 +169,6 @@ export function LibraryWorkLine({
       {activity.recent.length > 0 ? (
         <div ref={historyRef} className="relative flex flex-none items-center">
           <button
-            ref={historyTriggerRef}
             id="library-work-history-toggle"
             type="button"
             data-testid="library-work-history-toggle"

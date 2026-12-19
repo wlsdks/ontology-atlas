@@ -245,6 +245,10 @@ describe('connector record', () => {
     };
     expect(connectorProblems(http)).toContain('url-missing');
     expect(connectorProblems({ ...http, url: 'ftp://x.test' })).toContain('url-not-http');
+    expect(connectorProblems({ ...http, url: 'https://' })).toContain('url-unreadable');
+    expect(connectorProblems({ ...http, url: 'https://a:b@x.test' })).toContain('url-user-info');
+    // Typed by hand it is the person's choice; the form warns and does not stop it.
+    expect(connectorProblems({ ...http, url: 'http://x.test' })).toEqual([]);
     expect(connectorProblems(stdio({ id: 'c3' }), [stdio()])).toContain('name-not-unique');
   });
 });

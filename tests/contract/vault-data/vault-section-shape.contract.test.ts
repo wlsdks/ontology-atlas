@@ -25,8 +25,10 @@ const SECTION_BYTE_CAP = 1_800;
  * `src-tauri/crates/project-source/src/competency_evidence.rs` matches this heading exactly, and
  * MCP `finalize_project_meaning` owns its contents. Its size follows the number
  * of qualified domains and capabilities, so capping it would cap the graph.
+ *
+ * `## Each time` is a repeated-fixes page's list, one line for each fix: its size is a count.
  */
-const EXEMPT_HEADINGS = new Set(["Competency answers"]);
+const EXEMPT_HEADINGS = new Set(["Competency answers", "Each time"]);
 
 type Section = { readonly file: string; readonly heading: string; readonly bytes: number };
 

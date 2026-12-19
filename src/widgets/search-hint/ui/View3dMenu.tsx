@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Bookmark, BookmarkPlus, Check, Code, FileText, Hexagon, History, Map as MapIcon, Play, RefreshCcw, Square, Type, Waypoints } from 'lucide-react';
+import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -186,17 +187,11 @@ export function View3dMenu({
 
   /*
    * Closes on an outside press or Esc, with no scrim or trap: the map stays visible while
-   * choosing. The component is always rendered, so listeners live only while open, or its
-   * Escape `stopPropagation()` kills Escape across the app.
+   * choosing.
    */
+  useEscapeLayer({ open, onEscape: () => onClose(true) });
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose(true);
-      }
-    };
     /*
      * Putting the menu away must not walk the map. The anchor is not outside, or the segment
      * closes and reopens it in one batch. A dismissing press on the canvas is swallowed on
@@ -223,13 +218,9 @@ export function View3dMenu({
         document.removeEventListener('click', swallowClick, true),
       );
     };
-    document.addEventListener('keydown', onKey);
     // Capture phase, or the map canvas swallows pointerdown first and the menu stays open.
     document.addEventListener('pointerdown', onDown, true);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onDown, true);
-    };
+    return () => document.removeEventListener('pointerdown', onDown, true);
   }, [anchorRef, onClose, open]);
 
   if (!presence.mounted) return null;

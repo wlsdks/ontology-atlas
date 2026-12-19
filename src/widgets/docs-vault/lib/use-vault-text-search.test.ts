@@ -75,7 +75,7 @@ describe('useVaultTextSearch', () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1_000);
       });
-      expect(result.current).toEqual({ hits: undefined, status: null });
+      expect(result.current).toMatchObject({ hits: undefined, status: null, text: { kind: 'not-asked' } });
       expect(bridge.search).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();

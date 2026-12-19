@@ -7,10 +7,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/shared/lib/cn";
 import { MARKDOWN_PROSE_CLASS } from "@/shared/ui/tokens/markdown-prose";
-import {
-  ontologyNodeAddress,
-  topologyMeaningEditorNodeAddress,
-} from "@/entities/knowledge-graph";
+import { topologyMeaningEditorNodeAddress } from "@/entities/knowledge-graph";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { truncateMiddlePath } from "@/shared/lib/concept-display/truncate-middle-path";
@@ -27,7 +24,6 @@ import { formatFullDetailHandoffChain, type FullDetailReachDepth } from "../lib/
 import type { FullDetailGroups } from "../lib/full-detail-groups";
 import { FullDetailGroupsPanel } from "./FullDetailGroupsPanel";
 import { FullDetailReachPanel, type FullDetailReach } from "./FullDetailReachPanel";
-import { textOfAddress } from '@/shared/lib/navigation/app-address';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 /**
@@ -154,6 +150,7 @@ export function FullDetail({
   className,
 }: FullDetailProps) {
   const t = useTranslations("fullDetail");
+  const tPath = useTranslations("copyFilePath");
   const codePaths = codePath && !codeLocations.includes(codePath) ? [codePath, ...codeLocations] : codeLocations;
   // Same editProvenance namespace as DocFrontmatterBlock and OntologyMapDetailPanel, so the
   // three cannot drift.
@@ -162,7 +159,7 @@ export function FullDetail({
   const tDatasheet = useTranslations("topology.nodeDatasheet");
   const getKindLabel = useOntologyKindLabel();
   const { show } = useToast();
-  const copyLinkFeedback = useCopyFeedback();
+  const copyPathFeedback = useCopyFeedback();
   const copyHandoffFeedback = useCopyFeedback();
   const [step, setStep] = useState<FullDetailReachDepth>(3);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -195,11 +192,13 @@ export function FullDetail({
     [t],
   );
 
-  const handleCopyLink = useCallback(async () => {
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const ok = await copyLinkFeedback.copy(`${origin}${textOfAddress(ontologyNodeAddress(node.id))}`);
-    if (ok) show(t("copyLinkCopied"), "success");
-  }, [copyLinkFeedback, node.id, show, t]);
+  // A concept that only other notes mention has no file to point at.
+  const filePath = node.documented === false ? null : `${node.agentSlug ?? node.slug}.md`;
+  const handleCopyFilePath = useCallback(async () => {
+    if (filePath === null) return;
+    const copied = await copyPathFeedback.copy(filePath);
+    show(tPath(copied ? "copied" : "failed"), copied ? "success" : "error");
+  }, [copyPathFeedback, filePath, show, tPath]);
 
   const handleCopyHandoff = useCallback(async () => {
     const ok = await copyHandoffFeedback.copy(handoffChain);
@@ -236,22 +235,24 @@ export function FullDetail({
             ) : null}
           </p>
           <div className="-mr-2 flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              aria-label={t("copyLink")}
-              title={t("copyLink")}
-              data-testid="full-detail-copy-link"
-              className={controlClass({
-                shape: "icon",
-                size: "lg",
-                scope: "panel",
-                className:
-                  "hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-secondary)]",
-              })}
-            >
-              <Link2 size={ICON_SIZE.md} />
-            </button>
+            {filePath !== null ? (
+              <button
+                type="button"
+                onClick={handleCopyFilePath}
+                aria-label={tPath("label")}
+                title={tPath("label")}
+                data-testid="full-detail-copy-path"
+                className={controlClass({
+                  shape: "icon",
+                  size: "lg",
+                  scope: "panel",
+                  className:
+                    "hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-secondary)]",
+                })}
+              >
+                <Link2 size={ICON_SIZE.md} />
+              </button>
+            ) : null}
             <CloseButton
               onClick={onClose}
               label={t("close")}

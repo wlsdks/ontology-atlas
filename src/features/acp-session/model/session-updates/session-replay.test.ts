@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+
+import type { AcpEvent } from '../conversation/acp-events';
+import { CLAUDE_HISTORY, CODEX_HISTORY } from '@/tests/fixtures/acp-session-load';
+import { createSessionReplay, isToldUpdate } from './session-replay';
+
+const told = (updates: readonly Record<string, unknown>[], alreadyShown = false) => {
+  const replay = createSessionReplay('s-1', alreadyShown);
+  for (const update of updates) replay.tell(replay.rows, update);
+  return replay.rows;
+};
+/** One short line per row: its kind and its words, or a tool's name and how it ended. */
+const lines = (rows: readonly AcpEvent[]) => rows.map((row) =>
+  row.kind === 'tool' ? `tool: ${row.title} ${row.status}` : `${row.kind}: ${row.text}`);
+const words = (kind: string, text: string, messageId?: string) => ({ sessionUpdate: kind, content: { type: 'text', text }, messageId });
+
+describe('a conversation its agent tells again', () => {
+  it('comes back as Claude sends it: prompts, thoughts, calls and answers where they happened', () => {
+    expect(lines(told(CLAUDE_HISTORY))).toEqual([
+      'user: What takes money?',
+      'thought: Look at the map first.',
+      'tool: mcp__atlas-vault__get_concepts completed',
+      'agent: A charge does.',
+      'user: Write it down.',
+      'tool: Edit capabilities/charge.md completed',
+      'agent: Written.',
+      'tool: pnpm test pending',
+    ]);
+  });
+
+  it('comes back as Codex sends it, each call in one finished line', () => {
+    expect(lines(told(CODEX_HISTORY))).toEqual([
+      'user: What takes money?',
+      'thought: Look at the map first.',
+      'tool: mcp.atlas-vault.get_concepts completed',
+      'agent: I read the map.\n\nA charge does.',
+      'user: Run the tests.',
+      'tool: pnpm test completed',
+      'agent: They pass.',
+    ]);
+  });
+
+  it('keeps two prompts apart, and the blocks of one prompt together', () => {
+    expect(lines(told([
+      words('user_message_chunk', 'What takes money?', 'u-1'),
+      words('user_message_chunk', 'From the file I have open.', 'u-1'),
+      words('user_message_chunk', 'Never mind.', 'u-2'),
+    ]))).toEqual(['user: What takes money?\nFrom the file I have open.', 'user: Never mind.']);
+  });
+
+  it('draws nothing for a kind of update that only names something every object has', () => {
+    for (const kind of ['constructor', 'toString', '__proto__']) {
+      expect(isToldUpdate(kind), kind).toBe(false);
+      expect(told([words(kind, 'Not a line of the conversation.')]), kind).toEqual([]);
+    }
+  });
+
+  it('is not told twice on a screen that still holds it, whether before the answer or after', () => {
+    expect(told(CLAUDE_HISTORY, true)).toEqual([]);
+    const replay = createSessionReplay('s-1', true);
+    replay.loading = false;
+    const rows: AcpEvent[] = [];
+    replay.tell(rows, words('agent_message_chunk', 'The build you left running ended.'));
+    expect(lines(rows), 'what the agent says on its own').toEqual(['agent: The build you left running ended.']);
+    for (const update of CLAUDE_HISTORY) replay.tell(rows, update);
+    expect(rows).toHaveLength(1);
+  });
+});

@@ -2,6 +2,7 @@ import {
   readTauriLibraryCollections,
   writeTauriLibraryCollections,
 } from '@/shared/lib/vault-folder/native-vault/tauri-library-collections';
+import { openToChange } from '@/shared/lib/vault-folder/checked-save';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { openVaultSidecar } from '@/shared/lib/vault-folder/vault-sidecar';
 import { LIBRARY_COLLECTIONS_MAX_BYTES, parseLibraryCollections, serializeLibraryCollections, type LibraryCollections, type LibraryCollectionsParseResult } from '../model/library-collection';
@@ -61,12 +62,10 @@ export async function loadLibraryCollections(handle: FileSystemDirectoryHandle):
   return { parsed: parseLibraryCollections(raw), expectedContent: raw };
 }
 
-async function writeBrowser(handle: FileSystemDirectoryHandle, content: string): Promise<void> {
-  const sidecar = await openVaultSidecar(handle, { create: true });
-  const file = await sidecar.getFileHandle('library-collections.json', { create: true });
-  const writable = await file.createWritable();
-  await writable.write(content);
-  await writable.close();
+async function writeBrowser(handle: FileSystemDirectoryHandle, content: string, expected: string | null): Promise<void> {
+  const file = await openToChange(await openVaultSidecar(handle, { create: true }), 'library-collections.json');
+  if (file.text !== expected) throw new LibraryCollectionsConflictError(file.text);
+  await file.write(content);
 }
 
 /**
@@ -99,7 +98,7 @@ export async function saveLibraryCollections(
       const current = await readRaw(capturedHandle);
       if (current !== snapshot.expectedContent) throw new LibraryCollectionsConflictError(current);
       if (!isCurrent()) throw new Error('The selected vault changed before collections could be saved.');
-      await writeBrowser(capturedHandle, content);
+      await writeBrowser(capturedHandle, content, snapshot.expectedContent);
     }
     if (!isCurrent()) throw new LibraryCollectionsStaleCompletionError();
     return { parsed: { status: 'ready', value }, expectedContent: content };

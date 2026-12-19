@@ -30,10 +30,10 @@ function renderNotice(locale: "en" | "ko", onArrangeAgain = vi.fn()) {
 }
 
 describe("ArrangeFailedNotice", () => {
-  it("says the map could not be arranged, with the code, and that the files are unchanged", () => {
+  it("says the map could not be arranged and that the files are unchanged", () => {
     renderNotice("en");
     const notice = screen.getByRole("status");
-    expect(notice).toHaveTextContent("The map could not be arranged (layout-failed). Your files are unchanged.");
+    expect(notice).toHaveTextContent("The map could not be arranged. Your files are unchanged.");
     expect(notice).toHaveAttribute("data-code", "layout-failed");
   });
 
@@ -54,7 +54,7 @@ describe("ArrangeFailedNotice", () => {
 
   it("speaks the reader's language", () => {
     renderNotice("ko");
-    expect(screen.getByRole("status")).toHaveTextContent("지도를 배치하지 못했어요 (layout-failed). 파일은 그대로예요.");
+    expect(screen.getByRole("status")).toHaveTextContent("지도를 배치하지 못했어요. 파일은 그대로예요.");
     expect(screen.getByRole("button", { name: "다시 배치" })).toBeInTheDocument();
   });
 });

@@ -32,7 +32,7 @@ function domainReach(model: DialModel, domainId: string): { needs: number; neede
  */
 export function restingCaption(labels: DialLabels, model: DialModel, domainId: string): string {
   const d = model.domainById.get(domainId)!;
-  return reachText(labels, domainReach(model, domainId)) ?? labels.reachNone?.() ?? labels.units(d.capabilityIds.length, d.elementCount);
+  return reachText(labels, domainReach(model, domainId)) ?? labels.reachNone?.() ?? labels.units(d.capabilityCount, d.elementCount);
 }
 
 /**

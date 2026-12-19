@@ -145,6 +145,7 @@ fn carried(read: &mut Reader<'_>) -> Result<MapRows, WireError> {
                 2 => RelationType::Describes,
                 3 => RelationType::RelatedTo,
                 4 => RelationType::IsA,
+                5 => RelationType::Lists,
                 _ => return Err(read.refuse("a relation the format does not name")),
             },
         });
@@ -228,6 +229,7 @@ pub fn write_carried(
             RelationType::Describes => 2,
             RelationType::RelatedTo => 3,
             RelationType::IsA => 4,
+            RelationType::Lists => 5,
         });
     }
     end(out, view, scope, beside)

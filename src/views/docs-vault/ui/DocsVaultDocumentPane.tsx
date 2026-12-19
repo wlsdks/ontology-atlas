@@ -13,7 +13,7 @@ import { projectsOfManifest, useLocalVaultActions, useLocalVaultState } from '@/
 import { IconButton, controlClass, useToast } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { DocReadingPane, useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
-import { DocsVaultBacklinks, DocsVaultEditor, DocsVaultViewer } from '@/widgets/docs-vault';
+import { DocsVaultBacklinks, DocsVaultEditor, DocsVaultViewer, useWaitingDraft } from '@/widgets/docs-vault';
 import type { VaultManifest } from '@/entities/docs-vault';
 import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for-doc';
 import { topologyAddressForDoc } from '../lib/doc-addresses/topology-address-for-doc';
@@ -109,6 +109,9 @@ export function DocsVaultDocumentPane({
   // header has none, so one document never shows two links to the same place.
   const mapDeeplinkForSelectedDoc =
     topologyAddressForDoc(selectedDoc, projects) ? null : ontologyAddressForDoc(selectedDoc);
+  const draftText = useWaitingDraft(vaultScope, selectedDoc.slug, !editing);
+  // The example takes no write, so no draft of it can wait.
+  const unsavedText = canEditCurrent ? draftText : null;
   const filePath = (
     <p data-testid="docs-editor-path" className="min-w-0 flex-auto truncate font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">
       <span>{splitVaultSlugPath(selectedDoc.slug).dir}</span>
@@ -173,6 +176,10 @@ export function DocsVaultDocumentPane({
       {localVault.example ? (
         <span data-testid="docs-example-label" className="flex-none text-label leading-label text-[color:var(--color-text-tertiary)]">
           {tExample('readOnlyLabel')}
+        </span>
+      ) : unsavedText !== null ? (
+        <span data-testid="docs-unsaved" className="flex-none text-label leading-label text-[color:var(--color-amber-docs-a95)]">
+          {t('editorHeader.unsaved')}
         </span>
       ) : isLocalSourceLoaded ? (
         <span data-testid="docs-local-synced" className="flex-none text-label leading-label text-[color:var(--color-text-quaternary)]">
@@ -291,6 +298,7 @@ export function DocsVaultDocumentPane({
                   vaultSlugs={vaultSlugs}
                   onNavigate={handleSelect}
                   getDocContent={getDocContent}
+                  unsavedText={unsavedText}
                   getDocAddress={getDocAddress}
                   getProjectAddress={getProjectAddress}
                   highlightQuery={highlightQuery}

@@ -3,6 +3,7 @@ import { CheckCircle2, ClipboardCopy, Sparkles } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useTranslations } from 'use-intl';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
+import { quotedLine } from '@/shared/lib/agent-request/data-block';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import { controlClass } from '@/shared/ui/control-class';
@@ -26,7 +27,7 @@ export function buildOntologyStarterAgentVerifyPrompt(
 ): string {
   return [
     'Use the ontology-atlas MCP server to run validate_vault, then query_ontology({ "operation": "workspace_brief" }), then query_ontology({ "operation": "agent_brief" }).',
-    ...(vaultPath ? [`The ontology folder is ${vaultPath}.`] : []),
+    ...(vaultPath ? [`The ontology folder is ${quotedLine(vaultPath)}.`] : []),
     'Tell me whether this vault is readable and the write tools are available before proposing changes.',
     'If the ontology-atlas MCP tools are not available, stop and tell me: I connect you in the Ontology Atlas app (open Agents and press Connect in your agent\'s MCP column), then restart you.',
     'After any non-trivial code change, sync docs/ontology before finishing when the change introduces or renames a domain, capability, element, or relation. Skip sync for typos, comments, one-line style, lint config, or fixture-only changes.',

@@ -158,6 +158,7 @@ export function derivationToInsight(
       to: stub.to,
       type: stub.type,
       label: stub.label,
+      ...(stub.listedOnly ? { listedOnly: true } : {}),
       projectIds: [],
       evidenceIds: stub.sourceSlug ? [stub.sourceSlug] : [],
       lastApprovedAt: VAULT_SENTINEL_DATE,

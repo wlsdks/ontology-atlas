@@ -9,7 +9,7 @@ describe('the roles a value can have been told by', () => {
     expect(folderRoles([
       role('organization/roles/finance-lead', 'Finance lead'),
       role('organization/roles/claims-team-lead', 'Claims team lead'),
-    ])).toEqual([
+    ], 'en')).toEqual([
       { slug: 'organization/roles/claims-team-lead', title: 'Claims team lead' },
       { slug: 'organization/roles/finance-lead', title: 'Finance lead' },
     ]);
@@ -22,6 +22,6 @@ describe('the roles a value can have been told by', () => {
       role('organization/units/lead', 'Lead'),
       role('organization/roles/team/lead', 'Lead'),
       role('organization/roles/lead', 'Lead'),
-    ]).map((entry) => entry.slug)).toEqual(['organization/roles/lead']);
+    ], 'en').map((entry) => entry.slug)).toEqual(['organization/roles/lead']);
   });
 });

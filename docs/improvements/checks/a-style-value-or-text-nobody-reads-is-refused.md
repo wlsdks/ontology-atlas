@@ -1,0 +1,46 @@
+---
+title: "A style value or a text that no screen reads is refused"
+doc_type: improvement
+status: current
+area: process
+date: 2026-12-19
+result: "23 style values and 87 texts had stayed behind unseen"
+---
+
+# A style value or a text that no screen reads is refused
+
+## The problem
+
+A tool tells us which code nobody imports. A style value or a text of the app is not imported. It is
+read by its name, and the name is often put together while the app runs. 23 style values and 87
+texts had outlived their screens.
+
+## What we did
+
+Two contract tests, `unread-token` and `unread-message-keys`, list everything that is declared and
+look for a reader in the code: the name itself, a style class made from it, or a composed name whose
+open places hold words the code uses. A text written ahead of its screen is listed under the
+specification that plans it.
+
+## What it saved
+
+The tests take 0.2 and 2.4 s. A planted style value and a planted text each make their test fail. A
+name that stands only in a comment or a test does not count as a reader (2026-12-19).
+
+## What we compared it with
+
+Searching for the last word of a text's name, refused: every name passed, since a word like `title`
+stands somewhere. Letting the type checker know all names, refused: it cannot follow a composed one.
+
+## What it can miss, and when to go back
+
+An unused text whose words still appear in a composed name, for example for a state that no code
+sets any more.
+
+## Where the idea came from
+
+[knip](https://github.com/webpro-nl/knip), ISC, does this for imports; the rest is our own.
+
+## Commits or pull requests
+
+Commits `b349f6dad4`, `3ea653861c` and `006c8af0fa`.

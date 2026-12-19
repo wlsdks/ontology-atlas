@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { BookOpen, Eye, FilePlus2, Link2, NotebookPen, PencilLine } from "lucide-react";
 import { Link } from '@/shared/ui/routing/link';
-import { buildProjectRuntimeDetailUrl, topologyProjectNodeAddress, type Project } from "@/entities/project";
+import { topologyProjectNodeAddress, type Project } from "@/entities/project";
 import { ProjectQuickEditPanel } from "./ProjectQuickEditPanel";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { Button, Dialog, DialogBody, DialogFooter, buttonVariants, useToast } from "@/shared/ui";
@@ -17,6 +17,8 @@ interface Props {
   fullEditAddress: AppAddress;
   projectReturnTo: string;
   documentAddress: AppAddress;
+  /** The project's file inside the folder. */
+  filePath: string;
   handoffSnippet: string;
   brief: {
     prompt: string;
@@ -34,18 +36,19 @@ export function ProjectActions({
   fullEditAddress,
   projectReturnTo,
   documentAddress,
+  filePath,
   handoffSnippet,
   brief,
   destinations,
 }: Props) {
   const t = useTranslations("projectPages.detail");
-  const tLink = useTranslations("copyProjectLink");
+  const tPath = useTranslations("copyFilePath");
   const tEdit = useTranslations("settings.quickEdit");
   const locale = useLocale();
   const { show: showToast } = useToast();
   const handoffCopy = useCopyFeedback();
   const briefCopy = useCopyFeedback();
-  const linkCopy = useCopyFeedback();
+  const pathCopy = useCopyFeedback();
   const [dialog, setDialog] = useState<"handoff" | "brief" | null>(null);
   const quickEditRef = useRef<HTMLDivElement>(null);
 
@@ -60,16 +63,9 @@ export function ProjectActions({
     failed: t("briefAskCopyError"),
   });
 
-  const copyLink = async () => {
-    let copied = false;
-    try {
-      copied = await linkCopy.copy(
-        buildProjectRuntimeDetailUrl(window.location.origin, project.slug, { locale }),
-      );
-    } catch {
-      // An address that cannot be built is a copy that failed.
-    }
-    showToast(copied ? tLink("labelCopied") : tLink("labelError"), copied ? "success" : "error");
+  const copyFilePath = async () => {
+    const copied = await pathCopy.copy(filePath);
+    showToast(tPath(copied ? "copied" : "failed"), copied ? "success" : "error");
   };
 
   const items: ProjectMenuItem[] = [
@@ -79,7 +75,7 @@ export function ProjectActions({
       testId: "project-detail-handoff-preview",
       onSelect: () => setDialog("handoff"),
     },
-    { label: tLink("labelIdle"), icon: <Link2 size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-copy-link", onSelect: () => void copyLink() },
+    { label: tPath("label"), icon: <Link2 size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-copy-path", onSelect: () => void copyFilePath() },
     { label: t("topBarDocsVault"), icon: <BookOpen size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-docs-vault-link", address: documentAddress },
     ...(canManage
       ? [{

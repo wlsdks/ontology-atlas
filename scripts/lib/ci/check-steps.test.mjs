@@ -98,6 +98,7 @@ describe('leftForIntegration', () => {
       'pnpm exec eslint --max-warnings 0 src/a.ts',
       'pnpm exec vitest related --run src/a.ts',
       'pnpm typecheck',
+      'pnpm test:contracts',
       'pnpm rust:test -p vault-document',
       'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas',
       'pnpm mcp:build-binary && cargo clippy --workspace && cargo fmt --all --check',
@@ -110,7 +111,6 @@ describe('leftForIntegration', () => {
       'pnpm exec playwright test tests/e2e/a.spec.ts',
       'cargo build --release -p mcp-server && pnpm mcp:program-size:check',
       'pnpm build:unless-built && pnpm desktop:perf',
-      'pnpm test:contracts',
       'pnpm knip',
       'pnpm test:mcp:unit',
     ]) assert.equal(leftForIntegration(command), true, command);

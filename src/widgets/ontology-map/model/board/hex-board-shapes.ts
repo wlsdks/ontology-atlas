@@ -28,7 +28,10 @@ interface HexRegion {
   domainId: string;
   /** Title tile first, then capabilities. */
   cells: Axial[];
+  /** The capabilities whose tiles stand in it. */
   capabilityIds: string[];
+  /** What the domain holds through any number of steps: the numbers every screen states. */
+  capabilityCount: number;
   elementCount: number;
 }
 

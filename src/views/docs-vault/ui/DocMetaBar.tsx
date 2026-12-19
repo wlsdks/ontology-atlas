@@ -51,8 +51,10 @@ export function DocMetaBar({
     typeof reviewedAtRaw === "string" && !Number.isNaN(Date.parse(reviewedAtRaw))
       ? new Date(reviewedAtRaw)
       : null;
-  const formatDay = (value: Date) =>
-    value.toLocaleDateString(numberLocale, { year: "numeric", month: "2-digit", day: "2-digit" });
+  const formatDay = (value: Date, timeZone?: string) =>
+    value.toLocaleDateString(numberLocale, { year: "numeric", month: "2-digit", day: "2-digit", timeZone });
+  // A written day (`2026-12-19`) reads as its midnight in Greenwich; it is that day everywhere.
+  const reviewedZone = typeof reviewedAtRaw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(reviewedAtRaw) ? "UTC" : undefined;
   const topologyHref = topologyAddressForDoc(doc, projects);
   const inGraph = topologyHref != null;
   // The explanation shows only for documents not on the map; for the rest the chip and link
@@ -159,7 +161,7 @@ export function DocMetaBar({
               className="text-[color:var(--color-text-secondary)]"
               title={tReview("reviewedOnTitle")}
             >
-              {tReview("reviewedOn", { date: formatDay(reviewedAt) })}
+              {tReview("reviewedOn", { date: formatDay(reviewedAt, reviewedZone) })}
             </span>
           ) : null}
           <span

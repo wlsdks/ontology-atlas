@@ -57,7 +57,8 @@ export function useVaultChoice({
   mountedRef,
   beginVaultReadSession,
   load,
-}: VaultSessionCore) {
+  pickerTitle,
+}: VaultSessionCore & { pickerTitle: string }) {
   const [restoreAttempted, setRestoreAttempted] = useState(false);
   /**
    * The stored `current` record as read at boot: which folder the last session had open. The
@@ -124,7 +125,7 @@ export function useVaultChoice({
     try {
       // `null` outside the app (no runtime to ask) reads as a cancelled picker. The open map stays
       // drawn while the picker is up: nothing has been chosen yet.
-      const handle = await pickTauriVaultDirectory();
+      const handle = await pickTauriVaultDirectory(pickerTitle);
       if (!isCurrent()) return NOT_OPENED;
       // Nothing changed while the picker was up, so a cancel leaves the state as it now is.
       if (!handle) return NOT_OPENED;
@@ -194,7 +195,7 @@ export function useVaultChoice({
       }));
       return NOT_OPENED;
     }
-  }, [beginVaultReadSession, load, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, vaultReadSessionRef]);
+  }, [pickerTitle, beginVaultReadSession, load, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, vaultReadSessionRef]);
 
   const openRecent = useCallback(
     async (record: LocalFsHandleRecord, options: VaultOpenOptions = {}): Promise<VaultOpenResult> => {

@@ -68,7 +68,7 @@ async function predictor() {
   const { predictMapLayoutTarget } = await import("./map-marks");
   return () =>
     predictMapLayoutTarget("flat", {
-      nodes, edges, hexPlacement: null, expandStructure: "disc", overviewFit: "spine", expandedParents: new Set(),
+      dataSourceKey: null, nodes, edges, hexPlacement: null, expandStructure: "disc", overviewFit: "spine", expandedParents: new Set(),
     }, host, new AbortController().signal) as Promise<MapLayoutTarget | null>;
 }
 
@@ -149,7 +149,7 @@ describe("predicted Flat marks under the domain graph", () => {
 describe("predicted marks of the hex board", () => {
   const predictHex = async () => {
     const { predictMapLayoutTarget } = await import("./map-marks");
-    return predictMapLayoutTarget("hex", { nodes, edges, hexPlacement: null, expandStructure: "disc", overviewFit: "spine", expandedParents: new Set() }, host, new AbortController().signal);
+    return predictMapLayoutTarget("hex", { dataSourceKey: null, nodes, edges, hexPlacement: null, expandStructure: "disc", overviewFit: "spine", expandedParents: new Set() }, host, new AbortController().signal);
   };
 
   it("stand on the tiles of the layout the board then asks for itself, fitted to the room", async () => {

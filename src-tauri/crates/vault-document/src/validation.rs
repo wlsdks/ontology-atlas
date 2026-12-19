@@ -15,8 +15,8 @@ use crate::document::{Document, RawShape};
 use crate::frontmatter::{Diagnostic, DiagnosticCode, Frontmatter, Scalar, Value};
 use crate::meaning_wording::slug_outside_kind_folder;
 use crate::schema::{
-    KNOWN_KINDS, MergedUids, folder_for_kind, inspect_merged_uids, missing_expected_fields,
-    node_uid_issue,
+    KNOWN_KINDS, MergedUids, RepeatedFixesPage, folder_for_kind, inspect_merged_uids,
+    missing_expected_fields, node_uid_issue,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -157,9 +157,16 @@ fn document_slug<'a>(frontmatter: &'a Frontmatter, given: Option<&'a str>) -> &'
     }
 }
 
+/// Whether the document names a format whose documents carry no `kind:`, so the absence is no
+/// finding.
+fn has_no_kind_by_format(frontmatter: &Frontmatter) -> bool {
+    frontmatter.text("architecture_schema") == Some(ARCHITECTURE_PROFILE_SCHEMA)
+        || RepeatedFixesPage::of(frontmatter).is_some()
+}
+
 fn push_kind_issues(frontmatter: &Frontmatter, issues: &mut Vec<Issue>) {
     let Some(kind) = frontmatter.get("kind") else {
-        if frontmatter.text("architecture_schema") != Some(ARCHITECTURE_PROFILE_SCHEMA) {
+        if !has_no_kind_by_format(frontmatter) {
             issues.push(Issue::warning(
                 "missing-kind",
                 "frontmatter has no `kind:`: a file needs one to become a graph node.",

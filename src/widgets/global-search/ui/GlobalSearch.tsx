@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -15,6 +16,7 @@ import { projectDisplayName, type Project } from "@/entities/project";
 import { cn } from "@/shared/lib/cn";
 import type { NodeKind } from "@/shared/lib/open-vault/open-vault-protocol";
 import { CloseButton, controlClass, HighlightedText } from "@/shared/ui";
+import { unsearchedText } from "@/shared/lib/vault-folder/vault-index/text-search";
 import { isPathLikeTitle, type OntologySearchPage } from "../lib/search-rows";
 import { useConceptsByText } from "../model/use-concepts-by-text";
 import { RECENT_INPUT, inputKeyOf, queryOfInput, useOntologySearchPage, type PaletteAnswer } from "../model/use-ontology-search-page";
@@ -101,6 +103,7 @@ export function GlobalSearch({
   textSearchRoot = null,
 }: GlobalSearchProps) {
   const t = useTranslations("searchWidgets.globalSearch");
+  const tReach = useTranslations("searchWidgets.reach");
   /*
    * Map wording lives under `onMap` with a same-key counterpart, so a test can prove none renders
    * off the map.
@@ -183,7 +186,7 @@ export function GlobalSearch({
   }, [ontologyPage.results, projectResults, onSelectProject]);
   const hiddenProjectRows = ontologyPage.results.length - ontologyResults.length;
   const listedIds = useMemo(() => new Set(ontologyPage.results.map(({ node }) => node.id)), [ontologyPage.results]);
-  const { rows: textResults, settling: textSettling } = useConceptsByText({
+  const { rows: textResults, text: textSearch } = useConceptsByText({
     rootPath: open ? textSearchRoot : null,
     query,
     nodes: drawnNodes,
@@ -197,8 +200,11 @@ export function GlobalSearch({
   // put back on every letter, the sentence blinks.
   const listsNothing = answer !== null && answeredQuery.trim() !== "" && projectsFailure === null && !listsNames && textResults.length === 0;
   const [unmatchedQuery, setUnmatchedQuery] = useState<string | null>(null);
-  const nextUnmatchedQuery = !listsNothing ? null : textSettling ? unmatchedQuery : answeredQuery;
+  const nextUnmatchedQuery = !listsNothing ? null : textSearch.kind === "asking" ? unmatchedQuery : answeredQuery;
   if (nextUnmatchedQuery !== unmatchedQuery) setUnmatchedQuery(nextUnmatchedQuery);
+  const [heldUnsearched, setHeldUnsearched] = useState<ReturnType<typeof unsearchedText>>(null);
+  const unsearched = textSearch.kind === "asking" ? heldUnsearched : unsearchedText(textSearch);
+  if (unsearched !== heldUnsearched) setHeldUnsearched(unsearched);
   const firstNameRow = ontologyResults[0]
     ? `ontology:${ontologyResults[0].node.id}`
     : listsProjects && projectResults[0]
@@ -232,10 +238,17 @@ export function GlobalSearch({
   const projectNodeMatches = ontologyPage.totalByKind.project ?? 0;
   const totalMatches = ontologyPage.total + Math.max(0, projectPage.total - projectNodeMatches) + textResults.length;
   const hasFilter = selectedKinds.size > 0 || selectedProjectIds.size > 0;
+  const unmatchedSentence =
+    nextUnmatchedQuery === null
+      ? null
+      : [
+          hasFilter ? t("emptyNoMatchFiltered", { query: nextUnmatchedQuery }) : t(placed("emptyNoMatch"), { query: nextUnmatchedQuery, scope }),
+          unsearched && tReach(unsearched),
+        ].filter(Boolean).join(" ");
 
   // Project chips come from the projects prop, or from distinct node projectIds when only nodes
   // flow; a horizontal virtualizer renders only visible chips, most relevant first.
-  const projectChipSource = useMemo(() => buildProjectChips(projects, nodes), [projects, nodes]);
+  const projectChipSource = useMemo(() => buildProjectChips(projects, nodes, locale), [locale, projects, nodes]);
 
   // Chip widths vary with Korean labels: estimateSize is an average, measureElement corrects it,
   // overscan 4 avoids stutter.
@@ -381,8 +394,8 @@ export function GlobalSearch({
     );
   };
 
-  const failureNote = (testId: string, sentence: string) => (
-    <div data-testid={testId} className="flex flex-col items-center gap-3 px-3 py-6 text-center" onKeyDown={keepEnterOnTheFocusedControl}>
+  const failureNote = (testId: string, code: string, sentence: string) => (
+    <div data-testid={testId} data-code={code} className="flex flex-col items-center gap-3 px-3 py-6 text-center" onKeyDown={keepEnterOnTheFocusedControl}>
       <p className="text-body-lg text-[color:var(--color-text-secondary)]">{sentence}</p>
       <button
         type="button"
@@ -397,6 +410,15 @@ export function GlobalSearch({
       </button>
     </div>
   );
+
+  // Answered here and not by Radix, which closes the dialog but leaves the press to whatever is behind.
+  useEscapeLayer({
+    open,
+    onEscape: () => {
+      keyboardInteractionRef.current = true;
+      closeAndClear();
+    },
+  });
 
   // cmdk's Command.Dialog has no Title or Description, so Radix Dialog is used directly with
   // visually hidden ones.
@@ -458,7 +480,6 @@ export function GlobalSearch({
             else previousFocusRef.current?.focus?.({ preventScroll: true });
           }}
           onKeyDownCapture={() => { keyboardInteractionRef.current = true; }}
-          onEscapeKeyDown={() => { keyboardInteractionRef.current = true; }}
           onPointerDownCapture={() => {
             keyboardInteractionRef.current = false;
             setEnterFor(null);
@@ -628,7 +649,7 @@ export function GlobalSearch({
           className="overflow-y-auto overscroll-y-contain px-2 py-2 max-h-[52vh] flex-none"
         >
           {failure ? (
-            failureNote("global-search-failed", t("searchFailed", { code: failure.code }))
+            failureNote("global-search-failed", failure.code, t("searchFailed"))
           ) : projectsFailure !== null ? null : (
             <Command.Empty className="px-3 py-6 text-center text-body-lg text-[color:var(--color-text-tertiary)]">
               {totalCorpus === 0 ? (
@@ -640,13 +661,9 @@ export function GlobalSearch({
                 "\u00a0"
               ) : isEmptyQuery ? (
                 t("emptyIndexed", { count: totalCorpus })
-              ) : nextUnmatchedQuery === null ? (
-                // The line keeps its height and says nothing until the documents have been searched.
-                "\u00a0"
-              ) : hasFilter ? (
-                t("emptyNoMatchFiltered", { query: nextUnmatchedQuery })
               ) : (
-                t(placed("emptyNoMatch"), { query: nextUnmatchedQuery, scope })
+                // The line keeps its height and says nothing until the documents have been searched.
+                unmatchedSentence ?? "\u00a0"
               )}
             </Command.Empty>
           )}
@@ -718,7 +735,7 @@ export function GlobalSearch({
 
           {/* The concept rows stand: only the projects are missing, and the list says so. */}
           {projectsFailure !== null
-            ? failureNote("global-search-projects-failed", t("projectsFailed", { code: projectsFailure }))
+            ? failureNote("global-search-projects-failed", projectsFailure, t("projectsFailed"))
             : null}
 
           {textResults.length > 0 ? (
@@ -768,22 +785,18 @@ export function GlobalSearch({
           {/* The one live region: the failure, the named wait, then the answered count or sentence. */}
           <p role="status" data-testid="global-search-status" className="sr-only">
             {failure
-              ? t("searchFailed", { code: failure.code })
+              ? t("searchFailed")
               : waitShown
                 ? t("searching")
                 : search.behind || answer === null
                   ? ""
                   : projectsFailure !== null
-                    ? `${t("matches", { count: totalMatches })}. ${t("projectsFailed", { code: projectsFailure })}`
+                    ? `${t("matches", { count: totalMatches })}. ${t("projectsFailed")}`
                     : listsNames || textResults.length > 0
                     ? isEmptyQuery
                       ? t("indexed", { count: totalCorpus })
                       : t("matches", { count: totalMatches })
-                    : nextUnmatchedQuery === null
-                      ? ""
-                      : hasFilter
-                        ? t("emptyNoMatchFiltered", { query: nextUnmatchedQuery })
-                        : t(placed("emptyNoMatch"), { query: nextUnmatchedQuery, scope })}
+                    : (unmatchedSentence ?? "")}
           </p>
         </Dialog.Content>
       </Dialog.Portal>

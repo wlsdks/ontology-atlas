@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import koMessages from "../../../../messages/ko.json";
 import { describe, expect, it, vi } from "vitest";
@@ -19,6 +19,7 @@ vi.mock("sonner", () => ({
 }));
 
 const messages = {
+  copyFilePath: koMessages.copyFilePath,
   kinds: {
     project: "프로젝트",
     domain: "도메인",
@@ -31,8 +32,6 @@ const messages = {
   fullDetail: {
     freshOn: "최근 갱신",
     freshOff: "정체",
-    copyLink: "노드 링크 복사",
-    copyLinkCopied: "노드 링크를 복사했어요",
     close: "닫기",
     groups: {
       containsTitle: "이 노드가 담는 것",
@@ -192,6 +191,22 @@ function projectSourceView(overrides: Partial<ProjectSourceView> = {}): ProjectS
 }
 
 describe("FullDetail", () => {
+  it("copies the concept's file inside the folder, and offers none for a concept without one", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    try {
+      const named = { id: "domain:a", title: "Domain A", kind: "domain", slug: "domains/a", agentSlug: "domains/a", documented: true, fresh: true };
+      renderFullDetail({ node: named });
+      fireEvent.click(screen.getByRole("button", { name: koMessages.copyFilePath.label }));
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith("domains/a.md"));
+      cleanup();
+      renderFullDetail({ node: { ...named, agentSlug: "Refund rule", documented: false } });
+      expect(screen.queryByRole("button", { name: koMessages.copyFilePath.label })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('renders title, kind and slug in the header', () => {
     renderFullDetail();
     expect(screen.getByRole("heading", { name: "Domain A" })).toBeInTheDocument();

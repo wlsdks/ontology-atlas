@@ -1,1 +1,1 @@
-export { CopyProjectLinkButton } from "./ui/CopyProjectLinkButton";
+export { CopyFilePathButton } from "./ui/CopyFilePathButton";

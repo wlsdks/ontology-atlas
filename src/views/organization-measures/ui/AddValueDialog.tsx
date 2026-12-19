@@ -1,6 +1,7 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { basisChoices, SENTENCE_COUNTER_FROM, SENTENCE_MAX_CHARS, sentenceLength } from '@/shared/lib/organization/hand-statement';
@@ -74,6 +75,7 @@ export function AddValueDialog({
     setDraft((current) => ({ ...current, ...next }));
     if (refusal?.field === field) setRefusal(null);
   };
+  useUnsavedText([draft.value, draft.sample, draft.sentence].some((text) => text.trim() !== ''));
   const ready = valueDraftReady(draft, today) && !saving;
   const length = sentenceLength(draft.sentence);
   const unit = target.measure?.unit ?? null;

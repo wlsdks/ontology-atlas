@@ -5,6 +5,7 @@ import {
   type KnowledgeGraphNode,
 } from '@/entities/knowledge-graph';
 import type { HOME_ASK_INTENTS } from '@/shared/lib/navigation/screen-searches';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 
 /**
  * Opening lines drawn from the folder's real state. Pure and model-free: a chip is built before
@@ -197,7 +198,7 @@ function collectConcepts(
     });
   }
   // By name, so the same folder always gives the same chip order.
-  concepts.sort((a, b) => a.title.localeCompare(b.title));
+  concepts.sort((a, b) => compareText(a.title, b.title));
   return concepts;
 }
 

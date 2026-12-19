@@ -119,7 +119,7 @@ export function buildBranchMarks(input: DialMarksInput, out: DialFrameMarks): Di
     const titleLines = branchNameLines(domain.label, titleFont, tokens.nameMaxPx, input.measureText);
     const titleWidth = Math.max(...titleLines.map((line) => input.measureText(line, titleFont)));
     const titleExtraHeight = (titleLines.length - 1) * branchTextStyle("domain", "domain", tokens.labelScale).height;
-    const units = input.labels?.units(domain.capabilityIds.length, domain.elementCount) ?? "";
+    const units = input.labels?.units(domain.capabilityCount, domain.elementCount) ?? "";
     const unitsWidth = input.measureText(units, branchTextStyle("units", "element", tokens.labelScale).font);
     const textInset = tokens.ledgerGapPx * 1.2 + tokens.chipMinPx;
     const width = Math.max(tokens.nameMaxPx + tokens.ledgerGapPx, Math.max(titleWidth, unitsWidth) + textInset + tokens.ledgerGapPx);

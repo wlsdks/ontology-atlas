@@ -7,7 +7,7 @@ use crate::FolderRows;
 use answer_format::collation::{self, chinese, japanese, korean};
 use answer_format::whitespace::trim;
 use folder_views::{Concept, ConceptGraph, ConceptKind, NameOrder, Relation, RelationKind};
-use open_folder::{ConceptRow, DocumentRow, RelationType};
+use open_folder::{ConceptRow, DocumentRow, RelationRow, RelationType};
 use serde::Deserialize;
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
@@ -84,13 +84,15 @@ pub(super) fn concept_graph(folder: &FolderRows, language: ReaderLanguage) -> Co
     let relations = folder.relations().iter().map(|relation| Relation {
         from: &relation.from,
         to: &relation.to,
-        kind: relation_kind(relation.relation_type),
+        kind: relation_kind(relation),
     });
     ConceptGraph::new(concepts, relations)
 }
 
-const fn relation_kind(relation: RelationType) -> RelationKind {
-    match relation {
+/// What a relation says, a container that only lists a concept told from the one that holds it.
+pub(crate) const fn relation_kind(relation: &RelationRow) -> RelationKind {
+    match relation.relation_type {
+        RelationType::Contains if relation.listed_only.is_some() => RelationKind::Lists,
         RelationType::Contains => RelationKind::Contains,
         RelationType::DependsOn => RelationKind::DependsOn,
         RelationType::Describes => RelationKind::Describes,

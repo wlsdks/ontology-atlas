@@ -25,6 +25,8 @@ import {
 } from '../lib/docs/doc-types.mjs';
 import { collectMarkdownLinks, collectProseDocRefs, isExternalTarget } from '../lib/docs/doc-links.mjs';
 import { parseFrontmatter } from '../lib/frontmatter-codec.mjs';
+import { improvementsIndexProblems } from './improvements-index.mjs';
+import { researchProblems } from '../research/check.mjs';
 import { postSchemaProblems } from '../lib/records/experiment-posts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -324,12 +326,12 @@ export function citationProblems(root = ROOT) {
 }
 
 const DATED_NAME = /20\d{2}-?[01]\d-?[0-3]\d/;
-const DATED_HOMES = /^docs\/(?:specs|records|experiments|ontology|benchmark\/results)\//;
+const DATED_HOMES = /^docs\/(?:specs|records|experiments|research|ontology|benchmark\/results)\//;
 
 export function datedDocProblems(trackedDocs) {
   return trackedDocs
     .filter((file) => DATED_NAME.test(file) && !DATED_HOMES.test(file))
-    .map((file) => ({ file, key: 'path', message: 'is a new dated document: a plan, audit or note belongs in a commit body or pull request, a spec in docs/specs/' }));
+    .map((file) => ({ file, key: 'path', message: 'is a new dated document: a plan, audit or note belongs in a commit body or pull request, a spec in docs/specs/, an answered question in docs/research/' }));
 }
 
 export function run(root = ROOT) {
@@ -346,6 +348,8 @@ export function run(root = ROOT) {
   }
   problems.push(...contractBumpProblems(docs, root));
   problems.push(...citationProblems(root));
+  problems.push(...improvementsIndexProblems(root));
+  problems.push(...researchProblems(root));
   return { checked: files.length, problems };
 }
 

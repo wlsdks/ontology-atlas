@@ -120,6 +120,40 @@ fn a_realm_names_what_leaves_it_and_where_a_click_goes() {
     assert_eq!(realm("domain:gone", 6), None);
 }
 
+/// The index draws a shared domain under one project; both hold it (the specification's §4).
+#[test]
+fn two_projects_that_share_a_domain_both_count_what_it_holds() {
+    let kiosk = "---\nkind: project\nslug: kiosk\ntitle: Kiosk\ndomains: [domains/pay]\n---\n";
+    let files: Vec<_> = SHOP.into_iter().chain([("kiosk.md", kiosk)]).collect();
+    let (folder, _) = held(&files);
+    let rows = FolderRows::of(&folder);
+    let TreeFactsReply::ConceptIndex { index } = tree_facts(
+        &rows,
+        TreeFactsQuestion::ConceptIndex {
+            language: ReaderLanguage::En,
+        },
+    ) else {
+        panic!("another list was answered");
+    };
+    for project in ["Kiosk", "Shop"] {
+        let row = index
+            .holdings
+            .iter()
+            .find(|row| titles(&folder, &[row.concept]) == [project])
+            .unwrap();
+        assert_eq!((row.capabilities, row.elements), (1, 3), "{project}");
+        let question = TreeFactsQuestion::Realm {
+            language: ReaderLanguage::En,
+            concept: format!("project:{}", project.to_lowercase()),
+            crossings: 0,
+        };
+        let TreeFactsReply::Realm { realm: Some(realm) } = tree_facts(&rows, question) else {
+            panic!("the project is a realm");
+        };
+        assert_eq!((realm.capabilities, realm.elements), (1, 3), "{project}");
+    }
+}
+
 #[test]
 fn a_project_s_capabilities_and_elements_come_most_connected_first() {
     let (folder, _) = held(&SHOP);

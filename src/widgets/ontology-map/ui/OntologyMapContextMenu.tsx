@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { Copy, FileText, GitBranch, Maximize2, Route } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -10,7 +11,7 @@ import type { AppAddress } from "@/shared/lib/navigation/app-address";
 /**
  * Node right-click context menu, opened only when the right-click hit a node (`onContextMenuNode`): the popover (click) is information, this menu is
  * actions (the detail panel's 4 rows plus the opt-in "full detail" link). Hand-rolled like `ShortcutSheet` and `SearchPalette`, since a cursor-anchored
- * menu of 5 static items needs no new dependency. The caller owns closing (`close-context-menu` tier, `topology-esc-ladder.ts`); this only reports outside-clicks.
+ * menu of 5 static items needs no new dependency. The caller owns closing; this reports Escape, Tab and an outside press.
  */
 interface OntologyMapContextMenuLabels {
   actionDocument: string;
@@ -156,7 +157,8 @@ export function OntologyMapContextMenu({
     return () => menu.removeEventListener("keydown", handleKeyDown);
   }, [onClose, open]);
 
-  // Outside-click closes; Esc is owned by the window-level dismissal order (`HomePage.tsx`, `close-context-menu` tier) so both paths route through the same `onClose`.
+  useEscapeLayer({ open, onEscape: onClose });
+
   // It does not close again during the exit window: a leaked outside click would cancel the parent's next right-click in the same frame.
   useEffect(() => {
     if (!open) return;

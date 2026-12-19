@@ -29,6 +29,7 @@
 | Restructure architecture | `docs/ARCHITECTURE.md` and `AGENTS.md` |
 | Add a design token | `docs/DESIGN-SYSTEM.md`, its `app/styles/` part (`@theme`: `tokens.css`), `cn.ts` |
 | Add or rename an MCP tool | `mcp/README.md`, `docs/ontology/capabilities/mcp-tool-server.md`, and the vault README |
+| Improve speed, memory, reliability or a way of working | Its file in `docs/improvements/` |
 | Add a capability, domain, or element | `docs/ontology/<kind>s/<slug>.md` |
 
 ## Merging a pull request
@@ -36,11 +37,11 @@
 - Open every pull request as a draft (`gh pr create --draft`); drafts run no CI.
 - `pnpm pr:land <number>` is the only way to `main`: it marks a draft ready,
   awaits its CI run and merges green; red returns. A head behind `main` still
-  merges directly when it shares no file with `main` and the tests reaching
-  both sides pass on the trial merge; otherwise it takes the train.
+  merges directly when it shares no file with `main` and, on the trial merge,
+  all contracts, and tests reaching both sides, pass; else it takes the train.
   `pnpm pr:ci <number>` starts that run early; `--plan <n...>` previews.
   Preserve original commits with merge commits; never squash or rebase during
-  landing. It merges nothing while a release runs, and waits by itself.
+  landing. It merges nothing during a release; it waits.
 - `pnpm pr:land` refuses a `feat:` pull request that adds no
   `docs/records/changes/` record (`pnpm record:new -- --kind=change`), unless
   its body has a `No change record: <why no user can notice it>` line.
@@ -55,7 +56,7 @@
 
 ## Do not
 
-- Do not bypass hooks with `--no-verify`. If a lane is wrong, repair the lane
+- Do not bypass hooks with `--no-verify`. If a lane is wrong, repair it
   (`docs/DECISIONS.md` (96)).
 - Run `git reset --hard` or `git push --force` only when the user asks, and
   never on `main`.

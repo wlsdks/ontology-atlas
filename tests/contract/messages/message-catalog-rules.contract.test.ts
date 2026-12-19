@@ -4,7 +4,7 @@ import { listLocales } from '../../../scripts/i18n/build-messages.mjs';
 import { checkEntry, checkLocale, SCRIPT_RULES } from '../../../scripts/i18n/check-translation-coverage.mjs';
 import { KEEP_TERMS, keepTermsIn } from '../../../scripts/lib/i18n/keep-terms.mjs';
 
-/** Script purity, keep-terms, arguments and plural categories, read from one catalog pass per locale. */
+/** Script purity, codes in sentences, keep-terms, arguments and plural categories, read from one catalog pass per locale. */
 
 const locales = listLocales();
 const translated = locales.filter((locale) => locale !== 'en');
@@ -35,6 +35,10 @@ describe('the catalog is read', () => {
 describe.each(locales)('%s catalog', (locale) => {
   it('has no foreign script', () => {
     expect(offenders(locale, 'script')).toEqual([]);
+  });
+
+  it('prints no code in a sentence', () => {
+    expect(offenders(locale, 'code')).toEqual([]);
   });
 
   it('uses only branches its plural rules reach', () => {
@@ -88,6 +92,25 @@ describe('catalog script purity', () => {
 
   it('a locale with no script column fails', () => {
     expect(scriptErrors('fr', 'Ouvrir')).toHaveLength(1);
+  });
+});
+
+describe('a code in a sentence', () => {
+  const codeErrors = (locale: string, text: string) => entryErrors('code', locale, text);
+
+  it.each([
+    ['en', 'Search could not run ({code}). Your files are unchanged.'],
+    ['ko', '검색하지 못했어요 ({code})'],
+    ['ja', '検索できませんでした：{errorCode}。'],
+    ['zh', '无法搜索（{code}）'],
+  ])('%s: is caught', (locale, text) => {
+    expect(codeErrors(locale, text)).toHaveLength(1);
+  });
+
+  it('a label that names a code, a count of code and a branch chosen by a code are not', () => {
+    expect(codeErrors('en', 'Code: {code}')).toEqual([]);
+    expect(codeErrors('en', 'doc {doc} · code {code}')).toEqual([]);
+    expect(codeErrors('en', '{code, select, gone {The file is gone.} other {Try again.}}')).toEqual([]);
   });
 });
 

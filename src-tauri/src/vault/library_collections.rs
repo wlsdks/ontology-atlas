@@ -1,9 +1,9 @@
+use super::save_over::Over;
 #[cfg(unix)]
 use super::scope::canonical_root;
 #[cfg(not(unix))]
-use super::scope::{ensure_inside_canonical, resolve_inside, resolve_write_target_inside};
-#[cfg(not(unix))]
-use super::write::write_text_atomically;
+use super::scope::{ensure_inside_canonical, resolve_inside};
+use super::write::write_vault_bytes_blocking;
 use crate::blocking::run_blocking;
 #[cfg(unix)]
 use crate::confined_files;
@@ -65,8 +65,9 @@ pub(crate) fn read_library_collections(root_path: String) -> Result<Option<Strin
     }
 }
 
-/// Serialized only within this process; external editors do not share the lock, so a
-/// conflict returns the current bytes and callers re-read.
+/// Serialized only within this process; external editors do not share the lock, so the file is
+/// checked against `expected_content` right before it is replaced, and a conflict returns the current
+/// bytes for the caller to read again.
 #[tauri::command]
 pub(crate) async fn write_library_collections(
     root_path: String,
@@ -94,41 +95,28 @@ fn write_library_collections_blocking(
     ::confined_files::VaultSidecar::new(std::path::PathBuf::from(&root_path))
         .create_folder()
         .map_err(|error| error.to_string())?;
-
-    #[cfg(unix)]
-    {
-        let root = canonical_root(&root_path)?;
-        let root_handle = confined_files::open_absolute_directory_no_follow(&root)?;
-        let (parent, file_name) = confined_files::open_entry_parent(&root_handle, RELATIVE_PATH)?;
-        let current = confined_files::read_entry_text(&parent, &file_name)?;
-        if current != expected_content {
-            return Ok(LibraryCollectionsWriteResult {
-                written: false,
-                current_content: current,
-            });
-        }
-        confined_files::write_entry_atomically(&parent, &file_name, &content, 0o600)?;
-        Ok(LibraryCollectionsWriteResult {
+    let over = expected_content
+        .as_deref()
+        .map_or(Over::NewFile, |text| Over::Bytes(text.as_bytes()));
+    let written = write_vault_bytes_blocking(
+        root_path.clone(),
+        RELATIVE_PATH.into(),
+        content.as_bytes(),
+        Some(0o600),
+        over,
+    );
+    match written {
+        Ok(()) => Ok(LibraryCollectionsWriteResult {
             written: true,
             current_content: Some(content),
-        })
-    }
-
-    #[cfg(not(unix))]
-    {
-        let path = resolve_write_target_inside(&root_path, RELATIVE_PATH)?;
-        let current = read_library_collections_file(&path)?;
-        if current != expected_content {
-            return Ok(LibraryCollectionsWriteResult {
+        }),
+        Err(refusal) if refusal.starts_with("Vault conflict") => {
+            Ok(LibraryCollectionsWriteResult {
                 written: false,
-                current_content: current,
-            });
+                current_content: read_library_collections(root_path)?,
+            })
         }
-        write_text_atomically(&path, &content)?;
-        Ok(LibraryCollectionsWriteResult {
-            written: true,
-            current_content: Some(content),
-        })
+        Err(error) => Err(error),
     }
 }
 

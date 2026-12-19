@@ -17,10 +17,8 @@ pub enum ConceptKind {
 /// The relations a view lays out from. The map's other relations never reach it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Relation {
-    /// The first concept holds the second.
+    /// The first concept holds the second; one concept holds each.
     Contains,
-    /// The first concept sits in the second.
-    BelongsTo,
     DependsOn,
 }
 
@@ -82,7 +80,6 @@ impl<'a> ConceptGraph<'a> {
             };
             match relation {
                 Relation::Contains => contains.push((from, to)),
-                Relation::BelongsTo => contains.push((to, from)),
                 Relation::DependsOn => depends_on.push((from, to)),
             }
         }
@@ -131,15 +128,15 @@ impl<'a> ConceptGraph<'a> {
     }
 }
 
-/// Where each concept sits: a capability in the first domain holding it, an element in the first
-/// capability holding it, else the first domain. Every list is in id order.
+/// Where each concept sits, as the graph's `Contains` relations say. Every list is in id order.
 #[derive(Clone, Debug, Default)]
 pub struct Containment {
     /// The first project; a view has one centre.
     pub project: Option<usize>,
     pub domains: Vec<usize>,
     pub capabilities: Vec<usize>,
-    /// A capability's domain, an element's capability or domain; `None` for every other concept.
+    /// A domain's or a capability's domain, an element's capability or domain; `None` where
+    /// nothing of those kinds holds it.
     pub owner: Vec<Option<usize>>,
     /// The elements a capability or a domain owns itself.
     pub own_elements: Vec<Vec<usize>>,
@@ -149,28 +146,17 @@ impl Containment {
     /// O(V + E).
     pub fn read(graph: &ConceptGraph<'_>) -> Self {
         let count = graph.concepts.len();
-        let mut first_capability: Vec<Option<usize>> = vec![None; count];
-        let mut first_domain: Vec<Option<usize>> = vec![None; count];
+        let mut owner: Vec<Option<usize>> = vec![None; count];
         for &(holder, held) in &graph.contains {
-            let first = match graph.kind(holder) {
-                Some(ConceptKind::Capability) => first_capability.get_mut(held),
-                Some(ConceptKind::Domain) => first_domain.get_mut(held),
-                _ => None,
+            let sits_there = match graph.kind(holder) {
+                Some(ConceptKind::Domain) => graph.kind(held) != Some(ConceptKind::Project),
+                Some(ConceptKind::Capability) => graph.kind(held) == Some(ConceptKind::Element),
+                _ => false,
             };
-            if let Some(first) = first {
-                *first = Some(first.map_or(holder, |known| known.min(holder)));
+            if let Some(owner) = owner.get_mut(held).filter(|_| sits_there) {
+                owner.get_or_insert(holder);
             }
         }
-        let owner: Vec<Option<usize>> = graph
-            .concepts
-            .iter()
-            .zip(first_capability.iter().zip(&first_domain))
-            .map(|(concept, (&capability, &domain))| match concept.kind {
-                ConceptKind::Capability => domain,
-                ConceptKind::Element => capability.or(domain),
-                ConceptKind::Domain | ConceptKind::Project => None,
-            })
-            .collect();
         let mut own_elements = vec![Vec::new(); count];
         for element in graph.of_kind(ConceptKind::Element) {
             let owned = owner
@@ -221,7 +207,7 @@ mod tests {
     }
 
     #[test]
-    fn an_element_sits_in_its_first_capability_before_any_domain() {
+    fn each_concept_sits_where_the_graph_says() {
         let graph = ConceptGraph::new(
             [
                 ("c2", Capability),
@@ -232,10 +218,8 @@ mod tests {
                 ("loose", Capability),
             ],
             [
-                ("d", "e", Relation::Contains),
-                ("c2", "e", Relation::Contains),
-                ("e", "c1", Relation::BelongsTo),
-                ("c1", "d", Relation::BelongsTo),
+                ("c1", "e", Relation::Contains),
+                ("d", "c1", Relation::Contains),
                 ("p", "loose", Relation::Contains),
                 ("d", "missing", Relation::Contains),
             ],

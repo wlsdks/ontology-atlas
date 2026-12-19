@@ -212,7 +212,9 @@ keyboard focus to its opener, including when a native pointer click did not focu
   A row wears a service's own mark **only where that service's published brand guideline was read
   and permits monochrome use to show an integration** — GitHub. Simple Icons is CC0, but CC0
   waives copyright and not trademark, so every other service falls back to the generic connector
-  glyph rather than to an assumption that nobody would mind.
+  glyph rather than to an assumption that nobody would mind. The mark follows what runs: the
+  host of the address, or the image a container runs, has to be the service's own. A name, a
+  path or an argument that mentions the service earns none.
 
 MCP attaches to **the folder**, not to an Atlas screen. Two halves are native —
 reading what this machine already registers, and keeping a token in the OS keychain.
@@ -307,15 +309,23 @@ and Escape. The record is in `docs/DECISIONS.md` (one list).
 - **An install link only pre-fills.** `ontology-atlas://mcp?install=<base64>` — registered
   with macOS by the installed app, and reachable as `?install=` on `/mcp` inside the app
   (opened in a plain browser, that address shows the app-only page) —
-  opens the dialog filled in and waits for the press. An unknown field or a
-  hidden character refuses the whole payload, no value survives, and every argument is
-  rendered verbatim — the lesson of CVE-2025-54133. The by-hand form refuses a hidden
-  character in what runs too.
+  opens the dialog filled in and waits for the press. One line in the form says that a link
+  from outside Atlas filled it in, and the saved row (`origin: install-link`) and its detail
+  keep saying so. The whole payload is refused, with the reason in a sentence, for an unknown
+  field, a character that draws as nothing or as a blank, a user name before the host, or
+  `http://` to another computer. No value survives, and every argument is rendered verbatim,
+  the lesson of CVE-2025-54133. The by-hand form refuses the same characters in what runs and
+  a user name before the host, and warns about `http://` to another computer without stopping it.
+- **The real host stands before the press.** Under an address the form names the host the
+  connection opens, as the URL parser reads it, and says when that is not the one written. An
+  attached row says it too when the two differ.
   The app answers that one address and nothing else. A press while it is closed starts it
   and opens the form. A press while it runs moves the
   window already open to the form as the rail would, without loading the page again, so the
   folder stays open and a coding agent's conversation goes on; pressing the same link
-  again opens its form again, and an open dialog gives way to it. A refused link is logged and dropped rather than followed.
+  again opens its form again, and an open dialog gives way to it. Where a form or an open dialog
+  holds unsaved text, Atlas first asks whether to discard it
+  ([Full editor](projects.md), "Leaving with unsaved text"). A refused link is logged and dropped rather than followed.
 
 **What is native**: finding what is already registered, resolving a runtime path, and keeping
 a token are the app's own (Rust). Adding, editing and removing connectors only change the

@@ -32,6 +32,9 @@ function markdownFiles(root, path) {
   });
 }
 
+/** Agents that compare or fetch and decide nothing may run on a cheaper model (docs/engineering/agent-effort.md). */
+const LOOKUP_AGENTS = new Set(['citation-checker']);
+
 export function inspectTree(root, tree) {
   const files = ['skills', 'agents'].flatMap((dir) => markdownFiles(root, `${tree}/${dir}`));
   const skills = files.filter((file) => new RegExp(`^${tree.replace('.', '\\.')}/skills/[^/]+/SKILL\\.md$`).test(file));
@@ -52,7 +55,8 @@ export function inspectTree(root, tree) {
       }
       if (tree === '.claude' && agents.includes(file)) {
         if (!field('tools')) failures.push(`${file}: missing tools allowlist`);
-        if (!['opus', 'fable'].includes(field('model'))) failures.push(`${file}: missing or invalid model (opus or fable)`);
+        const models = LOOKUP_AGENTS.has(expectedName) ? ['sonnet', 'haiku', 'opus', 'fable'] : ['opus', 'fable'];
+        if (!models.includes(field('model'))) failures.push(`${file}: missing or invalid model (${models.join(' or ')})`);
         if (!/^[1-9]\d*$/.test(field('maxTurns') ?? '')) failures.push(`${file}: missing or invalid maxTurns`);
       }
     }

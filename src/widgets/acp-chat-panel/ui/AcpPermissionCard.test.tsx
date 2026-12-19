@@ -175,7 +175,7 @@ describe('ontology write review: offers only one exact decision', () => {
 
     const review = screen.getByTestId('acp-ontology-change-review');
     expect(review.textContent).toContain('capabilities/contextual-editing');
-    expect(review.textContent).toContain('depends_on');
+    expect(review.textContent).toContain(koMessages.edgeTypes.depends_on);
     expect(review.textContent).toContain('domains/graph-modeling');
     expect(screen.queryByTestId('acp-permission-allow-always')).toBeNull();
   });
@@ -772,13 +772,13 @@ describe('permission card: shows the document verdict before writing', () => {
     expect(screen.getByTestId('acp-permission-reject')).toBeTruthy();
   });
 
-  it('a failing page lists its codes with the first message, before the person decides', () => {
+  it('a failing page lists its faults in words with their codes, before the person decides', () => {
     render(
       cardWithVerdict({
         ok: false,
         problems: [
-          { code: 'uncited-fact', message: '인용 없는 사실', line: 12 },
-          { code: 'citation-target-missing', message: '없는 파일' },
+          { code: 'uncited-fact', message: 'machine', line: 12, detail: { key: 'uncited-fact' } },
+          { code: 'citation-target-missing', message: 'machine' },
         ],
       }),
     );
@@ -786,7 +786,8 @@ describe('permission card: shows the document verdict before writing', () => {
     expect(block.getAttribute('data-ok')).toBe('false');
     expect(block.textContent).toContain('2건');
     expect(block.textContent).toContain('uncited-fact:12');
-    expect(block.textContent).toContain('인용 없는 사실');
+    expect(block.textContent).toContain('Facts의 12번째 줄에 근거가 없어요.');
+    expect(block.textContent).not.toContain('machine');
     expect(block.textContent).toContain('citation-target-missing');
 
     expect(screen.getByTestId('acp-permission-allow')).toBeTruthy();
@@ -1028,10 +1029,10 @@ describe('a one-field patch: the decision first, the evidence after', () => {
     expect(value('domains').querySelector('[data-value-kind="empty-list"]')).toHaveTextContent(koMessages.ontologyChangeReview.valueEmptyList);
     expect(value('display').querySelector('[data-value-kind="empty-text"]')).toHaveTextContent(koMessages.ontologyChangeReview.valueEmptyText);
     const summary = screen.getByTestId('task-review-summary');
-    expect(summary).toHaveTextContent('relation_notes · x');
+    expect(summary).toHaveTextContent(`${koMessages.ontologyChangeReview.fieldName.relation_notes} · x`);
     expect(summary).toHaveTextContent('kept');
-    expect(summary).toHaveTextContent('relation_notes · y');
-    expect(summary).toHaveTextContent('relation_notes · z');
+    expect(summary).toHaveTextContent(`${koMessages.ontologyChangeReview.fieldName.relation_notes} · y`);
+    expect(summary).toHaveTextContent(`${koMessages.ontologyChangeReview.fieldName.relation_notes} · z`);
     expect(summary).toHaveTextContent('{"nested":1}');
     expect(screen.getByTestId('task-review-coverage')).toHaveTextContent(KO.taskReview.detailsPointer);
   });

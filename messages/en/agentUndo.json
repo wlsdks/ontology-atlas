@@ -14,19 +14,30 @@
   "reopen": "Undo…",
   "undoAll": "Undo all",
   "undo": "Undo",
+  "finishUndo": "Finish undo",
   "undoing": "Undoing…",
   "undone": "Undone",
   "undoTogether": "Puts back all {count, plural, one {# file} other {# files}} this write changed together",
   "unrecorded": "The last turn's changes are not listed yet. They appear when the next turn starts, or when you press Undo all.",
+  "cutShort": "Atlas closed while the agent was still working. Anything it wrote then that is not listed here cannot be undone here.",
+  "cutShortFiles": "Changed before Atlas opened again, by the agent or by someone else: {paths}{more, plural, =0 {} other { and # more}}",
   "editedSince": "edited since",
-  "keptEdit": "You edited a file of this write afterwards, so Undo keeps your edit",
+  "laterWrite": "changed again later",
+  "letterCase": "letter case only",
+  "keptEdit": "A file of this write was edited afterwards, so Undo keeps that edit",
+  "keptLaterWrite": "A later write changed a file of this write too. Undo the later one first",
+  "keptLetterCase": "Only the letter case of a name changed, which this disk cannot put back",
   "change": {
     "created": "Added",
     "modified": "Changed",
     "deleted": "Deleted"
   },
-  "refused": "Kept as you left them: {paths}. You edited them after the agent, so that write was not undone.",
+  "refused": "Not undone: {paths}. Edited after the agent's write, so Undo keeps that edit.",
+  "refusedLaterWrite": "Not undone yet: {paths}. Changed again by a later write in this list; undo that one first.",
+  "refusedLetterCase": "Not undone: {paths}. Only upper and lower case changed in the name, and this disk treats both names as one file. Rename it yourself to get the old name back.",
   "failed": "Undo stopped: {reason}. The files are as they were before you pressed it.",
+  "stoppedPartway": "Undo stopped partway: {reason}. Writes below that still offer Undo are not fully back; press it to try again.",
+  "unfinished": "An earlier undo did not finish, so only some files are back. Press Finish undo to put back the rest.",
   "turnUnavailable": "This turn has no undo: {reason}. Each change it makes asks you first.",
   "applyUnavailable": "The last change has no undo: {reason}.",
   "reason": {
@@ -36,6 +47,7 @@
     "keptChanging": "a file kept changing while it was copied",
     "copyDamaged": "a kept copy is missing or damaged",
     "notGranted": "this folder is no longer open in Atlas",
+    "fileNotWritten": "a file in the folder could not be written",
     "storeUnavailable": "the undo store in the app's data folder could not be written"
   }
 }

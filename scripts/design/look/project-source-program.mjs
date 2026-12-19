@@ -78,7 +78,11 @@ async function exposeAnswers(page) {
         const file = await inner("read_vault_text_file", { rootPath, relativePath }).catch(() => null);
         return file?.text ?? null;
       },
-      writeText: (relativePath, content) => inner("write_vault_text_file", { rootPath, relativePath, content }),
+      writeText: async (relativePath, content) => {
+        const there = await inner("read_vault_text_file", { rootPath, relativePath }).catch(() => null);
+        const over = there === null ? "newFile" : { text: there.text };
+        return inner("write_vault_text_file", { rootPath, relativePath, content, over });
+      },
       inspect: (folder) => inner("inspect_project_source", { rootPath: folder, vaultRoot: rootPath }).catch(() => null),
     });
   });

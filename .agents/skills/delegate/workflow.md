@@ -31,8 +31,7 @@ budget. The merge rule: commit on the slice branch, do not push, open no pull
 request. The check rule: a worker runs `pnpm checks:changed -- --run --slice` once, when
 the work is finished. After a small fix it reruns only what failed, and after the
 lead has merged the slice it does not run slice checks again. That command leaves
-out the slow steps (browser specs, builds, `pnpm test:contracts` and the others it
-names); they run once, in the lead's `pnpm integration:pr`. A worker may run by
+out the slow steps (browser specs, builds and the others it names); they run once, in the lead's `pnpm integration:pr`. A worker may run by
 name a browser spec that proves its own behaviour.
 
 Under its headings add only what a script cannot know: the intent and the

@@ -50,6 +50,8 @@ export {
 } from "./lib/node-agent-target";
 export type { ConceptGaps } from "./model/concept-gaps";
 export {
+  domainAround,
+  holderByConcept,
   isContainmentRelation,
   getChangeBaseline,
   keepChangeBaseline,

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { GitBranch, Plus } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import {
   eligibleRelationTargets,
@@ -9,8 +9,10 @@ import {
   relationsAllowedFor,
   type MeaningEditRelation,
 } from '@/entities/knowledge-graph';
+import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import type { RelationRequest } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { nameOrder } from '@/shared/lib/locale-text/text-order';
 import { Button, CloseButton, RowButton, Surface, Textarea } from '@/shared/ui';
 import { fieldLabel } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
@@ -54,6 +56,8 @@ interface Draft {
   relation: MeaningEditRelation;
   targetId: string;
   why: string;
+  /** The reason the draft opened with, so a relation only being read holds nothing unsaved. */
+  openedWhy: string;
   from: { relation: MeaningEditRelation; targetId: string } | null;
 }
 
@@ -90,6 +94,7 @@ export function MeaningEditorPanel({
   className?: string;
 }) {
   const t = useTranslations('meaningEditor');
+  const locale = useLocale();
   const format = useFormatter();
   const allowed = useMemo(() => relationsAllowedFor(source.kind), [source.kind]);
   const firstRelation = allowed.includes(initialRelation) ? initialRelation : (allowed[0] ?? 'dependsOn');
@@ -97,6 +102,7 @@ export function MeaningEditorPanel({
     relation: firstRelation,
     targetId: initialTargetId ?? '',
     why: initialWhy,
+    openedWhy: initialWhy,
     from: initialTargetId ? { relation: initialRelation, targetId: initialTargetId } : null,
   });
   const [draft, setDraft] = useState<Draft | null>(openingDraft);
@@ -136,6 +142,7 @@ export function MeaningEditorPanel({
         : [],
     [candidates, draft, query, source],
   );
+  useUnsavedText(open && draft !== null && draft.why !== draft.openedWhy);
   const whyRequired = draft?.relation === 'dependsOn';
   const canApply = Boolean(draft && target) && (!whyRequired || Boolean(draft?.why.trim()));
   const nextStep = !target ? 'nextTarget' : canApply ? 'keysHint' : 'nextWhy';
@@ -145,9 +152,9 @@ export function MeaningEditorPanel({
         (a, b) =>
           (a.direction === b.direction ? 0 : a.direction === 'out' ? -1 : 1) ||
           RELATION_ORDER.indexOf(a.relation) - RELATION_ORDER.indexOf(b.relation) ||
-          a.otherTitle.localeCompare(b.otherTitle),
+          nameOrder(locale)(a.otherTitle, b.otherTitle),
       ),
-    [relations],
+    [locale, relations],
   );
 
   useEffect(() => {
@@ -224,6 +231,7 @@ export function MeaningEditorPanel({
       relation: allowed.includes(row.relation) ? row.relation : firstRelation,
       targetId: row.otherId,
       why: row.why ?? '',
+      openedWhy: row.why ?? '',
       from: { relation: row.relation, targetId: row.otherId },
     });
   };
@@ -236,7 +244,7 @@ export function MeaningEditorPanel({
 
   const startAdd = () => {
     setError(null);
-    setDraft({ relation: firstRelation, targetId: '', why: '', from: null });
+    setDraft({ relation: firstRelation, targetId: '', why: '', openedWhy: '', from: null });
     setQuery('');
     window.requestAnimationFrame(() => targetRef.current?.focus());
   };

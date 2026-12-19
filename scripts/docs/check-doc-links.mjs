@@ -17,6 +17,7 @@ import {
   isHistoricalDoc,
   linkFragment,
 } from '../lib/docs/doc-links.mjs';
+import { judgeUrl } from '../lib/research/source-verdict.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -212,6 +213,8 @@ async function checkExternal(root) {
   const worker = async () => {
     while (cursor < entries.length) {
       const [url, origin] = entries[cursor++];
+      // A site whose terms keep programs out stays unvisited; a person follows that link.
+      if (judgeUrl(url).refused) continue;
       try {
         const response = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(10_000) });
         if (response.status >= 400) failures.push(`${origin} → ${url} (HTTP ${response.status})`);

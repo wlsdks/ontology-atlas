@@ -95,6 +95,18 @@ impl Revision {
     }
 }
 
+/// What a replace is made over. Every caller states it: one that could leave it out would discard
+/// what another writer put there since.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Replaces {
+    /// The version an earlier read returned.
+    Read(Revision),
+    /// No file was there.
+    NoFile,
+    /// A file that cannot be read, which the caller was asked to discard.
+    Unreadable,
+}
+
 /// The text of a file and the revision it was read at.
 #[derive(Debug)]
 pub struct Stored {
@@ -431,21 +443,24 @@ impl VaultSidecar {
     }
 
     /// Replaces the file with `text`: a new file beside it, flushed, then renamed over it and the
-    /// folder flushed. It is refused if the file is not at `expected` (what an earlier read
-    /// returned; the file as it is now when `None`) when the rename is about to happen, so a line
-    /// another writer appended since is never discarded.
+    /// folder flushed. It is refused if the file is not what `replaces` says when the rename is
+    /// about to happen, so a line another writer appended since is never discarded.
     pub fn replace_text(
         &self,
         filename: &str,
         text: &str,
-        expected: Option<Revision>,
+        replaces: Replaces,
     ) -> Result<(), SidecarError> {
         let filename = one_name(filename)?;
         let folder = self.create_folder()?;
         let path = folder.join(filename);
         let initial = current_revision(&path)?;
-        let required = expected.or(initial);
-        if expected.is_some() && expected != initial {
+        let required = match replaces {
+            Replaces::Read(revision) => Some(revision),
+            Replaces::NoFile => None,
+            Replaces::Unreadable => initial,
+        };
+        if required != initial {
             return Err(SidecarError::Changed(filename.to_string()));
         }
         let temporary = folder.join(next_atomic_temporary_name(filename));
@@ -597,7 +612,7 @@ mod tests {
             .expect("reads")
             .expect("a file");
         sidecar.append_line("log.jsonl", "two").expect("appends");
-        let refused = sidecar.replace_text("log.jsonl", "folded\n", Some(read.revision));
+        let refused = sidecar.replace_text("log.jsonl", "folded\n", Replaces::Read(read.revision));
         assert!(
             matches!(refused, Err(SidecarError::Changed(_))),
             "{refused:?}"
@@ -608,7 +623,7 @@ mod tests {
             .expect("reads")
             .expect("a file");
         sidecar
-            .replace_text("log.jsonl", "folded\n", Some(read.revision))
+            .replace_text("log.jsonl", "folded\n", Replaces::Read(read.revision))
             .expect("replaces");
         assert_eq!(file_text(&vault, "log.jsonl"), "folded\n");
         let mut entries: Vec<String> = std::fs::read_dir(vault.path().join(SIDECAR_FOLDER))
@@ -744,6 +759,25 @@ mod tests {
         assert!(!outside.path().join("created-by-the-link").exists());
     }
 
+    #[test]
+    fn a_file_another_writer_made_since_it_was_found_missing_is_kept() {
+        let vault = vault();
+        let sidecar = sidecar(&vault);
+        assert!(
+            sidecar
+                .read_text("log.jsonl", 100)
+                .expect("reads")
+                .is_none()
+        );
+        sidecar.append_line("log.jsonl", "theirs").expect("appends");
+        let refused = sidecar.replace_text("log.jsonl", "mine\n", Replaces::NoFile);
+        assert!(
+            matches!(refused, Err(SidecarError::Changed(_))),
+            "{refused:?}"
+        );
+        assert_eq!(file_text(&vault, "log.jsonl"), "theirs\n");
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_replaced_file_keeps_the_permission_bits_it_had() {
@@ -753,8 +787,10 @@ mod tests {
         sidecar.append_line("log.jsonl", "one").expect("appends");
         let file = vault.path().join(SIDECAR_FOLDER).join("log.jsonl");
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).expect("chmod");
+        let read = sidecar.read_text("log.jsonl", 100).expect("reads");
+        let replaces = Replaces::Read(read.expect("a file").revision);
         sidecar
-            .replace_text("log.jsonl", "two\n", None)
+            .replace_text("log.jsonl", "two\n", replaces)
             .expect("replaces");
         let mode = std::fs::metadata(&file)
             .expect("metadata")
@@ -774,7 +810,7 @@ mod tests {
             s.create_text_exclusive("receipt.json", "{}").map(drop)
         }),
         ("replace_text", |s| {
-            s.replace_text("rounds.json", "{}", None)
+            s.replace_text("rounds.json", "{}", Replaces::NoFile)
         }),
         ("below.create_folder", |s| {
             s.below("undone").create_folder().map(drop)

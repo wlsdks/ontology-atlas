@@ -1,5 +1,6 @@
 import { isWikiPage, type VaultDoc } from "@/entities/docs-vault";
 import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
+import { nameOrder } from "@/shared/lib/locale-text/text-order";
 
 /** What a link in the reader says instead of its slug: the target's title and, for a concept, its kind. */
 export interface ReaderLinkTarget {
@@ -68,8 +69,6 @@ export interface PageFoot {
   concepts: FootLink[];
 }
 
-const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title);
-
 /**
  * Where the open page sits, from the listing alone: the pages whose links point here and the
  * concepts it names (`describes:`, which Rust resolves, and body links to a document with `kind:`).
@@ -80,6 +79,7 @@ export function pageNeighbours(
   docs: readonly VaultDoc[],
   targets: ReadonlyMap<string, ReaderLinkTarget>,
   describes: readonly string[],
+  locale: string,
 ): Pick<PageFoot, "linkedFrom" | "concepts"> {
   const linkedFrom: FootLink[] = [];
   let self: VaultDoc | undefined;
@@ -97,6 +97,8 @@ export function pageNeighbours(
   };
   for (const target of describes) take(target);
   for (const target of self?.linksOut ?? []) take(target);
+  const byName = nameOrder(locale);
+  const byTitle = (a: FootLink, b: FootLink) => byName(a.title, b.title);
   return { linkedFrom: linkedFrom.sort(byTitle), concepts: [...concepts.values()].sort(byTitle) };
 }
 

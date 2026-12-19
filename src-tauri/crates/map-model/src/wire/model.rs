@@ -44,6 +44,7 @@ pub(super) fn encode(
     to.out.count(model.domains.len());
     for domain in &model.domains {
         to.one(domain.id);
+        to.out.count(domain.capability_count);
         to.out.count(domain.element_count);
         to.out.count(domain.dependents);
         to.out.count(domain.own_links);

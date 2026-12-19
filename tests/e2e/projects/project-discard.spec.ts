@@ -9,7 +9,7 @@ async function openEditor(page: import('@playwright/test').Page) {
   await expect(page.getByRole('textbox', { name: '이름', exact: true })).toHaveValue('Online Store');
 }
 
-/** Discard and Keep editing are proven in `ProjectEditorPage.loading.test.tsx`; this is where the refusal stands. */
+/** Discard and Keep editing are proven in `LeaveQuestion.test.tsx`; this is where the refusal stands. */
 test('a refused save names the folded error beside the button, clear of the title bar', async ({ page }) => {
   await openEditor(page);
   const links = page.getByTestId('project-input-links');

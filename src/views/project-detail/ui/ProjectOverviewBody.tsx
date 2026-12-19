@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import type { VaultDoc } from "@/entities/docs-vault";
 import type { MapEvidenceAvailability } from "@/features/vault-ontology";
+import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
 import { useMediaQuery } from "@/shared/lib/use-media-query";
 import { cn } from "@/shared/lib/cn";
 import type { DomainCompositionRow } from "../model/domain-composition";
@@ -168,14 +169,7 @@ export function ProjectOverviewBody({
   // A selection whose concept left the vault, or whose fold a resize undid, is cleared as it is seen.
   if (selectedId !== null && !selectionShown) setSelectedId(null);
 
-  useEffect(() => {
-    if (selectedId === null) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) setSelectedId(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedId]);
+  useScreenEscape(selectedId !== null, () => setSelectedId(null));
 
   const inspectorDrift = (capabilityId: string | null): DriftMarks | null => {
     if (!capabilityId) return null;

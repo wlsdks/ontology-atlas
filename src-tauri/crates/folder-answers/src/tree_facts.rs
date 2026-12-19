@@ -23,6 +23,7 @@ pub(crate) use map_summary::map_summary;
 pub use map_summary::{MapKindCounts, VaultMapSummary};
 pub use project_page::{CapabilityFacts, DomainFacts, ProjectFacts};
 pub use reading::ReaderLanguage;
+pub(crate) use reading::relation_kind;
 pub use related_notes::{RELATED_NOTES_MAX, RelatedNote, RelatedNoteReason};
 
 /// The list a screen asks of the open folder.

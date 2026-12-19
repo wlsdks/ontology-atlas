@@ -137,6 +137,18 @@ from texts the scan already read: Git hooks, workflows, check scripts and
 `.github/check-programs.yml`, a declarative file that says what each script a hook or workflow
 calls checks. Atlas reads it and runs nothing.
 
+**Missed** (`docs/specs/2026-12-19-fixed-later.md`, `harness.checks.missed.*`) sits under After
+merge's heading, above its workflows, in the app with a connected repository. One button asks an agent
+to look through the Git history for problems fixed only after they had been merged, to group them, and
+to write them as pages in `repeated-fixes/` in the ontology folder
+(`docs/contracts/repeated-fixes.md`). The first look starts two months back, a later one from the last
+date in the overview, and the button then reads Look again. Beside it stand what the agent reads, where
+it writes and that it is told not to change code, the agent named; Show the request unfolds the text
+itself. A press opens the map's conversation with that agent and sends the request as the person's
+turn. Nothing is sent before it, and a named agent that is gone at the press changes the button instead
+of sending the request to another. With no agent ready, a link to Agents stands in the button's place.
+Atlas reads no commit and writes no page; no screen lists the pages yet.
+
 **Push times** (`docs/specs/2026-12-15-checks-push-lane-times.md`, `harness.checks.push.*`) sits
 after the `pre-push` row, on the command rows' columns: one heading row (Push times, the last push's
 branch and when, Range of recent passes, and a Recent pushes button), then Whole push, its wait and

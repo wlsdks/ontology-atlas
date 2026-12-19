@@ -210,6 +210,9 @@
   },
   "notRepository": "{folder}フォルダはGitリポジトリではありません",
   "notRepositoryBody": "リポジトリの最上位フォルダを選んでください。",
+  "gitRefused": "Gitが{repo}を読めませんでした",
+  "gitRefusedBody": "そのフォルダでgit statusを実行すると理由がわかります。解決したら、もう一度読み込んでください。",
+  "readAgain": "もう一度読み込む",
   "header": {
     "waiting": "返答待ち{count}",
     "sameFolder": "同じフォルダ{count}",
