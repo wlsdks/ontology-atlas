@@ -1,0 +1,161 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import type { FixRecord, FixVerdict, PlaceId, WorkaroundPlace, WorkaroundReport } from "../../src/shared/lib/workarounds";
+import { FIRST_RUN_STARTER_DISMISSED_KEY } from "../../src/features/first-run-starter/model/first-run-starter-dismiss";
+import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from "./desktop-rail-arrival-harness";
+import { answerWorkarounds, fakeWorkarounds, listWorkaroundFixes, serveFakeWorkarounds, type FakeFix } from "./fake-workarounds-commands";
+import { openMapOnApp, READY_AGENT } from "./map/open-map-on-app";
+import { storefrontSampleFiles } from "./map/storefront-sample-files";
+
+/**
+ * Criterion 7 of `docs/specs/2026-12-19-weeds-lens.md`, the recovery proof, with Rust's verdict as a
+ * fixture: one press on Fix runs Atlas's brief in the fix's worktree, a fresh conversation runs the
+ * check on the base and reports its line, and the lens shows the judgment. A held check shows
+ * before → after and `checkHeld` while the map's count stays until merge, with `strip.fixed` in this
+ * week's cell; after the merge the count steps down. A check that passes on the old code changes no
+ * count. The agent is the fake's (`fake-workarounds-commands.ts`).
+ */
+
+test.use({ viewport: { width: 1512, height: 950 } });
+
+/** What the map's last Flat frame drew for the lens: each count's figure, and the one it steps from. */
+interface LensProbe {
+  lens?: () => { counts: { id: string; text: string; from: string | null }[] } | null;
+}
+
+const MONDAYS = ["2026-09-28", "2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14"];
+const WORKTREE = "/app-data/fix-worktrees/vault-1a2b3c4d/fix-focusLater-cart";
+const BASE = `${WORKTREE}-base`;
+const CHECK = "src/cart/cart-focus.test.ts";
+const BRIEF = "Fix the focus a frame later in the cart by changing what makes the wait necessary.";
+const CHECK_BRIEF = `Run ${CHECK} here and in the fix's worktree.`;
+const CHECK_LINE = `ATLAS-CHECK-RESULT {"check":"pnpm vitest run ${CHECK}","old":"fail","new":"pass"}`;
+
+function place(id: PlaceId, count: number, rank: WorkaroundPlace["rank"]): WorkaroundPlace {
+  const name = id.slice(id.indexOf(":") + 1).replace(/[^a-z0-9]+/gi, "-");
+  const file = `src/${name}/index.ts`;
+  return {
+    id,
+    conceptId: id.startsWith("concept:") ? id.slice("concept:".length) : null,
+    folder: `src/${name}`,
+    count,
+    countEightWeeksAgo: null,
+    rank,
+    shapes: [{ shape: "focusLater", count, example: { shape: "focusLater", file, line: 12, text: "requestAnimationFrame(() => input.focus());" }, fixBranch: `atlas/fix-focusLater-${name}` }],
+    files: [{ file, count }],
+  };
+}
+
+function report(concepts: string[], fixedCount: number | null = null): WorkaroundReport {
+  const counts = [37, fixedCount ?? 21, 14, 9, 6];
+  const places = counts
+    .map((count, index) => place(`concept:${concepts[index]!}`, count, null))
+    .sort((a, b) => b.count - a.count)
+    .map((entry, index) => ({ ...entry, rank: (index + 1) as WorkaroundPlace["rank"] }));
+  const total = places.reduce((sum, entry) => sum + entry.count, 0);
+  const weeks = MONDAYS.map((weekStart, index) => ({
+    weekStart,
+    commit: `c${index}`,
+    total,
+    byPlace: Object.fromEntries(places.map((entry) => [entry.id, entry.count])),
+  }));
+  return { status: "ready", total, filesCounted: 412, unreadable: 0, offMapTotal: 0, places, weeks, historyStart: null, head: "c11" };
+}
+
+function fixOf(verdict: FixVerdict): FakeFix {
+  const branch = "atlas/fix-focusLater-cart";
+  return {
+    started: { fixId: branch, branch, worktree: WORKTREE, baseCommit: "c11", brief: BRIEF },
+    prepared: { fixId: branch, baseWorktree: BASE, worktree: WORKTREE, checkFiles: [CHECK], brief: CHECK_BRIEF },
+    verdict,
+    checkLine: CHECK_LINE,
+  };
+}
+
+/** The figure the canvas last drew for a place's concept. */
+const drawnFigure = (page: Page, placeId: PlaceId) =>
+  page.evaluate((id) => (window.__atlasMap as LensProbe | undefined)?.lens?.()?.counts.find((count) => count.id === id)?.text ?? null, placeId.slice("concept:".length));
+
+const drawnCapabilities = (page: Page) =>
+  page.evaluate(() => (window.__atlasMap?.nodes() ?? []).filter((node) => node.kind === "capability").map((node) => node.id).sort());
+
+/** Opens the map with an agent ready, counts, opens the lens and selects the place a fix takes on. */
+async function openOnPlace(page: Page, verdict: FixVerdict) {
+  await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_AGENT, { replaceFixture: true });
+  await page.addInitScript((key) => window.sessionStorage.setItem(key, "1"), FIRST_RUN_STARTER_DISMISSED_KEY);
+  await serveFakeWorkarounds(page, fixOf(verdict));
+  await openMapOnApp(page, "/en/topology/?guides=off&e2e=1");
+  await expect.poll(async () => (await drawnCapabilities(page)).length, { timeout: 30_000 }).toBeGreaterThan(5);
+  // The places are the sample's first five capabilities by id; the fix takes on the second.
+  const concepts = (await drawnCapabilities(page)).slice(0, 5);
+  const placeId: PlaceId = `concept:${concepts[1]!}`;
+  await answerWorkarounds(page, report(concepts));
+  await page.keyboard.press("w");
+  await expect(page.getByTestId("workarounds-lens")).toBeVisible();
+  // `2`: the place with 21, second after the one with 37.
+  await page.keyboard.press("2");
+  await expect(page.getByTestId("workarounds-inspector-count")).toHaveText("21");
+  return { placeId, concepts };
+}
+
+const row = (page: Page, placeId: PlaceId) => page.locator(`[data-testid="workarounds-row"][data-place="${placeId}"]`);
+
+test("a held check shows before and after, keeps the count until merge, then steps it down once", async ({ page }) => {
+  const fixed: FixVerdict = {
+    kind: "fixed",
+    before: 21,
+    after: 9,
+    removed: [{ shape: "focusLater", file: "src/capability-account-closure/index.ts", line: 12, text: "requestAnimationFrame(() => input.focus());" }],
+    check: `pnpm vitest run ${CHECK}`,
+  };
+  const { placeId, concepts } = await openOnPlace(page, fixed);
+
+  await page.getByTestId("workarounds-fix-press").click();
+  await expect(page.getByTestId("workarounds-result-fixed")).toBeVisible({ timeout: 20_000 });
+
+  // Atlas's brief went to a session in the fix's worktree, the check's to a fresh one on the base.
+  const fake = await fakeWorkarounds(page);
+  expect(fake.prompts).toEqual([
+    { cwd: WORKTREE, text: BRIEF },
+    { cwd: BASE, text: CHECK_BRIEF },
+  ]);
+  expect(fake.judged).toEqual([CHECK_LINE]);
+
+  await expect(page.getByTestId("workarounds-before-after")).toHaveText(/21\s*→\s*9/);
+  await expect(page.getByTestId("workarounds-result-fixed")).toContainText(`pnpm vitest run ${CHECK} failed on the old code and passed on the new.`);
+  // The count stays the checkout's until the branch merges; this week's cell says what waits.
+  await expect(row(page, placeId)).toContainText("21");
+  await expect(page.getByTestId("workarounds-inspector-count")).toHaveText("21");
+  await expect(page.getByTestId("workarounds-week-fixed")).toBeVisible();
+  await expect.poll(() => drawnFigure(page, placeId)).toBe("21");
+
+  // The person merges the branch; Git lists it merged and the checkout counts 12 fewer.
+  const record: FixRecord = { fixId: "atlas/fix-focusLater-cart", branch: "atlas/fix-focusLater-cart", worktree: WORKTREE, placeId, shape: "focusLater", state: "merged", verdict: fixed };
+  await listWorkaroundFixes(page, [record]);
+  await answerWorkarounds(page, report(concepts, 9));
+  await page.keyboard.press("w");
+  await expect(page.getByTestId("workarounds-lens")).toHaveCount(0);
+  await page.keyboard.press("w");
+  await expect(row(page, placeId)).toContainText("9");
+  await page.locator(`[data-testid="workarounds-row"][data-place="${placeId}"]`).click();
+  await expect(page.getByTestId("workarounds-inspector-count")).toHaveText("9");
+  await expect(page.getByTestId("workarounds-result-merged")).toBeVisible();
+  await expect
+    // The canvas draws the place's figure as 9 once the step from 21 lands.
+    .poll(() => drawnFigure(page, placeId))
+    .toBe("9");
+
+  const commands = await page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.map((call) => call.command));
+  expect(commands.filter((command) => /^vault_edit_/.test(command)), `nothing written in ${DESKTOP_VAULT_ROOT}`).toEqual([]);
+});
+
+test("a check that passes on the old code too counts nothing", async ({ page }) => {
+  const { placeId } = await openOnPlace(page, { kind: "checkPassesOld", check: `pnpm vitest run ${CHECK}` });
+  await page.getByTestId("workarounds-fix-press").click();
+  const notCounted = page.getByTestId("workarounds-result-not-counted");
+  await expect(notCounted).toHaveAttribute("data-kind", "checkPassesOld", { timeout: 20_000 });
+  await expect(notCounted).toContainText(`pnpm vitest run ${CHECK} passes on the old code too`);
+  await expect(row(page, placeId)).toContainText("21");
+  await expect(page.getByTestId("workarounds-week-fixed")).toHaveCount(0);
+  await expect(page.getByTestId("workarounds-chip")).toHaveText(/87 workarounds/);
+});

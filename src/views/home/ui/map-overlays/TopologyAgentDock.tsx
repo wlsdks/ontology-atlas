@@ -23,6 +23,7 @@ import { subjectSuggestions } from "@/features/acp-session";
 import { createChatDraftStore, reportChatDraftPresence, type ChatDraftPresence } from "../../model/agent/chat-draft-store";
 import { focusAnswererPicker } from "../../model/agent/answerer-focus";
 import { directAnswererValue } from "@/shared/ui/agent-dock/answerer-picker";
+import { useShownFixConversation } from "@/features/workarounds-fix";
 
 const VaultAgentPanel = lazy(() => import("@/widgets/vault-agent-panel").then((m) => ({ default: m.VaultAgentPanel })));
 
@@ -95,6 +96,7 @@ export function TopologyAgentDock({
   topologyAgentActivity, topologyTurnCapture, topologyAuthoring, topologyCanvasFocus
 }: TopologyAgentDockProps) {
   const tGray=useTranslations('grayArea');
+  const fixConversation = useShownFixConversation();
   const [investigationRefused,setInvestigationRefused]=useState(false);
   const { gitVaultPath, ontologyInsight, vault, selectedOntologyNode } = topologyVaultReadModel;
   const vaultAgentPrefill=incomingPrefill?.context&&incomingPrefill.context.vaultPath!==gitVaultPath?null:incomingPrefill;
@@ -245,12 +247,35 @@ export function TopologyAgentDock({
                 returnFocusSelector={'[data-testid="topology-vault-agent-toggle"]'}
                 context={meaningAnalysisContext}
                 capture={analysisCapture}
-                conversationLabel={investigationLabel??preparedContext}
+                conversationLabel={fixConversation?.branch ?? investigationLabel??preparedContext}
                 contextLabel={edgePanelModel?.sentence ?? selectedOntologyNode?.display ?? selectedOntologyNode?.title ?? tWorkbench('wholeProject')}
                 contextKind={edgePanelModel ? null : selectedOntologyNode?.kind ?? null}
                 open={acpDockFrameOpen}
-                onClose={closeVaultAgent}
-                conversation={acpRuntime && gitVaultPath ? <>
+                onClose={() => { fixConversation?.hide(); closeVaultAgent(); }}
+                conversation={acpRuntime && gitVaultPath && fixConversation ? (
+                  // A workarounds fix's conversation, in its worktree, briefed by Atlas; kept running
+                  // when the dock seats another, so its result reaches the lens.
+                  <AcpChatPanel
+                    key={fixConversation.conversation.key}
+                    keepKey={fixConversation.conversation.key}
+                    runtimeId={acpRuntime.id}
+                    runtimeLabel={acpRuntime.label}
+                    vaultRoot={fixConversation.conversation.cwd}
+                    fixId={fixConversation.conversation.fixId}
+                    askDoor={DESTINATION_ADDRESS.map}
+                    mcpServers={acpMcpServers}
+                    sessionEnabled={acpChatOpen}
+                    // The fixing conversation picks up where it was when a sentence goes back to it;
+                    // every check is a fresh one.
+                    resumeLatest={fixConversation.conversation.stage === 'fixing'}
+                    openingRequest={fixConversation.conversation.request}
+                    requestScopeKey={fixConversation.conversation.key}
+                    onOpeningRequestSent={fixConversation.onRequestSent}
+                    onTurnEnded={fixConversation.onTurnEnded}
+                    onTurnStopChange={fixConversation.onTurnStopChange}
+                    onTurnActivityChange={handleAcpTurnActivityChange}
+                  />
+                ) : acpRuntime && gitVaultPath ? <>
                   {investigationRefused?<p role="status" className="mb-2 text-caption text-[color:var(--color-text-secondary)]">{tGray('continuation.refused')}</p>:null}
                   <AcpChatPanel
                   // A session is bound to one process, so changing the runtime rebuilds the panel.

@@ -97,13 +97,3 @@ export function chipOf(
   const fixesWaiting = fixes.filter((fix) => fix.state === 'open' && fix.verdict?.kind === 'fixed').length;
   return { kind: 'count', count: report.total, change, fixesWaiting };
 }
-
-/**
- * Who a fixing agent's reads go to, for `fixScope`: the two in-app agents' makers by name, any other
- * agent by its own name.
- */
-export function providerOfAgent(runtimeId: string, label: string): string {
-  if (runtimeId.startsWith('claude')) return 'Anthropic';
-  if (runtimeId.startsWith('codex')) return 'OpenAI';
-  return label;
-}

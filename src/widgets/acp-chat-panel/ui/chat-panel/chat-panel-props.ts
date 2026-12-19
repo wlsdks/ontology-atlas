@@ -24,6 +24,7 @@ import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-re
 
 import type { ToolLabel } from '@/features/acp-session';
 import type { TurnActivityKind } from '../turn-activity';
+import type { AcpTurnEnd } from './turn/use-turn-end';
 
 export type ChatT = ReturnType<typeof useTranslations<'acpChat'>>;
 export type GrayT = ReturnType<typeof useTranslations<'grayArea'>>;
@@ -218,4 +219,11 @@ export interface AcpChatPanelProps {
    * the panel; `stop` is its enforced Stop; `waiting` says a permission card stands open.
    */
   onBusyChange?: (busy: boolean, readOnly: boolean, outlives: boolean, stop: (() => void) | null, waiting: boolean) => void;
+  /**
+   * The workarounds fix this conversation works on: `vaultRoot` is then the fix's worktree or its
+   * base, and the session starts with `fixId` (`useAcpSession`).
+   */
+  fixId?: string | null;
+  /** Each turn's end and what the agent wrote in it; a parked panel still tells it. */
+  onTurnEnded?: (end: AcpTurnEnd) => void;
 }

@@ -13,17 +13,16 @@ import {
   removeWorkaroundFixWorktree,
   workaroundMapFolderBrief,
   type PlaceId,
-  type WorkaroundShape,
   type WorkaroundWeek,
 } from '@/shared/lib/workarounds';
-import type { FixRunView, WorkaroundsLensProps } from '@/widgets/workarounds-lens';
+import { useWorkaroundsFixLoop } from '@/features/workarounds-fix';
+import type { WorkaroundsLensProps } from '@/widgets/workarounds-lens';
 
 import {
   chipOf,
   marksOfReport,
   marksOfWeek,
   placeOfRank,
-  providerOfAgent,
   withSteps,
   type WorkaroundLensMark,
   type WorkaroundsChip,
@@ -31,21 +30,6 @@ import {
 import type { HomeRouteState } from '../route-state/url-state';
 import type { HomeRouteStateUpdateOptions } from '../route-state/use-home-route-state';
 
-/**
- * The fix loop the lens hands its presses to: it starts the worktree, runs the fixing conversation
- * in the agent dock there with Atlas's brief, has a fresh conversation run the check and asks Rust
- * for the verdict (`features/workarounds-fix`). Null while no loop is wired, so no fix starts.
- */
-export interface WorkaroundsFixLoop {
-  runs: readonly FixRunView[];
-  start: (vaultRoot: string, placeId: PlaceId, shape: WorkaroundShape) => void;
-  sendBack: (fixId: string, sentence: string) => void;
-  stop: (fixId: string) => void;
-  checkAgain: (fixId: string) => void;
-  seeChange?: (fixId: string) => void;
-}
-
-const NO_RUNS: readonly FixRunView[] = [];
 const RANK_KEYS = ['1', '2', '3', '4', '5'] as const;
 
 interface Options {
@@ -55,11 +39,12 @@ interface Options {
   vaultRoot: string | null;
   /** A concept's name on the map, for the list and the inspector. */
   conceptName: (conceptId: string) => string | undefined;
-  /** The in-app agent the dock runs, or null when none is ready. */
-  agentRuntime: { id: string; label: string } | null;
+  /** The in-app agent the dock runs, by the name the dock shows, or null when none is ready. */
+  agentLabel: string | null;
   /** Opens the agent dock with Atlas's text as the conversation's first message. */
   sendToAgent: (text: string) => void;
-  fixLoop: WorkaroundsFixLoop | null;
+  /** Opens the agent dock on a fix's conversation already seated in it. */
+  openDock: () => void;
   /** A press whose command failed: the screen says so, since nothing else on the lens changes. */
   onFailed: (error: unknown) => void;
   /** Whether a blocking surface (the create composer, a permission card) holds the keyboard. */
@@ -77,6 +62,11 @@ export interface WorkaroundsLensWiring {
   lensMarks: WorkaroundLensMark[] | null;
   /** The lens's props while it is open. */
   lensProps: WorkaroundsLensProps | null;
+  /**
+   * A concept picked on the map while the lens is open: a counted one selects its place, as its rank
+   * key does, and answers true; any other leaves the pick to the map.
+   */
+  selectConcept: (conceptId: string) => boolean;
 }
 
 /**
@@ -89,9 +79,9 @@ export function useWorkaroundsLens({
   setRouteState,
   vaultRoot,
   conceptName,
-  agentRuntime,
+  agentLabel,
   sendToAgent,
-  fixLoop,
+  openDock,
   onFailed,
   keysBlocked,
 }: Options): WorkaroundsLensWiring {
@@ -101,6 +91,7 @@ export function useWorkaroundsLens({
   const offered = vaultRoot !== null && count.failed === null;
   const open = routeLens === 'workarounds' && vaultRoot !== null;
   const { fixes, reload: reloadFixes } = useWorkaroundFixes(vaultRoot, open || report !== null);
+  const fixLoop = useWorkaroundsFixLoop({ agent: agentLabel, fixes, onFixesChanged: reloadFixes });
   const view = useMapView();
   const [selectedPlaceId, setSelectedPlaceId] = useState<PlaceId | null>(null);
   const [shownWeek, setShownWeek] = useState<WorkaroundWeek | null>(null);
@@ -111,6 +102,12 @@ export function useWorkaroundsLens({
     setSelectedPlaceId(null);
     setShownWeek(null);
   }
+  // A merge since the last count lowers it: opening the lens counts the checkout and lists Git's fixes again.
+  useEffect(() => {
+    if (!open) return;
+    recount();
+    reloadFixes();
+  }, [open, recount, reloadFixes]);
 
   const setLens = useCallback(
     (next: boolean) => setRouteState({ lens: next ? 'workarounds' : null }),
@@ -177,7 +174,6 @@ export function useWorkaroundsLens({
   const weekMarks = useMemo(() => (shownWeek ? marksOfWeek(shownWeek) : null), [shownWeek]);
   const lensMarks = open ? (shownWeek ? weekMarks : steps.marks) : null;
 
-  const runs = fixLoop?.runs ?? NO_RUNS;
   const counting = progress === null ? (report === null && count.failed === null && vaultRoot !== null ? { week: 1 } : null) : { week: progress.kind === 'week' ? progress.index : 1 };
   const chip = vaultRoot === null ? null : chipOf(report, counting, fixes);
 
@@ -206,26 +202,48 @@ export function useWorkaroundsLens({
           selectedPlaceId,
           onSelect: setSelectedPlaceId,
           fixes,
-          runs,
-          agentReady: agentRuntime !== null && fixLoop !== null,
-          agent: agentRuntime ? { name: agentRuntime.label, provider: providerOfAgent(agentRuntime.id, agentRuntime.label) } : null,
+          runs: fixLoop.runs,
+          agentReady: agentLabel !== null,
+          // The dock names an agent by its label and its reads as going to that agent's provider.
+          agent: agentLabel ? { name: agentLabel, provider: agentLabel } : null,
           conceptName,
           onWeekShown: setShownWeek,
           onBack: () => setLens(false),
           onPutOnMap: (folder) => {
             workaroundMapFolderBrief(vaultRoot, folder).then(sendToAgent, onFailed);
           },
-          onFix: (placeId, shape) => fixLoop?.start(vaultRoot, placeId, shape),
-          onSendBack: (fixId, sentence) => fixLoop?.sendBack(fixId, sentence),
-          onStop: (fixId) => fixLoop?.stop(fixId),
-          onCheckAgain: (fixId) => fixLoop?.checkAgain(fixId),
-          onSeeChange: fixLoop?.seeChange,
-          onDiscard: (fixId) => settle(discardWorkaroundFix(fixId)),
-          onRemove: (fixId) => settle(removeWorkaroundFixWorktree(fixId)),
+          // Each of these seats a fix's conversation, and the map opens the dock on it.
+          onFix: (placeId, shape) => fixLoop.start(vaultRoot, placeId, shape),
+          onSendBack: fixLoop.sendBack,
+          onStop: fixLoop.stop,
+          onCheckAgain: fixLoop.checkAgain,
+          onShowFix: (fixId) => {
+            fixLoop.show(fixId);
+            openDock();
+          },
+          onDiscard: (fixId) => {
+            fixLoop.forget(fixId);
+            settle(discardWorkaroundFix(fixId));
+          },
+          onRemove: (fixId) => {
+            fixLoop.forget(fixId);
+            settle(removeWorkaroundFixWorktree(fixId));
+          },
           onSetUpAgent: () => void navigate(AGENTS_CHAT_ADDRESS),
           onOpenAgents: () => void navigate(AGENTS_CHAT_ADDRESS),
         }
       : null;
 
-  return { open, toggle, chip, offered, lensMarks, lensProps };
+  const selectConcept = useCallback(
+    (conceptId: string) => {
+      if (!open) return false;
+      const place = report?.places.find((entry) => entry.conceptId === conceptId && entry.count > 0);
+      if (!place) return false;
+      setSelectedPlaceId(place.id);
+      return true;
+    },
+    [open, report],
+  );
+
+  return { open, toggle, chip, offered, lensMarks, lensProps, selectConcept };
 }
