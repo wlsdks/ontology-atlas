@@ -8,7 +8,7 @@ import { lensInkOf, lensRamp, type MapLensView } from "./lens-view";
 import { paintLensMarks, planLensMarks, type LensDisc, type LensName, type LensPaintTokens, type LensPlan } from "./paint-lens";
 
 const measure = createMeasureText();
-type LensDialInput = Pick<DialFrameInput, "lensInk" | "lensDim" | "lensTails" | "lensNameInk">;
+type LensDialInput = Pick<DialFrameInput, "lensInk" | "lensDim" | "lensTails" | "lensNameInk" | "lensTagBoxes">;
 const NO_LENS: LensDialInput = Object.freeze({});
 let lastPlan: LensPlan | null = null;
 let lastMarksOf: ReadonlyMap<string, unknown> | null = null;
@@ -52,7 +52,7 @@ export function lensDialInput(frame: FrameInputs): LensDialInput {
   if (open === null || open.view.marks.size === 0) return NO_LENS;
   const { view, ramp } = open;
   const rest = frame.tokens.pathRestAlpha;
-  return { lensInk: (id) => lensInkOf(view, ramp, rest, id), lensDim: 1 - ramp * (1 - rest), lensTails: view.tails, lensNameInk: rest * ramp };
+  return { lensInk: (id) => lensInkOf(view, ramp, rest, id), lensDim: 1 - ramp * (1 - rest), lensTails: view.tails, lensNameInk: rest * ramp, lensTagBoxes: lastPlan?.tagBoxes };
 }
 
 const occupiedMarks: LensDisc[] = [];

@@ -41,6 +41,17 @@ function measureTextOf(model: DialModel): MeasureText {
 }
 
 /** Drops a model's measured widths: its names changed, or a face arrived that they were not measured in. */
+const withLensTagBoxes: Box[] = [];
+
+/** `boxes` and the lens's rank tags in one reused list; `boxes` itself with no tag. O(boxes + tags). */
+function withLensTags(boxes: readonly Box[], lensTags: readonly Box[] | undefined): readonly Box[] {
+  if (!lensTags || lensTags.length === 0) return boxes;
+  withLensTagBoxes.length = 0;
+  for (const box of boxes) withLensTagBoxes.push(box);
+  for (const box of lensTags) withLensTagBoxes.push(box);
+  return withLensTagBoxes;
+}
+
 export function forgetMeasuredNames(model: DialModel): void {
   measureByModel.delete(model);
 }
@@ -380,7 +391,9 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
 
   // A dimmed name gives way to an edge tag as to the toolbar; a name the selection lights keeps its place
   // while its concept stands on the free map.
-  const tagged = obstaclesWithTags(chrome);
+  // Under a lens a name it does not count gives way to a rank tag too; a counted one keeps its place.
+  const edgeTagged = obstaclesWithTags(chrome);
+  const tagged = withLensTags(edgeTagged, input.lensTagBoxes);
   // A name gives way to the names drawn before it, so while names give way they are drawn in the
   // order they rank; with nothing grown no name gives way, and admission's order stands. O(names).
   const ranked = grownMarks.size > 0;
@@ -396,7 +409,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   for (let nIndex = 0; nIndex < admission.names.length;) {
     const end = nameBlockEnd(admission.names, nIndex);
     const id = admission.names[nIndex]!.id;
-    const under = attention.named.has(id) && !endGone(id) ? chrome : tagged;
+    const under = attention.named.has(id) && !endGone(id) ? chrome : input.lensTails?.has(id) === true ? edgeTagged : tagged;
     const show = memberOfStar(id) ? memberBlockShows(admission.names, nIndex, end, under) : blockShows(admission.names, nIndex, end, under, contextMode ? null : selectedId);
     for (let i = nIndex; i < end; i += 1) {
       planned[i] = admission.names[i]!;
