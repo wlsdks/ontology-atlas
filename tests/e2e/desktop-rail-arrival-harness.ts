@@ -1404,6 +1404,9 @@ export async function installDesktopRailRuntime(
           case "vault_edit_rename":
           case "vault_edit_new_file":
             return editNote(command, args, target);
+          // No screen waits on the background index pass, and this folder keeps no index.
+          case "vault_index_sync":
+            return slow(null);
           default:
             return null;
         }
