@@ -334,8 +334,17 @@ function vitestFileArguments(command) {
   return selection[1].split(/\s+/).filter((token) => token && !token.startsWith('-'));
 }
 
-function coversOnly(files, changed) {
-  return files.length > 0 && files.every((path) => changed.has(path));
+/**
+ * A Vitest row beside the sharded affected run, which already selects every suite importing a
+ * changed file: `null` when it names nothing else, and a related sweep keeps its other sources.
+ */
+function besideAffected(command, changed) {
+  const files = vitestFileArguments(command);
+  const bare = (token) => token.replace(/^'(.*)'$/, '$1');
+  const left = files.filter((token) => !changed.has(bare(token)));
+  if (files.length === 0 || left.length === files.length) return command;
+  if (left.length === 0) return null;
+  return isRelatedSweep(command) ? command.split(' ').filter((token) => !changed.has(bare(token))).join(' ') : command;
 }
 
 /**
@@ -347,7 +356,7 @@ const KNIP_SELF_INPUTS = [/^scripts\/quality\/dead-code\//];
 /**
  * Every change but regenerated output runs every contract test: most read the tree from disk, so
  * neither the import graph nor a kept list can name the changes each one judges. Every mode but
- * `skip` therefore includes them. The unit suites are the ones the import graph reaches.
+ * `skip` therefore includes them. The unit suites are the ones whose imports or disk reads reach it.
  */
 function unitPlan({ paths, existingPaths, suggestions, full }) {
   if (full || paths.some((path) => matchesAny(path, ROOT_UNIT_FULL_INPUTS))) {
@@ -364,12 +373,10 @@ function unitPlan({ paths, existingPaths, suggestions, full }) {
     paths.some((path) => !isGenerated(path) && matchesAny(path, ROOT_VITEST_INPUTS)) ||
     (graphPaths.length > 0 && readTestReach().testsReaching(graphPaths).unit.length > 0);
   const changed = new Set(paths);
-  const extraCommands = unique(commands.filter((command) =>
-    command !== 'pnpm knip' &&
-    command !== 'pnpm test:contracts' &&
-    // The sharded `vitest run --changed` already selects every suite importing a changed
-    // file; a row naming only changed files would repeat it unsharded on shard 1.
-    !(affected && coversOnly(vitestFileArguments(command), changed))));
+  const extraCommands = unique(commands
+    .filter((command) => command !== 'pnpm knip' && command !== 'pnpm test:contracts')
+    .map((command) => (affected ? besideAffected(command, changed) : command))
+    .filter(Boolean));
   return { mode: affected ? 'affected' : 'focused', affected, knip, extraCommands };
 }
 

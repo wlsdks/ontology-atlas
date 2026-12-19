@@ -51,7 +51,7 @@ function withoutQuarantined(command, quarantinedVitest) {
   return `${command}${quarantinedVitest.map((file) => ` --exclude=${shellArgument(vitestExcludeGlob(file))}`).join('')}`;
 }
 
-const RELATED_SWEEP_WITH_AFFECTED_OPTIONS = /^pnpm exec vitest related --run --passWithNoTests --exclude='tests\/contract\/\*\*' ((?:[\w./-]+ ?)+)$/;
+const RELATED_SWEEP_WITH_AFFECTED_OPTIONS = /^pnpm exec vitest related --run --passWithNoTests --exclude='tests\/contract\/\*\*' ((?:(?:[\w./-]+|'[^' ]+') ?)+)$/;
 
 /** The sources of a `vitest related` sweep whose options are the affected run's, else none. */
 function relatedSources(command) {

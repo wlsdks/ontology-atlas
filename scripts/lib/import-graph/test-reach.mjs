@@ -1,31 +1,31 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
-const CONTRACT_TEST = /^tests\/contract\/(?:vault-format|design-tokens|agent-chat|security|desktop|control-adoption|layout|routes|controls|harness|agent-instructions|mcp|analysis|architecture|brand|vault-data|map|typography|messages|ci-gates|cli|library|copy|motion|settings|release\/)?.+\.test\.ts$/;
 const PERF_TEST = /^(?:app|src)\/.+\.perf\.test\.tsx?$/;
 const UNIT_TEST = /^(?:app|src)\/.+\.(?:test|spec)\.tsx?$/;
-const TEST_DIRECTORIES = ['app', 'src', 'tests/contract'];
+const TEST_DIRECTORIES = ['app', 'src'];
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.mjs', '.js', '.cjs', '.jsx', '.json'];
-const PACKAGE_DIRECTORY = '(?:app|cli|mcp|scripts|src|tests)/';
-const REPOSITORY_FILE = new RegExp(`^${PACKAGE_DIRECTORY}[^?#]+\\.(?:[cm]?[jt]sx?|json)$`);
-const PATH_LITERAL = new RegExp(`(['"\`])((?:\\.{1,2}/|@/|${PACKAGE_DIRECTORY})[^'"\`\\s$]*)\\1`, 'g');
 const IMPORT_SPECIFIER = /(['"])((?:\.{1,2}\/|@\/)[^'"\s$]*)\1/g;
 // A dynamic import or require whose template literal has placeholders, such as
 // import(`../messages/${locale}/metadata.json`): the text before the first placeholder and after
 // the last one bound the files it may load. A template anywhere else is a string, not an edge.
-const templateSpecifier = (roots) =>
-  new RegExp(`\\b(?:import|require)\\s*\\(\\s*\`((?:${roots})[^\`\\s$]*)((?:\\$\\{[^\`}]*\\}[^\`\\s$]*)+)\``, 'g');
-const PATH_TEMPLATE = templateSpecifier(`\\.{1,2}/|@/|${PACKAGE_DIRECTORY}`);
-const IMPORT_TEMPLATE = templateSpecifier('\\.{1,2}/|@/');
+const IMPORT_TEMPLATE = /\b(?:import|require)\s*\(\s*`((?:\.{1,2}\/|@\/)[^`\s$]*)((?:\$\{[^`}]*\}[^`\s$]*)+)`/g;
 const TEMPLATE_TARGET = /\.(?:[cm]?[jt]sx?|json)$/;
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*).*$/gm;
 const TOKEN = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\\r\n])*"|'(?:\\[\s\S]|[^'\\\r\n])*'|[A-Za-z_$][\w$]*|[^\s]/g;
+const MESSAGE_PART = /^messages\/[^/]+\/[^/]+\.json$/;
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+const READS_DISK = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\(\s*)['"](?:node:)?fs(?:\/promises)?['"]/;
+/** A quoted path, or the part of a template before its first placeholder. A bare climb (`..`) names nothing. */
+const NAMED_PATH = /(['"`])(?![./]*(?:\1|\$))([\w.@()[\]-]+(?:\/[\w.@()[\]-]+)*)\/?(?:\1|(?<=\/)\$\{)/g;
+/** The folder a Vite glob import lists, before its first wildcard. */
+const GLOBBED_FOLDER = /\bimport\.meta\.glob(?:<[^(]*>)?\(\s*['"]\/([^'"*]+)\/[^'"]*\*/g;
 
 /**
- * O(source bytes + edges), before dependency installation. Contracts retain textual and
- * read/spawn edges; runtime tests omit only unambiguous explicit type-only declarations.
+ * Which unit and performance tests a change reaches: through their runtime imports, and for unit
+ * tests also through what no import shows (`unseenSources`). O(source bytes + edges),
+ * before dependency installation. Unambiguous explicit type-only declarations are no edge.
  */
 export function createTestReach(root = process.cwd()) {
   const fileCache = new Map();
@@ -37,49 +37,46 @@ export function createTestReach(root = process.cwd()) {
   // A template names files by pattern, so a file it would name that is missing on disk (deleted,
   // or a catalogue built at install) is matched against it at query time.
   const templates = [];
-  const full = { dependents: new Map(), unresolved: new Map(), templates };
-  const runtime = { dependents: new Map(), unresolved: new Map(), templates };
+  const graph = { dependents: new Map(), unresolved: new Map(), templates };
+  const sources = new Map();
   const listed = new Map();
   const filesUnder = (directory) => {
     if (!listed.has(directory)) listed.set(directory, listFiles(root, directory));
     return listed.get(directory);
   };
-  const tests = TEST_DIRECTORIES.flatMap((directory) => listFiles(root, directory)).filter(testKind);
+  const tests = TEST_DIRECTORIES.flatMap((directory) => listFiles(root, directory)).filter((path) => UNIT_TEST.test(path));
   const visited = new Set(tests);
   const queue = [...tests];
 
   while (queue.length > 0) {
     const from = queue.pop();
     if (!CODE_FILE.test(from)) continue;
-    const literals = from.startsWith('tests/') ? PATH_LITERAL : IMPORT_SPECIFIER;
     const source = readFileSync(join(root, from), 'utf8');
     const typeOnly = typeOnlySpecifierStarts(source);
     const uncommented = source.replace(COMMENT_LINE, (comment) => ' '.repeat(comment.length));
-    for (const match of uncommented.matchAll(literals)) {
+    sources.set(from, uncommented);
+    for (const match of uncommented.matchAll(IMPORT_SPECIFIER)) {
+      if (typeOnly.has(match.index)) continue;
       const specifier = match[2];
       const base = specifierBase(from, specifier, aliases);
       if (base === null) continue;
-      const target = moduleCandidates(base, specifier).find(isFile);
-      const graphs = typeOnly.has(match.index) ? [full] : [full, runtime];
+      const target = moduleCandidates(base).find(isFile);
       if (!target) {
-        for (const graph of graphs) {
-          for (const candidate of moduleCandidates(base, specifier)) addEdge(graph.unresolved, candidate, from);
-        }
+        for (const candidate of moduleCandidates(base)) addEdge(graph.unresolved, candidate, from);
         continue;
       }
-      for (const graph of graphs) addEdge(graph.dependents, target, from);
+      addEdge(graph.dependents, target, from);
       if (!visited.has(target)) {
         visited.add(target);
         queue.push(target);
       }
     }
-    for (const match of uncommented.matchAll(from.startsWith('tests/') ? PATH_TEMPLATE : IMPORT_TEMPLATE)) {
+    for (const match of uncommented.matchAll(IMPORT_TEMPLATE)) {
       const template = templatePattern(from, match, aliases);
       if (template === null) continue;
       templates.push({ ...template, from });
-      // A dynamic import is a runtime edge in both graphs.
       for (const target of filesUnder(template.directory).filter((path) => matchesTemplate(path, template))) {
-        for (const graph of [full, runtime]) addEdge(graph.dependents, target, from);
+        addEdge(graph.dependents, target, from);
         if (!visited.has(target)) {
           visited.add(target);
           queue.push(target);
@@ -88,23 +85,45 @@ export function createTestReach(root = process.cwd()) {
     }
   }
 
-  /**
-   * Each graph traverses O(files + edges), then sorts reached paths in O(files log files).
-   * A path missing on disk (deleted, or a catalogue built at install) is reached through the
-   * imports that would resolve to it.
-   */
-  function testsReaching(paths) {
-    const grouped = { contract: [], unit: [], perf: [] };
-    for (const [graph, contracts] of [[full, true], [runtime, false]]) {
-      for (const path of reachable(paths, graph)) {
-        const kind = testKind(path);
-        if (kind && (kind === 'contract') === contracts) grouped[kind].push(path);
-      }
+  // The path a test reads stands in its own text or in a helper it hands the path to, so every module
+  // on the way to a disk read is asked what it names, in the repository or beside itself.
+  const namedBy = new Map();
+  for (const from of reachable([...sources.keys()].filter((path) => READS_DISK.test(sources.get(path))), graph)) {
+    if (!sources.has(from)) continue;
+    for (const [, , name] of sources.get(from).matchAll(NAMED_PATH)) {
+      for (const path of [posix.normalize(name), posix.join(posix.dirname(from), name)]) addEdge(namedBy, path, from);
     }
-    return grouped;
+  }
+  for (const [from, text] of sources) {
+    for (const [, folder] of text.matchAll(GLOBBED_FOLDER)) addEdge(namedBy, folder, from);
   }
 
-  return { testsReaching };
+  /**
+   * What a unit test reads of `paths` without importing them, so Vitest cannot see it: the modules
+   * naming a changed path or a folder above it, and the catalogue a message part is composed into.
+   * Beside the changed files they are the sources of a `vitest related` run.
+   */
+  function unseenSources(paths) {
+    const places = paths.flatMap((path) => path.split('/').map((_, depth, parts) => parts.slice(0, depth + 1).join('/')));
+    const composed = paths.filter((path) => MESSAGE_PART.test(path)).map((path) => `${posix.dirname(path)}.json`);
+    return [...new Set([...places.flatMap((place) => [...(namedBy.get(place) ?? [])]), ...composed])].sort();
+  }
+
+  /**
+   * Traverses O(files + edges), then sorts reached paths in O(files log files). A path missing on
+   * disk (deleted, or a catalogue built at install) is reached through the imports that would
+   * resolve to it. A measurement judges time, not what a file says, so only its imports count.
+   */
+  function testsReaching(paths) {
+    const of = (reached, pattern) => reached.filter((path) => pattern.test(path));
+    const imported = reachable(paths, graph);
+    return {
+      unit: of(reachable([...paths, ...unseenSources(paths)], graph), UNIT_TEST).filter((path) => !PERF_TEST.test(path)),
+      perf: of(imported, PERF_TEST),
+    };
+  }
+
+  return { testsReaching, unseenSources };
 }
 
 function reachable(paths, { dependents, unresolved, templates }) {
@@ -218,7 +237,7 @@ export function importClosure(files, root = process.cwd()) {
     const source = readFileSync(join(root, from), 'utf8').replace(COMMENT_LINE, (comment) => ' '.repeat(comment.length));
     for (const match of source.matchAll(IMPORT_SPECIFIER)) {
       const base = specifierBase(from, match[2], []);
-      const target = base === null ? undefined : moduleCandidates(base, match[2]).find(isFile);
+      const target = base === null ? undefined : moduleCandidates(base).find(isFile);
       if (target && !reached.has(target)) {
         reached.add(target);
         queue.push(target);
@@ -238,13 +257,6 @@ export function readTestReach(root = process.cwd()) {
 function addEdge(edges, target, from) {
   if (!edges.has(target)) edges.set(target, new Set());
   edges.get(target).add(from);
-}
-
-function testKind(path) {
-  if (CONTRACT_TEST.test(path)) return 'contract';
-  if (PERF_TEST.test(path)) return 'perf';
-  if (UNIT_TEST.test(path)) return 'unit';
-  return null;
 }
 
 function listFiles(root, directory) {
@@ -286,9 +298,8 @@ function specifierBase(from, specifier, aliases) {
   return base.startsWith('../') || base.includes('node_modules/') ? null : base;
 }
 
-/** A repository-rooted name must be an exact file; an import specifier resolves like the bundler. */
-function moduleCandidates(base, specifier) {
-  if (!/^[.@]/.test(specifier)) return REPOSITORY_FILE.test(base) ? [base] : [];
+/** The files an import specifier may resolve to, in the bundler's order. */
+function moduleCandidates(base) {
   const sourceTwin = /\.[cm]?js$/.test(base) ? ['.ts', '.tsx'].map((extension) => base.replace(/\.[cm]?js$/, extension)) : [];
   return [
     base,

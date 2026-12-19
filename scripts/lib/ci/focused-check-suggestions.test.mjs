@@ -6,9 +6,8 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
-import { relatedMessagesCommand } from '../check-rules/i18n.mjs';
 import { LAYOUT_PROGRAM_SWEEP } from '../check-rules/map-layout.mjs';
+import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
 
 import {
@@ -940,7 +939,7 @@ describe('focused check suggestions', () => {
 
     // Code outside src joins the Vitest rows when a suite reaches it.
     const script = suggestFocusedChecks(['scripts/lib/desktop-release/release-secret-env.mjs']).commands.filter((item) => item.importGraph);
-    assert.match(script[0].command, /^pnpm exec vitest related .* scripts\/lib\/desktop-release\/release-secret-env\.mjs$/);
+    assert.match(script[0].command, /^pnpm exec vitest related .* scripts\/lib\/desktop-release\/release-secret-env\.mjs /);
     assert.equal(script.length, 1);
 
     // A deleted file is gone from Vitest's graph; the suites still importing it run by name.
@@ -1462,16 +1461,6 @@ describe('security surfaces', () => {
     for (const path of ['src/shared/lib/cn.ts', 'mcp/src/index.test.mjs', 'docs/README.md', 'templates/starter-vault/en/README.md']) {
       assert.equal(securityRow(path), undefined, path);
     }
-  });
-});
-
-describe('message catalogue related-tests rule', () => {
-  it('names the composite of every locale it is given', () => {
-    assert.equal(
-      relatedMessagesCommand(['en', 'ja', 'ko', 'zh']),
-      "pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' messages/en.json messages/ja.json messages/ko.json messages/zh.json",
-    );
-    assert.equal(relatedMessagesCommand(), relatedMessagesCommand(['en', 'ja', 'ko', 'zh']));
   });
 });
 

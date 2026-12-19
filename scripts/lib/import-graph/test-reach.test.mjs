@@ -18,24 +18,30 @@ write('tsconfig.base.json', JSON.stringify({ compilerOptions: { paths: { '@/*': 
 write('cli/src/engine.mjs', "import { helper } from './engine/helpers.mjs';\n");
 write('cli/src/engine/helpers.mjs');
 write('cli/src/entry.mjs');
-write('cli/src/named-in-production.mjs');
-write('src/shared/lib/format.ts', "import { engine } from '../../../cli/src/engine.mjs';\nconst cast = 'cli/src/named-in-production.mjs';\n");
+write('src/shared/lib/format.ts', "import { engine } from '../../../cli/src/engine.mjs';\n");
 write('src/shared/lib/format.test.ts', "import { format } from '@/shared/lib/format';\nconst sample = 'cli/src/entry.mjs';\n");
 write('src/views/home/model/rank.ts', "import table from './table.json';\nimport worker from './rank-worker.js?worker';\n");
 write('src/views/home/model/table.json', '{}');
 write('src/views/home/model/rank-worker.ts');
 write('src/views/home/model/rank.perf.test.ts', "import { rank } from '@/src/views/home/model/rank';\n");
 write('src/views/home/ui/index.ts', "export * from './Home';\n");
-write('src/views/home/ui/Home.tsx', "import { removed } from './removed';\nimport en from '@/messages/en.json';\n");
+write('src/views/home/ui/Home.tsx', "import { removed } from './removed';\nimport ja from '@/messages/ja.json';\n");
 write('src/views/home/ui/Home.test.tsx', "import { Home } from '../ui';\n");
-write('tests/helpers/spawn-server.ts', '/**\n * Spawns `cli/src/named-in-production.mjs`.\n */\nexport const server = `cli/src/entry.mjs`;\n');
-write('tests/contract/server.contract.test.ts', "import { server } from '../helpers/spawn-server';\n");
-write('tests/contract/engine.contract.test.ts', 'import { engine } from "@/cli/src/engine.mjs";\n');
+write('tests/helpers/read-styles.ts', `import { readFileSync } from 'node:fs';
+// Not read: 'styles/comment.css'.
+export const read = (name) => readFileSync(\`styles/parts/\${name}.css\`);
+export const readAt = (path) => readFileSync(path);
+`);
+write('src/styles/parts.test.ts', "import { read } from '../../tests/helpers/read-styles';\n");
+write('src/styles/named.test.ts', "import { readAt } from '../../tests/helpers/read-styles';\nconst read = [readAt('styles/named.css'), readAt('./beside.json'), join(here, '..')];\n");
+write('src/styles/data.test.ts', "const sample = 'styles/named.css';\n");
+write('src/styles/time.perf.test.ts', "import { readAt } from '../../tests/helpers/read-styles';\nreadAt('styles/named.css');\n");
+write('src/styles/chapters.ts', "export const chapters = import.meta.glob<string>('/docs/guide/*.md', { query: '?raw' });\n");
+write('src/styles/chapters.test.ts', "import { chapters } from './chapters';\n");
 write('src/graph/view.ts', "import './loop';\n");
 write('src/graph/loop.ts', "import './view';\n");
 write('src/graph/model.ts', "import type { View } from './view';\nexport type { View as ModelView } from './view';\nimport type { Removed } from './removed-type';\nexport const model = 1;\n");
 write('src/graph/model.perf.test.ts', "import { model } from './model';\n");
-write('tests/contract/model-source.contract.test.ts', "const source = 'src/graph/model.ts';\n");
 write('src/graph/type-forms.test.ts', `import type View from './view';
 import type * as Views from './view';
 import /* annotation */ type {
@@ -79,7 +85,6 @@ const reach = createTestReach(repo);
 
 test('an import chain through relative, alias, .js-to-source and index specifiers reaches its tests', () => {
   assert.deepEqual(reach.testsReaching(['cli/src/engine/helpers.mjs']), {
-    contract: ['tests/contract/engine.contract.test.ts'],
     unit: ['src/shared/lib/format.test.ts'],
     perf: [],
   });
@@ -88,34 +93,35 @@ test('an import chain through relative, alias, .js-to-source and index specifier
 
 test('a JSON import and a query-suffixed import are edges, and each test is grouped by its project', () => {
   for (const file of ['src/views/home/model/table.json', 'src/views/home/model/rank-worker.ts']) {
-    assert.deepEqual(reach.testsReaching([file]), { contract: [], unit: [], perf: ['src/views/home/model/rank.perf.test.ts'] });
+    assert.deepEqual(reach.testsReaching([file]), { unit: [], perf: ['src/views/home/model/rank.perf.test.ts'] });
   }
 });
 
-test('a repository file named under tests/ is an edge; the same name in a comment, a unit test or production code is data', () => {
-  assert.deepEqual(reach.testsReaching(['cli/src/entry.mjs']).contract, ['tests/contract/server.contract.test.ts']);
-  assert.deepEqual(reach.testsReaching(['cli/src/entry.mjs']).unit, []);
-  assert.deepEqual(reach.testsReaching(['cli/src/named-in-production.mjs']), { contract: [], unit: [], perf: [] });
+test('a file is reached by the tests that read it from the disk: named by the test, by its helper, or by a folder', () => {
+  const all = ['src/styles/named.test.ts', 'src/styles/parts.test.ts'];
+  assert.deepEqual(reach.testsReaching(['styles/named.css']), { unit: ['src/styles/named.test.ts'], perf: [] }, 'a test that reads no file only holds the name as data');
+  assert.deepEqual(reach.testsReaching(['styles/parts/cjk.css']).unit, all, 'the helper names the folder, so everything using it counts');
+  assert.deepEqual(reach.testsReaching(['src/styles/beside.json']).unit, ['src/styles/named.test.ts'], 'a name relative to the test');
+  assert.deepEqual(reach.testsReaching(['styles/comment.css']).unit, []);
+  assert.deepEqual(reach.testsReaching(['docs/guide/start.md']).unit, ['src/styles/chapters.test.ts'], 'a Vite glob import');
+  assert.deepEqual(reach.testsReaching(['src/other.ts']).unit, [], 'a bare climb names no folder');
+  assert.deepEqual(reach.unseenSources(['styles/parts/cjk.css', 'styles/named.css']), ['src/styles/named.test.ts', 'src/styles/time.perf.test.ts', 'tests/helpers/read-styles.ts']);
 });
 
 test('a path missing on disk reaches the tests whose imports would resolve to it', () => {
   assert.deepEqual(reach.testsReaching(['src/views/home/ui/removed.tsx']).unit, ['src/views/home/ui/Home.test.tsx']);
-  assert.deepEqual(reach.testsReaching(['messages/en.json']).unit, ['src/views/home/ui/Home.test.tsx']);
-  assert.deepEqual(reach.testsReaching(['src/views/home/ui/never-imported.ts']), { contract: [], unit: [], perf: [] });
+  for (const file of ['messages/ja.json', 'messages/ja/library.json']) assert.deepEqual(reach.testsReaching([file]).unit, ['src/views/home/ui/Home.test.tsx'], file);
+  assert.deepEqual(reach.testsReaching(['src/views/home/ui/never-imported.ts']), { unit: [], perf: [] });
 });
 
 test('a changed test reaches itself', () => {
-  assert.deepEqual(reach.testsReaching(['tests/contract/server.contract.test.ts']).contract, [
-    'tests/contract/server.contract.test.ts',
-  ]);
   assert.deepEqual(reach.testsReaching(['src/graph/type-forms.test.ts']).unit, ['src/graph/type-forms.test.ts']);
   assert.deepEqual(reach.testsReaching(['src/graph/model.perf.test.ts']).perf, ['src/graph/model.perf.test.ts']);
 });
 
-test('type-only import and export chains select source-reading contracts without starting runtime measurements', () => {
+test('type-only import and export chains are no dependency at run time', () => {
   for (const changed of ['src/graph/view.ts', 'src/graph/loop.ts', 'src/graph/removed-type.ts']) {
     const selected = reach.testsReaching([changed]);
-    assert.deepEqual(selected.contract, ['tests/contract/model-source.contract.test.ts'], changed);
     assert.deepEqual(selected.perf, [], changed);
     assert.ok(!selected.unit.includes('src/graph/type-forms.test.ts'), changed);
   }
@@ -138,7 +144,7 @@ test('quoted and template code examples cannot masquerade as type-only declarati
 
 test('a dynamic import of a template literal reaches every file its fixed prefix and suffix bound', () => {
   for (const changed of ['messages/en/metadata.json', 'messages/ko/metadata.json', 'src/pages/locales/en-strings.ts', 'src/pages/shared.ts']) {
-    assert.deepEqual(reach.testsReaching([changed]), { contract: [], unit: ['src/pages/meta.test.ts'], perf: [] }, changed);
+    assert.deepEqual(reach.testsReaching([changed]), { unit: ['src/pages/meta.test.ts'], perf: [] }, changed);
   }
   assert.deepEqual(reach.testsReaching(['messages/fr/metadata.json']).unit, ['src/pages/meta.test.ts'], 'a locale missing on disk');
   for (const unrelated of ['messages/en/other.json', 'src/pages/table-en.json']) {

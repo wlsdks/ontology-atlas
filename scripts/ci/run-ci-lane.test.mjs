@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildImpactPlan, FULL_LANE_COMMANDS, fullBrowserAfterMerge, PROGRAM_SIZE_COMMAND, reuseReviewedMainPlan } from './classify-change.mjs';
+import { buildImpactPlan, FULL_LANE_COMMANDS, fullBrowserAfterMerge, isRelatedSweep, PROGRAM_SIZE_COMMAND, reuseReviewedMainPlan } from './classify-change.mjs';
 import { commandsForLane, MACOS_ONLY_GATE_COMMANDS, runCommands } from './run-ci-lane.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
 import { changedFiles, relatedArguments } from './vitest-related-changed.mjs';
@@ -20,10 +20,11 @@ test('verified main reuse emits no duplicate commands in any required lane', () 
   assert.ok(commandsForLane({ lane: 'gates', plan: full, eventName: 'push' }).length > 0);
 });
 
+/** The plan of a change nothing reads from the disk, or whose sweep joins no affected run. */
+const withUnit = (plan, unit) => ({ ...plan, lanes: { ...plan.lanes, unit: { ...plan.lanes.unit, ...unit } } });
+
 test('affected unit lane uses the module graph beside the whole contract suite', () => {
-  const plan = buildImpactPlan({
-    files: ['src/widgets/docs-vault/ui/DocsVaultEditor.tsx'],
-  });
+  const plan = withUnit(buildImpactPlan({ files: ['src/widgets/docs-vault/ui/DocsVaultEditor.tsx'] }), { extraCommands: [] });
   const commands = commandsForLane({ lane: 'unit', plan, base: 'abc123', shard: '1/3' });
 
   assert.ok(!commands.includes('pnpm knip'), 'the whole-graph analyzer runs after the merge');
@@ -36,7 +37,7 @@ test('affected unit lane uses the module graph beside the whole contract suite',
 });
 
 test('a related sweep is split across every shard and leaves the measurement project out', () => {
-  const plan = buildImpactPlan({ files: ['messages/en/library.json'] });
+  const plan = withUnit(buildImpactPlan({ files: ['messages/en/library.json'] }), { affected: false, mode: 'focused' });
   for (const shard of ['1/3', '2/3', '3/3']) {
     const sweep = commandsForLane({ lane: 'unit', plan, base: 'abc123', shard }).filter((command) => command.startsWith('pnpm exec vitest related '));
     assert.equal(sweep.length, 1, shard);
@@ -47,9 +48,8 @@ test('a related sweep is split across every shard and leaves the measurement pro
 test('an affected run and a related sweep with its options are one Vitest invocation per shard', () => {
   const plan = buildImpactPlan({ files: ['messages/en/library.json', 'src/widgets/docs-vault/ui/DocsVaultEditor.tsx'] });
   assert.equal(plan.lanes.unit.affected, true);
-  const [related] = plan.lanes.unit.extraCommands.filter((command) => command.startsWith('pnpm exec vitest related '));
-  const sources = related.split(' ').filter((token) => token.startsWith('messages/'));
-  assert.ok(sources.length > 0, related);
+  const sources = [...new Set(plan.lanes.unit.extraCommands.filter(isRelatedSweep).flatMap((command) => command.split(' ').slice(7)))];
+  for (const source of ['messages/en.json', 'src/shared/lib/open-vault/no-name-matching.contract.test.ts']) assert.ok(sources.includes(source), source);
   for (const shard of ['1/3', '2/3', '3/3']) {
     const commands = commandsForLane({ lane: 'unit', plan, base: 'abc123', shard });
     const sweeps = commands.filter((command) => / vitest (?:run --changed|related )|vitest-related-changed/.test(command));
@@ -57,8 +57,6 @@ test('an affected run and a related sweep with its options are one Vitest invoca
       `node scripts/ci/vitest-related-changed.mjs --changed='abc123' -- --passWithNoTests --exclude='tests/contract/**' ${sources.join(' ')} --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks --shard=${shard}`,
     ], shard);
   }
-  const alone = buildImpactPlan({ files: ['src/widgets/docs-vault/ui/DocsVaultEditor.tsx'] });
-  assert.ok(commandsForLane({ lane: 'unit', plan: alone, base: 'abc123', shard: '1/3' }).some((command) => command.startsWith("pnpm exec vitest run --changed='abc123' ")));
 });
 
 test('an affected unit plan still runs an extra command that is not a related sweep', () => {
@@ -225,7 +223,7 @@ test('a full self-verifying PR still runs the decision ledger gate', () => {
 });
 
 test('comparison refs remain one shell argument and malformed shards fail closed', () => {
-  const plan = buildImpactPlan({ files: ['src/shared/lib/cn.ts'] });
+  const plan = withUnit(buildImpactPlan({ files: ['src/shared/lib/cn.ts'] }), { extraCommands: [] });
   const commands = commandsForLane({
     lane: 'unit',
     plan,
@@ -474,7 +472,7 @@ test('every Vitest sweep of the unit and perf lanes leaves the quarantined files
   const plans = {
     full: buildImpactPlan({ files: [], forceFull: true }),
     affected: buildImpactPlan({ files: ['src/widgets/docs-vault/ui/DocsVaultEditor.tsx'] }),
-    related: buildImpactPlan({ files: ['messages/en/library.json'] }),
+    related: withUnit(buildImpactPlan({ files: ['messages/en/library.json'] }), { affected: false, mode: 'focused' }),
     perf: buildImpactPlan({ files: ['src/shared/lib/open-vault/validation-protocol.ts'] }),
   };
   let sweeps = 0;
@@ -484,7 +482,7 @@ test('every Vitest sweep of the unit and perf lanes leaves the quarantined files
       const after = commandsForLane({ lane, plan, base: 'abc123', shard: '1/3', quarantinedVitest });
       assert.equal(after.length, before.length, `${name} ${lane}`);
       after.forEach((command, index) => {
-        const sweep = ['unit', 'perf'].includes(lane) && /^pnpm (exec vitest (run|related)|test:perf)\b/.test(before[index]);
+        const sweep = ['unit', 'perf'].includes(lane) && /^(pnpm (exec vitest (run|related)|test:perf)|node scripts\/ci\/vitest-related-changed\.mjs)\b/.test(before[index]);
         if (sweep) sweeps++;
         assert.equal(command, sweep ? `${before[index]}${exclusions}` : before[index], `${name} ${lane}: ${command}`);
       });

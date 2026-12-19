@@ -199,8 +199,9 @@ function directSourceLanguageSuggestions(paths) {
 }
 
 /**
- * A changed unit test runs itself, and a changed file runs every unit suite whose imports reach it
- * (`import-graph/test-reach.mjs`) through `vitest related`; a deleted file's importers run by name.
+ * A changed unit test runs itself, and a changed file runs every unit suite whose imports or disk
+ * reads reach it (`import-graph/test-reach.mjs`) through `vitest related`, which sees imports only,
+ * so `unseenSources` joins them. A deleted file's suites run by name.
  * Contracts need no row here: every change runs them all (`check-rules/contracts.mjs`).
  */
 function directVitestTestSuggestions(paths, deletedPaths) {
@@ -215,9 +216,10 @@ function directVitestTestSuggestions(paths, deletedPaths) {
     }
   }
   if (sources.length > 0) {
+    const related = [...new Set([...sources, ...reach.unseenSources(sources)])];
     rows.push({
-      command: `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${shellPaths(sources)}`,
-      reason: 'every Vitest suite that imports a changed file (module graph), not only its sibling',
+      command: `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${shellPaths(related)}`,
+      reason: 'every Vitest suite that imports a changed file or reads it from the disk, not only its sibling',
       paths: sources,
       importGraph: true,
     });
@@ -227,7 +229,7 @@ function directVitestTestSuggestions(paths, deletedPaths) {
   if (staleUnits.length > 0) {
     rows.push({
       command: `pnpm exec vitest run ${shellPaths(staleUnits)}`,
-      reason: 'these suites still import a deleted file, which Vitest no longer sees',
+      reason: 'these suites still import or read a deleted file, which Vitest no longer sees',
       paths: deletedPaths,
       importGraph: true,
     });

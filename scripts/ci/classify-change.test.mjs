@@ -111,11 +111,11 @@ test('every change but regenerated output runs every contract test once, split o
   assert.equal(buildImpactPlan({ files: ['public/docs-vault/docs/README.md'] }).lanes.unit.mode, 'skip');
 });
 
-test('prose-only PRs run the contracts beside their documentation gates and no unit suite', () => {
+test('prose-only PRs run the contracts and the few suites that read them beside their documentation gates', () => {
   const plan = buildImpactPlan({ files: ['README.md'] });
 
   assert.equal(plan.full, false);
-  assert.deepEqual(plan.lanes.unit, { mode: 'focused', affected: false, knip: false, extraCommands: [] });
+  assert.ok(plan.lanes.unit.extraCommands.every((command) => isRelatedSweep(command) && !command.includes('README.md')), 'only the readers are named: no import leads to prose');
   assert.equal(plan.lanes.mcp.mode, 'skip');
   assert.equal(plan.lanes.e2e.mode, 'skip');
   assert.equal(plan.lanes.e2e.staticExport, false);
@@ -131,26 +131,24 @@ test('app tests run affected Vitest without waking Playwright', () => {
   assert.equal(plan.lanes.e2e.mode, 'skip');
 });
 
-test('a widely imported source leaves related tests to the sharded affected run', () => {
+test('the sharded affected run finds what imports a changed file, and only the files that read it are named beside it', () => {
   const plan = buildImpactPlan({ files: ['src/shared/ui/control-class.ts'] });
 
   assert.equal(plan.lanes.unit.affected, true);
-  assert.equal(
-    plan.lanes.unit.extraCommands.some((command) => command.startsWith('pnpm exec vitest related ')),
-    false,
-    'vitest related repeated the affected run unsharded on shard 1',
-  );
+  const [sweep, ...rest] = plan.lanes.unit.extraCommands;
+  assert.deepEqual(rest, []);
+  assert.ok(isRelatedSweep(sweep) && sweep.includes('src/shared/lib/open-vault/no-name-matching.contract.test.ts'), sweep);
+  assert.ok(!sweep.includes('src/shared/ui/control-class.ts'), sweep);
 });
 
 test('code outside app and src runs every suite its importers reach', () => {
   assert.equal(buildImpactPlan({ files: ['scripts/lib/desktop-release/release-secret-env.mjs'] }).lanes.unit.affected, true, 'a src suite imports this release script module');
-  assert.equal(buildImpactPlan({ files: ['mcp/src/index.js'] }).lanes.unit.affected, false, 'no src suite imports the launcher, so --changed selects nothing');
+  assert.equal(buildImpactPlan({ files: ['cli/package.json'] }).lanes.unit.affected, false, 'no src suite imports or reads it');
 });
 
 test('a message part runs the suites importing the composed catalogue as a related sweep', () => {
   const unit = buildImpactPlan({ files: ['messages/en/library.json'] }).lanes.unit;
-  assert.equal(unit.affected, false, 'no module imports a part, so --changed would select nothing');
-  assert.ok(unit.extraCommands.some(isRelatedSweep));
+  assert.ok(unit.extraCommands.some((command) => isRelatedSweep(command) && command.includes(' messages/en.json ')));
 });
 
 test('a deleted file still imported somewhere runs the suites that import it by name', () => {
@@ -613,7 +611,7 @@ test('a merge group builds every lane and says why', () => {
  test('push with a verified comparison uses the same scope as a PR', () => {
   const plan = decide({base:'before', head:'after', files:['README.md'], eventName:'push'});
   assert.equal(plan.full, false);
-  assert.equal(plan.lanes.unit.mode, 'focused');
+  assert.notEqual(plan.lanes.unit.mode, 'full');
   assert.equal(plan.lanes.e2e.mode, 'skip');
   assert.equal(decide({base:null, head:'after', eventName:'push'}).full, true);
 });
@@ -712,7 +710,6 @@ test('browser execution inputs promote only browser evidence, while shared routi
     assert.ok(!plan.lanes.gates.commands.includes('pnpm lint'));
     assert.ok(plan.lanes.gates.commands.includes('node --test scripts/ci/run-playwright-ci.test.mjs'));
   }
-  assert.equal(buildImpactPlan({files:['scripts/data/playwright-file-durations.json']}).lanes.unit.affected,false);
   for (const file of ['scripts/ci/classify-change.mjs','scripts/ci/run-ci-lane.mjs','.github/workflows/checks.yml']) {
     assert.equal(buildImpactPlan({files:[file]}).full,true);
   }
@@ -947,7 +944,7 @@ test('each gate that runs the vault validator asks for the site-data program', (
 
 test('the layout sweep joins the affected run as one related sweep and is split over every shard', () => {
   const plan = buildImpactPlan({ files: ['README.md'] });
-  plan.lanes.unit = { ...plan.lanes.unit, mode: 'focused', extraCommands: [LAYOUT_PROGRAM_SWEEP] };
+  plan.lanes.unit = { ...plan.lanes.unit, mode: 'focused', affected: false, extraCommands: [LAYOUT_PROGRAM_SWEEP] };
   const commands = commandsForLane({ lane: 'unit', plan, base: 'a'.repeat(40), shard: '2/3' });
   assert.ok(commands.some((command) => command.startsWith(LAYOUT_PROGRAM_SWEEP) && command.includes('--shard=2/3')), commands.join('\n'));
   plan.lanes.unit = { ...plan.lanes.unit, mode: 'affected', affected: true };

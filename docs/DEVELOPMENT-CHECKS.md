@@ -152,9 +152,9 @@ crate whose Rust names a changed file by its repository path, as a shared case t
 The unit lane remembers which test files passed at which tree
 (`scripts/lib/prepush/unit-pass-record.mjs`, kept in the Git directory). The
 next push reruns only the files that failed, were not run, or reach a path
-changed since that tree through the import graph. Any doubt runs every planned
-file: no record, another Node, a changed path the graph cannot follow (anything
-but code and JSON under `app/` or `src/`), or a test that reads files itself.
+changed since that tree through imports or a disk read. Any doubt runs every
+planned file: no record, another Node, or a changed path that is no code or JSON
+under `app/` or `src/`.
 CI runs every affected file either way.
 
 Rust runs in `windows-beta-check.yml`, on a pull request or push that touches
@@ -272,8 +272,11 @@ than every lane.
 
 CI tooling test edits keep their regression checks without promoting unrelated
 lanes to full runs. Runtime planner edits, unknown paths and invalid comparison
-history stay exhaustive. Unit and performance reach excludes explicit type-only
-imports; source-reading contracts retain them. Exact default Node test files run
+history stay exhaustive. A unit test runs when its runtime imports reach a
+changed file, or when it reads that file from the disk: a module on the way to a
+`node:fs` import names the file or a folder above it
+(`scripts/lib/import-graph/test-reach.mjs`). A path put together from data is
+not seen, so such a test also names the folder. Exact default Node test files run
 once across command aliases; flags and lifecycle hooks keep their semantics.
 
 Merging waits for one context, `Required checks` in `checks.yml`, which passes

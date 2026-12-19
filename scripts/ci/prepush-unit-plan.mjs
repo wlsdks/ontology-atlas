@@ -6,12 +6,11 @@ import { pathToFileURL } from 'node:url';
 
 import { readTestReach } from '../lib/import-graph/test-reach.mjs';
 import {
-  PENDING_NAME, RECORD_NAME, RESULTS_NAME, readJson, removeFile, sourceReadsFiles, splitByRecord, writeJson,
+  PENDING_NAME, RECORD_NAME, RESULTS_NAME, readJson, removeFile, splitByRecord, writeJson,
 } from '../lib/prepush/unit-pass-record.mjs';
 
 const SHA = /^[0-9a-f]{40}$/;
 const TEST = /^(?:app|src)\/.*\.(?:test|spec)\.(?:ts|tsx)$/;
-const MESSAGE_PART = /^messages\/[^/]+\/[^/]+\.json$/;
 const quote = (value) => `'${String(value).replaceAll("'", `'"'"'`)}'`;
 const suffix = "--exclude='**/*.perf.test.*' --exclude='tests/contract/**'";
 
@@ -20,8 +19,7 @@ export function prepushUnitTests({ paths, base, exists = existsSync, reach }) {
   if (!Array.isArray(paths) || paths.some((path) => typeof path !== 'string' || path.length === 0 || path.includes('\0'))) {
     throw new Error('paths must be non-empty Git path strings');
   }
-  const composites = paths.filter((path) => MESSAGE_PART.test(path)).map((path) => `messages/${path.split('/')[1]}.json`);
-  const affected = (reach ?? readTestReach()).testsReaching([...new Set([...paths, ...composites])]).unit;
+  const affected = (reach ?? readTestReach()).testsReaching(paths).unit;
   return [...new Set([...paths.filter((path) => TEST.test(path)), ...affected])]
     .filter((path) => exists(path) && TEST.test(path) && !/\.perf\.test\.tsx?$/.test(path))
     .sort();
@@ -60,7 +58,6 @@ function planAgainstRecord(tests) {
     changedSinceRecord: record?.tree ? changedBetween(record.tree, tree) : null,
     reach: readTestReach(),
     node: process.version,
-    readsFiles: sourceReadsFiles(root),
   });
   if (reused.length) {
     process.stderr.write(`[pre-push] unit: ${reused.length} of ${tests.length} files passed at an earlier push and reach no path changed since; running ${run.length} (CI runs all)\n`);
