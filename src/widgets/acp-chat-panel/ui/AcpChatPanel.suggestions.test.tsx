@@ -478,15 +478,17 @@ describe('suggestions for a finished conversation: connect the answer to the nex
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '두 번째 질문' } });
     fireEvent.click(screen.getByTestId('acp-chat-send'));
-    const call = [...bridge.sent].reverse().find((message) => message.method === 'session/prompt');
-    emit({ jsonrpc: '2.0', id: call?.id, error: { code: -1, message: 'adapter died' } });
-
-    await screen.findByTestId('acp-chat-error');
+    // The new question closes the suggestion, for the exit window only: read in the same task, since
+    // on a busy machine the window ends before the error below has arrived.
     const exiting = screen.getByTestId('acp-chat-post-turn-suggestions');
     expect(exiting).toHaveAttribute('data-surface-state', 'exiting');
     expect(exiting).toHaveAttribute('inert');
+
+    const call = [...bridge.sent].reverse().find((message) => message.method === 'session/prompt');
+    emit({ jsonrpc: '2.0', id: call?.id, error: { code: -1, message: 'adapter died' } });
+    await screen.findByTestId('acp-chat-error');
     await waitFor(() =>
-      expect(screen.queryByTestId('acp-chat-post-turn-suggestions')).toBeNull(),
+      expect(screen.queryByTestId('acp-chat-post-turn-suggestions'), 'the error brings no suggestion back').toBeNull(),
     );
   });
 

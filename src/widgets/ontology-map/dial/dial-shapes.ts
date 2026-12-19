@@ -132,6 +132,8 @@ export interface DialWorld {
 /** What an open branch's names are measured with. */
 export interface BranchDialInput { labels: DialLabels | null; tokens: DialTokens; measureText: MeasureText }
 export interface DialWorldInput extends BranchDialInput { graph: import("../flat-graph/flat-graph-shapes").FlatGraphTokens; graphAreaPx?: { width: number; height: number } | null;
+  /** Whose remembered places may pin the layout (`flat-graph/scene.ts`); `null` while the map is not told its folder. */
+  folder: string | null;
   /** The layout this map already waits for; absent for a world no save can overtake. */
   runningLayout?: import("../flat-graph/running-layout").RunningLayout | null;
 }
