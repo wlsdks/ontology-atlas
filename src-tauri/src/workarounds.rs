@@ -4,8 +4,7 @@
 //!
 //! The rules are `workaround-count`'s; this module reads the repository, keeps what lives while the
 //! app runs, and answers the page. Each command runs on the blocking pool and fails with a coded
-//! string (`already-running`, `no-repository`, `worktree-failed:<reason>`, `worktree-gone`, or
-//! [`NOT_BUILT`] where its part is still missing).
+//! string (`already-running`, `no-repository`, `worktree-failed:<reason>` or `worktree-gone`).
 
 pub(crate) mod briefs;
 pub(crate) mod count;
@@ -20,9 +19,6 @@ use workaround_count::{
 };
 
 use crate::blocking::run_blocking;
-
-/// The code a command fails with while the part behind it is not built.
-pub(crate) const NOT_BUILT: &str = "not-built";
 
 /// Counts the repository that holds `vault_root`: the working tree first, sent on `on_progress`,
 /// then one week at a time; the answer is the whole report.
