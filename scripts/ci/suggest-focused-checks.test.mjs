@@ -114,6 +114,7 @@ describe('focused check suggestion CLI', () => {
     const output = [], commands = [];
     const status = runSuggestFocusedChecks({
       argv: ['--run', './--fixture.ts'],
+      exists: () => true,
       stdout: { write: text => output.push(text) },
       spawn(command) { commands.push(command); return { status: 0 }; },
     });
@@ -532,6 +533,20 @@ describe('focused checks --slice', () => {
     assert.equal(status, 0);
     assert.ok(ran.includes('pnpm rust:lint:windows'), ran.join('\n'));
     assert.ok(!ran.some((c) => c.includes('gone')), 'a linter handed a deleted path fails on it');
+  });
+
+  it('reads a named path that has no file as deleted when it runs, and says so', () => {
+    const ran = [], output = [];
+    const status = runSuggestFocusedChecks({
+      argv: ['--', '--run', 'src-tauri/crates/vault-document/src/gone.rs', 'src/gone.ts', 'src/gone.test.ts', 'src/shared/lib/cn.ts'],
+      stdout: { write: (text) => output.push(text) },
+      spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
+    });
+    assert.equal(status, 0);
+    assert.ok(ran.includes('pnpm rust:lint:windows'), 'a deleted file still selects the rules it matches');
+    assert.ok(ran.some((c) => c.includes('eslint') && c.includes('src/shared/lib/cn.ts')), ran.join('\n'));
+    assert.ok(!ran.some((c) => c.includes('gone')), 'a linter or a test run handed a deleted path fails on it');
+    assert.match(output.join(''), /read as deleted: .*gone\.rs, src\/gone\.ts, src\/gone\.test\.ts/);
   });
 
   it('runs the Unknowns specs for an edit to the screen or its reader', () => {

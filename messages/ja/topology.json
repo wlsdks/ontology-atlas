@@ -264,7 +264,7 @@
     "censusDomains": "ドメイン",
     "capabilitiesShort": "ケイパ",
     "elementsShort": "要素",
-    "domainCountTitle": "複数のドメインに属する概念はドメインごとに数えるため、バッジの合計が全体の数を超えることがあります。",
+    "domainCountTitle": "別のドメインの中にあるドメインは両方で数えるため、バッジの合計が全体の数を超えることがあります。",
     "subtotalTitle": "配下すべて",
     "freshTitle": "最近更新",
     "emptyHint": "一致する概念なし",

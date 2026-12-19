@@ -23,6 +23,8 @@ const KIND_BYTE: Readonly<Record<MapConceptKind, number>> = { project: 0, domain
 const CONTAINS = 0;
 const DESCRIBES = 2;
 const RELATION_BYTE: Readonly<Partial<Record<string, number>>> = { contains: CONTAINS, depends_on: 1, describes: DESCRIBES, related_to: 3, is_a: 4 };
+/** A containment whose concept another one holds. */
+const LISTS = 5;
 
 /** A little-endian writer that grows by doubling. O(bytes) amortised. */
 export class RequestWriter {
@@ -161,12 +163,13 @@ function writeGraph(out: RequestWriter, { nodes, edges }: MapGraph): void {
     out.u8(KIND_BYTE[kind]);
   }
   const crossing: [from: number, to: number, relation: number][] = [];
-  for (const { source, target, relationType } of edges) {
+  for (const { source, target, relationType, listedOnly } of edges) {
     const from = places.get(source);
     const to = places.get(target);
     if (from === undefined || to === undefined) continue;
     // `belongs_to` states containment from the child's side, which Rust reads from the parent's.
     if (relationType === 'belongs_to') crossing.push([to, from, CONTAINS]);
+    else if (listedOnly) crossing.push([from, to, LISTS]);
     // A type the map has no reading for is drawn as a stated dependency, as `describes` is.
     else crossing.push([from, to, RELATION_BYTE[relationType] ?? DESCRIBES]);
   }

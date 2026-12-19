@@ -79,6 +79,8 @@ export interface OntologyMapEdge {
   relationQuality: "strong" | "weak" | null;
   evidenceCount: number;
   kind: "contains" | "depends";
+  /** A containment whose concept another one holds: the line is drawn, and the concept sits under its holder. */
+  listedOnly?: true;
   /** The vault document slug that declared this relation (frontmatter *is* the graph, so showing provenance costs nothing). */
   declaredBySlug: string | null;
 }

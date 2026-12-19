@@ -7,7 +7,7 @@ import { capabilityTierRead, createDialPlacement, dialPlacementLine } from "./pl
 import type { DialDomain, DialModel } from "./dial-shapes";
 
 function model(dependents: Record<string, number>): DialModel {
-  const domains: DialDomain[] = Object.keys(dependents).map((id) => ({ id, label: id, capabilityIds: [], directElementIds: [], elementCount: 0 }));
+  const domains: DialDomain[] = Object.keys(dependents).map((id) => ({ id, label: id, capabilityIds: [], directElementIds: [], capabilityCount: 0, elementCount: 0 }));
   return {
     about: { graph: { nodes: [], edges: [] }, places: new Map(), picture: {} }, only: null, order: domains.map((d) => d.id), ownLinks: new Map(),
     projectId: "project", projectLabel: "P", domains, domainById: new Map(domains.map((d) => [d.id, d])),

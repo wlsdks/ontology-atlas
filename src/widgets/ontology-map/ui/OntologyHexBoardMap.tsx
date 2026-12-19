@@ -199,7 +199,7 @@ export function OntologyHexBoardMap({
     if (!layout) return m;
     for (const region of layout.regions) {
       m.set(region.domainId, {
-        meta: labels.domainMeta({ capabilities: region.capabilityIds.length, elements: region.elementCount }),
+        meta: labels.domainMeta({ capabilities: region.capabilityCount, elements: region.elementCount }),
         stale: labels.domainStale(staleByDomain ? (staleByDomain.get(region.domainId) ?? 0) : null),
       });
     }
@@ -210,7 +210,7 @@ export function OntologyHexBoardMap({
     const m = new Map<string, string>();
     if (!layout) return m;
     for (const region of layout.regions)
-      m.set(region.domainId, labels.plateSub({ capabilities: region.capabilityIds.length, stale: staleByDomain ? (staleByDomain.get(region.domainId) ?? 0) : null }));
+      m.set(region.domainId, labels.plateSub({ capabilities: region.capabilityCount, stale: staleByDomain ? (staleByDomain.get(region.domainId) ?? 0) : null }));
     return m;
   }, [layout, labels, staleByDomain]);
 

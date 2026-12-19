@@ -37,11 +37,9 @@ disagreement the test lists, but it is a change to each screen.
 ## What it can miss, and when to go back
 
 It knows only the questions it was given. Most past defects of this kind were about lists outside the
-folder, such as the safety table for Git commands, which it never reads. Two rules for counting what a
-domain holds still differ where concepts are nested or shared; the test lists them.
-The choice is made and not built: count every level down on every screen, since "2 capabilities"
-beside a list of three is false, and let a file's own domain outrank another file that lists it.
-Remove this check if a half year brings no finding.
+folder, such as the safety table for Git commands, which it never reads. The test once listed
+disagreements nobody had settled; that list is empty now, and it also states the right number for the
+folders where it is easy to get wrong. Remove this check if a half year brings no finding.
 
 ## Where the idea came from
 

@@ -1,6 +1,7 @@
 import {
   classifyRelationQuality,
-  isContainmentRelation,
+  domainAround,
+  holderByConcept,
   resolveNodeDocument,
   type KnowledgeGraphEdge,
   type KnowledgeGraphNode,
@@ -77,16 +78,11 @@ export function buildTopologyOntologyDrawerModel(
     })),
   ].slice(0, Math.max(0, previewLimit));
 
-  // The domain that contains it, the first by id when several do, as the map draws it: another
-  // domain's dependency on it names no owner. Domain and project nodes report null.
-  let owner: KnowledgeGraphNode | null = null;
-  if (node.kind !== "domain" && node.kind !== "project") {
-    for (const edge of incoming) {
-      if (!isContainmentRelation(edge.type)) continue;
-      const container = nodeById.get(edge.from);
-      if (container?.kind === "domain" && (!owner || container.id < owner.id)) owner = container;
-    }
-  }
+  // A domain or project node reports none: a domain around it, or one that depends on it, does not own it.
+  const ownerId = node.kind === "domain" || node.kind === "project"
+    ? null
+    : domainAround(node.id, holderByConcept(edges), (id) => nodeById.get(id)?.kind);
+  const owner = ownerId === null ? null : nodeById.get(ownerId)!;
   const ownerDomain = owner && { id: owner.id, title: owner.display ?? owner.title };
 
   const document = resolveNodeDocument(node);

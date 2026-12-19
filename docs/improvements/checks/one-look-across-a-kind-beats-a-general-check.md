@@ -26,9 +26,8 @@ put each past fault back into the code and ran the check.
 
 Together the checks stopped 5 of 28 past defects and none of the 9 kept aside, so they are not useful by
 our own measure. Building them was: to write a check, someone had to look at every place of one kind at
-once, and that look found five live defects. Four are fixed; the fifth, two rules for what a domain
-holds, is decided but not built: every level down counts, on every screen, and a file that states its
-own domain outranks another file that lists it.
+once, and that look found five live defects. All five are fixed; the fifth was two rules for what a
+domain holds, now one (`docs/improvements/map/one-rule-says-what-a-domain-holds.md`).
 
 So we do this now: when a kind of defect returns, one person looks once across every place of that kind,
 fixes what is wrong, and gives each fix its own small test. Two of the three checks stay because they are

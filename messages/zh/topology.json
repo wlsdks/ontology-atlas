@@ -264,7 +264,7 @@
     "censusDomains": "领域",
     "capabilitiesShort": "能力",
     "elementsShort": "元素",
-    "domainCountTitle": "属于多个领域的概念会在每个领域各计一次：徽标之和可能超过总数。",
+    "domainCountTitle": "位于另一个领域内的领域会在两处都计入，因此徽标之和可能超过总数。",
     "subtotalTitle": "完整子树",
     "freshTitle": "最近更新",
     "emptyHint": "没有匹配的概念",

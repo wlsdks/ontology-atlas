@@ -31,6 +31,19 @@ export const FOLDER_SHAPES: Readonly<Record<string, Readonly<Record<string, stri
     ...SHOP,
     'domains/order.md': note('domain', 'Order', { capabilities: ['capabilities/cart', 'capabilities/refund'] }),
   },
+  'two domains list a capability that states none': {
+    ...SHOP,
+    'domains/order.md': note('domain', 'Order', { capabilities: ['capabilities/cart', 'capabilities/refund'] }),
+    'capabilities/refund.md': note('capability', 'Refund', { elements: ['elements/ledger'] }),
+  },
+  'a domain read first lists a capability of another': {
+    ...Object.fromEntries(Object.entries(SHOP).filter(([path]) => path !== 'domains/order.md')),
+    'areas/order.md': note('domain', 'Order', { capabilities: ['capabilities/cart', 'capabilities/refund'] }),
+  },
+  'a capability lists an element of another domain': {
+    ...SHOP,
+    'elements/ledger.md': note('element', 'Ledger', { domain: 'domains/order' }),
+  },
   'a capability holds a capability': {
     ...SHOP,
     'capabilities/refund.md': note('capability', 'Refund', { domain: 'domains/pay', contains: ['capabilities/partial'], elements: ['elements/ledger'] }),

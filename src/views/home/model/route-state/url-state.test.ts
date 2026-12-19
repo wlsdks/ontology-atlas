@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   applyHomeRouteState as applyHomeSearch,
-  buildContainmentParentMap,
   DEFAULT_HOME_ROUTE_STATE,
   deriveDeeplinkAncestorExpansion,
   enterRealmRouteState,
@@ -799,33 +798,12 @@ describe("resolveRealmNodeId slug alias", () => {
   });
 });
 
-describe("buildContainmentParentMap", () => {
-  it("maps each child to its contains parent, ignoring depends edges", () => {
-    const parentOf = buildContainmentParentMap([
-      { source: "project:a", target: "domain:d", kind: "contains" },
-      { source: "domain:d", target: "capability:c", kind: "contains" },
-      { source: "capability:c", target: "capability:other", kind: "depends" },
-    ]);
-    expect(parentOf.get("domain:d")).toBe("project:a");
-    expect(parentOf.get("capability:c")).toBe("domain:d");
-    expect(parentOf.has("capability:other")).toBe(false);
-  });
-
-  it("keeps the first contains parent when a child has several (deterministic)", () => {
-    const parentOf = buildContainmentParentMap([
-      { source: "capability:one", target: "element:shared", kind: "contains" },
-      { source: "capability:two", target: "element:shared", kind: "contains" },
-    ]);
-    expect(parentOf.get("element:shared")).toBe("capability:one");
-  });
-});
-
 describe("deriveDeeplinkAncestorExpansion", () => {
   // A 3-deep contains chain.
-  const parentOf = buildContainmentParentMap([
-    { source: "project:a", target: "domain:d", kind: "contains" },
-    { source: "domain:d", target: "capability:c", kind: "contains" },
-    { source: "capability:c", target: "element:e", kind: "contains" },
+  const parentOf = new Map([
+    ["domain:d", "project:a"],
+    ["capability:c", "domain:d"],
+    ["element:e", "capability:c"],
   ]);
 
   it("expands every ancestor of a deep-linked node, nearest-first", () => {

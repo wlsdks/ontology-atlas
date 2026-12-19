@@ -20,7 +20,6 @@
     "nextSlotCopied": "コピーしました：エージェントのチャットに貼り付けてください",
     "nextSlotCopyError": "コピーに失敗しました：もう一度お試しください",
     "nextSlotPrompt": "このOntology Atlasフォルダに、新しいプロジェクトを1つ作成してください。まずlist_conceptsで既存のプロジェクトを確認し、このコードが何を生み出すために存在するのか、名前と一文の定義を提示してください。承認したら、add_concepts（kind: \"project\" の1件）で作成してください。",
-    "domainOverlapNote": "複数のドメインに属する概念はドメインごとに1回数えるため、右の数字を足すと上の件数を超えることがあります。",
     "stageTitle": "最初のプロジェクトを作りましょう",
     "stageBody": "プロジェクトは、このコードが何を作るためにあるのかを書いた文書です。名前と一文の定義を書くと、フォルダに文書ができ、ここにカードとして表示されます。",
     "emptyStateDesc": "フォルダにプロジェクト文書を作成すると、ここに表示されます。ファイル先頭の情報ブロックに`kind: project`を書いてください。"
@@ -42,7 +41,7 @@
     "inlineNameAria": "プロジェクト名",
     "inlineDescriptionAria": "プロジェクトの説明",
     "inlineDescriptionPlaceholder": "このプロジェクトを一段落で説明してください",
-    "domainOverlapNote": "複数のドメインに属する概念はドメインごとに1回数えるため、これらの行を足すと上の件数より多くなることがあります。",
+    "domainOverlapNote": "別のドメインの中にあるドメインは両方で数えるため、これらの行を足すと上の件数より多くなることがあります。",
     "surfaceOpenLibrary": "Wikiを開く",
     "surfaceOpenHarness": "ハーネスを開く",
     "compositionHeading": "構成",

@@ -28,15 +28,20 @@ import { layOutHexBoard } from '../../helpers/view-layouts';
  */
 
 const LOCALE = 'ko';
+const HOLDS = 'how many capabilities and elements it holds';
+
+/** What a person counts in the files: the capabilities and elements of each domain or project. */
+type Holdings = Readonly<Record<string, readonly [capabilities: number, elements: number]>>;
 
 /** `question · concept: surface = answer, ...` for every question two surfaces answer differently. */
-async function disagreements(files: Readonly<Record<string, HeldFile>>): Promise<{ asked: number; split: string[] }> {
+async function disagreements(files: Readonly<Record<string, HeldFile>>, holds: Holdings = {}): Promise<{ asked: number; split: string[] }> {
   const folder = await heldFolderThroughRust(files);
   const split: string[] = [];
   let asked = 0;
   const same = (question: string, concept: string, answers: Record<string, unknown>) => {
     asked += 1;
-    const texts = Object.entries(answers).map(([surface, answer]) => [surface, JSON.stringify(answer)] as const);
+    const stated = question === HOLDS ? holds[concept] : undefined;
+    const texts = Object.entries(stated ? { ...answers, stated } : answers).map(([surface, answer]) => [surface, JSON.stringify(answer)] as const);
     if (new Set(texts.map(([, text]) => text)).size > 1) {
       split.push(`${question} · ${concept}: ${texts.map(([surface, text]) => `${surface} = ${text}`).join(', ')}`);
     }
@@ -91,10 +96,10 @@ async function askEverySurface(folder: FolderThroughRust, same: (question: strin
       const drawnDomain = model.domainById.get(id)!;
       const region = board.regions.find((candidate) => candidate.domainId === id)!;
       const realm = (await treeFacts(folder, { list: 'realm', language: LOCALE, concept: id, crossings: 0 })).realm!;
-      same('how many capabilities and elements it holds', id, {
-        map: [drawnDomain.capabilityIds.length, drawnDomain.elementCount],
+      same(HOLDS, id, {
+        map: [drawnDomain.capabilityCount, drawnDomain.elementCount],
         panel: [panel.domainUnits!.capabilities, panel.domainUnits!.elements],
-        board: [region.capabilityIds.length, region.elementCount],
+        board: [region.capabilityCount, region.elementCount],
         index: [counted.capabilityCount, counted.elementCount],
         realm: [realm.capabilities, realm.elements],
       });
@@ -114,14 +119,14 @@ async function askEverySurface(folder: FolderThroughRust, same: (question: strin
     const counted = index.census.get(id)!;
     const page = projectHoldings(nodes, (await treeFacts(folder, { list: 'project', language: LOCALE, slug: id.replace(/^project:/, '') })).project);
     const realm = (await treeFacts(folder, { list: 'realm', language: LOCALE, concept: id, crossings: 0 })).realm!;
-    same('how many capabilities and elements it holds', id, {
+    same(HOLDS, id, {
       index: [counted.capabilityCount, counted.elementCount],
       realm: [realm.capabilities, realm.elements],
       page: [page.capabilities, page.elements],
     });
     for (const domain of page.composition) {
       const row = index.census.get(domain.id)!;
-      same('how many capabilities and elements it holds', domain.id, {
+      same(HOLDS, domain.id, {
         index: [row.capabilityCount, row.elementCount],
         page: [domain.capabilityCount, domain.elementCount],
       });
@@ -135,38 +140,18 @@ async function askEverySurface(folder: FolderThroughRust, same: (question: strin
   }
 }
 
-const HOLDS = 'how many capabilities and elements it holds';
-
 /**
- * Disagreements a person can meet today. The map, its panel and the hex board count what a domain
- * holds directly, in its first container by id; the INDEX, the realm and the project page count
- * every step down, in the first container a file states.
- *
- * Chosen on 2026-12-19 and not built yet: every step down, everywhere. "Pay: 2 capabilities" beside
- * a list of three tells a person something false. A concept's own `domain:` outranks another file
- * that lists it, and no surface reads that today: `open-folder` keeps one relation per pair, so
- * which file said it is lost. Build it as one rule in Rust that all of them read, with the first
- * rule (`parent` and `home_of` in `map-model/src/graph.rs`, `Containment` in
- * `map-layout/src/concept_graph.rs`) gone. An own `domain:` must choose the domain only: read as the
- * holder itself, it would take every element out of the capability that lists it. Measure on
- * `docs/ontology` and `samples/storefront` first, and add a shape where the files' order hides the
- * own `domain:`. Each line here then goes, and a line that stops being true fails.
+ * What each domain holds in the folders where the answer is easy to get wrong: every level down
+ * counts, each concept once, in the domain its own file states or else in the first that lists it.
  */
-const STILL_SPLIT: Readonly<Record<string, readonly string[]>> = {
-  'two domains list one capability': [
-    `${HOLDS} · domain:order: map = [2,1], panel = [2,1], board = [2,1], index = [1,0], realm = [1,0]`,
-    `${HOLDS} · domain:pay: map = [1,1], panel = [1,1], board = [1,1], index = [2,2], realm = [2,2]`,
-  ],
-  'a capability holds a capability': [
-    `${HOLDS} · domain:pay: map = [2,2], panel = [2,2], board = [2,2], index = [3,3], realm = [3,3]`,
-  ],
-  'a domain holds a domain': [
-    `${HOLDS} · domain:pay: map = [2,2], panel = [2,2], board = [2,2], index = [3,2], realm = [3,2]`,
-  ],
-  'an element holds an element': [
-    `${HOLDS} · domain:pay: map = [2,2], panel = [2,2], board = [2,2], index = [2,3], realm = [2,3]`,
-    'which domain it is in · element:row: map = null, unknowns = "domain:pay"',
-  ],
+const HELD: Readonly<Record<string, Holdings>> = {
+  'two domains list one capability': { 'domain:pay': [2, 2], 'domain:order': [1, 0] },
+  'two domains list a capability that states none': { 'domain:pay': [1, 1], 'domain:order': [2, 1] },
+  'a domain read first lists a capability of another': { 'domain:pay': [2, 2], 'domain:order': [1, 0] },
+  'a capability lists an element of another domain': { 'domain:pay': [2, 1], 'domain:order': [1, 1] },
+  'a capability holds a capability': { 'domain:pay': [3, 3], 'project:shop': [4, 3] },
+  'a domain holds a domain': { 'domain:pay': [3, 2], 'domain:fees': [1, 0], 'project:shop': [4, 2] },
+  'an element holds an element': { 'domain:pay': [2, 3] },
 };
 
 describe('every surface answers a question about one folder alike', () => {
@@ -178,8 +163,8 @@ describe('every surface answers a question about one folder alike', () => {
   });
 
   it.each(Object.entries(FOLDER_SHAPES))('in a folder where %s', async (shape, files) => {
-    const { asked, split } = await disagreements(files);
-    expect(split).toEqual(STILL_SPLIT[shape] ?? []);
+    const { asked, split } = await disagreements(files, HELD[shape]);
+    expect(split).toEqual([]);
     expect(asked).toBeGreaterThan(20);
   });
 });
