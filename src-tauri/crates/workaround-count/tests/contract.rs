@@ -12,7 +12,6 @@ use workaround_count::{
 };
 
 const CONTRACT: &str = include_str!("fixtures/contract.json");
-const EN_TOPOLOGY: &str = include_str!("../../../../messages/en/topology.json");
 
 const CANVAS: &str = "src/widgets/ontology-map/ui/Canvas.tsx";
 const FIX: &str = "atlas/fix-focusLater-map-canvas";
@@ -206,7 +205,11 @@ fn the_fixture_reads_back_into_the_types() {
 
 #[test]
 fn every_counted_shape_has_an_english_name() {
-    let copy: Value = serde_json::from_str(EN_TOPOLOGY).expect("topology.json parses");
+    // Read at run time, not embedded: a catalogue is not program bytes, so its checkout line ends do not matter.
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../messages/en/topology.json");
+    let text = std::fs::read_to_string(&path).expect("messages/en/topology.json is readable");
+    let copy: Value = serde_json::from_str(&text).expect("topology.json parses");
     let names = &copy["workarounds"]["shape"];
     assert!(!shapes().is_empty(), "shapes.json lists no shape");
     for row in shapes() {
