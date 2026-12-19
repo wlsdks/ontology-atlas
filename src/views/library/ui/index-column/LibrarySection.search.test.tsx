@@ -84,7 +84,7 @@ function renderWith({ files, ...props }: Parameters<typeof Harness>[0] & { files
     const answers = paths.map((path, file) => ({ file, found: files.get(path) }));
     const read = answers.filter(({ found }) => found !== "never read");
     const hits = needle === NEEDLE ? read.flatMap(({ file, found }) => (typeof found === "object" ? [{ file, ...found }] : [])) : [];
-    if (read.length === paths.length) return { hits, capped: false };
+    if (read.length === paths.length) return { hits, capped: false, unread: [] };
     onProgress({ read: read.map(({ file }) => file), hits });
     return new Promise(() => {});
   });

@@ -62,6 +62,7 @@ export function EmptySearchNote({
   needle,
   text,
   sources,
+  unreadSources,
   answer = false,
   onAgain,
   t,
@@ -69,6 +70,8 @@ export function EmptySearchNote({
   needle: string;
   text: TextSearch;
   sources: SourceSearchState["phase"];
+  /** Sources a search that answered could not read; the line under the field counts them. */
+  unreadSources: number;
   answer?: boolean;
   onAgain: () => void;
   t: ReturnType<typeof useTranslations<"library">>;
@@ -77,7 +80,7 @@ export function EmptySearchNote({
   if (text.kind === "asking" || sources === "reading") return null;
   const unsearched = unsearchedText(text);
   if (unsearched === null && sources !== "refused") {
-    return <ListNote answer={answer} testId="library-search-nothing-note">{t("search.nothing", { needle })}</ListNote>;
+    return <ListNote answer={answer} testId="library-search-nothing-note">{t(unreadSources > 0 ? "search.nothingInRead" : "search.nothing", { needle })}</ListNote>;
   }
   return (
     <div className="flex flex-col items-start gap-1.5">

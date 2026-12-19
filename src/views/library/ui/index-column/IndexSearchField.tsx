@@ -29,7 +29,7 @@ export function IndexSearchField({
   query: string;
   onQueryChange: (next: string) => void;
   needle: string;
-  search: Pick<SourceSearchState, "phase" | "readCount" | "plannedCount" | "capped" | "passageCount">;
+  search: Pick<SourceSearchState, "phase" | "readCount" | "plannedCount" | "capped" | "unreadCount" | "passageCount">;
   /** The reading sentence waited long enough to be worth reading. */
   readingShown: boolean;
   sourceMatchCount: number;
@@ -102,6 +102,15 @@ export function IndexSearchField({
         >
           <IndexGlyph />
           {t("search.capped")}
+        </p>
+      ) : null}
+      {needle && search.unreadCount > 0 ? (
+        <p
+          data-testid="library-search-unread"
+          className={`text-caption text-[color:var(--color-text-quaternary)] [word-break:keep-all] ${INDEX_TEXT_LINE}`}
+        >
+          <IndexGlyph />
+          {t("search.unread", { count: search.unreadCount })}
         </p>
       ) : null}
     </div>

@@ -11,7 +11,7 @@ interface Landed { read: number[]; hits: unknown[] }
 interface Asked {
   request: { rootPath: string; needle: string; paths: string[] };
   progress: (landed: Landed) => Promise<void>;
-  reply: (hits: unknown[], capped?: boolean) => Promise<void>;
+  reply: (hits: unknown[], capped?: boolean, unread?: number[]) => Promise<void>;
   fail: (code: string) => Promise<void>;
 }
 
@@ -32,7 +32,7 @@ beforeEach(() => {
       asked.push({
         request,
         progress: (landed) => act(async () => onProgress(landed)),
-        reply: (hits, capped = false) => act(async () => resolve({ hits, capped })),
+        reply: (hits, capped = false, unread = []) => act(async () => resolve({ hits, capped, unread })),
         fail: (code) => act(async () => reject(code)),
       });
     });

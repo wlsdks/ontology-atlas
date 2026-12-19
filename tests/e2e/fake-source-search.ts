@@ -6,7 +6,7 @@ import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "
  * `search_source_units` and `close_source_search` for every faked app runtime, as
  * `src-tauri/src/source_search.rs` answers them: each file is asked of the app's own Rust matcher
  * through `site-data serve` (`scripts/design/look/source-text-program.mjs`), a file that cannot be
- * read holds nothing, files are told of as they land, and a newer search or a close outdates this
+ * read is named in `unread`, files are told of as they land, and a newer search or a close outdates this
  * one. Nothing here matches text. Every file is read again for every search: the fake keeps none.
  */
 export interface FakeSourceSearch {
@@ -46,14 +46,14 @@ function installFakeSourceSearch(): void {
         paths.map(async (relativePath, file) => {
           const sent = await fileAt(relativePath).catch(() => null);
           const answered = sent && (await host.__readSourceText({ command: "search_source_units", relativePath, needle, ...sent }));
-          const found = answered && "ok" in answered ? answered.ok : null;
-          const hits = found ? [{ file, ...found }] : [];
+          const told = answered && "ok" in answered ? answered : null;
+          const hits = told?.ok ? [{ file, ...told.ok }] : [];
           if (number === newest) progress.onmessage({ read: [file], hits });
-          return hits;
+          return { hits, unread: told ? [] : [file] };
         }),
       );
       if (number !== newest) return Promise.reject("cancelled");
-      return { hits: answers.flat(), capped: false };
+      return { hits: answers.flatMap((answer) => answer.hits), capped: false, unread: answers.flatMap((answer) => answer.unread) };
     },
     close(args) {
       newest = Math.max(newest, (args as { number: number }).number);

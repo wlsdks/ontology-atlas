@@ -45,7 +45,7 @@ beforeEach(() => {
   writeLibraryIndexQuery('', '');
   index.search.mockReset().mockImplementation(async (): Promise<VaultIndexAnswer> => ({ hits: [], status: statusOf('ready') }));
   index.status.mockReset().mockResolvedValue(statusOf('ready'));
-  client.search.mockReset().mockResolvedValue({ hits: [], capped: false });
+  client.search.mockReset().mockResolvedValue({ hits: [], capped: false, unread: [] });
 });
 
 describe('the wiki search when the text was not searched', () => {
@@ -69,6 +69,13 @@ describe('the wiki search when the text was not searched', () => {
   it('does not say it when the reading of the other sources was refused', async () => {
     client.search.mockRejectedValue(new Error('source-search-refused'));
     await typeWord({ segment: 'sources', sources: ['sources/plan.pdf'] });
+    expect(screen.queryByText(NOTHING)).not.toBeInTheDocument();
+  });
+
+  it('does not say it when one source could not be read, and says how many were not', async () => {
+    client.search.mockResolvedValue({ hits: [], capped: false, unread: [1] });
+    await typeWord({ segment: 'sources', sources: ['sources/plan.pdf', 'sources/torn.pdf'] });
+    expect(await screen.findByTestId('library-search-unread')).toHaveTextContent('1 source could not be read');
     expect(screen.queryByText(NOTHING)).not.toBeInTheDocument();
   });
 

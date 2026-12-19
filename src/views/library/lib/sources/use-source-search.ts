@@ -63,6 +63,8 @@ export interface SourceSearchState {
   passageCount: number;
   /** True when the file or byte cap kept files out of this search. */
   capped: boolean;
+  /** Files that could not be read, so a word in them was not found for that reason. */
+  unreadCount: number;
   /** How many files this search is allowed to read at all. */
   plannedCount: number;
   /**
@@ -89,6 +91,7 @@ const IDLE: SourceSearchState = {
   hits: EMPTY_HITS,
   passageCount: 0,
   capped: false,
+  unreadCount: 0,
   plannedCount: 0,
   readCount: 0,
   read: EMPTY_READ,
@@ -106,6 +109,7 @@ interface Answer {
   question: object;
   read: ReadonlySet<string>;
   hits: ReadonlyMap<string, SourceSearchHit>;
+  unread: ReadonlySet<string>;
   capped: boolean;
   refused: boolean;
 }
@@ -185,7 +189,7 @@ export function useSourceSearch({
     if (!active || rootPath === null || planned.length === 0) return;
     let wanted = true;
     const question = {};
-    const land = (read: readonly PlannedRead[], found: readonly FoundSource[], reply?: { capped: boolean }) => {
+    const land = (read: readonly PlannedRead[], found: readonly FoundSource[], reply?: { capped: boolean; unread: readonly number[] }) => {
       if (!wanted) return;
       const landed = found.flatMap((hit) => {
         const file = planned[hit.file];
@@ -197,6 +201,7 @@ export function useSourceSearch({
           question,
           read: new Set([...(before?.read ?? []), ...read.map((file) => file.stamp)]),
           hits: new Map([...(before?.hits ?? []), ...landed]),
+          unread: new Set(reply?.unread.flatMap((file) => planned[file]?.stamp ?? [])),
           capped: reply?.capped ?? before?.capped ?? false,
           refused: false,
         };
@@ -209,7 +214,7 @@ export function useSourceSearch({
       () => {
         if (!wanted) return;
         setAnswer((current) =>
-          current?.question === question ? { ...current, refused: true } : { question, read: new Set(), hits: new Map(), capped: false, refused: true },
+          current?.question === question ? { ...current, refused: true } : { question, read: new Set(), hits: new Map(), unread: new Set(), capped: false, refused: true },
         );
       },
     );
@@ -225,10 +230,12 @@ export function useSourceSearch({
     const hits = new Map<string, SourceSearchHit>();
     const read = new Set<string>();
     let passageCount = 0;
+    let unreadCount = 0;
     for (const file of planned) {
       // Without an opened folder no file can be read.
       if (rootPath !== null && !answer?.read.has(file.stamp)) continue;
       read.add(file.path);
+      if (answer?.unread.has(file.stamp)) unreadCount += 1;
       const hit = answer?.hits.get(file.stamp);
       if (!hit) continue;
       passageCount += hit.matches;
@@ -239,6 +246,7 @@ export function useSourceSearch({
       hits,
       passageCount,
       capped: capped || (answer?.capped ?? false),
+      unreadCount,
       plannedCount: planned.length,
       readCount: read.size,
       read,

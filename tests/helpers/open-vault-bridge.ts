@@ -162,13 +162,13 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
     const answers = await Promise.all(paths.map(async (relativePath, file) => {
       const carried = fileAt(relativePath);
       const answered = carried && (await askServeProgram({ command: 'search_source_units', relativePath, needle, mtimeMs: carried.mtimeMs, content: [...carried.bytes] }));
-      const found = answered && 'ok' in answered ? answered.ok : null;
-      const hits = found ? [{ file, ...(found as object) }] : [];
+      const told = answered && 'ok' in answered ? answered : null;
+      const hits = told?.ok ? [{ file, ...(told.ok as object) }] : [];
       if (number === newestSourceSearch) progress.onmessage({ read: [file], hits });
-      return hits;
+      return { hits, unread: told ? [] : [file] };
     }));
     if (number !== newestSourceSearch) throw 'cancelled';
-    return { hits: answers.flat(), capped: false };
+    return { hits: answers.flatMap((answer) => answer.hits), capped: false, unread: answers.flatMap((answer) => answer.unread) };
   };
 
   return {

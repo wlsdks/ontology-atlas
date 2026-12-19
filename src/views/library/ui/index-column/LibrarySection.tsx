@@ -365,7 +365,7 @@ export function LibrarySection({
               </div>
             ) : null}
             {listsNothing ? (
-              <EmptySearchNote needle={needle} text={textSearch} sources={search.phase} onAgain={searchAgain} t={t} />
+              <EmptySearchNote needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} t={t} />
             ) : null}
           </>
         ) : (
@@ -425,7 +425,7 @@ export function LibrarySection({
         </ListNote>
       ) : null}
       {listsNothing && model.wikiPages.length > 0 ? (
-        <EmptySearchNote answer needle={needle} text={textSearch} sources={search.phase} onAgain={searchAgain} t={t} />
+        <EmptySearchNote answer needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} t={t} />
       ) : null}
       <WikiIndex
         model={model}
