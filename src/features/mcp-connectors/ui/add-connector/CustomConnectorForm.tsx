@@ -7,6 +7,8 @@ import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { Input } from '@/shared/ui/fields/input';
 import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { readConnectorAddress } from '@/shared/lib/connectors/connector-address';
+import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import {
   connectorProblems,
   looksLikeSecretKey,
@@ -56,8 +58,12 @@ export function CustomConnectorForm({
   const installed = (runtimes ?? []).filter((runtime) => runtime.path !== null);
 
   const draft = useMemo<ConnectorRecord>(
-    () => buildDraftRecord({ name, transport, command, args, url, variables }),
-    [args, command, name, transport, url, variables],
+    () => buildDraftRecord({ name, transport, command, args, url, variables, fromLink: prefill.fromLink }),
+    [args, command, name, prefill.fromLink, transport, url, variables],
+  );
+  useUnsavedText(
+    name !== prefill.name || command !== prefill.command || args !== prefill.args
+      || url !== prefill.url || variables !== prefill.variables,
   );
 
   const problems: FormProblem[] = [
@@ -65,6 +71,7 @@ export function CustomConnectorForm({
     ...(runsHiddenCharacter(draft) ? (['hidden-character'] as const) : []),
   ];
   const runs = whatRuns(draft);
+  const address = transport === 'http' ? readConnectorAddress(url) : null;
   const changeVariable = (index: number, next: Partial<DraftVariable>) =>
     setVariables((current) =>
       current.map((variable, position) =>
@@ -88,8 +95,11 @@ export function CustomConnectorForm({
           })}
         </p>
       ) : (
-        <p className="mb-3 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
-          {t('customBody')}
+        <p
+          data-testid={prefill.fromLink ? `${testIdPrefix}-custom-from-link` : undefined}
+          className="mb-3 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]"
+        >
+          {prefill.fromLink ? t('customFromLink') : t('customBody')}
         </p>
       )}
 
@@ -328,6 +338,30 @@ export function CustomConnectorForm({
           <code className="mt-1 block break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]">
             {runs}
           </code>
+          {address ? (
+            <p
+              role="status"
+              data-testid={`${testIdPrefix}-custom-host`}
+              data-host-differs={address.hostDiffersFromWritten ? 'true' : 'false'}
+              className={cn(
+                'mt-1 break-words text-label leading-prose',
+                address.hostDiffersFromWritten
+                  ? 'text-[color:var(--color-status-warning)]'
+                  : 'text-[color:var(--color-text-tertiary)]',
+              )}
+            >
+              {t(address.hostDiffersFromWritten ? 'addressReallyGoesTo' : 'addressGoesTo', { host: address.host })}
+            </p>
+          ) : null}
+          {address?.unencrypted ? (
+            <p
+              role="status"
+              data-testid={`${testIdPrefix}-custom-unencrypted`}
+              className="mt-1 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+            >
+              {t('addressUnencrypted', { host: address.host })}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
