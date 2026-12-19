@@ -178,7 +178,9 @@ disagreement therefore does not happen by itself, so the structure forces it (ru
    error propagation.
 
 **Formations.** At most 5 agents run at once; the default is one. Two verifiers, which the protocol
-calls two keys, are used only for a one-way change.
+calls two keys, are used only for a one-way change. This is the draft's table; the registry's
+Formations table is current and, after the team fixtures, requires the verifier formation only for
+a one-way change (Revisions).
 
 | Task class | Writer | Verifies | Active | Medium |
 |---|---|---|---|---|
@@ -460,3 +462,8 @@ restored.
   `web-researcher`, slice-planner `work-splitter`. The fold of auditor into researcher is undone:
   `repo-inspector` audits the repository and `web-researcher` reads public sources, one registry
   row each (rule 2, criterion 1).
+- 2026-12-19: lead decision after the team fixtures. Neither `team` (0 of 4 faults left either way,
+  the formation at 18.8× the tokens) nor `team-unnamed` (1 of 4 left either way, 2.4×) showed the
+  verifier formation winning, so the registry requires that formation only for a one-way change,
+  where `AGENTS.md` requires a reviewer; UI or state-heavy work defaults to one implementer.
+  Revisited as the live trial and real pull requests add data.

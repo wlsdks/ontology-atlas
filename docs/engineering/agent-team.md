@@ -109,10 +109,13 @@ the consumer reads, and what it becomes on the consumer's side.
 At most five agents run at once; the default is one. A sixth start waits for
 one to finish. "Two keys" means two verifiers, used only for a one-way change.
 
-**A single agent is the default wherever the spec enumerates its checks.** The
-verifier formation applies only to one-way changes, UI or state-heavy work,
-and anything whose defects the spec cannot enumerate. The evidence, from
-`pnpm harness:bar -- --role=team` on 2026-12-19, one run each way:
+**A single implementer, checked by its own runs, is the default for one
+change; the verifier formation is required only for a one-way change**, where
+`AGENTS.md` already demands one `code-reviewer`. That includes UI or
+state-heavy work and defects the spec cannot enumerate; the lead may still add a
+qa-tester there.
+The evidence, from `pnpm harness:bar -- --role=team` on 2026-12-19, one run
+each way:
 
 | Fixture | Single implementer | Formation | Tokens |
 |---|---|---|---|
@@ -123,16 +126,17 @@ On the first fixture the formation cost 18.8× for one extra defect. On the
 second, both runs caught the switched branch with the writer's own branch
 check, and the verifiers tested two different titles where the fault needed
 the same title twice. Neither fixture shows the formation leaving fewer
-faults, so beyond one-way changes, where two keys are the rule, it is kept
-for state-heavy work only until a fixture shows it winning.
+faults, so it is required only for one-way changes, where two keys are the
+rule. Two fixtures with one run each are thin evidence: this default is
+revisited as the live trial and real pull requests add data.
 
 | Task class | Writer | Verifies | Active | Medium |
 |---|---|---|---|---|
 | Mechanical work; a new or changed gate; ontology skills | one implementer | the checks and the planted case | 1 | single agent |
 | Behavior or copy whose spec enumerates its checks | one implementer | its own checks against each criterion | 1 | single agent |
-| UI or state-heavy behavior; defects the spec cannot enumerate | implementer | qa-tester | 2 | subagents |
+| UI or state-heavy behavior; defects the spec cannot enumerate | one implementer | its own checks and a run of the build; a qa-tester only when the lead asks. Neither fixture showed the formation winning (`team`: 0 of 4 left either way at 18.8× the tokens; `team-unnamed`: 1 of 4 left either way at 2.4×); revisited as trial and real-PR data accrue | 1 | single agent |
 | One-way change | product-planner for the spec, then implementer | code-reviewer on the decision and the diff; qa-tester on the criteria | ≤3 | team for the verify phase |
-| UI or flow; a page that introduces Atlas | marketer brief → product-planner ↔ content-designer, then implementer | qa-tester on captures and `ui:audit`; product-planner judges the captures | ≤3 | team for the design pair and the verify phase |
+| UI or flow; a page that introduces Atlas | marketer brief → product-planner ↔ content-designer, then implementer | the implementer's captures and `ui:audit`; the product-planner judges the captures; a qa-tester only for a one-way change | ≤3 | team for the design pair |
 | Authorized parallel work | work-splitter, then one implementer per slice | code-reviewer per slice; qa-tester once on the integration branch | ≤5 | team |
 | Root cause | bug-fixer | the reproduction; a different model only when stuck | 1 | single agent |
 | Broad research | one web-researcher per independent public-source question; one repo-inspector per repository audit | every citation resolves; every number names its command | ≤4 | team |
