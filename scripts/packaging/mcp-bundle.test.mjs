@@ -254,10 +254,8 @@ describe('the image', () => {
   });
 
   /**
-   * An outside builder starts at the repository root. The awesome-list bot's
-   * Glama requirement is what exposed this: a directory that builds a server
-   * from its Dockerfile would have taken the app's `package.json`. Every COPY
-   * from the build context is repository-relative, so the same file serves us and them.
+   * An outside builder starts at the repository root, so every COPY from the build context is
+   * repository-relative and the same file serves us and them.
    */
   it('copies from the repository root, since that is the context a directory uses', () => {
     assert.match(DOCKERFILE, /build context is the repository root/);

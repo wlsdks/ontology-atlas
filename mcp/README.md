@@ -142,10 +142,31 @@ token raised. `workflow_dispatch` remains, for re-listing a release that is alre
 out.
 
 Third-party directories list it from the same two facts. [Glama](https://glama.ai/mcp/servers/wlsdks/ontology-atlas)
-builds the server from `mcp/Dockerfile` and introspects the running process for
-its tool list, so nothing there is typed by hand either. The root `glama.json`
+starts the server and reads the running process's tool list, so no tool there
+is typed by hand either. The root `glama.json`
 names the GitHub accounts allowed to maintain that entry; it is the whole file,
 because `maintainers` is the only field its schema requires.
+
+Glama does not build `mcp/Dockerfile`. It generates a Dockerfile from the form
+under Admin → Dockerfile on the listing: its own Debian image without a
+compiler, a clone of this repository at `/app`, then these values. They take
+the released program instead of compiling it. Leave every other field as it is.
+
+Build steps:
+
+```json
+[
+  "apt-get update && apt-get install -y --no-install-recommends unzip",
+  "V=$(node -p 'require(\"./mcp/package.json\").version') && curl -fsSL -o /tmp/atlas.mcpb https://github.com/wlsdks/ontology-atlas/releases/download/v$V/ontology-atlas-mcp-$V.mcpb && unzip -q /tmp/atlas.mcpb 'server/*linux*' -d /opt/atlas && chmod +x /opt/atlas/server/* && rm /tmp/atlas.mcpb"
+]
+```
+
+CMD arguments. The server stops when its folder is missing, so this one names
+the repository's own vault:
+
+```json
+["mcp-proxy", "--", "env", "OATLAS_VAULT=/app/docs/ontology", "/opt/atlas/server/start-ontology-atlas-mcp-linux"]
+```
 
 Two honest limits on those rows. **The image is not published yet** — build it
 yourself with `docker build -f mcp/Dockerfile -t ontology-atlas-mcp .` from the
