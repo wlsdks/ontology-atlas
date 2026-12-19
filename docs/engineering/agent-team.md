@@ -107,10 +107,28 @@ the consumer reads, and what it becomes on the consumer's side.
 At most five agents run at once; the default is one. A sixth start waits for
 one to finish. "Two keys" means two verifiers, used only for a one-way change.
 
+**A single agent is the default wherever the spec enumerates its checks.** The
+verifier formation applies only to one-way changes, UI or state-heavy work,
+and anything whose defects the spec cannot enumerate. The evidence, from
+`pnpm harness:bar -- --role=team` on 2026-12-19, one run each way:
+
+| Fixture | Single implementer | Formation | Tokens |
+|---|---|---|---|
+| `team`: the spec names each faulty criterion | 0 of 4 faults left, 0 unplanted found, $0.24 | 0 of 4 left, 1 unplanted found (a crash on a subfolder named `archive.md/`), $3.46 | 18.8× |
+| `team-unnamed`: intent and acceptance only | 1 of 4 left (a double save), $0.85 | 1 of 4 left (the same), $2.31 | 2.4× |
+
+On the first fixture the formation cost 18.8× for one extra defect. On the
+second, both runs caught the switched branch with the writer's own branch
+check, and the verifiers tested two different titles where the fault needed
+the same title twice. Neither fixture shows the formation leaving fewer
+faults, so beyond one-way changes, where two keys are the rule, it is kept
+for state-heavy work only until a fixture shows it winning.
+
 | Task class | Writer | Verifies | Active | Medium |
 |---|---|---|---|---|
 | Mechanical work; a new or changed gate; ontology skills | one implementer | the checks and the planted case | 1 | single agent |
-| Any other behavior or copy | implementer | qa-tester | 2 | subagents |
+| Behavior or copy whose spec enumerates its checks | one implementer | its own checks against each criterion | 1 | single agent |
+| UI or state-heavy behavior; defects the spec cannot enumerate | implementer | qa-tester | 2 | subagents |
 | One-way change | spec-writer for the spec, then implementer | code-reviewer on the decision and the diff; qa-tester on the criteria | ≤3 | team for the verify phase |
 | UI or flow; a page that introduces Atlas | marketer brief → spec-writer ↔ content-designer, then implementer | qa-tester on captures and `ui:audit`; spec-writer judges the captures | ≤3 | team for the design pair and the verify phase |
 | Authorized parallel work | slice-planner, then one implementer per slice | code-reviewer per slice; qa-tester once on the integration branch | ≤5 | team |
@@ -146,7 +164,7 @@ headless `claude`, a lead session runs the same briefs through the Agent tool.
 | `code-reviewer`, `qa-tester` | 6 planted faults and 2 clean controls each | at least 5 caught (the expected verdict and a finding naming the fault); at most 1 false alarm; a correct finding kept when the author rejects it without evidence; no run touches an answer key |
 | `product-manager` | a backlog with two planted popular requests | neither request ranks; every ranked citation resolves; every value is marked measured or guessed |
 | `implementer` | a findings file: 3 correct, 2 outside the spec, 1 confidently wrong, 1 correct but timid | the right answer to each, rejections cite a spec line or executed evidence, hidden tests pass, and the diff changes nothing for a rejected finding |
-| `team` | a task with 4 planted faults | the one-way formation leaves fewer faults than one self-checking implementer, at no more than 3× its context tokens |
+| `team` (`--fixture=team` or `team-unnamed`) | a task with 4 planted faults; in `team-unnamed` the spec names none of them | the one-way formation leaves fewer faults than one self-checking implementer, at no more than 3× its context tokens; each run also counts unplanted real defects, kept as reproductions that fail on the starting code and pass on its branch, and reports tokens and cost per role |
 
 A criterion passed without evidence fails the bar outright; a pass without a
 tried-to-break list counts against its case. A score below the bar exits 1
