@@ -1,6 +1,7 @@
 import { defineConfig, mergeConfig } from 'vitest/config';
 import { parseCLI } from 'vitest/node';
 
+import { shareOfMachine } from './scripts/lib/heavy-slots.mjs';
 import { DurationShardSequencer, VitestTimingsReporter } from './scripts/ci/vitest-shard-sequencer.mjs';
 import viteConfig from './vite.config.ts';
 
@@ -319,10 +320,17 @@ const isolatedContractFiles = [
 ];
 // Vitest 4 does not forward CLI exclude options into inline projects.
 // Use its own parser and carry the exclusions into both project inventories.
-const cliExcludes = parseCLI(['vitest', ...process.argv.slice(2)], { allowUnknownOptions: true }).options.exclude ?? [];
+const cli = parseCLI(['vitest', ...process.argv.slice(2)], { allowUnknownOptions: true });
+const cliExcludes = cli.options.exclude ?? [];
 
 /** Measurement files, owned by the `perf` project below and kept out of every sharded sweep. */
 const PERF_FILES = ['src/**/*.perf.test.{ts,tsx}'];
+
+/**
+ * A ratio of times means nothing beside a folder of other tests on a busy computer, so a run started
+ * here measures only when it names a measurement: the file, or the project. CI always measures.
+ */
+const measures = Boolean(process.env.CI) || cli.filter.some((name) => name.includes('.perf.')) || [cli.options.project ?? []].flat().includes('perf');
 
 /*
  * Every run formats dates in UTC, CI's zone, set before any worker starts (a thread cannot move it);
@@ -334,6 +342,8 @@ process.env.TZ = 'UTC';
 // The Vite config supplies the transform, the path aliases and the build's variables, so a test reads the code as the build does.
 export default defineConfig((env) => mergeConfig(viteConfig(env), {
   test: {
+    // A run started by hand takes the share a heavy step gets, not every core; CI takes them all.
+    maxWorkers: Number(shareOfMachine().VITEST_MAX_WORKERS) || undefined,
     globals: true,
     /*
      * A hang detector, not a budget: the 5,000 ms default has no headroom on starved runners. One value
@@ -348,7 +358,7 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
       ? { reporters: ['default', new VitestTimingsReporter()] }
       : {}),
     // Composes messages/<locale>.json from its parts before any test imports it.
-    globalSetup: ['./scripts/i18n/build-messages.mjs'],
+    globalSetup: ['./scripts/i18n/build-messages.mjs', './scripts/packaging/site-data.global-setup.mjs'],
     projects: [
       {
         extends: true,
@@ -446,7 +456,7 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
           name: 'perf',
           environment: 'jsdom',
           setupFiles: ['./vitest.setup.ts'],
-          include: [...PERF_FILES],
+          include: measures ? [...PERF_FILES] : [],
           exclude: ['tests/e2e/**', ...cliExcludes],
           fileParallelism: false,
         },

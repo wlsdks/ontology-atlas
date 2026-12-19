@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
+import { bundleLanguageFailure } from "../lib/macos-artifact/bundle-languages.mjs";
 import { resolveMacosExecutable } from "../lib/macos-release-names.mjs";
 import { AI_SETTINGS_PAYLOAD_TIMEOUT_MS, authorityOfBaseUrl, isSafeAiSettingsBaseUrl, validateAiSettingsAuditTrail } from "../lib/verify-macos/ai-settings-contract.mjs";
 import { appBundleName, names, root } from "../lib/verify-macos/context.mjs";
@@ -553,6 +554,9 @@ async function main() {
   if (!fs.existsSync(executablePath)) {
     fail(`missing app executable at ${executablePath}; run pnpm desktop:build:app first.`);
   }
+
+  const languageFailure = bundleLanguageFailure(resolvedAppPath);
+  if (languageFailure) fail(languageFailure);
 
   printBundlePathConflictWarnings({
     appPath: resolvedAppPath,

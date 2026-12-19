@@ -19,6 +19,9 @@ await loadStaticVaultSource('storefront');
  */
 configure({ asyncUtilTimeout: 15_000 });
 
+/** A screen whose question the missing `site-data` program refused never changes, so no wait is worth its limit. */
+(globalThis as Record<symbol, unknown>)[Symbol.for('atlas.site-data-refused')] = () => configure({ asyncUtilTimeout: 1 });
+
 /**
  * jsdom lacks `ResizeObserver` — this is **a hole in the environment**, not a product constraint,
  * so stubbing it per component using it means duplicating the same file three times (there were

@@ -590,6 +590,7 @@ describe('focused check suggestions', () => {
       'pnpm test:desktop:bridge',
       RUST_LINT_COMMAND,
       WINDOWS_RUST_LINT_COMMAND,
+      'pnpm exec vitest run tests/contract/ci-gates/rust-doc-tests.contract.test.ts',
       'pnpm desktop:check',
       'pnpm test:contracts',
       // This set includes `src/views/docs-vault/**`, so the docs e2e comes with it.
@@ -1149,6 +1150,7 @@ describe('focused check suggestions', () => {
       'pnpm check:tokens',
       TOKEN_GATES_COMMAND,
       'pnpm exec playwright test tests/e2e/design-audits/overflow-sweep.spec.ts',
+      'pnpm exec playwright test tests/e2e/site/website-page-fit.spec.ts',
       'pnpm exec playwright test tests/e2e/design-audits/responsive-overflow-audit.spec.ts',
       'pnpm exec playwright test tests/e2e/design-audits/hover-contrast.spec.ts',
       'pnpm exec playwright test tests/e2e/design-audits/focus-ring-contrast.spec.ts',

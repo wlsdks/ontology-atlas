@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "vault"
 
+[lib]
+doctest = false
+
 [dependencies]
 # JavaScript's string order and its `Intl.Collator('en')`, which the recorded answers follow.
 answer-format = { path = "../answer-format" }

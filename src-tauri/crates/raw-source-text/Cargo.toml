@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "library"
 
+[lib]
+doctest = false
+
 [dependencies]
 answer-format = { path = "../answer-format" }
 # A DOCX or XLSX is a ZIP of DEFLATE streams. The app already links 0.8 (png, through tray-icon);

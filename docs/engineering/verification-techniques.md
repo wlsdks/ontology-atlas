@@ -78,6 +78,29 @@ miss and where the idea comes from. The order of the work and its targets are in
   240,000.
 - **Can miss.** A step that is silent for a good reason, which then carries its own limit.
 
+### A stale helper program is rebuilt before the tests, and a missing one fails them at once
+
+- **Problem.** A screen's test asks the app's own Rust code through a helper program. When that was
+  older than its sources every question was refused, the screen kept loading, and each test waited 15
+  to 30 s to fail: a run of them printed nothing for minutes and looked hung. Merging Rust work into a
+  checkout was enough to cause it.
+- **What we do.** `scripts/packaging/site-data.global-setup.mjs` rebuilds it first, as the MCP program
+  already was. Where it was never built, the first refusal ends every later wait.
+- **Measured.** The stuck run had two files left after 3 min 40 s; after a rebuild they pass in
+  seconds.
+- **Compared with.** A shorter limit for every test, refused: it fails good tests on a busy machine.
+- **Can miss.** A source edited while the tests run.
+- **Source.** Our own contract tests did this for the MCP program.
+
+### Timing tests run when they are named
+
+- **Problem.** A test that compares two processor times ran among thousands of others in any run of a
+  folder, and failed two times in four on a busy Mac with nothing wrong.
+- **What we do.** The `perf` project joins a run started here only when the command names the file or
+  the project. CI measures on every change, in a job of its own.
+- **Compared with.** A wider allowed ratio, which would let the slowdown through that the test is for.
+- **Can miss.** A slowdown until the pull request's own run.
+
 ### The Mac's graphics chip draws for browser tests
 
 - **Problem.** Headless Chromium drew WebGL on the processor, which every map spec pays for.
@@ -102,6 +125,24 @@ miss and where the idea comes from. The order of the work and its targets are in
   [FoundationDB](https://apple.github.io/foundationdb/testing.html),
   [TigerBeetle](https://tigerbeetle.com/blog/2023-07-11-we-put-a-distributed-database-in-the-browser).
   Read for the idea; no code was taken.
+
+### A sweep opens one folder and walks the app's screens without reloading
+
+- **Problem.** A check of contrast, accessibility, focus or width loaded the page again for every
+  screen, and hover checks pointed at the same rail controls on every one of them.
+- **What we do.** `visitInApp` (`tests/e2e/navigate-in-app.ts`) moves the open app to the next screen and
+  waits for the router to be done. The hover check skips a control whose tag, ancestors and resting
+  colours it already hovered. The website's pages are resized through every width from one load.
+- **Measured.** One page load 370 ms a screen, one move 190 ms, with the same content on every screen.
+  Hover 49 s, then 31; accessibility 27, then 11; contrast 18, then 7; widths 53, then 20; focus 8,
+  then 2. Eight planted faults: the new versions caught every one the old ones did (2026-12-19, one
+  run before and the mean of three after, busy machine).
+- **Found on the way.** Four specs read the website's pages in the app's folder, which answers with
+  "not found"; `site/website-page-fit.spec.ts` now reads the real ones. The language sweep's check for
+  sideways scrolling could not fail; it now reads `body.scrollWidth`.
+- **Compared with.** A page that mounts named states, refused below.
+- **Can miss.** A fault that shows only after a fresh load of one address, and a hover rule that depends
+  on the screen and touches only a repeated control. Return to a load per screen if one gets through.
 
 ### A fix's test must fail on the code before the fix
 
@@ -146,7 +187,12 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **Problem.** Every runner starts a process per core, so two heavy steps at once filled the Mac twice
   and its fans ran. One crate's tests alone used 11 of 18 cores.
 - **What we do.** `scripts/lib/heavy-slots.mjs` runs two heavy steps at most, gives each half the cores
-  and a lower priority than the person's own programs.
+  and a lower priority than the person's own programs. A Vitest or Rust run started by hand takes the
+  same share.
+- **Measured.** Who used the processor, read every 5 s for 17 minutes with four sessions at work: 28 %
+  of the time over 9 of 18 cores, and in 30 of 57 such moments one Vitest run by hand, 13 cores at its
+  highest. The cost: 6,128 tests took 68 and 80 s on 9 workers, 63 and 39 s on 17, with the same
+  processor time (2026-12-19, load 23 to 30).
 - **Compared with.** One step at a time, refused: two at once finish 8 to 14 % more a minute.
 - **Can miss.** A test that fails only under a full machine; CI runs without the limit.
 
@@ -173,20 +219,98 @@ miss and where the idea comes from. The order of the work and its targets are in
 - **Source.** [SLSA build provenance](https://slsa.dev/spec/v1.0/provenance),
   [GitHub artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations).
 
-## Being built
+### No doc-test build where there is no doc-test
 
-Each moves up with its own measurement, or is removed with the reason.
+- **Problem.** After the Rust tests, each job compiled every library again for `cargo test --doc`
+  and ran nothing: the one example it listed, in generated data, is marked to be skipped.
+- **What we do.** Every library says `doctest = false` and no job runs the step. A doc code block
+  that rustdoc would compile is refused (`rust-doc-tests.contract.test.ts`), so an example cannot
+  look tested while nothing compiles it.
+- **Compared with.** Keeping the step for an example added later, which costs every run; a fast
+  check that reads the comments costs under a second.
+- **Measured.** The step took 50 to 66 s of the Windows job and 48 to 66 s of the macOS job in four
+  runs of 2026-12-18 and 19. On this Mac, after the tests' own build, 8.7 and 4.6 s.
+- **Can miss.** An example a macro writes into a doc attribute is not read. A crate that wants
+  doc-tests leaves the list and gets its step back.
+- **Source.** Cargo, [target settings](https://doc.rust-lang.org/cargo/reference/cargo-targets.html).
 
-| Technique | Problem here | Compared with | Expected | Can miss | Idea from |
-|---|---|---|---|---|---|
-| One page that opens each named state of a panel, for width, language and contrast checks | Sweeps open every route again for each language and width | The sweeps as they are; a component catalogue tool such as Storybook, a dependency and a second build | the language sweep's 390 s to under 60 | A page assembled differently from the gallery; one sweep of the real routes stays | [VS Code](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/test/browser/componentFixtures/) |
+### The app library is built in the one form the desktop uses
+
+- **Problem.** Each build of the app's library also wrote a static and a dynamic library, the forms
+  a phone app loads. There is no phone app, and nothing read them.
+- **What we do.** `crate-type = ["rlib"]` in `src-tauri/Cargo.toml`.
+- **Compared with.** Keeping all three, the project template's default; a faster linker, which is not
+  needed once there is nothing extra to link.
+- **Measured.** After touching `src/lib.rs`, four `cargo build --lib` runs of each, alternated on a
+  busy Mac (2026-12-19): 5.4 to 9.9 s before, 3.8 to 5.5 s after. Each build rewrote 4.4 GB of files
+  before and 1.2 GB after; for the whole program, 4.8 and 1.7 GB.
+- **Can miss.** A tool that loads the library from outside the program. A phone app would need both
+  forms back.
+- **Source.** Tauri, [project structure](https://v2.tauri.app/start/project-structure/), and Cargo,
+  [crate types](https://doc.rust-lang.org/cargo/reference/cargo-targets.html#the-crate-type-field).
+
+### The Windows tests run on three machines
+
+- **Problem.** The Rust test job on Windows was the longest of a pull request: 1,090 s in run
+  50441913770, of which 617 s ran 2,841 tests and 228 s built them.
+- **What we do.** nextest gives each test to one of three machines by the hash of its name, and the
+  job `Test Rust on Windows` passes only when all three did. Temporary files go to the D: drive,
+  where the checkout is, rather than the system disk.
+- **Compared with.** One machine that builds an archive for the others, which waits for a build and
+  an upload before any test starts; splitting by crate, uneven because the app holds a quarter of
+  the time; one machine with the tests of fewer crates, which the plan already selects.
+- **Expected.** About 620 s for the longest part. By that run's times, the parts hold 960, 672 and
+  748 of its 2,391 test-seconds. Each part still builds every test program, so three machines work
+  for about 28 minutes where one worked for 18. Whether D: is faster is not measured yet.
+- **Can miss.** A test that fails only beside one now in another part, and one that relies on the
+  temporary folder being on another drive than the checkout. Return to one machine when the build,
+  not the tests, is most of a part.
+- **Source.** nextest, [partitioning](https://nexte.st/docs/ci-features/partitioning/); GitHub,
+  [the runner's drives](https://github.com/actions/runner-images).
+
+### A debug build keeps lines, not types
+
+- **Problem.** Every worktree keeps a build folder of many gigabytes, and each build after an edit
+  rewrote over a gigabyte, much of it facts only a debugger reads.
+- **What we do.** `[profile.dev]` has `debug = "line-tables-only"`, for local builds, tests and CI
+  alike: a backtrace still names the function, file and line. `CARGO_PROFILE_DEV_DEBUG=full cargo
+  build` gives one build with everything, from its own set of compiled dependencies.
+- **Compared with.** Full debug information, the default; none, which takes the lines out of a
+  failed test's backtrace.
+- **Measured.** What one build of the program leaves went from 3,187 to 2,545 MB. A touched
+  `src/lib.rs` rewrites 1,213 and then 798 MB for the library, 1,651 and 1,218 MB for the program,
+  691 and 673 MB for its tests. Time did not change: 2.9 to 5.0 s and 2.8 to 3.9 s for the library,
+  four alternated runs each on a busy Mac (2026-12-19). CI already had this setting.
+- **Can miss.** Nothing a test reads. A debugger shows no variable until a full build is asked for.
+- **Source.** Cargo, [profile settings](https://doc.rust-lang.org/cargo/reference/profiles.html#debug).
+
+### A large test vault is held in memory
+
+- **Problem.** The tests that hurt a graph walk wrote 272,000 small files into each worktree's
+  build folder and read them in every run. On Windows they took 394 of 2,391 test-seconds, one of
+  them 110 s, though compiling and answering took under 0.2 s of a 50,000-note vault.
+- **What we do.** A test vault of 1,000 files or more is held in memory by `MemoryFolder`, the type
+  the app already reads its bundled example through, so the vault walk, the cache and the reading of
+  a note's text are the same code. Smaller vaults stay on disk, and one test asks every whole-graph
+  operation of the same 500 files both ways and expects equal answers and equal read counts.
+- **Compared with.** A constructor only tests can reach, which would skip the reading code; smaller
+  vaults, which would no longer show a walk that grows with the graph; keeping the files between
+  runs, the state before, which a cache that emptied the folder once broke.
+- **Measured.** The 13 tests took 31.7 s when they wrote the files and 14.2 to 15.2 s with them
+  kept; held in memory, 7.2 to 8.3 s with the new test beside them, alternated on a busy Mac
+  (2026-12-19). A fault planted in each of the three files' subjects (twice the search budget, a
+  neighbour list without its limit, a similar-notes list without its limit, a body read twice) fails
+  it, as it did before.
+- **Can miss.** A file system that is slow or wrong with 50,000 files in one folder; the index's own
+  tests still write 10,000 and 20,000.
+- **Source.** Our own `confined-files`; SQLite's in-memory file layer is the same idea
+  ([testing](https://sqlite.org/testing.html)).
 
 ## Next
 
 | Technique | Why it waits | Idea from |
 |---|---|---|
-| Heavy tests every night on GitHub's machines, a red one blocking the release | Needs the list of tests that protect data, which stay on changes to their code | [SQLite](https://sqlite.org/testing.html), [Rust](https://rustc-dev-guide.rust-lang.org/tests/ci.html), [Kubernetes](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-testing/e2e-tests.md) |
-| Map states as files, opened one after another on one page | After the gallery, with the same reset rules | [MapLibre](https://github.com/maplibre/maplibre-gl-js/blob/main/test/integration/render/render.test.ts) |
+| Map states as files, opened one after another on one page | Needs the reset rules between two states | [MapLibre](https://github.com/maplibre/maplibre-gl-js/blob/main/test/integration/render/render.test.ts) |
 | A history of each test's time and verdict | Feeds the two below | [Google](https://research.google/pubs/taming-google-scale-continuous-testing/) |
 | Choose browser specs by the modules they were seen to run | Needs the history, to show what it would have missed | [Shopify](https://shopify.engineering/spark-joy-by-running-fewer-tests), [Adyen](https://www.adyen.com/en_SG/knowledge-hub/test-selection-at-adyen) |
 | Small deliberate faults in changed lines of the crates that write notes | Adds time; runs on GitHub and blocks nothing | [Google](https://arxiv.org/abs/2102.11378) |
@@ -196,9 +320,11 @@ Each moves up with its own measurement, or is removed with the reason.
 
 | Technique | Why not here |
 |---|---|
+| A page that mounts each named state of a panel, as [VS Code](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/test/browser/componentFixtures/) does | The language sweep it was meant for took 23 s, not the recorded 390, which was from before 12 December. Moving to a real screen costs 0.19 s, so it would save 2 to 5 s a spec and need a second entry, its states and a guard on the bundle. Look again for a state no route can reach, or once arriving on the screens costs a spec over 30 s |
 | Bazel, Buck or remote execution | Pays across many machines; it would replace a working build for one Mac |
 | A learned model that picks tests | Needs a long history of failures this project lacks |
 | Deleting tests that never failed | A study of real builds found reduced suites missed the fault in [up to 52 % of failed builds](https://mir.cs.illinois.edu/gyori/pubs/issta18.pdf) |
+| Moving the heavy Rust tests to the night, as [SQLite](https://sqlite.org/testing.html) does | Measured first: of 3,424 tests in 1,287 test-seconds, 3,233 take under a second, and the four slowest walked 50,000 files on disk. Those vaults are in memory now. What is left over 10 s protects saving, killed index builds and Git, the faults that must never wait for a night |
 | Retrying browser specs on this machine until they pass | Hides the instability it meets |
 | One Cargo target folder for all worktrees | Branches can use each other's build output |
 | Frames as fast as the machine can | Seven of our files took 252 s in place of 155 to 164, and four tests failed |

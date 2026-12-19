@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useClaimShellKey, type ShellKey } from "@/shared/lib/keyboard/shell-key-claims";
-import { OPEN_SETTINGS_EVENT, requestShortcutSheet } from "@/shared/lib/keyboard/surface-requests";
+import { OPEN_SETTINGS_EVENT, requestShortcutSheet, requestSurfacesClose } from "@/shared/lib/keyboard/surface-requests";
 
 const mocks = vi.hoisted(() => ({ blocking: false, realGuard: false }));
 
@@ -212,6 +212,18 @@ describe("ShellKeyboardSurfaces", () => {
     act(() => {
       fireEvent.keyDown(field, { key: "?", code: "Slash", shiftKey: true });
     });
+    expect(screen.queryByTestId("shell-sheet")).toBeNull();
+  });
+
+  it("closes the sheet and the search when an arrival from outside asks", () => {
+    render(<ShellKeyboardSurfaces disabled={false} />);
+    press({ key: "k", metaKey: true });
+    expect(screen.getByTestId("shell-search")).toHaveAttribute("data-open", "true");
+    act(() => requestSurfacesClose());
+    expect(screen.getByTestId("shell-search")).toHaveAttribute("data-open", "false");
+    press({ key: "?" });
+    expect(screen.getByTestId("shell-sheet")).toBeInTheDocument();
+    act(() => requestSurfacesClose());
     expect(screen.queryByTestId("shell-sheet")).toBeNull();
   });
 });

@@ -11,6 +11,9 @@ publish = false
 kind = "rule"
 domain = "vault"
 
+[lib]
+doctest = false
+
 [dependencies]
 # What JavaScript calls whitespace, for `trim` and `\s` in the rules this crate copies.
 answer-format = { path = "../answer-format" }

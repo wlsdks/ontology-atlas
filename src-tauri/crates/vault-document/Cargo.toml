@@ -11,6 +11,9 @@ publish = false
 kind = "foundation"
 domain = "vault"
 
+[lib]
+doctest = false
+
 [dependencies]
 answer-format = { path = "../answer-format" }
 confined-files = { path = "../confined-files" }

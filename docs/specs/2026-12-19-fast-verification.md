@@ -104,6 +104,14 @@ was compared with, what was measured, what it can miss, its source and its licen
 - 2026-12-19: item 8 built for the four Flat motion specs (browser time 220 s to 45 s, eleven planted
   faults caught), and item 6 built as a share of the cores and a lower priority for each heavy step.
 - 2026-12-19: a passed step prints one line and a failed one its cause; a whole run printed 1.3 MB.
+- 2026-12-19: item 5 is dropped. Measured on a pull request's macOS job, the heavy part was four tests
+  that walked 50,000 files on disk; they walk the same vault in memory now. The other slow tests guard
+  saving, killed index builds and Git, and stay on every change.
+- 2026-12-19: the runs that seemed to hang had a second cause beside `spawnSync`: a helper program older
+  than its Rust sources refused every question, and each test waited out its limit. It is rebuilt first.
+- 2026-12-19: the page of named states is not built. The language sweep takes 23 s, not the recorded 390,
+  and arriving on a real screen without a reload costs 0.19 s. The contrast, hover, accessibility,
+  focus and width sweeps walk one open folder instead: 155 s of test time, then 72.
 - 2026-12-19: item 9 built, not yet run on GitHub. Equality is the Git tree, not the commit, and each
   file carries an attestation the release checks. The tag also counts green manual runs of the same
   tree. v2.17.5 took 80 min from dispatch to publication; a prepared release is estimated at 10 to 13

@@ -100,7 +100,8 @@
     "url-not-http": "The address has to start with http:// or https://.",
     "secret-literal": "A token is written in plain text; move it into the keychain first.",
     "secret-ref-foreign": "A variable points at another MCP server's keychain entry, so this one stays off. Turn that variable's keychain choice off and on to give it its own.",
-    "value-missing": "A variable is set to come from the keychain and there is nothing behind it yet."
+    "value-missing": "A variable is set to come from the keychain and there is nothing behind it yet.",
+    "hidden-character": "A hidden character is in what will run. Delete it, or type that part yourself."
   },
   "catalogueDocs": "{title}’s own instructions",
   "sourceRegistry": "official registry",
