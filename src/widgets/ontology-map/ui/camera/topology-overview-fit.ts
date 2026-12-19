@@ -1,4 +1,3 @@
-import { dialOverviewBounds } from "../../dial/fit";
 import { measureEdgeFitObstacle } from "../../interaction/free-area";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { computeRevealedBounds } from "../world/framing/world-bounds";
@@ -11,7 +10,7 @@ export function overviewBoundsFor(
   expandedParents: ReadonlySet<string>,
   clustered: ReadonlySet<string> | null) {
   if (fit === "full") return world.bounds;
-  return world.dial ? dialOverviewBounds(world.dial.scene) : computeRevealedBounds(world, tokens, expandedParents, clustered);
+  return world.dial ? { ...world.dial.scene.extent } : computeRevealedBounds(world, tokens, expandedParents, clustered);
 }
 
 export function overviewFitTokens<T extends { cameraScaleMin: number; }>(

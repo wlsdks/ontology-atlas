@@ -24,9 +24,9 @@ export function computeFoldedIds(
 }
 
 /**
- * The de-pileup relaxation's scope: the nodes the density gate does not collapse. `computeDensityGate`'s `clusteredIds` needs no geometry (only per-parent child count and
+ * The concepts a map without a domain shows at rest: the nodes the density gate does not collapse. Rust settles them first, then every folded one around them. `computeDensityGate`'s `clusteredIds` needs no geometry (only per-parent child count and
  * the threshold), so it is computed before layout and says in advance which nodes are never drawn; chip anchors need geometry and are built after layout by
- * `computeTopologyClusterState`. `expandedParents` is treated as empty: the world is built only when the graph changes, and children revealed by an expansion carry seed coordinates.
+ * `computeTopologyClusterState`. `expandedParents` is treated as empty: the world is built only when the graph changes, and children revealed by an expansion already stand clear.
  */
 export function computeRelaxScope(layoutInput: readonly LayoutGraphNode[]): ReadonlySet<string> {
   const childrenByParent = new Map<string, string[]>();

@@ -9,7 +9,7 @@ export interface Box { minX: number; minY: number; maxX: number; maxY: number;
 }
 export interface Pad { left: number; right: number; top: number; bottom: number;
 }
-export interface DialLabels { units(capabilities: number, elements: number): string; stale(count: number): string; orphans(count: number): string; more(count: number): string; moreMembers?(count: number): string; lessMembers?(count: number): string; connectionCount?(count: number): string; ring(min: number, max: number | null): string; reading(read: number, total: number): string; settling(): string; linksShown(shown: number, total: number): string;
+export interface DialLabels { units(capabilities: number, elements: number): string; stale(count: number): string; orphans(count: number): string; more(count: number): string; moreMembers?(count: number): string; lessMembers?(count: number): string; connectionCount?(count: number): string; reading(read: number, total: number): string; settling(): string; linksShown(shown: number, total: number): string;
   noDomain?(count: number): string; reachNeeds?(count: number): string; reachNeededBy?(count: number): string; reachNone?(): string;
 }
 export interface DialTokens {
@@ -58,13 +58,11 @@ export interface DialTokens {
   strokeDomain: string;
   strokeCapability: string;
   strokeElement: string;
-  ring: string;
   spiralC: number;
   spiralK0: number;
   elementRoom: number;
   elementHole: number;
   angularGap: number;
-  ringGap: number;
   capOnFrom: number;
   capOnFull: number;
   elementsAfterCapFrom: number;
@@ -125,18 +123,18 @@ export interface DialEvidenceView { measured: boolean; stateOf(id: string): Dial
 export interface DialAttention { key: string; domainId: string | null; capabilityId: string | null; needsCaps: ReadonlySet<string>; usedByCaps: ReadonlySet<string>; relatesCaps: ReadonlySet<string>; partnerDomains: ReadonlySet<string>; selected: boolean;
 }
 
-export interface DialRing { step: number; min: number; max: number | null; radius: number;
-}
 export interface DialItem { id: string; direct: boolean; x: number; y: number; elementIds: string[]; elementPitch: number;
 }
 export interface DialCluster { branchPair?: number; branchCorridorX?: number; branchSide?: -1 | 1; domainId: string; step: number; angle: number; chip: Point; footprint: number; items: DialItem[];
 }
-export interface DialMemory { branchOrder?: readonly string[]; order: string[]; radiusByStep: ReadonlyMap<number, number>; angleById: ReadonlyMap<string, { step: number; angle: number;
+export interface DialMemory { order: string[]; radiusByStep: ReadonlyMap<number, number>; angleById: ReadonlyMap<string, { step: number; angle: number;
     }>;
     itemOrder: ReadonlyMap<string, string[]>;
 }
-export interface DialScene { graph?: import("../flat-graph/flat-graph-shapes").FlatGraphLayout; branches?: boolean; branchPreviewRows?: number; order: string[]; rings: DialRing[]; clusters: DialCluster[]; clusterByDomain: ReadonlyMap<string, DialCluster>; itemById: ReadonlyMap<string, DialItem>; orphans: { ids: string[]; centre: Point; pitch: number; radius: number;
-    }; axisAngle: number; extent: Box; positions: ReadonlyMap<string, Point>; medianElementPitch: number; memory: DialMemory;
+export interface DialScene { graph?: import("../flat-graph/flat-graph-shapes").FlatGraphLayout; branches?: boolean;
+  /** How many of a branch's members stand beside their domain before the rest are asked for; a branch always says it. */
+  branchPreviewRows?: number; order: string[]; clusters: DialCluster[]; clusterByDomain: ReadonlyMap<string, DialCluster>; itemById: ReadonlyMap<string, DialItem>; orphans: { ids: string[]; centre: Point; pitch: number; radius: number;
+    }; extent: Box; positions: ReadonlyMap<string, Point>; medianElementPitch: number; memory: DialMemory;
 }
 export interface DialWorld {
     model: DialModel;
@@ -145,7 +143,9 @@ export interface DialWorld {
     /** The labels the graph's names were built with, for camera code that must make room for them. */
     labels?: DialLabels | null;
 }
-export interface DialWorldInput { graph?: import("../flat-graph/flat-graph-shapes").FlatGraphTokens | null; graphAreaPx?: { width: number; height: number } | null; labels: DialLabels | null; tokens: DialTokens; measureText: (text: string, font: string) => number; memory: DialMemory | null;
+/** What an open branch's names are measured with. */
+export interface BranchDialInput { labels: DialLabels | null; tokens: DialTokens; measureText: (text: string, font: string) => number }
+export interface DialWorldInput extends BranchDialInput { graph: import("../flat-graph/flat-graph-shapes").FlatGraphTokens; graphAreaPx?: { width: number; height: number } | null;
   /** The layout this map already waits for; absent for a world no save can overtake. */
   runningLayout?: import("../flat-graph/running-layout").RunningLayout | null;
 }
@@ -158,8 +158,6 @@ interface SquareMark { id: string | null; x: number; y: number; half: number; fi
 }
 interface TickMark { ink: number; x0: number; y0: number; x1: number; y1: number;
 }
-interface RailMark { ink: number; cx: number; cy: number; r: number; a0: number; a1: number;
-}
 export interface GlyphMark { selectionInk?: string; id: string; kind: DialKind; x: number; y: number; r: number; egoState: "center" | "neighbor" | "dim" | "normal"; fill: string | null; stroke: string | null; hovered: boolean; agentFocus: boolean; selectionPulse: { scaleFactor: number; alpha: number;
     } | null;
     count: string | null;
@@ -167,7 +165,7 @@ export interface GlyphMark { selectionInk?: string; id: string; kind: DialKind; 
   /** Drawn past its resting radius: an opened star or a selection grew it. */
   grown?: boolean;
 }
-type TextRole = "project" | "domain" | "units" | "capability" | "stub" | "ledger" | "more" | "orphans" | "ring" | "element" | "status";
+type TextRole = "project" | "domain" | "units" | "capability" | "stub" | "ledger" | "more" | "orphans" | "element" | "status";
 export interface TextMark { id: string | null; role: TextRole; text: string; lines?: readonly string[]; lineHeight?: number; x: number; y: number; align: CanvasTextAlign; font: string; ink: number; box: Box; parts: { text: string; ink: number;
     }[] | null;
   /** Drawn on the canvas ground because a lit line runs under it. */
@@ -185,7 +183,7 @@ interface NumeralMark { flowKey: string; text: string; x: number; y: number; ink
 }
 interface LeaderMark { id: string; x0: number; y0: number; x1: number; y1: number; ink: number;
 }
-export interface DialMarks { inks: string[]; strips: StripMark[]; discs: DiscMark[]; squares: SquareMark[]; ticks: TickMark[]; rails: RailMark[]; glyphs: GlyphMark[]; texts: TextMark[]; numerals: NumeralMark[]; leaders: LeaderMark[];
+export interface DialMarks { inks: string[]; strips: StripMark[]; discs: DiscMark[]; squares: SquareMark[]; ticks: TickMark[]; glyphs: GlyphMark[]; texts: TextMark[]; numerals: NumeralMark[]; leaders: LeaderMark[];
 }
 export interface DialPick { id: string; x: number; y: number; r: number;
   /** A disc that owns every point inside it, ahead of any name or element dot drawn over it. */
@@ -246,7 +244,6 @@ export interface DialProbe {
     }[];
   clusters: { domainId: string; step: number; chip: Point; capabilityIds: string[];
     }[];
-  rings: DialRing[];
   disclosure: { capAlpha: number; elementsAlpha: number; enteredDomain: string | null; resolved: boolean;
     };
     budget: {

@@ -52,7 +52,7 @@ function map(folderName: string) {
     return promise;
   };
   const build = (graph: ReturnType<typeof folder>, picture = PICTURE) => {
-    const input = { ...flatDialInput(null), runningLayout: layouts.of(picture) };
+    const input = { ...flatDialInput(), runningLayout: layouts.of(picture) };
     // Made before the build starts and with no slice limit, so the first slice reaches the layout on a busy machine too.
     const model = mapModelOf(graph.nodes, graph.edges);
     const { promise, resolve, reject } = Promise.withResolvers<TopologyWorld>();

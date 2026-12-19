@@ -2,27 +2,12 @@ import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layou
 import { mapModelOf } from "@/tests/helpers/map-model";
 import { describe, expect, it } from "vitest";
 
-import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
-import type { VaultOntologyDerivation } from "@/entities/docs-vault";
-import { layoutDial } from "../layout";
-import type { DialMemory, DialModel, DialScene } from "../dial-shapes";
+import { branchDialOf } from "@/tests/helpers/radial-layouts";
+import type { DialModel } from "../dial-shapes";
 
 import { synthesizeVaultGraph } from "@/tests/helpers/synth-vault";
-import { storefrontOntology } from "@/tests/helpers/ontology-through-rust";
 
-const STOREFRONT_ONTOLOGY = await storefrontOntology();
-
-const tokens = {
-  pitch: 34,
-  spiralC: 0.61,
-  spiralK0: 4.5,
-  elementRoom: 0.42,
-  elementHole: 0.13,
-  angularGap: 0.9,
-  ringGap: 2.1,
-  hubClearance: 78,
-  orphanPitch: 0.5,
-};
+const tokens = { pitch: 34, orphanPitch: 0.5, spiralC: 0.61, spiralK0: 4.5 };
 
 const KINDS = new Set(["project", "domain", "capability", "element"]);
 type Node = { id: string; kind: string; title?: string };
@@ -40,46 +25,7 @@ function modelOf(nodes: readonly Node[], edges: readonly Edge[]): DialModel {
   return mapModelOf(treeNodes, treeEdges);
 }
 
-function lay(model: DialModel, memory: DialMemory | null): DialScene {
-  return layoutDial(model, memory?.order ?? model.order, tokens, memory);
-}
-
-function replayDriftPx(nodes: readonly Node[], edges: readonly Edge[]): number {
-  const elements = new Set(nodes.filter((n) => n.kind === "element").map((n) => n.id));
-  const capTier = modelOf(
-    nodes.filter((n) => !elements.has(n.id)),
-    edges.filter((e) => !elements.has(e.from) && !elements.has(e.to)),
-  );
-  const first = lay(capTier, null);
-  const full = lay(modelOf(nodes, edges), first.memory);
-  let max = 0;
-  for (const id of [...capTier.domainById.keys(), ...capTier.capabilityById.keys()]) {
-    const a = first.positions.get(id)!;
-    const b = full.positions.get(id)!;
-    max = Math.max(max, Math.hypot(a.x - b.x, a.y - b.y));
-  }
-  const w = full.extent.maxX - full.extent.minX;
-  const h = full.extent.maxY - full.extent.minY;
-  return max * Math.min(1512 / w, 982 / h);
-}
-
-function vault(d: VaultOntologyDerivation) {
-  return { nodes: d.nodes as Node[], edges: d.edges as Edge[] };
-}
-
-describe("dial layout on real and synthetic vaults", () => {
-  it("streaming replay: real vaults hold every capability when elements arrive", () => {
-    const storefront = vault(STOREFRONT_ONTOLOGY);
-    const dogfood = vault(frozenVaultDerivation());
-    expect(replayDriftPx(storefront.nodes, storefront.edges)).toBe(0);
-    expect(replayDriftPx(dogfood.nodes, dogfood.edges)).toBe(0);
-  });
-
-  it("streaming replay: synth 2,000 moves at most 4 px after the capability tier", () => {
-    const synth = synthesizeVaultGraph(2000);
-    expect(replayDriftPx(synth.nodes, synth.edges)).toBeLessThanOrEqual(4);
-  });
-
+describe("a branch's dial on synthetic vaults", () => {
   for (const [total, shape] of [
     [2000, "uniform"],
     [10000, "uniform"],
@@ -87,7 +33,7 @@ describe("dial layout on real and synthetic vaults", () => {
   ] as const) {
     it(`synth ${total} ${shape}: every concept placed, preview branches apart, capabilities a pitch apart`, () => {
       const graph = synthesizeVaultGraph(total, { shape });
-      const scene = lay(modelOf(graph.nodes, graph.edges), null);
+      const scene = branchDialOf(modelOf(graph.nodes, graph.edges), tokens);
       expect(graph.nodes.filter((n) => KINDS.has(n.kind) && !scene.positions.has(n.id)).map((n) => n.id)).toEqual([]);
       expect(scene.branches).toBe(true);
       expect(new Set([...scene.positions.values()].map((p) => `${p.x}:${p.y}`)).size).toBe(scene.positions.size);

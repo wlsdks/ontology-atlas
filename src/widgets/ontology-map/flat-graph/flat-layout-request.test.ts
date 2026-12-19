@@ -24,7 +24,7 @@ const shop = mapModelOf(PLACED.map(concept), [
   { source: "capability:checkout", target: "capability:invoice", relationType: "depends_on" },
 ]);
 
-const LAYOUT = flatDialInput(null).graph!.layout;
+const LAYOUT = flatDialInput().graph!.layout;
 const title = { halfWidthPx: 60, topPx: -20, bottomPx: 20 };
 const frame: FlatGraphFrame = { areaPx: { width: 1200, height: 800 }, titles: new Map([["domain:orders", title]]), compactTitles: new Map([["domain:orders", title]]), capDiscPx: 12, hubPx: 30 };
 

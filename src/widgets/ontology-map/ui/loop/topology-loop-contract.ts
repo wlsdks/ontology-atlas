@@ -8,6 +8,7 @@ import type { FootprintPreference } from "@/shared/lib/preferences/footprint-pre
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
 import type { RefObject } from "react";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { RadialLayoutSource } from "../../model/layout/layout";
 import type { MapModelSource } from "../../model/map-model";
 import type { DialFrameSummary } from "../../dial/frame/frame";
 import type { DialEvidence, DialLabels, DialMemory } from "../../dial/dial-shapes";
@@ -238,6 +239,8 @@ export interface UseTopologyLoopArgs {
   flatLayoutSource: FlatLayoutSource;
   /** Where the model it is drawn from comes from: Rust's answer about the folder (`askRustForMapModel`). */
   mapModelSource: MapModelSource;
+  /** Where an open branch, and a map without a domain, is laid out: Rust (`askRustForRadialLayout`). */
+  radialLayoutSource: RadialLayoutSource;
   /** A layout that gave no settled picture, and `null` once one did. */
   onArrangeFailureChange: (failure: ArrangeFailure | null) => void;
 }

@@ -10,7 +10,7 @@ import { countCrossings, namesCrossed, sampleStrips } from "@/widgets/ontology-m
 import { buildDialMarks, emptyDialFrameMarks } from "@/widgets/ontology-map/dial/frame/marks";
 import { resolveDialDisclosure } from "@/widgets/ontology-map/dial/frame/disclosure";
 import { resolveDialInks } from "@/widgets/ontology-map/dial/ink";
-import { layoutDial } from "@/widgets/ontology-map/dial/layout";
+import { branchDialOf } from "@/tests/helpers/radial-layouts";
 import { applyBranchMemberAction } from "./member-disclosure";
 import { resolveDialTokens } from "@/widgets/ontology-map/dial/tokens";
 import type { Box, DialLabels, DialModel, Point } from "@/widgets/ontology-map/dial/dial-shapes";
@@ -35,7 +35,6 @@ const LABELS: DialLabels = {
   stale: (n) => `${n} stale`,
   orphans: (n) => `${n} ${n === 1 ? "element belongs" : "elements belong"} to no domain`,
   more: (n) => `+${n} more`,
-  ring: (min, max) => (max === null ? `used by ${min}+` : `used by ${min}–${max}`),
   reading: (r, t) => `${r} of ${t}`,
   settling: () => "settling",
   linksShown: (s, t) => `${s} of ${t} links`,
@@ -64,7 +63,7 @@ interface FrameOptions { width: number; indexOpen: boolean; zoom?: number; focus
 }
 
 function frame({ model, labelOf }: ReturnType<typeof load>, options: FrameOptions) {
-  const scene = layoutDial(model, model.order, TOKENS, null);
+  const scene = branchDialOf(model, TOKENS);
   const free: Box = options.pose?.free ?? { minX: 8 + (options.indexOpen ? INDEX_PX : 0), minY: 70, maxX: options.width - 64, maxY: VIEW_H - 36 };
   const height = options.pose?.height ?? VIEW_H;
   if (options.pose?.more) applyBranchMemberAction(scene, { type: "branch-members", domainId: options.focusDomain!, direction: "more" }, 0);

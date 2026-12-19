@@ -69,7 +69,7 @@ function recomputeMovedGeometry(world: TopologyWorld, tokens: OntologyMapTokens,
 
 /**
  * Recomputes edge endpoints, bow control points and the world bounds from the current node positions, each frame while the sim is warm. `movedIds` scopes the pass to the
- * nodes that changed this frame; omit it (or pass null) for the exact full pass the homing, relayout and `relaxNewlyVisible` paths want. A missing id leaves an edge detached from
+ * nodes that changed this frame; omit it (or pass null) for the exact full pass the homing and relayout paths want. A missing id leaves an edge detached from
  * its node: derive the set from the positions actually written, not the set intended to move, since the drag frame writes through force apply, neighbour tug and overlap relaxation.
  */
 export function recomputeWorldGeometry(

@@ -5,7 +5,7 @@ import { decodeFlatLayoutReply, writeFlatSettings } from "../../src/shared/lib/o
 import { FLAT_VIEW, numberRequest, writeMapRequest } from "../../src/shared/lib/open-vault/view-layout/map-wire";
 
 import { askLayoutProgram } from "../../scripts/design/look/layout-program.mjs";
-import type { DialLabels, DialMemory, DialWorldInput } from "../../src/widgets/ontology-map/dial/dial-shapes";
+import type { DialLabels, DialWorldInput } from "../../src/widgets/ontology-map/dial/dial-shapes";
 import { resolveDialTokens } from "../../src/widgets/ontology-map/dial/tokens";
 import { resolveFlatGraphTokens } from "../../src/widgets/ontology-map/flat-graph/tokens";
 import type { OntologyMapTokens } from "../../src/widgets/ontology-map/tokens/read-map-tokens";
@@ -18,7 +18,7 @@ const graph = resolveFlatGraphTokens((v) => css.get(v) ?? "");
 const dialTokens = resolveDialTokens((v) => (v === "--map-panel-text-primary" ? "#f4f4f8" : css.get(v) ?? ""));
 const labels: DialLabels = {
   units: (c, e) => `${c} capabilities · ${e} elements`, stale: (n) => `${n} stale`, orphans: (n) => `${n} unplaced`, more: (n) => `+${n}`,
-  ring: () => "", reading: () => "", settling: () => "", linksShown: () => "",
+  reading: () => "", settling: () => "", linksShown: () => "",
 };
 
 /** The map tokens a world build reads. */
@@ -29,8 +29,8 @@ export const flatMapTokens = {
 } as unknown as OntologyMapTokens;
 
 /** The dial input of the app's Flat map, its tokens read from the shipped styles. */
-export const flatDialInput = (memory: DialMemory | null): DialWorldInput => ({
-  graph, graphAreaPx: { width: 1600, height: 900 }, labels, tokens: dialTokens, memory,
+export const flatDialInput = (): DialWorldInput => ({
+  graph, graphAreaPx: { width: 1600, height: 900 }, labels, tokens: dialTokens,
   measureText: (text, font) => text.length * (Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) || 12) * 0.6,
 });
 

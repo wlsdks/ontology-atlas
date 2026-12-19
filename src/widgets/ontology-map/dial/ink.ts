@@ -19,7 +19,6 @@ export interface DialInks {
   railReceded: string;
   domainFill: string;
   domainRim: string;
-  ring: string;
   capabilityFill: string;
   capabilityRim: string;
   capabilityReceded: string;
@@ -91,7 +90,6 @@ export function resolveDialInks(map: OntologyMapTokens, dial: DialTokens): DialI
     railReceded: recede(map.edgeContainsL2),
     domainFill: opaque(dial.fillDomain),
     domainRim: opaque(dial.strokeDomain),
-    ring: opaque(dial.ring),
     capabilityFill: opaque(dial.fillCapability),
     capabilityRim: opaque(dial.strokeCapability),
     capabilityReceded: recede(dial.strokeCapability),

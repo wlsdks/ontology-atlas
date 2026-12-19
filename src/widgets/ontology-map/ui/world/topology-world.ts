@@ -7,18 +7,18 @@
 import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import type { ExpandStructure } from "@/shared/lib/preferences/expand-preferences";
 import type { DialModel, DialWorld, DialWorldInput } from "../../dial/dial-shapes";
-import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
-import type { MapModelSource } from "../../model/map-model";
-import { computeConcentricLayout, type LayoutGraphNode, type LayoutRings } from "../../model/layout/layout";
+import { askRustForFlatLayout } from "@/shared/lib/open-vault/flat-layout-client";
+import { askRustForMapModel, type MapModelSource } from "../../model/map-model";
+import { askMapRings, askRustForRadialLayout, ringSettings, type LayoutGraphNode, type RadialLayoutSource } from "../../model/layout/layout";
 import { fireflySeed } from "../../render/edge-fireflies";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { OntologyMapEdge, OntologyMapNode } from "../OntologyMap";
-import { buildDialWorld } from "./assembly/build-dial-world";
+import { buildDialWorld, type WorldFlatSource } from "./assembly/build-dial-world";
 import { resolveContainsParents } from "./assembly/contains-parents";
 import { computeRelaxScope } from "./framing/density-fold";
 import { computeFullBounds, computeSpineBounds, extentBounds } from "./framing/world-bounds";
 import { computeEdgeControlPoint } from "./geometry/world-geometry";
-import type { LayoutSteps } from "./lifecycle/run-steps-sliced";
+import { awaitStep, type LayoutSteps } from "./lifecycle/run-steps-sliced";
 
 export type WorldNodeKind = "project" | "domain" | "capability" | "element";
 
@@ -158,21 +158,22 @@ const TAIL_EDGES_PER_STEP = 4000;
 
 /**
  * The world in steps: one per pass of the dial model, the title blocks and the tail, and one per
- * `TAIL_EDGES_PER_STEP` edges; with a Flat layout source, one step waits for its reply.
+ * `TAIL_EDGES_PER_STEP` edges. One step waits for each answer of Rust's.
  */
 export function* buildTopologyWorldSteps(
   nodes: readonly OntologyMapNode[],
   edges: readonly OntologyMapEdge[],
   tokens: OntologyMapTokens,
   /**
-   * How the children of an over-threshold parent are laid out (settings "Expand → Expand structure"); omitted means `"disc"`, the spiral disc.
-   * Changing it rebuilds the world, since the seed coordinates differ (it is in the world-build effect's deps in `use-topology-loop`).
+   * How the children of an over-threshold parent are laid out (settings "Expand → Expand structure").
+   * Changing it rebuilds the world, since the coordinates differ (it is in the world-build effect's deps in `use-topology-loop`).
    */
   expandStructure: ExpandStructure = DEFAULT_EXPAND.structure,
   dialInput: DialWorldInput | null = null,
   placeDial: ((model: DialModel) => DialModel) | null = null,
-  flatLayoutSource: FlatLayoutSource | null = null,
-  mapModelSource?: MapModelSource): LayoutSteps<TopologyWorld> {
+  flatLayoutSource: WorldFlatSource = askRustForFlatLayout,
+  mapModelSource: MapModelSource = askRustForMapModel,
+  radialLayoutSource: RadialLayoutSource = askRustForRadialLayout): LayoutSteps<TopologyWorld> {
   const containsParentById = resolveContainsParents(nodes, edges);
 
   const layoutInput: LayoutGraphNode[] = nodes.map((n) => ({
@@ -180,11 +181,6 @@ export function* buildTopologyWorldSteps(
     kind: n.kind,
     parentId: containsParentById.get(n.id) ?? null,
   }));
-  const rings: LayoutRings = {
-    domain: tokens.layoutRingDomain,
-    capability: tokens.layoutRingCapability,
-    element: tokens.layoutRingElement,
-  };
   yield;
   const dial = dialInput ? yield* buildDialWorld(nodes, edges, dialInput, placeDial, flatLayoutSource, mapModelSource) : null;
   yield;
@@ -193,23 +189,12 @@ export function* buildTopologyWorldSteps(
   if (dial && nodes.every((n) => dial.scene.positions.has(n.id))) {
     for (const n of nodes) pointById.set(n.id, dial.scene.positions.get(n.id)!);
   } else {
-    // The relaxation scope is the nodes that can be drawn in this vault: a subtree behind a density-gate chip is never drawn, so no time is spent unpiling it, while seed
-    // coordinates are computed for everything. `expandedParents` is deliberately not passed: the world is rebuilt only when the graph changes, and rebuilding on every
-    // expansion resets the entry ramps and springs and makes the screen jump; expanded children appear at their seed positions.
-    const relaxScope = computeRelaxScope(layoutInput);
-    // Feed the real §2.3 node radii into the deterministic de-pileup so its
-    // collision min-distance matches what actually gets drawn.
-    const seeded = computeConcentricLayout(layoutInput, rings, {
-      radii: {
-        project: tokens.radiusProject,
-        domain: tokens.radiusDomain,
-        capability: tokens.radiusCapability,
-        element: tokens.radiusElement,
-      },
-      relaxScope,
-      expandStructure,
-    });
-    for (const p of seeded) pointById.set(p.id, dial?.scene.positions.get(p.id) ?? p);
+    // A map without a domain folds crowds behind chips, and a chip's children stand clear from the
+    // start, so opening one rebuilds nothing. A dial folds nothing: there only what it does not place
+    // (a second project, a concept of a folder still being read) stands on the rings.
+    const asked = askMapRings(radialLayoutSource, { nodes, edges }, layoutInput, computeRelaxScope(layoutInput), dial === null, ringSettings(tokens, expandStructure));
+    const ringed = asked instanceof Promise ? yield* awaitStep(asked) : asked;
+    nodes.forEach((n, at) => pointById.set(n.id, dial?.scene.positions.get(n.id) ?? ringed[at]!));
   }
 
   yield;

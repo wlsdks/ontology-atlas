@@ -44,7 +44,6 @@
     --map-dial-element-room: 0.42;
     --map-dial-element-hole: 0.13;
     --map-dial-angular-gap: 0.9;
-    --map-dial-ring-gap: 2.1;
     --map-dial-cap-on-from: 8;
     --map-dial-cap-on-full: 13;
     --map-dial-elements-after-cap-from: 40;
@@ -69,6 +68,5 @@
     --map-dial-stroke-domain: #a2a2ae;
     --map-dial-stroke-capability: #84848c;
     --map-dial-stroke-element: #666672;
-    --map-dial-ring: #666672;
   }
 }

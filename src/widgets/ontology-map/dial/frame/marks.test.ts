@@ -32,7 +32,7 @@ const INKS = resolveDialInks(MAP, TOKENS);
 
 const LABELS: DialLabels = {
   units: (c, e) => `${c} capabilities · ${e} elements`, stale: (n) => `${n} stale`, orphans: (n) => `${n} loose`, more: (n) => `+${n} more`,
-  ring: (min, max) => (max === null ? `${min}+` : `${min}–${max}`), reading: (r, t) => `${r}/${t}`, settling: () => "settling", linksShown: (s, t) => `${s} of ${t}`,
+  reading: (r, t) => `${r}/${t}`, settling: () => "settling", linksShown: (s, t) => `${s} of ${t}`,
 };
 
 const DOMAINS = 9;
@@ -79,9 +79,9 @@ function sceneOf(model: DialModel, capOffset = CAP_OFFSET): DialScene {
   const itemById = new Map<string, DialItem>();
   for (const c of clusters) for (const it of c.items) itemById.set(it.id, it);
   return {
-    order: model.domains.map((d) => d.id), rings: [{ step: 0, min: 0, max: 1, radius: RING }],
+    order: model.domains.map((d) => d.id),
     clusters, clusterByDomain: new Map(clusters.map((c) => [c.domainId, c])), itemById,
-    orphans: { ids: [], centre: { x: 0, y: 0 }, pitch: 1, radius: 0 }, axisAngle: -2.4, extent: { minX: -RING, minY: -RING, maxX: RING, maxY: RING },
+    orphans: { ids: [], centre: { x: 0, y: 0 }, pitch: 1, radius: 0 }, extent: { minX: -RING, minY: -RING, maxX: RING, maxY: RING },
     positions, medianElementPitch: 8, memory: { order: [], radiusByStep: new Map(), angleById: new Map(), itemOrder: new Map() },
   };
 }

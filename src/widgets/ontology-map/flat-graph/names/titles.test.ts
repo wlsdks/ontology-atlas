@@ -52,7 +52,7 @@ describe("a domain's resting caption", () => {
   const t = createTranslator({ locale: "en", messages: en, namespace: "mapDial" });
   const labels: DialLabels = {
     units: (capabilities, elements) => t("units", { capabilities, elements }), stale: (count) => t("stale", { count }),
-    orphans: () => "", more: () => "", ring: () => "", reading: () => "", settling: () => "", linksShown: () => "",
+    orphans: () => "", more: () => "", reading: () => "", settling: () => "", linksShown: () => "",
     reachNeeds: (count) => t("reachNeeds", { count }), reachNeededBy: (count) => t("reachNeededBy", { count }), reachNone: () => t("reachNone"),
   };
   const tokens = { domainNamePx: 19, nameGapPx: 6, namePadPx: 3, captionPx: 11, captionGapPx: 4 } as FlatGraphPaintTokens;

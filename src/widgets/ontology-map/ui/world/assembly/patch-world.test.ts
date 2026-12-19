@@ -8,7 +8,7 @@ import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { flatDialInput, flatMapTokens, layoutProgramSource } from "../../../../../../tests/helpers/flat-world-inputs";
 import { followVaultEdits } from "../../../../../../tests/helpers/vault-edit-sequence";
 import type { OntologyMapEdge, OntologyMapNode } from "../../OntologyMap";
-import { buildTopologyWorld, layOutTopologyWorld } from "../drained-world.fixture";
+import { layOutTopologyWorld } from "../drained-world.fixture";
 import type { TopologyWorld } from "../topology-world";
 import { applyWorldPatch, carryNames, planWorldPatch } from "./patch-world";
 
@@ -38,7 +38,7 @@ function graphOf({ manifest, ontology }: FolderMirror, nowMs: number): MapGraph 
   return { nodes, edges };
 }
 
-const build = ({ nodes, edges }: MapGraph) => layOutTopologyWorld(nodes, edges, flatMapTokens, "disc", flatDialInput(null), null, layoutProgramSource);
+const build = ({ nodes, edges }: MapGraph) => layOutTopologyWorld(nodes, edges, flatMapTokens, "disc", flatDialInput(), null, layoutProgramSource);
 
 /** Everything a world holds, its dial model and places included, without the closures its labels carry. */
 function contentOf(world: TopologyWorld) {
@@ -108,13 +108,6 @@ describe("a patched world", () => {
     const world = await build(graph);
     applyWorldPatch(world, next, planWorldPatch(world, graph, next)!);
     expect(contentOf(world)).toEqual(contentOf(await build(next)));
-  });
-
-  it("is refused a new name where the dial measures every name, and allowed a flag", () => {
-    const graph = folder();
-    const world = buildTopologyWorld(graph.nodes, graph.edges, flatMapTokens, "disc", flatDialInput(null));
-    expect(planWorldPatch(world, graph, changed(graph, "capability", { label: "Another name" }))).toBeNull();
-    expect(planWorldPatch(world, graph, changed(graph, "capability", { stale: true }))).not.toBeNull();
   });
 
   it("takes every new name while its next world waits, a title block's too, and moves nothing", async () => {
