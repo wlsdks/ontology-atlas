@@ -61,8 +61,6 @@ export const JOB_OF_OUTPUT = Object.freeze({
 export const PARTS_OF_JOB = Object.freeze({ [JOB_OF_OUTPUT.windows]: 3 });
 /** The name of one part as the workflow writes it; GitHub reports it unfilled when the matrix job is skipped. */
 export const partName = (job, part = '${{ matrix.part }}') => `${job}, part ${part} of ${PARTS_OF_JOB[job]}`;
-/** Jobs a reused run need not have passed: the installer runs on a manual run only. */
-export const ALWAYS_EXEMPT_JOBS = Object.freeze(['Verify unsigned Windows x64 beta']);
 /** The workflow job that runs this script, by its `name:`. */
 export const PLAN_JOB = 'Plan Rust checks';
 /** The title of the plan job's notice listing the jobs it leaves idle, joined by `IDLE_JOBS_SEPARATOR`. */
@@ -476,7 +474,7 @@ export function jobsLeftIdle(outputs) {
 /** The job names a reused run need not have passed: the ones this plan leaves idle. */
 export function idleJobs(outputs) {
   const skippedMatrices = idleOutputJobs(outputs).filter((job) => PARTS_OF_JOB[job]).map((job) => partName(job));
-  return [...ALWAYS_EXEMPT_JOBS, ...jobsLeftIdle(outputs), ...skippedMatrices];
+  return [...jobsLeftIdle(outputs), ...skippedMatrices];
 }
 
 /** The workflow command that records `jobsLeftIdle` as a notice on the plan job, or null when none is idle. */

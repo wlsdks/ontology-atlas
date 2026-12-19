@@ -42,10 +42,6 @@
     "readAgain": "もう一度読む",
     "otherSystem": "Atlasがその場でコードを読めるのはmacOSとLinuxだけです。パスをコピーして、ファイルを自分で開いてください。"
   },
-  "branch": {
-    "basis": "{branch}にある{path}を表示しています。",
-    "removed": "ここで{count}行が削除されました"
-  },
   "copyPath": "パスをコピー",
   "copied": "コピーしました",
   "close": "閉じる",

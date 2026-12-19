@@ -29,6 +29,13 @@ export function resolveTagCommit({ repo, tag, readJson, fail }) {
   return "";
 }
 
+/** The Git tree a commit holds: the identity of its files, shared by every commit that holds the same. */
+export function resolveCommitTree({ repo, sha, readJson, fail }) {
+  const tree = readJson(["api", `repos/${repo}/git/commits/${sha}`])?.tree?.sha;
+  if (!FULL_SHA.test(tree ?? "")) fail(`commit ${sha} did not resolve to a Git tree.`);
+  return String(tree).toLowerCase();
+}
+
 export function requireDefaultBranchCommit({ repo, branch, readJson, fail }) {
   const ref = readJson(["api", `repos/${repo}/git/ref/heads/${branch}`]);
   const object = requireGitObject(ref?.object, `${repo} ${branch} head`, fail);

@@ -7,7 +7,8 @@ import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import type { VaultOntologyDerivation } from "@/entities/docs-vault";
 import { resolveDialAttention } from "../dial-model";
 import { type FlowMarksInput } from "../flow-marks";
-import { buildDialMarks, emptyDialFrameMarks } from "../frame/marks";
+import { buildBranchMarks } from "../branches/marks";
+import { emptyDialFrameMarks } from "../frame/marks";
 import { countCrossings, namesCrossed, sampleStrips } from "../frame/frame";
 import { applyBranchMemberAction } from "../branches/member-disclosure";
 import { createMeasureText } from "../fit";
@@ -126,7 +127,7 @@ function overview(model: DialModel, focus: string | null = null, pose?: { x: num
     resolution: resolveDialDisclosure(model, scene, { scale, viewportWidth: W, viewportHeight: H, toScreen }, free, resolveDialAttention(model, null, null), TOKENS),
   };
   const out = emptyDialFrameMarks();
-  const result = buildDialMarks({ ...input, mapTokens: MAP, labels: pose ? {
+  const result = buildBranchMarks({ ...input, mapTokens: MAP, labels: pose ? {
     units: (c, e) => `${c} capabilities · ${e} elements`, stale: n => `${n} stale`, orphans: n => `${n} elements`, more: n => `+${n} more`,
     reading: (r, t) => `${r} of ${t}`, settling: () => "settling", linksShown: (s, t) => `${s} of ${t} links`,
   } : null, evidence: null, zoomRatio: 1,

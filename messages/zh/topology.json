@@ -49,8 +49,6 @@
   },
   "nodeDatasheet": {
     "noConnections": "尚未记录任何关系",
-    "directLinks": "直接关系 {count, number}",
-    "domainCount": "{count, number} 个领域",
     "domainLinks": "与此领域的关系 {count, number} 条",
     "handoffCopied": "已复制提示词。请粘贴到智能体中。",
     "handoffCopyFailed": "复制失败，请重试。",

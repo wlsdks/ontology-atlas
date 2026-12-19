@@ -105,8 +105,6 @@
     --topology-utility-lane-height: var(--topology-chrome-control-height);
     --topology-utility-lane-gap: var(--topology-chrome-gap);
     --topology-utility-lane-compact-width: var(--topology-chrome-control-height);
-    --topology-utility-lane-surface: rgba(15, 16, 17, 0.92);
-    --topology-utility-lane-border: rgba(255, 255, 255, 0.07);
     --topology-utility-lane-count-surface: var(--color-indigo-a28);
     --topology-utility-lane-count-text: var(--color-indigo-accent);
 
@@ -135,7 +133,6 @@
     --dialog-w-sm: 420px;
     --dialog-w-md: 560px;
     --dialog-w-lg: 960px;
-    --dialog-h-lg: 720px;
     /*
      * The settings sheet's ceiling. It grows with the window to these, a fixed margin short of the
      * window's edges, so a large screen shows more of a pane instead of a small sheet in a wide scrim.
@@ -278,7 +275,6 @@
       /* 2026-08-05: `rgba(94,106,210,0.10)` was identical to `--color-indigo-a10` —
          a spot where a token manually copied another token. Discovered while expanding the color gate to `.css`. */
       0 0 0 6px var(--color-indigo-a10);
-    --topology-search-lane-compact-width: clamp(84px, 6vw, 96px);
     --topology-search-sheet-floating-width: 36rem;
     --topology-shortcut-sheet-floating-width: 45rem;
     /* Old --topology-search-sheet-radius (16) · --topology-shortcut-sheet-radius (22)

@@ -20,7 +20,6 @@ confined-files = { path = "../confined-files" }
 # A key and a value keep the order the file wrote them in.
 indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1.0.157"
 # The review digest of a node is a SHA-256; the workspace links this exact version already.
 sha2 = { version = "0.11.1", default-features = false }
 # NFC for the references a node names, as the vault walk normalises slugs; the same pin as
@@ -34,14 +33,12 @@ regex = { version = "1", default-features = false, features = ["std", "perf"] }
 # Parses the files of a large vault on the pool while a few threads read them (`reader_threads.rs`),
 # results in order. MIT OR Apache-2.0; the app already links it (through the image crates).
 rayon = "1"
-# Edit distance for the titles a search that found nothing offers instead; MIT, already in the
-# lockfile through the app's dependencies and the server's suggestions.
-strsim = "0.11"
 # CommonMark with source offsets; MIT. 0.13.6 is the floor: RUSTSEC-2026-0414 and -0433 are
 # denial-of-service bugs of the wikilinks option, which Atlas leaves off.
 pulldown-cmark = { version = "0.13.6", default-features = false }
 
 [dev-dependencies]
+serde_json = "1.0.157"
 proptest = "1"
 tempfile = "3"
 # The YAML 1.2 oracle of the frontmatter property test: where it and our parser both accept a

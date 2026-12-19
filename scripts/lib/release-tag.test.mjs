@@ -49,19 +49,19 @@ test('names both accepted shapes when it refuses', () => {
   assert.throws(() => parseReleaseTag('v2.5.0-rc.1'), /vMAJOR\.MINOR\.PATCH or vMAJOR\.MINOR\.PATCH-beta\.N/);
 });
 
-const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+const TREE = '0123456789abcdef0123456789abcdef01234567';
 
-test('a stable latest.json version names the release commit in build metadata', () => {
-  assert.equal(updaterManifestVersion('2.5.0', COMMIT), '2.5.0+0123456789ab');
-  for (const commit of [undefined, '', '0123456789ab', COMMIT.toUpperCase()]) {
-    assert.throws(() => updaterManifestVersion('2.5.0', commit), /not a full lowercase 40-hex commit/, String(commit));
+test('a stable latest.json version names the source tree of the release in build metadata', () => {
+  assert.equal(updaterManifestVersion('2.5.0', TREE), '2.5.0+0123456789ab');
+  for (const tree of [undefined, '', '0123456789ab', TREE.toUpperCase()]) {
+    assert.throws(() => updaterManifestVersion('2.5.0', tree), /not a full lowercase 40-hex tree/, String(tree));
   }
-  assert.throws(() => updaterManifestVersion('2.5.0+0123456789ab', COMMIT), /already carries build metadata/);
+  assert.throws(() => updaterManifestVersion('2.5.0+0123456789ab', TREE), /already carries build metadata/);
 });
 
-test('reading a latest.json version gives the plain version a person sees and the commit apart', () => {
-  assert.deepEqual(splitUpdaterManifestVersion('2.5.0+0123456789ab'), { version: '2.5.0', commit: '0123456789ab' });
-  assert.deepEqual(splitUpdaterManifestVersion('2.4.0'), { version: '2.4.0', commit: null });
+test('reading a latest.json version gives the plain version a person sees and the source tree apart', () => {
+  assert.deepEqual(splitUpdaterManifestVersion('2.5.0+0123456789ab'), { version: '2.5.0', tree: '0123456789ab' });
+  assert.deepEqual(splitUpdaterManifestVersion('2.4.0'), { version: '2.4.0', tree: null });
   for (const value of ['2.5.0+build.7', '2.5.0-beta.1', '2.5.0+0123456789abc', 'v2.5.0', null]) {
     assert.throws(() => splitUpdaterManifestVersion(value), /neither X\.Y\.Z nor/, String(value));
   }

@@ -167,8 +167,8 @@ export const rules = [
   },
   {
     order: 377,
-    command: 'pnpm exec vitest run tests/contract/ci-gates/rust-doc-tests.contract.test.ts',
-    reason: 'Rust source or a library manifest changed: no job compiles a doc example, so one that looks tested is refused',
+    command: 'pnpm exec vitest run tests/contract/ci-gates/rust-doc-tests.contract.test.ts tests/contract/ci-gates/unread-rust-code.contract.test.ts',
+    reason: 'Rust source or a library manifest changed: a doc example no job compiles, a public item no shipped code names and a dependency its crate never names are refused',
     matches: RUST_LINT_INPUTS,
   },
   {

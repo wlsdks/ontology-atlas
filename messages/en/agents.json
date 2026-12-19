@@ -59,9 +59,7 @@
       "copyConfigName": "Copy config: paste it into {agent}'s {path}"
     },
     "line": {
-      "found": "Found on this computer",
-      "notFound": "Not found on this computer",
-      "detecting": "Looking on this computer"
+      "found": "Found on this computer"
     },
     "server": {
       "title": "This folder's MCP server",
@@ -104,7 +102,6 @@
     "verifyDenied": "Key was rejected ({status})",
     "verifyFailed": "Could not check: {message}",
     "verifyNeedsVault": "Open an ontology folder first: the record of the call is kept inside that folder.",
-    "clear": "Remove",
     "clearConfirm": "Really remove",
     "cleared": "Key removed",
     "auditTitle": "Transfer log",

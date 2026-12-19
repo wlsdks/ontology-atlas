@@ -36,7 +36,7 @@ pub use config_overrides::repository_network_program;
 pub use config_overrides::{
     discover_config_overrides_with_limit, read_nested_repositories_with_limit,
 };
-pub use environment::{environment_with_search_path, git_env, git_env_from_process};
+pub use environment::{environment_with_search_path, git_env};
 pub use history_state::HistoryState;
 pub use repo_path::RepoPath;
 pub use repository::{

@@ -711,7 +711,6 @@
     },
     "brainAgent": "{name}",
     "brainLocal": "{host} 上的 {model}",
-    "brainNone": "尚未设置",
     "transferLocal": "读取的来源文本和现有 Wiki 页面会发送到本机上的 {host}。{file} 记录每一次请求。",
     "blockedChecking": "仍在本机查找编码智能体。",
     "blockedLocalRemote": "此文件夹保存的模型地址是 {host}，不是本机。生成 Wiki 页面会发送文档内容，因此只能使用本机运行的模型。请在智能体 › 模型中修改地址。",
@@ -763,7 +762,6 @@
     "refusedLede": "此页面没有可提供的内容。请重新生成 Wiki 页面，或自己撰写。",
     "allowCount": "允许一次（{count, number}）",
     "deny": "拒绝",
-    "dismiss": "关闭",
     "applying": "正在写入…",
     "written": "已写入：{paths}",
     "failed": "未能完成写入。{reason}",
@@ -884,12 +882,6 @@
       "missing": "缺失的来源",
       "added": "需复核的新来源",
       "rewritten": "重写自"
-    },
-    "version": {
-      "head": "最新草稿",
-      "older": "较早版本",
-      "alternative": "备选草稿",
-      "unresolved": "历史不完整"
     },
     "evidenceMore": "显示观察到的内容",
     "refreshBlockedHistory": "修订历史需要复核。指向早期版本的链接无效，因此无法请求刷新。请修正文件顶部信息块中的 answer_thread，再重新打开此答案。",

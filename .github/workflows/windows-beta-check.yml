@@ -14,15 +14,16 @@ name: Windows x64 Beta Check
 # bundled MCP servers, scripts that bake and verify the binaries and staging, and
 # this workflow itself.
 #
-# ⚠️ This job does not build the `.exe` users receive. That is built by the `build-windows` job in `release-macos.yml` from tags. The artifacts uploaded here are early-warning copies — so narrowing the trigger does not weaken release verification.
+# This workflow builds no installer. `build-windows` in `build-release-files.yml` builds, scans, installs
+# and opens the one a release ships, from the release's exact Git tree; to check an installer alone,
+# dispatch that workflow. Narrowing the trigger here does not weaken it.
 #
 # Each run tests and lints only the crates its change can affect (the `plan` job,
 # `scripts/ci/rust-impact.mjs`); a change of version fields alone, as a release bump is, runs no Rust
 # job. A push to `main` reuses the verdict of an earlier run (the train's or the pull request's) that
 # passed every job its own plan would run on the same tree. A manual run selects every crate, reuses
-# only a run that did too, and builds the installer; there is no schedule, since `release-macos.yml`
-# builds and checks the installer it ships from every tag, and a release asks for a manual run here.
-# `release-macos.yml` reads this workflow's verdict on the tag's commit instead of testing again.
+# only a run that did too; there is no schedule, since a release asks for a manual run here.
+# `release-macos.yml` reads this workflow's verdict on the tag's Git tree instead of testing again.
 #
 # Draft and merge group (2026-09-12). A draft pull request runs nothing here either: `pnpm pr:land`
 # merges main in, runs the local lanes and marks the pull request ready, and `ready_for_review` is
@@ -39,6 +40,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
+      - ".github/workflows/build-release-files.yml"
       - ".github/workflows/release-macos.yml"
       - ".github/workflows/windows-beta-check.yml"
       - ".gitattributes"
@@ -69,6 +71,7 @@ on:
     branches:
       - main
     paths:
+      - ".github/workflows/build-release-files.yml"
       - ".github/workflows/release-macos.yml"
       - ".github/workflows/windows-beta-check.yml"
       - ".gitattributes"
@@ -262,8 +265,8 @@ jobs:
   #   build reuses the dependencies the test build compiles anyway.
   # - The goldens are compared in a job of their own, which builds the one program they need. The
   #   Windows tests run in three, whose one verdict is `Test Rust on Windows`.
-  # - The release sidecar, the installer, the Defender scan and the install smoke run on a manual run,
-  #   and from the tag in `release-macos.yml`.
+  # - The release sidecar, the installer, the Defender scan and the install smoke are in
+  #   `build-release-files.yml` alone.
   #
   # ── Main's Rust caches (2026-12-12) ────────────────────────────────────────────────────────────
   #
@@ -703,126 +706,6 @@ jobs:
             exit 1
           fi
           echo "every Windows test part passed"
-
-  # On a manual run only: the installer is 23 runner-minutes and proves packaging, which the
-  # release's `build-windows` job proves again on the artifact it ships. The shipped sidecar is built
-  # and spawn-checked here, in the release profile the installer carries.
-  build-windows-beta:
-    name: Verify unsigned Windows x64 beta
-    if: ${{ github.event_name != 'pull_request' && github.event_name != 'push' && github.event.pull_request.draft == false }}
-    runs-on: windows-2022
-    # budget: 1800s for a Cargo.lock change, which misses the Rust cache: two such installer builds
-    # (run 44338069364, run 44341464787) were cut at 17 min. A warm push to main takes about 20 min.
-    timeout-minutes: 40
-    steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-
-      - name: Enable Corepack pnpm
-        shell: pwsh
-        run: |
-          corepack enable
-          corepack prepare pnpm@10.34.9 --activate
-          pnpm --version
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
-        with:
-          toolchain: 1.100.0
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build and verify Windows MCP sidecar
-        run: pnpm mcp:build-binary
-
-      - name: Build Windows NSIS installer without updater signing
-        shell: pwsh
-        run: pnpm tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
-
-      - name: Require the beta installer to be unsigned
-        shell: pwsh
-        run: |
-          $installer = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe"
-          if ($installer.Count -ne 1) { throw "Expected exactly one NSIS installer, found $($installer.Count)." }
-          $signature = Get-AuthenticodeSignature $installer.FullName
-          if ($signature.Status -ne "NotSigned") {
-            throw "The public copy says unsigned, but Authenticode status is $($signature.Status)."
-          }
-
-      - name: Scan installer with Microsoft Defender
-        shell: pwsh
-        run: |
-          $installer = (Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe").FullName
-          $platformRoot = "$env:ProgramData\Microsoft\Windows Defender\Platform"
-          $scanner = $null
-          if (Test-Path $platformRoot) {
-            $scanner = Get-ChildItem $platformRoot -Filter MpCmdRun.exe -Recurse |
-              Sort-Object FullName -Descending |
-              Select-Object -First 1
-          }
-          if (-not $scanner) {
-            $fallback = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
-            if (Test-Path $fallback) { $scanner = Get-Item $fallback }
-          }
-          if (-not $scanner) { throw "Microsoft Defender scanner is unavailable on the Windows runner." }
-          & $scanner.FullName -Scan -ScanType 3 -File $installer -DisableRemediation
-          if ($LASTEXITCODE -ne 0) { throw "Microsoft Defender scan failed or found a threat (exit $LASTEXITCODE)." }
-
-      - name: Silent install and installed-app smoke
-        shell: pwsh
-        run: |
-          $installer = (Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe").FullName
-          $install = Start-Process $installer -ArgumentList '/S' -Wait -PassThru
-          if ($install.ExitCode -ne 0) { throw "NSIS silent install failed with exit $($install.ExitCode)." }
-
-          $app = Get-ChildItem $env:LOCALAPPDATA -Filter 'ontology-atlas.exe' -File -Recurse -ErrorAction SilentlyContinue |
-            Select-Object -First 1 -ExpandProperty FullName
-          if (-not $app) { throw "The installer completed but ontology-atlas.exe was not found." }
-
-          $sidecar = Join-Path (Split-Path $app) 'ontology-atlas-mcp.exe'
-          if (-not (Test-Path $sidecar)) { throw "The installed app is missing ontology-atlas-mcp.exe." }
-          $vault = (Resolve-Path 'docs/ontology').Path
-          node scripts/packaging/verify-mcp-binary.mjs "--binary=$sidecar" "--vault=$vault"
-
-          # The app's own verifier opens the map under a fixture vault and prints what rendered; the script
-          # ends the app. It fails when the app exits early, reaches another route, or prints nothing over its
-          # pipes (a GUI-subsystem process inherits only the handles its parent names).
-          # The success line is required as well as the exit code: a script that never reached its entry
-          # point also exits 0.
-          $report = (node scripts/verify-windows/verify-windows-app-launch.mjs "--app=$app" "--vault=$vault" --route=/en/topology/) -join "`n"
-          $verifierExit = $LASTEXITCODE
-          Write-Host $report
-          if ($verifierExit -ne 0) { throw "The installed app did not render /en/topology/ (exit $verifierExit)." }
-          if ($report -notmatch '(?m)^\[verify-windows\] /en/topology/ rendered in the installed app\s*$') { throw "The verifier exited 0 without its success line, so nothing was proven." }
-
-      - name: Stage Windows beta artifact
-        shell: pwsh
-        run: |
-          $packageVersion = (Get-Content package.json | ConvertFrom-Json).version
-          node scripts/download/stage-windows-release-assets.mjs "--version=$packageVersion"
-
-      - name: Upload verified Windows beta artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: ontology-atlas-windows-x64-pr-${{ github.event.pull_request.number || github.run_number }}
-          path: release-upload
-          if-no-files-found: error
-          retention-days: 1
 
   # The Windows jobs cannot see `cfg(unix)` (260 sites) or macOS-only code, and a macOS runner is free
   # for this public repository. Lint and tests are two jobs so neither waits for the other.

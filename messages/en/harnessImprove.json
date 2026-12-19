@@ -1,7 +1,6 @@
 {
   "stage": {
     "title": "Improve what your agent reads",
-    "folder": "{count, plural, one {# note} other {# notes}} in {path}",
     "proposals": "{count, plural, one {# proposal to review} other {# proposals to review}}",
     "nothing": "Nothing to review",
     "checking": "Checking"
@@ -23,8 +22,6 @@
     "unreadable": "{count, plural, one {# file could not be read.} other {# files could not be read.}}"
   },
   "error": {
-    "git": "Could not read this repository's Git history, so no path was judged: {reason}",
-    "folder": "Could not open {path}: {reason}. Nothing was changed.",
     "changedSince": "{file} changed after the check, so Atlas did not change it. The next check proposes from its current lines.",
     "writeFailed": "Could not write {file}: {reason}. It is unchanged.",
     "undoChanged": "{file} changed after Atlas wrote it and Atlas's change is no longer there, so nothing was put back.",
@@ -32,16 +29,6 @@
   },
   "managed": {
     "body": "Your organisation manages Claude Code on this computer, so Atlas changes no file here. Copy each change instead."
-  },
-  "agent": {
-    "switch": "Also find repeated corrections with my agent",
-    "what": "Atlas reads the last 30 days of this repository's Claude Code sessions on this computer and picks the messages you typed right after the agent acted. You see them before anything is sent. Then only their text goes to {agent}, which sends it to {provider} under the account it uses in Atlas, which may not be the one you used in those sessions.",
-    "send": "Send {count, plural, one {# message} other {# messages}} to {agent}",
-    "skip": "Skip",
-    "none": "Connect an agent in Agents to also turn corrections you repeat into proposed rules.",
-    "openAgents": "Open Agents",
-    "failed": "{agent} did not finish: {reason}. Other proposals are not affected.",
-    "dropped": "{count, plural, one {# proposal was dropped} other {# proposals were dropped}}: each copied your words, held a command, a link or a hidden character, or rested on fewer than two sessions."
   },
   "status": {
     "never": "Not checked yet. The first check starts once your Mac is not busy.",
@@ -147,7 +134,6 @@
     "copy": "Copy"
   },
   "kept": {
-    "line": "Kept {time}. Atlas wrote {file} and saved its earlier version.",
     "undone": "Put {file} back as it was.",
     "beforeAvg": "Average of 20 sessions before",
     "afterAvg": "Average of {count, plural, one {# session} other {# sessions}} after",
@@ -162,8 +148,6 @@
   "noticed": {
     "title": "Noticed, nothing to keep",
     "slowHook": "{hook} took {average} on average over {runs, plural, one {# run} other {# runs}}; all hooks took {share} of turn time. Guardrails or Checks shows the settings file that runs it.",
-    "gone": "{old} in {note} was removed in commit {commit}, and Git records no new place. Edit that line yourself.",
-    "similar": "{first} and {second} describe nearly the same thing. Merge them yourself if they do.",
     "overLimit": "Claude Code loads the first {lineLimit} lines or {byteLimit} of the index; from line {line} on, nothing is loaded."
   },
   "read": {

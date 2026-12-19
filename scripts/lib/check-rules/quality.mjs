@@ -24,6 +24,12 @@ export const rules = [
     matches: [/\.(?:test|spec)\.[cm]?[jt]sx?$/],
   },
   {
+    order: 205.5,
+    command: 'pnpm exec vitest run tests/contract/ci-gates/unread-fixtures.contract.test.ts',
+    reason: 'a fixture or a test source changed — a fixture no source names is refused, and no import leads to the check',
+    matches: [/^tests\/fixtures\//, /\.(?:test|spec)\.[cm]?[jt]sx?$/, /^src-tauri\/(?:.+\/)?(?:tests?|[a-z_]+_tests)(?:\.rs$|\/)/],
+  },
+  {
     order: 206,
     command: 'pnpm exec vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts',
     reason: 'a Vitest source changed — no wall-clock reading, real sleep or new per-case time limit outside the perf project',

@@ -127,7 +127,7 @@ export const rules = [
     command: 'pnpm test:mcp:docs',
     reason: 'GitHub workflow or community template changed',
     matches: [
-      /^\.github\/workflows\/release-macos\.yml$/,
+      /^\.github\/workflows\/(?:release-macos|build-release-files)\.yml$/,
       /^\.github\/PULL_REQUEST_TEMPLATE\.md$/,
       /^\.github\/DISCUSSIONS-CATEGORIES\.md$/,
       /^\.github\/ISSUE_TEMPLATE\/[^/]+\.yml$/,
