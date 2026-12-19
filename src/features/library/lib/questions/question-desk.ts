@@ -3,6 +3,7 @@ import { recordedInstantMs } from '@/shared/lib/library/recorded-date';
 import { MAX_VECTOR_PREFIX_BYTES, MAX_VECTOR_PREFIXES } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import type { SourceUnit } from '@/shared/lib/library/source-text-client';
 import type { DeskCitation, DeskClaim, DeskLead, DeskSourceHit } from '@/shared/lib/open-vault/open-vault-protocol';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 import { isRetainedAnswerPath, retainedAnswerHeads, SHA256, sourceList, type RetainedAnswerHead } from './answer-revision';
 
 export type { DeskCitation, DeskClaim, DeskLead, DeskSourceHit } from '@/shared/lib/open-vault/open-vault-protocol';
@@ -211,7 +212,7 @@ function pageSummary(frontmatter: Record<string, unknown>): string | null {
 export function recentDeskPages(docs: readonly VaultDoc[], limit: number): DeskRecentPage[] {
   const newest: { doc: VaultDoc; ms: number }[] = [];
   const before = (a: { doc: VaultDoc; ms: number }, b: { doc: VaultDoc; ms: number }) =>
-    sortableMs(a.ms) - sortableMs(b.ms) || b.doc.slug.localeCompare(a.doc.slug);
+    sortableMs(a.ms) - sortableMs(b.ms) || compareText(b.doc.slug, a.doc.slug);
   for (const doc of deskPages(docs)) {
     if (isRetainedAnswerPath(doc.slug)) continue;
     const row = { doc, ms: pageWrittenAtMs(doc) };
@@ -238,7 +239,7 @@ export function newestDeskQuestions(docs: readonly VaultDoc[], limit: number): D
       const doc = bySlug.get(head.slug);
       return { head, savedAtMs: doc ? pageWrittenAtMs(doc) : Number.NaN };
     })
-    .sort((a, b) => sortableMs(b.savedAtMs) - sortableMs(a.savedAtMs) || a.head.slug.localeCompare(b.head.slug))
+    .sort((a, b) => sortableMs(b.savedAtMs) - sortableMs(a.savedAtMs) || compareText(a.head.slug, b.head.slug))
     .slice(0, limit);
 }
 

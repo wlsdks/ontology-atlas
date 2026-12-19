@@ -101,6 +101,5 @@ export function flatGraphScene(order: readonly string[], tokens: FlatGraphLayout
     extent: graph.extent,
     positions: graph.positions,
     medianElementPitch: tokens.elementPitch,
-    memory: { order: [...order], radiusByStep: new Map(), angleById: new Map(), itemOrder: new Map() },
   };
 }

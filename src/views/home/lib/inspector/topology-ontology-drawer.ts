@@ -5,6 +5,7 @@ import {
   type KnowledgeGraphNode,
   type RelationQualityBreakdown,
 } from "@/entities/knowledge-graph";
+import { compareText } from "@/shared/lib/locale-text/text-order";
 
 export interface TopologyOntologyDrawerRelation {
   edge: KnowledgeGraphEdge;
@@ -100,7 +101,7 @@ export function buildTopologyOntologyDrawerModel(
     outgoingCount: outgoing.length,
     relationCounts: Array.from(relationTypeCounts.entries())
       .map(([type, count]) => ({ type, count }))
-      .sort((a, b) => b.count - a.count || a.type.localeCompare(b.type)),
+      .sort((a, b) => b.count - a.count || compareText(a.type, b.type)),
     provenanceCounts: Array.from(provenanceCounts.entries())
       .map(([provenance, count]) => ({ provenance, count }))
       .sort(

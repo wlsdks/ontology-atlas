@@ -104,6 +104,7 @@
       "saveAndReturn": "Save and return",
       "cancel": "Cancel",
       "deleteConfirm": "Really delete the \"{name}\" project?",
+      "deleteConfirmBody": "Its document file is deleted. Documents that link to it keep a broken link.",
       "createNoticeStay": "Project created: ready to keep editing.",
       "editNoticeStay": "Saved the changes. You can verify on the right preview and the detail page link.",
       "deleteRowTitle": "Delete project",

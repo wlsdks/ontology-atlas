@@ -9,6 +9,7 @@ import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-
 import { editDescription } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { editorSlug, type RelationRequest } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
+import { nameOrder } from "@/shared/lib/locale-text/text-order";
 import { useToast } from "@/shared/ui";
 import { type AcpOntologyRelationPreview } from "@/widgets/acp-chat-panel";
 import { type IndexAddConcept } from "@/widgets/topology-index-panel";
@@ -109,8 +110,8 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
         names: [node.title, ...Object.values(node.displayLocales ?? {})],
         domainTitle: node.kind === "capability" || node.kind === "element" ? domainTitleOf(node.id) : null,
       }))
-      .sort((a, b) => a.title.localeCompare(b.title));
-  }, [ontologyInsight]);
+      .sort((a, b) => nameOrder(activeLocale)(a.title, b.title));
+  }, [activeLocale, ontologyInsight]);
   const meaningEditorRelations = useMemo<MeaningEditorRelationRow[]>(() => {
     if (!meaningEditorSource || !ontologyInsight) return [];
     const byId = new Map(ontologyInsight.nodes.map((node) => [node.id, node]));
@@ -383,8 +384,8 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
           value: resolveNodeVaultRef(node),
           label: node.display ?? node.title,
         }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-    [ontologyInsight],
+        .sort((a, b) => nameOrder(activeLocale)(a.label, b.label)),
+    [activeLocale, ontologyInsight],
   );
   // Seeded from the whole raw file, since the manifest excerpt is truncated and editing it would
   // drop text;

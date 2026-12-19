@@ -138,6 +138,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A write names the version of the text it was made from](reliability/a-write-names-the-version-it-read.md): not measured; an edit in the same instant is no longer overwritten unseen (2026-12-16)
 - [What an agent changed can be taken back, also without Git](reliability/an-agents-changes-can-be-taken-back.md): 20,000 notes: 669 ms for the first copy, 56 ms for each later one (2026-11-29)
 - [A file's times are trusted only on disks that really keep them](reliability/file-times-are-trusted-only-where-disks-keep-them.md): correct on every disk; on such a disk 10,000 files reopen in 575 ms, not 23 (2026-11-19)
+- [Sorting and questions work the same on every computer](reliability/text-rules-and-dialogs-do-not-depend-on-the-computer.md): 75 sorts and case changes now name their language; a Delete that never asked works again (2026-12-19)
 
 ## Ways of working
 

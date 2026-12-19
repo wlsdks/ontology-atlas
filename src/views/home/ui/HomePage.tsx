@@ -341,6 +341,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     [tEditProvenance],
   );
   const { nodeFocus, datasheetModel } = useNodeDatasheetModel({
+    locale: activeLocale,
     selectedOntologyNode,
     insight: ontologyInsight,
     mapModel,

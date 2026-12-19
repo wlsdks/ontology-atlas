@@ -2,6 +2,7 @@ import {
   LOCAL_DEFAULT_BASE_URL,
   type LlmVerifyResult,
 } from './tauri-secrets';
+import { compareText } from '../locale-text/text-order';
 
 /**
  * Client-side knowledge for the "Connect by address" path. Address and chosen model are preferences
@@ -123,7 +124,7 @@ export function parseOpenAiModelList(body: string): string[] {
       .filter((id): id is string => typeof id === 'string' && id.length > 0);
     return [...new Set(names)].sort((a, b) => {
       const rank = Number(isEmbeddingOnlyModel(a)) - Number(isEmbeddingOnlyModel(b));
-      return rank !== 0 ? rank : a.localeCompare(b);
+      return rank !== 0 ? rank : compareText(a, b);
     });
   } catch {
     return [];

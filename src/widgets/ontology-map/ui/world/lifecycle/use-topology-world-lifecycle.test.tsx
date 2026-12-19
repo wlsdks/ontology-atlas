@@ -1,11 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { DialLabels, DialMemory } from "../../../dial/dial-shapes";
+import type { DialLabels } from "../../../dial/dial-shapes";
 import { dialPlacementOf } from "../../../dial/placement";
 import type { RunningLayout } from "../../../flat-graph/running-layout";
-import { isTierAssembling } from "../../../morph/tier-assembly";
-import type { FlatRingMemoryStore } from "../../loop/topology-loop-contract";
+import { isTierAssembling, stepTierAssembly } from "../../../morph/tier-assembly";
+import type { FlatPlacedStore } from "../../loop/topology-loop-contract";
 import type { TopologyWorld } from "../topology-world";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { computeOverviewCameraTarget, overviewEntryArea } from "../../camera/target/fit-targets";
@@ -87,12 +87,12 @@ async function answerAndTurn() {
   });
   turn();
 }
-function worldOf(memory: DialMemory) {
+function worldOf() {
   const nodes = [{ id: "a", kind: "domain", x: 0, y: 0, homeX: 0, homeY: 0, parentId: null }];
   const bounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
   return {
     nodes, nodeById: new Map(nodes.map((n) => [n.id, n])), edges: [], bounds, spineBounds: bounds,
-    dial: { model: {}, scene: { memory, graph: null } },
+    dial: { model: {}, scene: { graph: null } },
   } as unknown as TopologyWorld;
 }
 function worldSpanning(bounds: { minX: number; maxX: number; minY: number; maxY: number }) {
@@ -103,9 +103,8 @@ function worldSpanning(bounds: { minX: number; maxX: number; minY: number; maxY:
   });
   return { nodes, nodeById: new Map(nodes.map((n) => [n.id, n])), edges: [], bounds, spineBounds: bounds, dial: null } as unknown as TopologyWorld;
 }
-function storeOf(): FlatRingMemoryStore & { written: DialMemory[] } {
-  const written: DialMemory[] = [];
-  return { written, current: () => null, write: (memory) => void written.push(memory) };
+function storeOf() {
+  return { placedBefore: vi.fn(() => false), markPlaced: vi.fn() } satisfies FlatPlacedStore;
 }
 
 function fixedRefs(worldRef: { current: TopologyWorld | null }) {
@@ -132,7 +131,7 @@ beforeAll(() => {
 describe("useTopologyWorldLifecycle with a build spanning several slices", () => {
   it("lays the first world out for the map's layout size while the entry fade still scales it", () => {
     const nodes = ownConcept();
-    builds.worlds.set(nodes, worldOf({ ring: "first" } as unknown as DialMemory));
+    builds.worlds.set(nodes, worldOf());
     builds.dialInputs.length = 0;
     const container = document.createElement("div");
     container.style.width = "1216px";
@@ -141,7 +140,7 @@ describe("useTopologyWorldLifecycle with a build spanning several slices", () =>
     container.getBoundingClientRect = () => new DOMRect(3.04, 2, 1216 * 0.995, 800 * 0.995);
     const worldRef = ref<TopologyWorld | null>(null);
     const hook = renderHook(() => {
-      useTopologyWorldLifecycle({ ...fixedRefs(worldRef), containerRef: ref(container), nodes, dataSourceKey: null, flatRingMemory: storeOf(), edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+      useTopologyWorldLifecycle({ ...fixedRefs(worldRef), containerRef: ref(container), nodes, dataSourceKey: null, flatPlacedStore: storeOf(), edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
     });
     turn();
     const area = (builds.dialInputs[0] as { graphAreaPx: { width: number; height: number } | null } | undefined)?.graphAreaPx;
@@ -150,31 +149,49 @@ describe("useTopologyWorldLifecycle with a build spanning several slices", () =>
   });
 
   it("names the new folder's world, not the one still drawn, when concepts and key arrive together", () => {
-    const sampleMemory = { ring: "sample" } as unknown as DialMemory;
-    const folderMemory = { ring: "folder" } as unknown as DialMemory;
     const sampleNodes = ownConcept();
     const folderNodes = ownConcept();
-    const sample = worldOf(sampleMemory);
-    const folder = worldOf(folderMemory);
+    const sample = worldOf();
+    const folder = worldOf();
     builds.worlds.set(sampleNodes, sample);
     builds.worlds.set(folderNodes, folder);
     const worldRef = ref<TopologyWorld | null>(null);
     const fixed = fixedRefs(worldRef);
     const folderStore = storeOf();
-    const hook = renderHook((live: { nodes: never[]; dataSourceKey: string | null; flatRingMemory: FlatRingMemoryStore }) => {
+    const hook = renderHook((live: { nodes: never[]; dataSourceKey: string | null; flatPlacedStore: FlatPlacedStore }) => {
       useTopologyWorldLifecycle({ ...fixed, ...live, edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
-    }, { initialProps: { nodes: sampleNodes, dataSourceKey: null as string | null, flatRingMemory: storeOf() } });
+    }, { initialProps: { nodes: sampleNodes, dataSourceKey: null as string | null, flatPlacedStore: storeOf() } });
     turn();
     expect(worldRef.current).toBe(sample);
 
-    hook.rerender({ nodes: folderNodes, dataSourceKey: "lifecycle-test-folder", flatRingMemory: folderStore });
+    hook.rerender({ nodes: folderNodes, dataSourceKey: "lifecycle-test-folder", flatPlacedStore: folderStore });
     expect(worldRef.current).toBe(sample);
-    expect(folderStore.written).toEqual([]);
+    expect(folderStore.markPlaced, "the sample still drawn says nothing about the folder").not.toHaveBeenCalled();
     turn();
 
     expect(worldRef.current).toBe(folder);
     expect(isTierAssembling(folder)).toBe(true);
-    expect(folderStore.written).not.toContain(sampleMemory);
+    expect(folderStore.markPlaced).toHaveBeenCalled();
+    hook.unmount();
+  });
+});
+
+describe("useTopologyWorldLifecycle opening a folder", () => {
+  it.each([[false, "comes out of its project"], [true, "stands at home from the first frame"]])("placed before %s: a concept %s", (placedBefore) => {
+    const nodes = ownConcept();
+    const world = worldSpanning({ minX: 0, maxX: 100, minY: 0, maxY: 0 });
+    const concept = world.nodes[1];
+    concept.parentId = world.nodes[0].id;
+    (world as unknown as { dial: unknown }).dial = { model: {}, scene: { graph: null } };
+    builds.worlds.set(nodes, world);
+    const store = storeOf();
+    store.placedBefore.mockReturnValue(placedBefore);
+    const hook = renderHook(() => {
+      useTopologyWorldLifecycle({ ...fixedRefs(ref<TopologyWorld | null>(null)), nodes, dataSourceKey: `lifecycle-placed-${placedBefore}`, flatPlacedStore: store, edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+    });
+    turn();
+    stepTierAssembly(world, 0);
+    expect(concept.x).toBe(placedBefore ? 100 : 0);
     hook.unmount();
   });
 });
@@ -189,7 +206,7 @@ describe("rescuing a camera that shows no concept", () => {
       ...fixedRefs(ref<TopologyWorld | null>(world)), viewportRef: ref({ width: 1000, height: 800, dpr: 1 }), domeRuntimeRef: ref(dome),
       cameraRef: ref({ x: axis(0), y: axis(0), scale: axis(1) }), cameraTargetRef: ref(resting), userDrivenCameraRef: ref(true),
     };
-    const hook = renderHook(() => useTopologyWorldLifecycle({ ...fixed, nodes: [], dataSourceKey: null, flatRingMemory: storeOf(), edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]));
+    const hook = renderHook(() => useTopologyWorldLifecycle({ ...fixed, nodes: [], dataSourceKey: null, flatPlacedStore: storeOf(), edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]));
     fixed.worldRef.current = world;
     hook.result.current.rescueCameraIfEverythingOffscreen(MAP_TOKENS as unknown as OntologyMapTokens);
     hook.unmount();
@@ -224,7 +241,7 @@ describe("useTopologyWorldLifecycle when the open folder's world is rebuilt larg
     const worldRef = ref<TopologyWorld | null>(null);
     const fixed = { ...fixedRefs(worldRef), viewportRef: ref(VIEWPORT), cameraTargetRef: ref<CameraTarget | null>(null) };
     const hook = renderHook((live: { nodes: never[] }) => {
-      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-growth-folder", flatRingMemory: storeOf(), edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-growth-folder", flatPlacedStore: storeOf(), edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
     }, { initialProps: { nodes: firstNodes } });
     turn();
     const firstOverview = { ...fixed.cameraTargetRef.current! };
@@ -256,7 +273,7 @@ describe("useTopologyWorldLifecycle when a save arrives while the map is laid ou
     type Turn = { runningLayout?: RunningLayout };
     const graphs = [0, 1, 2, 3].map((k) => {
       const nodes = ownConcept();
-      builds.worlds.set(nodes, worldOf({ ring: `save-${k}` } as unknown as DialMemory));
+      builds.worlds.set(nodes, worldOf());
       // The first two graphs are overtaken before their layout answers.
       if (k < 2) builds.laidOut.add(nodes);
       return nodes;
@@ -265,9 +282,9 @@ describe("useTopologyWorldLifecycle when a save arrives while the map is laid ou
     const worldRef = ref<TopologyWorld | null>(null);
     const fixed = fixedRefs(worldRef);
     const edges: never[] = [];
-    const flatRingMemory = storeOf();
+    const flatPlacedStore = storeOf();
     const hook = renderHook((live: { nodes: never[]; arrivingDocuments: number }) => {
-      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-overtaken-folder", flatRingMemory, edges, flatLayoutSource: () => new Promise(() => {}) } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-overtaken-folder", flatPlacedStore, edges, flatLayoutSource: () => new Promise(() => {}) } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
     }, { initialProps: { nodes: graphs[0]!, arrivingDocuments: 0 } });
     const turnOf = (build: number) => (builds.dialInputs[build] as Turn).runningLayout;
     turn();
@@ -304,14 +321,14 @@ describe("useTopologyWorldLifecycle when the Flat layout gives no settled pictur
     };
     const hook = renderHook((live: { nodes: never[] }) => {
       const [failure, setFailure] = useState<ArrangeFailure | null>(null);
-      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-layout-folder", flatRingMemory: storeOf(), edges, flatLayoutSource: source, onArrangeFailureChange: setFailure } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-layout-folder", flatPlacedStore: storeOf(), edges, flatLayoutSource: source, onArrangeFailureChange: setFailure } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
       return failure;
     }, { initialProps: { nodes: [] as never[] } });
     return { worldRef, hook, asked };
   }
-  function laidOutWorld(memory: string) {
+  function laidOutWorld() {
     const nodes = ownConcept();
-    const world = worldOf({ ring: memory } as unknown as DialMemory);
+    const world = worldOf();
     builds.worlds.set(nodes, world);
     builds.laidOut.add(nodes);
     return { nodes, world };
@@ -319,8 +336,8 @@ describe("useTopologyWorldLifecycle when the Flat layout gives no settled pictur
 
   it("keeps the last drawn world when a layout is refused, ends the build, and draws the next picture once Arrange again settles", async () => {
     let refuse = false;
-    const first = laidOutWorld("first");
-    const next = laidOutWorld("next");
+    const first = laidOutWorld();
+    const next = laidOutWorld();
     const { worldRef, hook } = mapAnswering(() => (refuse ? Promise.reject("layout-failed") : Promise.resolve(reply("settled"))));
     hook.rerender({ nodes: first.nodes });
     turn();
@@ -347,8 +364,8 @@ describe("useTopologyWorldLifecycle when the Flat layout gives no settled pictur
   });
 
   it("draws a seeded picture only where nothing was drawn, and shows the failure over it", async () => {
-    const first = laidOutWorld("seeded-first");
-    const next = laidOutWorld("seeded-next");
+    const first = laidOutWorld();
+    const next = laidOutWorld();
     const { worldRef, hook } = mapAnswering(() => Promise.resolve(reply("seeded")));
     hook.rerender({ nodes: first.nodes });
     turn();
@@ -365,8 +382,8 @@ describe("useTopologyWorldLifecycle when the Flat layout gives no settled pictur
   });
 
   it("says nothing of a layout its own newer build cancelled, and draws only the newer one", async () => {
-    const older = laidOutWorld("older");
-    const newer = laidOutWorld("newer");
+    const older = laidOutWorld();
+    const newer = laidOutWorld();
     const answers: PromiseWithResolvers<FlatLayoutReply>[] = [];
     const { worldRef, hook } = mapAnswering(() => {
       const answer = Promise.withResolvers<FlatLayoutReply>();
@@ -388,7 +405,7 @@ describe("useTopologyWorldLifecycle when the Flat layout gives no settled pictur
   });
 
   it("says nothing of a layout another request of the page outdated, and ends the build", async () => {
-    const only = laidOutWorld("outdated-elsewhere");
+    const only = laidOutWorld();
     const { worldRef, hook } = mapAnswering(() => Promise.reject(codedFailure("outdated")));
     hook.rerender({ nodes: only.nodes });
     turn();
@@ -400,7 +417,7 @@ describe("useTopologyWorldLifecycle when the Flat layout gives no settled pictur
   });
 
   it("names the deadline a layout still newest was cancelled by", async () => {
-    const only = laidOutWorld("deadline");
+    const only = laidOutWorld();
     const { worldRef, hook } = mapAnswering(() => Promise.reject("cancelled"));
     hook.rerender({ nodes: only.nodes });
     turn();
@@ -420,9 +437,9 @@ describe("useTopologyWorldLifecycle while a large folder is still read", () => {
   const EDGES: never[] = [];
   type Live = { nodes: never[]; loadProgress: { read: number; total: number } | null; arrivingDocuments: number; placingTierRead: boolean };
 
-  function graphOf(memory: string) {
+  function graphOf() {
     const nodes = ownConcept();
-    const world = worldOf({ ring: memory } as unknown as DialMemory);
+    const world = worldOf();
     (world.dial as unknown as { model: unknown }).model = DIAL_MODEL;
     builds.worlds.set(nodes, world);
     return { nodes, world };
@@ -436,7 +453,7 @@ describe("useTopologyWorldLifecycle while a large folder is still read", () => {
     const fixed = fixedRefs(worldRef);
     const store = storeOf();
     const hook = renderHook((live: Live) => {
-      useTopologyWorldLifecycle({ ...fixed, ...live, edges: EDGES, dataSourceKey: "lifecycle-reading-folder", flatRingMemory: store, dialLabels: LABELS } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+      useTopologyWorldLifecycle({ ...fixed, ...live, edges: EDGES, dataSourceKey: "lifecycle-reading-folder", flatPlacedStore: store, dialLabels: LABELS } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
     }, { initialProps: { nodes, loadProgress: { read: 0, total: TOTAL }, arrivingDocuments: TOTAL, placingTierRead } as Live });
     turn();
     expect(worldRef.current?.dial).toBeTruthy();
@@ -460,21 +477,21 @@ describe("useTopologyWorldLifecycle while a large folder is still read", () => {
   });
 
   it("draws no frame for a read count the provisional map does not show", () => {
-    const { nodes } = graphOf("provisional");
+    const { nodes } = graphOf();
     const opened = openWhileReading(nodes, true);
     expect(readBatches(opened, nodes, true)).toBe(0);
     opened.hook.unmount();
   });
 
   it("redraws the reading line for every count it shows", () => {
-    const { nodes } = graphOf("reading");
+    const { nodes } = graphOf();
     const opened = openWhileReading(nodes, false);
     expect(readBatches(opened, nodes, false)).toBe(BATCHES);
     opened.hook.unmount();
   });
 
   it("builds one world for a read whose graph the first part already held, and settles it in place", () => {
-    const first = graphOf("whole-first");
+    const first = graphOf();
     const opened = openWhileReading(first.nodes, true);
     readBatches(opened, first.nodes, true);
     opened.hook.rerender({ nodes: first.nodes, loadProgress: null, arrivingDocuments: 0, placingTierRead: false });
@@ -482,13 +499,13 @@ describe("useTopologyWorldLifecycle while a large folder is still read", () => {
     expect(builds.dialInputs).toHaveLength(1);
     expect(opened.worldRef.current).toBe(first.world);
     expect(dialPlacementOf(first.world.dial!).state).toBe("settled");
-    expect(opened.store.written).toEqual([first.world.dial!.scene.memory]);
+    expect(opened.store.markPlaced).toHaveBeenCalledOnce();
     opened.hook.unmount();
   });
 
   it("builds the settled world again when the read ends on a grown graph", () => {
-    const first = graphOf("grown-first");
-    const grown = graphOf("grown-last");
+    const first = graphOf();
+    const grown = graphOf();
     const opened = openWhileReading(first.nodes, true);
     readBatches(opened, first.nodes, true);
     opened.hook.rerender({ nodes: grown.nodes, loadProgress: null, arrivingDocuments: 0, placingTierRead: false });
@@ -526,7 +543,7 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
     const fixed = fixedRefs(worldRef);
     const store = storeOf();
     const hook = renderHook((live: Live) => {
-      useTopologyWorldLifecycle({ ...fixed, ...(flatLayoutSource && { flatLayoutSource }), dataSourceKey: FOLDER, ...live, edges: EDGES, flatRingMemory: store } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+      useTopologyWorldLifecycle({ ...fixed, ...(flatLayoutSource && { flatLayoutSource }), dataSourceKey: FOLDER, ...live, edges: EDGES, flatPlacedStore: store } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
     }, { initialProps: { nodes } as Live });
     turn();
     const pointer = fixed.pointerMachineRef as unknown as { current: { pressedNodeId: string | null } };
@@ -608,7 +625,7 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
   });
 
   it("builds whole for another folder, and for a name the drawn layout measured", () => {
-    const first = graphOf([domain("a"), concept("b")], { model: { domainById: new Map(), capabilityById: new Map() }, scene: { memory: {}, graph: null } });
+    const first = graphOf([domain("a"), concept("b")], { model: { domainById: new Map(), capabilityById: new Map() }, scene: { graph: null } });
     const renamed = graphOf([domain("a", "Pay"), concept("b")]);
     const elsewhere = graphOf([domain("a", "Pay"), concept("b")]);
     const { hook, worldRef, ...map } = openFolder(first.nodes);

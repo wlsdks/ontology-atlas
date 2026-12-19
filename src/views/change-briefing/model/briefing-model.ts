@@ -1,4 +1,5 @@
 import type { VaultDoc } from '@/entities/docs-vault';
+import { compareText } from '@/shared/lib/locale-text/text-order';
 
 export type BriefingPeriod = 'day' | 'week' | 'month' | 'year' | 'custom';
 export interface BriefingRange { start: string; end: string; startEpoch: number; endEpoch: number }
@@ -96,7 +97,7 @@ export function groupBriefing(commits: readonly BriefingCommit[], docs: readonly
     unmappedGroup.commits.push(...emptyCommits);
     groups.set('unmapped', unmappedGroup);
   }
-  const rows = [...groups.values()].sort((a, b) => a.id === 'unmapped' ? 1 : b.id === 'unmapped' ? -1 : b.paths.length - a.paths.length || a.id.localeCompare(b.id));
+  const rows = [...groups.values()].sort((a, b) => a.id === 'unmapped' ? 1 : b.id === 'unmapped' ? -1 : b.paths.length - a.paths.length || compareText(a.id, b.id));
   return { groups: rows, files: allPaths.length, mapped: allPaths.length - unmapped, unmapped };
 }
 
@@ -111,5 +112,5 @@ export function groupSourceAreas(group: CapabilityGroup): CapabilityGroup[] {
   }
   const areas = [...buckets].map(([id, paths]): CapabilityGroup => ({ id, title: id, paths, commits: [] }));
   attachCommits(areas, group.commits);
-  return areas.sort((a, b) => b.paths.length - a.paths.length || a.id.localeCompare(b.id));
+  return areas.sort((a, b) => b.paths.length - a.paths.length || compareText(a.id, b.id));
 }

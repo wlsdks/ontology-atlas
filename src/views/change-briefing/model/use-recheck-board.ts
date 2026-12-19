@@ -101,7 +101,7 @@ export function useRecheckBoard(recheck: Recheck): RecheckBoard {
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
 
   const hidden = useMemo(() => new Set(Object.values(presses).flatMap((press) => press.rows.map((row) => row.key))), [presses]);
-  const triage = useMemo(() => triageRecheck(recheck, causeMap, hidden), [recheck, causeMap, hidden]);
+  const triage = useMemo(() => triageRecheck(recheck, causeMap, locale, hidden), [recheck, causeMap, locale, hidden]);
 
   const areaBySlug = useMemo(() => {
     const slugs = new Map<string, string>();
