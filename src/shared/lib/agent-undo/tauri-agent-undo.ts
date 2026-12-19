@@ -19,11 +19,17 @@ export interface UndoTurnBegun {
 
 export type UndoFileChange = 'created' | 'modified' | 'deleted';
 
+/**
+ * Why a file keeps its group from being put back: it was edited since, a later write of the same
+ * conversation changed it too, or only the letter case of its name changed and this disk opens the
+ * file under both spellings.
+ */
+export type UndoHeldBack = 'edited' | 'laterWrite' | 'letterCase';
+
 export interface UndoChangedFile {
   path: string;
   change: UndoFileChange;
-  /** The file no longer holds what the turn left, so its group is not put back. */
-  editedSince: boolean;
+  heldBack: UndoHeldBack | null;
 }
 
 /** The files one write changed together; Undo puts all of them back or none. */
@@ -46,7 +52,7 @@ export interface UndoConversationChanges {
 
 export interface UndoOutcome {
   restored: string[];
-  refused: { id: string; edited: string[] }[];
+  refused: { id: string; files: { path: string; reason: UndoHeldBack }[] }[];
   changes: UndoConversationChanges;
 }
 

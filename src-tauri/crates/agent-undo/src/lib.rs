@@ -6,15 +6,17 @@
 mod content_store;
 mod conversation_record;
 mod durable_write;
+mod held_back;
 mod undo_error;
 mod undo_store;
 mod vault_scan;
 mod vault_writer;
 
+pub use held_back::HeldBack;
 pub use undo_error::UndoError;
 pub use undo_store::{
     ChangedFile, ChangedGroup, ConversationChanges, FileChange, KEEP_COPY_BYTES,
-    KEEP_RECORDS_FOR_DAYS, RefusedGroup, TurnBegun, UndoOutcome, UndoStore,
+    KEEP_RECORDS_FOR_DAYS, RefusedFile, RefusedGroup, TurnBegun, UndoOutcome, UndoStore,
 };
 pub use vault_scan::{BINDING_FILES, ScanCost, tracks};
 pub use vault_writer::VaultWriter;

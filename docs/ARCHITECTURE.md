@@ -470,7 +470,9 @@ pack files. When the turn's tools go quiet the app closes a write group
 (`agent_undo_close_group`) from the scan's difference; the turn's end closes
 the last one. `agent_undo_undo` puts a group, or the whole conversation, back
 through the person's writer, and refuses a group whole when any of its files
-no longer holds the bytes the turn left. The record says an undo began before
+no longer holds the bytes the turn left. The refusal names the reason per file:
+edited since, changed by a later write of the same conversation, or renamed by
+letter case alone on a disk that ignores it. The record says an undo began before
 the first file moves, so one cut short by a crash is listed as unfinished and
 the next press finishes it. Files that come back are written before files the
 turn created are deleted, so a renamed note is never under no name, and each is

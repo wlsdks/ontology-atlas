@@ -22,6 +22,7 @@ use serde::Serialize;
 use crate::content_store::{ContentStore, content_hash};
 use crate::conversation_record::{ConversationRecord, GroupFile, WriteGroup, changed_files};
 use crate::durable_write::{sweep_partials, write_durably};
+use crate::held_back::{HeldBack, held_back};
 use crate::undo_error::UndoError;
 use crate::vault_scan::{
     FileVersion, ScanCost, VaultScan, current_hash, current_version, scan, tracks,
@@ -70,8 +71,8 @@ pub enum FileChange {
 pub struct ChangedFile {
     pub path: String,
     pub change: FileChange,
-    /// The file no longer holds the bytes the turn left, so its group is not put back.
-    pub edited_since: bool,
+    /// Why the file keeps its group from being put back, `None` when it does not.
+    pub held_back: Option<HeldBack>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -99,10 +100,17 @@ pub struct ConversationChanges {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct RefusedFile {
+    pub path: String,
+    pub reason: HeldBack,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RefusedGroup {
     pub id: String,
-    /// The files changed since the turn left them.
-    pub edited: Vec<String>,
+    /// The files that held the group back.
+    pub files: Vec<RefusedFile>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -859,27 +867,6 @@ impl UndoStore {
         Ok(())
     }
 
-    /// Whether the file no longer holds the bytes the turn left; a file an unfinished undo already
-    /// put back is not edited. One that keeps changing while it is read is someone's edit in
-    /// progress, so it counts as edited.
-    fn is_edited_since(
-        &self,
-        state: &VaultState,
-        group: &WriteGroup,
-        file: &GroupFile,
-    ) -> Result<bool, UndoError> {
-        let known = state
-            .scan
-            .as_ref()
-            .and_then(|scan| scan.files.get(&file.path));
-        match current_hash(&self.root, &file.path, known) {
-            Ok(hash) => Ok(hash != file.after && !(group.is_half_undone() && hash == file.before)),
-            // Too large to read is too large to vouch for: the group is not put back over it.
-            Err(UndoError::FileKeptChanging(_) | UndoError::FileTooLarge(_)) => Ok(true),
-            Err(error) => Err(error),
-        }
-    }
-
     fn changes_locked(
         &self,
         state: &mut VaultState,
@@ -887,7 +874,7 @@ impl UndoStore {
     ) -> Result<ConversationChanges, UndoError> {
         self.load_scan(state);
         let mut groups = Vec::with_capacity(record.groups.len());
-        for group in &record.groups {
+        for (index, group) in record.groups.iter().enumerate() {
             let undone = group.undone_at_ms.is_some();
             let mut files = Vec::with_capacity(group.files.len());
             for file in &group.files {
@@ -898,7 +885,11 @@ impl UndoStore {
                         (_, None) => FileChange::Deleted,
                         _ => FileChange::Modified,
                     },
-                    edited_since: !undone && self.is_edited_since(state, group, file)?,
+                    held_back: if undone {
+                        None
+                    } else {
+                        held_back(&self.root, state.scan.as_deref(), record, index, file)?
+                    },
                 });
             }
             groups.push(ChangedGroup {
@@ -979,8 +970,8 @@ impl UndoStore {
                 continue;
             };
             match self.undo_group(&state, &mut record, index, &content, writer) {
-                Ok(edited) if edited.is_empty() => restored.push(id),
-                Ok(edited) => refused.push(RefusedGroup { id, edited }),
+                Ok(files) if files.is_empty() => restored.push(id),
+                Ok(files) => refused.push(RefusedGroup { id, files }),
                 Err(error) => {
                     stopped = Some(error);
                     break;
@@ -1007,8 +998,8 @@ impl UndoStore {
         })
     }
 
-    /// Puts back the group at `index` whole, or names the files edited since, which leave it as it
-    /// stands. The record says the undo began before the first file moves, so an undo cut short (the
+    /// Puts back the group at `index` whole, or names the files that hold it back, which leave it as
+    /// it stands. The record says the undo began before the first file moves, so an undo cut short (the
     /// app closed, the power went) is finished by the next press instead of being refused as edited.
     fn undo_group(
         &self,
@@ -1017,18 +1008,22 @@ impl UndoStore {
         index: usize,
         content: &ContentStore,
         writer: &dyn VaultWriter,
-    ) -> Result<Vec<String>, UndoError> {
+    ) -> Result<Vec<RefusedFile>, UndoError> {
         let Some(group) = record.groups.get(index).cloned() else {
             return Err(UndoError::UnknownGroup);
         };
-        let mut edited = Vec::new();
+        let mut refused = Vec::new();
         for file in &group.files {
-            if self.is_edited_since(state, &group, file)? {
-                edited.push(file.path.clone());
+            if let Some(reason) = held_back(&self.root, state.scan.as_deref(), record, index, file)?
+            {
+                refused.push(RefusedFile {
+                    path: file.path.clone(),
+                    reason,
+                });
             }
         }
-        if !edited.is_empty() {
-            return Ok(edited);
+        if !refused.is_empty() {
+            return Ok(refused);
         }
         // Every copy is read before any file moves, so a damaged one refuses the group untouched.
         let befores = group
@@ -1064,7 +1059,10 @@ impl UndoStore {
                     mark(record, None, None);
                 }
                 match stopped.reason {
-                    StopReason::Edited(path) if stopped.all_returned => Ok(vec![path]),
+                    StopReason::Edited(path) if stopped.all_returned => Ok(vec![RefusedFile {
+                        path,
+                        reason: HeldBack::Edited,
+                    }]),
                     StopReason::Edited(path) => Err(UndoError::FileKeptChanging(path)),
                     StopReason::Failed(error) => Err(error),
                 }

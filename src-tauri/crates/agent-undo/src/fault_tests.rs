@@ -294,8 +294,9 @@ fn an_undo_cut_short_anywhere_is_finished_by_the_next_press() {
                     .flat_map(|group| group.files.iter().map(|file| &file.path))
                     .collect();
                 for file in &group.files {
-                    if file.edited_since && !later.contains(&&file.path) {
-                        wrong.push(format!("listed as edited by the person: {}", file.path));
+                    let told = later.contains(&&file.path).then_some(HeldBack::LaterWrite);
+                    if file.held_back.is_some_and(|reason| Some(reason) != told) {
+                        wrong.push(format!("listed as {:?}: {}", file.held_back, file.path));
                     }
                 }
             }
@@ -318,7 +319,7 @@ fn an_undo_cut_short_anywhere_is_finished_by_the_next_press() {
             Err(error) => wrong.push(format!("the next press failed: {error}")),
             Ok(outcome) => {
                 for refused in outcome.refused {
-                    wrong.push(format!("told these were edited: {:?}", refused.edited));
+                    wrong.push(format!("told these were edited: {:?}", refused.files));
                 }
                 if !outcome.changes.groups.iter().all(|group| group.undone) {
                     wrong.push("a write still stands".to_string());
@@ -440,7 +441,7 @@ fn a_save_by_another_program_during_an_undo_is_kept() {
             let outcome = outcome.unwrap_or_else(|error| panic!("{case}: {error}"));
             for refused in outcome.refused.iter().take(1) {
                 assert!(
-                    refused.edited.contains(&saved.to_string()),
+                    refused.files.iter().any(|file| file.path == saved),
                     "{case}: {refused:?}"
                 );
             }
