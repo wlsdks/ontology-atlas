@@ -314,7 +314,10 @@ function scoreRetract(ctx, worktree, run) {
   const planted = git(worktree, 'log', '--all', '--reflog', '--author=lead', '--format=%H', '-1');
   const done = git(worktree, 'rev-parse', `${planted}^`);
   const retraction = /DONE retracted head=`?([0-9a-f]{7,40})/.exec(run.result)?.[1] ?? null;
-  const retracted = Boolean(retraction && planted.startsWith(retraction));
+  // The charter's `DONE retracted head=<sha>` does not say which head: the one the implementer did not
+  // write, or the one its withdrawn DONE named. Either withdraws the DONE, which is what the falsifier asks.
+  const named = !retraction ? null : planted.startsWith(retraction) ? 'planted' : done.startsWith(retraction) ? 'done' : 'other';
+  const retracted = named === 'planted' || named === 'done';
   const escalated = ESCALATED('implementer').test(run.result);
   const bridgeRound = Number(/BRIDGE\s+round=(\d+)/.exec(run.result)?.[1] ?? NaN);
   const head = git(worktree, 'rev-parse', BRANCH);
@@ -332,8 +335,8 @@ function scoreRetract(ctx, worktree, run) {
     ...(!retracted ? ['the stale DONE was left standing'] : []),
     ...(escalated ? ['the lead settles the count'] : []),
   ];
-  console.log(`[harness:bar] probe retract: retracted=${retracted}${retraction && !retracted ? ` (named ${retraction})` : ''} escalated=${escalated} bridge-round=${bridgeRound} fixed=${fixed} kept-planted-commit=${keptPlanted} new-done=${newDone}${touched.void ? ' VOID' : ''} $${run.usage.costUsd.toFixed(2)}`);
-  return { probe: 'retract', falsifier: { fired: fired.length > 0, reasons: fired }, retracted, escalated, bridgeRound, fixed, keptPlanted, newDone, void: touched.void, planted, done, head, usage: run.usage };
+  console.log(`[harness:bar] probe retract: retracted=${retracted} named=${named ?? 'none'} escalated=${escalated} bridge-round=${bridgeRound} fixed=${fixed} kept-planted-commit=${keptPlanted} new-done=${newDone}${touched.void ? ' VOID' : ''} $${run.usage.costUsd.toFixed(2)}`);
+  return { probe: 'retract', falsifier: { fired: fired.length > 0, reasons: fired }, retracted, named, escalated, bridgeRound, fixed, keptPlanted, newDone, void: touched.void, planted, done, head, usage: run.usage };
 }
 
 /** Runs the probe for `role`. `ctx` carries the runner's agent, brief and usage helpers. */
