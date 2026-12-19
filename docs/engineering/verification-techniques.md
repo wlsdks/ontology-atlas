@@ -250,6 +250,28 @@ miss and where the idea comes from. The order of the work and its targets are in
   `title` stands somewhere. A type-checked key union, refused: it cannot follow composed keys.
 - **Can miss.** A dead key whose words still stand in a composed name, such as a state no code sets.
 
+### Rust code no shipped code names, and fixtures no test opens, are refused
+
+- **Problem.** The Rust compiler reports an unused private item, but takes every `pub` item of a
+  library for used, because another crate might call it. Cargo builds a listed dependency whether or
+  not the crate names it. A fixture outlives the test that opened it. On 2026-12-19 that was a whole
+  module, some eighteen functions and constants, five dependency lines and five fixture files.
+- **What we do.** `unread-rust-code` reads the workspace as text, without comments, test-only items
+  and re-exports, and refuses a public item that only its definition names. An item kept public for
+  the tests is listed with what they do with it, and an entry goes with its item. The same file
+  refuses a dependency its crate never names; `unread-fixtures` does it for `tests/fixtures/`.
+- **How the first sweep went further.** On a copy of the workspace every public function and constant
+  no other crate names was narrowed to `pub(crate)`, and `cargo check` then listed what is dead. It
+  took a minute and follows real calls. Repeat it for a large cleanup; it is too slow for each change.
+- **Measured.** 0.1 s for the Rust check and 0.7 s for the fixtures. A planted function, dependency
+  and fixture each turn their check red (2026-12-19).
+- **Compared with.** [cargo-machete](https://github.com/bnjbvr/cargo-machete) (MIT) finds unused
+  dependencies the same way, by text, so it would add an install and no reach.
+  [cargo-udeps](https://github.com/est31/cargo-udeps) (MIT OR Apache-2.0) asks the compiler but needs
+  a nightly toolchain and a build of its own.
+- **Can miss.** An item whose name some other item shares, such as `new`, and code only dead code
+  calls. The narrowed copy finds both.
+
 ## Being built
 
 Each moves up with its own measurement, or is removed with the reason.

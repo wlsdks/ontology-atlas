@@ -137,9 +137,10 @@ checks:
   vitest-run-tests-contract-ci-gates-child-process-input-ca6c28d9: vitest run tests/contract/ci-gates/child-process-input.contract.test.ts
   vitest-run-tests-contract-ci-gates-e2e-change-scope-con-1dd35553: vitest run tests/contract/ci-gates/e2e-change-scope.contract.test.ts tests/contract/ci-gates/e2e-suite-split.contract.test.ts tests/contract/ci-gates/ci-bounded-network.contract.test.ts
   vitest-run-tests-contract-ci-gates-node-test-reachabili-8192ff97: vitest run tests/contract/ci-gates/node-test-reachability.contract.test.ts
-  vitest-run-tests-contract-ci-gates-rust-doc-tests-contr-847d1fe1: vitest run tests/contract/ci-gates/rust-doc-tests.contract.test.ts
+  vitest-run-tests-contract-ci-gates-rust-doc-tests-contr-583a9d17: vitest run tests/contract/ci-gates/rust-doc-tests.contract.test.ts tests/contract/ci-gates/unread-rust-code.contract.test.ts
   vitest-run-tests-contract-ci-gates-test-title-language-74c0c87f: vitest run tests/contract/ci-gates/test-title-language.contract.test.ts
   vitest-run-tests-contract-ci-gates-unit-test-load-safet-6c7bb0dd: vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts
+  vitest-run-tests-contract-ci-gates-unread-fixtures-cont-ed465241: vitest run tests/contract/ci-gates/unread-fixtures.contract.test.ts
   vitest-run-tests-contract-ci-gates-vitest-shared-contex-e7ea464e: vitest run tests/contract/ci-gates/vitest-shared-context.contract.test.ts
   vitest-run-tests-contract-controls-ime-enter-guard-cont-3df2237c: vitest run tests/contract/controls/ime-enter-guard.contract.test.ts
   vitest-run-tests-contract-design-tokens-undeclared-toke-12944d38: vitest run tests/contract/design-tokens/undeclared-token-ref.contract.test.ts tests/contract/design-tokens/design-doc-token-integrity.contract.test.ts tests/contract/design-tokens/quaternary-ink-surface.contract.test.ts
@@ -306,9 +307,10 @@ programs:
       - vitest-run-tests-contract-ci-gates-child-process-input-ca6c28d9
       - vitest-run-tests-contract-ci-gates-e2e-change-scope-con-1dd35553
       - vitest-run-tests-contract-ci-gates-node-test-reachabili-8192ff97
-      - vitest-run-tests-contract-ci-gates-rust-doc-tests-contr-847d1fe1
+      - vitest-run-tests-contract-ci-gates-rust-doc-tests-contr-583a9d17
       - vitest-run-tests-contract-ci-gates-test-title-language-74c0c87f
       - vitest-run-tests-contract-ci-gates-unit-test-load-safet-6c7bb0dd
+      - vitest-run-tests-contract-ci-gates-unread-fixtures-cont-ed465241
       - vitest-run-tests-contract-ci-gates-vitest-shared-contex-e7ea464e
       - vitest-run-tests-contract-controls-ime-enter-guard-cont-3df2237c
       - vitest-run-tests-contract-design-tokens-undeclared-toke-12944d38

@@ -40,6 +40,7 @@ const isScriptLint = (command) => command.startsWith('pnpm exec eslint --max-war
 
 const SECURITY_COMMAND = SECURITY_RULES[0].command;
 const TEST_HYGIENE_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/test-title-language.contract.test.ts';
+const UNREAD_FIXTURES_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/unread-fixtures.contract.test.ts';
 const LOAD_SAFETY_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts';
 const SHARED_CONTEXT_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/vitest-shared-context.contract.test.ts';
 const CHILD_INPUT_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/child-process-input.contract.test.ts';
@@ -61,6 +62,7 @@ function domainCommands(result) {
       command !== UNREAD_COMMAND &&
       command !== SECURITY_COMMAND &&
       command !== TEST_HYGIENE_COMMAND &&
+      command !== UNREAD_FIXTURES_COMMAND &&
       command !== LOAD_SAFETY_COMMAND &&
       command !== SHARED_CONTEXT_COMMAND &&
       command !== CHILD_INPUT_COMMAND &&
@@ -76,6 +78,14 @@ describe('focused check suggestions', () => {
       assert.equal(asked(path), 1, path);
     }
     for (const path of ['src/shared/ui/logo/new-logo.test.tsx', 'docs/FEATURES.md']) assert.equal(asked(path), 0, path);
+  });
+
+  it('asks for the unread fixture check wherever a fixture or its last reader can change', () => {
+    const isAsked = (path) => commandNames(suggestFocusedChecks([path])).includes(UNREAD_FIXTURES_COMMAND);
+    for (const path of ['tests/fixtures/new-case.json', 'tests/contract/vault-data/new.contract.test.ts', 'scripts/lib/new.test.mjs', 'src-tauri/crates/map-model/tests/wire.rs', 'src-tauri/src/llm/chat/tests.rs']) {
+      assert.equal(isAsked(path), true, path);
+    }
+    for (const path of ['src/shared/ui/logo/new-logo.tsx', 'docs/FEATURES.md']) assert.equal(isAsked(path), false, path);
   });
 
   it('routes shared skill procedures and recording guidance to their existing checks', () => {
@@ -209,7 +219,7 @@ describe('focused check suggestions', () => {
       'scripts/quality/source-language/source-paths.mjs',
       'scripts/quality/source-language/inventory.test.mjs',
     ]);
-    assert.deepEqual(ruleCommands(gate).filter((command) => command !== DEAD_CODE_COMMAND && command !== COMMENT_REFS_COMMAND && command !== TEST_HYGIENE_COMMAND && command !== CHILD_INPUT_COMMAND && !isScriptLint(command)), [
+    assert.deepEqual(ruleCommands(gate).filter((command) => command !== DEAD_CODE_COMMAND && command !== COMMENT_REFS_COMMAND && command !== TEST_HYGIENE_COMMAND && command !== UNREAD_FIXTURES_COMMAND && command !== CHILD_INPUT_COMMAND && !isScriptLint(command)), [
       'pnpm exec node --test scripts/quality/source-language/inventory.test.mjs',
       SOURCE_LANGUAGE_COMMAND,
       'node --test scripts/ci/check-programs.test.mjs',
@@ -602,7 +612,7 @@ describe('focused check suggestions', () => {
       'pnpm test:desktop:bridge',
       RUST_LINT_COMMAND,
       WINDOWS_RUST_LINT_COMMAND,
-      'pnpm exec vitest run tests/contract/ci-gates/rust-doc-tests.contract.test.ts',
+      'pnpm exec vitest run tests/contract/ci-gates/rust-doc-tests.contract.test.ts tests/contract/ci-gates/unread-rust-code.contract.test.ts',
       'pnpm desktop:check',
       'pnpm test:contracts',
       // This set includes `src/views/docs-vault/**`, so the docs e2e comes with it.
