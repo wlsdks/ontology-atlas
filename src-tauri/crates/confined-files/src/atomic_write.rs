@@ -269,102 +269,119 @@ fn regular_file_mode(metadata: &std::fs::Metadata) -> Option<u32> {
         .then(|| metadata.permissions().mode() & 0o777)
 }
 
-/// The new file this call created, removed when the call ends without renaming it. A file that
-/// was already there under that name (a tie `create_new` refused) is never this call's, so it is
-/// never removed.
-struct CreatedFile<'a> {
-    path: &'a Path,
-    renamed: bool,
+/// A file's next contents, written whole and flushed beside it under a name of its own, which has not
+/// taken the file's place yet. Dropped before it has, it removes what it wrote; a file that was already
+/// there under that name (a tie `create_new` refused) is never this one's, so it is never removed.
+pub(crate) struct StagedFile {
+    temporary: PathBuf,
+    target: PathBuf,
+    placed: bool,
 }
 
-impl Drop for CreatedFile<'_> {
+impl Drop for StagedFile {
     fn drop(&mut self) {
-        if !self.renamed {
-            let _ = perform(Operation::Remove, self.path, || {
-                std::fs::remove_file(literal_path(self.path))
+        if !self.placed {
+            let _ = perform(Operation::Remove, &self.temporary, || {
+                std::fs::remove_file(literal_path(&self.temporary))
             });
         }
     }
 }
 
-/// Writes `text` over `target` without a torn state: a new file in the same folder opened with
-/// `create_new`, the text written, flushed to the disk, then renamed over the target. A failed
-/// write leaves the target as it was and removes the new file. A private original's mode is
-/// given to the new file before any text is written; over a file that is already there the new
-/// file gets the bits both have. After the rename the folder is flushed
-/// where the platform allows, best effort: a failure there cannot undo the rename.
-pub fn write_atomically(
-    target: &WritablePath,
-    text: &str,
-    options: &AtomicWrite<'_>,
-) -> Result<(), WriteError> {
-    let path = target.as_path();
-    let temporary = temporary_beside(path);
-    // A name that cannot be looked at, such as a link loop, is refused before anything is written.
-    #[cfg_attr(
-        not(unix),
-        allow(unused_variables, reason = "only Unix keeps a mode to copy")
-    )]
-    let existing = existing_entry(path)?;
-    #[cfg(unix)]
-    let existing_mode = match (
-        options.restored_bits,
-        existing.as_ref().and_then(regular_file_mode),
-        options.new_file_bits,
-    ) {
-        (Some(restored), _, _) => Some(restored),
-        (None, Some(existing), Some(copied)) => Some(existing & copied),
-        (None, existing, copied) => existing.or(copied),
-    };
-    let mut file = perform(Operation::Create, &temporary, || {
-        std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(literal_path(&temporary))
-    })
-    .map_err(WriteError::io("open", &temporary))?;
-    let mut created = CreatedFile {
-        path: &temporary,
-        renamed: false,
-    };
-    // Before the contents, so the new file never widens a private original's mode, nor the mode of
-    // the file it is a copy of.
-    #[cfg(unix)]
-    if let Some(mode) = existing_mode {
-        use std::os::unix::fs::PermissionsExt;
-        perform(Operation::SetMode, &temporary, || {
-            file.set_permissions(std::fs::Permissions::from_mode(mode))
+impl StagedFile {
+    /// Writes `text` beside `target`: everything a write needs space for, done before the target
+    /// changes. A private original's mode is given to the new file before any text is written; over a
+    /// file that is already there the new file gets the bits both have.
+    pub(crate) fn beside(
+        target: &WritablePath,
+        text: &str,
+        #[cfg_attr(
+            not(unix),
+            allow(unused_variables, reason = "only Unix has bits to give")
+        )]
+        options: &AtomicWrite<'_>,
+    ) -> Result<Self, WriteError> {
+        let path = target.as_path();
+        let temporary = temporary_beside(path);
+        // A name that cannot be looked at, such as a link loop, is refused before anything is written.
+        #[cfg_attr(
+            not(unix),
+            allow(unused_variables, reason = "only Unix keeps a mode to copy")
+        )]
+        let existing = existing_entry(path)?;
+        #[cfg(unix)]
+        let mode = match (
+            options.restored_bits,
+            existing.as_ref().and_then(regular_file_mode),
+            options.new_file_bits,
+        ) {
+            (Some(restored), _, _) => Some(restored),
+            (None, Some(existing), Some(copied)) => Some(existing & copied),
+            (None, existing, copied) => existing.or(copied),
+        };
+        let mut file = perform(Operation::Create, &temporary, || {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(literal_path(&temporary))
         })
-        .map_err(WriteError::io("chmod", &temporary))?;
+        .map_err(WriteError::io("open", &temporary))?;
+        let staged = Self {
+            temporary,
+            target: path.to_path_buf(),
+            placed: false,
+        };
+        let temporary = &staged.temporary;
+        // Before the contents, so the new file never widens a private original's mode, nor the mode of
+        // the file it is a copy of.
+        #[cfg(unix)]
+        if let Some(mode) = mode {
+            use std::os::unix::fs::PermissionsExt;
+            perform(Operation::SetMode, temporary, || {
+                file.set_permissions(std::fs::Permissions::from_mode(mode))
+            })
+            .map_err(WriteError::io("chmod", temporary))?;
+        }
+        write_whole(&mut file, text.as_bytes(), temporary)
+            .map_err(WriteError::io("write", temporary))?;
+        // Flush before the rename, or a power loss can leave the new name with the contents still
+        // in the cache.
+        flush(temporary, || file.sync_all()).map_err(WriteError::io("fsync", temporary))?;
+        Ok(staged)
     }
-    write_whole(&mut file, text.as_bytes(), &temporary)
-        .map_err(WriteError::io("write", &temporary))?;
-    // Flush before the rename, or a power loss can leave the new name with the contents still
-    // in the cache.
-    flush(&temporary, || file.sync_all()).map_err(WriteError::io("fsync", &temporary))?;
-    drop(file);
-    #[cfg(feature = "test-hooks")]
-    if let Some(before_commit) = options.before_commit {
-        before_commit();
+
+    /// Renames the new file over its target, unless the target is not what `expectation` says.
+    pub(crate) fn take_place(
+        mut self,
+        expectation: Expectation<'_>,
+        conflict: Option<ConflictReport<'_>>,
+    ) -> Result<(), WriteError> {
+        let path = &self.target;
+        if changed_on_disk(path, expectation) {
+            return Err(match conflict {
+                Some(report) => WriteError::Conflict(VaultConflict {
+                    slug: report.slug.to_string(),
+                    expected_modified: report.expected_modified,
+                    current_modified: modified_time_of(path),
+                }),
+                None if matches!(expectation, Expectation::Absent) => {
+                    WriteError::Appeared(vec![path.clone()])
+                }
+                None => WriteError::ChangedOnDisk(vec![path.clone()]),
+            });
+        }
+        perform(Operation::Rename, path, || {
+            std::fs::rename(literal_path(&self.temporary), literal_path(path))
+        })
+        .map_err(WriteError::io("rename", path))?;
+        self.placed = true;
+        Ok(())
     }
-    if changed_on_disk(path, options.expectation) {
-        return Err(match options.conflict {
-            Some(report) => WriteError::Conflict(VaultConflict {
-                slug: report.slug.to_string(),
-                expected_modified: report.expected_modified,
-                current_modified: modified_time_of(path),
-            }),
-            None if matches!(options.expectation, Expectation::Absent) => {
-                WriteError::Appeared(vec![path.to_path_buf()])
-            }
-            None => WriteError::ChangedOnDisk(vec![path.to_path_buf()]),
-        });
-    }
-    perform(Operation::Rename, path, || {
-        std::fs::rename(literal_path(&temporary), literal_path(path))
-    })
-    .map_err(WriteError::io("rename", path))?;
-    created.renamed = true;
+}
+
+/// Flushes the folder that holds `path` where the platform allows, best effort: a failure there
+/// cannot undo the rename it makes last.
+pub(crate) fn flush_folder_of(path: &Path) {
     #[cfg(unix)]
     if let Some(folder) = path
         .parent()
@@ -372,6 +389,25 @@ pub fn write_atomically(
     {
         let _ = flush(path, || folder.sync_all());
     }
+    #[cfg(not(unix))]
+    let _ = path;
+}
+
+/// Writes `text` over `target` without a torn state: a new file in the same folder opened with
+/// `create_new`, the text written, flushed to the disk, then renamed over the target. A failed
+/// write leaves the target as it was and removes the new file.
+pub fn write_atomically(
+    target: &WritablePath,
+    text: &str,
+    options: &AtomicWrite<'_>,
+) -> Result<(), WriteError> {
+    let staged = StagedFile::beside(target, text, options)?;
+    #[cfg(feature = "test-hooks")]
+    if let Some(before_commit) = options.before_commit {
+        before_commit();
+    }
+    staged.take_place(options.expectation, options.conflict)?;
+    flush_folder_of(target.as_path());
     Ok(())
 }
 

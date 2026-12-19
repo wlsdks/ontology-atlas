@@ -1,7 +1,9 @@
 //! Writes and deletes of several files as one unit. Any failure while the process lives leaves the
 //! vault as it started: every target's permission is checked first, and a later failure puts the
-//! original bytes back. Not crash-safe, hence not "atomic": that needs a journal, and the vault is
-//! Git.
+//! original bytes back. Every new text is written and flushed beside its file before the first file
+//! changes, so a full disk stops a plan that has changed nothing, and a death can leave part of one
+//! only between its renames. Not crash-safe there, hence not "atomic": that needs a journal, and the
+//! vault is Git.
 //!
 //! A plan never rewrites a file reserved for a person (`review_state: human_decides`): the
 //! caller states how a reservation is read ([`Reservations`]), because only the frontmatter
@@ -14,8 +16,8 @@ use std::path::{Path, PathBuf};
 use icu_normalizer::ComposingNormalizerBorrowed;
 
 use crate::atomic_write::{
-    AtomicWrite, Expectation, WriteError, file_holds_text, modified_time_of, permission_bits_of,
-    write_atomically,
+    AtomicWrite, Expectation, StagedFile, WriteError, file_holds_text, flush_folder_of,
+    modified_time_of, permission_bits_of, write_atomically,
 };
 use crate::fault_points::{Operation, perform};
 use crate::literal_path::literal_path;
@@ -427,7 +429,21 @@ fn apply_with_rollback(
     let mut done: Vec<Step> = Vec::new();
     let mut created_folders: Vec<PathBuf> = Vec::new();
     let outcome = (|| -> Result<(), WriteError> {
-        for (index, mut entry) in plan.into_iter().enumerate() {
+        let mut staged = Vec::with_capacity(plan.len());
+        for entry in &plan {
+            staged.push(match &entry.operation {
+                PlannedOperation::Write { content } => {
+                    create_missing_parents(entry.path(), &mut created_folders)?;
+                    let options = AtomicWrite {
+                        new_file_bits: entry.new_file_bits,
+                        ..AtomicWrite::default()
+                    };
+                    Some(StagedFile::beside(&entry.path, content, &options)?)
+                }
+                PlannedOperation::Delete => None,
+            });
+        }
+        for (index, (mut entry, staged)) in plan.into_iter().zip(staged).enumerate() {
             #[cfg(feature = "test-hooks")]
             if let Some(before_entry) = options.before_entry {
                 before_entry(index);
@@ -456,20 +472,13 @@ fn apply_with_rollback(
             let bits_before = permission_bits_of(entry.path());
             match entry.operation {
                 PlannedOperation::Write { content } => {
-                    create_missing_parents(entry.path.as_path(), &mut created_folders)?;
                     let expectation = match before.as_deref() {
                         Some(text) => Expectation::Text(text),
                         None => Expectation::Absent,
                     };
-                    write_atomically(
-                        &entry.path,
-                        &content,
-                        &AtomicWrite {
-                            expectation,
-                            new_file_bits: entry.new_file_bits,
-                            ..AtomicWrite::default()
-                        },
-                    )?;
+                    if let Some(staged) = staged {
+                        staged.take_place(expectation, None)?;
+                    }
                     done.push(Step {
                         path: entry.path,
                         operation: StepKind::Write { after: content },
@@ -503,7 +512,17 @@ fn apply_with_rollback(
         Ok(())
     })();
     match outcome {
-        Ok(()) => Ok(Applied { steps: done.len() }),
+        Ok(()) => {
+            let mut folders: Vec<&Path> = Vec::new();
+            for step in &done {
+                let path = step.path.as_path();
+                if !folders.contains(&path.parent().unwrap_or(path)) {
+                    folders.push(path.parent().unwrap_or(path));
+                    flush_folder_of(path);
+                }
+            }
+            Ok(Applied { steps: done.len() })
+        }
         Err(error) => Err(roll_back(done, created_folders, error)),
     }
 }
