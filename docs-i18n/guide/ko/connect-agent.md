@@ -87,6 +87,63 @@ Codex는 그 폴더를 신뢰한다고 표시해야 프로젝트의 `.codex/conf
 클라이언트에 읽기 권한만 주려면 `env`에 `"OATLAS_READ_ONLY": "1"`을 넣으세요.
 그러면 서버는 읽기 도구만 내놓고, 모든 쓰기를 거부해요.
 
+## OpenCode나 Kilo 연결하기
+
+앱에는 OpenCode와 Kilo용 **연결** 줄이 없으니 설정을 직접 써야 해요. 두 도구 모두
+위의 `mcpServers` 형식을 쓰지 않아요. `command`는 프로그램 다음에 인자를 적는
+목록이고, 변수는 `environment`에 넣어요. 아래 예시는 앱 안의 서버를 가리켜요.
+소스 체크아웃에서는 `command`를 `["node", "/absolute/path/to/ontology-atlas/mcp/src/index.js"]`로 바꾸세요.
+
+**OpenCode**는 저장소 루트의 `opencode.json`이나 `opencode.jsonc`를 읽고, 모든
+프로젝트에 쓰려면 `~/.config/opencode/opencode.json`을 읽어요
+([OpenCode: MCP servers](https://opencode.ai/docs/mcp-servers/),
+[설정 위치](https://opencode.ai/docs/config/)):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "ontology-atlas": {
+        "type": "local",
+        "command": ["/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp"],
+        "environment": { "OATLAS_VAULT": "/absolute/path/to/your/atlas" }
+      }
+    }
+  }
+}
+```
+
+**Kilo**는 저장소 루트의 `kilo.jsonc`나 `kilo.json`, `.kilo/` 아래의 같은 파일,
+모든 프로젝트용으로는 `~/.config/kilo/kilo.jsonc`를 읽어요. Kilo CLI와 VS Code
+확장은 같은 파일을 읽어요
+([Kilo: using MCP](https://kilo.ai/docs/automate/mcp/using-in-kilo-code)). Kilo
+문서는 `servers` 없이 `mcp` 바로 아래에 서버를 적어요:
+
+```json
+{
+  "mcp": {
+    "ontology-atlas": {
+      "type": "local",
+      "command": ["/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp"],
+      "environment": { "OATLAS_VAULT": "/absolute/path/to/your/atlas" }
+    }
+  }
+}
+```
+
+설정 파일이 있는 폴더에서 `opencode mcp list`나 `kilo mcp list`를 실행하면
+`ontology-atlas`가 connected로 보여야 해요. 읽기 전용도 위와 같아요.
+`environment`에 `"OATLAS_READ_ONLY": "1"`을 넣으세요.
+
+이 두 도구에서 안 되는 것:
+
+- 앱은 이 도구들의 설정을 써 주지 않고, **연결 확인**도 이 파일들을 살피지
+  않아요.
+- 예시는 2026-12-20에 OpenCode 1.19.6과 Kilo CLI 7.10.0으로만 확인했어요. Kilo
+  VS Code 확장은 확인하지 않았고, 두 도구 모두 다음 버전에서 설정 형식을 바꿀 수
+  있어요. 그럴 때는 각 도구의 문서가 맞아요.
+
 ## 연결 확인하기
 
 디스크에 설정 파일이 있다고 해서 에이전트가 그 파일을 불러왔다고 볼 수는

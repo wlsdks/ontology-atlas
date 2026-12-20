@@ -77,6 +77,11 @@ export function commitDiff(hash, repository = ATLAS_REPOSITORY) {
   return { count: files.length, files, diff: diff.slice(0, 200_000), truncated: diff.length > 200_000 };
 }
 
+/** The commit the repository's history ends at now. */
+export function headCommit(repository = ATLAS_REPOSITORY) {
+  return git(repository, "rev-parse", "HEAD").trim();
+}
+
 /**
  * Each path's last commit. With `sourcesAsOf`, a source path (not under `docs/ontology`) answers its
  * last commit at or before that moment: the code as it stood then, the Codebase door's before state.
@@ -149,7 +154,7 @@ export function changeBriefing(startEpoch, endEpoch, repository = ATLAS_REPOSITO
         paths: rest.split("\n").filter((line) => line.trim()),
       };
     });
-  const head = git(repository, "rev-parse", "HEAD").trim();
+  const head = headCommit(repository);
   const tip = commits[0]?.hash ?? null;
   const base = tip ? git(repository, "rev-parse", `${commits.at(-1).hash}^`).trim() : null;
   return {

@@ -114,6 +114,9 @@
   "detailReadBy": "Read by",
   "detailSize": "Size",
   "detailDeclared": "Declared as",
+  "detailExperiments": "Experiments",
+  "detailExperimentsTested": "{count, plural, one {# experiment tested {subject}} other {# experiments tested {subject}}}",
+  "detailExperimentsOpen": "{count, plural, one {# experiment tested {subject}, open it in Experiments} other {# experiments tested {subject}, open them in Experiments}}",
   "close": "Close",
   "scopes": {
     "open": "Where settings live",

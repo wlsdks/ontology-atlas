@@ -18,12 +18,20 @@ import { cn } from '@/shared/lib/cn';
 import { HARNESS_VIEWS, harnessSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
-import { resolveAddressView, withHarnessSubject, withHarnessView, type HarnessSearch, type HarnessView } from '../lib/harness-view-state';
-import { useHarnessExperiments, useHarnessReport } from '@/features/harness-report';
+import {
+  resolveAddressView,
+  withExperimentsTesting,
+  withHarnessSubject,
+  withHarnessView,
+  type HarnessSearch,
+  type HarnessView,
+} from '../lib/harness-view-state';
+import { heldList, useHarnessExperiments, useHarnessReport } from '@/features/harness-report';
 import { projectSlugsOfDocs } from '@/features/project-source-binding';
 import {
   contextFilesNamed,
   HARNESS_PANES_HOST,
+  subjectsNamingFile,
   HarnessScanProgressPanel,
   HarnessSectionView,
   sectionArea,
@@ -192,6 +200,21 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   );
   // A replace, not a push: a view switch is not a new place, and Back should leave the screen.
   const replaceSearch = useReplaceSearch<HarnessSearch>();
+  /*
+   * Context's way back: the records already read for Experiments, never a second read. Each file's
+   * link opens Experiments filtered to the subject, as the address's `subject` holds it.
+   */
+  const experimentRecords = heldList(experiments.state)?.list.records;
+  const experimentLinks = useMemo(
+    () =>
+      experimentRecords && experimentRecords.length > 0
+        ? {
+            subjectsOf: (file: { key: string; path: string }) => subjectsNamingFile(file, experimentRecords),
+            open: (subject: string) => replaceSearch((previous) => withExperimentsTesting(previous, subject)),
+          }
+        : null,
+    [experimentRecords, replaceSearch],
+  );
 
   /* `loading` stays true for the whole read, so this starts one timer per read; the panel appears only if the read outlasts it. */
   const loading = reportState.status === 'loading';
@@ -303,6 +326,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           onAskAgent={askAgent}
           missedPlace={vaultRoot === null ? null : { vaultRoot, repository: reportState.sourceRoot, docs }}
           initialItem={tab === 'context' ? contextFocus : null}
+          experiments={door || tab !== 'context' ? null : experimentLinks}
         />
       </div>
     ) : reportState.status === 'loading' ? (

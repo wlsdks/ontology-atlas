@@ -15,6 +15,7 @@ import {
   commitDiff,
   evidenceTextPairs,
   gitHistory,
+  headCommit,
   lastChange,
 } from "./repo-history.mjs";
 
@@ -54,9 +55,14 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
     return answered.ok;
   };
   let history = null;
-  /** What Git would say of the folder's notes and the code they cite, read once from the repository shown. */
+  let historyHead = null;
+  /**
+   * What Git would say of the folder's notes and the code they cite, read once per commit the
+   * repository shown is at: the store's capture commits between two shots in one page.
+   */
   const historyFor = async (at) => {
-    if (history) return history;
+    const head = headCommit(repository);
+    if (history && historyHead === head) return history;
     const notes = folderFiles(folder).filter(({ relativePath }) => relativePath.endsWith(".md"));
     const changes = (repoPaths, vaultPaths) =>
       Object.fromEntries(lastChange(repoPaths, vaultPaths, { sourcesAsOf, repository }).map((row) => [row.path, row]));
@@ -68,6 +74,7 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
     const { notes: stale } = await askHeldFolder("open_vault_evidence_states", { at, question: { ask: "stale-notes" }, history: dates });
     const moved = stale.flatMap((note) => note.moved.map((file) => ({ path: file.path, commit: note.commit })));
     history = { ...dates, texts: evidenceTextPairs(moved, repository) };
+    historyHead = head;
     return history;
   };
   return async (command, input = {}) => {
