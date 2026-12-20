@@ -1,5 +1,6 @@
 import type { AGENT_CLIENTS, AgentClientId } from '@/entities/vault-session';
 import { isGuardedRuntime } from '@/features/acp-session';
+import { SETS_UP_IN_APP } from '@/features/agent-setup';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
 export type AgentClient = (typeof AGENT_CLIENTS)[number];
@@ -29,8 +30,11 @@ export type ChatReason =
   | 'needsNode'
   | 'needsUv';
 
-/** `check` runs the agent's connection check, whose plan installs what the app owns (Node.js, hash-checked). */
-export type ChatAction = 'chat' | 'signIn' | 'signInGuide' | 'install' | 'installGuide' | 'check';
+/**
+ * `check` runs the agent's connection check, whose plan installs what the app owns (Node.js, hash-checked).
+ * `setUp` hands the lane to the setup card, which installs and signs in an agent from nothing.
+ */
+export type ChatAction = 'chat' | 'signInGuide' | 'install' | 'installGuide' | 'check' | 'setUp';
 
 export interface ChatLane {
   state: PathState;
@@ -87,22 +91,21 @@ export interface McpFacts {
   server: 'pending' | 'ready' | 'missing';
 }
 
-/** Mirrors `SIGNS_IN_FOR_A_FOLDER` in `src-tauri/src/acp/doctor.rs`: its check offers a sign-in. */
-const SIGNS_IN_FROM_THE_APP = new Set(['claude-acp']);
-
 /**
  * The in-app chat lane. Only a guarded runtime (`isGuardedRuntime`, the one criterion the chat
  * itself applies) opens a chat, so a runtime that is installed but unguarded is drawn as "not
  * offered", never as connected; `mcpOffered` says whether that lane may point at MCP instead.
  * `login-unknown` reads as checking until the sign-in probe answers; after it, a guarded runtime is
- * one press away, since the chat may still open. A missing Node.js or uv sends a guarded runtime to
- * its connection check, which installs Node.js into the app's own folder.
+ * one press away, since the chat may still open. An agent Atlas sets up from nothing
+ * (`SETS_UP_IN_APP`) goes to the setup card when its program, Node.js or sign-in is missing; any
+ * other guarded runtime missing Node.js or uv goes to its connection check.
  */
 export function chatLaneOf(runtime: RuntimeFacts | null, loginChecked: boolean, mcpOffered = true): ChatLane {
   if (!runtime) return { state: 'none', reason: 'noAcp', action: null };
   const guarded = isGuardedRuntime(runtime.id, runtime.isolated);
   const notOffered: ChatLane = { state: 'none', reason: mcpOffered ? 'noInAppChat' : 'noInAppChatYet', action: null };
   const guide = runtime.website ? 'installGuide' : null;
+  const setsUp = guarded && SETS_UP_IN_APP.has(runtime.id);
   switch (runtime.state) {
     case 'ready':
       return guarded ? { state: 'open', reason: 'ready', action: 'chat' } : notOffered;
@@ -111,23 +114,25 @@ export function chatLaneOf(runtime: RuntimeFacts | null, loginChecked: boolean, 
       return guarded ? { state: 'ready', reason: 'loginUnconfirmed', action: 'chat' } : notOffered;
     case 'login-needed':
       if (!guarded) return notOffered;
-      return {
-        state: 'ready',
-        reason: 'signIn',
-        action: SIGNS_IN_FROM_THE_APP.has(runtime.id) ? 'signIn' : runtime.website ? 'signInGuide' : null,
-      };
+      return { state: 'ready', reason: 'signIn', action: setsUp ? 'setUp' : runtime.website ? 'signInGuide' : null };
     case 'cli-unknown':
       return { state: 'install', reason: 'cantDetect', action: guide };
     case 'cli-missing':
     case 'binary-missing':
+      if (setsUp && runtime.state === 'cli-missing') return { state: 'install', reason: 'install', action: 'setUp' };
       return {
         state: 'install',
         reason: 'install',
-        /* The app installs only what it can show a pinned command for, and never a guarded runtime's CLI. */
+        /*
+         * The app installs only a CLI it can show a pinned command for (decision 88). A guarded
+         * runtime's CLI comes through the setup card, which also signs it in; one whose sign-in stays
+         * in the terminal gets its guide, so no press here ends on a step the app cannot finish.
+         */
         action: !guarded && runtime.installable && runtime.state === 'cli-missing' ? 'install' : guide,
       };
     case 'node-missing':
-      return guarded ? { state: 'install', reason: 'needsNode', action: 'check' } : notOffered;
+      if (!guarded) return notOffered;
+      return { state: 'install', reason: 'needsNode', action: setsUp ? 'setUp' : 'check' };
     case 'uvx-missing':
       return guarded ? { state: 'install', reason: 'needsUv', action: 'check' } : notOffered;
   }

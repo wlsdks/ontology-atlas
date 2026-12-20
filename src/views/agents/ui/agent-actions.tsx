@@ -71,8 +71,9 @@ export function ExternalLink({
 }
 
 /**
- * The chat path's one press, by what stands in its way: open the chat, sign in, install, or run the
- * check that installs what the app owns. Null when no press moves the agent forward.
+ * The chat path's one press, by what stands in its way: open the chat, install, or run the check
+ * that installs what the app owns; the setup card holds the press for an agent Atlas sets up
+ * itself. Null when no press moves the agent forward.
  */
 export function ChatPress({
   lane,
@@ -87,7 +88,7 @@ export function ChatPress({
   agentName: string;
   website: string | null;
   onOpenChat: (runtimeId: string) => void;
-  doctor: { signIn: () => void; signingIn: boolean; scan: () => void; scanning: boolean };
+  doctor: { scan: () => void; scanning: boolean };
 }) {
   const t = useTranslations('agents.board');
   switch (lane.action) {
@@ -103,12 +104,6 @@ export function ChatPress({
           {t('chatAction.chat')}
         </Button>
       );
-    case 'signIn':
-      return (
-        <Button size="md" disabled={doctor.signingIn} onClick={doctor.signIn} data-testid={`app-settings-runtime-sign-in-${runtimeId}`}>
-          {doctor.signingIn ? t('chatAction.signingIn') : t('chatAction.signIn')}
-        </Button>
-      );
     case 'install':
     case 'check':
       return (
@@ -121,6 +116,9 @@ export function ChatPress({
           {t(`chatAction.${lane.action}`)}
         </Button>
       );
+    case 'setUp':
+      // The setup card stands in the lane's place and holds its own press.
+      return null;
     case 'signInGuide':
     case 'installGuide':
       return website ? (

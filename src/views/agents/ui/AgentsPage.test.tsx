@@ -35,6 +35,7 @@ vi.mock('@/features/acp-doctor', () => ({
     signingIn: false,
     scanButton: <button type="button" data-testid={`doctor-scan-${runtimeId}`} />,
   }),
+  listenInstallProgress: async () => () => undefined,
 }));
 
 vi.mock('@/features/docs-vault-local', () => ({ OpenVaultCta: () => <button type="button">open</button> }));
@@ -73,10 +74,14 @@ vi.mock('../model/use-folder-mcp', () => ({
   }),
 }));
 
+/** As detection answers: a program found on this computer has its path. */
+const PROGRAM_FOUND = new Set<AcpRuntimeStatus['state']>(['ready', 'login-needed', 'login-unknown', 'node-missing', 'uvx-missing']);
+
 function runtime(id: string, label: string, state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}): AcpRuntimeStatus {
   return {
     id, label, description: '', website: `https://example.test/${id}`, license: null, verified: true, icon: null, brandInk: null,
-    launchKind: 'npx', state, cliPath: null, adapterPath: null, adapterPackage: null, isolated: true, installable: false, ...extra,
+    launchKind: 'npx', state, cliPath: PROGRAM_FOUND.has(state) ? `/usr/local/bin/${id}` : null, adapterPath: null,
+    adapterPackage: null, isolated: true, installable: false, ...extra,
   };
 }
 
@@ -165,8 +170,28 @@ describe('chat agents tab', () => {
     expect(screen.getByTestId('agents-chat-row-claude-acp')).toHaveAttribute('aria-current', 'true');
   });
 
+  /** Acceptance 6: on a Mac without the Claude program, no count claims a program the detail calls missing, and no English registry line shows in Korean. */
+  it('counts only programs found and keeps the registry\'s English line out of a Korean screen', async () => {
+    const english = "ACP wrapper for Anthropic's Claude";
+    detection.list = [
+      runtime('claude-acp', 'Claude Agent', 'cli-missing', { description: english }),
+      runtime('gemini', 'Gemini', 'node-missing', { cliPath: null, description: 'Google Gemini CLI' }),
+    ];
+    await renderPage();
+    const here = await screen.findByTestId('agents-chat-here');
+    expect(within(here).queryAllByRole('listitem')).toHaveLength(0);
+    expect(within(here).getByRole('heading')).toHaveTextContent(`${ko.agents.chat.here}0`);
+    fireEvent.click(screen.getByTestId('agents-chat-row-gemini'));
+    const gemini = await screen.findByTestId('app-settings-runtime-gemini');
+    expect(within(gemini).getByTestId('agents-chat-facts')).toHaveTextContent(ko.agents.chat.facts.notFound);
+    fireEvent.click(screen.getByTestId('agents-chat-row-claude-acp'));
+    await screen.findByTestId('app-settings-runtime-claude-acp');
+    expect(screen.queryByText(english)).toBeNull();
+    expect(screen.queryByText('Google Gemini CLI')).toBeNull();
+  });
+
   it('draws the steps to a chat and where the agent stands on them', async () => {
-    detection.list = [runtime('claude-acp', 'Claude Agent', 'login-needed')];
+    detection.list = [runtime('codex-acp', 'Codex', 'login-needed')];
     await renderPage();
     const steps = await screen.findByTestId('agents-chat-steps');
     expect([...steps.querySelectorAll('[data-step]')].map((step) => step.getAttribute('data-step-state'))).toEqual(['done', 'current', 'todo']);

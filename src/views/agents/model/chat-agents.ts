@@ -31,6 +31,14 @@ const ON_THIS_COMPUTER: ReadonlySet<AcpRuntimeStatus['state']> = new Set([
 ]);
 
 /**
+ * Counted as on this computer only when its program is: the detail's Program row reads `cliPath`,
+ * so a runtime waiting on Node.js with no program found must not swell the count beside it.
+ */
+export function isHere(runtime: AcpRuntimeStatus): boolean {
+  return ON_THIS_COMPUTER.has(runtime.state) && runtime.cliPath !== null;
+}
+
+/**
  * On this computer first, then the rest; in each group the MCP targets' agents lead in their own
  * order, then the agents people ask for by name, then the registry's order.
  */
@@ -59,8 +67,8 @@ export function chatAgentListOf(
       };
     });
   return {
-    here: entries.filter((entry) => ON_THIS_COMPUTER.has(entry.runtime.state)),
-    available: entries.filter((entry) => !ON_THIS_COMPUTER.has(entry.runtime.state)),
+    here: entries.filter((entry) => isHere(entry.runtime)),
+    available: entries.filter((entry) => !isHere(entry.runtime)),
   };
 }
 
@@ -120,7 +128,6 @@ export type NextStepKey =
   | 'chat'
   | 'loginUnconfirmed'
   | 'checking'
-  | 'signInApp'
   | 'signInTerminal'
   | 'signInGuide'
   | 'installHere'
@@ -140,7 +147,6 @@ export function nextStepOf(lane: ChatLane, signsInFromTerminal: boolean): NextSt
     case 'ready':
       return 'chat';
     case 'signIn':
-      if (lane.action === 'signIn') return 'signInApp';
       return signsInFromTerminal ? 'signInTerminal' : 'signInGuide';
     case 'install':
       return lane.action === 'install' ? 'installHere' : 'installGuide';
