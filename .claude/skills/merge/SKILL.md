@@ -9,7 +9,7 @@ Follow the [shared workflow](../../../.agents/skills/merge/workflow.md) at the r
 Read supporting references only for the current phase.
 
 Use Claude's named `code-reviewer` and `product-planner` when the workflow
-requires them, and `design-reviewer` for a design verdict or mockup. Planned
+requires them, and `product-designer` to draw or judge a screen. Planned
 implementation uses `implementer`; unplanned work uses `work-splitter`, a
 reproduced failure `bug-fixer`, and a research question `web-researcher`.
 When the work ran an experiment, `tech-writer` writes its post before the

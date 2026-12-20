@@ -23,6 +23,7 @@ area: design-system
 - [How to read](#how-to-read)
 - [Principles](#principles)
 - [Workbench composition and motion](#workbench-composition-and-motion)
+- [Screen patterns](#screen-patterns)
 - [Surfaces and hierarchy](#surfaces-and-hierarchy)
 - [Topology node focus & scale](#topology-node-focus--scale)
 - [Node Spec](#node-spec)
@@ -56,7 +57,13 @@ An empty state shows the real zero state and the next action in one scene. A pre
 
 Motion explains *a named object*: selection reveals its evidence, a path highlights its real edges, and unrelated panels do not compete with it. Idle and ambient animation show a live fact or atmosphere, never an invented run or pending task. A screen recording, not a CSS value, proves continuity.
 
+A screen's reader is every developer, and a busy screen tires even a sharp one. Each view spends one hero; a quantity, comparison, time or part-of-whole that a small figure or table from real data says faster than a sentence is drawn, at most one supporting figure per view and never a stack of bars, tables and strips that turns a decision into a report. Hierarchy comes from size, weight and space before boxes or colour, so every mockup carries a scale sheet (type token and px, weight, leading, block spacing, column widths per width, figure size) that a builder follows without choosing a value.
+
 External design references are principles, not assets: no third-party screenshots, logos, fonts, code or recognizable compositions enter the repository.
+
+## Screen patterns
+
+Tokens and primitives are the floor; screens fail one level up, in how a view is composed. A screen pattern is the composition a screen settled for a recurring job (a decision with its artifact and consequences, a calm state, an evidence fold), written here with its anatomy, its scale sheet and the screens that use it once a second screen needs it. The `product-designer` keeps this section; a screen that departs from a pattern names why. No pattern is recorded yet.
 
 ## Surfaces and hierarchy
 
