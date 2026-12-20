@@ -617,6 +617,16 @@ jobs:
         with:
           persist-credentials: false
 
+      # One test counts workarounds at a pinned commit (`AUDIT_COMMIT` in
+      # `src-tauri/src/workarounds/count/tests.rs`); a depth-1 clone lacks it, so fetch that one
+      # commit rather than the whole history.
+      - name: Fetch the commit the workaround count is checked at
+        shell: bash
+        run: |
+          commit=$(sed -n 's/^const AUDIT_COMMIT: &str = "\([0-9a-f]\{40\}\)";$/\1/p' src-tauri/src/workarounds/count/tests.rs)
+          test -n "$commit"
+          git fetch --no-tags --depth=1 origin "$commit"
+
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -839,6 +849,16 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+
+      # One test counts workarounds at a pinned commit (`AUDIT_COMMIT` in
+      # `src-tauri/src/workarounds/count/tests.rs`); a depth-1 clone lacks it, so fetch that one
+      # commit rather than the whole history.
+      - name: Fetch the commit the workaround count is checked at
+        shell: bash
+        run: |
+          commit=$(sed -n 's/^const AUDIT_COMMIT: &str = "\([0-9a-f]\{40\}\)";$/\1/p' src-tauri/src/workarounds/count/tests.rs)
+          test -n "$commit"
+          git fetch --no-tags --depth=1 origin "$commit"
 
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
