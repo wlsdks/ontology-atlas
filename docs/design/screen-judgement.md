@@ -1,0 +1,76 @@
+---
+title: How a screen is judged
+doc_type: design
+status: current
+area: design-system
+---
+
+# How a screen is judged
+
+The product-designer and the product-planner both judge every draft and every build with these
+questions before the owner sees it. Each came from a screen the owner rejected and the round
+that fixed it. The first case is For you (renamed Your turn) on 2026-12-20: the owner called it unusable
+("nothing there, no sensory feel, odd wording"), and it took four rounds to fix. Add a line here
+when a new rejection teaches something the list does not already say.
+
+## The reader
+
+- **Every developer reads it.** The spec's core person is one of three readers. The others are a
+  tired first-time developer and a developer who does not use agents. The
+  [persona panel](persona-panel.md) asks all three.
+- **A busy screen tires even sharp people.** Count what competes in the first second. One thing
+  wins.
+
+## The hero
+
+- **The hero is the thing being decided, not a metric about it.** For a rule an agent will read,
+  that is the rule's text. For a command, the command. For a question, the agent's own words,
+  quoted. A big number about the thing is evidence, not the hero.
+- **A decision screen is not a report.** Six blocks of equal weight (number, paragraph, bars,
+  table, note, bar) read as analysis. One anatomy fits every kind:
+  1. who asks and how long ago;
+  2. the ask in one line;
+  3. the artifact;
+  4. what happens on yes and on no, side by side, each with its button;
+  5. the evidence, folded to one line.
+- **Urgency is not age.** An agent stopped for four minutes outranks a proposal seven days old.
+  Weight follows what waits on the person, then age.
+
+## Figures and words
+
+- **Draw a quantity when a figure says it faster.** That covers counts out of a total, before and
+  after, a part of a whole, and an elapsed state. At most one supporting figure per view.
+- **A figure must not imply what is false.** A bar implies a limit. Do not draw a nearly full bar
+  for a size with no ceiling, or a progress bar for a wait with no end. A progress meter over
+  decisions invites dismissing them unread.
+- **A number needs its meaning.** "143 B" or "29.1 KB → 29.2 KB" means nothing to most readers.
+  Say what changes for them ("Claude Code will suggest a new session"), and leave the size as
+  evidence.
+- **Never invent a figure.** The planner rules first on what each source really holds. A mockup
+  marks sample values as samples. A build renders nothing where data is absent: no dash, no
+  placeholder.
+
+## Words
+
+- **Write Korean a Korean product would say, not a translation.** Do not use the stiff
+  second-person pronoun the first For you title used. Do not write a sentence that stops before
+  its verb.
+- **A button names the act, not a place.** "Go and answer" beats "Answer in Unverified". The
+  same act keeps one name on every screen: For you's Not now is Improve's Not now.
+- **A lede says what the list is, not how to click it.** Cut the lede when the title and the
+  content already say it.
+- **Do not open on what is missing.** A detail that starts with "the agent left no
+  recommendation" has nothing to say yet.
+- **Identical rows are a bug.** If two rows read the same, the screen dropped the data that tells
+  them apart.
+
+## Space and what ships
+
+- **A wide window is neither bare nor piled in one corner.** Check 1440 and 2400. Size, weight
+  and space make the hierarchy before boxes, dividers or colour.
+- **The calm day is a product.** Zero waiting shows what is being watched and what earlier
+  decisions changed.
+- **Show only what ships.** Actions that wait for a decision or a later slice go in a separate
+  mockup, never as dashed placeholders in the default one.
+- **Competent is not the bar.** When the owner asks for better, name the goal each element
+  misses and redraw. Do not add decoration.

@@ -85,6 +85,7 @@ import { todayStamp, useOrganizationOverview } from '../model/use-organization-o
 import { whatToAsk } from '../model/what-to-ask';
 import { OrganizationChartView } from './chart/OrganizationChartView';
 import { AddSourcesDialog } from './AddSourcesDialog';
+import { OrganizationNoteVaultDialog } from './OrganizationNoteVaultDialog';
 import { OrganizationDetail } from './OrganizationDetail';
 import { useAnswerCertainty } from '../model/use-answer-certainty';
 import type { BriefLineTarget } from './MeetingBriefSections';
@@ -200,6 +201,9 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const [adding, setAdding] = useState(false);
   const closeAdding = useCallback(() => setAdding(false), [setAdding]);
   const sources = useOrganizationSources(mode === 'local' && organizationFolder ? rootPath : null, readNow, closeAdding);
+  // The vault confirm stays mounted after its first drop, so it closes with its exit.
+  const [noteVaultDialog, setNoteVaultDialog] = useState(false);
+  if (sources.droppedNoteVault && !noteVaultDialog) setNoteVaultDialog(true);
   const documents = useMemo(() => (overview ? documentsBySlug(overview) : NO_DOCUMENTS), [overview]);
   const certainty = useAnswerCertainty(rootPath, overview);
   const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
@@ -932,6 +936,17 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         onOpenSources={rootPath ? () => openSourcesFolder(rootPath) : null}
       />
       <LargeCopyConfirm request={sources.confirming} onConfirm={sources.confirmCopy} onCancel={sources.cancelCopy} t={tLibrary} />
+      {noteVaultDialog && rootPath ? (
+        <OrganizationNoteVaultDialog
+          handle={vault.handle ?? null}
+          rootPath={rootPath}
+          vault={sources.droppedNoteVault}
+          busy={sources.busy}
+          onClose={sources.closeNoteVault}
+          onAddFiles={sources.addFiles}
+          onCopy={sources.copyNoteVault}
+        />
+      ) : null}
     </div>
   );
 }

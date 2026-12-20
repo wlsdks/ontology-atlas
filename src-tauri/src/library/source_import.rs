@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::canonical_root;
 
-use super::import_destination::{SOURCES_DIR, existing_file_hashes, refuse_linked_folder};
+use super::import_destination::{SOURCES_DIR, refuse_linked_folder};
 use super::import_run::ImportRun;
 use super::running_imports::{ImportingFolder, running_imports};
 use super::source_offer::{SourceOffer, take_source_offer};
@@ -16,7 +16,8 @@ use super::source_offer::{SourceOffer, take_source_offer};
 #[serde(rename_all = "camelCase")]
 pub struct SourceImportResult {
     pub picked_name: String,
-    /// `added` · `duplicate` · `renamed` · `failed`.
+    /// `added` · `duplicate` · `renamed` · `replaced` · `failed`; only a note-vault copy is
+    /// `replaced`.
     pub status: String,
     /// For `duplicate`, the file that already held these bytes.
     pub relative_path: Option<String>,
@@ -33,7 +34,8 @@ pub(crate) struct ImportControl<'a> {
     pub(crate) progress: Option<&'a dyn Fn(usize, usize)>,
 }
 
-/// Never overwrites and refuses a second copy of the same bytes. Nothing is written
+/// Never overwrites and refuses a second copy of the same bytes; only a note-vault scan's
+/// offers replace an earlier copy at their own path (`note_vault.rs`). Nothing is written
 /// beside the copy, since a sidecar index would be a second canonical store
 /// (`.claude/rules/forbidden.md`).
 #[tauri::command(async)]
@@ -120,7 +122,8 @@ pub(crate) fn import_sources(
     let mut run = ImportRun {
         root_path,
         folder,
-        existing: existing_file_hashes(&root, folder)?,
+        existing: None,
+        root: root.clone(),
         target,
         landed: HashMap::new(),
         folder_names: HashMap::new(),

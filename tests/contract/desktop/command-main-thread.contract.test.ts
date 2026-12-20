@@ -174,6 +174,11 @@ const MUST_STAY_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string 
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },
   {
+    file: 'library/note_vault.rs',
+    fn: 'pick_note_vault',
+    because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
+  },
+  {
     file: 'app_shell/save_text_file.rs',
     fn: 'save_text_file',
     because: 'NSSavePanel must open on the main thread; the one text a screen holds is written when it closes',
@@ -200,6 +205,7 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: 'open_vault/session.rs', fn: 'open_vault_resync', because: 'hands a resync to the open folder\'s own worker without waiting for it' },
   { file: 'open_vault/parts_in_flight.rs', fn: 'open_vault_part_taken', because: 'counts down the open\'s parts in flight under one lock' },
   { file: 'library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },
+  { file: 'library/note_vault.rs', fn: 'stop_note_vault_scan', because: 'sets one flag' },
   { file: 'library/running_imports.rs', fn: 'stop_source_import', because: 'sets the stop flag of a running import' },
   { file: 'llm/agent_turn/command.rs', fn: 'agent_turn_gate', because: 'stores the answer of the tool call a turn waits on and wakes it' },
   { file: 'llm/requests.rs', fn: 'llm_chat_prepare', because: 'registers a request id in memory' },

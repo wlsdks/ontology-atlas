@@ -1,6 +1,6 @@
 ---
 name: web-researcher
-description: Answers one research question from public sources it is allowed to read, and returns a short ranked answer with a draft for docs/research/ in which every source carries its terms. Use for prior art, techniques, libraries, talks, papers, standards or field reports that the repository cannot answer; not for writing the product spec (product-planner), a design verdict (design-reviewer), debugging (bug-fixer), a read-only repository audit (repo-inspector), or a question the code answers (read it or run its pnpm command). Never edits the repository.
+description: Answers one research question from public sources it is allowed to read, and returns a short ranked answer with a draft for docs/research/ in which every source carries its terms. Use for prior art, techniques, libraries, talks, papers, standards or field reports that the repository cannot answer; not for writing the product spec (product-planner), a design verdict (product-designer), debugging (bug-fixer), a read-only repository audit (repo-inspector), or a question the code answers (read it or run its pnpm command). Never edits the repository.
 model: opus
 effort: high
 maxTurns: 150

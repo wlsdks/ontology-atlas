@@ -11,7 +11,7 @@ identifies a structural choice.
 
 ## Ownership
 
-The coordinating session or a `design-reviewer` sketches the directions, never
+The coordinating session or a `product-designer` sketches the directions, never
 the builder (an `implementer`). A builder who authors the options biases them
 toward the one they want to implement and turns the rest into straw men. If the
 coordinator will also build, it says so. The human owner chooses, the builder

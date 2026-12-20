@@ -37,7 +37,7 @@ more than the run; no comparison has been made for either yet.
 | split a decided change into slices: file ownership, cross-slice decisions, order, acceptance | `work-splitter` | Opus · high | 200 |
 | independent review of a diff or a routed decision: correctness, security, contracts; never edits | `code-reviewer` | Opus · xhigh | 150 |
 | what a tab, screen, action and state are called in en and ko, the screen's lead sentence and its place in the nav; works with the product-planner; never edits | `content-designer` | Opus · high | 120 |
-| design verdict and mockups (scratchpad or pull request, never committed); never edits product code | `design-reviewer` | Opus · high | 300 |
+| draws a screen from real data with the design trio, writes the scale sheet, keeps the screen-pattern layer, judges the build; mockups never committed; never edits product code | `product-designer` | Opus · high | 300 |
 | one research question from public sources it is allowed to read, a ranked short answer and a draft for [`docs/research/`](../research/README.md); never edits | `web-researcher` | Opus · high | 150 |
 | whether each cited page says what the claim says, before research is published or decides something; never edits | `citation-checker` | Sonnet · medium | 60 |
 | a read-only audit or inventory of the repository, ranked findings; the policy brief that binds a change before its spec; never edits | `repo-inspector` | Opus · high | 150 |
@@ -76,7 +76,8 @@ transcripts.
 - `maxTurns` per agent (table above), from the same runs: above the p90 for
   implementer, code-reviewer and product-planner, and below the longest
   work-splitter, bug-fixer and design-reviewer runs (then named planner,
-  investigator and design-guardian), which were missions outside the role.
+  investigator and design-guardian; the design-reviewer is now the
+  product-designer), which were missions outside the role.
   The web-researcher, qa-tester, product-manager and tech-writer caps are first
   settings with no runs behind them yet.
   At the cap the agent returns a partial result the lead can resume. The
@@ -126,7 +127,7 @@ turns, none after an idle gap, so cache expiry is not a cost here.
    lead's.
 5. Debugging and reproduction go to `bug-fixer`, research with sources to
    `web-researcher` (and its claims to `citation-checker` before they are
-   used), and a design verdict or mockup to `design-reviewer`, not
+   used), and a design verdict or mockup to `product-designer`, not
    `general-purpose`, which inherits the lead's level and carries no
    instructions of its own. A feature, redesign, spike, or tuning mission goes
    to `work-splitter` instead.

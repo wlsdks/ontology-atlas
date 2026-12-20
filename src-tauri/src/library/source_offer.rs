@@ -11,7 +11,18 @@ use std::sync::{Mutex, OnceLock};
 pub(crate) struct SourceOffer {
     pub(crate) canonical: PathBuf,
     pub(crate) relative: String,
+    pub(crate) landing: Landing,
     identity: FileIdentity,
+}
+
+/// How an offer's copy takes its place under `sources/`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Landing {
+    /// The first free name, `(2)` after a taken one; the same bytes anywhere are refused.
+    FirstFreeName,
+    /// Exactly `relative`, replacing a copy there that holds other bytes. Only a note-vault
+    /// scan makes these offers, all under `obsidian/<vault>/`.
+    ReplaceSamePath,
 }
 
 /// The file an offer named. The copy reopens the path, so anything swapped in after the offer
@@ -50,11 +61,21 @@ impl SourceOffer {
     /// Records what is at `canonical` now, without following a link there; only a regular file
     /// can be offered.
     pub(crate) fn of_file(canonical: PathBuf, relative: String) -> Option<Self> {
+        Self::recorded(canonical, relative, Landing::FirstFreeName)
+    }
+
+    /// A note-vault file, whose copy replaces an earlier copy at the same path.
+    pub(crate) fn of_note_vault_file(canonical: PathBuf, relative: String) -> Option<Self> {
+        Self::recorded(canonical, relative, Landing::ReplaceSamePath)
+    }
+
+    fn recorded(canonical: PathBuf, relative: String, landing: Landing) -> Option<Self> {
         let metadata = fs::symlink_metadata(&canonical).ok()?;
         metadata.is_file().then(|| Self {
             identity: FileIdentity::of(&metadata),
             canonical,
             relative,
+            landing,
         })
     }
 

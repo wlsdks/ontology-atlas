@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Independently reviews a diff or a routed decision for correctness, security and contracts, at max effort, as an agent that did not write the change. Use only for a one-way change (the `AGENTS.md` workflow table), a new or removed primary surface, or a diff on a path pnpm checks:changed calls a security surface, including such a change the lead wrote, or as the different-model second opinion. Never edits; not for a design verdict or mockup (design-reviewer), writing a spec (product-planner), or re-running checks that already passed.
+description: Independently reviews a diff or a routed decision for correctness, security and contracts, at max effort, as an agent that did not write the change. Use only for a one-way change (the `AGENTS.md` workflow table), a new or removed primary surface, or a diff on a path pnpm checks:changed calls a security surface, including such a change the lead wrote, or as the different-model second opinion. Never edits; not for a design verdict or mockup (product-designer), writing a spec (product-planner), or re-running checks that already passed.
 access: read-only
 ---
 
