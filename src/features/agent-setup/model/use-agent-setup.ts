@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
+import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
 import {
@@ -203,16 +204,16 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
   useEffect(() => {
     if (!waiting) return undefined;
     const mine = attempt.current;
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancel: (() => void) | null = null;
     const ask = async () => {
       const yes = await depsRef.current.signedIn(runtimeId).catch(() => false);
       if (mine !== attempt.current || !live.current) return;
       if (yes) becomeReady();
-      else timer = setTimeout(() => void ask(), SIGN_IN_POLL_MS);
+      else cancel = pollAgain(() => void ask(), SIGN_IN_POLL_MS);
     };
-    timer = setTimeout(() => void ask(), SIGN_IN_POLL_MS);
+    cancel = pollAgain(() => void ask(), SIGN_IN_POLL_MS);
     return () => {
-      if (timer) clearTimeout(timer);
+      cancel?.();
     };
   }, [waiting, runtimeId, becomeReady, depsRef]);
 

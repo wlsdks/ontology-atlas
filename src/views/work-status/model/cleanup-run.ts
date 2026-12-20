@@ -178,10 +178,6 @@ export function hideCleanup() {
   set({ ...state, open: false });
 }
 
-export function showCleanup() {
-  set({ ...state, open: true });
-}
-
 export function putBackRemoved() {
   if (state.phase !== 'done' || state.putBack !== 'none' || !state.plan) return;
   set({ ...state, putBack: 'running' });
