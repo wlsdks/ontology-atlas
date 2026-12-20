@@ -32,6 +32,7 @@ vi.mock("@/features/acp-doctor", async (importOriginal) => ({
     shellMocks.atSetup.push(atDestination);
     return { count: 0, clear: () => undefined };
   },
+  useAgentInstalled: () => null,
 }));
 
 /** The shell owns the rail's utility tier, so it stands even when no page injects a slot. */
@@ -110,12 +111,12 @@ beforeEach(() => {
 describe("the install notice", () => {
   afterEach(() => window.history.replaceState(null, "", "/"));
 
-  it("clears on Harness › Setup and Agent setup, and stays on every other Harness tab", () => {
+  it("clears on Agent setup alone, and stays on every Harness view", () => {
     for (const [pathname, search, cleared] of [
-      ["/architecture/", "?view=setup", true],
-      ["/architecture/", "?view=context", false],
+      ["/agents/", "?tab=mcp", true],
+      ["/architecture/", "?view=setup", false],
       ["/architecture/", "", false],
-      ["/agents/", "", true],
+      ["/work-status/", "", false],
     ] as const) {
       shellMocks.pathname = `/ko${pathname}`;
       window.history.replaceState(null, "", `/ko${pathname}${search}`);

@@ -10,13 +10,21 @@ routes: [/agents]
 
 ### `/agents` — Agent setup
 
-On a codebase folder this page has no rail tile since 2026-12-20 (decision "Agent setup moves
-into Harness"): its address, with `?tab=`, `?mcp=` and `?install=`, opens Harness › Setup
-(`/architecture?view=setup`), which renders the same sections. A wiki or organization folder keeps
-this page and its tile, both named Agent setup (the Korean and Japanese tiles keep the shorter
-agents word, which fits the rail). Without a folder the page stays at its address and
-`G A`, and the rail draws no tile for it; the example's rail never had one. The codebase rail's
-Agents tile is the list of agents working now ([Work status](./work-status.md)).
+Agent setup connects this computer's agent tools to Atlas; it is not part of Harness, which is
+what an agent meets in the repository (decision "Agent setup returns to Agents", 2026-12-21, which
+undoes the Harness › Setup tab of 2026-12-20). The page opens at `/agents` on every folder, with
+`?tab=`, `?mcp=`, `?install=` and `?returnTo=` kept, and by `G A`; a shipped
+`/architecture?view=setup` address redirects here on its section.
+
+A codebase folder's rail, and the rail without a folder, draw no tile of its own. The Agents tile
+(the board of agents working now, [Work status](./work-status.md)) stands for it: the tile shows
+as selected while `/agents` is open, the board's header has an **Agent setup** action
+(`work-status-agent-setup`, `agents.title`), and the tile itself opens `/agents` while this
+computer has no coding agent installed (`useAgentInstalled`, the disk-only detection pass) or a
+finished install has not been seen here; it carries that install's count until `/agents` is
+opened. A wiki or organization folder keeps this page's own tile, named Agent setup (the Korean
+and Japanese tiles keep the shorter agents word, which fits the rail); the example's rail never
+had one.
 
 The page's tabs are Chat agents, MCP and Models, in the order of
 `src/views/agents/lib/agents-tab-state.ts`. `?tab=mcp` (or the old `?mcp=connectors` and

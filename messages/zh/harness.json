@@ -8,7 +8,6 @@
     "conflictsAria": "{label}，{count, plural, =0 {没有} other {# 对分支有冲突}}"
   },
   "views": {
-    "setup": "设置",
     "context": "上下文",
     "guardrails": "护栏",
     "checks": "钩子·CI",

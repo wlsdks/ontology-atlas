@@ -11,7 +11,6 @@ import {
   landingForVaultShape,
   railDestinationsForVaultShape,
   railGroupStarts,
-  setupLivesInHarness,
   type DestinationId,
 } from './destinations';
 
@@ -94,15 +93,17 @@ describe('the Needs input and Agents keys', () => {
   });
 });
 
-describe('setupLivesInHarness', () => {
-  it('puts agent setup in Harness for a codebase folder and an empty one, never without a folder or for a wiki or organization folder', () => {
-    expect(setupLivesInHarness(shape({ map: true }))).toBe(true);
-    expect(setupLivesInHarness(shape({ map: true, wiki: true }))).toBe(true);
-    expect(setupLivesInHarness(shape({ map: true, organization: true }))).toBe(true);
-    expect(setupLivesInHarness(shape({}))).toBe(true);
-    expect(setupLivesInHarness(shape({ wiki: true }))).toBe(false);
-    expect(setupLivesInHarness(shape({ organization: true }))).toBe(false);
-    expect(setupLivesInHarness(null)).toBe(false);
+describe('Agent setup on each rail', () => {
+  it('keeps its own tile on the wiki and organization rails, and leaves it to the Agents tile on a codebase rail', () => {
+    for (const parts of [shape({ wiki: true }), shape({ organization: true })]) {
+      expect(railDestinationsForVaultShape(parts).has('agents')).toBe(true);
+    }
+    for (const parts of [shape({ map: true }), shape({}), null]) {
+      const rail = railDestinationsForVaultShape(parts);
+      expect(rail.has('agents')).toBe(false);
+      expect(rail.has('workStatus')).toBe(true);
+      expect(destinationsForVaultShape(parts).has('agents')).toBe(true);
+    }
   });
 });
 

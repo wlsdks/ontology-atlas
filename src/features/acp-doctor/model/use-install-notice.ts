@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { isTerminalInstallStage, listenInstallProgress } from './acp-doctor';
 
-/** Terminal states only: a per-second number in a rail badge flickers. The badge disappears on reaching the destination, like `gitDirtyCount`. */
+/**
+ * Terminal states only: a per-second number in a rail badge flickers. Reaching the destination
+ * marks every finished install seen, so the badge, and the tile's way to Agent setup, stay gone.
+ */
 export function useInstallNotice(atDestination: boolean): {
   count: number;
   clear: () => void;
@@ -10,6 +13,8 @@ export function useInstallNotice(atDestination: boolean): {
   const [seenIds, setSeenIds] = useState<string[]>([]);
 
   const clear = useCallback(() => setSeenIds([]), []);
+  // Seen at the destination: set during render, not in an effect, so no extra frame shows the count.
+  if (atDestination && seenIds.length > 0) setSeenIds([]);
 
   useEffect(() => {
     let alive = true;
@@ -30,9 +35,5 @@ export function useInstallNotice(atDestination: boolean): {
     };
   }, []);
 
-  /*
-   * At the destination the count is not drawn rather than cleared: clearing state inside an
-   * effect costs another render, and the lint ratchet blocks that shape.
-   */
   return { count: atDestination ? 0 : seenIds.length, clear };
 }

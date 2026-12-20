@@ -8,7 +8,6 @@
     "conflictsAria": "{label}, {count, plural, =0 {충돌하는 브랜치 없음} other {충돌하는 브랜치 #쌍}}"
   },
   "views": {
-    "setup": "설정",
     "context": "컨텍스트",
     "guardrails": "가드레일",
     "checks": "훅·CI",

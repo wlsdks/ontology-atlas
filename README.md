@@ -43,7 +43,7 @@ How is this different from a code graph, a wiki, Obsidian or `CLAUDE.md`? See
 
 1. **Install** the app from the [download page](https://ontologyatlas.com/en/download/).
 2. **Open a folder.** Atlas reads its Markdown in place, or starts an `atlas/` folder in your repository, and shows the path before it writes anything.
-3. **Connect your agent.** In **Agent setup** (**Harness** › **Setup** in a code folder), open the **MCP** tab, press **Connect** for your tool, restart the agent, and ask about your next task.
+3. **Connect your agent.** In **Agent setup** (in a code folder, **Agents** › **Agent setup**), open the **MCP** tab, press **Connect** for your tool, restart the agent, and ask about your next task.
 
 macOS (Apple Silicon) is signed and notarized and carries the MCP server inside the app. Linux x64 comes as a `.deb`, an `.rpm` and an AppImage, for glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). Windows x64 is an unsigned beta. There is no app for an Intel Mac or Arm Linux: run the [MCP server from a source checkout](mcp/README.md#1-register-with-an-agent) to connect a coding agent; it is a Rust program that the Git hooks build after each pull. [Releases](https://github.com/wlsdks/ontology-atlas/releases) list each version's files and checksums. Releases marked **Pre-release** on GitHub are betas: the Mac and Linux apps offer only stable updates, so a beta reaches only someone who installs it by hand. The Windows beta does not update itself.
 
@@ -77,7 +77,7 @@ After you commit your agent's work, the map marks the features to recheck.
 Also in a code folder:
 
 - **Review**’s Unverified tab gathers every open question the concept documents record; your agent settles what the code can answer, and the rest waits for you. [Unverified](docs/features/unknowns.md)
-- **Agent setup** connects coding agents over MCP, and holds the app's own chat and the models you set up; in a code folder it is **Harness** › **Setup**. [Agent setup](docs/features/agents.md)
+- **Agent setup** connects coding agents over MCP, and holds the app's own chat and the models you set up; in a code folder it opens from **Agents** › **Agent setup**. [Agent setup](docs/features/agents.md)
 - **Fill in the code features missing from the map** sends your agent request after request until the features found in the code are on the map, or you stop it.
 - **Automations** runs checks on a schedule and shows what each run found; open it from **Settings** › **Ontology folder** › **Scheduled checks**. [Automations](docs/features/automations.md)
 - **Harness** also has **Improve**, up to three proposed notes from how your Claude Code sessions went, and **Conflicts**, branches in your worktrees that will collide. Both run on macOS. [Harness](docs/features/harness.md)

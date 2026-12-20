@@ -8,7 +8,6 @@
     "conflictsAria": "{label}, {count, plural, =0 {none} one {# pair collides} other {# pairs collide}}"
   },
   "views": {
-    "setup": "Setup",
     "context": "Context",
     "guardrails": "Guardrails",
     "checks": "Hooks & CI",

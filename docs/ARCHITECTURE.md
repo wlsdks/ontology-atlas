@@ -61,8 +61,8 @@ area: architecture
 │ │                          unverified · merged         │
 │ ├─ /work-status            Agents: needs input, then   │
 │ │                          working, by worktree        │
-│ ├─ /agents                 chat · MCP · models tabs;   │
-│ │                          codebase → Harness › Setup  │
+│ ├─ /agents                 Agent setup: chat · MCP ·   │
+│ │                          models tabs                 │
 │ ├─ /mcp                    compatibility → /agents      │
 │ ├─ /projects               Domains: project list       │
 │ ├─ /project/fallback       project detail + editor     │
@@ -542,9 +542,8 @@ ignore files, context hooks), Guardrails (`guardrails`: in the app first Claude 
 skip asking, resolved in `src-tauri/src/harness_scopes/skip_asking/` and drawn by
 `HarnessSkipAsking.tsx`; then permission rules, blocking hooks) and
 Checks (`checks`: hooks after an action, check scripts, Git hooks, CI workflows). A plain address
-arrives on Improve while it holds proposals; otherwise on Setup while this computer has no coding
-agent installed; otherwise on Improve when it is drawn and its last check read something, and on
-Context (`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes
+arrives on Improve when it is drawn and has read something (a proposal, or its last check read a
+session or a note), and on Context otherwise (`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes
 `?view=` by replace. `?view=overview`, `?view=guides`, `?view=structure`, `?view=coverage`,
 `?view=sensors`, `?view=architecture` and an address with `?role=` or `?stage=` land on Context.
 With no connected repository, an ungranted one or an unsupported platform no tab bar is drawn and
@@ -1197,12 +1196,10 @@ in a test browser that installs the faked app runtime). The bundled
                            "map" or "edit relation" points here, not at / (gate:
                            tests/contract/routes/map-destination-route.contract.test.ts)
 /architecture              the Harness destination (relabelled from Architecture since
-                           2026-09-13; route unchanged). Tabs on ?view=: setup
-                           (the arrival while no coding agent is installed and
-                           Improve holds no proposal), then context, guardrails,
-                           checks and improve (app only, with a connected
-                           repository; otherwise the arrival unless its last
-                           check read nothing): context, guardrails and checks — the connected
+                           2026-09-13; route unchanged). Tabs on ?view=: context,
+                           guardrails, checks and improve (app only, with a connected
+                           repository; the arrival unless its last check read
+                           nothing): context, guardrails and checks — the connected
                            repository's harness in the order of the agent's loop,
                            each artefact by its real name under a tool chip,
                            problems only for a missing hook script or Codex's
@@ -1210,7 +1207,10 @@ in a test browser that installs the faked app runtime). The bundled
                            or percentage. ?view=overview, ?view=guides,
                            ?view=structure, ?view=coverage, ?view=sensors,
                            ?view=architecture, ?role= and ?stage= land on
-                           context. Never an ontology map
+                           context. ?view=setup (Harness › Setup, 2026-12-20 to
+                           2026-12-21) redirects to /agents with its ?tab=, ?mcp=,
+                           ?install= and ?returnTo= (`retired-setup-view.ts`).
+                           Never an ontology map
 /docs                      the map's Documents view: concept documents (reader, editor,
                            unified palette) and concept sets, with a way back to the map; the
                            rail lights Map. /library/?tab=ontology and ?tab=collections land here
@@ -1250,13 +1250,13 @@ in a test browser that installs the faked app runtime). The bundled
                            to the folder counting the open ones, the rest on a shelf; the
                            MCP tab folded into it (src/views/mcp/ is gone), and an old
                            ?tab=mcp opens the board focused on the first Connect.
-                           Since 2026-12-20 (decision "Agent setup moves into Harness")
-                           a codebase folder's rail has no tile for it: on such a folder
-                           the address, with its ?tab=, ?mcp= and ?install=, opens
-                           /architecture?view=setup, which renders this page's sections.
-                           A wiki or organization folder keeps the page and its tile
-                           (Agent setup); without a folder the page stays, with no
-                           tile; the example's rail never had one
+                           Since 2026-12-21 (decision "Agent setup returns to Agents")
+                           it is Agent setup on every folder. A codebase folder's rail,
+                           and the rail without a folder, have no tile for it: the
+                           Agents tile shows as selected here, opens it while no coding
+                           agent is installed or a finished install is unseen, and the
+                           board's header links to it. A wiki or organization folder
+                           keeps its tile (Agent setup); the example's rail never had one
 /mcp                       compatibility redirect → /agents/?tab=mcp (2026-09-17). Its own
                            section rides along as ?mcp=share|connectors, and every other
                            parameter travels unchanged, which is what keeps the installed
@@ -1422,9 +1422,10 @@ for observed read/completion events; it adds no polling or idle simulation.
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
 Domains and Wiki, then after a gap Needs input (`/for-you`), Agents (`/work-status`), Review and Git (`RAIL_ORDER`,
 `RAIL_GROUP`); each tile names its job in a one-line hint on hover and focus
-(`navRail.hints`). Agent setup (`/agents`) has no tile there: it is Harness › Setup
-(`setupLivesInHarness`). On other rails the setup page keeps its tile and carries
-three body tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
+(`navRail.hints`). Agent setup (`/agents`) has no tile there: the Agents tile stands for it
+(selected on `/agents`, opening it while no agent is installed or an install is unseen) and the
+board's header links to it. On other rails the setup page keeps its tile. It carries three body
+tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;
 which list shows comes from the open folder's files (`VaultShape`, sent with the folder's counts;
 `railDestinationsForVaultShape` for the rail, `destinationsForVaultShape` for the `G` keys,
