@@ -148,9 +148,8 @@ for (const locale of ['en', 'ko']) {
     let store;
     let shown;
 
-    /** The slugs the app marks: its own Rust code over the history the bridge reads. */
-    const marked = async () => {
-      const bridge = makeBridge(new Map(), new Set(), { repository: shown });
+    /** The slugs the app marks when it opens the store again: its own Rust code over the history `bridge` reads. */
+    const marked = async (bridge) => {
       const { openId } = await bridge('open_vault_start', { rootPath: shown.vaultRoot });
       const reply = await bridge('open_vault_evidence_states', { at: { openId, revision: 1 }, look: 0, question: { ask: 'stale-notes' } });
       return reply.notes.map(({ slug }) => slug);
@@ -170,9 +169,11 @@ for (const locale of ['en', 'ko']) {
     });
 
     it('marks nothing at the first commit and exactly the three concepts after the second', async () => {
-      assert.deepEqual(await marked(), []);
+      // One bridge across the commit, as the capture shoots both maps in one page.
+      const bridge = makeBridge(new Map(), new Set(), { repository: shown });
+      assert.deepEqual(await marked(bridge), []);
       store.commitPartialRefund();
-      assert.deepEqual((await marked()).sort(), [...STORE_MARKED].sort());
+      assert.deepEqual((await marked(bridge)).sort(), [...STORE_MARKED].sort());
     });
 
     it('changes the listed 14 files in the second commit, no document among them', () => {

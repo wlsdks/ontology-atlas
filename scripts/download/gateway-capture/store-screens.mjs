@@ -7,7 +7,7 @@ import { commitLines, makeStoreRepository, STORE_COMMIT_FILES, STORE_CONCEPTS, S
 
 /** The Flat map with the concept list folded. */
 const MAP_ROUTE = "/topology/?e2e=1&index=collapsed";
-/** The map picture's place on the page, in CSS pixels; the file holds it at scale 2. */
+/** The map picture's place on the page, in CSS pixels; the file holds it at `PICTURE_RATIO`. */
 const MAP_PICTURE = { width: 698, height: 262 };
 /**
  * The window the map is shot in: shorter than the desktop app's smallest, so the app lays the store
@@ -24,6 +24,12 @@ const MAP_MIDDLE = 198;
 
 const CONCEPT_PICTURE = { width: 672, height: 378 };
 /**
+ * Device pixels per CSS pixel of every store picture. The Overview's 75rem column draws them up to
+ * about 1.24x their CSS size, so a 2x screen needs 2.48; 2 left them soft. The Overview's contract
+ * holds the files to it as `STORE_PICTURE_RATIO` (`src/views/download/model/gateway-screens.ts`).
+ */
+const PICTURE_RATIO = 2.5;
+/**
  * The concept is shot in a window as low as its picture: the app lays the map out in the first, and
  * in the second its panel's own scroll area ends between two rows, in English under the line about
  * the changed code and in Korean, where that line is shorter, one row below.
@@ -32,8 +38,11 @@ const CONCEPT_LAYOUT_WINDOW = { width: 1240, height: 760 };
 const CONCEPT_WINDOW = { en: { width: 1240, height: 394 }, ko: { width: 1240, height: 404 } };
 /** What is kept right of the panel. */
 const CONCEPT_MARGIN = 16;
-/** How far the wheel turns in, so the app writes the neighbour's name clear of the concept's own. */
-const CONCEPT_WHEEL = { en: 420, ko: 240 };
+/**
+ * How far the wheel turns in, in the CSS pixels the page receives, so the app writes the neighbour's
+ * name clear of the concept's own. The browser divides a sent turn by the device scale.
+ */
+const CONCEPT_WHEEL = { en: 210, ko: 120 };
 /** Where the lit concept is dragged to: its name whole left of the panel, and no other mark half behind it. */
 const CONCEPT_AT = { en: { x: 711, y: 150 }, ko: { x: 700, y: 181 } };
 
@@ -124,7 +133,7 @@ async function shootMap(page, url, dragBy) {
 
 /** `MAP_PICTURE` round the map's middle, on whole device pixels. */
 function mapClip(box, scale) {
-  const size = { width: (MAP_PICTURE.width * 2) / scale, height: (MAP_PICTURE.height * 2) / scale };
+  const size = { width: (MAP_PICTURE.width * PICTURE_RATIO) / scale, height: (MAP_PICTURE.height * PICTURE_RATIO) / scale };
   const snap = (value) => Math.round(value * scale) / scale;
   return { x: snap((box.left + box.right - size.width) / 2), y: snap((box.top + box.bottom - size.height) / 2), ...size };
 }
@@ -154,7 +163,7 @@ async function cutPicture(page, shot, clip, scale) {
 
 /** The two map pictures: the same places, and the amber rings only after the commit. */
 async function captureMaps({ repository, commit, open, url, enlarged }) {
-  const scale = 2 * enlarged;
+  const scale = PICTURE_RATIO * enlarged;
   const page = await open(repository, { scale, day: STORE_DAY });
   const before = await shootMap(page, url);
   expect(before.ringed.length === 0 && before.recheck === 0, `before the commit the app already marks ${before.ringed.join(", ") || before.recheck}`);
@@ -196,7 +205,7 @@ async function captureMaps({ repository, commit, open, url, enlarged }) {
 async function captureConcept({ repository, open, url, locale }) {
   const [slug] = STORE_MARKED;
   const window = CONCEPT_WINDOW[locale];
-  const page = await open(repository, { scale: 2, day: STORE_DAY });
+  const page = await open(repository, { scale: PICTURE_RATIO, day: STORE_DAY });
   await openMap(page, url, CONCEPT_LAYOUT_WINDOW);
   await page.setViewportSize(window);
   await page.waitForTimeout(2000);
@@ -205,7 +214,7 @@ async function captureConcept({ repository, open, url, locale }) {
   // One turn of the wheel under the concept parts it from its domain.
   let node = await lit();
   await page.mouse.move(node.x + 3, node.y + 30);
-  await page.mouse.wheel(0, -CONCEPT_WHEEL[locale]);
+  await page.mouse.wheel(0, -CONCEPT_WHEEL[locale] * PICTURE_RATIO);
   await page.waitForTimeout(800);
   await stillMap(page);
   node = await lit();
@@ -231,7 +240,7 @@ async function captureConcept({ repository, open, url, locale }) {
   expect(half.length === 0, `the panel or the picture's edge cuts the marks ${half.map(({ x, y, width }) => `${Math.round(x - clip.x)},${Math.round(y - clip.y)} (${Math.round(width)} wide)`).join("; ")}`);
   const cut = await page.evaluate(cutLines);
   expect(cut.length === 0, `the panel cuts through ${cut.join(", ")}`);
-  const png = await cutPicture(page, await page.screenshot(), clip, 2);
+  const png = await cutPicture(page, await page.screenshot(), clip, PICTURE_RATIO);
   await page.context().close();
   return { "store-concept": png };
 }
