@@ -9,6 +9,7 @@ use super::index::{self, Hold, MEMORY_INDEX};
 use super::instructions;
 use super::writes::{self, Pause};
 use super::{normal_form, note};
+use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
@@ -112,6 +113,49 @@ fn formats_as_written(text: &str) -> bool {
         })
 }
 
+/// `source` without its `//` and `/* */` comments, so a commented-out line can never count.
+fn without_comments(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    let mut rest = source;
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix("/*") {
+            rest = after.find("*/").map_or("", |end| &after[end + 2..]);
+        } else if let Some(after) = rest.strip_prefix("//") {
+            rest = after.find('\n').map_or("", |end| &after[end..]);
+        } else {
+            let next = rest.chars().next().unwrap();
+            out.push(next);
+            rest = &rest[next.len_utf8()..];
+        }
+    }
+    out
+}
+
+/// The entries of `const RULE_KEY ... = { kind: 'rule', ... };` in For you's TypeScript, by kind.
+fn rule_key_table(source: &str) -> BTreeMap<String, String> {
+    let code = without_comments(source);
+    let declared = code
+        .split("const RULE_KEY")
+        .nth(1)
+        .expect("RULE_KEY is declared");
+    let body = declared
+        .split_once("= {")
+        .and_then(|(_, after)| after.split_once('}'))
+        .expect("RULE_KEY is an object literal")
+        .0;
+    body.split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .map(|entry| {
+            let (kind, rule) = entry.split_once(':').expect("an entry is `kind: 'rule'`");
+            (
+                kind.trim().to_owned(),
+                rule.trim().trim_matches('\'').to_owned(),
+            )
+        })
+        .collect()
+}
+
 /// Your turn quotes `rules.<key>.body` through the page's message formatter, by For you's own
 /// kind-to-rule table, then presses Keep with the kind and the locale alone. The note Keep writes
 /// must end with exactly that text in every kind and language, whichever screen pressed it.
@@ -136,12 +180,24 @@ fn the_note_your_turn_quotes_is_the_note_keep_writes() {
             include_str!("../../../../messages/zh/harnessImprove.json"),
         ),
     ];
+    let expected: BTreeMap<String, String> = Kind::ALL
+        .iter()
+        .map(|kind| {
+            let wire = serde_json::to_value(kind).unwrap();
+            (
+                wire.as_str().unwrap().to_owned(),
+                kind.rule_key().to_owned(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rule_key_table(table),
+        expected,
+        "For you's RULE_KEY is Rust's rule_key"
+    );
     for (locale, catalogue) in catalogues {
         let catalogue: serde_json::Value = serde_json::from_str(catalogue).unwrap();
         for kind in Kind::ALL {
-            let wire = serde_json::to_value(kind).unwrap();
-            let entry = format!("{}: '{}',", wire.as_str().unwrap(), kind.rule_key());
-            assert!(table.contains(&entry), "For you's table holds `{entry}`");
             let quoted = catalogue["rules"][kind.rule_key()]["body"]
                 .as_str()
                 .unwrap();

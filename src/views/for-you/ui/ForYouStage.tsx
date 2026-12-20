@@ -211,7 +211,19 @@ function HarnessStage({
           then={t('consequence.keep.then')}
           action={
             onKeep ? (
-              <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" data-action="keep" disabled={keepState.keeping !== null} onClick={() => onKeep(proposal)}>
+              <Button
+                variant="primary"
+                size="sm"
+                className={KEYED}
+                data-testid="for-you-action"
+                data-action="keep"
+                data-kind={proposal.kind}
+                disabled={keepState.keeping !== null}
+                // The press keeps the proposal this button was drawn for; a double click's second press keeps nothing.
+                onClick={(event) => {
+                  if (event.detail <= 1) onKeep(proposal);
+                }}
+              >
                 {t('action.keep')}
                 <KeyMark>↵</KeyMark>
               </Button>
@@ -229,7 +241,7 @@ function HarnessStage({
           then={t('consequence.notNow.then')}
           action={
             onNotNow ? (
-              <Button variant="outline" size="sm" className={cn(QUIET_BUTTON, KEYED)} data-testid="for-you-not-now" onClick={() => onNotNow(proposal)}>
+              <Button variant="outline" size="sm" className={cn(QUIET_BUTTON, KEYED)} data-testid="for-you-not-now" disabled={keepState.keeping !== null} onClick={() => onNotNow(proposal)}>
                 {t('action.notNow')}
                 <KeyMark>N</KeyMark>
               </Button>

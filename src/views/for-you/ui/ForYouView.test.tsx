@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HarnessImproveKeptRow, HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { ToastProvider } from '@/shared/ui';
@@ -376,6 +376,89 @@ describe("Keep from Your turn: Improve's own Keep, pressed on the stage", () => 
     fireEvent.keyDown(document.body, { key: 'Enter' });
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'harness' }));
     expect(keep).not.toHaveBeenCalled();
+  });
+
+  describe('one press keeps one proposal', () => {
+    let now = NOW;
+    beforeEach(() => {
+      now = NOW;
+      vi.spyOn(Date, 'now').mockImplementation(() => now);
+    });
+    afterEach(() => vi.restoreAllMocks());
+    const keepEach = () => vi.fn((kind: HarnessImproveProposal['kind']) => Promise.resolve({ ...keptRow(`k-${kind}`), kind }));
+    const three = () => offered([longSession, waitTurns, overlap]);
+    const enter = (init: { repeat?: boolean } = {}) => fireEvent.keyDown(document.body, { key: 'Enter', ...init });
+    const enterUp = () => fireEvent.keyUp(document.body, { key: 'Enter' });
+
+    it('keeps once for a held Enter, and the next proposal only on a fresh press', async () => {
+      const keep = keepEach();
+      renderView(three(), { harnessActions: actions(keep) });
+      enter();
+      enterUp();
+      await act(() => Promise.resolve());
+      now += 1_000;
+      enter({ repeat: true });
+      await act(() => Promise.resolve());
+      expect(keep).toHaveBeenCalledTimes(1);
+      enter();
+      await act(() => Promise.resolve());
+      expect(keep.mock.calls.map(([kind]) => kind)).toEqual(['longSession', 'waitTurns']);
+    });
+
+    it('keeps once for a second Enter after the first Keep ends, until Enter comes up and the pause passes', async () => {
+      const keep = keepEach();
+      renderView(three(), { harnessActions: actions(keep) });
+      enter();
+      await act(() => Promise.resolve());
+      now += 1_000;
+      enter();
+      await act(() => Promise.resolve());
+      expect(keep).toHaveBeenCalledTimes(1);
+      enterUp();
+      now += 100;
+      enter();
+      await act(() => Promise.resolve());
+      expect(keep).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps once for a double click, whose second press lands on the next proposal', async () => {
+      const keep = keepEach();
+      renderView(three(), { harnessActions: actions(keep) });
+      fireEvent.click(within(stage()).getByTestId('for-you-action'), { detail: 1 });
+      await act(() => Promise.resolve());
+      expect(within(stage()).getByTestId('for-you-action')).toHaveAttribute('data-kind', 'waitTurns');
+      fireEvent.click(within(stage()).getByTestId('for-you-action'), { detail: 2 });
+      // A single click inside the pause after a Keep keeps nothing either.
+      fireEvent.click(within(stage()).getByTestId('for-you-action'), { detail: 1 });
+      await act(() => Promise.resolve());
+      expect(keep).toHaveBeenCalledTimes(1);
+      now += 500;
+      fireEvent.click(within(stage()).getByTestId('for-you-action'), { detail: 1 });
+      await act(() => Promise.resolve());
+      expect(keep.mock.calls.map(([kind]) => kind)).toEqual(['longSession', 'waitTurns']);
+    });
+  });
+
+  it('sets nothing aside while a Keep writes, by N or by its button', async () => {
+    let finish: (row: HarnessImproveKeptRow) => void = () => undefined;
+    const keep = vi.fn(() => new Promise<HarnessImproveKeptRow>((resolve) => (finish = resolve)));
+    const harnessActions = actions(keep);
+    renderView(offered([longSession, waitTurns]), { harnessActions });
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(within(stage()).getByTestId('for-you-not-now')).toBeDisabled();
+    fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
+    expect(harnessActions.notNow).not.toHaveBeenCalled();
+    await act(async () => finish(keptRow('k1')));
+  });
+
+  it("says an Undo left the edited note in place, in Improve's words, rather than that it was undone", async () => {
+    const undo = vi.fn(() => Promise.reject('noteEdited'));
+    renderView(offered([longSession, waitTurns]), { harnessActions: actions(vi.fn(() => Promise.resolve(keptRow('k3'))), undo) });
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('button', { name: enMessages.forYou.undo }));
+    await act(() => Promise.resolve());
+    expect(undo).toHaveBeenCalledWith('k3');
+    expect(await screen.findByText(enMessages.harnessImprove.error.noteEdited.replace('{note}', 'atlas-long-session.md'))).toBeInTheDocument();
   });
 
   it('keeps nothing on Enter in a text field or while an input method composes', () => {

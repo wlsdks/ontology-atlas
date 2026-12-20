@@ -28,6 +28,9 @@ const NOT_READ_DOOR = {
   vault: DESTINATION_ADDRESS.unverified,
 } as const satisfies Record<'sessions' | 'harness' | 'vault', AppAddress>;
 
+/** How long after a Keep ends the next one waits, past a double click or a second Enter. */
+const KEEP_SETTLE_MS = 400;
+
 /** From this width of the page the stage stands beside the queue; below it opens under its row. */
 const SIDE_STAGE_MIN_PX = 1100;
 
@@ -120,9 +123,35 @@ function useDecidedHere(proposals: readonly HarnessImproveProposal[], actions: F
   const locale = useLocale();
   const toast = useToast();
   const [setAside, setSetAside] = useState<ReadonlySet<HarnessImproveKind>>(new Set());
+  const setAsideNow = useRef(setAside);
+  useEffect(() => {
+    setAsideNow.current = setAside;
+  });
   const [keepState, setKeepState] = useState<ForYouKeepState>({ keeping: null, refused: new Map() });
   const pending = useRef(new Map<HarnessImproveKind, Promise<void>>());
   const keeping = useRef<HarnessImproveKind | null>(null);
+  /**
+   * After a Keep ends, the next waits for this time and, when Enter was held as it ended, for that
+   * Enter to come up: a press meant for the kept proposal never lands on the one that replaced it.
+   */
+  const settled = useRef<{ until: number; enterUp: boolean }>({ until: 0, enterUp: true });
+  const enterHeld = useRef(false);
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      if (event.key === 'Enter') enterHeld.current = true;
+    };
+    const up = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter') return;
+      enterHeld.current = false;
+      settled.current.enterUp = true;
+    };
+    window.addEventListener('keydown', down, true);
+    window.addEventListener('keyup', up, true);
+    return () => {
+      window.removeEventListener('keydown', down, true);
+      window.removeEventListener('keyup', up, true);
+    };
+  }, []);
   const drop = useCallback((kind: HarnessImproveKind) => {
     setSetAside((was) => {
       if (!was.has(kind)) return was;
@@ -142,7 +171,8 @@ function useDecidedHere(proposals: readonly HarnessImproveProposal[], actions: F
 
   const notNow = useCallback(
     (proposal: HarnessImproveProposal) => {
-      if (!actions) return;
+      // Not now waits while a Keep writes, as Improve's busy buttons do.
+      if (!actions || keeping.current !== null) return;
       const { kind } = proposal;
       setSetAside((was) => new Set(was).add(kind));
       const written = actions.notNow(kind);
@@ -170,12 +200,16 @@ function useDecidedHere(proposals: readonly HarnessImproveProposal[], actions: F
 
   const keep = useCallback(
     (proposal: HarnessImproveProposal) => {
-      if (!actions || keeping.current !== null) return;
+      const ready = settled.current.enterUp && Date.now() >= settled.current.until;
+      if (!actions || keeping.current !== null || !ready) return;
       const { kind } = proposal;
+      // A press for a proposal already kept or set aside here keeps nothing.
+      if (setAsideNow.current.has(kind)) return;
       keeping.current = kind;
       setKeepState((was) => ({ ...was, keeping: kind }));
       const settle = (refusal: { error: HarnessImproveWriteError | null } | null) => {
         keeping.current = null;
+        settled.current = { until: Date.now() + KEEP_SETTLE_MS, enterUp: !enterHeld.current };
         setKeepState((was) => {
           const refused = new Map(was.refused);
           if (refusal) refused.set(kind, refusal.error);
@@ -190,8 +224,15 @@ function useDecidedHere(proposals: readonly HarnessImproveProposal[], actions: F
           const undo = () => {
             actions.undo(row.keepId).then(
               () => drop(kind),
-              // An edited note stays where the person left it, and the index line still goes: undone.
-              (error: unknown) => (harnessImproveWriteError(error) === 'noteEdited' ? drop(kind) : toast.show(t('harnessFailed'), 'error')),
+              (error: unknown) => {
+                if (harnessImproveWriteError(error) !== 'noteEdited') {
+                  toast.show(t('harnessFailed'), 'error');
+                  return;
+                }
+                // Undo removed the index line but left the note the person edited, and says so as Improve does.
+                drop(kind);
+                toast.show(tImprove('error.noteEdited', { note: row.file }), 'warning');
+              },
             );
           };
           toast.show(t('keepDone', { title: kindTitle(tImprove, kind), file: row.file }), 'success', { label: t('undo'), onClick: undo });
@@ -336,8 +377,9 @@ function verbOf(event: KeyboardEvent): 'next' | 'previous' | 'open' | 'notNow' |
   if (isImeComposing(event)) return null;
   if (event.key === 'ArrowDown' || event.code === 'KeyJ') return 'next';
   if (event.key === 'ArrowUp' || event.code === 'KeyK') return 'previous';
-  if (event.key === 'Enter') return 'open';
-  if (event.code === 'KeyN') return 'notNow';
+  // A held Enter or N repeats; only its first press decides.
+  if (event.key === 'Enter') return event.repeat ? null : 'open';
+  if (event.code === 'KeyN') return event.repeat ? null : 'notNow';
   return null;
 }
 
