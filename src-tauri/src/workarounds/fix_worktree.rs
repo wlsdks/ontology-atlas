@@ -328,6 +328,10 @@ pub(super) fn remove_in(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> 
 
 /// Deletes the fix's check worktree first, with the copied checks it holds, then the fix's own.
 fn delete(fix: &Fix, force: bool) -> Result<(), String> {
+    // A lock one of the fix's jobs left would stop `branch -D` below and the person's next `gc`.
+    if let Ok(common) = common_dir(&fix.repo_root) {
+        fix_sandbox::clear_left_lock(&common, &temp_parent_of(&fix.worktree));
+    }
     // A path at `<leaf>-base` Atlas did not make stays where it is.
     repository::remove_check_worktree(&fix.repo_root, &fix.worktree)?;
     let path = fix.worktree.to_string_lossy();

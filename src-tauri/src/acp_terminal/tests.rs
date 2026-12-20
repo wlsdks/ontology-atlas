@@ -482,5 +482,10 @@ fn ending_a_fix_ends_its_running_commands_and_cards() {
     let left: Vec<_> = std::fs::read_dir(&places.temp_parent)
         .map(|entries| entries.map(|entry| entry.unwrap().file_name()).collect())
         .unwrap_or_default();
-    assert_eq!(left, vec![std::ffi::OsString::from("objects")]);
+    let mut left = left;
+    left.sort();
+    assert_eq!(
+        left,
+        ["objects", "packed-refs-clear"].map(std::ffi::OsString::from)
+    );
 }

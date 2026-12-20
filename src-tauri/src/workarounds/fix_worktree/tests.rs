@@ -506,3 +506,29 @@ fn the_report_names_a_fix_branch_as_a_start_makes_it() {
     assert_eq!(places[0].shapes[0].fix_branch, started.branch);
     assert_eq!(started.branch, "atlas/fix-focusLater-src-n-code-folder-x-y");
 }
+
+/// A `packed-refs.lock` a fix's job left after its command ended cleanly would stop the discard's
+/// own `branch -D`; Atlas clears it first, as its record allows.
+#[test]
+fn discard_clears_a_lock_a_fix_job_left() {
+    let scene = Scene::new();
+    let started = scene.start(FOLDER, SHAPE).unwrap();
+    let worktree = PathBuf::from(&started.worktree);
+    let temp_parent = super::temp_parent_of(&worktree);
+    fs::create_dir_all(&temp_parent).unwrap();
+    fs::write(temp_parent.join("packed-refs-clear"), "").unwrap();
+    let lock = scene.repo.join(".git/packed-refs.lock");
+    fs::write(&lock, "").unwrap();
+    let back = std::time::SystemTime::now() - std::time::Duration::from_secs(120);
+    fs::File::options()
+        .write(true)
+        .open(&lock)
+        .unwrap()
+        .set_modified(back)
+        .unwrap();
+
+    discard_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap();
+
+    assert!(!lock.exists());
+    assert!(!scene.has_branch(&started.branch));
+}

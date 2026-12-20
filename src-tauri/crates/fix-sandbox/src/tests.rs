@@ -171,8 +171,12 @@ fn a_line_inside_the_fix_runs_and_reports_how_it_ended() {
     assert_eq!((ran.stopped, ran.cwd), (None, fix.worktree.clone()));
     // Its temporary folder goes with it.
     let temps = std::fs::read_dir(&fix.scope.places.temp_parent).unwrap();
-    let left: Vec<_> = temps.map(|entry| entry.unwrap().file_name()).collect();
-    assert_eq!(left, vec![std::ffi::OsString::from("objects")]);
+    let mut left: Vec<_> = temps.map(|entry| entry.unwrap().file_name()).collect();
+    left.sort();
+    assert_eq!(
+        left,
+        ["objects", "packed-refs-clear"].map(std::ffi::OsString::from)
+    );
 }
 
 #[cfg(target_os = "macos")]
@@ -490,10 +494,10 @@ fn a_command_cannot_swap_its_object_store_or_temp_folder_for_a_link() {
 }
 
 /// A folder holding a link can still be moved into the store from the command's temporary folder:
-/// the copy afterwards refuses the store and says so, and nothing reaches the repository.
+/// the link goes after the command, said in its error output, and nothing reaches the repository.
 #[cfg(target_os = "macos")]
 #[test]
-fn a_link_moved_into_the_store_stops_the_copy() {
+fn a_link_moved_into_the_store_is_removed_and_copies_nothing() {
     let fix = Fix::new();
     let (other_objects, id) = other_repository(&fix);
     let (dir, rest) = id.split_at(2);
@@ -504,7 +508,13 @@ fn a_link_moved_into_the_store_stops_the_copy() {
     );
     let ran = fix.run(&line, None).unwrap();
     assert_eq!(ran.stdout, "moved\n", "{ran:?}");
-    assert!(ran.stderr.contains("objects-refused:a link"), "{ran:?}");
+    assert!(ran.stderr.contains("removed 1 link(s)"), "{ran:?}");
+    let store = fix.scope.places.temp_parent.join("objects");
+    assert!(std::fs::symlink_metadata(store.join(dir).join(rest)).is_err());
+    assert!(
+        other_objects.join(dir).join(rest).is_file(),
+        "the link's target stays"
+    );
     let found = Command::new("git")
         .args(["cat-file", "-e", &id])
         .current_dir(&fix.checkout)
@@ -514,6 +524,34 @@ fn a_link_moved_into_the_store_stops_the_copy() {
         !found.success(),
         "another repository's object was copied in"
     );
+}
+
+/// The third review's reproduction: a folder holding a link moved into the worktree's
+/// administrative folder. The person's own Git, committing there later, would append its log to
+/// the file the link leads to. The link goes once the command ends; the file is untouched.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_link_moved_into_the_administrative_folder_is_removed() {
+    let fix = Fix::new();
+    let outside = fix.outside.join("precious.txt");
+    std::fs::write(&outside, "precious\n").unwrap();
+    let admin = fix.scope.places.admin_folders[0].clone();
+    let line = format!(
+        "mkdir \"$TMPDIR/logs\" && ln -s '{outside}' \"$TMPDIR/logs/HEAD\" && \
+         rm -rf '{admin}/logs' && mv \"$TMPDIR/logs\" '{admin}/logs' && echo moved",
+        outside = outside.display(),
+        admin = admin.display(),
+    );
+    let ran = fix.run(&line, None).unwrap();
+    assert_eq!(ran.stdout, "moved\n", "{ran:?}");
+    assert!(ran.stderr.contains("removed 1 link(s)"), "{ran:?}");
+    assert!(std::fs::symlink_metadata(admin.join("logs/HEAD")).is_err());
+    std::fs::write(fix.worktree.join("app.ts"), "export const fixed = 1;\n").unwrap();
+    git(
+        &fix.worktree,
+        &["commit", "-qam", "the person's own commit"],
+    );
+    assert_eq!(std::fs::read_to_string(&outside).unwrap(), "precious\n");
 }
 
 /// A link swapped in after the check, by a command still running, is read inside the sandbox:
@@ -563,4 +601,69 @@ fn a_lock_the_command_left_goes_and_one_held_before_stays() {
         lock.exists(),
         "a lock held before the command is not the command's"
     );
+}
+
+/// A lock held before any command of the fix ended cleanly is the person's: it stays however old.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_persons_old_lock_stays() {
+    let fix = Fix::new();
+    let lock = fix.scope.places.common_folder.join("packed-refs.lock");
+    std::fs::write(&lock, "").unwrap();
+    age(&lock);
+    fix.run("true", None).unwrap();
+    fix.run("true", None).unwrap();
+    crate::clear_left_lock(
+        &fix.scope.places.common_folder,
+        &fix.scope.places.temp_parent,
+    );
+    assert!(lock.exists(), "the person's lock was cleared");
+}
+
+/// A job a command left running can make the lock again after the command ended. The next command,
+/// or discarding the fix, clears it once it is older than Git ever holds one, because Atlas's
+/// record says the last command ended with none held.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_lock_made_after_a_clean_end_goes_before_the_next_command_once_stale() {
+    let fix = Fix::new();
+    let common = fix.scope.places.common_folder.clone();
+    let lock = common.join("packed-refs.lock");
+    fix.run("true", None).unwrap();
+    std::fs::write(&lock, "").unwrap();
+    let held = fix
+        .run(
+            "test -e \"$(git rev-parse --git-common-dir)/packed-refs.lock\" && echo held",
+            None,
+        )
+        .unwrap();
+    assert_eq!(
+        held.stdout, "held\n",
+        "a fresh lock may be Git's own, held right now"
+    );
+    age(&lock);
+    let ran = fix
+        .run(
+            "test -e \"$(git rev-parse --git-common-dir)/packed-refs.lock\" || echo free",
+            None,
+        )
+        .unwrap();
+    assert_eq!(ran.stdout, "free\n", "{ran:?}");
+
+    std::fs::write(&lock, "").unwrap();
+    age(&lock);
+    crate::clear_left_lock(&common, &fix.scope.places.temp_parent);
+    assert!(!lock.exists());
+}
+
+/// Dates `file` two minutes back, past the age Git holds a lock.
+#[cfg(target_os = "macos")]
+fn age(file: &Path) {
+    let back = std::time::SystemTime::now() - Duration::from_secs(120);
+    std::fs::File::options()
+        .write(true)
+        .open(file)
+        .unwrap()
+        .set_modified(back)
+        .unwrap();
 }

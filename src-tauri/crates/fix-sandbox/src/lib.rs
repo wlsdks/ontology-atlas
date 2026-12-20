@@ -5,6 +5,7 @@
 //! commands through it, and Atlas's MCP server its `run_in_fix_worktree` tool, from one scope the
 //! app finds.
 
+mod end;
 mod objects;
 mod refusal;
 mod run;
@@ -12,7 +13,7 @@ mod sandbox;
 mod scope;
 mod tail;
 
-pub use objects::CommandEnd;
+pub use end::{CommandEnd, clear_left_lock};
 pub use refusal::{Refusal, refusal};
 pub use run::{Limits, NotRun, Ran, Stopped, run_line};
 pub use sandbox::{
