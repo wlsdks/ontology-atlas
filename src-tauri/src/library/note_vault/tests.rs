@@ -562,3 +562,53 @@ fn a_file_where_a_copy_folder_would_be_holds_no_copy() {
     assert!(scan.rows.iter().all(|row| !row.brought_before));
     assert_eq!(count(&scan, NoteVaultChange::New), 13);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_linked_copy_folder_is_never_read_as_the_copy() {
+    let _turn = take_drop_turn();
+    let (temp, vault, root) = note_vault_fixture("note-vault-linked-landing");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    // Outside the open folder: what a copy folder would hold, the same bytes as the vault's.
+    let outside = temp.join("outside");
+    let outside_landing = outside.join(LANDING);
+    fs::create_dir_all(outside_landing.join("Projects")).unwrap();
+    fs::copy(vault.join("Home.md"), outside_landing.join("Home.md")).unwrap();
+    fs::copy(
+        vault.join("Projects/Project Alpha.md"),
+        outside_landing.join("Projects/Project Alpha.md"),
+    )
+    .unwrap();
+    fs::write(outside_landing.join("Stray.md"), "# Not in the vault\n").unwrap();
+
+    for level in ["sources", "sources/obsidian", LANDING] {
+        let sources = Path::new(&root).join("sources");
+        // Removes a link itself, never what it points at.
+        if fs::symlink_metadata(&sources).is_ok() {
+            fs::remove_dir_all(&sources).unwrap();
+        }
+        let planted = Path::new(&root).join(level);
+        fs::create_dir_all(planted.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(outside.join(level), &planted).unwrap();
+
+        let scan = scan_for(&root, &vault);
+        assert!(!scan.brought_before, "{level}");
+        assert_eq!(count(&scan, NoteVaultChange::New), 13, "{level}");
+        assert_eq!(scan.gone, 0, "{level}");
+    }
+
+    // Below a real copy folder, a linked `Projects` is not read either.
+    let sources = Path::new(&root).join("sources");
+    fs::remove_dir_all(&sources).unwrap();
+    let landing = Path::new(&root).join(LANDING);
+    fs::create_dir_all(&landing).unwrap();
+    std::os::unix::fs::symlink(outside_landing.join("Projects"), landing.join("Projects")).unwrap();
+    let scan = scan_for(&root, &vault);
+    let alpha = scan
+        .rows
+        .iter()
+        .flat_map(|row| row.files.iter())
+        .find(|file| file.relative_path.ends_with("Project Alpha.md"))
+        .unwrap();
+    assert_eq!(alpha.change, NoteVaultChange::Changed);
+}

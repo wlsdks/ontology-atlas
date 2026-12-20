@@ -14,7 +14,9 @@ use crate::canonical_root;
 use super::discovery_rules::{DISCOVERY_MAX_DEPTH, SkipReason};
 use super::dropped::{SkippedCounts, SkippedFile};
 use super::file_hashing::{copy_hashing, hash_path};
-use super::import_destination::{SOURCES_DIR, safe_source_file_name, split_destination};
+use super::import_destination::{
+    SOURCES_DIR, refuse_linked_folder, safe_source_file_name, split_destination,
+};
 use super::source_offer::{
     SourceOffer, forget_source_offers, open_offered_file, remember_source_offer,
 };
@@ -283,6 +285,17 @@ fn scan_vault(
     let landing_name = safe_source_file_name(&vault.name).unwrap_or_else(|| vault.name.clone());
     let landing_within = format!("{NOTE_VAULT_SOURCES_FOLDER}/{landing_name}");
     let landing = root.join(SOURCES_DIR).join(&landing_within);
+    // A link or a file at `sources/`, `sources/obsidian/` or the copy folder would lead the
+    // comparison outside the open folder; then nothing there counts as a copy, and the copy
+    // itself refuses the path and says so.
+    let sources = root.join(SOURCES_DIR);
+    let comparable = [
+        sources.as_path(),
+        &sources.join(NOTE_VAULT_SOURCES_FOLDER),
+        &landing,
+    ]
+    .into_iter()
+    .all(|folder| refuse_linked_folder(folder).is_ok());
     let mut report = NoteVaultScan {
         vault: vault.name.clone(),
         landing: format!("{SOURCES_DIR}/{landing_within}"),
@@ -290,7 +303,8 @@ fn scan_vault(
         in_git_work_tree: root
             .ancestors()
             .any(|folder| fs::symlink_metadata(folder.join(".git")).is_ok()),
-        brought_before: fs::symlink_metadata(&landing).is_ok_and(|metadata| metadata.is_dir()),
+        brought_before: comparable
+            && fs::symlink_metadata(&landing).is_ok_and(|metadata| metadata.is_dir()),
         rows: Vec::new(),
         gone: 0,
         icloud_only: 0,
@@ -333,7 +347,11 @@ fn scan_vault(
             walk.present
                 .insert(below.to_string_lossy().replace('\\', "/"));
         }
-        let change = change_against_copy(&landed, &offer);
+        let change = if comparable {
+            change_against_copy(&landing, &landed, &offer)
+        } else {
+            NoteVaultChange::New
+        };
         let folder = file
             .within
             .split_once('/')
@@ -381,8 +399,10 @@ fn scan_vault(
 
 /// The note against its copy at `landed`. A note that cannot be read to compare is `changed`,
 /// so the copy step says why it failed. Only a path that is absent, or has a file where a folder
-/// on its way should be, holds no copy: any other failure to look is `changed`, never `new`.
-fn change_against_copy(landed: &Path, offer: &SourceOffer) -> NoteVaultChange {
+/// on its way should be, holds no copy: any other failure to look is `changed`, never `new`. A
+/// copy reached through a linked folder below `landing` is never read: `changed`, and the copy
+/// refuses the link.
+fn change_against_copy(landing: &Path, landed: &Path, offer: &SourceOffer) -> NoteVaultChange {
     match fs::symlink_metadata(landed) {
         Err(error)
             if matches!(
@@ -393,6 +413,9 @@ fn change_against_copy(landed: &Path, offer: &SourceOffer) -> NoteVaultChange {
             NoteVaultChange::New
         }
         Ok(copy) if copy.is_file() && copy.len() == offer.length() => {
+            if linked_folder_between(landing, landed) {
+                return NoteVaultChange::Changed;
+            }
             let note = open_offered_file(offer).ok().and_then(|mut file| {
                 copy_hashing(&mut file, &mut std::io::sink())
                     .ok()
@@ -405,6 +428,16 @@ fn change_against_copy(landed: &Path, offer: &SourceOffer) -> NoteVaultChange {
         }
         _ => NoteVaultChange::Changed,
     }
+}
+
+/// A folder below `landing` on the way to `landed` is a link.
+fn linked_folder_between(landing: &Path, landed: &Path) -> bool {
+    landed.starts_with(landing)
+        && landed
+            .ancestors()
+            .skip(1)
+            .take_while(|folder| *folder != landing)
+            .any(|folder| fs::symlink_metadata(folder).is_ok_and(|kind| kind.is_symlink()))
 }
 
 /// Regular files in the copy folder whose path the vault no longer holds. Links are not
