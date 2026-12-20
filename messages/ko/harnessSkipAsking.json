@@ -18,7 +18,7 @@
       "manual": "Manual",
       "acceptEdits": "Accept edits",
       "plan": "Plan",
-      "auto": "Auto",
+      "auto": "자동",
       "dontAsk": "Don't ask",
       "bypassPermissions": "Bypass permissions"
     },
@@ -38,7 +38,7 @@
     }
   },
   "unset": {
-    "mode": "Auto: v2.1.283부터 터미널의 기본 모드",
+    "mode": "자동: v2.1.283부터 터미널의 기본 모드",
     "sandbox": "v2.1.324부터 평소처럼 물어요",
     "projectMcp": "새 서버마다 물어요",
     "inbound": "이 세션이 권한을 물을 때는 묻지 않고 전달하고, 권한을 건너뛸 때는 보류해요"
@@ -62,7 +62,7 @@
     "other": "JSON {type} 값은 Claude Code 문서에 없는 값이에요"
   },
   "ignoredHere": {
-    "projectMode": "여기서는 무시돼요: Claude Code v2.1.257부터 Auto와 Bypass permissions는 내 사용자 설정이나 조직 설정에서만 받아요",
+    "projectMode": "여기서는 무시돼요: Claude Code v2.1.257부터 자동 모드와 Bypass permissions는 내 사용자 설정이나 조직 설정에서만 받아요",
     "notStricter": "여기서는 무시돼요: 이 저장소의 값은 더 엄격할 때만 적용돼요",
     "projectFile": "여기서는 무시돼요: Claude Code는 이 설정을 이 저장소 설정에서 읽지 않아요"
   },

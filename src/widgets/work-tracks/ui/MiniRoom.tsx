@@ -7,6 +7,7 @@ import { CommitLog } from './CommitLog';
 import { RoomComplete } from './RoomComplete';
 import { RoomPulse } from './RoomPulse';
 import { SwapText } from './SwapText';
+import { WaitWords } from './WaitWords';
 import type { StatusTone, useRoomCopy } from './use-room-copy';
 import styles from './rooms.module.css';
 
@@ -28,7 +29,7 @@ const TONE: Record<StatusTone, string> = {
  * dashed or dusty). With the floor to itself (`data-spread` on its face) it spreads the newest
  * commits and what is not committed into columns.
  */
-export function MiniRoom({ room, live, copy, showOwner, retiring }: { room: RoomEntry; live: RoomLive; copy: RoomCopy; showOwner: boolean; retiring: boolean }) {
+export function MiniRoom({ room, live, copy, showOwner, retiring, linked }: { room: RoomEntry; live: RoomLive; copy: RoomCopy; showOwner: boolean; retiring: boolean; linked: boolean }) {
   const look = roomLook(room.state);
   const status = copy.status(room, live);
   const owner = copy.owner(room, live.lines);
@@ -48,7 +49,9 @@ export function MiniRoom({ room, live, copy, showOwner, retiring }: { room: Room
         <span className="text-body leading-body text-[color:var(--color-text-tertiary)]" data-testid="work-room-status">
           {/* The room's light while a counted file change is under a minute old. */}
           {live.pulse?.changedJustNow ? <i aria-hidden className={styles.miniLight} data-testid="work-room-light" /> : null}
-          <SwapText value={status.lead} ink={cn('font-[var(--font-weight-emphasis)]', TONE[status.tone])} />
+          <WaitWords waiting={linked && room.state.kind === 'waiting'}>
+            <SwapText value={status.lead} ink={cn('font-[var(--font-weight-emphasis)]', TONE[status.tone])} />
+          </WaitWords>
           {status.rest ? <> · {status.rest}</> : null}
           {showOwner ? (
             <span className={styles.ownerText} data-testid="work-room-who">

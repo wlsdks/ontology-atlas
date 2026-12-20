@@ -123,9 +123,8 @@ export const VOCABULARY = {
     },
     ko: {
       words: [
-        { word: /frontmatter/i, use: '파일 맨 위 정보칸 / the info block at the top', parenthesizedOk: true },
-        { word: /프론트매터/, use: '파일 맨 위 정보칸' },
-        { word: /문서 상단 속성|문서 속성/, use: '파일 맨 위 정보칸 — 같은 것을 세 이름으로 부르고 있었다' },
+        { word: /프론트매터/, use: 'frontmatter, as developers write it' },
+        { word: /문서 상단 속성|문서 속성/, use: 'frontmatter — 같은 것을 세 이름으로 부르고 있었다' },
         { word: /엣지/, use: '연결' },
         { word: /렌더링/, use: '화면에 그리다' },
         { word: /파싱/, use: '읽어 들이다' },
@@ -230,6 +229,26 @@ export const VOCABULARY = {
     zh: { name: '智能体设置', banned: /智能体\s*[→›]\s*模型|“智能体”的“模型”/ },
     labels: ['navRail.agents', 'agents.title', 'searchWidgets.shortcuts.rows.goTo_agents'],
     shortTile: { ko: 'navRail.agents', ja: 'navRail.agents' },
+  },
+  // Technical words stay as developers say them (decision 187bca02 and "Display words follow
+  // developer usage"): frontmatter, and in Korean the loanwords for commit, push, pull, merge and review. The words Atlas coined
+  // in their place, and status labels that blur review into checking, may not come back. An agent
+  // reads a prompt in the model's own words, so prompt keys are exempt.
+  developerWords: {
+    applies: ['ko', 'en'],
+    notApplicable: {
+      ja: 'ja and zh change only where the same word was wrong; their info-block renderings moved to frontmatter unresearched, so no ban is measured yet',
+      zh: 'ja and zh change only where the same word was wrong; their info-block renderings moved to frontmatter unresearched, so no ban is measured yet',
+    },
+    ko: {
+      banned: [/정보칸/, /시작 시드/, /병합/],
+      // A whole short label reading "needs checking", with or without one noun before it; a sentence that uses the words passes.
+      statusLabel: /^(?:\S+ )?(?:검토|점검|확인) 필요$/,
+      // Latin git verbs outside a code span read as a button name, not Korean.
+      gitVerb: /(?:Commit|Push|Pull)(?![a-z])/,
+    },
+    en: { banned: [/info block/i] },
+    agentFacing: /(?:prompt|Prompt|Request|\.request)$/,
   },
   folderWord: {
     applies: ['ko', 'en', 'ja', 'zh'],

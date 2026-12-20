@@ -1,6 +1,6 @@
 {
   "headline": "一张展示代码构建了什么、各部分如何相连的地图",
-  "body": "打开你的本体文件夹：地图取自每个文件顶部的几行内容，<keep>Claude Code</keep> 等编码智能体也会读写这些内容。",
+  "body": "打开一个文件夹：地图取自每个文件顶部的 frontmatter，<keep>Claude Code</keep> 等编码智能体也会读写这些内容。",
   "openLabel": "打开文件夹",
   "openBusy": "正在打开文件夹…",
   "buildFromCodeLabel": "根据代码构建本体",

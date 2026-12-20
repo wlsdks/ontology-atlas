@@ -746,7 +746,7 @@ describe("DocFrontmatterBlock unreadable parser lines", () => {
 
     const rows = screen.getAllByTestId("doc-frontmatter-issue");
     const text = rows.map((row) => row.textContent ?? "").join("\n");
-    expect(text).toContain("정보칸의 한 줄을 읽지 못했어요");
+    expect(text).toContain("frontmatter의 한 줄을 읽지 못했어요");
     expect(text).toContain("따옴표로 연 값이 닫히지 않았어요");
     // An unknown code would fall back to the code string, so this also proves both entries exist.
     expect(text).not.toContain("malformed-frontmatter-line");

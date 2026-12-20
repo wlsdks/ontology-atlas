@@ -21,7 +21,7 @@
   "newHeading": "新概念 {count}",
   "conflictHeading": "地址冲突 {count}",
   "conflictNone": "没有冲突：全部都是新的。",
-  "kindlessNote": "{count} 个文件因缺少 kind 被排除（在文件顶部的信息块中加上 kind: 即可导入）",
+  "kindlessNote": "{count} 个文件因缺少 kind 被排除（在文件顶部的 frontmatter 中加上 kind: 即可导入）",
   "resolutionLabel": "冲突处理",
   "resolutionSkip": "跳过",
   "resolutionPrefix": "加上源文件夹名作前缀",

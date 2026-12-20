@@ -16,7 +16,7 @@
     "ended": "会话已结束",
     "started": "{time} 开始",
     "worktrees": "{count} 个工作树",
-    "waiting": "等你回复 {count}",
+    "waiting": "{count} 项需要输入",
     "cleanup": "{count} 个待清理",
     "onStage": "台上 {count}",
     "below": "下方 {count}"
@@ -92,7 +92,6 @@
     "showInFolders": "按文件夹显示这个会话的文件夹",
     "withoutSession": "{count} 个文件夹没有会话",
     "showByFolder": "按文件夹显示",
-    "pointTo": "显示是哪些会话",
     "none": {
       "title": "{repo} 中没有正在工作的代理会话",
       "body": "Claude Code、Codex 或 Atlas 中的 Claude Agent 在这个仓库的文件夹中工作时，会显示在这里。按文件夹排列时会显示所有工作树。"
@@ -214,7 +213,7 @@
   "gitRefusedBody": "在该文件夹中运行 git status 可以看到原因。解决后请重新读取。",
   "readAgain": "重新读取",
   "header": {
-    "waiting": "等你回复 {count}",
+    "waiting": "{count} 项需要输入",
     "sameFolder": "同一文件夹 {count}",
     "cleanup": "待清理 {count}",
     "pointTo": "显示是哪些工作树",
@@ -228,7 +227,6 @@
     "unread": "未能读取未提交的文件"
   },
   "floor": {
-    "below": "下面几层",
     "working": "{count} 个工作中",
     "worktrees": "{count} 个工作树"
   },
@@ -296,6 +294,7 @@
   },
   "age": {
     "minutes": "{minutes} 分钟",
+    "underMinute": "不到 1 分钟",
     "hours": "{hours} 小时 {minutes} 分钟",
     "about": "约 {age}",
     "ago": "{age} 前"
@@ -330,8 +329,9 @@
       "gpu": "GPU 已连续 30 秒超过 90%"
     },
     "fit": {
-      "label": "工作中的工作树",
-      "count": "{running} / 约 {fits}"
+      "label": "占用 CPU 的工作树",
+      "count": "{working, number} 个中 {running, number} 个",
+      "room": "同时约可容纳 {fits, number} 个"
     },
     "queue": "排队 ×{times}",
     "pressure": {
@@ -347,6 +347,7 @@
     "resting": "空闲"
   },
   "withoutAgent": "没有智能体的工作树（{count, number}）",
+  "withoutAgentMerged": " · 已合并到 {branch} {merged, number}",
   "row": {
     "commits": "{count} 个提交",
     "live": {

@@ -20,7 +20,7 @@
     "atlasCompared": "Atlas compared with code graphs, wikis, note apps and CLAUDE.md",
     "firstFiveMinutes": "Getting started",
     "readingTheMap": "Reading the map",
-    "vaultStructure": "The ontology folder: Markdown files and their info block",
+    "vaultStructure": "The ontology folder: Markdown files and their frontmatter",
     "whatBecomesANode": "Choosing concepts: domain, capability, component",
     "relations": "Relations between concepts",
     "studio": "Editing concepts and relations",

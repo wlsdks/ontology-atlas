@@ -64,7 +64,7 @@ const ALERT_CLASS = 'font-[var(--font-weight-emphasis)] text-[color:var(--color-
 
 /**
  * Agents: the worktrees an agent is in now, with what this computer carries. Worktrees with no
- * agent fold into one line at the bottom, since no other screen shows a worktree's work.
+ * agent fold into one line right under the last cards, since no other screen shows a worktree's work.
  */
 export function WorkStatusPage() {
   const t = useTranslations('workStatus');
@@ -149,12 +149,14 @@ export function WorkStatusPage() {
     [arrange, allRooms, tracks, live.sessions],
   );
   const waiting = arrange === 'session' ? waitingSessions : allRooms.filter(room => room.state.kind === 'waiting').length;
-  /** Points at what a header count names; a count of rooms shows the building first, a worktree without an agent its folded line's rooms. */
-  const pointTo = (show: () => void, rooms: boolean, withoutAgent = false) => {
+  /** The worktrees whose session is working: the cards the load line's CPU count sits under. */
+  const sessionsWorking = allRooms.filter(room => room.state.kind === 'working').length;
+  /** Points at the rooms a header count names: the building first, a worktree without an agent its folded line's rooms. */
+  const pointTo = (show: () => void, withoutAgent: boolean) => {
     const unfold = withoutAgent && !showWithout;
-    if (!unfold && (!rooms || arrange === 'folder')) return show();
+    if (!unfold && arrange === 'folder') return show();
     if (unfold) setShowWithout(true);
-    if (rooms && arrange !== 'folder') workshopArrangement.write('folder');
+    if (arrange !== 'folder') workshopArrangement.write('folder');
     // The rooms are drawn by the commit the new arrangement or the unfolded line starts; the pointing follows it.
     intent.step(() => {
       show();
@@ -216,6 +218,20 @@ export function WorkStatusPage() {
 
   const baseBranch = snapshot?.baseBranch ?? 'main';
   const branch = (chunks: React.ReactNode) => <code className={BRANCH_CLASS}>{chunks}</code>;
+  // The line names how many of them are merged, which the header's Clean up merged would take; it adds no action of its own.
+  const withoutRow = working && working.without > 0 ? (
+    <button
+      type="button"
+      data-testid="agents-without-agent"
+      aria-expanded={showWithout}
+      onClick={() => setShowWithout(shown => !shown)}
+      className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'text-body leading-body' })}
+    >
+      <ChevronRight size={ICON_SIZE.sm} aria-hidden className={cn('motion-safe:transition-transform', showWithout && 'rotate-90')} />
+      {t('withoutAgent', { count: working.without })}
+      {working.withoutMerged > 0 ? t('withoutAgentMerged', { merged: working.withoutMerged, branch: baseBranch }) : null}
+    </button>
+  ) : null;
   // Empty is a repository with no worktree beside main; worktrees folded away for want of an agent
   // still keep the board, its header and the line that opens them.
   const empty = plan !== null && plan.stage.length === 0 && plan.floors.length === 0 && !working?.without;
@@ -261,12 +277,7 @@ export function WorkStatusPage() {
                 </Link>
               </span>
             ) : null}
-            <WaitingLine
-              count={waiting}
-              ages={waitAges}
-              title={arrange === 'session' ? t('bySession.pointTo') : t('header.pointTo')}
-              onPoint={() => pointTo(() => pointToRooms('waiting', reduced), false)}
-            />
+            <WaitingLine count={waiting} ages={waitAges} />
             {conflicts > 0 ? (
               <span>
                 {' · '}
@@ -282,7 +293,7 @@ export function WorkStatusPage() {
                   type="button"
                   data-testid={`work-status-alert-${alert.kind}`}
                   title={t('header.pointTo')}
-                  onClick={() => pointTo(() => pointToRooms(alert.kind, reduced), true, alert.kind === 'cleanup')}
+                  onClick={() => pointTo(() => pointToRooms(alert.kind, reduced), alert.kind === 'cleanup')}
                   className={ALERT_CLASS}
                 >
                   {alert.label}
@@ -321,7 +332,7 @@ export function WorkStatusPage() {
       />
       <section data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
       {load.status === 'pending' || load.status === 'read' || load.status === 'failed' ? (
-        <ComputerRow status={load.status} sample={load.sample} judgement={load.judgement} />
+        <ComputerRow status={load.status} sample={load.sample} judgement={load.judgement} working={sessionsWorking} />
       ) : null}
       <ModelsInUse rows={sessionList.rows} />
       {plan === null || tracks === null ? (
@@ -348,22 +359,9 @@ export function WorkStatusPage() {
           arrange={arrange}
           onArrange={workshopArrangement.write}
           repo={snapshot?.repository ?? folder}
+          foot={withoutRow}
         />
       )}
-      {working && working.without > 0 ? (
-        <div className="shrink-0 border-t border-[color:var(--color-divider)] px-10 py-2">
-          <button
-            type="button"
-            data-testid="agents-without-agent"
-            aria-expanded={showWithout}
-            onClick={() => setShowWithout(shown => !shown)}
-            className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'text-body leading-body' })}
-          >
-            <ChevronRight size={ICON_SIZE.sm} aria-hidden className={cn('motion-safe:transition-transform', showWithout && 'rotate-90')} />
-            {t('withoutAgent', { count: working.without })}
-          </button>
-        </div>
-      ) : null}
       </section>
       {cleanupState.phase !== 'idle' ? <CleanupDialog state={cleanupState} actions={CLEANUP_ACTIONS} /> : null}
     </main>

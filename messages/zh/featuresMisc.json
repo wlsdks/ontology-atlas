@@ -27,7 +27,7 @@
     "emptyEyebrow": "还没有本体",
     "emptyTitle": "创建本体起步文件",
     "emptyBodyLine1": "会创建五个 Markdown 起步文件：项目、领域、能力、组件和 README。同时还会创建 <code>.mcp.json</code> 和 <code>.codex/config.toml</code>。",
-    "emptyBodyLine2": "按你的项目修改每个文件的头部信息，Atlas 会据此更新目录树、地图和编辑器。",
+    "emptyBodyLine2": "按你的项目修改每个文件的 frontmatter，Atlas 会据此更新目录树、地图和编辑器。",
     "definitionLabel": "本体记录什么",
     "definitionBody": "用 Markdown 记录这个文件夹构建了什么、依赖什么，以及一次改动会影响什么。项目、领域、能力、组件及其关系共同构成本体。",
     "proofLocalLabel": "文件留在本地",

@@ -603,6 +603,21 @@ test.describe("work status rooms", () => {
     expect(await spills(page), "session lines that wrap or overflow in the panel").toEqual([]);
   });
 
+  test("opens Needs input from a waiting room's state words, and its panel from the rest of the room", async ({ page }) => {
+    await openWorkStatus(page, [main, checkout(1)], {}, { width: 1440, height: 900 });
+    await setSessions(page, said(1, ["waitingApproval"]));
+    const waiting = room(page, LIVE);
+    await expect(waiting.getByTestId("work-room-wait")).toHaveText("Waiting for your approval");
+    // The room's own button covers the face; a press elsewhere on it still opens the room's panel.
+    await waiting.locator("[data-room-press]").click({ position: { x: 40, y: 40 } });
+    await expect(page.getByTestId("work-room-panel-sessions")).toBeVisible();
+    // Pressed where a person sees them, the words reach the link rather than the button under them:
+    // the page leaves Agents (this harness opens no folder, so Needs input sends it on to the start).
+    await expect(waiting.getByTestId("work-room-wait")).toHaveAttribute("href", "/en/for-you/");
+    await waiting.getByTestId("work-room-wait").click();
+    await expect(page).not.toHaveURL(/\/work-status\//);
+  });
+
   test("keeps a session's name to one short line on the screen alone, and drops it at the names switch", async ({ page }) => {
     const logged: string[] = [];
     page.on("console", (message) => logged.push(message.text()));

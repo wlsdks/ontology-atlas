@@ -336,7 +336,7 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     expect(screen.getByTestId('acp-permission-card').textContent).not.toContain(KO.taskReview.authority.unknown);
     const effect = screen.getByTestId('task-review-allow-scope');
     expect(effect).toHaveTextContent(KO.taskReview.allowEffectNamed.replace('{name}', 'refund'));
-    for (const word of ['의미', '코드 검증', '병합', '배포']) {
+    for (const word of ['의미', '코드 검증', '머지', '배포']) {
       expect(effect.textContent, `${word} is no longer said anywhere`).toContain(word);
     }
 
@@ -365,7 +365,7 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     };
     const { view, resolve } = taskCard(vi.fn(), controller);
     render(view);
-    expect(screen.getByTestId('task-review-authority-meaning')).toHaveTextContent('검토 대기');
+    expect(screen.getByTestId('task-review-authority-meaning')).toHaveTextContent('리뷰 대기');
     fireEvent.click(screen.getByTestId('task-review-depth-compare'));
     const compare = screen.getByTestId('task-review-compare');
     expect(compare).toHaveTextContent('Refund only after settlement.');
@@ -803,8 +803,8 @@ describe('permission card: shows the document verdict before writing', () => {
 
     render(cardWithVerdict({ ok: false, problems: [missing('title'), missing('created_by')] }));
     const block = screen.getByTestId('acp-permission-page-verdict');
-    expect(block.textContent).toContain('파일 맨 위 정보칸에 title 줄이 없어요.');
-    expect(block.textContent).toContain('파일 맨 위 정보칸에 created_by 줄이 없어요.');
+    expect(block.textContent).toContain('파일 맨 위 frontmatter에 title 줄이 없어요.');
+    expect(block.textContent).toContain('파일 맨 위 frontmatter에 created_by 줄이 없어요.');
 
     expect(block.textContent).not.toContain('is missing. The page name a person reads.');
   });
@@ -815,8 +815,8 @@ describe('permission card: shows the document verdict before writing', () => {
     const block = screen.getByTestId('acp-permission-page-verdict');
     expect(block.textContent).toContain('6건');
 
-    expect(block.textContent).toContain('파일 맨 위 정보칸에 sources 줄이 없어요.');
-    expect(block.textContent).not.toContain('파일 맨 위 정보칸에 summary 줄이 없어요.');
+    expect(block.textContent).toContain('파일 맨 위 frontmatter에 sources 줄이 없어요.');
+    expect(block.textContent).not.toContain('파일 맨 위 frontmatter에 summary 줄이 없어요.');
     expect(block.textContent).toContain('그 밖에 2건');
   });
 

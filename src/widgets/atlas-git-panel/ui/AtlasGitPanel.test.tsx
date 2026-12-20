@@ -359,7 +359,7 @@ describe("AtlasGitPanel desktop", () => {
     // Never removed: it stays on the track, inactive, and says why instead of acting.
     const button = await screen.findByTestId("atlas-git-snapshot-button");
     expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(button).toHaveAccessibleName("Commit");
+    expect(button).toHaveAccessibleName("커밋");
     expect(button).toHaveAccessibleDescription(/고친 문서가 없어요/);
   });
 
@@ -697,7 +697,7 @@ describe("AtlasGitPanel setup mode", () => {
     expect(steps[0]).toHaveAttribute("data-step-state", "done");
     expect(steps[1]).toHaveAttribute("data-step-state", "current");
     expect(steps[2]).toHaveAttribute("data-step-state", "todo");
-    expect(ladder).not.toHaveTextContent("Push");
+    expect(ladder).not.toHaveTextContent("푸시");
   });
 
   it("marks the third ladder step current before recording starts", async () => {
@@ -802,7 +802,7 @@ describe("AtlasGitPanel empty workbench", () => {
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
     const button = await screen.findByTestId("atlas-git-snapshot-button");
-    expect(button).toHaveAccessibleName("Commit");
+    expect(button).toHaveAccessibleName("커밋");
     expect(button).not.toHaveTextContent(/\d|atlasGit/);
 
     fireEvent.click(button);
@@ -889,7 +889,7 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
   it("names the repository-wide Pull and does not invent unknown counts", async () => {
     installDesktopGit({ status: { ...STATUS_WITH_CHANGES, ahead: null, behind: null } });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
-    expect(await screen.findByRole("button", { name: /^Pull/ })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: /^풀/ })).toBeEnabled();
     expect(screen.getByTestId("atlas-git-remote-pull")).not.toHaveTextContent(/\d/);
     // Unknown counts claim nothing: no "same as this computer", no check mark.
     expect(screen.queryByTestId("atlas-git-divergence")).toBeNull();
@@ -897,8 +897,8 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
   });
 
   it.each([
-    { ahead: null, behind: null, hint: "Push할 커밋 수를 아직 몰라요. 다시 확인을 누르면 읽어 와요" },
-    { ahead: 0, behind: 1, hint: "마지막으로 확인한 원격 기준 Push할 커밋이 없어요" },
+    { ahead: null, behind: null, hint: "푸시할 커밋 수를 아직 몰라요. 다시 확인을 누르면 읽어 와요" },
+    { ahead: 0, behind: 1, hint: "마지막으로 확인한 원격 기준 푸시할 커밋이 없어요" },
   ])("describes Push for ahead=$ahead and behind=$behind", async ({ ahead, behind, hint }) => {
     installDesktopGit({
       status: { ...STATUS_WITH_CHANGES, changedCount: 0, ahead, behind },
@@ -929,7 +929,7 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
     // Steps that exist only on the remote are not in local history: their row opens what Pull
     // would touch, the whole repository, and pulls nothing itself.
     fireEvent.click(screen.getByTestId("atlas-git-behind-row"));
-    expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("저장소 전체 · Pull이 바꿀 수 있는 곳");
+    expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("저장소 전체 · 풀이 바꿀 수 있는 곳");
     expect(tauriApiMock.invoke.mock.calls.filter(([command]) => command === "git_pull")).toHaveLength(0);
   });
 
@@ -2562,7 +2562,7 @@ describe("AtlasGitPanel — the remote state is told as it is", () => {
 
     const plate = await screen.findByTestId("atlas-git-remote-state");
     expect(screen.getByTestId("atlas-git-location-ref")).toHaveTextContent("feature-x");
-    expect(plate).toHaveTextContent("origin에 아직 Push하지 않은 브랜치예요");
+    expect(plate).toHaveTextContent("origin에 아직 푸시하지 않은 브랜치예요");
     expect(plate).not.toHaveTextContent("원격 저장소가 아직 없어요");
     // Nothing on this screen can reach the form that rewrites `origin`.
     expect(screen.queryByTestId("atlas-git-remote-toggle")).toBeNull();
@@ -2570,7 +2570,7 @@ describe("AtlasGitPanel — the remote state is told as it is", () => {
     const push = screen.getByTestId("atlas-git-remote-push");
     act(() => push.focus());
     const [hint] = await screen.findAllByTestId("atlas-git-remote-push-hint");
-    expect(hint).toHaveTextContent("feature-x 브랜치를 origin에 처음 Push해요");
+    expect(hint).toHaveTextContent("feature-x 브랜치를 origin에 처음 푸시해요");
     expect(hint).toHaveTextContent("git push -u origin feature-x");
 
     fireEvent.click(push);
@@ -2580,7 +2580,7 @@ describe("AtlasGitPanel — the remote state is told as it is", () => {
     }));
     expect(snapshotInvokeCalls()).toHaveLength(0);
     expect(await screen.findByTestId("atlas-git-remote-notice")).toHaveTextContent(
-      "feature-x 브랜치를 origin에 Push했어요",
+      "feature-x 브랜치를 origin에 푸시했어요",
     );
     expect(setRemoteCalls()).toHaveLength(0);
   });
@@ -2596,7 +2596,7 @@ describe("AtlasGitPanel — the remote state is told as it is", () => {
     expect(tick).toBeChecked();
     expect(tick).toBeEnabled();
     expect(screen.getByTestId("atlas-git-confirm-step")).toHaveTextContent(
-      "feature-x 브랜치를 처음 Push하고",
+      "feature-x 브랜치를 처음 푸시하고",
     );
 
     fireEvent.click(screen.getByTestId("atlas-git-confirm-button"));
@@ -2655,11 +2655,11 @@ describe("AtlasGitPanel — the remote state is told as it is", () => {
     expect(screen.getByTestId("atlas-git-location-ref")).toHaveTextContent("f3e793f");
     expect(screen.getByTestId("atlas-git-location-ref")).not.toHaveTextContent("HEAD");
     expect(plate).toHaveAttribute("data-remote-state", "detached");
-    expect(plate).toHaveTextContent("Push하려면 브랜치가 필요해요");
+    expect(plate).toHaveTextContent("푸시하려면 브랜치가 필요해요");
     expect(plate).not.toHaveTextContent("원격 저장소가 아직 없어요");
     // Said once: the plate states it, the lane names the missing branch; the full sentence with
     // the way out is the lane fact's hint, never a second line on screen.
-    expect(screen.getByTestId("git-track-push-fact")).toHaveTextContent("Push할 브랜치 없음");
+    expect(screen.getByTestId("git-track-push-fact")).toHaveTextContent("푸시할 브랜치 없음");
     expect(screen.queryAllByText(/Push할 브랜치가 없어요/)).toHaveLength(0);
     for (const id of ["atlas-git-remote-push", "atlas-git-remote-toggle"]) {
       expect(screen.queryByTestId(id)).toBeNull();
@@ -2676,7 +2676,7 @@ describe("AtlasGitPanel — the remote state is told as it is", () => {
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
     const plate = await screen.findByTestId("atlas-git-remote-state");
-    expect(plate).toHaveTextContent("이 브랜치는 Push할 곳이 정해지지 않았어요");
+    expect(plate).toHaveTextContent("이 브랜치는 푸시할 곳이 정해지지 않았어요");
     expect(plate).not.toHaveTextContent("원격 저장소가 아직 없어요");
     expect(screen.queryByTestId("atlas-git-remote-toggle")).toBeNull();
     expect(screen.queryByTestId("atlas-git-remote-push")).toBeNull();
@@ -2885,7 +2885,7 @@ describe("AtlasGitPanel — a saved remote is not a dead end", () => {
       expect(calls[0][1]).toMatchObject({ expectedBranch: "main", setUpstream: true });
     });
     const notice = await screen.findByTestId("atlas-git-remote-notice");
-    expect(notice).toHaveTextContent("main 브랜치를 origin에 Push했어요");
+    expect(notice).toHaveTextContent("main 브랜치를 origin에 푸시했어요");
     // Said with the screen it describes: the three remote actions are already there.
     await waitFor(() => expect(screen.queryByTestId("atlas-git-remote-state")).toBeNull());
     expect(screen.getByTestId("atlas-git-remote-fetch")).toBeInTheDocument();
@@ -2904,7 +2904,7 @@ describe("AtlasGitPanel — a saved remote is not a dead end", () => {
     const optIn = screen.getByTestId("atlas-git-push-optin");
     expect(optIn).toBeEnabled();
     expect(optIn).toBeChecked();
-    expect(screen.getByTestId("atlas-git-confirm-step")).toHaveTextContent("main 브랜치를 처음 Push하고");
+    expect(screen.getByTestId("atlas-git-confirm-step")).toHaveTextContent("main 브랜치를 처음 푸시하고");
     fireEvent.click(screen.getByTestId("atlas-git-confirm-button"));
     await waitFor(() => {
       const calls = snapshotInvokeCalls();
@@ -2983,7 +2983,7 @@ describe("AtlasGitPanel — a saved remote is not a dead end", () => {
     fireEvent.click(await screen.findByTestId("atlas-git-confirm-button"));
     const line = await screen.findByTestId("atlas-git-snapshot-result");
     // "Saved 2 · Saved 2 and sent to …" said the save twice.
-    expect(line.textContent).toBe("2개 커밋하고 git@github.com:me/repo.git에 Push했어요");
+    expect(line.textContent).toBe("2개 커밋하고 git@github.com:me/repo.git에 푸시했어요");
     sent.unmount();
 
     tauriApiMock.invoke.mockReset();
@@ -3065,7 +3065,7 @@ describe("AtlasGitPanel — review fixes on the track", () => {
     const station = await screen.findByTestId("git-track-station-unpushed");
     expect(station).not.toHaveTextContent("이 컴퓨터에만");
     // An unknown count draws no numeral and no mark: the state phrase is the station.
-    expect(station).toHaveTextContent(/^Push 여부 모름$/);
+    expect(station).toHaveTextContent(/^푸시 여부 모름$/);
     expect(station.querySelector("[data-state-mark]")).toBeNull();
     const sections = screen.getAllByTestId("atlas-git-section").map((section) => section.getAttribute("data-section"));
     expect(sections).toContain("commits");

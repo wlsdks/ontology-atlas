@@ -11,7 +11,7 @@
     "kindLabel": "種類",
     "projectLabel": "プロジェクト · {count}",
     "clearFilter": "絞り込みを解除",
-    "emptyNoCorpus": "検索できる概念はまだありません。このフォルダのファイル先頭の情報ブロックに種類を書くと、そのファイルが最初の概念になります。",
+    "emptyNoCorpus": "検索できる概念はまだありません。このフォルダのファイル先頭のfrontmatterに種類を書くと、そのファイルが最初の概念になります。",
     "emptyIndexed": "{count}件を検索できます。日本語も英語も使えます。",
     "emptyNoMatch": "{scope}に「{query}」に合う概念はありません。",
     "emptyNoMatchFiltered": "現在の絞り込みでは「{query}」に合う結果がありません。上の絞り込みを解除すると、検索範囲が広がります。",

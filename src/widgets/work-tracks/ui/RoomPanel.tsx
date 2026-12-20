@@ -11,6 +11,7 @@ import { PanelSection as Section, PanelStats } from './panel-parts';
 import { LoadSection, PulseSection, SessionsSection } from './RoomLiveSections';
 import { roomLiveOf, type BuildingLive } from '../model/room-live';
 import type { StatusTone, useRoomCopy } from './use-room-copy';
+import { WaitWords } from './WaitWords';
 import styles from './rooms.module.css';
 
 type RoomCopy = ReturnType<typeof useRoomCopy>;
@@ -103,7 +104,9 @@ function PanelBody({ room, live: building, tracks, copy, onClose }: { room: Room
             {screen.bezel ? <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">{screen.bezel.main}</span> : null}
             {screen.bezel?.tag ? ` ${screen.bezel.tag}` : null}
             {screen.bezel ? ' · ' : null}
-            <span className={cn(TONE[screen.state.tone], 'font-[var(--font-weight-emphasis)]')}>{screen.state.lead}</span>
+            <span className={cn(TONE[screen.state.tone], 'font-[var(--font-weight-emphasis)]')}>
+              <WaitWords waiting={state.kind === 'waiting'}>{screen.state.lead}</WaitWords>
+            </span>
             {screen.state.rest ? ` · ${screen.state.rest}` : null}
             {screen.worked ? ` · ${screen.worked}` : null}
           </p>

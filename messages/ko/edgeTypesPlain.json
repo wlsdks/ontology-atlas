@@ -4,7 +4,7 @@
   "depends_on": "의존",
   "implements": "구현",
   "uses": "사용",
-  "describes": "근거 문서",
+  "describes": "설명",
   "related_to": "관련",
   "is_a": "상위 개념"
 }

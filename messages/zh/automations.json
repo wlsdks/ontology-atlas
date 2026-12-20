@@ -490,10 +490,10 @@
     "refusal": {
       "unreadable": {
         "notUtf8": "这不是 UTF-8 文本文件。",
-        "noFrontmatter": "文件顶部没有信息块。",
-        "neverCloses": "文件顶部的信息块没有闭合。",
+        "noFrontmatter": "文件顶部没有 frontmatter。",
+        "neverCloses": "文件顶部的 frontmatter 没有闭合。",
         "tooLarge": "文件太大，无法作为自动化读取。",
-        "notYaml": "文件顶部的信息块不是普通的 YAML。"
+        "notYaml": "文件顶部的 frontmatter 不是普通的 YAML。"
       },
       "unknownKey": "“{key}”不是自动化拥有的键。",
       "missingTitle": "自动化没有标题。",

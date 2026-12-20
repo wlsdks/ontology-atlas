@@ -16,7 +16,7 @@
     "ended": "セッション終了",
     "started": "{time}開始",
     "worktrees": "ワークツリー{count}個",
-    "waiting": "返答待ち{count}",
+    "waiting": "入力待ち{count}件",
     "cleanup": "要整理{count}",
     "onStage": "ステージ{count}",
     "below": "下に{count}"
@@ -92,7 +92,6 @@
     "showInFolders": "このセッションのフォルダをフォルダ別で表示",
     "withoutSession": "セッションのないフォルダ{count}個",
     "showByFolder": "フォルダ別で表示",
-    "pointTo": "どのセッションか表示",
     "none": {
       "title": "{repo}で作業中のエージェントセッションはありません",
       "body": "Claude Code、Codex、Atlas内のClaude Agentがこのリポジトリのフォルダで作業すると、ここに表示されます。フォルダ別では、すべてのワークツリーが表示されます。"
@@ -214,7 +213,7 @@
   "gitRefusedBody": "そのフォルダでgit statusを実行すると理由がわかります。解決したら、もう一度読み込んでください。",
   "readAgain": "もう一度読み込む",
   "header": {
-    "waiting": "返答待ち{count}",
+    "waiting": "入力待ち{count}件",
     "sameFolder": "同じフォルダ{count}",
     "cleanup": "整理{count}",
     "pointTo": "どのワークツリーか表示",
@@ -228,7 +227,6 @@
     "unread": "未コミットのファイルを読み取れませんでした"
   },
   "floor": {
-    "below": "下の階",
     "working": "{count}個が作業中",
     "worktrees": "ワークツリー{count}"
   },
@@ -296,6 +294,7 @@
   },
   "age": {
     "minutes": "{minutes}分",
+    "underMinute": "1分未満",
     "hours": "{hours}時間{minutes}分",
     "about": "約{age}",
     "ago": "{age}前"
@@ -330,8 +329,9 @@
       "gpu": "GPUが30秒間90%を超えています"
     },
     "fit": {
-      "label": "作業中のワークツリー",
-      "count": "{running} / 約{fits}"
+      "label": "CPUを使っているワークツリー",
+      "count": "{working, number}件中{running, number}件",
+      "room": "同時に約{fits, number}件まで"
     },
     "queue": "待ち行列 ×{times}",
     "pressure": {
@@ -347,6 +347,7 @@
     "resting": "休止中"
   },
   "withoutAgent": "エージェントのいないワークツリー（{count, number}）",
+  "withoutAgentMerged": " · {branch}にマージ済み{merged, number}",
   "row": {
     "commits": "コミット{count}",
     "live": {

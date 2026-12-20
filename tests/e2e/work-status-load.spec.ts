@@ -64,7 +64,7 @@ test.describe("work status load", () => {
     await expect(row.getByTestId("workshop-computer-cores")).toContainText("11.6 / 12");
     await expect(row.getByTestId("workshop-computer-memory")).toContainText("62.1 / 64");
     await expect(row.getByTestId("workshop-computer-memory").locator('[data-level-tone="act"]')).toHaveCount(1);
-    await expect(row.getByTestId("workshop-computer-fit")).toContainText("2 / about 1");
+    await expect(row.getByTestId("workshop-computer-fit")).toContainText("2 of 2fits about 1 at once");
     await expect(room(page, "feat/heavy").getByTestId("work-room-load-fact")).toBeVisible();
 
     // Two samples over every line: the header once said memory, CPU and GPU words here.
@@ -98,8 +98,8 @@ test.describe("work status load", () => {
     await expect(row.getByTestId("workshop-computer-verdict")).toHaveText("Room to spare");
     expect((await bridgeCalls(page)).loadSamples).toBeGreaterThan(samplesWhileOff);
     await page.keyboard.press("Escape");
-    // Calm, the fit draws all its pips: the longest line the name column holds at 1040.
-    await expect(row.getByTestId("workshop-computer-fit")).toContainText("2 / about 18");
+    // Calm, the room estimate grows: the longest line the name column holds at 1040.
+    await expect(row.getByTestId("workshop-computer-fit")).toContainText("2 of 2fits about 18 at once");
     expect(await textOutsideTheRow(page)).toEqual([]);
 
     await page.goto("/ko/work-status/");
