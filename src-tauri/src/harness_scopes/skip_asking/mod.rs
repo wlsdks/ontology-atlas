@@ -80,6 +80,7 @@ pub(crate) struct SkipFile<'a> {
     pub status: FileStatus,
     /// `None` unless the file was read and parsed.
     pub fields: Option<&'a SkipFields>,
+    pub disable_all_hooks: Option<bool>,
 }
 
 /// A settings folder: the User file a session there reads in place of `~/.claude/settings.json`.
@@ -139,10 +140,21 @@ struct Row {
     left_out: Vec<String>,
 }
 
+/// A settings folder whose sessions start with every hook off, and the file that decides it.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HooksOff {
+    /// `None` when no home folder is known, so no User file was looked for.
+    folder_id: Option<String>,
+    file_id: String,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SkipAsking {
     folders: Vec<SettingsFolder>,
+    /// The folders where `disableAllHooks` turns every hook off, in `folders` order.
+    hooks_off: Vec<HooksOff>,
     /// Terminal-profile homes past the cap, counted and not read.
     homes_not_read: usize,
     count: usize,
@@ -197,6 +209,7 @@ fn slot<'a>(file: &SkipFile<'a>) -> Slot<'a> {
         file_id: file.id,
         scope: file.scope,
         fields: file.fields,
+        disable_all_hooks: file.disable_all_hooks,
     }
 }
 
@@ -264,6 +277,22 @@ pub(crate) fn skip_asking<'a>(
         .filter(|file| failed(file))
         .map(|file| file.id.to_string())
         .collect();
+    let hooks_off: Vec<HooksOff> = if users.is_empty() {
+        vec![(None, resolve_in(None))]
+    } else {
+        users
+            .iter()
+            .map(|user| (Some(user.id.to_string()), resolve_in(Some(user))))
+            .collect()
+    }
+    .iter()
+    .filter_map(|(folder_id, folder)| {
+        rules::hooks_off(folder).map(|file_id| HooksOff {
+            folder_id: folder_id.clone(),
+            file_id: file_id.to_string(),
+        })
+    })
+    .collect();
     let rows: Vec<Row> = ROWS
         .iter()
         .map(|rule| {
@@ -321,6 +350,7 @@ pub(crate) fn skip_asking<'a>(
         .collect();
     SkipAsking {
         folders,
+        hooks_off,
         homes_not_read,
         count: rows.len(),
         on: rows.iter().filter(|row| row.skips).count(),

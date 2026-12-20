@@ -13,7 +13,7 @@ const hook = (event: string, command: string, matcher: string | null = null): Sc
 });
 function file(id: string, tool: ScopeFile['tool'], scope: ScopeFile['scope'], path: string, hooks: ScopeHook[] = [], status: ScopeFile['status'] = 'read'): ScopeFile {
   return {
-    id, tool, scope, path, picked: false, status, failure: null, bytes: status === 'read' ? 200 : null, modifiedMs: null, hooks,
+    id, tool, scope, path, realPath: path, picked: false, status, failure: null, bytes: status === 'read' ? 200 : null, modifiedMs: null, hooks,
     hooksTruncated: 0, unknownEvents: 0, disableAllHooks: null, allowManagedHooksOnly: null,
     permissionCounts: status === 'read' ? { allow: 2, deny: 0, ask: 0 } : null,
   };

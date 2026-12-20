@@ -29,6 +29,7 @@ function scopeFile(id: string, tool: "claude-code" | "codex", scope: string, pat
     tool,
     scope,
     path,
+    realPath: path,
     picked: false,
     status,
     failure: null,

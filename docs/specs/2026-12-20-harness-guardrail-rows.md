@@ -443,9 +443,9 @@ characters at most, for the 6.5rem column
 3. Propose-and-copy a fragment, with its own record and a code-reviewer
    (`AGENTS.md:73`). Next when the departure's falsifier fires.
 4. The same answer through MCP for agents. Next on Risk 3's probe.
-5. `disableAllHooks` precedence moved from TypeScript
-   (`src/entities/agent-scopes/model/scope-findings.ts:38`) into this
-   resolver. Next with any change to that switch.
+5. Done 2026-12-20: `disableAllHooks` precedence moved from TypeScript into
+   this resolver (`skip_asking/rules.rs`, `hooks_off`), resolved per settings
+   folder.
 
 ## Draft for the decision record
 
@@ -553,3 +553,32 @@ outweigh the first idea. To reverse it, Later 3 under its own record.
   - New keys: `unsetRow.inbound`, `incomplete`, `fileReason`,
     `wrongType.*`; `unresolved` now carries the files; the tab lead
     (`harness.guardrails.lead`) names settings.
+- 2026-12-20: follow-ups from the code review.
+  - `disableAllHooks` resolves per settings folder in Rust
+    (`skipAsking.hooksOff`), so Later 5 is done. Managed, Local and Project
+    decide for every folder; a User file, a profile home's included, decides
+    only for the sessions that read it. With more than one folder, its line
+    names the folder (`harness.scopes.finding.allOffFolder`); with one, the
+    words are unchanged.
+  - Two User files are two settings folders, and a session reads one of them,
+    so the same hook in both is no longer tagged "In two files". A shared file
+    holding it still is.
+  - A file's `path` stays the shown text, without bidirectional or format
+    characters; the new `realPath` keeps the path on disk, and Copy path copies
+    it. Where settings live only shows paths, so it keeps `path`.
+- 2026-12-20: fix round after the security review.
+  - `realPath` is `null` when the path on disk holds a control character, and
+    Copy path is not offered then: a folder name with a line break or an
+    escape could run a command when pasted. Bidirectional and format
+    characters stay, since the path needs them to open.
+  - The fourth exception's Returned row names each file's shown path, the
+    on-disk path for Copy path, and `disableAllHooks` resolved per settings
+    folder. Both paths are the same file's path the reader already returned,
+    so no new decision record.
+  - "In two files" is left out only between two settings folders' User files,
+    by membership in `skipAsking.folders`; a picked file inside another
+    repository is not a folder, so a hook it shares with `~/.claude` is
+    tagged.
+  - When the managed file turns every hook off, its line says the
+    organisation's hooks are off too (`harness.scopes.finding.allOffManaged`);
+    only managed settings can turn managed hooks off.
