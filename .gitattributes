@@ -1,3 +1,11 @@
+# Every text file is LF in the index and in every checkout. Git for Windows checks text out as CRLF
+# under its default `core.autocrlf=true`, and a CRLF copy broke a build that rewrites its route tree,
+# tests that compare files byte for byte, and text Rust embeds with `include_str!` (the MCP server's
+# instructions arrived with `\r\n`). `text=auto` leaves a file Git reads as binary alone; `eol=lf`
+# "uses the same line endings in the working directory as in the index" (gitattributes(5), "eol").
+# The rules below only add to this one or take a file out of it.
+* text=auto eol=lf
+
 # Reproducible Docs Vault outputs are ignored and materialized per worktree.
 # These attributes also keep historical generated diffs readable.
 # No merge driver may silently discard authored records or combine invalid JSON.
@@ -6,45 +14,7 @@ public/docs-vault/** linguist-generated=true
 src/views/download/model/dogfood-census.generated.ts linguist-generated=true
 public/third-party-licenses.txt linguist-generated=true
 
-# `pnpm build:app` rewrites these files with LF and fails when the bytes it read first differ. Git for Windows
-# checks text out as CRLF under its default `core.autocrlf=true`, so the files are pinned to LF everywhere
-# (gitattributes(5): `eol=lf` keeps the working tree's line endings equal to the index's).
-src/app/route-tree.gen.ts text eol=lf
-src/app/app-route-tree.gen.ts text eol=lf
-
-# Rust and Cargo read TOML with either line end, but tests compare the shared clippy files byte for
-# byte with the copies each crate carries, and Git for Windows would check them out as CRLF.
-*.toml text eol=lf
-
-# A file Rust takes in with `include_str!` or `include_bytes!` becomes bytes of the program, so a CRLF
-# checkout changes what it says: the MCP server's instructions arrived with `\r\n` on Windows. Every
-# such file is pinned to LF (`rust-embedded-text-line-endings.contract.test.ts` lists them).
-src-tauri/**/*.rs text eol=lf
-src-tauri/**/*.js text eol=lf
-src-tauri/**/*.json text eol=lf
-src-tauri/**/*.sql text eol=lf
-# The workarounds crate's tests read the English catalogue to check every counted shape has a name.
-messages/en/topology.json text eol=lf
 # A gzip golden is bytes with no line ends; marking it binary keeps Git from ever converting it.
 src-tauri/**/*.json.gz binary
-src-tauri/crates/mcp-server/surface/** text eol=lf
-src-tauri/crates/mcp-server/src/analysis_records/fixtures/** text eol=lf
-templates/organization/_template.md text eol=lf
-templates/organization/automations/*.md text eol=lf
-templates/organization/ko/automations/*.md text eol=lf
-tests/fixtures/*.json text eol=lf
-tests/fixtures/*.jsonl text eol=lf
-tests/fixtures/repeated-fixes/*.md text eol=lf
+# The note-vault fixtures keep the bytes they were written with, line ends included.
 tests/fixtures/note-vault/** -text
-cli/src/lib/vault-files/atomic-write.mjs text eol=lf
-src/entities/analysis-record/model/analysis-record.mts text eol=lf
-src/features/acp-doctor/model/acp-doctor.ts text eol=lf
-src/shared/lib/agent-chat/tauri-acp.ts text eol=lf
-src/shared/lib/open-vault/search-parity-fixture.json text eol=lf
-src/shared/lib/open-vault/snapshot-fixture.json text eol=lf
-src/views/for-you/ui/harness-text.ts text eol=lf
-src-tauri/crates/map-layout/tests/goldens/*.txt text eol=lf
-tests/e2e/organization/fixture-map.json text eol=lf
-src/widgets/organization-map/ui/most-documents-without-a-unit.map.json text eol=lf
-messages/*/harnessImprove.json text eol=lf
-messages/en/library.json text eol=lf
