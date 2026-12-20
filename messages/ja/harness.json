@@ -254,6 +254,7 @@
     "finding": {
       "toolGap": "{toolA}にはこのリポジトリで動作を止められるフックがあり、{toolB}にはありません。{toolB}はその場面で止まりません。",
       "allOff": "{file}でdisableAllHooksが設定されているため、Claude CodeはここでUser、Project、Localファイルのフックを飛ばします。組織が管理するフックはそのまま実行されます。{file}からその行を消すと、また有効になります。",
+      "allOffFolder": "{file}でdisableAllHooksが設定されているため、{folder}を使うClaude CodeのセッションはUser、Project、Localファイルのフックを飛ばします。ほかの設定フォルダを使うセッションと、組織が管理するフックはそのまま実行されます。{file}からその行を消すと、また有効になります。",
       "managedOnly": "組織が自分のフックだけを許可しているため、Claude CodeはUser、Project、Localファイルのフック{count}個を飛ばします。",
       "localTracked": "Gitが{file}をコミットできます。このコンピューターだけに置くには、.claude/settings.local.jsonを「.gitignore」に追加してください。",
       "worktreeLocal": "{folder}はlinked worktreeです。Claude Codeは{file}ではなく、main checkoutの{mainFile}を読みます。",

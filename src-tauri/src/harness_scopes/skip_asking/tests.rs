@@ -404,7 +404,7 @@ fn a_picked_repository_settings_file_is_not_a_settings_folder() {
 fn a_profile_folder_name_is_shown_without_bidi_or_format_characters() {
     let scratch = Scratch::new();
     let repository = scratch.repository();
-    scratch.profile("a\u{202E}emoh\u{200B}", Some("{}"));
+    let home = scratch.profile("a\u{202E}emoh\u{200B}", Some("{}"));
     let scopes = read(&scratch.host(), &repository);
     let folder = &scopes["skipAsking"]["folders"][1];
     assert_eq!(folder["id"], "claude-home-1");
@@ -422,7 +422,63 @@ fn a_profile_folder_name_is_shown_without_bidi_or_format_characters() {
         .iter()
         .find(|file| file["id"] == "claude-home-1")
         .unwrap();
-    assert!(!file["path"].as_str().unwrap().contains('\u{202E}'));
+    let shown = file["path"].as_str().unwrap();
+    assert!(
+        !shown.contains('\u{202E}') && !shown.contains('\u{200B}'),
+        "{shown}"
+    );
+    // Copy path copies the folder as it is on disk.
+    let real = PathBuf::from(file["realPath"].as_str().unwrap());
+    assert_eq!(real, home.join("settings.json"));
+    assert!(real.exists(), "{}", real.display());
+}
+
+fn hooks_off(scopes: &Value) -> Vec<(Value, Value)> {
+    scopes["skipAsking"]["hooksOff"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|off| (off["folderId"].clone(), off["fileId"].clone()))
+        .collect()
+}
+
+#[test]
+fn a_user_files_disable_all_hooks_turns_hooks_off_only_in_its_own_folder() {
+    let scratch = Scratch::new();
+    let repository = scratch.repository();
+    scratch.put_scope("user", r#"{"disableAllHooks": false}"#);
+    scratch.profile("off", Some(r#"{"disableAllHooks": true}"#));
+    scratch.profile("plain", Some("{}"));
+    let scopes = read(&scratch.host(), &repository);
+    let ids: Vec<&str> = scopes["skipAsking"]["folders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|folder| folder["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["claude-user", "claude-home-1", "claude-home-2"]);
+    assert_eq!(
+        hooks_off(&scopes),
+        [(json!("claude-home-1"), json!("claude-home-1"))]
+    );
+}
+
+#[test]
+fn a_shared_files_disable_all_hooks_decides_in_every_folder_above_the_user_files() {
+    let scratch = Scratch::new();
+    let repository = scratch.repository();
+    scratch.put_scope("user", r#"{"disableAllHooks": true}"#);
+    scratch.profile("p", Some(r#"{"disableAllHooks": true}"#));
+    scratch.put_scope("project", r#"{"disableAllHooks": false}"#);
+    assert_eq!(hooks_off(&read(&scratch.host(), &repository)), []);
+    scratch.put_scope("local", r#"{"disableAllHooks": true}"#);
+    assert_eq!(
+        hooks_off(&read(&scratch.host(), &repository)),
+        [
+            (json!("claude-user"), json!("claude-local")),
+            (json!("claude-home-1"), json!("claude-local")),
+        ]
+    );
 }
 
 #[test]

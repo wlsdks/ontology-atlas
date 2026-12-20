@@ -45,7 +45,10 @@ pub(crate) struct ScopeFile {
     id: String,
     tool: Tool,
     scope: Scope,
+    /// The path as shown: a profile folder's name loses bidirectional and format characters.
     path: String,
+    /// The path on disk, for copying; it can hold characters `path` leaves out.
+    real_path: String,
     picked: bool,
     status: FileStatus,
     failure: Option<OpenFailure>,
@@ -286,6 +289,7 @@ fn scope_file(
         id,
         tool,
         scope,
+        real_path: opened.path.clone(),
         path: opened.path,
         picked,
         status,
@@ -371,7 +375,7 @@ pub(super) fn read_scopes(host: &Host, repository: &Path, picked: &[PickedFile])
             opened,
         );
         // A profile folder's name is the terminal manager's, not Atlas's: shown without the
-        // characters that could make it read as another path.
+        // characters that could make it read as another path. `real_path` keeps it for copying.
         file.path = skip_asking::fields::shown(&file.path);
         files.push(file);
     }
@@ -433,6 +437,7 @@ fn skip_file(file: &ScopeFile) -> SkipFile<'_> {
         scope: file.scope,
         status: file.status,
         fields: file.skip.as_ref(),
+        disable_all_hooks: file.disable_all_hooks,
     }
 }
 

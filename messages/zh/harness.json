@@ -254,6 +254,7 @@
     "finding": {
       "toolGap": "{toolA} 有可以在此仓库中阻止操作的钩子，而 {toolB} 没有，所以 {toolB} 在那一刻不会被阻止。",
       "allOff": "{file} 设置了 disableAllHooks，所以 Claude Code 在这里会跳过 User、Project、Local 文件中的钩子。组织管理的钩子仍会运行。从 {file} 中删除那一行即可重新启用。",
+      "allOffFolder": "{file} 设置了 disableAllHooks，所以使用 {folder} 的 Claude Code 会话会跳过 User、Project、Local 文件中的钩子。使用其他设置文件夹的会话和组织管理的钩子仍会运行。从 {file} 中删除那一行即可重新启用。",
       "managedOnly": "组织只允许它自己的钩子，所以 Claude Code 会跳过 User、Project、Local 文件中的 {count} 个钩子。",
       "localTracked": "Git 可以提交 {file}。要让它只留在这台电脑上，请把 .claude/settings.local.json 加入 .gitignore。",
       "worktreeLocal": "{folder} 是 linked worktree。Claude Code 读取的是 main checkout 中的 {mainFile}，而不是 {file}。",

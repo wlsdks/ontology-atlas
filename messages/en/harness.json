@@ -254,6 +254,7 @@
     "finding": {
       "toolGap": "{toolA} has hooks that can stop an action in this repository and {toolB} has none, so {toolB} is not stopped where {toolA} is.",
       "allOff": "{file} sets disableAllHooks, so Claude Code skips the hooks in your User, Project and Local files here. Hooks your organisation manages still run. Removing that line from {file} turns them back on.",
+      "allOffFolder": "{file} sets disableAllHooks, so Claude Code sessions that use {folder} skip the hooks in their User, Project and Local files. Sessions that use another settings folder still run them, and so do hooks your organisation manages. Removing that line from {file} turns them back on.",
       "managedOnly": "Your organisation allows only its own hooks, so Claude Code skips the {count, plural, one {# hook} other {# hooks}} in your User, Project and Local files.",
       "localTracked": "Git can commit {file}. Add .claude/settings.local.json to .gitignore to keep it on this computer.",
       "worktreeLocal": "{folder} is a linked worktree. Claude Code reads {mainFile} in the main checkout and not {file}.",

@@ -50,8 +50,13 @@ export interface ScopeFile {
   id: string;
   tool: ScopeTool;
   scope: ScopeName;
-  /** Absolute path as shown on screen. */
+  /**
+   * Absolute path as shown on screen: a profile folder's name loses bidirectional and format
+   * characters, so this can name a path that does not exist. Copy `realPath`.
+   */
   path: string;
+  /** Absolute path on disk, for copying; it can hold characters `path` leaves out. */
+  realPath: string;
   picked: boolean;
   status: ScopeFileStatus;
   /** Why an `unreadable` file could not be opened; `null` otherwise. */
@@ -157,6 +162,11 @@ export interface SkipRow {
 export interface SkipAsking {
   /** Every Claude Code settings folder read; `id` is its User file's id in `files`. */
   folders: { id: string; path: string }[];
+  /**
+   * The folders whose sessions start with every hook off, and the file whose `disableAllHooks`
+   * decides it, in `folders` order. `folderId` is `null` when no home folder is known.
+   */
+  hooksOff: { folderId: string | null; fileId: string }[];
   /** Terminal-profile homes past the 16 Atlas reads. */
   homesNotRead: number;
   count: number;

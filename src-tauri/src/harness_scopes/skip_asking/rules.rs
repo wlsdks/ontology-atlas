@@ -14,6 +14,8 @@ pub(crate) struct Slot<'a> {
     pub file_id: &'a str,
     pub scope: Scope,
     pub fields: Option<&'a SkipFields>,
+    /// `disableAllHooks` as the file sets it; `None` when unset or the file was not read.
+    pub disable_all_hooks: Option<bool>,
 }
 
 /// One settings folder's files, highest precedence first: managed, Local, Project, User.
@@ -186,6 +188,16 @@ fn mode_word(mode: Mode) -> &'static str {
         Mode::DontAsk => "dontAsk",
         Mode::BypassPermissions => "bypassPermissions",
     }
+}
+
+/// The file whose `disableAllHooks: true` turns every hook off for this folder's sessions, if any.
+/// The highest file that sets the key decides (`settings`, "Settings precedence"), so a User file
+/// decides only for the sessions that read it, and a `false` above it keeps hooks on.
+pub(crate) fn hooks_off<'a>(folder: &Folder<'a>) -> Option<&'a str> {
+    folder
+        .in_order(PRECEDENCE)
+        .find_map(|slot| slot.disable_all_hooks.map(|off| (slot.file_id, off)))
+        .and_then(|(file_id, off)| off.then_some(file_id))
 }
 
 /// C1 `permissions.defaultMode`, with C2 beside it.
