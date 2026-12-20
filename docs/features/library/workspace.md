@@ -733,11 +733,15 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   notice name pruned; never a dot entry, so `.obsidian/` is never opened; names that read
   like a password or key file refused; images, canvases and other files counted as not
   copied; notes only in iCloud counted and never opened, since opening one starts a
-  download. The confirm names the landing folder `sources/obsidian/<vault>/`, lists the
-  notes at the top of the vault and then each first-level folder with its count (a folder
-  with nothing to copy is hidden), ticks nothing, and says what is not copied, that the
-  copies will be in the next commit when the open folder is in a Git work tree (read by
-  looking for a `.git` entry, never by running Git), and what leaves the computer. A
+  download. The confirm says the notes land in `sources/obsidian/<vault>/`, where the Wiki
+  reads them as sources; above the list, that the copies will be in the next commit when the
+  open folder is in a Git work tree (read by looking for a `.git` entry, never by running
+  Git), as a quiet inset. The list is one bordered table: a header row with Select all in the
+  rows' checkbox column, the heading that takes focus (no ring at rest; the first Tab reaches
+  Select all) and the count column's name, then the notes at the top of the vault and each
+  first-level folder with its count as a bare number (a folder with nothing to copy is
+  hidden). It ticks nothing; the disabled press reads **Copy notes**. Under the list: what is
+  and is not copied, and what leaves the computer. A
   vault that holds no notes, or holds the open folder, says so and offers another folder.
   **Copy N notes** hands the ticked files to the existing copy line (`import_offered_sources`,
   progress and **Stop copying**), bytes and names unchanged; the confirm is the large-copy

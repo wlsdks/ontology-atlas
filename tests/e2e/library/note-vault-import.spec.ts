@@ -100,6 +100,7 @@ test.describe("an Obsidian vault comes in as sources", () => {
     await expect(rows).toHaveCount(7);
     for (const row of await rows.all()) await expect(row).not.toBeChecked();
     await expect(confirm.getByTestId("library-import-note-vault-copy")).toBeDisabled();
+    await expect(confirm.getByTestId("library-import-note-vault-copy")).toHaveText("Copy notes");
     await expect(confirm.getByTestId("library-import-note-vault-git")).toHaveCount(0);
     expect(await copiesAsked(page)).toBe(0);
 
@@ -133,5 +134,35 @@ test.describe("an Obsidian vault comes in as sources", () => {
     await expect(confirm.getByTestId("library-import-note-vault-git")).toContainText("sources/obsidian/obsidian-vault");
     for (const row of await confirm.getByTestId("library-import-note-vault-row").all()) await expect(row).not.toBeChecked();
     expect(await copiesAsked(page)).toBe(0);
+
+    // Focus rests on the table's heading, without a ring; the first Tab reaches Select all.
+    const heading = confirm.getByRole("heading", { level: 3, name: /Folders to bring/ });
+    await expect(heading).toBeFocused();
+    expect(await heading.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("none");
+    await page.keyboard.press("Tab");
+    await expect(confirm.getByTestId("library-import-note-vault-select-all")).toBeFocused();
+
+    const layout = await confirm.evaluate((step) => {
+      const rect = (element: Element) => element.getBoundingClientRect();
+      const list = step.querySelector('[data-testid="library-import-note-vault-rows"]')!;
+      const counts = [...step.querySelectorAll('[data-testid="library-import-note-vault-count"]')];
+      const boxes = [...step.querySelectorAll('[data-testid="library-import-note-vault-row"]')];
+      const notes = [...step.querySelectorAll("p")];
+      return {
+        texts: counts.map((cell) => cell.textContent),
+        rights: counts.map((cell) => rect(cell).right),
+        headLeft: rect(step.querySelector('[data-testid="library-import-note-vault-select-all"]')!).left,
+        rowLefts: boxes.map((box) => rect(box).left),
+        gitRule: getComputedStyle(step.querySelector('[data-testid="library-import-note-vault-git"]')!).borderLeftWidth,
+        above: notes.filter((p) => p.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).length,
+        below: notes.filter((p) => p.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_PRECEDING).length,
+      };
+    });
+    for (const text of layout.texts) expect(text).toMatch(/^\d+$/);
+    for (const right of layout.rights) expect(Math.abs(right - layout.rights[0])).toBeLessThanOrEqual(1);
+    for (const left of layout.rowLefts) expect(Math.abs(left - layout.headLeft)).toBeLessThanOrEqual(1);
+    expect(layout.gitRule).toBe("0px");
+    expect(layout.above).toBeLessThanOrEqual(2);
+    expect(layout.below).toBeLessThanOrEqual(2);
   });
 });
