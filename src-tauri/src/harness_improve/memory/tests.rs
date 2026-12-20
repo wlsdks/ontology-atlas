@@ -102,6 +102,68 @@ fn the_note_is_the_catalogues_text_in_the_apps_language() {
     }
 }
 
+/// A catalogue value the page's message formatter shows exactly as written: no argument, tag or
+/// plural syntax, and no apostrophe that would open a quotation.
+fn formats_as_written(text: &str) -> bool {
+    let chars: Vec<char> = text.chars().collect();
+    !text.contains(['{', '}', '<', '>'])
+        && chars.iter().enumerate().all(|(at, c)| {
+            *c != '\'' || !matches!(chars.get(at + 1), Some('{' | '}' | '#' | '|' | '\''))
+        })
+}
+
+/// Your turn quotes `rules.<key>.body` through the page's message formatter, by For you's own
+/// kind-to-rule table, then presses Keep with the kind and the locale alone. The note Keep writes
+/// must end with exactly that text in every kind and language, whichever screen pressed it.
+#[test]
+fn the_note_your_turn_quotes_is_the_note_keep_writes() {
+    let table = include_str!("../../../../src/views/for-you/ui/harness-text.ts");
+    let catalogues = [
+        (
+            "en",
+            include_str!("../../../../messages/en/harnessImprove.json"),
+        ),
+        (
+            "ko",
+            include_str!("../../../../messages/ko/harnessImprove.json"),
+        ),
+        (
+            "ja",
+            include_str!("../../../../messages/ja/harnessImprove.json"),
+        ),
+        (
+            "zh",
+            include_str!("../../../../messages/zh/harnessImprove.json"),
+        ),
+    ];
+    for (locale, catalogue) in catalogues {
+        let catalogue: serde_json::Value = serde_json::from_str(catalogue).unwrap();
+        for kind in Kind::ALL {
+            let wire = serde_json::to_value(kind).unwrap();
+            let entry = format!("{}: '{}',", wire.as_str().unwrap(), kind.rule_key());
+            assert!(table.contains(&entry), "For you's table holds `{entry}`");
+            let quoted = catalogue["rules"][kind.rule_key()]["body"]
+                .as_str()
+                .unwrap();
+            assert!(
+                formats_as_written(quoted),
+                "rules.{}.body in {locale} would not show as written",
+                kind.rule_key()
+            );
+            assert_eq!(note::note_text(kind, locale).unwrap().body, quoted);
+
+            let (folder, versions) = memory(&format!("quoted-{locale}"), Some(INDEX));
+            keep_now(&folder, &versions, kind, locale, false).unwrap();
+            let written = fs::read_to_string(folder.join(kind.note_file())).unwrap();
+            assert!(
+                written.ends_with(&format!("\n\n{quoted}\n")),
+                "{} in {locale} ends with the quoted note",
+                kind.note_file()
+            );
+        }
+    }
+}
+
 #[test]
 fn appending_adds_a_line_ending_only_when_the_index_lacks_one() {
     assert_eq!(note::appended(b"", "x"), b"x\n");

@@ -18,6 +18,7 @@ import type {
   HarnessImproveKeptRow,
   HarnessImproveKind,
   HarnessImproveProposal,
+  HarnessImproveState,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
 /** One source's read: `pending` before its first answer, `failed` when it could not be read. */
@@ -31,6 +32,8 @@ export interface ForYouLedger {
   checkedAtMs: number | null;
   /** Claude Code's memory folder, which a Keep writes its new note into; `null` when unknown. */
   memoryPath: string | null;
+  /** Whether Improve would offer Keep on its proposals now (`improveOffersKeep`). */
+  keepOffered: boolean;
 }
 
 export interface ForYouSourceReads {
@@ -46,10 +49,24 @@ export interface ForYouSourceReads {
   documents: number | null;
 }
 
-/** Not now and its undo, both Improve's own commands, which re-read Improve when they end. */
+/** Keep and Not now with their undos, all Improve's own commands, which re-read Improve when they end. */
 export interface ForYouHarnessActions {
   notNow: (kind: HarnessImproveKind) => Promise<void>;
   restore: (kind: HarnessImproveKind) => Promise<void>;
+  /** Improve's Keep: Rust builds the note from the kind and the locale alone. */
+  keep: (kind: HarnessImproveKind, locale: string) => Promise<HarnessImproveKeptRow>;
+  undo: (keepId: string) => Promise<void>;
+}
+
+/**
+ * Whether Improve itself shows Keep on a proposal, by its own conditions: after its first check on a
+ * supported Mac (`HarnessImproveView`'s early returns), with a memory folder chosen when there are
+ * several (its `needsFolder`), and outside managed settings, where it offers Copy instead
+ * (`ImproveProposalDetail`'s `ProposalActions`).
+ */
+export function improveOffersKeep(state: HarnessImproveState): boolean {
+  const needsFolder = state.memoryFolders.length > 1 && !state.memoryFolders.some((folder) => folder.chosen);
+  return state.status.kind !== 'unsupported' && state.status.checkedAtMs !== null && !needsFolder && !state.managed;
 }
 
 /** The Atlas asks of this folder's docks; a wait from another folder is the notification's, not this list's. */
@@ -196,18 +213,24 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
  */
 export function useHarnessRows(folderStamp: unknown): { read: SourceRead<HarnessImproveProposal>; ledger: ForYouLedger | null; actions: ForYouHarnessActions } {
   const { load, actions } = useHarnessImprove(useHarnessRepository());
-  const { reload, dismiss, restore } = actions;
+  const { reload, dismiss, restore, keep, undo } = actions;
   const readStamp = useRef(folderStamp);
   useEffect(() => {
     if (readStamp.current === folderStamp) return;
     readStamp.current = folderStamp;
     reload();
   }, [folderStamp, reload]);
-  const harnessActions = useMemo<ForYouHarnessActions>(() => ({ notNow: (kind) => dismiss(kind, 'notNow'), restore }), [dismiss, restore]);
+  const harnessActions = useMemo<ForYouHarnessActions>(() => ({ notNow: (kind) => dismiss(kind, 'notNow'), restore, keep, undo }), [dismiss, restore, keep, undo]);
   const ledger = useMemo<ForYouLedger | null>(
     () =>
       load.status === 'ready'
-        ? { kept: load.state.kept, dismissed: load.state.read.dismissed, checkedAtMs: load.state.status.checkedAtMs, memoryPath: load.state.read.memoryPath }
+        ? {
+            kept: load.state.kept,
+            dismissed: load.state.read.dismissed,
+            checkedAtMs: load.state.status.checkedAtMs,
+            memoryPath: load.state.read.memoryPath,
+            keepOffered: improveOffersKeep(load.state),
+          }
         : null,
     [load],
   );

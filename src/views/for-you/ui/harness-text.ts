@@ -1,6 +1,6 @@
 import type { useTranslations } from 'use-intl';
 
-import type { HarnessImproveKind, HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
+import type { HarnessImproveKind, HarnessImproveProposal, HarnessImproveWriteError } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
 /**
  * Improve's words for a proposal, read from its own catalogue (`harnessImprove.json`) the way
@@ -10,7 +10,10 @@ import type { HarnessImproveKind, HarnessImproveProposal } from '@/shared/lib/ha
  */
 export type ImproveT = ReturnType<typeof useTranslations<'harnessImprove'>>;
 
-/** The habit note each kind keeps, by its `rules.*` key. */
+/**
+ * The memory note each kind keeps, by its `rules.*` key: Rust's `Kind::rule_key`, which a Rust test
+ * holds this table to (`the_note_your_turn_quotes_is_the_note_keep_writes`).
+ */
 const RULE_KEY: Readonly<Record<HarnessImproveKind, string>> = {
   longSession: 'newSession',
   bigOutput: 'readParts',
@@ -50,6 +53,19 @@ export function kindTitle(t: ImproveT, kind: HarnessImproveKind): string {
 export function ruleOf(t: ImproveT, kind: HarnessImproveKind): { name: string; description: string; body: string } {
   const key = RULE_KEY[kind];
   return { name: t(`rules.${key}.name`), description: t(`rules.${key}.description`), body: t(`rules.${key}.body`) };
+}
+
+/** Why Improve's Keep left the files as they were, in Improve's own sentence for it. */
+export function keepRefusalOf(t: ImproveT, error: HarnessImproveWriteError | null, file: string): string {
+  switch (error) {
+    case 'changedSince':
+    case 'held':
+      return t('error.changedSince', { file });
+    case 'managed':
+      return t('managed.body');
+    default:
+      return t('error.writeFailed', { file, reason: t('reason.unreadable') });
+  }
 }
 
 /** For you's own words, where a proposal reads as one plain fact instead of Improve's two. */
