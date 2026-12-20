@@ -48,5 +48,5 @@
   "flow": "フロー",
   "today": "今日",
   "forYou": "入力待ち",
-  "needsInputBadge": "入力待ち {count}件"
+  "needsInputBadge": "入力待ち{count}件"
 }

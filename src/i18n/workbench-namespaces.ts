@@ -76,7 +76,7 @@ const MAP_NAMESPACES = [
 /** Keyed by the screen's route id. */
 export const SCREEN_NAMESPACES = {
   '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'nativeErrors', 'openVaultCta', 'termHints'],
-  '/$locale/_app/architecture': ['harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'previewStage'],
+  '/$locale/_app/architecture': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'nativeErrors', 'openVaultCta', 'previewStage', 'termHints'],
   '/$locale/_app/automations': ['automations', 'metadata', 'openVaultCta'],
   '/$locale/_app/changes': ['agentConnect', 'branchReview', 'changeBriefing', 'changeDigest', 'fullDetail', 'gitBriefing', 'metadata', 'nativeErrors', 'openVaultCta', 'prBriefing', 'previewStage', 'releases'],
   '/$locale/_app/docs': ['agentFiles', 'copyFilePath', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'saveTextFile', 'skillParity', 'vaultWidgets'],

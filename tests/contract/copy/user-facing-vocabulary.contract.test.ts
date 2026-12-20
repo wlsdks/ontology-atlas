@@ -91,7 +91,7 @@ describe('words the user reads — one thing, one name', () => {
     ).toEqual([]);
   });
 
-  it('names a capability 기능 and an element 컴포넌트 wherever a person reads a kind', () => {
+  it('names capability and element kinds in the Korean words developers use wherever a person reads a kind', () => {
     const { banned, agentFacing, fileNames } = column('kindWord', 'ko');
     for (const word of banned) {
       const offenders = korean()
@@ -101,7 +101,7 @@ describe('words the user reads — one thing, one name', () => {
     }
   });
 
-  it('names the Review screen 리뷰, never 검토', () => {
+  it('names the Review screen with the Korean loanword, never the older word', () => {
     const { banned, labels } = column('reviewWord', 'ko');
     const byPath = new Map(korean().map((entry) => [entry.path, entry.text]));
     for (const label of labels) {
