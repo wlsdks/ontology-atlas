@@ -643,3 +643,25 @@ fn git_folders_keep_their_modes_and_an_untrusted_fix_runs_nothing() {
     );
     std::fs::set_permissions(&hidden, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
 }
+
+/// Review r5: Atlas copies a fix's objects whatever folder it runs from, even one under the home
+/// folder, which the sandbox cannot read; the read runs from inside the fix's places.
+#[cfg(target_os = "macos")]
+#[test]
+fn objects_reach_the_repository_when_atlas_runs_from_a_folder_the_sandbox_cannot_read() {
+    let mut fix = Fix::new();
+    let here = std::env::current_dir().unwrap();
+    fix.scope.hidden.home = here.parent().map(Path::to_path_buf);
+    let store = crate::private_objects_in(&fix.scope.places.temp_parent);
+    std::fs::create_dir_all(&store).unwrap();
+    std::fs::write(fix.worktree.join("new.ts"), "export const fresh = 1;\n").unwrap();
+    let id = Command::new("git")
+        .args(["hash-object", "-w", "new.ts"])
+        .current_dir(&fix.worktree)
+        .env("GIT_OBJECT_DIRECTORY", &store)
+        .output()
+        .unwrap();
+    let id = String::from_utf8_lossy(&id.stdout).trim().to_string();
+    assert_eq!(crate::objects::keep_new_objects(&fix.scope), Ok(()));
+    git(&fix.checkout, &["cat-file", "-e", &id]);
+}

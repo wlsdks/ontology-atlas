@@ -20,8 +20,6 @@ pub(super) struct FixGround {
 }
 
 fn run(cwd: &Path, args: &[&str]) -> Result<Output, String> {
-    // sandbox-residue: `git` in the checkout, or in a fix whose Git folders `located` walked just
-    //   before.
     crate::git::git_command(cwd, args)
         .map_err(|reason| format!("worktree-failed:{reason}"))?
         .env("LC_ALL", "C")

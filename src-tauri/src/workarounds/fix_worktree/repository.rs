@@ -45,7 +45,6 @@ pub(super) struct Run {
 
 /// Runs `git` in `cwd` through the app's hardened runner. Only a run that could not start fails.
 pub(super) fn git(cwd: &Path, args: &[&str]) -> Result<Run, String> {
-    // sandbox-residue: as `fix_check::ground::git`.
     let output = crate::git::git_command(cwd, args)
         .map_err(|_| failed("git-refused"))?
         .env("LC_ALL", "C")
@@ -75,7 +74,6 @@ pub(crate) fn common_dir(repo_root: &Path) -> Result<PathBuf, String> {
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
         "common-dir",
     )?;
-    // sandbox-residue: the repository's `.git`, which no command writes.
     fs::canonicalize(out.trim()).map_err(|_| failed("common-dir"))
 }
 
@@ -158,8 +156,6 @@ pub(super) fn worktree_in_place(expected: &Path, recorded: Option<&PathBuf>) -> 
     if recorded.map(PathBuf::as_path) != Some(expected) {
         return false;
     }
-    // sandbox-residue: the worktree folder itself, which no command can replace, and the name
-    //   `.git`, never followed.
     let Ok(metadata) = fs::symlink_metadata(expected) else {
         return false;
     };
@@ -272,12 +268,9 @@ pub(crate) fn recorded_admin(
     worktree: &Path,
     temp_parent: &Path,
 ) -> Option<PathBuf> {
-    // sandbox-residue: the repository's `.git` and the worktree's parent, which no command writes.
     let common = fs::canonicalize(common).ok()?;
-    // sandbox-residue: as above.
     let parent = fs::canonicalize(worktree.parent()?).ok()?;
     let worktree = parent.join(worktree.file_name()?);
-    // sandbox-residue: `worktrees` itself is closed to commands; each record is read below.
     let records = fs::read_dir(common.join("worktrees")).ok()?;
     records
         .filter_map(Result::ok)
@@ -302,10 +295,7 @@ pub(crate) fn verified_admin(
     worktree: &Path,
     temp_parent: &Path,
 ) -> Option<PathBuf> {
-    // sandbox-residue: the repository's `.git` and the fix's worktree as Atlas made it; resolved
-    // only to compare.
     let common = fs::canonicalize(common).ok()?;
-    // sandbox-residue: as above.
     let worktree = fs::canonicalize(worktree).ok()?;
     let admin = recorded_admin(&common, &worktree, temp_parent)?;
     let read = |folder: &Path, name: &str| {
@@ -316,7 +306,6 @@ pub(crate) fn verified_admin(
         Some(String::from_utf8_lossy(&file.bytes).trim().to_string())
     };
     let back_to_common = read(&admin, "commondir")?;
-    // sandbox-residue: resolved only to compare with the repository's `.git`.
     if fs::canonicalize(admin.join(back_to_common)).ok()? != common {
         return None;
     }
@@ -327,7 +316,6 @@ pub(crate) fn verified_admin(
     } else {
         worktree.join(pointed)
     };
-    // sandbox-residue: resolved only to compare with the record found above.
     (fs::canonicalize(pointed).ok()? == admin).then_some(admin)
 }
 
@@ -338,7 +326,6 @@ pub(crate) fn remove_check_worktree(repo_root: &Path, worktree: &Path) -> Result
     let base = base_path(worktree).ok_or_else(|| failed("base"))?;
     let common = common_dir(repo_root)?;
     let record = recorded_admin(&common, &base, &super::temp_parent_of(worktree));
-    // sandbox-residue: the name `<leaf>-base` in Atlas's own folder, never followed.
     if fs::symlink_metadata(&base).is_ok() {
         if check_worktree_at(repo_root, worktree)?.is_none() {
             return Ok(false);

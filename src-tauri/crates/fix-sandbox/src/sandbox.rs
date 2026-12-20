@@ -45,8 +45,6 @@ const PACKAGE_STORE: &str = "Library/pnpm/store";
 
 /// The package store's folders a command may write: each version's project list.
 fn package_store_registries(home: &Path) -> Vec<PathBuf> {
-    // sandbox-residue: the package store's own folder is closed to commands; only each `projects`
-    //   inside it is writable.
     let Ok(entries) = std::fs::read_dir(home.join(PACKAGE_STORE)) else {
         return Vec::new();
     };
@@ -324,8 +322,6 @@ impl Rules {
 /// A fresh temporary folder for one command inside the fix's own `temp_parent`, removed when the
 /// command is released.
 pub fn temp_folder(temp_parent: &Path, name: &str) -> Result<PathBuf, String> {
-    // sandbox-residue: `temp_parent` and the store in it are closed themselves; the command's
-    //   folder is made here, never found.
     std::fs::create_dir_all(temp_parent).map_err(|err| format!("temp-failed:{err}"))?;
     std::fs::create_dir_all(temp_parent.join("objects"))
         .map_err(|err| format!("temp-failed:{err}"))?;
@@ -369,8 +365,6 @@ fn ready_branch_folders(places: &Places) {
         common.join("logs/refs/heads").join(&places.branch),
     ] {
         if let Some(folder) = file.parent() {
-            // sandbox-residue: `refs/heads` and the folders to the fix branch are closed to
-            //   commands.
             let _ = std::fs::create_dir_all(folder);
         }
     }
@@ -400,7 +394,13 @@ pub(crate) fn read_only_git(scope: &Scope, args: &[&str]) -> Command {
     let private = private_objects(&scope.places);
     let rules = rules(scope, &private);
     let mut command = sandbox_exec(&rules, &rules.read_only_profile());
-    command.arg("git").args(args).env_clear();
+    // Started from the repository's `.git`, which the sandbox reads: Atlas's own folder may be one
+    // it cannot, and Git stops when it cannot read where it starts.
+    command
+        .arg("git")
+        .args(args)
+        .env_clear()
+        .current_dir(&scope.places.common_folder);
     if !scope.path.is_empty() {
         command.env("PATH", &scope.path);
     }
@@ -421,7 +421,6 @@ pub fn sandboxed_command(program: Program<'_>, cwd: &Path, scope: &Scope, temp: 
     if let Some(home) = &scope.hidden.home {
         // pnpm records the project here; the folder itself is closed to the command.
         for registry in package_store_registries(home) {
-            // sandbox-residue: as for the store above: `projects` is made here, closed itself.
             let _ = std::fs::create_dir_all(registry);
         }
     }

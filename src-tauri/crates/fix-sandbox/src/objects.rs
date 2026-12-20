@@ -6,7 +6,7 @@
 //! an object it is not. The fix's branch and index then resolve in the person's own Git.
 //!
 //! The command may still run in the background when this happens, and it wrote the store, so the
-//! store is trusted for nothing: links are removed first (`end`), and the reading half runs in the
+//! store is trusted for nothing: a link there marks the fix untrusted first (`end`), and the reading half runs in the
 //! same sandbox, writing nothing, so even a link swapped in after that walk leads only to what the
 //! command could read itself.
 
@@ -19,8 +19,6 @@ use crate::written::WrittenFolder;
 
 /// `git` with only what these commands need: the repository's `.git`, the search path and home.
 fn git(scope: &Scope, args: &[&str]) -> Command {
-    // sandbox-residue: `unpack-objects` writes the repository's shared store, which no command
-    //   writes, from the pack Atlas holds in memory.
     let mut command = Command::new("git");
     command
         .env_clear()

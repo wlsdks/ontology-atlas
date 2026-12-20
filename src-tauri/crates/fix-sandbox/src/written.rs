@@ -62,11 +62,12 @@ impl WrittenFolder {
             .map_err(|err| self.refused(relative, &err))
     }
 
-    /// Removes every link beneath this folder, the link itself and never what it leads to;
-    /// answers how many went.
-    pub fn remove_links(&self) -> Result<usize, String> {
+    /// Refuses at any link beneath this folder, and at anything the walk cannot read: Git makes no
+    /// link in its administrative folders or object store, so one there is residue, and removing it
+    /// would only race a job that plants it again. Nothing is removed.
+    pub fn refuse_links(&self) -> Result<(), String> {
         self.folder
-            .remove_links()
+            .refuse_links()
             .map_err(|err| self.refused("the walk", &err))
     }
 
@@ -226,8 +227,8 @@ mod sys {
             std::fs::File::from(made).write_all(&file.bytes)
         }
 
-        pub(super) fn remove_links(&self) -> std::io::Result<usize> {
-            remove_links_in(self.0.try_clone()?, 0)
+        pub(super) fn refuse_links(&self) -> std::io::Result<()> {
+            refuse_links_in(self.0.try_clone()?, 0)
         }
     }
 
@@ -236,9 +237,9 @@ mod sys {
         Ok(FileType::from_raw_mode(stat.st_mode) == FileType::Symlink)
     }
 
-    /// Links go only once the folder is listed: what was listed as a folder is opened from this
-    /// handle refusing a link, so one swapped in since refuses rather than leads out.
-    fn remove_links_in(folder: OwnedFd, depth: usize) -> std::io::Result<usize> {
+    /// What was listed as a folder is opened from this handle refusing a link, so one swapped in
+    /// since refuses too.
+    fn refuse_links_in(folder: OwnedFd, depth: usize) -> std::io::Result<()> {
         if depth > DEEPEST {
             return Err(odd("deeper than Git's folders go"));
         }
@@ -252,7 +253,6 @@ mod sys {
             }
         }
         let folder = listing.fd()?;
-        let (mut links, mut folders) = (Vec::new(), Vec::new());
         for (name, kind) in entries {
             let kind = match kind {
                 FileType::Unknown => FileType::from_raw_mode(
@@ -261,21 +261,16 @@ mod sys {
                 kind => kind,
             };
             match kind {
-                FileType::Symlink => links.push(name),
-                FileType::Directory => folders.push(name),
+                FileType::Directory => {
+                    let inner = rustix::fs::openat(folder, &name, FOLDER, Mode::empty())?;
+                    refuse_links_in(inner, depth + 1)?;
+                }
                 FileType::RegularFile => {}
+                FileType::Symlink => return Err(odd("a link, which Git never makes here")),
                 _ => return Err(odd("not a file or folder")),
             }
         }
-        for link in &links {
-            rustix::fs::unlinkat(folder, link.as_c_str(), AtFlags::empty())?;
-        }
-        let mut removed = links.len();
-        for name in &folders {
-            let inner = rustix::fs::openat(folder, name.as_c_str(), FOLDER, Mode::empty())?;
-            removed += remove_links_in(inner, depth + 1)?;
-        }
-        Ok(removed)
+        Ok(())
     }
 }
 
@@ -351,8 +346,8 @@ mod sys {
             std::fs::write(path, &file.bytes)
         }
 
-        pub(super) fn remove_links(&self) -> std::io::Result<usize> {
-            Ok(0)
+        pub(super) fn refuse_links(&self) -> std::io::Result<()> {
+            Ok(())
         }
     }
 }

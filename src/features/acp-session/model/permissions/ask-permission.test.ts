@@ -325,6 +325,20 @@ describe('the agent\'s own shell command in a fix session (review r4)', () => {
     }
   });
 
+  it('offers no standing yes in a fix session, so every later command asks and is checked (review r5)', async () => {
+    const always = { optionId: 'always', kind: 'allow_always', name: 'Always' };
+    const fix = session(WORKTREE, null);
+    fix.value.fixShellCheck = async () => null;
+    void askPermission({ ...shell, options: [...OPTIONS, always] }, fix.value);
+    await vi.waitFor(() => expect(fix.pending).toHaveLength(1));
+    expect(fix.pending[0]?.request.options.map((option) => option.kind)).toEqual(['allow_once', 'reject_once']);
+
+    const plain = session(WORKTREE, null);
+    void askPermission({ ...shell, options: [...OPTIONS, always] }, plain.value);
+    await vi.waitFor(() => expect(plain.pending).toHaveLength(1));
+    expect(plain.pending[0]?.request.options).toContainEqual(always);
+  });
+
   it('asks nothing of Rust for a refusal, or outside a fix session', async () => {
     const refused = session(WORKTREE, null);
     const check = vi.fn(async () => 'never asked');
