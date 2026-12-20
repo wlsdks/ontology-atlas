@@ -13,15 +13,19 @@ import { waitForPageSettled } from '../settle';
 
 const HANGUL = '%ED%95%9C%EA%B8%80';
 
-/** Addresses scripts, agents and tests write: `%20` forms, Hangul, text that looks like a number, a hash. */
+/**
+ * Addresses scripts, agents and tests write: `%20` forms, Hangul, text that looks like a number, a hash.
+ * This folder is a codebase, where `/agents/` redirects to Harness › Setup, so the agent board is opened
+ * at the address it is drawn on.
+ */
 const OPENED_AS_WRITTEN = [
-  '/en/agents/?tab=mcp&note=a%20b&workbench=edit',
+  '/en/architecture/?view=setup&tab=mcp&note=a%20b&workbench=edit',
   `/ko/library/?tab=wiki&guides=off&q=${HANGUL}%20x`,
   '/en/projects/?p=1&guides=off',
   `/en/architecture/?role=${HANGUL}&guides=off#h`,
   '/en/topology/?p=capability%3Aa%20b&workbench=edit',
   '/en/library/?q=a+b&p=a%2Fb',
-  '/en/agents/?tag=a&tab=mcp&tag=b',
+  '/en/architecture/?tag=a&view=setup&tab=mcp&tag=b',
 ];
 
 function countDocumentRequests(page: Page) {

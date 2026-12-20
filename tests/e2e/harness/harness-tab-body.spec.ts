@@ -251,8 +251,26 @@ test.describe("the tab row and the rail", () => {
     });
   }
 
+  /**
+   * Answers detection with Claude installed, as on the computer whose Claude Code sessions Improve
+   * read; with none installed a plain address arrives on Setup instead of Improve.
+   */
+  async function installDetectedClaude(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+      type Internals = { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
+      const internals = (window as unknown as { __TAURI_INTERNALS__: Internals }).__TAURI_INTERNALS__;
+      const inner = internals.invoke.bind(internals);
+      const claude = {
+        id: "claude-acp", label: "Claude Agent", state: "ready", verified: true, isolated: true, icon: null, brandInk: null, description: "",
+        website: null, license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: null, installable: true,
+      };
+      internals.invoke = (command, args = {}) => (command === "acp_detect_runtimes" ? Promise.resolve([claude]) : inner(command, args));
+    });
+  }
+
   async function open(page: Page, state: HarnessImproveState, address = "/ko/architecture/", { failScan = false } = {}) {
     await installHarnessRuntime(page);
+    await installDetectedClaude(page);
     await installImprove(page, state);
     if (failScan) await installFailingScan(page);
     await mountHarnessVault(page);
