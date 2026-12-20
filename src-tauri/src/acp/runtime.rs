@@ -26,8 +26,7 @@ pub(crate) fn acp_detect_runtimes(
             &skip
         },
     };
-    let home =
-        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    let home = crate::home::home_folder();
     let path = std::env::var_os("PATH");
     // Include app installs, or the screen still says installation is required.
     let app_data_for_paths = app.path().app_data_dir().ok();
@@ -272,8 +271,7 @@ pub(crate) fn acp_install_cli(
         read_text: &read_text,
         login_ok: &login_ok,
     };
-    let home =
-        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    let home = crate::home::home_folder();
     // The bundled npm is the fallback when the system has none.
     let managed_node_bin = acp::install::node::managed_node_bin_dir(&app_data);
     let dirs = acp::detection::command_lookup::candidate_bin_dirs(
@@ -393,8 +391,7 @@ fn prepare_adapter(app: &tauri::AppHandle, runtime_id: &str) -> Result<AdapterRe
         read_text: &read_text,
         login_ok: &skip_login,
     };
-    let home =
-        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    let home = crate::home::home_folder();
     let app_data = app
         .path()
         .app_data_dir()
@@ -544,8 +541,7 @@ fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDocto
         read_text: &read_text,
         login_ok: &login_ok,
     };
-    let home =
-        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    let home = crate::home::home_folder();
     let path = std::env::var_os("PATH");
     let app_data_for_paths = app.path().app_data_dir().ok();
     let managed_bin = app_data_for_paths

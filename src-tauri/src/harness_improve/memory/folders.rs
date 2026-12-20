@@ -39,7 +39,7 @@ pub(crate) struct Machine {
 impl Machine {
     pub fn current() -> Self {
         Self {
-            home: std::env::var_os("HOME").map(PathBuf::from),
+            home: crate::home::home_folder(),
             managed: MANAGED_SETTINGS.iter().map(PathBuf::from).collect(),
         }
     }
@@ -49,8 +49,8 @@ impl Machine {
 /// terminal profile's `home`, in that order, each once.
 pub fn config_homes(fs: &dyn ConfigFs) -> Vec<PathBuf> {
     let configured = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from);
-    match std::env::var_os("HOME") {
-        Some(home) => config_homes_from(fs, Path::new(&home), configured),
+    match crate::home::home_folder() {
+        Some(home) => config_homes_from(fs, &home, configured),
         None => Vec::new(),
     }
 }
@@ -265,10 +265,7 @@ pub(crate) fn shown_path(path: &Path, home: Option<&Path>) -> String {
 
 /// The folder a `MemoryFolder` names, its `~` expanded again.
 pub fn folder_path(folder: &MemoryFolder) -> PathBuf {
-    expand_shown(
-        &folder.path,
-        std::env::var_os("HOME").map(PathBuf::from).as_deref(),
-    )
+    expand_shown(&folder.path, crate::home::home_folder().as_deref())
 }
 
 pub(crate) fn expand_shown(path: &str, home: Option<&Path>) -> PathBuf {

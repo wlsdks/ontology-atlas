@@ -187,7 +187,7 @@ pub(crate) fn row_id(salt: &str, found: &FoundFile) -> String {
 
 /// A path as the person writes it, `~` for the home folder.
 pub(crate) fn tilde(path: &Path) -> String {
-    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from)
+    if let Some(home) = crate::home::home_folder()
         && let Ok(rest) = path.strip_prefix(&home)
     {
         return Path::new("~").join(rest).to_string_lossy().into_owned();

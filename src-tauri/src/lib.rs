@@ -37,6 +37,7 @@ mod harness_conflicts;
 mod harness_improve;
 mod harness_scopes;
 mod harness_source;
+mod home;
 mod jev;
 mod library;
 mod llm;
@@ -298,9 +299,8 @@ pub fn run() {
             // on, choose where grants persist, and re-grant the app's own vault
             // container plus every vault and code folder a prior launch recorded.
             if let Ok(store) = app.path().app_data_dir() {
-                let container = std::env::var("HOME")
-                    .ok()
-                    .map(|home| default_vault_parent_dir(&home));
+                let container =
+                    crate::home::home_folder().map(|home| default_vault_parent_dir(&home));
                 vault::grants::initialize(
                     store.join("granted-vault-roots.json"),
                     store.join("granted-source-roots.json"),

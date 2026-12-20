@@ -53,9 +53,7 @@ pub(super) struct GitRun {
 /// Rebuilt for every command (about 40 µs), so a Node installed while the app is open
 /// is found by the next commit.
 fn git_search_path() -> OsString {
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from);
+    let home = crate::home::home_folder();
     search_path_from(home.as_deref(), std::env::var_os("PATH").as_deref())
 }
 

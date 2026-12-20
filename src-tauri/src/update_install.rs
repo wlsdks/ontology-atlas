@@ -388,7 +388,7 @@ fn package_file_name(url: &tauri::Url, format: PackageFormat) -> Option<String> 
 fn downloads_folder() -> Option<PathBuf> {
     dirs::download_dir()
         .filter(|folder| folder.is_dir())
-        .or_else(dirs::home_dir)
+        .or_else(crate::home::home_folder)
 }
 
 #[derive(Clone, Copy, Serialize)]

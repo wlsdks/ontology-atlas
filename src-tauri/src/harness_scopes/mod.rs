@@ -120,10 +120,7 @@ pub(super) struct Host {
 impl Host {
     fn current() -> Self {
         let platform = Platform::current();
-        let home_key = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-        let home = std::env::var_os(home_key)
-            .filter(|home| !home.is_empty())
-            .map(PathBuf::from);
+        let home = crate::home::home_folder();
         let program_data = std::env::var("ProgramData")
             .ok()
             .filter(|_| platform == Platform::Windows);

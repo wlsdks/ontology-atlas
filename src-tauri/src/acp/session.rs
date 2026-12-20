@@ -313,8 +313,7 @@ pub(crate) fn acp_start(
         read_text: &read_text,
         login_ok: &login_ok,
     };
-    let home =
-        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    let home = crate::home::home_folder();
     // Include app installs, or the screen keeps asking for installation.
     let app_data_for_paths = app.path().app_data_dir().ok();
     let managed_bin = app_data_for_paths

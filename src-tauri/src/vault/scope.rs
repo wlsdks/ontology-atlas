@@ -88,9 +88,7 @@ pub(crate) fn vault_root_rejection(root: &Path) -> Option<&'static str> {
         return Some("bundle-directory");
     }
 
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-        .map(PathBuf::from)
-        .and_then(|p| crate::verbatim::canonicalize(p).ok());
+    let home = crate::home::home_folder().and_then(|p| crate::verbatim::canonicalize(p).ok());
     let root_directory = DirectoryIdentity::of(root);
     if home
         .as_deref()

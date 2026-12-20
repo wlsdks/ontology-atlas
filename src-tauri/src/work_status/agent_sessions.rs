@@ -276,7 +276,7 @@ pub(crate) fn claude_sessions(processes: &[AgentProcess]) -> Vec<SeenSession> {
 
 #[cfg(target_os = "macos")]
 fn read_list(working_folder: &Path, keep_names: bool) -> Result<Vec<ListedSession>, ReadStatus> {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let home = crate::home::home_folder();
     let home = home.ok_or(ReadStatus::NotFound)?;
     let program = call::installed_program(&home).ok_or(ReadStatus::NotFound)?;
     let command = call::list_command(&program, &home, working_folder);

@@ -14,7 +14,7 @@ const PROJECT_LISTING_CAP: usize = 4096;
 /// `~/.claude`, `CLAUDE_CONFIG_DIR` when this app's environment names an absolute one, and each
 /// terminal profile's `home`, in that order, each once.
 pub(crate) fn config_homes() -> Vec<PathBuf> {
-    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+    let Some(home) = crate::home::home_folder() else {
         return vec![];
     };
     let mut homes = vec![home.join(".claude")];
