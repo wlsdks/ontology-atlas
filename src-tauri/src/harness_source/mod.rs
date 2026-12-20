@@ -1,10 +1,13 @@
 //! Read-only harness files of a vault project's one bound folder. The page never sends a source
 //! path; a scan derives the root once and checks every request and its link target.
 
+mod experiments;
 pub(crate) mod read;
 pub(crate) use agent_file_scan::read_scope as scope;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use experiments::{read_experiment_records, read_experiment_text};
 
 use crate::gray_area::scope::resolve_binding_metadata;
 use crate::vault::scope::normalize_relative_path;
@@ -182,6 +185,13 @@ pub(crate) fn list_directory(
 
 pub(crate) fn read_text(root: &Path, relative_path: &str) -> Result<HarnessSourceText, String> {
     let target = resolve_inside(root, relative_path, Want::Read)?;
+    // An experiment file's text leaves only through `read_experiment_text`, which first checks that
+    // the file declares itself a record; this general read would send any `.md` there.
+    if target.class == ReadClass::ExperimentRecord
+        || read_class(relative_path) == ReadClass::ExperimentRecord
+    {
+        return Err("harness-path-not-allowed".into());
+    }
     let file = read::read_bounded_text(root, &target.relative)?;
     Ok(HarnessSourceText {
         text: agent_file_scan::project(target.class, &file.text),

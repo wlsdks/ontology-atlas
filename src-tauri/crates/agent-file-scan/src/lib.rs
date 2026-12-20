@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod bindings_tests;
 mod declarations;
+pub mod experiments;
 mod hooks;
 mod projection;
 pub mod read_scope;

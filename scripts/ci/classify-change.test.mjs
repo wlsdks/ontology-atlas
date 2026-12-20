@@ -513,9 +513,8 @@ test('dependency patches are known and run every exhaustive lane', () => {
 });
 
 test('every currently tracked path belongs to a known impact namespace', () => {
-  const files = execFileSync('git', ['ls-files'], { encoding: 'utf8' })
-    .trim()
-    .split('\n')
+  const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
+    .split('\0')
     .filter(Boolean);
   assert.ok(files.length > 0, 'tracked-path inventory is unexpectedly empty');
   assert.deepEqual(buildImpactPlan({ files }).unknownPaths, []);

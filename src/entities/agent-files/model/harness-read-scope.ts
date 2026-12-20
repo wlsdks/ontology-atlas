@@ -5,6 +5,7 @@ export type HarnessReadClass =
   | 'codex-hooks'
   | 'toml-mcp-headers'
   | 'package-scripts'
+  | 'experiment-record'
   | 'not-allowed'
   | 'denied'
   | 'invalid';
@@ -92,6 +93,13 @@ function isDeniedName(name: string): boolean {
   return DENIED_STEMS.has(stem) || (hasExtension && DENIED_EXTENSIONS.has(lower.slice(dot + 1)));
 }
 
+/** A Markdown file directly in `docs/experiments` other than its `README.md`: a candidate record. */
+function isExperimentCandidate(parts: readonly string[]): boolean {
+  if (parts.length !== 3 || parts[0] !== 'docs' || parts[1] !== 'experiments') return false;
+  const name = parts[2]!;
+  return name.length > 3 && name.endsWith('.md') && !name.startsWith('.') && name.toLowerCase() !== 'readme.md';
+}
+
 function under(path: string, tree: string): boolean {
   return path.startsWith(`${tree}/`);
 }
@@ -108,6 +116,7 @@ export function harnessReadClass(path: string): HarnessReadClass {
   if (READ_TREES.some((tree) => under(clean, tree))) return 'text';
   if (parts.length === 2 && parts[0] === '.githooks') return 'text';
   if (parts.length === 3 && clean.startsWith('.github/workflows/') && /\.ya?ml$/.test(clean)) return 'text';
+  if (isExperimentCandidate(parts)) return 'experiment-record';
   return 'not-allowed';
 }
 

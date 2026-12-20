@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTranslations } from 'use-intl';
 
@@ -32,6 +32,8 @@ import { HarnessSessionLoad } from './HarnessSessionLoad';
 import { formatBytes } from './harness-setup-format';
 import { SetupItemDetail, type TranslateFn } from './harness-setup-item';
 import { leadCell, ScopeHookDetail, ScopeHookList, ScopeParityList, type ExplainScope } from './scope-hooks';
+import { SkipAskingDetail, SkipAskingGroup } from './HarnessSkipAsking';
+import { skipOptionKey, skipRowOf } from '../model/skip-asking';
 import { SECTION_OF_TAB, type HarnessSectionTab, type HarnessSetupModel } from './use-harness-setup-model';
 import type { PathStageId } from '../model/checks-path/checks-path-types';
 import { ChecksPathView } from './checks-path/ChecksPathView';
@@ -126,6 +128,7 @@ export function HarnessSectionView({
   onAskAgent = null,
   missedPlace = null,
   showVendorMarks = true,
+  initialItem = null,
 }: {
   tab: HarnessSectionTab;
   model: HarnessSetupModel;
@@ -145,6 +148,8 @@ export function HarnessSectionView({
   missedPlace?: MissedPlace | null;
   /** False keeps each tool's name and leaves out its logo, for a copy of the screen outside the app. */
   showVendorMarks?: boolean;
+  /** The row selected on arrival, as another tab's link names it; the section's first otherwise. */
+  initialItem?: string | null;
 }) {
   const t = useTranslations('harness');
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
@@ -156,7 +161,16 @@ export function HarnessSectionView({
   const categories: SetupCategory[] = (area ? [...area.categories, ...area.aside] : []).filter(
     (entry) => tab !== 'checks' || isHookGroup(entry.id),
   );
-  const [chosenItem, setChosenItem] = useState<string | null>(null);
+  const [chosenItem, setChosenItem] = useState<string | null>(initialItem);
+  const listPane = useRef<HTMLDivElement>(null);
+  /* A file opened from another tab is scrolled to, so the row it selected is on screen. */
+  useEffect(() => {
+    if (initialItem === null) return;
+    const rows = listPane.current?.querySelectorAll<HTMLElement>('[data-option-key]') ?? [];
+    const row = Array.from(rows).find((candidate) => candidate.dataset.optionKey === initialItem);
+    /* A DOM without layout (jsdom) has no scrollIntoView. */
+    if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
+  }, [initialItem]);
   const [checksStage, setChecksStage] = useState<PathStageId | null>(null);
   const [allScripts, setAllScripts] = useState(false);
 
@@ -177,8 +191,13 @@ export function HarnessSectionView({
   const scopeOptionsIn = (entry: SetupCategory) => scopeOptionsOf(scopeGroupOf(entry), placesOf(entry));
   const scopeOptions = categories.flatMap(scopeOptionsIn);
   const itemOptions = categories.filter((entry) => !scopeGroupOf(entry)).flatMap((entry) => optionsOf(rowsOf(tab, entry.items)));
+  /* Guardrails opens with Claude Code's settings that skip asking, read by the app only. */
+  const skipShown = tab === 'guardrails' && filter !== 'codex' && (Boolean(scopes?.skipAsking) || (scopesReading && !scopes));
+  const skipGroup = skipShown ? (scopes?.skipAsking ?? null) : null;
+  const skipKeys = skipGroup ? skipGroup.rows.map(skipOptionKey) : [];
   const holds = (key: string | null) =>
-    key !== null && (scopeOptions.some((option) => option.key === key) || itemOptions.some((option) => option.item.key === key));
+    key !== null &&
+    (skipKeys.includes(key) || scopeOptions.some((option) => option.key === key) || itemOptions.some((option) => option.item.key === key));
 
   /* The key a problem selects: with every scope read, a hook is listed by its row's option. */
   const optionKeyOf = (itemKey: string): string => {
@@ -215,6 +234,7 @@ export function HarnessSectionView({
     : undefined;
   const fallbackKey =
     (sectionProblems[0] ? optionKeyOf(sectionProblems[0].itemKey) : null) ??
+    skipKeys[0] ??
     firstRowKey ??
     scopeOptions[0]?.key ??
     itemOptions[0]?.item.key ??
@@ -259,6 +279,40 @@ export function HarnessSectionView({
       <p className={LEAD}>{say(`${tab}.lead`)}</p>
     </header>
   );
+
+  const skipBlock = skipShown ? (
+    <SkipAskingGroup
+      scopes={scopes}
+      reading={scopesReading && !scopes}
+      headingId={`${idPrefix}-skipAsking`}
+      selectedKey={selectedKey}
+      onSelect={setChosenItem}
+      t={t}
+    />
+  ) : null;
+  const skipRow = skipRowOf(skipGroup, selectedKey);
+  const skipDetail = skipRow && scopes ? <SkipAskingDetail key={selectedKey} row={skipRow} scopes={scopes} headingId={DETAIL_TITLE_ID} t={t} /> : null;
+
+  if (everythingAbsent && tab !== 'checks' && skipBlock) {
+    /* The lower groups are empty; the settings above them still decide what skips asking. */
+    return (
+      <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
+        <HarnessPanes>
+          <HarnessListPane ref={listPane}>
+            {prelude}
+            {header}
+            <div onKeyDown={(event) => moveInPane(event, setChosenItem)} className="contents">
+              {skipBlock}
+            </div>
+            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} />
+          </HarnessListPane>
+          <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail @container/guide-detail">
+            {skipDetail ?? <p className="px-6 py-4 text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>}
+          </HarnessInspector>
+        </HarnessPanes>
+      </section>
+    );
+  }
 
   if (everythingAbsent && tab !== 'checks') {
     return (
@@ -450,7 +504,7 @@ export function HarnessSectionView({
       </Button>
     </div>
   ) : (
-    <div data-testid="harness-items" onKeyDown={(event) => moveInPane(event, setChosenItem)} className="flex flex-col">
+    <div data-testid="harness-items" onKeyDown={skipBlock ? undefined : (event) => moveInPane(event, setChosenItem)} className="flex flex-col">
       {categories.map(groupBlock)}
     </div>
   );
@@ -465,7 +519,7 @@ export function HarnessSectionView({
     selectedGroup.items.every((item) => item === selectedItem || (item.bytes ?? -1) < selectedItem.bytes!)
       ? t(`groups.${selectedGroup.id}`)
       : null;
-  const detail =
+  const detail = skipDetail ?? (
     scopeOption && scopeLead && scopes && findings ? (
       <ScopeHookDetail
         key={scopeOption.key}
@@ -499,7 +553,8 @@ export function HarnessSectionView({
       />
     ) : (
       <p className="px-6 py-4 text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>
-    );
+    )
+  );
 
   if (tab === 'checks') {
     const hooks = categories.find((entry) => entry.id === 'hooks');
@@ -536,13 +591,26 @@ export function HarnessSectionView({
   return (
     <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
       <HarnessPanes>
-        <HarnessListPane>
+        <HarnessListPane ref={listPane}>
           {prelude}
           {header}
-          {outsideLine}
-          {problems}
-          {summary}
-          {table}
+          {skipBlock ? (
+            /* One pane, one set of options: arrows cross from these rows into the groups below. */
+            <div onKeyDown={(event) => moveInPane(event, setChosenItem)} className="contents">
+              {skipBlock}
+              {outsideLine}
+              {problems}
+              {summary}
+              {table}
+            </div>
+          ) : (
+            <>
+              {outsideLine}
+              {problems}
+              {summary}
+              {table}
+            </>
+          )}
         </HarnessListPane>
         <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail @container/guide-detail">
           {detail}

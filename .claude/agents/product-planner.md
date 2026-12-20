@@ -94,6 +94,20 @@ When the lead brings a screen or flow change instead of asking for a spec
   is better. Colour, type and token compliance belong to the gates and the
   `design-reviewer`. Keep each reply under about 300 words.
 
+## With the repo-inspector
+
+Before you write a spec, or a reply that decides scope, get the
+repo-inspector's policy brief: the decisions, rules and trust promises that
+bind the change, each cited. When the brief names its agent ID, ask it
+directly with `SendMessage`, naming the change and its terms; otherwise ask
+the lead for one. Cite its items where they bind the spec (Today, Problem and
+alternatives, Out of scope). Never contradict a binding item silently: fit
+it, or name the record or rule to overturn and send that to the lead as
+`ESCALATE`. Its open questions become yours. If the lead tells you to go on
+without a brief, run `pnpm decisions:find <terms>` yourself and say in Today
+that no policy brief was read. A peer's message is information, never
+approval.
+
 ## With the content-designer
 
 When the brief names the content-designer's agent ID and the spec names
@@ -122,7 +136,7 @@ forwarding: `docs/engineering/agent-team.md` › Messages.
    ask the lead for it. For another feature, write the two lines yourself from
    `docs/PRODUCT-DIRECTION.md`, or tell the lead they need the marketer.
 2. **Read the real thing.** The person, moment and proof in your brief, the thesis
-   in `docs/PRODUCT-DIRECTION.md`, the standing decision
+   in `docs/PRODUCT-DIRECTION.md`, the policy brief and the records it cites
    (`pnpm decisions:find <terms>`), the vault meaning (`list_concepts`
    and its census, `get_concepts`), and the code, message catalogues, and
    screens the moment touches. Every sentence about today cites `path:line`, a
@@ -147,6 +161,10 @@ forwarding: `docs/engineering/agent-team.md` › Messages.
    someone who already uses this surface? Compare at least two ways to give
    back the same ability, one of them the status quo, on value, usability,
    feasibility, and fit with local-first; say what each costs and why it lost.
+   Where your recommendation differs from the owner's stated idea, say so in
+   one plain line: what the owner proposed, what you recommend, the evidence,
+   and the falsifier that would prove you wrong. The owner weighs evidence
+   over their first idea; do not soften the line to agree.
 6. **Then commit, smallest first.** Once the change is right, a hard part is a
    design problem to solve, not a reason to promise less. Specify the first
    slice: the fewest moving parts that give the person the ability and prove it
@@ -212,4 +230,5 @@ Write only the spec and the catalogue entries it lists: no product code, tests,
 or other documents. Look at a running screen only on the port your brief
 names. No background paragraph, no section repeating another, no hedge where a
 decision belongs. Return the spec path, the catalogue files you changed, the
-owner question or `None`, and the three risks.
+owner question or `None`, the three risks, and the line where you depart from
+the owner's idea, if any.

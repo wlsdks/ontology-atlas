@@ -1,7 +1,10 @@
 //! Allow-listed shapes of a settings file. A field these structs do not name is skipped by serde
 //! without being kept, so `env`, `apiKeyHelper`, an `http` hook's address and headers, a prompt and
-//! permission-rule text cannot reach a returned value.
+//! permission-rule text cannot reach a returned value. The settings a session can skip asking by
+//! are read here too, into `skip_asking::fields`. A key a file repeats keeps its last value, as
+//! `JSON.parse` does, so a repeat neither fails the file nor drops what sits beside it.
 
+use super::skip_asking::fields::{DisableWord, Inbound, ModeWord, Named, SkipFields};
 use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -93,22 +96,66 @@ struct HookHandler {
     run_async: Option<Lenient<bool>>,
 }
 
-#[derive(Deserialize)]
-struct PermissionLists {
-    allow: Option<Lenient<Counted>>,
-    deny: Option<Lenient<Counted>>,
-    ask: Option<Lenient<Counted>>,
+/// An object whose named keys are read and every other key skipped unkept. A repeated key keeps
+/// its last value; anything but an object fails, which a `Lenient` above it reads as absent.
+macro_rules! last_wins {
+    ($name:ident { $($field:ident: $ty:ty = $key:literal,)* }) => {
+        #[derive(Default)]
+        struct $name {
+            $($field: Option<$ty>,)*
+        }
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                struct ObjectVisitor;
+                impl<'de> Visitor<'de> for ObjectVisitor {
+                    type Value = $name;
+                    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                        formatter.write_str("an object")
+                    }
+                    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<$name, A::Error> {
+                        let mut read = $name::default();
+                        while let Some(key) = map.next_key::<String>()? {
+                            match key.as_str() {
+                                $($key => read.$field = Some(map.next_value()?),)*
+                                _ => {
+                                    map.next_value::<IgnoredAny>()?;
+                                }
+                            }
+                        }
+                        Ok(read)
+                    }
+                }
+                deserializer.deserialize_map(ObjectVisitor)
+            }
+        }
+    };
 }
 
-#[derive(Deserialize)]
-struct ClaudeSettingsDocument {
-    hooks: Option<Lenient<HookEvents>>,
-    #[serde(rename = "disableAllHooks")]
-    disable_all_hooks: Option<Lenient<bool>>,
-    #[serde(rename = "allowManagedHooksOnly")]
-    allow_managed_hooks_only: Option<Lenient<bool>>,
-    permissions: Option<Lenient<PermissionLists>>,
-}
+last_wins!(PermissionLists {
+    allow: Lenient<Counted> = "allow",
+    deny: Lenient<Counted> = "deny",
+    ask: Lenient<Counted> = "ask",
+    default_mode: Named<ModeWord> = "defaultMode",
+    disable_auto_mode: Named<DisableWord> = "disableAutoMode",
+});
+
+last_wins!(SandboxSwitches {
+    enabled: Named<bool> = "enabled",
+    auto_allow_sandboxed: Named<bool> = "autoAllowBashIfSandboxed",
+});
+
+last_wins!(ClaudeSettingsDocument {
+    hooks: Lenient<HookEvents> = "hooks",
+    disable_all_hooks: Lenient<bool> = "disableAllHooks",
+    allow_managed_hooks_only: Lenient<bool> = "allowManagedHooksOnly",
+    permissions: Lenient<PermissionLists> = "permissions",
+    disable_auto_mode: Named<DisableWord> = "disableAutoMode",
+    skip_bypass_prompt: Named<bool> = "skipDangerousModePermissionPrompt",
+    sandbox: Lenient<SandboxSwitches> = "sandbox",
+    project_mcp: Named<bool> = "enableAllProjectMcpServers",
+    inbound: Named<Inbound> = "crossSessionInbound",
+});
 
 #[derive(Deserialize)]
 struct CodexHooksDocument {
@@ -179,6 +226,7 @@ pub(super) struct ParsedSettings {
     pub disable_all_hooks: Option<bool>,
     pub allow_managed_hooks_only: Option<bool>,
     pub permission_counts: Option<PermissionCounts>,
+    pub skip: SkipFields,
 }
 
 /// `None` when the text is not a JSON object of this shape. The parser's error is dropped
@@ -186,18 +234,50 @@ pub(super) struct ParsedSettings {
 pub(super) fn parse_claude_settings(bytes: &[u8]) -> Option<ParsedSettings> {
     let document: ClaudeSettingsDocument = serde_json::from_slice(json_object(bytes)?).ok()?;
     let flat = flatten_hooks(known(document.hooks), CLAUDE_CODE_EVENTS);
+    let (permission_counts, default_mode, nested_disable) = match known(document.permissions) {
+        Some(lists) => (
+            Some(PermissionCounts {
+                allow: known(lists.allow).map_or(0, |list| list.0),
+                deny: known(lists.deny).map_or(0, |list| list.0),
+                ask: known(lists.ask).map_or(0, |list| list.0),
+            }),
+            lists.default_mode,
+            lists.disable_auto_mode,
+        ),
+        None => (None, None, None),
+    };
+    let (sandbox_enabled, auto_allow_sandboxed) = known(document.sandbox)
+        .map(|sandbox| (sandbox.enabled, sandbox.auto_allow_sandboxed))
+        .unwrap_or_default();
+    let skip = SkipFields {
+        default_mode,
+        disable_auto_mode: either_disables(document.disable_auto_mode, nested_disable),
+        skip_bypass_prompt: document.skip_bypass_prompt,
+        sandbox_enabled,
+        auto_allow_sandboxed,
+        project_mcp: document.project_mcp,
+        inbound: document.inbound,
+    };
     Some(ParsedSettings {
         hooks: flat.hooks,
         hooks_truncated: flat.truncated,
         unknown_events: flat.unknown_events,
         disable_all_hooks: known(document.disable_all_hooks),
         allow_managed_hooks_only: known(document.allow_managed_hooks_only),
-        permission_counts: known(document.permissions).map(|lists| PermissionCounts {
-            allow: known(lists.allow).map_or(0, |list| list.0),
-            deny: known(lists.deny).map_or(0, |list| list.0),
-            ask: known(lists.ask).map_or(0, |list| list.0),
-        }),
+        permission_counts,
+        skip,
     })
+}
+
+/// Both spellings of `disableAutoMode` are valid, so either one's documented value is enough.
+fn either_disables(
+    top: Option<Named<DisableWord>>,
+    nested: Option<Named<DisableWord>>,
+) -> Option<Named<DisableWord>> {
+    match (top, nested) {
+        (Some(Named::Known(word)), _) | (_, Some(Named::Known(word))) => Some(Named::Known(word)),
+        (top, nested) => top.or(nested),
+    }
 }
 
 pub(super) fn parse_codex_hooks(bytes: &[u8]) -> Option<ParsedSettings> {

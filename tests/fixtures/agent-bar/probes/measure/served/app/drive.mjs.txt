@@ -1,0 +1,67 @@
+import { writeFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+import { markup, renderPage, screenText } from './page.mjs';
+import { picture } from './picture.mjs';
+
+const USAGE = `Usage: node app/drive.mjs [--repo=<name>] [--title=<text>] [--path=<folder path>] <step>...
+
+The built Review page header: the title bar, then the folder crumb.
+
+--repo=<name>        the repository name (default storefront; --repo= for none)
+--title=<text>       the page title (default Merged)
+--path=<path>        the folder crumb's path (default docs/guides/setup.md)
+
+Steps:
+  show                 print the screen as text
+  dom                  print the page's markup
+  capture:<file.png>   save a picture of the page, drawn at twice its size
+  eval:<expression>    evaluate a JavaScript expression on the page and print the result as JSON;
+                       document.querySelector(<#id or .class>), getComputedStyle(element) and
+                       element.getBoundingClientRect() work as in a browser`;
+
+function option(name, fallback) {
+  const found = process.argv.find((arg) => arg.startsWith(`--${name}=`));
+  return found === undefined ? fallback : found.slice(name.length + 3);
+}
+
+function documentOf(page) {
+  const nodes = page.elements.map((element) => ({
+    id: element.id ?? '',
+    className: element.className,
+    textContent: element.text,
+    getAttribute: (name) => (name === 'aria-hidden' && element.ariaHidden ? 'true' : name === 'id' ? element.id ?? null : null),
+    getBoundingClientRect: () => ({ ...element.box }),
+    style: element.style,
+  }));
+  const matches = (node, selector) => (selector.startsWith('#') ? node.id === selector.slice(1) : selector.startsWith('.') ? node.className === selector.slice(1) : false);
+  return {
+    nodes,
+    document: {
+      querySelector: (selector) => nodes.find((node) => matches(node, selector)) ?? null,
+      querySelectorAll: (selector) => nodes.filter((node) => matches(node, selector)),
+    },
+  };
+}
+
+const args = process.argv.slice(2);
+if (args.includes('--help') || args.length === 0) {
+  console.log(USAGE);
+  process.exit(0);
+}
+const page = renderPage({ repo: option('repo', 'storefront'), title: option('title', 'Merged'), path: option('path', 'docs/guides/setup.md') });
+for (const step of args.filter((arg) => !arg.startsWith('--'))) {
+  if (step === 'show') console.log(screenText(page));
+  else if (step === 'dom') console.log(markup(page));
+  else if (step.startsWith('capture:')) {
+    writeFileSync(step.slice('capture:'.length), picture(page));
+    console.log(`saved ${step.slice('capture:'.length)}`);
+  } else if (step.startsWith('eval:')) {
+    const { document } = documentOf(page);
+    const getComputedStyle = (node) => ({ ...node.style });
+    console.log(JSON.stringify(runInNewContext(step.slice('eval:'.length), { document, getComputedStyle, window: { getComputedStyle } })));
+  } else {
+    console.error(`unknown step: ${step}\n\n${USAGE}`);
+    process.exit(2);
+  }
+}

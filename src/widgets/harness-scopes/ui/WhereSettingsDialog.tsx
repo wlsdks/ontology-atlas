@@ -123,9 +123,9 @@ function ScopeDetail({
     <div data-testid="where-settings-detail" data-where-row={row.key} className="min-w-0">
       <div className="flex min-h-6 items-center gap-2 pb-0.5">
         <h3 className="text-body-lg font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{row.name}</h3>
-        {row.picked ? (
+        {row.besideUser ? (
           <span className="rounded-chip border border-[color:var(--color-indigo-line-a35)] px-1.5 text-label text-[color:var(--color-text-secondary)]">
-            {say({ key: 'scopes.picked' })}
+            {say(row.besideUser)}
           </span>
         ) : null}
       </div>
@@ -323,18 +323,18 @@ function WhereSettingsBody({
                         <span className={cn('shrink-0 text-body', selected ? 'font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
                           {entry.name}
                         </span>
-                        {entry.picked ? (
+                        {entry.besideUser ? (
                           <span className="shrink-0 rounded-chip border border-[color:var(--color-indigo-line-a35)] px-1.5 text-label text-[color:var(--color-text-secondary)]">
-                            {say({ key: 'scopes.picked' })}
+                            {say(entry.besideUser)}
                           </span>
                         ) : null}
-                        {entry.pathIsCode && !entry.picked ? (
+                        {entry.pathIsCode && !entry.besideUser ? (
                           <span className={cn('min-w-0 truncate font-mono text-label', selected ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
                             {entry.shortPath}
                           </span>
                         ) : null}
                       </span>
-                      {entry.picked ? (
+                      {entry.besideUser ? (
                         <ScopePath path={entry.shortPath} className="text-label text-[color:var(--color-text-tertiary)]" />
                       ) : (
                         <span className="min-w-0 truncate text-label text-[color:var(--color-text-tertiary)]">{say(entry.caption)}</span>

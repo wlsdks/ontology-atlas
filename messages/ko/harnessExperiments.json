@@ -1,0 +1,55 @@
+{
+  "title": "실험 기록 {count}건",
+  "lead": "이 저장소의 에이전트와 검사를 앞서 시험한 결과를, docs/experiments의 기록에 적힌 그대로 보여 줘요. 시험한 대상을 바꾸기 전에 먼저 읽어 보세요.",
+  "about": "Atlas는 docs/experiments 폴더의 Markdown 파일을 읽기만 하고 고치지 않아요. 숫자와 판정은 파일에 적힌 그대로 보여 주고, 판단하거나 더하지 않아요.",
+  "reading": "실험 기록 읽는 중",
+  "filter": {
+    "label": "시험 대상",
+    "all": "전체",
+    "option": "{subject} ({count})",
+    "none": "시험 대상이 {subject}인 실험이 없어요."
+  },
+  "verdict": {
+    "adopted": "채택",
+    "rejected": "기각",
+    "inconclusive": "결론 없음",
+    "fixed": "수정됨",
+    "none": "판정 없음",
+    "unknown": "판정 없음 (파일에는 {value})"
+  },
+  "row": {
+    "more": "외 {count}개"
+  },
+  "followUp": {
+    "row": "{date} 후속 기록 있음",
+    "heading": "후속 기록",
+    "open": "{file} 열기",
+    "missing": "읽은 기록 중에 {file} 파일이 없어요."
+  },
+  "cites": "인용한 기록",
+  "citedBy": "인용된 곳",
+  "detail": {
+    "metrics": "적힌 숫자",
+    "metricNotNumber": "숫자가 아님",
+    "metricsNone": "이 기록에는 적힌 숫자가 없어요.",
+    "subjects": "시험 대상",
+    "subjectOpen": "컨텍스트에서 {file} 열기",
+    "subjectNote": "이 숫자는 {date} 당시의 이 파일을 잰 것이에요. 그 뒤로 바뀌었을 수 있어요.",
+    "links": "링크"
+  },
+  "empty": {
+    "title": "이 저장소에는 기록된 실험이 없어요",
+    "body": "정보 블록(frontmatter)에 doc_type: experiment가 적힌 Markdown 파일을 docs/experiments 폴더에 저장하면 그 시험이 여기에 나와요. 파일은 에이전트가 쓰고, Atlas는 읽기만 해요."
+  },
+  "reason": {
+    "unparsed": "맨 위 정보 블록(frontmatter)을 읽지 못했어요.",
+    "noDate": "정보 블록(frontmatter)에도 파일 이름에도 날짜가 없어요.",
+    "newerFormat": "더 새로운 형식(experiment_schema: {value})으로 쓰였어요. Atlas를 업데이트하면 읽을 수 있어요.",
+    "tooLarge": "256 KB보다 커요."
+  },
+  "capped": "파일 {count}개를 더 읽지 않았어요. Atlas는 최신 2,000개만 읽어요.",
+  "error": {
+    "kept": "이번에는 docs/experiments 폴더를 읽지 못했어요({reason}). 아래 목록은 {time} 기준이에요.",
+    "none": "docs/experiments 폴더를 읽지 못했어요({reason}). 다시 읽거나, 폴더가 그대로 있는지 확인해 주세요."
+  }
+}

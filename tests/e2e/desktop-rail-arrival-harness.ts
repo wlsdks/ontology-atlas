@@ -992,6 +992,9 @@ export async function installDesktopRailRuntime(
               // A held path is read last: the open shows the rest read and arrives once it is released.
               (paths) => (paths.some((path) => held.has(path)) ? heldReads.promise : null),
             );
+          // The fake sends a folder's row parts at once, so a taken part paces nothing.
+          case "open_vault_part_taken":
+            return Promise.resolve(null);
           case "git_probe":
             return slow({ installed: true, version: "git version 2.49.0", path: "/usr/bin/git" });
           case "git_status":

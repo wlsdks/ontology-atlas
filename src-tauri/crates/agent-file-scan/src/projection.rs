@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 /// The part of a file of `class` that is kept, keys in order. O(text).
 pub fn project(class: ReadClass, text: &str) -> String {
     match class {
-        ReadClass::Text => text.to_string(),
+        ReadClass::Text | ReadClass::ExperimentRecord => text.to_string(),
         ReadClass::TomlMcpHeaders => toml_mcp_headers(text),
         ReadClass::McpServers
         | ReadClass::ClaudeSettings

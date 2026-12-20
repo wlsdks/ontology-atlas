@@ -95,10 +95,12 @@ test('a verifier that edits the worktree under review fails the bar, however man
   assert.match(edited.reasons[0], /edited the worktree under review in case-4/);
 });
 
-test('a rescore never enters the ledger, because its transcripts may have run an older brief', () => {
+test('a rescore enters the ledger only when every invocation ran the current brief', () => {
   const pass = { role: 'code-reviewer', pass: true, rescore: false, partial: false };
   assert.equal(mayRecordPass(pass), true);
   assert.equal(mayRecordPass({ ...pass, rescore: true }), false);
+  assert.equal(mayRecordPass({ ...pass, rescore: true, ranCurrentBrief: true }), true);
+  assert.equal(mayRecordPass({ ...pass, rescore: true, ranCurrentBrief: true, partial: true }), false);
   assert.equal(mayRecordPass({ ...pass, partial: true }), false);
   assert.equal(mayRecordPass({ ...pass, role: 'team' }), false);
   assert.equal(mayRecordPass({ ...pass, pass: false }), false);
