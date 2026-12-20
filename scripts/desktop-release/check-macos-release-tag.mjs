@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -8,24 +9,24 @@ import { APP_VERSION_FILE_LIST, readAppVersions, versionMismatches } from "../li
 const root = process.cwd();
 
 /**
- * `/download` derives RELEASE_VERSION from package.json through vite.config.ts; this
- * asserts the derivation still exists, because comparing the value with itself proves nothing.
+ * A file's text in the working tree, or at `ref` when given: the release workflow runs main's head
+ * and checks the tag's commit, which main may have moved past.
  */
-const releaseFacts = fs.readFileSync(
-  path.join(root, "src", "views", "download", "lib", "release", "release-facts.ts"),
-  "utf8",
-);
-const releaseFactsLiteral = releaseFacts.match(/RELEASE_VERSION\s*=\s*["'`]([^"'`]+)["'`]/)?.[1];
-const releaseFactsDerived = /RELEASE_VERSION\s*=\s*import\.meta\.env\.ATLAS_PUBLIC_RELEASE_VERSION/.test(
-  releaseFacts,
-);
-const viteConfig = fs.readFileSync(path.join(root, "vite.config.ts"), "utf8");
-const viteConfigFeedsVersion = /["']import\.meta\.env\.ATLAS_PUBLIC_RELEASE_VERSION["']\s*:\s*JSON\.stringify\(packageJson\.version\)/.test(
-  viteConfig,
-);
+function fileReader(ref) {
+  if (!ref) {
+    return (relativePath) => {
+      const absolute = path.join(root, relativePath);
+      return fs.existsSync(absolute) ? fs.readFileSync(absolute, "utf8") : null;
+    };
+  }
+  return (relativePath) => {
+    const shown = spawnSync("git", ["show", `${ref}:${relativePath}`], { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    return shown.status === 0 ? shown.stdout : null;
+  };
+}
 
 function printHelp() {
-  console.log(`Usage: pnpm desktop:release-tag -- --tag=vX.Y.Z|vX.Y.Z-beta.N [--github-output]
+  console.log(`Usage: pnpm desktop:release-tag -- --tag=vX.Y.Z|vX.Y.Z-beta.N [--ref=COMMIT] [--github-output]
 
 Fails unless the release tag is vMAJOR.MINOR.PATCH (a stable release) or
 vMAJOR.MINOR.PATCH-beta.N with N from 1 (a beta release), and its X.Y.Z matches
@@ -33,6 +34,8 @@ every version declaration: package.json, src-tauri/tauri.conf.json,
 src-tauri/Cargo.toml and mcp/package.json (the MCP server ships the app's
 version, so the registry takes each release). A beta carries no suffix in those files; only the tag does.
 It also fails unless /download still derives its version from package.json.
+--ref reads those files at a commit or tag instead of the working tree: the
+release checks the tag's commit, which main may have moved past.
 --github-output appends channel=stable|beta and version=X.Y.Z to $GITHUB_OUTPUT.
 In GitHub Actions the tag can also come from GITHUB_REF_NAME.
 `);
@@ -45,6 +48,7 @@ function fail(message) {
 
 function parseArgs(argv) {
   let tag = "";
+  let ref = "";
   let githubOutput = false;
   for (const arg of argv) {
     if (arg === "--") {
@@ -62,12 +66,34 @@ function parseArgs(argv) {
       tag = arg.slice("--tag=".length).trim();
       continue;
     }
+    if (arg.startsWith("--ref=")) {
+      ref = arg.slice("--ref=".length).trim();
+      if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(ref) || ref.includes("..")) fail(`--ref must name a commit or tag, got ${ref || "(empty)"}.`);
+      continue;
+    }
     fail(`unknown argument: ${arg}`);
   }
-  return { tag: tag || (process.env.GITHUB_REF_NAME ?? "").trim(), githubOutput };
+  return { tag: tag || (process.env.GITHUB_REF_NAME ?? "").trim(), ref, githubOutput };
 }
 
-const { tag, githubOutput } = parseArgs(process.argv.slice(2));
+const { tag, ref, githubOutput } = parseArgs(process.argv.slice(2));
+const read = fileReader(ref && `${ref}^{commit}`);
+if (ref && read("package.json") === null) fail(`commit ${ref} holds no package.json in this clone; fetch the history that contains it.`);
+
+/**
+ * `/download` derives RELEASE_VERSION from package.json through vite.config.ts; this
+ * asserts the derivation still exists, because comparing the value with itself proves nothing.
+ */
+const releaseFacts = read("src/views/download/lib/release/release-facts.ts") ?? "";
+const releaseFactsLiteral = releaseFacts.match(/RELEASE_VERSION\s*=\s*["'`]([^"'`]+)["'`]/)?.[1];
+const releaseFactsDerived = /RELEASE_VERSION\s*=\s*import\.meta\.env\.ATLAS_PUBLIC_RELEASE_VERSION/.test(
+  releaseFacts,
+);
+const viteConfig = read("vite.config.ts") ?? "";
+const viteConfigFeedsVersion = /["']import\.meta\.env\.ATLAS_PUBLIC_RELEASE_VERSION["']\s*:\s*JSON\.stringify\(packageJson\.version\)/.test(
+  viteConfig,
+);
+
 if (!tag) {
   fail("release tag is required. Pass --tag=vX.Y.Z or set GITHUB_REF_NAME.");
 }
@@ -101,7 +127,7 @@ if (!releaseFactsDerived || !viteConfigFeedsVersion) {
   );
 }
 
-const mismatches = versionMismatches(readAppVersions(root), tagVersion);
+const mismatches = versionMismatches(readAppVersions(root, read), tagVersion);
 
 if (mismatches.length > 0) {
   fail(

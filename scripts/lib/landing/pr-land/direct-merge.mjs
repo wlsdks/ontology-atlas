@@ -13,8 +13,7 @@ import {
 import { otherCheckState, requiredCheckState, runInFlight, runStillGoing, withUnfinishedRuns } from './check-state.mjs';
 import { FAST_LEASE_MINUTES, FAST_LOCK_REF } from './landing-lock.mjs';
 import { hasQueueLabel, readLockState } from './landing-state.mjs';
-import { awaitRelease, readReleaseHold } from './release-hold.mjs';
-import { RUNNER_RERUNS, cancelledRedVerdict, deterministicRed } from './workflow-runs.mjs';
+import { RUNNER_RERUNS, cancelledRedVerdict, rerunVerdict } from './workflow-runs.mjs';
 
 /**
  * How often `pnpm pr:land <n>` reads its own pull request's CI. One GraphQL read each, none from
@@ -137,6 +136,7 @@ export function takeFastLock(deps, token, number) {
     const lock = readLockState(deps, FAST_LOCK_REF);
     if (lock.state === 'free' && deps.gh.takeLock(FAST_LOCK_REF, body())) return true;
     if ((lock.state === 'stale' || lock.state === 'unreadable') && deps.gh.takeLock(FAST_LOCK_REF, body(), { force: true })) return true;
+    deps.waitingFor?.('fast-path lock');
     deps.sleep(5);
   }
   return false;
@@ -147,10 +147,9 @@ export function takeFastLock(deps, token, number) {
  *
  * The last check and the merge run under the fast-path lock, which a train's merge also takes,
  * so no other lander's merge lands between them. `main` moving before that lock is rechecked,
- * its shared tests run outside the lock, up to `MAIN_RECHECKS` times before the train. A release
- * run is waited out before that lock; with `--no-wait` the pull request is queued instead.
+ * its shared tests run outside the lock, up to `MAIN_RECHECKS` times before the train.
  */
-export function tryFastPath({ pr, deps, requiredContexts, args, token, deadline }) {
+export function tryFastPath({ pr, deps, requiredContexts, args, token }) {
   const proofs = new Map();
   const evaluate = (runTests) => evaluateFastPath({ pr, deps, requiredContexts, allowFailing: args.allowFailing, proofs, runTests });
   const verdict = evaluate(true);
@@ -158,11 +157,6 @@ export function tryFastPath({ pr, deps, requiredContexts, args, token, deadline 
   for (const line of describeFastPath(verdict)) deps.log(`  ${line}`);
   if (!verdict.eligible) return { merged: false, verdict };
   for (let recheck = 0; ; recheck += 1) {
-    const mayMerge = args.wait ? awaitRelease({ deps, deadline }) : !readReleaseHold(deps);
-    if (!mayMerge) {
-      deps.log('a release needs main still; queueing instead of merging directly');
-      return { merged: false, verdict: null };
-    }
     if (!takeFastLock(deps, token, pr.number)) {
       deps.log(`another fast-path merge kept ${FAST_LOCK_REF} for 30 s; taking the train`);
       return { merged: false, verdict: null };
@@ -222,11 +216,11 @@ function mergeDirectly({ pr, deps, verdict }) {
  */
 export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = null }) {
   const { gh, log } = deps;
-  // One rerun of only the failed jobs per head: a red train's head often goes green on the next train,
-  // and the failed jobs take about half a run. `tryRerun` answers `rerun`, `wait` (the run still has
-  // jobs going; GitHub reruns only a finished run), `not-run` (only cancellations: something replaced
-  // the run), `capacity` (no runner took a job, rerun after rerun; `capacityReason` says which) or
-  // the reason it hands the pull request back.
+  // One rerun of only the failed jobs per head, when the runner rather than the code failed them
+  // (`rerunVerdict`). `tryRerun` answers `rerun`, `wait` (the run still has jobs going; GitHub
+  // reruns only a finished run), `not-run` (only cancellations: something replaced the run),
+  // `capacity` (no runner took a job, rerun after rerun; `capacityReason` says which) or the reason
+  // it hands the pull request back.
   let rerunHead = null;
   // Reruns of jobs no runner took, per head and per run: they judge no code, so they spend neither
   // the one rerun nor the attempt number that rerun expects.
@@ -251,8 +245,8 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
     }
     if (rerunHead === sha) return 'its failed jobs were rerun once already';
     if (!failed.some((check) => check.conclusion === 'FAILURE')) return 'not-run';
-    const settledSteps = deterministicRed({ failed, jobsOf: (id) => gh.listRunJobs?.(id) ?? null });
-    if (settledSteps) return `it failed at ${settledSteps.join(', ')}, which a rerun of the same commit cannot change`;
+    const verdict = rerunVerdict({ failed, jobsOf: (id) => gh.listRunJobs?.(id) ?? null, flaky: args.flaky ?? [] });
+    if (!verdict.rerun) return verdict.why;
     const ids = runIdsFromChecks(failed);
     if (ids.length === 0) return 'no workflow run to rerun was named';
     if (ids.some((id) => runStillGoing(rollup, id))) return 'wait';
@@ -261,7 +255,8 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
     if (ids.some((id) => (gh.readRunAttempt?.(id) ?? null) !== 1 + (runnerRerunsOf.get(id) ?? 0))) return 'its run was rerun already';
     rerunHead = sha;
     if (ids.some((id) => !gh.rerunFailed(id))) return `GitHub refused to rerun run ${ids.join(', ')}`;
-    log(`PR #${pr.number} is red on ${failed.map((check) => check.name).join(', ')} at ${sha.slice(0, 9)}; `
+    log(`PR #${pr.number} is red on ${failed.map((check) => check.name).join(', ')} at ${sha.slice(0, 9)}, `
+      + `${verdict.cause === 'flaky' ? 'named --flaky' : 'stopped before any step judged the code'}; `
       + `re-running only the failed jobs of run ${ids.join(', ')} once on the same head before handing it back`);
     return 'rerun';
   };
@@ -280,6 +275,7 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
   let refires = 0;
   let current = pr;
   while (deps.now() < deadline) {
+    deps.waitingFor?.(rerunHead || runnerReruns.size > 0 ? 'rerun of an infrastructure failure' : 'CI running');
     deps.sleep(OWN_CI_POLL_SECONDS);
     current = gh.readPr(pr.number);
     if (current.state !== 'OPEN') return { state: 'stopped', reason: `it is ${String(current.state).toLowerCase()} now`, pr: current };

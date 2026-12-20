@@ -108,22 +108,15 @@ describe('bisect', () => {
     assert.equal(redTrainPlan({ components: [1], failed, reruns: 1 }).action, 'eject');
   });
 
-  it('reruns the failed jobs of a lone red train once, flagged or not, before ejecting it', () => {
+  it('reruns a rerunnable red once at any size, and never one the code made', () => {
     const failed = [{ name: 'Unit · Contract' }];
-    assert.equal(redTrainPlan({ components: [1], failed, reruns: 0 }).action, 'rerun');
-    assert.equal(redTrainPlan({ components: [1], failed, reruns: 1 }).action, 'eject');
+    assert.equal(redTrainPlan({ components: [1], failed, reruns: 0 }).action, 'eject', 'a lone train red on a test is ejected');
     assert.equal(redTrainPlan({ components: [1, 2], failed, reruns: 0 }).action, 'split');
-  });
-
-  it('reruns once when every failing context is flaky, at any size, then bisects', () => {
-    const failed = [{ name: 'Playwright (chromium 2/3)' }];
-    const flaky = ['Playwright (chromium 2/3)'];
-    assert.equal(redTrainPlan({ components: [1], failed, flaky, reruns: 0 }).action, 'rerun');
-    assert.equal(redTrainPlan({ components: [1, 2], failed, flaky, reruns: 0 }).action, 'rerun');
-    assert.equal(redTrainPlan({ components: [1], failed, flaky, reruns: 1 }).action, 'eject');
-    // One non-flaky failure beside a flaky one is a real failure.
-    assert.equal(redTrainPlan({ components: [1, 2], failed: [...failed, { name: 'MCP' }], flaky }).action, 'split');
-    assert.equal(redTrainPlan({ components: [1], failed: [], flaky }).action, 'eject');
+    assert.equal(redTrainPlan({ components: [1], failed, rerunnable: true, reruns: 0 }).action, 'rerun');
+    assert.equal(redTrainPlan({ components: [1, 2], failed, rerunnable: true, reruns: 0 }).action, 'rerun');
+    assert.equal(redTrainPlan({ components: [1], failed, rerunnable: true, reruns: 1 }).action, 'eject');
+    assert.equal(redTrainPlan({ components: [1, 2], failed, rerunnable: true, reruns: 1 }).action, 'split');
+    assert.equal(redTrainPlan({ components: [1], failed: [], rerunnable: true }).action, 'eject');
   });
 
   it('finds the one breaker in log2(n) trains when the halves run in order', () => {

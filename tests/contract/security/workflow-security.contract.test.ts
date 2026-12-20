@@ -369,10 +369,14 @@ describe("workflow security contract", () => {
     expect(admission).toContain("persist-credentials: false");
     expect(admission).toContain("--mode=admit");
     expect(admission).toContain('--tag="$RELEASE_TAG"');
-    expect(admission).toContain('--sha="$RELEASE_SHA"');
-    expect(admission).toContain("release_sha=");
+    // Main's code admits the tag's commit against main's head; the script writes release_sha and release_tree.
+    expect(admission).toContain("MAIN_SHA: ${{ github.sha }}");
+    expect(admission).toContain('--main-sha="$MAIN_SHA"');
+    expect(admission).toContain("--github-output");
+    expect(admission).toContain("release_sha: ${{ steps.admit.outputs.release_sha }}");
+    expect(admission).toContain("release_tree: ${{ steps.admit.outputs.release_tree }}");
     expect(admission).toContain("release_tag=");
-    expect(admission).toContain('release_tree="$(git rev-parse --verify "$RELEASE_SHA^{tree}")"');
+    expect(admission.indexOf("desktop:release-source")).toBeLessThan(admission.indexOf('git checkout --quiet --detach "$RELEASE_SHA"'));
     expect(admission).not.toMatch(/\$\{\{\s*secrets\./);
 
     for (const jobName of ["sign-macos", "sign-macos-mcp-program"]) {
@@ -413,6 +417,24 @@ describe("workflow security contract", () => {
     }
   });
 
+  it("never publishes a release or a promotion behind a newer stable release", () => {
+    const sourceOf = (name: string) => all.find((w) => w.name === name)!.source;
+    // One group for both: a cut waiting for approval and a promotion never publish side by side.
+    for (const name of ["release-macos.yml", "promote-release.yml"]) {
+      expect(sourceOf(name), `${name} concurrency`).toMatch(/^concurrency:\n  group: desktop-release\n  cancel-in-progress: false$/m);
+    }
+    // Right before each `--draft=false`, main's admission code rechecks the newest stable release.
+    const publish = jobBlock(sourceOf("release-macos.yml"), "publish-macos");
+    const recheck = publish.indexOf("check-macos-release-source.mjs --mode=publish");
+    expect(recheck, "publish-macos rechecks the newest stable release").toBeGreaterThan(-1);
+    expect(publish.lastIndexOf("node main-scripts/scripts/", recheck), "the recheck runs main's code").toBeGreaterThan(-1);
+    expect(publish).toMatch(/path: main-scripts\n\s+sparse-checkout: scripts/);
+    expect(publish.slice(publish.indexOf("path: main-scripts") - 200, publish.indexOf("path: main-scripts"))).toContain("ref: ${{ github.sha }}");
+    for (const at of [...publish.matchAll(/--draft=false/g)].map((match) => match.index!)) {
+      expect(recheck, "a draft is published before the recheck").toBeLessThan(at);
+    }
+  });
+
   it("runs the CI gate beside the builds without secrets or writes, and staging still waits for it", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
     for (const jobName of ["require-green-ci", "find-release-files", "audit-javascript"]) {
@@ -422,9 +444,16 @@ describe("workflow security contract", () => {
       expect(header, `${jobName} must stay outside the secret environment`).not.toMatch(/environment:/);
       expect(header.match(/^      [a-z-]+: write$/gm) ?? [], `${jobName} must not write`).toEqual([]);
       expect(expressions(block).filter((body) => SECRETS.test(body))).toEqual([]);
-      expect(block, `${jobName} trusted checkout`).toContain("ref: ${{ needs.admit-release.outputs.release_sha }}");
+      // The jobs that judge GitHub's state run main's scripts, so a judge fixed after the tag applies;
+      // the audit reads the release commit's own lock file.
+      const judge = jobName !== "audit-javascript";
+      expect(block, `${jobName} trusted checkout`).toContain(judge ? "ref: ${{ github.sha }}" : "ref: ${{ needs.admit-release.outputs.release_sha }}");
       expect(block).toMatch(/^\s+persist-credentials: false$/m);
     }
+    const take = jobBlock(release, "take-release-files");
+    expect(take, "take-release-files judges with main's scripts").toContain("ref: ${{ github.sha }}");
+    expect(take, "the files are judged for the admitted version, not main's").toContain("RELEASE_VERSION: ${{ needs.admit-release.outputs.release_version }}");
+    expect(jobBlock(release, "admit-release")).toContain("release_version: ${{ steps.tag.outputs.version }}");
 
     // `always()` in the staging condition turns a failed need into a skipped check unless
     // the condition names that need, so every needed job must be required by name.

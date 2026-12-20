@@ -5,15 +5,18 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing vX.Y.Z (stable) or vX.Y.Z-beta.N (beta) tag whose commit must equal the current default-branch head"
+        description: "Existing vX.Y.Z (stable) or vX.Y.Z-beta.N (beta) tag on a commit main had, holding main's workflows"
         required: true
         type: string
 
 permissions:
   contents: read
 
+# One release or promotion at a time, whatever its tag (`promote-release.yml` shares the group): two
+# could otherwise publish out of order. A third dispatch while one runs and one waits replaces the
+# waiting one (GitHub keeps one pending run per group).
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.tag }}
+  group: desktop-release
   cancel-in-progress: false
 
 env:
@@ -22,9 +25,13 @@ env:
 
 jobs:
   # `workflow_dispatch` can target another ref even though the workflow must
-  # exist on the default branch. This unprivileged job proves that the selected
-  # workflow source, event SHA, default-branch head, and requested tag are the
-  # same commit before a signing environment can be reached.
+  # exist on the default branch. This unprivileged job proves that the workflow
+  # source and event SHA are main's head, and that the requested tag names a
+  # commit main had (its first-parent history) that contains the newest stable
+  # release and holds the same workflow files as main's head, before a signing
+  # environment can be reached. Main keeps merging meanwhile: every later job
+  # builds and pins that tag commit, not main's head
+  # (docs/records/decisions/2026-12-20-release-a-commit-main-had-b8536310-d987-452e-b513-d2a053d26927.md).
   admit-release:
     name: Admit protected release source
     runs-on: ubuntu-latest
@@ -35,6 +42,9 @@ jobs:
       # The Git tree of that commit: what the release files, the CI verdicts and the updater feed name.
       release_tree: ${{ steps.admit.outputs.release_tree }}
       release_tag: ${{ steps.admit.outputs.release_tag }}
+      # X.Y.Z as the tag commit's version files declare it; the jobs that judge with main's scripts
+      # take it from here, not from main's package.json, which may already name the next version.
+      release_version: ${{ steps.tag.outputs.version }}
       # `stable` for vX.Y.Z, `beta` for vX.Y.Z-beta.N (scripts/lib/release-tag.mjs). A beta is a
       # GitHub pre-release that never carries latest.json and never writes /download.
       release_channel: ${{ steps.tag.outputs.channel }}
@@ -70,19 +80,44 @@ jobs:
           corepack prepare pnpm@10.34.9 --activate
           pnpm --version
 
+      # Main's code judges the tag: this runs before anything from the tag's commit does.
+      - name: Admit the tag's commit on main's history
+        id: admit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAIN_SHA: ${{ github.sha }}
+        run: |
+          pnpm desktop:release-source -- \
+            --mode=admit \
+            --repo="$GITHUB_REPOSITORY" \
+            --tag="$RELEASE_TAG" \
+            --main-sha="$MAIN_SHA" \
+            --github-output
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+      # The version files of the tag's commit, which main may have moved past.
       - name: Verify requested release version
         id: tag
-        run: pnpm desktop:release-tag -- --tag="$RELEASE_TAG" --github-output
+        run: pnpm desktop:release-tag -- --tag="$RELEASE_TAG" --ref="$RELEASE_SHA" --github-output
+        env:
+          RELEASE_SHA: ${{ steps.admit.outputs.release_sha }}
 
       # The *previous* release's facts must already be on main: this token cannot push them, so
       # a person lands the uploaded file, and a forgotten handoff leaves /download naming an older
       # build. At admit time the newest published release is exactly what the facts must describe.
+      # It reads main's head, which the website deploys.
       # **When blocked**: apply the previous run's `ontology-atlas-release-facts-*` artifact, or
       # `pnpm download:release-facts -- --tag=<previous>`, then dispatch again.
       - name: Verify the download page names the newest published release
         run: pnpm download:release-facts:check
         env:
           GH_TOKEN: ${{ github.token }}
+
+      # What ships is the tag's commit, so the next check reads its files.
+      - name: Check out the release commit
+        env:
+          RELEASE_SHA: ${{ steps.admit.outputs.release_sha }}
+        run: git checkout --quiet --detach "$RELEASE_SHA"
 
       # A stale ACP registry snapshot must not ship. Upstream turns it red without a commit, so
       # it gates releases, not pull requests; `acp-registry.yml` runs it on every push to main and `pr:land`
@@ -91,23 +126,6 @@ jobs:
       # passes. **When blocked**: follow the diagnostic; refresh drift with `pnpm acp:registry`.
       - name: Verify bundled ACP registry is current
         run: pnpm acp:registry:check
-
-      - name: Admit tag at current main SHA
-        id: admit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_SHA: ${{ github.sha }}
-        run: |
-          pnpm desktop:release-source -- \
-            --mode=admit \
-            --repo="$GITHUB_REPOSITORY" \
-            --tag="$RELEASE_TAG" \
-            --sha="$RELEASE_SHA"
-          release_tree="$(git rev-parse --verify "$RELEASE_SHA^{tree}")"
-          [[ "$release_tree" =~ ^[0-9a-f]{40}$ ]] || { echo "no source tree: $release_tree" >&2; exit 1; }
-          echo "release_sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
-          echo "release_tree=$release_tree" >> "$GITHUB_OUTPUT"
-          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
   # The code's tests ran before the tag: `Checks`, the native Rust tests in `Windows x64 Beta Check`.
   # The release reads those verdicts instead of running them again. A manual run counts on this
@@ -126,11 +144,13 @@ jobs:
       actions: read
       contents: read
     steps:
-      - name: Checkout
+      # Main's scripts judge the release commit's verdicts, so a fix to a judge that lands after the
+      # tag applies; the commit and tree they judge come from admission.
+      - name: Checkout main's judging scripts
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          ref: ${{ needs.admit-release.outputs.release_sha }}
+          ref: ${{ github.sha }}
           sparse-checkout: |
             scripts/desktop
             scripts/desktop-release
@@ -166,11 +186,12 @@ jobs:
     outputs:
       run: ${{ steps.find.outputs.run }}
     steps:
-      - name: Checkout
+      # Main's scripts judge which run may supply the release commit's files.
+      - name: Checkout main's judging scripts
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          ref: ${{ needs.admit-release.outputs.release_sha }}
+          ref: ${{ github.sha }}
           sparse-checkout: scripts
 
       - name: Find a finished build of this tree
@@ -181,11 +202,23 @@ jobs:
           RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
         run: node scripts/desktop-release/release-files/find-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --wait-minutes=50
 
+      # The build below runs inside this run, which is main's head; it can build the tag's commit only
+      # when that is main's head. `pnpm desktop:release-run` starts the build on the tag first.
+      # **When blocked**: start it, then dispatch the release again once it is going.
+      - name: Refuse to build a commit other than main's head here
+        if: ${{ steps.find.outputs.run == '' && needs.admit-release.outputs.release_sha != github.sha }}
+        env:
+          RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
+        run: |
+          echo "No build of $RELEASE_TAG's commit $RELEASE_SHA exists, and this run can build only main's head $GITHUB_SHA." >&2
+          echo "Start it: gh workflow run build-release-files.yml --repo $GITHUB_REPOSITORY --ref $RELEASE_TAG; then dispatch the release again." >&2
+          exit 1
+
   # The same build, in this run, when no finished one exists for the tree.
   build-release-files:
     name: Build the release files
     needs: [admit-release, find-release-files]
-    if: ${{ needs.find-release-files.outputs.run == '' }}
+    if: ${{ needs.find-release-files.outputs.run == '' && needs.admit-release.outputs.release_sha == github.sha }}
     permissions:
       contents: read
       # Used by the called workflow's `attest-release-files` alone; every other job there reads.
@@ -221,11 +254,12 @@ jobs:
       linux_mcp_sha256sums: ${{ steps.take.outputs.linux_mcp_sha256sums }}
       macos_mcp_sha256sums: ${{ steps.take.outputs.macos_mcp_sha256sums }}
     steps:
-      - name: Checkout
+      # Main's scripts verify the files; the version they expect comes from admission.
+      - name: Checkout main's judging scripts
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          ref: ${{ needs.admit-release.outputs.release_sha }}
+          ref: ${{ github.sha }}
           sparse-checkout: scripts
 
       - name: Download the built files
@@ -242,7 +276,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
           RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
-        run: node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files
+          RELEASE_VERSION: ${{ needs.admit-release.outputs.release_version }}
+        run: node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files --version="$RELEASE_VERSION"
 
       - name: Hand over the unsigned macOS app
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -1015,7 +1050,10 @@ jobs:
 
   # Build provenance: a Sigstore-signed statement, kept by GitHub, that binds each installer and
   # the MCP bundle to this run and commit. Anyone can check a download with
-  # `gh attestation verify <file> --repo wlsdks/ontology-atlas`. A job of its own, so the OIDC
+  # `gh attestation verify <file> --repo wlsdks/ontology-atlas`. The commit it names is the
+  # workflow's: main's head at dispatch, which may be newer than the tag's commit the files were
+  # built from; the unsigned files' own attestations (`build-release-files.yml`) name that
+  # commit. A job of its own, so the OIDC
   # token that signs it never sits beside the third-party code staging installs and runs;
   # promotion republishes the same bytes, so the attestation follows them to the stable tag.
   attest-release:
@@ -1129,6 +1167,23 @@ jobs:
       - name: Require a whole green browser run on the release commit
         if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
         run: pnpm desktop:release-browser-gate -- --repo="${GITHUB_REPOSITORY}" --sha="${RELEASE_SHA}" --tree="${RELEASE_TREE}" --tag="${RELEASE_TAG}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # Main's admission code, read from main's head: right before the draft becomes public, the
+      # release must still contain the newest published stable release and not be an older version.
+      - name: Checkout main's admission code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: main-scripts
+          sparse-checkout: scripts
+
+      - name: Refuse to publish behind the newest stable release
+        run: |
+          node main-scripts/scripts/desktop-release/check-macos-release-source.mjs --mode=publish --repo="${GITHUB_REPOSITORY}" --tag="${RELEASE_TAG}" --sha="${RELEASE_SHA}"
+          rm -rf main-scripts
         env:
           GH_TOKEN: ${{ github.token }}
 
