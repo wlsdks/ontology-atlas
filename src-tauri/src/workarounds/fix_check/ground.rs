@@ -1,12 +1,13 @@
 //! Where a fix stands on disk, read through the fix list's own lookup: its worktree, branch and
 //! base commit, and the detached worktree of that base the check runs in. The check conversation
 //! writes in that worktree, so the app never asks Git inside it which repository it is: it makes
-//! it from the checked-out folder, and deletes it, record and all, before making it again.
+//! it from the checked-out folder, each time at a new place, and deletes it, record and all.
 
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
 
-use super::super::fix_worktree::{FixStarts, located, remove_check_worktree};
+use super::super::fix_worktree::{FixStarts, located, new_check_place, remove_check_worktrees};
+use super::staging;
 
 /// A fix found on disk.
 pub(super) struct FixGround {
@@ -69,45 +70,77 @@ fn not_committed(why: &str, path: &str) -> String {
     format!("fix-not-committed:{why}:{path}")
 }
 
-/// Commits everything the fix worktree holds on the fix branch, when anything changed, and answers
-/// the branch's commit: the agent's own sandbox keeps Git's folders closed to it, so its changes
-/// are uncommitted. Every conversation of the fix has ended first, so nothing changes the files
-/// while this runs. Only ordinary files and links are committed, each within `LARGEST_FILE` and
-/// all within `LARGEST_CHANGE`; anything else refuses the commit. The app's hardened Git runs no
-/// hook or monitor the worktree could name, and stores a link as a link, never reading through it.
+/// Commits what the fix worktree holds on the fix branch, when anything changed, and answers the
+/// branch's commit: the agent's own sandbox keeps Git's folders closed to it, so its changes are
+/// uncommitted. Atlas stages each changed path itself (`staging::read_entry`), never `git add`
+/// over a tree a job of the agent may still change: an ordinary file's bytes from the descriptor
+/// its type and size came from, a link as its target's name. Anything else, a file over
+/// `LARGEST_FILE` or a change over `LARGEST_CHANGE` refuses the commit, and nothing is staged.
+/// The app's hardened Git runs no hook or monitor the worktree could name.
 pub(super) fn commit(fix: &FixGround) -> Result<String, String> {
     let status = git(
         &fix.worktree,
-        &["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"],
+        &[
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+            "--no-renames",
+        ],
     )?;
+    let mut entries = Vec::new();
     let mut total = 0;
-    // Each entry is two status letters, a space, then the path.
-    for path in status.split(|byte| *byte == 0).filter_map(|entry| entry.get(3..)) {
-        if path.is_empty() {
-            continue;
-        }
-        let path = String::from_utf8_lossy(path).into_owned();
-        let Ok(meta) = std::fs::symlink_metadata(fix.worktree.join(&path)) else {
+    // Each entry is two status letters, a space, then the path; a nested repository ends in `/`
+    // and is not committed.
+    for path in status
+        .split(|byte| *byte == 0)
+        .filter_map(|entry| entry.get(3..))
+    {
+        let Ok(path) = std::str::from_utf8(path) else {
             continue;
         };
-        // A link is stored as its target's name; a folder that replaced a file has its files
-        // listed one by one.
-        if meta.is_symlink() || meta.is_dir() {
+        if path.is_empty() || path.ends_with('/') {
             continue;
         }
-        if !meta.is_file() {
-            return Err(not_committed("not-a-file", &path));
+        let entry = staging::read_entry(&fix.worktree, path, LARGEST_FILE).map_err(|refusal| {
+            let why = match refusal {
+                staging::Refusal::NotAFile => "not-a-file",
+                staging::Refusal::TooLarge => "too-large",
+            };
+            not_committed(why, path)
+        })?;
+        if let staging::Entry::File { bytes, .. } = &entry {
+            total += bytes.len() as u64;
+            if total > LARGEST_CHANGE {
+                return Err(not_committed("too-large", path));
+            }
         }
-        if meta.len() > LARGEST_FILE {
-            return Err(not_committed("too-large", &path));
-        }
-        total += meta.len();
-        if total > LARGEST_CHANGE {
-            return Err(not_committed("too-large", &path));
-        }
+        entries.push((path.to_string(), entry));
     }
-    git(&fix.worktree, &["add", "--all"])?;
-    if !run(&fix.worktree, &["diff", "--cached", "--quiet"])?.status.success() {
+    let mut index_info = Vec::new();
+    for (path, entry) in entries {
+        let (mode, id) = match entry {
+            staging::Entry::File { bytes, executable } => (
+                if executable { "100755" } else { "100644" },
+                store(fix, &bytes)?,
+            ),
+            staging::Entry::Link { target } => ("120000", store(fix, &target)?),
+            staging::Entry::Gone => ("0", "0".repeat(40)),
+        };
+        index_info.extend_from_slice(format!("{mode} {id}\t{path}").as_bytes());
+        index_info.push(0);
+    }
+    if !index_info.is_empty() {
+        with_input(
+            &fix.worktree,
+            &["update-index", "-z", "--index-info"],
+            &index_info,
+        )?;
+    }
+    if !run(&fix.worktree, &["diff", "--cached", "--quiet"])?
+        .status
+        .success()
+    {
         let message = format!("fix: {} (an Atlas fix conversation)", fix.branch);
         git(
             &fix.worktree,
@@ -117,20 +150,65 @@ pub(super) fn commit(fix: &FixGround) -> Result<String, String> {
     tip(fix)
 }
 
-/// The fix branch's commit, read in the checked-out folder.
-pub(super) fn tip(fix: &FixGround) -> Result<String, String> {
-    let reference = format!("refs/heads/{}^{{commit}}", fix.branch);
-    let out = git(&fix.repo_root, &["rev-parse", "--verify", "--quiet", &reference])?;
+/// Writes `bytes` into the repository's objects as they are, no filter applied, and answers the id.
+fn store(fix: &FixGround, bytes: &[u8]) -> Result<String, String> {
+    let out = with_input(
+        &fix.worktree,
+        &["hash-object", "-w", "--no-filters", "--stdin"],
+        bytes,
+    )?;
     Ok(String::from_utf8_lossy(&out).trim().to_string())
 }
 
-/// A fresh detached worktree of the fix's base commit at `base`, made from the checked-out folder.
-/// The last check's worktree goes first: one a check wrote in is never used again. A path there
-/// Atlas did not make is left alone and refuses the check.
-pub(super) fn ready_base(fix: &FixGround, base: &Path) -> Result<(), String> {
-    if !remove_check_worktree(&fix.repo_root, &fix.worktree)? {
-        return Err("worktree-failed:base-occupied".to_string());
+/// `git` in `cwd` with `input` on its standard input, its output on success.
+fn with_input(cwd: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+    use std::io::Write as _;
+    let mut child = crate::git::git_command(cwd, args)
+        .map_err(|reason| format!("worktree-failed:{reason}"))?
+        .env("LC_ALL", "C")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("worktree-failed:{error}"))?;
+    // Written from its own thread, so a large input cannot stall against a full output pipe.
+    let mut stdin = child.stdin.take().ok_or("worktree-failed:stdin")?;
+    let input = input.to_vec();
+    let writer = std::thread::spawn(move || stdin.write_all(&input));
+    let output = child
+        .wait_with_output()
+        .map_err(|error| format!("worktree-failed:{error}"))?;
+    let written = writer
+        .join()
+        .map_err(|_| "worktree-failed:stdin".to_string())?;
+    if output.status.success() && written.is_ok() {
+        Ok(output.stdout)
+    } else {
+        let said = String::from_utf8_lossy(&output.stderr);
+        Err(format!(
+            "worktree-failed:{}",
+            said.lines().next().unwrap_or("git").trim()
+        ))
     }
+}
+
+/// The fix branch's commit, read in the checked-out folder.
+pub(super) fn tip(fix: &FixGround) -> Result<String, String> {
+    let reference = format!("refs/heads/{}^{{commit}}", fix.branch);
+    let out = git(
+        &fix.repo_root,
+        &["rev-parse", "--verify", "--quiet", &reference],
+    )?;
+    Ok(String::from_utf8_lossy(&out).trim().to_string())
+}
+
+/// A fresh detached worktree of the fix's base commit, made from the checked-out folder at a new
+/// place in the fix's folder (`new_check_place`), and its path. The last check's worktrees go
+/// first, and their places are never used again: a job a check conversation left running can
+/// still write where that conversation could.
+pub(super) fn ready_base(fix: &FixGround) -> Result<PathBuf, String> {
+    remove_check_worktrees(&fix.repo_root, &fix.worktree)?;
+    let base = new_check_place(&fix.worktree)?;
     let path = base.to_string_lossy();
     git(
         &fix.repo_root,
@@ -142,11 +220,14 @@ pub(super) fn ready_base(fix: &FixGround, base: &Path) -> Result<(), String> {
             &path,
             &fix.base_commit,
         ],
-    )?;
-    Ok(())
+    )
+    .inspect_err(|_| {
+        let _ = std::fs::remove_dir(&base);
+    })?;
+    Ok(base)
 }
 
-/// Removes the check worktree once judged; a new check makes it again.
+/// Removes the check worktrees once judged; a new check makes another.
 pub(super) fn drop_base(fix: &FixGround) {
-    let _ = remove_check_worktree(&fix.repo_root, &fix.worktree);
+    let _ = remove_check_worktrees(&fix.repo_root, &fix.worktree);
 }

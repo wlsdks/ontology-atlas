@@ -602,19 +602,24 @@ not a route; the map switches to Flat, the only view that draws it.
 | `src/views/home/model/workarounds/` | The wiring on the map: the search param, `W`, `1`-`5` and Escape, the marks `OntologyMap` draws through `lensMarks`, and the presses the lens reports |
 
 Counting runs no agent and sends nothing. A fix lives in Git and in the app's
-data folder only: a worktree at
-`<app data>/fix-worktrees/<repo-name>-<hash8>/<branch-leaf>`, made from the
-checked-out commit on a new branch `atlas/fix-<shape>-<place-slug>` (`-2` and
-on when taken), which carries `branch.<branch>.atlas-fix-place`,
-`atlas-fix-shape` and `atlas-fix-base` in the repository's `.git/config`;
-and the check worktree `<branch-leaf>-base`, detached at the base commit,
-beside it. The agent edits and runs commands there; when the check is
+data folder only: the fix's own folder
+`<app data>/fix-worktrees/<repo-name>-<hash8>/<branch-leaf>/`, which only
+Atlas writes in, holds a worktree `fix-<id>` made from the checked-out commit
+on a new branch `atlas/fix-<shape>-<place-slug>` (`-2` and on when taken),
+which carries `branch.<branch>.atlas-fix-place`, `atlas-fix-shape` and
+`atlas-fix-base` in the repository's `.git/config`; and each check makes a
+new worktree `check-<id>` beside it, detached at the base commit. Every place
+is a name never used before, made empty by Atlas, so a job a conversation
+left running cannot plant a link where Atlas writes next. The agent edits and runs commands there; when the check is
 prepared, Atlas ends the fix's conversations and commits their changes on the
-branch, then reads the fix only from that commit. The checkout's own status never changes. Git is the fix
+branch, staging each changed path itself without following a link (a link is
+committed as a link), then reads the fix only from that commit. The checkout's own status never changes. Git is the fix
 list: after a restart a fix is found again from its branch and worktree, and
-its verdict, which lives only in memory, reads as not run. Discard
-(`git worktree remove --force`, `git branch -D`) and Remove once merged
-(`git worktree remove`, `git branch -d`) delete these and nothing else; a
+its verdict, which lives only in memory, reads as not run. Discard and Remove
+once merged (refused while the worktree holds anything not committed) end the
+fix's conversations, delete these folders without following a link, with
+Git's records of them, then the branch (`git branch -D`, `-d`), and nothing
+else; a
 worktree moved or deleted by hand is `worktree-gone` and nothing is deleted.
 `.claude/rules/local-first.md` promise 3 lists this store; decision
 b7cc25f9 records it.

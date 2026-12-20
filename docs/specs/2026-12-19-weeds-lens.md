@@ -361,3 +361,6 @@ slice adds with a decision record.
   found ways out; commands run in the agent's own sandbox where the adapter supports it, otherwise
   they ask; when the check is prepared Atlas ends the fix's conversations, commits the fix, and
   reads it only from that commit (decision 4b41d75f).
+- 2026-12-20: a job a conversation leaves running outlives it, so each fix has a folder only Atlas
+  writes in, every worktree there is a name never used before (a new check worktree each time),
+  Atlas stages the fix itself without following a link, and deletes without following one.

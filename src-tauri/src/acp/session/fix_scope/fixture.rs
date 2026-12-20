@@ -59,7 +59,7 @@ impl FixFixture {
         let started = start_in(&starts, &fixes_root, &checkout, "folder:src", "focusLater")
             .expect("F1 starts the fix");
         let worktree = PathBuf::from(&started.worktree);
-        let base = PathBuf::from(format!("{}-base", started.worktree));
+        let base = crate::workarounds::fix_worktree::new_check_place(&worktree).unwrap();
         git(
             &checkout,
             &[

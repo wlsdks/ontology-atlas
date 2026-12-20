@@ -1,12 +1,13 @@
-//! A fix's worktree and `atlas/fix-` branch under the app's data folder
-//! (`fix-worktrees/<repo-name>-<hash8>/<branch-leaf>`), made from the checked-out commit so the
-//! checkout's own status stays as it was. Git is the record of every fix: the branch, two
-//! settings on it naming the place and the shape, and the worktree `git worktree list` shows.
+//! A fix's worktree and `atlas/fix-` branch under the app's data folder, made from the checked-out
+//! commit so the checkout's own status stays as it was. Each fix has its own folder,
+//! `fix-worktrees/<repo-name>-<hash8>/<branch-leaf>/`, that only Atlas writes in: its worktree is
+//! `fix-<id>` there and each check worktree a new `check-<id>` beside it, each a name never used
+//! before (`repository::fix_folder`). Git is the record of every fix: the branch, two settings on
+//! it naming the place and the shape, and the worktree `git worktree list` shows.
 //!
-//! Atlas deletes only what it made: a branch named `atlas/fix-…` carrying its settings, and the
-//! worktree Git records for it at the exact folder Atlas chose, with its check worktree beside it
-//! (`<branch-leaf>-base`) when Git records that one detached or on an `atlas/fix-` branch. A
-//! worktree moved or deleted by hand is `worktree-gone`, and then nothing is deleted.
+//! Atlas deletes only what it made: a branch named `atlas/fix-…` carrying its settings, the
+//! worktree Git records for it in the fix's folder, and the check worktrees there. A worktree
+//! moved or deleted by hand is `worktree-gone`, and then nothing is deleted.
 
 mod names;
 mod repository;
@@ -23,9 +24,12 @@ use tauri::{AppHandle, Manager};
 use workaround_count::{FixRecord, FixStarted, FixState};
 
 pub(crate) use names::fix_branch;
-use repository::{BASE_KEY, PLACE_KEY, SHAPE_KEY, git, git_ok, head_commit, read_fixes};
+use repository::{
+    BASE_KEY, PLACE_KEY, SHAPE_KEY, fix_folder, git, git_ok, head_commit, new_fix_place,
+    own_folder, read_fixes, recorded_admin, remove_place,
+};
 pub(crate) use repository::{
-    Fix, check_worktree, common_dir, remove_check_worktree, verified_admin,
+    Fix, check_worktree, common_dir, new_check_place, remove_check_worktrees, verified_admin,
 };
 
 /// The folder under the app's data folder that holds every fix's worktree.
@@ -157,8 +161,10 @@ pub(crate) fn start_in(
     }
     let base_commit = head_commit(repo_root)?;
     let branch = free_name(starts, fixes_root, repo_root, &wanted)?;
-    let worktree = group.join(names::leaf(&branch));
-    fs::create_dir_all(&group).map_err(|_| failed("app-data"))?;
+    own_folder(&group)?;
+    let folder = fix_folder(&group, &branch);
+    own_folder(&folder)?;
+    let worktree = new_fix_place(&folder)?;
     let path = worktree.to_string_lossy();
     git_ok(
         repo_root,
@@ -172,7 +178,10 @@ pub(crate) fn start_in(
             &base_commit,
         ],
         "add",
-    )?;
+    )
+    .inspect_err(|_| {
+        let _ = fs::remove_dir(&worktree);
+    })?;
     if let Err(error) = mark(repo_root, &branch, place_id, shape, &base_commit) {
         // A fix without its settings would be one Atlas no longer recognises; take it back.
         let _ = git(repo_root, &["worktree", "remove", "--force", &path]);
@@ -319,26 +328,41 @@ pub(super) fn remove_in(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> 
     Ok(())
 }
 
-/// Deletes the fix's check worktree first, with the copied checks it holds, then the fix's own.
+/// Deletes the fix's check worktrees first, then its own, then its branch. Its conversations have
+/// ended; Atlas deletes the folders itself, following no link, and the repository's records of
+/// them, rather than have `git` walk a tree a job of the agent may still change. Without `force`,
+/// a worktree holding anything not committed stays, as `git worktree remove` would keep it.
 fn delete(fix: &Fix, force: bool) -> Result<(), String> {
-    // A path at `<leaf>-base` Atlas did not make stays where it is.
-    repository::remove_check_worktree(&fix.repo_root, &fix.worktree)?;
-    let path = fix.worktree.to_string_lossy();
-    let mut remove = vec!["worktree", "remove"];
-    if force {
-        remove.push("--force");
+    repository::remove_check_worktrees(&fix.repo_root, &fix.worktree)?;
+    if !force {
+        let status = git_ok(
+            &fix.worktree,
+            &["status", "--porcelain", "--untracked-files=all"],
+            "remove",
+        )?;
+        if !status.trim().is_empty() {
+            return Err(failed("remove"));
+        }
     }
-    remove.push(&path);
-    git_ok(&fix.repo_root, &remove, "remove")?;
+    let common = common_dir(&fix.repo_root)?;
+    let record = recorded_admin(&common, &fix.worktree);
+    remove_place(&fix.worktree)?;
+    if let Some(record) = record {
+        fs::remove_dir_all(record).map_err(|_| failed("remove"))?;
+    }
     let delete_branch = if force { "-D" } else { "-d" };
     git_ok(
         &fix.repo_root,
         &["branch", delete_branch, &fix.branch],
         "branch",
     )?;
-    // The repository's folder goes once it holds no fix; a folder with anything left stays.
-    if let Some(group) = fix.worktree.parent() {
-        let _ = fs::remove_dir(group);
+    // The fix's folder, then the repository's, go once empty; one with anything left stays, and
+    // its name is not used again.
+    if let Some(folder) = fix.worktree.parent() {
+        let _ = fs::remove_dir(folder);
+        if let Some(group) = folder.parent() {
+            let _ = fs::remove_dir(group);
+        }
     }
     Ok(())
 }

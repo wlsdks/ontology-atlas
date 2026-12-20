@@ -214,7 +214,7 @@ pub struct FixRecord {
 #[serde(rename_all = "camelCase")]
 pub struct CheckPrepared {
     pub fix_id: String,
-    /// Absolute path of the detached worktree at the base commit.
+    /// Absolute path of the detached worktree at the base commit; empty with no `check_files`.
     pub base_worktree: String,
     /// Absolute path of the fix's worktree.
     pub worktree: String,

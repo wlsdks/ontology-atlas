@@ -60,8 +60,14 @@ fn edits_pass_inside_the_fix_folders_and_never_in_the_checkout() {
     // reverse, so it cannot change the fix it judges.
     assert!(!inside(&fix.base.join("app.ts")));
     let check_roots = fix.session_in(&fix.base).roots(&fix.starts).unwrap();
-    assert!(inside_fix_roots(&check_roots, text(&fix.base.join("app.ts")).as_deref()));
-    assert!(!inside_fix_roots(&check_roots, text(&fix.worktree.join("app.ts")).as_deref()));
+    assert!(inside_fix_roots(
+        &check_roots,
+        text(&fix.base.join("app.ts")).as_deref()
+    ));
+    assert!(!inside_fix_roots(
+        &check_roots,
+        text(&fix.worktree.join("app.ts")).as_deref()
+    ));
     // ba95a928's falsifier: no file of the checked-out folder may change unasked.
     assert!(!inside(&fix.checkout.join("app.ts")));
     assert!(!inside(&fix.elsewhere.join("notes.md")));
@@ -152,8 +158,8 @@ fn a_check_worktree_whose_git_file_leads_elsewhere_is_left_out() {
 
 fn fix_folders() -> Vec<PathBuf> {
     vec![
-        PathBuf::from("/fixes/repo/leaf"),
-        PathBuf::from("/fixes/repo/leaf-base"),
+        PathBuf::from("/fixes/repo/leaf/fix-1"),
+        PathBuf::from("/fixes/repo/leaf/check-1"),
     ]
 }
 
@@ -180,7 +186,7 @@ fn claude_starts_with_its_own_sandbox_and_no_settings_file() {
                     "network": { "allowedDomains": [], "strictAllowlist": true },
                     "filesystem": {
                         "allowWrite": [],
-                        "denyWrite": ["/fixes/repo/leaf/.git", "/fixes/repo/leaf-base/.git", "/repo/.git"],
+                        "denyWrite": ["/fixes/repo/leaf/fix-1/.git", "/fixes/repo/leaf/check-1/.git", "/repo/.git"],
                     },
                 },
             },
@@ -188,7 +194,11 @@ fn claude_starts_with_its_own_sandbox_and_no_settings_file() {
     );
     let permissions = crate::acp::isolation::isolated_claude_permissions();
     assert_eq!(permissions["allow"], serde_json::json!([]));
-    assert!(permissions["deny"].as_array().is_some_and(|deny| !deny.is_empty()));
+    assert!(
+        permissions["deny"]
+            .as_array()
+            .is_some_and(|deny| !deny.is_empty())
+    );
 }
 
 /// Codex starts in `workspace-write` with nothing writable beyond its own folder and the network
@@ -214,6 +224,9 @@ fn codex_starts_in_workspace_write_with_nothing_else_writable_and_no_network() {
 #[test]
 fn an_agent_atlas_cannot_start_sandboxed_asks_for_every_command() {
     for runtime in ["gemini", "amp-acp", "cursor", ""] {
-        assert_eq!(agent_start(runtime, &fix_folders(), Path::new("/r/.git")), None);
+        assert_eq!(
+            agent_start(runtime, &fix_folders(), Path::new("/r/.git")),
+            None
+        );
     }
 }
