@@ -1,7 +1,6 @@
 {
   "ariaLabel": "Primary navigation",
   "organization": "Organization",
-  "forYou": "For you",
   "map": "Map",
   "architecture": "Harness",
   "docs": "Ontology",
@@ -12,9 +11,8 @@
   "mcp": "MCP",
   "git": "Git",
   "changes": "Review",
-  "workStatus": "Workshop",
+  "workStatus": "Agents",
   "hints": {
-    "forYou": "What only you can decide, from every agent and screen",
     "map": "What the code does, drawn as connected concepts",
     "changes": "After an agent's work: what to review, unverified lines, and merged changes",
     "projects": "This project by domain, with the concepts each one holds",
@@ -22,7 +20,7 @@
     "agents": "Coding agents that read and write this folder",
     "architecture": "What your agent reads, what stops it, what checks it",
     "git": "Files not committed yet, and sending them",
-    "workStatus": "Which agent works where, and what your computer is carrying"
+    "workStatus": "Agents waiting for your input, and agents at work in each worktree"
   },
   "usage": {
     "agentFallback": "Your agent",
@@ -48,5 +46,5 @@
   "measures": "Measures",
   "flow": "Flow",
   "today": "Today",
-  "forYouBadge": "{count, plural, one {# thing waits for you} other {# things wait for you}}"
+  "needsInputBadge": "{count, plural, one {# needs input} other {# need input}}"
 }

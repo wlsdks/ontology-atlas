@@ -1,11 +1,8 @@
 {
-  "title": "轮到你",
-  "lede": "此刻只有你能决定的事。点一行，就会打开决定它的地方。",
   "head": "{count} 项在等待 · 最久的已等 {age}",
   "headCount": "{count} 项在等待",
   "calm": "现在没有等你的事。当智能体为只有你能做的决定停下时，它会出现在这里。",
   "privacy": "只在这台电脑上读取。不发送任何内容，也不写入文件。",
-  "noFolder": "打开一个文件夹，查看在等你的事",
   "groupStopped": "停下来等你的智能体",
   "groupDecisions": "等待决定的事",
   "waited": "已等 {age}",
@@ -35,7 +32,7 @@
   },
   "action": {
     "conversation": "打开对话",
-    "workshop": "在工作室中查看",
+    "workshop": "显示其工作树",
     "document": "打开文档",
     "unknowns": "在未验证中回答",
     "improve": "在改进中查看"
@@ -43,12 +40,10 @@
   "more": "再显示 {count} 项",
   "gone": "这件事已在别处决定，所以没有打开任何内容。",
   "notRead": {
-    "sessions": "暂时无法读取 Claude Code 会话。原因见 <link>{place}</link>。",
     "harness": "暂时无法读取 Harness 提议。原因见 <link>{place}</link>。",
     "vault": "暂时无法读取文档中的问题。原因见 <link>{place}</link>。"
   },
   "notReadPlace": {
-    "sessions": "工作室",
     "harness": "Harness",
     "vault": "未验证"
   },

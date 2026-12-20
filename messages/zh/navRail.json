@@ -1,7 +1,6 @@
 {
   "ariaLabel": "主导航",
   "organization": "组织",
-  "forYou": "轮到你",
   "map": "地图",
   "architecture": "Harness",
   "docs": "本体",
@@ -12,9 +11,8 @@
   "mcp": "MCP",
   "git": "Git",
   "changes": "审阅",
-  "workStatus": "工作室",
+  "workStatus": "智能体",
   "hints": {
-    "forYou": "来自每个智能体和界面、只有你能决定的事",
     "map": "把代码所做的事画成相连概念的地图",
     "changes": "智能体工作之后要看的地方：待审阅的内容、未验证的行和已合并的变更",
     "projects": "按领域查看这个项目，以及各领域包含的概念",
@@ -22,7 +20,7 @@
     "agents": "读写这个文件夹的编程代理",
     "architecture": "代理读什么、被什么拦下、由什么检查",
     "git": "尚未提交的文件，以及推送它们",
-    "workStatus": "哪个代理在哪里工作，以及电脑的负载"
+    "workStatus": "等待你输入的智能体，以及在各个工作树中工作的智能体"
   },
   "usage": {
     "agentFallback": "智能体",
@@ -48,5 +46,5 @@
   "measures": "指标",
   "flow": "流程",
   "today": "今天",
-  "forYouBadge": "有 {count} 项在等你"
+  "needsInputBadge": "{count} 项需要输入"
 }

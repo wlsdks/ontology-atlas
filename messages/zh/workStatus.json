@@ -1,5 +1,5 @@
 {
-  "title": "工作室",
+  "title": "智能体",
   "repoLine": "{repo} · 这台电脑上的 {count} 个工作树",
   "ruler": {
     "main": "main"
@@ -30,7 +30,7 @@
       "on": "开",
       "off": "关"
     },
-    "status": "为了显示哪些会话在等你回复，Atlas 会读取 {tool} 自己的会话列表。工作室打开期间，它每 10 秒运行一次 <code>{command}</code>，并在 {tool} 会话开始或结束 1 秒后再运行一次，不联网。Atlas 不写入任何内容。",
+    "status": "为了显示哪些会话在等你回复，Atlas 会读取 {tool} 自己的会话列表。智能体页面打开期间，它每 10 秒运行一次 <code>{command}</code>，并在 {tool} 会话开始或结束 1 秒后再运行一次，不联网。Atlas 不写入任何内容。",
     "off": "Atlas 不运行 {tool}，所以任何房间都无法显示会话是在等你回复还是已经回复完。",
     "unreadable": "无法读取 {tool} 会话列表。{reason}",
     "fallback": "在能读取之前，任何房间都无法显示会话是否在等你回复。Atlas 会在 10 秒内重试。",
@@ -149,18 +149,18 @@
     "areasMore": "另有 {count} 处"
   },
   "pulse": {
-    "status": "工作室打开期间，每当这个仓库的工作树中有文件改动，macOS 都会通知 Atlas，Atlas 会统计改动次数。它不打开文件，也不保留文件名。.git 内的改动和 Git 忽略的文件的改动不计入。统计结果只在内存中保留一小时。",
+    "status": "智能体页面打开期间，每当这个仓库的工作树中有文件改动，macOS 都会通知 Atlas，Atlas 会统计改动次数。它不打开文件，也不保留文件名。.git 内的改动和 Git 忽略的文件的改动不计入。统计结果只在内存中保留一小时。",
     "off": "Atlas 不监视文件改动。房间会在 Atlas 下次读取 Git 时显示改动，最多晚一分半钟。",
     "lastMinute": "最近 1 分钟有 {count} 处文件改动",
     "lastHour": "最近 1 小时有 {count} 处文件改动",
-    "onlyOpen": "Atlas 只在工作室打开期间统计。",
+    "onlyOpen": "Atlas 只在智能体页面打开期间统计。",
     "none": "最近 1 小时这里没有统计到文件改动。",
     "noAgent": "这里有文件在改动，但 Atlas 在此文件夹中没有看到代理。",
     "unwatched": "macOS 无法监视此文件夹，所以这个房间只在 Atlas 读取 Git 时显示改动。",
     "failed": "Atlas 刚才无法读取文件改动，将在 2 秒后重试。这个房间的其他内容不受影响。"
   },
   "load": {
-    "status": "工作室打开期间，Atlas 每 5 秒读取一次每个代理及其启动的命令使用了多少内存和 CPU，在它们之外运行的 Java 程序（如 Gradle 守护进程）的内存和 CPU，以及这台 Mac 的内存、CPU 和 GPU 有多忙。它读取每个程序的名称，从不读取其命令行。不写入任何内容，也没有任何内容离开这台 Mac。",
+    "status": "智能体页面打开期间，Atlas 每 5 秒读取一次每个代理及其启动的命令使用了多少内存和 CPU，在它们之外运行的 Java 程序（如 Gradle 守护进程）的内存和 CPU，以及这台 Mac 的内存、CPU 和 GPU 有多忙。它读取每个程序的名称，从不读取其命令行。不写入任何内容，也没有任何内容离开这台 Mac。",
     "off": "Atlas 不读取内存、CPU 和 GPU 使用情况，所以房间和标题中都不会显示。",
     "room": "内存 {memory} · CPU {cores} / {total} 核",
     "fact": "{memory} · CPU {cores} 核",
@@ -339,13 +339,15 @@
       "critical": "压力危急"
     },
     "capacity": "{cores} 核",
-    "gap": "工作室关闭期间",
+    "gap": "智能体页面关闭期间",
     "gapShort": "已关闭"
   },
   "group": {
-    "working": "工作中",
-    "resting": "空闲"
+    "working": "进行中",
+    "resting": "空闲",
+    "needsInput": "需要输入"
   },
+  "withoutAgent": "没有智能体的工作树（{count, number}）",
   "row": {
     "commits": "{count} 个提交",
     "live": {

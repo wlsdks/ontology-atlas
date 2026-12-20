@@ -18,7 +18,7 @@ test("returning from Library releases retired renderers and their detached panes
       return gl !== null && gl !== undefined && gl.getParameter(gl.CURRENT_PROGRAM) !== null;
     });
     visits += 1;
-    await page.locator('nav a[href*="/en/agents/"]').first().click();
+    await page.locator('nav a[href*="/en/work-status/"]').first().click();
     await waitForPageSettled(page);
     await expect(page.getByTestId("library-constellation")).toHaveCount(0);
   };

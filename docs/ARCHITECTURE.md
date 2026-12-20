@@ -27,8 +27,8 @@ area: architecture
 │ │                          gateway face in a plain     │
 │ │                          browser, map or first run   │
 │ │                          in the installed app        │
-│ ├─ /for-you                what only the person        │
-│ │                          decides, from every agent   │
+│ ├─ /for-you                → Agents, Needs input in    │
+│ │                          view (organization: Today)  │
 │ ├─ /topology               map + contextual write     │
 │ ├─ /architecture           harness: improve ·         │
 │ │                          context · guardrails ·      │
@@ -59,9 +59,10 @@ area: architecture
 │ ├─ /git                    vault Git workbench         │
 │ ├─ /changes                Review: to review ·         │
 │ │                          unverified · merged         │
-│ ├─ /work-status            worktrees and the agent     │
-│ │                          sessions holding them       │
-│ ├─ /agents                 chat · MCP · models tabs   │
+│ ├─ /work-status            Agents: needs input, then   │
+│ │                          working, by worktree        │
+│ ├─ /agents                 chat · MCP · models tabs;   │
+│ │                          codebase → Harness › Setup  │
 │ ├─ /mcp                    compatibility → /agents      │
 │ ├─ /projects               Domains: project list       │
 │ ├─ /project/fallback       project detail + editor     │
@@ -1201,7 +1202,13 @@ in a test browser that installs the faked app runtime). The bundled
                            one board: a row per agent with its chat and MCP lanes, wires
                            to the folder counting the open ones, the rest on a shelf; the
                            MCP tab folded into it (src/views/mcp/ is gone), and an old
-                           ?tab=mcp opens the board focused on the first Connect
+                           ?tab=mcp opens the board focused on the first Connect.
+                           Since 2026-12-20 (decision "Agent setup moves into Harness")
+                           a codebase folder's rail has no tile for it: on such a folder
+                           the address, with its ?tab=, ?mcp= and ?install=, opens
+                           /architecture?view=setup, which renders this page's sections.
+                           A wiki or organization folder, no folder and the example keep
+                           the page and its tile
 /mcp                       compatibility redirect → /agents/?tab=mcp (2026-09-17). Its own
                            section rides along as ?mcp=share|connectors, and every other
                            parameter travels unchanged, which is what keeps the installed
@@ -1218,16 +1225,10 @@ in a test browser that installs the faked app runtime). The bundled
                            competing for one 280px column. With no folder open it is one
                            centred stage naming the two kinds of file and offering the
                            picker
-/for-you                   what waits for the person in the open folder, leading the work
-                           group of a codebase folder's rail (docs/specs/2026-12-19-for-you-tab.md,
-                           decision 5439c250): Atlas agent asks from `chatWaits`, Claude Code
-                           sessions from `work_status_agent_sessions` while the page is visible,
-                           the documents' kept concepts and questions from `for_you_rows`, and
-                           Improve's proposals. It decides nothing; each row opens the screen
-                           where it is decided (a question: /changes?view=unverified&line=). Its
-                           tile carries the rail's one count of what waits (`for_you_row_count`,
-                           the open asks and Improve's proposals). In an organization folder it
-                           opens Today with a toast
+/for-you                   a kept address with no tile since 2026-12-20 (decision "Agents
+                           gathers waiting and working sessions"): it opens /work-status with
+                           Needs input in view (`#needs-input`), and in an organization folder
+                           Today with a toast. What it listed is now Agents' Needs input group
 /unknowns                  compatibility redirect to /changes?view=unverified, Review's
                            Unverified tab (docs/specs/2026-12-19-nav-names-ade.md); other
                            parameters, `line` among them, travel with it, and `g q` opens the
@@ -1284,8 +1285,15 @@ in a test browser that installs the faked app runtime). The bundled
                            `&line=<slug>:<line>` selects one of its lines on arrival (a For you
                            question), read once and dropped; otherwise the tab chosen last for
                            the folder. With no folder it is Merged alone
-/work-status               which agent session holds which worktree of a repository and
-                           whether its work is merged
+/work-status               Agents (tile and `g w`): Needs input first, what waits for the
+                           person from every agent — Atlas agent asks from `chatWaits`, Claude
+                           Code sessions from `work_status_agent_sessions`, the documents' kept
+                           concepts and questions from `for_you_rows`, Improve's proposals;
+                           each row opens where it is decided — then Working, the worktrees an
+                           agent runs in now with the computer's load. Worktrees with no
+                           running agent fold into one line. The tile carries the rail's one
+                           count of what waits (`for_you_row_count`, the open asks and
+                           Improve's proposals)
 /projects                  Domains: the project list (cards); the rail's door opens the
                            selected project's page, its domains as a board
 /project/new               new project form
@@ -1362,10 +1370,11 @@ Its finite mascot consumes that same feed and appears in the status lane only
 for observed read/completion events; it adds no polling or idle simulation.
 
 **One piece of code decides which nav item is active; each screen size shows a
-different list of buttons.** The desktop rail shows Map, Harness, Domains and
-Wiki, then after a gap Workshop, Review and Git, then after another Agents (`RAIL_ORDER`,
+different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
+Domains and Wiki, then after a gap Agents (`/work-status`), Review and Git (`RAIL_ORDER`,
 `RAIL_GROUP`); each tile names its job in a one-line hint on hover and focus
-(`navRail.hints`). Agents carries
+(`navRail.hints`). Agent setup (`/agents`) has no tile there: it is Harness › Setup
+(`setupLivesInHarness`). On other rails the setup page keeps its tile and carries
 three body tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;
 which list shows comes from the open folder's files (`VaultShape`, sent with the folder's counts;
@@ -1373,7 +1382,7 @@ which list shows comes from the open folder's files (`VaultShape`, sent with the
 the shortcut sheet and the bottom bar), never a setting. That codebase rail has no
 Automations tile: the page opens by address and by `g u`, with no tile active, and a
 scheduled run's ring or count brings the tile back until it settles. Without a folder, a page that
-opens without one keeps a rail of Review, Wiki and Agents
+opens without one keeps a rail of Wiki, Agents and Review
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`). A folder is a codebase folder or an
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,

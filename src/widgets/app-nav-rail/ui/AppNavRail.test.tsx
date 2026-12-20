@@ -1,7 +1,10 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
+import enMessages from "../../../../messages/en.json";
+import jaMessages from "../../../../messages/ja.json";
 import koMessages from "../../../../messages/ko.json";
+import zhMessages from "../../../../messages/zh.json";
 import { agentUsage } from "@/entities/agent-usage";
 import { beginMapNavigation, cancelMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
 import { DESTINATION_IDS, RAIL_ORDER, railDestinationsForVaultShape } from "@/shared/config/destinations";
@@ -48,9 +51,9 @@ vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", asyn
   };
 });
 
-function renderRail(ui = <AppNavRail />) {
+function renderRail(ui = <AppNavRail />, locale = "ko", messages: typeof koMessages = koMessages) {
   return render(
-    <IntlProvider locale="ko" messages={koMessages}>
+    <IntlProvider locale={locale} messages={messages}>
       {ui}
     </IntlProvider>,
   );
@@ -262,12 +265,26 @@ describe("rail order, groups and hints", () => {
       .map((item) => item.querySelector('[data-testid^="app-nav-rail-item-"]')?.getAttribute("data-testid")?.replace("app-nav-rail-item-", ""));
   }
 
-  it("orders a codebase folder's rail by what an agent works from, then the work loop, then what is set up once", () => {
+  it.each([
+    ["en", enMessages, ["Map", "Harness", "Domains", "Wiki", "Agents", "Review", "Git"]],
+    ["ko", koMessages, ["지도", "하네스", "도메인", "위키", "에이전트", "리뷰", "Git"]],
+    ["ja", jaMessages, ["マップ", "ハーネス", "ドメイン", "Wiki", "エージェント", "レビュー", "Git"]],
+    ["zh", zhMessages, ["地图", "Harness", "领域", "Wiki", "智能体", "审阅", "Git"]],
+  ] as const)("reads Map, Harness, Domains, Wiki, then after a gap Agents, Review, Git on a codebase folder in %s, with no For you or second Agents tile", (locale, messages, labels) => {
     mocks.pathname = "/topology";
-    renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
-    expect(drawnIds()).toEqual(["map", "architecture", "projects", "library", "forYou", "workStatus", "changes", "git", "agents"]);
-    expect(groupStartIds()).toEqual(["forYou", "agents"]);
-    expect(screen.getByTestId("app-nav-rail-item-changes")).toHaveTextContent(koMessages.navRail.changes);
+    renderRail(<AppNavRail visibleDestinations={codebaseRail} />, locale, messages as typeof koMessages);
+    expect(drawnIds()).toEqual(["map", "architecture", "projects", "library", "workStatus", "changes", "git"]);
+    expect(groupStartIds()).toEqual(["workStatus"]);
+    expect(screen.getAllByTestId(/^app-nav-rail-item-/).map((item) => item.textContent)).toEqual(labels);
+  });
+
+  it("keeps the wiki and organization rails' Agents tile, which opens the Agents page", () => {
+    renderRail(<AppNavRail visibleDestinations={railDestinationsForVaultShape({ map: false, wiki: true, organization: false })} />);
+    expect(drawnIds()).toEqual(["library", "git", "agents", "automations"]);
+    cleanup();
+    renderRail(<AppNavRail visibleDestinations={railDestinationsForVaultShape({ map: false, wiki: false, organization: true })} />);
+    expect(drawnIds()).toEqual(["today", "organizationMap", "flow", "organization", "measures", "deliverables", "git", "agents", "automations"]);
+    expect(screen.getByTestId("app-nav-rail-item-agents")).toHaveTextContent(koMessages.navRail.agents);
   });
 
   it("places every destination in the rail's order exactly once", () => {
@@ -285,10 +302,10 @@ describe("rail order, groups and hints", () => {
     expect(screen.getAllByRole("listitem").some((item) => item.hasAttribute("data-rail-group-start"))).toBe(false);
   });
 
-  it.each(["map", "architecture", "projects", "library", "forYou", "workStatus", "changes", "git", "agents"] as const)(
+  it.each(["map", "architecture", "projects", "library", "workStatus", "changes", "git", "agents"] as const)(
     "shows %s's one-line meaning on keyboard focus, and Escape puts it away",
     async (id) => {
-      renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
+      renderRail(<AppNavRail visibleDestinations={new Set([...codebaseRail, "agents"])} />);
       const item = screen.getByTestId(`app-nav-rail-item-${id}`);
       act(() => item.focus());
       const hint = await screen.findByTestId(`app-nav-rail-hint-${id}`);
@@ -300,33 +317,29 @@ describe("rail order, groups and hints", () => {
   );
 });
 
-describe("For you's one count", () => {
+describe("the Needs input count on the Agents tile", () => {
   const codebaseRail = railDestinationsForVaultShape({ map: true, wiki: false, organization: false });
 
-  it("counts every waiting row on For you's tile and none on Review or Harness", () => {
+  it("counts every waiting row on the Agents tile, says it needs input, and counts none on Review or Harness", () => {
     mocks.pathname = "/topology";
-    renderRail(<AppNavRail visibleDestinations={codebaseRail} forYouCount={3} />);
-    expect(screen.getByTestId("app-nav-rail-badge-forYou")).toHaveTextContent(/^3$/);
-    expect(screen.getByTestId("app-nav-rail-item-forYou")).toHaveAccessibleName(`${koMessages.navRail.forYou}, ${koMessages.navRail.forYouBadge.replace("{count}", "3")}`);
+    renderRail(<AppNavRail visibleDestinations={codebaseRail} forYouCount={2} />, "en", enMessages as typeof koMessages);
+    expect(screen.getByTestId("app-nav-rail-badge-workStatus")).toHaveTextContent(/^2$/);
+    expect(screen.getByTestId("app-nav-rail-item-workStatus")).toHaveAccessibleName("Agents, 2 need input");
     expect(screen.queryByTestId("app-nav-rail-badge-changes")).toBeNull();
     expect(screen.queryByTestId("app-nav-rail-badge-architecture")).toBeNull();
   });
 
   it("draws no count when nothing waits", () => {
     renderRail(<AppNavRail visibleDestinations={codebaseRail} forYouCount={0} />);
-    expect(screen.queryByTestId("app-nav-rail-badge-forYou")).toBeNull();
+    expect(screen.queryByTestId("app-nav-rail-badge-workStatus")).toBeNull();
   });
 
-  it("marks For you active on its own address", () => {
-    mocks.pathname = "/ko/for-you/";
-    renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
-    expect(screen.getByTestId("app-nav-rail-item-forYou")).toHaveAttribute("aria-current", "page");
-    mocks.pathname = "/topology";
-  });
-
-  it("leaves For you off an organization folder's rail", () => {
-    renderRail(<AppNavRail visibleDestinations={railDestinationsForVaultShape({ map: false, wiki: false, organization: true })} />);
-    expect(screen.queryByTestId("app-nav-rail-item-forYou")).toBeNull();
+  it("puts a finished install's notice on Harness where the codebase rail has no setup Agents tile", () => {
+    renderRail(<AppNavRail visibleDestinations={codebaseRail} agentsNoticeCount={1} />);
+    expect(screen.getByTestId("app-nav-rail-badge-architecture")).toHaveTextContent(/^1$/);
+    cleanup();
+    renderRail(<AppNavRail visibleDestinations={new Set(["library", "agents", "git"])} agentsNoticeCount={1} />);
+    expect(screen.getByTestId("app-nav-rail-badge-agents")).toHaveTextContent(/^1$/);
   });
 });
 

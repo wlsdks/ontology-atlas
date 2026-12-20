@@ -101,7 +101,7 @@ async function selectAndSpread(page: Page, id: string) {
   await page.mouse.click(at.x, at.y);
   await expect(page.getByTestId("map-detail-panel")).toHaveAttribute("data-selected-node-id", id);
   // The rail takes the pointer off the canvas without a hover of its own.
-  await page.getByTestId("app-nav-rail-item-agents").hover();
+  await page.getByTestId("app-nav-rail-item-workStatus").hover();
   await expect
     .poll(() => probe(page, (p) => { const lit = p.dome()!.neural; return lit.selected && lit.spread >= lit.hops; }), { timeout: 15_000 })
     .toBe(true);
@@ -209,7 +209,7 @@ test.describe("Neural's impact on the dogfood vault", () => {
       // A step a few frames long, so each pointer position is drawn.
       await waitFrames(page, 4);
     }
-    await page.getByTestId("app-nav-rail-item-agents").hover();
+    await page.getByTestId("app-nav-rail-item-workStatus").hover();
     // measurement window: longer than a whole spread, so a replay would be sampled while it runs.
     await page.waitForTimeout(1_500);
     const sampled = await page.evaluate(() => {

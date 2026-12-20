@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DESTINATION_ADDRESS,
+  DESTINATION_BY_KEY,
   DESTINATION_IDS,
+  RAIL_ORDER,
   destinationsForVaultShape,
   FOLDER_OPTIONAL_DESTINATIONS,
   FOLDER_OPTIONAL_RAIL_DESTINATIONS,
   landingForVaultShape,
   railDestinationsForVaultShape,
+  railGroupStarts,
+  setupLivesInHarness,
+  type DestinationId,
 } from './destinations';
 
 const shape = (parts: { map?: boolean; wiki?: boolean; organization?: boolean; organizationDocuments?: boolean }) => ({
@@ -42,18 +48,23 @@ describe('destinationsForVaultShape', () => {
   });
 });
 
+/** The tiles in the order the rail draws them, a `|` where a gap opens. */
+function drawn(ids: ReadonlySet<DestinationId>): string {
+  const ordered = RAIL_ORDER.filter((id) => ids.has(id));
+  const gaps = railGroupStarts(ordered);
+  return ordered.map((id, index) => (gaps.has(index) ? `| ${id}` : id)).join(' ');
+}
+
 describe('railDestinationsForVaultShape', () => {
-  it('drops Automations from the codebase rail and keeps Workshop, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
-    const rail = CODEBASE_RAIL.filter((id) => id !== 'automations');
-    expect(rail).toContain('workStatus');
+  it('draws Map, Harness, Domains, Wiki, then Agents, Review, Git, with no For you or setup Agents tile, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
     for (const parts of [shape({ map: true, wiki: true }), shape({ map: true }), shape({}), shape({ map: true, organization: true }), null, undefined]) {
-      expect([...railDestinationsForVaultShape(parts)]).toEqual(rail);
+      expect(drawn(railDestinationsForVaultShape(parts))).toBe('map architecture projects library | workStatus changes git');
     }
   });
 
-  it('draws the Automations tile on the codebase rail while a scheduled run is going or unread, in its usual place', () => {
-    const busy = railDestinationsForVaultShape(shape({ map: true }), new Set(['automations']));
-    expect([...busy]).toEqual(CODEBASE_RAIL);
+  it('draws the Automations tile on the codebase rail while a scheduled run is going or unread, last, and never For you or Agents for a busy id', () => {
+    const busy = railDestinationsForVaultShape(shape({ map: true }), new Set<DestinationId>(['automations', 'forYou', 'agents']));
+    expect(drawn(busy)).toBe('map architecture projects library | workStatus changes git | automations');
   });
 
   it('keeps the wiki and organization rails as the folder earns them, Automations included', () => {
@@ -70,9 +81,28 @@ describe('railDestinationsForVaultShape', () => {
 });
 
 describe('FOLDER_OPTIONAL_RAIL_DESTINATIONS', () => {
-  it('draws Library, Agents, Changes and Workshop without a folder', () => {
-    expect([...FOLDER_OPTIONAL_RAIL_DESTINATIONS]).toEqual(['library', 'agents', 'changes', 'workStatus']);
-    expect(FOLDER_OPTIONAL_DESTINATIONS.has('workStatus')).toBe(true);
+  it('draws Wiki, then Agents and Review without a folder; the setup Agents page keeps its key', () => {
+    expect(drawn(FOLDER_OPTIONAL_RAIL_DESTINATIONS)).toBe('library | workStatus changes');
+    expect(FOLDER_OPTIONAL_DESTINATIONS.has('agents')).toBe(true);
+  });
+});
+
+describe('the For you and Agents keys', () => {
+  it('opens Agents with Needs input in view on G Y, and the Agents address on G A', () => {
+    expect(DESTINATION_ADDRESS[DESTINATION_BY_KEY.y!]).toEqual({ to: '/$locale/work-status/', hash: 'needs-input' });
+    expect(DESTINATION_ADDRESS[DESTINATION_BY_KEY.a!]).toEqual({ to: '/$locale/agents/' });
+  });
+});
+
+describe('setupLivesInHarness', () => {
+  it('puts agent setup in Harness for a codebase folder and an empty one, never without a folder or for a wiki or organization folder', () => {
+    expect(setupLivesInHarness(shape({ map: true }))).toBe(true);
+    expect(setupLivesInHarness(shape({ map: true, wiki: true }))).toBe(true);
+    expect(setupLivesInHarness(shape({ map: true, organization: true }))).toBe(true);
+    expect(setupLivesInHarness(shape({}))).toBe(true);
+    expect(setupLivesInHarness(shape({ wiki: true }))).toBe(false);
+    expect(setupLivesInHarness(shape({ organization: true }))).toBe(false);
+    expect(setupLivesInHarness(null)).toBe(false);
   });
 });
 

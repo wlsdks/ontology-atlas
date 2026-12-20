@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { waitForAnimationsDone } from "./settle";
-import { CLAUDE, CLAUDE_LATER, NOW_S, bridgeCalls, lock, main, openWorkStatus, room, row, setRows, setSessions, working, type Activity } from "./work-status-bridge";
+import { CLAUDE, CLAUDE_LATER, NOW_S, bridgeCalls, lock, main, openWorkStatus, room, row, setRows, setSessions, showWorktreesWithoutAgent, working, type Activity } from "./work-status-bridge";
 
 test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
@@ -413,6 +413,7 @@ test.describe("work status rooms", () => {
 
   test("puts work on the stage, keeps a left lock small, rings the room an alert points to and lists the rest on the shelf", async ({ page }) => {
     await openWorkStatus(page, SIX);
+    await showWorktreesWithoutAgent(page);
 
     await expect(page.getByTestId("work-room")).toHaveCount(4);
     // What a person sees: the three rooms at work drawn large, the left lock a fraction of their size.
@@ -441,6 +442,7 @@ test.describe("work status rooms", () => {
   test("keeps one painted copy of each room, apart from the others, while a merge and a rise move them", async ({ page }) => {
     // A full cart, so the crates riding into the hatch are a row long enough to show a jump.
     await openWorkStatus(page, SIX.map((entry) => entry.branch === "feat/library-stage" ? { ...entry, ahead: 7 } : entry));
+    await showWorktreesWithoutAgent(page);
     await expect(room(page, "feat/library-stage")).toHaveAttribute("data-room-size", "large");
     await startPaintSampler(page);
     await setRows(page, [
@@ -457,6 +459,7 @@ test.describe("work status rooms", () => {
 
   test("lights a merged room once in success, and runs nothing once it has gone", async ({ page }) => {
     await openWorkStatus(page, SIX);
+    await showWorktreesWithoutAgent(page);
     const merging = room(page, "feat/library-stage");
     await expect(merging).toHaveAttribute("data-room-size", "large");
     await waitForAnimationsDone(page.getByTestId("work-building"));
@@ -475,6 +478,7 @@ test.describe("work status rooms", () => {
   test("under reduced motion moves a merged room to the shelf at once, with no light running", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openWorkStatus(page, SIX);
+    await showWorktreesWithoutAgent(page);
     const merging = room(page, "feat/library-stage");
     await expect(merging).toHaveAttribute("data-room-size", "large");
     await setRows(page, SIX.map((entry) => entry.branch === "feat/library-stage" ? row("feat/library-stage", { standing: "merged", ahead: 0 }) : entry));
@@ -486,6 +490,7 @@ test.describe("work status rooms", () => {
 
   test("hands a stage slot from a room that stops to one that starts without a bare frame", async ({ page }) => {
     await openWorkStatus(page, SWAP);
+    await showWorktreesWithoutAgent(page);
     await expect(room(page, "feat/library-stage")).toHaveAttribute("data-room-size", "large");
     await expect(room(page, "feat/idle-one")).toHaveAttribute("data-room-size", "mini");
     await startPaintSampler(page);
@@ -501,6 +506,7 @@ test.describe("work status rooms", () => {
 
   test("retargets mid-sequence when the next update lands before the last one finished", async ({ page }) => {
     await openWorkStatus(page, SWAP);
+    await showWorktreesWithoutAgent(page);
     await expect(room(page, "feat/library-stage")).toHaveAttribute("data-room-size", "large");
     await startPaintSampler(page);
     const first = SWAP.map((entry) =>

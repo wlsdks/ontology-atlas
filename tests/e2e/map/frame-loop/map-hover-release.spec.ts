@@ -23,7 +23,7 @@ test("the map stops drawing frames once the cursor leaves the canvas for the rai
   await expect.poll(hovered).toBe(target.id);
 
   // The canvas covers the whole screen, so only the rail gives a `pointerleave` and no move over bare canvas.
-  const rail = (await page.getByTestId("app-nav-rail-item-agents").boundingBox())!;
+  const rail = (await page.getByTestId("app-nav-rail-item-workStatus").boundingBox())!;
   await page.mouse.move(rail.x + rail.width / 2, rail.y + rail.height / 2);
   await expect.poll(hovered, { message: "the cursor left to the rail but the hover was not released" }).toBeNull();
   let previous = -1;

@@ -4,15 +4,16 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { chatWaits } from '@/features/agent-attention';
-import { OpenVaultCta } from '@/features/docs-vault-local';
 import { readForYouRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { useToast } from '@/shared/ui';
+import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
+import { pointToRooms } from '@/widgets/work-tracks';
 
 import { forYouRowAddress } from '../model/for-you-row-address';
 import { forYouRowKey, type ForYouRow } from '../model/for-you-row';
 import { useLatestPress } from '../model/use-latest-press';
 import { useForYouSources, vaultRowsOf, type ForYouSourceReads } from '../model/use-for-you-sources';
-import { ForYouView, type ForYouState } from './ForYouView';
+import { NeedsInputView, type ForYouState } from './NeedsInputView';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** How often the ages move while the page is open. */
@@ -55,18 +56,19 @@ function useNow(): number {
   return now;
 }
 
-/** What waits for the person in the open folder, each row opening where it is decided. */
-export function ForYouPage() {
+/** Agents' Needs input group: what waits for the person in the open folder, each row opening where it is decided. */
+export function NeedsInput() {
   const t = useTranslations('forYou');
   const locale = useLocale();
   const toast = useToast();
   const navigate = useNavigate({ from: '/$locale' });
   const mode = useDataSourceMode();
-  const vault = useLocalVaultState('handle', 'status');
+  const vault = useLocalVaultState('status');
   const [settledAt, setSettledAt] = useState(0);
   const sources = useForYouSources(settledAt);
   const { rootPath, ...reads } = sources;
   const nowMs = useNow();
+  const reduced = usePrefersReducedMotion();
 
   const latest = useRef({ reads, rootPath });
   useEffect(() => {
@@ -85,11 +87,13 @@ export function ForYouPage() {
             setSettledAt(Date.now());
             return;
           }
-          void navigate(forYouRowAddress(row));
+          // A waiting session's worktree is drawn under this group, so its row points there in place.
+          if (row.kind === 'session') pointToRooms('waiting', reduced);
+          else void navigate(forYouRowAddress(row));
         },
       );
     },
-    [locale, navigate, press, t, toast],
+    [locale, navigate, press, reduced, t, toast],
   );
   const onSelect = useCallback(
     (selected: { key: string; index: number }) => {
@@ -103,15 +107,6 @@ export function ForYouPage() {
   const initialKey = lastSelection && lastSelection.rootPath === rootPath ? { key: lastSelection.key, index: lastSelection.index } : null;
 
   return (
-    <ForYouView
-      state={state}
-      reads={reads}
-      nowMs={nowMs}
-      folderName={vault.handle?.name ?? null}
-      onOpen={onOpen}
-      initialKey={initialKey}
-      onSelect={onSelect}
-      openFolder={<OpenVaultCta testId="for-you-open-vault" />}
-    />
+    <NeedsInputView state={state} reads={reads} nowMs={nowMs} onOpen={onOpen} initialKey={initialKey} onSelect={onSelect} />
   );
 }

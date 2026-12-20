@@ -1,11 +1,8 @@
 {
-  "title": "For you",
-  "lede": "What only you can decide right now. Each row opens where you decide it.",
   "head": "{count, plural, one {# waits} other {# wait}} · the longest for {age}",
   "headCount": "{count, plural, one {# waits} other {# wait}}",
   "calm": "Nothing waits for you. When an agent stops for a decision only you can make, it appears here.",
   "privacy": "Read on this computer. Nothing is sent and no file is written.",
-  "noFolder": "Open a folder to see what waits for you",
   "groupStopped": "Agents stopped for you",
   "groupDecisions": "Decisions waiting",
   "waited": "waiting {age}",
@@ -35,7 +32,7 @@
   },
   "action": {
     "conversation": "Open the conversation",
-    "workshop": "Show in Workshop",
+    "workshop": "Show its worktree",
     "document": "Open the document",
     "unknowns": "Answer in Unverified",
     "improve": "Review in Improve"
@@ -43,12 +40,10 @@
   "more": "Show {count} more",
   "gone": "This was settled elsewhere, so nothing opened.",
   "notRead": {
-    "sessions": "Claude Code sessions could not be read just now. <link>{place} shows why</link>.",
     "harness": "Harness proposals could not be read just now. <link>{place} shows why</link>.",
     "vault": "The documents' questions could not be read just now. <link>{place} shows why</link>."
   },
   "notReadPlace": {
-    "sessions": "Workshop",
     "harness": "Harness",
     "vault": "Unverified"
   },

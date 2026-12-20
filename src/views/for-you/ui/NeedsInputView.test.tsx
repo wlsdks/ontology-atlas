@@ -7,7 +7,7 @@ import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-
 import enMessages from '../../../../messages/en.json';
 import type { ForYouRow } from '../model/for-you-row';
 import type { ForYouSourceReads } from '../model/use-for-you-sources';
-import { ForYouView, GROUP_PAGE } from './ForYouView';
+import { GROUP_PAGE, NeedsInputView } from './NeedsInputView';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
@@ -39,7 +39,7 @@ const waiting: ForYouSourceReads = {
 function renderView(reads: ForYouSourceReads, onOpen: (row: ForYouRow) => void = () => undefined) {
   const view = (next: ForYouSourceReads) => (
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
-      <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={onOpen} />
+      <NeedsInputView state="ready" reads={next} nowMs={NOW} onOpen={onOpen} />
     </IntlProvider>
   );
   const rendered = render(view(reads));
@@ -48,20 +48,21 @@ function renderView(reads: ForYouSourceReads, onOpen: (row: ForYouRow) => void =
 
 const rowTitles = () => screen.getAllByTestId('for-you-row').map((row) => row.firstElementChild?.textContent);
 
-describe('For you', () => {
-  it('says a calm day in one sentence with the privacy line and no group heading', () => {
+describe('Needs input', () => {
+  it('says a calm day in one sentence with the privacy line and no row group heading', () => {
     renderView(calm);
     expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'calm');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(enMessages.workStatus.group.needsInput);
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent(enMessages.forYou.calm);
     expect(screen.getByTestId('for-you-privacy')).toHaveTextContent(enMessages.forYou.privacy);
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
     expect(screen.queryByTestId('for-you-head')).toBeNull();
   });
 
-  it('heads the list with the count and the longest wait, stopped agents first, then decisions', () => {
+  it('heads the group with the count and the longest wait, stopped agents first, then decisions', () => {
     renderView(waiting);
     expect(screen.getByTestId('for-you-head')).toHaveTextContent('5 wait · the longest for 2 hours');
-    expect(within(screen.getByTestId('for-you-group-stopped')).getByRole('heading', { level: 2 })).toHaveTextContent(enMessages.forYou.groupStopped);
+    expect(within(screen.getByTestId('for-you-group-stopped')).getByRole('heading', { level: 3 })).toHaveTextContent(enMessages.forYou.groupStopped);
     // A document row is named as the map names its concept; a question's second line adds its domain.
     expect(screen.getAllByTestId('for-you-row')[3]).toHaveTextContent('Cache · Storage');
     expect(rowTitles()).toEqual([

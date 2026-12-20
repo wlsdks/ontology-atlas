@@ -6,10 +6,8 @@ import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-
 import { cn } from '@/shared/lib/cn';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
-import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
-import { Button, controlClass, FeatureStage, PageHeaderBar, RowButton, WaitStage } from '@/shared/ui';
+import { Button, controlClass, RowButton } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
-import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
 import { conceptNameOf, forYouGroups, forYouHead, forYouRowKey, waitAge, forYouWaitingSince, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow } from '../model/for-you-row';
 import type { ForYouSourceReads, SourceRead } from '../model/use-for-you-sources';
@@ -19,31 +17,32 @@ import { useRowPresence, type RowPhase } from './row-presence';
 export const GROUP_PAGE = 40;
 /** Evidence lines drawn in a detail; the rest are counted. */
 const EVIDENCE_SHOWN = 5;
-/** The screen that shows why each source could not be read. */
+/**
+ * The screen that shows why each source could not be read. Claude Code's session list is read by
+ * the Working group under this one, whose own line says when it could not be read.
+ */
 const NOT_READ_DOOR = {
-  sessions: DESTINATION_ADDRESS.workStatus,
   harness: DESTINATION_ADDRESS.architecture,
   vault: DESTINATION_ADDRESS.unverified,
-} as const satisfies Record<'sessions' | 'harness' | 'vault', AppAddress>;
+} as const satisfies Record<'harness' | 'vault', AppAddress>;
 
 /** From this width of the page the detail stands beside the list; below it opens under its row. */
 const SIDE_DETAIL_MIN_PX = 1100;
 
+/** The group's anchor: `/for-you` and `G Y` open Agents at it. */
+export const NEEDS_INPUT_ANCHOR = 'needs-input';
+
 export type ForYouState = 'no-folder' | 'reading' | 'ready';
 
-export interface ForYouViewProps {
+export interface NeedsInputViewProps {
   state: ForYouState;
   reads: ForYouSourceReads;
   nowMs: number;
-  /** The folder's name while it opens. */
-  folderName?: string | null;
   /** Opens where the row is decided. */
   onOpen: (row: ForYouRow) => void;
   /** The key to select first, as the page last left it; the first row when it is gone. */
   initialKey?: { key: string; index: number } | null;
   onSelect?: (selected: { key: string; index: number }) => void;
-  /** The open-a-folder action of the no-folder stage. */
-  openFolder?: ReactNode;
 }
 
 const rowsOf = <T,>(read: SourceRead<T>): readonly T[] => (read.status === 'ready' ? read.rows : []);
@@ -81,89 +80,70 @@ function useWiderThan(minPx: number): [(element: HTMLElement | null) => void, bo
   return [measure, wide];
 }
 
-export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey = null, onSelect, openFolder }: ForYouViewProps) {
+/**
+ * Agents' first group: what only the person can decide now, from every agent and screen (what For
+ * you listed). Without a folder there is nothing of the folder's to read, so the group is not drawn.
+ */
+export function NeedsInputView({ state, reads, nowMs, onOpen, initialKey = null, onSelect }: NeedsInputViewProps) {
   const t = useTranslations('forYou');
-  const tSwitch = useTranslations('vaultSwitch');
+  const tAgents = useTranslations('workStatus.group');
   const locale = useLocale();
   const groups = useMemo(() => groupsOfReads(reads), [reads]);
   const head = forYouHead(groups, nowMs);
-  const notRead = (['sessions', 'harness', 'vault'] as const).filter((source) => reads[source].status === 'failed');
+  const notRead = (['harness', 'vault'] as const).filter((source) => reads[source].status === 'failed');
   const calm = head.count === 0;
+  if (state === 'no-folder') return null;
   // A source that could not be read may hold rows, so its line stands alone instead of the calm sentence.
 
   return (
-    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
-      <main
-        id="main"
-        tabIndex={-1}
-        data-testid="for-you"
-        data-for-you-state={state === 'ready' ? (calm ? 'calm' : 'rows') : state}
-        className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
-      >
-        <PageHeaderBar
-          frame="page"
-          title={t('title')}
-          meta={state === 'ready' && !calm ? (
-            <span data-testid="for-you-head" className="text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
-              {/* Document rows carry no start time: with only those waiting the count stands alone. */}
-              {head.longestMs !== null ? t('head', { count: head.count, age: waitAge(head.longestMs, locale) }) : t('headCount', { count: head.count })}
-            </span>
+    <section
+      id={NEEDS_INPUT_ANCHOR}
+      aria-labelledby="needs-input-title"
+      data-testid="for-you"
+      data-for-you-state={state === 'ready' ? (calm ? 'calm' : 'rows') : state}
+      // Capped so a long wait list never pushes Working off the page; the list scrolls instead.
+      className="flex max-h-[min(50dvh,32rem)] min-w-0 shrink-0 scroll-mt-4 flex-col gap-3 overflow-y-auto px-10 pt-6 pb-2"
+    >
+      <h2 id="needs-input-title" className="flex min-w-0 items-baseline gap-3 text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+        {tAgents('needsInput')}
+        {state === 'ready' && !calm ? (
+          <span data-testid="for-you-head" className="text-body leading-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">
+            {/* Document rows carry no start time: with only those waiting the count stands alone. */}
+            {head.longestMs !== null ? t('head', { count: head.count, age: waitAge(head.longestMs, locale) }) : t('headCount', { count: head.count })}
+          </span>
+        ) : null}
+      </h2>
+      {state === 'ready' ? (
+        <>
+          {notRead.length ? (
+            <ul data-testid="for-you-not-read" className="flex flex-col gap-1">
+              {notRead.map((source) => (
+                <li key={source} data-source={source} className="text-body leading-body break-keep text-[color:var(--color-text-secondary)]">
+                  {t.rich(`notRead.${source}`, {
+                    place: t(`notReadPlace.${source}`),
+                    link: (chunks) => (
+                      <Link {...NOT_READ_DOOR[source]} data-testid="for-you-not-read-door" className={controlClass({ shape: 'link', size: 'lg', tone: 'accent', hoverInk: 'strong' })}>
+                        {chunks}
+                      </Link>
+                    ),
+                  })}
+                </li>
+              ))}
+            </ul>
           ) : null}
-        />
-        <div className={cn(PAGE_FRAME, state !== 'ready' && PAGE_STAGE_FILL)}>
-          {state === 'reading' ? (
-            <WaitStage
-              mark="reading"
-              delayed
-              data-testid="for-you-loading"
-              className={PAGE_WAIT_LIFT}
-              title={folderName ? tSwitch('openingNamed', { name: folderName }) : tSwitch('openingUnnamed')}
-            />
-          ) : state === 'no-folder' ? (
-            <FeatureStage
-              data-testid="for-you-no-folder"
-              art={() => (
-                <div className="flex aspect-[2/1] items-center justify-center text-[color:var(--color-text-tertiary)]">
-                  <AtlasIcon name="today" className="size-24" />
-                </div>
-              )}
-              title={t('noFolder')}
-              action={openFolder}
-            />
+          {calm && notRead.length > 0 ? null : calm ? (
+            <p data-testid="for-you-calm" className="max-w-prose text-body leading-body break-keep text-[color:var(--color-text-secondary)]">
+              {t('calm')}
+            </p>
           ) : (
-            <div className="flex min-w-0 flex-col gap-6 pb-10">
-              <p className={cn('max-w-prose', PAGE_LEDE)}>{t('lede')}</p>
-              {notRead.length ? (
-                <ul data-testid="for-you-not-read" className="flex flex-col gap-1">
-                  {notRead.map((source) => (
-                    <li key={source} data-source={source} className="text-body leading-body break-keep text-[color:var(--color-text-secondary)]">
-                      {t.rich(`notRead.${source}`, {
-                        place: t(`notReadPlace.${source}`),
-                        link: (chunks) => (
-                          <Link {...NOT_READ_DOOR[source]} data-testid="for-you-not-read-door" className={controlClass({ shape: 'link', size: 'lg', tone: 'accent', hoverInk: 'strong' })}>
-                            {chunks}
-                          </Link>
-                        ),
-                      })}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {calm && notRead.length > 0 ? null : calm ? (
-                <p data-testid="for-you-calm" className="max-w-prose text-body-lg leading-body-lg break-keep text-[color:var(--color-text-secondary)]">
-                  {t('calm')}
-                </p>
-              ) : (
-                <ForYouWork groups={groups} nowMs={nowMs} onOpen={onOpen} initialKey={initialKey} onSelect={onSelect} />
-              )}
-              <p data-testid="for-you-privacy" className="text-label leading-label text-[color:var(--color-text-quaternary)]">
-                {t('privacy')}
-              </p>
-            </div>
+            <ForYouWork groups={groups} nowMs={nowMs} onOpen={onOpen} initialKey={initialKey} onSelect={onSelect} />
           )}
-        </div>
-      </main>
-    </div>
+          <p data-testid="for-you-privacy" className="text-label leading-label text-[color:var(--color-text-quaternary)]">
+            {t('privacy')}
+          </p>
+        </>
+      ) : null}
+    </section>
   );
 }
 
@@ -219,9 +199,9 @@ function ForYouWork({ groups, nowMs, onOpen, initialKey, onSelect }: WorkProps) 
     if (groups[id].length === 0) return null;
     return (
       <section key={id} aria-labelledby={`for-you-group-${id}`} data-testid={`for-you-group-${id}`} className="flex min-w-0 flex-col gap-1">
-        <h2 id={`for-you-group-${id}`} className="pb-1 text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+        <h3 id={`for-you-group-${id}`} className="pb-1 text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">
           {t(id === 'stopped' ? 'groupStopped' : 'groupDecisions')}
-        </h2>
+        </h3>
         <GroupRows
           rows={rows}
           selectedKey={selectedKey}
@@ -398,7 +378,7 @@ function ForYouDetail({ row, titled, onOpen }: { row: ForYouRow; titled: boolean
   const rest = evidence.length - shown.length;
   return (
     <section data-testid="for-you-detail" data-row-kind={row.kind} aria-label={title} className="flex min-w-0 flex-col gap-3">
-      {titled ? <h3 className="text-body-lg leading-body-lg font-[var(--font-weight-strong)] break-keep text-[color:var(--color-text-primary)]">{title}</h3> : null}
+      {titled ? <h4 className="text-body-lg leading-body-lg font-[var(--font-weight-strong)] break-keep text-[color:var(--color-text-primary)]">{title}</h4> : null}
       {advice ? <p data-testid="for-you-advice" className={cn(!titled && 'max-w-prose', 'text-body leading-body break-keep text-[color:var(--color-text-secondary)]')}>{advice}</p> : null}
       {shown.length ? (
         <ul data-testid="for-you-evidence" className="flex min-w-0 flex-col gap-1">

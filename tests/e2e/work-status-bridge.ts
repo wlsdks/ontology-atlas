@@ -173,6 +173,9 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
   await page.getByTestId("work-status-choose").click();
 }
 
+/** Opens the folded line so worktrees no agent is in draw as rooms beside the ones at work. */
+export const showWorktreesWithoutAgent = (page: Page) => page.getByTestId("agents-without-agent").click();
+
 export const room = (page: Page, branch: string) => page.getByTestId("work-room").filter({ hasText: branch });
 
 export const setRows = (page: Page, next: Row[]) =>

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { ForYouPage, ForYouUnlessOrganization } from '@/views/for-you';
+import { ForYouAddress } from '@/views/for-you';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
@@ -7,18 +7,18 @@ import type { ScreenHead } from '../../-site/screen-metadata';
 const forYouHead: ScreenHead = {
   kind: 'card',
   path: 'for-you',
-  title: { namespace: 'forYou', key: 'title' },
-  description: { namespace: 'forYou', key: 'lede' },
+  title: { namespace: 'workStatus', key: 'title' },
+  description: { namespace: 'metadata', key: 'descriptions.workStatus' },
 };
 
 export const Route = createFileRoute('/$locale/_app/for-you')({ staticData: { head: forYouHead }, component: ForYouRoute });
 
-/** An organization folder's own For you is Today, so there the address opens Today and says why. */
+/** For you is Agents' Needs input group: the address opens it (`ForYouAddress`). */
 function ForYouRoute() {
   return (
-    <ForYouUnlessOrganization>
+    <>
       <ScreenTitle head={forYouHead} />
-      <ForYouPage />
-    </ForYouUnlessOrganization>
+      <ForYouAddress />
+    </>
   );
 }

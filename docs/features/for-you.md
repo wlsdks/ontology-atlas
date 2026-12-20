@@ -3,12 +3,17 @@ title: For you
 doc_type: feature
 status: current
 area: product
-routes: [/for-you]
+routes: [/for-you, /work-status]
 ---
 
 # For you
 
-For you lists, in one place, what only the person can decide in the open
+Since 2026-12-20 For you is the **Needs input** group at the top of Agents
+(`/work-status`; decision "Agents gathers waiting and working sessions"). It has
+no rail tile; `/for-you` and `g y` open Agents with Needs input in view, and in
+an organization folder Today. Its count rides the Agents tile.
+
+Needs input lists, in one place, what only the person can decide in the open
 folder, and opens the screen where each is decided. It decides nothing itself.
 The plan and its acceptance criteria live in
 [the spec](../specs/2026-12-19-for-you-tab.md); the route is decision
@@ -16,9 +21,8 @@ The plan and its acceptance criteria live in
 
 ## What you can do
 
-- Press the first tile of the rail's work group on a code folder, or `g y`. The page names
-  itself in one sentence, and the title bar says how many rows wait and how
-  long the longest has waited, when any row's source says when it began.
+- Press Agents on a code folder's rail, or `g w`; `g y` scrolls to Needs input.
+  Its heading says how many rows wait.
 - Read two groups. **Agents stopped for you**, the longest wait first: an
   agent in one of Atlas's docks stopped on a permission card, and a Claude Code
   session waiting for approval or an answer in a worktree of the folder's

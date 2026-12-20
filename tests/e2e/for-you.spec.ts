@@ -37,10 +37,10 @@ test('admits a question and a kept concept, its questions in its detail, and wri
   await installDesktopRailRuntime(page);
   await answerVaultRows(page);
   await mountDesktopVault(page);
-  await expect(page.getByTestId('app-nav-rail-badge-forYou')).toHaveText('2');
+  await expect(page.getByTestId('app-nav-rail-badge-workStatus')).toHaveText('2');
 
   await page.evaluate(() => (window as unknown as CommandLog).__forYouCommands.splice(0));
-  await page.getByTestId('app-nav-rail-item-forYou').click();
+  await page.getByTestId('app-nav-rail-item-workStatus').click();
   await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'rows');
 
   const rows = page.getByTestId('for-you-row');
@@ -54,6 +54,26 @@ test('admits a question and a kept concept, its questions in its detail, and wri
 
   const sent = await page.evaluate(() => (window as unknown as CommandLog).__forYouCommands);
   expect(sent.filter((command) => /write|save|patch|delete|remove|rename|apply|keep_|undo/.test(command))).toEqual([]);
+});
+
+test('an old For you address and G Y open Agents with Needs input in view', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await installDesktopRailRuntime(page);
+  await answerVaultRows(page);
+  await mountDesktopVault(page);
+
+  await page.goto('/en/for-you/?guides=off');
+  await expect(page).toHaveURL(/\/en\/work-status\/.*#needs-input$/);
+  await expect(page.getByTestId('for-you')).toBeInViewport();
+  await expect(page.getByTestId('app-nav-rail-item-workStatus')).toHaveAttribute('aria-current', 'page');
+
+  await page.goto('/en/topology/?guides=off');
+  await expect(page.getByTestId('app-nav-rail-item-map')).toBeVisible({ timeout: 15_000 });
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('g');
+  await page.keyboard.press('y');
+  await expect(page).toHaveURL(/\/en\/work-status\/.*#needs-input$/);
+  await expect(page.getByTestId('for-you')).toBeInViewport();
 });
 
 test("an Atlas agent's ask stands first, opens its conversation, and leaves once rejected there", async ({ page }) => {
@@ -70,7 +90,7 @@ test("an Atlas agent's ask stands first, opens its conversation, and leaves once
   await harness.wait(page);
   await expect(page.getByTestId('acp-permission-card')).toBeVisible();
 
-  await page.getByTestId('app-nav-rail-item-forYou').click();
+  await page.getByTestId('app-nav-rail-item-workStatus').click();
   const first = page.getByTestId('for-you-row').first();
   await expect(first).toHaveAttribute('data-row-kind', 'ask');
   await expect(first).toContainText('wants to change');
@@ -84,7 +104,7 @@ test("an Atlas agent's ask stands first, opens its conversation, and leaves once
   await card.getByTestId('acp-permission-reject').click();
   await expect(card).toHaveCount(0);
 
-  await page.getByTestId('app-nav-rail-item-forYou').click();
+  await page.getByTestId('app-nav-rail-item-workStatus').click();
   await expect(page.getByTestId('for-you')).toBeVisible();
   await expect(page.locator('[data-testid="for-you-row"][data-row-kind="ask"]')).toHaveCount(0);
 });
