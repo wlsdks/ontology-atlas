@@ -67,6 +67,48 @@ Codexがプロジェクトの`.codex/config.toml`を読むのは、そのフォ�
 
 クライアントに読み取りだけを許可するには、`env`に`"OATLAS_READ_ONLY": "1"`を追加します。するとサーバは読み取り用のツールだけを公開し、すべての書き込みを拒否します。
 
+## OpenCodeやKiloを接続する
+
+アプリにはOpenCodeとKilo用の**接続**行がないため、設定は自分で書きます。どちらのツールも上の`mcpServers`形式を使いません。`command`はプログラムの後に引数を並べるリストで、変数は`environment`に入れます。以下の例はアプリ内のサーバを指します。ソースのチェックアウトから使う場合は、`command`を`["node", "/absolute/path/to/ontology-atlas/mcp/src/index.js"]`にします。
+
+**OpenCode**はリポジトリのルートにある`opencode.json`または`opencode.jsonc`を読みます。すべてのプロジェクトで使う場合は`~/.config/opencode/opencode.json`を読みます（[OpenCode: MCP servers](https://opencode.ai/docs/mcp-servers/)、[設定の場所](https://opencode.ai/docs/config/)）。
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "ontology-atlas": {
+        "type": "local",
+        "command": ["/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp"],
+        "environment": { "OATLAS_VAULT": "/absolute/path/to/your/atlas" }
+      }
+    }
+  }
+}
+```
+
+**Kilo**はリポジトリのルートにある`kilo.jsonc`または`kilo.json`、`.kilo/`の下の同じファイル、すべてのプロジェクト用には`~/.config/kilo/kilo.jsonc`を読みます。Kilo CLIとVS Code拡張機能は同じファイルを読みます（[Kilo: using MCP](https://kilo.ai/docs/automate/mcp/using-in-kilo-code)）。Kiloのドキュメントは`servers`を挟まず、`mcp`の直下にサーバを書きます。
+
+```json
+{
+  "mcp": {
+    "ontology-atlas": {
+      "type": "local",
+      "command": ["/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp"],
+      "environment": { "OATLAS_VAULT": "/absolute/path/to/your/atlas" }
+    }
+  }
+}
+```
+
+設定ファイルのあるフォルダで`opencode mcp list`または`kilo mcp list`を実行すると、`ontology-atlas`がconnectedと表示されるはずです。読み取り専用も上と同じで、`environment`に`"OATLAS_READ_ONLY": "1"`を追加します。
+
+この二つのツールでできないこと:
+
+- アプリはこれらのツールの設定を書かず、**接続を確認**もこれらのファイルを確認しません。
+- 例は2026-12-20にOpenCode 1.19.6とKilo CLI 7.10.0でのみ確認しました。Kilo VS Code拡張機能は確認しておらず、どちらのツールも今後のバージョンで設定形式を変える可能性があります。その場合は各ツールのドキュメントに従ってください。
+
 ## 接続を確かめる
 
 ディスク上に設定ファイルがあっても、エージェントがそれを読み込んだ証明にはなりません。再起動したあと、エージェントにこう頼んでください。
