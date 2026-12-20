@@ -113,6 +113,7 @@ checks:
   test-mcp-unit: pnpm test:mcp:unit
   test-perf: pnpm test:perf
   test-perf-perf-graph-test: node --test scripts/perf/perf-graph.test.mjs
+  test-persona-ask: pnpm test:persona:ask
   test-pr-land: pnpm test:pr:land
   test-records: pnpm test:records
   test-review-facts: pnpm test:review:facts
@@ -241,6 +242,7 @@ programs:
       - test-mcp-registration
       - test-mcp-rpc
       - test-perf-perf-graph-test
+      - test-persona-ask
       - test-pr-land
       - test-records
       - test-review-facts
