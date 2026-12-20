@@ -3,13 +3,8 @@ import { useLocale } from 'use-intl';
 
 import {
   acpCommandVerdict,
-  acpFixShellCheck,
+  acpFixAgentStart,
   acpPermissionVerdict,
-  acpTerminalCreate,
-  acpTerminalKill,
-  acpTerminalOutput,
-  acpTerminalRelease,
-  acpTerminalWait,
   listenToAcpSession,
   prepareAcpAdapter,
   sendAcpLine,
@@ -28,7 +23,7 @@ import { useAdapterDiagnostics } from './trouble/use-adapter-diagnostics';
 import type { AcpSlashCommand } from './session-choices/slash-commands';
 import { hasVaultMcpServer, VAULT_MCP_SERVER_NAME, vaultWriteConsentOn } from './runtime-wiring/vault-mcp-server';
 import { orderSessionsByRecency } from './session-recency';
-import { createAcpClient, type AcpClient, type AcpTerminalHandlers, type AcpTransport } from './acp-client';
+import { createAcpClient, type AcpClient, type AcpTransport } from './acp-client';
 import type { AcpPermissionRequest } from './permissions/permission-request';
 import type { AcpSessionChoices } from './session-choices/acp-session-choices';
 import type { AcpSessionSummary } from './session-summaries';
@@ -84,20 +79,10 @@ export interface UseAcpSessionOptions {
   rememberChoices?: boolean;
   /**
    * Starts the conversation for one workarounds fix (decision ba95a928): `vaultRoot` is then that fix's
-   * worktree, edits inside its folders apply without a card, and the agent gets Atlas's sandboxed terminal.
+   * worktree, edits inside its folders apply without a card, and its commands run in the agent's own
+   * sandbox when Atlas can start it that way (`acpFixAgentStart`); otherwise each asks.
    */
   fixId?: string | null;
-}
-
-/** Atlas session `acpSessionId`'s terminals, through Rust, which holds the fix and decides every command. */
-function fixTerminal(acpSessionId: string): AcpTerminalHandlers {
-  return {
-    create: (request, approval) => acpTerminalCreate(acpSessionId, request, approval),
-    output: (terminalId) => acpTerminalOutput(acpSessionId, terminalId),
-    waitForExit: (terminalId) => acpTerminalWait(acpSessionId, terminalId),
-    kill: (terminalId) => acpTerminalKill(acpSessionId, terminalId),
-    release: (terminalId) => acpTerminalRelease(acpSessionId, terminalId),
-  };
 }
 
 const PUT_AWAY_IDLE_STOP_MS = 10 * 60 * 1000;
@@ -382,9 +367,7 @@ export function useAcpSession({
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,
-    // Read at answer time: the Atlas session that holds the fix exists only once started.
-    fixShellCheck: fixId ? () => acpFixShellCheck(acpSessionRef.current) : null,
-  }), [approvalSettleMs, writesWithoutCardNow, emitWorkReceipt, fixId, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
+  }), [approvalSettleMs, writesWithoutCardNow, emitWorkReceipt, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
 
   const start = useCallback(async () => {
     if (!vaultRoot) return;
@@ -506,13 +489,14 @@ export function useAcpSession({
         vaultMcpServerName: hasVaultMcp ? VAULT_MCP_SERVER_NAME : undefined,
         verdict: (filePath) => acpPermissionVerdict(acpSessionId, filePath),
         commandVerdict: (command, cwd) => acpCommandVerdict(acpSessionId, command, cwd),
-        ...(fixId ? { terminal: fixTerminal(acpSessionId), fixSession: true } : {}),
         askUser,
         onProtocolNotice: (message) => keepDiagnostic(message),
       });
       clientRef.current = client;
 
       await client.initialize();
+      const fixStart = fixId ? await acpFixAgentStart(acpSessionId) : null;
+      if (stale()) return;
       const opened = await openSession({
         client,
         runtimeId,
@@ -536,6 +520,7 @@ export function useAcpSession({
         setSessions,
         updateEvents,
         keepDiagnostic,
+        fixStart,
       });
       if (!opened) return;
 
@@ -544,6 +529,8 @@ export function useAcpSession({
         if (opened.gateRemovedMode !== null) {
           noteModeMoved(opened.gateRemovedMode, `mode-initial:${opened.gateRemovedMode}`);
         }
+        // Fail closed and say so: without its own sandbox the agent asks for each command.
+        if (fixId && !opened.fixSandboxed) push({ kind: 'notice', id: nextEventId(), text: 'fix-commands-ask' });
         setStatusTracked('ready');
       }
       // The list is filled after the session stands, so it does not hold up the frame the screen appears in.

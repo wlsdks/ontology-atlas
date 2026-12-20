@@ -51,7 +51,6 @@ members = [
   "crates/folder-answers",
   "crates/folder-views",
   "crates/workaround-count",
-  "crates/fix-sandbox",
 ]
 
 [workspace.package]
@@ -197,9 +196,6 @@ worktree-conflicts = { path = "crates/worktree-conflicts" }
 # Workarounds in the repository's code and whether a fix removed them; pure rules over text the
 # app reads.
 workaround-count = { path = "crates/workaround-count" }
-# The sandbox a fix's commands run in without a card; the MCP server runs its fix tool through
-# the same crate.
-fix-sandbox = { path = "crates/fix-sandbox" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
 # The moment a receipt is dated with, as every receipt writes it (`project_source/screen.rs`);

@@ -1,6 +1,5 @@
 use super::fixture::{FixFixture, git};
 use super::*;
-use fix_sandbox::command_folder;
 
 fn text(path: &Path) -> Option<String> {
     Some(path.to_str()?.to_string())
@@ -9,7 +8,7 @@ fn text(path: &Path) -> Option<String> {
 #[test]
 fn a_fix_has_its_worktree_and_check_worktree_and_never_the_checkout() {
     let fix = FixFixture::new();
-    let places = fix.session().places(&fix.starts).unwrap().sandbox;
+    let places = fix.session().places(&fix.starts).unwrap();
     assert_eq!(places.folders, vec![fix.worktree.clone(), fix.base.clone()]);
     assert!(
         !places
@@ -17,16 +16,6 @@ fn a_fix_has_its_worktree_and_check_worktree_and_never_the_checkout() {
             .iter()
             .any(|root| fix.checkout.starts_with(root))
     );
-    let worktrees = fix.checkout.join(".git/worktrees");
-    assert!(
-        places
-            .admin_folders
-            .iter()
-            .all(|admin| admin.parent() == Some(&worktrees))
-    );
-    assert_eq!(places.admin_folders.len(), 2);
-    assert_eq!(places.branch, fix.fix_id);
-    assert_eq!(places.temp_parent.parent(), fix.worktree.parent());
 }
 
 #[test]
@@ -87,28 +76,6 @@ fn a_link_out_of_the_worktree_does_not_carry_an_edit_out() {
     let roots = fix.roots();
     let through = fix.worktree.join("escape/app.ts");
     assert!(!inside_fix_roots(&roots, text(&through).as_deref()));
-    assert_eq!(
-        command_folder(&roots, text(&fix.worktree.join("escape")).as_deref()),
-        None
-    );
-}
-
-#[test]
-fn a_command_folder_must_lie_inside_the_fix() {
-    let fix = FixFixture::new();
-    std::fs::create_dir_all(fix.worktree.join("src")).unwrap();
-    let roots = fix.roots();
-    assert_eq!(command_folder(&roots, None), Some(fix.worktree.clone()));
-    assert_eq!(
-        command_folder(&roots, text(&fix.worktree.join("src")).as_deref()),
-        Some(fix.worktree.join("src"))
-    );
-    assert_eq!(
-        command_folder(&roots, text(&fix.base).as_deref()),
-        Some(fix.base.clone())
-    );
-    assert_eq!(command_folder(&roots, text(&fix.checkout).as_deref()), None);
-    assert_eq!(command_folder(&roots, Some("src")), None);
 }
 
 #[test]
@@ -165,8 +132,7 @@ fn an_ended_fix_session_has_no_places() {
     );
 }
 
-/// The administrative folders come from the repository's records; a check worktree whose `.git`
-/// file leads elsewhere is left out of the fix rather than trusted.
+/// A check worktree whose `.git` file leads elsewhere is left out of the fix rather than trusted.
 #[test]
 fn a_check_worktree_whose_git_file_leads_elsewhere_is_left_out() {
     let fix = FixFixture::new();
@@ -175,8 +141,66 @@ fn a_check_worktree_whose_git_file_leads_elsewhere_is_left_out() {
         format!("gitdir: {}\n", fix.checkout.join(".git").display()),
     )
     .unwrap();
-    let places = fix.session().places(&fix.starts).unwrap().sandbox;
+    let places = fix.session().places(&fix.starts).unwrap();
     assert_eq!(places.folders, vec![fix.worktree.clone()]);
-    assert_eq!(places.admin_folders.len(), 1);
-    assert!(places.admin_folders[0].starts_with(fix.checkout.join(".git/worktrees")));
+}
+
+fn fix_folders() -> Vec<PathBuf> {
+    vec![
+        PathBuf::from("/fixes/repo/leaf"),
+        PathBuf::from("/fixes/repo/leaf-base"),
+    ]
+}
+
+/// Claude starts with a sandbox it may not skip or fail open, no host, the fix's other folder
+/// writable, every Git folder closed, and the `default` mode; nothing goes in its launch.
+#[test]
+fn claude_starts_with_its_own_sandbox_and_git_folders_closed() {
+    let folders = fix_folders();
+    let start = agent_start("claude-acp", &folders[1], &folders, Path::new("/repo/.git")).unwrap();
+    assert_eq!(start.mode, "default");
+    assert!(start.env.is_empty());
+    assert_eq!(
+        start.session_meta.unwrap(),
+        serde_json::json!({ "claudeCode": { "options": { "settings": { "sandbox": {
+            "enabled": true,
+            "failIfUnavailable": true,
+            "autoAllowBashIfSandboxed": true,
+            "allowUnsandboxedCommands": false,
+            "network": { "allowedDomains": [], "strictAllowlist": true },
+            "filesystem": {
+                "allowWrite": ["/fixes/repo/leaf"],
+                "denyWrite": ["/fixes/repo/leaf/.git", "/fixes/repo/leaf-base/.git", "/repo/.git"],
+            },
+        } } } } })
+    );
+}
+
+/// Codex starts in `workspace-write` with only the fix's other folder writable beside its own and
+/// the network off, whatever a settings file says.
+#[test]
+fn codex_starts_in_workspace_write_with_only_the_fix_writable_and_no_network() {
+    let folders = fix_folders();
+    let start = agent_start("codex-acp", &folders[0], &folders, Path::new("/r/.git")).unwrap();
+    assert_eq!(start.mode, "workspace-write");
+    assert_eq!(start.session_meta, None);
+    let env: std::collections::HashMap<_, _> = start.env.into_iter().collect();
+    assert_eq!(env["INITIAL_AGENT_MODE"], "workspace-write");
+    let config: serde_json::Value = serde_json::from_str(&env["CODEX_CONFIG"]).unwrap();
+    assert_eq!(
+        config,
+        serde_json::json!({ "sandbox_workspace_write": {
+            "writable_roots": ["/fixes/repo/leaf-base"],
+            "network_access": false,
+        } })
+    );
+}
+
+/// Any other agent gets nothing: its commands ask, never run unsandboxed without a card.
+#[test]
+fn an_agent_atlas_cannot_start_sandboxed_asks_for_every_command() {
+    let folders = fix_folders();
+    for runtime in ["gemini", "amp-acp", "cursor", ""] {
+        assert_eq!(agent_start(runtime, &folders[0], &folders, Path::new("/r/.git")), None);
+    }
 }

@@ -21,7 +21,7 @@ use crate::protocol::{Cancellation, ClientAnswer, ServerRequestWait, Session};
 use crate::retired_arguments::refuse_retired_argument;
 use crate::runtime::Config;
 use crate::suggestions::closest_allowed_value;
-use crate::surface::{FIX_TOOL, Surface};
+use crate::surface::Surface;
 use crate::tools;
 use crate::write_checkpoint::{self, Permit};
 use crate::write_tool::WriteTool;
@@ -220,10 +220,6 @@ fn run_checked(
     if let Some(replacement) = surface.retired_and_gone(name) {
         return Err(ToolError::tool_retired(name, replacement));
     }
-    // Outside a fix session the fix tool does not exist, whatever a client sends.
-    if name == FIX_TOOL && !context.config().modes.fix_commands {
-        return Err(unknown_tool_error(surface, name));
-    }
     // A write tool is refused in read-only mode even when the caller's cached `tools/list` still
     // shows it, and before its arguments are read; an unknown name reaches the unknown-tool error
     // below.
@@ -308,8 +304,7 @@ pub fn normalize_tool_arguments(
     tool_name: &str,
 ) -> Result<Arguments, ToolError> {
     let mut arguments = arguments.unwrap_or_default();
-    let fix_tool = (tool_name == FIX_TOOL).then(|| surface.fix_tool());
-    let Some(tool) = surface.tool(tool_name).or(fix_tool) else {
+    let Some(tool) = surface.tool(tool_name) else {
         return Ok(arguments);
     };
     refuse_retired_argument(tool_name, &mut arguments)?;

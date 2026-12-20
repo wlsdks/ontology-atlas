@@ -1,0 +1,25 @@
+---
+id: 4b41d75f-63af-4b93-8830-53635873d64c
+date: 2026-12-20
+---
+## 2026-12-20 — A fix's commands run in the agent's own sandbox, not Atlas's
+
+**Why**: seven review rounds kept finding ways out of the Seatbelt sandbox
+Atlas built for fix commands, the last through LaunchServices. Claude Code
+and Codex, which the person already trusts, sandbox every shell command.
+**Prior**: supersedes f55ccb98, 55404c4c, 5f378ace, 84dfa0a3 and the command
+half of ba95a928; its edit half, the fix worktree and the check stay.
+**Decision**: Atlas drops its fix sandbox, MCP tool, terminal and untrusted
+state. Commands run in the agent's own sandbox without a card where the
+adapter supports it; otherwise they ask, and the conversation says so.
+Claude starts with client settings (sandbox required, none unsandboxed, no
+host, the fix's Git folders unwritable) in `default`; Codex in
+`workspace-write`, roots and network pinned by `CODEX_CONFIG`. Atlas commits
+the fix when the turn ends. Residual risks: both read most of the disk;
+files that run later are as in any agent use; Claude calls its sandbox no
+security boundary; other servers' command tools and agent-written edits.
+**Dissent**: one Atlas boundary for every agent beats two vendors' settings
+that a version bump can change.
+**Falsifier**: a fix command that runs without a card outside the agent's
+sandbox, writes a Git folder or reaches the network.
+**Owner**: the repository owner, 2026-12-20.

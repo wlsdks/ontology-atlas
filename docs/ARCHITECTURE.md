@@ -306,7 +306,6 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
 | `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |
 | `confined-files` | foundation | vault | `src-tauri/crates/confined-files` |
-| `fix-sandbox` | foundation | repository | `src-tauri/crates/fix-sandbox` |
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
@@ -595,7 +594,6 @@ not a route; the map switches to Flat, the only view that draws it.
 | Module | Owns |
 |---|---|
 | `src-tauri/crates/workaround-count` (rule) | The pure rules: which lines of a TypeScript or JavaScript file are workarounds (`classify`, its shapes as rows of `shapes.json`), which concept or folder owns a file (`attribute`), the places in rank order (`rank`) and whether a fix removed its workaround (`verdict`). Its types are the page's, field for field |
-| `src-tauri/crates/fix-sandbox` (foundation) | The macOS sandbox (`/usr/bin/sandbox-exec`) a fix's commands run in without a card: no network, writes only in the fix's folders, its own object store and what a commit on its branch needs, home reads limited to the fix, its repository's `.git` and the toolchains, and `git push`/`pull`/`merge`/`remote`/`fetch` and `gh` refused. The app's terminal and the MCP server's `run_in_fix_worktree` share it |
 | `src-tauri/src/workarounds.rs` + `workarounds/` | The Tauri commands (`workarounds_read`, `workarounds_fix_start`, `_list`, `_check_prepare`, `_judge`, `_discard`, `_remove`, `workarounds_map_folder_brief`). `count` reads the checked-out working tree (`git ls-files -co --exclude-standard`), `history` the last first-parent commit of `HEAD` in each of the last 12 weeks (Monday 00:00 local), both through a per-text cache that lives while the app runs. `fix_worktree` makes and deletes fix worktrees, `fix_check` the check worktree and the verdict, `briefs` the English first message of each conversation the lens starts |
 | `src/shared/lib/workarounds/` | The bridge: `tauri-workarounds.ts` types and calls the commands above |
 | `src/entities/workarounds/` | The report hook (the working tree first on a progress channel, then one week at a time) and the fix list from Git |
@@ -609,10 +607,9 @@ data folder only: a worktree at
 checked-out commit on a new branch `atlas/fix-<shape>-<place-slug>` (`-2` and
 on when taken), which carries `branch.<branch>.atlas-fix-place`,
 `atlas-fix-shape` and `atlas-fix-base` in the repository's `.git/config`;
-the check worktree `<branch-leaf>-base`, detached at the base commit, beside
-it; and `.atlas-tmp-<branch-leaf>/`, the commands' temporary folders and the
-fix's own Git object store, whose new objects Git copies into the shared store
-after each command. The checkout's own status never changes. Git is the fix
+and the check worktree `<branch-leaf>-base`, detached at the base commit,
+beside it. The agent edits and runs commands there; Atlas commits its changes
+on the branch when its turn ends. The checkout's own status never changes. Git is the fix
 list: after a restart a fix is found again from its branch and worktree, and
 its verdict, which lives only in memory, reads as not run. Discard
 (`git worktree remove --force`, `git branch -D`) and Remove once merged
@@ -865,7 +862,7 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 |---|---|
 | `src-tauri/src/acp/` (root `acp.rs` declares the submodules, grouped by job: `registry`; `detection` with `command_lookup`, `login_probe`, `search_path`; `launch` with `npx_cache`, `runtime_environment`; `isolation` with `credential_mirror`; `install` with `node`, `cli`; `session` with `agent_process`, `permission_verdict`, `fix_scope`; `runtime`; `bounded_command`; `doctor`) | Registry snapshot parsing, runtime detection (`ready` · `cli-missing` · `node-missing` · `uvx-missing` · `binary-missing`), launch resolution, isolated config + credential symlink, permission verdict, process-group termination, connection doctor, app-owned Node runtime |
 | `src-tauri/src/acp/session.rs`, `acp/runtime.rs` | The six Tauri commands (`acp_detect_runtimes`, `acp_start`, `acp_send`, `acp_stop`, `acp_permission_verdict`, `acp_command_verdict`, whose rule is `acp/session/shell_lookup.rs`) and the four `acp://*` events; `vault/scope.rs` holds the vault-root rejection that also guards a session's working directory |
-| `src-tauri/src/acp/session/fix_scope.rs`, `src-tauri/src/acp_terminal.rs` | A session `acp_start` opened with a `fixId`: `fix_scope` finds that fix's folders again on every question (its worktree and the check worktree beside it; none once discarded or moved), judges an edit path inside them `allow-inside-fix-worktree`, and sets `OATLAS_FIX_SCOPE` on Atlas's own MCP server for that session alone, which then lists `run_in_fix_worktree`. `acp_terminal` answers ACP's client `terminal/*` methods for such a session: a command whose working folder lies inside the fix runs at once in `fix-sandbox`, anything else waits for a card. A session started for no fix has no terminal and no fix scope. Decisions ba95a928 and f55ccb98 |
+| `src-tauri/src/acp/session/fix_scope.rs` | A session `acp_start` opened with a `fixId`: `fix_scope` finds that fix's folders again on every question (its worktree and the check worktree beside it; none once discarded or moved) and judges an edit path inside them `allow-inside-fix-worktree`. `agent_start` says how the agent starts so its commands run in its own sandbox: Claude's sandbox settings sent with `session/new` and the `default` mode, Codex's `workspace-write` with `CODEX_CONFIG` in its launch; `acp_fix_agent_start` hands the screen its part. Any other agent asks for each command. A session started for no fix has no fix scope. Decisions ba95a928 and 4b41d75f |
 | `src-tauri/src/acp-registry.json` | The committed registry snapshot, generated by `scripts/registry-snapshots/build-acp-registry.mjs` (`pnpm acp:registry`); icons are fetched at build time into `public/acp-icons/` |
 | `src/shared/lib/agent-chat/tauri-acp.ts` | The capability bridge. It never re-implements the permission policy |
 | `src/features/acp-session/` | `acp-client.ts` (JSON-RPC framing over the bridge; `permissions/permission-answer.ts` decides which requests the app answers without a card and what is written back) and `use-acp-session.ts` (one session's lifetime; a permission request blocks until the screen answers, and an unanswered one is refused; `connection/open-session.ts` resumes or creates the conversation and raises the permission gate) |

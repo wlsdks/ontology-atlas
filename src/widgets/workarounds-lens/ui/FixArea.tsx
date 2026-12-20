@@ -65,18 +65,6 @@ export function FixArea({
     </button>
   ) : null;
 
-  // An untrusted fix runs nothing more, whatever its run was doing: the only way on is to discard it.
-  if (fix?.state === 'untrusted') {
-    return (
-      <Block testId="workarounds-result-untrusted">
-        <Line>{t('result.untrusted')}</Line>
-        <Actions>
-          <Discard fixId={fixId} worktree={worktree} branch={branch} onDiscard={actions.onDiscard} />
-        </Actions>
-      </Block>
-    );
-  }
-
   if (state.kind === 'run') {
     const { run } = state;
     if (run.phase === 'working') {

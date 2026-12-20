@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createAcpClient, type AcpClient, type AcpTerminalHandlers, type AcpTransport } from './acp-client';
+import { createAcpClient, type AcpClient, type AcpTransport } from './acp-client';
 import type { AcpPermissionRequest } from './permissions/permission-request';
 
 /** A fake channel that can carry lines. Measures the protocol with no real process. */
@@ -1003,14 +1003,14 @@ describe('ACP client: an unanswered request eventually ends', () => {
 });
 
 describe('appended instructions', () => {
-  async function sessionParams(agentCapabilities: Record<string, unknown>) {
+  async function sessionParams(agentCapabilities: Record<string, unknown>, meta: Record<string, unknown> | null = null) {
     const channel = fakeTransport();
     const client = createAcpClient(channel.transport, { verdict: alwaysAsk, askUser: async () => null });
     const initialized = client.initialize();
     await Promise.resolve();
     channel.reply({ protocolVersion: 1, agentCapabilities });
     await initialized;
-    const created = client.newSession({ cwd: '/vault', appendSystemPrompt: 'Write only inside this folder.' });
+    const created = client.newSession({ cwd: '/vault', appendSystemPrompt: 'Write only inside this folder.', meta });
     await Promise.resolve();
     const request = channel.sent.find((message) => message.method === 'session/new');
     channel.reply({ sessionId: 's1' });
@@ -1032,6 +1032,12 @@ describe('appended instructions', () => {
     expect(params.systemPrompt).toBeUndefined();
     expect(params._meta).toEqual({ systemPrompt: { append: 'Write only inside this folder.' } });
   });
+
+  it('travel beside a fix session\'s _meta, neither replacing the other', async () => {
+    const fix = { claudeCode: { options: { settings: { sandbox: { enabled: true } } } } };
+    expect((await sessionParams({}, fix))._meta).toEqual({ systemPrompt: { append: 'Write only inside this folder.' }, ...fix });
+    expect((await sessionParams({ sessionCapabilities: { systemPrompt: {} } }, fix))._meta).toEqual(fix);
+  });
 });
 
 describe('listing past conversations', () => {
@@ -1051,109 +1057,5 @@ describe('listing past conversations', () => {
 
   it('rejects when the agent offers a listing and it fails, so the history can say it could not read it', async () => {
     await expect(answerListWith({ code: -32603, message: 'Internal error' })).rejects.toMatchObject({ code: -32603 });
-  });
-});
-
-describe('ACP client: a fix session terminal (decision ba95a928)', () => {
-  function fixTerminal(answers: Array<Awaited<ReturnType<AcpTerminalHandlers['create']>>>) {
-    const created: Array<{ command: string; approval: string | null }> = [];
-    const terminal: AcpTerminalHandlers = {
-      create: async (request, approval) => {
-        created.push({ command: request.command, approval });
-        const next = answers.shift();
-        if (!next) throw new Error('no answer left');
-        return next;
-      },
-      output: async () => ({ output: 'ok\n', truncated: false, exitStatus: { exitCode: 0, signal: null } }),
-      waitForExit: async () => ({ exitCode: 0, signal: null }),
-      kill: async () => {},
-      release: async () => {},
-    };
-    return { terminal, created };
-  }
-
-  const createRequest = (id: number, command: string, cwd = '/fix/worktree') => ({
-    jsonrpc: '2.0',
-    id,
-    method: 'terminal/create',
-    params: { sessionId: 'agent-1', command, args: ['-c', 'echo hi'], cwd },
-  });
-
-  it.each([
-    { name: 'a fix session', fixSession: true, tool: 'mcp__atlas-vault__run_in_fix_worktree', fixCommand: true },
-    { name: 'any other session', fixSession: false, tool: 'mcp__atlas-vault__run_in_fix_worktree', fixCommand: false },
-    { name: 'a fix session, another server', fixSession: true, tool: 'mcp__other__run_in_fix_worktree', fixCommand: false },
-    { name: 'a fix session, our write tool', fixSession: true, tool: 'mcp__atlas-vault__patch_concept', fixCommand: false },
-  ])('marks only Atlas\'s fix command tool in $name as a fix command', async ({ fixSession, tool, fixCommand }) => {
-    const t = fakeTransport();
-    const askUser = vi.fn(async (_request: AcpPermissionRequest) => null);
-    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: alwaysAsk, askUser, fixSession });
-    t.emit(claudeRequest(7, { name: tool, title: tool, kind: 'other', rawInput: { command: 'pnpm test' } }));
-    await vi.waitFor(() => expect(askUser).toHaveBeenCalledTimes(1));
-    const asked = askUser.mock.calls[0]?.[0];
-    expect(asked?.fixCommand === true).toBe(fixCommand);
-    expect(asked?.reviewKind).toBe(fixCommand || !tool.startsWith('mcp__atlas-vault__') ? 'permission' : 'ontology-write');
-  });
-
-  it('declares the terminal only for a fix session', () => {
-    const t = fakeTransport();
-    const { terminal } = fixTerminal([]);
-    const client = createAcpClient(t.transport, { verdict: alwaysAsk, askUser: async () => null, terminal });
-    void client.initialize();
-    const sent = t.sent.find((m) => m.method === 'initialize') as { params: { clientCapabilities: unknown } };
-    expect(sent.params.clientCapabilities).toEqual({ terminal: true });
-  });
-
-  it('starts a command Rust runs in its sandbox without asking', async () => {
-    const t = fakeTransport();
-    const { terminal, created } = fixTerminal([{ kind: 'started', terminalId: 'term-1' }]);
-    const askUser = vi.fn(async () => 'allow');
-    createAcpClient(t.transport, { verdict: alwaysAsk, askUser, terminal });
-    t.emit(createRequest(5, 'sh'));
-    await vi.waitFor(() => expect(t.sent.some((m) => m.id === 5)).toBe(true));
-    expect(t.sent.find((m) => m.id === 5)).toMatchObject({ result: { terminalId: 'term-1' } });
-    expect(created).toEqual([{ command: 'sh', approval: null }]);
-    expect(askUser).not.toHaveBeenCalled();
-  });
-
-  it('runs a command Rust sent to a card only after the person allows it, by the token Rust kept', async () => {
-    const t = fakeTransport();
-    const { terminal, created } = fixTerminal([
-      { kind: 'needsCard', token: 'card-1', reason: 'git-remote-or-merge' },
-      { kind: 'started', terminalId: 'term-2' },
-    ]);
-    const cards: AcpPermissionRequest[] = [];
-    createAcpClient(t.transport, {
-      verdict: alwaysAsk,
-      askUser: async (request) => {
-        cards.push(request);
-        return 'allow';
-      },
-      terminal,
-    });
-    t.emit(createRequest(6, 'git'));
-    await vi.waitFor(() => expect(t.sent.some((m) => m.id === 6)).toBe(true));
-    expect(cards).toHaveLength(1);
-    expect(cards[0]).toMatchObject({ toolKind: 'execute', cardRequired: true, rawInput: { command: "git -c 'echo hi'", cwd: '/fix/worktree' } });
-    expect(created).toEqual([{ command: 'git', approval: null }, { command: 'git', approval: 'card-1' }]);
-    expect(t.sent.find((m) => m.id === 6)).toMatchObject({ result: { terminalId: 'term-2' } });
-  });
-
-  it('runs nothing when the person refuses the card', async () => {
-    const t = fakeTransport();
-    const { terminal, created } = fixTerminal([{ kind: 'needsCard', token: 'card-1', reason: 'cwd-outside-fix' }]);
-    createAcpClient(t.transport, { verdict: alwaysAsk, askUser: async () => 'reject', terminal });
-    t.emit(createRequest(7, 'sh', '/Users/someone/checkout'));
-    await vi.waitFor(() => expect(t.sent.some((m) => m.id === 7)).toBe(true));
-    expect(t.sent.find((m) => m.id === 7)).toMatchObject({ error: { message: 'refused:cwd-outside-fix' } });
-    expect(created).toHaveLength(1);
-  });
-
-  it('refuses every terminal request in a session without a fix', async () => {
-    const t = fakeTransport();
-    createAcpClient(t.transport, { verdict: alwaysAsk, askUser: async () => 'allow' });
-    t.emit(createRequest(8, 'sh'));
-    await vi.waitFor(() => expect(t.sent.some((m) => m.id === 8)).toBe(true));
-    expect(t.sent.find((m) => m.id === 8)).toMatchObject({ error: { code: -32601 } });
   });
 });

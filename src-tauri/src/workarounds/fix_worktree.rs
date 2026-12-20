@@ -37,13 +37,6 @@ pub(crate) const ALREADY_RUNNING: &str = "already-running";
 pub(crate) const NO_REPOSITORY: &str = "no-repository";
 pub(crate) const WORKTREE_GONE: &str = "worktree-gone";
 
-/// Where a fix's commands keep their temporary folders and own object store:
-/// `<fix group>/.atlas-tmp-<leaf>`, beside the worktree and outside Git.
-pub(crate) fn temp_parent_of(worktree: &Path) -> PathBuf {
-    let leaf = worktree.file_name().unwrap_or_default().to_string_lossy();
-    worktree.with_file_name(format!(".atlas-tmp-{leaf}"))
-}
-
 /// `worktree-failed:<reason>`.
 fn failed(reason: &str) -> String {
     format!("worktree-failed:{reason}")
@@ -105,22 +98,18 @@ pub(crate) fn list(app: &AppHandle, vault_root: &str) -> Result<Vec<FixRecord>, 
     list_in(&app.state::<FixStarts>(), &fixes_root, &repo_root)
 }
 
-/// Ends the fix's running commands and its sessions' reach first: a sandboxed command must not
-/// outlive the folder it writes.
+/// Ends its sessions' reach first: a conversation started for the fix keeps no folder of it.
 pub(crate) fn discard(app: &AppHandle, fix_id: &str) -> Result<(), String> {
-    end_fix_commands(app, fix_id);
+    end_fix_sessions(app, fix_id);
     discard_in(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
 }
 
 pub(crate) fn remove(app: &AppHandle, fix_id: &str) -> Result<(), String> {
-    end_fix_commands(app, fix_id);
+    end_fix_sessions(app, fix_id);
     remove_in(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
 }
 
-fn end_fix_commands(app: &AppHandle, fix_id: &str) {
-    if let Some(terminals) = app.try_state::<crate::acp_terminal::AcpTerminals>() {
-        terminals.release_fix(fix_id);
-    }
+fn end_fix_sessions(app: &AppHandle, fix_id: &str) {
     if let Some(sessions) = app.try_state::<crate::acp::session::AcpSessions>() {
         sessions.end_fix(fix_id);
     }
@@ -251,20 +240,10 @@ pub(super) fn list_in(
     repo_root: &Path,
 ) -> Result<Vec<FixRecord>, String> {
     let fixes = read_fixes(repo_root, &group_of(fixes_root, repo_root))?;
-    let common = common_dir(repo_root)?;
     Ok(fixes
         .into_iter()
-        .map(|mut fix| {
+        .map(|fix| {
             starts.remember(&fix.branch, repo_root);
-            // The list walks each fix's Git folders too, so the lens says a fix is untrusted
-            // before the person presses anything in it.
-            if fix.state != FixState::WorktreeGone
-                && let Some(admin) =
-                    verified_admin(&common, &fix.worktree, &temp_parent_of(&fix.worktree))
-                && guard_git_folders(&fix, &common, admin).is_err()
-            {
-                fix.state = FixState::Untrusted;
-            }
             FixRecord {
                 fix_id: fix.branch.clone(),
                 branch: fix.branch,
@@ -281,37 +260,16 @@ pub(super) fn list_in(
 /// The fix `fix_id` names, read again from Git, with its worktree where Atlas put it. Refuses a
 /// name Atlas would not have made, a fix not started or listed in this run, and a branch without
 /// Atlas's settings; a worktree moved or deleted by hand, or whose `.git` file no longer leads to
-/// the repository's own record of it, is `worktree-gone`. Each call walks Git's folders of the fix
-/// for links a command left (`fix_sandbox::guard_git_folders`); a fix that fails it is
-/// `fix-untrusted` from then until it is discarded.
+/// the repository's own record of it, is `worktree-gone`.
 pub(crate) fn located(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Result<Fix, String> {
     let fix = found(starts, fixes_root, fix_id)?;
     // Every caller runs `git` in the worktree next; one whose `.git` file no longer leads to its
     // own record would run it in another repository.
     let common = common_dir(&fix.repo_root)?;
-    let Some(admin) = verified_admin(&common, &fix.worktree, &temp_parent_of(&fix.worktree)) else {
+    if verified_admin(&common, &fix.worktree).is_none() {
         return Err(WORKTREE_GONE.to_string());
-    };
-    // Nor may that `git` pass through a link a sandboxed command left in Git's folders of the fix;
-    // a fix whose folders cannot be checked is no longer trusted at all.
-    guard_git_folders(&fix, &common, admin)?;
-    Ok(fix)
-}
-
-/// Walks Git's folders of `fix` (its administrative folder `admin`, its check worktree's, its own
-/// object store) for links a command left (`fix_sandbox::guard_git_folders`); `fix-untrusted` once
-/// that fails, and from then until the fix is discarded.
-fn guard_git_folders(fix: &Fix, common: &Path, admin: PathBuf) -> Result<(), String> {
-    let temp_parent = temp_parent_of(&fix.worktree);
-    let mut folders = vec![admin, fix_sandbox::private_objects_in(&temp_parent)];
-    if let Some(base) = repository::check_worktree(fix)?
-        && let Some(base_admin) = repository::recorded_admin(common, &base, &temp_parent)
-    {
-        folders.push(base_admin);
     }
-    fix_sandbox::guard_git_folders(&temp_parent, &folders)
-        .map(|_| ())
-        .map_err(|_| fix_sandbox::UNTRUSTED_CODE.to_string())
+    Ok(fix)
 }
 
 /// The fix `fix_id` names as Git records it, its worktree not yet checked. Only what runs `git`
@@ -360,10 +318,6 @@ pub(super) fn remove_in(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> 
 
 /// Deletes the fix's check worktree first, with the copied checks it holds, then the fix's own.
 fn delete(fix: &Fix, force: bool) -> Result<(), String> {
-    // A lock one of the fix's jobs left would stop `branch -D` below and the person's next `gc`.
-    if let Ok(common) = common_dir(&fix.repo_root) {
-        fix_sandbox::clear_left_lock(&common, &temp_parent_of(&fix.worktree));
-    }
     // A path at `<leaf>-base` Atlas did not make stays where it is.
     repository::remove_check_worktree(&fix.repo_root, &fix.worktree)?;
     let path = fix.worktree.to_string_lossy();
@@ -379,9 +333,6 @@ fn delete(fix: &Fix, force: bool) -> Result<(), String> {
         &["branch", delete_branch, &fix.branch],
         "branch",
     )?;
-    // The fix's commands' temporary folders and own object store go with it; every object a
-    // command made is already in the repository.
-    let _ = fix_sandbox::remove_tree(&temp_parent_of(&fix.worktree));
     // The repository's folder goes once it holds no fix; a folder with anything left stays.
     if let Some(group) = fix.worktree.parent() {
         let _ = fs::remove_dir(group);

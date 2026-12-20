@@ -1,5 +1,0 @@
-# The workspace's own clippy.toml without the app crate's disallowed list, which is about the
-# app's agent turn: Clippy reads the nearest file only.
-allow-unwrap-in-tests = true
-allow-indexing-slicing-in-tests = true
-allow-panic-in-tests = true

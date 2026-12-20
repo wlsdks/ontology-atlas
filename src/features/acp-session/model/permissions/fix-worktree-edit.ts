@@ -7,7 +7,7 @@ import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from './permission-requ
  * it, so no restore point is needed. Null leaves the request to the other rules.
  */
 export function fixWorktreeEdit(request: AcpPermissionRequest): string | null {
-  if (request.reviewKind !== 'permission' || request.toolKind !== 'edit' || request.cardRequired) return null;
+  if (request.reviewKind !== 'permission' || request.toolKind !== 'edit') return null;
   if (request.pathVerdict !== 'allow-inside-fix-worktree') return null;
   if (request.toolName?.startsWith('mcp__')) return null;
   const filePath = request.filePath;

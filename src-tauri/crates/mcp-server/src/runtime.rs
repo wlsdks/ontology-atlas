@@ -24,9 +24,6 @@ pub struct Modes {
     pub profile: ToolProfile,
     /// Every write asks a person first (`elicitation/create`); off unless the launcher asks.
     pub write_consent: bool,
-    /// `run_in_fix_worktree` is listed and answers: the app started this server for a fix
-    /// session ([`Config::fix`]), it is not read-only, and the sandbox exists here (macOS).
-    pub fix_commands: bool,
 }
 
 #[cfg(test)]
@@ -35,7 +32,6 @@ impl Modes {
         read_only: false,
         profile: ToolProfile::Full,
         write_consent: false,
-        fix_commands: false,
     };
 }
 
@@ -92,7 +88,6 @@ impl Modes {
             read_only: is_on(lookup("OATLAS_READ_ONLY").as_deref()),
             profile,
             write_consent: is_on(lookup("OATLAS_WRITE_CONSENT").as_deref()),
-            fix_commands: false,
         })
     }
 }
@@ -111,23 +106,6 @@ pub struct Config {
     /// root, or the vault is inside that repository. A repository found only from the folder the
     /// server was started in is reported but never measured: the user never pointed at its files.
     pub repo_grounded: bool,
-    /// The fix this server's session was started for, as the app wrote it into the launch
-    /// (`fix_sandbox::SCOPE_VARIABLE`); `None` for every other launch.
-    pub fix: Option<fix_sandbox::Scope>,
-}
-
-/// The fix scope the launch carries. One that cannot be read lists no fix tool and says why on
-/// standard error, rather than keep the vault tools from starting.
-fn fix_scope(lookup: &impl Fn(&str) -> Option<String>) -> Option<fix_sandbox::Scope> {
-    let text = lookup(fix_sandbox::SCOPE_VARIABLE).filter(|text| !text.is_empty())?;
-    fix_sandbox::Scope::from_variable(&text)
-        .inspect_err(|err| {
-            eprintln!(
-                "[ontology-atlas-mcp] {} is unreadable, so run_in_fix_worktree is off: {err}",
-                fix_sandbox::SCOPE_VARIABLE
-            );
-        })
-        .ok()
 }
 
 /// An environment variable that is set to something: an empty one counts as unset, as it does for
@@ -151,9 +129,7 @@ impl Config {
         lookup: impl Fn(&str) -> Option<String>,
         cwd: &std::path::Path,
     ) -> Result<Self, StartupError> {
-        let mut modes = Modes::from_lookup(&lookup)?;
-        let fix = fix_scope(&lookup);
-        modes.fix_commands = fix.is_some() && !modes.read_only && cfg!(target_os = "macos");
+        let modes = Modes::from_lookup(&lookup)?;
         let named_vault = set_variable(&lookup, "OATLAS_VAULT");
         let vault_resolution = if named_vault.is_some() {
             "OATLAS_VAULT"
@@ -189,7 +165,6 @@ impl Config {
             vault_resolution,
             repo_resolution,
             repo_grounded,
-            fix,
         })
     }
 
@@ -204,7 +179,6 @@ impl Config {
             vault_resolution: "OATLAS_VAULT",
             repo_resolution: "OATLAS_REPO_ROOT",
             repo_grounded: true,
-            fix: None,
         }
     }
 

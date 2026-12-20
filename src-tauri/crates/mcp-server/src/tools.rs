@@ -43,7 +43,6 @@ mod query_ontology;
 mod read_source;
 mod read_vault;
 mod reply_bytes;
-mod run_in_fix_worktree;
 #[cfg(feature = "test-hooks")]
 pub(crate) mod test_hooks;
 mod validate_vault;
@@ -99,7 +98,6 @@ pub fn call(
         "infer_imports" => Some(infer_imports::call(context, arguments)),
         "inspect_architecture" => Some(inspect_architecture::call(context, arguments)),
         "analyze_repo_structure" => Some(analyze_repo_structure::call(context, arguments)),
-        crate::surface::FIX_TOOL => Some(run_in_fix_worktree::call(context, arguments)),
         _ => None,
     }
 }

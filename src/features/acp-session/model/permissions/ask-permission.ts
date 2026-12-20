@@ -16,7 +16,7 @@ import { isCodeFolderLookup } from './code-folder-read';
 import { fixWorktreeEdit } from './fix-worktree-edit';
 import { organizationWriteDecision, type OrganizationWriteDecision, type OrganizationWriteJudge } from './organization-write-judge';
 import { REMOVALS_PER_TURN_WITHOUT_CARD, standingApproval } from './standing-approval';
-import { deadline, holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export interface PendingPermission {
   request: AcpPermissionRequest;
@@ -86,19 +86,10 @@ export interface PermissionAskSession {
   emitWorkReceipt: (receipt: AcpWorkReceipt) => void;
   push: (event: AcpEvent) => void;
   setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
-  /**
-   * In a fix session, the one Rust check before an allowed shell command of the agent's own reaches
-   * it (`acpFixShellCheck`): null when the fix may still run anything, otherwise why not. Its
-   * presence marks the fix session, which offers no allow_always.
-   */
-  fixShellCheck?: (() => Promise<string | null>) | null;
 }
 
-/** How long the fix check may take before the command is refused anyway. */
-export const FIX_SHELL_CHECK_MS = 10_000;
-
 /** Creates the promise that waits until the screen answers. Concurrent asks queue up. */
-export function askPermission(asked: AcpPermissionRequest, session: PermissionAskSession): Promise<string | null> {
+export function askPermission(request: AcpPermissionRequest, session: PermissionAskSession): Promise<string | null> {
   const {
     runtimeId,
     vaultRoot,
@@ -122,13 +113,8 @@ export function askPermission(asked: AcpPermissionRequest, session: PermissionAs
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,
-    fixShellCheck = null,
   } = session;
-  // A standing yes in a fix session would let the agent's later commands run without asking, so
-  // past `fixShellCheck` too: only allow_once is offered there.
-  const request = snapshotPermissionRequest(fixShellCheck
-    ? { ...asked, options: asked.options.filter((option) => option.kind !== 'allow_always') }
-    : asked);
+  request = snapshotPermissionRequest(request);
   const generation = generationRef.current;
   // A request that arrived while every write asked still shows its card after the switch.
   const withoutCardAtArrival = writesWithoutCardNow() && activeTurnRef.current?.investigation !== true;
@@ -183,9 +169,7 @@ export function askPermission(asked: AcpPermissionRequest, session: PermissionAs
     // refusal or an ask stands; a fit only says nothing in the text is beyond correction, so the
     // write then goes the way of any other vault Markdown write, by the setting and the undo store.
     let verdict: OrganizationWriteDecision = null;
-    // A command Atlas's sandbox would not run is the person's alone: no judge or caller rule answers it.
-    const standingRules = origin.turn !== null && request.cardRequired !== true;
-    if (standingRules) {
+    if (origin.turn) {
       try {
         verdict = await organizationWriteDecision(request, vaultRoot, organizationJudge);
       } catch {
@@ -194,7 +178,7 @@ export function askPermission(asked: AcpPermissionRequest, session: PermissionAs
     }
     const organizationFits = verdict !== null && 'fits' in verdict ? verdict.fits : null;
     let decided: AcpAutoDecision = verdict !== null && !('fits' in verdict) ? verdict : null;
-    if (standingRules && decided === null) {
+    if (origin.turn && decided === null) {
       try {
         const decision = autoDecideRef.current?.(request) ?? null;
         decided = isPromise(decision) ? await decision : decision;
@@ -209,25 +193,7 @@ export function askPermission(asked: AcpPermissionRequest, session: PermissionAs
       && request.toolKind === 'edit' && request.pathVerdict !== 'allow-inside-fix-worktree' ? request.filePath : null;
     const tracked = editedPath && vaultRoot ? await isTrackedByUndo(vaultRoot, [editedPath]) : true;
     if (closed()) return null;
-    return checkFixShell(await presentDecided(decided, tracked, organizationFits));
-  };
-  // The agent's own shell command in a fix session runs outside Atlas's sandbox, so whoever allowed it,
-  // the fix is checked once more first; a refusal, an error or no answer in time refuses the command.
-  const checkFixShell = async (optionId: string | null): Promise<string | null> => {
-    const allowed = request.options.find((option) => option.optionId === optionId)?.kind;
-    if (!fixShellCheck || request.toolKind !== 'execute' || request.fixCommand === true
-      || (allowed !== 'allow_once' && allowed !== 'allow_always')) {
-      return optionId;
-    }
-    let stopWaiting: CancelDelay = () => undefined;
-    const late = new Promise<string>((resolve) => {
-      stopWaiting = deadline(() => resolve('fix-check-timeout'), FIX_SHELL_CHECK_MS);
-    });
-    const refusal = await Promise.race([fixShellCheck().catch(() => 'fix-check-failed'), late]);
-    stopWaiting();
-    if (refusal === null) return optionId;
-    push({ kind: 'notice', id: nextEventId(), text: 'fix-untrusted', detail: refusal });
-    return request.options.find((option) => option.kind === 'reject_once')?.optionId ?? null;
+    return presentDecided(decided, tracked, organizationFits);
   };
   const presentDecided = (decided: AcpAutoDecision, tracked: boolean, organizationFits: string | null) => new Promise<string | null>((resolve) => {
     if (decided !== null && typeof decided === 'object' && 'reject' in decided) {
@@ -260,16 +226,6 @@ export function askPermission(asked: AcpPermissionRequest, session: PermissionAs
     if (fixEdit !== null && fixAllow) {
       push({ kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: fixEdit });
       resolve(fixAllow.optionId);
-      return;
-    }
-    // A fix's own command runs unasked in Atlas's sandbox (network closed, writes kept to the fix) under
-    // the same setting; Ask before every write still asks.
-    const fixRun = decided === null && origin.turn && !readOnlyTurn && withoutCardAtArrival
-      && writesWithoutCardNow() && !planMode && request.fixCommand === true && request.reviewKind === 'permission'
-      ? request.options.find((option) => option.kind === 'allow_once')
-      : undefined;
-    if (fixRun) {
-      resolve(fixRun.optionId);
       return;
     }
     // Only a turn the person sent applies writes without a card; a plan-mode turn runs nothing to apply.

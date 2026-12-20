@@ -153,8 +153,8 @@ fresh conversation Atlas briefs, never the one that made the fix.
    branch `atlas/fix-<shape>-<place>` from the checked-out commit, and opens the agent dock there
    with its brief sent (the places; change what makes the wait necessary; a helper is not a fix;
    add a check that fails on the old code): `run.working`, `run.meanwhile`. Edits inside it apply
-   without a card; commands the agent runs through Atlas's terminal run sandboxed without one
-   (decision ba95a928). An agent that runs its own shell keeps its cards.
+   without a card (decision ba95a928); commands run in the agent's own sandbox without one where
+   Atlas can start the adapter that way, and otherwise ask (decision 4b41d75f).
 5. When the turn ends, Atlas recounts the worktree; a fresh conversation, briefed by Atlas, runs the
    fix's added checks on a copy of the base and on the fix and reports one result line
    (`run.checking`). No line, or a malformed one, is `result.notRun` with `notRunReason.noReport`.
@@ -304,9 +304,8 @@ the catalogue values only.
    off-map rows rank with mapped ones, `offMapShare` says the share, `putOnMap` makes them places.
 3. **The fix loop costs too much**: cards per command, minutes and spend stop a second press. In
    this slice: the brief targets the most copied shape at its root, so one run removes many;
-   commands through Atlas's sandboxed terminal need no card (decision ba95a928). An adapter that
-   runs its own shell keeps cards; the build's first probe reports which route Claude Code and
-   Codex take. Probe: cards and minutes per fix.
+   commands in the agent's own sandbox need no card (decision 4b41d75f); another adapter keeps
+   cards. Probe: cards and minutes per fix, per adapter.
 
 ## Experiment plan
 
@@ -331,8 +330,8 @@ Each two-week window changes one thing and its result goes into Revisions.
 ## Owner answer
 
 Inside the worktree Atlas makes for one fix, edits and commands (tests, lint) apply without a card;
-commands run through Atlas's own terminal, sandboxed with the network denied and writes confined
-to the worktree; a command the agent's adapter runs itself still asks. Push, merge, anything
+since decision 4b41d75f commands run in the agent's own sandbox, with the network denied and writes
+confined to the fix's folders, where the adapter supports it, and otherwise ask. Push, merge, anything
 outside the worktree and any change in the checked-out folder still ask. Deleting the worktree is
 the undo. The owner answered yes on 2026-12-19 (decision ba95a928). The worktree folder in
 Atlas's data folder is a new store for `.claude/rules/local-first.md` promise 3, which the docs
@@ -358,3 +357,6 @@ slice adds with a decision record.
   lens's content with `calmHeadline` and `calmWatch`; `fixScope` is always shown with the derived
   branch; verdicts `nothingRemoved` and `checkFailsNew` join the not-counted state; test files are
   not counted.
+- 2026-12-20: Atlas's own fix sandbox, its MCP tool and terminal removed after seven review rounds
+  found ways out; commands run in the agent's own sandbox where the adapter supports it, otherwise
+  they ask, and Atlas commits the fix when the turn ends (decision 4b41d75f).
