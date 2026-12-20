@@ -168,7 +168,8 @@ fn fix_folders() -> Vec<PathBuf> {
 /// the folder it starts in; the `default` mode, and nothing in its launch.
 #[test]
 fn claude_starts_with_its_own_sandbox_and_no_settings_file() {
-    let start = agent_start("claude-acp", &fix_folders(), Path::new("/repo/.git")).unwrap();
+    let start =
+        agent_start_where(true, "claude-acp", &fix_folders(), Path::new("/repo/.git")).unwrap();
     assert_eq!(start.mode, "default");
     assert!(start.env.is_empty());
     assert_eq!(
@@ -205,7 +206,7 @@ fn claude_starts_with_its_own_sandbox_and_no_settings_file() {
 #[test]
 fn codex_asks_for_every_command_until_its_approvals_are_proven() {
     assert_eq!(
-        agent_start("codex-acp", &fix_folders(), Path::new("/r/.git")),
+        agent_start_where(true, "codex-acp", &fix_folders(), Path::new("/r/.git")),
         None
     );
 }
@@ -234,7 +235,19 @@ fn codex_starts_in_workspace_write_with_nothing_else_writable_and_no_network() {
 fn an_agent_atlas_cannot_start_sandboxed_asks_for_every_command() {
     for runtime in ["gemini", "amp-acp", "cursor", ""] {
         assert_eq!(
-            agent_start(runtime, &fix_folders(), Path::new("/r/.git")),
+            agent_start_where(true, runtime, &fix_folders(), Path::new("/r/.git")),
+            None
+        );
+    }
+}
+
+/// Where no run proved an agent's sandbox (Windows, Linux), no agent starts sandboxed: Claude would
+/// refuse a sandbox it cannot start, so a fix there asks for each command instead of failing.
+#[test]
+fn where_no_sandbox_was_proven_every_agent_asks() {
+    for runtime in ["claude-acp", "codex-acp"] {
+        assert_eq!(
+            agent_start_where(false, runtime, &fix_folders(), Path::new("/r/.git")),
             None
         );
     }

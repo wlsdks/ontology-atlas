@@ -79,11 +79,30 @@ pub(crate) struct FixAgentStart {
 ///   `.git` read-only; no other writable folder and no network, whatever a settings file says.
 ///   Off until a run proves its approvals (`CODEX_RUNS_WITHOUT_ASKING`): until then a Codex fix
 ///   starts read-only and each command asks.
+///
+/// Only where a run proved the sandbox holds (`SANDBOX_PROVEN_HERE`): Claude's sandbox does not run
+/// on Windows and needs bubblewrap on Linux, where `failIfUnavailable` would refuse the session, so
+/// there a fix starts as any session does and each command asks.
 pub(crate) fn agent_start(
     runtime_id: &str,
     folders: &[PathBuf],
     common: &Path,
 ) -> Option<FixAgentStart> {
+    agent_start_where(SANDBOX_PROVEN_HERE, runtime_id, folders, common)
+}
+
+/// Whether this build's platform is one where an agent's own sandbox was run and held (macOS).
+const SANDBOX_PROVEN_HERE: bool = cfg!(target_os = "macos");
+
+pub(super) fn agent_start_where(
+    sandbox_proven: bool,
+    runtime_id: &str,
+    folders: &[PathBuf],
+    common: &Path,
+) -> Option<FixAgentStart> {
+    if !sandbox_proven {
+        return None;
+    }
     match runtime_id {
         "claude-acp" => {
             let mut closed: Vec<PathBuf> =
