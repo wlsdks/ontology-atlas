@@ -9,11 +9,6 @@
  * written), two commands share an id only when one is the package script whose body is the other,
  * and every `node scripts/…` call and package-script build in a workflow or `.githooks/pre-push`
  * must match an entry, so no script is left to guess.
- *
- * One id is shared by assertion instead: `vitest-on-reached-unit-files`, between
- * `prepush-unit-plan.mjs` and the unit lane's `--changed` run. Both select the `src/` tests a change
- * reaches without perf or contract tests; `check-programs.test.mjs` derives both and fails when
- * either domain moves (docs/records/decisions/2026-12-14-check-programs-unit-credit-asserted-f058973d-082d-4549-abc3-d23c7a6e9f0a.md).
  */
 
 import { createHash } from 'node:crypto';
@@ -35,26 +30,15 @@ const LANE_RUNNER = 'node scripts/ci/run-ci-lane.mjs';
 /** The lanes whose plan passes a matching rule row's command on as written, beside the full set. */
 const RULE_ROW_LANES = Object.freeze(['gates', 'unit', 'mcp']);
 
-const REACHED_UNIT_FILES = Object.freeze({ id: 'vitest-on-reached-unit-files', name: 'vitest run on the unit files the change reaches' });
-
-/**
- * Checks a CI lane runs that its full plan cannot show: the unit lane's affected run takes a
- * per-change base, and the pre-push unit plan selects the same files before the push (the one
- * asserted equivalence the header names).
- */
-const LANE_SHARED_CHECKS = Object.freeze({ unit: [REACHED_UNIT_FILES] });
-
 /**
  * Scripts a workflow or hook calls outside the lane runner. `nothing`: it runs no check (a planner,
- * a build, a recorder, a stager); `itself`: the script is the check; otherwise the check it hands
- * to the hook. A row that no workflow or hook calls fails the generator, so the table cannot rot.
+ * a build, a recorder, a stager); `itself`: the script is the check. A row that no workflow or hook
+ * calls fails the generator, so the table cannot rot.
  */
 export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/packaging/build-site-data.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/classify-change.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/prepush-times-record.mjs', runs: 'nothing' },
-  { command: 'node scripts/ci/prepush-unit-plan.mjs', runs: REACHED_UNIT_FILES },
-  { command: 'node scripts/ci/prepush-unit-record.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/prune-superseded-caches.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/rerun-lost-jobs.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/quarantine.mjs check-expiry', runs: 'itself' },
@@ -410,7 +394,6 @@ export async function generateCheckPrograms({ workflowTexts, hookTexts, packageS
   }
   for (const [lane, platform] of platforms) {
     const ids = checksForLane(lane, platform).flatMap(checkParts).map((part) => declare(checkIdentity(part, packageScripts)));
-    for (const shared of LANE_SHARED_CHECKS[lane] ?? []) ids.push(declare({ key: `listed:${shared.id}`, ...shared }));
     addProgram([...runnerWords, `--lane=${lane}`], ids, `lane ${lane}`);
   }
 
@@ -420,9 +403,7 @@ export async function generateCheckPrograms({ workflowTexts, hookTexts, packageS
     if (!calls.some((call) => isWordPrefix(words, call.words))) {
       throw new Error(`no workflow or hook calls "${row.command}"; remove its row from SCRIPT_PROGRAMS`);
     }
-    const ids = row.runs === 'nothing'
-      ? []
-      : [declare(row.runs === 'itself' ? checkIdentity(row.command, packageScripts) : { key: `listed:${row.runs.id}`, ...row.runs })];
+    const ids = row.runs === 'nothing' ? [] : [declare(checkIdentity(row.command, packageScripts))];
     scriptChecks.set(row.command, ids);
     addProgram(words, ids, 'SCRIPT_PROGRAMS');
   }
