@@ -30,6 +30,12 @@ pub(crate) fn permission_verdict(vault_root: &Path, file_path: Option<&str>) -> 
     let Ok(below_root) = resolved.strip_prefix(&root) else {
         return PermissionVerdict::Ask;
     };
+    if below_root
+        .components()
+        .any(|part| holds_a_separator(&part.as_os_str().to_string_lossy()))
+    {
+        return PermissionVerdict::Ask;
+    }
     // Judged after links resolve: `docs/x -> ../.git/config` lands in a dot folder.
     let hidden = below_root
         .components()
@@ -90,11 +96,20 @@ pub(crate) fn inside_code_folder(source_root: &Path, file_path: Option<&str>) ->
         && !secret_word_in_file_name(file_name)
 }
 
+/// Whether a name below the root holds `/` or `\`. Past Windows's `\\?\` only `\` separates, so
+/// `Path` reads `\\?\D:\vault\docs/.git/config` as the one name `docs/.git/config`, which no Windows
+/// file can have and which the agent's own tool opens as `docs\.git\config` (with `..`, outside the
+/// vault). A rare Unix name holding `\` asks too.
+pub(super) fn holds_a_separator(name: &str) -> bool {
+    name.contains(['/', '\\'])
+}
+
 /// A name below the code folder the agent may read without a card. Dot folders such as `.github`
 /// pass; `.git`, Harness's secret names and the credential folders below do not.
 pub(super) fn ordinary_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
-    !lower.ends_with(".git")
+    !holds_a_separator(name)
+        && !lower.ends_with(".git")
         && !CREDENTIAL_NAMES.contains(&lower.as_str())
         && !crate::harness_source::scope::is_denied_name(name)
         && !SECRET_FRAGMENTS

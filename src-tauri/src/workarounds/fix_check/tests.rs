@@ -92,11 +92,13 @@ impl Fixture {
         let repo = root.join("repo");
         fs::create_dir_all(&repo).unwrap();
         git(&repo, init);
-        // The person's own identity, which Atlas's commit of the fix uses.
+        // The person's own identity, which Atlas's commit of the fix uses; each worktree checked
+        // out as committed, where Windows's `core.autocrlf` would write CR LF.
         for (key, value) in [
             ("user.name", "Atlas Test"),
             ("user.email", "test@example.invalid"),
             ("commit.gpgsign", "false"),
+            ("core.autocrlf", "false"),
         ] {
             git(&repo, &["config", key, value]);
         }

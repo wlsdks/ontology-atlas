@@ -31,25 +31,21 @@ fn git(root: &Path, args: &[&str]) -> std::process::Output {
         .expect("git runs")
 }
 
-/// The concepts as the audit's commit wrote them, read from its `docs/ontology`.
+/// The concepts as the audit's commit wrote them, read from its `docs/ontology`. Neither Git nor
+/// `tar` is handed a path of the folder: on Windows its canonical spelling (`\\?\D:\…`) is one Git
+/// cannot open, and the GNU `tar` of Git's shell reads the colon of `D:` as a remote host.
 fn concepts_at(root: &Path, commit: &str) -> (crate::test_folder::TestFolder, Attribution) {
     let folder = crate::test_folder::TestFolder::canonical("workaround-pinned-vault");
-    let archive = folder.join("vault.tar");
-    let archived = git(
-        root,
-        &[
-            "archive",
-            "--format=tar",
-            "-o",
-            archive.to_str().unwrap(),
-            commit,
-            "docs/ontology",
-        ],
+    let archived = git(root, &["archive", "--format=tar", commit, "docs/ontology"]);
+    assert!(
+        archived.status.success(),
+        "git archive: {}",
+        String::from_utf8_lossy(&archived.stderr)
     );
-    assert!(archived.status.success(), "git archive: {archived:?}");
+    std::fs::write(folder.join("vault.tar"), &archived.stdout).unwrap();
     let unpacked = Command::new("tar")
-        .args(["-xf", archive.to_str().unwrap(), "-C"])
-        .arg(folder.as_path())
+        .args(["-xf", "vault.tar"])
+        .current_dir(folder.as_path())
         .output()
         .unwrap();
     assert!(unpacked.status.success(), "tar: {unpacked:?}");

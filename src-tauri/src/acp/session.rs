@@ -1208,15 +1208,7 @@ mod tests {
         );
         assert_eq!(verdict(&fix.elsewhere.join("a.md")), PermissionVerdict::Ask);
         // Discarded, the fix allows nothing more.
-        acp::session::fix_scope::fixture::git(
-            &fix.checkout,
-            &[
-                "worktree",
-                "remove",
-                "--force",
-                fix.worktree.to_str().unwrap(),
-            ],
-        );
+        fix.remove_worktree_with_git();
         assert_eq!(
             verdict(&fix.worktree.join("app.ts")),
             PermissionVerdict::Ask

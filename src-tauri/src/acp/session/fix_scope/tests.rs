@@ -1,4 +1,4 @@
-use super::fixture::{FixFixture, git};
+use super::fixture::FixFixture;
 use super::*;
 
 fn text(path: &Path) -> Option<String> {
@@ -34,15 +34,7 @@ fn only_a_fix_this_run_started_or_listed_has_places() {
 #[test]
 fn a_discarded_fix_has_no_roots() {
     let fix = FixFixture::new();
-    git(
-        &fix.checkout,
-        &[
-            "worktree",
-            "remove",
-            "--force",
-            fix.worktree.to_str().unwrap(),
-        ],
-    );
+    fix.remove_worktree_with_git();
     assert_eq!(
         fix.session().roots(&fix.starts).unwrap_err(),
         "worktree-gone"
@@ -75,6 +67,10 @@ fn edits_pass_inside_the_fix_folders_and_never_in_the_checkout() {
     assert!(!inside(&fix.worktree.join(".git")));
     assert!(!inside(&fix.worktree.join(".env")));
     assert!(!inside(&fix.worktree.join("../../../../checkout/app.ts")));
+    // A name holding a separator asks: past Windows's `\\?\` `Path` reads `/../..` into one name,
+    // which the agent's tool climbs out with. On Unix `\` stands in for it.
+    let hidden_climb = format!("{}/src\\..\\..\\checkout\\app.ts", fix.worktree.display());
+    assert!(!inside_fix_roots(&roots, Some(&hidden_climb)));
     assert!(!inside_fix_roots(&roots, Some("app.ts")));
     assert!(!inside_fix_roots(&roots, None));
 }
@@ -94,12 +90,39 @@ fn a_fix_session_starts_only_in_one_of_its_folders() {
     let fix = FixFixture::new();
     let session = fix.session();
     assert_eq!(
-        fix_session_folder(&session, &fix.starts, fix.worktree.to_str().unwrap()).unwrap(),
+        fix_session_folder(
+            &session,
+            &fix.starts,
+            fix.started_worktree.to_str().unwrap()
+        )
+        .unwrap(),
         fix.worktree
     );
     assert_eq!(
         fix_session_folder(&session, &fix.starts, fix.checkout.to_str().unwrap()).unwrap_err(),
         "fix-cwd-outside"
+    );
+}
+
+/// A fix conversation starts only from a checkout the person granted, found in the grants as the
+/// app records them, whatever spelling the screen hands over.
+#[test]
+fn a_fix_session_starts_only_from_a_granted_checkout() {
+    use crate::vault::grants::EnforcedScope;
+    let fix = FixFixture::new();
+    let session = fix.session();
+    let cwd = fix.started_worktree.to_str().unwrap();
+    {
+        let _nothing_granted = EnforcedScope::granting(&[]);
+        assert_eq!(
+            fix_session_folder(&session, &fix.starts, cwd).unwrap_err(),
+            "fix-checkout-not-granted"
+        );
+    }
+    let _checkout_granted = EnforcedScope::granting(std::slice::from_ref(&fix.checkout));
+    assert_eq!(
+        fix_session_folder(&session, &fix.starts, cwd).unwrap(),
+        fix.worktree
     );
 }
 
@@ -120,6 +143,9 @@ fn an_edit_to_agent_or_git_settings_in_the_fix_asks() {
         ".MCP.json",
         ".git/hooks/pre-commit",
         "packages/app/.claude/settings.json",
+        // One name to `Path` past Windows's `\\?\` with `/`, or on Unix with `\`.
+        "docs\\..\\.claude\\settings.json",
+        ".claude\\settings.json",
     ] {
         assert!(!inside(relative), "{relative}");
     }
@@ -170,6 +196,12 @@ fn fix_folders() -> Vec<PathBuf> {
 fn claude_starts_with_its_own_sandbox_and_no_settings_file() {
     let start =
         agent_start_where(true, "claude-acp", &fix_folders(), Path::new("/repo/.git")).unwrap();
+    // Each folder's own `.git`, spelled as the platform joins it, then the repository's.
+    let closed: Vec<PathBuf> = fix_folders()
+        .iter()
+        .map(|folder| folder.join(".git"))
+        .chain([PathBuf::from("/repo/.git")])
+        .collect();
     assert_eq!(start.mode, "default");
     assert!(start.env.is_empty());
     assert_eq!(
@@ -187,7 +219,7 @@ fn claude_starts_with_its_own_sandbox_and_no_settings_file() {
                     "network": { "allowedDomains": [], "strictAllowlist": true },
                     "filesystem": {
                         "allowWrite": [],
-                        "denyWrite": ["/fixes/repo/leaf/fix-1/.git", "/fixes/repo/leaf/check-1/.git", "/repo/.git"],
+                        "denyWrite": closed,
                     },
                 },
             },

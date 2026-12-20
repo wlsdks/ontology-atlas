@@ -126,6 +126,17 @@ fn a_parent_step_below_a_missing_directory_is_not_inside() {
         PermissionVerdict::Ask,
         "a path whose `..` climbs out from under a missing directory is outside"
     );
+    // A name holding a separator asks: past Windows's `\\?\` `Path` reads `/../..` into one name,
+    // which the agent's tool climbs out with. On Unix `\` stands in for it.
+    let hidden_climb = format!(
+        "{}/missing-dir\\..\\..\\outside\\secret.md",
+        session_root.display()
+    );
+    assert_eq!(
+        permission_verdict(&session_root, Some(&hidden_climb)),
+        PermissionVerdict::Ask,
+        "a name holding a separator asks"
+    );
 }
 
 #[cfg(unix)]

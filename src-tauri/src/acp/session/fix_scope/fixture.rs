@@ -7,6 +7,9 @@ use std::process::Command;
 use super::FixSession;
 use crate::workarounds::fix_worktree::{FixStarts, start_in};
 
+/// Each path spelled as the app holds it: the fix folder as `fixes_root` gives it, plain for Git;
+/// the checkout as a granted vault's repository, and the folders and `elsewhere` as a session's,
+/// all `std::fs::canonicalize` (`FixPlaces`). On Windows the two spellings differ (`\\?\`).
 pub(crate) struct FixFixture {
     _temp: tempfile::TempDir,
     pub(crate) fixes_root: PathBuf,
@@ -17,9 +20,12 @@ pub(crate) struct FixFixture {
     pub(crate) elsewhere: PathBuf,
     pub(crate) starts: FixStarts,
     pub(crate) fix_id: String,
+    /// The worktree as the start answered it: what the screen hands back as a conversation's
+    /// folder, and the spelling Git takes on its command line.
+    pub(crate) started_worktree: PathBuf,
 }
 
-pub(crate) fn git(cwd: &Path, args: &[&str]) -> String {
+fn git(cwd: &Path, args: &[&str]) -> String {
     let mut command = Command::new("git");
     crate::child_process::no_console::hide_console(&mut command);
     let output = command
@@ -40,14 +46,14 @@ pub(crate) fn git(cwd: &Path, args: &[&str]) -> String {
 impl FixFixture {
     pub(crate) fn new() -> Self {
         let temp = tempfile::tempdir().expect("a temporary folder");
-        let base_dir = dunce::canonicalize(temp.path()).unwrap();
+        let base_dir = std::fs::canonicalize(temp.path()).unwrap();
         let checkout = base_dir.join("checkout");
-        let app_data = base_dir.join("app-data");
-        let fixes_root = app_data.join("fix-worktrees");
         let elsewhere = base_dir.join("elsewhere");
+        let fixes_root = base_dir.join("app-data").join("fix-worktrees");
         for folder in [&checkout, &fixes_root, &elsewhere] {
             std::fs::create_dir_all(folder).unwrap();
         }
+        let fixes_root = dunce::canonicalize(fixes_root).unwrap();
         git(&checkout, &["init", "-q", "-b", "main"]);
         git(&checkout, &["config", "user.email", "test@example.invalid"]);
         git(&checkout, &["config", "user.name", "atlas test"]);
@@ -58,8 +64,8 @@ impl FixFixture {
         let starts = FixStarts::default();
         let started = start_in(&starts, &fixes_root, &checkout, "folder:src", "focusLater")
             .expect("F1 starts the fix");
-        let worktree = PathBuf::from(&started.worktree);
-        let base = crate::workarounds::fix_worktree::new_check_place(&worktree).unwrap();
+        let started_worktree = PathBuf::from(&started.worktree);
+        let base = crate::workarounds::fix_worktree::new_check_place(&started_worktree).unwrap();
         git(
             &checkout,
             &[
@@ -75,12 +81,26 @@ impl FixFixture {
             _temp: temp,
             fixes_root,
             checkout,
-            worktree,
-            base,
+            worktree: std::fs::canonicalize(&started_worktree).unwrap(),
+            base: std::fs::canonicalize(&base).unwrap(),
             elsewhere,
             starts,
             fix_id: started.fix_id,
+            started_worktree,
         }
+    }
+
+    /// Takes the fix's worktree away with Git behind Atlas's back, as a person could.
+    pub(crate) fn remove_worktree_with_git(&self) {
+        git(
+            &self.checkout,
+            &[
+                "worktree",
+                "remove",
+                "--force",
+                self.started_worktree.to_str().unwrap(),
+            ],
+        );
     }
 
     /// The fixing conversation's session, started in the fix's worktree.

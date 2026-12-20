@@ -23,10 +23,13 @@ struct Scene {
 }
 
 impl Scene {
+    /// Each folder spelled as the app hands it over: the checkout as a granted vault's repository
+    /// (`std::fs::canonicalize`), the fix folder as `fixes_root` gives it, and the folder the test
+    /// names on Git's command line as Git takes it (`TestFolder::plain`).
     fn new() -> Self {
         let repo_folder = TestFolder::canonical("fix-repo");
-        let data_folder = TestFolder::canonical("fix-data");
-        let elsewhere_folder = TestFolder::canonical("fix-elsewhere");
+        let data_folder = TestFolder::plain("fix-data");
+        let elsewhere_folder = TestFolder::plain("fix-elsewhere");
         let repo = repo_folder.join("my repo");
         let fixes = data_folder.join("fix-worktrees");
         fs::create_dir_all(&repo).unwrap();
@@ -44,6 +47,8 @@ impl Scene {
         scene.git(&["config", "user.email", "test@example.invalid"]);
         scene.git(&["config", "user.name", "atlas test"]);
         scene.git(&["config", "commit.gpgsign", "false"]);
+        // A worktree is checked out as committed: Windows's `core.autocrlf` would write CR LF.
+        scene.git(&["config", "core.autocrlf", "false"]);
         fs::write(scene.repo.join("a.ts"), "one\n").unwrap();
         fs::write(scene.repo.join("b.ts"), "two\n").unwrap();
         scene.git(&["add", "."]);
@@ -526,4 +531,45 @@ fn the_report_names_a_fix_branch_as_a_start_makes_it() {
 
     assert_eq!(places[0].shapes[0].fix_branch, started.branch);
     assert_eq!(started.branch, "atlas/fix-focusLater-src-n-code-folder-x-y");
+}
+
+/// Git for Windows prints `/` between names. A worktree read back from `git worktree list` takes
+/// the platform's separator, so the list names a fix's worktree as its start did and a check place
+/// joined to it is spelled one way. Fed Windows output on every platform.
+#[test]
+fn a_worktree_git_prints_with_slashes_reads_back_with_the_platforms_separator() {
+    let listing = "worktree D:/my repo\0HEAD 1111\0branch refs/heads/main\0\0\
+                   worktree D:/data/fix-worktrees/my-repo-1/fix-x/fix-a1\0HEAD 2222\0\
+                   branch refs/heads/atlas/fix-x\0\0\
+                   worktree D:/data/fix-worktrees/my-repo-1/fix-x/check-b2\0HEAD 1111\0detached\0\0";
+    let entries = super::repository::parse_worktree_list(listing, '\\');
+    let read: Vec<(&str, Option<&str>, bool)> = entries
+        .iter()
+        .map(|entry| {
+            (
+                entry.path.to_str().unwrap(),
+                entry.branch.as_deref(),
+                entry.detached,
+            )
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("D:\\my repo", Some("main"), false),
+            (
+                "D:\\data\\fix-worktrees\\my-repo-1\\fix-x\\fix-a1",
+                Some("atlas/fix-x"),
+                false
+            ),
+            (
+                "D:\\data\\fix-worktrees\\my-repo-1\\fix-x\\check-b2",
+                None,
+                true
+            ),
+        ]
+    );
+    // Where `/` is the separator nothing changes, a `\` in a name included.
+    let unix = super::repository::parse_worktree_list("worktree /srv/a\\b/fix-1\0\0", '/');
+    assert_eq!(unix[0].path, PathBuf::from("/srv/a\\b/fix-1"));
 }

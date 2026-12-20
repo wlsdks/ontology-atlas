@@ -56,6 +56,9 @@ impl Repository {
         repository.git(&["config", "user.email", "test@example.invalid"], None);
         repository.git(&["config", "user.name", "atlas test"], None);
         repository.git(&["config", "commit.gpgsign", "false"], None);
+        // A checkout writes each file as committed: with Windows's `core.autocrlf` a branch switch
+        // or merge would leave CR LF texts on the disk, versions the count has not seen.
+        repository.git(&["config", "core.autocrlf", "false"], None);
         repository
     }
 

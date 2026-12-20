@@ -259,10 +259,10 @@ fn fix_settings(repo_root: &Path) -> Result<HashMap<String, HashMap<String, Stri
 }
 
 /// One entry of `git worktree list --porcelain -z`.
-struct Recorded {
-    path: PathBuf,
-    branch: Option<String>,
-    detached: bool,
+pub(super) struct Recorded {
+    pub(super) path: PathBuf,
+    pub(super) branch: Option<String>,
+    pub(super) detached: bool,
 }
 
 fn recorded_worktrees(repo_root: &Path) -> Result<Vec<Recorded>, String> {
@@ -271,11 +271,24 @@ fn recorded_worktrees(repo_root: &Path) -> Result<Vec<Recorded>, String> {
         &["worktree", "list", "--porcelain", "-z"],
         "worktree-list",
     )?;
+    Ok(parse_worktree_list(&out, std::path::MAIN_SEPARATOR))
+}
+
+/// A path Git printed, with `separator` between its names. Git for Windows prints `/`
+/// (`D:/repo/fix-1`); `Path` reads it, but a fix's worktree kept that way reaches the screen and
+/// the agent's brief spelled unlike the one a start answered (`D:\repo\fix-1`), and a place
+/// joined to it mixes both.
+fn printed_path(printed: &str, separator: char) -> PathBuf {
+    PathBuf::from(printed.replace('/', separator.encode_utf8(&mut [0; 4])))
+}
+
+/// The entries of `git worktree list --porcelain -z`, each path with `separator` between names.
+pub(super) fn parse_worktree_list(out: &str, separator: char) -> Vec<Recorded> {
     let mut entries: Vec<Recorded> = Vec::new();
     for field in out.split('\0') {
         if let Some(value) = field.strip_prefix("worktree ") {
             entries.push(Recorded {
-                path: PathBuf::from(value),
+                path: printed_path(value, separator),
                 branch: None,
                 detached: false,
             });
@@ -287,7 +300,7 @@ fn recorded_worktrees(repo_root: &Path) -> Result<Vec<Recorded>, String> {
             }
         }
     }
-    Ok(entries)
+    entries
 }
 
 /// The path of each branch's worktree.

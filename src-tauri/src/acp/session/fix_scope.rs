@@ -159,7 +159,11 @@ fn codex_start() -> FixAgentStart {
 /// and held, but its approvals over ACP were not; an unproven path asks.
 const CODEX_RUNS_WITHOUT_ASKING: bool = false;
 
-/// One fix's folders and the checked-out folder it was made from.
+/// One fix's folders and the checked-out folder it was made from, spelled as every session's paths
+/// are (`std::fs::canonicalize`): the edit check resolves an agent's path that way
+/// (`resolve_for_comparison`), the grants hold a checkout that way, and a vault session's folder is
+/// that way (`canonical_root`). On Windows that is `\\?\D:\…`, which `Path` never compares equal to
+/// the plain `D:\…` the fix worktree code hands Git, so the plain spelling stops at this seam.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FixPlaces {
     /// The fix worktree first, then its check worktree when one stands.
@@ -207,13 +211,13 @@ impl FixSession {
             return Err(gone());
         }
         let fix = located(starts, &self.fixes_root, &self.fix_id)?;
-        let checkout = dunce::canonicalize(&fix.repo_root).map_err(|_| gone())?;
-        let worktree = dunce::canonicalize(&fix.worktree).map_err(|_| gone())?;
+        let checkout = std::fs::canonicalize(&fix.repo_root).map_err(|_| gone())?;
+        let worktree = std::fs::canonicalize(&fix.worktree).map_err(|_| gone())?;
         // A check worktree whose `.git` file leads elsewhere is left out rather than trusted.
         let common = common_dir(&checkout)?;
         let mut folders = vec![worktree];
         if let Some(base) = check_worktree(&fix)? {
-            let base = dunce::canonicalize(base).map_err(|_| gone())?;
+            let base = std::fs::canonicalize(base).map_err(|_| gone())?;
             if verified_admin(&common, &base).is_some() {
                 folders.push(base);
             }
@@ -224,13 +228,14 @@ impl FixSession {
 
 /// The folder a fix conversation starts in: `cwd` must be one of the fix's own folders, made from
 /// a checkout the person granted. The vault rules' grant check does not apply: Atlas made these.
+/// Spelled as `FixPlaces` is, as a vault session's folder.
 pub(crate) fn fix_session_folder(
     fix: &FixSession,
     starts: &FixStarts,
     cwd: &str,
 ) -> Result<PathBuf, String> {
     let places = fix.places(starts)?;
-    let folder = dunce::canonicalize(cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
+    let folder = std::fs::canonicalize(cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
     if !places.folders.contains(&folder) {
         return Err("fix-cwd-outside".to_string());
     }
