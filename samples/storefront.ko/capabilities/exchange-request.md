@@ -9,6 +9,7 @@ description: "반품 회수와 재발송을 한 건으로 묶어서, 돈은 움�
 domain: domains/support
 dependencies: [capabilities/return-pickup, capabilities/stock-reservation]
 elements: [elements/exchange-record]
+relation_notes: { capabilities/return-pickup: "교환은 반품 회수와 재발송을 한 건으로 묶습니다. 그래서 예전 상품은 반품 회수의 기사 방문으로 돌아옵니다.", capabilities/stock-reservation: "교환은 바꿔 줄 상품이 재고에 있고 따로 잡혀 있을 때만 성립합니다. 그 잡아 두기는 재고 선점이 합니다." }
 ---
 
 # 교환 접수

@@ -7,11 +7,11 @@
   </picture>
 </h1>
 
-<p align="center"><strong>After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repository.</strong></p>
+<p align="center"><strong>Your agent did the work. See on the map what changed and what is yours to decide.</strong></p>
 
 <p align="center">
-  A map of what your code does and why, kept as Markdown in your repository<br />
-  and read by both you and your coding agent.
+  Ontology Atlas is a desktop app for work you hand to AI agents.<br />
+  You and your agent build a Markdown map of your code or of a customer's organization together, and every line on the map says what it rests on.
 </p>
 
 <p align="center">
@@ -49,9 +49,11 @@ macOS (Apple Silicon) is signed and notarized and carries the MCP server inside 
 
 ## See it
 
-Atlas has two kinds of folder: **Codebase**, for a repository, and **FDE**, for a customer's organization. The files in the folder decide which screens you see.
+Atlas has two kinds of folder: **Code**, a map of your code, and **FDE**, a map of a customer's organization. The files in the folder decide which screens you see.
 
-### Codebase: a map of your code
+### Code: a map of your code
+
+After you commit your agent's work, the map marks the features to recheck.
 
 ![The Atlas map of this repository's own ontology with the Vault validation capability selected: lit lines run to what it depends on and to the MCP tool server that uses it, and a panel on the right lists the four it depends on and the one that uses it](docs/assets/readme/topology-overview.png)
 
@@ -81,8 +83,9 @@ Also in a code folder:
 - **Harness** also has **Improve**, up to three proposed notes from how your Claude Code sessions went, and **Conflicts**, branches in your worktrees that will collide. Both run on macOS. [Harness](docs/features/harness.md)
 - **Search by meaning** in the Wiki finds passages in other words or another language, with a model on your computer; it is off until you set it up. [Wiki](docs/features/library/workspace.md)
 - **Workshop** shows which agent session holds which Git worktree and whether its work is merged; press `g` then `w`. [Workshop](docs/features/work-status.md)
+- **For you** lists what only you decide in one place: an agent stopped on a permission, a Claude Code session waiting, and open decisions; each row opens where it is decided. Press `g` then `y`. [For you](docs/features/for-you.md)
 
-### FDE: a map of how a customer works
+### FDE: a map of a customer's organization
 
 For a forward deployed engineer, or anyone placed inside a customer's organization. An organization folder holds no code. You add your notes and the documents the customer hands over; your coding agent reads them and writes records, each keeping whether it was written, said or seen, when, and the exact words. You rule which account stands. Start one with **New** › **FDE**. What your agent reads goes to that agent's provider. Agents, Automations and Git are here too. The pictures show a sample folder. [Organization](docs/features/organization.md)
 
@@ -166,11 +169,12 @@ Your agent reaches the folder two ways:
 - **MCP:** the agent starts the Atlas MCP server, which reads and writes the folder on disk, even with the app closed. [Connect an agent](docs/guide/connect-agent.md) · [MCP reference](mcp/README.md)
 - **ACP:** Claude Code and Codex also run in the app's own chat, where a Markdown edit applies at once with Undo and riskier writes wait for you. [Agents](docs/features/agents.md)
 
-## Local-first
+## What stays on your computer, and what leaves
 
-- No backend, account or telemetry. The folder stays plain Markdown on your disk.
+- No account, no Atlas server and no telemetry. Your map stays plain Markdown in your folder.
 - Model calls with your API key or a local model are opt-in, and each records its destination in `.ontology-atlas/llm-audit.jsonl`.
 - A connected coding agent may send your prompt and what it reads to its own provider; Atlas's log does not cover those transfers.
+- The app asks ontologyatlas.com whether a newer version exists; turn it off in Settings › About.
 
 [Trust](docs/guide/trust.md) · [Security](SECURITY.md)
 
@@ -190,7 +194,7 @@ Construction trials, their failures and limits are in
 
 ## Documentation
 
-[What is Atlas?](docs/guide/what-is-atlas.md) · [Atlas compared](docs/guide/atlas-compared.md) · [First five minutes](docs/guide/first-five-minutes.md) · [Build the first map from your code](docs/guide/from-your-repo.md) · [What becomes a node?](docs/guide/what-becomes-a-node.md) · [Relations](docs/guide/relations.md) · [Specification](docs/ONTOLOGY-ATLAS-SPEC.md) · [Features](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md)
+[What is Atlas?](docs/guide/what-is-atlas.md) · [Atlas compared](docs/guide/atlas-compared.md) · [First five minutes](docs/guide/first-five-minutes.md) · [Build the first map from your code](docs/guide/from-your-repo.md) · [Map a customer's organization (FDE)](docs/guide/organization-folder.md) · [What becomes a node?](docs/guide/what-becomes-a-node.md) · [Relations](docs/guide/relations.md) · [Specification](docs/ONTOLOGY-ATLAS-SPEC.md) · [Features](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Contributing
 

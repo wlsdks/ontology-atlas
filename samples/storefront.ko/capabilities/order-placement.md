@@ -9,6 +9,7 @@ description: "쇼핑몰이 손님에게 지켜야 할 약속이 생기는 순간
 domain: domains/order
 dependencies: [capabilities/checkout, capabilities/payment-authorize, capabilities/stock-reservation]
 elements: [elements/order-line-item, elements/order-number, elements/order-record]
+relation_notes: { capabilities/checkout: "주문 확정은 그 순간의 가격, 할인, 주소를 얼려 둡니다. 그것들을 초안 하나로 모은 곳이 주문서 작성입니다.", capabilities/payment-authorize: "주문은 결제가 승인되어야 확정됩니다. 돈을 보장받는 일은 결제 승인이 맡습니다.", capabilities/stock-reservation: "주문은 재고가 잡혀 있어야 확정됩니다. 그래야 마지막 하나를 두 사람에게 약속하지 않습니다." }
 ---
 
 # 주문 확정

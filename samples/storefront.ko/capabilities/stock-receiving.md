@@ -9,6 +9,7 @@ description: "공급사에서 실제로 도착한 물건을 세고, 발주한 �
 domain: domains/inventory
 dependencies: [capabilities/product-option]
 elements: [elements/purchase-order]
+relation_notes: { capabilities/product-option: "입고 처리는 들어온 물건을 판매 단위별로 기록합니다. 그 단위가 상품 옵션이 정한 SKU입니다." }
 ---
 
 # 입고 처리

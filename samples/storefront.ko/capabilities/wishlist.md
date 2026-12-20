@@ -9,6 +9,7 @@ description: "사지 않고도 상품을 손 닿는 곳에 둡니다. 손님에�
 domain: domains/customer
 relates: [capabilities/restock-alert]
 elements: [elements/wishlist-entry]
+relation_notes: { capabilities/restock-alert: "둘 다 손님이 원하지만 지금 사지 않는 상품을 기억합니다. 품절 상품이 돌아왔다고 알리려면 재입고 알림에 신청이 있어야 합니다." }
 ---
 
 # 찜 목록

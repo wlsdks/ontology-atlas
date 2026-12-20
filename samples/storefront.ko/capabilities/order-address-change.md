@@ -10,6 +10,7 @@ domain: domains/order
 dependencies: [capabilities/address-book]
 relates: [capabilities/warehouse-picking]
 elements: []
+relation_notes: { capabilities/address-book: "새 주소는 오타를 막기 위해 배송지 주소록에서 고릅니다. 그래서 변경하려면 저장된 배송지가 있어야 합니다.", capabilities/warehouse-picking: "출고 지시가 이 변경의 마감을 정합니다. 상자를 집기 전까지는 주소를 바꿀 수 있고, 그 뒤에는 바꿀 수 없습니다." }
 ---
 
 # 배송지 변경

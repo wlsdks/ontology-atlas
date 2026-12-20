@@ -9,6 +9,7 @@ description: "손님이 다시 오는 이유입니다. 쌓아 둔 적립금, 잃
 capabilities: [capabilities/expiry-policy, capabilities/points-accrual, capabilities/points-redemption, capabilities/reward-catalog, capabilities/tier-evaluation]
 elements: [elements/point-balance]
 relates: [domains/customer, domains/order]
+relation_notes: { domains/customer: "둘 다 같은 회원을 다룹니다. 적립·멤버십 영역은 등급 계산을 설계하고, 등급이 주는 혜택은 회원 영역이 보여 줍니다.", domains/order: "적립금과 등급은 주문에서 자랍니다. 주문 영역은 주문의 상태가 바뀔 때 적립금을 만듭니다." }
 ---
 
 # 적립·멤버십

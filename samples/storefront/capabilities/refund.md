@@ -13,6 +13,7 @@ review_state: confirmed
 reviewed_by: dana
 reviewed_at: 2026-08-20
 reviewed_digest: 7cbd27546f035f35ebcb16888c8e27da
+relation_notes: { capabilities/payment-cancel: "The store reserves refund for money after settlement and void for before, so amounts that were held but never settled go to Payment Void instead." }
 ---
 
 # Refund Processing

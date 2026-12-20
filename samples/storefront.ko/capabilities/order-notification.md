@@ -9,6 +9,7 @@ description: "주문 상태가 바뀔 때마다 손님에게 알려서, 손님�
 domain: domains/order
 dependencies: [capabilities/customer-messaging]
 elements: []
+relation_notes: { capabilities/customer-messaging: "이 기능은 알릴 만한 변화를 고르고 문구를 씁니다. 실제로 전하는 일은 고객 메시지 발송이 합니다." }
 ---
 
 # 주문 상태 알림

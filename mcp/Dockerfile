@@ -52,7 +52,7 @@ FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada1
 
 LABEL io.modelcontextprotocol.server.name="io.github.wlsdks/ontology-atlas"
 LABEL org.opencontainers.image.title="Ontology Atlas MCP server"
-LABEL org.opencontainers.image.description="Read and write one codebase ontology kept as Markdown in the repository."
+LABEL org.opencontainers.image.description="Lets your AI agent read and update the Markdown map of your code that Ontology Atlas keeps."
 LABEL org.opencontainers.image.source="https://github.com/wlsdks/ontology-atlas"
 LABEL org.opencontainers.image.url="https://ontologyatlas.com"
 LABEL org.opencontainers.image.licenses="MIT"

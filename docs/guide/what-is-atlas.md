@@ -7,11 +7,14 @@ area: product
 
 # What is Ontology Atlas?
 
-Ontology Atlas is an open-source app that keeps a map of what your codebase
-builds and why. The map is an ontology: a set of named concepts and the typed
-relations between them, stored as Markdown files in your repository. You see it
-as a map on screen. Coding agents such as Claude Code, Codex, Cursor and
-Antigravity read and update the same files over MCP (Model Context Protocol).
+Ontology Atlas is a desktop app for work you hand to AI agents. You and your
+agent build a Markdown map of your code or of a customer's organization
+together, and every line on the map says what it rests on.
+
+A **Code** folder holds a map of what your code builds and why; Claude Code,
+Codex, Cursor and Antigravity read and update it over MCP (Model Context
+Protocol). An **FDE** folder holds a map of how a customer's organization runs,
+read from your notes and their documents. You see either as a map on screen.
 
 This guide explains what that means, how to start, and how to keep the map
 accurate while agents change the code.
@@ -42,9 +45,19 @@ become lines. Select a concept and the map lights up what it depends on and what
 uses it, and a panel names each one.
 
 The map shows the same concepts in two views: **Flat** and **Neural**.
-Other screens in the app read the same folder, among them **Wiki** (source documents and wiki pages),
-**Projects**, **Harness** (what an agent reads in your repository
-and what checks its work), **Changes** and **Git**.
+Other screens in the app read the same folder, among them **Wiki** (source
+documents and wiki pages), **Domains**, **Harness** (what an agent reads in your
+repository and what checks its work), **Review** (what to recheck after an
+agent's work, and merged changes), **Git**, **For you** (what only you can
+decide) and **Workshop** (which agent works where).
+
+## For a customer's organization (FDE)
+
+An FDE folder maps a customer's organization from your notes and their
+documents. Every record keeps whether it was written, said or seen, when, and
+the exact words. See
+[Map a customer's organization (FDE)](/guide/organization-folder) for how to
+start one.
 
 ## Who uses it
 

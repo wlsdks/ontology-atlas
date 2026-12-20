@@ -9,6 +9,7 @@ description: "Checks a coupon against the cart it is being used on and consumes 
 domain: domains/marketing
 dependencies: [capabilities/coupon-issue]
 elements: [elements/coupon-wallet]
+relation_notes: { capabilities/coupon-issue: "Redemption tests a cart against the value and conditions fixed when the coupon was issued; a coupon nobody issued has nothing to test." }
 ---
 
 # Coupon Redemption

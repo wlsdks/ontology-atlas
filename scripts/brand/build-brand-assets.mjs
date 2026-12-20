@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const BRAND_NAME = 'Ontology Atlas';
-export const BRAND_TAGLINE = 'Understand your codebase.';
 
 /** Fixed inside mascot pixels only; these values are not an application palette. */
 export const MASCOT_PALETTE = Object.freeze({

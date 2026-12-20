@@ -10,6 +10,7 @@ domain: domains/customer
 dependencies: [capabilities/order-placement]
 relates: [capabilities/loyalty-point]
 elements: [elements/tier-rule]
+relation_notes: { capabilities/order-placement: "등급은 손님이 실제로 쓴 금액, 즉 확정된 주문에서 취소와 환불을 뺀 금액으로 셉니다.", capabilities/loyalty-point: "둘 다 손님의 구매를 다른 방식으로 보상합니다. 회원 등급은 가격과 혜택이 붙은 등급으로, 적립금은 구매마다 쌓이는 금액으로 돌려줍니다." }
 ---
 
 # 회원 등급

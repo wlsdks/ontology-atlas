@@ -9,6 +9,7 @@ description: "품절된 상품을 누가 원했는지 기억해 두었다가 재
 domain: domains/inventory
 dependencies: [capabilities/customer-messaging, capabilities/stock-tracking]
 elements: [elements/restock-subscription]
+relation_notes: { capabilities/customer-messaging: "재입고 알림은 고객 메시지 발송이 문자나 푸시로 전합니다.", capabilities/stock-tracking: "알림은 재고가 돌아오는 순간 나갑니다. 수량보다 많은 사람에게 알리면 두 번째 실망을 만들기 때문에, 재고 수량 관리의 수량이 필요합니다." }
 ---
 
 # 재입고 알림

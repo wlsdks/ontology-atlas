@@ -9,6 +9,7 @@ description: "상품을 하나씩 할인하는 대신, 주제에 맞춰 고른 �
 domain: domains/marketing
 dependencies: [capabilities/customer-messaging, capabilities/product-category]
 elements: [elements/campaign-page]
+relation_notes: { capabilities/customer-messaging: "기획전은 고객 메시지 발송으로 오픈을 알립니다. 흔한 실패는 시점이어서, 페이지가 준비될 때까지 알림을 붙잡아 두어야 합니다.", capabilities/product-category: "기획전은 카테고리 관리가 지키는 카테고리 트리에서 상품을 고릅니다. 트리 자체는 건드리지 않습니다." }
 ---
 
 # 기획전

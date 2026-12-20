@@ -9,6 +9,7 @@ description: "팔 수 있는 상품을 만듭니다. 이름, 설명, 사진을 �
 domain: domains/catalog
 dependencies: [capabilities/product-category]
 elements: [elements/product-image-store, elements/product-record]
+relation_notes: { capabilities/product-category: "상품 등록은 상품이 걸릴 카테고리 트리의 가지를 고릅니다. 그래서 트리가 먼저 있어야 합니다." }
 ---
 
 # 상품 등록

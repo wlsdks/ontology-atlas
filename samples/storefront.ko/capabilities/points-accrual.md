@@ -9,6 +9,7 @@ description: "주문 하나가 적립금을 얼마나 쌓아 주고, 그 적립�
 domain: domains/loyalty
 dependencies: [capabilities/order-placement]
 elements: []
+relation_notes: { capabilities/order-placement: "적립금은 주문마다 쌓입니다. 쓸 수 있게 되는 시점은 그 주문이 나중에 반품될 위험과 저울질하며 아직 정하는 중입니다." }
 ---
 
 # 적립

@@ -9,6 +9,7 @@ description: "아직 확정되지 않은 승인을 풀어서 돈이 아예 움�
 domain: domains/payment
 dependencies: [capabilities/payment-authorize]
 elements: []
+relation_notes: { capabilities/payment-authorize: "결제 취소는 정산되지 않은 승인을 풀어 주고, 되돌린 승인 옆에 기록됩니다. 승인이 없으면 풀어 줄 것도 없습니다." }
 ---
 
 # 결제 취소

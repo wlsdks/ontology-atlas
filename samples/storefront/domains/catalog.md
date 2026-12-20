@@ -9,6 +9,7 @@ description: "This area owns one question: what does the shopper get to see? Wha
 capabilities: [capabilities/product-category, capabilities/product-detail, capabilities/product-option, capabilities/product-pricing, capabilities/product-recommendation, capabilities/product-registration, capabilities/product-review, capabilities/product-search]
 elements: [elements/category-tree, elements/price-history, elements/product-image-store, elements/product-record, elements/recommendation-rule, elements/review-record, elements/search-index, elements/sku]
 relates: [domains/inventory, domains/marketing]
+relation_notes: { domains/inventory: "Both describe the same product: this area says what it is, Inventory how many are left, and how a sold-out product is shown belongs here.", domains/marketing: "Both shape what a shopper sees before buying: this area sets the everyday price, Marketing & Promotions gives the reason to buy now." }
 ---
 
 # Product Catalog

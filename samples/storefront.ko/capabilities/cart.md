@@ -12,7 +12,8 @@ elements: [elements/cart-session]
 review_state: confirmed
 reviewed_by: dana
 reviewed_at: 2026-08-20
-reviewed_digest: 5744aae2ce7da7a7e8e1914fd4922380
+reviewed_digest: 6e78d4e9f4c4d88efe05343fbc543575
+relation_notes: { capabilities/product-detail: "상품은 상품 상세에서 고른 옵션과 가격 그대로 장바구니에 담깁니다. 그 페이지가 보여 준 것과 나중에 결제할 금액은 절대 어긋나면 안 됩니다." }
 ---
 
 # 장바구니

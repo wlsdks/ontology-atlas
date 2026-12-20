@@ -9,6 +9,7 @@ description: "Drops some items and keeps the rest alive, so only the difference 
 domain: domains/order
 dependencies: [capabilities/refund, capabilities/stock-tracking]
 elements: []
+relation_notes: { capabilities/refund: "Only the difference goes back, and sending it to the shopper is done by Refund Processing.", capabilities/stock-tracking: "Dropping items pulls already-picked stock into the recalculation, and Stock Level Tracking is where cancellations restore units." }
 ---
 
 # Partial Cancellation
