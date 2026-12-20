@@ -563,3 +563,7 @@ fn reads_the_check_programs_file_and_nothing_beside_it() {
         );
     }
 }
+
+// Every Experiments test builds its folder with Unix links and modes.
+#[cfg(unix)]
+mod experiments;

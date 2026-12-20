@@ -409,6 +409,8 @@ pub fn run() {
             app_shell::save_text_file::save_text_file,
             project_source::access::pick_source_directory,
             agent_files::scan_agent_files,
+            agent_files::read_harness_experiments,
+            agent_files::read_harness_experiment_text,
             code_reader::read_code_window,
             code_reader::code_file_stamp,
             harness_improve::runtime::commands::harness_improve_state,

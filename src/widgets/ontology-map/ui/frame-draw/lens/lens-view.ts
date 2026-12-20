@@ -29,7 +29,15 @@ export interface MapLensView {
   marks: ReadonlyMap<string, MapLensMark>;
   /** Concepts that carry a rank and so frame the camera when the lens opens. */
   rankedIds: ReadonlySet<string>;
+  /**
+   * Each counted concept's figures, the most its count shows while it steps: the room its name keeps
+   * for the count. The same map while the figures stay, so a replay step that changes no figure
+   * count does not place the names again.
+   */
+  tails: ReadonlyMap<string, number>;
   steps: ReadonlyMap<string, LensStep>;
+  /** The counted concept the lens has selected, ringed as the map rings its selection; null for none. */
+  selectedId: string | null;
   /** The dim's share when it last changed direction, and when. */
   rampFrom: number;
   changedAt: number;
@@ -56,19 +64,34 @@ export function nextLensView(previous: MapLensView | null, marks: readonly MapLe
   const byId = new Map<string, MapLensMark>();
   const rankedIds = new Set<string>();
   const steps = new Map<string, LensStep>();
+  const tails = new Map<string, number>();
   for (const mark of marks) {
     byId.set(mark.conceptId, mark);
     if (mark.rank !== null) rankedIds.add(mark.conceptId);
+    const most = Math.max(mark.count, mark.stepFrom ?? 0);
+    if (most > 0) tails.set(mark.conceptId, String(Math.floor(most)).length);
     if (mark.stepFrom === undefined || mark.stepFrom === mark.count) continue;
     const running = live?.steps.get(mark.conceptId);
     steps.set(mark.conceptId, running && running.from === mark.stepFrom && running.to === mark.count ? running : { from: mark.stepFrom, to: mark.count, at: now });
   }
   const opening = live === null || !live.on;
   return {
-    on: true, marks: byId, rankedIds, steps,
+    on: true, marks: byId, rankedIds, steps, selectedId: live?.selectedId ?? null,
+    tails: live !== null && sameFigures(live.tails, tails) ? live.tails : tails,
     rampFrom: opening ? (live === null ? 0 : lensRamp(live, now, reducedMotion)) : live.rampFrom,
     changedAt: opening ? now : live.changedAt,
   };
+}
+
+/** The view with `selectedId` selected; the same view when it already is. O(1). */
+export function withLensSelection(view: MapLensView | null, selectedId: string | null): MapLensView | null {
+  return view === null || view.selectedId === selectedId ? view : { ...view, selectedId };
+}
+
+function sameFigures(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [id, figures] of a) if (b.get(id) !== figures) return false;
+  return true;
 }
 
 /** How far the lens has arrived: 0 closed, 1 open. Reduced motion arrives at once. O(1). */

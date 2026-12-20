@@ -75,7 +75,7 @@ brief; "worktree" is the writer's own Git worktree, never the shared checkout.
 | `product-manager` | `.claude/agents/product-manager.md`, `.agents/agents/product-manager.md` | the ranked next work and the debrief's brief diffs | read, shell, ontology reads. Codex: read-only with the caller's tools | nothing | at most five ranked items, or at most three brief diffs, to the lead | lead; the owner picks |
 | `product-planner` | `.claude/agents/product-planner.md`, `.agents/agents/product-planner.md` | the product spec in `docs/specs/` and the catalogue entries it lists | read, edit, shell, web, ontology reads, `SendMessage`. Codex: workspace-write, no `SendMessage`; questions to the content-designer go through the task folder | the spec and its catalogue entries | the spec to the lead; questions to the content-designer, directly | lead |
 | `qa-tester` | `.claude/agents/qa-tester.md`, `.agents/agents/qa-tester.md` | the QA verdict on the spec's criteria against the running build | read, shell, Write, browser, `SendMessage`. Codex: workspace-write, no `SendMessage`; message lines head its report for the lead to deliver; the browser is whatever the caller grants | its verdict file and captures in the task folder; never the repository | `FINDINGS` to the implementer; `VERDICT` to the lead | lead |
-| `repo-inspector` | `.claude/agents/repo-inspector.md` | a read-only repository audit or inventory: ranked findings with `file:line` and the commands run | read, shell | nothing outside the scratchpad | the ranked findings to the lead | lead |
+| `repo-inspector` | `.claude/agents/repo-inspector.md`, `.agents/agents/repo-inspector.md` | a read-only repository audit or inventory: ranked findings with `file:line` and the commands run; the policy brief before a product spec: the decisions, rules and trust promises that bind the change, each cited | read, shell, `SendMessage`. Codex: read-only, no `SendMessage`; the policy brief heads its report and the lead saves it as `<task folder>/policy-brief.md` for the product-planner | nothing outside the scratchpad | the ranked findings to the lead; the policy brief to the product-planner, directly | lead |
 | `tech-writer` | `.claude/agents/tech-writer.md`, `.agents/agents/tech-writer.md` | the permanent record of finished work: experiment posts in `docs/experiments/` and a feat pull request's change record | read, shell, Write, Edit. Codex: workspace-write with the caller's tools | new posts in `docs/experiments/` and the change record; never code, specs, decisions or existing posts | the post and record paths to the lead | lead |
 | `web-researcher` | `.claude/agents/web-researcher.md` | one question answered from public sources, each claim cited with title, year and link | read, shell, web | nothing outside the scratchpad | the ranked answer to the lead | lead |
 | `work-splitter` (probation) | `.claude/agents/work-splitter.md` | the slice plan: owned files, cross-slice decisions, order | read, shell, web | nothing | the plan to the lead, which writes one brief per slice | lead |
@@ -102,6 +102,7 @@ the consumer reads, and what it becomes on the consumer's side.
 | Producer → consumer | Artifact | Section read | Becomes |
 |---|---|---|---|
 | product-manager → lead | ranked list | the ranked items | the one question the owner answers |
+| repo-inspector → product-planner | policy brief, before a spec | each decision, rule and trust promise with its source; the open questions | the spec's Today, Problem and alternatives, and Out of scope; an overturn becomes an `ESCALATE` |
 | marketer → product-planner | positioning brief | the one group, the message | the spec's Person and moment |
 | content-designer → product-planner | naming brief | the recommended en/ko table | the spec's Copy |
 | product-planner → implementer | spec | Acceptance criteria, Out of scope | the sprint contract's criteria and checks |
@@ -198,8 +199,9 @@ verifier bar makes one per case plus the pushback.
 
 `--status` prints each role as qualified or unqualified at its current brief
 without spending tokens. `--rescore` scores a finished run's transcripts
-again and never records a pass, since those transcripts may have run an older
-brief.
+again and records a pass only when every agent definition in the run folder is
+the current brief, so a bar split by `--cases` across invocations still
+qualifies; transcripts of an older brief never do.
 
 | Bar | Fixture | Passes when |
 |---|---|---|

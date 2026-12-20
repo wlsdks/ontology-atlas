@@ -89,3 +89,30 @@ lead's.
 Reuse an existing metric name before coining one, so the same quantity
 aggregates across posts. Give units in the name (`_k` for thousands of tokens,
 `_usd`, `_days`).
+
+## Publishing
+
+Posts may be published as an engineering blog. The `tech-writer` agent's
+"Writing for publication" and "Publication hygiene" rules apply, and
+`pnpm experiments:publish-check` runs before a post's commit, since a
+committed post is never rewritten.
+
+Tools and models we used may be named as plain identification ("ran with X
+1.2"). Each owner sets its own spelling, symbol and notice, so follow the row:
+
+| Name | Spelling | Symbol | Footer notice |
+|---|---|---|---|
+| Node.js | Exactly `Node.js`, as an adjective: "the Node.js runtime"; never plural or possessive | ® on first mention | Yes |
+| Tauri | `Tauri`, as an adjective: "the Tauri framework" | ® on first mention | Yes |
+| Git | `Git`; the command stays `git` in code | ® or ™ on first mention (waived for informal writing; use it anyway) | Yes |
+| Rust, Cargo, `crates.io` | As written here | None | No; never "official" |
+| Claude, Claude Code | The exact model or product name and version | None: its owner forbids one | No |
+| Codex and its models | The exact model name; no bare "GPT" | None | No; "written with", never "written by" |
+| GitHub, GitHub Actions | Capital G and H, as written here; no logo | None | No |
+| pnpm | All lower case | None (no policy found) | No |
+
+The footer notice names no owner: "Node.js®, Tauri® and Git® are trademarks
+of their respective owners.", listing only the names the post uses. Re-check the Tauri
+brand guidelines, read only through summaries, before the first
+publication; `publish-check` fails when a post names Node.js, Tauri or Git
+outside code without a notice line that names it.

@@ -1,7 +1,9 @@
 //! Agent settings files from every scope: User, Project, Local, Managed and System, plus files the
-//! person picked. Fixed names only, never a folder listing and never a path the page sends; each
+//! person picked. Fixed names only, never a path the page sends; the one listing is the fixed
+//! terminal-profile root (`terminal_profiles.rs`: at most 16 homes, sorted, no link followed). Each
 //! file is reduced to the fields `parse.rs` names before anything is returned. The same read carries
-//! the repository's push-times record (`push_times.rs`).
+//! the repository's push-times record (`push_times.rs`) and Guardrails' settings that skip asking
+//! (`skip_asking/`).
 
 mod git;
 mod open;
@@ -9,6 +11,7 @@ mod parse;
 mod paths;
 mod picked;
 mod push_times;
+mod skip_asking;
 #[cfg(test)]
 mod tests;
 
@@ -22,6 +25,8 @@ use paths::{Base, Format, Location, display_path, local_checkout, scope_location
 use paths::{Platform, Scope, Tool};
 use picked::{PickOutcome, PickedFile, held_files, hold_picked, picked_id};
 use serde::Serialize;
+use skip_asking::fields::SkipFields;
+use skip_asking::{SettingsFolder, SkipAsking, SkipFile};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -54,6 +59,9 @@ pub(crate) struct ScopeFile {
     disable_all_hooks: Option<bool>,
     allow_managed_hooks_only: Option<bool>,
     permission_counts: Option<PermissionCounts>,
+    /// The named settings `skip_asking` resolves; returned only through its rows.
+    #[serde(skip)]
+    skip: Option<SkipFields>,
 }
 
 /// Codex hooks defined in a `config.toml`, named by event only.
@@ -91,12 +99,16 @@ pub(crate) struct HarnessScopes {
     local_file_git: Option<git::LocalFileGit>,
     /// `atlas-push-times.tsv` in the repository's common Git folder, for Checks › Push.
     push_times: push_times::PushTimes,
+    /// Claude Code's settings that let a session skip asking, for Guardrails.
+    skip_asking: SkipAsking,
 }
 
 /// The machine the app runs on; tests point the system folders at a scratch folder.
 pub(super) struct Host {
     platform: Platform,
     home: Option<PathBuf>,
+    /// The app's own `CLAUDE_CONFIG_DIR`, when it names an absolute folder.
+    claude_config_dir: Option<PathBuf>,
     claude_managed: Option<PathBuf>,
     codex_system: Option<PathBuf>,
 }
@@ -112,9 +124,13 @@ impl Host {
             .ok()
             .filter(|_| platform == Platform::Windows);
         let system = |base| system_base(platform, base, program_data.as_deref()).map(PathBuf::from);
+        let claude_config_dir = std::env::var_os("CLAUDE_CONFIG_DIR")
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute());
         Self {
             platform,
             home,
+            claude_config_dir,
             claude_managed: system(Base::ClaudeManaged),
             codex_system: system(Base::CodexSystem),
         }
@@ -124,7 +140,7 @@ impl Host {
         let Some(home) = &self.home else {
             return Vec::new();
         };
-        scope_locations(self.platform)
+        let mut paths: Vec<PathBuf> = scope_locations(self.platform)
             .iter()
             .filter(|location| location.base == Base::Home)
             .filter_map(|location| {
@@ -132,8 +148,68 @@ impl Host {
                 path.extend(location.relative);
                 std::fs::canonicalize(path).ok()
             })
-            .collect()
+            .collect();
+        paths.extend(
+            self.claude_homes()
+                .homes
+                .iter()
+                .filter_map(|folder| std::fs::canonicalize(folder.join(CLAUDE_HOME_FILE)).ok()),
+        );
+        paths
     }
+
+    /// Claude Code settings folders beside `~/.claude`: the app's `CLAUDE_CONFIG_DIR`, then each
+    /// terminal-profile home, each once and none that is `~/.claude` itself.
+    fn claude_homes(&self) -> ClaudeHomes {
+        let default = self.home.as_ref().map(|home| home.join(".claude"));
+        let profiles = self
+            .home
+            .as_deref()
+            .map_or_else(ClaudeHomes::default, profile_homes);
+        let real = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        let mut seen: Vec<PathBuf> = default.iter().map(|path| real(path)).collect();
+        let mut homes = Vec::new();
+        for folder in self.claude_config_dir.iter().chain(&profiles.homes) {
+            let resolved = real(folder);
+            if !seen.contains(&resolved) {
+                seen.push(resolved);
+                homes.push(folder.clone());
+            }
+        }
+        ClaudeHomes {
+            homes,
+            not_read: profiles.not_read,
+        }
+    }
+}
+
+/// Settings folders read as User beside `~/.claude`, and the terminal profiles past the cap.
+#[derive(Default)]
+struct ClaudeHomes {
+    homes: Vec<PathBuf>,
+    not_read: usize,
+}
+
+/// Terminal profiles exist in the macOS app only.
+#[cfg(any(target_os = "macos", test))]
+fn profile_homes(home: &Path) -> ClaudeHomes {
+    let found = crate::terminal_profiles::counted_terminal_profile_homes(home);
+    ClaudeHomes {
+        homes: found.homes,
+        not_read: found.not_read,
+    }
+}
+
+#[cfg(not(any(target_os = "macos", test)))]
+fn profile_homes(_: &Path) -> ClaudeHomes {
+    ClaudeHomes::default()
+}
+
+/// The User file a session reads in a folder named by `CLAUDE_CONFIG_DIR`.
+const CLAUDE_HOME_FILE: &str = "settings.json";
+
+fn home_file_id(index: usize) -> String {
+    format!("claude-home-{}", index + 1)
 }
 
 struct Bases<'a> {
@@ -222,6 +298,8 @@ fn scope_file(
         disable_all_hooks: parsed.disable_all_hooks,
         allow_managed_hooks_only: parsed.allow_managed_hooks_only,
         permission_counts: parsed.permission_counts,
+        skip: (format == Format::ClaudeSettings && status == FileStatus::Read)
+            .then_some(parsed.skip),
     }
 }
 
@@ -281,6 +359,25 @@ pub(super) fn read_scopes(host: &Host, repository: &Path, picked: &[PickedFile])
             ));
         }
     }
+    let homes = host.claude_homes();
+    for (index, folder) in homes.homes.iter().enumerate() {
+        let opened = open_settings(host.platform, folder, &[CLAUDE_HOME_FILE]);
+        let mut file = scope_file(
+            home_file_id(index),
+            Tool::ClaudeCode,
+            Scope::User,
+            false,
+            Format::ClaudeSettings,
+            opened,
+        );
+        // A profile folder's name is the terminal manager's, not Atlas's: shown without the
+        // characters that could make it read as another path.
+        file.path = skip_asking::fields::shown(&file.path);
+        files.push(file);
+    }
+    // A picked repository's own settings file is that repository's Project file, not a folder a
+    // session reads as User; the rows leave it out.
+    let mut not_a_folder: Vec<String> = Vec::new();
     for (index, file) in picked.iter().enumerate() {
         let Some(folder) = file.path.parent() else {
             continue;
@@ -290,6 +387,9 @@ pub(super) fn read_scopes(host: &Host, repository: &Path, picked: &[PickedFile])
             Tool::Codex => Format::CodexHooks,
         };
         let opened = open_settings(host.platform, folder, &[file.file_name()]);
+        if file.in_repository {
+            not_a_folder.push(picked_id(index));
+        }
         files.push(scope_file(
             picked_id(index),
             file.tool,
@@ -305,6 +405,13 @@ pub(super) fn read_scopes(host: &Host, repository: &Path, picked: &[PickedFile])
         .map_or(&[][..], |location| location.relative);
     let unused_local_file = (local_base != repository && exists_below(repository, local_relative))
         .then(|| display_path(host.platform, &repository.to_string_lossy(), local_relative));
+    let local_file_git = git::local_file_git(local_base);
+    let skip_asking = skip_rows(
+        &files,
+        &not_a_folder,
+        homes.not_read,
+        local_file_git.as_ref(),
+    );
     HarnessScopes {
         platform: host.platform,
         repository: repository.to_string_lossy().into_owned(),
@@ -314,9 +421,62 @@ pub(super) fn read_scopes(host: &Host, repository: &Path, picked: &[PickedFile])
             linked,
             unused_local_file,
         },
-        local_file_git: git::local_file_git(local_base),
+        local_file_git,
         push_times: push_times::read_push_times(&SystemConfigFs, repository),
+        skip_asking,
     }
+}
+
+fn skip_file(file: &ScopeFile) -> SkipFile<'_> {
+    SkipFile {
+        id: &file.id,
+        scope: file.scope,
+        status: file.status,
+        fields: file.skip.as_ref(),
+    }
+}
+
+/// The folder a User file sits in, as shown: the path without its file name.
+fn folder_of(file: &ScopeFile) -> String {
+    let cut = file.path.rfind(['/', '\\']).unwrap_or(file.path.len());
+    skip_asking::fields::shown(&file.path[..cut])
+}
+
+/// Every Claude Code settings folder: `~/.claude`, the homes, then picked files outside any Git
+/// work tree, in `files` order.
+fn skip_rows(
+    files: &[ScopeFile],
+    not_a_folder: &[String],
+    homes_not_read: usize,
+    local_git: Option<&git::LocalFileGit>,
+) -> SkipAsking {
+    let claude = |file: &&ScopeFile| file.tool == Tool::ClaudeCode;
+    let shared_ids = ["claude-managed", "claude-local", "claude-project"];
+    let shared: Vec<SkipFile> = shared_ids
+        .iter()
+        .filter_map(|id| files.iter().filter(claude).find(|file| file.id == *id))
+        .map(skip_file)
+        .collect();
+    let users: Vec<&ScopeFile> = files
+        .iter()
+        .filter(claude)
+        .filter(|file| file.scope == Scope::User && !not_a_folder.contains(&file.id))
+        .collect();
+    let folders = users
+        .iter()
+        .map(|file| SettingsFolder {
+            id: file.id.clone(),
+            path: folder_of(file),
+        })
+        .collect();
+    let users: Vec<SkipFile> = users.into_iter().map(skip_file).collect();
+    skip_asking::skip_asking(
+        &shared,
+        folders,
+        &users,
+        homes_not_read,
+        local_git.is_none_or(|git| !git.tracked),
+    )
 }
 
 #[tauri::command(async)]

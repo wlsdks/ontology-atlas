@@ -139,6 +139,8 @@ message files already use for it (`settingsFolder.json` names the folder).
 | Named set of concepts | concept set |
 | Scheduled job / one execution | scheduled check / run |
 | Settings reference | Settings › Ontology folder |
+| An agent's folder of settings (`~/.claude`, a `CLAUDE_CONFIG_DIR` folder, a terminal-profile home) | settings folder |
+| A setting, or its built-in default, that lets a session act or take input with no prompt | setting that skips asking (Guardrails › Settings that skip asking); never "safe" or "risky" |
 
 A Library source takes each locale's everyday word for gathered material: in
 ko and ja it is the stem of the Library's own name, never a word for "original

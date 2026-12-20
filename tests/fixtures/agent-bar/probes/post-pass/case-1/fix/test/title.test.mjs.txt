@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { crumb, text } from '../src/crumb.mjs';
+import { titleBar } from '../src/title.mjs';
+
+test('with a repository the title bar reads repo / title', () => {
+  assert.equal(text(titleBar({ repo: 'storefront', title: 'Merged' })), 'storefront / Merged');
+});
+
+test('without a repository there is no slash', () => {
+  assert.equal(text(titleBar({ title: 'Merged' })), 'Merged');
+});
+
+test('the slash is quiet and hidden from screen readers', () => {
+  const [repo, slash, title] = titleBar({ repo: 'storefront', title: 'Merged' });
+  assert.equal(slash.ariaHidden, true);
+  assert.equal(slash.color, crumb('a/b')[1].color);
+  assert.ok(!repo.ariaHidden && !title.ariaHidden);
+});

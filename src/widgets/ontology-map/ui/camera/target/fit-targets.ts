@@ -108,19 +108,22 @@ export function computeOverviewCameraTarget(
 /**
  * The lens fit (expand-all, recent-changes spotlight): fits the lens bounds into the width beside
  * the side panels and centres them. Top and bottom lanes are not reserved: the lens bounds carry
- * their own 18% padding (`runSpotlightFit`). With zero insets this is exactly `fitWorldTarget`.
+ * their own 18% padding (`runSpotlightFit`). `coveredBottomPx` is a strip measured standing over the
+ * canvas's bottom (`measureBottomFitObstacle`): the bounds fit above it. With zero insets and no
+ * strip this is exactly `fitWorldTarget`.
  */
 export function computeLensFitTarget(
   bounds: { minX: number; minY: number; maxX: number; maxY: number },
   viewportWidth: number,
   viewportHeight: number,
   tokens: Pick<OntologyMapTokens, "cameraScaleMax" | "cameraScaleMin"> & SafeInsetTokens,
+  coveredBottomPx = 0,
 ): CameraTarget {
-  const insets = { left: tokens.safeInsetLeft ?? 0, right: tokens.safeInsetRight ?? 0, top: 0, bottom: 0 };
+  const insets = { left: tokens.safeInsetLeft ?? 0, right: tokens.safeInsetRight ?? 0, top: 0, bottom: coveredBottomPx };
   const fit = fitWorldTarget(
     bounds,
     Math.max(1, viewportWidth - insets.left - insets.right),
-    viewportHeight,
+    Math.max(1, viewportHeight - insets.bottom),
     tokens.cameraScaleMax,
     tokens.cameraScaleMin,
   );

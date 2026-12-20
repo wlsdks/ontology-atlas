@@ -22,6 +22,7 @@ const tokens = vi.hoisted(() => ({
 vi.mock("../../../tokens/topology-read-tokens", () => ({ readOntologyMapTokensOrNull: () => tokens }));
 
 import { useTopologyCameraNavigation } from "../../camera/use-topology-camera-navigation";
+import { worldToScreen } from "../../camera/topology-camera-math";
 import { useLensMarks } from "./use-lens-marks";
 
 const ref = <T,>(current: T) => ({ current });
@@ -41,8 +42,13 @@ function lens(initial: readonly MapLensMark[] | null, fits: () => boolean = () =
     runSpotlightFitRef: ref<(() => boolean) | null>(vi.fn(fits)),
     pendingSpotlightFitRef: ref(false),
   };
-  const hook = renderHook(({ lensMarks }) => useLensMarks({ lensMarks, ...deps }), { initialProps: { lensMarks: initial } });
-  return { deps, rerender: (lensMarks: readonly MapLensMark[] | null) => hook.rerender({ lensMarks }) };
+  let props: { lensMarks: readonly MapLensMark[] | null; lensSelectedId: string | null } = { lensMarks: initial, lensSelectedId: null };
+  const hook = renderHook((p: typeof props) => useLensMarks({ ...p, ...deps }), { initialProps: props });
+  return {
+    deps,
+    rerender: (lensMarks: readonly MapLensMark[] | null) => hook.rerender((props = { ...props, lensMarks })),
+    select: (lensSelectedId: string | null) => hook.rerender((props = { ...props, lensSelectedId })),
+  };
 }
 
 describe("the lens frames its ranked concepts", () => {
@@ -69,18 +75,53 @@ describe("the lens frames its ranked concepts", () => {
   });
 
   it("aims the camera at the ranked concepts and leaves a counted unranked one far away out of the frame", () => {
+    const deps = navigation(ref(null));
+    renderHook(() => useTopologyCameraNavigation(deps));
+    expect(deps.runSpotlightFitRef.current!()).toBe(true);
+    const target = deps.cameraTargetRef.current;
+    expect(target.tx).toBeCloseTo(200);
+    expect(target.ty).toBeCloseTo(20);
+    expect(deps.beginCameraTween).toHaveBeenCalledWith(target);
+  });
+
+  it("frames the ranked concepts above a strip standing over the map's bottom", () => {
+    const at = (el: HTMLElement, x: number, y: number, width: number, height: number) => {
+      el.getBoundingClientRect = () => ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, toJSON: () => null });
+      document.body.append(el);
+      return el;
+    };
+    const canvas = at(document.createElement("canvas"), 0, 0, 1200, 800) as HTMLCanvasElement;
+    const strip = at(document.createElement("section"), 300, 560, 600, 160);
+    strip.setAttribute("data-map-fit-obstacle", "bottom");
+    try {
+      const deps = navigation(ref(canvas));
+      renderHook(() => useTopologyCameraNavigation(deps));
+      expect(deps.runSpotlightFitRef.current!()).toBe(true);
+      const t = deps.cameraTargetRef.current;
+      const camera = { x: { value: t.tx, velocity: 0 }, y: { value: t.ty, velocity: 0 }, scale: { value: t.tscale, velocity: 0 } };
+      // The ranked concepts with the fit's own pad (48 world units at least) end above the strip.
+      expect(worldToScreen(camera, 1200, 800, 200, 40 + 48).y).toBeLessThanOrEqual(560);
+      expect(worldToScreen(camera, 1200, 800, 200, 0 - 48).y).toBeGreaterThanOrEqual(0);
+    } finally {
+      canvas.remove();
+      strip.remove();
+    }
+  });
+});
+
+function navigation(canvasRef: { current: HTMLCanvasElement | null }) {
     const nodes = [
       { id: "a", x: 100, y: 0 },
       { id: "b", x: 300, y: 40 },
       { id: "far", x: -4_000, y: 0 },
     ];
     const bounds = { minX: -4_000, minY: 0, maxX: 300, maxY: 40 };
-    const deps = {
+    return {
       runOverviewFit: vi.fn(),
       worldRef: ref({ nodes, nodeById: new Map(nodes.map((n) => [n.id, n])), bounds, spineBounds: bounds } as unknown as TopologyWorld),
       viewportRef: ref({ width: 1200, height: 800, dpr: 1 }),
       hasInitializedRef: ref(true),
-      canvasRef: ref(null),
+      canvasRef,
       realmDataRef: ref(null),
       realmTransitionRef: ref({ phase: "idle" }),
       expandedParentsRef: ref(new Set()),
@@ -117,12 +158,19 @@ describe("the lens frames its ranked concepts", () => {
       reframeViewportRef: ref(null),
       selectionCameraRef: ref(null),
       cameraGestureRevisionRef: ref(0),
-    } as unknown as Parameters<typeof useTopologyCameraNavigation>[0];
-    renderHook(() => useTopologyCameraNavigation(deps));
-    expect(deps.runSpotlightFitRef.current!()).toBe(true);
-    const target = deps.cameraTargetRef.current;
-    expect(target.tx).toBeCloseTo(200);
-    expect(target.ty).toBeCloseTo(20);
-    expect(deps.beginCameraTween).toHaveBeenCalledWith(target);
+    } as unknown as Parameters<typeof useTopologyCameraNavigation>[0] & { runSpotlightFitRef: { current: (() => boolean) | null }; cameraTargetRef: { current: CameraTarget }; beginCameraTween: ReturnType<typeof vi.fn> };
+}
+
+describe("the lens's selection", () => {
+  it("reaches the frames and wakes them, stays through new counts, and leaves when let go", () => {
+    const { deps, rerender, select } = lens(RANKED);
+    deps.lastActiveMsRef.current = 0;
+    select("b");
+    expect(deps.flatDialRef.current.lens!.selectedId).toBe("b");
+    expect(deps.lastActiveMsRef.current).toBeGreaterThan(0);
+    rerender([{ conceptId: "b", count: 5, rank: 1 }]);
+    expect(deps.flatDialRef.current.lens!.selectedId).toBe("b");
+    select(null);
+    expect(deps.flatDialRef.current.lens!.selectedId).toBeNull();
   });
 });

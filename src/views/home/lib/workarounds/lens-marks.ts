@@ -13,7 +13,7 @@ export interface WorkaroundLensMark {
 const RANKED = 5;
 const EIGHT_WEEKS = 8;
 
-const conceptOf = (id: PlaceId): string | null => (id.startsWith('concept:') ? id.slice('concept:'.length) : null);
+export const conceptOf = (id: PlaceId): string | null => (id.startsWith('concept:') ? id.slice('concept:'.length) : null);
 const asRank = (rank: number): WorkaroundLensMark['rank'] => (rank >= 1 && rank <= RANKED ? (rank as WorkaroundLensMark['rank']) : null);
 
 /**

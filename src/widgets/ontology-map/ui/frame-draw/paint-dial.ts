@@ -91,7 +91,8 @@ function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, 
   }
   for (let i = 0; i < world.nodes.length; i += 1) {
     const id = world.nodes[i]!.id;
-    effectiveAlphaByIdReused.set(id, result.alphas.get(id) ?? 0);
+    // The lens's dim is part of the alpha a concept is drawn at.
+    effectiveAlphaByIdReused.set(id, (result.alphas.get(id) ?? 0) * (input.lensInk?.(id) ?? 1));
   }
   passState.drawnLabelBoxes = result.labelBoxes;
   passState.drawnRelationCaptions = [];
@@ -117,7 +118,7 @@ export function paintBranchContext(frame: FrameInputs, result: DialFrameResult) 
   const marks = result.marks as DialFrameMarks;
   if ((frame.realmDial ?? frame.world.dial)?.scene.graph) {
     paintDeferredFlatGraph(frame.ctx, frame.zoomRatio);
-    paintLensOverlay(frame, freeRectOf(frame));
+    paintLensOverlay(frame, freeRectOf(frame), result.labelBoxes);
   } else paintDialMarks(frame.ctx, marks, frame.tokens, { now: frame.now, reducedMotion: frame.reducedMotion, numeralHaloPx: readDialTokens().numeralHaloPx });
   const insets = frame.panelInsets ?? { left: 0, right: 0 };
   return {
@@ -153,7 +154,7 @@ export function paintDial(frame: FrameInputs): boolean {
   const painted = frame.realmDial ?? world.dial;
   if (painted?.scene.graph) {
     paintFocusLineCaptions(frame, result, painted.model);
-    paintLensOverlay(frame, freeRectOf(frame));
+    paintLensOverlay(frame, freeRectOf(frame), result.labelBoxes);
   }
   return true;
 }

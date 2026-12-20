@@ -14,11 +14,25 @@ pub(crate) const MAX_TERMINAL_PROFILES: usize = 16;
 /// `<root>/<profile>/home` folders that exist, sorted so the reads are stable; links are not
 /// followed.
 pub(crate) fn terminal_profile_homes(home: &Path) -> Vec<PathBuf> {
+    counted_terminal_profile_homes(home).homes
+}
+
+/// The first `MAX_TERMINAL_PROFILES` homes and how many more there are.
+pub(crate) struct ProfileHomes {
+    pub homes: Vec<PathBuf>,
+    pub not_read: usize,
+}
+
+/// As `terminal_profile_homes`, counting the homes past the cap. One listing of one fixed folder.
+pub(crate) fn counted_terminal_profile_homes(home: &Path) -> ProfileHomes {
     let root = TERMINAL_PROFILE_ROOT
         .iter()
         .fold(home.to_path_buf(), |path, part| path.join(part));
     let Ok(entries) = std::fs::read_dir(&root) else {
-        return Vec::new();
+        return ProfileHomes {
+            homes: Vec::new(),
+            not_read: 0,
+        };
     };
     let mut homes: Vec<PathBuf> = entries
         .filter_map(Result::ok)
@@ -27,6 +41,7 @@ pub(crate) fn terminal_profile_homes(home: &Path) -> Vec<PathBuf> {
         .filter(|dir| std::fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir()))
         .collect();
     homes.sort();
+    let not_read = homes.len().saturating_sub(MAX_TERMINAL_PROFILES);
     homes.truncate(MAX_TERMINAL_PROFILES);
-    homes
+    ProfileHomes { homes, not_read }
 }

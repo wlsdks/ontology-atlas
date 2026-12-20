@@ -486,6 +486,24 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       topologyNavigationActions.handleSelect(slug, options);
     },
   }), [topologyNavigationActions, selectLensConcept]);
+  // The lens's place inspector stands where the concept panel does, so it takes the right rail as
+  // that panel does: the top row recentres in the map left over (below xl it steps aside) and the
+  // right-hand tiles step aside.
+  const lensPlaceOwnsRightRail = workaroundsLens.lensProps?.selectedPlaceId != null && !acpDockFrameOpen;
+  const chromeInspectorState = useMemo(
+    () =>
+      lensPlaceOwnsRightRail && !topologyInspectorState.inspectorOwnsRightRail
+        ? {
+            ...topologyInspectorState,
+            inspectorOwnsRightRail: true,
+            // Below xl the top row steps aside for it too, as for the concept panel.
+            selectedNodeFocusActive: true,
+            topologyUtilityChromeState: "selected-node-inspector" as const,
+            topologyUtilityLaneSuppressionContract: "selected-node-inspector-owns-right-rail" as const,
+          }
+        : topologyInspectorState,
+    [lensPlaceOwnsRightRail, topologyInspectorState],
+  );
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
     localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
@@ -571,7 +589,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             restoreKnown={restoreKnown}
             requestVaultOpen={requestVaultOpen}
             topologyPreferences={topologyPreferences}
-            topologyInspectorState={topologyInspectorState}
+            topologyInspectorState={chromeInspectorState}
             topologyAuthoring={topologyAuthoring}
             topologyCanvasFocus={topologyCanvasFocus}
             topologyVaultReadModel={topologyVaultReadModel}
@@ -657,6 +675,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           impactLensActive={impactMode !== "none" && selectedSlug !== null}
           selectionReframeToken={codeReaderRoom.seatToken}
           lensMarks={workaroundsLens.lensMarks}
+          lensSelectedId={workaroundsLens.lensSelectedId}
         />
         {workaroundsLens.lensProps ? <WorkaroundsLens {...workaroundsLens.lensProps} /> : null}
         {/* The band over the ground moves the window, as every page's title bar does; the map pans

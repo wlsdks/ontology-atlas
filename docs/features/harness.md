@@ -8,7 +8,7 @@ routes: [/architecture]
 
 # Harness
 
-### `/architecture` — Harness: Improve, Context, Guardrails, Checks, Conflicts
+### `/architecture` — Harness: Improve, Context, Guardrails, Checks, Conflicts, Experiments
 
 **The tab is Harness (`harness.title`) and it answers "what does an agent meet in this repository"**
 (2026-09-13, `docs/records/decisions/2026-09-13-architecture-tab-becomes-harness-3a63ada4-031c-41af-8b9d-6d6f7f2a5138.md`).
@@ -17,7 +17,19 @@ Since 2026-12-11 it is four tabs on `?view=` (`docs/specs/2026-12-11-harness-fou
 **Guardrails** (`guardrails`) and **Checks** (`checks`), one step of the agent's loop each: what it
 reads, what stops it before it acts, what checks its work afterwards. Since 2026-12-12 a fifth tab,
 **Conflicts** (`conflicts`), comes last while the repository has two or more worktrees: whose work
-an agent's branch runs into.
+an agent's branch runs into. Since 2026-12-20 **Experiments** (`experiments`, app only) comes after
+it while one file in `docs/experiments/` declares itself a record
+(`docs/specs/2026-12-20-harness-experiment-records.md`, format in
+`docs/contracts/experiment-records.md`): what earlier tests of the repository's agents and checks
+found, read before a brief changes. The list is newest first, with date, verdict, Followed up and
+what was tested; a Tested filter writes `?subject=`. The inspector shows the numbers as the file
+writes them, each tested name's file in Context (exact name, NFC, one link per file), the record's
+links (http(s) through the app's external opener), each Follow-up line quoted, which records it
+cites and which cite it, and the file. A file that declares itself but cannot be read is named on
+the skipped line with its reason; a failed read keeps the earlier list under a line naming the
+failure. Atlas only reads these files; the agent writes them. With no declared record the tab is
+not drawn and `?view=experiments` shows an empty state; in a browser the address is the app-only
+page and no command is sent.
 
 **The Architecture view was removed on 2026-12-11** (owner,
 `docs/records/decisions/2026-12-11-harness-drops-architecture-view-f28c5ff9-d23e-4926-b334-d8e71487ee84.md`).
@@ -69,13 +81,13 @@ found) narrows every section to the files that tool reads; scripts, Git hooks an
 under every filter because they run whichever agent worked, and their groups say so
 (`harness.checks.everyTool`). A tool with nothing on a tab says so and offers every tool.
 
-**Each tab is two panes** (`HarnessPanes`, from a 1040px window): the list on the page gutter and
+**Each tab is two panes** (`HarnessPanes`; the app's window is at least 1040px wide): the list on the page gutter and
 an inspector docked to the window's right edge (`--harness-inspector-w`, 360 to 560px), both the
 window's full height under the toolbar and each scrolling on its own. The inspector's head (what is
 selected) and foot (its decisions: Keep and Dismiss, Undo, Copy path, Ask an agent) stay in view
 while its body scrolls; a file preview fills the body and counts the lines it shows. Conflicts puts
-the selected pair's lines on the wide side. Under 1040px the panes stack and the tab panel is the
-one scroller (`harness-scroll`). Nothing animates.
+the selected pair's lines on the wide side. The panes have no narrower layout, since no app window
+is narrower. Nothing animates.
 
 **A section tab** (`HarnessSectionView`) is its title with an (i) listing its groups
 (`harness.loop.groupLine.*`), its lead, its problems, a summary (Context: what each tool reads at
@@ -113,8 +125,36 @@ selects the first.
 | Section | Groups |
 |---|---|
 | Context — files the agent reads | Instruction files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, nested `AGENTS.md`, `copilot-instructions.md`); Rules, each tagged Always or By path from its `paths:`, list or inline; Skills; Subagents; MCP config; Config files (`.codex/*`, a settings file with no permission rules); Ignore files; Hooks on `SessionStart` or `UserPromptSubmit` |
-| Guardrails — what stops an action before it runs | Permission rules (each settings file with its deny, ask and allow counts, only the lists that hold a rule); Blocking hooks on `PreToolUse`, `PermissionRequest` or `PreCompact` |
+| Guardrails — what stops, asks, or skips asking before an action runs | In the app, Settings that skip asking first (below); Permission rules (each settings file with its deny, ask and allow counts, only the lists that hold a rule); Blocking hooks on `PreToolUse`, `PermissionRequest` or `PreCompact` |
 | Checks — what checks the work afterwards | The path a change takes (below): hooks on `PostToolUse`, `Stop` or `SubagentStop` in Edit; Git hooks in Commit and Push; CI jobs and workflows in Pull request and After merge |
+
+**Settings that skip asking** (`harness.groups.skipAsking`, `harnessSkipAsking.*`;
+`docs/specs/2026-12-20-harness-guardrail-rows.md`, decision `4923bef1`) opens Guardrails in the app,
+for Claude Code only. Its heading counts the rows that skip asking ("2 of 4 skip asking"), and its
+lead says Atlas reads these settings and changes none of them. Four rows, always all four: the
+starting permission mode (`permissions.defaultMode`, with `disableAutoMode` in either spelling and
+the bypass-permissions warning `skipDangerousModePermissionPrompt` beside it), sandboxed commands
+(`sandbox.autoAllowBashIfSandboxed` with `sandbox.enabled`), this repository's MCP servers
+(`enableAllProjectMcpServers`) and messages from other sessions (`crossSessionInbound`). Each row is
+the setting's name, its value and its source: a scope word, "Built-in default", the scope and how
+many settings folders agree, or "Differs between settings folders". Rust (`harness_scopes/skip_asking/`)
+reads the named keys only, applies each documented rule and built-in default per settings folder
+(`~/.claude`, the app's `CLAUDE_CONFIG_DIR`, on macOS each terminal-profile home up to 16, a picked
+file's folder outside any Git work tree) with the same managed and repository files, and counts a row when any folder lets a session
+skip asking by it; with nothing set, two rows count (Auto, and delivered messages). A counted row's
+value reads in body ink, an uncounted one stays muted. Folders agree only when the value, its kind
+of source, the bypass warning and the untrusted reading all match. A value of the wrong JSON type
+keeps only its type's name and gets the rule's unknown meaning; a key a file repeats keeps its last
+value. When a file Atlas needed could not be read, one line under the lead names it and the reason
+from the file's status (`harnessSkipAsking.unresolved`) and each row says only "May be incomplete".
+The inspector shows the keys, what decides the value with each deciding file's changed date, each
+folder when they differ, the effect, every file read with its value or why it is ignored there,
+the order the rule takes with a link to the documentation, and what Atlas cannot see (flags, a mode switched in a session, environment variables, a
+policy sent without a file). No row carries a problem mark and nothing in the group writes. When no
+rule or hook stands below, the lower groups' empty line (`harness.guardrails.empty.*`) follows the
+group. On macOS the terminal-profile homes are also User files for the hook lists and Where settings
+live, listed after User as "Settings folder"; their folder names are shown without bidirectional or
+format characters.
 
 **Checks is drawn as the path one change takes** (`docs/specs/2026-12-14-harness-checks-path.md`):
 five stages on one band, Edit, Commit and Push on this computer, a dashed boundary, then Pull
@@ -236,8 +276,9 @@ one stack from the widest reach to the narrowest (`harness.scopes.order`); and t
 file, who it affects, whether Git commits it, what it holds now and how it differs from its
 neighbours. Under the stack, hooks add up per scope, and one sentence says how the scopes combine
 for that kind. The app counts what each file holds; permission rules are counted, never shown. From
-User, **Show another settings file** opens the native picker for a settings folder moved with
-`CLAUDE_CONFIG_DIR` or `CODEX_HOME`; a file inside another Git repository is refused with
+User, the app's own `CLAUDE_CONFIG_DIR` and, on macOS, each terminal-profile home follow as
+"Settings folder" rows, read without a pick. **Show another settings file** opens the native picker for any other
+settings folder moved with `CLAUDE_CONFIG_DIR` or `CODEX_HOME`; a file inside another Git repository is refused with
 `harness.scopes.pick.inRepository`. Escape closes the dialog.
 
 **The detail answers why, for a hook as a cause chain.** Its title is the path with its status

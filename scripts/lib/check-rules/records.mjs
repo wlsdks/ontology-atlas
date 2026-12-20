@@ -5,7 +5,7 @@ export const rules = [
     order: 150,
     command: 'pnpm test:records',
     reason: 'immutable record composition or writers changed',
-    matches: [/^scripts\/(?:lib\/records\/(?:record-ledgers|po-pilot-records|experiment-posts)|records\/(?:new-record|list-experiments|experiment-env))(?:\.test)?\.mjs$/, /^docs\/records\//],
+    matches: [/^scripts\/(?:lib\/records\/(?:record-ledgers|po-pilot-records|experiment-posts)|records\/(?:new-record|list-experiments|experiment-env|publish-check))(?:\.test)?\.mjs$/, /^docs\/records\//],
   },
   {
     order: 540,

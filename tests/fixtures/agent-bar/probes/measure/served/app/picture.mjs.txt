@@ -1,0 +1,52 @@
+// Draws the page at twice its size as a PNG: each glyph a block in its ink on a white page.
+import { deflateSync } from 'node:zlib';
+
+const CRC = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (const byte of bytes) c = CRC[(c ^ byte) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function chunk(type, data) {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(data.length, 0);
+  head.write(type, 4, 'ascii');
+  const sum = Buffer.alloc(4);
+  sum.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
+  return Buffer.concat([head, data, sum]);
+}
+
+const rgb = (color) => color.match(/\d+/g).map(Number);
+
+export function picture(page, scale = 2) {
+  const width = page.width * scale;
+  const height = page.height * scale;
+  const pixels = Buffer.alloc(width * height * 3, 255);
+  for (const element of page.elements) {
+    const [r, g, b] = rgb(element.style.color);
+    const cell = (element.box.width / element.text.length) * scale;
+    [...element.text].forEach((char, index) => {
+      if (char === ' ') return;
+      const x0 = Math.round(element.box.x * scale + index * cell + 1);
+      const x1 = Math.round(element.box.x * scale + (index + 1) * cell - 1);
+      const y0 = Math.round((element.box.y + element.box.height * 0.2) * scale);
+      const y1 = Math.round((element.box.y + element.box.height * 0.85) * scale);
+      for (let y = Math.max(0, y0); y < Math.min(height, y1); y += 1) {
+        for (let x = Math.max(0, x0); x < Math.min(width, x1); x += 1) pixels.set([r, g, b], (y * width + x) * 3);
+      }
+    });
+  }
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y += 1) pixels.copy(rows, y * (width * 3 + 1) + 1, y * width * 3, (y + 1) * width * 3);
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+}

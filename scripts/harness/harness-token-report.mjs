@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { formatByPr, loadTrees, mergedPrs, mergedRange, reportByPr } from './harness-token-prs.mjs';
 
 const DEFAULT_DAYS = 14;
 const COMPACTION_SLACK = 1.1;
@@ -160,10 +161,19 @@ function repositoryName(root) {
 async function main(argv) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
   const option = (name) => argv.find((arg) => arg.startsWith(`--${name}=`))?.split('=').slice(1).join('=');
+  const projectsDir = option('projects') ?? join(homedir(), '.claude/projects');
+  if (argv.includes('--by-pr')) {
+    const merged = option('merged') ?? new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const { from, to } = mergedRange(merged);
+    const trees = await loadTrees({ projectsDir, match: option('match') ?? repositoryName(root), from, to });
+    const report = reportByPr({ trees, prs: mergedPrs({ merged, file: option('prs'), cwd: root }), from, to, merged });
+    console.log(argv.includes('--json') ? JSON.stringify(report, null, 2) : formatByPr(report).join('\n'));
+    return;
+  }
   const since = option('since') ? Date.parse(option('since')) : Date.now() - DEFAULT_DAYS * 86_400_000;
   if (Number.isNaN(since)) throw new Error('--since takes a date such as 2026-10-01');
   const runs = await collectRuns({
-    projectsDir: option('projects') ?? join(homedir(), '.claude/projects'),
+    projectsDir,
     match: option('match') ?? repositoryName(root),
     sinceMs: since,
   });

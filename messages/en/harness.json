@@ -12,7 +12,8 @@
     "context": "Context",
     "guardrails": "Guardrails",
     "checks": "Checks",
-    "conflicts": "Conflicts"
+    "conflicts": "Conflicts",
+    "experiments": "Experiments"
   },
   "retry": "Read it again",
   "toolsSource": "Source",
@@ -79,6 +80,7 @@
   "toolAll": "All",
   "problemCodexCap": "The AGENTS.md Codex reads is over its default 32 KiB limit ({size})",
   "groups": {
+    "skipAsking": "Settings that skip asking",
     "instructions": "Instruction files",
     "rules": "Rules",
     "skills": "Skills",
@@ -191,7 +193,8 @@
       "projectCodex": "Unlike User, a change here changes it for your whole team.",
       "local": "Unlike Project, no teammate sees it. Unlike User, it stays in this repository.",
       "managedInstructions": "It is read together with your files. Your files cannot remove or override it.",
-      "picked": "Sessions that use this folder read this file as User in place of {file}. It leaves this list when the app closes."
+      "picked": "Sessions that use this folder read this file as User in place of {file}. It leaves this list when the app closes.",
+      "home": "Sessions that use this folder read this file as User in place of {file}."
     },
     "same": {
       "claudeSkillsManaged": "With the same name, it is used before the User and Project skills.",
@@ -227,7 +230,8 @@
       "permissionDenied": "permission denied",
       "tooLarge": "it is larger than 1 MiB",
       "io": "the disk returned an error",
-      "missing": "it does not exist"
+      "missing": "it does not exist",
+      "invalid": "it is not valid JSON"
     },
     "note": {
       "codexProject": "Codex reads this file only in a folder you have trusted in Codex. Hooks in the [hooks] table of config.toml show their events only.",
@@ -276,7 +280,7 @@
       "codex": "Hooks in other settings files run too. The same command in two files can run twice in Codex."
     },
     "notRead": {
-      "claude": "A policy your organisation sends without a file, whether you trusted this folder in Claude Code, and the skills, subagents and instruction files in your home folder. A settings folder moved with CLAUDE_CONFIG_DIR is read only after you choose its file with Show another settings file.",
+      "claude": "A policy your organisation sends without a file, whether you trusted this folder in Claude Code, and the skills, subagents and instruction files in your home folder. A settings folder outside ~/.claude, and on macOS outside terminal profiles, is read only after you choose its file with Show another settings file.",
       "codex": "Codex's record of which hooks you reviewed, whether you trusted this folder in Codex, and the skills, subagents and instruction files in your home folder. A settings folder moved with CODEX_HOME is read only after you choose its file with Show another settings file."
     },
     "count": {
@@ -453,7 +457,8 @@
         "blocks": "Can block",
         "alongside": "Runs alongside · cannot block"
       }
-    }
+    },
+    "settingsFolder": "Settings folder"
   },
   "loop": {
     "consequenceMissing": "The config calls this script, but the file is missing. Nothing errors, and nothing is blocked.",
@@ -503,11 +508,11 @@
     "limitInfo": "Codex reads AGENTS.md files together up to 32 KiB by default; what comes after is not read."
   },
   "guardrails": {
-    "title": "What stops or asks before an action runs",
-    "lead": "Select a rule file or hook to see the line that does it.",
+    "title": "What stops, asks, or skips asking before an action runs",
+    "lead": "Select a setting, rule file or hook to see where it is set.",
     "empty": {
-      "title": "Nothing here stops or asks first",
-      "body": "No permission rules and no hooks that run before a tool were found. Each agent tool follows its own defaults."
+      "title": "No rule or hook stops or asks first",
+      "body": "Atlas found no permission rules and no hooks that run before a tool. The settings above still decide what skips asking."
     }
   },
   "checks": {

@@ -73,7 +73,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken = 0, onSelectEdge, onHoverEdge, onSelect,
     onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange,
     onZoomTierChange, onContextMenuNode, onContextMenuPane,
-    agentFocusNodeId = null, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, lensMarks = null,
+    agentFocusNodeId = null, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, lensMarks = null, lensSelectedId = null,
     selectedEdge = null, previewEdge = null, expandedParents = EMPTY_EXPANDED_SET, onToggleCluster,
     onHoverCluster, realmRootId = null, onEnterRealm, realmEnterButtonRef, realmCaption = null,
     visitedTrail = EMPTY_TRAIL, trailLensActiveRef, clusterBarLabels = null,
@@ -446,7 +446,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onGrowthReplayingChangeRef,
     canvasRef,
   });
-  useLensMarks({ lensMarks, flatDialRef, lensFitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef });
+  useLensMarks({ lensMarks, lensSelectedId, flatDialRef, lensFitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef });
   useTopologyCameraNavigation({
     lensFitIdsRef,
     runOverviewFit,

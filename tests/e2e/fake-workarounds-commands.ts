@@ -1,13 +1,12 @@
 import type { Page } from "@playwright/test";
 
 import type {
-  CheckPrepared,
   FixRecord,
-  FixStarted,
   FixVerdict,
   WorkaroundProgress,
   WorkaroundReport,
 } from "../../src/shared/lib/workarounds";
+import type { CheckPrepared, FixStarted } from "../../src/shared/lib/workarounds/tauri-workarounds";
 
 /**
  * The workarounds lens's commands for a faked app runtime (`src-tauri/src/workarounds.rs`), laid over

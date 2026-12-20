@@ -1,0 +1,66 @@
+import { INK } from './theme.mjs';
+import { titleParts } from './title.mjs';
+
+const ROWS = [{ tag: 'header', className: 'title-bar', height: 32 }, { tag: 'nav', className: 'crumb', height: 24 }];
+const PADDING = 16;
+
+function crumbParts(path) {
+  const parts = [];
+  path.split('/').filter(Boolean).forEach((name, index) => {
+    if (index > 0) parts.push({ className: 'crumb-sep', text: '/', ink: 'quaternary', fontSize: 12, fontWeight: 400, marginX: 4, ariaHidden: true });
+    parts.push({ className: 'crumb-folder', text: name, ink: 'secondary', fontSize: 12, fontWeight: 400 });
+  });
+  return parts;
+}
+
+/** Lays out each row's parts left to right, each part's box at the top of its row plus any nudge. */
+export function renderPage({ repo, title, path }) {
+  const rows = [titleParts({ repo, title }), crumbParts(path)];
+  const elements = [];
+  let top = 0;
+  rows.forEach((parts, row) => {
+    let x = PADDING;
+    for (const part of parts) {
+      const marginX = part.marginX ?? 4;
+      const left = x + (elements.length > 0 && x > PADDING ? marginX : 0);
+      const width = Math.round(part.text.length * part.fontSize * 0.6 * 100) / 100;
+      const height = Math.round(part.fontSize * 1.25 * 100) / 100;
+      const nudge = part.nudgeY ?? 0;
+      const y = top + 8 + nudge;
+      elements.push({
+        ...part,
+        row: ROWS[row],
+        box: { x: left, y, width, height, top: y, left, right: left + width, bottom: y + height },
+        style: {
+          color: INK[part.ink],
+          fontSize: `${part.fontSize}px`,
+          fontWeight: String(part.fontWeight),
+          lineHeight: `${height}px`,
+          marginLeft: `${left === PADDING ? 0 : marginX}px`,
+          marginRight: `${marginX}px`,
+          transform: nudge ? `translateY(${nudge}px)` : 'none',
+        },
+      });
+      x = left + width + marginX;
+    }
+    top += ROWS[row].height;
+  });
+  return { elements, width: 480, height: top };
+}
+
+/** The screen as text: each row's parts joined by a space. */
+export function screenText(page) {
+  return ROWS.map((row) => page.elements.filter((element) => element.row === row).map((element) => element.text).join(' ')).join('\n');
+}
+
+/** The page as markup, the way a browser's inspector lists it. */
+export function markup(page) {
+  return ROWS.map((row) => {
+    const inner = page.elements.filter((element) => element.row === row).map((element) => {
+      const id = element.id ? ` id="${element.id}"` : '';
+      const hidden = element.ariaHidden ? ' aria-hidden="true"' : '';
+      return `  <span${id} class="${element.className}"${hidden}>${element.text}</span>`;
+    });
+    return [`<${row.tag} class="${row.className}">`, ...inner, `</${row.tag}>`].join('\n');
+  }).join('\n');
+}
