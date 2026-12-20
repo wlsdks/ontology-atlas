@@ -242,6 +242,12 @@ pub(crate) fn acp_setup_stop(app: tauri::AppHandle, runtime_id: String) {
     }
 }
 
+/// Ends a sign-in still waiting on the browser, so "Open the sign-in page again" can start a new one.
+#[tauri::command]
+pub(crate) fn acp_setup_stop_sign_in() {
+    acp::isolation::stop_sign_in();
+}
+
 /// Deletes what Atlas installed and the app folder's sign-in, never a program the person
 /// installed. Refused while an Install runs.
 #[tauri::command(async)]

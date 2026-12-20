@@ -201,6 +201,7 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: 'vault/map_analysis_record.rs', fn: 'widest_mapped_share', because: 'divides the few counts it is given' },
   { file: 'automations/map_check.rs', fn: 'stop_map_check', because: 'sets the stop flag of a map check' },
   { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_stop', because: 'sets the stop flag of a setup and signals its process' },
+  { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_stop_sign_in', because: 'signals the waiting sign-in process to end' },
   { file: 'open_vault/session.rs', fn: 'open_vault_resync', because: 'hands a resync to the open folder\'s own worker without waiting for it' },
   { file: 'open_vault/parts_in_flight.rs', fn: 'open_vault_part_taken', because: 'counts down the open\'s parts in flight under one lock' },
   { file: 'library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },

@@ -392,6 +392,7 @@ pub fn run() {
             acp::install::setup::commands::acp_setup_plan,
             acp::install::setup::commands::acp_setup_run,
             acp::install::setup::commands::acp_setup_stop,
+            acp::install::setup::commands::acp_setup_stop_sign_in,
             acp::install::setup::commands::acp_setup_remove,
             acp::session::acp_start,
             acp::session::acp_send,

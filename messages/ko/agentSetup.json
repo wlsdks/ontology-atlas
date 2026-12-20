@@ -1,0 +1,62 @@
+{
+  "card": {
+    "title": "여기서 Claude가 답할 수 있어요",
+    "factFound": "{thing}: 이 컴퓨터에 있음",
+    "factMissing": "{thing}: 아직 없음",
+    "things": {
+      "program": "Claude Code",
+      "runtime": "Node.js (Claude Code가 돌아가는 데 필요)",
+      "signIn": "로그인"
+    },
+    "account": "Claude Pro, Max, Ultra, Team, Enterprise 또는 Console 계정이 필요해요. 무료 플랜에는 Claude Code가 들어 있지 않아요.",
+    "setUp": "Claude 준비하기",
+    "other": "다른 방법으로 답하기"
+  },
+  "sheet": {
+    "title": "Atlas에 Claude 준비하기",
+    "lede": "Atlas 전용 폴더에 설치해요. 시스템과 터미널은 바뀌지 않고, Atlas를 지우면 함께 지워져요.",
+    "stepNode": "nodejs.org에서 Node.js {version} 받기 ({size}), 공개된 파일과 같은지 확인",
+    "stepCli": "npm 레지스트리에서 Claude Code {version} 설치",
+    "stepConnector": "Claude Code가 Atlas 안에서 답하게 하는 연결 도구 받기 ({size})",
+    "stepSignIn": "그다음 브라우저에서 Claude에 로그인",
+    "leaves": "nodejs.org와 npm 레지스트리에 다운로드 요청만 보내요. 폴더의 내용은 보내지 않아요.",
+    "commands": "실제 명령 보기",
+    "install": "설치",
+    "cancel": "취소"
+  },
+  "progress": {
+    "step": "{total}단계 중 {n}단계: {step} · {all}MB 중 {done}MB",
+    "stepOnly": "{total}단계 중 {n}단계: {step}",
+    "steps": {
+      "node": "Node.js",
+      "cli": "Claude Code",
+      "connector": "연결 도구"
+    },
+    "stop": "멈추기",
+    "starting": "시작하는 중…"
+  },
+  "checking": "이 컴퓨터에서 Claude를 찾는 중…",
+  "signIn": {
+    "action": "Claude에 로그인",
+    "again": "로그인 페이지 다시 열기",
+    "waiting": "브라우저에서 로그인을 마쳐 주세요. 끝나면 이 화면이 저절로 넘어가요.",
+    "notFinished": "로그인이 끝나지 않았어요. Claude는 설치돼 있으니 준비되면 로그인하세요."
+  },
+  "error": {
+    "hashMismatch": "받은 Node.js 파일이 공개된 파일과 달라서 지웠어요. 아무것도 설치하지 않았어요. 다시 시도하세요.",
+    "network": "연결이 끊겨 다운로드가 멈췄어요. 아무것도 설치하지 않았어요. 인터넷에 다시 연결되면 시도하세요.",
+    "offline": "이 컴퓨터가 오프라인이에요. Claude를 준비하려면 받아야 할 크기: 약 {size}. 온라인이 되면 다시 시도하세요.",
+    "disk": "공간이 부족해요. 필요한 공간: {size} · 남은 공간: {free}. 공간을 비운 뒤 다시 시도하세요.",
+    "installFailed": "Claude Code를 설치하지 못했어요. 이유: {reason}. Atlas가 추가했던 것은 지웠어요. 다시 시도하세요.",
+    "unsupported": "이 종류의 컴퓨터에서는 아직 Atlas가 Claude를 준비할 수 없어요. 다른 방법으로 답하기는 그대로 쓸 수 있어요.",
+    "tryAgain": "다시 시도"
+  },
+  "codex": {
+    "terminal": "Codex는 아직 터미널에서만 로그인할 수 있어요. 터미널에서 한 번 로그인하면 Atlas가 그 로그인을 써요."
+  },
+  "remove": {
+    "action": "Atlas가 설치한 것 지우기",
+    "body": "Atlas가 준비한 Node.js, Claude Code, 로그인을 지워요. 직접 설치한 Claude Code는 건드리지 않아요.",
+    "removing": "지우는 중…"
+  }
+}
