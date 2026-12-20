@@ -122,7 +122,7 @@ fn run_in(
         std::process::id(),
         RUNS.fetch_add(1, Ordering::Relaxed)
     );
-    let end = crate::end::CommandEnd::before(scope).map_err(NotRun::Untrusted)?;
+    let end = crate::end::CommandEnd::before(scope, line, &[]).map_err(NotRun::Untrusted)?;
     let temp =
         crate::sandbox::temp_folder(&scope.places.temp_parent, &name).map_err(NotRun::Failed)?;
     let args = ["-c".to_string(), line.to_string()];

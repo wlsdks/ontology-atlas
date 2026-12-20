@@ -290,6 +290,43 @@ fn a_commit_runs_and_its_objects_reach_the_repository_after_the_command() {
     assert!(ran.stderr.is_empty(), "{ran:?}");
 }
 
+/// Review r6: a folder carrying a link, moved into the administrative folder just after the walk,
+/// would lead Git outside the sandbox past it. No folder appears there, made or moved in; files
+/// are still written and renamed. A rebase, which needs one, says why it failed.
+#[cfg(target_os = "macos")]
+#[test]
+fn no_folder_appears_in_the_administrative_folder_and_a_rebase_says_why() {
+    let fix = Fix::new();
+    let admin = fix.scope.places.admin_folders[0].display().to_string();
+    let victim = fix.outside.join("victim");
+    std::fs::write(&victim, "").unwrap();
+    let line = format!(
+        "mkdir .stg && ln -s '{victim}' .stg/HEAD; \
+         mv .stg '{admin}/staged' || echo moved-refused; \
+         mkdir '{admin}/made' || echo made-refused; \
+         echo kept > '{admin}/note' && mv '{admin}/note' '{admin}/note2' && cat '{admin}/note2'",
+        victim = victim.display(),
+    );
+    let ran = fix.run(&line, None).unwrap();
+    assert_eq!(ran.stdout, "moved-refused\nmade-refused\nkept\n", "{ran:?}");
+    let line = "for n in 1 2; do echo $n > app.ts && git commit -qam $n; done; \
+                git rebase -q --onto HEAD~2 HEAD~1";
+    let ran = fix.run(line, None).unwrap();
+    // Git says this in error output but may still exit 0, so the line follows every such command.
+    assert!(
+        ran.stderr.contains("rebase-merge: Operation not permitted"),
+        "{ran:?}"
+    );
+    assert!(
+        ran.stderr.contains(crate::refusal::ADMIN_FOLDER_LINE),
+        "{ran:?}"
+    );
+    assert_eq!(
+        fix.run("git status --short", None).unwrap().exit_code,
+        Some(0)
+    );
+}
+
 /// The shared store is read-only to a command: an object the person's branches need can be
 /// neither deleted nor overwritten.
 #[cfg(target_os = "macos")]

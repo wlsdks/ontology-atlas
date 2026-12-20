@@ -286,7 +286,7 @@ fn start(
     let terminal = if sandboxed {
         let cwd = fix_sandbox::command_folder(&scope.places.folders, plan.cwd.as_deref())
             .ok_or("fix-cwd-outside")?;
-        let end = fix_sandbox::CommandEnd::before(scope)?;
+        let end = fix_sandbox::CommandEnd::before(scope, &plan.command, &plan.args)?;
         let temp = fix_sandbox::temp_folder(&scope.places.temp_parent, &terminal_id)?;
         let mut command = fix_sandbox::sandboxed_command(program, &cwd, scope, &temp);
         crate::child_process::no_console::hide_console(&mut command);

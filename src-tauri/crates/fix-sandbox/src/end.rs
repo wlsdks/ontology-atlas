@@ -4,7 +4,8 @@
 //! - A link in a worktree's administrative folder or in the fix's own object store marks the fix
 //!   untrusted (`WrittenFolder::refuse_links`): Git makes none there, the person's own `git` later
 //!   writes there and cannot be made to refuse one, and a link removed would only be planted
-//!   again by a job still running. The walk runs before every command too.
+//!   again by a job still running. The walk runs before every command too. It is the second
+//!   line: the sandbox already lets no link, and no folder in an administrative folder, appear.
 //! - A `packed-refs.lock` the command left goes: it would stop the person's next `branch -D` or
 //!   `gc`. A lock held before the command began is the person's and stays.
 //! - The command's new objects reach the repository (`objects::keep_new_objects`).
@@ -16,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::objects::keep_new_objects;
+use crate::refusal::{ADMIN_FOLDER_LINE, needs_admin_folder};
 use crate::sandbox::private_objects;
 use crate::scope::Scope;
 use crate::written::{WrittenFolder, untrusted};
@@ -48,11 +50,15 @@ pub struct CommandEnd {
 impl CommandEnd {
     /// Checks Git's folders again (`guard_git_folders`), refusing with `UNTRUSTED_LINE` when the
     /// fix is not trusted; clears a lock a job of an earlier command left (`clear_left_lock`);
-    /// then notes whether one is held now: that one is not this command's.
-    pub fn before(scope: &Scope) -> Result<Self, String> {
+    /// then notes whether one is held now: that one is not this command's. A command naming a
+    /// Git command the sandbox stops (`refusal::needs_admin_folder`) gets a line saying why.
+    pub fn before(scope: &Scope, command: &str, args: &[String]) -> Result<Self, String> {
         let places = &scope.places;
         guard_git_folders(&places.temp_parent, &git_folders(scope))?;
         let mut notes = Vec::new();
+        if needs_admin_folder(command, args) {
+            notes.push(ADMIN_FOLDER_LINE.to_string());
+        }
         if clear_left_lock(&places.common_folder, &places.temp_parent) {
             notes.push(LOCK_CLEARED_LINE.to_string());
         }

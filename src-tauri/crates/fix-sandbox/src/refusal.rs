@@ -15,27 +15,59 @@ pub enum Refusal {
     Gh,
 }
 
+/// Git commands that make a folder in the worktree's administrative folder (`rebase-merge`,
+/// `sequencer`, `BISECT_*` logs under `refs`, `rebase-apply`), which no command in a fix may make.
+const ADMIN_FOLDER_VERBS: &[&str] = &["rebase", "cherry-pick", "revert", "bisect", "am"];
+
+/// Said after a command that names one of `ADMIN_FOLDER_VERBS`: the sandbox refuses it as
+/// `Operation not permitted`, which alone does not say why.
+pub(crate) const ADMIN_FOLDER_LINE: &str = "[atlas] git rebase, cherry-pick, revert, bisect and \
+     am need a folder in Git's administrative folder, which no command in a fix may create, so \
+     they fail here with \"Operation not permitted\". Make the change as plain edits and commits \
+     instead.";
+
 /// Why `command` with `args` is the person's to run, if it is. A shell script passed as one word
 /// (`sh -c "git push"`) is read word by word too.
 pub fn refusal(command: &str, args: &[String]) -> Option<Refusal> {
-    let text = std::iter::once(command)
-        .chain(args.iter().map(String::as_str))
-        .collect::<Vec<_>>()
-        .join(" ");
     let mut found = None;
-    for segment in text.split(['\n', ';', '&', '|', '(', ')', '`', '{', '}']) {
-        let words: Vec<&str> = segment
-            .split_whitespace()
-            .map(|word| word.trim_matches(['"', '\'', '$', '\\']))
-            .map(|word| word.rsplit('/').next().unwrap_or(word))
-            .collect();
-        if words.contains(&"gh") {
+    for words in segments(command, args) {
+        if words.iter().any(|word| word == "gh") {
             return Some(Refusal::Gh);
         }
-        let mut after_git = words.iter().skip_while(|word| **word != "git").skip(1);
-        if after_git.any(|word| GIT_VERBS.contains(word)) {
+        if git_verbs(&words).any(|word| GIT_VERBS.contains(&word)) {
             found = Some(Refusal::GitRemoteOrMerge);
         }
     }
     found
+}
+
+/// Whether `command` with `args` names a Git command the sandbox stops (`ADMIN_FOLDER_VERBS`).
+pub(crate) fn needs_admin_folder(command: &str, args: &[String]) -> bool {
+    segments(command, args)
+        .iter()
+        .any(|words| git_verbs(words).any(|word| ADMIN_FOLDER_VERBS.contains(&word)))
+}
+
+fn segments(command: &str, args: &[String]) -> Vec<Vec<String>> {
+    let text = std::iter::once(command)
+        .chain(args.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join(" ");
+    text.split(['\n', ';', '&', '|', '(', ')', '`', '{', '}'])
+        .map(|segment| {
+            segment
+                .split_whitespace()
+                .map(|word| word.trim_matches(['"', '\'', '$', '\\']))
+                .map(|word| word.rsplit('/').next().unwrap_or(word).to_string())
+                .collect()
+        })
+        .collect()
+}
+
+fn git_verbs(words: &[String]) -> impl Iterator<Item = &str> {
+    words
+        .iter()
+        .map(String::as_str)
+        .skip_while(|word| *word != "git")
+        .skip(1)
 }

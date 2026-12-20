@@ -118,6 +118,8 @@ pub struct Rules {
     secret: Vec<Place>,
     /// The writable places where no link may be made, as profile filters.
     link_free: String,
+    /// The administrative folders, where a command makes no folder.
+    folder_free: String,
     /// The writable places whose modes, flags, owner and access lists stay as Git made them.
     walked: String,
 }
@@ -245,6 +247,14 @@ pub fn rules(scope: &Scope, temp: &Path) -> Rules {
         })
         .map(Place::rule)
         .collect();
+    // No folder appears in an administrative folder either, made or moved in: one moved in could
+    // carry a link past the walk, timed to land just after it (review r6). An edit, a commit and
+    // a test need none there; a rebase, cherry-pick, revert, bisect or am does (`refusal`).
+    let folder_free = writable
+        .iter()
+        .filter(|place| place.name.starts_with("ADMIN_"))
+        .map(Place::rule)
+        .collect();
     // The folders `end` walks keep the modes Git gave them: a folder made unreadable there would
     // hide a link from the walk while Git outside still passes through it.
     let walked = writable
@@ -259,6 +269,7 @@ pub fn rules(scope: &Scope, temp: &Path) -> Rules {
         readable,
         secret,
         link_free,
+        folder_free,
         walked,
     }
 }
@@ -288,6 +299,10 @@ impl Rules {
         text.push_str(&format!(
             "(deny file-write-create (require-all (vnode-type SYMLINK) (require-any{})))",
             self.link_free
+        ));
+        text.push_str(&format!(
+            "(deny file-write-create (require-all (vnode-type DIRECTORY) (require-any{})))",
+            self.folder_free
         ));
         text.push_str(&format!(
             "(deny file-write-mode file-write-flags file-write-owner file-write-acl{})",
