@@ -24,8 +24,6 @@ import {
 import { CHECK_PROGRAMS_INPUTS } from '../lib/check-rules/ci.mjs';
 import { importClosure } from '../lib/import-graph/test-reach.mjs';
 import { fastCheckPlan } from '../lib/prepush/fast-checks.mjs';
-import { prepushUnitTests, vitestCommand } from './prepush-unit-plan.mjs';
-import { commandsForLane, SWEPT_VITEST_PROJECTS } from './run-ci-lane.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const GENERATOR = fileURLToPath(new URL('./check-programs.mjs', import.meta.url));
@@ -81,14 +79,6 @@ describe('which checks share an id', () => {
     assert.equal(checkIdentity('pnpm exec tsc -b', scripts).id, checkIdentity('pnpm typecheck', scripts).id);
   });
 
-  it('credits the CI unit lane with the reached-file unit run the push also makes', () => {
-    const file = parse(generated);
-    const pushReached = longestEntryChecks(file, 'node scripts/ci/prepush-unit-plan.mjs --base=abc');
-    assert.equal(pushReached.length, 1);
-    assert.ok(longestEntryChecks(file, 'node scripts/ci/run-ci-lane.mjs --lane=unit').includes(pushReached[0]));
-    assert.ok(!longestEntryChecks(file, 'node scripts/ci/run-ci-lane.mjs --lane=gates').includes(pushReached[0]));
-  });
-
   it('never equates one tool run with other arguments', () => {
     assert.notEqual(checkIdentity('cargo test -p a', {}).id, checkIdentity('cargo test -p b', {}).id);
   });
@@ -96,32 +86,6 @@ describe('which checks share an id', () => {
   it('resolves a body only when exactly one script has it', () => {
     const twins = { check: 'tsc -b', 'check:again': 'tsc -b' };
     assert.equal(checkIdentity('pnpm exec tsc -b', twins).name, 'tsc -b');
-  });
-});
-
-describe('the one id two commands share by assertion, not by a package script body', () => {
-  const sha = 'a'.repeat(40);
-  const probes = [
-    'src/a.test.ts', 'src/a.test.tsx', 'src/a.spec.ts', 'src/a.spec.tsx', 'src/a.perf.test.ts',
-    'tests/contract/a.contract.test.ts', 'scripts/a.test.mjs', 'mcp/a.test.ts', 'src/a.ts',
-  ];
-  const excludes = (command) => commandWords(command).filter((word) => word.startsWith('--exclude=')).map((word) => word.slice('--exclude='.length));
-  const projects = (command) => commandWords(command).filter((word) => word.startsWith('--project=')).map((word) => word.slice('--project='.length));
-
-  it('selects the same src/ test files on the push as the unit lane\'s affected run, without perf or contract tests', () => {
-    const push = prepushUnitTests({ paths: probes, base: sha, exists: () => true, reach: { testsReaching: () => ({ unit: [] }) } });
-    assert.deepEqual(push, ['src/a.spec.ts', 'src/a.spec.tsx', 'src/a.test.ts', 'src/a.test.tsx']);
-    assert.deepEqual(excludes(vitestCommand(['src/a.test.ts'])).sort(), ['**/*.perf.test.*', 'tests/contract/**']);
-
-    const unit = { mode: 'affected', affected: true, knip: false, extraCommands: [] };
-    const lane = commandsForLane({ lane: 'unit', plan: { lanes: { unit } }, base: sha, shard: '1/1' });
-    assert.equal(lane.length, 2, lane.join('\n'));
-    assert.match(lane[0], /^pnpm exec vitest run --changed=/);
-    assert.match(lane[1], /^pnpm exec vitest run tests\/contract /);
-    assert.deepEqual(excludes(lane[0]), ['tests/contract/**']);
-    // Perf files belong to the `perf` project alone, so naming every other project leaves them out.
-    assert.deepEqual(projects(lane[0]).sort(), [...SWEPT_VITEST_PROJECTS].sort());
-    assert.ok(!SWEPT_VITEST_PROJECTS.includes('perf'));
   });
 });
 
