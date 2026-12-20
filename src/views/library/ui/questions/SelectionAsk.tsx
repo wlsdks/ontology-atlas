@@ -175,10 +175,11 @@ export function SelectionAsk({
     };
   }, [containerRef, open]);
 
+  // The placement stays: a selection made while the closing bar's exit is still being reported
+  // has already set a new one, and clearing it here would leave the page dimmed with no bar. The
+  // next selection measures its own.
   const onExited = useCallback(() => {
-    setPlacement(null);
     setCustom("");
-    setOwn(false);
   }, []);
 
   if (!placement) return null;
