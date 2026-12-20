@@ -9,6 +9,7 @@ description: "상품 일부를 빼고 나머지는 살려 두어서, 차액만 �
 domain: domains/order
 dependencies: [capabilities/refund, capabilities/stock-tracking]
 elements: []
+relation_notes: { capabilities/refund: "차액만 돌려주며, 그 돈을 손님에게 보내는 일은 환불 처리가 합니다.", capabilities/stock-tracking: "상품을 빼면 이미 집어 둔 재고까지 재계산에 들어옵니다. 취소된 수량이 되돌아가는 곳은 재고 수량 관리입니다." }
 ---
 
 # 부분 취소

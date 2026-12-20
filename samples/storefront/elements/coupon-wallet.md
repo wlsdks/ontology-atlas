@@ -8,6 +8,7 @@ display_en: Coupon Wallet
 description: "The coupons one person currently holds, each already used or still spendable. The policy says what a coupon is; the wallet says who holds how many, in what state."
 domain: domains/marketing
 dependencies: [elements/coupon-policy]
+relation_notes: { elements/coupon-policy: "The wallet says who holds how many coupons in what state; what each coupon is worth and when it may be used comes from its policy." }
 ---
 
 # Coupon Wallet

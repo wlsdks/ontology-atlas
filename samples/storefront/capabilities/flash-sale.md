@@ -10,6 +10,7 @@ domain: domains/marketing
 dependencies: [capabilities/product-pricing, capabilities/stock-tracking]
 relates: [capabilities/customer-messaging]
 elements: [elements/sale-schedule]
+relation_notes: { capabilities/product-pricing: "A flash sale lays its reduced price over the base price from Price Management and returns the item to that price when the window ends.", capabilities/stock-tracking: "A flash sale ends early when the quantity meant for it is gone, and it learns the remaining units from Stock Level Tracking.", capabilities/customer-messaging: "Both are part of marketing's work: the sale makes a reason to buy now, and Customer Messaging carries such reasons to a person." }
 ---
 
 # Flash Sale

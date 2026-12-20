@@ -9,6 +9,7 @@ description: "등록한 상품 하나를 블랙 L 사이즈처럼 실제로 재�
 domain: domains/catalog
 dependencies: [capabilities/product-registration]
 elements: [elements/sku]
+relation_notes: { capabilities/product-registration: "옵션은 상품 등록이 이미 만든 상품을 나눕니다. 모든 변형이 함께 쓰는 이름, 설명, 사진은 상품 등록에 남습니다." }
 ---
 
 # 상품 옵션

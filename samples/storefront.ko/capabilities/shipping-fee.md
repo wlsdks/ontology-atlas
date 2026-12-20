@@ -9,6 +9,7 @@ description: "택배비를 누가 얼마나 낼지, 손님이 합계를 보기 �
 domain: domains/fulfillment
 relates: [capabilities/coupon-issue]
 elements: [elements/shipping-fee-rule]
+relation_notes: { capabilities/coupon-issue: "둘 다 손님이 낼 배송비를 정합니다. 배송비 정책은 요금과 무료 배송 기준을 정하고, 무료 배송 쿠폰은 쿠폰 발급이 나눠 줍니다." }
 ---
 
 # 배송비 정책

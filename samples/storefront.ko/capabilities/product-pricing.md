@@ -9,6 +9,7 @@ description: "정가와 할인가를 정하고, 바뀔 때마다 기록을 남�
 domain: domains/catalog
 dependencies: [capabilities/product-registration]
 elements: [elements/price-history]
+relation_notes: { capabilities/product-registration: "가격은 상품이 등록된 뒤에야 정합니다. 상품 등록이 가격을 별도 기능에 맡기기 때문입니다." }
 ---
 
 # 판매가 관리

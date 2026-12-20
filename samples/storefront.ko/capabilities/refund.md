@@ -13,6 +13,7 @@ review_state: confirmed
 reviewed_by: dana
 reviewed_at: 2026-08-20
 reviewed_digest: 7cbd27546f035f35ebcb16888c8e27da
+relation_notes: { capabilities/payment-cancel: "이 가게는 정산 뒤에는 환불, 정산 전에는 결제 취소라는 말을 씁니다. 그래서 승인만 되고 정산되지 않은 금액은 결제 취소로 넘깁니다." }
 ---
 
 # 환불 처리

@@ -9,6 +9,7 @@ description: "카카오페이, 네이버페이, 토스처럼 손님이 이미 �
 domain: domains/payment
 dependencies: [capabilities/payment-authorize]
 elements: [elements/kakao-pay, elements/naver-pay, elements/toss-pay]
+relation_notes: { capabilities/payment-authorize: "간편결제는 결제 승인의 한 형태입니다. 승인된 금액을 잡아 두고 정산하는 일은 모든 수단에 공통인 결제 승인이 합니다." }
 ---
 
 # 간편결제

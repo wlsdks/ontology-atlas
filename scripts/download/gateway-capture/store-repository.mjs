@@ -63,8 +63,11 @@ const WORDS = {
 };
 
 const RELATION_KEYS = ["capabilities", "elements", "dependencies", "relates"];
-/** A review signs a document's words; these documents are cut, so the sample's reviews are not theirs. */
-const REVIEW_KEYS = ["review_state", "reviewed_by", "reviewed_at", "reviewed_digest"];
+/**
+ * A review signs a document's words, and a reason names a relation the cut may drop: these documents
+ * are cut, so the sample's reviews and reasons are not theirs; the store writes its own reasons.
+ */
+const DROPPED_KEYS = ["review_state", "reviewed_by", "reviewed_at", "reviewed_digest", "relation_notes"];
 
 /** The sample's document as a reader of `locale` gets it: its own-language file where there is one. */
 function sampleDocument(slug, locale) {
@@ -78,7 +81,7 @@ function storeDocument(slug, text, notes = {}) {
   const [, head, body] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text);
   const lines = head.split("\n").flatMap((line) => {
     const key = line.slice(0, line.indexOf(":"));
-    if (REVIEW_KEYS.includes(key)) return [];
+    if (DROPPED_KEYS.includes(key)) return [];
     if (!RELATION_KEYS.includes(key)) return [line];
     const targets = line.slice(line.indexOf("[") + 1, line.lastIndexOf("]")).split(",").map((target) => target.trim());
     const left = targets.filter(kept);

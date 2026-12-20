@@ -10,6 +10,7 @@ domain: domains/marketing
 dependencies: [capabilities/product-pricing, capabilities/stock-tracking]
 relates: [capabilities/customer-messaging]
 elements: [elements/sale-schedule]
+relation_notes: { capabilities/product-pricing: "타임세일은 판매가 관리의 기본 가격 위에 할인가를 얹고, 시간이 끝나면 그 가격으로 되돌립니다.", capabilities/stock-tracking: "타임세일은 준비한 수량이 다 팔리면 일찍 끝납니다. 남은 수량은 재고 수량 관리에서 받아 옵니다.", capabilities/customer-messaging: "둘 다 마케팅의 일입니다. 타임세일은 지금 살 이유를 만들고, 고객 메시지 발송은 그런 이유를 사람에게 전합니다." }
 ---
 
 # 타임세일

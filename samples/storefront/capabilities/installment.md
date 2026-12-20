@@ -9,6 +9,7 @@ description: "Splits one card payment across months. What changes is what the sh
 domain: domains/payment
 dependencies: [capabilities/payment-authorize]
 elements: []
+relation_notes: { capabilities/payment-authorize: "The chosen number of months is sent with the authorisation, and getting the amount approved is the same Payment Authorization step for every card." }
 ---
 
 # Instalment Payment

@@ -9,6 +9,7 @@ description: "Decides how many points an order earns and when they become spenda
 domain: domains/loyalty
 dependencies: [capabilities/order-placement]
 elements: []
+relation_notes: { capabilities/order-placement: "Points are earned per order, and the moment they become spendable is still being chosen against the risk that the order is later returned." }
 ---
 
 # Points Accrual

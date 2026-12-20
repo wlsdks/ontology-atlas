@@ -9,6 +9,7 @@ description: "이 영역은 두 질문을 맡습니다. 화면 앞의 사람이 
 capabilities: [capabilities/account-closure, capabilities/address-book, capabilities/login, capabilities/membership-tier, capabilities/signup, capabilities/wishlist]
 elements: [elements/address-record, elements/customer-account, elements/login-session, elements/tier-rule, elements/wishlist-entry]
 relates: [domains/marketing, domains/order]
+relation_notes: { domains/marketing: "누구에게 메시지를 보낼지는 마케팅이 고르지만, 회원 영역이 지키는 동의 범위 안에서만 고릅니다.", domains/order: "회원 영역은 사람에 관한 사실을, 주문 영역은 산 것을 가집니다. 회원 탈퇴는 둘을 떼어 내고 주문만 남깁니다." }
 ---
 
 # 회원

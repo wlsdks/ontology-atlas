@@ -30,6 +30,14 @@ describe('resolveGuidePage fallback reports that it substituted', () => {
   });
 });
 
+describe('GUIDE_PAGES order', () => {
+  it('places the FDE chapter right after the chapter that builds the first code map', () => {
+    const segments = GUIDE_PAGES.map((page) => page.segment);
+    expect(segments.indexOf('organization-folder')).toBe(segments.indexOf('from-your-repo') + 1);
+    expect(resolveGuidePage('organization-folder').page.titleKey).toBe('organizationFolder');
+  });
+});
+
 describe('guideCanonicalPath', () => {
   it('canonicalizes the first page segment to the shared /guide address', () => {
     expect(guideCanonicalPath(GUIDE_ENTRY_PAGE)).toBe('guide');

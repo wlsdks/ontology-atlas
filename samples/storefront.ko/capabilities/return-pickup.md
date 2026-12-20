@@ -9,6 +9,7 @@ description: "이미 배송한 물건을 가져오도록 택배 기사를 손님
 domain: domains/fulfillment
 dependencies: [capabilities/carrier-integration]
 elements: [elements/pickup-request]
+relation_notes: { capabilities/carrier-integration: "회수는 반대 방향의 배송입니다. 택배사 예약은 택배사 연동을 거칩니다." }
 ---
 
 # 반품 회수

@@ -9,6 +9,7 @@ description: "Creates a sellable product: name, description, photos, and a place
 domain: domains/catalog
 dependencies: [capabilities/product-category]
 elements: [elements/product-image-store, elements/product-record]
+relation_notes: { capabilities/product-category: "Registration chooses the branch of the category tree where the product hangs, so the tree must exist first." }
 ---
 
 # Product Registration

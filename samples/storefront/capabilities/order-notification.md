@@ -9,6 +9,7 @@ description: "Tells the shopper each time their order changes state, so they nev
 domain: domains/order
 dependencies: [capabilities/customer-messaging]
 elements: []
+relation_notes: { capabilities/customer-messaging: "This capability picks the changes worth a message and writes the text; the actual delivery belongs to Customer Messaging." }
 ---
 
 # Order Status Notification

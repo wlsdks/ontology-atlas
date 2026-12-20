@@ -11,6 +11,7 @@ dependencies: [capabilities/order-lookup]
 elements: []
 review_state: human_decides
 review_note: "탈퇴 뒤 결제 기록을 얼마나 남길지는 법적 보존 기간의 문제라서 소스로는 답할 수 없습니다."
+relation_notes: { capabilities/order-lookup: "진행 중인 주문과 환불이 끝나야 지울 수 있으므로, 탈퇴는 각 주문의 상태를 알아야 합니다. 접수부터 배송 완료까지의 상태는 주문 조회가 보여 줍니다." }
 ---
 
 # 회원 탈퇴

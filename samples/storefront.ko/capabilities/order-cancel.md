@@ -10,6 +10,7 @@ domain: domains/order
 dependencies: [capabilities/payment-cancel, capabilities/stock-tracking]
 relates: [capabilities/order-partial-cancel]
 elements: []
+relation_notes: { capabilities/payment-cancel: "배송 전 취소는 금액이 승인만 되고 아직 정산되지 않은 때라서, 돈은 결제 취소로 전부 돌아갑니다.", capabilities/stock-tracking: "잡아 둔 재고는 재고 수량 관리가 지키는 원장으로 돌아갑니다. 판매와 선점이 뺀 수량을 취소가 되돌리는 곳입니다.", capabilities/order-partial-cancel: "둘 다 배송 전에 주문을 멈춥니다. 주문 취소는 전부를 끝내고, 부분 취소는 일부 상품만 빼고 남은 상품의 배송비, 쿠폰, 적립금을 다시 계산합니다." }
 ---
 
 # 주문 취소

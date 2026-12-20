@@ -1,7 +1,7 @@
 [package]
 name = "ontology-atlas"
 version = "2.17.10"
-description = "Local-first codebase ontology workbench"
+description = "Ontology Atlas desktop app: a Markdown map you and your AI agent keep"
 authors = ["ontology-atlas contributors"]
 edition.workspace = true
 rust-version.workspace = true

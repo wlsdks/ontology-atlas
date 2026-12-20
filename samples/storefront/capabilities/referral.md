@@ -9,6 +9,7 @@ description: "Pays an existing customer for bringing a new one, through coupons 
 domain: domains/marketing
 dependencies: [capabilities/coupon-issue]
 elements: [elements/referral-code]
+relation_notes: { capabilities/coupon-issue: "A referral pays both sides through coupons, and the coupons are issued to them by Coupon Issuing once the condition is met." }
 ---
 
 # Referral Programme
