@@ -5,7 +5,7 @@
     "mcp": "MCP接続",
     "models": "モデル"
   },
-  "title": "エージェント",
+  "title": "エージェント設定",
   "board": {
     "findAgain": "エージェントを再検出",
     "finding": "検出中…",

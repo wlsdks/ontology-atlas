@@ -148,7 +148,7 @@
   },
   "noticed": {
     "title": "Noticed, nothing to keep",
-    "slowHook": "{hook} took {average} on average over {runs, plural, one {# run} other {# runs}}; all hooks took {share} of turn time. Guardrails or Checks shows the settings file that runs it.",
+    "slowHook": "{hook} took {average} on average over {runs, plural, one {# run} other {# runs}}; all hooks took {share} of turn time. Guardrails or Hooks & CI shows the settings file that runs it.",
     "overLimit": "Claude Code loads the first {lineLimit} lines or {byteLimit} of the index; from line {line} on, nothing is loaded."
   },
   "read": {

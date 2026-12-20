@@ -137,7 +137,7 @@
       "goTo_library": "Wikiへ移動",
       "goTo_automations": "自動化へ移動",
       "goTo_projects": "ドメインへ移動",
-      "goTo_agents": "エージェントのセットアップへ移動",
+      "goTo_agents": "エージェント設定へ移動",
       "goTo_mcp": "MCPへ移動",
       "goTo_git": "Gitへ",
       "openSearchPalette": "検索パレットを開く",

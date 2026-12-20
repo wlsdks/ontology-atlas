@@ -38,7 +38,7 @@
 
 1. **安装**：从[下载页面](https://ontologyatlas.com/zh/download/)获取应用。
 2. **打开文件夹**：Atlas 会原地读取其中的 Markdown，或在你的仓库中新建 `atlas/` 文件夹，并且在写入任何内容之前先显示路径。
-3. **连接智能体**：在 **智能体** 的 **MCP 连接** 标签页中，点击你所用工具的 **连接**，重启智能体，然后问问它你的下一个任务。
+3. **连接智能体**：在 **智能体设置**（代码文件夹中为 **Harness** › **设置**）的 **MCP 连接** 标签页中，点击你所用工具的 **连接**，重启智能体，然后问问它你的下一个任务。
 
 macOS（Apple Silicon）版已签名并通过公证，应用内置 MCP 服务器。Linux x64 版提供 `.deb`、`.rpm` 和 AppImage，适用于 glibc 2.35 及以上（Ubuntu 22.04、Debian 12、Fedora）。Windows x64 是未签名的测试版。Intel Mac 和 Arm Linux 没有对应的应用：请在[源码克隆](mcp/README.md#1-register-with-an-agent)中运行 MCP 服务器来连接编码智能体。[Releases](https://github.com/wlsdks/ontology-atlas/releases) 列出了每个版本的文件和校验和。在 GitHub 上标为 **Pre-release** 的版本是测试版：Mac 和 Linux 应用只会更新到正式版本，所以只有手动安装的人才会用到测试版。Windows 测试版不会自行更新。
 
@@ -72,13 +72,13 @@ Atlas 有两种文件夹：你的代码地图 **代码**，和客户组织的地
 代码文件夹里还有这些功能：
 
 - **审阅** 的未验证标签页汇集概念文档中记录的未解问题；代码能回答的由智能体解决，其余的等你回答。[未验证](docs/features/unknowns.md)
-- **智能体** 用来通过 MCP 连接编码智能体、在应用内对话，并设置要用的模型。[智能体](docs/features/agents.md)
+- **智能体设置** 用来通过 MCP 连接编码智能体、在应用内对话，并设置要用的模型；在代码文件夹中它位于 **Harness** › **设置**。[智能体设置](docs/features/agents.md)
 - **补上地图上还没有的代码功能** 开始后，会接连向智能体发出请求，直到在代码中找到的功能都上了地图，或者你让它停下。
 - **自动化** 按计划运行检查，并显示每次运行发现了什么；从 **设置** › **本体文件夹** › **定时检查** 打开。[自动化](docs/features/automations.md)
 - **Harness** 里的 **改进** 根据你的 Claude Code 会话情况最多提出三条笔记，**冲突** 指出各工作树中会相互冲突的分支。两者都在 macOS 上运行。[Harness](docs/features/harness.md)
 - **语义搜索** 能在 Wiki 中找到换了说法或用另一种语言写的段落，使用你电脑上的模型，设置之前是关闭的。[Wiki](docs/features/library/workspace.md)
-- **工作室** 显示哪个智能体会话占用哪个 Git 工作树，以及它的工作是否已合并；依次按 `g` 和 `w` 打开。[工作室](docs/features/work-status.md)
-- **轮到你** 把只有你能决定的事集中在一处：因权限而停下的智能体、等待回复的 Claude Code 会话、尚未作出的决定；每一行都会打开作出该决定的界面。按 `g` 再按 `y`。[轮到你](docs/features/for-you.md)
+- **智能体** 显示此刻哪个智能体在哪个 Git 工作树中工作，以及它的工作是否已合并；没有智能体的工作树会折叠成一行。依次按 `g` 和 `w` 打开。[智能体](docs/features/work-status.md)
+- **需要输入** 把只有你能决定的事集中在一处：因权限而停下的智能体、等待回复的 Claude Code 会话、尚未作出的决定；每一行都会打开作出该决定的界面。按 `g` 再按 `y`。[需要输入](docs/features/for-you.md)
 
 ### FDE：客户组织的地图
 

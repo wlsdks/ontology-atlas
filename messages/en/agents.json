@@ -5,7 +5,7 @@
     "mcp": "MCP",
     "models": "Models"
   },
-  "title": "Agents",
+  "title": "Agent setup",
   "board": {
     "findAgain": "Find agents again",
     "finding": "Finding…",

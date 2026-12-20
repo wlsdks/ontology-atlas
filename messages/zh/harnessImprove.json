@@ -148,7 +148,7 @@
   },
   "noticed": {
     "title": "已发现，无可保留的更改",
-    "slowHook": "{hook} 在 {runs} 次运行中平均耗时 {average}；所有 hook 占轮次时间的 {share}。护栏或检查标签页会显示运行它的设置文件。",
+    "slowHook": "{hook} 在 {runs} 次运行中平均耗时 {average}；所有 hook 占轮次时间的 {share}。护栏或钩子·CI 标签页会显示运行它的设置文件。",
     "overLimit": "Claude Code 只加载目录的前 {lineLimit} 行或 {byteLimit}；从第 {line} 行起不会加载。"
   },
   "read": {

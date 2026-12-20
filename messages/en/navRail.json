@@ -8,7 +8,7 @@
   "library": "Wiki",
   "automations": "Automations",
   "projects": "Domains",
-  "agents": "Agents",
+  "agents": "Agent setup",
   "mcp": "MCP",
   "git": "Git",
   "changes": "Review",
@@ -20,7 +20,7 @@
     "projects": "This project by domain, with the concepts each one holds",
     "library": "Your own files, turned into cited pages",
     "agents": "Coding agents that read and write this folder",
-    "architecture": "What your agent reads, what stops it, what checks it",
+    "architecture": "What your agent reads, what stops it, what checks it, and Agent setup",
     "git": "Files not committed yet, and sending them",
     "workStatus": "Which agent works where, and what your computer is carrying"
   },

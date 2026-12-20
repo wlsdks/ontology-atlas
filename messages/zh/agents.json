@@ -5,7 +5,7 @@
     "mcp": "MCP 连接",
     "models": "模型"
   },
-  "title": "智能体",
+  "title": "智能体设置",
   "board": {
     "findAgain": "重新查找智能体",
     "finding": "正在查找…",

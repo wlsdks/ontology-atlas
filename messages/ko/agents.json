@@ -5,7 +5,7 @@
     "mcp": "MCP 연결",
     "models": "모델"
   },
-  "title": "에이전트",
+  "title": "에이전트 설정",
   "board": {
     "findAgain": "에이전트 다시 찾기",
     "finding": "찾는 중…",

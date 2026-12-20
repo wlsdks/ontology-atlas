@@ -72,8 +72,8 @@
   "runsUnread": "The run history could not be read. Check this folder's permission.",
   "noSummary": "The run finished without a saved summary.",
   "failedNoResult": "The agent did not finish its reply, so this run left no result.",
-  "noAgentReview": "No coding agent was ready on this computer, so this review did not run. Open Agents to sign in, then run it again.",
-  "openAgents": "Open Agents",
+  "noAgentReview": "No coding agent was ready on this computer, so this review did not run. Open Agent setup to sign in, then run it again.",
+  "openAgents": "Open Agent setup",
   "failedError": "This run stopped on an error: {detail}. Run it again; if the same error comes back, open the folder again.",
   "failedFolderNotRead": "Atlas had not finished reading this folder, so this run checked nothing. Run it again in a moment.",
   "undone": {
@@ -189,7 +189,7 @@
     "skippedUncommitted": "{count, plural, one {# concept was skipped because its document has} other {# concepts were skipped because their documents have}} changes you have not committed.",
     "ignored": "{count, plural, one {# answer named a concept that was not in this run, so Atlas ignored it.} other {# answers named concepts that were not in this run, so Atlas ignored them.}}",
     "none": "No concept's code changed after its document, so no agent ran.",
-    "noAgent": "No coding agent was ready on this computer, so nothing was rechecked. Open Agents to sign in, then run it again.",
+    "noAgent": "No coding agent was ready on this computer, so nothing was rechecked. Open Agent setup to sign in, then run it again.",
     "heldBranch": "Not run: {branch} is the remote's default branch, and a recheck commits only on a working branch. Switch to a working branch, then run it again.",
     "heldGit": "Not run. {reason}",
     "replyUnreadable": "The agent's reply could not be read, so no document was changed. Run it again.",
@@ -289,7 +289,7 @@
     },
     "invalid": {
       "follow": "“{then}” cannot follow “{step}”. Pick another block for Then.",
-      "noService": "No service is connected in this folder. Connect one under Agents, or pick another block for Do.",
+      "noService": "No service is connected in this folder. Connect one in Agent setup, or pick another block for Do.",
       "pickService": "Pick the service to import from.",
       "serviceNotReady": "No service can be used here yet. Follow the note beside the blocks, or pick another block for Do."
     },
@@ -302,8 +302,8 @@
       "recheckMark": "{cadence}, while Atlas is open, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, never pushing. One press under Run history undoes the run.",
       "checkMapReview": "{cadence}, while Atlas is open, Atlas compares every concept with your files and Git by fixed rules and lists what is new in Review, under To review. No agent and no AI run, and nothing leaves this computer. No document changes."
     },
-    "noAgent": "No coding agent is ready on this computer. You can save this automation; its runs stop until you sign an agent in under Agents.",
-    "agentUnknown": "Atlas could not tell whether a coding agent is signed in. You can save this automation; check the agent under Agents.",
+    "noAgent": "No coding agent is ready on this computer. You can save this automation; its runs stop until you sign an agent in through Agent setup.",
+    "agentUnknown": "Atlas could not tell whether a coding agent is signed in. You can save this automation; check the agent in Agent setup.",
     "running": "Running now. Changes you save apply from the next run.",
     "lastFailed": "The last run failed. Run history says why.",
     "kindChanges": "This changes what the automation does. Saving allows it on this computer.",

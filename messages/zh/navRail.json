@@ -7,7 +7,7 @@
   "library": "Wiki",
   "automations": "自动化",
   "projects": "领域",
-  "agents": "智能体",
+  "agents": "智能体设置",
   "mcp": "MCP",
   "git": "Git",
   "changes": "审阅",
@@ -18,7 +18,7 @@
     "projects": "按领域查看这个项目，以及各领域包含的概念",
     "library": "用你自己的资料整理成、带出处的页面",
     "agents": "读写这个文件夹的编程代理",
-    "architecture": "代理读什么、被什么拦下、由什么检查",
+    "architecture": "智能体读什么、被什么拦下、由什么检查，以及智能体设置",
     "git": "尚未提交的文件，以及推送它们",
     "workStatus": "哪个代理在哪里工作，以及电脑的负载",
     "forYou": "来自每个智能体和界面、只有你能决定的事"

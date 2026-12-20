@@ -340,8 +340,8 @@
     },
     "launch": {
       "title": "The agent could not be started",
-      "hint": "Agents shows what state this agent is in. The button below opens it.",
-      "door": "Open Agents"
+      "hint": "Agent setup shows what state this agent is in. The button below opens it.",
+      "door": "Open Agent setup"
     },
     "network": {
       "title": "Cannot connect to the network",

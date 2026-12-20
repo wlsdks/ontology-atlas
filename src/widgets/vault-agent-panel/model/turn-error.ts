@@ -17,7 +17,7 @@ export function isTurnErrorCode(code: string): code is TurnErrorCode {
   return Object.hasOwn(ERROR_COPY_KEY, code);
 }
 
-/** A key the provider refused or a model that runs elsewhere is repaired in Agents → Models; the rest by asking again. */
+/** A key the provider refused or a model that runs elsewhere is repaired in Agent setup › Models; the rest by asking again. */
 export function errorRepair(code: TurnErrorCode): 'openModels' | 'askAgain' {
   return code === 'rejected' || code === 'cloud-model' ? 'openModels' : 'askAgain';
 }

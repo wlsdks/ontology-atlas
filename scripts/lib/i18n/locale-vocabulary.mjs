@@ -210,8 +210,23 @@ export const VOCABULARY = {
         'changeBriefing.recheck.title',
         'gitBriefing.title',
         'searchWidgets.shortcuts.rows.goTo_changes',
+        'forYou.action.unknowns',
       ],
     },
+  },
+  // The screen that connects agents and sets up models is named one way everywhere (decision
+  // "Agent setup moves into Harness"): the bare agents word now names the Working list, so a
+  // pointer to the setup screen that says only that word sends people to the wrong page. The ko
+  // and ja rail tiles keep the short word: the full name passes the rail's label width, and the
+  // wiki and organization rails that draw this tile have no Working tile beside it.
+  setupWord: {
+    applies: ['ko', 'en', 'ja', 'zh'],
+    en: { name: 'Agent setup', banned: /\bAgents\s*[→›]\s*Models\b|\bAgents setup\b/ },
+    ko: { name: '에이전트 설정', banned: /에이전트\s*[→›]\s*모델/ },
+    ja: { name: 'エージェント設定', banned: /エージェント\s*[→›]\s*モデル|「エージェント」の「モデル」/ },
+    zh: { name: '智能体设置', banned: /智能体\s*[→›]\s*模型|“智能体”的“模型”/ },
+    labels: ['navRail.agents', 'agents.title', 'searchWidgets.shortcuts.rows.goTo_agents'],
+    shortTile: { ko: 'navRail.agents', ja: 'navRail.agents' },
   },
   folderWord: {
     applies: ['ko', 'en', 'ja', 'zh'],

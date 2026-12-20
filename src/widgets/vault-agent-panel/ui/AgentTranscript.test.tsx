@@ -206,7 +206,7 @@ describe('AgentTranscript', () => {
     expect(onPrefill).toHaveBeenCalledWith(QUESTION);
   });
 
-  it('a refused key opens Agents → Models, and the provider sentence waits under Details', () => {
+  it('a refused key opens Agent setup › Models, and the provider sentence waits under Details', () => {
     const { onOpenModels } = renderTranscript([
       turn({ status: 'failed', events: [...turn().events, { kind: 'notice', code: 'rejected', text: `${panel('en')('notice.rejected')} (invalid x-api-key)` }] }),
     ], { locale: 'en' });
