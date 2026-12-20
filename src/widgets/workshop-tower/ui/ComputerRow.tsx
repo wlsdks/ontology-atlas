@@ -29,6 +29,8 @@ export interface ComputerRowProps {
   status: 'pending' | 'read' | 'failed';
   sample: LoadRead | null;
   judgement: ComputerJudgement;
+  /** Worktrees whose session is working now: the cards the CPU count sits under. */
+  working: number;
 }
 
 const decimal = (value: number) => value.toFixed(1);
@@ -59,10 +61,11 @@ function NowFigure({ head, used, capacity, parts, cells, usedInk, word, wordInk,
 }
 
 /**
- * Row 0 of Workshop: this computer's verdict and its cause, the worktrees at work against the fit,
- * and cores and memory in use against their capacity. It renders only when a sample arrives.
+ * Row 0 of Workshop: this computer's verdict and its cause, how many of the working worktrees use
+ * CPU and, once one has, about how many fit at once, and cores and memory in use against their
+ * capacity. It renders only when a sample arrives.
  */
-export const ComputerRow = memo(function ComputerRow({ status, sample, judgement }: ComputerRowProps) {
+export const ComputerRow = memo(function ComputerRow({ status, sample, judgement, working }: ComputerRowProps) {
   const t = useTranslations('workStatus');
   const figures = status === 'read' && sample ? computerFiguresOf(sample) : null;
   const times = judgement.queueTimes;
@@ -84,13 +87,15 @@ export const ComputerRow = memo(function ComputerRow({ status, sample, judgement
             {judgement.cause === 'queue' ? t('computer.cause.queue', { times: decimal(times ?? 0) }) : t(`computer.cause.${judgement.cause}`)}
           </p>
         ) : null}
-        {judgement.fit !== null ? (
+        {status === 'read' && judgement.hold !== null ? (
           <p data-testid="workshop-computer-fit" className={FIT_CLASS}>
             <span>{t('computer.fit.label')}</span>
-            <CountPips count={judgement.atWork} limit={judgement.fit} />
+            <CountPips count={judgement.atWork} limit={Math.max(working, judgement.atWork)} />
             <span className={cn('tabular-nums', overFit ? WATCH_INK : 'text-[color:var(--color-text-secondary)]')}>
-              {t('computer.fit.count', { running: judgement.atWork, fits: judgement.fit })}
+              {t('computer.fit.count', { running: judgement.atWork, working })}
             </span>
+            {/* A bare text item in the flex line: the row keeps its node budget. */}
+            {judgement.fit !== null ? t('computer.fit.room', { fits: judgement.fit }) : null}
           </p>
         ) : null}
       </div>

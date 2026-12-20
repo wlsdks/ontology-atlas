@@ -329,8 +329,9 @@
       "gpu": "GPUが30秒間90%を超えています"
     },
     "fit": {
-      "label": "作業中のワークツリー",
-      "count": "{running} / 約{fits}"
+      "label": "CPUを使っているワークツリー",
+      "count": "{working, number}件中 {running, number}件",
+      "room": "同時に約 {fits, number} 件まで"
     },
     "queue": "待ち行列 ×{times}",
     "pressure": {

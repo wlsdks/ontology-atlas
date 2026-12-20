@@ -40,11 +40,11 @@ const OVER = read(
   Object.fromEntries(Array.from({ length: 14 }, (_, index) => [`w${index}`, worktree(1)])),
 );
 
-const show = (props: ComputerRowProps) => render(<IntlProvider locale="en" messages={enMessages}><ComputerRow {...props} /></IntlProvider>);
+const show = (props: Omit<ComputerRowProps, 'working'> & { working?: number }) => render(<IntlProvider locale="en" messages={enMessages}><ComputerRow working={0} {...props} /></IntlProvider>);
 
 describe('ComputerRow', () => {
   it('says Overloaded with its cause, cores over 12 cells and memory over 64 with the heaviest agent red', () => {
-    const { container } = show({ status: 'read', sample: OVER, judgement: judged(OVER) });
+    const { container } = show({ status: 'read', sample: OVER, judgement: judged(OVER), working: 12 });
     expect(screen.getByTestId('workshop-computer-verdict')).toHaveTextContent('Overloaded');
     expect(screen.getByTestId('workshop-computer-cause')).toHaveTextContent('Memory pressure is critical');
     const cores = screen.getByTestId('workshop-computer-cores');
@@ -53,18 +53,32 @@ describe('ComputerRow', () => {
     const memory = screen.getByTestId('workshop-computer-memory');
     expect(memory).toHaveTextContent('GB62.1 / 64Pressure critical');
     expect(memory.querySelector('[data-level-tone="act"]')?.getAttribute('d')?.match(/M/g)).toHaveLength(1);
-    expect(screen.getByTestId('workshop-computer-fit')).toHaveTextContent('Worktrees at work+214 / about 1');
+    expect(screen.getByTestId('workshop-computer-fit')).toHaveTextContent(/^Worktrees using CPU\+214 of 12fits about 12 at once$/);
     expect(container.querySelectorAll('*').length).toBeLessThanOrEqual(ROW_NODES);
   });
 
   it('stands every figure against its capacity, calm with the room to spare', () => {
     const sample = read({}, { 101: session(8.3, 3.4) }, { a: worktree(3.4), b: worktree(0.9), c: worktree(0.1) });
-    show({ status: 'read', sample, judgement: judged(sample) });
+    show({ status: 'read', sample, judgement: judged(sample), working: 3 });
     expect(screen.getByTestId('workshop-computer-verdict')).toHaveTextContent('Room to spare');
     expect(screen.queryByTestId('workshop-computer-cause')).toBeNull();
     expect(screen.getByTestId('workshop-computer-cores')).toHaveTextContent('5.9 / 12');
     expect(screen.getByTestId('workshop-computer-memory')).toHaveTextContent('41.0 / 64');
-    expect(screen.getByTestId('workshop-computer-fit')).toHaveTextContent('3 / about 30');
+    expect(screen.getByTestId('workshop-computer-fit')).toHaveTextContent('Worktrees using CPU3 of 3fits about 30 at once');
+  });
+
+  it('counts the worktrees using CPU out of the working ones, and estimates no fit while none uses CPU', () => {
+    const sample = read({}, {}, { a: worktree(0.02), b: worktree(0), c: worktree(0.05) });
+    show({ status: 'read', sample, judgement: judged(sample), working: 3 });
+    expect(screen.getByTestId('workshop-computer-fit')).toHaveTextContent(/^Worktrees using CPU0 of 3$/);
+    expect(screen.getByTestId('workshop-computer-fit')).not.toHaveTextContent('fits about');
+    expect(screen.getByTestId('workshop-computer-fit').querySelector('[data-pips]')).toHaveAttribute('data-pips', '0+0/3');
+  });
+
+  it('says about how many fit at once from a window average of 2 at a 5-minute load of 1 per core', () => {
+    const sample = read({ loadAverage5: 12 }, {}, { a: worktree(1), b: worktree(1) });
+    show({ status: 'read', sample, judgement: judged(sample), working: 2 });
+    expect(screen.getByTestId('workshop-computer-fit')).toHaveTextContent(/2 of 2fits about 5 at once$/);
   });
 
   it('says Reading before the first sample and Not read after a failed one, drawing no figure and no zero', () => {
@@ -72,7 +86,7 @@ describe('ComputerRow', () => {
     expect(screen.getByTestId('workshop-computer-verdict')).toHaveTextContent('Reading');
     expect(container.querySelector('svg')).toBeNull();
     const failed: ComputerJudgement = judged({ status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null });
-    rerender(<IntlProvider locale="en" messages={enMessages}><ComputerRow status="failed" sample={null} judgement={failed} /></IntlProvider>);
+    rerender(<IntlProvider locale="en" messages={enMessages}><ComputerRow status="failed" sample={null} judgement={failed} working={0} /></IntlProvider>);
     expect(screen.getByTestId('workshop-computer-verdict')).toHaveTextContent('Not read');
     expect(container.textContent).not.toMatch(/\d/);
   });
@@ -88,7 +102,7 @@ describe('ComputerRow', () => {
       renderPage = () => setTick(tick => tick + 1);
       return (
         <IntlProvider locale="en" messages={enMessages}>
-          <ComputerRow status="read" sample={sample} judgement={judgement} />
+          <ComputerRow status="read" sample={sample} judgement={judgement} working={2} />
         </IntlProvider>
       );
     }

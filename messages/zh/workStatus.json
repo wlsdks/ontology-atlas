@@ -329,8 +329,9 @@
       "gpu": "GPU 已连续 30 秒超过 90%"
     },
     "fit": {
-      "label": "工作中的工作树",
-      "count": "{running} / 约 {fits}"
+      "label": "占用 CPU 的工作树",
+      "count": "{working, number} 个中 {running, number} 个",
+      "room": "同时约可容纳 {fits, number} 个"
     },
     "queue": "排队 ×{times}",
     "pressure": {

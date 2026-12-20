@@ -149,6 +149,8 @@ export function WorkStatusPage() {
     [arrange, allRooms, tracks, live.sessions],
   );
   const waiting = arrange === 'session' ? waitingSessions : allRooms.filter(room => room.state.kind === 'waiting').length;
+  /** The worktrees whose session is working: the cards the load line's CPU count sits under. */
+  const sessionsWorking = allRooms.filter(room => room.state.kind === 'working').length;
   /** Points at the rooms a header count names: the building first, a worktree without an agent its folded line's rooms. */
   const pointTo = (show: () => void, withoutAgent: boolean) => {
     const unfold = withoutAgent && !showWithout;
@@ -316,7 +318,7 @@ export function WorkStatusPage() {
       />
       <section data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
       {load.status === 'pending' || load.status === 'read' || load.status === 'failed' ? (
-        <ComputerRow status={load.status} sample={load.sample} judgement={load.judgement} />
+        <ComputerRow status={load.status} sample={load.sample} judgement={load.judgement} working={sessionsWorking} />
       ) : null}
       <ModelsInUse rows={sessionList.rows} />
       {plan === null || tracks === null ? (

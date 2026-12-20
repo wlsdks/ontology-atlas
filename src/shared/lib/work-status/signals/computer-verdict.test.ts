@@ -184,10 +184,15 @@ describe('the fit', () => {
   });
 
   it('is at least 1, and absent without a 5-minute load average', () => {
-    expect(fitOf([0, 0], 3)).toBe(1);
+    expect(fitOf([0, 1], 3)).toBe(1);
     expect(fitOf([1], 30)).toBe(1);
     expect(fitOf([4], null)).toBeNull();
     expect(fitOf([4], 0)).toBeNull();
+  });
+
+  it('makes no estimate when no worktree used CPU in the window', () => {
+    expect(fitOf([0, 0, 0], 1)).toBeNull();
+    expect(fitOf([2, 2], 1)).toBe(5);
   });
 
   it('keeps no failed sample in its average', () => {

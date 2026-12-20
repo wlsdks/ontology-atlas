@@ -329,8 +329,9 @@
       "gpu": "GPU above 90% for 30 seconds"
     },
     "fit": {
-      "label": "Worktrees at work",
-      "count": "{running} / about {fits}"
+      "label": "Worktrees using CPU",
+      "count": "{running, number} of {working, number}",
+      "room": "fits about {fits, number} at once"
     },
     "queue": "Queue ×{times}",
     "pressure": {
