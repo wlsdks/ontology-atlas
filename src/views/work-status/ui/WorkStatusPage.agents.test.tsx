@@ -1,8 +1,8 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import type { WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
+import type { AgentSessionRow, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import en from '../../../../messages/en.json';
 
@@ -12,7 +12,7 @@ import en from '../../../../messages/en.json';
  */
 
 const NOW_S = 1_795_260_000;
-const env = vi.hoisted(() => ({ read: null as unknown, activity: new Map() }));
+const env = vi.hoisted(() => ({ read: null as unknown, activity: new Map(), sessions: [] as AgentSessionRow[] }));
 vi.mock('@/entities/vault-session', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useLocalVaultState: () => ({ status: 'loaded', handle: {}, restoreAttempted: true }),
@@ -31,6 +31,10 @@ vi.mock('@/shared/lib/preferences/work-status-preferences', async (importOrigina
   useSessionNamesEnabled: () => false,
   useFilePulseEnabled: () => false,
   useLoadReadEnabled: () => false,
+}));
+vi.mock('@/shared/lib/work-status/use-agent-sessions', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useAgentSessions: () => ({ rows: env.sessions, status: env.sessions.length > 0 ? 'read' : 'off', readAtMs: NOW_S * 1000 }),
 }));
 vi.mock('../model/use-work-status', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -81,6 +85,7 @@ const roomKeys = () => screen.queryAllByTestId('work-room').map((room) => room.d
 
 beforeEach(() => {
   window.localStorage.clear();
+  env.sessions = [];
   // Under reduced motion a room that comes in only fades; jsdom has no animation to play.
   Element.prototype.animate ??= () => ({ cancel() {} }) as unknown as Animation;
   const worktrees = [
@@ -120,4 +125,19 @@ it('keeps the header and the folded line when no worktree has an agent', async (
   expect(roomKeys()).toEqual([]);
   expect(screen.getByTestId('work-status-arrange')).toBeInTheDocument();
   expect(screen.getByTestId('agents-without-agent')).toHaveTextContent('Worktrees without an agent (2)');
+});
+
+it('points every wait at Needs input: the header names it in that tile\'s words and the card\'s state opens it', async () => {
+  const read = env.read as { snapshot: { worktrees: WorktreeRow[] } };
+  const worktrees = read.snapshot.worktrees.map((worktree) => (worktree.id === 'waits' ? { ...worktree, agentProcesses: [{ pid: 101, tool: 'claudeCode' as const, startedAt: NOW_S - 3600 }] } : worktree));
+  env.read = { ...read, snapshot: { ...read.snapshot, worktrees } };
+  env.sessions = [{ worktreeId: 'waits', pid: 101, state: 'waitingApproval' }];
+  await openAgents();
+  const header = screen.getByTestId('work-status-alert-waiting');
+  expect(header).toHaveTextContent('1 needs input');
+  expect(header).toHaveAttribute('href', '/for-you/');
+  const room = screen.getAllByTestId('work-room').find((element) => element.dataset.roomKey === 'waits')!;
+  const state = within(room).getByTestId('work-room-wait');
+  expect(state).toHaveTextContent(en.workStatus.room.waitingApproval);
+  expect(state).toHaveAttribute('href', '/for-you/');
 });

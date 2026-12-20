@@ -69,11 +69,11 @@ function screenLists(room: RoomEntry): ScreenLists {
   return { commits: activity?.onBase ? Math.min(commits, BASE_SCREEN_COMMITS) : commits, files: activity?.files.length ?? 0, areas: changedAreas(activity?.files ?? []).length };
 }
 
-function RoomFace({ room, live, face, copy, retiring, showOwner, alone }: { room: RoomEntry; live: RoomLive; face: FaceSize; copy: RoomCopy; retiring: boolean; showOwner: boolean; alone: boolean }) {
-  if (face.size !== 'large') return <MiniRoom room={room} live={live} copy={copy} showOwner={showOwner} retiring={retiring} />;
+function RoomFace({ room, live, face, copy, retiring, showOwner, alone, linked }: { room: RoomEntry; live: RoomLive; face: FaceSize; copy: RoomCopy; retiring: boolean; showOwner: boolean; alone: boolean; linked: boolean }) {
+  if (face.size !== 'large') return <MiniRoom room={room} live={live} copy={copy} showOwner={showOwner} retiring={retiring} linked={linked} />;
   const lists = screenLists(room);
   const areas = listsAreas(face.w, lists, alone);
-  return <LargeRoom room={room} live={live} unit={face.unit} rows={screenRows(face)} fileColumns={fileColumns(face.w, lists.commits > 0, areas)} areas={areas} copy={copy} retiring={retiring} />;
+  return <LargeRoom room={room} live={live} unit={face.unit} rows={screenRows(face)} fileColumns={fileColumns(face.w, lists.commits > 0, areas)} areas={areas} copy={copy} retiring={retiring} linked={linked} />;
 }
 
 /** A merged room fades its content to its own wall, then the wall fades, in the last moments of its stay. */
@@ -115,6 +115,18 @@ function sameRoomProps(a: RoomProps, b: RoomProps) {
 }
 
 const Room = memo(DrawnRoom, sameRoomProps);
+
+/** A waiting room's state words on its face now, which open Needs input (`WaitWords`). */
+const waitWordsOf = (room: HTMLElement) => room.querySelector<HTMLElement>(':scope > [data-room-face]:not([data-face-leaving]) [data-room-wait]');
+
+/** Whether the pointer is over a waiting room's state words, under the button that covers the room. */
+function overWaitWords(event: ReactPointerEvent<HTMLDivElement>): boolean {
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest('[data-room-wait]')) return true;
+  if (!target?.matches('[data-room-press]')) return false;
+  const rect = waitWordsOf(event.currentTarget)?.getBoundingClientRect();
+  return rect !== undefined && event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+}
 
 /**
  * One room's frame. Its element sits at its box by transform. When the building gives it a new size,
@@ -181,6 +193,14 @@ function DrawnRoom({ room, live, box, copy, retiring, showOwner, alone, reduced,
     return () => fades.forEach(fade => fade.cancel());
   }, [retiring, reduced]);
 
+  // The button covering the room lets the pointer through to a waiting room's state words while
+  // over them, so they open Needs input and the rest of the room still opens its panel.
+  const [overWait, setOverWait] = useState(false);
+  const waitable = Boolean(onPress) && !ghost && room.state.kind === 'waiting';
+  const trackWait = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const over = overWaitWords(event);
+    if (over !== overWait) setOverWait(over);
+  };
   const look = roomLook(room.state);
   const style = {
     transform: translate(ghost?.from ?? box),
@@ -201,6 +221,9 @@ function DrawnRoom({ room, live, box, copy, retiring, showOwner, alone, reduced,
       data-room-retiring={retiring || undefined}
       data-room-alert={ghost ? undefined : roomAlertOf(room.state) ?? undefined}
       data-room-pressed={pressed || undefined}
+      data-over-wait={(waitable && overWait) || undefined}
+      onPointerMove={waitable ? trackWait : undefined}
+      onPointerLeave={waitable && overWait ? () => setOverWait(false) : undefined}
       data-session={ghost ? undefined : room.session?.key}
       data-room-flashes={ghost ? undefined : live.flash}
       aria-hidden={ghost ? true : undefined}
@@ -228,11 +251,11 @@ function DrawnRoom({ room, live, box, copy, retiring, showOwner, alone, reduced,
           className={cn(styles.face, styles.notched)}
           style={{ width: faces.leaving.w, height: faces.leaving.h }}
         >
-          <RoomFace room={faces.leaving.room} live={live} face={faces.leaving} copy={copy} retiring={retiring} showOwner={showOwner} alone={alone} />
+          <RoomFace room={faces.leaving.room} live={live} face={faces.leaving} copy={copy} retiring={retiring} showOwner={showOwner} alone={alone} linked={false} />
         </div>
       ) : null}
       <div key={`face-${current.id}`} data-room-face data-spread={current.size === 'mini' && current.w >= SPREAD_MINI_W} data-unit={current.unit} className={cn(styles.face, styles.notched, 'h-full w-full')}>
-        {faces.ready ? <RoomFace room={room} live={live} face={current} copy={copy} retiring={retiring} showOwner={showOwner} alone={alone} /> : null}
+        {faces.ready ? <RoomFace room={room} live={live} face={current} copy={copy} retiring={retiring} showOwner={showOwner} alone={alone} linked={!ghost} /> : null}
       </div>
       {onPress && !ghost ? (
         <button

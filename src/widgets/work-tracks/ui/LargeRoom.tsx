@@ -14,6 +14,7 @@ import { BranchName } from './BranchName';
 import { CommitLog } from './CommitLog';
 import { SessionLineRow } from './SessionLineRow';
 import { SwapText } from './SwapText';
+import { WaitWords } from './WaitWords';
 import type { MonitorCopy, ScreenArea, ScreenFile, StatusTone, useRoomCopy } from './use-room-copy';
 import styles from './rooms.module.css';
 import { holdFor } from '@/shared/lib/scheduling/delays';
@@ -228,7 +229,7 @@ function ScreenFoot({ screen }: { screen: MonitorCopy }) {
  * state and its time, then how long the session has worked, the last minute's file changes and the
  * load.
  */
-function WallFacts({ screen }: { screen: MonitorCopy }) {
+function WallFacts({ screen, waiting }: { screen: MonitorCopy; waiting: boolean }) {
   const details = [
     screen.worked ? { key: 'worked', value: screen.worked, className: 'text-[color:var(--color-text-tertiary)]', testId: undefined } : null,
     screen.lastMinute ? { key: 'minute', value: screen.lastMinute, className: 'text-[color:var(--color-text-secondary)]', testId: 'work-room-last-minute' } : null,
@@ -239,7 +240,9 @@ function WallFacts({ screen }: { screen: MonitorCopy }) {
       <div className={styles.wallFactsText}>
         <span className={styles.wallLine}>
           {/* The time beside the state gives way first; the state is cut only when it alone is wider than the wall. */}
-          <span className={cn(STATE_TONE[screen.state.tone], 'flex max-w-full flex-none text-title leading-title font-[var(--font-weight-strong)]')}><SwapText value={screen.state.lead} /></span>
+          <span className={cn(STATE_TONE[screen.state.tone], 'flex max-w-full flex-none text-title leading-title font-[var(--font-weight-strong)]')}>
+            <WaitWords waiting={waiting} className="flex min-w-0"><SwapText value={screen.state.lead} /></WaitWords>
+          </span>
           {screen.state.rest ? <span className="flex min-w-0 text-body leading-body text-[color:var(--color-text-secondary)]"><SwapText value={screen.state.rest} /></span> : null}
         </span>
         {details.length > 0 ? (
@@ -320,7 +323,7 @@ function Cart({ room, landing }: { room: RoomEntry; landing: number }) {
  * The wall under the screen says the room's state, the cart of commits rides the rail, and it ends
  * at a stop named `main`; the session is on the screen's bezel.
  */
-export function LargeRoom({ room, live, unit, rows, fileColumns, areas, copy, retiring }: {
+export function LargeRoom({ room, live, unit, rows, fileColumns, areas, copy, retiring, linked }: {
   room: RoomEntry;
   /** What the session list, the file-change pulse and load say of this room. */
   live: RoomLive;
@@ -334,6 +337,8 @@ export function LargeRoom({ room, live, unit, rows, fileColumns, areas, copy, re
   copy: RoomCopy;
   /** The worktree just merged: once the crate is in, the lights go out. */
   retiring: boolean;
+  /** A waiting room's state opens Needs input; a face that is leaving holds nothing to press. */
+  linked: boolean;
 }) {
   const landed = useRise(room.track.ahead);
   const look = roomLook(room.state);
@@ -359,7 +364,7 @@ export function LargeRoom({ room, live, unit, rows, fileColumns, areas, copy, re
           <i className={styles.hatch} data-open={room.stage === 'main'} />
         </div>
         <Cart room={room} landing={landed} />
-        <WallFacts screen={wallScreen} />
+        <WallFacts screen={wallScreen} waiting={linked && room.state.kind === 'waiting'} />
         <Monitor room={room} live={live} copy={copy} rows={rows} fileColumns={sameFolder ? 0 : fileColumns} areas={!sameFolder && areas} />
         <i aria-hidden className={styles.rim} />
         <RoomPulse flash={live.flash} />

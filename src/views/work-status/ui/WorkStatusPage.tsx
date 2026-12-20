@@ -149,12 +149,12 @@ export function WorkStatusPage() {
     [arrange, allRooms, tracks, live.sessions],
   );
   const waiting = arrange === 'session' ? waitingSessions : allRooms.filter(room => room.state.kind === 'waiting').length;
-  /** Points at what a header count names; a count of rooms shows the building first, a worktree without an agent its folded line's rooms. */
-  const pointTo = (show: () => void, rooms: boolean, withoutAgent = false) => {
+  /** Points at the rooms a header count names: the building first, a worktree without an agent its folded line's rooms. */
+  const pointTo = (show: () => void, withoutAgent: boolean) => {
     const unfold = withoutAgent && !showWithout;
-    if (!unfold && (!rooms || arrange === 'folder')) return show();
+    if (!unfold && arrange === 'folder') return show();
     if (unfold) setShowWithout(true);
-    if (rooms && arrange !== 'folder') workshopArrangement.write('folder');
+    if (arrange !== 'folder') workshopArrangement.write('folder');
     // The rooms are drawn by the commit the new arrangement or the unfolded line starts; the pointing follows it.
     intent.step(() => {
       show();
@@ -261,12 +261,7 @@ export function WorkStatusPage() {
                 </Link>
               </span>
             ) : null}
-            <WaitingLine
-              count={waiting}
-              ages={waitAges}
-              title={arrange === 'session' ? t('bySession.pointTo') : t('header.pointTo')}
-              onPoint={() => pointTo(() => pointToRooms('waiting', reduced), false)}
-            />
+            <WaitingLine count={waiting} ages={waitAges} />
             {conflicts > 0 ? (
               <span>
                 {' · '}
@@ -282,7 +277,7 @@ export function WorkStatusPage() {
                   type="button"
                   data-testid={`work-status-alert-${alert.kind}`}
                   title={t('header.pointTo')}
-                  onClick={() => pointTo(() => pointToRooms(alert.kind, reduced), true, alert.kind === 'cleanup')}
+                  onClick={() => pointTo(() => pointToRooms(alert.kind, reduced), alert.kind === 'cleanup')}
                   className={ALERT_CLASS}
                 >
                   {alert.label}

@@ -75,6 +75,12 @@
   border-color: color-mix(in srgb, var(--ink) 80%, transparent);
 }
 
+/* Over a waiting room's state words the button lets the pointer through, so the words open Needs input. */
+.room[data-over-wait] > .press {
+  pointer-events: none;
+  border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
 .press:focus-visible {
   outline: 2px solid var(--color-indigo-focus-ring);
   outline-offset: 2px;

@@ -16,7 +16,7 @@
     "ended": "会话已结束",
     "started": "{time} 开始",
     "worktrees": "{count} 个工作树",
-    "waiting": "等你回复 {count}",
+    "waiting": "{count} 项需要输入",
     "cleanup": "{count} 个待清理",
     "onStage": "台上 {count}",
     "below": "下方 {count}"
@@ -92,7 +92,6 @@
     "showInFolders": "按文件夹显示这个会话的文件夹",
     "withoutSession": "{count} 个文件夹没有会话",
     "showByFolder": "按文件夹显示",
-    "pointTo": "显示是哪些会话",
     "none": {
       "title": "{repo} 中没有正在工作的代理会话",
       "body": "Claude Code、Codex 或 Atlas 中的 Claude Agent 在这个仓库的文件夹中工作时，会显示在这里。按文件夹排列时会显示所有工作树。"
@@ -214,7 +213,7 @@
   "gitRefusedBody": "在该文件夹中运行 git status 可以看到原因。解决后请重新读取。",
   "readAgain": "重新读取",
   "header": {
-    "waiting": "等你回复 {count}",
+    "waiting": "{count} 项需要输入",
     "sameFolder": "同一文件夹 {count}",
     "cleanup": "待清理 {count}",
     "pointTo": "显示是哪些工作树",

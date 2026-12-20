@@ -16,7 +16,7 @@
     "ended": "세션 끝남",
     "started": "{time} 시작",
     "worktrees": "워크트리 {count}",
-    "waiting": "내 답 대기 {count}",
+    "waiting": "입력 필요 {count}",
     "cleanup": "정리 필요 {count}",
     "onStage": "무대 {count}",
     "below": "아래 {count}"
@@ -92,7 +92,6 @@
     "showInFolders": "이 세션의 폴더를 폴더별로 보기",
     "withoutSession": "세션 없는 폴더 {count}개",
     "showByFolder": "폴더별로 보기",
-    "pointTo": "어느 세션인지 보기",
     "none": {
       "title": "{repo}에서 작업 중인 에이전트 세션이 없어요",
       "body": "Claude Code, Codex, Atlas 안의 Claude Agent가 이 저장소의 폴더에서 작업하면 여기에 나와요. 폴더별 보기에는 모든 워크트리가 나와요."
@@ -214,7 +213,7 @@
   "gitRefusedBody": "그 폴더에서 git status를 실행하면 이유가 보여요. 해결한 뒤 다시 읽어 주세요.",
   "readAgain": "다시 읽기",
   "header": {
-    "waiting": "내 답 대기 {count}",
+    "waiting": "입력 필요 {count}",
     "sameFolder": "같은 폴더 {count}",
     "cleanup": "정리 {count}",
     "pointTo": "어느 워크트리인지 보기",

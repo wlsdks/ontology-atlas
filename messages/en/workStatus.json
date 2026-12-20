@@ -16,7 +16,7 @@
     "ended": "Session ended",
     "started": "started {time}",
     "worktrees": "{count, plural, one {# worktree} other {# worktrees}}",
-    "waiting": "{count} waiting for you",
+    "waiting": "{count, plural, one {# needs input} other {# need input}}",
     "cleanup": "{count} to clean up",
     "onStage": "{count} on stage",
     "below": "{count} below"
@@ -92,7 +92,6 @@
     "showInFolders": "Show this session's folders by folder",
     "withoutSession": "{count, plural, one {# folder without a session} other {# folders without a session}}",
     "showByFolder": "Show them by folder",
-    "pointTo": "Show which sessions",
     "none": {
       "title": "No agent session is working in {repo}",
       "body": "A session shows here when Claude Code, Codex or Claude Agent in Atlas works in one of this repository's folders. By folder shows every worktree."
@@ -214,7 +213,7 @@
   "gitRefusedBody": "Run git status in that folder to see why. Once that is settled, read it again.",
   "readAgain": "Read again",
   "header": {
-    "waiting": "{count} waiting for you",
+    "waiting": "{count, plural, one {# needs input} other {# need input}}",
     "sameFolder": "{count} in one folder",
     "cleanup": "{count} to clean up",
     "pointTo": "Show which worktrees",
