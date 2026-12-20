@@ -13,9 +13,10 @@ for (const width of [1440, 1920, 2560]) {
     await page.setViewportSize({ width, height: 900 });
     await installDesktopRailRuntime(page);
     await mountDesktopVault(page);
-    // A code folder keeps agent setup in Harness › Setup.
-    await page.getByTestId("app-nav-rail-item-architecture").click();
-    await page.locator("#harness-tab-setup").click();
+    // With no agent installed one press of the Agents tile opens Agent setup.
+    const agentsTile = page.getByTestId("app-nav-rail-item-workStatus");
+    await expect(agentsTile).toHaveAttribute("href", /\/agents\//);
+    await agentsTile.click();
     // A folder no agent reads yet lands on MCP; this measures the chat tab.
     await page.getByTestId("agents-tab-agents").click();
     const stage = page.getByTestId("agents-chat-empty");
@@ -74,9 +75,9 @@ for (const width of [1512, 1920]) {
     ];
     await installDesktopRailRuntime(page, {}, { fast: runtimes, probed: runtimes });
     await mountDesktopVault(page);
-    // A code folder keeps agent setup in Harness › Setup.
-    await page.getByTestId("app-nav-rail-item-architecture").click();
-    await page.locator("#harness-tab-setup").click();
+    // With an agent installed the Agents tile opens the board, whose header opens Agent setup.
+    await page.getByTestId("app-nav-rail-item-workStatus").click();
+    await page.getByTestId("work-status-agent-setup").click();
     // A folder no agent reads yet lands on MCP; this measures the chat tab.
     await page.getByTestId("agents-tab-agents").click();
     for (const { id, label } of runtimes) {

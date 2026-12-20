@@ -116,8 +116,17 @@ async function readCrossing(page: Page): Promise<Crossing> {
 /** How long to keep sampling if a transition never ends — generous, because a stall is a failure. */
 const MAX_SAMPLE_MS = 3_000;
 
-/** The five destinations the rail offers on a vault-bearing workbench; MCP is a section of Agents. */
-const DESTINATIONS = ["library", "agents", "git", "map", "architecture"] as const;
+/**
+ * Five tiles of a codebase folder's rail, each with the path it opens. With no agent installed the
+ * Agents tile opens Agent setup (`/agents/`), where MCP is a section.
+ */
+const DESTINATIONS = [
+  ["library", "library"],
+  ["workStatus", "agents"],
+  ["git", "git"],
+  ["map", "topology"],
+  ["architecture", "architecture"],
+] as const;
 
 test.use({ viewport: { width: 1512, height: 901 } });
 
@@ -130,7 +139,7 @@ test("the rail stays painted and pressable across every rail navigation", async 
   await rail.waitFor({ timeout: 60_000 });
 
   const crossings: Record<string, Crossing> = {};
-  for (const destination of DESTINATIONS) {
+  for (const [destination, path] of DESTINATIONS) {
     // Leave, settle, then measure the arrival — a half-finished departure would put its own
     // transition inside the window measured on the way in.
     await rail.getByTestId("app-nav-rail-item-changes").click({ noWaitAfter: true });
@@ -139,7 +148,7 @@ test("the rail stays painted and pressable across every rail navigation", async 
     await sampleCrossing(page, MAX_SAMPLE_MS);
     await rail.getByTestId(`app-nav-rail-item-${destination}`).click({ noWaitAfter: true });
     crossings[destination] = await readCrossing(page);
-    await expect(page).toHaveURL(new RegExp(`/${destination === "map" ? "topology" : destination}/`));
+    await expect(page).toHaveURL(new RegExp(`/${path}/`));
     if (destination === "map") {
       await expect(page.locator('canvas[data-surface-role="map-canvas"]')).toBeVisible();
       await expect(page.getByTestId('map-navigation-wait')).toHaveCount(0);

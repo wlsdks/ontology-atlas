@@ -14,8 +14,8 @@ const STOPS: { go: { rail?: string; tab?: string; push?: string }; url?: RegExp;
   // A codebase folder's rail has no Automations tile; the router reaches it as its address does.
   { go: { push: "/en/automations/" }, url: /\/automations\//, ready: '[data-testid="automations-list"],[data-testid="automations-empty-workbench"]' },
   { go: { rail: "projects" }, url: /\/project\//, ready: '[data-testid="project-detail-body"]' },
-  // A codebase folder's agent setup is Harness › Setup; its old address still lands there.
-  { go: { push: "/en/agents/" }, url: /\/architecture\/.*view=setup/, ready: '[data-testid="agents-page"]' },
+  // A codebase folder's rail has no Agent setup tile; the router reaches it as its address does.
+  { go: { push: "/en/agents/" }, url: /\/agents\//, ready: '[data-testid="agents-page"]' },
   { go: { tab: "agents-tab-models" }, ready: '[data-testid="ai-connection-view"]' },
   { go: { rail: "git" }, url: /\/git\//, ready: '[data-testid="git-page"]' },
   { go: { push: "/en/guide/" }, url: /\/guide\//, ready: '[data-testid="gateway-doc-body"]' },
