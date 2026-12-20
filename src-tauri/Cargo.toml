@@ -1,6 +1,6 @@
 [package]
 name = "ontology-atlas"
-version = "2.17.8"
+version = "2.17.9"
 description = "Local-first codebase ontology workbench"
 authors = ["ontology-atlas contributors"]
 edition.workspace = true
