@@ -93,7 +93,9 @@ fn kinds(plan: &Plan) -> Vec<StepKind> {
     plan.steps.iter().map(|step| step.kind).collect()
 }
 
-/// A pinned-looking artifact for this platform; its hash is the test archive's.
+/// A pinned-looking artifact for this platform; its hash is the test archive's. The tests that
+/// unpack a real archive run where `tar` does, so Windows has no caller.
+#[cfg(unix)]
 fn artifact_for(sha256: &str) -> node::ManagedNodeArtifact {
     node::ManagedNodeArtifact {
         platform: "test-platform",
