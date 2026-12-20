@@ -969,13 +969,13 @@ if (buildWindowsJob.includes("pnpm desktop:build:windows") && !/\$\{\{\s*secrets
 if (
   pkg.scripts?.["desktop:release-source"] === "node scripts/desktop-release/check-macos-release-source.mjs" &&
   releaseWorkflow.includes('pnpm desktop:release-source -- --mode=pin --tag="${RELEASE_TAG}" --sha="${RELEASE_SHA}"') &&
-  releaseSourceScript.includes("default-branch head") &&
+  releaseSourceScript.includes('"--first-parent"') &&
   /RELEASE_SHA:\s*\$\{\{\s*needs\.admit-release\.outputs\.release_sha\s*\}\}/.test(releaseWorkflow)
 ) {
-  pass("desktop release source gate blocks tags from unmerged or stale commits before signing");
+  pass("desktop release source gate blocks tags from commits main never had before signing");
 } else {
   fail(
-    "package.json and .github/workflows/release-macos.yml must run scripts/desktop-release/check-macos-release-source.mjs with shell environment expansion before signing so release artifacts only publish from the default-branch head",
+    "package.json and .github/workflows/release-macos.yml must run scripts/desktop-release/check-macos-release-source.mjs with shell environment expansion before signing so release artifacts only publish a commit on the default branch's first-parent history",
   );
 }
 
@@ -1062,7 +1062,7 @@ if (
   releaseRunScript.includes("workflow_dispatch") &&
   releaseRunScript.includes('"workflow"') &&
   releaseRunScript.includes('"--ref"') &&
-  releaseRunScript.includes("--commit") &&
+  releaseRunScript.includes("DISPATCH_CLOCK_SKEW_MS") &&
   releaseRunScript.includes("git") &&
   releaseRunScript.includes("rev-list") &&
   releaseRunScript.includes('"watch"') &&

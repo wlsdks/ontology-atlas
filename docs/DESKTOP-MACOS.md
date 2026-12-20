@@ -206,9 +206,14 @@ as that run is green.
 
 The workflow `.github/workflows/release-macos.yml` is two-stage and dispatched
 from `main`; pushing a tag alone starts nothing. An unprivileged admission job
-checks `workflow_dispatch`, `refs/heads/main`, and that the tag resolves to the
-current `main` head; later jobs pin that admitted SHA and recheck it before
-signing, draft creation, and publication.
+checks `workflow_dispatch` and `refs/heads/main`, then runs main's
+`desktop:release-source --mode=admit`: the tag must name a commit on `main`'s
+first-parent history (a state `main` had, its head included), that commit must
+contain the newest published stable release, and its `.github/workflows` must
+equal those of `main`'s head, whose workflow file runs the release. Every later
+job builds, pins and rechecks that tag commit, not `main`'s head, before
+signing, draft creation, and publication, so `main` keeps merging during a
+release. One release runs at a time (the workflow's concurrency group).
 
 The unsigned files come from a second workflow,
 `.github/workflows/build-release-files.yml`, which can finish before the tag
@@ -242,8 +247,9 @@ pnpm desktop:release-github -- --tag=<tag>
 The legacy names `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and
 `APPLE_TEAM_ID` are refused at repository scope; delete any that reappear.
 
-**2. Prove locally, then tag at `main` head.** Merge everything first: the tag
-must equal `main` head.
+**2. Prove locally, then tag a commit `main` had.** The tag names the commit
+that merged the version: `main`'s head right after that merge, or that same
+merge commit once `main` has moved on.
 
 The version pull request changes `package.json`, so its CI run executes every
 lane. When a last change still has to ship, put the version commit on that
@@ -264,24 +270,28 @@ slowest takes about 40 minutes. It refuses a branch that lacks commits of
 the checks that admission repeats on the tag; they read your checkout, which
 must hold the branch as pushed. The release then takes the files and counts those runs, because the
 merge commit holds the same Git tree. Land nothing between the preparation and
-the version branch: one more merge changes the tree, and the release builds
-everything again. Prepared files are kept three days.
+the version branch's merge: one more merge before it changes the tree, and the
+release builds everything again. Merges after it change nothing, since the tag
+names the merge commit. Prepared files are kept three days.
 
 ```bash
 pnpm desktop:release-prepare -- --ref=<version branch>   # then land it with pnpm pr:land
 pnpm desktop:release-preflight
 git fetch origin main --tags
-git tag <tag> origin/main
+git tag <tag> <the version merge commit on origin/main>
 git push origin <tag>
-pnpm desktop:release-source -- --mode=admit --tag=<tag> --sha="$(git rev-parse origin/main)"
+pnpm desktop:release-source -- --mode=admit --tag=<tag> --main-sha="$(git rev-parse origin/main)"
 ```
 
-**3. Dispatch and watch.** This first starts, on the tag, the CI runs the release
-waits for and the commit's tree lacks: a full-set `checks.yml`, `windows-beta-check.yml`
-and `linux-check.yml`. A failed one is left for you, with its rerun command. Then
-it dispatches with `--ref main`, starts the whole
-browser suite (`e2e.yml`) on the tag, waits for the exact `workflow_dispatch`
-run for the admitted commit, and runs `gh run watch --exit-status` on it. A beta
+**3. Dispatch and watch.** This first starts, on the tag, the release files
+(`build-release-files.yml`) when no run built the tag's tree, and waits until
+GitHub lists that run: the release run itself can build only `main`'s head. It
+starts the CI runs the release waits for and the commit's tree lacks: a
+full-set `checks.yml`, `windows-beta-check.yml` and `linux-check.yml`. A failed
+one is left for you, with its rerun command. Then it dispatches with
+`--ref main`, starts the whole browser suite (`e2e.yml`) on the tag, finds the
+`workflow_dispatch` run by its title and dispatch time on `main`, and runs
+`gh run watch --exit-status` on it. A beta
 cut ends here: the release is published as a pre-release and the command prints
 the promotion commands.
 
@@ -304,11 +314,20 @@ DMG, the updater archive, the Windows installer, the three Linux packages and th
 waits for it. That job runs no checkout and no `run:` step, only the official
 download and attestation actions, because it holds the OIDC token that signs.
 
-Do not land changes under `.github/workflows` between tagging and publish:
-GitHub refuses `GITHUB_TOKEN` a release whose target commit's workflow files
-differ from the default branch's, which blocked v1.5.0's staging. The draft
-release therefore names no `target_commitish`; the tag pins the commit and
-`desktop:release-source --mode=pin` rechecks it before staging and publish.
+Admission refuses a tag whose `.github/workflows` differ from `main`'s head at
+dispatch, because the workflow file that runs is `main`'s: tag a commit after
+the workflow change, or `main`'s head. GitHub refused `GITHUB_TOKEN` a release
+whose target commit's workflow files differed from the default branch's, which
+blocked v1.5.0's staging. The draft release therefore names no
+`target_commitish`; the tag, pushed by a person, pins the commit and
+`desktop:release-source --mode=pin` rechecks it before staging and publish. A
+workflow change landing while a run goes has not been tried since; if staging
+or publication is refused for it, tag `main`'s head and dispatch again.
+
+The `attest-release` attestation names the workflow that signed: `main`'s head
+at dispatch, which may be newer than the tag's commit. The unsigned files'
+attestations from `build-release-files.yml` name the commit they were built
+from, the tag's.
 
 **4. Check the draft, then approve it.** The run pauses at the `release`
 environment. The owner or, by the owner's standing instruction of 2026-12-12,
@@ -653,10 +672,13 @@ that version; a press shows the command again.
 | `build-linux` refuses a glibc symbol | A dependency or the build image moved past glibc 2.35; build on `ubuntu:22.04` and find the file it names |
 | `smoke-linux` fails on one system | Rerun that cell's container locally (`docker run` the pinned image), install the package, and run `node scripts/verify-linux/verify-linux-app-launch.mjs --app=<path> --vault=$PWD/docs/ontology` |
 | `check-release-credentials` or `sign-macos` fails on secrets | `pnpm desktop:release-github -- --tag=<tag>`, then `node scripts/desktop-release/apple-signing-setup.mjs verify`; set values with the commands above |
-| Admission fails: version | Align the three version files; `pnpm desktop:release-tag -- --tag=<tag>` |
+| Admission fails: version | Align the four version files at the tagged commit; `pnpm desktop:release-tag -- --tag=<tag> --ref=<tag>` |
 | Admission fails: release facts | The previous release's facts PR has not landed; land it or `pnpm desktop:release-run -- --tag=<previous tag> --refresh-only` |
 | Admission fails: ACP registry | Refresh drift with `pnpm acp:registry` and land it |
-| Admission fails: tag not at `main` head | Merge first, retag, redispatch |
+| Admission fails: tag not on `main`'s first-parent history | Tag the merge commit `main` holds for the change, or `main`'s head, and dispatch again |
+| Admission fails: tag lacks the newest stable release | Tag a commit after that release's, such as `main`'s head |
+| Admission fails: workflows differ from `main`'s head | A workflow change landed after the tagged commit: tag a commit after it, or `main`'s head |
+| `find-release-files` refuses to build a commit other than `main`'s head | `gh workflow run build-release-files.yml --ref <tag>`, then dispatch again once that run is going (`desktop:release-run` does both) |
 | `take-release-files` fails because GitHub did not answer | Rerun the job: it has already asked three times, and nothing is proven against the files |
 | `take-release-files` names a mismatch | Do not rerun over it: delete the `build-release-files.yml` run it names, then dispatch the release again so it builds new files |
 | `bind-release-digests` refuses a report | A build job named a file it does not build. Read that job's log before running anything again |

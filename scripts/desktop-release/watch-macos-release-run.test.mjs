@@ -54,8 +54,21 @@ if (args[0] === "run" && args[1] === "list" && args.includes("e2e.yml")) {
   out(scenario.browserRuns ?? []);
   process.exit(0);
 }
+if (args[0] === "workflow" && args[1] === "run" && args[2] === "build-release-files.yml") {
+  if (args[args.indexOf("--ref") + 1] !== tag) { err("release files dispatched on the wrong ref: " + args.join(" ")); process.exit(2); }
+  state.filesStarted = true;
+  save();
+  process.exit(0);
+}
 if (args[0] === "api" && String(args[1] ?? "").includes("/runs?event=workflow_dispatch")) {
-  out({ workflow_runs: Object.entries(scenario.treeRuns ?? {}).filter(([file]) => args[1].includes("/" + file + "/")).map(([, run]) => run) });
+  const runs = Object.entries(scenario.treeRuns ?? {}).filter(([file]) => args[1].includes("/" + file + "/")).map(([, run]) => run);
+  if (state.filesStarted && args[1].includes("/build-release-files.yml/")) {
+    state.filesListed = (state.filesListed ?? 0) + 1;
+    save();
+    // GitHub lists a dispatched run a moment after it accepted the dispatch.
+    if (state.filesListed > 1) runs.push(scenario.startedFilesRun);
+  }
+  out({ workflow_runs: runs });
   process.exit(0);
 }
 if (args[0] === "api" && String(args[1] ?? "").includes("/artifacts")) {
@@ -94,13 +107,16 @@ if (args[0] === "run" && args[1] === "list") {
     err("missing workflow_dispatch event filter");
     process.exit(2);
   }
-  if (!args.includes("--commit") || !args.includes("${"a".repeat(40)}")) {
-    err("missing commit filter");
+  if (args.includes("--commit") || args[args.indexOf("--branch") + 1] !== "main") {
+    err("the release runs main's head, so it is listed on main, not by the tag's commit: " + args.join(" "));
     process.exit(2);
   }
+  // Main's head, not the tag's commit: the release builds an older commit main had.
+  const mainHead = "f".repeat(40);
   out([
-    { databaseId: 99999, displayTitle: "Unrelated maintenance", headBranch: "main", headSha: "${"a".repeat(40)}", event: "workflow_dispatch", workflowName: "Release Desktop" },
-    { databaseId: 12345, displayTitle: "Release Desktop " + tag, headBranch: "main", status: "in_progress", conclusion: "", url: "https://github.test/run/12345", headSha: "${"a".repeat(40)}", event: "workflow_dispatch", workflowName: "Release Desktop" },
+    { databaseId: 99999, displayTitle: "Unrelated maintenance", headBranch: "main", headSha: mainHead, event: "workflow_dispatch", workflowName: "Release Desktop", createdAt: new Date().toISOString() },
+    { databaseId: 777, displayTitle: "Release Desktop " + tag, headBranch: "main", headSha: mainHead, event: "workflow_dispatch", workflowName: "Release Desktop", createdAt: "2000-01-01T00:00:00Z" },
+    { databaseId: 12345, displayTitle: "Release Desktop " + tag, headBranch: "main", status: "in_progress", conclusion: "", url: "https://github.test/run/12345", headSha: mainHead, event: "workflow_dispatch", workflowName: "Release Desktop", createdAt: new Date().toISOString() },
   ]);
   process.exit(0);
 }
@@ -347,6 +363,37 @@ test("refuses a tag outside the two shapes and a promotion that does not match i
   });
 });
 
+/** A run of the release files on `tree`, as the GitHub API lists it. */
+function filesRun(tree, overrides = {}) {
+  return {
+    id: 11, path: ".github/workflows/build-release-files.yml", event: "workflow_dispatch", status: "completed", conclusion: "success",
+    created_at: "2026-12-20T10:00:00Z", head_sha: "a".repeat(40), head_commit: { tree_id: tree },
+    repository: { full_name: "wlsdks/ontology-atlas" }, head_repository: { full_name: "wlsdks/ontology-atlas" }, ...overrides,
+  };
+}
+
+function fakeGit(fakeGhPath, tree) {
+  const git = `${fakeGhPath}-git`;
+  writeFileSync(git, `#!/bin/sh\necho ${tree}\n`);
+  chmodSync(git, 0o755);
+  return git;
+}
+
+test("a cut builds the tag's release files on the tag before the release, once GitHub lists that run", () => {
+  const tree = "d".repeat(40);
+  withFakeGh({ startedFilesRun: filesRun(tree, { status: "queued", conclusion: null }) }, (fakeGhPath, calls) => {
+    const result = runReleaseRun(fakeGhPath, ["--tag=v0.1.0", `--sha=${admittedSha}`, "--attempts=3", "--interval-ms=1"], { OATLAS_GIT_BIN: fakeGit(fakeGhPath, tree) });
+    assert.equal(result.status, 0, result.stderr);
+    const order = calls();
+    const files = order.findIndex((call) => call.startsWith("workflow run build-release-files.yml") && call.includes("--ref v0.1.0"));
+    const release = order.findIndex((call) => call.startsWith("workflow run release-macos.yml"));
+    assert.ok(files > -1 && release > files, order.join("\n"));
+    const listedAfterStart = order.slice(files, release).filter((call) => call.includes("/build-release-files.yml/runs?")).length;
+    assert.ok(listedAfterStart >= 2, "it waits until GitHub lists the started run");
+    assert.match(result.stdout, /watching release-macos\.yml run 12345/);
+  });
+});
+
 test("desktop release run starts nothing the version branch already ran on the tag's tree", () => {
   const tree = "c".repeat(40);
   const prepared = (display_title) => ({
@@ -358,12 +405,10 @@ test("desktop release run starts nothing the version branch already ran on the t
     "windows-beta-check.yml": prepared("Windows"),
     "linux-check.yml": prepared("Linux"),
     "e2e.yml": prepared("Browser suite: whole run"),
+    "build-release-files.yml": filesRun(tree, { status: "in_progress", conclusion: null }),
   };
   withFakeGh({ treeRuns }, (fakeGhPath, calls) => {
-    const git = `${fakeGhPath}-git`;
-    writeFileSync(git, `#!/bin/sh\necho ${tree}\n`);
-    chmodSync(git, 0o755);
-    const result = runReleaseRun(fakeGhPath, undefined, { OATLAS_GIT_BIN: git });
+    const result = runReleaseRun(fakeGhPath, undefined, { OATLAS_GIT_BIN: fakeGit(fakeGhPath, tree) });
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(calls().filter((line) => line.startsWith("workflow run")).map((line) => line.split(" ")[2]), ["release-macos.yml"]);
   });
