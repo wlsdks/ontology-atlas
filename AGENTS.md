@@ -5,10 +5,9 @@ Read only the task's authority.
 ## Product and architecture
 
 Ontology Atlas is a desktop app for work handed to AI agents: people and agents
-keep one Markdown map, of a codebase (what code builds, why it is structured
-that way, what changes affect) or of a customer's organization (FDE). People and agents maintain the
-same Markdown frontmatter graph; Git is truth. Atlas adds reviewed product
-meaning to source evidence. Structural health is not accepted meaning.
+keep one Markdown map, of a codebase (what code builds, why, what changes
+affect) or of a customer's organization (FDE); Git is truth. Atlas adds
+reviewed meaning to source evidence. Structural health is not accepted meaning.
 
 - `docs/ONTOLOGY-ATLAS-SPEC.md` §2/§5 is the sole public meta-model. Surfaces must
   offer typed agent facts and evidence a human can judge and correct.
