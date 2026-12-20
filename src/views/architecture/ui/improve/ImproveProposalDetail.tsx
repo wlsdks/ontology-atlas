@@ -9,7 +9,6 @@ import type {
   HarnessImproveWriteError,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { InspectorLayout } from '@/widgets/harness-setup';
-import { sessionStartBytes } from '@/entities/harness-improve';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
 import { Button, CompactCopyButton, Disclosure } from '@/shared/ui';
@@ -29,7 +28,7 @@ import {
   MEMORY_INDEX_FILE,
   type ImproveRuleText,
 } from '../../lib/improve-format';
-import { evidenceSessions, figureNow, proposalFacts, proposalUnit, type ProposalFact } from './improve-board';
+import { evidenceSessions, figureNow, proposalFacts, proposalUnit, sessionStartBytes, type ProposalFact } from './improve-board';
 import { ImproveDiff } from './ImproveDiff';
 import { ImproveInfo } from './ImprovePopover';
 import { dateAndTime, evidenceText, kindTitle, shortDate, writeErrorText, type ImproveT } from './improve-text';

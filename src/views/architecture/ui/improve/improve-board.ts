@@ -150,6 +150,11 @@ export function proposalFacts(kind: HarnessImproveKind, args: HarnessImproveProb
   }
 }
 
+/** The bytes Claude Code reads at session start before and after a Keep adds its index line. */
+export function sessionStartBytes(loadedBytes: number, bytesAdded: number): { from: number; to: number } {
+  return { from: loadedBytes, to: loadedBytes + bytesAdded };
+}
+
 /**
  * The board's kind measured closest to the bar from under it, for the last check's panel; null with
  * nothing measured under it. A proposed, kept or dismissed kind is not on the rows it reads.
