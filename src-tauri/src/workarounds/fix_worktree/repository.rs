@@ -357,6 +357,22 @@ pub(crate) fn verified_admin(common: &Path, worktree: &Path) -> Option<PathBuf> 
     (fs::canonicalize(pointed).ok()? == admin).then_some(admin)
 }
 
+/// The options that pin a `git` Atlas runs on a fix's or a check's worktree to that worktree's
+/// verified administrative folder (`verified_admin`) and its real path: `--git-dir` and
+/// `--work-tree`, run from the checked-out folder. A job a conversation left running could move
+/// the worktree and leave a link in its place; Git then still writes only this worktree's records,
+/// never those of a repository the link leads to. One that fails the check is `worktree-gone`.
+pub(crate) fn pinned_args(repo_root: &Path, worktree: &Path) -> Result<[String; 2], String> {
+    let gone = || super::WORKTREE_GONE.to_string();
+    let common = common_dir(repo_root)?;
+    let admin = verified_admin(&common, worktree).ok_or_else(gone)?;
+    let real = fs::canonicalize(worktree).map_err(|_| gone())?;
+    let (Some(admin), Some(real)) = (admin.to_str(), real.to_str()) else {
+        return Err(gone());
+    };
+    Ok([format!("--git-dir={admin}"), format!("--work-tree={real}")])
+}
+
 /// Deletes every check worktree in the fix's folder (`check-…`), whatever stands there, with the
 /// repository's records of them, without running `git` in one or reading its `.git` file, which a
 /// check conversation may have rewritten. Only Atlas makes entries in the fix's folder, and the

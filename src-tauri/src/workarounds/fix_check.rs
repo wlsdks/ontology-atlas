@@ -11,7 +11,7 @@ mod changes;
 mod ground;
 mod staging;
 
-pub(crate) use staging::is_settings_path;
+pub(crate) use ground::holds_work;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -86,7 +86,7 @@ fn prepare_at(
         String::new()
     } else {
         let base = ground::ready_base(&fix)?;
-        changes::fill_base(&base, &tip, &check_files)?;
+        changes::fill_base(&fix.repo_root, &base, &tip, &check_files)?;
         base.to_string_lossy().into_owned()
     };
     let worktree = fix.worktree.to_string_lossy().into_owned();

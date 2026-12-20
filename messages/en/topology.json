@@ -487,7 +487,7 @@
       "stop": "Stop"
     },
     "commandsAsk": "This agent can't run the fix's commands in its own sandbox, so each command asks you first.",
-    "leftOut": "Agent and tool settings never go into a fix, so Atlas left these out: {paths}",
+    "leftOut": "Atlas left these out of the fix: agent and tool settings, repositories inside it, and names it cannot read. They stay only in the fix's worktree, and removing the worktree deletes them: {paths}",
     "result": {
       "fixed": "{count, plural, one {# workaround gone} other {# workarounds gone}}",
       "beforeAfter": "{before, number} → {after, number}",
@@ -499,7 +499,7 @@
       "discardConfirm": "Delete the worktree {path} and the branch {branch}? What the agent changed there is lost. Your checkout is not touched.",
       "discardYes": "Delete worktree and branch",
       "removeWorktree": "Remove the worktree",
-      "removeConfirm": "Delete the worktree {path}? Its branch is already merged.",
+      "removeConfirm": "Delete the worktree {path}? Its branch is already merged. Anything Atlas left out of the fix is deleted with it.",
       "nothingRemoved": "Not counted: the change removes none of the counted workarounds.",
       "noCheck": "Not counted: the change adds no check, so the workaround can come back.",
       "checkPassesOld": "Not counted: {check} passes on the old code too, so it would not catch the workaround.",

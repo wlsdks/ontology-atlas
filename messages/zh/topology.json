@@ -487,7 +487,7 @@
       "stop": "停止"
     },
     "commandsAsk": "这个代理无法在自己的沙箱里运行这个修复的命令，所以每条命令都会先询问你。",
-    "leftOut": "代理和工具的设置不会放进修复，因此 Atlas 略去了这些：{paths}",
+    "leftOut": "Atlas 从修复中略去了这些：代理和工具的设置、其中的仓库、无法读取的名称。它们只留在修复的工作树里，清理工作树时会一并删除：{paths}",
     "result": {
       "fixed": "{count, plural, other {# 处临时补丁已消失}}",
       "beforeAfter": "{before, number} → {after, number}",
@@ -499,7 +499,7 @@
       "discardConfirm": "删除工作树 {path} 和分支 {branch}?代理在那里做的改动将会丢失。你当前的检出不受影响。",
       "discardYes": "删除工作树和分支",
       "removeWorktree": "清理工作树",
-      "removeConfirm": "删除工作树 {path}?它的分支已经合并。",
+      "removeConfirm": "删除工作树 {path}?它的分支已经合并。Atlas 从修复中略去的文件也会一并删除。",
       "nothingRemoved": "不计入：改动没有去掉任何一处计入的临时补丁。",
       "noCheck": "不计入：这次改动没有添加检查，临时补丁可能再次出现。",
       "checkPassesOld": "不计入：{check} 在旧代码上也能通过，所以抓不到这个临时补丁。",

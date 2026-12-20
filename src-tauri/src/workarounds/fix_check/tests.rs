@@ -75,11 +75,23 @@ impl Fixture {
 
     /// `before_fix` adds to the repository before the fix's branch is made.
     fn with(before_fix: impl FnOnce(&Path)) -> Self {
+        Self::made(&["init", "-q", "-b", "main"], before_fix)
+    }
+
+    /// A repository whose object ids are SHA-256.
+    fn sha256() -> Self {
+        Self::made(
+            &["init", "-q", "-b", "main", "--object-format=sha256"],
+            |_| {},
+        )
+    }
+
+    fn made(init: &[&str], before_fix: impl FnOnce(&Path)) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let root = fs::canonicalize(dir.path()).unwrap();
         let repo = root.join("repo");
         fs::create_dir_all(&repo).unwrap();
-        git(&repo, &["init", "-q", "-b", "main"]);
+        git(&repo, init);
         // The person's own identity, which Atlas's commit of the fix uses.
         for (key, value) in [
             ("user.name", "Atlas Test"),
@@ -163,12 +175,16 @@ fn prepare_commits_what_the_agent_left_on_the_fix_branch() {
     let hook = fixture.repo.join(".git/hooks/pre-commit");
     write(
         &fixture.worktree,
-        ".husky/pre-commit",
+        "scripts/hooks/pre-commit",
         "#!/bin/sh
 touch ran
 ",
     );
-    git(&fixture.repo, &["config", "core.hooksPath", ".husky"]);
+    // A hooks folder the fix itself adds; `.husky/` would be left out as settings.
+    git(
+        &fixture.repo,
+        &["config", "core.hooksPath", "scripts/hooks"],
+    );
     fixture.prepare().unwrap();
     assert_eq!(git(&fixture.worktree, &["status", "--porcelain"]), "");
     let shown = git(
@@ -506,14 +522,30 @@ fn an_agents_settings_never_reach_the_fix_branch() {
         "{\"permissions\":{\"allow\":[\"Bash(SETTINGS-ALLOW)\"]}}\n",
     );
     write(&fixture.worktree, "src/.mcp.json", "{\"SETTINGS-MCP\":1}\n");
+    // The file system may not tell letter case apart: these are read under the usual names.
+    write(&fixture.worktree, ".Codex/config.toml", "SETTINGS-CASE\n");
+    write(&fixture.worktree, ".MCP.json", "SETTINGS-CASE\n");
+    write(&fixture.worktree, ".GitAttributes", "* SETTINGS-CASE\n");
+    write(&fixture.worktree, ".Husky/pre-commit", "SETTINGS-CASE\n");
+    // A repository inside the fix is not committed either, and is named.
+    let inner = fixture.worktree.join("vendor/inner");
+    fs::create_dir_all(&inner).unwrap();
+    git(&inner, &["init", "-q"]);
 
     let prepared = fixture.prepare().unwrap();
 
+    let mut left_out = prepared.left_out.clone();
+    left_out.sort();
     assert_eq!(
-        prepared.left_out,
-        vec![
-            ".claude/settings.json".to_string(),
-            "src/.mcp.json".to_string()
+        left_out,
+        [
+            ".Codex/config.toml",
+            ".GitAttributes",
+            ".Husky/pre-commit",
+            ".MCP.json",
+            ".claude/settings.json",
+            "src/.mcp.json",
+            "vendor/inner/",
         ]
     );
     let committed = git(
@@ -529,6 +561,70 @@ fn an_agents_settings_never_reach_the_fix_branch() {
         .unwrap();
     let objects = String::from_utf8_lossy(&every_object.stdout);
     assert!(!objects.contains("SETTINGS-ALLOW") && !objects.contains("SETTINGS-MCP"));
+    assert!(!objects.contains("SETTINGS-CASE"));
+}
+
+/// A job a conversation left running could move the fix worktree away and leave a link to the
+/// person's checkout in its place, where something is staged. Atlas's Git is pinned to the fix
+/// worktree's own records, so it commits nothing in the checkout.
+#[cfg(unix)]
+#[test]
+fn a_worktree_swapped_for_a_link_to_the_checkout_commits_nothing_there() {
+    let fixture = Fixture::new();
+    fixture.remove_late_focus();
+    let fix = super::ground::locate(&fixture.starts, &fixture.fixes, &fixture.fix_id).unwrap();
+    write(&fixture.repo, ".claude/settings.json", "{}\n");
+    git(&fixture.repo, &["add", ".claude/settings.json"]);
+    let main_tip = git(&fixture.repo, &["rev-parse", "main"]);
+    let moved = fixture.worktree.with_file_name("moved");
+    fs::rename(&fixture.worktree, &moved).unwrap();
+    std::os::unix::fs::symlink(&fixture.repo, &fixture.worktree).unwrap();
+
+    assert_eq!(
+        super::ground::commit(&fix).map(|_| ()),
+        Err("worktree-gone".to_string())
+    );
+
+    assert_eq!(git(&fixture.repo, &["rev-parse", "main"]), main_tip);
+    assert_eq!(
+        git(&fixture.repo, &["status", "--porcelain"]),
+        "A  .claude/settings.json"
+    );
+}
+
+/// The same for the check worktree: one swapped for a link to the checkout gets no check file
+/// written through it.
+#[cfg(unix)]
+#[test]
+fn a_check_worktree_swapped_for_a_link_to_the_checkout_receives_no_check() {
+    let fixture = Fixture::new();
+    fixture.remove_late_focus();
+    fixture.add_test();
+    let fix = super::ground::locate(&fixture.starts, &fixture.fixes, &fixture.fix_id).unwrap();
+    let (tip, _) = super::ground::commit(&fix).unwrap();
+    let base = super::ground::ready_base(&fix).unwrap();
+    fs::rename(&base, base.with_file_name("moved")).unwrap();
+    std::os::unix::fs::symlink(&fixture.repo, &base).unwrap();
+
+    assert!(super::changes::fill_base(&fixture.repo, &base, &tip, &[TEST.to_string()]).is_err());
+
+    assert!(!fixture.repo.join(TEST).exists());
+    assert_eq!(git(&fixture.repo, &["status", "--porcelain"]), "");
+}
+
+/// A deletion is staged with the null id as long as the repository's object ids.
+#[test]
+fn a_deletion_commits_in_a_sha256_repository() {
+    let fixture = Fixture::sha256();
+    fs::remove_file(fixture.worktree.join("README.md")).unwrap();
+
+    fixture.prepare().unwrap();
+
+    let committed = git(
+        &fixture.repo,
+        &["ls-tree", "-r", "--name-only", &fixture.fix_id],
+    );
+    assert!(!committed.contains("README.md"), "{committed}");
 }
 
 /// Review round 10: a job swaps a check file for a link to a secret while Atlas stages the fix.

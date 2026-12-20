@@ -6,7 +6,9 @@
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
 
-use super::super::fix_worktree::{FixStarts, located, new_check_place, remove_check_worktrees};
+use super::super::fix_worktree::{
+    FixStarts, located, new_check_place, pinned_args, remove_check_worktrees,
+};
 use super::staging;
 
 /// A fix found on disk.
@@ -80,91 +82,119 @@ fn not_committed(why: &str, path: &str) -> String {
 /// answered beside the commit. The app's hardened Git runs no hook or monitor the worktree could
 /// name.
 pub(super) fn commit(fix: &FixGround) -> Result<(String, Vec<String>), String> {
-    let status = git(
-        &fix.worktree,
-        &[
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=all",
-            "--no-renames",
-        ],
-    )?;
+    let pinned = Pinned::at(&fix.repo_root, &fix.worktree)?;
+    let (paths, left_out) = staging::changed_paths(&pinned.git(&STATUS)?);
     let mut entries = Vec::new();
-    let mut left_out = Vec::new();
     let mut total = 0;
-    // Each entry is two status letters, a space, then the path; a nested repository ends in `/`
-    // and is not committed.
-    for path in status
-        .split(|byte| *byte == 0)
-        .filter_map(|entry| entry.get(3..))
-    {
-        let Ok(path) = std::str::from_utf8(path) else {
-            continue;
-        };
-        if path.is_empty() || path.ends_with('/') {
-            continue;
-        }
-        if staging::is_settings_path(path) {
-            left_out.push(path.to_string());
-            continue;
-        }
-        let entry = staging::read_entry(&fix.worktree, path, LARGEST_FILE).map_err(|refusal| {
+    for path in paths {
+        let entry = staging::read_entry(&fix.worktree, &path, LARGEST_FILE).map_err(|refusal| {
             let why = match refusal {
                 staging::Refusal::NotAFile => "not-a-file",
                 staging::Refusal::TooLarge => "too-large",
             };
-            not_committed(why, path)
+            not_committed(why, &path)
         })?;
         if let staging::Entry::File { bytes, .. } = &entry {
             total += bytes.len() as u64;
             if total > LARGEST_CHANGE {
-                return Err(not_committed("too-large", path));
+                return Err(not_committed("too-large", &path));
             }
         }
-        entries.push((path.to_string(), entry));
+        entries.push((path, entry));
     }
     let mut index_info = Vec::new();
     for (path, entry) in entries {
         let (mode, id) = match entry {
             staging::Entry::File { bytes, executable } => (
                 if executable { "100755" } else { "100644" },
-                store(fix, &bytes)?,
+                pinned.store(&bytes)?,
             ),
-            staging::Entry::Link { target } => ("120000", store(fix, &target)?),
-            staging::Entry::Gone => ("0", "0".repeat(40)),
+            staging::Entry::Link { target } => ("120000", pinned.store(&target)?),
+            staging::Entry::Gone => ("0", pinned.null_id()?),
         };
         index_info.extend_from_slice(format!("{mode} {id}\t{path}").as_bytes());
         index_info.push(0);
     }
     if !index_info.is_empty() {
-        with_input(
-            &fix.worktree,
-            &["update-index", "-z", "--index-info"],
-            &index_info,
-        )?;
+        pinned.with_input(&["update-index", "-z", "--index-info"], &index_info)?;
     }
-    if !run(&fix.worktree, &["diff", "--cached", "--quiet"])?
+    if !pinned
+        .run(&["diff", "--cached", "--quiet"])?
         .status
         .success()
     {
         let message = format!("fix: {} (an Atlas fix conversation)", fix.branch);
-        git(
-            &fix.worktree,
-            &["commit", "--quiet", "--no-verify", "--message", &message],
-        )?;
+        pinned.git(&["commit", "--quiet", "--no-verify", "--message", &message])?;
     }
     Ok((tip(fix)?, left_out))
 }
 
-/// Writes `bytes` into the repository's objects as they are, no filter applied, and answers the id.
-fn store(fix: &FixGround, bytes: &[u8]) -> Result<String, String> {
-    let out = with_input(
-        &fix.worktree,
-        &["hash-object", "-w", "--no-filters", "--stdin"],
-        bytes,
-    )?;
-    Ok(String::from_utf8_lossy(&out).trim().to_string())
+/// Every changed path of a worktree, untracked ones each named, renames as a deletion and an
+/// addition.
+const STATUS: [&str; 5] = [
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--untracked-files=all",
+    "--no-renames",
+];
+
+/// Whether the fix worktree holds a change its commit would carry and has not: what the commit
+/// leaves out (`staging::changed_paths`) does not count.
+pub(crate) fn holds_work(repo_root: &Path, worktree: &Path) -> Result<bool, String> {
+    let pinned = Pinned::at(repo_root, worktree)?;
+    Ok(!staging::changed_paths(&pinned.git(&STATUS)?).0.is_empty())
+}
+
+/// `git` on one worktree, pinned to its verified records (`pinned_args`) and run from the
+/// checked-out folder, never from inside the worktree.
+pub(super) struct Pinned<'a> {
+    repo_root: &'a Path,
+    options: [String; 2],
+}
+
+impl<'a> Pinned<'a> {
+    pub(super) fn at(repo_root: &'a Path, worktree: &Path) -> Result<Self, String> {
+        Ok(Self {
+            repo_root,
+            options: pinned_args(repo_root, worktree)?,
+        })
+    }
+
+    fn args<'b>(&'b self, args: &[&'b str]) -> Vec<&'b str> {
+        let mut all: Vec<&str> = self.options.iter().map(String::as_str).collect();
+        all.extend_from_slice(args);
+        all
+    }
+
+    fn run(&self, args: &[&str]) -> Result<Output, String> {
+        run(self.repo_root, &self.args(args))
+    }
+
+    pub(super) fn git(&self, args: &[&str]) -> Result<Vec<u8>, String> {
+        git(self.repo_root, &self.args(args))
+    }
+
+    fn with_input(&self, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+        with_input(self.repo_root, &self.args(args), input)
+    }
+
+    /// Writes `bytes` into the repository's objects as they are, no filter applied; answers the id.
+    fn store(&self, bytes: &[u8]) -> Result<String, String> {
+        let out = self.with_input(&["hash-object", "-w", "--no-filters", "--stdin"], bytes)?;
+        Ok(String::from_utf8_lossy(&out).trim().to_string())
+    }
+
+    /// The id that removes a path from the index, as long as the repository's object ids.
+    fn null_id(&self) -> Result<String, String> {
+        let format = self.git(&["rev-parse", "--show-object-format"])?;
+        let width = if String::from_utf8_lossy(&format).trim() == "sha256" {
+            64
+        } else {
+            40
+        };
+        Ok("0".repeat(width))
+    }
 }
 
 /// `git` in `cwd` with `input` on its standard input, its output on success.

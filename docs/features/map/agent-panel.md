@@ -151,8 +151,12 @@ commits the fix's ordinary files and links on its branch (none over 10 MB,
 50 MB in all), never following a link, and reads the fix only from that
 commit. A change to an agent's or a tool's settings (`.claude/`, `.codex/`,
 `.agents/`, `.mcp.json`, `.cursor/`, `.vscode/`, `.idea/`, `.envrc`,
-`.gitmodules`, `.gitattributes`, `.githooks/`) is left out of the commit, and
-the lens names what it left out. An edit outside the
+`.gitmodules`, `.gitattributes`, `.githooks/`, `.husky/`, in any letter case),
+a repository inside the fix and a name that is not UTF-8 are left out of the
+commit; the lens names them, and they stay only in the fix's worktree until
+removing it deletes them. Every `git` Atlas runs on a fix's or a check's
+worktree is pinned to that worktree's own records (`--git-dir`,
+`--work-tree`), so a link left in its place leads Git nowhere else. An edit outside the
 fix, push and merge still wait for the person. The check of a fix is a second, fresh
 conversation briefed by Atlas in a worktree of the base commit holding the
 fix's added checks; it reports one `ATLAS-CHECK-RESULT` line, and the one

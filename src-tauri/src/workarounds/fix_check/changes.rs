@@ -110,13 +110,19 @@ pub(super) fn recount(
 }
 
 /// Writes each check file as `tip` holds it into the base worktree, through Git, which writes no
-/// path through a link. The app's Git reads every path literally (`--literal-pathspecs`).
-pub(super) fn fill_base(base: &Path, tip: &str, files: &[String]) -> Result<(), String> {
+/// path through a link, pinned to the base's own records (`ground::Pinned`). The app's Git reads
+/// every path literally (`--literal-pathspecs`).
+pub(super) fn fill_base(
+    repo_root: &Path,
+    base: &Path,
+    tip: &str,
+    files: &[String],
+) -> Result<(), String> {
     if files.is_empty() {
         return Ok(());
     }
     let mut args = vec!["checkout", tip, "--"];
     args.extend(files.iter().map(String::as_str));
-    git(base, &args)?;
+    super::ground::Pinned::at(repo_root, base)?.git(&args)?;
     Ok(())
 }
