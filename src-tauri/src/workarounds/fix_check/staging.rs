@@ -23,11 +23,45 @@ const SETTINGS_NAMES: &[&str] = &[
     ".gitmodules",
     ".gitattributes",
     ".githooks",
+    ".husky",
 ];
 
-/// Whether `path` is, or lies under, a name in `SETTINGS_NAMES`.
+/// Whether `path` is, or lies under, a name in `SETTINGS_NAMES`, in any letter case, since the
+/// file system may not tell `.Claude` from `.claude`; Windows also drops a name's trailing dots
+/// and spaces when it opens it.
 pub(crate) fn is_settings_path(path: &str) -> bool {
-    path.split('/').any(|name| SETTINGS_NAMES.contains(&name))
+    path.split('/').any(|name| {
+        let name = if cfg!(windows) {
+            name.trim_end_matches(['.', ' '])
+        } else {
+            name
+        };
+        SETTINGS_NAMES
+            .iter()
+            .any(|settings| settings.eq_ignore_ascii_case(name))
+    })
+}
+
+/// The changed paths `git status --porcelain=v1 -z` lists: those a fix's commit may hold, and those
+/// it leaves out, named as a person reads them: settings (`is_settings_path`), a nested repository
+/// (listed with a trailing `/`) and a name that is not UTF-8.
+pub(super) fn changed_paths(status: &[u8]) -> (Vec<String>, Vec<String>) {
+    let mut kept = Vec::new();
+    let mut left_out = Vec::new();
+    // Each entry is two status letters, a space, then the path.
+    for path in status
+        .split(|byte| *byte == 0)
+        .filter_map(|entry| entry.get(3..))
+        .filter(|path| !path.is_empty())
+    {
+        match std::str::from_utf8(path) {
+            Ok(path) if !path.ends_with('/') && !is_settings_path(path) => {
+                kept.push(path.to_string());
+            }
+            _ => left_out.push(String::from_utf8_lossy(path).into_owned()),
+        }
+    }
+    (kept, left_out)
 }
 
 /// One changed path as the worktree holds it now.
@@ -177,7 +211,7 @@ pub(super) fn read_entry(root: &Path, path: &str, largest: u64) -> Result<Entry,
 
 #[cfg(all(test, unix))]
 mod tests {
-    use super::{Entry, read_entry};
+    use super::{Entry, changed_paths, is_settings_path, read_entry};
 
     /// A folder on the way swapped for a link to a folder holding a file of the same name: the
     /// path is gone from the fix, and the file behind the link is never read.
@@ -197,5 +231,19 @@ mod tests {
                 target: outside_path.as_os_str().as_encoded_bytes().to_vec()
             })
         );
+    }
+
+    /// A name that is not UTF-8 and a nested repository are left out and named; settings in any
+    /// letter case too.
+    #[test]
+    fn what_a_commit_leaves_out_is_named() {
+        let status = b"?? src/a.ts\0?? caf\xe9.ts\0?? vendor/inner/\0 M .Codex/config.toml\0";
+        let (kept, left_out) = changed_paths(status);
+        assert_eq!(kept, ["src/a.ts"]);
+        assert_eq!(
+            left_out,
+            ["caf\u{fffd}.ts", "vendor/inner/", ".Codex/config.toml"]
+        );
+        assert!(is_settings_path("a/.VSCODE/settings.json") && !is_settings_path("src/claude.ts"));
     }
 }

@@ -29,7 +29,8 @@ use repository::{
     own_folder, read_fixes, recorded_admin, remove_place,
 };
 pub(crate) use repository::{
-    Fix, check_worktree, common_dir, new_check_place, remove_check_worktrees, verified_admin,
+    Fix, check_worktree, common_dir, new_check_place, pinned_args, remove_check_worktrees,
+    verified_admin,
 };
 
 /// The folder under the app's data folder that holds every fix's worktree.
@@ -331,23 +332,12 @@ pub(super) fn remove_in(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> 
 /// Deletes the fix's check worktrees first, then its own, then its branch. Its conversations have
 /// ended; Atlas deletes the folders itself, following no link, and the repository's records of
 /// them, rather than have `git` walk a tree a job of the agent may still change. Without `force`,
-/// a worktree holding anything not committed stays, as `git worktree remove` would keep it; the
-/// settings the commit left out (`fix_check::is_settings_path`) do not count.
+/// a worktree holding anything not committed stays, as `git worktree remove` would keep it; what a
+/// fix's commit leaves out (`fix_check::holds_work`) does not count, and goes with it.
 fn delete(fix: &Fix, force: bool) -> Result<(), String> {
     repository::remove_check_worktrees(&fix.repo_root, &fix.worktree)?;
-    if !force {
-        let status = git_ok(
-            &fix.worktree,
-            &["status", "--porcelain", "-z", "--untracked-files=all"],
-            "remove",
-        )?;
-        let kept = status
-            .split('\0')
-            .filter_map(|entry| entry.get(3..))
-            .any(|path| !super::fix_check::is_settings_path(path));
-        if kept {
-            return Err(failed("remove"));
-        }
+    if !force && super::fix_check::holds_work(&fix.repo_root, &fix.worktree)? {
+        return Err(failed("remove"));
     }
     let common = common_dir(&fix.repo_root)?;
     let record = recorded_admin(&common, &fix.worktree);

@@ -613,7 +613,9 @@ is a name never used before, made empty by Atlas, so a job a conversation
 left running cannot plant a link where Atlas writes next. The agent edits and runs commands there; when the check is
 prepared, Atlas ends the fix's conversations and commits their changes on the
 branch, staging each changed path itself without following a link (a link is
-committed as a link), then reads the fix only from that commit. The checkout's own status never changes. Git is the fix
+committed as a link) and leaving agent and tool settings out, with every `git`
+on a worktree pinned to its verified records, then reads the fix only from
+that commit. The checkout's own status never changes. Git is the fix
 list: after a restart a fix is found again from its branch and worktree, and
 its verdict, which lives only in memory, reads as not run. Discard and Remove
 once merged (refused while the worktree holds anything not committed) end the
