@@ -87,13 +87,10 @@ impl Terminal {
             for reader in readers {
                 let _ = reader.join();
             }
-            if let Some(Err(err)) = end.as_ref().map(CommandEnd::after)
+            if let Some(note) = end.as_ref().and_then(CommandEnd::after)
                 && let Ok(mut kept) = kept_output.lock()
             {
-                kept.push(
-                    format!("\n[atlas] this command's new Git objects did not reach the repository: {err}\n")
-                        .as_bytes(),
-                );
+                kept.push(note.as_bytes());
             }
             let exit = match status {
                 Ok(status) => exit_of(status),

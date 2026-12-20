@@ -128,7 +128,7 @@ fn run_in(
         args: &args,
         env: &[],
     };
-    let end = crate::objects::CommandEnd::before(scope);
+    let end = crate::end::CommandEnd::before(scope);
     let mut command = crate::sandbox::sandboxed_command(program, &cwd, scope, &temp);
     let started = Instant::now();
     let mut child = match command.process_group(0).spawn() {
@@ -170,10 +170,8 @@ fn run_in(
     let (stdout, stdout_truncated) = stdout.finish(deadline);
     let (mut stderr, stderr_truncated) = stderr.finish(deadline);
     let _ = std::fs::remove_dir_all(&temp);
-    if let Err(err) = end.after() {
-        stderr.push_str(&format!(
-            "\n[atlas] this command's new Git objects did not reach the repository: {err}\n"
-        ));
+    if let Some(note) = end.after() {
+        stderr.push_str(&note);
     }
     Ok(Ran {
         cwd,
