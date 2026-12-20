@@ -148,6 +148,31 @@ test("admit refuses a tag that does not contain the newest stable release", () =
   });
 });
 
+test("admit refuses a version older than the newest stable release, even on a commit that contains it", () => {
+  withHistory(({ history, source }) => {
+    const refs = { ...refsAt(history, history.older), "v1.2.1": commitRef(history.older) };
+    const result = source({ refs }, admitArgs(history.beforeWorkflow, "v1.2.1"));
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /v1\.2\.1 is an older version than the newest stable release v1\.2\.2/);
+  });
+});
+
+test("publish refuses a draft once a newer stable release was published that it lacks or outranks", () => {
+  withHistory(({ history, source }) => {
+    const publish = (scenario) => source(scenario, ["--mode=publish", `--tag=${tag}`, `--sha=${history.older}`]);
+    const still = publish({ refs: refsAt(history, history.older) });
+    assert.equal(still.status, 0, still.stderr);
+    assert.match(still.stdout, /still contains v1\.2\.2/);
+    // A promotion published v1.3.0 at a later commit while this draft waited for its approval.
+    const promoted = publish({ refs: { ...refsAt(history, history.older), "v1.3.0": commitRef(history.beforeWorkflow) }, stableTag: "v1.3.0" });
+    assert.equal(promoted.status, 1);
+    assert.match(promoted.stderr, /does not contain the newest stable release v1\.3\.0/);
+    const outranked = publish({ refs: { ...refsAt(history, history.older), "v1.3.0": commitRef(history.stable) }, stableTag: "v1.3.0" });
+    assert.equal(outranked.status, 1);
+    assert.match(outranked.stderr, /older version than the newest stable release v1\.3\.0/);
+  });
+});
+
 test("admit peels an annotated tag, and refuses a peel cycle", () => {
   withHistory(({ history, source }) => {
     const annotated = { ...refsAt(history, history.head), [tag]: { type: "tag", sha: annotatedSha } };

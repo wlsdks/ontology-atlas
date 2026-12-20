@@ -17,8 +17,10 @@ on:
 permissions:
   contents: read
 
+# The group `release-macos.yml` uses: a cut and a promotion never run side by side, so neither
+# publishes after a newer stable release the other made.
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.beta_tag }}
+  group: desktop-release
   cancel-in-progress: false
 
 env:

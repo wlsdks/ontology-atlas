@@ -417,6 +417,24 @@ describe("workflow security contract", () => {
     }
   });
 
+  it("never publishes a release or a promotion behind a newer stable release", () => {
+    const sourceOf = (name: string) => all.find((w) => w.name === name)!.source;
+    // One group for both: a cut waiting for approval and a promotion never publish side by side.
+    for (const name of ["release-macos.yml", "promote-release.yml"]) {
+      expect(sourceOf(name), `${name} concurrency`).toMatch(/^concurrency:\n  group: desktop-release\n  cancel-in-progress: false$/m);
+    }
+    // Right before each `--draft=false`, main's admission code rechecks the newest stable release.
+    const publish = jobBlock(sourceOf("release-macos.yml"), "publish-macos");
+    const recheck = publish.indexOf("check-macos-release-source.mjs --mode=publish");
+    expect(recheck, "publish-macos rechecks the newest stable release").toBeGreaterThan(-1);
+    expect(publish.lastIndexOf("node main-scripts/scripts/", recheck), "the recheck runs main's code").toBeGreaterThan(-1);
+    expect(publish).toMatch(/path: main-scripts\n\s+sparse-checkout: scripts/);
+    expect(publish.slice(publish.indexOf("path: main-scripts") - 200, publish.indexOf("path: main-scripts"))).toContain("ref: ${{ github.sha }}");
+    for (const at of [...publish.matchAll(/--draft=false/g)].map((match) => match.index!)) {
+      expect(recheck, "a draft is published before the recheck").toBeLessThan(at);
+    }
+  });
+
   it("runs the CI gate beside the builds without secrets or writes, and staging still waits for it", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
     for (const jobName of ["require-green-ci", "find-release-files", "audit-javascript"]) {

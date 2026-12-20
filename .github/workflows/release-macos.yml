@@ -12,10 +12,11 @@ on:
 permissions:
   contents: read
 
-# One release at a time, whatever its tag: two drafts could otherwise publish out of order. A third
-# dispatch while one runs and one waits replaces the waiting one (GitHub keeps one pending run).
+# One release or promotion at a time, whatever its tag (`promote-release.yml` shares the group): two
+# could otherwise publish out of order. A third dispatch while one runs and one waits replaces the
+# waiting one (GitHub keeps one pending run per group).
 concurrency:
-  group: ${{ github.workflow }}
+  group: desktop-release
   cancel-in-progress: false
 
 env:
@@ -1166,6 +1167,23 @@ jobs:
       - name: Require a whole green browser run on the release commit
         if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
         run: pnpm desktop:release-browser-gate -- --repo="${GITHUB_REPOSITORY}" --sha="${RELEASE_SHA}" --tree="${RELEASE_TREE}" --tag="${RELEASE_TAG}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # Main's admission code, read from main's head: right before the draft becomes public, the
+      # release must still contain the newest published stable release and not be an older version.
+      - name: Checkout main's admission code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: main-scripts
+          sparse-checkout: scripts
+
+      - name: Refuse to publish behind the newest stable release
+        run: |
+          node main-scripts/scripts/desktop-release/check-macos-release-source.mjs --mode=publish --repo="${GITHUB_REPOSITORY}" --tag="${RELEASE_TAG}" --sha="${RELEASE_SHA}"
+          rm -rf main-scripts
         env:
           GH_TOKEN: ${{ github.token }}
 
