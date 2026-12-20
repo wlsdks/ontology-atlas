@@ -50,7 +50,8 @@ test('the map gives up its buffers when it is left, each time', async ({ page })
   await page.goto('/en/topology/?guides=off&e2e=1');
   await waitForMapSettled(page);
   const rail = page.getByRole('navigation', { name: 'Primary navigation' });
-  for (const tile of ['git', 'agents'] as const) {
+  // Two different screens, so a release that happens only once, or only toward one, fails.
+  for (const tile of ['git', 'workStatus'] as const) {
     // The rail's link drops `e2e=1`, so the map it opens has no probe: its sized canvas is the sign.
     await expect
       .poll(async () => (await held(page)).attached, { message: 'the open map draws on a canvas this test can see' })

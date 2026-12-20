@@ -36,9 +36,10 @@ import { type ForceSimulation } from "../../interaction/drag-relaxation/force-si
 import {
   type DepthParallaxOffset
 } from "../../model/realm/realm-depth-parallax";
-import { type TierRevealConfig } from "../../model/visibility/tier-visibility";
+import { HITTABLE_MIN_TIER_ALPHA, type TierRevealConfig } from "../../model/visibility/tier-visibility";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
 import { centerForInsets } from "../camera/target/safe-insets";
+import { lastDrawnNodeAlphas } from "../frame-draw/topology-frame-draw";
 import { computeEffectiveCameraScaleMax, computeEffectiveCameraScaleMin, drawsFlatGraph } from "../camera/target/zoom-range";
 import { createTopologyPointerHandlers } from "./topology-pointer-handlers";
 import type { HoverAvoidRect, NodeDragState, TopologyPointerHandlers } from "./topology-pointer-types";
@@ -472,9 +473,13 @@ export function useTopologyInput({
     if (currentId === null || !world.nodeById.has(currentId)) {
       // With no focus, start from **what is being looked at**: the camera's
       // x/y are the world coordinates of the screen centre (the same formula
-      // the `nodes()` window uses).
+      // the `nodes()` window uses). Only what the last frame drew is looked at:
+      // a concept this zoom fades out is not, and a press could not take it either.
+      const drawn = lastDrawnNodeAlphas();
       nextId = pickInitialFocus(
-        world.nodes.filter((n) => visible(n.id)).map((n) => ({ id: n.id, x: n.x, y: n.y })),
+        world.nodes
+          .filter((n) => visible(n.id) && (drawn.get(n.id) ?? 1) >= HITTABLE_MIN_TIER_ALPHA)
+          .map((n) => ({ id: n.id, x: n.x, y: n.y })),
         { x: camera.x.value, y: camera.y.value });
     } else {
       const from = world.nodeById.get(currentId);

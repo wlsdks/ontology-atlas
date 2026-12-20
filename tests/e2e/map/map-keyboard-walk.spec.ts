@@ -32,6 +32,8 @@ async function focusCanvas(page: import("@playwright/test").Page) {
   await expect
     .poll(() => page.evaluate(() => Boolean(window.__atlasMap)), { timeout: 15_000 })
     .toBe(true);
+  // The first arrow starts from the concept nearest the screen's centre, so it waits for the camera to rest there.
+  await waitForMapStill(page);
   return canvas;
 }
 
@@ -233,6 +235,9 @@ test.describe("map keyboard walk", () => {
    */
   test("zooming in while the camera still follows a step keeps the node stepped to on the canvas", async ({ page }) => {
     const canvas = await focusCanvas(page);
+    // The first arrow takes the concept at the centre, which the camera may already frame; the step after it moves the camera.
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => selectedId(page), { timeout: 5_000 }).not.toBeNull();
     await waitForMapStill(page);
     await canvas.evaluate(async (element) => {
       const press = (key: string) => element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
