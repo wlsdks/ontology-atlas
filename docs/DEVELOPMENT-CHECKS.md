@@ -125,6 +125,29 @@ A script or test that gives a blocking child process its input does so through
 `spawnSync`'s own `input` can leave both sides waiting forever on macOS
 (`child-process-input.contract.test.ts`).
 
+## What a local run cannot see
+
+Local checks run on a Mac from a full clone, and CI does neither, so a local
+pass leaves three gaps:
+
+- **History.** A local clone holds every commit. CI's test jobs check out one
+  commit (`actions/checkout`'s default depth of 1); only the jobs that compare
+  with a base fetch all of it (`fetch-depth: 0`). A test that reads this
+  repository's history, such as a pinned commit or `git log`, passes here and
+  fails there. Build the history such a test needs in a temporary repository
+  (`src-tauri/src/workarounds/count/tests.rs`).
+- **The platform.** Only macOS branches run here. A `#[cfg(windows)]` or
+  `#[cfg(target_os = "linux")]` test runs only in `windows-beta-check.yml` or
+  `linux-check.yml`. `pnpm rust:lint:windows` compiles and lints the Windows
+  branches of the platform crates from this computer (`RUST_CRATES=ontology-atlas`
+  adds the app crate) but runs none of them. A `\\?\C:\…` path or a CRLF
+  checkout shows only on Windows, so the two commonest causes now fail here
+  first: `src-tauri/clippy.toml` refuses `std::fs::canonicalize`, and
+  `.gitattributes` pins every text file to LF.
+- **The computer's state.** Other worktrees, a person's Git configuration and
+  `HOME` exist here, not on a runner, and change while parallel sessions run.
+  A test reads none of them; it makes what it needs in a temporary folder.
+
 ## Where CI internals live
 
 How main treats a reviewed PR's result, how pre-push and PR CI split the
