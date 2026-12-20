@@ -33,7 +33,7 @@ function loadInkAt(id: string, rest: number): void {
   F.motion.see(id);
   const focus = F.settled ? inkUnder(attention, id, sink, rest) : F.motion.ink(id, sink, rest);
   const brightened = attention.selected && id === input.hoveredNodeId ? 1 : focus;
-  const lens = F.contextMode ? input.contextInkAlphas?.get(id) ?? 1 : 1;
+  const lens = (F.contextMode ? input.contextInkAlphas?.get(id) ?? 1 : 1) * (input.lensInk?.(id) ?? 1);
   scratch[0] = brightened * lens * input.appearOf(id);
 }
 

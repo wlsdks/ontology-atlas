@@ -49,7 +49,7 @@ export interface GestureStage {
 /**
  * Stops the page's clock and hands it to the stage, so every frame is drawn on request and a run
  * repeats to the last digit. Call `page.clock.install()` before the first `goto` and arrive at a
- * still map first. Waits that count animation frames (`settle.ts`) see no motion from here on.
+ * still map first. A map wait (`settle.ts`) counts only the frames this clock draws: resume it first.
  */
 export async function takeMapStage(page: Page, readPose: PoseReader): Promise<GestureStage> {
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));

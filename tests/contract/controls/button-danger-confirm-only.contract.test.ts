@@ -23,6 +23,9 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/widgets/ontology-map/ui/OntologyMapDetailPanel.tsx": {
     row: "Delete a concept — the confirmation the panel's Edit menu opens, naming what points here, beside Cancel.",
   },
+  "src/widgets/workarounds-lens/ui/FixArea.tsx": {
+    row: "Discard a fix — the confirmation the lens's Discard opens, naming the worktree and branch it removes, beside Cancel.",
+  },
 };
 
 const ROOT = process.cwd();

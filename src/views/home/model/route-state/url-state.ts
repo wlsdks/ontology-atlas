@@ -5,6 +5,7 @@ import { BUSINESS_FLOW_ASK_VALUE } from "@/entities/knowledge-graph";
 import {
   HOME_QUERY_KEYS,
   RETIRED_HOME_MAP_VIEWS,
+  type HOME_LENSES,
   type HOME_MAP_VIEWS,
   type HomeSearch,
 } from "@/shared/lib/navigation/screen-searches";
@@ -50,9 +51,12 @@ export interface HomeRouteState {
   recentWindow: RecentSpotlightWindow | null;
   constellationIntent: string | null;
   mapView: HomeMapView | null;
+  /** `?lens=`: a lens over the flat map, which the map switches to when one opens. */
+  lens: HomeLens | null;
 }
 
 export type HomeMapView = (typeof HOME_MAP_VIEWS)[number];
+export type HomeLens = (typeof HOME_LENSES)[number];
 
 function isRetiredMapView(view: string): view is keyof typeof RETIRED_HOME_MAP_VIEWS {
   return Object.hasOwn(RETIRED_HOME_MAP_VIEWS, view);
@@ -122,6 +126,7 @@ export const DEFAULT_HOME_ROUTE_STATE: HomeRouteState = {
   recentWindow: null,
   constellationIntent: null,
   mapView: null,
+  lens: null,
 };
 
 function parseRecentWindowParam(raw: HomeSearch["recent"]): RecentSpotlightWindow | null {
@@ -310,6 +315,7 @@ export function parseHomeRouteState(search: HomeSearch): HomeRouteState {
     recentWindow: parseRecentWindowParam(search[HOME_QUERY_KEYS.recent]),
     constellationIntent: search[HOME_QUERY_KEYS.constellation] || null,
     mapView: mapViewOf(search[HOME_QUERY_KEYS.view]),
+    lens: search[HOME_QUERY_KEYS.lens] ?? null,
   };
 }
 
@@ -412,6 +418,7 @@ export function applyHomeRouteState(search: HomeSearch, state: HomeRouteState): 
     [HOME_QUERY_KEYS.recent]: serializeRecentWindowParam(state.recentWindow),
     [HOME_QUERY_KEYS.constellation]: text(state.constellationIntent),
     [HOME_QUERY_KEYS.view]: state.mapView ?? undefined,
+    [HOME_QUERY_KEYS.lens]: state.lens ?? undefined,
     [HOME_QUERY_KEYS.ask]: state.askBusinessFlow ? BUSINESS_FLOW_ASK_VALUE : state.askIntent ?? undefined,
   };
 }

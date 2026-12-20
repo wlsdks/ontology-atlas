@@ -51,6 +51,7 @@ import type { TopologyPointerHandlers } from "../input/topology-pointer-types";
 import type { MapLayoutMark } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { readOntologyMapMarks } from "../../morph/map-marks";
 import { useTopologyMapInstrumentation } from "./use-topology-map-instrumentation";
+import { useLensMarks } from "../frame-draw/lens/use-lens-marks";
 import {
   useTopologyViewportLifecycle
 } from "../camera/use-topology-viewport-lifecycle";
@@ -72,7 +73,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken = 0, onSelectEdge, onHoverEdge, onSelect,
     onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange,
     onZoomTierChange, onContextMenuNode, onContextMenuPane,
-    agentFocusNodeId = null, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null,
+    agentFocusNodeId = null, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, lensMarks = null, lensSelectedId = null,
     selectedEdge = null, previewEdge = null, expandedParents = EMPTY_EXPANDED_SET, onToggleCluster,
     onHoverCluster, realmRootId = null, onEnterRealm, realmEnterButtonRef, realmCaption = null,
     visitedTrail = EMPTY_TRAIL, trailLensActiveRef, clusterBarLabels = null,
@@ -149,6 +150,8 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     selectionPulseRef, hasDependsEdgesRef, hasContainsEdgesRef, lastActiveMsRef, lastInputMsRef,
     previousCameraSampleRef, wakeFrameLoopRef,
   } = useTopologyActivityState();
+  /** A selection waiting for the map's next frame; the frame loop asks it each frame until it lands. */
+  const pendingFocusRef = useRef<(() => boolean) | null>(null);
   const {
     expandPrefRef, expandedParentsRef, previousExpandedParentsRef, clusterChipsRef, clusteredIdsRef,
     hoveredClusterIdRef, egoRevealBatchesRef, clusterRevealBatchesRef, batchAppearRef, batchAppearStartRef,
@@ -275,7 +278,8 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     domeEvidenceRef.current = domeEvidence ?? null;
     lastActiveMsRef.current = performance.now();
   }, [domeEvidence, lastActiveMsRef]);
-  const flatDialRef = useRef<FlatDialFrameProps>({ labels: null, evidence: null, impactLens: false, selectionImpact: null, onChange: undefined, sent: null });
+  const flatDialRef = useRef<FlatDialFrameProps>({ labels: null, evidence: null, impactLens: false, selectionImpact: null, lens: null, onChange: undefined, sent: null });
+  const lensFitIdsRef = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     const dial = flatDialRef.current;
     dial.labels = dialLabels ?? null;
@@ -442,7 +446,9 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onGrowthReplayingChangeRef,
     canvasRef,
   });
+  useLensMarks({ lensMarks, lensSelectedId, flatDialRef, lensFitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef });
   useTopologyCameraNavigation({
+    lensFitIdsRef,
     runOverviewFit,
     worldRef,
     viewportRef,
@@ -509,6 +515,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     }, [onSelect, selectionSourceRef]);
     const { flyToNode } = useTopologyFocusNavigation({
     panelInsetsRef,
+    pendingFocusRef,
         lastFocusedSlugRef,
         focusedSlug,
         egoRevealBatchesRef,
@@ -578,7 +585,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   useTopologyFrameLoop({
     canvasRef,
     projection: { domeRuntimeRef, cameraRef, reducedMotionRef, neuralRampRef },
-    recovery: { lastActiveMsRef, viewportRebuildPendingRef, wakeFrameLoopRef },
+    recovery: { lastActiveMsRef, viewportRebuildPendingRef, wakeFrameLoopRef, pendingFocusRef },
     domeFrameStage: {
       view3dRef,
       realmTransitionRef,

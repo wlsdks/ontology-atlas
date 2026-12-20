@@ -623,6 +623,20 @@ export const rampDebtExemptions = [
 
 // Tests assert rendered className strings, so exclude from ramp rules.
 const codexTestIgnores = ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}'];
+// `no-alert` follows the bare name, `window` and `globalThis`, but not `self`.
+const selfDialogProperties = ['alert', 'confirm', 'prompt'].map((property) => ({ object: 'self', property }));
+// A raw timer guesses how long the thing it waits for takes; name the wait instead.
+const rawTimers = ['setTimeout', 'requestAnimationFrame', 'queueMicrotask', 'requestIdleCallback'];
+const rawTimerMessage =
+  'Wait for what you mean, not for time. Wait on the event, observer or commit that makes it true; ' +
+  'land focus with useFocusIntent (@/shared/lib/focus-intent); set state where it changes or adjust it in render. ' +
+  'A real wait goes through the helper that names it in @/shared/lib/scheduling: pollAgain, deadline, holdFor, ' +
+  'afterRest (delays), createFrameLoop, animationFrames, frameTween, yieldToFrame, afterPaint, useTimeout, ' +
+  'useDebounced, withTimeout, whenIdle.';
+const rawTimerGlobals = rawTimers.map((name) => ({ name, message: rawTimerMessage }));
+const rawTimerProperties = ['window', 'globalThis', 'self'].flatMap((object) =>
+  rawTimers.map((property) => ({ object, property, message: rawTimerMessage })),
+);
 
 /**
  * The layers, each slice of `features` and `entities` its own element: an import between two slices of one of
@@ -822,8 +836,17 @@ const eslintConfig = defineConfig([
       'text-locale/names-its-locale': 'error',
       // The installed app's webview shows no native dialog and answers no; use Dialog (src/shared/ui/surfaces/dialog.tsx).
       'no-alert': 'error',
-      // `no-alert` follows the bare name, `window` and `globalThis`, but not `self`.
-      'no-restricted-properties': ['error', ...['alert', 'confirm', 'prompt'].map((property) => ({ object: 'self', property }))],
+      'no-restricted-properties': ['error', ...selfDialogProperties],
+    },
+  },
+  // Raw timers live only in the scheduling helpers; tests and stories drive time themselves.
+  // This block restates the `self` dialog entries: a later `no-restricted-properties` replaces them.
+  {
+    files: ['src/**/*.{ts,tsx,mts}'],
+    ignores: [...codexTestIgnores, '**/*.stories.{ts,tsx}', 'src/shared/lib/scheduling/**'],
+    rules: {
+      'no-restricted-globals': ['error', ...rawTimerGlobals],
+      'no-restricted-properties': ['error', ...selfDialogProperties, ...rawTimerProperties],
     },
   },
   {

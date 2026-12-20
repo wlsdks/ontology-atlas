@@ -125,6 +125,8 @@ next line counts as that shape, not also as `lintOff`. Animation loops, tweens, 
 named constant and the bodies of the shared timing helpers (`src/shared/lib/scheduling/`,
 `src/shared/lib/render-timing/`) do not count; a call to such a helper (`nextFrame`, `afterPaint`)
 is classified by its callback like a raw call, and a helper outside them counts at each caller.
+Test files (a file name with a `test` or `spec` part, or a file under `tests/` or `__tests__/`) are
+not counted; the same rule names a fix's added checks.
 A file belongs to the capability whose `path`, or a contained element's `path`, shares its
 slice folder (`src/<layer>/<name>/`, `src/shared/<segment>/<name>/`, `src-tauri/crates/<name>/`,
 else the path's folder); deepest match, then name order; none means off the map. A workaround
@@ -144,29 +146,36 @@ fresh conversation Atlas briefs, never the one that made the fix.
    the left inset lists the five, and the strip runs along the bottom.
 3. When they select a place (press or `1`-`5`), the inspector shows its count and the count eight
    weeks ago, the most copied shapes with one real line and `file:line`, the files, `countsWhen`,
-   and `fix` with `fixScope` beneath.
+   and `fix` with `fixScope` beneath, always shown: the branch name is derived
+   (`atlas/fix-<shape>-<place>`), and the sentence saying what goes to the provider never drops.
 4. When they press `fix`, Atlas creates a worktree in its own data folder
    (`fix-worktrees/<repo>-<hash>/`, so the checkout's folder and its parent are untouched) on a new
    branch `atlas/fix-<shape>-<place>` from the checked-out commit, and opens the agent dock there
    with its brief sent (the places; change what makes the wait necessary; a helper is not a fix;
    add a check that fails on the old code): `run.working`, `run.meanwhile`. Edits inside it apply
-   without a card; commands the agent runs through Atlas's terminal run sandboxed without one
-   (decision ba95a928). An agent that runs its own shell keeps its cards.
+   without a card (decision ba95a928); commands run in the agent's own sandbox without one where
+   Atlas can start the adapter that way, and otherwise ask (decision 4b41d75f).
 5. When the turn ends, Atlas recounts the worktree; a fresh conversation, briefed by Atlas, runs the
    fix's added checks on a copy of the base and on the fix and reports one result line
    (`run.checking`). No line, or a malformed one, is `result.notRun` with `notRunReason.noReport`.
 6. When all three conditions hold: `result.fixed`, `result.beforeAfter` with the old number struck
-   through, the fixed lines struck through in place, `result.checkHeld`, `result.waitingMerge`;
-   the concept's count steps down once on the map; this week's cell shows `strip.fixed` outlined.
-7. When the agent is wrong (wrapped the timer, added one, or its check passes on the old code
-   too), nothing counts: `result.newWorkaround`, `result.checkPassesOld` or `result.noCheck`, and
+   through, the fixed lines struck through in place in "Most copied", `result.checkHeld`,
+   `result.waitingMerge`; the map, list and inspector header keep the checked-out count until
+   merge; this week's cell shows `strip.fixed` outlined.
+7. When the agent is wrong (wrapped the timer, added one, removed none, added no check, or its
+   check passes on the old code too or fails on the new), nothing counts: `result.newWorkaround`,
+   `result.nothingRemoved`, `result.noCheck`, `result.checkPassesOld` or `result.checkFailsNew`, and
    `result.sendBack` sends that sentence to the same conversation.
-8. When the fixed lines leave the checked-out files (merge, squash or rebase), the count settles,
-   the week's cell reads `result.merged`, and `result.removeWorktree` is offered.
+8. When the fixed lines leave the checked-out files (merge, squash or rebase), the map's count, the
+   list, the inspector header and this week's cell step down once (reduced motion swaps), the cell
+   reads `result.merged`, and `result.removeWorktree` is offered.
 9. When they press `strip.replay`, counts and ranks step through 12 weeks at about 0.8 s each; any
    press stops it; it ends on the week that changed most (here the largest fall), selected.
-   Reduced motion: arrow keys step. With few or no workarounds left, the strip is the lens's
-   content: the cells keep a scale from the 12 weeks' largest, so a fall to zero reads as a fall.
+   Reduced motion: arrow keys step. The strip always sits at the bottom centre with the first
+   week's total and date at its left and this week's (`strip.thisWeek`) at its right. With two
+   ranked places or fewer it is the lens's content: about half the window wide, past weeks quieter
+   than this week, `calmHeadline` above it and `calmWatch` beneath; the cells keep a scale from the
+   12 weeks' largest, so a fall to zero reads as a fall. No streak, score or celebration mark.
 10. When they select an off-map row, `putOnMap` sends a mapping request for that folder to the
     open folder's agent under today's Markdown rule.
 11. When Atlas restarts with a fix worktree on an `atlas/fix-` branch, the fix is listed again from
@@ -181,17 +190,17 @@ fresh conversation Atlas briefs, never the one that made the fix.
 | Not in a Git repository | Out of scope: no repository | no chip; `W` shows `empty.noRepository` and `back` |
 | No TypeScript or JavaScript | Out of scope: no repository | no chip; `W` shows `empty.noLanguage` |
 | Counting (about 2,800 files × 12 weeks) | Out of scope: no repository | `chipCounting` ("week 5 of 12"); this week's counts show once ready; the map stays usable |
-| No workarounds | Out of scope: no repository | `chip` with 0 and `chipChange` while the 8 weeks changed, else no chip (View menu and `W` still open it); `empty.none`, nothing dims, strip and `strip.replay` shown |
-| Few, after a fall (here) | Out of scope: no repository | only places with a count rank (one to five); `chipChange` shows the fall; the strip's scale keeps the 12 weeks' largest |
+| No workarounds | Out of scope: no repository | `chip` with 0 and `chipChange` while the 8 weeks changed, else no chip (View menu and `W` still open it); `empty.none`, nothing dims; the large centred strip with `calmHeadline` (none left) and `calmWatch`, `strip.replay` |
+| Few, after a fall (here) | Out of scope: no repository | only places with a count rank (one to five); `chipChange` shows the fall; two or fewer ranked: the large centred strip with `calmHeadline` and `calmWatch`, its scale the 12 weeks' largest |
 | Some or many (largest measured: 218 at the audit's commit) | Out of scope: no repository | ranked five, list, counts, strip; `offMapShare` when any are off the map |
 | Mostly off the map (107 of 157 at the audit's commit) | Out of scope: no repository | off-map rows rank with mapped ones: `offMapRow`, `offMapHint`, `putOnMap` |
 | Some files unreadable | Out of scope: no repository | counted without them; `empty.unreadable` |
 | No agent ready | Out of scope: app-only | `fixNeedsAgent`, `setUpAgent` opens Agents › Chat agents |
 | A fix already runs for this concept | Out of scope: app-only | `fixAlreadyRunning`; other concepts can start |
 | Agent working / checking | Out of scope: app-only | `run.working` with minutes, `run.meanwhile`, `run.stop` (an agent running its own shell shows its usual cards) / `run.checking` |
-| Fixed, waiting to merge | Out of scope: app-only | `result.fixed`, `result.beforeAfter`, struck lines, `result.checkHeld`, `result.waitingMerge`, `result.seeChange`, `result.discard`; chip adds `chipFixWaiting` |
-| Merged | Out of scope: app-only | `result.merged`, `result.removeWorktree` |
-| Not counted | Out of scope: app-only | `result.noCheck`, `result.checkPassesOld` or `result.newWorkaround`, with `result.sendBack`, `result.discard` |
+| Fixed, waiting to merge | Out of scope: app-only | `result.fixed`, `result.beforeAfter`, lines struck in "Most copied", `result.checkHeld`, `result.waitingMerge`, `result.seeChange`, `result.discard`; counts unchanged until merge; chip adds `chipFixWaiting` |
+| Merged | Out of scope: app-only | the lowered count on map, list, header and cell; `result.merged`, `result.removeWorktree` |
+| Not counted | Out of scope: app-only | `result.newWorkaround`, `result.nothingRemoved`, `result.noCheck`, `result.checkPassesOld` or `result.checkFailsNew`, with `result.sendBack`, `result.discard` |
 | Check not run (no report, failed to start, Atlas restarted) | Out of scope: app-only | `result.notRun` with `notRunReason.noReport`, `.failedToRun` or `.restarted`; `result.checkAgain`, `result.discard` |
 | Stopped / failed to start | Out of scope: app-only | `result.stopped`, worktree kept / `result.startFailed`, `result.openAgents` |
 | Worktree moved or deleted | Out of scope: app-only | `result.worktreeGone`; nothing else deleted |
@@ -216,7 +225,8 @@ the code that uses it).
 | `mostCopied`, `shapeCount`, `files` | inspector | "Most copied"; "{count} places"; "Files" |
 | `shape.*` | inspector rows | "Focus moved a frame later", "State set a tick later", "Waits for layout", "Waits for another store", "Retries over frames", "Error swallowed", "Empty catch", "Lint rule turned off: {rule}" |
 | `countsWhen` | inspector | "A fix counts when the cause changes and a new check fails on the old code and passes on the new. Moving the timer into a helper still counts as a workaround." |
-| `fix`, `fixScope` | inspector | "Have the root cause fixed"; "{agent} works in a new worktree, {branch}. Your checkout stays as it is and nothing merges by itself. What {agent} reads goes to {provider}." |
+| `fix`, `fixScope` | inspector | "Have the root cause fixed"; "{agent} works in a new worktree, {branch}. Your checkout stays as it is and nothing merges by itself. What {agent} reads goes to {provider}." (always shown; `{branch}` is derived) |
+| `calmHeadline`, `calmWatch` | strip, two or fewer ranked | "{count} left, down from {peak} on {date}" / "None left, down from {peak} on {date}"; "A new one shows here the week it is added." |
 | `fixNeedsAgent`, `setUpAgent`, `fixAlreadyRunning` | inspector | "Fixing needs Claude Code or Codex in this app."; "Set up an agent"; "A fix for this concept is already running." |
 | `run.working`, `run.meanwhile`, `run.checking`, `run.stop` | inspector | "{agent} is fixing “{shape}” in {branch} · {minutes} min"; "You can keep using the map. The result comes back here."; "Checking the fix: running {check} on the old code, then on the new."; "Stop" |
 | `result.fixed`, `result.beforeAfter`, `result.checkHeld` | result | "{count} workarounds gone"; "{before} → {after}"; "{check} failed on the old code and passed on the new." |
@@ -224,10 +234,11 @@ the code that uses it).
 | `result.seeChange`, `result.discard`, `result.discardConfirm`, `result.discardYes` | result, confirmation | "See the change"; "Discard the fix"; "Delete the worktree {path} and the branch {branch}? What the agent changed there is lost. Your checkout is not touched."; "Delete worktree and branch" |
 | `result.removeWorktree`, `result.removeConfirm` | after merge | "Remove the worktree"; "Delete the worktree {path}? Its branch is already merged." |
 | `result.noCheck`, `result.checkPassesOld`, `result.newWorkaround`, `result.sendBack` | not counted | "Not counted: the change adds no check, so the workaround can come back."; "Not counted: {check} passes on the old code too, so it would not catch the workaround."; "Not counted: the change adds {count} workarounds, first “{shape}” in {file}."; "Send this back to {agent}" |
+| `result.nothingRemoved`, `result.checkFailsNew` | not counted (the judge slice adds them to the catalogues) | "Not counted: the change removes none of the workarounds it was asked to fix."; "Not counted: {check} fails on the new code too, so the fix is not finished." |
 | `result.notRun`, `result.notRunReason.{restarted,noReport,failedToRun}`, `result.checkAgain` | check not run | "Not counted yet. {reason}"; "Atlas was closed after this fix ran, and it keeps a check's result only while it is open."; "The checking conversation ended without saying whether the check failed on the old code and passed on the new."; "The checking conversation did not start, so the check ran on neither version."; "Check again" |
 | `result.stopped`, `result.startFailed`, `result.openAgents`, `result.worktreeGone` | failures | "The agent stopped before finishing. {branch} keeps what it changed."; "{agent} did not start: {reason}. The new worktree held no change and was removed."; "Open Agents"; "The worktree {path} is no longer there, so this fix cannot be checked. The branch {branch} is kept if it still exists." |
 | `empty.none`, `empty.noRepository`, `empty.noLanguage`, `empty.unreadable` | lens body | "No workarounds in {files} files. Animation loops and named delays are not counted."; "This folder is not inside a Git repository, so there is no code or history to count."; "Workarounds are counted in TypeScript and JavaScript for now, and this repository has neither."; "Left out of the count: {count} files that could not be read." |
-| `strip.*` | strip | "Workarounds per week"; "Replay 12 weeks"; "Stop the replay"; "Week of {date}: {count} workarounds"; "−{count} fixed"; "The history starts {date}, so fewer than 12 weeks are shown."; "Past weeks are counted with today's concepts." |
+| `strip.*` | strip | "Workarounds per week"; "This week"; "Replay 12 weeks"; "Stop the replay"; "Week of {date}: {count} workarounds"; "−{count} fixed"; "The history starts {date}, so fewer than 12 weeks are shown."; "Past weeks are counted with today's concepts." |
 
 The agent briefs are Atlas's own text, shown as the conversation's first message. *Workaround* is
 the developer's own word for `setTimeout(0)`; *weeds* would need explaining. Reverse by changing
@@ -274,10 +285,10 @@ the catalogue values only.
    Atlas's brief there, and the checkout's `git status` unchanged; `result.discard` after
    confirmation removes both. (Installed-app walk.)
 7. Given a fix whose check fails on the old commit and passes on the new, the inspector shows
-   before → after, struck lines and `result.checkHeld`, the map count steps down once (reduced
-   motion swaps) and the strip shows `strip.fixed`; given a check that passes on both, no count
-   changes and `result.checkPassesOld` shows. The recovery proof. (e2e with a fixture result, one
-   installed-app run.)
+   before → after, struck lines and `result.checkHeld` while the map count stays until merge, the
+   strip shows `strip.fixed`, and after merge the count steps down once (reduced motion swaps);
+   given a check that passes on both, no count changes and `result.checkPassesOld` shows. The
+   recovery proof. (e2e with a fixture result, one installed-app run.)
 8. Given 12 weeks of history, each strip total equals the classifier on that week's last
    first-parent commit, the first count ends within 20 s on the owner's Mac with progress shown,
    and replay stops on any press. (Rust test, timed walk.)
@@ -293,9 +304,8 @@ the catalogue values only.
    off-map rows rank with mapped ones, `offMapShare` says the share, `putOnMap` makes them places.
 3. **The fix loop costs too much**: cards per command, minutes and spend stop a second press. In
    this slice: the brief targets the most copied shape at its root, so one run removes many;
-   commands through Atlas's sandboxed terminal need no card (decision ba95a928). An adapter that
-   runs its own shell keeps cards; the build's first probe reports which route Claude Code and
-   Codex take. Probe: cards and minutes per fix.
+   commands in the agent's own sandbox need no card (decision 4b41d75f); another adapter keeps
+   cards. Probe: cards and minutes per fix, per adapter.
 
 ## Experiment plan
 
@@ -320,8 +330,8 @@ Each two-week window changes one thing and its result goes into Revisions.
 ## Owner answer
 
 Inside the worktree Atlas makes for one fix, edits and commands (tests, lint) apply without a card;
-commands run through Atlas's own terminal, sandboxed with the network denied and writes confined
-to the worktree; a command the agent's adapter runs itself still asks. Push, merge, anything
+since decision 4b41d75f commands run in the agent's own sandbox, with the network denied and writes
+confined to the fix's folders, where the adapter supports it, and otherwise ask. Push, merge, anything
 outside the worktree and any change in the checked-out folder still ask. Deleting the worktree is
 the undo. The owner answered yes on 2026-12-19 (decision ba95a928). The worktree folder in
 Atlas's data folder is a new store for `.claude/rules/local-first.md` promise 3, which the docs
@@ -341,3 +351,16 @@ slice adds with a decision record.
   results kept only while Atlas runs (`notRunReason.*`, `checkAgain`); the check run in a separate
   conversation against a copy of the base; cardless commands only through Atlas's terminal;
   entering the lens switches to Flat; the replay ends on the week that changed most.
+- 2026-12-20: L2 design review folded in. The map's count changes at merge, not when a fix is
+  counted (flow 6 contradicted `result.waitingMerge`); fixed lines are struck in "Most copied";
+  the strip always sits at the bottom centre and, with two or fewer ranked places, becomes the
+  lens's content with `calmHeadline` and `calmWatch`; `fixScope` is always shown with the derived
+  branch; verdicts `nothingRemoved` and `checkFailsNew` join the not-counted state; test files are
+  not counted.
+- 2026-12-20: Atlas's own fix sandbox, its MCP tool and terminal removed after seven review rounds
+  found ways out; commands run in the agent's own sandbox where the adapter supports it, otherwise
+  they ask; when the check is prepared Atlas ends the fix's conversations, commits the fix, and
+  reads it only from that commit (decision 4b41d75f).
+- 2026-12-20: a job a conversation leaves running outlives it, so each fix has a folder only Atlas
+  writes in, every worktree there is a name never used before (a new check worktree each time),
+  Atlas stages the fix itself without following a link, and deletes without following one.

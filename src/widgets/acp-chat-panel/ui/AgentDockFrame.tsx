@@ -10,6 +10,7 @@ import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface } from "@
 import { AcpChatResizeHandle } from "./AcpChatResizeHandle";
 import { AcpDockHeader } from "./AcpDockHeader";
 import { DOCK_SETTLE_FALLBACK_MS } from "../model/dock-settle";
+import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 
 /**
  * The frame a page docks its conversation in, beside the page from `xl` and over it below. The
@@ -83,16 +84,22 @@ export function AgentDockFrame({
   }, [open]);
 
   /*
-   * Without a width transition (narrow, born open) the session starts on the next frame; with one,
-   * at the transition's end. A window behind another runs neither frames nor transitions in WebKit,
-   * so a deadline settles the dock either way, or a turn pressed there never starts.
+   * Without a width transition (narrow, born open) the session starts once the browser has had a turn
+   * to draw the opened dock; with one, at the transition's end. A window behind another runs neither
+   * frames nor transitions in WebKit, so a deadline settles the dock either way, or a turn pressed
+   * there never starts.
    */
   if (!open && settled) setSettled(false);
   useTimeout(() => setSettled(true), open && !settled ? { after: DOCK_SETTLE_FALLBACK_MS } : null);
   useEffect(() => {
     if (!open || (!isBelowDockColumn() && !bornOpenRef.current)) return;
-    const frame = window.requestAnimationFrame(() => setSettled(true));
-    return () => window.cancelAnimationFrame(frame);
+    let live = true;
+    void yieldToFrame().then(() => {
+      if (live) setSettled(true);
+    });
+    return () => {
+      live = false;
+    };
   }, [open]);
 
   /*

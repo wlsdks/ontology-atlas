@@ -47,6 +47,7 @@ import type { HexBoardLabels } from "./hex-board/hex-board-labels";
 import { HexTileList } from "./hex-board/HexTileList";
 import { useHeldLayout } from "./use-held-layout";
 import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
+import { whenChromeSettles } from "@/shared/lib/map-canvas/chrome-settled";
 
 export interface OntologyHexBoardMapProps {
   nodes: readonly OntologyMapNode[];
@@ -80,8 +81,6 @@ export interface OntologyHexBoardMapProps {
 }
 
 const SWEEP_MS = 420;
-/** Chrome that moves with a selection (INDEX folding or opening, the inspector) has settled by then. */
-const CHROME_SETTLE_MS = 450;
 const MIRROR_REST_MS = 120;
 const ROUTE_BUDGET_MS = 4;
 
@@ -564,17 +563,17 @@ export function OntologyHexBoardMap({
     /*
      * INDEX folding or opening changes the free map without resizing the board (it floats
      * over it). Once its transition is over, re-read the room and lay the routes again. A
-     * selection clearing asks through the same timer, so the two land as one reading and the
+     * selection clearing asks through the same wait, so the two land as one reading and the
      * camera takes one path to rest.
      */
-    let settle: number | null = null;
+    let settle: (() => void) | null = null;
     const readWhenSettled = () => {
-      if (settle != null) window.clearTimeout(settle);
-      settle = window.setTimeout(() => {
+      settle?.();
+      settle = whenChromeSettles(() => {
         settle = null;
         read();
         frameRoutesRef.current(animRef.current?.to ?? camRef.current);
-      }, CHROME_SETTLE_MS);
+      });
     };
     readWhenSettledRef.current = readWhenSettled;
     const mo = new MutationObserver(readWhenSettled);
@@ -583,7 +582,7 @@ export function OntologyHexBoardMap({
       ro.disconnect();
       footerObserver.disconnect();
       mo.disconnect();
-      if (settle != null) window.clearTimeout(settle);
+      settle?.();
     };
   }, []);
 
@@ -675,12 +674,9 @@ export function OntologyHexBoardMap({
       // camera did not move: lay the routes in the free map as it is now.
       else frameRoutes(animRef.current?.to ?? cam);
     };
-    const first = window.setTimeout(makeRoom, 60);
-    const settled = window.setTimeout(makeRoom, 420);
-    return () => {
-      window.clearTimeout(first);
-      window.clearTimeout(settled);
-    };
+    // Once with the chrome as this commit placed it, and again where its entrance comes to rest.
+    makeRoom();
+    return whenChromeSettles(makeRoom);
     // `focus.lit` follows `selectedId`; reading it here must not re-run on hover.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, staleOnly, layout, clampCamera, moveCamera, requestDraw, frameRoutes, viewOf, liftPx]);

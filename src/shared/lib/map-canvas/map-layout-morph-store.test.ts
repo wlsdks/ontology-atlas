@@ -41,15 +41,13 @@ describe("map layout morph store", () => {
     expect(takeMapLayoutMorph()).toMatchObject({ ground: "#222222" });
   });
 
-  it("disarms on the next frame when the pick changed nothing", () => {
-    let frame: FrameRequestCallback | null = null;
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      frame = callback;
-      return 1;
-    });
+  it("stays armed for the pick's own commit and disarms at the person's next press", () => {
     armMapLayoutMorph();
     expect(isMapLayoutMorphArmed()).toBe(true);
-    frame!(performance.now());
+    window.dispatchEvent(new PointerEvent("pointerdown"));
+    expect(isMapLayoutMorphArmed()).toBe(false);
+    armMapLayoutMorph();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "1" }));
     expect(isMapLayoutMorphArmed()).toBe(false);
   });
 

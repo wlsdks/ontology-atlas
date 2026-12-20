@@ -7,6 +7,7 @@ import {
   jevJudge,
   type JevJudgment,
 } from '@/shared/lib/llm-connection/tauri-jev';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-error-lookup';
 import { nativeErrorMessage } from '@/shared/lib/desktop-shell/native-error';
 import { Chip } from '@/shared/ui/controls/controls';
@@ -34,6 +35,7 @@ export function JevCheck({
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const sendRef = useRef<HTMLButtonElement | null>(null);
+  const intent = useFocusIntent();
   const payload = buildJevPayload(claim, evidence);
   const ready = Boolean(vaultPath) && claim.trim().length > 0 && evidence.trim().length > 0;
 
@@ -49,11 +51,15 @@ export function JevCheck({
     } finally {
       setSending(false);
       onSent();
-      // A disabled button drops focus to <body> in Chromium and WebKit; restore it unless taken.
-      window.setTimeout(() => {
+      // A disabled button drops focus to <body> in Chromium and WebKit; once the commit enables it
+      // again, focus returns to it unless something else took focus meanwhile.
+      intent.step(() => {
+        const button = sendRef.current;
+        if (!button || button.disabled) return false;
         const active = document.activeElement;
-        if (!active || active === document.body) sendRef.current?.focus({ preventScroll: true });
-      }, 0);
+        if (!active || active === document.body) button.focus({ preventScroll: true });
+        return true;
+      });
     }
   };
 

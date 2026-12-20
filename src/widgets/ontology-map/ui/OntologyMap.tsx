@@ -12,6 +12,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useTopologyLoop } from "./loop/use-topology-loop";
 import type { TierRevealConfig } from "../model/visibility/tier-visibility";
 import type { TopologyMapLensKind } from "../model/visibility/path-lens";
+import type { MapLensMark } from "./frame-draw/lens/lens-view";
 import type { ClusterBarLabels } from "../render/cluster-chips/control-placement";
 import type { SelectionSource } from "../model/camera/flat-selection-camera";
 import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
@@ -46,6 +47,7 @@ const WALK_NOTICE_NODE_GAP = 38;
 import { useReducedMotion } from "framer-motion";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
+import { whenChromeSettles } from "@/shared/lib/map-canvas/chrome-settled";
 
 export interface OntologyMapNode {
   id: string;
@@ -234,6 +236,19 @@ export interface OntologyMapProps {
   mapLensKind?: TopologyMapLensKind;
   /** Only authored edge ids actually included in the shortest path. */
   pathEdgeIds?: ReadonlySet<string> | null;
+  /**
+   * The workarounds lens, drawn on Flat only. Non-null sinks every concept absent from it to the lens
+   * rest alpha (an empty list sinks none), draws each counted concept's count by its name and ranks
+   * 1 to 5 in warning amber beside their marks, and frames the ranked ones once when it opens. A
+   * mark's `stepFrom` steps its count from that value down to `count` once (at once under reduced
+   * motion). Null or omitted is off.
+   */
+  lensMarks?: readonly MapLensMark[] | null;
+  /**
+   * The counted concept the lens has selected, when that is not the map's own selection: Flat rings
+   * it as it rings a selected concept, without the selection's focus. Ignored without `lensMarks`.
+   */
+  lensSelectedId?: string | null;
   /**
    * Realm expansion — the map has switched to this node's world (`?realm=slug`);
    * without it, the full map. HomePage derives it from the URL.
@@ -502,6 +517,7 @@ export function OntologyMap(props: OntologyMapProps) {
       spotlightIds,
       mapLensKind,
       pathEdgeIds,
+      lensMarks: props.lensMarks ?? null, lensSelectedId: props.lensSelectedId ?? null,
       expandedParents,
       onToggleCluster,
       onHoverCluster,
@@ -553,7 +569,7 @@ export function OntologyMap(props: OntologyMapProps) {
   /*
    * Publishes the open panels' measured insets (`measureCanvasInsets`) as
    * `--map-live-inset-left/right` so overlays stop at the panel edge. Re-read when the panel flips,
-   * once after its entrance, and on resize.
+   * once its entrance has come to rest, and on resize.
    */
   useEffect(() => {
     const container = containerRef.current;
@@ -567,10 +583,10 @@ export function OntologyMap(props: OntologyMapProps) {
             container.style.setProperty("--map-live-inset-right", `${insets.right}px`);
         };
         publish();
-        const settled = window.setTimeout(publish, 360);
+        const stopSettle = whenChromeSettles(publish);
         window.addEventListener("resize", publish);
         return () => {
-            window.clearTimeout(settled);
+            stopSettle();
             window.removeEventListener("resize", publish);
         };
     }, [canvasRef, containerRef, detailPanelVisible]);
@@ -578,7 +594,7 @@ export function OntologyMap(props: OntologyMapProps) {
     canvasRef.current = canvas;
     landMapCanvasFocus(canvas);
   }, [canvasRef]);
-    return (<div ref={containerRef} data-testid="ontology-map" data-map-engine="canvas-2d" data-minimal={minimal ? "true" : "false"} data-source-node-count={nodes.length} data-map-lens={spotlightIds ? mapLensKind : undefined} data-path-node-count={mapLensKind === "path" ? spotlightIds?.size : undefined} data-path-edge-count={mapLensKind === "path" ? pathEdgeIds?.size ?? 0 : undefined} data-preview-edge={previewEdge
+    return (<div ref={containerRef} data-testid="ontology-map" data-map-engine="canvas-2d" data-minimal={minimal ? "true" : "false"} data-source-node-count={nodes.length} data-map-lens={spotlightIds ? mapLensKind : props.lensMarks ? "workarounds" : undefined} data-path-node-count={mapLensKind === "path" ? spotlightIds?.size : undefined} data-path-edge-count={mapLensKind === "path" ? pathEdgeIds?.size ?? 0 : undefined} data-preview-edge={previewEdge
             ? `${previewEdge.sourceId}>${previewEdge.targetId}:${previewEdge.relationType}`
             : undefined} data-preview-phase={previewEdge?.phase}
     // While an overlay is open the canvas is excluded from the aria tree

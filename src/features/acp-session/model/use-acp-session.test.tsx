@@ -37,6 +37,8 @@ const bridge = vi.hoisted(() => ({
   /** The JSON-RPC code `session/list` fails with; null answers an empty list. */
   failList: null as number | null,
   newSessionId: 's-1',
+  /** What Rust hands a fix session's screen (`acpFixAgentStart`); null when the agent cannot be sandboxed. */
+  fixAgentStart: null as null | { sessionMeta: Record<string, unknown> | null; mode: string },
   /** Holds the Rust-owned adapter fetch; null answers at once. */
   prepare: null as null | {
     calls: number;
@@ -119,6 +121,7 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     bridge.stopped.push(id);
   },
   acpPermissionVerdict: async () => bridge.permissionVerdict,
+  acpFixAgentStart: async () => bridge.fixAgentStart,
   listenToAcpSession: async (
     id: string,
     handlers: {
@@ -198,6 +201,7 @@ afterEach(() => {
   bridge.notice = null;
   bridge.exits.clear();
   bridge.failSetMode = false;
+  bridge.fixAgentStart = null;
   bridge.sessionModes = null;
   bridge.sessionModels = null;
   window.localStorage.clear();
@@ -779,6 +783,51 @@ describe('Codex permission floor: applies read-only before the conversation is r
     await act(async () => {
       await result.current.stop();
     });
+  });
+});
+
+describe('a fix session: commands in the agent\'s own sandbox, or each asks', () => {
+  const SANDBOX = { claudeCode: { options: { settings: { sandbox: { enabled: true } } } } };
+
+  async function startFix() {
+    const { result } = renderHook(() => useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/fixes/leaf', fixId: 'atlas/fix-a' }));
+    const started = result.current.start();
+    await waitFor(() => expect(bridge.starts).toBe(1));
+    await act(async () => {
+      bridge.release?.();
+      await started;
+    });
+    const asks = () => result.current.events.filter((event) => event.kind === 'notice' && event.text === 'fix-commands-ask');
+    return { result, asks };
+  }
+
+  it('opens with the sandbox settings Rust gave and its mode, saying nothing of asking', async () => {
+    bridge.fixAgentStart = { sessionMeta: SANDBOX, mode: 'default' };
+    const { result, asks } = await startFix();
+    const opened = bridge.sent.find((message) => message.method === 'session/new');
+    expect((opened?.params as { _meta?: unknown })._meta).toMatchObject(SANDBOX);
+    expect(bridge.sent.filter((message) => message.method === 'session/set_mode').map((message) => message.params))
+      .toEqual([{ sessionId: 's-1', modeId: 'default' }]);
+    expect(result.current.status).toBe('ready');
+    expect(asks()).toHaveLength(0);
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('says each command asks when Rust has no start for this agent, and still opens', async () => {
+    const { result, asks } = await startFix();
+    expect(result.current.status).toBe('ready');
+    expect(asks()).toHaveLength(1);
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('does not open when Claude refuses the mode, rather than run in a mode that may approve for itself', async () => {
+    bridge.fixAgentStart = { sessionMeta: SANDBOX, mode: 'default' };
+    bridge.failSetMode = true;
+    const { result, asks } = await startFix();
+    expect(result.current.status).toBe('error');
+    expect(result.current.error).toContain('fix-mode-failed:default');
+    expect(asks()).toHaveLength(0);
+    await act(async () => { await result.current.stop(); });
   });
 });
 

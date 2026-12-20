@@ -1,0 +1,75 @@
+[
+  {
+    "id": "focusLater",
+    "family": "timer",
+    "params": {
+      "test": "touches",
+      "calls": ["focus", "blur", "scrollIntoView", "scrollTo", "scrollBy", "select", "setSelectionRange"],
+      "callWords": ["focus", "refocus", "scroll"],
+      "writes": ["scrollTop", "scrollLeft"]
+    }
+  },
+  {
+    "id": "stateLater",
+    "family": "timer",
+    "params": {
+      "test": "onlySets",
+      "setterPrefix": "set",
+      "maxDelayMs": 0,
+      "transparentCalls": ["flushSync", "startTransition"],
+      "zeroDelayHops": ["queueMicrotask", "setTimeout"]
+    }
+  },
+  {
+    "id": "waitLayout",
+    "family": "timer",
+    "params": {
+      "test": "touches",
+      "calls": ["getBoundingClientRect", "getClientRects", "getComputedStyle", "getAnimations", "elementFromPoint", "querySelector", "querySelectorAll"],
+      "callWords": ["measure"],
+      "reads": ["offsetWidth", "offsetHeight", "offsetTop", "offsetLeft", "clientWidth", "clientHeight", "scrollHeight", "scrollWidth"],
+      "doubleFrame": true
+    }
+  },
+  {
+    "id": "waitStore",
+    "family": "timer",
+    "params": {
+      "test": "insideUpdater",
+      "setterPrefix": "set"
+    }
+  },
+  {
+    "id": "retryFrames",
+    "family": "timer",
+    "params": {
+      "test": "selfReschedulesWithCounter"
+    }
+  },
+  {
+    "id": "swallowed",
+    "family": "catch",
+    "params": {
+      "test": "promiseCatch",
+      "returns": ["null", "undefined", "emptyObject"],
+      "emptyBlock": true,
+      "foldRules": ["no-restricted-syntax"]
+    }
+  },
+  {
+    "id": "emptyCatch",
+    "family": "catch",
+    "params": {
+      "test": "emptyCatchClause",
+      "foldRules": ["no-empty"]
+    }
+  },
+  {
+    "id": "lintOff",
+    "family": "comment",
+    "params": {
+      "test": "directive",
+      "prefix": "eslint-disable"
+    }
+  }
+]

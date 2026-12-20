@@ -1,7 +1,8 @@
 import type { useTopologyAuthoring } from "./use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { type CreateNodeKind } from "../../ui/create/CreateNodeForm";
 import { createDefaultsFromSelection } from "./create-defaults";
 
@@ -46,7 +47,8 @@ export function useTopologyCreateIntent({
     parent: "",
     opening: 0,
   });
-  const openCreateNode = useCallback((overrides: Partial<Omit<CreateNodeDefaults, "opening">> = {}) => {
+  /* Opens the form: this page's own state, so the address's ask can open it while rendering. */
+  const openCreateForm = (overrides: Partial<Omit<CreateNodeDefaults, "opening">> = {}) => {
     const defaults = { ...createDefaultsFromSelection(createSelection), ...overrides };
     setCreateNodeDefaults((current) => ({ ...defaults, opening: current.opening + 1 }));
     setOntologySearchOpen(false);
@@ -54,30 +56,32 @@ export function useTopologyCreateIntent({
     setDocsDrawerOpen(false);
     setFullDetailSlug(null);
     setCreateNodeOpen(true);
+  };
+  const openCreateFormRef = useLatestRef(openCreateForm);
+  const openCreateNode = useCallback((overrides: Partial<Omit<CreateNodeDefaults, "opening">> = {}) => {
+    openCreateFormRef.current(overrides);
     setRouteState((current) => ({
       ...current,
       createNodeIntent: true,
       meaningEditorIntent: false,
       meaningEditParam: null,
     }));
-  }, [createSelection, setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen, setFullDetailSlug, setCreateNodeOpen, setRouteState]);
+  }, [openCreateFormRef, setRouteState]);
   const openCreateNodeWithKind = useCallback(
     (kind: CreateNodeKind) => openCreateNode({ kind, parent: "" }),
     [openCreateNode],
   );
-  useEffect(() => {
-    if (!createNodeIntent) return;
-    let cancelled = false;
-    window.queueMicrotask(() => {
-      if (cancelled) return;
-      if (canCreateNode && !createNodeOpen) {
-        openCreateNode();
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [canCreateNode, createNodeIntent, createNodeOpen, openCreateNode]);
+  /*
+   * The address asks for the form (`createNodeIntent`): it opens in the render that first reads the
+   * ask with a folder able to take it, React's "adjusting state when a prop changes". Each ask opens
+   * it once, so a close the address has not caught up with yet does not reopen it.
+   */
+  const createAsked = createNodeIntent && canCreateNode;
+  const [answeredCreateAsk, setAnsweredCreateAsk] = useState(false);
+  if (answeredCreateAsk !== createAsked) {
+    setAnsweredCreateAsk(createAsked);
+    if (createAsked && !createNodeOpen) openCreateForm();
+  }
   return {
     topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive, createNodeDefaults,
     topologyCreateNodeBlockingActive, openCreateNodeWithKind, openCreateNode,

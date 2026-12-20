@@ -31,13 +31,14 @@ const codeOf = (answer: Promise<unknown>) => answer.then(() => 'answered', (erro
 let client: typeof import('./map-model-client');
 let wire: typeof import('./map-wire');
 let holdMapGraph: typeof import('./map-graph').holdMapGraph;
+let mapGraphsNamed: typeof import('./map-graph').mapGraphsNamed;
 beforeEach(async () => {
   vi.resetModules();
   requestOpenVaultLayout.mockReset();
   requestOpenVaultLayout.mockImplementation((body) => Promise.resolve(askLayoutProgramSync(body)));
   client = await import('./map-model-client');
   wire = await import('./map-wire');
-  ({ holdMapGraph } = await import('./map-graph'));
+  ({ holdMapGraph, mapGraphsNamed } = await import('./map-graph'));
 });
 
 /** Answers every request that names the folder as Rust would for `graph`, unless its revision is `stale`. */
@@ -110,6 +111,10 @@ describe('the map model Rust makes', () => {
     const answer = codeOf(client.askMapModel(before));
     await expect.poll(asked).toEqual([4]);
     holdMapGraph(after.nodes, at(5));
+    // Not at the first naming: the same render may still name this list second.
+    await Promise.resolve();
+    expect(asked()).toEqual([4]);
+    mapGraphsNamed();
     expect(await answer).toBe('outdated');
   });
 

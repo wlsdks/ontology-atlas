@@ -1,4 +1,4 @@
-import { frameTween } from '@/shared/lib/scheduling/frame-loop';
+import { drawsFrames, frameTween } from '@/shared/lib/scheduling/frame-loop';
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { easeMotion } from "@/shared/motion/ease";
 import { MOTION } from "@/shared/motion/tokens";
@@ -30,7 +30,7 @@ export function useCountUp(
   const canAnimate =
     hydrated &&
     !reduce &&
-    typeof requestAnimationFrame === "function" &&
+    drawsFrames() &&
     (!intro || Math.abs(introTarget) >= MIN_COUNTABLE_TARGET);
   const [value, setValue] = useState(intro ? 0 : target);
   const introDone = useRef(!intro);

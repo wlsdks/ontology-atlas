@@ -42,7 +42,7 @@ vi.mock('@/features/vault-ontology', () => ({
 function runtime(overrides: Partial<ProjectSourceRuntime>, inspect = async (_rootPath: string): Promise<ProjectSourceInspection | null> => inspection): ProjectSourceRuntime {
   const files = new Map(docs.map((doc) => [doc.path, noteText(doc.frontmatter)]));
   const { read, propose, measure } = projectSourceProgram({ files, inspect });
-  return { pickRoot: async () => inspection.rootPath, rootPathOf: () => VAULT_PATH, read, propose, measure, restoreFocus: () => {}, ...overrides };
+  return { pickRoot: async () => inspection.rootPath, rootPathOf: () => VAULT_PATH, read, propose, measure, ...overrides };
 }
 
 function renderStage(input: { projectSlug: string | null; runtime: ProjectSourceRuntime; onConnected?: () => void }) {

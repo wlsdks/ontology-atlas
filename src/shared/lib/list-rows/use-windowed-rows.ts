@@ -103,7 +103,6 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
    * existed: the scroller moves first and the window follows on scroll. Rendering a pinned row away
    * from the viewport would render every row between.
    */
-  const scrollToRowRef = useRef<((index: number) => void) | null>(null);
   const scrollToRow = useCallback(
     (index: number) => {
       const list = listRef.current;
@@ -135,20 +134,6 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
     appliedBeforeRef.current = range.before;
     const list = listRef.current;
     if (!list) return;
-    const pending = pendingRef.current;
-    if (pending) {
-      const target = list.querySelector<HTMLElement>(`[data-row-index="${pending.index}"]`);
-      if (target) {
-        pendingRef.current = null;
-        target.scrollIntoView({ block: "nearest" });
-      } else if (pending.tries >= 6) {
-        pendingRef.current = null;
-      } else {
-        pending.tries += 1;
-        // Retried after this effect's own measuring below, on the next frame.
-        requestAnimationFrame(() => scrollToRowRef.current?.(pending.index));
-      }
-    }
     // Read the rendered rows' heights; a change re-runs the window so the pads stay exact.
     let changed = false;
     const rows = list.children;
@@ -160,6 +145,21 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
         heightIndexRef.current?.update(index, heightsRef.current[index] ?? estimate, height);
         heightsRef.current[index] = height;
         changed = true;
+      }
+    }
+    const pending = pendingRef.current;
+    if (pending) {
+      const target = list.querySelector<HTMLElement>(`[data-row-index="${pending.index}"]`);
+      if (target) {
+        pendingRef.current = null;
+        target.scrollIntoView({ block: "nearest" });
+      } else if (pending.tries >= 6) {
+        pendingRef.current = null;
+      } else {
+        // Aimed again with the heights just measured; the window it moves to renders before paint.
+        pending.tries += 1;
+        scrollToRow(pending.index);
+        return;
       }
     }
     // A new row count recomputes before paint, or the old pads show for a frame.
@@ -185,10 +185,6 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
       observer?.disconnect();
     };
   }, [attachedList, compute]);
-
-  useEffect(() => {
-    scrollToRowRef.current = scrollToRow;
-  }, [scrollToRow]);
 
   return [range, listRef, scrollToRow];
 }

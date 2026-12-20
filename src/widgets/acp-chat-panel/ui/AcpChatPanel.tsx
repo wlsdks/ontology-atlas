@@ -79,6 +79,7 @@ import {
 } from './chat-panel/turn/turn-state';
 import { troubleHintKeyOf } from './chat-panel/trouble-hint-key';
 import { useTurnClock, useTurnSilence } from './chat-panel/turn/use-turn-timing';
+import { useTurnEnd } from './chat-panel/turn/use-turn-end';
 
 export type { AcpMapIntent } from '@/features/acp-session';
 export type { AcpOntologyRelationPreview } from './chat-panel/chat-panel-props';
@@ -159,6 +160,8 @@ export function AcpChatPanelBody({
   onBusyChange,
   mapsTheRest = false,
   askDoor,
+  fixId = null,
+  onTurnEnded,
 }: AcpChatPanelBodyProps) {
   const t = useTranslations('acpChat');
   const tGray = useTranslations('grayArea');
@@ -229,7 +232,9 @@ export function AcpChatPanelBody({
     turnOutlivesScreen,
     systemPromptAppendix,
     rememberChoices: true,
+    fixId,
   });
+  useTurnEnd({ status, events, stopping: turnStopping, onTurnEnded });
 
   const [connectStopped, setConnectStopped] = useState(false);
   // Mirrored so the start effects see it without re-running, which would race New chat's own start.

@@ -115,7 +115,9 @@ export function SelectionAsk({
     const inBar = (node: EventTarget | null) => !!barRef.current && node instanceof Node && barRef.current.contains(node);
     const onUp = (event: Event) => {
       if (inBar(event.target)) return;
-      window.setTimeout(readSelection, 0);
+      // The selection is final at the release; a press that collapses it on the way out is told
+      // by `selectionchange` below.
+      readSelection();
     };
     // A selection collapsed from anywhere else (a press on the shelf, Escape, a key) takes
     // the bar and the dimming with it; only a release inside the page can raise the bar, so
@@ -123,7 +125,7 @@ export function SelectionAsk({
     const onChange = () => {
       if (inBar(document.activeElement)) return;
       const live = window.getSelection();
-      if (!live || live.isCollapsed || live.rangeCount === 0) window.setTimeout(readSelection, 0);
+      if (!live || live.isCollapsed || live.rangeCount === 0) readSelection();
     };
     container.addEventListener("mouseup", onUp);
     container.addEventListener("keyup", onUp);
@@ -173,10 +175,11 @@ export function SelectionAsk({
     };
   }, [containerRef, open]);
 
+  // The placement stays: a selection made while the closing bar's exit is still being reported
+  // has already set a new one, and clearing it here would leave the page dimmed with no bar. The
+  // next selection measures its own.
   const onExited = useCallback(() => {
-    setPlacement(null);
     setCustom("");
-    setOwn(false);
   }, []);
 
   if (!placement) return null;
