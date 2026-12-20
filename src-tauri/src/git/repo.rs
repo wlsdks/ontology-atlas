@@ -25,7 +25,8 @@ pub(crate) fn find_repo_root(vault_dir: &Path) -> Result<Option<PathBuf>, String
 pub(crate) fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<PathBuf> {
     // Canonicalized to match vault_dir's pathspec base (for example /var vs /private/var).
     let canonical = crate::verbatim::canonicalize(&printed).unwrap_or(printed);
-    (repo_toplevel_is_trustworthy(&canonical) && vault_dir.starts_with(&canonical))
+    // On Windows the top is now spelled `\\?\C:\…` and `vault_dir` may be plain, as grants keep it.
+    (repo_toplevel_is_trustworthy(&canonical) && confined_files::is_within(&canonical, vault_dir))
         .then_some(canonical)
 }
 

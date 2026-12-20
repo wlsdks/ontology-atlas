@@ -47,21 +47,21 @@ pub(crate) fn comparable(path: &Path) -> &Path {
     dunce::simplified(path)
 }
 
+/// Whether `path` is one of `roots` or below one, whichever spelling each has: a path past
+/// `MAX_PATH` keeps its `\\?\` in `comparable`, and its plain parent is still above it.
 fn within(roots: &HashSet<PathBuf>, path: &Path) -> bool {
-    let path = comparable(path);
     roots
         .iter()
-        .any(|root| path == root || path.starts_with(root))
+        .any(|root| ::confined_files::is_within(root, path))
 }
 
 impl Registry {
     /// The most specific granted root holding `path`, vault or source.
     fn nearest_root(&self, path: &Path) -> Option<PathBuf> {
-        let path = comparable(path);
         self.vaults
             .iter()
             .chain(self.sources.iter())
-            .filter(|root| path.starts_with(root))
+            .filter(|root| ::confined_files::is_within(root, path))
             .max_by_key(|root| root.components().count())
             .cloned()
     }
@@ -348,8 +348,11 @@ pub(crate) fn is_vault_granted(path: &Path) -> bool {
 /// Whether `path` (canonical) is a granted vault root or a folder above one. A drop of such a
 /// folder would copy the open folder into its own `sources/`.
 pub(crate) fn holds_a_vault_root(path: &Path) -> bool {
-    let path = comparable(path);
-    let holds = |reg: &Registry| reg.vaults.iter().any(|root| root.starts_with(path));
+    let holds = |reg: &Registry| {
+        reg.vaults
+            .iter()
+            .any(|root| ::confined_files::is_within(path, root))
+    };
     if let Some(answer) = thread_override(holds) {
         return answer;
     }
@@ -435,8 +438,9 @@ impl Drop for EnforcedScope {
 mod tests {
     use super::*;
 
+    /// Spelled as grants keep a folder: plain on Windows where that names the same place.
     fn tmp(label: &str) -> crate::test_folder::TestFolder {
-        crate::test_folder::TestFolder::canonical(&format!("grant-{label}"))
+        crate::test_folder::TestFolder::plain(&format!("grant-{label}"))
     }
 
     #[test]
@@ -635,6 +639,33 @@ mod tests {
             "the long spelling"
         );
         assert_eq!(reg.nearest_root(&verbatim.join("x")), Some(kept));
+    }
+
+    /// Past `MAX_PATH` `comparable` keeps the `\\?\`, so a long vault is kept in the long spelling
+    /// while its parent may arrive plain; both still compare as one place.
+    #[cfg(windows)]
+    #[test]
+    fn a_long_vault_and_its_plain_parent_compare_as_one_place() {
+        let parent = PathBuf::from(r"C:\vaults");
+        let long_root = PathBuf::from(format!(r"\\?\C:\vaults\{}\notes", "a".repeat(300)));
+        assert_eq!(
+            comparable(&long_root),
+            long_root.as_path(),
+            "the long spelling stays"
+        );
+        let plain_child = PathBuf::from(format!(r"C:\vaults\{}\notes\x", "a".repeat(300)));
+
+        let mut reg = Registry::default();
+        reg.grant(long_root.clone(), None);
+        assert!(reg.is_vault_granted(&plain_child), "a plain path below it");
+        assert_eq!(reg.nearest_root(&plain_child), Some(long_root.clone()));
+        assert!(!reg.is_vault_granted(&parent), "its parent is not granted");
+
+        let _scope = EnforcedScope::granting(&[long_root]);
+        assert!(
+            holds_a_vault_root(&parent),
+            "a drop of the plain parent of a long vault is refused"
+        );
     }
 
     #[test]

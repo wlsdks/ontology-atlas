@@ -162,10 +162,11 @@ fn codex_start() -> FixAgentStart {
 const CODEX_RUNS_WITHOUT_ASKING: bool = false;
 
 /// One fix's folders and the checked-out folder it was made from, spelled as every session's paths
-/// are (`std::fs::canonicalize`): the edit check resolves an agent's path that way
-/// (`resolve_for_comparison`), the grants hold a checkout that way, and a vault session's folder is
-/// that way (`canonical_root`). On Windows that is `\\?\D:\…`, which `Path` never compares equal to
-/// the plain `D:\…` the fix worktree code hands Git, so the plain spelling stops at this seam.
+/// are (`crate::verbatim::canonicalize`): the edit check resolves an agent's path that way
+/// (`resolve_for_comparison`), and a vault session's folder is that way (`canonical_root`). On
+/// Windows that is `\\?\D:\…`, which `Path` never compares equal to the plain `D:\…` the fix
+/// worktree code hands Git, so the plain spelling stops at this seam. Grants keep the plain spelling
+/// and match a path in either (`vault::grants::comparable`), so the checkout's grant check takes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FixPlaces {
     /// The fix worktree first, then its check worktree when one stands.
