@@ -47,8 +47,7 @@
   "degraded": {
     "noVaultTitle": "먼저 문서 폴더를 열어주세요",
     "noVaultBody": "에이전트는 지금 열려 있는 폴더에서 일해요. 폴더를 고르면 여기서 바로 이어져요.",
-    "noVaultAction": "문서 폴더 열기",
-    "noKeyConnectAction": "{agent} 연결"
+    "noVaultAction": "문서 폴더 열기"
   },
   "locked": {
     "examplesTitle": "이런 걸 시킬 수 있어요",
@@ -104,9 +103,6 @@
   },
   "choose": {
     "heading": "여기서 누가 답할지 고르세요",
-    "found": "찾음",
-    "agentFound": "이 컴퓨터에서 찾았어요. 키 없이 여기서 답해요.",
-    "agentNotFound": "터미널에서 쓰는 계정으로, 키 없이 여기서 답해요.",
     "key": "API key 추가",
     "keyLine": "Anthropic, OpenAI, Gemini. 키는 이 컴퓨터의 키체인에만 있어요.",
     "local": "로컬 모델 쓰기",

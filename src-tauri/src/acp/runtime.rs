@@ -96,6 +96,10 @@ pub(crate) struct AcpInstallProgress {
     received: Option<u64>,
     total: Option<u64>,
     note: Option<String>,
+    /// The setup's step number, step count and step kind; `None` for every other job.
+    step: Option<u32>,
+    steps: Option<u32>,
+    step_kind: Option<&'static str>,
     /// Epoch ms, so an old completion is not shown as fresh.
     at: u64,
 }
@@ -121,23 +125,61 @@ fn emit_install_progress(
     total: Option<u64>,
     note: Option<String>,
 ) {
-    let payload = AcpInstallProgress {
-        runtime_id: runtime_id.to_string(),
-        job,
-        stage,
-        received,
-        total,
-        note,
-        at: std::time::SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0),
-    };
+    send_install_progress(
+        app,
+        AcpInstallProgress {
+            runtime_id: runtime_id.to_string(),
+            job,
+            stage,
+            received,
+            total,
+            note,
+            step: None,
+            steps: None,
+            step_kind: None,
+            at: now_ms(),
+        },
+    );
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// The setup's progress on the same event: `job: "setup"`, the step and its place in the run,
+/// and the run's download bytes so far in `received`/`total`.
+pub(crate) fn emit_setup_progress(
+    app: &tauri::AppHandle,
+    runtime_id: &str,
+    stage: &'static str,
+    progress: Option<&acp::install::setup::run::Progress>,
+) {
+    send_install_progress(
+        app,
+        AcpInstallProgress {
+            runtime_id: runtime_id.to_string(),
+            job: "setup",
+            stage,
+            received: progress.and_then(|p| p.done),
+            total: progress.and_then(|p| p.total),
+            note: progress.and_then(|p| p.note.clone()),
+            step: progress.map(|p| p.step),
+            steps: progress.map(|p| p.steps),
+            step_kind: progress.map(|p| p.kind.as_str()),
+            at: now_ms(),
+        },
+    );
+}
+
+fn send_install_progress(app: &tauri::AppHandle, payload: AcpInstallProgress) {
     // Record first, or a screen asking right after the event reads a stale value.
     if let Some(state) = app.try_state::<AcpInstallProgressState>()
         && let Ok(mut last) = state.last.lock()
     {
-        last.insert(runtime_id.to_string(), payload.clone());
+        last.insert(payload.runtime_id.clone(), payload.clone());
     }
     let _ = app.emit(ACP_INSTALL_PROGRESS_EVENT, payload);
 }
@@ -254,11 +296,7 @@ pub(crate) fn acp_install_cli(
     crate::child_process::no_console::hide_console(&mut command);
     crate::child_process::working_dir::run_from_temp_dir(&mut command);
     command
-        .arg("install")
-        .arg("--prefix")
-        .arg(&prefix)
-        .arg("--global")
-        .arg(package)
+        .args(acp::install::cli::managed_install_args(package, &app_data))
         .env("PATH", &child_path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -602,6 +640,9 @@ mod acp_install_progress_tests {
             received: Some(26_043_779),
             total: Some(52_087_559),
             note: None,
+            step: None,
+            steps: None,
+            step_kind: None,
             at: 1_787_000_000_000,
         })
         .expect("progress payload should serialize");
@@ -618,6 +659,9 @@ mod acp_install_progress_tests {
                 "received",
                 "runtimeId",
                 "stage",
+                "step",
+                "stepKind",
+                "steps",
                 "total"
             ],
             "key differs from the one the UI reads, so progress would vanish"

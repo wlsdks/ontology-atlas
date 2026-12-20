@@ -87,7 +87,8 @@ describe('the Obsidian tile', () => {
     expect(native.pick).toHaveBeenCalledWith('Choose your Obsidian vault folder');
     expect(screen.getAllByTestId('library-import-note-vault-row').map((input) => (input as HTMLInputElement).checked)).toEqual([false, false, false]);
     expect(copyButton()).toBeDisabled();
-    expect(copyButton()).toHaveTextContent('Choose folders to copy');
+    // The idle press keeps the action's name; the heading already asks for the folders.
+    expect(copyButton()).toHaveTextContent(/^Copy notes$/);
     expect(screen.queryByTestId('library-import-note-vault-git')).toBeNull();
 
     fireEvent.click(rowOf('Projects'));
@@ -95,6 +96,37 @@ describe('the Obsidian tile', () => {
     fireEvent.click(copyButton());
     expect(onCopyNoteVault).toHaveBeenCalledWith(FIRST, [file('Projects/Alpha.md'), file('Projects/Beta.md')]);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('lays the folders out as one table: Select all in the header row, focus on its heading, counts as numbers', async () => {
+    native.scan.mockResolvedValue({ ...FIRST, inGitWorkTree: true });
+    draw();
+    fireEvent.click(screen.getAllByTestId('library-import-service')[0]);
+    await confirm();
+    const rows = screen.getByTestId('library-import-note-vault-rows');
+    const head = within(rows).getByTestId('library-import-note-vault-head');
+    expect(rows.firstElementChild).toBe(head);
+    expect(within(head).getByTestId('library-import-note-vault-select-all')).toHaveAccessibleName('Select all');
+    expect(within(head).getByText('Notes')).toBeInTheDocument();
+
+    // Focus rests on the heading, so no checkbox wears a ring before the person reaches it.
+    const heading = within(head).getByRole('heading', { level: 3 });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(heading).toHaveTextContent('Folders to bring');
+    expect(heading).toHaveAttribute('tabindex', '-1');
+
+    expect(screen.getAllByTestId('library-import-note-vault-count').map((cell) => cell.textContent)).toEqual(['2', '1', '2']);
+
+    // At most two paragraphs on each side of the list: the landing and the Git notice above it.
+    const step = screen.getByTestId('library-import-note-vault');
+    const all = [...step.querySelectorAll('p')];
+    const before = all.filter((p) => p.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const after = all.filter((p) => p.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_PRECEDING);
+    expect(before.map((p) => p.dataset.testid ?? p.parentElement?.dataset.testid)).toEqual([
+      'library-import-note-vault-landing',
+      'library-import-note-vault-git',
+    ]);
+    expect(after).toHaveLength(2);
   });
 
   it('ticks nothing on a first bring even when a row reads as brought before', async () => {
@@ -193,7 +225,8 @@ describe('a folder that cannot be brought', () => {
     fireEvent.click(screen.getAllByTestId('library-import-service')[0]);
     expect(await screen.findByTestId('library-import-note-vault-empty')).toHaveTextContent('obsidian-vault holds no notes to copy.');
     fireEvent.click(screen.getByTestId('library-import-note-vault-choose-another'));
-    expect((await screen.findByTestId('library-import-note-vault-rows')).childElementCount).toBe(3);
+    // The header row and the three folders.
+    expect((await screen.findByTestId('library-import-note-vault-rows')).childElementCount).toBe(4);
     expect(native.pick).toHaveBeenCalledTimes(2);
     expect(within(screen.getByTestId('library-import-dialog')).getByRole('heading', { level: 2 })).toHaveTextContent('Bring notes from obsidian-vault');
   });

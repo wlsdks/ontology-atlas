@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { RowButton } from '@/shared/ui';
@@ -127,6 +127,8 @@ function Group({
 
 function AgentRow({ entry, selected, onSelect }: { entry: ChatAgentEntry; selected: boolean; onSelect: () => void }) {
   const t = useTranslations('agents.board');
+  // The registry writes descriptions in English only; another language shows where the agent stands.
+  const description = useLocale() === 'en' ? entry.runtime.description : '';
   const mark = markOf(entry.runtime, entry.client);
   const absent = entry.lane.state === 'install';
   return (
@@ -147,8 +149,8 @@ function AgentRow({ entry, selected, onSelect }: { entry: ChatAgentEntry; select
       <span className="grid min-w-0 flex-1">
         <span className="truncate text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{entry.label}</span>
         {/* An agent to install says what it is; one on this computer, where it stands. */}
-        {absent && entry.runtime.description ? (
-          <span className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{entry.runtime.description}</span>
+        {absent && description ? (
+          <span className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{description}</span>
         ) : (
           <span className="flex min-w-0 items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
             <PathMark state={entry.lane.state} />

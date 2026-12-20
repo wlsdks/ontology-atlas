@@ -58,13 +58,13 @@ const runtimeFacts = (state: AcpRuntimeStatus['state'], over: Partial<RuntimeFac
 describe('chat lane', () => {
   it.each([
     ['ready', true, { state: 'open', reason: 'ready', action: 'chat' }],
-    ['login-needed', true, { state: 'ready', reason: 'signIn', action: 'signIn' }],
+    ['login-needed', true, { state: 'ready', reason: 'signIn', action: 'setUp' }],
     ['login-unknown', false, { state: 'install', reason: 'checking', action: null }],
     ['login-unknown', true, { state: 'ready', reason: 'loginUnconfirmed', action: 'chat' }],
     ['cli-unknown', true, { state: 'install', reason: 'cantDetect', action: 'installGuide' }],
-    ['cli-missing', true, { state: 'install', reason: 'install', action: 'installGuide' }],
+    ['cli-missing', true, { state: 'install', reason: 'install', action: 'setUp' }],
     ['binary-missing', true, { state: 'install', reason: 'install', action: 'installGuide' }],
-    ['node-missing', true, { state: 'install', reason: 'needsNode', action: 'check' }],
+    ['node-missing', true, { state: 'install', reason: 'needsNode', action: 'setUp' }],
     ['uvx-missing', true, { state: 'install', reason: 'needsUv', action: 'check' }],
   ] as const)('%s (login checked: %s)', (state, loginChecked, lane) => {
     expect(chatLaneOf(runtimeFacts(state), loginChecked)).toEqual(lane);
@@ -95,7 +95,13 @@ describe('chat lane', () => {
   it('offers the app install only for an installable, unguarded, missing CLI', () => {
     expect(chatLaneOf(runtimeFacts('cli-missing', { id: 'gemini', isolated: false, installable: true }), true).action).toBe('install');
     expect(chatLaneOf(runtimeFacts('binary-missing', { id: 'gemini', isolated: false, installable: true }), true).action).toBe('installGuide');
-    expect(chatLaneOf(runtimeFacts('cli-missing', { website: null }), true).action).toBeNull();
+    expect(chatLaneOf(runtimeFacts('cli-missing', { id: 'codex-acp', website: null }), true).action).toBeNull();
+  });
+
+  it('sends Claude to the setup card, and Codex, whose sign-in stays in the terminal, to its guide', () => {
+    expect(chatLaneOf(runtimeFacts('cli-missing'), true).action).toBe('setUp');
+    expect(chatLaneOf(runtimeFacts('cli-missing', { id: 'codex-acp' }), true).action).toBe('installGuide');
+    expect(chatLaneOf(runtimeFacts('node-missing', { id: 'codex-acp' }), true).action).toBe('check');
   });
 
   it('draws a bar for an agent with no ACP entry', () => {

@@ -22,7 +22,7 @@ export {
 export { VAULT_SOURCES_DIR } from '@/shared/lib/vault-folder/vault-sources-dir';
 export type { LibraryOriginalLink, LibrarySourceRow, LibraryWikiPage, LibraryWriteUpLink } from './model/library-rows';
 export { countWikiPages, isListedWikiPage, isWikiPage } from './lib/library/wiki-page-facts';
-export { countSourceFormats, formatSourceBytes } from './lib/library/source-list-summary';
+export { formatSourceBytes } from './lib/library/source-list-summary';
 export { sourceFolderOf } from './lib/library/source-folder';
 export {
   projectStartKeys,

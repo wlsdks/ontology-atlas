@@ -19,7 +19,6 @@ import { GROUP_PAGE, QUESTIONS_FIRST, QueueGroupSection, type QueueGroup } from 
 import { ForYouStage } from './ForYouStage';
 import { kindTitle, type ForYouT } from './harness-text';
 
-export { GROUP_PAGE } from './ForYouQueue';
 
 /** The screen that shows why each source could not be read. */
 const NOT_READ_DOOR = {

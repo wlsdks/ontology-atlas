@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { readOnOff, writeOnOff } from "./preference-storage/on-off-preference";
+import { writeOnOff } from "./preference-storage/on-off-preference";
 import { notifyPreferenceChange, subscribeToPreferenceChange } from "./preference-storage/preference-change-event";
 import { readStoredText, writeStoredText } from "./preference-storage/browser-storage";
 
@@ -91,21 +91,8 @@ export function useWikiWriteMode(): WikiWriteMode {
  */
 const LIBRARY_GUIDE_SEEN_KEY = "atlas.library.guide-seen";
 
-const DEFAULT_LIBRARY_GUIDE_SEEN = false;
-
-export function readLibraryGuideSeen(): boolean {
-  return readOnOff(LIBRARY_GUIDE_SEEN_KEY, DEFAULT_LIBRARY_GUIDE_SEEN);
-}
 
 export function writeLibraryGuideSeen(value: boolean): void {
   writeOnOff(LIBRARY_GUIDE_SEEN_KEY, value);
 }
 
-export function useLibraryGuideSeen(): boolean {
-  const getSnapshot = useCallback(
-    () => readOnOff(LIBRARY_GUIDE_SEEN_KEY, DEFAULT_LIBRARY_GUIDE_SEEN),
-    [],
-  );
-  const getServerSnapshot = useCallback(() => DEFAULT_LIBRARY_GUIDE_SEEN, []);
-  return useSyncExternalStore(subscribeToPreferenceChange, getSnapshot, getServerSnapshot);
-}

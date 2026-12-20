@@ -25,13 +25,15 @@ its two paths: a conversation inside the app (Chat agents), or MCP from the agen
 terminal (MCP).
 
 **Chat agents** is a list beside a detail. The list has a name search and two groups: the
-agents on this computer (ready, signed out, login unknown, or missing Node.js or uv), then the
-ACP registry's agents to install, Claude Code and Codex first, then the popular ones (Gemini,
+agents on this computer (ready, signed out, login unknown, or missing Node.js or uv, counted only
+when detection found the program itself), then the ACP registry's agents to install, Claude Code and Codex first, then the popular ones (Gemini,
 GitHub Copilot, Grok, Muse, Qwen, opencode, goose, Amp, Kimi), then registry order. An agent Atlas
 also writes MCP config for carries that tool's name, so Claude Agent (ACP) reads "Claude Code".
 A row selects; it shows a path mark (filled: open now, ring: one press away, dashed ring:
-install first, short bar: no in-app chat) and the reason in a word. The detail opens with the
-agent's name, state, description, a website link and Check connection. The next-step card owns
+install first, short bar: no in-app chat) and the reason in a word; a row to install shows the
+registry's one-line description only in English, which is the only language the registry writes.
+The detail opens with the agent's name, state, a website link and Check connection; the
+registry's description waits behind Details at the foot of what detection read. The next-step card owns
 the pane: the steps install, sign in, chat down its left with the current one marked, and beside
 them the one thing to do now, in a sentence, with its press (Open chat, Sign in, Install, Check
 and fix, or a guide). A Codex sign-in also shows `codex login` with Copy, because Codex reads the
@@ -44,6 +46,24 @@ into Check and fix, whose result installs Node.js into the app's own folder afte
 never a link to a download page. Install, where the registry launch is its own npm package,
 shows the pinned command first, then installs into the app's folder. The chat error card's
 Agents door lands here.
+
+**Claude from nothing.** When Claude Code, the Node.js it runs on or its sign-in is missing, the
+setup card takes the next-step card's place (`src/features/agent-setup/`). It says what is on
+this computer and what is not, which Claude accounts include Claude Code, and offers Set up
+Claude. The sheet that opens lists the steps in order (Node.js with its size and hash check,
+Claude Code, the connection tool with its size, then the browser sign-in), says only download
+requests leave, and folds the exact commands under Show the commands. Install runs those same
+lines: Rust builds one plan (`src-tauri/src/acp/install/setup.rs`) that both the sheet's lines
+and the installer come from, refuses a command that differs from its line, and refuses the run
+when the plan changed since the sheet. Everything lands in the app's folder, pinned and
+hash-checked (decisions 88 and 89). The card follows the run as step n of m with the megabytes of
+the whole download and a Stop. When it ends it starts the browser sign-in itself, so Install is
+the last press in Atlas; while the browser is open the card asks every 3 seconds whether the
+sign-in landed, and opens the chat when it did. Offline or short of disk is said before the
+first byte; a failed or stopped run removes everything it added and names what failed, with Try
+again. Once something Atlas installed is there, Remove deletes the app's Node.js, Claude Code
+and sign-in folder and leaves a Claude Code installed in the terminal alone. Codex keeps its
+guide, because its sign-in still needs the terminal.
 
 **MCP** opens with this folder's server band: the folder path, whether the app carries the
 server, when the folder was last read and how many agents are connected, with Check connections

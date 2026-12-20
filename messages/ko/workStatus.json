@@ -405,5 +405,68 @@
     "ungrantedBody": "이 컴퓨터에서 {name} 폴더를 한 번 고르면 워크트리마다 어느 에이전트가 무엇을 바꾸는지 바로 보여 줘요.",
     "chooseNamed": "{name} 고르기",
     "chooseOther": "다른 저장소 고르기"
+  },
+  "cleanup": {
+    "button": "머지된 것 정리",
+    "buttonHint": "origin을 가져온 뒤, 작업이 이미 {base}에 들어간 워크트리와 브랜치를 지워요",
+    "first": {
+      "title": "이미 {base}에 들어간 것을 지울까요?",
+      "body": "Atlas가 origin을 가져와 보니 마지막 커밋이 이미 {base}에 있는 워크트리와 브랜치가 {count}개 있어요. 커밋하지 않은 변경이 있거나, 폴더에 프로그램이 열려 있거나, 메인 체크아웃에 없는 무시된 파일이 있으면 건너뛰어요. 모든 커밋은 {base}에 남고, 되돌리기로 브랜치와 폴더를 다시 만들 수 있어요.",
+      "confirm": "{count}개 지우기"
+    },
+    "title": {
+      "running": "머지된 작업 정리 중",
+      "done": "정리했어요",
+      "nothing": "아직 정리할 것이 없어요"
+    },
+    "fetch": {
+      "running": "origin에서 {base}에 들어간 것을 확인하는 중…",
+      "done": "{time} 기준 {base}",
+      "failed": "origin에 연결하지 못해서 {time}에 마지막으로 가져온 {base}로 판단했어요. 그 뒤에 머지된 작업은 남겨 뒀어요.",
+      "noRemote": "이 저장소에는 origin이 없어서 로컬 {base}로 판단했어요."
+    },
+    "progress": "{total}개 중 {done}개 지움",
+    "remaining": "약 {minutes}분 남음",
+    "meanwhile": "이 창을 숨기고 하던 일을 계속해도 돼요. 정리는 뒤에서 끝나요.",
+    "hide": "숨기기",
+    "close": "닫기",
+    "row": {
+      "waiting": "기다리는 중",
+      "removing": "지우는 중…",
+      "removed": "지움 · {sha}",
+      "gone": "이미 없음",
+      "branchOnly": "브랜치만",
+      "puttingBack": "되돌리는 중…",
+      "putBack": "되돌림"
+    },
+    "freed": "디스크 공간 약 {size} 확보",
+    "kept": {
+      "heading": "남긴 것 {count}개",
+      "notInBase": "아직 {base}에 없음",
+      "inOther": "{branch}에 들어갔지만 그 브랜치가 아직 {base}에 없음",
+      "uncommitted": "커밋하지 않은 변경 있음",
+      "agent": "에이전트가 작업 중",
+      "terminal": "이 폴더에 터미널이 열려 있어요. 닫은 뒤 머지된 것 정리를 다시 누르세요.",
+      "program": "이 폴더에서 프로그램이 돌고 있음",
+      "liveLock": "실행 중인 세션이 잠가 둠",
+      "files": "메인 체크아웃에 없는 무시된 파일이 있음: {paths}",
+      "secret": "{paths} 파일이 있음. Atlas는 이 파일을 지우지 않아요",
+      "originAhead": "origin에 이 브랜치에 없는 커밋이 있음",
+      "outside": "폴더가 이 저장소 폴더 밖에 있어서, 그 폴더를 만든 앱이 관리해요",
+      "changed": "Atlas가 확인한 뒤 바뀜",
+      "gitStopped": "Git이 지우기 전에 멈췄어요. 터미널에서 git worktree remove를 실행하면 이유가 보여요.",
+      "morePaths": "{paths} 외 {more}개"
+    },
+    "putBack": {
+      "button": "되돌리기",
+      "note": "되돌리기는 브랜치와 폴더를 다시 만들어요. node_modules나 target 같은 빌드 폴더는 다음 설치나 빌드 때 다시 생겨요.",
+      "done": "{count}개를 되돌렸어요",
+      "partly": "되돌리지 못했어요. {name} 이름의 브랜치나 폴더가 지금 있어요."
+    },
+    "header": {
+      "running": "정리 중 · {total}개 중 {done}개"
+    },
+    "cancel": "취소",
+    "failed": "이 저장소의 워크트리를 읽지 못했어요. 머지된 것 정리를 다시 누르세요."
   }
 }

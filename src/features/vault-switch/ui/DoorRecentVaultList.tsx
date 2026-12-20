@@ -172,7 +172,14 @@ export function DoorRecentVaultList({
             ))}
         </div>
       ) : null}
-      <div className="flex shrink-0 items-center justify-between gap-3">
+      {/* A divider ends the records, so the actions under it do not read as one more folder. */}
+      <div
+        data-testid="recent-vault-actions"
+        className={cn(
+          'flex shrink-0 items-center justify-between gap-3',
+          listed.length > 0 && 'mt-2 border-t border-[color:var(--color-divider)] pt-3',
+        )}
+      >
         {browse}
         <MissingFolderGroup
           rows={missing}

@@ -1,0 +1,704 @@
+//! Which worktrees and local branches `origin/<base>` already holds and from which nothing can be
+//! lost. One read builds the plan; the same read, taken again for one item, is its re-check.
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+
+use super::super::agent_processes::ProcessFacts;
+use super::super::git_read::{git_read, read_first_line};
+use super::super::worktrees::lock::{LockState, judge_lock, parse_lock_reason, process_start};
+use super::super::worktrees::{
+    PorcelainEntry, admin_ids_by_worktree, is_plain_ref_name, normalize, parse_porcelain,
+};
+
+/// A kept row names at most this many paths; the rest are counted.
+const PATHS_SHOWN: usize = 3;
+/// More ignored entries than this in one worktree are not checked one by one: it is kept.
+const IGNORED_CHECK_CAP: usize = 400;
+/// Claude Code's own settings for one person; never in Git, so never restorable.
+const LOCAL_SETTINGS: &str = ".claude/settings.local.json";
+/// A process named so is a terminal's shell, idle or not.
+const SHELL_NAMES: &[&str] = &[
+    "zsh", "bash", "sh", "fish", "dash", "ksh", "tcsh", "csh", "nu",
+];
+/// A parent chain longer than this is not followed.
+const MAX_ANCESTORS: usize = 64;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum FetchState {
+    /// `git fetch --prune origin` succeeded on this press.
+    Fetched,
+    /// It failed: the plan used `origin/<base>` as last fetched, which can only keep more.
+    Failed,
+    /// No `origin`: the plan used the local base branch.
+    NoRemote,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct FetchOutcome {
+    pub(crate) state: FetchState,
+    /// Milliseconds since the epoch of the fetch the plan judged from, when known.
+    pub(crate) at: Option<u64>,
+}
+
+/// Why an item stays. Each maps to one `workStatus.cleanup.kept.*` key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub(crate) enum KeptReason {
+    NotInBase,
+    InOther { branch: String },
+    Uncommitted,
+    Agent,
+    Terminal,
+    Program,
+    LiveLock,
+    Files { paths: Vec<String>, more: usize },
+    Secret { paths: Vec<String>, more: usize },
+    OriginAhead,
+    Outside,
+    Changed,
+    GitStopped,
+}
+
+/// The checks that keep an item. Tests switch one off to prove it is the one that holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum Guard {
+    InBase,
+    Moved,
+    Outside,
+    Lock,
+    Holders,
+    Uncommitted,
+    Secret,
+    Files,
+    OriginAhead,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum HolderKind {
+    Agent,
+    Program,
+    Terminal,
+}
+
+/// A process of the person's whose working folder is `folder`.
+#[derive(Debug, Clone)]
+pub(super) struct Holder {
+    pub(super) folder: PathBuf,
+    pub(super) kind: HolderKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct WorktreeTarget {
+    pub(super) path: PathBuf,
+    /// Git's administrative id.
+    pub(super) id: String,
+    pub(super) stale_lock: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Item {
+    /// `branch:<name>` or `worktree:<id>`; what the page and the events name it by.
+    pub(super) key: String,
+    pub(super) branch: Option<String>,
+    pub(super) sha: String,
+    pub(super) worktree: Option<WorktreeTarget>,
+    pub(super) last_commit_at: Option<i64>,
+    /// `branch.<name>.remote` and `.merge`, put back with the branch.
+    pub(super) upstream: Option<(String, String)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Verdict {
+    Remove,
+    Keep(KeptReason),
+    /// Not a cleanup candidate at all: the main checkout, the base, a branch that never moved.
+    Unlisted,
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct Plan {
+    pub(super) root: PathBuf,
+    pub(super) base_branch: String,
+    pub(super) base_sha: String,
+    pub(super) fetch: FetchOutcome,
+    pub(super) remove: Vec<Item>,
+    pub(super) kept: Vec<(Item, KeptReason)>,
+}
+
+/// What one read of the repository holds.
+pub(super) struct Census {
+    main: PathBuf,
+    common_dir: PathBuf,
+    base_branch: String,
+    base_sha: String,
+    first_parent: HashSet<String>,
+    entries: Vec<(PorcelainEntry, Option<String>)>,
+    branches: Vec<(String, String, Option<i64>)>,
+    origin: HashMap<String, String>,
+    holders: Option<Vec<Holder>>,
+    off: HashSet<Guard>,
+}
+
+/// The person's processes with a working folder, Atlas and its own Git reads aside, each marked
+/// agent (an agent program at or above it), terminal (a shell) or program.
+pub(super) fn holders_of(facts: &[ProcessFacts], acp_pids: &[u32]) -> Vec<Holder> {
+    let own = std::process::id();
+    let by_pid: HashMap<u32, &ProcessFacts> = facts.iter().map(|fact| (fact.pid, fact)).collect();
+    facts
+        .iter()
+        .filter(|fact| fact.pid != own && !(fact.parent == own && fact.name == "git"))
+        .filter_map(|fact| {
+            let folder = fact.folder.as_ref()?;
+            let kind = if under_agent(fact, &by_pid, acp_pids) {
+                HolderKind::Agent
+            } else if SHELL_NAMES.contains(&fact.name.trim_start_matches('-')) {
+                HolderKind::Terminal
+            } else {
+                HolderKind::Program
+            };
+            Some(Holder {
+                folder: std::fs::canonicalize(folder).unwrap_or_else(|_| folder.clone()),
+                kind,
+            })
+        })
+        .collect()
+}
+
+fn under_agent(
+    start: &ProcessFacts,
+    by_pid: &HashMap<u32, &ProcessFacts>,
+    acp_pids: &[u32],
+) -> bool {
+    let mut current = start;
+    for _ in 0..MAX_ANCESTORS {
+        if current.tool.is_some() || acp_pids.contains(&current.pid) {
+            return true;
+        }
+        if current.parent == 0 || current.parent == current.pid {
+            return false;
+        }
+        match by_pid.get(&current.parent) {
+            Some(parent) => current = parent,
+            None => return false,
+        }
+    }
+    false
+}
+
+fn read(cwd: &Path, args: &[&str]) -> Option<String> {
+    git_read(cwd, args).ok()
+}
+
+fn trimmed(cwd: &Path, args: &[&str]) -> Option<String> {
+    read(cwd, args)
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
+}
+
+/// Whether the repository has an `origin` remote.
+pub(super) fn has_origin(root: &Path) -> bool {
+    read(root, &["remote", "get-url", "origin"]).is_some()
+}
+
+/// When the last fetch finished: `FETCH_HEAD`'s modified time, in milliseconds.
+pub(super) fn last_fetch_at(root: &Path) -> Option<u64> {
+    let common = trimmed(
+        root,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    )?;
+    let modified = std::fs::metadata(Path::new(&common).join("FETCH_HEAD"))
+        .ok()?
+        .modified()
+        .ok()?;
+    Some(
+        modified
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?
+            .as_millis() as u64,
+    )
+}
+
+impl Census {
+    /// One read of the repository. `Err` with a status when it cannot be judged at all.
+    pub(super) fn read(
+        root: &Path,
+        holders: Option<Vec<Holder>>,
+        fetch: FetchState,
+    ) -> Result<Self, &'static str> {
+        let common_dir = trimmed(
+            root,
+            &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+        )
+        .ok_or("unreadable")?;
+        let common_dir = PathBuf::from(common_dir);
+        let listing = read(root, &["worktree", "list", "--porcelain", "-z"]).ok_or("unreadable")?;
+        let admin_ids = admin_ids_by_worktree(&common_dir);
+        let entries: Vec<(PorcelainEntry, Option<String>)> = parse_porcelain(&listing)
+            .into_iter()
+            .filter(|entry| !entry.bare)
+            .map(|entry| {
+                let id = admin_ids.get(&normalize(&entry.path)).cloned();
+                (entry, id)
+            })
+            .collect();
+        let main = entries
+            .first()
+            .map(|(entry, _)| normalize(&entry.path))
+            .ok_or("unreadable")?;
+        let line =
+            crate::git::base_line::base_line(&|args: &[&str]| read(root, args)).ok_or("no-base")?;
+        let base_branch = line.branch;
+        let remote_ref = format!("refs/remotes/origin/{base_branch}");
+        let local_ref = format!("refs/heads/{base_branch}");
+        let verify = |reference: &str| {
+            trimmed(
+                root,
+                &[
+                    "rev-parse",
+                    "--verify",
+                    "--quiet",
+                    &format!("{reference}^{{commit}}"),
+                ],
+            )
+        };
+        let base_sha = match fetch {
+            FetchState::NoRemote => verify(&local_ref),
+            _ => verify(&remote_ref).or_else(|| verify(&local_ref)),
+        }
+        .ok_or("no-base")?;
+        let first_parent = read(root, &["rev-list", "--first-parent", &base_sha])
+            .ok_or("unreadable")?
+            .lines()
+            .map(str::to_string)
+            .collect();
+        let branches = read(
+            root,
+            &[
+                "for-each-ref",
+                "--format=%(refname)%00%(objectname)%00%(committerdate:unix)",
+                "refs/heads",
+            ],
+        )
+        .ok_or("unreadable")?
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.split('\0');
+            let name = parts.next()?.strip_prefix("refs/heads/")?.to_string();
+            let sha = parts.next()?.to_string();
+            let at = parts.next().and_then(|at| at.parse().ok());
+            Some((name, sha, at))
+        })
+        .collect();
+        let origin = read(
+            root,
+            &[
+                "for-each-ref",
+                "--format=%(refname)%00%(objectname)",
+                "refs/remotes/origin",
+            ],
+        )
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| {
+            let (name, sha) = line.split_once('\0')?;
+            Some((
+                name.strip_prefix("refs/remotes/origin/")?.to_string(),
+                sha.to_string(),
+            ))
+        })
+        .collect();
+        Ok(Self {
+            main,
+            common_dir,
+            base_branch,
+            base_sha,
+            first_parent,
+            entries,
+            branches,
+            origin,
+            holders,
+            off: HashSet::new(),
+        })
+    }
+
+    #[cfg(test)]
+    pub(super) fn without(mut self, guard: Guard) -> Self {
+        self.off.insert(guard);
+        self
+    }
+
+    fn on(&self, guard: Guard) -> bool {
+        !self.off.contains(&guard)
+    }
+
+    pub(super) fn base_sha(&self) -> &str {
+        &self.base_sha
+    }
+
+    /// Every candidate with its verdict: one per local branch other than the base, with the
+    /// worktree it is checked out in, and one per detached worktree.
+    pub(super) fn items(&self) -> Vec<(Item, Verdict)> {
+        let mut out = Vec::new();
+        for (name, sha, at) in &self.branches {
+            if *name == self.base_branch {
+                continue;
+            }
+            let checked_out: Vec<&(PorcelainEntry, Option<String>)> = self
+                .entries
+                .iter()
+                .filter(|(entry, _)| entry.branch.as_deref() == Some(name.as_str()))
+                .collect();
+            let worktree = match checked_out.as_slice() {
+                [] => None,
+                [(entry, Some(id))] if normalize(&entry.path) != self.main => {
+                    Some((entry, id.clone()))
+                }
+                // The main checkout, a record Atlas cannot map, or a branch in two worktrees.
+                _ => continue,
+            };
+            let item = Item {
+                key: format!("branch:{name}"),
+                branch: Some(name.clone()),
+                sha: sha.clone(),
+                worktree: worktree
+                    .as_ref()
+                    .map(|(entry, id)| self.target(entry, id.clone())),
+                last_commit_at: *at,
+                upstream: None,
+            };
+            let verdict = self.judge(&item, worktree.map(|(entry, _)| entry));
+            out.push((item, verdict));
+        }
+        for (entry, id) in self.entries.iter().skip(1) {
+            let (Some(id), None, Some(head)) = (id, &entry.branch, &entry.head) else {
+                continue;
+            };
+            let item = Item {
+                key: format!("worktree:{id}"),
+                branch: None,
+                sha: head.clone(),
+                worktree: Some(self.target(entry, id.clone())),
+                last_commit_at: None,
+                upstream: None,
+            };
+            let verdict = self.judge(&item, Some(entry));
+            out.push((item, verdict));
+        }
+        out
+    }
+
+    fn target(&self, entry: &PorcelainEntry, id: String) -> WorktreeTarget {
+        let stale_lock = entry.locked.as_ref().is_some_and(|reason| {
+            judge_lock(parse_lock_reason(reason).as_ref(), process_start) == LockState::Stale
+        });
+        WorktreeTarget {
+            path: PathBuf::from(&entry.path),
+            id,
+            stale_lock,
+        }
+    }
+
+    fn judge(&self, item: &Item, entry: Option<&PorcelainEntry>) -> Verdict {
+        let root = &self.main;
+        let ahead = read(
+            root,
+            &[
+                "rev-list",
+                "--count",
+                &format!("{}..{}", self.base_sha, item.sha),
+            ],
+        )
+        .and_then(|count| count.trim().parse::<u32>().ok());
+        let Some(ahead) = ahead else {
+            return Verdict::Keep(KeptReason::NotInBase);
+        };
+        if ahead > 0 && self.on(Guard::InBase) {
+            return Verdict::Keep(self.not_in_base(item));
+        }
+        if self.on(Guard::Moved)
+            && (self.first_parent.contains(&item.sha) || !self.moved_since_created(item))
+        {
+            return Verdict::Unlisted;
+        }
+        if let (Some(target), Some(entry)) = (&item.worktree, entry) {
+            if entry.head.as_deref() != Some(item.sha.as_str()) {
+                return Verdict::Keep(KeptReason::Changed);
+            }
+            if !target.path.exists() {
+                return Verdict::Unlisted;
+            }
+            let path = normalize(&entry.path);
+            if self.on(Guard::Outside) && !path.starts_with(&self.main) {
+                return Verdict::Keep(KeptReason::Outside);
+            }
+            if self.on(Guard::Lock) && entry.locked.is_some() && !target.stale_lock {
+                return Verdict::Keep(KeptReason::LiveLock);
+            }
+            if self.on(Guard::Holders)
+                && let Some(reason) = self.held(&path)
+            {
+                return Verdict::Keep(reason);
+            }
+            if let Some(reason) = self.files(&path) {
+                return Verdict::Keep(reason);
+            }
+        }
+        if self.on(Guard::OriginAhead)
+            && let Some(branch) = &item.branch
+            && let Some(remote) = self.origin.get(branch)
+            && remote != &item.sha
+        {
+            let behind = read(
+                root,
+                &["rev-list", "--count", &format!("{}..{remote}", item.sha)],
+            )
+            .and_then(|count| count.trim().parse::<u32>().ok());
+            if behind != Some(0) {
+                return Verdict::Keep(KeptReason::OriginAhead);
+            }
+        }
+        Verdict::Remove
+    }
+
+    /// The branch whose history holds this one, when another local branch does.
+    fn not_in_base(&self, item: &Item) -> KeptReason {
+        let holding = read(
+            &self.main,
+            &[
+                "for-each-ref",
+                "--contains",
+                &item.sha,
+                "--sort=-committerdate",
+                "--format=%(refname)",
+                "refs/heads",
+            ],
+        )
+        .unwrap_or_default();
+        holding
+            .lines()
+            .filter_map(|line| line.strip_prefix("refs/heads/"))
+            .find(|name| Some(*name) != item.branch.as_deref() && *name != self.base_branch)
+            .map_or(KeptReason::NotInBase, |branch| KeptReason::InOther {
+                branch: branch.to_string(),
+            })
+    }
+
+    /// The first reflog entry's new id is where the branch was created; a head still there never
+    /// moved. A detached worktree reads its own `HEAD` log.
+    fn moved_since_created(&self, item: &Item) -> bool {
+        let log = match (&item.branch, &item.worktree) {
+            (Some(branch), _) if is_plain_ref_name(branch) => self
+                .common_dir
+                .join("logs")
+                .join("refs")
+                .join("heads")
+                .join(branch),
+            (None, Some(target)) => self
+                .common_dir
+                .join("worktrees")
+                .join(&target.id)
+                .join("logs")
+                .join("HEAD"),
+            _ => return false,
+        };
+        read_first_line(&log)
+            .and_then(|line| line.split_whitespace().nth(1).map(str::to_string))
+            .is_some_and(|created| created != item.sha)
+    }
+
+    /// An agent, then any other program, then a shell; a listing that failed holds everything.
+    fn held(&self, worktree: &Path) -> Option<KeptReason> {
+        let Some(holders) = &self.holders else {
+            return Some(KeptReason::Program);
+        };
+        let inside: Vec<HolderKind> = holders
+            .iter()
+            .filter(|holder| holder.folder.starts_with(worktree))
+            .map(|holder| holder.kind)
+            .collect();
+        [
+            (HolderKind::Agent, KeptReason::Agent),
+            (HolderKind::Program, KeptReason::Program),
+            (HolderKind::Terminal, KeptReason::Terminal),
+        ]
+        .into_iter()
+        .find(|(kind, _)| inside.contains(kind))
+        .map(|(_, reason)| reason)
+    }
+
+    /// Uncommitted or untracked changes; then ignored entries that name a secret or hold a `.git`;
+    /// then ignored entries the main checkout does not also have, ignored, at the same place.
+    fn files(&self, worktree: &Path) -> Option<KeptReason> {
+        let Some(status) = read(
+            worktree,
+            &[
+                "status",
+                "--porcelain=v1",
+                "-z",
+                "--ignored",
+                "--untracked-files=normal",
+            ],
+        ) else {
+            return Some(KeptReason::Uncommitted);
+        };
+        let mut ignored = Vec::new();
+        let mut fields = status.split('\0');
+        while let Some(field) = fields.next() {
+            if field.len() < 4 {
+                continue;
+            }
+            let (code, path) = field.split_at(3);
+            if code.starts_with('R') || code.starts_with('C') {
+                fields.next();
+            }
+            if code == "!! " {
+                ignored.push(path.trim_end_matches('/').to_string());
+            } else if self.on(Guard::Uncommitted) {
+                return Some(KeptReason::Uncommitted);
+            }
+        }
+        let secret: Vec<String> = ignored
+            .iter()
+            .flat_map(|path| secret_paths(worktree, path))
+            .collect();
+        if self.on(Guard::Secret) && !secret.is_empty() {
+            return Some(listed(
+                KeptReason::Secret {
+                    paths: vec![],
+                    more: 0,
+                },
+                secret,
+            ));
+        }
+        if !self.on(Guard::Files) || ignored.is_empty() {
+            return None;
+        }
+        if ignored.len() > IGNORED_CHECK_CAP {
+            return Some(listed(
+                KeptReason::Files {
+                    paths: vec![],
+                    more: 0,
+                },
+                ignored,
+            ));
+        }
+        let present: Vec<&String> = ignored
+            .iter()
+            .filter(|path| std::fs::symlink_metadata(self.main.join(path)).is_ok())
+            .collect();
+        // Newline-separated: a name Git quotes never matches, so its worktree stays.
+        let mut args = vec!["check-ignore", "--"];
+        args.extend(present.iter().map(|path| path.as_str()));
+        let ignored_in_main: HashSet<String> = if present.is_empty() {
+            HashSet::new()
+        } else {
+            read(&self.main, &args)
+                .unwrap_or_default()
+                .lines()
+                .map(|path| path.trim_end_matches('/').to_string())
+                .collect()
+        };
+        let lacking: Vec<String> = ignored
+            .into_iter()
+            .filter(|path| !ignored_in_main.contains(path))
+            .collect();
+        (!lacking.is_empty()).then(|| {
+            listed(
+                KeptReason::Files {
+                    paths: vec![],
+                    more: 0,
+                },
+                lacking,
+            )
+        })
+    }
+}
+
+/// An ignored entry that names a secret, is Claude Code's local settings, or holds a `.git`.
+fn secret_paths(worktree: &Path, path: &str) -> Vec<String> {
+    let name_says = crate::code_reader::refusal::path_refusal(path)
+        == Some(crate::code_reader::SECRET)
+        || path == LOCAL_SETTINGS
+        || path.ends_with(&format!("/{LOCAL_SETTINGS}"))
+        || path.rsplit('/').next() == Some(".git");
+    if name_says {
+        return vec![path.to_string()];
+    }
+    let full = worktree.join(path);
+    let mut found = Vec::new();
+    if full.is_dir() && std::fs::symlink_metadata(full.join(".git")).is_ok() {
+        found.push(format!("{path}/.git"));
+    }
+    if full.is_dir()
+        && std::fs::symlink_metadata(full.join("settings.local.json")).is_ok()
+        && path.ends_with(".claude")
+    {
+        found.push(format!("{path}/settings.local.json"));
+    }
+    found
+}
+
+fn listed(kind: KeptReason, mut paths: Vec<String>) -> KeptReason {
+    paths.sort();
+    let more = paths.len().saturating_sub(PATHS_SHOWN);
+    paths.truncate(PATHS_SHOWN);
+    match kind {
+        KeptReason::Secret { .. } => KeptReason::Secret { paths, more },
+        _ => KeptReason::Files { paths, more },
+    }
+}
+
+/// The plan: every candidate, those to remove oldest last commit first.
+pub(super) fn plan(root: &Path, census: &Census, fetch: FetchOutcome) -> Plan {
+    let mut remove = Vec::new();
+    let mut kept = Vec::new();
+    for (mut item, verdict) in census.items() {
+        match verdict {
+            Verdict::Remove => {
+                if item.last_commit_at.is_none() {
+                    item.last_commit_at =
+                        trimmed(root, &["log", "-1", "--format=%ct", &item.sha, "--"])
+                            .and_then(|at| at.parse().ok());
+                }
+                item.upstream = item
+                    .branch
+                    .as_deref()
+                    .and_then(|branch| upstream_of(root, branch));
+                remove.push(item);
+            }
+            Verdict::Keep(reason) => kept.push((item, reason)),
+            Verdict::Unlisted => {}
+        }
+    }
+    remove.sort_by_key(|item| (item.last_commit_at.unwrap_or(i64::MAX), item.key.clone()));
+    Plan {
+        root: root.to_path_buf(),
+        base_branch: census.base_branch.clone(),
+        base_sha: census.base_sha.clone(),
+        fetch,
+        remove,
+        kept,
+    }
+}
+
+fn upstream_of(root: &Path, branch: &str) -> Option<(String, String)> {
+    let remote = trimmed(
+        root,
+        &["config", "--get", &format!("branch.{branch}.remote")],
+    )?;
+    let merge = trimmed(
+        root,
+        &["config", "--get", &format!("branch.{branch}.merge")],
+    )?;
+    Some((remote, merge))
+}
+
+/// The item as the census reads it now, with its verdict; `None` when it is gone.
+pub(super) fn recheck(census: &Census, key: &str) -> Option<(Item, Verdict)> {
+    census.items().into_iter().find(|(item, _)| item.key == key)
+}

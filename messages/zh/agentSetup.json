@@ -1,0 +1,63 @@
+{
+  "card": {
+    "title": "Claude 可以在这里回答",
+    "factFound": "{thing}：已在这台电脑上",
+    "factMissing": "{thing}：尚未就绪",
+    "things": {
+      "program": "Claude Code",
+      "runtime": "Node.js（Claude Code 运行所需）",
+      "signIn": "登录"
+    },
+    "account": "需要 Claude Pro、Max、Ultra、Team、Enterprise 或 Console 账户。免费方案不包含 Claude Code。",
+    "setUp": "准备 Claude",
+    "other": "其他回答方式"
+  },
+  "sheet": {
+    "title": "在 Atlas 中准备 Claude",
+    "lede": "Atlas 会安装到它自己的文件夹。你的系统和终端不会改变，删除 Atlas 时会一并删除。",
+    "stepNode": "从 nodejs.org 下载 Node.js {version}（{size}），并核对是否与发布的文件一致",
+    "stepCli": "从 npm 仓库安装 Claude Code {version}",
+    "stepConnector": "下载让 Claude Code 在 Atlas 中回答的连接工具（{size}）",
+    "stepSignIn": "然后在浏览器中登录 Claude",
+    "leaves": "只向 nodejs.org 和 npm 仓库发送下载请求。不发送文件夹中的任何内容。",
+    "commands": "显示实际命令",
+    "install": "安装",
+    "cancel": "取消"
+  },
+  "progress": {
+    "step": "第 {n}/{total} 步：{step} · {done}/{all} MB",
+    "stepOnly": "第 {n}/{total} 步：{step}",
+    "steps": {
+      "node": "Node.js",
+      "cli": "Claude Code",
+      "connector": "连接工具"
+    },
+    "stop": "停止",
+    "starting": "正在开始…"
+  },
+  "checking": "正在这台电脑上查找 Claude…",
+  "signIn": {
+    "action": "登录 Claude",
+    "again": "重新打开登录页面",
+    "waiting": "请在浏览器中完成登录。完成后这里会自动继续。",
+    "notFinished": "登录没有完成。Claude 已安装，准备好后再登录。"
+  },
+  "error": {
+    "hashMismatch": "下载的 Node.js 与发布的文件不一致，Atlas 已将其删除。没有安装任何内容。请重试。",
+    "network": "连接中断，下载已停止。没有安装任何内容。联网后请重试。",
+    "offline": "这台电脑处于离线状态。准备 Claude 需要下载约 {size}。联网后请重试。",
+    "disk": "准备需要 {size}，而这个磁盘上只剩 {free}。请释放一些空间后重试。",
+    "installFailed": "Claude Code 未能安装：{reason}。Atlas 已删除它添加的内容。请重试。",
+    "unsupported": "Atlas 暂时无法在这类电脑上准备 Claude。其他回答方式仍可使用。",
+    "tryAgain": "重试"
+  },
+  "codex": {
+    "terminal": "Codex 目前只能在终端中登录。在那里登录一次后，Atlas 就会使用该登录。"
+  },
+  "remove": {
+    "action": "删除 Atlas 安装的内容",
+    "body": "删除 Atlas 准备的 Node.js、Claude Code 和登录。你自己安装的 Claude Code 不会被改动。",
+    "removing": "正在删除…",
+    "failed": "未能全部删除：{reason}。剩下的仍在应用的文件夹里，请再试一次。"
+  }
+}

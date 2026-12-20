@@ -60,20 +60,26 @@ export async function installManagedNode(runtimeId: string): Promise<AcpCheck[]>
 /** 1:1 with Rust's `AcpInstallProgress`. */
 export interface AcpInstallProgress {
   runtimeId: string;
-  /** `adapter` is the npx adapter fetch the chat panel's session start waits on. */
-  job: 'node' | 'cli' | 'adapter';
+  /** `adapter` is the npx adapter fetch the chat panel's session start waits on; `setup` is the setup card's Install. */
+  job: 'node' | 'cli' | 'adapter' | 'setup';
   stage:
+    | 'started'
     | 'downloading'
     | 'verifying'
     | 'extracting'
     | 'installing'
     | 'verifying-install'
+    | 'finished'
     | 'done'
     | 'failed';
-  /** Null when unknown, and then the screen draws no percentage. */
+  /** Null when unknown, and then the screen draws no percentage. For `setup`, the whole run's download bytes. */
   received: number | null;
   total: number | null;
   note: string | null;
+  /** The setup's step, step count and step kind; null for every other job. */
+  step: number | null;
+  steps: number | null;
+  stepKind: 'node' | 'cli' | 'connector' | null;
   /** Epoch ms when this state arose, so stale state is not drawn. */
   at: number;
 }

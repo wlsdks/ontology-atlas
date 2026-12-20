@@ -10,7 +10,8 @@ import enMessages from '../../../../messages/en.json';
 import type { ForYouRow } from '../model/for-you-row';
 import type { ForYouHarnessActions, ForYouSourceReads } from '../model/use-for-you-sources';
 import { QUESTIONS_FIRST } from './ForYouQueue';
-import { ForYouView, GROUP_PAGE } from './ForYouView';
+import { ForYouView } from './ForYouView';
+import { GROUP_PAGE } from './ForYouQueue';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 

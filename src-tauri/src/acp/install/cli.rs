@@ -30,12 +30,26 @@ pub(crate) fn managed_cli_bin_dir(app_data_dir: &Path) -> PathBuf {
     managed_cli_prefix(app_data_dir).join("bin")
 }
 
+/// npm's arguments for a pinned install under the app's prefix; the setup plan and the
+/// connection check's install both run exactly these.
+pub(crate) fn managed_install_args(package: &str, app_data_dir: &Path) -> Vec<String> {
+    vec![
+        "install".to_string(),
+        "--prefix".to_string(),
+        managed_cli_prefix(app_data_dir)
+            .to_string_lossy()
+            .into_owned(),
+        "--global".to_string(),
+        package.to_string(),
+    ]
+}
+
 /// The literal command the screen shows before the press.
 pub(crate) fn managed_install_command(runtime_id: &str, app_data_dir: &Path) -> Option<String> {
     let package = installable_package(runtime_id)?;
     Some(format!(
-        "npm install --prefix {} --global {package}",
-        managed_cli_prefix(app_data_dir).display()
+        "npm {}",
+        managed_install_args(package, app_data_dir).join(" ")
     ))
 }
 

@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { bundledSamples } from "@/entities/docs-vault";
 import type { LocalVaultActions } from "@/entities/vault-session";
-import { AtlasIcon } from "@/shared/ui/atlas-icon/atlas-icon";
 import { controlClass } from "@/shared/ui/control-class";
 
 const EXAMPLE = "storefront";
@@ -18,6 +17,7 @@ export function DoorExampleRow({ busy, onOpen }: { busy: boolean; onOpen: LocalV
   const t = useTranslations("firstRun.example");
   const locale = useLocale();
   const [load, setLoad] = useState<ExampleLoad>("idle");
+  const hintId = useId();
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -36,22 +36,28 @@ export function DoorExampleRow({ busy, onOpen }: { busy: boolean; onOpen: LocalV
 
   return (
     <div data-testid="door-example" data-example-load={load} className="grid gap-1">
-      <button
-        type="button"
-        data-testid="door-example-open"
-        onClick={() => void open(false)}
-        disabled={busy || load !== "idle"}
-        aria-busy={load === "loading"}
-        className={controlClass({ shape: "row", className: "w-auto min-w-0 justify-self-start gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
-      >
-        <span className="grid w-5 shrink-0 place-items-center text-[color:var(--color-text-tertiary)]"><AtlasIcon name="map" size={18} /></span>
-        <span className="grid min-w-0 text-left">
-          <span className="truncate">{t("row")}</span>
-          <span className="break-keep text-label text-[color:var(--color-text-quaternary)]">{t("hint")}</span>
-        </span>
-      </button>
+      {/*
+        A link, not a row: it goes to a map rather than adding a folder, so it must not wear a
+        folder record's icon column and two lines. Its hint stays outside the press and is announced with it.
+      */}
+      <p className="break-keep text-label text-[color:var(--color-text-tertiary)]">
+        <button
+          type="button"
+          data-testid="door-example-open"
+          data-door-action="example"
+          onClick={() => void open(false)}
+          disabled={busy || load !== "idle"}
+          aria-busy={load === "loading"}
+          aria-describedby={hintId}
+          className={controlClass({ shape: "link", size: "lg", tone: "accent", className: "align-baseline hover:underline" })}
+        >
+          {t("row")}
+        </button>
+        <span aria-hidden> · </span>
+        <span id={hintId} data-testid="door-example-hint">{t("hint")}</span>
+      </p>
       {load === "failed" ? (
-        <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 break-keep pl-11 text-label text-[color:var(--color-status-danger)]">
+        <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 break-keep text-label text-[color:var(--color-status-danger)]">
           {t("loadFailed")}
           <button
             type="button"

@@ -312,8 +312,9 @@ dock, whose own close and Escape still work. A running turn behind a shut dock s
 the Conversation door's icon seat, with the phase in its tooltip and accessible name, so no door
 changes width. Every Sources and Wiki state carries exactly one Conversation control and one Questions
 control; the reader's top row carries the work line at its right, and the question desk keeps its
-compact one. `How to use` holds the three source-to-wiki steps in an anchored popup and raises
-itself once per machine; at exactly one saved answer the questions door is that question, so
+compact one. `How to use` holds the three source-to-wiki steps in an anchored popup and opens only
+from its door (2026-12-20: raised by itself after a first copy, it covered the home's one
+primary press); at exactly one saved answer the questions door is that question, so
 reopening it is one press. Selecting a document replaces the overview or question desk. The
 index's first row gives it back — `Find evidence` on Wiki, `Overview` on Sources, selected
 while that home shows — as does Escape; focus then lands on
@@ -477,11 +478,14 @@ same fact twice. The choice is remembered per machine
 reader's own crossing moves the switch to that file's list, so the index can never name one
 thing while the reader shows another.
 
-**The description opens How to use** (owner, 2026-11-23: the info and panel glyphs were
-*"completely inconvenient and strange"*). The Library's one-sentence description is the
-guide's first paragraph, and on the agent route the sentence on a coding agent's provider
-traffic — that Atlas is not in its path and does not log it — stands under it in tertiary
-ink, the one place that sentence appears.
+**How to use is titled as its door and has no lede** (2026-12-20, overturning the owner's
+2026-11-23 description paragraph: two lede paragraphs restated the title). The panel's title
+is the door's own words; step one counts the sources (`13 sources`, never a format code such
+as `MD 13`); with no page yet step three is one line; only the lead step's press is strong;
+and the usage rows are two, where sources live with what adding does, then when an agent
+reads them. On the agent route the sentence on a coding agent's provider traffic — that
+Atlas is not in its path and does not log it — stands in tertiary ink under step two's
+**Write wiki page**, the press that starts that traffic, the one place that sentence appears.
 
 **The head is one row, and it has no eyebrow** (owner, 2026-09-12: *"a label like 'in this
 folder' is not even needed"*). `IN THIS FOLDER` named the scope of a column that was already
@@ -505,8 +509,8 @@ clears it, and a pick that leaves no row says so and offers Show all sources. A 
 spent only where a person can act. The one local-first disclosure follows the
 Compile press it describes — the connect-by-address runner's sentence, under the press, in
 the Compile popover or an open source's pane. The agent route's sentence is not that: it
-says Atlas is **not** in the path, so it stands once, at the opening of How to use, and nothing
-inline, in the guide's step two least of all.
+says Atlas is **not** in the path, so it stands once, under step two's press in How to use,
+and nowhere inline on the home.
 
 **A toast stands in the corner of the pane it is about** (owner, 2026-09-12: *"the toast at
 the top — its position is odd too, right?"*). This surface claims `bottom-right` where the
@@ -733,11 +737,15 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   notice name pruned; never a dot entry, so `.obsidian/` is never opened; names that read
   like a password or key file refused; images, canvases and other files counted as not
   copied; notes only in iCloud counted and never opened, since opening one starts a
-  download. The confirm names the landing folder `sources/obsidian/<vault>/`, lists the
-  notes at the top of the vault and then each first-level folder with its count (a folder
-  with nothing to copy is hidden), ticks nothing, and says what is not copied, that the
-  copies will be in the next commit when the open folder is in a Git work tree (read by
-  looking for a `.git` entry, never by running Git), and what leaves the computer. A
+  download. The confirm says the notes land in `sources/obsidian/<vault>/`, where the Wiki
+  reads them as sources; above the list, that the copies will be in the next commit when the
+  open folder is in a Git work tree (read by looking for a `.git` entry, never by running
+  Git), as a quiet inset. The list is one bordered table: a header row with Select all in the
+  rows' checkbox column, the heading that takes focus (no ring at rest; the first Tab reaches
+  Select all) and the count column's name, then the notes at the top of the vault and each
+  first-level folder with its count as a bare number (a folder with nothing to copy is
+  hidden). It ticks nothing; the disabled press reads **Copy notes**. Under the list: what is
+  and is not copied, and what leaves the computer. A
   vault that holds no notes, or holds the open folder, says so and offers another folder.
   **Copy N notes** hands the ticked files to the existing copy line (`import_offered_sources`,
   progress and **Stop copying**), bytes and names unchanged; the confirm is the large-copy

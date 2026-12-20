@@ -177,8 +177,8 @@ test.describe("A folder of pages and no nodes opens on the Library", () => {
     await expect(page).toHaveURL(/\/en\/library\/?/);
     expect(await page.evaluate(() => (window as unknown as { mapMounted?: boolean }).mapMounted ?? false)).toBe(false);
     /*
-     * A folder with pages opens on the Wiki's home, its pages listed; the guide is behind its door. Seeding
-     * the first-run keys includes the guide's self-raise, so it is not up.
+     * A folder with pages opens on the Wiki's home, its pages listed; the guide is behind its door, the
+     * only way it opens.
      */
     await expect(page.getByTestId("library-wiki")).toBeVisible();
     await expect(page.getByTestId("library-reader-landing")).toHaveCount(0);
@@ -196,11 +196,11 @@ test.describe("A folder of pages and no nodes opens on the Library", () => {
 });
 
 /**
- * The guide raises itself once per machine (`atlas.library.guide-seen`). Every other case seeds that
- * key, so this one seeds nothing: raise, settle on one press, then the second open is the home.
+ * The guide opens only from its door. It used to raise itself once per machine and covered the
+ * home's one primary press, so this case seeds every first-visit key except the guide's own.
  */
-test.describe("the Library guide raises itself once per machine", () => {
-  test("the first open raises it, a press settles it, and the second open is the home", async ({
+test.describe("the Library guide opens only from its door", () => {
+  test("a first open leaves the home uncovered, and the door opens the guide under it", async ({
     page,
   }) => {
     /*
@@ -225,26 +225,24 @@ test.describe("the Library guide raises itself once per machine", () => {
     await door.first().click();
     await page.getByTestId("library-wiki").waitFor({ timeout: 30_000 });
 
-    // 1 — up on its own, and hanging from the door rather than floating over the home.
+    // measurement window: the old guide raised itself after the home drew; its absence needs time to be true.
+    await page.waitForTimeout(2_000);
     const guide = page.getByTestId("library-guide-popover");
+    await expect(guide).toHaveCount(0);
+
+    // From the keyboard, where focus moved onto the panel would otherwise draw the ring.
+    await page.getByTestId("library-guide-open").focus();
+    await page.keyboard.press("Enter");
     await expect(guide).toBeVisible();
+    await expect(guide).toBeFocused();
+    await expect(guide.getByRole("heading", { level: 2 })).toHaveText("How to use");
     const opener = (await page.getByTestId("library-guide-open").boundingBox())!;
     const panel = (await guide.boundingBox())!;
     expect(panel.y).toBeGreaterThanOrEqual(opener.y + opener.height);
     expect(panel.width).toBeLessThanOrEqual(560);
-    await expect(guide.getByTestId("library-stage")).toBeVisible();
+    expect(await guide.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("none");
 
-    // 2 — Escape is a press, and the machine remembers it.
     await page.keyboard.press("Escape");
     await expect(guide).toHaveCount(0);
-    expect(
-      await page.evaluate(() => window.localStorage.getItem("atlas.library.guide-seen")),
-    ).toBe("on");
-
-    // 3 — and it never raises itself again.
-    await page.reload();
-    await page.getByTestId("library-wiki").waitFor({ timeout: 30_000 });
-    await expect(page.getByTestId("library-guide-popover")).toHaveCount(0);
-    await expect(page.getByTestId("library-guide-open")).toBeVisible();
   });
 });
