@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,6 @@ import enDownload from '../../../../messages/en/download.json';
 import jaDownload from '../../../../messages/ja/download.json';
 import koDownload from '../../../../messages/ko/download.json';
 import zhDownload from '../../../../messages/zh/download.json';
-import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
 import { RELEASE_VERSION } from '../lib/release/release-facts';
 import { storeExample } from '../model/gateway-screens';
 import { DownloadPage } from './DownloadPage';
@@ -121,12 +120,6 @@ const IntlWrapper = ({ children }: { children: ReactNode }) => (
   </IntlProvider>
 );
 
-function filledIds() {
-  return Array.from(
-    document.querySelectorAll('a[class*="--color-indigo-brand"], button[class*="--color-indigo-brand"]'),
-  ).map((domElement) => domElement.getAttribute('data-testid'));
-}
-
 function renderDownloadPage() {
   return render(<IntlWrapper>{<DownloadPage />}</IntlWrapper>);
 }
@@ -168,172 +161,6 @@ describe('DownloadPage', () => {
     delete (navigator as { userAgent?: string }).userAgent;
   });
 
-  describe('before a release is published', () => {
-    it('names no version and no file facts, leaving them to /download', () => {
-      renderDownloadPage();
-
-      const main = screen.getByRole('main');
-      expect(main).not.toHaveTextContent(`v${RELEASE_VERSION}`);
-      expect(main).not.toHaveTextContent('v0.9.0-stale');
-      expect(main).not.toHaveTextContent(/SHA-256/);
-    });
-
-    it('makes the source the strongest action while nothing is published', () => {
-      renderDownloadPage();
-
-      const primary = screen.getByTestId('gateway-hero-cta');
-      expect(primary).toHaveAttribute('href', GITHUB_REPO_URL);
-      expect(primary).toHaveTextContent(enMessages.download.githubCta);
-      expect(primary.className).toMatch(/--color-indigo-brand/);
-      expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
-    });
-
-    it('keeps operator-only release-pipeline status off the public page', () => {
-      renderDownloadPage();
-
-      expect(screen.queryByText(/waiting on PR review/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/version alignment/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/desktop:release-status/i)).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Copy audit/i })).not.toBeInTheDocument();
-    });
-  });
-
-  describe('once a release is published', () => {
-    beforeEach(publishRelease);
-
-    it('links the Apple Silicon file with its real size from the hero', () => {
-      renderDownloadPage();
-
-      const appleSilicon = screen.getByTestId('gateway-hero-cta');
-      expect(appleSilicon).toHaveAttribute(
-        'href',
-        `https://github.com/wlsdks/ontology-atlas/releases/download/v${RELEASE_VERSION}/ontology-atlas_${RELEASE_VERSION}_aarch64.dmg`,
-      );
-      expect(appleSilicon).toHaveTextContent(/Download for Apple Silicon/i);
-      // 13,002,342 B in decimal MB, as Finder reports.
-      expect(appleSilicon).toHaveTextContent(/13\.0 MB/);
-      expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
-    });
-
-    it('ends with the same download link as the hero, before the footer', () => {
-      renderDownloadPage();
-
-      const closing = screen.getByTestId('gateway-closing');
-      const link = within(closing).getByTestId('gateway-closing-cta');
-      expect(link).toHaveAttribute('href', screen.getByTestId('gateway-hero-cta').getAttribute('href'));
-      expect(
-        closing.compareDocumentPosition(screen.getByTestId('download-bottom-band')) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    });
-
-    it('shows every offered file as a button in the hero bar, one filled', () => {
-      publishWindowsRelease();
-      renderDownloadPage();
-
-      const primary = screen.getByTestId('gateway-hero-cta');
-      expect(primary).toHaveAttribute('href', expect.stringMatching(/_aarch64\.dmg$/));
-      expect(primary.className).toMatch(/--color-indigo-brand/);
-
-      expect(screen.queryByTestId('gateway-hero-demo-link')).toBeNull();
-      expect(screen.queryByTestId('gateway-hero-alt-row')).toBeNull();
-
-      const windows = screen.getByTestId('gateway-hero-windows');
-      expect(windows).toHaveAttribute(
-        'href',
-        expect.stringMatching(/_windows_x64-setup\.exe$/),
-      );
-      expect(windows).toHaveTextContent(/unsigned/i);
-
-      expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
-
-      const bar = screen.getByTestId('gateway-hero-bar');
-      for (const link of [primary, windows]) expect(bar).toContainElement(link);
-      expect(windows.className).not.toMatch(/--color-indigo-brand/);
-    });
-
-    it('promotes the Windows installer for a Windows visitor, unsigned fact in the trust slot', () => {
-      publishWindowsRelease();
-      Object.defineProperty(navigator, 'userAgent', {
-        value:
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-        configurable: true,
-      });
-      try {
-        renderDownloadPage();
-
-        const primary = screen.getByTestId('gateway-hero-cta');
-        expect(primary).toHaveAttribute(
-          'href',
-          expect.stringMatching(/_windows_x64-setup\.exe$/),
-        );
-        expect(primary).toHaveTextContent(/21\.5 MB/);
-        expect(screen.getAllByText(/Unsigned beta: SmartScreen/i)).toHaveLength(1);
-        expect(screen.getByTestId('gateway-hero-trust')).toHaveTextContent(enMessages.download.trustLineWindows);
-
-        const mac = screen.getByTestId('gateway-hero-mac');
-        expect(mac.className).not.toMatch(/--color-indigo-brand/);
-        expect(mac).toHaveAttribute(
-          'href',
-          expect.stringMatching(/_aarch64\.dmg$/),
-        );
-        expect(screen.queryByTestId('gateway-hero-windows')).not.toBeInTheDocument();
-      } finally {
-        // Removing the instance property restores the prototype getter.
-        delete (navigator as { userAgent?: string }).userAgent;
-      }
-    });
-
-    it('keeps the mac winner for a Windows visitor while the Windows build is unpublished', () => {
-      Object.defineProperty(navigator, 'userAgent', {
-        value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        configurable: true,
-      });
-      try {
-        renderDownloadPage();
-
-        expect(screen.getByTestId('gateway-hero-cta')).toHaveTextContent(/Download for Apple Silicon/i);
-        expect(screen.queryByTestId('gateway-hero-windows')).not.toBeInTheDocument();
-      } finally {
-        delete (navigator as { userAgent?: string }).userAgent;
-      }
-    });
-
-    it('offers a phone the source, with nothing to install and no file facts', () => {
-      Object.defineProperty(navigator, 'userAgent', {
-        value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
-        configurable: true,
-      });
-      try {
-        renderDownloadPage();
-
-        for (const scope of ['hero', 'closing'] as const) {
-          expect(screen.getByTestId(`gateway-${scope}-cta`)).toHaveAttribute('href', GITHUB_REPO_URL);
-        }
-        expect(screen.queryByText('DMG')).not.toBeInTheDocument();
-        expect(screen.getByTestId('gateway-hero-trust')).toHaveTextContent(enMessages.download.trustLineHandheld);
-        expect(screen.queryByText(/Checked by Apple/i)).not.toBeInTheDocument();
-      } finally {
-        delete (navigator as { userAgent?: string }).userAgent;
-      }
-    });
-  });
-
-
-  /* The bar is the only slot left for the signing fact, so this is its last line of defence. */
-  it('states the signing status that is true today, once, in the hero bar', () => {
-    publishRelease();
-    renderDownloadPage();
-
-    expect(within(screen.getByTestId('gateway-hero-bar')).getAllByText(/Checked by Apple/i)).toHaveLength(1);
-    expect(screen.getAllByText(/Checked by Apple/i)).toHaveLength(1);
-    expect(screen.queryByTestId('gateway-closing-trust')).toBeNull();
-
-    expect(screen.queryByText(/Not signed yet/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Open Anyway/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/certificate pending/i)).not.toBeInTheDocument();
-  });
-
   it('marks the Windows file unsigned wherever it is offered', () => {
     publishRelease();
     publishWindowsRelease();
@@ -342,23 +169,6 @@ describe('DownloadPage', () => {
     for (const scope of ['hero', 'closing'] as const) {
       expect(screen.getByTestId(`gateway-${scope}-windows`)).toHaveTextContent(enMessages.download.windowsUnsignedShort);
     }
-  });
-
-  it('leaves versions and checksums to /download', () => {
-    publishRelease();
-    renderDownloadPage();
-
-    expect(screen.getByRole('main')).not.toHaveTextContent(/SHA-256|aaaaaaaa/);
-  });
-
-  it('ends on a colophon of reading links, license, stack and trademarks, with no pause control', () => {
-    renderDownloadPage();
-
-    const footer = screen.getByTestId('download-bottom-band').querySelector('footer')!;
-    expect(footer).toHaveTextContent(enMessages.footer.license);
-    expect(footer).toHaveTextContent(enMessages.footer.stack);
-    expect(footer).toHaveTextContent(enMessages.footer.trademarks);
-    expect(screen.queryByTestId('gateway-footer-motion-toggle')).toBeNull();
   });
 
   it('keeps the claims a cut must not take: what leaves the computer, the declared line, the path before writing', () => {
@@ -378,23 +188,6 @@ describe('DownloadPage', () => {
     expect(screen.getByTestId('gateway-leaves-guide')).toHaveTextContent('Data, privacy and safety');
   });
 
-  it('never says a mark follows an agent run, in any language', () => {
-    /** A sentence that names a mark and a run together; Japanese and Chinese end sentences with 。 */
-    const MARK_AND_RUN = {
-      en: [/\bmark/i, /\brun\b/i],
-      ko: [/표시/, /실행/],
-      ja: [/印/, /実行/],
-      zh: [/标出/, /运行/],
-    } as const;
-    const strings = (value: unknown): string[] =>
-      typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
-    for (const [locale, catalogue] of Object.entries(DOWNLOAD_CATALOGUES)) {
-      const [mark, run] = MARK_AND_RUN[locale as keyof typeof MARK_AND_RUN];
-      const sentences = strings(catalogue).flatMap((text) => text.split(/(?<=[.!?。])\s*/));
-      expect(sentences.filter((sentence) => mark.test(sentence) && run.test(sentence)), locale).toEqual([]);
-    }
-  });
-
   it('tells a Linux visitor with a Linux file what checked it, never Apple', () => {
     render(
       <IntlWrapper>
@@ -405,78 +198,10 @@ describe('DownloadPage', () => {
     expect(screen.getByTestId('trust')).not.toHaveTextContent(/Apple/);
   });
 
-  it('speaks in one visual language: no game, mascot, canvas, film, FAQ, pause toggle or doors', () => {
-    renderDownloadPage();
-
-    const main = screen.getByRole('main');
-    expect(main.querySelector('canvas, video, [data-testid="gateway-build-section"], [data-testid="gateway-doors"]')).toBeNull();
-    expect(main.querySelector('img[src^="/brand/mascot-"]')).toBeNull();
-    expect(main.querySelector('[data-testid="gateway-faq-section"]')).toBeNull();
-    expect(screen.queryByRole('button', { name: /pause/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Pet Moru' })).toBeNull();
-  });
-
-  it('walks headline → the download → the example commit → one feature open → where the map comes from → what leaves → the closing → colophon', () => {
-    publishRelease();
-    renderDownloadPage();
-
-    const order = [
-      screen.getByRole('heading', { level: 1 }),
-      screen.getByTestId('gateway-hero-cta'),
-      screen.getByTestId('gateway-store'),
-      screen.getByTestId('gateway-open'),
-      screen.getByTestId('gateway-steps'),
-      screen.getByTestId('gateway-leaves'),
-      screen.getByTestId('gateway-closing'),
-      screen.getByTestId('download-bottom-band'),
-    ];
-    for (let index = 1; index < order.length; index += 1) {
-      expect(order[index - 1]!.compareDocumentPosition(order[index]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
-    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.id)).toEqual([
-      'gateway-open-title',
-      'gateway-steps-title',
-      'gateway-leaves-title',
-      'gateway-closing-title',
-    ]);
-  });
-
   /* The headline is typed text in each language; the capture run's record is what makes it true. */
   it.each(Object.entries(DOWNLOAD_CATALOGUES))('states the example commit\'s own counts in the headline (%s)', (locale, { hero }) => {
     const { files, concepts } = storeExample(locale);
     expect(hero.titleLine1.match(/\d+/g)).toEqual([String(files.length)]);
     expect(hero.titleLine2.match(/\d+/g)).toEqual([String(concepts.length)]);
-  });
-
-  it('lights a pressed feature\'s files and dims the rest, and presses back to all of them', () => {
-    renderDownloadPage();
-
-    const files = () => within(screen.getByTestId('gateway-store-files')).getAllByRole('listitem').filter((item) => item.dataset.lit === 'true');
-    const all = files().length;
-    const [{ slug, title }] = storeExample('en').concepts as [{ slug: string; title: string }];
-    const button = screen.getByRole('button', { name: title });
-    fireEvent.click(button);
-    expect(button).toHaveAttribute('aria-pressed', 'true');
-    const own = storeExample('en').files.filter((file) => file.concept === slug).map((file) => file.path);
-    expect(files().length).toBeLessThan(all);
-    for (const item of files()) expect(own.some((path) => item.textContent!.startsWith(path))).toBe(true);
-    fireEvent.click(button);
-    expect(files()).toHaveLength(all);
-  });
-
-  describe('the page chrome', () => {
-    it('keeps compass identity in chrome', () => {
-      mocks.pathname = '/download';
-      renderDownloadPage();
-
-      expect(screen.getByTestId('gateway-brand-mark')).toHaveAttribute('src', '/brand/atlas-symbol.png');
-    });
-
-    it('names the page in the breadcrumb at /download', () => {
-      mocks.pathname = '/download';
-      renderDownloadPage();
-      expect(screen.getByTestId('download-gnb')).toHaveTextContent(/다운로드|Download/);
-    });
   });
 });

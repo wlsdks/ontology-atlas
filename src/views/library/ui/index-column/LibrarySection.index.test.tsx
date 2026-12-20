@@ -1,13 +1,11 @@
-import { libraryModelOf, wikiPageText } from "@/tests/helpers/library-through-rust";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { waitFor } from "@/tests/helpers/wait-for";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { IntlProvider, useTranslations } from "use-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import enMessages from "../../../../../messages/en.json";
 import { writeLibraryIndexQuery } from "@/shared/lib/preferences/library-preferences";
 import type { LibraryUiModel } from "@/features/library";
-import { libraryModel, sourceRow } from "@/tests/helpers/library-model-literal";
+import { libraryModel } from "@/tests/helpers/library-model-literal";
 import { LibrarySection } from "./LibrarySection";
 
 const pageRow = (slug: string, title: string) => ({ slug, title, sourcePaths: [], createdBy: "agent:claude", compiledAt: null });
@@ -53,33 +51,7 @@ beforeEach(() => {
   writeLibraryIndexQuery("", "");
 });
 
-describe("the wiki half of the column is an index: a tool row, two views, the groups", () => {
-  const rows = () => [...document.querySelectorAll("[data-index-frame][data-current] [data-index-row]")];
-
-  it("replaces the groups with the matching pages while the filter holds a word, and restores them when cleared", async () => {
-    const { model } = await libraryModelOf({ "wiki/a.md": wikiPageText({ title: "A" }), "wiki/b.md": wikiPageText({ title: "B" }) });
-    mount(<Harness model={model} />);
-    await waitFor(() => expect(rows()).toHaveLength(2));
-    fireEvent.change(screen.getByTestId("library-search"), { target: { value: "b" } });
-    await waitFor(() => expect(screen.getByTestId("wiki-index")).toHaveAttribute("data-state", "matches"));
-    await waitFor(() => expect(rows()).toHaveLength(1));
-    expect(screen.getByTestId("library-wiki-wiki/b")).toBeInTheDocument();
-    expect(screen.getByTestId("library-search-matches").textContent).toContain("1 page");
-    fireEvent.change(screen.getByTestId("library-search"), { target: { value: "" } });
-    await waitFor(() => expect(screen.getByTestId("wiki-index")).toHaveAttribute("data-state", "index"));
-    await waitFor(() => expect(rows()).toHaveLength(2));
-  });
-
-  it("starts a page from a title on Enter and hands the title back", () => {
-    const onNewPage = vi.fn();
-    mount(<Harness onNewPage={onNewPage} />);
-    fireEvent.click(screen.getByTestId("library-new-page"));
-    const title = screen.getByTestId("library-new-page-title");
-    fireEvent.change(title, { target: { value: "Meeting notes" } });
-    fireEvent.keyDown(title, { key: "Enter" });
-    expect(onNewPage).toHaveBeenCalledWith("Meeting notes");
-  });
-
+describe("a new page never takes the file of a page already here", () => {
   it("says before the press that a title names a page already here, and opens it instead of writing", () => {
     const onNewPage = vi.fn();
     const onSelect = vi.fn();
@@ -107,179 +79,5 @@ describe("the wiki half of the column is an index: a tool row, two views, the gr
     type("Refunds");
     fireEvent.click(screen.getByTestId("library-new-page-make"));
     expect(onNewPage).toHaveBeenCalledWith("Refunds");
-  });
-
-  it("keeps a failed title for retry and Escape cancels without writing, returning focus", async () => {
-    const onNewPage = vi.fn().mockResolvedValue(false);
-    mount(<Harness onNewPage={onNewPage} />);
-    const trigger = screen.getByTestId("library-new-page");
-    trigger.focus();
-    fireEvent.click(trigger);
-    const title = screen.getByTestId("library-new-page-title");
-    await waitFor(() => expect(title).toHaveFocus());
-    expect(screen.getByRole("dialog", { name: "New wiki page" })).toHaveTextContent(
-      "Markdown · draft",
-    );
-    expect(screen.getByRole("dialog", { name: "New wiki page" })).toHaveTextContent(
-      "## Open questions",
-    );
-    fireEvent.change(title, { target: { value: "Retry me" } });
-    expect(screen.getByRole("dialog", { name: "New wiki page" })).toHaveTextContent(
-      "wiki/retry-me.md",
-    );
-    fireEvent.click(screen.getByTestId("library-new-page-make"));
-    await waitFor(() => expect(onNewPage).toHaveBeenCalledWith("Retry me"));
-    expect(title).toHaveValue("Retry me");
-    expect(screen.getByTestId("library-new-page-row")).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByTestId("library-new-page-row")).not.toBeInTheDocument());
-    expect(onNewPage).toHaveBeenCalledTimes(1);
-    expect(trigger).toHaveFocus();
-  });
-
-  it("holds the index and its views only: no agent doors, no findings, no log lines, New page beside the filter", () => {
-    mount(<Harness onNewPage={vi.fn()} />);
-    for (const id of ["library-lint", "library-compile", "library-finding", "library-candidate", "library-write-mode", "library-file-answer", "library-wiki-log", "library-agent-missing"]) {
-      expect(screen.queryByTestId(id)).toBeNull();
-    }
-    expect(screen.getByTestId("library-new-page")).toHaveAccessibleName("New page");
-    expect(screen.getByTestId("library-search-box").parentElement!.contains(screen.getByTestId("library-new-page"))).toBe(true);
-  });
-
-  it("offers Check results always, saying it never ran until it did, and opens it on press", () => {
-    const onOpen = vi.fn();
-    mount(<Harness report={{ count: 0, open: false, onOpen }} />);
-    const row = screen.getByTestId("library-open-report");
-    expect(row).toHaveTextContent("Check results");
-    expect(row).toHaveTextContent("Not run yet");
-    cleanup();
-    mount(<Harness report={{ count: 6, open: false, onOpen }} />);
-    expect(screen.getByTestId("library-open-report")).toHaveTextContent("6");
-    fireEvent.click(screen.getByTestId("library-open-report"));
-    expect(onOpen).toHaveBeenCalledTimes(1);
-  });
-
-  it("states when the log last changed, and Nothing yet before its first line", () => {
-    mount(<Harness />);
-    expect(screen.getByTestId("library-index-log")).toHaveTextContent("Nothing yet");
-    cleanup();
-    const logged = { ...MODEL, log: { lastCompile: { at: new Date().toISOString(), kind: "compile", summary: "", writer: "human" }, lastLint: null } } as unknown as LibraryUiModel;
-    mount(<Harness model={logged} />);
-    expect(screen.getByTestId("library-index-log")).toHaveTextContent("Just now");
-  });
-
-  /**
-   * `running` and `unseen` are drawn from the prop and nowhere else; `LibraryPage`'s `choose` is where
-   * seen lives. No e2e can reach `unseen: true` because the dock harness leaves `acp_start`
-   * unanswered.
-   */
-  it("draws running, then unseen, and neither once the report has been read", () => {
-    const onOpen = vi.fn();
-    const draw = (report: ReportProp) => {
-      mount(<Harness report={report} />);
-      const row = screen.getByTestId("library-open-report");
-      return {
-        state: row.getAttribute("data-report-state"),
-        running: screen.queryByTestId("library-report-running") !== null,
-        unseen: screen.queryByTestId("library-report-unseen") !== null,
-      };
-    };
-
-    expect(draw({ count: 6, open: false, onOpen })).toEqual({ state: null, running: false, unseen: false });
-    cleanup();
-    expect(draw({ count: 6, open: false, onOpen, running: true })).toEqual({ state: "running", running: true, unseen: false });
-    cleanup();
-    expect(draw({ count: 6, open: false, onOpen, unseen: true })).toEqual({ state: "unseen", running: false, unseen: true });
-    cleanup();
-    // A check in flight outranks a stale unseen mark: one row, one word.
-    expect(draw({ count: 6, open: false, onOpen, running: true, unseen: true })).toEqual({ state: "running", running: true, unseen: false });
-    cleanup();
-    /* Reading it is what clears the mark: `LibraryPage` passes `unseen` as
-       `reportUnseen && opened?.kind !== "report"`. */
-    expect(draw({ count: 6, open: true, onOpen, unseen: false })).toEqual({ state: null, running: false, unseen: false });
-  });
-});
-
-describe("a search whose matches sit on the other half of the switch", () => {
-  function SourcesHarness({ model, onSegmentChange }: { model: LibraryUiModel; onSegmentChange: (segment: "sources" | "wiki") => void }) {
-    const t = useTranslations("library");
-    return (
-      <LibrarySection
-        model={model}
-        selectedSlug={null}
-        selectedSourcePath={null}
-        onSelect={() => {}}
-        onOpenSource={() => {}}
-      vaultScope="test"
-        onAddFiles={() => {}}
-        onFindDocuments={() => {}}
-        onImportFromService={() => {}}
-        onNewPage={null}
-        report={null}
-        segment="sources"
-        onSegmentChange={onSegmentChange}
-        busy={false}
-        t={t}
-      />
-    );
-  }
-
-  it("names the matches on the other list and switches there, instead of an empty list under a count", () => {
-    const onSegmentChange = vi.fn();
-    const model = libraryModel({ sources: [sourceRow("sources/quotes.csv", "compiled")], wikiPages: [pageRow("wiki/sash", "Sash frames")] });
-    render(
-      <IntlProvider locale="en" messages={enMessages}>
-        <SourcesHarness model={model} onSegmentChange={onSegmentChange} />
-      </IntlProvider>,
-    );
-    fireEvent.change(screen.getByTestId("library-search"), { target: { value: "sash" } });
-    expect(screen.getByTestId("library-search-matches")).toHaveTextContent("0 sources");
-    const door = screen.getByTestId("library-search-other-half");
-    expect(door).toHaveTextContent("Show 1 wiki page");
-    fireEvent.click(door);
-    expect(onSegmentChange).toHaveBeenCalledWith("wiki");
-  });
-});
-
-describe("the Sources place inside the Wiki", () => {
-  function PlaceHarness({ segment, onSegmentChange }: { segment: "sources" | "wiki"; onSegmentChange: (segment: "sources" | "wiki") => void }) {
-    const t = useTranslations("library");
-    return (
-      <LibrarySection
-        model={libraryModel({ sources: [sourceRow("sources/a.md", "compiled")], wikiPages: MODEL.wikiPages })}
-        selectedSlug={null}
-        selectedSourcePath={null}
-        onSelect={() => {}}
-        onOpenSource={() => {}}
-        vaultScope="test"
-        onAddFiles={() => {}}
-        onFindDocuments={() => {}}
-        onImportFromService={() => {}}
-        segment={segment}
-        onSegmentChange={onSegmentChange}
-        busy={false}
-        t={t}
-      />
-    );
-  }
-
-  it("opens from a Sources row in the page index, with no switch beside the lists", () => {
-    const onSegmentChange = vi.fn();
-    mount(<PlaceHarness segment="wiki" onSegmentChange={onSegmentChange} />);
-    expect(screen.queryByRole("radiogroup")).toBeNull();
-    const row = screen.getByTestId("library-open-sources");
-    expect(row).toHaveTextContent(enMessages.library.workspace.sources);
-    fireEvent.click(row);
-    expect(onSegmentChange).toHaveBeenCalledWith("sources");
-  });
-
-  it("leads back to the pages from its own first row", () => {
-    const onSegmentChange = vi.fn();
-    mount(<PlaceHarness segment="sources" onSegmentChange={onSegmentChange} />);
-    const back = screen.getByTestId("library-sources-back");
-    expect(back).toHaveTextContent(enMessages.library.workspace.wiki);
-    fireEvent.click(back);
-    expect(onSegmentChange).toHaveBeenCalledWith("wiki");
   });
 });

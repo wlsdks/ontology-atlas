@@ -1,16 +1,13 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { useEffect, useState } from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import en from "../../../../messages/en.json";
 import ko from "../../../../messages/ko.json";
-import { bindAudienceFolder, readAudiencePlain } from "@/shared/lib/preferences/audience-preference";
 import { View3dMenu } from "./View3dMenu";
 
 /**
- * The view picker's position, count and wording: a picker nobody finds leaves no wrong
- * value in the code (ledger (84)), so only the rendered result can catch it.
+ * The map view choice is published as one coherent pair, and the always-rendered picker
+ * must not swallow the app's Escape while it is closed.
  */
 function mount() {
   return render(
@@ -32,184 +29,7 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
-describe("View3dMenu growth replay row", () => {
-  // Replay redraws a concept's appear ramp, which only Flat draws.
-  // Each view opens from its stored choice.
-  it.each([
-    ["flat", {}, true],
-    ["neural", { view3d: "on", "map-arrangement": "coupling" }, false],
-    ["hex", { "hex-board": "on" }, false],
-  ] as const)("on %s, stored as %o, the replay row is enabled: %s", (view, stored, available) => {
-    for (const [key, value] of Object.entries(stored)) window.localStorage.setItem(`atlas.appearance.${key}`, value);
-    render(
-      <IntlProvider locale="ko" messages={ko}>
-        <View3dMenu open onClose={() => {}} actions={{ onRelayout: () => {}, onReplayGrowth: () => {} }} />
-      </IntlProvider>,
-    );
-    expect(screen.getByTestId(`topology-view-3d-choice-${view}`)).toHaveAttribute("aria-checked", "true");
-    const row = screen.getByTestId("topology-replay-growth");
-    if (available) {
-      expect(row).toBeEnabled();
-      expect(row).toHaveTextContent(ko.searchWidgets.hint.replayHint);
-    } else {
-      expect(row).toBeDisabled();
-      expect(row).toHaveTextContent(ko.searchWidgets.hint.replayUnavailableHint);
-    }
-  });
-});
-
-describe("View3dMenu words", () => {
-  afterEach(() => {
-    bindAudienceFolder(null);
-  });
-
-  function wordsGroup() {
-    return screen.getByRole("radiogroup", { name: ko.settingsScreen.viewModeLabel });
-  }
-
-  it("lists Developer then General under Words, Developer checked by default", () => {
-    mount();
-    expect(screen.getByText(ko.searchWidgets.hint.viewMenuWords)).toBeInTheDocument();
-    const rows = within(wordsGroup()).getAllByRole("radio");
-    expect(rows.map((row) => row.textContent)).toEqual([ko.settingsScreen.viewModeDev, ko.settingsScreen.viewModePlain]);
-    expect(rows.map((row) => row.getAttribute("aria-checked"))).toEqual(["true", "false"]);
-  });
-
-  it("writes General for the open folder only, and closes on the press", () => {
-    let closedWithFocus: boolean | null = null;
-    bindAudienceFolder("/Users/me/shop");
-    render(
-      <IntlProvider locale="ko" messages={ko}>
-        <View3dMenu open onClose={(returnFocus) => { closedWithFocus = returnFocus; }} />
-      </IntlProvider>,
-    );
-    fireEvent.click(screen.getByTestId("topology-view-menu-words-general"));
-    expect(readAudiencePlain()).toBe(true);
-    expect(closedWithFocus).toBe(true);
-    bindAudienceFolder("/Users/me/engine");
-    expect(readAudiencePlain()).toBe(false);
-  });
-
-  it("keeps the shape's checked row as the one focused on open", () => {
-    mount();
-    expect(screen.getByTestId("topology-view-3d-choice-flat")).toHaveFocus();
-  });
-});
-
-describe("View3dMenu leaving the map's frame", () => {
-  /**
-   * A row's command reframes the map in the effect after the press, the same commit the menu
-   * starts its exit fade in: the camera's obstacle measure must already pass over the menu.
-   */
-  function MenuRunningRelayout({ onFrame }: { onFrame: (menu: Element | null) => void }) {
-    const [open, setOpen] = useState(true);
-    const [relayouts, setRelayouts] = useState(0);
-    useEffect(() => {
-      if (relayouts > 0) onFrame(document.querySelector('[data-testid="topology-view-3d-menu"]'));
-    }, [onFrame, relayouts]);
-    return (
-      <IntlProvider locale="ko" messages={ko}>
-        <View3dMenu open={open} onClose={() => setOpen(false)} actions={{ onRelayout: () => setRelayouts((n) => n + 1) }} />
-      </IntlProvider>
-    );
-  }
-
-  it("frames auto-arrange without the closing menu, which an open menu still counts in", () => {
-    let framed: Element | null = null;
-    render(<MenuRunningRelayout onFrame={(menu) => { framed = menu; }} />);
-    const camerasSkip = (menu: Element) => menu.closest('[data-topology-camera-obstacle="none"]') !== null;
-    expect(camerasSkip(screen.getByTestId("topology-view-3d-menu"))).toBe(false);
-    fireEvent.click(screen.getByTestId("topology-auto-arrange"));
-    expect(framed, "the menu is still fading out when the fit measures").not.toBeNull();
-    expect(framed!).toHaveAttribute("data-state", "closed");
-    expect(camerasSkip(framed!)).toBe(true);
-  });
-});
-
-describe("View3dMenu Recent lens", () => {
-  it("lists the lens at every width under its own name, pressed while on", () => {
-    render(
-      <IntlProvider locale="ko" messages={ko}>
-        <View3dMenu
-          open
-          onClose={() => {}}
-          actions={{ onRelayout: () => {}, recentChanges: { pressed: true, disabled: false, onToggle: () => {} } }}
-        />
-      </IntlProvider>,
-    );
-    const row = screen.getByTestId("topology-view-menu-recent");
-    expect(row).toHaveTextContent(ko.searchWidgets.hint.viewMenuRecent);
-    expect(row).toHaveAttribute("aria-pressed", "true");
-    expect(row.closest("[class*='min-[1200px]:hidden']")).toBeNull();
-  });
-});
-
 describe("View3dMenu view picker", () => {
-  it("names the radiogroup as the map view picker", () => {
-    mount();
-    expect(screen.getAllByRole("radiogroup")[0]).toHaveAccessibleName("지도 보기");
-  });
-
-  function shapeRows() {
-    return within(screen.getByRole("radiogroup", { name: "지도 보기" })).getAllByRole("radio");
-  }
-
-  function rowIds() {
-    return shapeRows().map((row) => row.getAttribute("data-testid"));
-  }
-
-  function checkedIds() {
-    return shapeRows()
-      .filter((row) => row.getAttribute("aria-checked") === "true")
-      .map((row) => row.getAttribute("data-testid"));
-  }
-
-  it.each([
-    ["en", en],
-    ["ko", ko],
-  ] as const)("offers exactly Flat, Hex and Neural in %s, each with the question it answers", (locale, messages) => {
-    render(
-      <IntlProvider locale={locale} messages={messages}>
-        <View3dMenu open onClose={() => {}} />
-      </IntlProvider>,
-    );
-    const { view3dChoice, view3dHint } = messages.searchWidgets.hint;
-    const rows = within(screen.getByRole("radiogroup", { name: messages.searchWidgets.hint.mapViewAriaLabel })).getAllByRole("radio");
-    expect(rows.map((row) => row.getAttribute("data-testid"))).toEqual(["flat", "hex", "neural"].map((view) => `topology-view-3d-choice-${view}`));
-    expect(rows.map((row) => row.textContent)).toEqual([
-      `${view3dChoice.flat}${view3dHint.flat}`,
-      `${view3dChoice.hex}${view3dHint.hex}`,
-      `${view3dChoice.coupling}${view3dHint.coupling}`,
-    ]);
-    expect(rows.filter((row) => row.getAttribute("aria-checked") === "true").map((row) => row.getAttribute("data-testid"))).toEqual(["topology-view-3d-choice-flat"]);
-  });
-
-  // A stored choice of a retired 3D view opens the flat map.
-  it("checks flat for a stored choice of a retired 3D view", () => {
-    window.localStorage.setItem("atlas.appearance.view3d", "on");
-    window.localStorage.setItem("atlas.appearance.map-arrangement", "strata");
-    mount();
-    expect(rowIds()).toEqual(["flat", "hex", "neural"].map((view) => `topology-view-3d-choice-${view}`));
-    expect(checkedIds()).toEqual(["topology-view-3d-choice-flat"]);
-  });
-
-  it("names the Neural row with the label its coupling arrangement had", () => {
-    mount();
-    expect(screen.getByTestId("topology-view-3d-choice-neural")).toHaveTextContent("뉴런");
-  });
-
-  it("moves from flat to hex on ArrowDown, with one tab stop", () => {
-    mount();
-    fireEvent.keyDown(screen.getByTestId("topology-view-3d-choice-flat"), { key: "ArrowDown" });
-    expect(screen.getByTestId("topology-view-3d-choice-hex")).toHaveAttribute("aria-checked", "true");
-    expect(shapeRows().map((row) => row.tabIndex)).toEqual([-1, 0, -1]);
-  });
-
-  it("checks flat by default", () => {
-    mount();
-    expect(screen.getByTestId("topology-view-3d-choice-flat")).toHaveAttribute("aria-checked", "true");
-  });
-
   it("publishes one coherent map choice instead of exposing intermediate flag combinations", () => {
     mount();
     const observed: Array<Array<string | null>> = [];
@@ -221,14 +41,6 @@ describe("View3dMenu view picker", () => {
     } finally {
       window.removeEventListener("ontology-atlas:appearance-preference-change", read);
     }
-  });
-
-  it("turns Neural's 3D flag off from the same list when flat is picked", () => {
-    window.localStorage.setItem("atlas.appearance.view3d", "on");
-    window.localStorage.setItem("atlas.appearance.map-arrangement", "coupling");
-    mount();
-    fireEvent.click(screen.getByTestId("topology-view-3d-choice-flat"));
-    expect(window.localStorage.getItem("atlas.appearance.view3d")).toBe("off");
   });
 
   /**

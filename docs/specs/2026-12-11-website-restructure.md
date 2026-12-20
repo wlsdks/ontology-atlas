@@ -438,3 +438,4 @@ Reversing to C changes only the bar; to B, it drops the `/overview` route.
     `ch` width changes when the web font loads, and that change counts as a
     transition.
 - 2026-12-19: status set to historical. Built: option A shipped and Later 1 built 2026-12-12; cited by docs/features/download.md.
+- 2026-12-21: `GatewayNav.test.tsx` was removed in the rendered-test trim (decision e8d44581); the navigation criterion is checked by the website browser specs.

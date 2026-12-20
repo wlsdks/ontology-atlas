@@ -346,3 +346,4 @@ one commit.
 - 2026-11-22: source cites follow the files into the subfolders that now own them (structure cleanup); no plan changed.
 - 2026-11-22: source line cites follow the code into the files and lines that hold it after the structure cleanup; a cite whose code changed keeps its file and drops the line; no plan changed.
 - 2026-12-18: the Wiki column's walks move to `src/views/library/ui/page/LibraryPage.wiki-index.test.tsx`; criteria 2-4 cite it. The 44 px row height, the 60-row window and the scroll return are no longer measured in a browser. No plan changed.
+- 2026-12-21: `LibraryPage.wiki-index.test.tsx` was removed in the rendered-test trim (decision e8d44581); criteria 2-4 are layout and copy, checked by the browser specs and review.

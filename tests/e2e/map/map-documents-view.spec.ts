@@ -27,10 +27,10 @@ async function listEdges(page: Page) {
 }
 
 /**
- * The old Wiki addresses map to the Documents view in `retired-library-tab.test.ts`, the saved sets
- * and their way to the map in `LibraryConstellations.test.tsx`, and the view switch's arrow keys in
- * `segmented-control.test.tsx`; here one folder walks what only a browser shows: the list's columns
- * and fold, the router taking an old address, and an unsaved edit outliving a trip away.
+ * The old Wiki addresses map to the Documents view in `retired-library-tab.test.ts` and the view
+ * switch's arrow keys in `segmented-control.test.tsx`; here one folder walks what only a browser
+ * shows: the list's columns and fold, the router taking an old address, and an unsaved edit
+ * outliving a trip away.
  */
 test('the Documents view lays out its list, takes the old Ontology address, and keeps an unsaved edit across a trip', async ({ page }) => {
   await openDocuments(page);

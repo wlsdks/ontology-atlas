@@ -43,7 +43,7 @@ const LIBRARY_INDEX_HITS = 5000;
 const NO_SOURCES: ReadonlySet<string> = new Set();
 const NO_FINDINGS: readonly LintFinding[] = [];
 const VIEW_CLOCK_TICK_MS = 60_000;
-/** Under this a state is a flicker rather than a message; pinned by `LibrarySection.search.test.tsx`. */
+/** Under this a state is a flicker rather than a message. */
 const READING_TEXT_DELAY_MS = 200;
 
 export interface SourceGroupFilter {

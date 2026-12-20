@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { ServiceMark, resolveServiceMark, serviceMarkOfListed } from './service-mark';
+import { GithubMark } from './github-mark';
+import { resolveServiceMark, serviceMarkOfListed } from './service-mark';
 
 /**
  * The mark table is a permission ledger: an entry may exist only beside a cited guideline
@@ -53,17 +54,6 @@ describe('service marks — only what a read guideline permits', () => {
     }
   });
 
-  it('an unknown service is drawn as a connector, not as a hole', () => {
-    render(<ServiceMark mark={resolveServiceMark({ command: '/opt/bin/mcp' })} />);
-    expect(document.querySelector('[data-service-mark]')).toHaveAttribute('data-service-mark', 'fallback');
-  });
-
-  it('a known service draws its own mark', () => {
-    render(<ServiceMark mark={serviceMarkOfListed('github')} />);
-    expect(document.querySelector('[data-service-mark]')).toHaveAttribute('data-service-mark', 'github');
-    expect(document.querySelector('[data-mark-part="simple-icon"]')).not.toBeNull();
-  });
-
   it('every shipped mark cites the guideline that permits it', () => {
     /*
      * Each key in the table must appear in a comment carrying a guideline URL and the date it
@@ -81,5 +71,29 @@ describe('service marks — only what a read guideline permits', () => {
       const citation = new RegExp(`${key}[\\s\\S]{0,400}?https?://[\\S]+[\\s\\S]{0,200}?read \\d{4}-\\d{2}-\\d{2}`, 'i');
       expect(citation.test(table), `${key} lacks a guideline URL and read date`).toBe(true);
     }
+  });
+});
+
+/**
+ * The mark is allowed as GitHub's own, unmodified mark pointing at GitHub, so this pins the
+ * original coordinates and the absence of its own colour.
+ */
+describe('GithubMark', () => {
+  it('renders the unmodified Octicons mark-github-16 geometry', () => {
+    const { container } = render(<GithubMark />);
+    const svg = container.querySelector('svg');
+    expect(svg).toHaveAttribute('viewBox', '0 0 16 16');
+
+    const path = container.querySelector('path[data-mark-part="octicon"]');
+    // Start and end of the original path; scaling, simplifying or retouching trips this.
+    expect(path?.getAttribute('d')).toMatch(/^M8 0c4\.42 0 8 3\.58 8 8/);
+    expect(path?.getAttribute('d')).toMatch(/0-4\.42 3\.58-8 8-8Z$/);
+  });
+
+  it('inherits the caller colour instead of shipping a brand colour', () => {
+    const { container } = render(<GithubMark />);
+    const svg = container.querySelector('svg');
+    expect(svg).toHaveAttribute('fill', 'currentColor');
+    expect(container.innerHTML).not.toMatch(/#[0-9a-f]{3,8}/i);
   });
 });

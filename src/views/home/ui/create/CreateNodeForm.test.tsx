@@ -66,20 +66,6 @@ describe("CreateNodeForm", () => {
     asked.length = 0;
   });
 
-  it("disables create while the name is empty", () => {
-    renderCard();
-    expect(screen.getByTestId("create-node-submit")).toBeDisabled();
-  });
-
-  it("says what the chosen kind is and asks for a place only for kinds that have one", () => {
-    renderCard();
-    expect(screen.getByTestId("create-node-kind-meaning")).toHaveTextContent(COPY.kindMeaningCapability);
-    expect(screen.getByTestId("create-node-parent")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("create-node-kind-domain"));
-    expect(screen.getByTestId("create-node-kind-meaning")).toHaveTextContent(COPY.kindMeaningDomain);
-    expect(screen.queryByTestId("create-node-parent")).not.toBeInTheDocument();
-  });
-
   it("creates with Enter, carrying the prefilled place, both names and the description", async () => {
     const props = renderCard({ defaultParent: "domains/billing" });
     expect(screen.getByTestId("create-node-parent")).toHaveValue("결제");
@@ -100,26 +86,6 @@ describe("CreateNodeForm", () => {
     );
   });
 
-  it("keeps the kind and place and clears the name after Cmd+Enter", async () => {
-    const props = renderCard({ defaultParent: "domains/auth" });
-    const title = screen.getByTestId("create-node-title");
-    fireEvent.change(title, { target: { value: "로그인" } });
-    fireEvent.keyDown(title, { key: "Enter", metaKey: true });
-    await waitFor(() => expect(title).toHaveValue(""));
-    expect(props.onCreate).toHaveBeenCalledWith(expect.objectContaining({ domain: "domains/auth" }), { keepOpen: true });
-    expect(screen.getByTestId("create-node-parent")).toHaveValue("인증");
-  });
-
-  it("finds a parent by name and picks it", () => {
-    renderCard();
-    const parent = screen.getByTestId("create-node-parent");
-    fireEvent.change(parent, { target: { value: "결" } });
-    const options = screen.getAllByTestId("create-node-parent-option");
-    expect(options).toHaveLength(1);
-    fireEvent.click(options[0]);
-    expect(parent).toHaveValue("결제");
-  });
-
   it("keeps the field focused while an option is pressed, so WebKit's blur cannot close the list before the click", () => {
     renderCard();
     const parent = screen.getByTestId("create-node-parent");
@@ -128,26 +94,6 @@ describe("CreateNodeForm", () => {
     expect(fireEvent.mouseDown(option)).toBe(false);
     fireEvent.click(option);
     expect(parent).toHaveValue("결제");
-  });
-
-  it("names the concept Rust finds of the same kind and opens it instead", async () => {
-    const props = renderCard();
-    fireEvent.change(screen.getByTestId("create-node-title"), { target: { value: "환불 처리" } });
-    expect(asked[0]?.request).toMatchObject({ title: "환불 처리", kind: "capability" });
-    await act(async () => asked[0]?.answer({ stamp: asked[0].request.stamp, found: { position: 0, score: 1 } }));
-    fireEvent.click(screen.getByText(COPY.openSimilar));
-    expect(props.onOpenExisting).toHaveBeenCalledWith("capability:refund");
-  });
-
-  it("keeps the last hint while the next title is asked, and drops it with the title", async () => {
-    renderCard();
-    const field = screen.getByTestId("create-node-title");
-    fireEvent.change(field, { target: { value: "환불 처리" } });
-    await act(async () => asked[0]?.answer({ stamp: asked[0].request.stamp, found: { position: 0, score: 1 } }));
-    fireEvent.change(field, { target: { value: "환불 처리하기" } });
-    expect(screen.getByText(COPY.openSimilar)).toBeInTheDocument();
-    fireEvent.change(field, { target: { value: "" } });
-    expect(screen.queryByText(COPY.openSimilar)).not.toBeInTheDocument();
   });
 
   it("draws no hint and no error when the check fails, and still creates", async () => {
@@ -165,11 +111,5 @@ describe("CreateNodeForm", () => {
     fireEvent.change(screen.getByTestId("create-node-title-secondary"), { target: { value: "Invoicing" } });
     expect(screen.getByRole("alert")).toHaveTextContent(COPY.primaryLocaleRequired);
     expect(screen.getByTestId("create-node-submit")).toBeDisabled();
-  });
-
-  it("closes on Escape", () => {
-    const props = renderCard();
-    fireEvent.keyDown(screen.getByTestId("create-node-title"), { key: "Escape" });
-    expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 });

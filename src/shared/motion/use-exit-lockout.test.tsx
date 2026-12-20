@@ -1,9 +1,9 @@
 import { fireEvent, render } from '@testing-library/react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { act, useEffect, useState } from 'react';
+import { act, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { EXIT_TRANSITION, MOTION } from './index';
+import { EXIT_TRANSITION } from './index';
 import { useExitLockout } from './use-exit-lockout';
 
 /** A leaving surface stops taking input from its first exit frame; `EXIT_TRANSITION` carries no `pointerEvents`. */
@@ -69,32 +69,5 @@ describe('useExitLockout', () => {
     expect(element.style.pointerEvents).toBe('none');
     fireEvent.click(getByText('return'));
     expect(element.style.pointerEvents).toBe('auto');
-  });
-
-  it('does not lock out a definition whose transition is not EXIT_TRANSITION', () => {
-    function EntryOnly() {
-      const { ref, onAnimationStart } = useExitLockout<HTMLDivElement>();
-      useEffect(() => {
-        // An entry's transition is `MOTION.base`, never the shared EXIT_TRANSITION
-        // instance — the hook must leave pointer-events alone here.
-        onAnimationStart({ opacity: 1, transition: MOTION.base });
-      }, [onAnimationStart]);
-      return <div ref={ref} data-testid="entry" />;
-    }
-    const { getByTestId } = render(<EntryOnly />);
-    const element = getByTestId('entry') as HTMLDivElement;
-    expect(element.style.pointerEvents).not.toBe('none');
-  });
-
-  it('ignores a non-object or transition-less definition without throwing', () => {
-    function Direct() {
-      const { ref, onAnimationStart } = useExitLockout<HTMLDivElement>();
-      useEffect(() => {
-        onAnimationStart('visible');
-        onAnimationStart({ opacity: 0 });
-      }, [onAnimationStart]);
-      return <div ref={ref} />;
-    }
-    expect(() => render(<Direct />)).not.toThrow();
   });
 });

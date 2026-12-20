@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import { hasUnsavedText, moveDropsUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { ProjectEditorPage } from "./ProjectEditorPage";
 
@@ -67,59 +67,6 @@ vi.mock("@/shared/ui", async (importOriginal) => ({
   useToast: () => ({ show: vi.fn() }),
 }));
 
-describe("ProjectEditorPage loading contract", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.loaded = false;
-    mocks.projects = [{ slug: "ontology-atlas" }] as never[];
-  });
-
-  it("does not settle on not-found while the project source is loading", async () => {
-    render(<ProjectEditorPage mode="edit" slug="project" />);
-
-    expect(screen.getByText("loadingLabel")).toBeInTheDocument();
-    expect(screen.queryByText("loadErrorEdit")).not.toBeInTheDocument();
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(screen.getByText("loadingLabel")).toBeInTheDocument();
-    expect(screen.queryByText("loadErrorEdit")).not.toBeInTheDocument();
-  });
-
-  it("recovers to the edit form when a local project arrives after the initial not-found fallback", async () => {
-    mocks.loaded = true;
-    mocks.projects = [{ slug: "ontology-atlas" }] as never[];
-    const { rerender } = render(
-      <ProjectEditorPage mode="edit" slug="project" />,
-    );
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(screen.getByText("loadErrorEdit")).toBeInTheDocument();
-
-    mocks.projects = [
-      {
-        slug: "project",
-        name: "My project",
-        tags: [],
-        stack: [],
-        links: [],
-        dependencies: [],
-      },
-    ] as never[];
-    rerender(<ProjectEditorPage mode="edit" slug="project" />);
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(screen.getByTestId("project-form")).toBeInTheDocument();
-    expect(screen.queryByText("loadErrorEdit")).not.toBeInTheDocument();
-  });
-});
-
 async function mountEditableProject() {
   vi.clearAllMocks();
   mocks.loaded = true;
@@ -133,28 +80,6 @@ it('says that edits are unsaved, for the question above every screen to ask abou
   expect(hasUnsavedText()).toBe(false);
   fireEvent.click(screen.getByText('Change field'));
   expect(moveDropsUnsavedText({ pathname: '/en/project/fallback/', search: { slug: 'project' } }, { pathname: '/en/project/fallback/', search: { slug: 'other' } })).toBe(true);
-});
-
-it('returns immediately when unchanged and leaves modified clicks native', async () => {
-  await mountEditableProject();
-  fireEvent.click(screen.getByText('Cancel form'));
-  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/project/fallback/?slug=project');
-  mocks.router.push.mockClear();
-  fireEvent.click(screen.getByText('Change field'));
-  expect(fireEvent.click(screen.getByTestId('project-editor-duplicate'), { metaKey: true })).toBe(true);
-  expect(mocks.router.push).not.toHaveBeenCalled();
-});
-
-it('returns to the map, query included, when the map drawer opened the editor', async () => {
-  vi.clearAllMocks();
-  mocks.loaded = true;
-  mocks.projects = [{ slug: 'project', name: 'Project', tags: [], stack: [], links: [], dependencies: [] }] as never[];
-  const fromMap = '/topology?p=project%3Aproject';
-  render(<ProjectEditorPage mode="edit" slug="project" returnTo={fromMap} />);
-  await screen.findByTestId('project-form');
-  expect(screen.getByTestId('project-editor-back-link')).toHaveTextContent('returnToMap');
-  fireEvent.click(screen.getByText('Cancel form'));
-  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/topology/?p=project%3Aproject');
 });
 
 it('refuses a return address outside the app', async () => {

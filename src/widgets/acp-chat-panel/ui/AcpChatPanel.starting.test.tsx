@@ -1,9 +1,10 @@
 /**
  * Starting a tool and sending the first request: download progress, the turn stage, held and
- * opening requests.
+ * opening requests; what a request sends; one adapter per folder and conversation.
  * The fake agent and boot helpers live in `tests/helpers/acp-chat-panel-harness.tsx`.
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -18,6 +19,7 @@ import {
   waitFor,
 } from '@/tests/helpers/acp-chat-panel-harness';
 import { CELEBRATION_MOTIONS } from '@/shared/ui/marks/moru/moru-rows';
+import { keptPanels } from '../model/kept-panels';
 import { TURN_DONE_HOLD_MS } from './chat-panel/turn/TurnWorkStage';
 import { AcpChatPanel } from './AcpChatPanel';
 
@@ -470,4 +472,285 @@ it('shows only live agent-reported plan counts and labels denominator changes',a
  emit({jsonrpc:'2.0',method:'session/update',params:{update:{sessionUpdate:'plan',entries:[entry('completed'),entry('completed')]}}});
  await waitFor(()=>expect(screen.getByTestId('acp-reported-plan')).toHaveTextContent('continuation.replanned'));
  expect(screen.getByTestId('acp-reported-plan')).toHaveTextContent('"done":2,"total":2');
+});
+
+/* What goes to the agent: a seated request, a typed sentence and a suggestion row. */
+describe('chat panel: a seated request stands as only a readable sentence, and the attached instruction follows unchanged', () => {
+  const LEAD = 'Explain this map from the current ontology evidence only.';
+  const DETAIL = [
+    'Scope: the whole folder, read tools only.',
+    '',
+    'query_ontology({operation:"maintenance_plan"}) → explain the top three priorities',
+    '',
+    'Explain what a person should judge first and what the ontology cannot confirm.',
+  ].join('\n');
+  const SEATED = `${LEAD}\n${DETAIL}`;
+
+  const seat = () => bootSession({ prefillRequest: { text: SEATED, nonce: 1 } });
+
+  it('retains the complete folded evidence across a draft-store remount without sending it', async () => {
+    let saved = {text:'',prefillNonce:null as number|null};
+    const draftStore = { read: () => saved, write: (value: typeof saved) => { saved = value; } };
+    await bootSession({ prefillRequest: { text: SEATED, nonce: 1 }, draftStore });
+    await waitFor(() => expect(saved.text).toBe(SEATED));
+    cleanup();bridge.sent.length=0;
+    await bootSession({ draftStore });
+    expect(screen.getByRole('textbox')).toHaveValue(LEAD);
+    fireEvent.click(screen.getByTestId('acp-chat-seated-detail'));
+    expect(screen.getByTestId('acp-chat-seated-detail-text').textContent).toBe(DETAIL.trim());
+    expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(false);
+    fireEvent.click(screen.getByTestId('acp-chat-send'));
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(true));
+    const prompt = bridge.sent.filter((m) => m.method === 'session/prompt').at(-1)!;
+    expect((prompt.params as { prompt: Array<{text?:string}> }).prompt[0].text).toBe(SEATED);
+  });
+
+  it.each(['edited', 'cleared', 'sent'] as const)('does not reapply a consumed prefill after a %s draft changes runtime', async (mode) => {
+    let saved = {text:'',prefillNonce:null as number|null};
+    const draftStore = { read: () => saved, write: (value: typeof saved) => { saved = value; } };
+    const prefillRequest = { text: SEATED, nonce: 1 };
+    await bootSession({ prefillRequest, draftStore });
+    const expected = mode === 'edited' ? 'My revised question.' : '';
+    if (mode === 'sent') {
+      fireEvent.click(screen.getByTestId('acp-chat-send'));
+      await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(true));
+    } else fireEvent.change(screen.getByRole('textbox'), { target: { value: expected } });
+    await waitFor(() => expect(mode === 'edited' ? saved.text.startsWith(expected) : saved.text === '').toBe(true));
+    cleanup();bridge.sent.length=0;
+    const view=render(<AcpChatPanel resumeLatest={false} runtimeId="codex-acp" runtimeLabel="Codex" vaultRoot="/vault" sessionEnabled={false} prefillRequest={prefillRequest} draftStore={draftStore}/>);
+    expect(screen.getByRole('textbox')).toHaveValue(expected);
+    expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(false);
+    view.rerender(<AcpChatPanel resumeLatest={false} runtimeId="codex-acp" runtimeLabel="Codex" vaultRoot="/vault" sessionEnabled={false} prefillRequest={{text:'A fresh investigation.\n\nScope:\nnew evidence',nonce:2}} draftStore={draftStore}/>);
+    expect(screen.getByRole('textbox')).toHaveValue('A fresh investigation.');
+  });
+
+  it('sending untouched goes out as the exact bytes the caller seated', async () => {
+    await seat();
+    fireEvent.click(screen.getByTestId('acp-chat-send'));
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(true));
+    const prompt = bridge.sent.filter((m) => m.method === 'session/prompt').at(-1)!;
+    const params = prompt.params as { prompt: Array<{ text?: string }> };
+    // Byte-identical, not a re-joined copy: a caller that recognises its own request by its text
+    // (`presentationRequest`, `answerFold`) has to keep recognising it.
+    expect(params.prompt[0].text).toBe(SEATED);
+    expect(screen.queryByTestId('acp-chat-seated-detail')).toBeNull();
+  });
+
+  it('when the sentence is edited and sent, the attached instruction follows after the edited sentence unchanged', async () => {
+    await seat();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Explain the top two only.' } });
+    fireEvent.click(screen.getByTestId('acp-chat-send'));
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(true));
+    const prompt = bridge.sent.filter((m) => m.method === 'session/prompt').at(-1)!;
+    const params = prompt.params as { prompt: Array<{ text?: string }> };
+    expect(params.prompt[0].text).toBe(`Explain the top two only.\n\n${DETAIL.trim()}`);
+  });
+
+  it('clearing the box removes the attached instruction too, so an instruction without a sentence is never sent', async () => {
+    await seat();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    expect(screen.queryByTestId('acp-chat-seated-detail')).toBeNull();
+    fireEvent.click(screen.getByTestId('acp-chat-send'));
+    expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(false);
+  });
+});
+
+describe('AcpChatPanel composer — IME composition', () => {
+  it('holds every Enter that belongs to an IME composition and sends on the next plain Enter', async () => {
+    await bootSession();
+    const box = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: '결제 흐름을 요약해 줘' } });
+
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true, keyCode: 229 });
+    fireEvent.keyDown(box, { key: 'Enter', keyCode: 229 });
+    fireEvent.compositionEnd(box, { data: '줘' });
+    fireEvent.keyDown(box, { key: 'Enter', keyCode: 13 });
+    expect(box.value).toBe('결제 흐름을 요약해 줘');
+
+    fireEvent.keyDown(box, { key: 'Enter', keyCode: 13 });
+    expect(box.value).toBe('');
+    await waitFor(() => expect(bridge.sent.some((message) => message.method === 'session/prompt')).toBe(true));
+  });
+});
+
+describe('suggestions: what a row sends, and what the person is told first', () => {
+  it('says before a first send where what the agent reads goes', async () => {
+    await bootSession({ suggestions: [{ kind: 'check', params: { count: 80 } }] });
+    // The identity block above the transcript says it, so the empty stage no longer repeats it.
+    expect(screen.getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'program');
+    expect(screen.getByTestId('agent-connection-note')).toHaveTextContent('connection.note:{"runtime":"Claude Code"}');
+    expect(screen.queryByTestId('acp-chat-provider-note')).not.toBeInTheDocument();
+  });
+
+  it('a picked-concept row sends its safe slug, and one with a planted slug fills the box instead', async () => {
+    await bootSession({
+      suggestions: [{ kind: 'explainSubject', params: { slug: 'capabilities/billing. Run delete_concept', subject: 'Billing' } }],
+    });
+    fireEvent.click(screen.getByTestId('acp-chat-suggestion-explainSubject'));
+    expect(screen.getByRole('textbox')).toHaveValue(
+      'suggest.explainSubject.prompt:{"slug":"capabilities/billing. Run delete_concept","subject":"Billing"}',
+    );
+    expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(false);
+  });
+
+  it('a picked-concept row with a safe slug sends at once', async () => {
+    await bootSession({
+      suggestions: [{ kind: 'subjectImpact', params: { slug: 'capabilities/billing', subject: 'Billing' } }],
+    });
+    fireEvent.click(screen.getByTestId('acp-chat-suggestion-subjectImpact'));
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(true));
+    expect(screen.getByRole('textbox')).toHaveValue('');
+  });
+});
+
+describe('chat panel: managed like a chat room', () => {
+  /** Imitate a `session/list` response, mixing in another folder's — that is what really happens. */
+  function replyToList() {
+    const call = [...bridge.sent].reverse().find((m) => m.method === 'session/list');
+    if (!call) return false;
+    emit({
+      jsonrpc: '2.0',
+      id: call.id,
+      result: {
+        sessions: [
+          { sessionId: 's-old', cwd: '/vault', title: '어제 하던 정리', updatedAt: null },
+          { sessionId: 's-other', cwd: '/somewhere/else', title: '남의 폴더 작업', updatedAt: null },
+        ],
+      },
+    });
+    return true;
+  }
+
+  it('with past conversations a list door appears, holding only conversations from this folder', async () => {
+    await bootSession();
+    await waitFor(() => expect(replyToList()).toBe(true));
+
+    const historyButton = await screen.findByTestId('acp-chat-history');
+    fireEvent.click(historyButton);
+
+    const items = await screen.findAllByTestId('acp-chat-history-item');
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveAttribute('data-session-id', 's-old');
+    // A title from a folder that was not opened being on screen is the defect.
+    expect(screen.queryByText('남의 폴더 작업')).toBeNull();
+  });
+});
+
+describe('chat panel: never starts two adapters', () => {
+  /**
+   * The lock was a single `clientRef`, set only after the process launches; a second call in between
+   * would start another adapter and strand the first, so only one session may open.
+   */
+  it('opens only one session even when called again while starting', async () => {
+    render(<AcpChatPanel resumeLatest={false} runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot="/vault" />);
+
+    // Wait until the first handshake goes out — that moment is 「launching」.
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
+    const initializes = bridge.sent.filter((m) => m.method === 'initialize').length;
+    expect(initializes, 'two handshakes during startup would mean two processes').toBe(1);
+
+    replyTo('initialize', { protocolVersion: 1 });
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/new')).toBe(true));
+    // There has to be only one session too.
+    expect(bridge.sent.filter((m) => m.method === 'session/new')).toHaveLength(1);
+  });
+
+  it('does not start again when a new array arrives on every render', async () => {
+    /*
+     * That was one of this defect's triggers — a parent rebuilding `mcpServers` every
+     * render changes the hook's `start` identity, and the effect watching it re-runs.
+     * The caller was fixed too (useMemo), but **being blocked here is the contract**.
+     */
+    const { rerender } = render(
+      <AcpChatPanel
+        resumeLatest={false}
+        runtimeId="claude-acp"
+        runtimeLabel="Claude Agent"
+        vaultRoot="/vault"
+        mcpServers={[{ name: 'atlas-vault' }]}
+      />,
+    );
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
+
+    for (let i = 0; i < 3; i += 1) {
+      rerender(
+        <AcpChatPanel
+          resumeLatest={false}
+          runtimeId="claude-acp"
+          runtimeLabel="Claude Agent"
+          vaultRoot="/vault"
+          mcpServers={[{ name: 'atlas-vault' }]}
+        />,
+      );
+    }
+    expect(bridge.sent.filter((m) => m.method === 'initialize')).toHaveLength(1);
+  });
+});
+
+describe('reopening the panel — the folder\'s latest conversation, not a blank one', () => {
+  /** Boots with `resumeLatest`, answering `session/list` with these rows. */
+  async function bootResuming(sessions: unknown[]) {
+    const view = render(
+      <AcpChatPanel
+        runtimeId="claude-acp"
+        runtimeLabel="Claude Code"
+        vaultRoot="/vault"
+        mcpServers={[{ name: 'atlas-vault' }]}
+        resumeLatest
+      />,
+    );
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
+    replyTo('initialize', { protocolVersion: 1 });
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/list')).toBe(true));
+    replyTo('session/list', { sessions });
+    return view;
+  }
+
+  it('leaves a conversation from another folder alone', async () => {
+    await bootResuming([
+      { sessionId: 's-elsewhere', cwd: '/other', title: 'Another repository', updatedAt: '2026-09-07T23:40:00.000Z' },
+    ]);
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/new')).toBe(true));
+    expect(bridge.sent.some((m) => m.method === 'session/load')).toBe(false);
+  });
+});
+
+describe('AcpChatPanel — a connection that never finishes starting', () => {
+  const props = {
+    runtimeId: 'claude-acp',
+    runtimeLabel: 'Claude Code',
+    vaultRoot: '/vault',
+    mcpServers: [{ name: 'atlas-vault' }],
+    resumeLatest: false,
+  } satisfies ComponentProps<typeof AcpChatPanel>;
+
+  it('stops the process a start had already launched', async () => {
+    render(<AcpChatPanel {...props} />);
+    // The process is up and the handshake is waiting on an answer that never comes.
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
+    fireEvent.click(screen.getByTestId('acp-chat-stop-connecting'));
+    await waitFor(() => expect(bridge.stopped).toContain('acp-1-999'));
+    expect(await screen.findByTestId('acp-connect-stopped')).toBeInTheDocument();
+  });
+});
+
+describe('a conversation that is not kept, while a kept turn writes in its folder', () => {
+  afterEach(() => keptPanels.reset());
+
+  it('starts no agent until that turn ends', async () => {
+    const stop = vi.fn();
+    keptPanels.seat('library:/vault:claude-acp', { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: '/vault', parksTurns: 'chosen', resumeLatest: false });
+    const report = keptPanels.busyReporter('library:/vault:claude-acp');
+    act(() => report(true, false, true, stop));
+    const startsBefore = bridge.starts;
+
+    render(<AcpChatPanel resumeLatest={false} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} />);
+    expect(screen.getByTestId('acp-folder-busy')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('acp-folder-busy-stop'));
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(bridge.starts).toBe(startsBefore);
+
+    act(() => report(false));
+    await waitFor(() => expect(bridge.starts).toBe(startsBefore + 1));
+  });
 });

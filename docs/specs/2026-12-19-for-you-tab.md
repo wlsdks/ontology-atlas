@@ -313,3 +313,4 @@ stay in slice 1; the exception's When row changes with the build slice's code.
   are gone; the calm page shows working sessions, open questions, the last habit check and
   Improve's recent decisions.
 - 2026-12-20: For you presses Improve's Keep itself (decision e454cf78).
+- 2026-12-21: `AppNavRail.test.tsx` was removed in the rendered-test trim (decision e8d44581); which tiles carry a count is checked by the browser specs.

@@ -584,3 +584,4 @@ the lead's: Risk 1's branch, and the records listed above.
 
 - 2026-12-14: first draft.
 - 2026-12-19: status set to historical. Built: landed as #4514 (usability round: recheck hub, example folder, agent-first path).
+- 2026-12-21: `AppNavRail.test.tsx` was removed in the rendered-test trim (decision e8d44581); the rail is checked by the browser specs.

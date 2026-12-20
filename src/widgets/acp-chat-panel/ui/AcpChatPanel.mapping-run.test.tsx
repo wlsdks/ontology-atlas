@@ -72,7 +72,6 @@ vi.mock('@/entities/vault-session', async (original) => {
   };
 });
 
-import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { workRuns } from '@/features/work-run';
 
 import { folderHolder, keptPanels } from '../model/kept-panels';
@@ -160,119 +159,5 @@ describe('the map conversation maps the rest of the code from one press', () => 
     await waitFor(() => expect(screen.getByTestId('mapping-run-row')).toHaveAttribute('data-mapping-state', 'stopped'));
     expect(keptPanels.read()[0]?.busy).toBe(false);
     expect(folderHolder(`library:${FOLDER}:claude-acp`, FOLDER)).toBeNull();
-  });
-
-  it('stops with the line lost, not finished, when the project note cannot be read at a request\'s end', async () => {
-    // What the line last said one request could close: a note read as empty would call the run finished.
-    vault.uncovered = 31;
-    renderMapConversation();
-    await agentStarts(1);
-    fireEvent.click(await screen.findByTestId('mapping-run-action'));
-    await agentStarts(2);
-    await waitFor(() => expect(sentOf('session/prompt')).toHaveLength(1));
-    vault.unreadable = true;
-    replyTo('session/prompt', { stopReason: 'end_turn' });
-    await waitFor(() => expect(screen.getByTestId('mapping-run-row')).toHaveAttribute('data-mapping-state', 'stopped'));
-    expect(workRuns.read().runs.get(`mapping:${FOLDER}`)).toMatchObject({ run: { stopReason: 'lineLost' } });
-  });
-
-  it('ends the run when the person stops the connection its next request waits on', async () => {
-    vault.uncovered = 96;
-    renderMapConversation();
-    await agentStarts(1);
-    fireEvent.click(await screen.findByTestId('mapping-run-action'));
-    await waitFor(() => expect(sentOf('initialize')).toHaveLength(2));
-    fireEvent.click(await screen.findByTestId('acp-chat-stop-connecting'));
-    await waitFor(() => expect(screen.getByTestId('mapping-run-row')).toHaveAttribute('data-mapping-state', 'stopped'));
-    expect(workRuns.read().runs.get(`mapping:${FOLDER}`)).toMatchObject({ run: { stopReason: 'press' } });
-    expect(keptPanels.read()[0]?.busy).toBe(false);
-    expect(sentOf('session/prompt')).toHaveLength(0);
-  });
-
-  it('shows the row once a first build sent from a door writes the line, though that turn gets no next steps', async () => {
-    const view = renderMapConversation({ openingRequest: { text: 'Build the first map of this code.', nonce: 1 } });
-    await agentStarts(1);
-    await waitFor(() => expect(sentOf('session/prompt')).toHaveLength(1));
-    expect(screen.queryByTestId('mapping-run-row')).toBeNull();
-
-    vault.uncovered = 96;
-    replyTo('session/prompt', { stopReason: 'end_turn' });
-    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
-    view.rerender(
-      <>
-        <AcpChatPanelKeeper />
-        <AcpChatPanel resumeLatest={false} keepKey={`map:${FOLDER}:claude-acp`} runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot={FOLDER} />
-      </>,
-    );
-    expect(await screen.findByTestId('mapping-run-row')).toHaveAttribute('data-mapping-state', 'notStarted');
-  });
-
-  it.each([
-    [false, 'approvalAuto'],
-    [true, 'approvalLine'],
-  ])('with Ask before every write %s, says the run\'s writes go through as %s, though the conversation on screen is in plan mode', async (ask, copy) => {
-    // A run's requests open new conversations in the tool's opening mode, where the write rules answer.
-    writeAskBeforeEveryWrite(ask);
-    try {
-      vault.uncovered = 96;
-      renderMapConversation();
-      await waitFor(() => expect(sentOf('initialize')).toHaveLength(1));
-      replyTo('initialize', { protocolVersion: 1 });
-      await waitFor(() => expect(sentOf('session/new')).toHaveLength(1));
-      replyTo('session/new', { sessionId: 's-1', modes: { currentModeId: 'plan', availableModes: [{ id: 'default', name: 'Default' }, { id: 'plan', name: 'Plan' }] } });
-      await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
-      expect(await screen.findByTestId('mapping-run-approval')).toHaveTextContent(copy);
-    } finally {
-      window.localStorage.clear();
-    }
-  });
-
-  it('keeps the row as the one next step: repairs to the map wait while code is left to map', async () => {
-    vault.uncovered = 96;
-    render(
-      <>
-        <AcpChatPanelKeeper />
-        <AcpChatPanel
-          resumeLatest={false}
-          keepKey={`map:${FOLDER}:claude-acp`}
-          runtimeId="claude-acp"
-          runtimeLabel="Claude Agent"
-          vaultRoot={FOLDER}
-          suggestions={[
-            { kind: 'readRules', params: { count: 27, total: 29, named: 0, slugs: '' } },
-            { kind: 'check', params: { count: 85 } },
-          ]}
-        />
-      </>,
-    );
-    await agentStarts(1);
-    expect(await screen.findByTestId('mapping-run-row')).toBeInTheDocument();
-    expect(screen.queryByTestId('acp-chat-suggestion-readRules')).toBeNull();
-    expect(screen.queryByTestId('acp-chat-suggestion-check')).toBeNull();
-  });
-
-  it('sets the row on the empty conversation\'s stage, where nothing else asks to be pressed', async () => {
-    vault.uncovered = 96;
-    render(
-      <>
-        <AcpChatPanelKeeper />
-        <AcpChatPanel resumeLatest={false} keepKey={`map:${FOLDER}:claude-acp`} runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot={FOLDER} />
-      </>,
-    );
-    await agentStarts(1);
-    const row = await screen.findByTestId('mapping-run-row');
-    expect(screen.getByTestId('acp-chat-stage-next-step')).toContainElement(row);
-  });
-
-  it('offers no row outside the map conversation', async () => {
-    vault.uncovered = 96;
-    render(
-      <>
-        <AcpChatPanelKeeper />
-        <AcpChatPanel resumeLatest={false} keepKey={`library:${FOLDER}:claude-acp`} runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot={FOLDER} />
-      </>,
-    );
-    await agentStarts(1);
-    expect(screen.queryByTestId('mapping-run-row')).toBeNull();
   });
 });

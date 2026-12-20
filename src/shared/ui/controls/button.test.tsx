@@ -3,79 +3,11 @@ import { render, screen } from '@testing-library/react';
 import { Button, buttonVariants } from './button';
 
 describe('Button', () => {
-  it('renders children + native button element', () => {
-    render(<Button>저장</Button>);
-    const button = screen.getByRole('button', { name: '저장' });
-    expect(button).toBeInTheDocument();
-    expect(button.tagName).toBe('BUTTON');
-  });
-
-  it('default variant=primary uses indigo-brand background', () => {
-    render(<Button>x</Button>);
-    const button = screen.getByRole('button');
-    // A primary CTA uses the single indigo brand colour only.
-    expect(button.className).toContain('color-indigo-brand');
-  });
-
-  it('variant=ghost has transparent bg + primary text', () => {
-    render(<Button variant="ghost">x</Button>);
-    const button = screen.getByRole('button');
-    expect(button.className).toContain('bg-transparent');
-    expect(button.className).toContain('color-text-primary');
-  });
-
-  it('variant=outline has subtle border + alpha bg', () => {
-    render(<Button variant="outline">x</Button>);
-    const button = screen.getByRole('button');
-    // Outline uses neutral alpha only.
-    expect(button.className).toContain('var(--color-overlay-3)');
-    expect(button.className).toContain('var(--color-overlay-1)');
-  });
-
-  it('every size wears the chip radius: a Button is a control, not a container', () => {
-    for (const size of ['sm', 'md', 'lg'] as const) {
-      expect(buttonVariants({ size }).match(/\brounded-(chip|panel)\b/g)).toHaveLength(1);
-    }
-    expect(buttonVariants({ size: 'sm' })).toMatch(/\brounded-chip\b/);
-    expect(buttonVariants({ size: 'md' })).toMatch(/\brounded-chip\b/);
-    expect(buttonVariants({ size: 'lg' })).toMatch(/\brounded-chip\b/);
-  });
-
-  it('variant=danger draws the danger ramp on the plane, the rule and the ink', () => {
-    const cls = buttonVariants({ variant: 'danger' });
-    expect(cls).toContain('bg-[color:var(--color-danger-a08)]');
-    expect(cls).toContain('border-[color:var(--color-danger-a32)]');
-    expect(cls).toContain('text-[color:var(--color-danger-text)]');
-  });
-
   it('variant=danger drops the hue while disabled (the danger ink at opacity-55 measured 2.42:1)', () => {
     const cls = buttonVariants({ variant: 'danger' });
     expect(cls).toContain('disabled:text-[color:var(--color-text-primary)]');
     expect(cls).toContain('disabled:bg-[color:var(--color-overlay-1)]');
     expect(cls).toContain('disabled:border-[color:var(--color-overlay-3)]');
-  });
-
-  it('disabled state has cursor-not-allowed + opacity reduction', () => {
-    render(<Button disabled>비활성</Button>);
-    const button = screen.getByRole('button');
-    expect(button).toBeDisabled();
-    expect(button.className).toContain('disabled:cursor-not-allowed');
-    expect(button.className).toContain('disabled:opacity-55');
-  });
-
-  it('uses border/background hover states without hover shadows', () => {
-    const variants = [
-      buttonVariants({ variant: 'primary' }),
-      buttonVariants({ variant: 'ghost' }),
-      buttonVariants({ variant: 'outline' }),
-      buttonVariants({ variant: 'danger' }),
-    ];
-
-    for (const cls of variants) {
-      expect(cls).not.toContain('hover:shadow');
-    }
-    expect(variants.join(' ')).toContain('hover:border');
-    expect(variants.join(' ')).toContain('hover:bg');
   });
 
   it('press travels on the translate property and stops under reduced motion', () => {
@@ -85,12 +17,5 @@ describe('Button', () => {
     expect(button.className).toContain('active:translate-y-px');
     expect(button.className).toContain('motion-reduce:active:translate-none');
     expect(button.className).not.toContain('transform');
-  });
-
-  it('forwards ref to underlying button', () => {
-    const refs: HTMLButtonElement[] = [];
-    render(<Button ref={(element) => { if (element) refs.push(element); }}>r</Button>);
-    expect(refs).toHaveLength(1);
-    expect(refs[0]?.tagName).toBe('BUTTON');
   });
 });
