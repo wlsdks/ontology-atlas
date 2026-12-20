@@ -607,3 +607,41 @@ describe("vault text cannot add a line to the brief", () => {
     expect(brief).not.toMatch(/[\r\u0085\u2028\u2029\u202e]/u);
   });
 });
+
+describe("the brief says how a note vault's links read only when a vault note waits", () => {
+  // The spec's sentence, word for word (docs/specs/2026-12-20-obsidian-vault-import.md, Copy).
+  const SPEC_PARAGRAPH = "Notes under `sources/obsidian/<vault>/` come from an Obsidian vault. `[[Name]]` names the note file `Name.md` anywhere in that folder; compare names after Unicode NFC normalization and ignoring letter case. `[[Folder/Name]]` names it by path. `#Heading` and `#^id` point inside it, text after `|` is display text, and `![[…]]` embeds a file that may not have been copied. `aliases:` in a note's frontmatter are other names for it; `tags:` and `#tag` are the person's labels, not kinds. When two notes share a name and the link gives no path, say which one you read or that you could not tell. A link to a note not in the folder is a name, not a source: list it under `## Not in sources`. Cite notes by their path under `sources/`.";
+  const KO_PROBES = [
+    "`sources/obsidian/<vault>/` 아래의 노트는 Obsidian 보관함에서 왔어.",
+    "Unicode NFC 로 정규화하고 대소문자를 무시해서 비교해",
+    "`aliases:` 는 그 노트의 다른 이름이야",
+    "어느 쪽을 읽었는지 또는 구별할 수 없었다고 말해",
+    "자료가 아니라 이름일 뿐이야: `## Not in sources` 에 적어",
+    "노트는 `sources/` 아래 경로로 인용해",
+  ];
+  const VAULT_NOTE = row("sources/obsidian/obsidian-vault/Projects/Project Beta.md", "not-compiled");
+  const brief = (sources: LibrarySourceRow[], locale: string, execution: "acp" | "local") =>
+    buildCompileBrief({ sources, locale, execution, writerId: "agent:claude", vaultRoot: VAULT_ROOT });
+
+  for (const execution of ["acp", "local"] as const) {
+    it(`${execution}: carries the spec's sentence in English and the same rules in Korean beside a vault note`, () => {
+      expect(brief([...SOURCES, VAULT_NOTE], "en", execution)).toContain(`\n\n${SPEC_PARAGRAPH}\n`);
+      const ko = brief([...SOURCES, VAULT_NOTE], "ko", execution);
+      for (const probe of KO_PROBES) expect(ko).toContain(probe);
+    });
+
+    it(`${execution}: leaves it out when no waiting source sits under sources/obsidian/`, () => {
+      const others = [
+        ...SOURCES,
+        { ...VAULT_NOTE, state: "compiled" as const, needsCompile: undefined },
+        row("sources/notes/obsidian/Index.md", "not-compiled"),
+        row("sources/obsidian-export.md", "not-compiled"),
+      ];
+      for (const locale of ["en", "ko"]) {
+        const text = brief(others, locale, execution);
+        expect(text).not.toContain("Obsidian");
+        expect(text).not.toContain("<vault>");
+      }
+    });
+  }
+});

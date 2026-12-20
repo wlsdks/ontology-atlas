@@ -7,11 +7,11 @@
   </picture>
 </h1>
 
-<p align="center"><strong>코딩 에이전트가 끝냈다고 한 뒤, 무엇을 다시 볼지 기능 단위로. 내 저장소의 마크다운 지도로.</strong></p>
+<p align="center"><strong>일은 에이전트가 했어요. 무엇이 바뀌었고 무엇을 내가 정할지, 지도에서 봐요.</strong></p>
 
 <p align="center">
-  코드가 무엇을 하고 왜 그렇게 생겼는지 담은 지도를 저장소 안 마크다운으로 남겨요.<br />
-  나도, 내 코딩 에이전트도 그 파일을 읽어요.
+  Ontology Atlas는 AI 에이전트에게 맡긴 일을 위한 데스크톱 앱이에요.<br />
+  내 코드의 지도를, 고객사에 들어가 일할 때는 그 회사의 팀과 시스템 지도를, 나와 에이전트가 함께 내 컴퓨터 폴더의 마크다운 파일로 쌓아요. 의존 관계마다 이어진 이유를 적어 둘 수 있어요.
 </p>
 
 <p align="center">
@@ -49,9 +49,11 @@ macOS(Apple Silicon)용 앱은 서명과 공증을 거쳤고, 앱 안에 MCP 서
 
 ## 화면 둘러보기
 
-Atlas에는 두 가지 폴더가 있어요. 저장소를 위한 **코드베이스**와 고객 조직을 위한 **FDE**예요. 어떤 화면이 보일지는 폴더 안의 파일이 정해요.
+Atlas에는 두 가지 폴더가 있어요. 내 코드의 지도인 **코드**와, 고객사 조직의 지도인 **FDE**예요. 어떤 화면이 보일지는 폴더 안의 파일이 정해요.
 
-### 코드베이스: 내 코드의 지도
+### 코드: 내 코드의 지도
+
+에이전트 작업을 커밋하면, 다시 볼 기능이 지도에 표시돼요.
 
 ![이 저장소 자체의 온톨로지를 그린 Atlas 지도에서 Vault validation 역량을 고른 모습: 그 역량이 기대는 개념과 그것을 쓰는 MCP tool server로 밝은 선이 이어지고, 오른쪽 패널에 기대는 개념 4개와 쓰는 개념 1개가 나와요](docs/assets/readme/topology-overview.png)
 
@@ -81,8 +83,9 @@ Atlas에는 두 가지 폴더가 있어요. 저장소를 위한 **코드베이�
 - **하네스**의 **개선**은 Claude Code 세션이 어땠는지 보고 메모를 최대 세 개 제안하고, **충돌**은 워크트리의 브랜치 가운데 서로 부딪힐 것을 알려 줘요. 둘 다 macOS에서 돼요. [하네스](docs/features/harness.md)
 - **의미 검색**은 위키에서 다른 말이나 다른 언어로 쓴 구절도 찾아요. 내 컴퓨터의 모델을 쓰고, 설정하기 전에는 꺼져 있어요. [위키](docs/features/library/workspace.md)
 - **작업실**은 어느 에이전트 세션이 어느 Git 워크트리를 쓰는지, 그 작업이 머지됐는지 보여 줘요. `g`를 누르고 `w`를 누르면 열려요. [작업실](docs/features/work-status.md)
+- **당신 차례**는 나만 정할 수 있는 일을 한곳에 모아요. 권한을 기다리며 멈춘 에이전트, 답을 기다리는 Claude Code 세션, 열린 결정이 있고, 줄마다 그 일을 정하는 화면이 열려요. `g` 다음 `y`를 눌러요. [당신 차례](docs/features/for-you.md)
 
-### FDE: 고객 조직이 일하는 방식의 지도
+### FDE: 고객사 조직의 지도
 
 포워드 디플로이드 엔지니어처럼 고객 조직 안에서 일하는 사람을 위한 폴더예요. 조직 폴더에는 코드가 없어요. 내 메모와 고객이 건넨 문서를 넣으면 코딩 에이전트가 읽고 기록을 쓰고, 기록마다 문서에 적힌 것인지, 들은 것인지, 본 것인지, 언제인지, 정확히 어떤 말이었는지가 남아요. 어느 설명이 맞는지는 내가 정해요. **새로 만들기**에서 **FDE**를 고르면 시작돼요. 에이전트가 읽은 내용은 그 에이전트의 제공자에게 가요. 에이전트, 자동화, Git 화면도 있어요. 사진은 예시 폴더예요. [조직](docs/features/organization.md)
 
@@ -165,11 +168,12 @@ without opening every file.
 - **MCP:** 에이전트가 Atlas MCP 서버를 띄우고, 그 서버가 디스크의 폴더를 직접 읽고 써요. 앱이 꺼져 있어도 돼요. [에이전트 연결하기](docs/guide/connect-agent.md) · [MCP 레퍼런스](mcp/README.md)
 - **ACP:** Claude Code와 Codex는 앱 안 대화에서도 일해요. 마크다운 수정은 바로 적용되고 되돌릴 수 있으며, 위험한 쓰기는 내 허락을 기다려요. [에이전트](docs/features/agents.md)
 
-## 로컬 우선
+## 내 컴퓨터에 남는 것, 밖으로 나가는 것
 
-- 백엔드, 계정, 텔레메트리가 없어요. 폴더는 내 디스크에 평범한 마크다운으로 남아요.
+- 계정, Atlas 서버, 텔레메트리가 없어요. 지도는 내가 고른 폴더에 평범한 마크다운으로 남아요. 내 프로젝트 안에 Atlas가 확인을 받고 만드는 `atlas/` 폴더, `~/Ontology Atlas` 아래 새 폴더, 또는 내가 직접 고른 폴더예요.
 - 내 API key나 로컬 모델로 모델을 부르는 기능은 직접 켜야 쓸 수 있고, 호출마다 목적지가 `.ontology-atlas/llm-audit.jsonl`에 기록돼요.
 - 연결한 코딩 에이전트는 내 질문과 읽은 맥락을 자기 제공자에게 보낼 수 있어요. 이 전송은 Atlas의 기록에 들어가지 않아요.
+- 새 버전이 있는지 보려고 앱이 ontologyatlas.com의 공개 파일 하나를 읽어요. 이 요청에는 파일, 폴더 이름, 계정이 담기지 않아요. 설정 › 정보에서 끌 수 있어요.
 
 [신뢰에 관하여](docs/guide/trust.md) · [보안](SECURITY.md)
 
@@ -188,7 +192,7 @@ Atlas는 아직 초기 단계예요. 우리 벤치마크에서는 Atlas를 썼�
 
 ## 문서
 
-[Atlas란?](docs/guide/what-is-atlas.md) · [Atlas 비교](docs/guide/atlas-compared.md) · [첫 5분](docs/guide/first-five-minutes.md) · [내 코드로 첫 지도 만들기](docs/guide/from-your-repo.md) · [무엇이 개념이 되나](docs/guide/what-becomes-a-node.md) · [관계](docs/guide/relations.md) · [명세](docs/ONTOLOGY-ATLAS-SPEC.md) · [기능](docs/FEATURES.md) · [아키텍처](docs/ARCHITECTURE.md)
+[Atlas란?](docs/guide/what-is-atlas.md) · [Atlas 비교](docs/guide/atlas-compared.md) · [첫 5분](docs/guide/first-five-minutes.md) · [내 코드로 첫 지도 만들기](docs/guide/from-your-repo.md) · [고객사 조직 지도 만들기 (FDE)](docs/guide/organization-folder.md) · [무엇이 개념이 되나](docs/guide/what-becomes-a-node.md) · [관계](docs/guide/relations.md) · [명세](docs/ONTOLOGY-ATLAS-SPEC.md) · [기능](docs/FEATURES.md) · [아키텍처](docs/ARCHITECTURE.md)
 
 ## 기여하기
 

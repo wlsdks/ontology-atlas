@@ -7,11 +7,11 @@
   </picture>
 </h1>
 
-<p align="center"><strong>コーディングエージェントが「完了」と言ったあと、何を見直すかを機能ごとに。リポジトリのMarkdownマップで。</strong></p>
+<p align="center"><strong>仕事をしたのはエージェント。何が変わり、何を自分が決めるのかを、マップで確かめます。</strong></p>
 
 <p align="center">
-  コードが何をしていて、なぜそうなっているのかを示すマップを、リポジトリ内の Markdown として残します。<br />
-  あなたもコーディングエージェントも、同じファイルを読みます。
+  Ontology Atlasは、AIエージェントに任せた仕事のためのデスクトップアプリです。<br />
+  自分のコードのマップを、顧客企業の中で働くときはその会社のチームとシステムのマップを、あなたとエージェントが一緒に手元のフォルダのMarkdownファイルとして積み上げます。依存関係ごとに、つながる理由を書き添えられます。
 </p>
 
 <p align="center">
@@ -44,9 +44,11 @@ macOS（Apple Silicon）版は署名と公証済みで、アプリ内に MCP サ
 
 ## 画面を見る
 
-Atlas には 2 種類のフォルダがあります。リポジトリのための **コードベース** と、顧客の組織のための **FDE** です。どの画面が出るかは、フォルダ内のファイルで決まります。
+Atlas には 2 種類のフォルダがあります。コードのマップである **コード** と、顧客の組織のマップである **FDE** です。どの画面が出るかは、フォルダ内のファイルで決まります。
 
-### コードベース：コードのマップ
+### コード：コードのマップ
+
+エージェントの作業をコミットすると、見直す機能がマップに印で示されます。
 
 ![このリポジトリ自身のオントロジーを描いた Atlas のマップで、Vault validation ケイパビリティを選んだところ。依存する概念と、それを使う MCP tool server へ光る線が伸び、右のパネルに依存する 4 つと使う側の 1 つが並んでいる](docs/assets/readme/topology-overview.png)
 
@@ -76,8 +78,9 @@ Atlas には 2 種類のフォルダがあります。リポジトリのため�
 - **ハーネス** の **改善** は Claude Code のセッションの様子からメモを最大 3 件提案し、**コンフリクト** はワークツリーのブランチのうち衝突するものを示します。どちらも macOS で動きます。[ハーネス](docs/features/harness.md)
 - **意味検索** は、Wiki の中から別の言い回しや別の言語の一節も見つけます。あなたのコンピュータ上のモデルを使い、設定するまではオフです。[Wiki](docs/features/library/workspace.md)
 - **作業室** は、どのエージェントのセッションがどの Git ワークツリーを使い、その作業がマージ済みかを示します。`g`、`w` の順に押すと開きます。[作業室](docs/features/work-status.md)
+- **あなたの番** は、あなただけが決められることを1か所に集めます。権限待ちで止まったエージェント、返事を待つ Claude Code のセッション、未決の判断が並び、各行からそれを決める画面が開きます。`g` のあと `y` を押します。[あなたの番](docs/features/for-you.md)
 
-### FDE：顧客の働き方のマップ
+### FDE：顧客の組織のマップ
 
 フォワードデプロイドエンジニアなど、顧客の組織の中で働く人のためのフォルダです。組織フォルダにコードはありません。あなたのメモと顧客から受け取った文書を入れると、コーディングエージェントが読んで記録を書き、記録ごとに、書かれたものか、聞いたものか、見たものか、いつか、正確な言葉は何かが残ります。どの説明を採るかはあなたが決めます。**新規作成** で **FDE** を選ぶと始まります。エージェントが読んだ内容は、そのエージェントの提供元に送られます。エージェント、自動化、Git の画面もあります。画像はサンプルのフォルダです。[組織](docs/features/organization.md)
 
@@ -154,11 +157,12 @@ without opening every file.
 - **MCP:** エージェントが Atlas の MCP サーバーを起動し、そのサーバーがディスク上のフォルダを直接読み書きします。アプリを閉じていても動きます。[エージェントを接続する](docs/guide/connect-agent.md) · [MCP リファレンス](mcp/README.md)
 - **ACP:** Claude Code と Codex は、アプリ内のチャットでも動かせます。Markdown の編集はすぐに適用されて元に戻せ、リスクのある書き込みはあなたの許可を待ちます。[エージェント](docs/features/agents.md)
 
-## ローカルファースト
+## 手元に残るもの、外に出るもの
 
-- バックエンド、アカウント、テレメトリはありません。フォルダは、普通の Markdown としてあなたのディスクに残ります。
+- アカウント、Atlas のサーバー、テレメトリはありません。マップは、普通の Markdown として自分で選んだフォルダに残ります。確認のうえで Atlas がプロジェクト内に作る `atlas/` フォルダ、`~/Ontology Atlas` の下の新しいフォルダ、または自分で選んだ任意のフォルダです。
 - 自分の API key やローカルモデルでモデルを呼び出す機能はオプトインで、呼び出しごとに宛先が `.ontology-atlas/llm-audit.jsonl` に記録されます。
 - 接続したコーディングエージェントは、プロンプトと読み取った内容を自身のプロバイダーに送信することがあります。その送信は Atlas のログの対象外です。
+- 新しいバージョンがあるかを確かめるため、アプリは ontologyatlas.com の公開ファイルを1つ読みます。このリクエストにファイル、フォルダ名、アカウントは含まれません。設定 › 情報 でオフにできます。
 
 [信頼について](docs/guide/trust.md) · [セキュリティ](SECURITY.md)
 
@@ -175,7 +179,7 @@ Atlas はまだ初期段階です。私たちのベンチマークでは、Atlas
 
 ## ドキュメント
 
-[Atlasとは](docs/guide/what-is-atlas.md) · [Atlas との比較](docs/guide/atlas-compared.md) · [最初の5分](docs/guide/first-five-minutes.md) · [コードから最初のマップを作る](docs/guide/from-your-repo.md) · [概念になるもの](docs/guide/what-becomes-a-node.md) · [つながり](docs/guide/relations.md) · [仕様](docs/ONTOLOGY-ATLAS-SPEC.md) · [機能](docs/FEATURES.md) · [アーキテクチャ](docs/ARCHITECTURE.md)
+[Atlasとは](docs/guide/what-is-atlas.md) · [Atlas との比較](docs/guide/atlas-compared.md) · [最初の5分](docs/guide/first-five-minutes.md) · [コードから最初のマップを作る](docs/guide/from-your-repo.md) · [顧客の組織のマップを作る (FDE)](docs/guide/organization-folder.md) · [概念になるもの](docs/guide/what-becomes-a-node.md) · [つながり](docs/guide/relations.md) · [仕様](docs/ONTOLOGY-ATLAS-SPEC.md) · [機能](docs/FEATURES.md) · [アーキテクチャ](docs/ARCHITECTURE.md)
 
 ## コントリビュート
 

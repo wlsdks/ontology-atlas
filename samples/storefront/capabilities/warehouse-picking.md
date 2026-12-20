@@ -9,6 +9,7 @@ description: "Turns a confirmed order into instructions a person in the warehous
 domain: domains/fulfillment
 dependencies: [capabilities/stock-tracking]
 elements: [elements/picking-list]
+relation_notes: { capabilities/stock-tracking: "When a shelf turns out empty during picking, Stock Level Tracking corrects the figures." }
 ---
 
 # Warehouse Picking

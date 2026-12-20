@@ -12,6 +12,9 @@ import {
 
 import { webpSize } from '../lib/webp-size';
 
+/** Device pixels per CSS pixel of each store picture: `PICTURE_RATIO` in `scripts/download/gateway-capture/store-screens.mjs`. */
+const STORE_PICTURE_RATIO = 2.5;
+
 /**
  * A Korean capture that is a copy of the English one must fail: captures of one screen in two
  * languages are never byte-identical. Size is read from the WebP header.
@@ -51,8 +54,8 @@ describe('gateway screen captures — one set per locale', () => {
   }
 
   for (const [picture, { width, height }] of Object.entries(STORE_PICTURES)) {
-    const pixels = { width: width * 2, height: height * 2 };
-    it(`the example's ${picture} picture exists in each locale at its CSS size at scale 2, not one file twice`, () => {
+    const pixels = { width: width * STORE_PICTURE_RATIO, height: height * STORE_PICTURE_RATIO };
+    it(`the example's ${picture} picture exists in each locale at its CSS size at its ratio, not one file twice`, () => {
       const [first, ...rest] = GATEWAY_SCREEN_LOCALES.map((locale) => {
         const src = storePictureSrc(picture as never, locale);
         const buffer = readFileSync(join(process.cwd(), 'public', src));

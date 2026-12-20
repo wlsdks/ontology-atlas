@@ -57,7 +57,7 @@
     "title": "Download Ontology Atlas",
     "release": "{tag} · released {date}",
     "changesLink": "What changed",
-    "lead": "Free and open source under the MIT license, with no account to create. Install the file for your computer, open the app and choose a folder to start.",
+    "lead": "A desktop app for work you hand to AI agents. Free and open source under the MIT license, with no account to create. Install the file for your computer, open the app and choose a folder to start.",
     "thisComputer": "This computer",
     "statusRelease": "Stable",
     "statusBeta": "Beta",
@@ -130,7 +130,7 @@
     "more": "<guide>Data, privacy and safety</guide> lists every path and what it sends."
   },
   "closing": {
-    "title": "Start with one code folder.",
-    "organization": "No code? Atlas can also map a customer's organization from documents and interviews."
+    "title": "Start with one folder: your code, or a customer's organization.",
+    "organization": "An FDE folder maps a customer's organization from your notes and their documents. Every record keeps whether it was written, said or seen, when, and the exact words."
   }
 }

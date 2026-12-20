@@ -9,6 +9,7 @@ description: "Authorises a payment inside a wallet app the shopper already trust
 domain: domains/payment
 dependencies: [capabilities/payment-authorize]
 elements: [elements/kakao-pay, elements/naver-pay, elements/toss-pay]
+relation_notes: { capabilities/payment-authorize: "A wallet payment is one form of payment authorisation, and holding and settling the approved amount is common to all methods in Payment Authorization." }
 ---
 
 # One-Tap Wallet Payment

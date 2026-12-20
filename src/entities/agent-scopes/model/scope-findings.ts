@@ -14,7 +14,8 @@ export const WORK_STATUS_HELPER_NAME = 'ontology-atlas-agent-state';
 /** Facts drawn as a line; each holds only when the files show it. */
 export type ScopeFinding =
   | { kind: 'tool-gap'; blocking: ScopeTool; unblocked: ScopeTool }
-  | { kind: 'all-off'; fileId: string; path: string }
+  /** `folder`: the settings folder a User file turns hooks off for, when there is more than one. */
+  | { kind: 'all-off'; fileId: string; path: string; folder: string | null }
   | { kind: 'managed-only'; skippedCount: number }
   | { kind: 'local-tracked'; path: string }
   | { kind: 'worktree-local'; folder: string; readFile: string; unusedFile: string }
@@ -34,9 +35,6 @@ export interface ScopeFindings {
 export function scopeHookKey(fileId: string, hook: Pick<ScopeHook, 'event' | 'group' | 'handler'>): string {
   return `${fileId}:${hook.event}:${hook.group}:${hook.handler}`;
 }
-
-/** Claude Code takes `disableAllHooks` from the highest of these that sets it. */
-const DISABLE_ALL_ORDER = ['claude-managed', 'claude-local', 'claude-project', 'claude-user'];
 
 function programName(command: string): string {
   const trimmed = command.trim();
@@ -68,13 +66,24 @@ function toolGapFinding(
     : { kind: 'tool-gap', blocking: 'codex', unblocked: 'claude-code' };
 }
 
-function allOffFinding(files: readonly ScopeFile[]): ScopeFinding | null {
-  for (const id of DISABLE_ALL_ORDER) {
-    const file = files.find((candidate) => candidate.id === id);
-    if (file?.disableAllHooks == null) continue;
-    return file.disableAllHooks ? { kind: 'all-off', fileId: file.id, path: file.path } : null;
+/**
+ * One line per file whose `disableAllHooks` turns hooks off, as Rust resolves it per settings folder.
+ * A managed, Local or Project file decides for every folder; a User file only for the sessions that
+ * read it, so with more than one folder its line names that folder.
+ */
+function allOffFindings(scopes: HarnessScopes): ScopeFinding[] {
+  const group = scopes.skipAsking;
+  const out: ScopeFinding[] = [];
+  for (const off of group?.hooksOff ?? []) {
+    const file = scopes.files.find((candidate) => candidate.id === off.fileId);
+    if (!file || out.some((finding) => finding.kind === 'all-off' && finding.fileId === file.id)) continue;
+    const folder =
+      file.scope === 'user' && (group?.folders.length ?? 0) > 1 ?
+        (group?.folders.find((candidate) => candidate.id === off.folderId)?.path ?? null)
+      : null;
+    out.push({ kind: 'all-off', fileId: file.id, path: file.path, folder });
   }
-  return null;
+  return out;
 }
 
 function managedOnlyFinding(files: readonly ScopeFile[]): ScopeFinding | null {
@@ -104,7 +113,8 @@ function localFindings(scopes: HarnessScopes): ScopeFinding[] {
   return out;
 }
 
-function hookTags(files: readonly ScopeFile[]): Map<string, ScopeHookTag[]> {
+function hookTags(scopes: HarnessScopes): Map<string, ScopeHookTag[]> {
+  const files = scopes.files;
   const tags = new Map<string, ScopeHookTag[]>();
   const add = (key: string, tag: ScopeHookTag) => tags.set(key, [...(tags.get(key) ?? []), tag]);
   const sameHook = new Map<string, { file: ScopeFile; hook: ScopeHook }[]>();
@@ -116,15 +126,22 @@ function hookTags(files: readonly ScopeFile[]): Map<string, ScopeHookTag[]> {
       sameHook.set(identity, [...(sameHook.get(identity) ?? []), { file, hook }]);
     }
   }
+  // Two settings folders' User files (`~/.claude`, a profile home, a picked file outside any
+  // repository): a session reads one of them, so the same hook in both is not in two files for any
+  // session. A picked file inside another repository is that repository's Project file, not a folder.
+  const folders = new Set(scopes.skipAsking?.folders.map((folder) => folder.id));
+  const readTogether = (a: ScopeFile, b: ScopeFile) => !folders.has(a.id) || !folders.has(b.id);
   for (const entries of sameHook.values()) {
-    const paths = [...new Set(entries.map(({ file }) => file.path))];
-    if (paths.length < 2) continue;
     for (const { file, hook } of entries) {
-      add(scopeHookKey(file.id, hook), {
-        kind: 'two-files',
-        tool: file.tool,
-        otherPaths: paths.filter((path) => path !== file.path),
-      });
+      const otherPaths = [
+        ...new Set(
+          entries
+            .filter((other) => other.file.path !== file.path && readTogether(file, other.file))
+            .map((other) => other.file.path),
+        ),
+      ];
+      if (otherPaths.length === 0) continue;
+      add(scopeHookKey(file.id, hook), { kind: 'two-files', tool: file.tool, otherPaths });
     }
   }
   return tags;
@@ -137,7 +154,7 @@ export function scopeFindings(
 ): ScopeFindings {
   const lines = [
     toolGapFinding(scopes, isGuardrailEvent),
-    allOffFinding(scopes.files),
+    ...allOffFindings(scopes),
     managedOnlyFinding(scopes.files),
     ...localFindings(scopes),
     ...scopes.inlineHooks
@@ -151,5 +168,5 @@ export function scopeFindings(
         }),
       ),
   ].filter((finding): finding is ScopeFinding => finding !== null);
-  return { lines, tags: hookTags(scopes.files) };
+  return { lines, tags: hookTags(scopes) };
 }

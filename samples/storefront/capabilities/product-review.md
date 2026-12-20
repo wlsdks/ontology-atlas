@@ -10,6 +10,7 @@ domain: domains/catalog
 dependencies: [capabilities/order-placement]
 relates: [capabilities/loyalty-point]
 elements: [elements/review-record]
+relation_notes: { capabilities/order-placement: "Only a buyer whose order shows the item arrived may review it, so a review rests on a placed order.", capabilities/loyalty-point: "If reviews are rewarded, Loyalty Points would credit the points, and that reward invites one-line reviews written for the points." }
 ---
 
 # Product Reviews

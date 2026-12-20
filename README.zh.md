@@ -7,11 +7,11 @@
   </picture>
 </h1>
 
-<p align="center"><strong>编码智能体说做完之后：按功能看该复查什么，就在你仓库里的 Markdown 地图上。</strong></p>
+<p align="center"><strong>活是智能体干的。哪里变了、哪些该由你决定，在地图上看。</strong></p>
 
 <p align="center">
-  把代码做了什么、为什么这样设计，整理成一张地图，以 Markdown 的形式保存在你的仓库里。<br />
-  你和你的编码智能体读的是同一份文件。
+  Ontology Atlas 是为交给 AI 智能体的工作而做的桌面应用。<br />
+  你和智能体一起，把你的代码，或你驻场客户公司时那家公司的团队与系统，整理成你电脑上一个文件夹里的 Markdown 地图。每条依赖关系都可以写明它为什么存在。
 </p>
 
 <p align="center">
@@ -44,9 +44,11 @@ macOS（Apple Silicon）版已签名并通过公证，应用内置 MCP 服务器
 
 ## 界面一览
 
-Atlas 有两种文件夹：面向仓库的 **代码库**，和面向客户组织的 **FDE**。显示哪些界面由文件夹里的文件决定。
+Atlas 有两种文件夹：你的代码地图 **代码**，和客户组织的地图 **FDE**。显示哪些界面由文件夹里的文件决定。
 
-### 代码库：你的代码地图
+### 代码：你的代码地图
+
+提交智能体的工作后，需要复查的功能会在地图上标出来。
 
 ![本仓库自身本体的 Atlas 地图，选中了 Vault validation 能力：发光的连线连到它依赖的概念和使用它的 MCP tool server，右侧面板列出它依赖的 4 个和使用它的 1 个](docs/assets/readme/topology-overview.png)
 
@@ -76,8 +78,9 @@ Atlas 有两种文件夹：面向仓库的 **代码库**，和面向客户组织
 - **Harness** 里的 **改进** 根据你的 Claude Code 会话情况最多提出三条笔记，**冲突** 指出各工作树中会相互冲突的分支。两者都在 macOS 上运行。[Harness](docs/features/harness.md)
 - **语义搜索** 能在 Wiki 中找到换了说法或用另一种语言写的段落，使用你电脑上的模型，设置之前是关闭的。[Wiki](docs/features/library/workspace.md)
 - **工作室** 显示哪个智能体会话占用哪个 Git 工作树，以及它的工作是否已合并；依次按 `g` 和 `w` 打开。[工作室](docs/features/work-status.md)
+- **轮到你** 把只有你能决定的事集中在一处：因权限而停下的智能体、等待回复的 Claude Code 会话、尚未作出的决定；每一行都会打开作出该决定的界面。按 `g` 再按 `y`。[轮到你](docs/features/for-you.md)
 
-### FDE：客户如何运作的地图
+### FDE：客户组织的地图
 
 写给前线部署工程师，以及任何在客户组织内部工作的人。组织文件夹里没有代码。放入你的笔记和客户交来的文档，编码智能体会读取它们并写下记录，每条都保留它是写下的、听到的还是看到的，何时，以及原话。采信哪种说法由你裁定。在 **新建** 中选择 **FDE** 即可开始。智能体读取的内容会发送给该智能体的服务商。这里也有智能体、自动化和 Git。图片中是示例文件夹。[组织](docs/features/organization.md)
 
@@ -154,11 +157,12 @@ without opening every file.
 - **MCP：** 智能体会启动 Atlas MCP 服务器，由它直接读写磁盘上的文件夹，应用关闭时也能工作。[连接智能体](docs/guide/connect-agent.md) · [MCP 参考](mcp/README.md)
 - **ACP：** Claude Code 和 Codex 也可以在应用自带的对话中工作：Markdown 修改会立即生效并可撤销，风险更高的写入则等你允许。[智能体](docs/features/agents.md)
 
-## 本地优先
+## 留在你电脑上的，和会发出去的
 
-- 没有后端、账号或遥测。你的文件夹以普通 Markdown 的形式保存在你的磁盘上。
+- 没有账号、没有 Atlas 服务器、没有遥测。你的地图以普通 Markdown 的形式留在你选择的文件夹里：Atlas 经你确认后在项目内创建的 `atlas/` 文件夹、`~/Ontology Atlas` 下的新文件夹，或你自己选的任意文件夹。
 - 使用你的 API key 或本地模型调用模型的功能需要主动开启，每次调用的目的地都会记录在 `.ontology-atlas/llm-audit.jsonl` 中。
 - 已连接的编码智能体可能会把你的提示词和它读取的内容发送给它自己的提供方，Atlas 的日志不涵盖这些传输。
+- 为了查看是否有新版本，应用会读取 ontologyatlas.com 上的一个公开文件。该请求不包含任何文件、文件夹名或账号，可在 设置 › 关于 中关闭。
 
 [关于信任](docs/guide/trust.md) · [安全](SECURITY.md)
 
@@ -175,7 +179,7 @@ Atlas 还处在早期。我们的基准测试尚未显示使用 Atlas 能得到�
 
 ## 文档
 
-[认识 Atlas](docs/guide/what-is-atlas.md) · [Atlas 对比](docs/guide/atlas-compared.md) · [最初五分钟](docs/guide/first-five-minutes.md) · [从代码构建第一张地图](docs/guide/from-your-repo.md) · [什么会成为概念](docs/guide/what-becomes-a-node.md) · [关系](docs/guide/relations.md) · [规范](docs/ONTOLOGY-ATLAS-SPEC.md) · [功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md)
+[认识 Atlas](docs/guide/what-is-atlas.md) · [Atlas 对比](docs/guide/atlas-compared.md) · [最初五分钟](docs/guide/first-five-minutes.md) · [从代码构建第一张地图](docs/guide/from-your-repo.md) · [绘制客户组织的地图（FDE）](docs/guide/organization-folder.md) · [什么会成为概念](docs/guide/what-becomes-a-node.md) · [关系](docs/guide/relations.md) · [规范](docs/ONTOLOGY-ATLAS-SPEC.md) · [功能](docs/FEATURES.md) · [架构](docs/ARCHITECTURE.md)
 
 ## 参与贡献
 

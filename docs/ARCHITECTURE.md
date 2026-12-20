@@ -527,11 +527,18 @@ and `?view=architecture` now lands on Context.
 In the installed app Harness is four tabs on `?view=` (`docs/specs/2026-12-11-harness-four-tabs.md`)
 and, with two or more worktrees, a last one, Conflicts (`conflicts`,
 `docs/specs/2026-12-12-harness-conflicts.md`, read through `useHarnessConflicts` in
-`src/entities/harness-conflicts/`):
+`src/entities/harness-conflicts/`) and, while a file in `docs/experiments/` declares itself a
+record, Experiments after it (`experiments`, `docs/specs/2026-12-20-harness-experiment-records.md`,
+read through `useHarnessExperiments` in `src/features/harness-report/`; the commands
+`read_harness_experiments` and `read_harness_experiment_text` run the `agent-file-scan` crate's
+`experiments` projection over `src-tauri/src/harness_source/experiments.rs`, which lists that one
+folder and reads only its own `.md` files, refusing links):
 Improve (`improve`, below), then one tab per step of the agent's loop
 (`docs/records/decisions/2026-11-15-harness-follows-the-agent-loop-c52ae218-e053-4eb6-8d45-84efad283ff1.md`):
 Context (`context`: instruction files, rules, skills by directory, subagents, MCP and config files,
-ignore files, context hooks), Guardrails (`guardrails`: permission rules, blocking hooks) and
+ignore files, context hooks), Guardrails (`guardrails`: in the app first Claude Code's settings that
+skip asking, resolved in `src-tauri/src/harness_scopes/skip_asking/` and drawn by
+`HarnessSkipAsking.tsx`; then permission rules, blocking hooks) and
 Checks (`checks`: hooks after an action, check scripts, Git hooks, CI workflows). A plain address
 arrives on Improve when it is drawn and its last check read something, on Context otherwise
 (`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes

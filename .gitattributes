@@ -33,6 +33,7 @@ templates/organization/ko/automations/*.md text eol=lf
 tests/fixtures/*.json text eol=lf
 tests/fixtures/*.jsonl text eol=lf
 tests/fixtures/repeated-fixes/*.md text eol=lf
+tests/fixtures/note-vault/** -text
 cli/src/lib/vault-files/atomic-write.mjs text eol=lf
 src/entities/analysis-record/model/analysis-record.mts text eol=lf
 src/features/acp-doctor/model/acp-doctor.ts text eol=lf

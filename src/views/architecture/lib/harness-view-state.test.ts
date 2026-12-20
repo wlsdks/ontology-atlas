@@ -2,7 +2,7 @@ import { parseSearch, stringifySearch } from '@/shared/lib/navigation/atlas-sear
 import { harnessSearch } from '@/shared/lib/navigation/screen-searches';
 import { describe, expect, it } from 'vitest';
 
-import { resolveAddressView, withHarnessView } from './harness-view-state';
+import { resolveAddressView, withExperimentsTesting, withHarnessView } from './harness-view-state';
 
 /** The query as the router hands it to the screen: the raw keys with the route's typed ones laid over them. */
 const query = (text: string) => {
@@ -65,5 +65,13 @@ describe('withHarnessView', () => {
       '?role=views&guides=off&view=checks',
     );
     expect(stringifySearch(withHarnessView(query('view=improve&focus=main'), 'context'))).toBe('?view=context&focus=main');
+  });
+});
+
+describe('withExperimentsTesting', () => {
+  it('opens Experiments filtered to the subject as the record spells it, keeping every other parameter', () => {
+    expect(stringifySearch(withExperimentsTesting(query('view=context'), 'code-reviewer'))).toBe('?view=experiments&subject=code-reviewer');
+    const arrived = query(stringifySearch(withExperimentsTesting(query('view=context&subject=lead&guides=off'), '리뷰')));
+    expect(arrived).toMatchObject({ view: 'experiments', subject: '리뷰', guides: 'off' });
   });
 });

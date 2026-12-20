@@ -9,6 +9,7 @@ description: "택배가 지금 어디 있는지 보여 주고, 택배사마다 �
 domain: domains/fulfillment
 dependencies: [capabilities/carrier-integration]
 elements: [elements/delivery-status-log]
+relation_notes: { capabilities/carrier-integration: "배송 조회는 택배사의 상태 코드를 가게의 말로 옮깁니다. 그 코드를 각 택배사에서 받아 오는 일은 택배사 연동이 합니다." }
 ---
 
 # 배송 조회

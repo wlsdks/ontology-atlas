@@ -9,6 +9,7 @@ description: "Shows where the parcel is now, translating each carrier's own stat
 domain: domains/fulfillment
 dependencies: [capabilities/carrier-integration]
 elements: [elements/delivery-status-log]
+relation_notes: { capabilities/carrier-integration: "Tracking translates the carrier's status codes into the store's words, and fetching those codes from each carrier is done by Carrier Integration." }
 ---
 
 # Shipment Tracking

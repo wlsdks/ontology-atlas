@@ -11,6 +11,7 @@ dependencies: [capabilities/order-lookup]
 elements: []
 review_state: human_decides
 review_note: "How long payment records stay after closure is a legal retention call, not something the source can answer."
+relation_notes: { capabilities/order-lookup: "Erasing waits for live orders and refunds to finish, so closure has to know each order's state, which Order Lookup shows from acceptance to delivery." }
 ---
 
 # Account Closure

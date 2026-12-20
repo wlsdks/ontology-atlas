@@ -9,6 +9,7 @@ description: "Releases an authorisation that was never settled, so the money nev
 domain: domains/payment
 dependencies: [capabilities/payment-authorize]
 elements: []
+relation_notes: { capabilities/payment-authorize: "A void releases an authorisation that was never settled and is written next to the authorisation it undoes; without one there is nothing to release." }
 ---
 
 # Payment Void

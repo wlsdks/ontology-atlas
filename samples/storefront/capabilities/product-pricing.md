@@ -9,6 +9,7 @@ description: "Sets the list price and the discounted price, and keeps a record o
 domain: domains/catalog
 dependencies: [capabilities/product-registration]
 elements: [elements/price-history]
+relation_notes: { capabilities/product-registration: "A price is taken up only after a product is registered, because registration leaves price to its own capability." }
 ---
 
 # Price Management

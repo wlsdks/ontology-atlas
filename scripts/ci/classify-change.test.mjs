@@ -4,7 +4,7 @@ import { globSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
-import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
+import { RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { commandsForLane } from './run-ci-lane.mjs';
 import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { siteDataProgramPath } from '../packaging/build-site-data.mjs';
@@ -370,16 +370,18 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   for (const path of changes) {
     const named = suggestFocusedChecks([path]).commands.map((row) => row.command);
     assert.ok(named.includes(RUST_LINT_COMMAND), `${path} must name the Rust lint`);
+    assert.ok(named.includes(RUST_PLAN_RULES_COMMAND), `${path} must name the Rust planner's rules`);
     const plan = buildImpactPlan({ files: [path] });
     for (const lane of ['gates', 'unit', 'mcp']) {
       for (const command of commandsForLane({ lane, plan, base: 'abc123', platform: 'linux' })) {
         assert.notEqual(command, RUST_LINT_COMMAND, `${path} would run the Rust lint on the ${lane} lane`);
         assert.notEqual(command, WINDOWS_RUST_LINT_COMMAND, `${path} would run the Windows Rust lint on the ${lane} lane`);
+        assert.notEqual(command, RUST_PLAN_RULES_COMMAND, `${path} would run the Rust planner's rules on the ${lane} lane`);
         assert.ok(!isRustCrateTestCommand(command), `${path} would run a crate's tests on the ${lane} lane`);
       }
     }
   }
-  assert.deepEqual(NATIVE_TOOLCHAIN_COMMANDS, [RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND]);
+  assert.deepEqual(NATIVE_TOOLCHAIN_COMMANDS, [RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND]);
   assert.ok(
     !suggestFocusedChecks(['src/features/ontology-change-review/ui/OntologyChangeReview.tsx']).commands.some(
       (row) => row.command === RUST_LINT_COMMAND,
@@ -406,6 +408,12 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
     assert.ok(sidecarAt > -1 && sidecarAt < job(name).indexOf(`run: ${command}`), `${name} places the sidecar before the first cargo call`);
   }
   assert.match(job('lint-rust-macos'), /runs-on: macos-15/);
+  // The planner's own rules run on every run of the workflow, never only when a job is planned: under
+  // a condition, a crate read that starts no run first failed at a release.
+  const planRules = job('plan').indexOf(`run: ${RUST_PLAN_RULES_COMMAND}`);
+  assert.ok(planRules > -1, `plan must run: ${RUST_PLAN_RULES_COMMAND}`);
+  const planRulesStep = job('plan').slice(job('plan').lastIndexOf('\n      - name:', planRules), planRules);
+  assert.doesNotMatch(planRulesStep, /\n {8}if:/, "the planner's rules run without a condition");
   // Rustfmt is the same on every OS: it runs once, early and on its own, and a reused run must have passed it.
   assert.ok(job('format-rust').includes(`run: ${format}`), 'rustfmt runs in format-rust');
   assert.match(job('format-rust'), /components: rustfmt/);
@@ -513,9 +521,8 @@ test('dependency patches are known and run every exhaustive lane', () => {
 });
 
 test('every currently tracked path belongs to a known impact namespace', () => {
-  const files = execFileSync('git', ['ls-files'], { encoding: 'utf8' })
-    .trim()
-    .split('\n')
+  const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
+    .split('\0')
     .filter(Boolean);
   assert.ok(files.length > 0, 'tracked-path inventory is unexpectedly empty');
   assert.deepEqual(buildImpactPlan({ files }).unknownPaths, []);

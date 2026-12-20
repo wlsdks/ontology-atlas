@@ -9,6 +9,7 @@ description: "돌아온 물건을 보고 돈을 돌려줄지, 얼마를 돌려�
 domain: domains/support
 dependencies: [capabilities/refund]
 elements: []
+relation_notes: { capabilities/refund: "환불 심사는 돈을 돌려줄지와 얼마를 돌려줄지 정합니다. 그 돈을 실제로 보내는 일은 환불 처리에 맡깁니다." }
 ---
 
 # 환불 심사

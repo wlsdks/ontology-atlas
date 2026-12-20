@@ -9,6 +9,7 @@ description: "Remembers who wanted a sold-out item and tells them the moment sto
 domain: domains/inventory
 dependencies: [capabilities/customer-messaging, capabilities/stock-tracking]
 elements: [elements/restock-subscription]
+relation_notes: { capabilities/customer-messaging: "The alert itself is carried by text or push through Customer Messaging.", capabilities/stock-tracking: "An alert goes out the moment stock comes back, and alerting more people than there are units makes a second disappointment, so it needs the count from Stock Level Tracking." }
 ---
 
 # Restock Alert

@@ -3,8 +3,7 @@ import { SITE_NAME } from '@/shared/config/site/site-entity';
 
 import type { PageMetadata } from './page-metadata';
 
-const SITE_TAGLINE_FALLBACK =
-  "After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repository.";
+const SITE_TAGLINE_FALLBACK = 'Your agent did the work. See on the map what changed and what is yours to decide.';
 
 /**
  * The site's defaults, which every page inherits and a page's own fields replace whole. The root layout and the
@@ -14,7 +13,7 @@ export function siteMetadata(): PageMetadata {
   return {
     title: SITE_NAME,
     description: SITE_TAGLINE_FALLBACK,
-    keywords: ['Ontology Atlas', 'ontology-atlas', 'codebase ontology', 'ontology', 'knowledge graph', 'markdown', 'frontmatter', 'AI agent', 'MCP', 'topology'],
+    keywords: ['Ontology Atlas', 'ontology-atlas', 'AI agents', 'coding agents', 'Claude Code', 'Codex', 'MCP server', 'Markdown map', 'codebase ontology', 'knowledge graph', 'forward deployed engineer', 'ontology'],
     authors: [{ name: SITE_NAME, url: `${SITE_URL}/` }],
     manifest: '/manifest.webmanifest',
     // Not hardcoded: a fork shipping this site's verification code would block its own Console registration.

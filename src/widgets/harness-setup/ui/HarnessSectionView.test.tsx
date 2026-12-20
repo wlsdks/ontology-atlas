@@ -1,14 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../messages/ko.json';
 import type { HarnessReport } from '@/entities/agent-files';
 import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
 import { configPreview } from '../lib/config-preview';
+import { subjectsNamingFile } from '../lib/context-files-named';
 import type { ToolFilter } from '../model/harness-setup';
 import { HarnessSectionView } from './HarnessSectionView';
+import type { ExperimentLinks } from './harness-setup-item';
 import { useHarnessSetupModel, type HarnessSectionTab } from './use-harness-setup-model';
 
 import { reportOf } from '../../../../tests/helpers/agent-file-scan-program';
@@ -51,7 +53,19 @@ beforeEach(async () => {
   report = await reportOf(FILES);
 });
 
-function Section({ tab, filter = null, scopes = null }: { tab: HarnessSectionTab; filter?: ToolFilter; scopes?: HarnessScopes | null }) {
+function Section({
+  tab,
+  filter = null,
+  scopes = null,
+  initialItem = null,
+  experiments = null,
+}: {
+  tab: HarnessSectionTab;
+  filter?: ToolFilter;
+  scopes?: HarnessScopes | null;
+  initialItem?: string | null;
+  experiments?: ExperimentLinks | null;
+}) {
   const model = useHarnessSetupModel(report, scopes, filter);
   return (
     <HarnessSectionView
@@ -60,6 +74,8 @@ function Section({ tab, filter = null, scopes = null }: { tab: HarnessSectionTab
       report={report}
       filter={filter}
       scopes={scopes}
+      initialItem={initialItem}
+      experiments={experiments}
       onResetFilter={() => undefined}
     />
   );
@@ -79,7 +95,7 @@ function scopeHook(event: string, command: string, matcher: string, group: numbe
 
 function scopeFile(id: string, tool: ScopeFile['tool'], path: string, hooks: ScopeHook[]): ScopeFile {
   return {
-    id, tool, scope: 'project', path, picked: false, status: 'read', failure: null, bytes: 2, modifiedMs: 0,
+    id, tool, scope: 'project', path, realPath: path, picked: false, status: 'read', failure: null, bytes: 2, modifiedMs: 0,
     hooks, hooksTruncated: 0, unknownEvents: 0, disableAllHooks: null, allowManagedHooksOnly: null, permissionCounts: null,
   };
 }
@@ -350,6 +366,67 @@ describe('hooks from this computer’s own settings', () => {
     expect(document.querySelector('[data-scope-file-note="unknown-events"]')).toHaveTextContent('도구 문서에 없는 이벤트 2개');
   });
 
+  it('says a profile home turns hooks off only for the sessions that use its folder', () => {
+    const PROFILE = '/Users/probe/Library/Application Support/orca/claude-profiles/work/home';
+    const home: ScopeFile = {
+      ...scopeFile('claude-home-1', 'claude-code', `${PROFILE}/settings.json`, [scopeHook('PreToolUse', 'bash ~/hooks/guard.sh', 'Bash', 0, 0)]),
+      scope: 'user',
+      disableAllHooks: true,
+    };
+    const scopes: HarnessScopes = {
+      ...WITH_USER,
+      files: [...WITH_USER.files, home],
+      skipAsking: {
+        folders: [
+          { id: 'claude-user', path: '/Users/probe/.claude' },
+          { id: 'claude-home-1', path: PROFILE },
+        ],
+        hooksOff: [{ folderId: 'claude-home-1', fileId: 'claude-home-1' }],
+        homesNotRead: 0,
+        count: 0,
+        on: 0,
+        unresolved: 0,
+        rulesReadOn: '2026-12-20',
+        rows: [],
+      },
+    };
+    renderSection('guardrails', null, scopes);
+    const lines = [...document.querySelectorAll('[data-scope-finding="all-off"]')];
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toHaveTextContent(
+      '~/Library/Application Support/orca/claude-profiles/work/home/settings.json에 disableAllHooks가 켜져 있어서 ~/Library/Application Support/orca/claude-profiles/work/home를 쓰는 Claude Code 세션은',
+    );
+    expect(lines[0]).toHaveTextContent('다른 설정 폴더를 쓰는 세션과 조직이 관리하는 훅은 그대로 실행돼요');
+  });
+
+  it('says a managed disableAllHooks turns off every hook, the organisation\'s included', () => {
+    const MANAGED = '/Library/Application Support/ClaudeCode/managed-settings.json';
+    const managed: ScopeFile = {
+      ...scopeFile('claude-managed', 'claude-code', MANAGED, [scopeHook('PreToolUse', 'bash /opt/org/guard.sh', 'Bash', 0, 0)]),
+      scope: 'managed',
+      disableAllHooks: true,
+    };
+    const scopes: HarnessScopes = {
+      ...WITH_USER,
+      files: [...WITH_USER.files, managed],
+      skipAsking: {
+        folders: [{ id: 'claude-user', path: '/Users/probe/.claude' }],
+        hooksOff: [{ folderId: 'claude-user', fileId: 'claude-managed' }],
+        homesNotRead: 0,
+        count: 0,
+        on: 0,
+        unresolved: 0,
+        rulesReadOn: '2026-12-20',
+        rows: [],
+      },
+    };
+    renderSection('guardrails', null, scopes);
+    const lines = [...document.querySelectorAll('[data-scope-finding="all-off"]')];
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toHaveTextContent(koMessages.harness.scopes.finding.allOffManaged.replace('{file}', MANAGED));
+    expect(lines[0]).not.toHaveTextContent('조직이 관리하는 훅은 그대로 실행돼요');
+  });
+
   it('says a Checks hook runs after a file edit in a few words on its row and in one sentence in its detail', () => {
     renderSection('checks', null, WITH_USER);
     const row = document.querySelector<HTMLElement>('[role=option][data-scope-hook="scope:claude-project:PostToolUse:1:0"]')!;
@@ -390,5 +467,83 @@ describe('a skill copied for another tool', () => {
     expect(detail).toHaveTextContent('Diverged line.');
     fireEvent.click(within(detail).getByTestId('harness-drift-both'));
     expect(await screen.findByTestId('harness-drift-both-dialog')).toHaveTextContent('Claude Code 파일에는 없는 줄 2개');
+  });
+});
+
+describe('a file opened from another tab', () => {
+  const scrolled = vi.fn();
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled((this as HTMLElement).dataset.optionKey);
+    };
+  });
+  afterEach(() => {
+    // jsdom has no scrollIntoView of its own.
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+    scrolled.mockReset();
+  });
+
+  it('is selected and scrolled into view in Context', () => {
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <Section tab="context" initialItem="skill:.claude/skills/big" />
+      </IntlProvider>,
+    );
+    expect(document.querySelector('[data-option-key="skill:.claude/skills/big"]')).toHaveAttribute('aria-selected', 'true');
+    expect(scrolled).toHaveBeenCalledWith('skill:.claude/skills/big');
+  });
+});
+
+describe('a Context file an experiment record tested', () => {
+  const records = [{ subjects: ['big', 'lead'] }, { subjects: ['big'] }, { subjects: ['agent teams'] }];
+  const open = vi.fn();
+  const experiments: ExperimentLinks = { subjectsOf: (file) => subjectsNamingFile(file, records), open };
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = () => undefined;
+  });
+  afterEach(() => {
+    // jsdom has no scrollIntoView of its own.
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+    open.mockReset();
+  });
+
+  const renderAt = (tab: HarnessSectionTab, initialItem: string) =>
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <Section tab={tab} initialItem={initialItem} experiments={experiments} />
+      </IntlProvider>,
+    );
+
+  it('counts the records naming it and opens Experiments filtered to that name', () => {
+    renderAt('context', 'skill:.claude/skills/big');
+    const link = within(screen.getByTestId('harness-item-detail')).getByRole('button', {
+      name: '시험 대상이 big인 기록 2건, 실험 기록에서 열기',
+    });
+    expect(link).toHaveTextContent('시험 대상이 big인 기록 2건');
+    expect(link.closest('div')).toHaveTextContent('실험 기록');
+    fireEvent.click(link);
+    expect(open).toHaveBeenCalledWith('big');
+  });
+
+  it('gives each spelling of a name its own link, never a total', () => {
+    const spellings: ExperimentLinks = {
+      subjectsOf: (file) => subjectsNamingFile(file, [{ subjects: ['AGENTS'] }, { subjects: ['AGENTS.md'] }, { subjects: ['AGENTS.md'] }]),
+      open,
+    };
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <Section tab="context" initialItem="file:AGENTS.md" experiments={spellings} />
+      </IntlProvider>,
+    );
+    const links = within(screen.getByTestId('harness-item-detail')).getAllByRole('button', { name: /^시험 대상이 AGENTS/ });
+    expect(links.map((link) => link.textContent)).toEqual(['시험 대상이 AGENTS.md인 기록 2건', '시험 대상이 AGENTS인 기록 1건']);
+    expect(within(screen.getByTestId('harness-item-detail')).queryByText(/기록 3건/)).toBeNull();
+  });
+
+  it('draws no row for a file no record names', () => {
+    renderAt('context', 'file:AGENTS.md');
+    expect(screen.getByTestId('harness-item-detail')).toHaveAttribute('data-harness-item', 'file:AGENTS.md');
+    expect(screen.queryByTestId('harness-context-experiments')).toBeNull();
+    expect(within(screen.getByTestId('harness-item-detail')).queryByText('실험 기록')).toBeNull();
   });
 });

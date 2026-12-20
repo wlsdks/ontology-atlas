@@ -9,6 +9,7 @@ description: "Holds units for an order that is being paid for, so two shoppers c
 domain: domains/inventory
 dependencies: [capabilities/stock-tracking]
 elements: [elements/stock-hold]
+relation_notes: { capabilities/stock-tracking: "Holds are subtracted from the running total kept by Stock Level Tracking; with a wrong total, two shoppers can still buy the same last item." }
 ---
 
 # Stock Reservation

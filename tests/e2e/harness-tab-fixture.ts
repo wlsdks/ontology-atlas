@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { askAgentFileScan } from "../../scripts/design/look/agent-file-scan-program.mjs";
+import { askServeProgram } from "../../scripts/design/look/source-text-program.mjs";
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
 import { answerFlatLayouts } from "./fake-layout-command";
 import { serveOpenFolderFromReads } from "./fake-open-folder";
@@ -29,8 +30,8 @@ export const HARNESS_VAULT_ROOT = "/Users/probe/atlas-vault";
 export const HARNESS_SOURCE_ROOT = "/Users/probe/storefront";
 export const HARNESS_PROJECT_SLUG = "projects/storefront";
 
-/** The one command the page reads the connected repository's agent files with. */
-export const HARNESS_SOURCE_COMMANDS = ["scan_agent_files"] as const;
+/** The commands the page reads the connected repository's agent files and experiment records with. */
+export const HARNESS_SOURCE_COMMANDS = ["scan_agent_files", "read_harness_experiments", "read_harness_experiment_text"] as const;
 
 
 function domainDoc(slug: string, title: string, capability: string, purpose: string): string {
@@ -333,6 +334,12 @@ export async function installHarnessRuntime(
   if (!scopedPages.has(page)) {
     scopedPages.add(page);
     await page.exposeFunction("__scanAgentFiles", askAgentFileScan);
+    // Experiments' list, or with `file` that record's text, from the Rust the app runs.
+    await page.exposeFunction("__harnessExperiments", ({ files, file }: { files: Record<string, string>; file: string | null }) =>
+      file === null
+        ? askServeProgram({ command: "read_harness_experiments", files })
+        : askServeProgram({ command: "read_harness_experiment_text", files, file }),
+    );
   }
   await page.addInitScript(
     (input: {
@@ -385,10 +392,30 @@ export async function installHarnessRuntime(
         return answer.ok.scan;
       };
 
+      /** Harness › Experiments' two commands, answered by the Rust the app runs over the same files. */
+      const answerExperiments = async (args: Record<string, unknown>): Promise<unknown> => {
+        if (args.vaultPath !== vaultRoot || args.projectSlug !== projectSlug) {
+          throw "harness-binding-ambiguous";
+        }
+        const asked = window as unknown as {
+          __harnessSourceOverrides?: Record<string, string>;
+          __harnessExperiments(request: { files: Record<string, string>; file: string | null }): Promise<{ ok: unknown } | { error: string }>;
+        };
+        const answer = await asked.__harnessExperiments({
+          files: { ...sourceFiles, ...asked.__harnessSourceOverrides },
+          file: typeof args.file === "string" ? args.file : null,
+        });
+        if ("error" in answer) throw answer.error;
+        return answer.ok;
+      };
+
       const answer = (command: string, args: Record<string, unknown>): Promise<unknown> | null => {
         switch (command) {
           case "scan_agent_files":
             return answerScan(args);
+          case "read_harness_experiments":
+          case "read_harness_experiment_text":
+            return answerExperiments(args);
           case "list_vault_directory": {
             const files = treeFor(args.rootPath);
             if (!files) return Promise.reject(new Error("unknown root"));

@@ -9,6 +9,7 @@ description: "결제가 진행 중인 주문의 수량을 잡아 두어서, 손�
 domain: domains/inventory
 dependencies: [capabilities/stock-tracking]
 elements: [elements/stock-hold]
+relation_notes: { capabilities/stock-tracking: "선점한 수량은 재고 수량 관리가 지키는 합계에서 빠집니다. 합계가 틀리면 두 손님이 같은 마지막 하나를 살 수 있습니다." }
 ---
 
 # 재고 선점

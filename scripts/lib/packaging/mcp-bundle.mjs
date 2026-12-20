@@ -121,19 +121,19 @@ export function bundleManifest({ version, description, triples }) {
     version,
     description,
     long_description:
-      'Ontology Atlas keeps what a codebase builds, why its boundaries exist, and what a change ' +
-      'affects as an ordinary folder of Markdown inside the repository. This server exposes that ' +
-      'folder to an agent as typed tools: read a concept, follow backlinks, find a path between ' +
-      'two things, measure a blast radius from declared dependencies only, and propose writes that ' +
-      'land as Markdown and a Git diff a person reviews. Nothing is uploaded and no account is ' +
-      'involved; the folder on disk is the whole database.',
+      'Ontology Atlas keeps a Markdown map of what a codebase builds, why its boundaries exist, ' +
+      'and what a change affects, inside the repository. This server lets an agent read a concept, ' +
+      'follow backlinks, find a path between two things, see what may be affected from written ' +
+      'dependencies only, and write changes that land as Markdown and a Git diff a person reviews. ' +
+      'It makes no network request; the agent sends what it reads to its own provider. No account ' +
+      'is involved.',
     author: { name: 'Ontology Atlas', url: 'https://ontologyatlas.com' },
     homepage: 'https://ontologyatlas.com',
     documentation: 'https://github.com/wlsdks/ontology-atlas/blob/main/mcp/README.md',
     support: 'https://github.com/wlsdks/ontology-atlas/issues',
     repository: { type: 'git', url: 'https://github.com/wlsdks/ontology-atlas' },
     license: 'MIT',
-    keywords: ['ontology', 'codebase', 'markdown', 'knowledge-graph', 'local-first'],
+    keywords: ['ontology', 'codebase', 'markdown', 'knowledge-graph', 'ai-agent'],
     server: {
       type: 'binary',
       entry_point: launchers[0][1],
@@ -168,7 +168,7 @@ export function bundleManifest({ version, description, triples }) {
  * sentence rather than a truncation.
  */
 export const REGISTRY_DESCRIPTION_LIMIT = 100;
-const REGISTRY_DESCRIPTION = 'Read and write one codebase ontology kept as Markdown in the repository.';
+const REGISTRY_DESCRIPTION = 'Lets your AI agent read and update the Markdown map of your code that Ontology Atlas keeps.';
 
 /**
  * The constraints that decide whether a publish is accepted, checked locally so

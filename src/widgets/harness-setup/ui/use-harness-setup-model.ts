@@ -154,3 +154,8 @@ export const SECTION_OF_TAB: Readonly<Record<HarnessSectionTab, SetupSectionId>>
 export function sectionProblemCount(model: HarnessSetupModel, tab: HarnessSectionTab): number {
   return model.areas.find((area) => area.id === SECTION_OF_TAB[tab])?.problems ?? 0;
 }
+
+/** The rows a section tab lists, under the tool filter the model was built with. */
+export function sectionArea(model: HarnessSetupModel, tab: HarnessSectionTab): SetupArea | undefined {
+  return model.areas.find((area) => area.id === SECTION_OF_TAB[tab]);
+}

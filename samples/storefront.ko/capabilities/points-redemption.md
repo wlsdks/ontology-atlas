@@ -9,6 +9,7 @@ description: "손님이 결제할 때 적립금을 돈과 함께, 또는 돈 대
 domain: domains/loyalty
 dependencies: [capabilities/payment-authorize]
 elements: []
+relation_notes: { capabilities/payment-authorize: "카드 승인이 실패하기 전에 적립금을 빼 버리면 손님에게는 적립금이 그냥 사라진 것처럼 보입니다. 그래서 카드가 거절되면 적립금을 돌려줍니다." }
 ---
 
 # 적립금 사용

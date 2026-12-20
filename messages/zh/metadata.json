@@ -1,9 +1,9 @@
 {
   "siteName": "Ontology Atlas",
-  "siteTagline": "编码智能体说做完之后：按功能看该复查什么，就在你仓库里的 Markdown 地图上。",
-  "homeTitle": "Ontology Atlas: 编码智能体完成工作后，按功能看该复查什么",
+  "siteTagline": "活是智能体干的。哪里变了、哪些该由你决定，在地图上看。",
+  "homeTitle": "Ontology Atlas: 为交给 AI 智能体的工作而做的桌面应用",
   "brandReading": "Ontology Atlas",
-  "keywords": "本体，知识图谱，代码知识图谱，代码库，MCP，Claude Code，Codex，编码智能体，软件架构",
+  "keywords": "AI 智能体，编码智能体，Claude Code，Codex，MCP 服务器，Markdown 地图，代码库本体，知识图谱，FDE，本体",
   "pages": {
     "topology": "地图",
     "docs": "地图 · 文档",
@@ -14,8 +14,8 @@
     "changelog": "更新日志"
   },
   "descriptions": {
-    "home": "编码智能体说做完之后：按功能看该复查什么，就在你仓库里的 Markdown 地图上。智能体画的地图提交之后，凡是代码又有新提交的部分，Atlas 都会标出来。",
-    "download": "下载 Ontology Atlas，用代码知识图谱与智能体共享代码库上下文，查看已记录的语义、依据和未知项。macOS 应用已签名，Linux x64 提供三种安装包，Windows 测试版未签名，没有 Atlas 后端。",
+    "home": "Ontology Atlas 是为交给 AI 智能体的工作而做的桌面应用。你和智能体一起，把你的代码，或你驻场客户公司时那家公司的团队与系统，整理成你电脑上一个文件夹里的 Markdown 地图。每条依赖关系都可以写明它为什么存在。",
+    "download": "下载 Ontology Atlas，为交给 AI 智能体的工作而做的桌面应用。macOS 已签名，Linux x64，Windows 为测试版。免费，MIT 许可，无需账号，没有 Atlas 服务器。",
     "topology": "把项目的领域、能力、元素及其依赖画成一张地图。每个文件顶部的信息块就是地图，文件保留在你自己的磁盘上。",
     "docs": "直接阅读和编辑 Markdown 文件夹。改动文件顶部的信息块，地图随之更新。",
     "projects": "这张地图上的所有项目和枢纽，以及各自包含的领域和能力。",
@@ -43,6 +43,7 @@
     "relations": "Atlas 本体中带类型的关系：依赖、相关、上位概念与包含；如何写在文件顶部的信息块中，以及如何用 MCP 和 CLI 查询。",
     "studio": "编辑 Atlas 本体：在地图上修改关系和概念，审查 Claude Code 或 Codex 提出的改动，并处理文件冲突。",
     "fromYourRepo": "从你的仓库构建第一个代码库本体：编码智能体通过 MCP 读取代码，一次写出概念和关系；在应用的智能体对话中做的改动可以撤销，其他改动不放进提交即可。",
+    "organizationFolder": "用你的笔记和客户的文档，和智能体一起画出客户组织的地图：谁在何时说了什么，哪里说法不一，你最终认定了哪一种。",
     "connectAgent": "通过 MCP 把 Claude Code、Codex、Cursor 或 Antigravity 连接到你的代码库本体，检查连接，并了解智能体能读写什么。",
     "growingVault": "在代码变化时让代码库本体保持最新：改动后同步，借助反向链接重命名，发现过时的依据，避免重复，并用 Git 提交。",
     "trust": "Ontology Atlas 的数据、隐私与安全：哪些内容留在你的磁盘上，哪些内容会在何时离开，MCP 智能体，以及已签名的 macOS 版和未签名的 Windows 版。",

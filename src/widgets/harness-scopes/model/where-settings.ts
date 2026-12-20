@@ -32,6 +32,11 @@ export interface WhereRow {
   name: string;
   reach: ScopeReach;
   picked: boolean;
+  /**
+   * The tag of a file read as User beside the scope's own: a picked file, or a Claude Code settings
+   * folder Atlas found (the app's `CLAUDE_CONFIG_DIR`, a terminal profile). Its full path is shown.
+   */
+  besideUser: MessageRef | null;
   /** The short path the stack shows: `~/…`, a repository-relative path or a description. */
   shortPath: string;
   /** Whether `shortPath` is a path rather than a description. */
@@ -290,7 +295,8 @@ const GROUP_OF: Readonly<Record<Exclude<WhereKind, 'hooks' | 'permissions'>, str
 });
 
 /**
- * One row per scope of `tool` for `kind`, widest reach first, with picked files after User.
+ * One row per scope of `tool` for `kind`, widest reach first, with the other settings folders and
+ * then picked files after User.
  * `scopes` is `null` on the web: rows then carry patterns and no counts. O(scopes × files).
  */
 export function whereRows({
@@ -329,6 +335,7 @@ export function whereRows({
         ...base,
         key: scope,
         picked: false,
+        besideUser: null,
         shortPath: shortOf(pattern),
         pathIsCode: true,
         fullPath: file?.path ?? absolute(pattern, scopes, repositoryWord),
@@ -340,18 +347,24 @@ export function whereRows({
         canPickAnother: scope === 'user' && scopes !== null,
       });
       if (scope === 'user' && scopes) {
-        for (const picked of scopes.files.filter((entry) => entry.picked && entry.tool === tool)) {
+        const besides = [
+          ...scopes.files.filter((entry) => isSettingsHome(entry) && entry.tool === tool),
+          ...scopes.files.filter((entry) => entry.picked && entry.tool === tool),
+        ];
+        for (const picked of besides) {
+          const home = !picked.picked;
           rows.push({
             ...base,
             key: picked.id,
-            picked: true,
+            picked: picked.picked,
+            besideUser: { key: home ? 'scopes.settingsFolder' : 'scopes.picked' },
             shortPath: picked.path,
             pathIsCode: true,
             fullPath: picked.path,
-            caption: { key: 'scopes.picked' },
+            caption: { key: home ? 'scopes.settingsFolder' : 'scopes.picked' },
             ...settingsFileFacts(picked, kind, scope),
             affects: ref('affects.picked', { variable: CONFIG_VARIABLE[tool] }),
-            differs: ref('differs.picked', { file: shortOf(pattern) }),
+            differs: ref(home ? 'differs.home' : 'differs.picked', { file: shortOf(pattern) }),
             differsLabel: 'differs',
             fileNote: null,
             canPickAnother: false,
@@ -371,6 +384,7 @@ export function whereRows({
       ...base,
       key: scope,
       picked: false,
+      besideUser: null,
       shortPath: described ? '' : shortOf(pattern),
       pathIsCode: !described,
       fullPath: described ? '' : absolute(pattern, scopes, repositoryWord),
@@ -438,6 +452,11 @@ export function guessPlatform(userAgent: string): ScopePlatform {
   if (/Windows/i.test(userAgent)) return 'windows';
   if (/Mac OS X|Macintosh/i.test(userAgent)) return 'macos';
   return 'linux';
+}
+
+/** A Claude Code settings folder beside `~/.claude` that Rust found and reads as User. */
+export function isSettingsHome(file: { id: string; picked: boolean }): boolean {
+  return !file.picked && file.id.startsWith('claude-home-');
 }
 
 /** The settings file name a picked file must carry for `tool`. */

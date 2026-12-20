@@ -18,13 +18,23 @@ import { cn } from '@/shared/lib/cn';
 import { HARNESS_VIEWS, harnessSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
-import { resolveAddressView, withHarnessView, type HarnessSearch, type HarnessView } from '../lib/harness-view-state';
-import { useHarnessReport } from '@/features/harness-report';
+import {
+  resolveAddressView,
+  withExperimentsTesting,
+  withHarnessSubject,
+  withHarnessView,
+  type HarnessSearch,
+  type HarnessView,
+} from '../lib/harness-view-state';
+import { heldList, useHarnessExperiments, useHarnessReport } from '@/features/harness-report';
 import { projectSlugsOfDocs } from '@/features/project-source-binding';
 import {
+  contextFilesNamed,
   HARNESS_PANES_HOST,
+  subjectsNamingFile,
   HarnessScanProgressPanel,
   HarnessSectionView,
+  sectionArea,
   sectionProblemCount,
   useHarnessSetupModel,
   type HarnessSectionTab,
@@ -45,6 +55,7 @@ import { HarnessRebindSource } from './HarnessRebindSource';
 import { HarnessSkippedLine } from './HarnessSkippedLine';
 import { ConflictsHeaderActions } from './conflicts/ConflictsHeaderActions';
 import { HarnessConflictsView } from './conflicts/HarnessConflictsView';
+import { HarnessExperimentsView } from './experiments/HarnessExperimentsView';
 import { HarnessImproveView, ImproveStatusStrip } from './improve/HarnessImproveView';
 import { ImproveFirstCheckNotice } from './improve/ImproveFirstCheckNotice';
 import { ImproveHeaderActions } from './improve/ImproveHeaderActions';
@@ -133,6 +144,14 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     projectSlugs,
     reloadNonce,
   );
+  /* Experiments lists its own folder beside the scan, so the scan never waits on it or fails with it. */
+  const experiments = useHarnessExperiments(
+    mode === 'local' && localVault.status === 'loaded' ? localVault.handle : null,
+    projectSlugs,
+    reloadNonce,
+  );
+  /* A row Experiments opened in Context, selected there on arrival; a pressed tab drops it. */
+  const [contextFocus, setContextFocus] = useState<string | null>(null);
   const scopesRead = useHarnessScopes(
     mode === 'local' && localVault.status === 'loaded' ? localVault.handle : null,
     projectSlugs,
@@ -160,7 +179,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     drawn: improveRoot !== null,
     empty: readNothing(improveState),
   });
-  const section: HarnessSectionTab | null = view === 'improve' || view === 'conflicts' ? null : view;
+  const section: HarnessSectionTab | null = view === 'improve' || view === 'conflicts' || view === 'experiments' ? null : view;
   /* One line at the top of the section tabs until the first check ends; Improve's first-check panel is its own. */
   const showFirstNotice =
     improveState !== null &&
@@ -181,6 +200,21 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   );
   // A replace, not a push: a view switch is not a new place, and Back should leave the screen.
   const replaceSearch = useReplaceSearch<HarnessSearch>();
+  /*
+   * Context's way back: the records already read for Experiments, never a second read. Each file's
+   * link opens Experiments filtered to the subject, as the address's `subject` holds it.
+   */
+  const experimentRecords = heldList(experiments.state)?.list.records;
+  const experimentLinks = useMemo(
+    () =>
+      experimentRecords && experimentRecords.length > 0
+        ? {
+            subjectsOf: (file: { key: string; path: string }) => subjectsNamingFile(file, experimentRecords),
+            open: (subject: string) => replaceSearch((previous) => withExperimentsTesting(previous, subject)),
+          }
+        : null,
+    [experimentRecords, replaceSearch],
+  );
 
   /* `loading` stays true for the whole read, so this starts one timer per read; the panel appears only if the read outlasts it. */
   const loading = reportState.status === 'loading';
@@ -200,7 +234,9 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     reportState.status === 'no-source' ||
     (reportState.status === 'failed' &&
       (leavesNoReadableRoot(reportState.code) || reportState.code === 'harness-unsupported-platform'));
-  const views = HARNESS_VIEWS.filter((id) => (id === 'improve' ? improveRoot !== null : id !== 'conflicts' || conflicts.drawn));
+  const views = HARNESS_VIEWS.filter((id) =>
+    id === 'improve' ? improveRoot !== null : id === 'conflicts' ? conflicts.drawn : id !== 'experiments' || experiments.drawn,
+  );
   /*
    * A tab counts what there is to act on, only above zero: Improve its proposals waiting, in the
    * accent; Conflicts its conflicting pairs; Context and Guardrails their problems. Checks, and a
@@ -222,7 +258,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       const count = conflicts.count ?? 0;
       return count > 0 ? { key: id, label, count, warning: true, ariaLabel: t('tabs.conflictsAria', { label, count }) } : { key: id, label };
     }
-    if (!model || id === 'checks') return { key: id, label };
+    /* Experiments carries no number: a record is evidence to read, not work to act on. */
+    if (!model || id === 'checks' || id === 'experiments') return { key: id, label };
     const problems = sectionProblemCount(model, id);
     return problems > 0 ? { key: id, label, count: problems, warning: true, ariaLabel: t('tabs.problemsAria', { label, problems }) } : { key: id, label };
   };
@@ -235,7 +272,10 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       activeKey={view}
       onSelect={(key) => {
         const next = HARNESS_VIEWS.find((candidate) => candidate === key);
-        if (next) replaceSearch((previous) => withHarnessView(previous, next));
+        if (next) {
+          setContextFocus(null);
+          replaceSearch((previous) => withHarnessView(previous, next));
+        }
       }}
       items={views.map(tabOf)}
     />
@@ -285,6 +325,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           onExplainScope={(tool, row) => setWhereRequest({ tool, kind: 'hooks', row })}
           onAskAgent={askAgent}
           missedPlace={vaultRoot === null ? null : { vaultRoot, repository: reportState.sourceRoot, docs }}
+          initialItem={tab === 'context' ? contextFocus : null}
+          experiments={door || tab !== 'context' ? null : experimentLinks}
         />
       </div>
     ) : reportState.status === 'loading' ? (
@@ -336,8 +378,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       sectionBody('context')
     ) : null;
 
-  /* An address can name Conflicts while its tab is not drawn: the panel then names itself. */
-  const tabless = view === 'conflicts' && !conflicts.drawn;
+  /* An address can name Conflicts or Experiments while its tab is not drawn: the panel then names itself. */
+  const tabless = (view === 'conflicts' && !conflicts.drawn) || (view === 'experiments' && !experiments.drawn);
   const fills = door || (section !== null && reportState.status !== 'ready');
   /* A tab drawn as list and inspector: from 1040 its panes scroll, not the panel. */
   /* After the first check, Improve's status is the page's live fact; before it, the tab's own first line. */
@@ -345,7 +387,10 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     view === 'improve' && !door && improveState && improveState.status.checkedAtMs !== null && improveState.status.kind !== 'unsupported'
       ? improveState
       : null;
-  const paned = !door && (view === 'conflicts' || (section === null && improveRoot !== null) || (section !== null && reportState.status === 'ready'));
+  const paned =
+    !door &&
+    (view === 'conflicts' || view === 'experiments' || (section === null && improveRoot !== null) || (section !== null && reportState.status === 'ready'));
+  const contextArea = model ? sectionArea(model, 'context') : undefined;
 
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', HARNESS_FRAME_CONTAINER)}>
@@ -362,7 +407,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
               {view === 'conflicts' ? <ConflictsHeaderActions conflicts={conflicts} /> : null}
               {view === 'improve' && improveRoot !== null ? <ImproveHeaderActions improve={improve} /> : null}
               {section !== null ? <WhereSettingsButton onClick={() => setWhereRequest({})} /> : null}
-              {section !== null && reportState.status === 'ready' ? (
+              {(section !== null && reportState.status === 'ready') || view === 'experiments' ? (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -391,7 +436,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           role={door ? undefined : 'tabpanel'}
           id={door ? undefined : `harness-tabpanel-${view}`}
           aria-labelledby={door || tabless ? undefined : `harness-tab-${view}`}
-          aria-label={tabless && !door ? t('views.conflicts') : undefined}
+          aria-label={tabless && !door ? t(`views.${view === 'experiments' ? 'experiments' : 'conflicts'}`) : undefined}
           tabIndex={-1}
           ref={setScroller}
           data-testid="harness-scroll"
@@ -414,6 +459,18 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
             doorBody
           ) : view === 'conflicts' ? (
             <HarnessConflictsView key={improveRoot} conflicts={conflicts} />
+          ) : view === 'experiments' ? (
+            <HarnessExperimentsView
+              experiments={experiments}
+              subject={search.subject}
+              onSubject={(subject) => replaceSearch((previous) => withHarnessSubject(previous, subject))}
+              contextFiles={(subject) => contextFilesNamed(contextArea, subject)}
+              onOpenInContext={(key) => {
+                setContextFocus(key);
+                replaceSearch((previous) => withHarnessView(previous, 'context'));
+              }}
+              onRetry={rereadHarness}
+            />
           ) : section === null && improveRoot !== null ? (
             <HarnessImproveView key={improveRoot} repoRoot={improveRoot} improve={improve} onNoticeRendered={reportNotice} />
           ) : section !== null && reportState.status === 'ready' ? (

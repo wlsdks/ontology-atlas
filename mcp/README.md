@@ -295,6 +295,10 @@ triple is the same shape shown in the snippets above, standalone:
 (source checkout: swap `"command"` for `"node"` and `"args"` for
 `["/absolute/path/to/ontology-atlas/mcp/src/index.js"]`.)
 
+OpenCode and Kilo take a different shape, a `command` list and an
+`environment` map; `docs/guide/connect-agent.md` ("Connect OpenCode or Kilo")
+has a checked config for each.
+
 #### Exact source continuations (`sourceOnly`)
 
 After initial discovery, read an implementation body without another survey by calling the existing `analyze_repo_structure` tool:
@@ -1448,7 +1452,7 @@ references).
 
 A vault's **own** folder nesting outside the schema kind folders
 (`services/auth/api.md` in an imported vault) is not this gate's business —
-local-first means the user's disk layout is respected; real tail collisions
+the user's disk layout is respected; real tail collisions
 there surface as the compiler's `ambiguous-alias` warning.
 
 This module is the only copy of the schema.

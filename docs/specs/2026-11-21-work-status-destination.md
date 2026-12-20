@@ -276,7 +276,7 @@ state. The two sides stay as one conveyor per room: left of push is this Mac, ri
 
 **Host connection.** `forbidden.md:37` bans restoring authentication surfaces in Layer 1, with no
 qualifier. Reusing `gh` adds none: Atlas shows no sign-in, holds no credential, and runs a program
-the person already signed in; it is an outbound path under `local-first.md` "Outbound data" and
+the person already signed in; it is an outbound path under `local-first.md` "What leaves the computer" and
 f741cf86, listed and logged. The device flow with Atlas's GitHub App is an in-app sign-in and is
 deferred to its own decision (Later 5), although the owner approved registering the App: that
 decision must first change the `forbidden.md` wording, and the App's owner could mint installation

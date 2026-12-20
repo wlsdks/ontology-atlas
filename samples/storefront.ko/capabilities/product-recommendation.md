@@ -10,6 +10,7 @@ domain: domains/catalog
 dependencies: [capabilities/product-category]
 relates: [capabilities/product-review]
 elements: [elements/recommendation-rule]
+relation_notes: { capabilities/product-category: "판매 기록이 없는 새 상품이면 같은 카테고리로 대신 채웁니다. 그 카테고리는 카테고리 관리가 지키는 트리에서 옵니다.", capabilities/product-review: "둘 다 상품 페이지에서 손님의 결정을 돕습니다. 추천은 함께 산 기록으로, 리뷰는 구매자가 남긴 말로 돕습니다." }
 ---
 
 # 연관 상품 추천

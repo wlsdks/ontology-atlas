@@ -12,6 +12,8 @@ const HELD_MAX: usize = 16;
 pub(crate) struct PickedFile {
     pub path: PathBuf,
     pub tool: Tool,
+    /// It is a Git repository's own settings file: a Project file there, not a settings folder.
+    pub in_repository: bool,
 }
 
 impl PickedFile {
@@ -113,11 +115,13 @@ pub(super) fn hold_picked(
     let Ok(canonical) = fs::canonicalize(picked) else {
         return refused(PickRefusal::Unreadable, picked, None);
     };
-    if let Some(repository) = enclosing_work_tree(&canonical)
+    let work_tree = enclosing_work_tree(&canonical);
+    if let Some(repository) = work_tree
         && !is_own_settings_file(repository, &canonical)
     {
         return refused(PickRefusal::InRepository, &canonical, Some(repository));
     }
+    let in_repository = work_tree.is_some();
     let path = canonical.to_string_lossy().into_owned();
     if listed.contains(&canonical) || held.iter().any(|file| file.path == canonical) {
         return PickOutcome::AlreadyListed { path };
@@ -128,6 +132,7 @@ pub(super) fn hold_picked(
     held.push(PickedFile {
         path: canonical,
         tool,
+        in_repository,
     });
     PickOutcome::Held {
         id: picked_id(held.len() - 1),

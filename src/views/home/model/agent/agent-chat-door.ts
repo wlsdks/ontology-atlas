@@ -34,3 +34,11 @@ export function agentChatDoor({
   const key = !runtime && (keyOpen || hasAskIntent);
   return { runtime, key, open: runtime || key };
 }
+
+/**
+ * The key branch keeps the window only while no coding agent answers. Opened before detection found
+ * one, it hands the window over; kept, it would show its connect choices beside a ready agent.
+ */
+export function keyBranchYieldsToRuntime(input: AgentChatDoorInput): boolean {
+  return input.hasRuntime && agentChatDoor(input).key;
+}

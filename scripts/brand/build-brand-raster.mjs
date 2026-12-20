@@ -5,7 +5,6 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import {
   BRAND_NAME,
-  BRAND_TAGLINE,
   MASCOT_PALETTE,
   readMascotMasters,
   readMascotPresentationMaster,
@@ -73,12 +72,15 @@ const MARK_RASTER_PLAN = Object.freeze([
   ['foreground-432', 'full', 432],
 ]);
 
-/** [name, width, height, tone, tagline]. */
+/**
+ * [name, width, height, tone, tagline]. Lockups carry the compass and name only:
+ * the README sets the tagline as text under them, in each reader's language.
+ */
 const LOCKUP_RASTER_PLAN = Object.freeze([
-  ['lockup', 520, 96, 'brand', true],
-  ['lockup@2x', 1040, 192, 'brand', true],
-  ['lockup-light@2x', 1040, 192, 'light', true],
-  ['lockup-dark@2x', 1040, 192, 'dark', true],
+  ['lockup', 520, 96, 'brand', false],
+  ['lockup@2x', 1040, 192, 'brand', false],
+  ['lockup-light@2x', 1040, 192, 'light', false],
+  ['lockup-dark@2x', 1040, 192, 'dark', false],
   ['lockup-compact', 460, 96, 'dark', false],
 ]);
 
@@ -152,7 +154,8 @@ export function createBrandRasterServer({
       response.end(
         JSON.stringify({
           name: BRAND_NAME,
-          tagline: BRAND_TAGLINE,
+          // No picture carries a tagline; the page still reads the field.
+          tagline: '',
           palette: MASCOT_PALETTE,
           masters: { ...readMascotMasters(), presentation: readMascotPresentationMaster(), ...readMascotPortraits(), compass: readCompassMaster() },
           iconPlan: ICON_RASTER_PLAN,

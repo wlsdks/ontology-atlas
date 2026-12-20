@@ -8,6 +8,7 @@ display_en: Order Line Item
 description: "One SKU inside one order, with the price it was actually bought at rather than today's price. Without this frozen price, changing today's price would silently rewrite last month's receipts."
 domain: domains/order
 dependencies: [elements/sku]
+relation_notes: { elements/sku: "A line item is one SKU inside one order, kept with the price it was bought at; without the SKU it names, the line says nothing about what was bought." }
 ---
 
 # Order Line Item

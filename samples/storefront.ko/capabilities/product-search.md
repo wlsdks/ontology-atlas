@@ -9,6 +9,7 @@ description: "쇼핑몰이 안에서 쓰는 코드가 아니라 손님이 입력
 domain: domains/catalog
 dependencies: [capabilities/product-category]
 elements: [elements/search-index]
+relation_notes: { capabilities/product-category: "검색은 입력한 말을 카테고리와도 맞춰 보고 결과를 카테고리로 좁힙니다. 둘 다 카테고리 관리가 지키는 트리를 씁니다." }
 ---
 
 # 상품 검색

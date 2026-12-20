@@ -4,10 +4,10 @@ Read only the task's authority.
 
 ## Product and architecture
 
-Ontology Atlas is a local-first codebase ontology: what code builds, why it is
-structured that way, and what changes affect. People and agents maintain the
-same Markdown frontmatter graph; Git is truth. Atlas adds reviewed product
-meaning to source evidence. Structural health is not accepted meaning.
+Ontology Atlas is a desktop app for work handed to AI agents: people and agents
+keep one Markdown map, of a codebase (what code builds, why, what changes
+affect) or of a customer's organization (FDE); Git is truth. Atlas adds
+reviewed meaning to source evidence. Structural health is not accepted meaning.
 
 - `docs/ONTOLOGY-ATLAS-SPEC.md` §2/§5 is the sole public meta-model. Surfaces must
   offer typed agent facts and evidence a human can judge and correct.
@@ -27,7 +27,7 @@ meaning to source evidence. Structural health is not accepted meaning.
   concept runs in TypeScript (`docs/specs/2026-11-29-app-logic-in-rust.md`).
   Add no new TypeScript copy.
 - MCP internals split by responsibility.
-- State is React/URL/in-memory; IndexedDB stores only the vault handle. The
+- State is React/URL/in-memory; IndexedDB stores only folder records. The
   app's derived index (OS cache) is rebuildable and never canonical.
   Only the app opens a folder.
 
@@ -73,7 +73,7 @@ media the product ships
 | One-way change: a public MCP, CLI or vault contract; a route added or removed; what leaves the machine; what an agent may write or approve; first-contact positioning | `pnpm decisions:find`; the person, moment and proof in the pull request; one `code-reviewer`; one decision record |
 | A page or copy that introduces Atlas (gateway, `/download`, README) | `marketer` brief, then `product-planner` and `/ui-build` |
 | Any other product behavior or copy | Build it for a named person and verify the behavior |
-| UI, interaction, topology, responsive, motion, or macOS workbench | Agree on intent with the `product-planner` before changing a screen or flow and review the result together, then `/ui-build`: build from the primitives and look at each slice with `pnpm ui:look`; `/ui-proof` only for the classes its table lists |
+| UI, interaction, topology, responsive, motion, or macOS workbench | The design trio (`/ui-build` §0-P) draws it from real data before the build and judges the result, then `/ui-build`: build from the primitives and look at each slice with `pnpm ui:look`; `/ui-proof` only for the classes its table lists |
 | A new or changed automated gate | `/gate-probe` |
 | Initial ontology or explicit rebuild | `/ontology-bootstrap`; general code analysis alone does not request construction |
 | Meaningful code change in an existing vault | `/ontology-sync` |

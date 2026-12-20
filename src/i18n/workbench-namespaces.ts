@@ -76,7 +76,7 @@ const MAP_NAMESPACES = [
 /** Keyed by the screen's route id. */
 export const SCREEN_NAMESPACES = {
   '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'nativeErrors', 'openVaultCta', 'termHints'],
-  '/$locale/_app/architecture': ['harness', 'harnessConflicts', 'harnessImprove', 'metadata', 'previewStage'],
+  '/$locale/_app/architecture': ['harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'previewStage'],
   '/$locale/_app/automations': ['automations', 'metadata', 'openVaultCta'],
   '/$locale/_app/changes': ['agentConnect', 'branchReview', 'changeBriefing', 'changeDigest', 'fullDetail', 'gitBriefing', 'metadata', 'nativeErrors', 'openVaultCta', 'prBriefing', 'previewStage', 'releases'],
   '/$locale/_app/docs': ['agentFiles', 'copyFilePath', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'saveTextFile', 'skillParity', 'vaultWidgets'],
@@ -88,7 +88,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/deliverables': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'nativeErrors', 'notFound', 'openVaultCta'],
   '/$locale/_app/flow': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/measures': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
-  '/$locale/_app/organization': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'nativeErrors', 'notFound', 'openVaultCta'],
+  '/$locale/_app/organization': ['agentConnect', 'download', 'gatewayNav', 'libraryImport', 'metadata', 'nativeErrors', 'notFound', 'openVaultCta'],
   '/$locale/_app/organization-map': ['download', 'gatewayNav', 'metadata', 'notFound'],
   '/$locale/_app/project/fallback': ['copyFilePath', 'editProvenance', 'metadata', 'openVaultCta', 'projectFreshness', 'projectPages'],
   '/$locale/_app/project/new': ['metadata', 'openVaultCta', 'projectFreshness', 'projectPages'],

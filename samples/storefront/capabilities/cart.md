@@ -12,7 +12,8 @@ elements: [elements/cart-session]
 review_state: confirmed
 reviewed_by: dana
 reviewed_at: 2026-08-20
-reviewed_digest: 5733158c731cdc58c04179147852fc46
+reviewed_digest: bdf9e46687f294c3f1a6d9cd893db78d
+relation_notes: { capabilities/product-detail: "An item reaches the cart with the option and price chosen on the Product Detail Page, and what that page shows must never disagree with what checkout later charges." }
 ---
 
 # Shopping Cart

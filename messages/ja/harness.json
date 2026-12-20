@@ -12,7 +12,8 @@
     "context": "コンテキスト",
     "guardrails": "ガードレール",
     "checks": "検証",
-    "conflicts": "コンフリクト"
+    "conflicts": "コンフリクト",
+    "experiments": "実験記録"
   },
   "retry": "もう一度読み込む",
   "toolsSource": "出典",
@@ -79,6 +80,7 @@
   "toolAll": "すべて",
   "problemCodexCap": "Codexが読むAGENTS.mdが既定の上限32 KiBを超えています（{size}）",
   "groups": {
+    "skipAsking": "確認を省く設定",
     "instructions": "指示ファイル",
     "rules": "ルール",
     "skills": "スキル",
@@ -112,6 +114,9 @@
   "detailReadBy": "読むツール",
   "detailSize": "サイズ",
   "detailDeclared": "宣言",
+  "detailExperiments": "実験記録",
+  "detailExperimentsTested": "{subject}を試した記録{count}件",
+  "detailExperimentsOpen": "実験記録で{subject}を試した記録{count}件を開く",
   "close": "閉じる",
   "scopes": {
     "open": "設定の場所",
@@ -191,7 +196,8 @@
       "projectCodex": "Userと違い、ここを変えるとチーム全体に反映されます。",
       "local": "Projectと違い、チームメイトには見えません。Userと違い、このリポジトリの中だけにとどまります。",
       "managedInstructions": "自分のファイルと一緒に読まれます。自分のファイルで外したり上書きしたりできません。",
-      "picked": "このフォルダを使うセッションは、{file}の代わりにこのファイルをUserとして読みます。アプリを閉じるとこの一覧から外れます。"
+      "picked": "このフォルダを使うセッションは、{file}の代わりにこのファイルをUserとして読みます。アプリを閉じるとこの一覧から外れます。",
+      "home": "このフォルダを使うセッションは、{file}の代わりにこのファイルをUserとして読みます。"
     },
     "same": {
       "claudeSkillsManaged": "同じ名前なら、UserとProjectのスキルより先に使われます。",
@@ -227,7 +233,8 @@
       "permissionDenied": "権限がありません",
       "tooLarge": "1 MiBより大きいです",
       "io": "ディスクがエラーを返しました",
-      "missing": "ファイルがありません"
+      "missing": "ファイルがありません",
+      "invalid": "正しいJSONではありません"
     },
     "note": {
       "codexProject": "Codexは、Codexで信頼したフォルダでだけこのファイルを読みます。config.tomlの[hooks]表に書かれたフックはイベント名だけを表示します。",
@@ -250,6 +257,8 @@
     "finding": {
       "toolGap": "{toolA}にはこのリポジトリで動作を止められるフックがあり、{toolB}にはありません。{toolB}はその場面で止まりません。",
       "allOff": "{file}でdisableAllHooksが設定されているため、Claude CodeはここでUser、Project、Localファイルのフックを飛ばします。組織が管理するフックはそのまま実行されます。{file}からその行を消すと、また有効になります。",
+      "allOffFolder": "{file}でdisableAllHooksが設定されているため、{folder}を使うClaude CodeのセッションはUser、Project、Localファイルのフックを飛ばします。ほかの設定フォルダを使うセッションと、組織が管理するフックはそのまま実行されます。{file}からその行を消すと、また有効になります。",
+      "allOffManaged": "{file}でdisableAllHooksが設定されているため、Claude Codeはここですべてのフックを飛ばします。組織が管理するフックも実行されません。その管理ファイルだけが、また有効にできます。",
       "managedOnly": "組織が自分のフックだけを許可しているため、Claude CodeはUser、Project、Localファイルのフック{count}個を飛ばします。",
       "localTracked": "Gitが{file}をコミットできます。このコンピューターだけに置くには、.claude/settings.local.jsonを「.gitignore」に追加してください。",
       "worktreeLocal": "{folder}はlinked worktreeです。Claude Codeは{file}ではなく、main checkoutの{mainFile}を読みます。",
@@ -276,7 +285,7 @@
       "codex": "ほかの設定ファイルのフックも一緒に動きます。同じコマンドが2つのファイルにあれば、Codexは2回実行することがあります。"
     },
     "notRead": {
-      "claude": "ファイルなしで組織が配布するポリシー、Claude Codeでこのフォルダを信頼したかどうか、ホームフォルダのスキル・サブエージェント・指示ファイル。CLAUDE_CONFIG_DIRで移した設定フォルダは、ほかの設定ファイルを表示でファイルを選んだときだけ読みます。",
+      "claude": "ファイルなしで組織が配布するポリシー、Claude Codeでこのフォルダを信頼したかどうか、ホームフォルダのスキル・サブエージェント・指示ファイル。~/.claude以外（macOSではターミナルプロファイル以外）の設定フォルダは、ほかの設定ファイルを表示でファイルを選んだときだけ読みます。",
       "codex": "Codexが記録したフックの確認状況、Codexでこのフォルダを信頼したかどうか、ホームフォルダのスキル・サブエージェント・指示ファイル。CODEX_HOMEで移した設定フォルダは、ほかの設定ファイルを表示でファイルを選んだときだけ読みます。"
     },
     "count": {
@@ -453,7 +462,8 @@
         "blocks": "止められる",
         "alongside": "並行して動く・止められない"
       }
-    }
+    },
+    "settingsFolder": "設定フォルダ"
   },
   "loop": {
     "consequenceMissing": "設定はこのスクリプトを呼び出しますが、ファイルがありません。エラーは出ず、何も止めません。",
@@ -503,11 +513,11 @@
     "limitInfo": "Codexは既定でAGENTS.mdファイルを合わせて32 KiBまで読みます。それ以降は読みません。"
   },
   "guardrails": {
-    "title": "実行前に止めたり確認したりするもの",
-    "lead": "権限ルールのファイルかフックを選ぶと、それを行う行が見られます。",
+    "title": "実行前に止める、確認する、確認を省くもの",
+    "lead": "設定、権限ルールのファイル、フックを選ぶと、どこで決めたかが見られます。",
     "empty": {
-      "title": "ここには先に止めたり確認したりするものがありません",
-      "body": "権限ルールも、ツールの前に実行されるフックも見つかりませんでした。各エージェントツールはそれぞれの既定に従います。"
+      "title": "先に止めたり確認したりする規則やフックはありません",
+      "body": "権限ルールも、ツールの前に実行されるフックも見つかりませんでした。何を確認なしで進めるかは上の設定が決めます。"
     }
   },
   "checks": {

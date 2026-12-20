@@ -9,6 +9,7 @@ description: "주문, 주소, 적립금, 쿠폰처럼 쇼핑몰의 다른 모든
 domain: domains/customer
 relates: [capabilities/coupon-issue]
 elements: [elements/customer-account]
+relation_notes: { capabilities/coupon-issue: "새 계정에는 흔히 가입 환영 쿠폰이 따라옵니다. 그 쿠폰은 회원 가입이 아니라 쿠폰 발급이 만듭니다." }
 ---
 
 # 회원 가입

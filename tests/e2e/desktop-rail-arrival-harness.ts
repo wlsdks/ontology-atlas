@@ -13,6 +13,7 @@ import {
   discoveryVaultOwns,
 } from "./source-discovery-rules";
 import type { DiscoverySkipReason } from "../../src/shared/lib/vault-folder/native-vault/source-discovery-protocol";
+import type { NoteVaultPick, NoteVaultScan } from "../../src/shared/lib/vault-folder/native-vault/note-vault-protocol";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
@@ -115,6 +116,13 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * reports a window drop as the native side does: the pointer over the window, the walk, the offer.
  * It sends those through `emitNativeEvent(page, "source-drop", payload)`, which delivers any
  * native event (`source-drop`, `vault-changed`) to the handlers the app registered with `listen`.
+ *
+ * A note vault: `offerNoteVault(page, { pick, scan, bodies })` sets what `pick_note_vault` answers
+ * (`null`, the default, is a cancelled panel) and what `scan_note_vault` answers for that vault's
+ * key; any other key rejects `note-vault-not-offered`, as Rust does. The scan's files become offers
+ * `import_offered_sources` copies from `bodies`, under `sources/obsidian/<vault>/`. `holdScan`
+ * keeps the walk reading until `stop_note_vault_scan`, which rejects it `note-vault-scan-stopped`.
+ * `dropNoteVaultOnApp(page, vault)` reports a dropped folder holding note-vault settings.
  *
  * What it does not do: it has no Git beyond the canned `commits` and `gitDiffSummary`, so
  * `summary_freshness` answers unchecked, as a folder outside a repository does; no agent beyond
@@ -477,6 +485,16 @@ export async function installDesktopRailRuntime(
       let sourceFolder: string | null | undefined =
         overlay.sourceFolder !== undefined ? overlay.sourceFolder : input.sourcePick?.folder;
       let sourceFiles: string[] | undefined = overlay.sourceFiles ?? input.sourcePick?.files;
+      /** The note vault the panel answers and its walk; set by `offerNoteVault`, never kept across a reload. */
+      type FakeNoteVaultFile = { path: string; relativePath: string };
+      let noteVault: {
+        pick: { vaultKey: string; name: string } | null;
+        scan: { rows: { files: FakeNoteVaultFile[] }[] } | null;
+        bodies: Record<string, string>;
+        holdScan: boolean;
+        progress: number[];
+      } = { pick: null, scan: null, bodies: {}, holdScan: false, progress: [] };
+      const heldNoteVaultScans = new Map<string, (reason: string) => void>();
       /** The modification time of every file the page loaded with. */
       const mtime = Date.now();
       let lastStamp = mtime;
@@ -653,6 +671,9 @@ export async function installDesktopRailRuntime(
           for (const file of offered) rememberOffer(file.path, file.relativePath);
         },
         emit: (event: string, payload: unknown) => emitEvent(event, payload),
+        noteVault: (next: typeof noteVault) => {
+          noteVault = next;
+        },
       };
       const AUDIT = ".ontology-atlas/llm-audit.jsonl";
       const auditReads = new Map<string, { raw: string; bytes: Uint8Array; cursor: number } | null>();
@@ -992,6 +1013,9 @@ export async function installDesktopRailRuntime(
               // A held path is read last: the open shows the rest read and arrives once it is released.
               (paths) => (paths.some((path) => held.has(path)) ? heldReads.promise : null),
             );
+          // The fake sends a folder's row parts at once, so a taken part paces nothing.
+          case "open_vault_part_taken":
+            return Promise.resolve(null);
           case "git_probe":
             return slow({ installed: true, version: "git version 2.49.0", path: "/usr/bin/git" });
           case "git_status":
@@ -1048,6 +1072,30 @@ export async function installDesktopRailRuntime(
           }
           case "arm_source_drop":
             return Promise.resolve(null);
+          case "pick_note_vault":
+            return slow(noteVault.pick);
+          case "scan_note_vault": {
+            const { pick, scan } = noteVault;
+            if (!pick || !scan || args.vaultKey !== pick.vaultKey) return Promise.reject("note-vault-not-offered");
+            const progress = args.progress as { onmessage?: (message: { files: number }) => void } | undefined;
+            for (const files of noteVault.progress) progress?.onmessage?.({ files });
+            for (const row of scan.rows) {
+              for (const file of row.files) {
+                rememberOffer(file.path, file.relativePath);
+                if (file.path in noteVault.bodies) external.set(file.path, noteVault.bodies[file.path]);
+              }
+            }
+            if (noteVault.holdScan) {
+              return new Promise((_resolve, reject) => heldNoteVaultScans.set(String(args.scanId), reject));
+            }
+            return slow(scan);
+          }
+          case "stop_note_vault_scan": {
+            const stop = heldNoteVaultScans.get(String(args.scanId));
+            heldNoteVaultScans.delete(String(args.scanId));
+            stop?.("note-vault-scan-stopped");
+            return slow(stop !== undefined);
+          }
           case "vault_path_exists": {
             if (!target) return gone();
             const path = relative(args.relativePath);
@@ -1540,6 +1588,27 @@ export async function dropOnApp(
   await emitNativeEvent(page, "source-drop", { phase: "offered", offer });
 }
 
+/** What the note-vault panel and its walk answer; see the header. `bodies` are by absolute path. */
+export interface NoteVaultOffer {
+  pick: NoteVaultPick | null;
+  scan?: NoteVaultScan | null;
+  bodies?: Record<string, string>;
+  holdScan?: boolean;
+  /** Running file counts the walk streams before it answers. */
+  progress?: number[];
+}
+
+export async function offerNoteVault(page: Page, offer: NoteVaultOffer): Promise<void> {
+  const next = { pick: offer.pick, scan: offer.scan ?? null, bodies: offer.bodies ?? {}, holdScan: offer.holdScan ?? false, progress: offer.progress ?? [] };
+  await page.evaluate((value) => (window as unknown as DesktopFakeWindow).__desktopFake.noteVault(value), next);
+}
+
+/** A folder holding note-vault settings dropped on the window: Rust offers the vault, not its files. */
+export async function dropNoteVaultOnApp(page: Page, vault: NoteVaultPick): Promise<void> {
+  await emitNativeEvent(page, "source-drop", { phase: "over" });
+  await emitNativeEvent(page, "source-drop", { phase: "noteVault", vault });
+}
+
 /**
  * Delivers a native event (`source-drop`, `vault-changed`) to the handlers the app registered with
  * `listen`, as the native side emits it. An event nobody listens to is dropped, as it is natively.
@@ -1613,6 +1682,7 @@ interface DesktopFakeWindow {
     failWrites(patterns: string[]): void;
     offer(files: { path: string; relativePath: string }[]): void;
     emit(event: string, payload: unknown): void;
+    noteVault(next: Required<NoteVaultOffer> & { scan: NoteVaultScan | null }): void;
   };
 }
 

@@ -10,6 +10,7 @@ domain: domains/support
 dependencies: [capabilities/customer-messaging]
 relates: [capabilities/faq]
 elements: [elements/inquiry-ticket]
+relation_notes: { capabilities/customer-messaging: "When an answer lands, Customer Messaging tells the shopper; an unannounced answer is the same as no answer.", capabilities/faq: "Both answer shoppers' questions: the FAQ answers the repeating ones in advance, and an inquiry takes the ones about a specific order or product." }
 ---
 
 # Customer Inquiry

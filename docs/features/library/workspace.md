@@ -373,7 +373,7 @@ title, one sentence naming the connected agent (or the folder-only sentence when
 exist without sources), the drop area with **Add files**, a line naming the sources folder
 inside the open folder (with **Show in Finder** or **Show in File Explorer** in the app and
 **Find documents**), the line that copying leaves the original files where they are, the
-sentence about what leaves the computer, and **Bring from Notion, Jira and more**. Without a
+sentence about what leaves the computer, and **Bring from Notion, Obsidian and more**. Without a
 connected agent the app adds one line and a link to the agents page. No index, canvas, status strip or popup.
 
 **Documents already in the folder lead.** On arrival the stage runs the metadata-only walk
@@ -389,13 +389,16 @@ below the folder line: up to four sheets,
 
 **Drops copy in the background.** A file or folder dropped anywhere on the window while the
 stage is open is copied into the sources folder, a folder keeping its structure below its own
-name. In the app Rust takes the paths from the native drop event, walks a dropped folder
+name. One dropped folder that holds `.obsidian` directly, as a real directory, is an
+Obsidian vault: it opens the vault confirm of **Bring from a service** instead of copying
+(Sources home takes no drop). In the app Rust takes the paths from the native drop event, walks a dropped folder
 under the discovery rules, and offers each file; the page only sends back strings Rust
 offered, and anything else fails `source-not-offered`, as does a landing path that would
 leave the sources folder or pass through a link. Each offer records which file it named, and
 the copy refuses anything swapped in since (a link, a FIFO, another file) with "the file
 changed after it was dropped". A copy never replaces a file in the sources folder: a name
-taken in any letter case, even one taken a moment ago, moves to the next `(2)`. A folder that
+taken in any letter case, even one taken a moment ago, moves to the next `(2)`. The one
+exception is an Obsidian vault brought again into `sources/obsidian/<vault>/` (below). A folder that
 is, or holds, the open folder is refused whole. A single dropped file is copied whatever its
 format unless its name reads like a password or key file. The walk stops at 20,000 files or
 200,000 entries and names the first 1,000 files it skipped. One copy runs per open folder: a
@@ -667,7 +670,7 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
 
 - **Add files** — app: a native panel, and Rust copies the bytes into `<vault>/sources/`
   so the WebView never holds a document. A second copy of the same bytes is refused by sha256 and the refusal names
-  the file that already holds them. Under the button: the folder is the interface — drop
+  the file that already holds them; only an Obsidian vault's copy matches by path instead. Under the button: the folder is the interface — drop
   files into `<vault>/sources/` in Finder and the list updates by itself.
 - **Find documents** — proposes candidates from the open folder and from each bound
   project root, **metadata only**, nothing copied until a person ticks a box in a blocking
@@ -686,7 +689,7 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
 - **Bring from a service** (new 2026-09-07) — the door for documents that are not on
   this computer at all. Owner: *"connecting a service is mostly for the Library anyway —
   people want the things they already wrote somewhere else."* Tiles name services, not
-  protocols — Notion, GitHub, and last, a way out to the technical dialog at `/agents/?tab=mcp&mcp=connectors` for
+  protocols — Obsidian first, then Notion, GitHub, and last, a way out to the technical dialog at `/agents/?tab=mcp&mcp=connectors` for
   anything else. **The main service path uses service names and ordinary actions**; the final tile
   links to technical settings. Three steps: ① the person pastes the one value the service
   issues, with a link to where; Atlas stages disabled metadata, confirms the exact keychain
@@ -720,6 +723,32 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   result as data. Nothing here has been observed against a live Notion or Atlassian
   account; the screen says where the choosing happens rather than promising a list it
   would draw.
+- **Obsidian** (new 2026-12-20, app; decision 35332ab3,
+  [spec](../../specs/2026-12-20-obsidian-vault-import.md)) — the first tile of **Bring from
+  a service**, for notes kept in an Obsidian vault on this computer. It opens the folder
+  panel (`pick_note_vault`), on macOS at iCloud Drive's Obsidian folder when it exists;
+  dropping one vault folder on the empty stage opens the same confirm. Rust walks the vault
+  without writing to it (`scan_note_vault`, **Back** stops it with `stop_note_vault_scan`)
+  under note rules: Markdown and the allowed document formats at any size, no folder or
+  notice name pruned; never a dot entry, so `.obsidian/` is never opened; names that read
+  like a password or key file refused; images, canvases and other files counted as not
+  copied; notes only in iCloud counted and never opened, since opening one starts a
+  download. The confirm names the landing folder `sources/obsidian/<vault>/`, lists the
+  notes at the top of the vault and then each first-level folder with its count (a folder
+  with nothing to copy is hidden), ticks nothing, and says what is not copied, that the
+  copies will be in the next commit when the open folder is in a Git work tree (read by
+  looking for a `.git` entry, never by running Git), and what leaves the computer. A
+  vault that holds no notes, or holds the open folder, says so and offers another folder.
+  **Copy N notes** hands the ticked files to the existing copy line (`import_offered_sources`,
+  progress and **Stop copying**), bytes and names unchanged; the confirm is the large-copy
+  question, so the 500-file ask does not repeat. Bringing the same vault again ticks the
+  folders brought before and counts new, changed and unchanged notes by path and the
+  copies whose note left the vault; **Bring N changes** copies new notes and replaces
+  changed copies (`replaced`, counted as added), and gone ones stay. Only offers from a
+  note-vault scan replace a file or skip the sha256 refusal; an absent file gets that one
+  name, never `(2)`, so a stopped bring finishes next time. Atlas parses no link into an
+  edge: the notes are raw sources, and Compile's brief gains a paragraph on how Obsidian
+  links read when a waiting source sits under `sources/obsidian/`.
 - **Compile** — starts one in-app ACP turn whose brief embeds `wiki/_template.md`
   verbatim and names `wiki-validate` as the acceptance test. Enabled only while some
   source is not compiled or stale. Beside it: the coding agent's provider traffic is not

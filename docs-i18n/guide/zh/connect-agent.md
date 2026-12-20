@@ -67,6 +67,48 @@ Codex 只有在你信任某个项目文件夹之后，才会读取该项目的 `
 
 如果只想给某个客户端只读权限，就在 `env` 中加上 `"OATLAS_READ_ONLY": "1"`。这样服务器只列出读取类工具，并拒绝所有写入。
 
+## 连接 OpenCode 或 Kilo
+
+应用里没有 OpenCode 和 Kilo 的**连接**行，所以需要自己写配置。这两个工具都不使用上面的 `mcpServers` 格式：`command` 是一个列表，先写程序，再写参数；变量放在 `environment` 中。下面的示例指向应用内的服务器；如果从源码克隆运行，把 `command` 改成 `["node", "/absolute/path/to/ontology-atlas/mcp/src/index.js"]`。
+
+**OpenCode** 读取仓库根目录的 `opencode.json` 或 `opencode.jsonc`；要用于所有项目，则读取 `~/.config/opencode/opencode.json`（[OpenCode: MCP servers](https://opencode.ai/docs/mcp-servers/)、[配置位置](https://opencode.ai/docs/config/)）：
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "ontology-atlas": {
+        "type": "local",
+        "command": ["/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp"],
+        "environment": { "OATLAS_VAULT": "/absolute/path/to/your/atlas" }
+      }
+    }
+  }
+}
+```
+
+**Kilo** 读取仓库根目录的 `kilo.jsonc` 或 `kilo.json`、`.kilo/` 下的同名文件，用于所有项目时读取 `~/.config/kilo/kilo.jsonc`。Kilo CLI 和它的 VS Code 扩展读取同一个文件（[Kilo: using MCP](https://kilo.ai/docs/automate/mcp/using-in-kilo-code)）。Kilo 的文档把服务器直接写在 `mcp` 下面，不经过 `servers`：
+
+```json
+{
+  "mcp": {
+    "ontology-atlas": {
+      "type": "local",
+      "command": ["/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp"],
+      "environment": { "OATLAS_VAULT": "/absolute/path/to/your/atlas" }
+    }
+  }
+}
+```
+
+在放配置文件的文件夹里运行 `opencode mcp list` 或 `kilo mcp list`，应能看到 `ontology-atlas` 显示为 connected。只读访问与上文相同：在 `environment` 中加上 `"OATLAS_READ_ONLY": "1"`。
+
+这两个工具目前做不到的事：
+
+- 应用不会为它们写配置，**确认连接**也不会检查这些文件。
+- 这些示例只在 2026-12-20 用 OpenCode 1.19.6 和 Kilo CLI 7.10.0 检查过。Kilo 的 VS Code 扩展没有检查；两个工具都可能在之后的版本中改变配置格式，届时以它们自己的文档为准。
+
 ## 检查连接
 
 磁盘上有配置文件，并不能证明智能体已经加载了它。重启之后，问智能体：

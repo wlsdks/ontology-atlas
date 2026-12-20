@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { scopeFindings, scopeHookKey } from './scope-findings';
-import { testFile, testHook, testScopes } from './scope-cases.fixture';
+import { testFile, testHook, testScopes, testSkipAsking } from './scope-cases.fixture';
 
 const isGuardrailEvent = (event: string) => event === 'PreToolUse';
 
@@ -64,24 +64,104 @@ describe('what Setup points out', () => {
     });
   });
 
-  it('takes disableAllHooks from the highest file that sets it', () => {
-    const allOff = testScopes({
+  it('says hooks are off with the current words when one settings folder is read', () => {
+    const scopes = testScopes({
+      files: [testFile('claude-local', { disableAllHooks: true }), testFile('claude-user', { disableAllHooks: false })],
+      skipAsking: testSkipAsking(['claude-user'], [{ folderId: 'claude-user', fileId: 'claude-local' }]),
+    });
+    expect(findings(scopes).lines).toEqual([
+      { kind: 'all-off', fileId: 'claude-local', path: '/repo/.claude/settings.local.json', folder: null },
+    ]);
+  });
+
+  it('keeps the plain words for a User file when it is the only settings folder', () => {
+    const scopes = testScopes({
+      files: [testFile('claude-user', { disableAllHooks: true })],
+      skipAsking: testSkipAsking(['claude-user'], [{ folderId: 'claude-user', fileId: 'claude-user' }]),
+    });
+    expect(findings(scopes).lines).toEqual([
+      { kind: 'all-off', fileId: 'claude-user', path: '/home/.claude/settings.json', folder: null },
+    ]);
+  });
+
+  it('names the folder a User file turns hooks off for, and only that folder', () => {
+    const scopes = testScopes({
+      files: [testFile('claude-user'), testFile('claude-home-1', { disableAllHooks: true })],
+      skipAsking: testSkipAsking(['claude-user', 'claude-home-1'], [{ folderId: 'claude-home-1', fileId: 'claude-home-1' }]),
+    });
+    expect(findings(scopes).lines).toEqual([
+      {
+        kind: 'all-off',
+        fileId: 'claude-home-1',
+        path: '/profiles/play/home/settings.json',
+        folder: '/profiles/play/home',
+      },
+    ]);
+  });
+
+  it('says once, for every folder, that a Project file turns hooks off', () => {
+    const scopes = testScopes({
+      files: [testFile('claude-project', { disableAllHooks: true }), testFile('claude-user'), testFile('claude-home-1')],
+      skipAsking: testSkipAsking(
+        ['claude-user', 'claude-home-1'],
+        [
+          { folderId: 'claude-user', fileId: 'claude-project' },
+          { folderId: 'claude-home-1', fileId: 'claude-project' },
+        ],
+      ),
+    });
+    expect(findings(scopes).lines).toEqual([
+      { kind: 'all-off', fileId: 'claude-project', path: '/repo/.claude/settings.json', folder: null },
+    ]);
+  });
+
+  it('does not tag a hook in two settings folders as in two files: a session reads one of them', () => {
+    const same = testHook('PreToolUse', 'guard.sh');
+    const folders = testSkipAsking(['claude-user', 'claude-home-1']);
+    const twoFolders = testScopes({
+      files: [testFile('claude-user', { hooks: [same] }), testFile('claude-home-1', { hooks: [same] })],
+      skipAsking: folders,
+    });
+    expect(findings(twoFolders).tags).toEqual({});
+    const withProject = testScopes({
       files: [
-        testFile('claude-local', { disableAllHooks: true }),
-        testFile('claude-user', { disableAllHooks: false }),
+        testFile('claude-project', { hooks: [same] }),
+        testFile('claude-user', { hooks: [same] }),
+        testFile('claude-home-1', { hooks: [same] }),
+      ],
+      skipAsking: folders,
+    });
+    expect(findings(withProject).tags).toEqual({
+      'claude-project:PreToolUse:0:0': [
+        {
+          kind: 'two-files',
+          tool: 'claude-code',
+          otherPaths: ['/home/.claude/settings.json', '/profiles/play/home/settings.json'],
+        },
+      ],
+      'claude-user:PreToolUse:0:0': [
+        { kind: 'two-files', tool: 'claude-code', otherPaths: ['/repo/.claude/settings.json'] },
+      ],
+      'claude-home-1:PreToolUse:0:0': [
+        { kind: 'two-files', tool: 'claude-code', otherPaths: ['/repo/.claude/settings.json'] },
       ],
     });
-    expect(findings(allOff)).toEqual({
-      lines: [{ kind: 'all-off', fileId: 'claude-local', path: '/repo/.claude/settings.local.json' }],
-      tags: {},
+  });
+
+  it('tags a hook in ~/.claude and in a picked file of another repository: a session there reads both', () => {
+    const same = testHook('PreToolUse', 'guard.sh');
+    const scopes = testScopes({
+      files: [testFile('claude-user', { hooks: [same] }), testFile('picked-1', { hooks: [same] })],
+      skipAsking: testSkipAsking(['claude-user']),
     });
-    const projectTurnsThemOn = testScopes({
-      files: [
-        testFile('claude-project', { disableAllHooks: false }),
-        testFile('claude-user', { disableAllHooks: true }),
+    expect(findings(scopes).tags).toEqual({
+      'claude-user:PreToolUse:0:0': [
+        { kind: 'two-files', tool: 'claude-code', otherPaths: ['/profiles/work/settings.json'] },
+      ],
+      'picked-1:PreToolUse:0:0': [
+        { kind: 'two-files', tool: 'claude-code', otherPaths: ['/home/.claude/settings.json'] },
       ],
     });
-    expect(findings(projectTurnsThemOn).lines).toEqual([]);
   });
 
   it('tags a hook Work status added by its helper program', () => {

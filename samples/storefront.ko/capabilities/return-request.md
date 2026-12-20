@@ -10,6 +10,7 @@ domain: domains/support
 dependencies: [capabilities/order-lookup, capabilities/return-pickup]
 relates: [capabilities/exchange-request, capabilities/refund-review]
 elements: [elements/return-record]
+relation_notes: { capabilities/order-lookup: "반품은 이미 도착한 상품에 대해, 반품 기간 안에서만 접수합니다. 그래서 주문 조회가 보여 주는 배송 완료 상태와 그 시각이 필요합니다.", capabilities/return-pickup: "반품 접수는 회수를 예약하고, 반품 회수가 손님 집으로 기사를 보냅니다.", capabilities/exchange-request: "둘 다 이미 도착한 상품에서 시작하고 둘 다 회수가 필요합니다. 반품은 환불로, 교환은 다른 상품으로 끝납니다.", capabilities/refund-review: "접수할 때 손님이 고른 사유는 상품이 도착한 뒤 환불 심사가 확인합니다." }
 ---
 
 # 반품 접수

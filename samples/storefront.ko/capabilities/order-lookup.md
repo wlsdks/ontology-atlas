@@ -9,6 +9,7 @@ description: "주문이 접수부터 배송 완료까지 어디쯤 왔는지, �
 domain: domains/order
 dependencies: [capabilities/shipment-tracking]
 elements: [elements/order-status-log]
+relation_notes: { capabilities/shipment-tracking: "주문 조회는 상태마다 시각을 함께 보여 주지만, 택배가 지금 어디 있는지는 배송 조회가 알아냅니다." }
 ---
 
 # 주문 조회

@@ -9,6 +9,7 @@ description: "This area owns the question \"where is this parcel right now, and 
 capabilities: [capabilities/carrier-integration, capabilities/return-pickup, capabilities/shipment-tracking, capabilities/shipping-fee, capabilities/warehouse-picking]
 elements: [elements/cj-logistics, elements/delivery-status-log, elements/hanjin-express, elements/korea-post, elements/picking-list, elements/pickup-request, elements/shipping-fee-rule, elements/waybill]
 relates: [domains/support]
+relation_notes: { domains/support: "Both handle returns: Customer Support judges whether to accept one, and this area only moves the goods back." }
 ---
 
 # Fulfillment & Delivery
