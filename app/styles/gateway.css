@@ -3,18 +3,6 @@
  * page without motion shows; elsewhere only what the visitor points at or presses moves.
  */
 
-/*
- * The Overview reads as one column no wider than `--overview-column-max`:
- * past it the origin grows instead, so the nav, the claim, the example and every part below share
- * one left edge and one right edge on a wide screen.
- */
-.gateway-page {
-  --gateway-origin: max(
-    clamp(32px, calc(72px + (100vw - 1040px) * 0.32), calc(var(--gateway-gutter) * 1px)),
-    calc((100vw - var(--overview-column-max)) / 2)
-  );
-}
-
 /* The claim: each stored line keeps one row from `md`, and takes at most two on a phone. */
 .overview-hero-title {
   font-size: var(--text-hero-lg);
