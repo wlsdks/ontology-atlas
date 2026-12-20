@@ -302,7 +302,7 @@ stay in slice 1; the exception's When row changes with the build slice's code.
   Review, Git), since that decision set the rail to lead with Map and Harness. Unknowns became
   Review's Unverified tab, so a question row opens `/changes?view=unverified&line=<slug>:<line>`;
   `/unknowns?line=` still redirects there with its line.
-- 2026-12-20: rebuilt as a decision stage, renamed 내 차례 / Your turn. Flow step 4 now reads:
+- 2026-12-20: rebuilt as a decision stage, renamed Your turn. Flow step 4 now reads:
   For you decides only Not now itself, on a Harness proposal (N or its button, with Undo in a
   toast), through Improve's own dismiss and restore; every other decision still opens where it is
   made. The queue (27rem) holds three groups, Agents stopped for you, Questions to answer and

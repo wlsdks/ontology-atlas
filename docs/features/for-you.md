@@ -17,7 +17,7 @@ The plan and its acceptance criteria live in
 ## What you can do
 
 - Press the first tile of the rail's work group on a code folder, or `g y`.
-  The page is called Your turn (내 차례). The title bar says how many rows
+  The page is called Your turn. The title bar says how many rows
   wait and how long the oldest has waited, when any row's source says when it
   began.
 - Read the queue on the left (27rem), in three groups with their counts:
@@ -129,8 +129,8 @@ The plan and its acceptance criteria live in
   Undo, no key in a field or mid-composition, J/K and Enter, the watch line,
   a failed Harness read and its recovery, the selection after a row leaves,
   forty rows a group, the calm page and its ledger.
-- `src/views/for-you/model/for-you-copy.test.ts`: no 당신 in the Korean copy,
-  and a head line that is a sentence.
+- `src/views/for-you/model/for-you-copy.test.ts`: the Korean copy never
+  uses the translated second-person pronoun, and the head line is a sentence.
 - `src/views/for-you/model/use-latest-press.test.ts`: a press answered only
   while the page is mounted and no later press came in.
 - `src/views/for-you/ui/ForYouUnlessOrganization.test.tsx`: Today in an

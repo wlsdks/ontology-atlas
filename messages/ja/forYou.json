@@ -5,7 +5,7 @@
   "watch": "Claude Code {running}件が作業中 · 止まっているものはありません",
   "groupStopped": "止まって待っているエージェント",
   "groupQuestions": "答えを待っている質問",
-  "groupHarness": "Claude Code の習慣の提案",
+  "groupHarness": "Claude Codeの習慣の提案",
   "waited": "{age}",
   "stoppedFor": "停止して",
   "ask": {
@@ -29,7 +29,7 @@
     "noAdvice": "エージェントの意見はありません。"
   },
   "decide": {
-    "harness": "{title}：このメモを Claude Code のメモに加えますか？",
+    "harness": "{title}：このメモをClaude Codeのメモに加えますか？",
     "question": "{concept}のドキュメントがまだ決めていないことです。答えてください。",
     "kept": "{concept}のドキュメントに決めることが残っています。開いて決めてください。",
     "execute": "このコマンドを実行してもよいですか？",
@@ -39,9 +39,9 @@
     "other": "続けてもよいですか？"
   },
   "artifact": {
-    "harness": "Claude Code がセッションごとに読むようになります",
+    "harness": "Claude Codeがセッションごとに読むようになります",
     "adds": "セッションごとに +{bytes}",
-    "indexLine": "目次 {file} に1行：",
+    "indexLine": "目次{file}に1行：",
     "question": "エージェントがドキュメントに残したままです",
     "kept": "エージェントがドキュメントに残したメモと質問です",
     "execute": "{agent}が実行しようとしているコマンド",
@@ -54,7 +54,7 @@
   "consequence": {
     "keep": {
       "when": "適用すると",
-      "then": "Claude Code のメモフォルダーにメモが1つでき、セッションを始めるたびに{bytes}多く読みます。元に戻せます。"
+      "then": "Claude Codeのメモフォルダーにメモが1つでき、セッションを始めるたびに{bytes}多く読みます。元に戻せます。"
     },
     "notNow": {
       "when": "今はやめておくと",
@@ -84,7 +84,7 @@
     "request": "依頼",
     "open": "開く",
     "close": "閉じる",
-    "sessions": "{count}/{total} セッション",
+    "sessions": "{count}/{total}セッション",
     "share": "過去7日間の{unit}の{share}"
   },
   "action": {
@@ -102,17 +102,17 @@
   "calm": "いま、あなたの番のものはありません",
   "calmBody": "エージェントが自分で決めずに残したものができると、ここにすぐ表示されます。",
   "calmFacts": {
-    "working": "作業中の Claude Code",
+    "working": "作業中のClaude Code",
     "checked": "最後の習慣チェック",
-    "todayAt": "今日 {time}",
-    "questions": "未解決の質問 {open}件",
-    "documents": "ドキュメント {read}件のうち"
+    "todayAt": "今日{time}",
+    "questions": "未解決の質問{open}件",
+    "documents": "ドキュメント{read}件のうち"
   },
   "recent": "最近決めたこと",
-  "recentKept": "{date} 適用 · その後のセッション {sessions}件",
-  "recentWatching": "判断まであと {rest}セッション",
-  "recentNotNow": "{date} 今はやめておく",
-  "privacy": "この画面はこの Mac で読むだけです。何も送らず、フォルダーのファイルも変更しません。",
+  "recentKept": "{date}適用 · その後のセッション{sessions}件",
+  "recentWatching": "判断まであと{rest}セッション",
+  "recentNotNow": "{date}今はやめておく",
+  "privacy": "この画面はこのMacで読むだけです。何も送らず、フォルダーのファイルも変更しません。",
   "noFolder": "フォルダーを開くと、あなたの番のものが表示されます",
   "more": "さらに{count}件を表示",
   "gone": "ほかの場所ですでに決まったため、何も開きませんでした。",

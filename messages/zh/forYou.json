@@ -85,7 +85,7 @@
     "open": "展开",
     "close": "收起",
     "sessions": "{count}/{total} 个会话",
-    "share": "过去 7 天{unit}的 {share}"
+    "share": "过去 7 天 {unit} 的 {share}"
   },
   "action": {
     "conversation": "打开对话",

@@ -263,8 +263,12 @@ interface WorkProps {
 
 const KEYBOARD_OWNING = 'input, textarea, select, [contenteditable="true"], [role="textbox"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="combobox"]';
 
-/** The verb a key press asks for, by the physical key so a Korean input source still moves. */
+/**
+ * The verb a key press asks for, by the physical key so a Korean input source still moves; none
+ * while an input method is composing, since that key is still being typed.
+ */
 function verbOf(event: KeyboardEvent): 'next' | 'previous' | 'open' | 'notNow' | null {
+  if (isImeComposing(event)) return null;
   if (event.key === 'ArrowDown' || event.code === 'KeyJ') return 'next';
   if (event.key === 'ArrowUp' || event.code === 'KeyK') return 'previous';
   if (event.key === 'Enter') return 'open';
@@ -307,7 +311,7 @@ function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, loadedBytes, ini
   // menu, under a dialog or while an input method is composing.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isImeComposing(event)) return;
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       const verb = verbOf(event);
       if (!verb) return;
       const target = event.target instanceof HTMLElement ? event.target : null;

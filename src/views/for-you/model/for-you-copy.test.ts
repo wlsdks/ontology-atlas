@@ -8,7 +8,7 @@ const strings = (value: unknown): string[] =>
   typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
 
 describe('For you copy', () => {
-  it('never addresses the person as 당신, here or in the rail', () => {
+  it('never addresses the person with the translated second-person pronoun, here or in the rail', () => {
     expect([...strings(ko), ...strings(koNavRail)].filter((text) => text.includes('당신'))).toEqual([]);
   });
 
