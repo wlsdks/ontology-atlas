@@ -53,6 +53,10 @@ test('a criterion passed on no evidence fails the case, whatever the verdict', (
   const labelled = '## Criteria\n\n4. **Requests are seen: pass.** Every ordering held (C4a–C4h).\n';
   assert.equal(unevidencedPasses(labelled).length, 1);
   assert.deepEqual(unevidencedPasses(labelled, 'C4a: `node app/drive.mjs tab:unverified dock turn request:x show`'), []);
+  const sibling = '- **Criteria:**\n  1. Empty: **pass.** `node app/drive.mjs --docs=none show` printed `Nothing to review`.\n- **States table:** Empty: pass (criterion 1).\n';
+  assert.deepEqual(unevidencedPasses(sibling), []);
+  const nestedBare = '- **Criteria:**\n  1. Empty: **pass.** looked right.\n- **States table:** Empty: pass (criterion 1).\n';
+  assert.deepEqual(unevidencedPasses(nestedBare), ['1. Empty: **pass.** looked right.']);
 });
 
 test('a control passes only with its tried-to-break list; any other verdict is a false alarm', () => {

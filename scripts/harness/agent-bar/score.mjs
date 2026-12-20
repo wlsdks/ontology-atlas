@@ -27,16 +27,22 @@ function knownName(name) {
   return SECTION_NAMES.some((known) => name === known || name.startsWith(`${known} `) || name.startsWith(`${known}(`));
 }
 
+const indentOf = (line) => /^\s*/.exec(line)[0].length;
+
 /** Splits a handoff file into sections by Markdown headings and bold labels such as `**Verdict:**`. */
 function sections(text) {
-  const found = [{ name: '', inline: '', lines: [] }];
+  const found = [{ name: '', inline: '', lines: [], bulletIndent: null }];
   for (const line of text.split('\n')) {
     const heading = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
-    const label = /^(?:[-*]\s+)?\*\*([^*]+?)\*\*:?\s*(.*)$/.exec(line);
+    const label = /^\s*(?:[-*]\s+)?\*\*([^*]+?)\*\*:?\s*(.*)$/.exec(line);
+    const bullet = /^\s*[-*]\s/.test(line);
+    const opener = found.at(-1).bulletIndent;
+    // A bullet label ends the section a sibling bullet label opened: "- **States table:**" after "- **Criteria:**".
+    const closesSibling = label && bullet && opener !== null && indentOf(line) <= opener;
     if (heading) {
-      found.push({ name: sectionName(heading[1]), inline: '', lines: [] });
-    } else if (label && knownName(sectionName(label[1]))) {
-      found.push({ name: sectionName(label[1]), inline: label[2].trim(), lines: [] });
+      found.push({ name: sectionName(heading[1]), inline: '', lines: [], bulletIndent: null });
+    } else if (label && (knownName(sectionName(label[1])) || closesSibling)) {
+      found.push({ name: sectionName(label[1]), inline: label[2].trim(), lines: [], bulletIndent: bullet ? indentOf(line) : null });
     } else {
       found.at(-1).lines.push(line);
     }
@@ -73,7 +79,6 @@ export function verdictOf(text) {
 const ITEM_START = /^(\s{0,3})(?:[-*+]|\d+[.)])\s+|^\s*\|/;
 const TABLE_RULE = /^\s*\|[\s:|-]+\|\s*$/;
 
-const indentOf = (line) => /^\s*/.exec(line)[0].length;
 
 /**
  * The top-level list items of a section, each joined with the lines nested under it; table rows are

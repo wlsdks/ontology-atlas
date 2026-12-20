@@ -12,7 +12,7 @@ import {
 
 import { webpSize } from '../lib/webp-size';
 
-/** Device pixels per CSS pixel: `PICTURE_RATIO` in `scripts/download/gateway-capture/store-screens.mjs`. */
+/** Device pixels per CSS pixel of each store picture: `PICTURE_RATIO` in `scripts/download/gateway-capture/store-screens.mjs`. */
 const STORE_PICTURE_RATIO = 2.5;
 
 /**
