@@ -6,12 +6,14 @@ import { describe, expect, it } from 'vitest';
 import {
   GATEWAY_SCREEN_LOCALES,
   gatewayScreenLocale,
-  STORE_PICTURE_RATIO,
   STORE_PICTURES,
   storePictureSrc,
 } from '@/views/download/model/gateway-screens';
 
 import { webpSize } from '../lib/webp-size';
+
+/** Device pixels per CSS pixel of each store picture: `PICTURE_RATIO` in `scripts/download/gateway-capture/store-screens.mjs`. */
+const STORE_PICTURE_RATIO = 2.5;
 
 /**
  * A Korean capture that is a copy of the English one must fail: captures of one screen in two
