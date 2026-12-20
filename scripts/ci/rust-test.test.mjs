@@ -23,10 +23,12 @@ describe('pnpm rust:test', () => {
     const config = readFileSync('src-tauri/.config/nextest.toml', 'utf8');
     const required = /^nextest-version = \{ required = "([^"]+)" \}$/m.exec(config)?.[1];
     assert.ok(required, 'src-tauri/.config/nextest.toml declares no required nextest version');
-    const pins = ['linux-check.yml', 'windows-beta-check.yml'].flatMap((name) =>
-      [...readFileSync(`.github/workflows/${name}`, 'utf8').matchAll(/NEXTEST_VERSION: (\S+)/g)].map((match) => `${name}: ${match[1]}`),
-    );
-    assert.ok(pins.length >= 4, `found only ${pins.length} nextest install steps`);
-    assert.deepEqual(pins.filter((pin) => !pin.endsWith(`: ${required}`)), []);
+    const action = readFileSync('.github/actions/install-cargo-nextest/action.yml', 'utf8');
+    assert.deepEqual([...action.matchAll(/NEXTEST_VERSION: (\S+)/g)].map((match) => match[1]), [required]);
+    for (const name of ['linux-check.yml', 'windows-beta-check.yml']) {
+      const workflow = readFileSync(`.github/workflows/${name}`, 'utf8');
+      assert.doesNotMatch(workflow, /NEXTEST_VERSION|cargo-nextest\.tgz/, `${name} installs nextest itself`);
+      assert.match(workflow, /uses: \.\/\.github\/actions\/install-cargo-nextest\n/, `${name} installs no nextest`);
+    }
   });
 });

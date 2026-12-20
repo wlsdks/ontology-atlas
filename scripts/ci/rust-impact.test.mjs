@@ -285,7 +285,7 @@ test('a changed file selects its crate, the crates that read it, or every crate'
   assert.deepEqual(cratesOfPath('pnpm-lock.yaml', GRAPH), { crates: ['store'], alone: [] });
   assert.deepEqual(cratesOfPath('src/features/a.ts', GRAPH), { crates: [], alone: [] }, 'a plain path in a file that never finds the checkout is test data');
   assert.deepEqual(cratesOfPath('etc/passwd', GRAPH), { crates: ['files'], alone: [] }, 'a fixture literal over-selects, never under-selects');
-  for (const file of ['rust-toolchain.toml', '.cargo/config.toml', 'src-tauri/clippy.toml', '.github/workflows/windows-beta-check.yml', 'scripts/ci/rust-impact.mjs', 'scripts/ci/rust-test-crates.test.mjs']) {
+  for (const file of ['rust-toolchain.toml', '.cargo/config.toml', 'src-tauri/clippy.toml', '.github/workflows/windows-beta-check.yml', '.github/actions/install-cargo-nextest/action.yml', 'scripts/ci/rust-impact.mjs', 'scripts/ci/rust-test-crates.test.mjs']) {
     assert.ok(cratesOfPath(file, GRAPH).every, `${file} selects every crate`);
   }
 });

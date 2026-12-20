@@ -43,6 +43,7 @@ on:
       - ".github/workflows/build-release-files.yml"
       - ".github/workflows/release-macos.yml"
       - ".github/workflows/windows-beta-check.yml"
+      - ".github/actions/install-cargo-nextest/**"
       - ".gitattributes"
       - "mcp/**"
       - "!mcp/**/*.test.mjs"
@@ -94,6 +95,7 @@ on:
       - ".github/workflows/build-release-files.yml"
       - ".github/workflows/release-macos.yml"
       - ".github/workflows/windows-beta-check.yml"
+      - ".github/actions/install-cargo-nextest/**"
       - ".gitattributes"
       - "mcp/**"
       - "!mcp/**/*.test.mjs"
@@ -387,29 +389,9 @@ jobs:
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
-      # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
-      # `D:` in a path given to it as a remote host.
       - name: Install cargo-nextest
         if: env.PLANNED == 'true'
-        shell: bash
-        env:
-          NEXTEST_VERSION: 0.9.154
-          NEXTEST_ASSET: x86_64-unknown-linux-gnu.tar.gz
-          NEXTEST_SHA256: 4168dffaa1d41dd9490c7027e4f59fe654d0a139cebcc96bf418d42c7c4b0e31
-        run: |
-          bin="$RUNNER_TEMP/nextest-bin"
-          mkdir -p "$bin"
-          cd "$bin"
-          curl -fsSLo cargo-nextest.tgz \
-            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
-          # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
-          # read; without `--strict`, BSD exits 0 on a malformed hash line.
-          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
-          tar xzf - < cargo-nextest.tgz
-          rm cargo-nextest.tgz
-          echo "$bin" >> "$GITHUB_PATH"
-          ./cargo-nextest --version
+        uses: ./.github/actions/install-cargo-nextest
 
       - name: Rust tests of the portable crates
         if: env.PLANNED == 'true'
@@ -690,29 +672,9 @@ jobs:
         if: env.PLANNED == 'true' && matrix.part == 1
         run: pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts
 
-      # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
-      # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
-      # `D:` in a path given to it as a remote host.
       - name: Install cargo-nextest
         if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
-        shell: bash
-        env:
-          NEXTEST_VERSION: 0.9.154
-          NEXTEST_ASSET: x86_64-pc-windows-msvc.tar.gz
-          NEXTEST_SHA256: f87b8ed439cdcee1a9d623a9535babf964ab02854904c8a25380d8bded267b40
-        run: |
-          bin="$RUNNER_TEMP/nextest-bin"
-          mkdir -p "$bin"
-          cd "$bin"
-          curl -fsSLo cargo-nextest.tgz \
-            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
-          # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
-          # read; without `--strict`, BSD exits 0 on a malformed hash line.
-          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
-          tar xzf - < cargo-nextest.tgz
-          rm cargo-nextest.tgz
-          echo "$bin" >> "$GITHUB_PATH"
-          ./cargo-nextest --version
+        uses: ./.github/actions/install-cargo-nextest
 
       # The `installed` crates read the checkout's node_modules, which only this job installs.
       - name: Rust tests of the app and platform crates on Windows
@@ -876,31 +838,9 @@ jobs:
         if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
         run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
 
-      # Before this step a `cfg(unix)` or macOS-only test first ran at release. The platform set
-      # includes vault-index's FAT32 and exFAT test, which mounts images with `hdiutil`.
-      # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
-      # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
-      # `D:` in a path given to it as a remote host.
       - name: Install cargo-nextest
         if: env.PLANNED == 'true'
-        shell: bash
-        env:
-          NEXTEST_VERSION: 0.9.154
-          NEXTEST_ASSET: universal-apple-darwin.tar.gz
-          NEXTEST_SHA256: 0418664e66de28e13d9e2cf8c3e0db947b2f59c6d5133c593538aef4e23f4ca8
-        run: |
-          bin="$RUNNER_TEMP/nextest-bin"
-          mkdir -p "$bin"
-          cd "$bin"
-          curl -fsSLo cargo-nextest.tgz \
-            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
-          # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
-          # read; without `--strict`, BSD exits 0 on a malformed hash line.
-          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
-          tar xzf - < cargo-nextest.tgz
-          rm cargo-nextest.tgz
-          echo "$bin" >> "$GITHUB_PATH"
-          ./cargo-nextest --version
+        uses: ./.github/actions/install-cargo-nextest
 
       - name: Rust tests of the app and platform crates on macOS
         if: env.PLANNED == 'true'

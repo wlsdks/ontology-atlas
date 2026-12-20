@@ -1,0 +1,46 @@
+name: Install cargo-nextest
+description: >-
+  Install the cargo-nextest release `src-tauri/.config/nextest.toml` requires,
+  the archive for the runner's system checked against its pinned SHA-256, into
+  a folder of its own that the step puts on PATH (the macOS runner has no Cargo
+  bin folder). Every Rust test job installs it here, so the version and hashes
+  live in one place (`scripts/ci/rust-test.test.mjs` holds the version equal).
+
+  Checkout cannot live here: a local composite action must already exist in the
+  workspace before the runner can load it.
+
+runs:
+  using: composite
+  steps:
+    - name: Install cargo-nextest
+      shell: bash
+      env:
+        NEXTEST_VERSION: 0.9.154
+      run: |
+        case "$RUNNER_OS" in
+          Linux)
+            asset=x86_64-unknown-linux-gnu.tar.gz
+            sha256=4168dffaa1d41dd9490c7027e4f59fe654d0a139cebcc96bf418d42c7c4b0e31 ;;
+          Windows)
+            asset=x86_64-pc-windows-msvc.tar.gz
+            sha256=f87b8ed439cdcee1a9d623a9535babf964ab02854904c8a25380d8bded267b40 ;;
+          macOS)
+            asset=universal-apple-darwin.tar.gz
+            sha256=0418664e66de28e13d9e2cf8c3e0db947b2f59c6d5133c593538aef4e23f4ca8 ;;
+          *)
+            echo "no cargo-nextest archive is pinned for $RUNNER_OS" >&2
+            exit 1 ;;
+        esac
+        bin="$RUNNER_TEMP/nextest-bin"
+        mkdir -p "$bin"
+        cd "$bin"
+        curl -fsSLo cargo-nextest.tgz \
+          "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${asset}"
+        # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
+        # read; without `--strict`, BSD exits 0 on a malformed hash line.
+        echo "${sha256}  cargo-nextest.tgz" | sha256sum -c --strict -
+        # From standard input, since GNU tar reads a `D:` in a path given to it as a remote host.
+        tar xzf - < cargo-nextest.tgz
+        rm cargo-nextest.tgz
+        echo "$bin" >> "$GITHUB_PATH"
+        ./cargo-nextest --version
