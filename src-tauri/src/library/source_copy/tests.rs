@@ -81,3 +81,44 @@ fn publishing_passes_over_a_name_taken_since_the_check_and_a_failed_fill_leaves_
     assert_eq!(left, vec!["a (2).md", "a.md"]);
     fs::remove_dir_all(fixture).unwrap();
 }
+
+/// A note-vault copy writes only at its own path: a link planted at the name or at a folder on
+/// the way is refused, never followed, and replacing a hard-linked copy leaves the other link.
+#[cfg(unix)]
+#[test]
+fn a_note_vault_copy_follows_no_planted_link_and_keeps_a_hard_link_apart() {
+    let (fixture, root) = fixture_with_vault("place-links");
+    let landing = format!("{SOURCES_DIR}/obsidian/obsidian-vault");
+    let landing_path = std::path::Path::new(&root).join(&landing);
+    fs::create_dir_all(&landing_path).unwrap();
+    let outside = fixture.join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("Home.md"), b"outside").unwrap();
+    let bytes: &[u8] = b"# Home, from the vault\n";
+    let (hash, _) = copy_hashing(&mut &bytes[..], &mut std::io::sink()).unwrap();
+    let place = |folder: &str, name: &str| {
+        place_source_at(&root, folder, name, &hash, &mut std::io::Cursor::new(bytes))
+    };
+
+    std::os::unix::fs::symlink(outside.join("Home.md"), landing_path.join("Home.md")).unwrap();
+    assert!(
+        place(&landing, "Home.md").is_err(),
+        "a link at the name was followed"
+    );
+    assert_eq!(fs::read(outside.join("Home.md")).unwrap(), b"outside");
+
+    std::os::unix::fs::symlink(&outside, landing_path.join("Projects")).unwrap();
+    assert!(place(&format!("{landing}/Projects"), "Home.md").is_err());
+    assert_eq!(fs::read(outside.join("Home.md")).unwrap(), b"outside");
+
+    fs::write(landing_path.join("Kept.md"), b"an earlier copy").unwrap();
+    fs::hard_link(landing_path.join("Kept.md"), outside.join("Kept.md")).unwrap();
+    let (placed, _, _) = place(&landing, "Kept.md").unwrap();
+    assert_eq!(placed, Placed::Replaced);
+    assert_eq!(fs::read(landing_path.join("Kept.md")).unwrap(), bytes);
+    assert_eq!(
+        fs::read(outside.join("Kept.md")).unwrap(),
+        b"an earlier copy"
+    );
+    fs::remove_dir_all(fixture).unwrap();
+}

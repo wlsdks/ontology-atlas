@@ -14,6 +14,7 @@ import {
 } from "@/features/library";
 
 import { cn } from "@/shared/lib/cn";
+import type { NoteVaultPick } from "@/shared/lib/vault-folder/native-vault/note-vault-protocol";
 
 import { AgentDoor } from "../agent/AgentDoor";
 import { FoundInFolder } from "../first-run/FoundInFolder";
@@ -24,13 +25,15 @@ import { SourceDropArea } from "../first-run/SourceDropArea";
 import type { useLibrarySources } from "../../model/sources/use-library-sources";
 
 export function LibraryEmptyFolderStage({
-  t, handle, nativeVaultRootPath, busy, openImport, conversationDoor, sources, agentName, agentConnected, agentChecking, wikiOnly = false,
+  t, handle, nativeVaultRootPath, busy, openImport, onNoteVault, conversationDoor, sources, agentName, agentConnected, agentChecking, wikiOnly = false,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   handle: FileSystemDirectoryHandle;
   nativeVaultRootPath: string | null;
   busy: boolean;
   openImport: () => void;
+  /** A dropped note vault, for the import dialog's confirm; nothing is copied before it. */
+  onNoteVault: (vault: NoteVaultPick) => void;
   /** The way back into a conversation started from this stage, while its dock is put away. */
   conversationDoor: ReactNode;
   sources: ReturnType<typeof useLibrarySources>;
@@ -69,7 +72,15 @@ export function LibraryEmptyFolderStage({
     if (copyNeedsConfirm(next.files, next.totalBytes)) setConfirming(next);
     else startCopy(next);
   }, [busy, copying, startCopy, vaultScope]);
-  const { over } = useSourceDrop({ nativeRootPath: nativeVaultRootPath, onRequest: request });
+  const noteVault = useCallback((vault: NoteVaultPick) => {
+    if (busy || copying) {
+      setNotice({ kind: "busy" });
+      return;
+    }
+    setNotice(null);
+    onNoteVault(vault);
+  }, [busy, copying, onNoteVault]);
+  const { over } = useSourceDrop({ nativeRootPath: nativeVaultRootPath, onRequest: request, onNoteVault: noteVault });
 
   const agentNote = agentConnected || agentChecking ? null : (
     <p data-testid="library-start-agent-note" className={cn(stageStyles.row, "motion-stagger-fade text-body text-[color:var(--color-text-tertiary)]")}>
