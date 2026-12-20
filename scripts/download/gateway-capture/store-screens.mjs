@@ -26,7 +26,7 @@ const CONCEPT_PICTURE = { width: 672, height: 378 };
 /**
  * Device pixels per CSS pixel of every store picture. The Overview's 75rem column draws them up to
  * about 1.24x their CSS size, so a 2x screen needs 2.48; 2 left them soft. The Overview's contract
- * holds the files to it as `STORE_PICTURE_RATIO` (`src/views/download/model/gateway-screens.ts`).
+ * holds the files to it as `STORE_PICTURE_RATIO` (`tests/contract/brand/gateway-screen-assets.contract.test.ts`).
  */
 const PICTURE_RATIO = 2.5;
 /**
