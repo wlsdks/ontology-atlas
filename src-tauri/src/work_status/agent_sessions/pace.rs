@@ -37,6 +37,13 @@ impl Pace {
         due
     }
 
+    /// Counts the gap to the next read from `now`, when the read taken ended, if a read was taken.
+    pub(crate) fn read_ended(&mut self, now: Instant) {
+        if let Some(last) = self.last_read.as_mut() {
+            *last = (*last).max(now);
+        }
+    }
+
     /// The next ask reads as after a change: at least `CHANGE_GAP` after the last read, never at
     /// once. For a read the person switched off and on again.
     pub(crate) fn expect_change(&mut self) {

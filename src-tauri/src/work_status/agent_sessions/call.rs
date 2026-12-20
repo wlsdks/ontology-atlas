@@ -16,6 +16,8 @@ const EXIT_POLL: Duration = Duration::from_millis(20);
 /// Claude Code's documented switch for its updater, telemetry and flag fetches. A plain call was
 /// seen to try one HTTPS connection; the list itself needs none.
 const QUIET_SWITCH: (&str, &str) = ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
+/// Which config home a Claude Code program keeps its sessions in, when not `~/.claude`.
+const CONFIG_DIR_VARIABLE: &str = "CLAUDE_CONFIG_DIR";
 const SANDBOX_PROGRAM: &str = "/usr/bin/sandbox-exec";
 /// Everything the program could do before, except open a socket.
 const NO_NETWORK_PROFILE: &str = "(version 1)(allow default)(deny network*)";
@@ -32,8 +34,14 @@ pub(crate) fn installed_program(home: &Path) -> Option<PathBuf> {
 }
 
 /// The call, whole: the program under the no-network sandbox, its two arguments, an environment of
-/// `HOME` and the quiet switch, Atlas's own folder to stand in, and no input.
-pub(crate) fn list_command(program: &Path, home: &Path, working_folder: &Path) -> Command {
+/// `HOME`, the quiet switch and, for a config home other than `~/.claude`, `CLAUDE_CONFIG_DIR`
+/// naming it, Atlas's own folder to stand in, and no input.
+pub(crate) fn list_command(
+    program: &Path,
+    home: &Path,
+    config_dir: Option<&Path>,
+    working_folder: &Path,
+) -> Command {
     let mut command = Command::new(SANDBOX_PROGRAM);
     crate::child_process::no_console::hide_console(&mut command);
     command
@@ -47,6 +55,9 @@ pub(crate) fn list_command(program: &Path, home: &Path, working_folder: &Path) -
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
+    if let Some(config_dir) = config_dir {
+        command.env(CONFIG_DIR_VARIABLE, config_dir);
+    }
     command
 }
 
