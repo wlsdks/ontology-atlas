@@ -46,7 +46,7 @@ const executableSuffix = (triple) => (triple.includes('-windows-') ? '.exe' : ''
  * The folder Cargo builds into when run from `root`: the one `CARGO_TARGET_DIR` (or its longer name
  * `CARGO_BUILD_TARGET_DIR`) names, read from `root` when relative, else `src-tauri/target`.
  */
-export function cargoTargetDir(root, env = process.env) {
+function cargoTargetDir(root, env = process.env) {
   const named = env.CARGO_TARGET_DIR || env.CARGO_BUILD_TARGET_DIR;
   return named ? path.resolve(root, named) : path.join(root, 'src-tauri', 'target');
 }

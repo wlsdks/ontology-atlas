@@ -39,7 +39,7 @@ import { hostProgramTriple, pinnedToolchain } from '../packaging/rust-mcp-progra
 import { builtWith, filesIn, foldersIn, holdProfile, registryPackages, unitsIn } from './build-folder.mjs';
 
 export const STAGING_PREFIX = 'atlas-target-seed-';
-export const PROFILES = Object.freeze(['debug', 'release']);
+const PROFILES = Object.freeze(['debug', 'release']);
 const TIME_LIMIT_MS = 20_000;
 /** When every donor is busy, the best one may only be seeding another worktree, which ends soon. */
 const WAIT_FOR_SEEDER_SECONDS = 4;
