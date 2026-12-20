@@ -85,24 +85,27 @@ export const AGENTS_TABS = ["agents", "models", "mcp"] as const;
 /** Where an `?tab=mcp` link lands on the board: its first Connect, or the connectors card. */
 export const MCP_SECTIONS = ["share", "connectors"] as const;
 
-const agentsFields = {
+/** Which section of agent setup an address opens: the Agents page's, and Harness › Setup's on a codebase folder. */
+const agentSetupFields = {
   tab: oneOf(AGENTS_TABS),
-  returnTo: oneOf(["changes"]),
   mcp: oneOf(MCP_SECTIONS),
   install: anyText,
+  returnTo: oneOf(["changes"]),
 };
+
+const agentsFields = agentSetupFields;
 
 export type AgentsSearch = ScreenSearch<typeof agentsFields>;
 
 export const agentsSearch = screenSearch(agentsFields);
 
 /**
- * The Harness views in strip order. Improve is drawn only with a connected repository in the app,
- * Conflicts only when that repository has two or more worktrees, Experiments only when it declares
- * an experiment record;
+ * The Harness views in strip order. Setup (installing, signing in to and connecting an agent) is
+ * always drawn; Improve only with a connected repository in the app, Conflicts only when that
+ * repository has two or more worktrees, Experiments only when it declares an experiment record;
  * the arrival view and where an unavailable or retired address lands are `harness-view-state.ts`'s.
  */
-export const HARNESS_VIEWS = ["improve", "context", "guardrails", "checks", "conflicts", "experiments"] as const;
+export const HARNESS_VIEWS = ["setup", "context", "guardrails", "checks", "improve", "conflicts", "experiments"] as const;
 /** Views an older address may name, each answered with the view that replaced it and written back as that name. */
 export const RETIRED_HARNESS_VIEWS = {
   overview: "context",
@@ -115,6 +118,8 @@ export const RETIRED_HARNESS_VIEWS = {
 
 const harnessFields = {
   view: oneOfOrRetired(HARNESS_VIEWS, RETIRED_HARNESS_VIEWS),
+  /** Setup's section, as the Agents page's address names it (`/agents?tab=models` arrives here). */
+  ...agentSetupFields,
   /** Experiments' Tested filter: the records that name this subject. */
   subject: anyText,
 };

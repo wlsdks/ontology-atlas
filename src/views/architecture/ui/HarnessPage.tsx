@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { AGENT_TOOL_LABELS, type AgentTool } from '@/entities/agent-files';
@@ -49,6 +49,7 @@ import {
 } from '@/widgets/harness-scopes';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
+import { useAgentInstalled } from '../model/use-agent-installed';
 import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
 import { HarnessRebindSource } from './HarnessRebindSource';
@@ -121,7 +122,7 @@ function readNothing(state: HarnessImproveState | null): boolean {
   );
 }
 
-function HarnessPageInner({ search }: { search: HarnessSearch }) {
+function HarnessPageInner({ search, setup }: { search: HarnessSearch; setup: ReactNode }) {
   const t = useTranslations('harness');
   const [reloadNonce, setReloadNonce] = useState(0);
   /* The page keeps the last pick: the read it starts unmounts the stage that made it. */
@@ -174,12 +175,14 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const improveState = improve.load.status === 'ready' ? improve.load.state : null;
   /* Read whichever tab shows: the first answer says whether there is a Conflicts tab at all. */
   const conflicts = useHarnessConflicts(improveRoot);
+  const agentInstalled = useAgentInstalled();
   // Read as of the router's latest navigation: a tab chosen by keyboard is focused and selected in one render.
-  const view = resolveAddressView(useScreenSearch(search, harnessSearch), {
-    drawn: improveRoot !== null,
-    empty: readNothing(improveState),
-  });
-  const section: HarnessSectionTab | null = view === 'improve' || view === 'conflicts' || view === 'experiments' ? null : view;
+  const view = resolveAddressView(
+    useScreenSearch(search, harnessSearch),
+    { drawn: improveRoot !== null, empty: readNothing(improveState), proposals: (improveState?.proposals.length ?? 0) > 0 },
+    agentInstalled,
+  );
+  const section: HarnessSectionTab | null = view === 'setup' || view === 'improve' || view === 'conflicts' || view === 'experiments' ? null : view;
   /* One line at the top of the section tabs until the first check ends; Improve's first-check panel is its own. */
   const showFirstNotice =
     improveState !== null &&
@@ -234,9 +237,14 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     reportState.status === 'no-source' ||
     (reportState.status === 'failed' &&
       (leavesNoReadableRoot(reportState.code) || reportState.code === 'harness-unsupported-platform'));
-  const views = HARNESS_VIEWS.filter((id) =>
-    id === 'improve' ? improveRoot !== null : id === 'conflicts' ? conflicts.drawn : id !== 'experiments' || experiments.drawn,
-  );
+  /* Before a repository is read, Setup stands beside the door (Context), which needs no reading. */
+  const views = door
+    ? (['setup', 'context'] as const)
+    : HARNESS_VIEWS.filter((id) =>
+        id === 'improve' ? improveRoot !== null : id === 'conflicts' ? conflicts.drawn : id !== 'experiments' || experiments.drawn,
+      );
+  const shownView: HarnessView = door && view !== 'setup' ? 'context' : view;
+  const onSetup = view === 'setup';
   /*
    * A tab counts what there is to act on, only above zero: Improve its proposals waiting, in the
    * accent; Conflicts its conflicting pairs; Context and Guardrails their problems. Checks, and a
@@ -259,17 +267,17 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       return count > 0 ? { key: id, label, count, warning: true, ariaLabel: t('tabs.conflictsAria', { label, count }) } : { key: id, label };
     }
     /* Experiments carries no number: a record is evidence to read, not work to act on. */
-    if (!model || id === 'checks' || id === 'experiments') return { key: id, label };
+    if (!model || id === 'setup' || id === 'checks' || id === 'experiments') return { key: id, label };
     const problems = sectionProblemCount(model, id);
     return problems > 0 ? { key: id, label, count: problems, warning: true, ariaLabel: t('tabs.problemsAria', { label, problems }) } : { key: id, label };
   };
-  const switcher = door ? null : (
+  const switcher = (
     /* A tab set, not a radiogroup: the labels swap whole panels (APG), and specs assert no `radio` role on this route. */
     <TabBar
       ariaLabel={t('viewsAria')}
       placement="toolbar"
       idPrefix="harness"
-      activeKey={view}
+      activeKey={shownView}
       onSelect={(key) => {
         const next = HARNESS_VIEWS.find((candidate) => candidate === key);
         if (next) {
@@ -277,7 +285,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           replaceSearch((previous) => withHarnessView(previous, next));
         }
       }}
-      items={views.map(tabOf)}
+      items={views.map((id) => (door ? { key: id, label: t(`views.${id}`) } : tabOf(id)))}
     />
   );
 
@@ -379,8 +387,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     ) : null;
 
   /* An address can name Conflicts or Experiments while its tab is not drawn: the panel then names itself. */
-  const tabless = (view === 'conflicts' && !conflicts.drawn) || (view === 'experiments' && !experiments.drawn);
-  const fills = door || (section !== null && reportState.status !== 'ready');
+  const tabless = !door && ((view === 'conflicts' && !conflicts.drawn) || (view === 'experiments' && !experiments.drawn));
+  const fills = onSetup || door || (section !== null && reportState.status !== 'ready');
   /* A tab drawn as list and inspector: from 1040 its panes scroll, not the panel. */
   /* After the first check, Improve's status is the page's live fact; before it, the tab's own first line. */
   const barStatus =
@@ -389,6 +397,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       : null;
   const paned =
     !door &&
+    !onSetup &&
     (view === 'conflicts' || view === 'experiments' || (section === null && improveRoot !== null) || (section !== null && reportState.status === 'ready'));
   const contextArea = model ? sectionArea(model, 'context') : undefined;
 
@@ -401,7 +410,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         tabsTestId="harness-views"
         tabs={switcher}
         actions={
-          door ? null : (
+          door || onSetup ? null : (
             <>
               {chip}
               {view === 'conflicts' ? <ConflictsHeaderActions conflicts={conflicts} /> : null}
@@ -439,10 +448,10 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           </p>
         )}
         <div
-          role={door ? undefined : 'tabpanel'}
-          id={door ? undefined : `harness-tabpanel-${view}`}
-          aria-labelledby={door || tabless ? undefined : `harness-tab-${view}`}
-          aria-label={tabless && !door ? t(`views.${view === 'experiments' ? 'experiments' : 'conflicts'}`) : undefined}
+          role="tabpanel"
+          id={`harness-tabpanel-${shownView}`}
+          aria-labelledby={tabless ? undefined : `harness-tab-${shownView}`}
+          aria-label={tabless ? t(`views.${view === 'experiments' ? 'experiments' : 'conflicts'}`) : undefined}
           tabIndex={-1}
           ref={setScroller}
           data-testid="harness-scroll"
@@ -456,12 +465,14 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
               : [
                   'pb-[var(--page-bottom-breath)]',
                   HARNESS_GUTTER_X,
-                  !door && 'pt-6',
+                  (!door || onSetup) && 'pt-6',
                   fills && 'flex flex-col',
                 ],
           )}
         >
-          {door ? (
+          {onSetup ? (
+            setup
+          ) : door ? (
             doorBody
           ) : view === 'conflicts' ? (
             <HarnessConflictsView key={improveRoot} conflicts={conflicts} />
@@ -501,8 +512,11 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   );
 }
 
-/** The exported HTML holds only the neutral loading surface: a restored folder is known after hydration. */
-export function HarnessPage({ search }: { search: HarnessSearch }) {
+/**
+ * The exported HTML holds only the neutral loading surface: a restored folder is known after hydration.
+ * `setup` is the Agents page drawn as the Setup view, which the route composes.
+ */
+export function HarnessPage({ search, setup = null }: { search: HarnessSearch; setup?: ReactNode }) {
   const hydrated = useHydrated();
-  return hydrated ? <HarnessPageInner search={search} /> : <RouteLoadingFallback />;
+  return hydrated ? <HarnessPageInner search={search} setup={setup} /> : <RouteLoadingFallback />;
 }

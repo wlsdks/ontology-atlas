@@ -1,6 +1,6 @@
 {
   "writesHeading": "When an agent writes",
-  "doorsHeading": "Managed in Agents",
+  "doorsHeading": "Managed in Agent setup",
   "wikiWriteModeKeywords": "wiki page compile fix proposal permission ask auto write",
   "askBeforeEveryWriteKeywords": "ask approve approval permission card write undo agent",
   "codingToolsLabel": "Coding agents",

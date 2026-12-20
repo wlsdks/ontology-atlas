@@ -302,13 +302,13 @@ test.describe("the tab row and the rail", () => {
     });
 
     for (const count of [0, 3]) {
-      test(`the Improve tab counts ${count} as For you's tile does`, async ({ page }) => {
+      test(`the Improve tab counts ${count} as the Needs input tile does`, async ({ page }) => {
         await open(page, improveState({ badgeCount: count }));
         await expect(tab(page, "improve")).toHaveText(count > 0 ? `개선${count}` : "개선");
-        // For you's tile carries Improve's proposals; Harness's own tile shows no count.
-        const forYou = page.getByTestId("app-nav-rail-item-forYou");
-        if (count > 0) await expect(forYou).toContainText(String(count));
-        else await expect(forYou).not.toContainText(/\d/);
+        // The Needs input tile carries Improve's proposals; Harness's own tile shows no count.
+        const needsInput = page.getByTestId("app-nav-rail-item-forYou");
+        if (count > 0) await expect(needsInput).toContainText(String(count));
+        else await expect(needsInput).not.toContainText(/\d/);
         await expect(page.getByTestId("app-nav-rail-item-architecture")).not.toContainText(/\d/);
       });
     }
@@ -327,7 +327,7 @@ test.describe("the tab row and the rail", () => {
       await page.getByRole("option", { name: "Codex", exact: true }).click();
       await expect(tab(page, "guardrails")).toHaveText("가드레일");
       // Checks counts nothing on its tab: its stages carry their own counts.
-      await expect(tab(page, "checks")).toHaveText("검증");
+      await expect(tab(page, "checks")).toHaveText("훅·CI");
       // The missing hook is Claude Code's: under Codex the dot goes with it.
       await expect(page.locator("[data-tab-warning]")).toHaveCount(0);
       await shot(page, "context-codex-1512");

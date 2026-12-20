@@ -49,7 +49,7 @@
     "project": "Project",
     "domain": "Domain",
     "capability": "Capability",
-    "element": "Element"
+    "element": "Component"
   },
   "whyRequired": "Why it depends on it",
   "whyDependsHint": "What breaks in {source} when {target} changes?",

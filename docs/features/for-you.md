@@ -12,7 +12,9 @@ For you lists, in one place, what only the person can decide in the open
 folder, and opens the screen where each is decided. It decides nothing itself.
 The plan and its acceptance criteria live in
 [the spec](../specs/2026-12-19-for-you-tab.md); the route is decision
-`5439c250`.
+`5439c250`. Since 2026-12-20 its tile and page title read **Needs input** (in all four locales;
+decision "Workshop is renamed Agents and Your turn reads Needs input"), and the waiting
+count stays on its tile.
 
 ## What you can do
 

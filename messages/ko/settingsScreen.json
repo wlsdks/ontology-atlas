@@ -1,7 +1,7 @@
 {
   "languageLabel": "언어",
   "viewModeLabel": "보기 모드",
-  "viewModeCaption": "일반: 코드 요소를 접고 쉬운 말로 보여줘요",
+  "viewModeCaption": "일반: 코드 컴포넌트를 접고 쉬운 말로 보여줘요",
   "viewModeDev": "개발",
   "viewModePlain": "일반",
   "textSizeLabel": "글자 크기",

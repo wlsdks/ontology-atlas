@@ -32,7 +32,7 @@
     },
     "other": {
       "title": "Another service",
-      "body": "Add one by hand under MCP servers in Agents.",
+      "body": "Add one by hand under MCP servers in Agent setup.",
       "example": ""
     }
   },
@@ -58,7 +58,7 @@
   "setupConflict": "These settings changed, were removed, or match more than one saved entry. Review the current settings before continuing.",
   "setupStopped": "Setup stopped. A save already started may finish. Review the saved settings before continuing.",
   "setupFolderUnavailable": "This folder is unavailable. Reopen the folder to resume setup, or close this window.",
-  "setupRuntimeUnavailable": "Atlas could not find the local tool this service needs. Review the service settings in Agents, or use Add files.",
+  "setupRuntimeUnavailable": "Atlas could not find the local tool this service needs. Review the service settings in Agent setup, or use Add files.",
   "addFiles": "Add files",
   "whatLabel": "What should it bring?",
   "whatNext": "A conversation opens next. It searches, shows you at most {limit, plural, one {# document} other {# documents}}, and waits for you to pick; each one you pick is written under {folder} and asks your permission first. Nothing outside that folder is touched.",

@@ -70,7 +70,7 @@ describe("NewDocKindDialog", () => {
     const onClose = vi.fn();
     render(<NewDocKindDialog open onSelect={onSelect} onClose={onClose} />);
 
-    fireEvent.click(screen.getByText("Element"));
+    fireEvent.click(screen.getByText("Component"));
     const title = screen.getByRole("textbox");
     fireEvent.change(title, { target: { value: "Existing" } });
     fireEvent.submit(title.closest("form")!);

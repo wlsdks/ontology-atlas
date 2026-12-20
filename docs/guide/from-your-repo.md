@@ -49,7 +49,7 @@ either create starter documents or let you start by hand.
 
 **Build from code with an API key or a local model.** In the macOS app, the
 agent panel beside the map has **Build from code**. It needs a model set up under
-**Agents** › **Models** and code connected to the folder: keep the folder inside
+**Agent setup** › **Models** and code connected to the folder: keep the folder inside
 your project as `atlas/`, or connect the code from the project on the map.
 Press it and the agent maps the code in the conversation, using the same tools a
 coding agent gets. What the tools read goes to the model you chose. Each change

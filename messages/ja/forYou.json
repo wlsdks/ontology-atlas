@@ -1,5 +1,5 @@
 {
-  "title": "あなたの番",
+  "title": "入力待ち",
   "head": {
     "stopped": "エージェント{count}件が止まっています",
     "waiting": "{parts}が待っています",
@@ -94,7 +94,7 @@
       "then": "{agent}はこれを使わずに別の方法を探すか、もう一度尋ねます。"
     },
     "workshop": {
-      "when": "作業室で開くと",
+      "when": "エージェント画面で開くと",
       "then": "このセッションのターミナルで許可または拒否します"
     },
     "wait": {
@@ -127,7 +127,7 @@
   },
   "action": {
     "conversation": "会話を開く",
-    "workshop": "作業室で表示",
+    "workshop": "エージェント画面で表示",
     "document": "ドキュメントを開く",
     "unknowns": "レビューで答える",
     "keep": "適用",
@@ -193,7 +193,7 @@
     "vault": "いまはドキュメントの質問を読めませんでした。理由は<link>{place}</link>で確認できます。"
   },
   "notReadPlace": {
-    "sessions": "作業室",
+    "sessions": "エージェント画面",
     "harness": "ハーネス",
     "vault": "未検証"
   },

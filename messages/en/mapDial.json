@@ -1,9 +1,9 @@
 {
   "keyCapability": "Capability",
-  "keyElement": "Element",
+  "keyElement": "Component",
   "keyStale": "Evidence needs rechecking",
   "keySelection": "Bright · selected and directly related",
-  "units": "{capabilities, plural, one {# capability} other {# capabilities}} · {elements, plural, one {# element} other {# elements}}",
+  "units": "{capabilities, plural, one {# capability} other {# capabilities}} · {elements, plural, one {# component} other {# components}}",
   "stale": "{count, number} stale",
   "orphans": "{count, plural, one {# concept belongs} other {# concepts belong}} to no domain",
   "more": "+{count, number} more",

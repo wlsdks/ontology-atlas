@@ -32,7 +32,7 @@
     },
     "other": {
       "title": "其他服务",
-      "body": "请在“智能体”的 MCP 服务器标签页中手动添加。",
+      "body": "请在“智能体设置”的 MCP 服务器标签页中手动添加。",
       "example": ""
     }
   },
@@ -66,7 +66,7 @@
   "setupConflict": "设置已更改、已删除，或存在多个匹配项。请先查看当前设置再继续。",
   "setupStopped": "设置已停止。已开始的保存仍可能完成。请先查看已保存设置再继续。",
   "setupFolderUnavailable": "此文件夹不可用。请重新打开文件夹以继续设置，或关闭此窗口。",
-  "setupRuntimeUnavailable": "Atlas 找不到该服务所需的本地工具。请在“智能体”中查看服务设置，或使用“添加文件”。",
+  "setupRuntimeUnavailable": "Atlas 找不到该服务所需的本地工具。请在“智能体设置”中查看服务设置，或使用“添加文件”。",
   "addFiles": "添加文件",
   "noteVault": {
     "pickTitle": "选择你的 Obsidian 仓库文件夹",

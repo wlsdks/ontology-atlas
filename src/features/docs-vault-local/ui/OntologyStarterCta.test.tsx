@@ -40,7 +40,7 @@ describe('OntologyStarterCta', () => {
     expect(screen.getByText(/Claude Code, Cursor, Codex용/)).toBeInTheDocument();
     expect(screen.getByText('온톨로지가 기록하는 것')).toBeInTheDocument();
     expect(screen.getByText(/무엇에 의존하며/)).toBeInTheDocument();
-    expect(screen.getByText(/프로젝트·도메인·역량·요소와 관계/)).toBeInTheDocument();
+    expect(screen.getByText(/프로젝트·도메인·기능·컴포넌트와 관계/)).toBeInTheDocument();
     expect(screen.getByText('로컬 파일')).toBeInTheDocument();
     expect(screen.getByText('연결 검사')).toBeInTheDocument();
     expect(screen.getByText('먼저 읽기')).toBeInTheDocument();

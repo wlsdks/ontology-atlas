@@ -2,7 +2,7 @@
   "needs": "의존 대상",
   "neededBy": "사용처",
   "otherLinks": "그 밖의 관계 {count, number}",
-  "elements": "구현 요소 {count, number}",
+  "elements": "컴포넌트 {count, number}",
   "domains": "도메인 {count, number}",
   "describes": "설명하는 개념",
   "showMore": "{count, number}개 더 보기",

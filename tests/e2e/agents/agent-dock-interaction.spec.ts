@@ -169,7 +169,9 @@ test.describe("agent destination chat", () => {
     });
     await page.goto('/ko/?guides=off&e2e=1');
     await page.getByTestId('first-run-open').click();
-    await page.getByTestId('app-nav-rail').getByRole('link', { name: '에이전트', exact: true }).click();
+    // A code folder keeps agent setup in Harness › Setup.
+    await page.getByTestId('app-nav-rail-item-architecture').click();
+    await page.locator('#harness-tab-setup').click();
     // A folder no agent reads yet lands on MCP; the runner is chosen on the chat tab.
     await page.getByTestId('agents-tab-agents').click();
     await page.getByTestId('agents-chat-row-codex-acp').click();
@@ -218,7 +220,9 @@ test.describe("agent connect panel census", () => {
     await page.setViewportSize({ width: 1512, height: 900 });
     await installDesktopRailRuntime(page);
     await mountDesktopVault(page, "ko");
-    await page.getByTestId("app-nav-rail-item-agents").click();
+    // A code folder keeps agent setup in Harness › Setup.
+    await page.getByTestId("app-nav-rail-item-architecture").click();
+    await page.locator("#harness-tab-setup").click();
     await page.getByTestId("agents-tab-mcp").click();
 
     const mcp = page.getByTestId("agents-mcp");
@@ -263,7 +267,9 @@ test.describe("agent connect panel census", () => {
       await installDesktopRailRuntime(page, { [path]: body }, undefined, { writable: true });
       await page.goto('/ko/?guides=off');
       await page.getByTestId('first-run-open').click();
-      await page.getByTestId('app-nav-rail-item-agents').click();
+      // A code folder keeps agent setup in Harness › Setup.
+      await page.getByTestId('app-nav-rail-item-architecture').click();
+      await page.locator('#harness-tab-setup').click();
       await page.getByTestId('agents-tab-mcp').click();
       const opener = page.getByTestId('agent-setup-verify-open');
       // Reproduce WebKit pointer activation: clicking need not move DOM focus onto a button.

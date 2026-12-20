@@ -31,7 +31,7 @@ As a result:
 ## Connect from the app
 
 1. Open your ontology folder in the app.
-2. Choose **Agents** in the sidebar, then the **MCP** tab.
+2. Open **Agent setup** (in a code folder, **Harness** in the sidebar, then **Setup**), then the **MCP** tab.
 3. Under **Connect this folder to an agent**, press **Connect** on the row for
    your tool.
 

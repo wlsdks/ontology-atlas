@@ -324,7 +324,7 @@ test.describe("the Library on its first day, with no agent", () => {
 
     // It lands on the destination the rail names, with the rail's own word for it.
     await expect(page).toHaveURL(/\/en\/agents/, { timeout: 30_000 });
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Agents");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Agent setup");
     /* The landing shows the shelf of agents to install, which the real detection fills. */
     await expect(page.getByTestId("agents-shelf")).toBeVisible({
       timeout: 30_000,

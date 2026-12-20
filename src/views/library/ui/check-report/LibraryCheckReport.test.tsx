@@ -172,7 +172,7 @@ describe("the check's answer is a page in the pane", () => {
     const rows = screen.getAllByTestId("library-candidate");
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain("Export Worker");
-    expect(rows[0]!.textContent).toContain("element");
+    expect(rows[0]!.textContent).toContain("component");
     expect(rows[0]!.textContent).toContain("on 2 pages");
     expect(rows[1]!.textContent).toContain("stays in the wiki");
     expect(screen.getAllByTestId("library-candidate-propose")).toHaveLength(1);

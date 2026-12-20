@@ -89,7 +89,7 @@ describe('MeaningEditorPanel', () => {
     const options = screen.getAllByTestId('meaning-editor-target-option');
     expect(options).toHaveLength(1);
     expect(options[0]).toHaveTextContent('Token signer');
-    expect(options[0]).toHaveTextContent('Element · Agent access');
+    expect(options[0]).toHaveTextContent('Component · Agent access');
   });
 
   it("keeps the field focused while a target is pressed, so WebKit's blur cannot close the list before the click", () => {

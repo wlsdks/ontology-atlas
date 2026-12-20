@@ -61,7 +61,7 @@
     "domain": "ドメイン",
     "domains": "所属するドメイン",
     "capabilities": "含むケイパビリティ",
-    "elements": "含む要素",
+    "elements": "含むコンポーネント",
     "dependencies": "依存先",
     "depends_on": "依存先",
     "relates": "関連先",

@@ -53,7 +53,7 @@
       "listName": {
         "domains": "领域",
         "capabilities": "能力",
-        "elements": "元素",
+        "elements": "组件",
         "domain": "领域"
       },
       "movedPreview": "{name} 把它列在 {from} 中；保存后会移到 {to} 中。",
@@ -270,7 +270,7 @@
     "copyFirstContactProofFailed": "复制失败",
     "copyFirstContactProofTitle": "复制从其他代码文件夹打开智能体时需要检查的最少步骤。",
     "syncAfterChangeTitle": "修改代码之后",
-    "syncAfterChangeDesc": "如果出现了新的领域、能力、元素或关系，或者它们被重命名了，请在结束之前同步这个文件夹。只改了错别字、注释、格式、配置或测试数据时可以跳过。",
+    "syncAfterChangeDesc": "如果出现了新的领域、能力、组件或关系，或者它们被重命名了，请在结束之前同步这个文件夹。只改了错别字、注释、格式、配置或测试数据时可以跳过。",
     "copyPostChangeSync": "复制同步步骤",
     "copyPostChangeSyncCopied": "已复制同步步骤",
     "copyPostChangeSyncFailed": "复制失败",

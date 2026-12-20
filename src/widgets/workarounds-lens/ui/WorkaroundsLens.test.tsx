@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { FixRecord, FixVerdict } from '@/shared/lib/workarounds';
+import { weekEndDay, type FixRecord, type FixVerdict } from '@/shared/lib/workarounds';
 
 import type { FixRunView } from '../model/lens-model';
 import {
@@ -136,8 +136,17 @@ describe('WorkaroundsLens states', () => {
     expect(screen.getAllByText('rowGrowth').length).toBeGreaterThan(0);
     shown('offMapShare');
     within(screen.getByTestId('workarounds-total')).getByText('chip');
-    within(screen.getByTestId('workarounds-total')).getByText('chipChange');
+    within(screen.getByTestId('workarounds-total')).getByText('chipSince');
     expect(screen.getByTestId('workarounds-strip').dataset.size).toBe('compact');
+  });
+
+  it('dates the total’s and a place’s change as the chip does, at the end of the baseline week', () => {
+    renderLens({ selectedPlaceId: LIBRARY_PLACE });
+    const baseline = manyReport.weeks[manyReport.weeks.length - 9]!.weekStart;
+    expect(screen.getByTestId('workarounds-total-change')).toHaveTextContent('chipSince');
+    expect(screen.getByTestId('workarounds-inspector-change')).toHaveTextContent('chipSince');
+    expect(translated.values.get('chipSince')?.since).toBe(weekEndDay(baseline));
+    expect(weekEndDay(baseline)).not.toBe(baseline);
   });
 
   it('some files unreadable and a short history: both are said', () => {
@@ -276,7 +285,7 @@ describe('WorkaroundsLens states', () => {
     shown('result.discard');
   });
 
-  it('failed to start: the reason and Open Agents, with no record left', () => {
+  it('failed to start: the reason and Open Agent setup, with no record left', () => {
     const props = withFix(null, { phase: 'startFailed', reason: 'offline' });
     shown('result.startFailed');
     fireEvent.click(screen.getByText('result.openAgents'));

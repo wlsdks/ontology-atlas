@@ -8,7 +8,7 @@ routes: [/architecture]
 
 # Harness
 
-### `/architecture` — Harness: Improve, Context, Guardrails, Checks, Conflicts, Experiments
+### `/architecture` — Harness: Setup, Context, Guardrails, Hooks & CI, Improve, Conflicts, Experiments
 
 **The tab is Harness (`harness.title`) and it answers "what does an agent meet in this repository"**
 (2026-09-13, `docs/records/decisions/2026-09-13-architecture-tab-becomes-harness-3a63ada4-031c-41af-8b9d-6d6f7f2a5138.md`).
@@ -45,7 +45,17 @@ product domain. Every retired view (`overview`, `architecture`, `structure`, `co
 `sensors`, `guides`) and an address with `?role=` or `?stage=` lands on Context, so an old link
 and the tab a person presses agree.
 
-**The arrival is Improve** when it is drawn, unless its last check read nothing; then Context.
+**Setup comes first since 2026-12-20** (decision "Agent setup moves into Harness"): on a codebase
+folder, agent setup has no rail tile and lives here as **Setup** (`?view=setup`), which renders the
+Agents page's sections (chat agents, MCP, models) with their `?tab=`, `?mcp=` and `?install=`; an
+old `/agents` address opens it on the same section. The order is Setup · Context · Guardrails ·
+Hooks & CI · Improve, then Conflicts and Experiments. Checks shows as **Hooks & CI** and keeps
+`?view=checks`. Before a reading (no repository, ungranted, refused binding, a browser) the page
+draws Setup and Context, Context holding the stage below.
+
+**The arrival is Improve** while it has proposals; otherwise Setup while this computer has no
+coding agent installed; otherwise Improve when its last check read something, and Context when it
+read nothing or Improve is not drawn.
 Almost the whole harness lives in dot directories, which only the installed app's read-only harness
 commands can read. A pressed tab writes `?view=`, and an address that names a view always wins.
 

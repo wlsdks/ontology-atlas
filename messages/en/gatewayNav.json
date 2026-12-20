@@ -21,7 +21,7 @@
     "firstFiveMinutes": "Getting started",
     "readingTheMap": "Reading the map",
     "vaultStructure": "The ontology folder: Markdown files and their info block",
-    "whatBecomesANode": "Choosing concepts: domain, capability, element",
+    "whatBecomesANode": "Choosing concepts: domain, capability, component",
     "relations": "Relations between concepts",
     "studio": "Editing concepts and relations",
     "fromYourRepo": "Build the first map from your code",

@@ -21,7 +21,6 @@ export interface NavRailContextAddresses {
   map?: AppAddress;
   docs?: AppAddress;
   projects?: AppAddress;
-  agents?: AppAddress;
 }
 
 interface NavRailShellContextValue extends NavRailShellState {

@@ -1,5 +1,5 @@
 {
-  "title": "轮到你",
+  "title": "需要输入",
   "head": {
     "stopped": "{count} 个智能体停下了",
     "waiting": "{parts} 在等待",
@@ -94,7 +94,7 @@
       "then": "{agent} 会另找办法，或再次询问。"
     },
     "workshop": {
-      "when": "在工作室中打开后",
+      "when": "在智能体页面中打开后",
       "then": "在这个会话的终端中允许或拒绝"
     },
     "wait": {
@@ -127,7 +127,7 @@
   },
   "action": {
     "conversation": "打开对话",
-    "workshop": "在工作室中查看",
+    "workshop": "在智能体页面中查看",
     "document": "打开文档",
     "unknowns": "在审阅中回答",
     "keep": "保留",
@@ -193,7 +193,7 @@
     "vault": "暂时无法读取文档中的问题。原因见 <link>{place}</link>。"
   },
   "notReadPlace": {
-    "sessions": "工作室",
+    "sessions": "智能体页面",
     "harness": "Harness",
     "vault": "未验证"
   },

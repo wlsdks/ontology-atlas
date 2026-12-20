@@ -4,7 +4,7 @@
   "madeKind": {
     "domains": "{count, plural, one {# domain} other {# domains}}",
     "capabilities": "{count, plural, one {# capability} other {# capabilities}}",
-    "elements": "{count, plural, one {# element} other {# elements}}"
+    "elements": "{count, plural, one {# component} other {# components}}"
   },
   "fileCount": "{count, plural, one {# file} other {# files}}",
   "savedInFolder": "Saved in the folder",

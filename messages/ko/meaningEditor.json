@@ -48,8 +48,8 @@
   "kindName": {
     "project": "프로젝트",
     "domain": "도메인",
-    "capability": "역량",
-    "element": "요소"
+    "capability": "기능",
+    "element": "컴포넌트"
   },
   "whyRequired": "의존하는 이유",
   "whyDependsHint": "{target} 쪽이 바뀌면 {source}에서 무엇이 깨지는지 적어 주세요.",

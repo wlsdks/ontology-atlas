@@ -296,7 +296,7 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('points at Agents → Models instead of drawing a key pane', () => {
+  it('points at Agent setup › Models instead of drawing a key pane', () => {
     openSheet(undefined, 'agents');
     expect(screen.queryByTestId('ai-connection-view')).toBeNull();
     const row = screen.getByTestId('app-settings-door-models');

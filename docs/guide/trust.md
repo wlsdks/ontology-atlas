@@ -163,7 +163,7 @@ Get-FileHash <file> -Algorithm SHA256
 ## Remove the app
 
 Removing the app never touches your ontology folders. Before you remove it,
-press **Remove key** for any model provider under Agents › Models, because the
+press **Remove key** for any model provider under Agent setup › Models, because the
 system's credential store keeps keys after the app is gone.
 
 - **macOS**: quit the app and move Ontology Atlas from Applications to the Trash.

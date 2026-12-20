@@ -51,7 +51,8 @@ export interface AppNavRailProps {
   agentsNoticeCount?: number;
   /**
    * What waits for a person, before Harness: Atlas asks open in this folder's docks and the
-   * documents' rows. The rail adds Improve's proposals, so For you's tile carries the one count.
+   * documents' rows. The rail adds Improve's proposals, so the Needs input tile carries the one
+   * count.
    */
   forYouCount?: number;
   /**
@@ -131,11 +132,14 @@ export function AppNavRail({
     isTauriVaultRuntime,
     getServerRuntimeSnapshot,
   );
-  // Improve's proposals exist only in the app, so only the app reads them. They count on For you's
+  // Improve's proposals exist only in the app, so only the app reads them. They count on the Needs input
   // tile, and Harness's tile still lands on Improve while any wait.
   const [harnessImproveCount, setHarnessImproveCount] = useState(0);
 
   const waitingCount = forYouCount + harnessImproveCount;
+  const setupTileShown = !visibleDestinations || visibleDestinations.has("agents");
+  /** Where Agent setup has no tile, Harness › Setup holds what an install finished elsewhere changed. */
+  const setupBadge = !setupTileShown && agentsNoticeCount > 0;
 
   const activeId = resolveActiveNavRailItem(pathname);
   const mapEntryPending = useMapNavigationPending() !== null;
@@ -160,13 +164,6 @@ export function AppNavRail({
     organization: { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization") },
     measures: { id: "measures", address: DESTINATION_ADDRESS.measures, label: t("measures") },
     deliverables: { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables") },
-    forYou: {
-      id: "forYou",
-      address: DESTINATION_ADDRESS.forYou,
-      label: t("forYou"),
-      badgeCount: waitingCount,
-      badgeLabel: waitingCount > 0 ? t("forYouBadge", { count: waitingCount }) : undefined,
-    },
     map: { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map") },
     changes: { id: "changes", address: DESTINATION_ADDRESS.changes, label: t("changes") },
     projects: { id: "projects", address: contextAddresses?.projects ?? DESTINATION_ADDRESS.projects, label: t("projects") },
@@ -174,19 +171,30 @@ export function AppNavRail({
     automations: { id: "automations", address: DESTINATION_ADDRESS.automations, label: t("automations") },
     agents: {
       id: "agents",
-      address: contextAddresses?.agents ?? DESTINATION_ADDRESS.agents,
+      address: DESTINATION_ADDRESS.agents,
       label: t("agents"),
       badgeCount: agentsNoticeCount,
     },
     architecture: {
       id: "architecture",
-      // With proposals waiting the item lands on them; with none, Harness's own arrival rule decides.
+      // With proposals waiting the item lands on them; with an install to look at, on Setup, where
+      // its badge clears; otherwise Harness's own arrival rule decides.
       address: harnessImproveCount > 0
         ? withSearch(DESTINATION_ADDRESS.architecture, { view: "improve" })
-        : DESTINATION_ADDRESS.architecture,
+        : setupBadge
+          ? withSearch(DESTINATION_ADDRESS.architecture, { view: "setup" })
+          : DESTINATION_ADDRESS.architecture,
       label: t("architecture"),
+      badgeCount: setupBadge ? agentsNoticeCount : undefined,
     },
     git: { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), badgeCount: gitDirtyCount },
+    forYou: {
+      id: "forYou",
+      address: DESTINATION_ADDRESS.forYou,
+      label: t("forYou"),
+      badgeCount: waitingCount,
+      badgeLabel: waitingCount > 0 ? t("needsInputBadge", { count: waitingCount }) : undefined,
+    },
     workStatus: { id: "workStatus", address: DESTINATION_ADDRESS.workStatus, label: t("workStatus") },
   };
   const destinations = RAIL_ORDER.flatMap((id) => {

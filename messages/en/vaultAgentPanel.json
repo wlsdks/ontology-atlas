@@ -36,9 +36,9 @@
     "networkFailed": "The connection failed.",
     "timedOut": "The model did not answer within the time limit. Narrow the question or try a faster model.",
     "rateLimited": "You have hit the rate limit for now. Try again shortly.",
-    "rejected": "The key was rejected. Check it in Agents → Models.",
+    "rejected": "The key was rejected. Check it in Agent setup › Models.",
     "auditBlocked": "Nothing was sent, because the record could not be written.",
-    "cloudModel": "Nothing was sent: this model runs on Ollama's servers, not on this computer. Choose a model installed here in Agents → Models.",
+    "cloudModel": "Nothing was sent: this model runs on Ollama's servers, not on this computer. Choose a model installed here in Agent setup › Models.",
     "cloudModelUnconfirmed": "Nothing was sent: the runner did not confirm that this model runs on this computer. Try again, or choose another model.",
     "providerRefused": "This request was declined.",
     "failed": "Something went wrong.",
@@ -123,7 +123,7 @@
   "receiptNoReads": "{requests, plural, one {# request} other {# requests}} · no folder text went out",
   "askAgain": "Ask again",
   "error": {
-    "openModels": "Open Agents → Models",
+    "openModels": "Open Agent setup › Models",
     "networkFailed": {
       "title": "Could not reach {host}",
       "hint": "Check the connection, then ask again. Reading and editing the map works offline."
@@ -138,7 +138,7 @@
     },
     "rejected": {
       "title": "{destination} did not accept this key",
-      "hint": "Replace the key in Agents → Models, then ask again."
+      "hint": "Replace the key in Agent setup › Models, then ask again."
     },
     "auditBlocked": {
       "title": "Nothing was sent: the log could not be written",
@@ -146,11 +146,11 @@
     },
     "cloudModel": {
       "title": "Nothing was sent: this model runs on Ollama's servers",
-      "hint": "Choose a model installed on this computer in Agents → Models."
+      "hint": "Choose a model installed on this computer in Agent setup › Models."
     },
     "cloudModelUnconfirmed": {
       "title": "Nothing was sent: the local server did not confirm where this model runs",
-      "hint": "Ask again, or choose another model in Agents → Models."
+      "hint": "Ask again, or choose another model in Agent setup › Models."
     },
     "providerRefused": {
       "title": "{destination} declined this request",

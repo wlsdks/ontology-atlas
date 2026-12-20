@@ -1,5 +1,5 @@
 {
-  "title": "Your turn",
+  "title": "Needs input",
   "head": {
     "stopped": "{count, plural, one {# agent is stopped} other {# agents are stopped}}",
     "waiting": "{parts} waiting",
@@ -94,7 +94,7 @@
       "then": "{agent} looks for another way or asks again."
     },
     "workshop": {
-      "when": "Open in Workshop",
+      "when": "Open in Agents",
       "then": "Allow or refuse it in this session's terminal"
     },
     "wait": {
@@ -127,7 +127,7 @@
   },
   "action": {
     "conversation": "Open the conversation",
-    "workshop": "Show in Workshop",
+    "workshop": "Show in Agents",
     "document": "Open the document",
     "unknowns": "Answer in Review",
     "keep": "Keep",
@@ -193,7 +193,7 @@
     "vault": "The documents' questions could not be read just now. <link>{place} shows why</link>."
   },
   "notReadPlace": {
-    "sessions": "Workshop",
+    "sessions": "Agents",
     "harness": "Harness",
     "vault": "Unverified"
   },

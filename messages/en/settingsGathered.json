@@ -16,7 +16,7 @@
     "reliefKeywords": "relief height tilt tiles dependents hex 3d"
   },
   "workshop": {
-    "openLabel": "Open Workshop",
+    "openLabel": "Open Agents",
     "openCaption": "Open it here or with g w.",
     "openKeywords": "open workshop worktrees sessions rooms shortcut g w",
     "arrangeGroup": "Arrangement",
@@ -25,7 +25,7 @@
     "arrangeFolder": "By folder",
     "arrangeSession": "By session",
     "arrangeKeywords": "arrange layout folder session rooms building workshop",
-    "readsGroup": "What the Workshop reads",
+    "readsGroup": "What Agents reads",
     "readsCaption": "Read on this computer only; nothing is saved or sent.",
     "sessions": {
       "label": "Session status",

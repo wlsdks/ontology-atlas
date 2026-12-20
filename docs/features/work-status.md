@@ -10,9 +10,13 @@ routes: [/work-status]
 
 Work status answers "which agent is holding which worktree, and is that work
 merged yet?" for one Git repository, in the installed app.
-The page heading calls it **Workshop**; the route,
-the code and these documents keep the name Work status. It has no rail tile:
-it opens at `/work-status` and with `g w`, and there no rail tile is active.
+Since 2026-12-20 the page is **Agents** on a codebase folder's rail (`g w`), the
+route, the code and these documents keep the name Work status. It shows the
+worktrees an agent runs in now, with this computer's load; what waits for the
+person has its own tile, [Needs input](./for-you.md). Worktrees with no running agent fold
+into one line, "Worktrees without an agent (N)", that unfolds them in place;
+Review and Git do not show a non-main worktree's work, so they stay reachable
+here. A worktree whose session ends leaves the page for the folded line.
 The plan, its later slices and their acceptance criteria
 live in [the spec](../specs/2026-11-21-work-status-destination.md); this page
 describes what ships today: the spec's first slice, from its seventh the

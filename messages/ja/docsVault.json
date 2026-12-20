@@ -53,7 +53,7 @@
       "listName": {
         "domains": "ドメイン",
         "capabilities": "ケイパビリティ",
-        "elements": "要素",
+        "elements": "コンポーネント",
         "domain": "ドメイン"
       },
       "movedPreview": "{name}はこの文書を{from}に載せています。保存すると{to}へ移ります。",
@@ -270,7 +270,7 @@
     "copyFirstContactProofFailed": "コピーできませんでした",
     "copyFirstContactProofTitle": "別のコードフォルダでエージェントを開いたときに確認する最小の手順をコピーします。",
     "syncAfterChangeTitle": "コードを変更した後",
-    "syncAfterChangeDesc": "ドメイン、ケイパビリティ、要素、関係が増えたり名前が変わったりした場合は、終える前にこのフォルダを同期してください。誤字、コメント、書式、設定、フィクスチャだけの変更は不要です。",
+    "syncAfterChangeDesc": "ドメイン、ケイパビリティ、コンポーネント、関係が増えたり名前が変わったりした場合は、終える前にこのフォルダを同期してください。誤字、コメント、書式、設定、フィクスチャだけの変更は不要です。",
     "copyPostChangeSync": "同期の手順をコピー",
     "copyPostChangeSyncCopied": "同期の手順をコピーしました",
     "copyPostChangeSyncFailed": "コピーできませんでした",

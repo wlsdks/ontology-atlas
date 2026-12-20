@@ -33,7 +33,12 @@ import { McpTab } from './mcp/McpTab';
  */
 const WORK_FRAME = cn(PAGE_FRAME, 'md:pt-5 lg:pb-6');
 
-export function AgentsPage({ search }: { search: AgentsSearch }) {
+/**
+ * Installing, signing in to and connecting the coding agents, and the models Atlas's own agent
+ * uses. `inHarness` draws it as Harness › Setup on a codebase folder: the section strip leads the
+ * panel instead of a title bar, and Harness owns `<main>`.
+ */
+export function AgentsPage({ search, inHarness = false }: { search: AgentsSearch; inHarness?: boolean }) {
   const t = useTranslations('agents');
   const tBriefing = useTranslations('gitBriefing');
   const navigate = useNavigate({ from: '/$locale' });
@@ -74,6 +79,77 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
   const fillsWindow = tab === 'agents';
   /* With nothing found the chat tab's empty detail offers the search again, so the bar does not. */
   const nothingFound = runtimes.runtimes !== null && runtimes.runtimes.length === 0;
+  const strip = (
+    <nav data-testid="agents-tabs" className="flex self-stretch">
+      <TabBar
+        placement={inHarness ? 'header' : 'toolbar'}
+        variant={inHarness ? 'segmented' : 'underline'}
+        idPrefix="agents"
+        ariaLabel={t('workspace.aria')}
+        activeKey={tab}
+        onSelect={selectTab}
+        items={TAB_ITEMS.map((key) => ({ key, label: t(`workspace.${key}`), testId: `agents-tab-${key}` }))}
+      />
+    </nav>
+  );
+  const findAgain =
+    tab === 'models' || (tab === 'agents' && nothingFound) ? null : (
+      <Button
+        variant="outline"
+        size="sm"
+        data-testid="agents-find-again"
+        disabled={runtimes.checking || runtimes.runtimes === null}
+        onClick={runtimes.findAgain}
+      >
+        {runtimes.checking ? t('board.finding') : t('board.findAgain')}
+      </Button>
+    );
+  const panel = (
+    <div
+      ref={panelHostRef}
+      role="tabpanel"
+      id={`agents-tabpanel-${tab}`}
+      aria-labelledby={`agents-tab-${tab}`}
+      data-testid="agents-tabpanel"
+      className={cn(
+        'min-w-0 pb-6',
+        inHarness ? (tab === 'models' ? 'max-w-[960px] pt-4' : 'pt-4') : tab === 'models' ? cn(PAGE_FRAME_FORM, 'md:pt-10') : WORK_FRAME,
+        fillsWindow && 'flex min-h-0 flex-1 flex-col',
+        tab === 'mcp' && 'lg:pb-12',
+      )}
+    >
+      {current.returnTo === 'changes' ? (
+        <Link to="/$locale/changes/" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong', className: 'mb-4 w-fit' })}>
+          {tBriefing('back')}
+        </Link>
+      ) : null}
+      {tab === 'models' ? (
+        <>
+          <p data-testid="agents-lede" className={`max-w-2xl ${PAGE_LEDE}`}>
+            {t('models.lede')}
+          </p>
+          <section className="mt-5 min-w-0" aria-label={t('workspace.models')}>
+            <ModelConnections />
+          </section>
+        </>
+      ) : (
+        <AgentTabs tab={tab} search={current} runtimes={runtimes} mcpClient={mcpClient} onOpenChat={openChatOnMap} onOpenMcp={openMcp} />
+      )}
+    </div>
+  );
+
+  if (inHarness) {
+    return (
+      <div data-testid="agents-page" data-agents-tab={tab} className={cn('flex min-w-0 flex-1 flex-col', fillsWindow && 'min-h-[36rem]')}>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+          {strip}
+          {findAgain}
+        </div>
+        {panel}
+      </div>
+    );
+  }
+
   return (
     /*
      * Each destination view owns `<main>`, not the shell, or "skip to content" has no target.
@@ -86,66 +162,8 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
       className={cn('flex flex-1 flex-col', fillsWindow && 'min-h-[36rem]')}
       data-agents-tab={tab}
     >
-      <PageHeaderBar
-        frame="page"
-        title={t('title')}
-        tabs={
-          <nav data-testid="agents-tabs" className="flex self-stretch">
-            <TabBar
-              placement="toolbar"
-              idPrefix="agents"
-              ariaLabel={t('workspace.aria')}
-              activeKey={tab}
-              onSelect={selectTab}
-              items={TAB_ITEMS.map((key) => ({ key, label: t(`workspace.${key}`), testId: `agents-tab-${key}` }))}
-            />
-          </nav>
-        }
-        actions={
-          tab === 'models' || (tab === 'agents' && nothingFound) ? null : (
-            <Button
-              variant="outline"
-              size="sm"
-              data-testid="agents-find-again"
-              disabled={runtimes.checking || runtimes.runtimes === null}
-              onClick={runtimes.findAgain}
-            >
-              {runtimes.checking ? t('board.finding') : t('board.findAgain')}
-            </Button>
-          )
-        }
-      />
-      <div
-        ref={panelHostRef}
-        role="tabpanel"
-        id={`agents-tabpanel-${tab}`}
-        aria-labelledby={`agents-tab-${tab}`}
-        data-testid="agents-tabpanel"
-        className={cn(
-          'min-w-0 pb-6',
-          tab === 'models' ? cn(PAGE_FRAME_FORM, 'md:pt-10') : WORK_FRAME,
-          fillsWindow && 'flex min-h-0 flex-1 flex-col',
-          tab === 'mcp' && 'lg:pb-12',
-        )}
-      >
-        {current.returnTo === 'changes' ? (
-          <Link to="/$locale/changes/" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong', className: 'mb-4 w-fit' })}>
-            {tBriefing('back')}
-          </Link>
-        ) : null}
-        {tab === 'models' ? (
-          <>
-            <p data-testid="agents-lede" className={`max-w-2xl ${PAGE_LEDE}`}>
-              {t('models.lede')}
-            </p>
-            <section className="mt-5 min-w-0" aria-label={t('workspace.models')}>
-              <ModelConnections />
-            </section>
-          </>
-        ) : (
-          <AgentTabs tab={tab} search={current} runtimes={runtimes} mcpClient={mcpClient} onOpenChat={openChatOnMap} onOpenMcp={openMcp} />
-        )}
-      </div>
+      <PageHeaderBar frame="page" title={t('title')} tabs={strip} actions={findAgain} />
+      {panel}
     </main>
   );
 }

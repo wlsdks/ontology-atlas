@@ -105,7 +105,7 @@ One accurate word per thing. Canonical spellings live in
 | The meaning graph inside it | the ontology; never the renderer's name |
 | The screen that draws it | the map: the view, never the data |
 | One node | the concept term; never "node" |
-| A node's kind | its real name, only where kind is the point |
+| A node's kind | a kind's display name; the file value where the file is edited |
 
 `vault` stays in code, MCP and docs identifiers; a name such as
 `validate_vault` is never reworded inside copy.

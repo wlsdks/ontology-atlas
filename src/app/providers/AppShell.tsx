@@ -44,7 +44,7 @@ import {
 import { AgentAttentionWatcher } from "@/features/agent-attention";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
-import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, destinationsForVaultShape, EXAMPLE_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
+import { DESTINATION_ADDRESS, destinationsForVaultShape, EXAMPLE_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
@@ -64,7 +64,7 @@ import { topologyReturnAddress } from "@/entities/knowledge-graph";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
 import { useForYouCount } from "@/views/for-you";
-import { screenPathOf, withSearch } from "@/shared/lib/navigation/app-address";
+import { screenPathOf } from "@/shared/lib/navigation/app-address";
 
 export function AppShell({ children }: { children: ReactNode }) {
   useShellSetup();
@@ -278,12 +278,16 @@ function AppNavRailSlot() {
   const hydrated = useHydrated();
   const desktopWithoutVault = hydrated && !vault.manifest && !vault.partialTotal;
 
-  const atAgents = resolveActiveNavDestination(pathname) === "agents";
-  const installNotice = useInstallNotice(atAgents);
+  // Setup is the Agent setup page, or Harness › Setup on a codebase folder: either clears the
+  // install notice; another Harness tab keeps it, so the badge leads to where it is answered.
+  const harnessView = new URLSearchParams(address.searchString).get("view");
+  const activeDestination = resolveActiveNavDestination(pathname);
+  const atSetup = activeDestination === "agents" || (activeDestination === "architecture" && harnessView === "setup");
+  const installNotice = useInstallNotice(atSetup);
   const { rail: workRuns, meaningRunId } = useRailWorkRuns();
 
   // The `G` keys reach every destination the folder earns; the rail draws fewer tiles
-  // (`railDestinationsForVaultShape`), so a codebase folder's Automations and Workshop have keys and no tile.
+  // (`railDestinationsForVaultShape`), so a codebase folder's Automations and setup Agents have keys and no tile.
   const vaultShape = vault.manifest ? contentsOfFolder(vault.manifest).shape : null;
   const visibleDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
   const automationsBusy = workRuns.some((run) => run.destination === "automations");
@@ -292,7 +296,7 @@ function AppNavRailSlot() {
     [vault.example, vaultShape, automationsBusy],
   );
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  // Only the codebase rail draws For you, so only there is its count read.
+  // Only the codebase rail draws Needs input, so only there is its count read.
   const forYouShown = Boolean(vault.manifest) && railDestinations.has("forYou");
   const forYouCount = useForYouCount(forYouShown ? rootPath : null, vault.manifest);
   // The count the Git screen shows beside Commit, so the tile never counts what git has recorded.
@@ -336,7 +340,7 @@ function AppNavRailSlot() {
         settingsSlot={utilityTier}
         hidden={railHidden}
         contextAddresses={
-          { map: mapReturnAddress, ...(projectsDoorAddress ? { projects: projectsDoorAddress } : {}), ...(sourceOnly ? { agents: withSearch(AGENTS_MODELS_ADDRESS, { returnTo: "changes" }) } : {}) }
+          { map: mapReturnAddress, ...(projectsDoorAddress ? { projects: projectsDoorAddress } : {}) }
         }
         gitDirtyCount={gitDirtyCount}
         agentsNoticeCount={installNotice.count}

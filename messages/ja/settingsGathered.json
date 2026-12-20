@@ -16,36 +16,36 @@
     "reliefKeywords": "起伏 高さ 傾き タイル 依存 ヘックス　relief"
   },
   "workshop": {
-    "openLabel": "作業室を開く",
+    "openLabel": "エージェント画面を開く",
     "openCaption": "ここから、または「g w」で開きます。",
-    "openKeywords": "作業室 開く ワークツリー セッション 部屋 ショートカット　workshop g w",
+    "openKeywords": "エージェント 開く ワークツリー セッション 部屋 ショートカット　workshop g w",
     "arrangeGroup": "並べ方",
     "arrangeLabel": "並べ方",
     "arrangeCaption": "フォルダごとに部屋1つ、またはセッションごとにブロック1つで表示します。",
     "arrangeFolder": "フォルダ別",
     "arrangeSession": "セッション別",
-    "arrangeKeywords": "並べ方 フォルダ セッション 部屋 作業室　workshop",
-    "readsGroup": "作業室が読むもの",
+    "arrangeKeywords": "並べ方 フォルダ セッション 部屋 エージェント　workshop",
+    "readsGroup": "エージェント画面が読むもの",
     "readsCaption": "すべてこのコンピュータの中だけで読みます。保存も外部への送信もしません。",
     "sessions": {
       "label": "セッションの状態",
       "caption": "どのセッションがあなたの返事を待っているかを部屋に表示します。",
-      "keywords": "セッション 状態 待機 返事 作業室　Claude Code"
+      "keywords": "セッション 状態 待機 返事 エージェント　Claude Code"
     },
     "names": {
       "label": "セッション名",
       "caption": "各セッションの名前を一緒に表示します。",
-      "keywords": "セッション 名前 作業室"
+      "keywords": "セッション 名前 エージェント"
     },
     "pulse": {
       "label": "ファイルの変更",
       "caption": "ファイルが変わると部屋が光り、回数を数えます。",
-      "keywords": "ファイル 変更 活動 作業室"
+      "keywords": "ファイル 変更 活動 エージェント"
     },
     "load": {
       "label": "メモリ・CPU・GPU",
       "caption": "部屋ごとと、このコンピュータ全体の使用量を表示します。",
-      "keywords": "メモリ 負荷 使用量 作業室　CPU GPU"
+      "keywords": "メモリ 負荷 使用量 エージェント　CPU GPU"
     }
   },
   "library": {

@@ -1,5 +1,5 @@
 {
-  "title": "내 차례",
+  "title": "입력 필요",
   "head": {
     "stopped": "에이전트 {count}개가 멈춰 있어요",
     "waiting": "{parts}가 기다려요",
@@ -94,7 +94,7 @@
       "then": "{agent}가 이 일 없이 다른 방법을 찾거나 다시 물어요."
     },
     "workshop": {
-      "when": "작업실에서 열면",
+      "when": "에이전트 화면에서 열면",
       "then": "이 세션의 터미널에서 허락하거나 거절해요"
     },
     "wait": {
@@ -127,9 +127,9 @@
   },
   "action": {
     "conversation": "대화 열기",
-    "workshop": "작업실에서 보기",
+    "workshop": "에이전트 화면에서 보기",
     "document": "문서 열기",
-    "unknowns": "검토에서 답하기",
+    "unknowns": "리뷰에서 답하기",
     "keep": "적용",
     "improve": "개선에서 열기",
     "notNow": "지금은 말고",
@@ -193,7 +193,7 @@
     "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요."
   },
   "notReadPlace": {
-    "sessions": "작업실",
+    "sessions": "에이전트 화면",
     "harness": "하네스",
     "vault": "미검증"
   },

@@ -23,7 +23,7 @@ export const DESTINATION_IDS = [
   'measures',
   // What the engineer sends, drafted from the organization folder; only an organization folder shows it.
   'deliverables',
-  // What waits for a person, from every agent and screen; first on a codebase rail, which alone shows it.
+  // What waits for a person, from every agent and screen (Needs input); first on a codebase rail, which alone shows it.
   'forYou',
   'map',
   'architecture',
@@ -32,12 +32,14 @@ export const DESTINATION_IDS = [
   // Automation management owns schedules; execution context remains Map or Library.
   'automations',
   'projects',
-  // Agents: install and connect work with progress, kept out of the settings sheet.
+  // Agents: install and connect work with progress, kept out of the settings sheet. On a codebase
+  // folder it is Harness › Setup (`setupLivesInHarness`); the wiki and organization rails keep the tile.
   'agents',
   'changes',
   // MCP lives on the Agents board: `/mcp/` redirects to `DESTINATION_ADDRESS.mcp`.
   'git',
-  // Which agent session holds which worktree; it reads a repository, not the open folder.
+  // Agents on a codebase rail: which agent session works in which worktree; it reads a repository,
+  // not the open folder.
   'workStatus',
 ] as const;
 
@@ -47,9 +49,10 @@ export type DestinationId = (typeof DESTINATION_IDS)[number] | 'docs' | 'mcp' | 
 /**
  * The rail's order: an organization folder's own screens, then what an agent works from and what
  * reads a code folder (Map, Harness, Domains, Wiki), then after a gap the loop of one piece of work
- * in time order (For you, Workshop, Review, Git: what waits on you, an agent works, you review, you
- * commit), then after another gap what is set up once (Agents, and Automations last so its tile
- * coming and going moves no other). `RAIL_GROUP` names each group. Every id in `DESTINATION_IDS`, once.
+ * in time order (Needs input, Agents, Review, Git: what waits on you, an agent works, you review,
+ * you commit), then after another gap what is set up once (the wiki and organization rails' Agents,
+ * and Automations last so its tile coming and going moves no other). `RAIL_GROUP` names each group.
+ * Every id in `DESTINATION_IDS`, once.
  */
 export const RAIL_ORDER = [
   'today',
@@ -101,10 +104,14 @@ export function railGroupStarts(ids: readonly DestinationId[]): ReadonlySet<numb
 export const FOLDER_OPTIONAL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['library', 'agents', 'changes', 'workStatus']);
 
 /**
- * The tile a codebase folder's rail and the folderless rail leave out. Its page keeps its address,
- * `G` key, Folder settings row and run doors; on it no tile is active.
+ * The tiles a codebase folder's rail and the folderless rail leave out. Automations keeps its
+ * address, `G` key, Folder settings row and run doors, and on it no tile is active. Agents' address
+ * and `G A` open Harness › Setup on a codebase folder (`setupLivesInHarness`), so it needs no tile.
  */
-const OFF_CODEBASE_RAIL: ReadonlySet<DestinationId> = new Set(['automations']);
+const OFF_CODEBASE_RAIL: ReadonlySet<DestinationId> = new Set(['automations', 'agents']);
+
+/** Of `OFF_CODEBASE_RAIL`, the tile that comes back while `busy` names it: a run going or a result unread. */
+const BUSY_RETURNS: ReadonlySet<DestinationId> = new Set(['automations']);
 
 /** The rail drawn without a folder, on a destination that opens without one. */
 export const FOLDER_OPTIONAL_RAIL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(
@@ -232,7 +239,7 @@ export function destinationsForVaultShape(shape: DestinationShape | null | undef
 }
 
 /**
- * The tiles the rail draws: `destinationsForVaultShape`, less Automations on the
+ * The tiles the rail draws: `destinationsForVaultShape`, less `OFF_CODEBASE_RAIL` on the
  * codebase rail (a map, an empty folder or none). The wiki and organization rails keep theirs.
  * A left-out destination in `busy`, one with a run going or a result unread, keeps its tile until
  * that settles, so a scheduled run never fails where no tile can say so.
@@ -243,7 +250,17 @@ export function railDestinationsForVaultShape(
 ): ReadonlySet<DestinationId> {
   const destinations = destinationsForVaultShape(shape);
   if (shape && !shape.map && (shape.organization || shape.wiki)) return destinations;
-  return new Set([...destinations].filter((id) => !OFF_CODEBASE_RAIL.has(id) || busy.has(id)));
+  return new Set([...destinations].filter((id) => !OFF_CODEBASE_RAIL.has(id) || (BUSY_RETURNS.has(id) && busy.has(id))));
+}
+
+/**
+ * Whether the Agents page's setup (install, sign-in, models, MCP servers) is Harness's Setup view for
+ * this folder: a codebase folder, an empty one included. Without a folder, and in a wiki or
+ * organization folder, which have no Harness, `/agents` stays the Agents page.
+ */
+export function setupLivesInHarness(shape: DestinationShape | null | undefined): boolean {
+  if (!shape) return false;
+  return shape.map || (!shape.organization && !shape.wiki);
 }
 
 /**

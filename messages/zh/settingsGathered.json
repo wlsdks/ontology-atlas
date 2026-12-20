@@ -16,36 +16,36 @@
     "reliefKeywords": "立体 高度 倾斜 方块 依赖 六边形 relief"
   },
   "workshop": {
-    "openLabel": "打开工作室",
+    "openLabel": "打开智能体页面",
     "openCaption": "可以在这里打开，或按 g w 打开。",
-    "openKeywords": "工作室 打开 工作树 会话 房间 快捷键 workshop g w",
+    "openKeywords": "智能体 打开 工作树 会话 房间 快捷键 workshop g w",
     "arrangeGroup": "排列",
     "arrangeLabel": "排列方式",
     "arrangeCaption": "每个文件夹一个房间，或每个会话一个区块。",
     "arrangeFolder": "按文件夹",
     "arrangeSession": "按会话",
-    "arrangeKeywords": "排列 文件夹 会话 房间 工作室 workshop",
-    "readsGroup": "工作室读取的内容",
+    "arrangeKeywords": "排列 文件夹 会话 房间 智能体 workshop",
+    "readsGroup": "智能体页面读取的内容",
     "readsCaption": "所有内容只在这台电脑上读取，不保存，也不发送到任何地方。",
     "sessions": {
       "label": "会话状态",
       "caption": "在房间中显示哪个会话正在等待你的回复。",
-      "keywords": "会话 状态 Claude Code 等待 回复 工作室"
+      "keywords": "会话 状态 Claude Code 等待 回复 智能体"
     },
     "names": {
       "label": "会话名称",
       "caption": "同时显示每个会话的名称。",
-      "keywords": "会话 名称 工作室"
+      "keywords": "会话 名称 智能体"
     },
     "pulse": {
       "label": "文件变更",
       "caption": "文件变化时房间会亮起并计数。",
-      "keywords": "文件 变更 活动 工作室"
+      "keywords": "文件 变更 活动 智能体"
     },
     "load": {
       "label": "内存·CPU·GPU",
       "caption": "显示每个房间和这台电脑的整体使用量。",
-      "keywords": "内存 CPU GPU 负载 使用量 工作室"
+      "keywords": "内存 CPU GPU 负载 使用量 智能体"
     }
   },
   "library": {

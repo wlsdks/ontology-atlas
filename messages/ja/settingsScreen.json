@@ -1,7 +1,7 @@
 {
   "languageLabel": "言語",
   "viewModeLabel": "表示モード",
-  "viewModeCaption": "一般：コードの要素をたたみ、やさしい言葉で表示します",
+  "viewModeCaption": "一般：コードのコンポーネントをたたみ、やさしい言葉で表示します",
   "viewModeDev": "開発者",
   "viewModePlain": "一般",
   "textSizeLabel": "文字サイズ",

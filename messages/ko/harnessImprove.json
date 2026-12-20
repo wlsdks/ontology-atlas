@@ -148,7 +148,7 @@
   },
   "noticed": {
     "title": "발견했지만 바꿀 것은 없음",
-    "slowHook": "{hook} 훅이 {runs}번 실행에 평균 {average} 걸렸어요. 전체 훅은 턴 시간의 {share}를 썼어요. 어느 설정 파일이 실행하는지는 가드레일이나 검증 탭에 있어요.",
+    "slowHook": "{hook} 훅이 {runs}번 실행에 평균 {average} 걸렸어요. 전체 훅은 턴 시간의 {share}를 썼어요. 어느 설정 파일이 실행하는지는 가드레일이나 훅·CI 탭에 있어요.",
     "overLimit": "Claude Code는 목차의 처음 {lineLimit}줄 또는 {byteLimit}까지만 읽어요. {line}번째 줄부터는 읽히지 않아요."
   },
   "read": {

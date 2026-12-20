@@ -29,7 +29,7 @@ import { AgentToolRows } from './AgentToolRows';
 
 /** Where a failed turn was going, for the error card's sentences. */
 export interface TurnDestination {
-  /** The provider as Agents → Models names it, or a local model's host. */
+  /** The provider as Agent setup › Models names it, or a local model's host. */
   name: string;
   host: string;
 }

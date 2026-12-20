@@ -178,6 +178,59 @@ export const VOCABULARY = {
       kept: {},
     },
   },
+  // The kinds' display words follow developer usage (decision "Display words follow developer
+  // usage"): Korean screens use the developers' words for capability and component, while files keep `element`.
+  kindWord: {
+    applies: ['ko'],
+    notApplicable: {
+      ja: 'ja kept ケイパビリティ and moved 要素 to コンポーネント in the same change; no second ja word was measured to ban',
+      zh: 'zh kept 能力 and moved 元素 to 组件 in the same change; no second zh word was measured to ban',
+    },
+    ko: {
+      banned: ['역량', '요소'],
+      // An agent reads these, not a person; their words follow the MCP contract and its field trials.
+      agentFacing: /(?:prompt|Prompt|Request)$/,
+      // The starter's concept names are the titles its template files write; they change with
+      // those files, never on screen alone (the first-run preview names what the folder holds).
+      fileNames: /^firstRun\.preview\.starterNames\./,
+    },
+  },
+  // The Review destination's Korean name is the developers' loanword (decision "Display words
+  // follow developer usage"); the labels that name the screen may not go back to the older word.
+  reviewWord: {
+    applies: ['ko'],
+    notApplicable: {
+      ja: 'ja already names the screen レビュー; no second word was in use',
+      zh: 'zh names the screen 审阅 and the research measured no second word',
+    },
+    ko: {
+      banned: '검토',
+      labels: [
+        'navRail.changes',
+        'changeBriefing.title',
+        'changeBriefing.tabs.recheck',
+        'changeBriefing.tabs.label',
+        'changeBriefing.recheck.title',
+        'gitBriefing.title',
+        'searchWidgets.shortcuts.rows.goTo_changes',
+        'forYou.action.unknowns',
+      ],
+    },
+  },
+  // The screen that connects agents and sets up models is named one way everywhere (decision
+  // "Agent setup moves into Harness"): the bare agents word now names the Working list, so a
+  // pointer to the setup screen that says only that word sends people to the wrong page. The ko
+  // and ja rail tiles keep the short word: the full name passes the rail's label width, and the
+  // wiki and organization rails that draw this tile have no Working tile beside it.
+  setupWord: {
+    applies: ['ko', 'en', 'ja', 'zh'],
+    en: { name: 'Agent setup', banned: /\bAgents\s*[→›]\s*Models\b|\bAgents setup\b/ },
+    ko: { name: '에이전트 설정', banned: /에이전트\s*[→›]\s*모델/ },
+    ja: { name: 'エージェント設定', banned: /エージェント\s*[→›]\s*モデル|「エージェント」の「モデル」/ },
+    zh: { name: '智能体设置', banned: /智能体\s*[→›]\s*模型|“智能体”的“模型”/ },
+    labels: ['navRail.agents', 'agents.title', 'searchWidgets.shortcuts.rows.goTo_agents'],
+    shortTile: { ko: 'navRail.agents', ja: 'navRail.agents' },
+  },
   folderWord: {
     applies: ['ko', 'en', 'ja', 'zh'],
     ko: { pattern: /폴더/ },

@@ -95,7 +95,7 @@ test("after crossing from the rail to the library, the arriving door accepts a p
 
   // Leave the Library and come back, pressing without waiting for anything to be actionable.
   await rail.getByRole("link", { name: "Agents" }).click();
-  await expect(page.getByTestId("agents-page")).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByTestId("agents-working")).toBeVisible({ timeout: 25_000 });
   // The crossfade out of the Library is over before the watcher is armed for the way back.
   await waitForAnimationsDone(page.locator("html"));
   await page.evaluate(() => {
@@ -202,7 +202,7 @@ test("the two fades of a route change together take the declared crossfade", asy
   await rail.waitFor({ timeout: 30_000 });
 
   await rail.getByRole("link", { name: "Agents" }).click({ noWaitAfter: true });
-  await expect(page).toHaveURL(/\/agents\//);
+  await expect(page).toHaveURL(/\/work-status\//);
   await expect(page.locator("html.route-crossfade")).toHaveCount(0);
 
   const fades = await page.evaluate(() => (window as unknown as { __fades: { name: string; duration: number }[] }).__fades);

@@ -2,7 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useTranslations } from 'use-intl';
-import { BrushCleaning, FolderGit2, RefreshCw } from 'lucide-react';
+import { BrushCleaning, ChevronRight, FolderGit2, RefreshCw } from 'lucide-react';
 import { useHarnessConflicts } from '@/entities/harness-conflicts';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { useHarnessRepository } from '@/features/harness-report';
@@ -24,6 +24,7 @@ import { listedFolders, sessionsByPidOf } from '@/shared/lib/work-status/signals
 import { sessionNameOf } from '@/shared/lib/work-status/signals/session-name';
 import { Button, InfoHint, PageHeaderBar, TabBar } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { controlClass } from '@/shared/ui/control-class';
 import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
 import { ARRANGE_TABS_ID, EmptyRoom, RoomShelf, WorkBuilding, pointToRooms, usePulseClock, type BuildingLive, type RoomAlert } from '@/widgets/work-tracks';
 import { ComputerRow, ModelsInUse } from '@/widgets/workshop-tower';
@@ -37,6 +38,7 @@ import { useSessionStateSince } from '../model/use-session-state-since';
 import { useWorktreeLoad } from '../model/use-worktree-load';
 import { useWorkStatus } from '../model/use-work-status';
 import { useWorktreeActivity } from '../model/use-worktree-activity';
+import { agentWorktreesOf } from '../model/agent-worktrees';
 import { mergedCountKey, useMergedToday } from '../model/use-merged-today';
 import { WorkStatusReads } from './WorkStatusReads';
 import { WorkStatusStage } from './WorkStatusStage';
@@ -60,6 +62,10 @@ const QUIET_CLASS = 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden';
 const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHide: hideCleanup, onPutBack: putBackRemoved, onClose: closeCleanupDialog };
 const ALERT_CLASS = 'font-[var(--font-weight-emphasis)] text-[color:var(--color-status-warning)] underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 
+/**
+ * Agents: the worktrees an agent is in now, with what this computer carries. Worktrees with no
+ * agent fold into one line at the bottom, since no other screen shows a worktree's work.
+ */
 export function WorkStatusPage() {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
@@ -85,7 +91,10 @@ export function WorkStatusPage() {
   const loadOn = useLoadReadEnabled();
   const sessionList = useAgentSessions(readyRoot, sessionListOn, namesOn, SESSION_WATCH);
   const read = useMemo(() => (snapshot?.status === 'ready' ? withAgentSessions(buildWorkTracks(snapshot), sessionList.rows) : null), [snapshot, sessionList.rows]);
-  const tracks = useSessionIdentity(read);
+  const allTracks = useSessionIdentity(read);
+  const [showWithout, setShowWithout] = useState(false);
+  const working = useMemo(() => (allTracks ? agentWorktreesOf(allTracks) : null), [allTracks]);
+  const tracks = showWithout ? allTracks : (working?.tracks ?? null);
   const since = useSessionStateSince(
     sessionList.rows,
     sessionList.readAtMs,
@@ -128,7 +137,7 @@ export function WorkStatusPage() {
   const conflicts = useHarnessConflicts(readyRoot !== null && readyRoot === harnessRepository ? readyRoot : null, readAtMs).count ?? 0;
   const shownTracks = useMemo(() => (tracks ? withActivity(tracks, activity) : null), [tracks, activity]);
   const sameFolder = tracks ? [...tracks.sessions.flatMap(session => session.tracks), ...tracks.unheld].filter(track => track.running && track.tools.length > 1).length : 0;
-  const cleanup = tracks?.stuck.length ?? 0;
+  const cleanup = allTracks?.stuck.length ?? 0;
   const reduced = usePrefersReducedMotion();
   const cleanupState = useCleanup();
   const cleanupAvailable = useSyncExternalStore(subscribe, isCleanupAvailable, serverSnapshot);
@@ -140,11 +149,13 @@ export function WorkStatusPage() {
     [arrange, allRooms, tracks, live.sessions],
   );
   const waiting = arrange === 'session' ? waitingSessions : allRooms.filter(room => room.state.kind === 'waiting').length;
-  /** Points at what a header count names; a count of rooms shows the building first. */
-  const pointTo = (show: () => void, rooms: boolean) => {
-    if (!rooms || arrange === 'folder') return show();
-    workshopArrangement.write('folder');
-    // The rooms are drawn by the commit the new arrangement starts; the pointing follows it.
+  /** Points at what a header count names; a count of rooms shows the building first, a worktree without an agent its folded line's rooms. */
+  const pointTo = (show: () => void, rooms: boolean, withoutAgent = false) => {
+    const unfold = withoutAgent && !showWithout;
+    if (!unfold && (!rooms || arrange === 'folder')) return show();
+    if (unfold) setShowWithout(true);
+    if (rooms && arrange !== 'folder') workshopArrangement.write('folder');
+    // The rooms are drawn by the commit the new arrangement or the unfolded line starts; the pointing follows it.
     intent.step(() => {
       show();
       return true;
@@ -174,8 +185,10 @@ export function WorkStatusPage() {
     // frame, and under Reduce Motion the global 0.01 ms transition paints that old height once.
     <main key="stage" id="main" data-work-status-surface className={MAIN_CLASS}>
       <PageHeaderBar frame="page" title={t('title')} />
-      {/* Merged so the stage's bottom breath wins over the form frame's: every stage shares the wait's centre. */}
-      <div className={cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL)}>{stage}</div>
+      <section data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
+        {/* Merged so the stage's bottom breath wins over the form frame's: every stage shares the wait's centre. */}
+        <div className={cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL)}>{stage}</div>
+      </section>
     </main>
   );
 
@@ -203,7 +216,9 @@ export function WorkStatusPage() {
 
   const baseBranch = snapshot?.baseBranch ?? 'main';
   const branch = (chunks: React.ReactNode) => <code className={BRANCH_CLASS}>{chunks}</code>;
-  const empty = plan !== null && plan.stage.length === 0 && plan.floors.length === 0;
+  // Empty is a repository with no worktree beside main; worktrees folded away for want of an agent
+  // still keep the board, its header and the line that opens them.
+  const empty = plan !== null && plan.stage.length === 0 && plan.floors.length === 0 && !working?.without;
   const onlyMain = empty && snapshot !== null && snapshot.worktrees.length <= 1;
   // The switch arranges the building's rooms, so it shows only while there are rooms to arrange.
   const building = plan !== null && tracks !== null && !empty;
@@ -267,7 +282,7 @@ export function WorkStatusPage() {
                   type="button"
                   data-testid={`work-status-alert-${alert.kind}`}
                   title={t('header.pointTo')}
-                  onClick={() => pointTo(() => pointToRooms(alert.kind, reduced), true)}
+                  onClick={() => pointTo(() => pointToRooms(alert.kind, reduced), true, alert.kind === 'cleanup')}
                   className={ALERT_CLASS}
                 >
                   {alert.label}
@@ -304,6 +319,7 @@ export function WorkStatusPage() {
           </span>
         )}
       />
+      <section data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
       {load.status === 'pending' || load.status === 'read' || load.status === 'failed' ? (
         <ComputerRow status={load.status} sample={load.sample} judgement={load.judgement} />
       ) : null}
@@ -334,6 +350,21 @@ export function WorkStatusPage() {
           repo={snapshot?.repository ?? folder}
         />
       )}
+      {working && working.without > 0 ? (
+        <div className="shrink-0 border-t border-[color:var(--color-divider)] px-10 py-2">
+          <button
+            type="button"
+            data-testid="agents-without-agent"
+            aria-expanded={showWithout}
+            onClick={() => setShowWithout(shown => !shown)}
+            className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'text-body leading-body' })}
+          >
+            <ChevronRight size={ICON_SIZE.sm} aria-hidden className={cn('motion-safe:transition-transform', showWithout && 'rotate-90')} />
+            {t('withoutAgent', { count: working.without })}
+          </button>
+        </div>
+      ) : null}
+      </section>
       {cleanupState.phase !== 'idle' ? <CleanupDialog state={cleanupState} actions={CLEANUP_ACTIONS} /> : null}
     </main>
   );
