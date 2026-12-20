@@ -416,7 +416,7 @@
     "candidateKind": {
       "domain": "domain",
       "capability": "capability",
-      "element": "element",
+      "element": "component",
       "person": "person · stays in the wiki",
       "organisation": "organisation · stays in the wiki",
       "other": "not a map concept"
@@ -456,7 +456,7 @@
     "logNothingNew": "nothing new",
     "candidatesMore": "{count, plural, one {# more name} other {# more names}}",
     "candidatesLess": "Fewer names",
-    "candidatesTooltip": "Names the last check saw on three or more pages with no page of their own. Only what the code builds, a domain, a capability or an element, can be proposed as a concept on the map; people and organisations stay names in the wiki.",
+    "candidatesTooltip": "Names the last check saw on three or more pages with no page of their own. Only what the code builds, a domain, a capability or a component, can be proposed as a concept on the map; people and organisations stay names in the wiki.",
     "fileAnswer": "Save to wiki",
     "fileAnswerTooltip": "Write the last answer as a wiki page under wiki/answers/, with the files it cited as its sources. It is checked against the same page format as every page.",
     "fileAnswerDone": "Saved as {page}.",

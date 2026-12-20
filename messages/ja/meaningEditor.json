@@ -49,7 +49,7 @@
     "project": "プロジェクト",
     "domain": "ドメイン",
     "capability": "ケイパビリティ",
-    "element": "要素"
+    "element": "コンポーネント"
   },
   "whyRequired": "依存する理由",
   "whyDependsHint": "{target}が変わると{source}で何が壊れるかを書いてください。",

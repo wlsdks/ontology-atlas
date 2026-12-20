@@ -91,6 +91,25 @@ describe('words the user reads — one thing, one name', () => {
     ).toEqual([]);
   });
 
+  it('names a capability 기능 and an element 컴포넌트 wherever a person reads a kind', () => {
+    const { banned, agentFacing, fileNames } = column('kindWord', 'ko');
+    for (const word of banned) {
+      const offenders = korean()
+        .filter((entry) => entry.text.includes(word) && !agentFacing.test(entry.path) && !fileNames.test(entry.path))
+        .map((entry) => entry.path);
+      expect(offenders, `"${word}" is the kind's old display word`).toEqual([]);
+    }
+  });
+
+  it('names the Review screen 리뷰, never 검토', () => {
+    const { banned, labels } = column('reviewWord', 'ko');
+    const byPath = new Map(korean().map((entry) => [entry.path, entry.text]));
+    for (const label of labels) {
+      expect(byPath.get(label), `${label} is missing from the Korean catalog`).toBeDefined();
+      expect(byPath.get(label), label).not.toContain(banned);
+    }
+  });
+
   it('the empty-map screen does not speak in kind names', () => {
     // The exact sentence that started this: it described the node count as a count of projects.
     const empty = (ko as { topology: { empty: Record<string, string> } }).topology.empty;

@@ -61,7 +61,7 @@
     "domain": "domain",
     "domains": "domains it belongs to",
     "capabilities": "capabilities it contains",
-    "elements": "elements it contains",
+    "elements": "components it contains",
     "dependencies": "what it depends on",
     "depends_on": "what it depends on",
     "relates": "what it relates to",

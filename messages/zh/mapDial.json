@@ -1,9 +1,9 @@
 {
   "keyCapability": "能力",
-  "keyElement": "元素",
+  "keyElement": "组件",
   "keyStale": "需要重新核查依据",
   "keySelection": "明亮的概念 · 选中及直接相关",
-  "units": "{capabilities, plural, other {# 项能力}} · {elements, plural, other {# 个元素}}",
+  "units": "{capabilities, plural, other {# 项能力}} · {elements, plural, other {# 个组件}}",
   "stale": "{count, number} 项过时",
   "orphans": "{count, plural, other {# 个概念不属于任何领域}}",
   "more": "另有 {count, number} 项",

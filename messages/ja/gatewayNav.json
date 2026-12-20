@@ -21,7 +21,7 @@
     "firstFiveMinutes": "はじめに",
     "readingTheMap": "マップの読み方",
     "vaultStructure": "オントロジーフォルダ：Markdownファイルと先頭の情報ブロック",
-    "whatBecomesANode": "概念の選び方：ドメイン、ケイパビリティ、要素",
+    "whatBecomesANode": "概念の選び方：ドメイン、ケイパビリティ、コンポーネント",
     "relations": "概念どうしの関係",
     "studio": "概念と関係を編集する",
     "fromYourRepo": "コードから最初のマップを作る",

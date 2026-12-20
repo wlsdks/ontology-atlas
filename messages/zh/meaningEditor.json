@@ -49,7 +49,7 @@
     "project": "项目",
     "domain": "领域",
     "capability": "能力",
-    "element": "元素"
+    "element": "组件"
   },
   "whyRequired": "依赖的原因",
   "whyDependsHint": "当 {target} 改变时，{source} 中什么会出问题？",

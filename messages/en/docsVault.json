@@ -53,7 +53,7 @@
       "listName": {
         "domains": "domains",
         "capabilities": "capabilities",
-        "elements": "elements",
+        "elements": "components",
         "domain": "domain"
       },
       "movedPreview": "{name} lists it among its {from}; saving moves it to its {to}.",
@@ -270,7 +270,7 @@
     "copyFirstContactProofFailed": "Copy failed",
     "copyFirstContactProofTitle": "Copy the minimum sequence to check when an agent is opened from another code folder.",
     "syncAfterChangeTitle": "After you change code",
-    "syncAfterChangeDesc": "If a domain, capability, element, or relation appeared or was renamed, sync this folder before you finish. Skip typo, comment, formatting, config, and fixture-only changes.",
+    "syncAfterChangeDesc": "If a domain, capability, component, or relation appeared or was renamed, sync this folder before you finish. Skip typo, comment, formatting, config, and fixture-only changes.",
     "copyPostChangeSync": "Copy sync steps",
     "copyPostChangeSyncCopied": "Sync steps copied",
     "copyPostChangeSyncFailed": "Copy failed",

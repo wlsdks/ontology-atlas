@@ -2,7 +2,7 @@
   "project": "プロジェクト",
   "domain": "ドメイン",
   "capability": "ケイパビリティ",
-  "element": "要素",
+  "element": "コンポーネント",
   "document": "文書",
   "vault-readme": "フォルダガイド",
   "unknown": "未分類"

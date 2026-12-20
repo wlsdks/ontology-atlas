@@ -289,14 +289,14 @@ describe("DocFrontmatterBlock", () => {
       fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
       fireEvent.click(screen.getByText("kind / domain / title / 이름 수정"));
       fireEvent.click(screen.getByTestId("doc-frontmatter-kind-select"));
-      fireEvent.click(screen.getByRole("option", { name: "요소" }));
+      fireEvent.click(screen.getByRole("option", { name: "컴포넌트" }));
       expect(judged.ask).toHaveBeenLastCalledWith(doc.slug, null);
       act(() => void vi.advanceTimersByTime(400));
       expect(judged.ask).toHaveBeenLastCalledWith(doc.slug, {
         kind: "element", domain: "developer-experience", movesTo: "elements/cli-developer-entry",
       });
       fireEvent.click(screen.getByTestId("doc-frontmatter-kind-select"));
-      fireEvent.click(screen.getByRole("option", { name: "역량" }));
+      fireEvent.click(screen.getByRole("option", { name: "기능" }));
       act(() => void vi.advanceTimersByTime(400));
       expect(judged.ask).toHaveBeenLastCalledWith(doc.slug, null);
     } finally {
@@ -315,7 +315,7 @@ describe("DocFrontmatterBlock", () => {
     fireEvent.click(screen.getByText("kind / domain / title / 이름 수정"));
     expect(screen.queryByTestId("doc-frontmatter-move-hint")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("doc-frontmatter-kind-select"));
-    fireEvent.click(screen.getByRole("option", { name: "요소" }));
+    fireEvent.click(screen.getByRole("option", { name: "컴포넌트" }));
     expect(screen.getByTestId("doc-frontmatter-move-hint")).toHaveTextContent(
       "elements/cli-developer-entry.md",
     );
@@ -331,7 +331,7 @@ describe("DocFrontmatterBlock", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveAttribute("data-issue-code", "kind-list-mismatch");
     expect(rows[0]).toHaveAttribute("data-severity", "warning");
-    expect(rows[0]).toHaveTextContent("elements/companion-memories (Element, in capabilities)");
+    expect(rows[0]).toHaveTextContent("elements/companion-memories (Component, in capabilities)");
   });
 
   it("names, before Save, each document whose list a kind change moves or leaves", async () => {
@@ -364,14 +364,14 @@ describe("DocFrontmatterBlock", () => {
     expect(screen.queryByTestId("doc-frontmatter-kind-referrers")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("doc-frontmatter-kind-select"));
-    fireEvent.click(screen.getByRole("option", { name: "요소" }));
+    fireEvent.click(screen.getByRole("option", { name: "컴포넌트" }));
     // Asked about the future address.
     expect(kindChangeReferrers).toHaveBeenLastCalledWith("element", "elements/cli-developer-entry");
     const lines = await screen.findAllByTestId("doc-frontmatter-kind-referrer");
     expect(lines.map((line) => line.getAttribute("data-outcome"))).toEqual(["moved", "kept"]);
-    expect(lines[0]).toHaveTextContent("Developer experience: 역량 목록에 있는 이 문서를 저장하면 요소 목록으로 옮겨요.");
+    expect(lines[0]).toHaveTextContent("Developer experience: 기능 목록에 있는 이 문서를 저장하면 컴포넌트 목록으로 옮겨요.");
     expect(lines[1]).toHaveTextContent(
-      "CLI decision record: 역량 목록에 그대로 남아요. CLI decision record에는 요소 목록을 둘 수 없어서",
+      "CLI decision record: 기능 목록에 그대로 남아요. CLI decision record에는 컴포넌트 목록을 둘 수 없어서",
     );
     expect(screen.getByTestId("doc-frontmatter-kind-select").getAttribute("aria-describedby")).toContain(
       "doc-frontmatter-kind-referrers-capabilities/cli-developer-entry",

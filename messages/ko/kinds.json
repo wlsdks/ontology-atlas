@@ -1,8 +1,8 @@
 {
   "project": "프로젝트",
   "domain": "도메인",
-  "capability": "역량",
-  "element": "요소",
+  "capability": "기능",
+  "element": "컴포넌트",
   "document": "문서",
   "vault-readme": "폴더 안내",
   "unknown": "기타"

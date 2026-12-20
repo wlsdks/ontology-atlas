@@ -416,7 +416,7 @@
     "candidateKind": {
       "domain": "ドメイン",
       "capability": "ケイパビリティ",
-      "element": "要素",
+      "element": "コンポーネント",
       "person": "人物 · Wikiにとどまる",
       "organisation": "組織 · Wikiにとどまる",
       "other": "マップの概念ではない"
@@ -456,7 +456,7 @@
     "logNothingNew": "新しいものなし",
     "candidatesMore": "ほか{count, number}件の名前",
     "candidatesLess": "名前を減らす",
-    "candidatesTooltip": "前回の検査で3ページ以上に出てきたのに、専用のページがない名前です。マップの概念として提案できるのは、コードが作るもの（ドメイン、ケイパビリティ、要素）だけで、人物と組織はWikiに残ります。",
+    "candidatesTooltip": "前回の検査で3ページ以上に出てきたのに、専用のページがない名前です。マップの概念として提案できるのは、コードが作るもの（ドメイン、ケイパビリティ、コンポーネント）だけで、人物と組織はWikiに残ります。",
     "fileAnswer": "Wikiに保存",
     "fileAnswerTooltip": "直前の回答を「wiki/answers/」の下にWikiページとして書き込みます。引用した資料がそのページの出典になり、ほかのページと同じ形式の検査を受けます。",
     "fileAnswerDone": "{page}として保存しました。",

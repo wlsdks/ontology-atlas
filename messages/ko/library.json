@@ -415,8 +415,8 @@
     "lint": "위키 검사",
     "candidateKind": {
       "domain": "도메인",
-      "capability": "역량",
-      "element": "요소",
+      "capability": "기능",
+      "element": "컴포넌트",
       "person": "사람 · 위키에 남음",
       "organisation": "조직 · 위키에 남음",
       "other": "지도 개념 아님"
@@ -456,7 +456,7 @@
     "logNothingNew": "새 내용 없음",
     "candidatesMore": "이름 {count, number}개 더 보기",
     "candidatesLess": "접기",
-    "candidatesTooltip": "마지막 검사에서 세 문서 이상에 나왔지만 자기 문서가 없는 이름이에요. 코드가 만드는 것(도메인·역량·요소)만 지도의 개념으로 제안할 수 있고, 사람과 조직은 위키에 남아요.",
+    "candidatesTooltip": "마지막 검사에서 세 문서 이상에 나왔지만 자기 문서가 없는 이름이에요. 코드가 만드는 것(도메인·기능·컴포넌트)만 지도의 개념으로 제안할 수 있고, 사람과 조직은 위키에 남아요.",
     "fileAnswer": "위키에 저장",
     "fileAnswerTooltip": "마지막 답을 wiki/answers/ 아래 위키 문서로 써요. 인용한 자료가 그 문서의 출처가 되고, 다른 문서와 같은 서식 검사를 받아요.",
     "fileAnswerDone": "{page} 문서로 저장했어요.",

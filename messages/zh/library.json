@@ -416,7 +416,7 @@
     "candidateKind": {
       "domain": "领域",
       "capability": "能力",
-      "element": "元素",
+      "element": "组件",
       "person": "人物 · 留在 Wiki 中",
       "organisation": "组织 · 留在 Wiki 中",
       "other": "不是地图概念"
@@ -456,7 +456,7 @@
     "logNothingNew": "没有新内容",
     "candidatesMore": "另有 {count} 个名称",
     "candidatesLess": "收起名称",
-    "candidatesTooltip": "上次检查中出现在三个或更多页面、却没有自己页面的名称。只有代码所构建的内容（领域、能力或元素）才能提议为地图上的概念；人物和组织留在 Wiki 中。",
+    "candidatesTooltip": "上次检查中出现在三个或更多页面、却没有自己页面的名称。只有代码所构建的内容（领域、能力或组件）才能提议为地图上的概念；人物和组织留在 Wiki 中。",
     "fileAnswer": "保存到 Wiki",
     "fileAnswerTooltip": "把上一个答案写成 wiki/answers/ 下的 Wiki 页面。所引用的来源即为它的出处，并与其他页面接受同样的格式检查。",
     "fileAnswerDone": "已保存为 {page}。",

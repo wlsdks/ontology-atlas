@@ -2,7 +2,7 @@
   "needs": "Depends on",
   "neededBy": "Used by",
   "otherLinks": "Other relations {count, number}",
-  "elements": "Implementation elements {count, number}",
+  "elements": "Components {count, number}",
   "domains": "Domains {count, number}",
   "describes": "Describes",
   "showMore": "Show {count, number} more",

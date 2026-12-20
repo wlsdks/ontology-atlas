@@ -4,7 +4,7 @@
   "madeKind": {
     "domains": "{count} 个领域",
     "capabilities": "{count} 个能力",
-    "elements": "{count} 个元素"
+    "elements": "{count} 个组件"
   },
   "fileCount": "{count} 个文件",
   "savedInFolder": "已保存到文件夹",

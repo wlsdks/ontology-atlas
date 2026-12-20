@@ -215,7 +215,7 @@ describe("RelationsZone counts line", () => {
   it("counts other links and what the concept contains on one line that opens full detail", () => {
     const onOpenFullDetail = vi.fn();
     const { container } = renderZone({ reach: { needs: [reachRow("capability:pay", "needs")], neededBy: [], other: twoOther }, groups: elements, onOpenFullDetail });
-    const line = screen.getByRole("button", { name: `${otherLinks(2)} · Implementation elements 1 · ${labels.openFullDetail}` });
+    const line = screen.getByRole("button", { name: `${otherLinks(2)} · Components 1 · ${labels.openFullDetail}` });
     expect(line).not.toHaveAttribute("aria-expanded");
     fireEvent.click(line);
     expect(onOpenFullDetail).toHaveBeenCalledTimes(1);
@@ -229,8 +229,8 @@ describe("RelationsZone counts line", () => {
   });
 
   it.each([
-    ["capability", [conn("element:form", "contains", "outgoing"), conn("element:store", "contains", "outgoing")], "Implementation elements 2"],
-    ["domain", [conn("capability:cart", "contains", "outgoing"), conn("element:store", "contains", "outgoing"), conn("element:form", "contains", "outgoing")], "1 capability · 2 elements"],
+    ["capability", [conn("element:form", "contains", "outgoing"), conn("element:store", "contains", "outgoing")], "Components 2"],
+    ["domain", [conn("capability:cart", "contains", "outgoing"), conn("element:store", "contains", "outgoing"), conn("element:form", "contains", "outgoing")], "1 capability · 2 components"],
     ["project", [conn("domain:orders", "contains", "outgoing")], "Domains 1"],
   ])("names what a %s contains by count", (kind, rows, text) => {
     renderZone({ kind, groups: buildConnectionGroups(rows) });

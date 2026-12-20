@@ -295,7 +295,7 @@ describe("GlobalSearch", () => {
     expect(findOntologyOption("capability:mcp-conflict-guard")).not.toBeNull();
     expect(findOntologyOption("element:mcp-index")).not.toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Element" }));
+    fireEvent.click(screen.getByRole("button", { name: "Component" }));
     await caughtUp();
 
     // After activating the ELEMENT chip, the capability results disappear and only the element remains.
@@ -324,7 +324,7 @@ describe("GlobalSearch", () => {
     it('does not open a result on Enter over a filter chip', async () => {
       const onSelectNode = openPalette();
       await typeAndSettle("mcp");
-      const chip = screen.getByRole("button", { name: "Element" });
+      const chip = screen.getByRole("button", { name: "Component" });
       chip.focus();
       fireEvent.keyDown(chip, { key: "Enter" });
       expect(onSelectNode).not.toHaveBeenCalled();

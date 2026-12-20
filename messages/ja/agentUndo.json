@@ -4,7 +4,7 @@
   "madeKind": {
     "domains": "ドメイン{count}個",
     "capabilities": "ケイパビリティ{count}個",
-    "elements": "要素{count}個"
+    "elements": "コンポーネント{count}個"
   },
   "fileCount": "{count}件のファイル",
   "savedInFolder": "フォルダに保存済み",

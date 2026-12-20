@@ -21,7 +21,7 @@
     "firstFiveMinutes": "시작하기",
     "readingTheMap": "지도 읽는 법",
     "vaultStructure": "온톨로지 폴더: 마크다운 파일과 맨 위 정보칸",
-    "whatBecomesANode": "개념 고르기: 도메인, 역량, 요소",
+    "whatBecomesANode": "개념 고르기: 도메인, 기능, 컴포넌트",
     "relations": "개념 사이의 관계",
     "studio": "개념과 관계 편집하기",
     "fromYourRepo": "내 코드로 첫 지도 만들기",

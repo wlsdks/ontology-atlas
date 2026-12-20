@@ -202,7 +202,7 @@ describe('VaultAgentSetupPanel', () => {
     expect(screen.getByText('코드를 고친 뒤')).toBeInTheDocument();
     expect(
       screen.getByText(
-        '도메인·역량·요소·관계가 새로 생기거나 이름이 바뀌었으면 끝내기 전에 이 폴더를 동기화하세요. 오타·주석·서식·설정·픽스처만 바뀐 변경은 건너뛰어요.',
+        '도메인·기능·컴포넌트·관계가 새로 생기거나 이름이 바뀌었으면 끝내기 전에 이 폴더를 동기화하세요. 오타·주석·서식·설정·픽스처만 바뀐 변경은 건너뛰어요.',
       ),
     ).toBeInTheDocument();
     expect(

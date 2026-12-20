@@ -1,7 +1,7 @@
 {
   "languageLabel": "Language",
   "viewModeLabel": "View mode",
-  "viewModeCaption": "General: folds code elements and uses plain language",
+  "viewModeCaption": "General: folds code components and uses plain language",
   "viewModeDev": "Developer",
   "viewModePlain": "General",
   "textSizeLabel": "Text size",

@@ -1,7 +1,7 @@
 {
   "languageLabel": "语言",
   "viewModeLabel": "视图模式",
-  "viewModeCaption": "通用：折叠代码元素，使用通俗说法",
+  "viewModeCaption": "通用：折叠代码组件，使用通俗说法",
   "viewModeDev": "开发者",
   "viewModePlain": "通用",
   "textSizeLabel": "文字大小",

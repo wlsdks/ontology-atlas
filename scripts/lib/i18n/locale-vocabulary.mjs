@@ -175,6 +175,44 @@ export const VOCABULARY = {
       kept: {},
     },
   },
+  // The kinds' display words follow developer usage (decision "Display words follow developer
+  // usage"): a capability is 기능 and an element 컴포넌트 on screen, while files keep `element`.
+  kindWord: {
+    applies: ['ko'],
+    notApplicable: {
+      ja: 'ja kept ケイパビリティ and moved 要素 to コンポーネント in the same change; no second ja word was measured to ban',
+      zh: 'zh kept 能力 and moved 元素 to 组件 in the same change; no second zh word was measured to ban',
+    },
+    ko: {
+      banned: ['역량', '요소'],
+      // An agent reads these, not a person; their words follow the MCP contract and its field trials.
+      agentFacing: /(?:prompt|Prompt|Request)$/,
+      // The starter's concept names are the titles its template files write; they change with
+      // those files, never on screen alone (the first-run preview names what the folder holds).
+      fileNames: /^firstRun\.preview\.starterNames\./,
+    },
+  },
+  // The Review destination's name in Korean: 리뷰 is the developers' word (decision "Display words
+  // follow developer usage"); the labels that name the screen may not go back to 검토.
+  reviewWord: {
+    applies: ['ko'],
+    notApplicable: {
+      ja: 'ja already names the screen レビュー; no second word was in use',
+      zh: 'zh names the screen 审阅 and the research measured no second word',
+    },
+    ko: {
+      banned: '검토',
+      labels: [
+        'navRail.changes',
+        'changeBriefing.title',
+        'changeBriefing.tabs.recheck',
+        'changeBriefing.tabs.label',
+        'changeBriefing.recheck.title',
+        'gitBriefing.title',
+        'searchWidgets.shortcuts.rows.goTo_changes',
+      ],
+    },
+  },
   folderWord: {
     applies: ['ko', 'en', 'ja', 'zh'],
     ko: { pattern: /폴더/ },

@@ -2,7 +2,7 @@
   "project": "Project",
   "domain": "Domain",
   "capability": "Capability",
-  "element": "Element",
+  "element": "Component",
   "document": "Document",
   "vault-readme": "Folder guide",
   "unknown": "Unknown kind"
