@@ -67,10 +67,6 @@ fn edits_pass_inside_the_fix_folders_and_never_in_the_checkout() {
     assert!(!inside(&fix.worktree.join(".git")));
     assert!(!inside(&fix.worktree.join(".env")));
     assert!(!inside(&fix.worktree.join("../../../../checkout/app.ts")));
-    // A name holding a separator asks: past Windows's `\\?\` `Path` reads `/../..` into one name,
-    // which the agent's tool climbs out with. On Unix `\` stands in for it.
-    let hidden_climb = format!("{}/src\\..\\..\\checkout\\app.ts", fix.worktree.display());
-    assert!(!inside_fix_roots(&roots, Some(&hidden_climb)));
     assert!(!inside_fix_roots(&roots, Some("app.ts")));
     assert!(!inside_fix_roots(&roots, None));
 }
@@ -83,6 +79,27 @@ fn a_link_out_of_the_worktree_does_not_carry_an_edit_out() {
     let roots = fix.roots();
     let through = fix.worktree.join("escape/app.ts");
     assert!(!inside_fix_roots(&roots, text(&through).as_deref()));
+}
+
+/// A link whose target does not exist yet, as a checked-in link or one a sandboxed command left:
+/// a write through it makes the file where it leads, outside the fix, so it asks. At the end of
+/// the path or in the middle.
+#[cfg(unix)]
+#[test]
+fn a_link_to_nothing_yet_does_not_carry_an_edit_out() {
+    let fix = FixFixture::new();
+    let docs = fix.worktree.join("docs");
+    std::fs::create_dir_all(&docs).unwrap();
+    std::os::unix::fs::symlink("../../../../outside/planted.sh", docs.join("notes.md")).unwrap();
+    std::os::unix::fs::symlink("../../../../outside-missing", docs.join("away")).unwrap();
+    let roots = fix.roots();
+    let inside = |path: &Path| inside_fix_roots(&roots, text(path).as_deref());
+    assert!(!inside(&docs.join("notes.md")));
+    assert!(!inside(&docs.join("away/planted.sh")));
+    assert!(
+        inside(&docs.join("new.md")),
+        "a new file beside them passes"
+    );
 }
 
 #[test]
@@ -134,7 +151,7 @@ fn an_edit_to_agent_or_git_settings_in_the_fix_asks() {
     let roots = fix.roots();
     let inside =
         |relative: &str| inside_fix_roots(&roots, text(&fix.worktree.join(relative)).as_deref());
-    for relative in [
+    let passed: Vec<&str> = [
         ".claude/settings.json",
         ".Claude/settings.local.json",
         ".codex/config.toml",
@@ -143,13 +160,49 @@ fn an_edit_to_agent_or_git_settings_in_the_fix_asks() {
         ".MCP.json",
         ".git/hooks/pre-commit",
         "packages/app/.claude/settings.json",
-        // One name to `Path` past Windows's `\\?\` with `/`, or on Unix with `\`.
-        "docs\\..\\.claude\\settings.json",
-        ".claude\\settings.json",
-    ] {
-        assert!(!inside(relative), "{relative}");
-    }
+        // Names a file system opens as one of those: APFS folds `ſ` (U+017F) to `s`; Windows drops
+        // trailing dots and spaces and reads past `:` into a stream or the folder itself.
+        ".agent\u{17F}/skills/x/SKILL.md",
+        ".claude./settings.json",
+        ".claude /settings.json",
+        ".claude::$INDEX_ALLOCATION/settings.json",
+        ".git:x/hooks/pre-commit",
+        ".mcp.json.",
+        ".kube /config",
+        "vendor/inner.g\u{131}t/config",
+        "config/prod.env::$DATA",
+    ]
+    .into_iter()
+    .filter(|relative| inside(relative))
+    .collect();
+    assert!(passed.is_empty(), "passed without a card: {passed:?}");
     assert!(inside("docs/claude-notes.md"));
+    assert!(
+        inside("docs/\u{BA54}\u{BAA8}.md"),
+        "a name beyond ASCII that is no dot-name passes"
+    );
+}
+
+/// Past Windows's `\\?\` `Path` takes only `\` between names, so an agent's `\\?\…\docs/.git/config`
+/// parses as one name; it is judged as the file it opens, `docs\.git\config`, because the names
+/// re-appended after resolving split at `/` again (`resolve_for_comparison`).
+#[cfg(windows)]
+#[test]
+fn a_windows_path_with_slashes_past_its_verbatim_prefix_is_judged_as_the_file_it_opens() {
+    let fix = FixFixture::new();
+    let roots = fix.roots();
+    let raw = |rest: &str| format!("{}\\{rest}", fix.worktree.display());
+    assert!(fix.worktree.to_string_lossy().starts_with(r"\\?\"));
+    assert!(!inside_fix_roots(&roots, Some(&raw("docs/.git/config"))));
+    assert!(!inside_fix_roots(
+        &roots,
+        Some(&raw("docs/.claude/settings.json"))
+    ));
+    assert!(!inside_fix_roots(
+        &roots,
+        Some(&raw("docs/../../../../checkout/app.ts"))
+    ));
+    assert!(inside_fix_roots(&roots, Some(&raw("docs/notes.md"))));
 }
 
 /// Once the fix is discarded, a session started for it keeps no folder, whatever comes later under

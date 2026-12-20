@@ -12,7 +12,9 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
-use super::permission_verdict::{ordinary_name, resolve_for_comparison, secret_word_in_file_name};
+use super::permission_verdict::{
+    comparable_name, ordinary_name, resolve_for_comparison, secret_word_in_file_name,
+};
 use crate::workarounds::fix_worktree::{
     FixStarts, WORKTREE_GONE, check_worktree, common_dir, located, verified_admin,
 };
@@ -247,10 +249,10 @@ pub(crate) fn fix_session_folder(
     Ok(folder)
 }
 
-/// A name agent programs or Git read as settings, instructions or hooks, in any letter case.
+/// A name agent programs or Git read as settings, instructions or hooks, however the name spells it
+/// (`comparable_name`): in any letter case, `.claude.`, `.claude::$INDEX_ALLOCATION`.
 fn is_agent_config(name: &str) -> bool {
-    let lower = name.to_lowercase();
-    AGENT_CONFIG_NAMES.contains(&lower.as_str())
+    comparable_name(name).is_none_or(|lower| AGENT_CONFIG_NAMES.contains(&lower.as_str()))
 }
 
 /// Whether the absolute `file_path` lies inside one of `roots` once links resolve, below no
@@ -270,7 +272,9 @@ pub(crate) fn inside_fix_roots(roots: &[PathBuf], file_path: Option<&str>) -> bo
     if !raw.is_absolute() || raw.components().any(|part| part == Component::ParentDir) {
         return false;
     }
-    let resolved = resolve_for_comparison(raw);
+    let Some(resolved) = resolve_for_comparison(raw) else {
+        return false;
+    };
     roots.iter().any(|root| {
         let Ok(below) = resolved.strip_prefix(root) else {
             return false;
