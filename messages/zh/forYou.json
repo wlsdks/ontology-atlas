@@ -99,7 +99,7 @@
     "close": "收起",
     "bytes": "有了这条备注，每次开始会话时多读 {bytes}",
     "line": {
-      "longSession": "{total} 个会话中有 {count} 个的上下文超过 15 万 token，或你的消息超过 15 条",
+      "longSession": "{total} 个会话中有 {count} 个变长了 · {name}：{trigger}",
       "waitTurns": "在 {sessions} 个会话中，只等待或检查的轮次有 {turns} 次",
       "overlap": "超过 30 秒的命令与其他会话重叠了 {minutes}，最多时有 {peak} 个同时运行",
       "bigOutput": "在 {sessions} 个会话中，完整读取了 {count} 个超过 15,000 字符的结果",
@@ -107,6 +107,11 @@
       "wideSubagent": "{count} 个子智能体调用工具超过 80 次，最多的调用了 {calls} 次",
       "longCall": "{count} 个命令占住会话超过 3 分钟，合计 {minutes}"
     }
+  },
+  "tally": {
+    "longSession": "变长的会话",
+    "rest": "其余",
+    "caption": "一格代表一个会话 · {name}：{trigger}"
   },
   "action": {
     "conversation": "打开对话",

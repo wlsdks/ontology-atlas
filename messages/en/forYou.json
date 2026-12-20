@@ -99,7 +99,7 @@
     "close": "Hide",
     "bytes": "Each session start reads {bytes} more with this note",
     "line": {
-      "longSession": "{count} of {total, plural, one {# session} other {# sessions}} passed 150K tokens of context or 15 messages from you",
+      "longSession": "{count} of {total, plural, one {# session} other {# sessions}} grew long · {name}: {trigger}",
       "waitTurns": "In {sessions, plural, one {# session} other {# sessions}}, {turns, plural, one {# turn} other {# turns}} only waited or checked",
       "overlap": "Commands over 30 seconds overlapped another session's for {minutes}; at most {peak} ran at once",
       "bigOutput": "{count, plural, one {# result} other {# results}} over 15,000 characters were read whole in {sessions, plural, one {# session} other {# sessions}}",
@@ -107,6 +107,11 @@
       "wideSubagent": "{count, plural, one {# subagent} other {# subagents}} called tools over 80 times; the most made {calls} calls",
       "longCall": "{count, plural, one {# command} other {# commands}} held a session over 3 minutes, {minutes} in all"
     }
+  },
+  "tally": {
+    "longSession": "Long sessions",
+    "rest": "The rest",
+    "caption": "One cell is one session · {name}: {trigger}"
   },
   "action": {
     "conversation": "Open the conversation",

@@ -6,7 +6,7 @@ import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-
 import { cn } from '@/shared/lib/cn';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { Button, buttonVariants, controlClass } from '@/shared/ui';
-import { AgeFigure } from '@/shared/ui/measure';
+import { AgeFigure, SessionTally, sessionTallyFits } from '@/shared/ui/measure';
 import { Link } from '@/shared/ui/routing/link';
 
 import { conceptNameOf, forYouWaitingSince, waitAge, type ForYouAskRow, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
@@ -108,16 +108,19 @@ function Pair({ children, after = false }: { children: ReactNode; after?: boolea
   return <div className={cn('grid gap-8 @min-[36rem]/stage:grid-cols-2 @min-[36rem]/stage:gap-10', after ? 'mt-5' : 'mt-8')}>{children}</div>;
 }
 
-/** The evidence line: one hairline above it, folded to a line unless it says no more. */
-function Why({ label, children, more }: { label: string; children: ReactNode; more?: ReactNode }) {
+/**
+ * The evidence line: one hairline above it, folded to a line unless it says no more. A figure in it
+ * (`clamp` off) keeps its whole height while folded.
+ */
+function Why({ label, children, more, clamp = true }: { label: string; children: ReactNode; more?: ReactNode; clamp?: boolean }) {
   const t = useTranslations('forYou');
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   return (
     <div data-testid="for-you-why" className={cn('mt-8 border-t border-[color:var(--color-divider)] pt-3 text-body leading-body', TERTIARY)}>
-      <div className="flex min-w-0 items-baseline gap-2.5">
+      <div className="flex min-w-0 items-start gap-2.5">
         <b className={cn('flex-none font-[var(--font-weight-signature)]', SECONDARY)}>{label}</b>
-        <div data-testid="for-you-evidence" className={cn('min-w-0 flex-1 break-keep', more && !open && 'line-clamp-1')}>
+        <div data-testid="for-you-evidence" className={cn('min-w-0 flex-1 break-keep', more && !open && clamp && 'line-clamp-1')}>
           {children}
         </div>
         {more ? (
@@ -186,18 +189,40 @@ function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow, memoryPath }: { 
           }
         />
       </Pair>
-      <Why label={t('why.evidence')} more={<EvidenceSessions proposal={proposal} t={tImprove} />}>
+      <Why label={t('why.evidence')} more={<EvidenceSessions proposal={proposal} t={tImprove} />} clamp={!tallied(proposal)}>
         <EvidenceLine proposal={proposal} />
       </Why>
     </>
   );
 }
 
-/** The finding at a glance, in one sentence. */
+/**
+ * Whether the finding is drawn as a session tally: only where its count and total both count
+ * sessions (today a long session) and they fit one; any other finding is a sentence.
+ */
+function tallied(proposal: HarnessImproveProposal): boolean {
+  return proposal.kind === 'longSession' && sessionTallyFits(proposal.problem.count, proposal.problem.total);
+}
+
+/** The finding at a glance: its sessions as a tally where they fit one, else one sentence. */
 function EvidenceLine({ proposal }: { proposal: HarnessImproveProposal }) {
   const t = useTranslations('forYou');
+  const tImprove = useTranslations('harnessImprove');
   const locale = useLocale();
-  return <>{evidenceLineOf(t, proposal, locale)}</>;
+  const { count, total } = proposal.problem;
+  if (tallied(proposal) && count !== null && total !== null) {
+    const name = t('tally.longSession');
+    return (
+      <SessionTally
+        count={count}
+        total={total}
+        overLabel={name}
+        restLabel={t('tally.rest')}
+        caption={t('tally.caption', { name, trigger: tImprove('kinds.longSession.trigger') })}
+      />
+    );
+  }
+  return <>{evidenceLineOf(t, tImprove, proposal, locale)}</>;
 }
 
 /** The whole finding, what the note adds to every session start, then up to five sessions it showed in. */

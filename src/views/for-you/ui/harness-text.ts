@@ -77,15 +77,18 @@ export function subLineOf(t: ForYouT, proposal: HarnessImproveProposal, locale: 
   }
 }
 
-/** The evidence line: the finding in one sentence (`forYou.why.line.<kind>`). */
-export function evidenceLineOf(t: ForYouT, proposal: HarnessImproveProposal, locale: string): string {
+/**
+ * The evidence line: the finding in one sentence (`forYou.why.line.<kind>`). A long session counts
+ * by either of two conditions, so its sentence quotes Improve's own condition (`trigger`).
+ */
+export function evidenceLineOf(t: ForYouT, tImprove: ImproveT, proposal: HarnessImproveProposal, locale: string): string {
   const args = proposal.problem;
   const count = args.count ?? 0;
   const sessions = args.sessions ?? 0;
   const minutes = formatMinutes(args.minutes ?? 0, locale);
   switch (proposal.kind) {
     case 'longSession':
-      return t('why.line.longSession', { count, total: args.total ?? 0 });
+      return t('why.line.longSession', { count, total: args.total ?? 0, name: t('tally.longSession'), trigger: tImprove('kinds.longSession.trigger') });
     case 'waitTurns':
       return t('why.line.waitTurns', { sessions, turns: args.turns ?? 0 });
     case 'overlap':

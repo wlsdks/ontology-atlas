@@ -99,7 +99,7 @@
     "close": "閉じる",
     "bytes": "このメモで、セッションを始めるたびに{bytes}多く読みます",
     "line": {
-      "longSession": "セッション{total}件のうち{count}件で、コンテキストがトークン15万を超えるか、自分のメッセージが15件を超えました",
+      "longSession": "セッション{total}件のうち{count}件が長くなりました · {name}：{trigger}",
       "waitTurns": "セッション{sessions}件で、待つか確認するだけのターンが{turns}回ありました",
       "overlap": "30秒を超えるコマンドがほかのセッションと{minutes}重なり、最も多いときで{peak}件が同時に動きました",
       "bigOutput": "セッション{sessions}件で、15,000字を超える結果{count}件を丸ごと読みました",
@@ -107,6 +107,11 @@
       "wideSubagent": "サブエージェント{count}件がツールを80回を超えて呼び出し、最も多いものは{calls}回でした",
       "longCall": "コマンド{count}件がセッションを3分を超えて止め、合計{minutes}でした"
     }
+  },
+  "tally": {
+    "longSession": "長くなったセッション",
+    "rest": "残り",
+    "caption": "1マスが1セッション · {name}：{trigger}"
   },
   "action": {
     "conversation": "会話を開く",

@@ -44,8 +44,10 @@ The plan and its acceptance criteria live in
   file in Claude Code's memory folder; a question quoted under its document
   and line; a command or file an agent asked for; a kept concept's note and
   questions), what yes and no each do with each button under its own
-  consequence, and one evidence line (a proposal's finding in one sentence,
-  which opens to the whole finding, what the note adds to every session
+  consequence, and one evidence line (a long session finding as a tally, one
+  square per session, the long ones first in amber, up to 24 sessions, with
+  a caption quoting Improve's condition for a long session; any other
+  finding, or more sessions, in one sentence; it opens to the whole finding, what the note adds to every session
   start, and up to five sessions; a question's document; the task an agent
   was given). A stopped agent's stage puts its one button first, with the
   note that the answer is given on the conversation's card, and the two
@@ -137,10 +139,13 @@ The plan and its acceptance criteria live in
   proposal's stage, N with
   Undo, no key in a field or mid-composition, J/K and Enter, the watch line,
   a failed Harness read and its recovery, the selection after a row leaves,
-  three questions then forty more, the calm sentences and the ledger's
+  the session tally and its sentence past 24 sessions, three questions then
+  forty more, the calm sentences and the ledger's
   verdict words and sentences.
 - `src/views/for-you/model/for-you-copy.test.ts`: the Korean copy never
   uses the translated second-person pronoun, and the head line is a sentence.
+- `src/shared/ui/measure/session-tally.test.tsx`: 4 of 12 as four amber and
+  eight neutral cells under their labels; nothing drawn past 24.
 - `src/views/for-you/model/use-latest-press.test.ts`: a press answered only
   while the page is mounted and no later press came in.
 - `src/views/for-you/ui/ForYouUnlessOrganization.test.tsx`: Today in an

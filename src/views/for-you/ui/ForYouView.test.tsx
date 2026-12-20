@@ -136,11 +136,22 @@ describe('For you', () => {
     expect(within(stage()).getByTestId('for-you-no')).toHaveTextContent('1.5 times');
     // Sizes wait in the folded evidence; the line says the finding with the kind's own condition.
     expect(within(stage()).queryByTestId('for-you-bytes')).toBeNull();
-    expect(within(stage()).getByTestId('for-you-evidence')).toHaveTextContent('4 of 12 sessions passed 150K tokens of context or 15 messages from you');
+    // Four of twelve long sessions as a tally, captioned with Improve's own condition for a long session.
+    const evidence = within(stage()).getByTestId('for-you-evidence');
+    expect(evidence.querySelector('[data-session-tally]')).toHaveAttribute('data-session-tally', '4/12');
+    expect(evidence).toHaveTextContent(`${enMessages.forYou.tally.longSession} 4${enMessages.forYou.tally.rest} 8`);
+    expect(evidence).toHaveTextContent(enMessages.harnessImprove.kinds.longSession.trigger);
     fireEvent.click(within(stage()).getByTestId('for-you-why-toggle'));
     expect(within(stage()).getByTestId('for-you-why')).toHaveTextContent('the largest grew to 310K tokens of context over 21 messages.');
     expect(within(stage()).getByTestId('for-you-bytes')).toHaveTextContent('Each session start reads 132 bytes more with this note');
     expect(within(stage()).getByTestId('for-you-evidence-sessions')).toHaveTextContent('3f2a9c01');
+  });
+
+  it('says a finding too large for a tally in a sentence that quotes its condition', () => {
+    renderView({ ...calm, harness: { status: 'ready', rows: [{ ...longSession, problem: { ...longSession.problem, count: 4, total: 25 } }] } });
+    const evidence = within(stage()).getByTestId('for-you-evidence');
+    expect(evidence.querySelector('[data-session-tally]')).toBeNull();
+    expect(evidence).toHaveTextContent(`4 of 25 sessions grew long · ${enMessages.forYou.tally.longSession}: ${enMessages.harnessImprove.kinds.longSession.trigger}`);
   });
 
   it('sets a proposal aside with N, selects the next row, and brings it back with Undo', async () => {

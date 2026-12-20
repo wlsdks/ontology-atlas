@@ -99,7 +99,7 @@
     "close": "접기",
     "bytes": "이 메모로 세션을 시작할 때마다 {bytes}를 더 읽어요",
     "line": {
-      "longSession": "세션 {total}개 중 {count}개가 맥락이 토큰 15만 개를 넘거나 내 메시지가 15개를 넘었어요",
+      "longSession": "세션 {total}개 중 {count}개가 길어졌어요 · {name}: {trigger}",
       "waitTurns": "세션 {sessions}개에서 기다리거나 확인만 한 차례가 {turns}번이었어요",
       "overlap": "30초 넘는 명령이 다른 세션과 {minutes} 겹쳤고, 가장 많을 때 {peak}개가 함께 돌았어요",
       "bigOutput": "세션 {sessions}개에서 15,000자 넘는 결과 {count}개를 통째로 읽었어요",
@@ -107,6 +107,11 @@
       "wideSubagent": "하위 에이전트 {count}개가 도구를 80번 넘게 불렀고, 가장 많은 것은 {calls}번이었어요",
       "longCall": "명령 {count}개가 세션을 3분 넘게 붙잡았고, 모두 합쳐 {minutes} 걸렸어요"
     }
+  },
+  "tally": {
+    "longSession": "길어진 세션",
+    "rest": "나머지",
+    "caption": "한 칸이 세션 하나 · {name}: {trigger}"
   },
   "action": {
     "conversation": "대화 열기",
