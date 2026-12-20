@@ -1,53 +1,57 @@
-# Local-first / offline-first principle
+# No Atlas server: what stays on disk, what leaves
 
-> Auto-loaded. Layer 1, the largest promise: pick one Markdown folder and
-> begin, no server. `forbidden.md` owns Layer 2.
+> Auto-loaded. Layer 1: choose one Markdown folder and begin; `forbidden.md`
+> owns Layer 2. Public copy never says "local-first" (`4ec978df`).
 
 ## Layer 1 promises
 
 1. **Start without a gate.** `pnpm desktop:dev` opens a usable first screen;
    no login or access check.
-2. **Choose a folder and continue.** Point the app at a Markdown folder and
-   enter the map, tree and editing at once. The website opens none.
-3. **The answer lives on the user's disk.** Vault frontmatter is the ontology.
-   Only the user's files hold it; beside them Atlas keeps what it can rebuild or
-   ask for again (vault handle, folder grants, preferences, the app's index);
-   the agent undo store: a turn's files, copied at its start only to restore
-   them, in the app's data folder, pruned to the last conversations, never read
-   as the ontology, deleted with the folder's state once unlisted; a line per
-   live hosted agent session (repository, worktree, tool, start time), gone when
-   the session or an exit ends it, its row is dismissed, or a start finds its
-   place ungranted or unlisted; a fix's `fix-worktrees/` folder (app data),
-   `atlas/fix-*` branch and `atlas-fix-*` keys, gone on Discard or, once
-   merged, Remove; and stores `surface-exceptions.md` names.
-4. **Single-person first.** Atlas serves one person's folder before any team.
+2. **Choose a folder and continue.** The app opens a Markdown folder into the
+   map and editing; the website opens none.
+3. **The answer lives on the user's disk.** Vault frontmatter is the ontology;
+   only the user's files hold it. Atlas keeps beside them only:
+   - what it can rebuild or ask again: folder records and grants,
+     preferences, the app's index;
+   - the agent undo store: a turn's files, kept only to restore them, never
+     read as the ontology, pruned to the last conversations and deleted with
+     an unlisted folder's state;
+   - a line per live hosted agent session (repository, worktree, tool, start
+     time), gone when it ends, is dismissed, or its place is ungranted or
+     unlisted;
+   - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
+   - what `surface-exceptions.md` names.
+4. **Single-person first.** One person's folder before any team.
 
-## Outbound data
+## What leaves the computer
 
-- An LLM connection (the user's own API key or a local model) is opt-in; the UI
-  states what leaves the computer and a local audit log records each transfer.
-- ACP, external MCP and hosted terminal agents are a separate provider boundary,
-  apart from Atlas's local stdio MCP child; never claim
-  `.ontology-atlas/llm-audit.jsonl` covers provider-owned transfers.
-- Never send vault data out without the user's knowledge.
+- Each outbound path is a row of
+  `src/widgets/app-settings-menu/model/outbound-paths.ts`, which Settings
+  lists; `outbound-inventory.contract.test.ts` fails on an unlisted host. Only the update check runs unasked, and it can
+  be turned off; a new unasked transfer needs a decision record.
+- An LLM connection (own key or local model) is opt-in, says what leaves,
+  and logs each transfer locally.
+- ACP, external MCP and hosted agents talk to their own provider; never claim
+  `.ontology-atlas/llm-audit.jsonl` covers that traffic.
+- Never send vault data anywhere without the user's knowledge.
 
 ## While writing code
 
-- Build each capability from vault files; what seems to need a backend
-  becomes Markdown on disk.
-- `src/entities/vault-session/` and `src/features/docs-vault-local/` own
-  local-folder access; new work joins them.
-- Frontmatter is the schema; no second canonical store. IndexedDB may cache the
-  vault handle, preferences and listed folders' counts and map pictures, the app
-  a derived index (`docs/ARCHITECTURE.md`) of only what vault files recompute:
-  no user state, edits, approvals or drafts; beyond it only promise 3's
-  stores. Files on disk always win.
-- Do not pre-install authentication for a future cloud mode.
+- Can it work from vault files alone? If it seems to need a backend, make it
+  Markdown on disk.
+- File access goes in Rust (`src-tauri/src/open_vault/`); only
+  `src/shared/lib/open-vault/` calls it, and the page reads no note.
+- Frontmatter is the schema; no second canonical store. IndexedDB holds only
+  folder records (path, counts, kind, map picture), preferences live in
+  localStorage, and the derived index only what files recompute: no user
+  state, edits, approvals or drafts. The files on disk win.
+- Pre-install no authentication for a future cloud mode.
 
 ## Security
 
-- Never scan password, credential or key files on the user's disk.
-  `permissions.deny` in `.claude/settings.json` enforces the read side.
-  `surface-exceptions.md` lists exceptions, gates and records; only Harness ›
-  Improve writes, each after a Keep.
+- Never scan password, credential or key files; `permissions.deny` in
+  `.claude/settings.json` enforces the read side.
+- Each read or write outside the vault is a section of
+  `surface-exceptions.md`; of agent memory only Harness › Improve writes,
+  after a Keep.
 - A vault read skips dotfiles and system folders (`.env.local`, `.git/`).

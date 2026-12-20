@@ -164,7 +164,8 @@ crate with no OS branch (`cfg(windows)`, `cfg(unix)`, `cfg(target_os)`,
 sources tests once, on Linux; the app and every other crate test on macOS and on
 Windows. Each job tests only the crates `node scripts/ci/rust-impact.mjs`
 selects (changed crates and their dependents; version fields alone select none;
-manual runs select every crate). Clippy runs per OS, because it lints only the `cfg` branches its host
+manual runs select every crate). `Plan Rust checks` also runs the planner's own tests on every run,
+so a file a crate reads that would not start this workflow fails the pull request, not a release. Clippy runs per OS, because it lints only the `cfg` branches its host
 compiles: macOS lints the whole workspace, Windows lints
 the platform crates; `pnpm rust:lint:windows` runs the Windows one locally. Rustfmt is the same on every OS, so `Check Rust formatting`
 runs it once on Linux beside the plan, and a formatting slip fails the run
