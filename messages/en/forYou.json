@@ -1,5 +1,6 @@
 {
   "title": "Needs input",
+  "lede": "What waits on you: stopped agents, open questions and Claude Code memory proposals, one decision at a time.",
   "head": {
     "stopped": "{count, plural, one {# agent is stopped} other {# agents are stopped}}",
     "waiting": "{parts} waiting",
