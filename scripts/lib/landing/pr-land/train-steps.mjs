@@ -22,7 +22,7 @@ import { impactPlanOf, takeFastLock } from './direct-merge.mjs';
 import { FAST_LOCK_REF } from './landing-lock.mjs';
 import { mainBrowserNotes } from './main-health.mjs';
 import { readReleaseHold } from './release-hold.mjs';
-import { RUNNER_RERUNS, UNREPORTED_GRACE_MS, allRunsFinished, brokenRuns, cancelledRedVerdict, deterministicRed } from './workflow-runs.mjs';
+import { RUNNER_RERUNS, UNREPORTED_GRACE_MS, allRunsFinished, brokenRuns, cancelledRedVerdict, rerunVerdict } from './workflow-runs.mjs';
 
 /**
  * A train with no result after this long is closed and the conductor stops, leaving the queue
@@ -136,7 +136,7 @@ export function pollTrain({ train, deps, requiredContexts, args }) {
     const lanes = lanesThatCannotReport({ train, trainPr, rollup, checks, step, deps });
     if (lanes) {
       for (const lane of lanes) log(`train #${train.pr}: ${lane.name} ${lane.conclusion}${lane.url ? ` ${lane.url}` : ''}; no rerun can change that, settling it as red`);
-      train.verdict = { kind: 'red', plan: redTrainPlan({ components: train.included.map((c) => c.number), failed: lanes, mayRerun: false }), failed: lanes };
+      train.verdict = { kind: 'red', plan: redTrainPlan({ components: train.included.map((c) => c.number), failed: lanes }), failed: lanes };
       return;
     }
   }
@@ -150,32 +150,26 @@ export function pollTrain({ train, deps, requiredContexts, args }) {
   }
   if (step.action === 'red') {
     if (settleUnacquired({ train, step, deps })) return;
-    const plan = redTrainPlan({ components: train.included.map((c) => c.number), failed: step.failed, flaky: [...args.flaky, ...args.allowFailing], reruns: train.reruns });
-    const settledSteps = plan.action === 'rerun' ? deterministicRed({ failed: step.failed, jobsOf: (id) => gh.listRunJobs?.(id) ?? null }) : null;
-    if (settledSteps) {
-      log(`train #${train.pr} is red at ${settledSteps.join(', ')}, which a rerun of the same commit cannot change; settling it as red without one`);
-      train.verdict = { kind: 'red', plan: redTrainPlan({ components: train.included.map((c) => c.number), failed: step.failed, mayRerun: false }), failed: step.failed };
-      return;
-    }
+    const components = train.included.map((c) => c.number);
+    const verdict = rerunVerdict({ failed: step.failed, jobsOf: (id) => gh.listRunJobs?.(id) ?? null, flaky: [...args.flaky, ...args.allowFailing] });
+    const plan = redTrainPlan({ components, failed: step.failed, reruns: train.reruns, rerunnable: verdict.rerun });
     if (plan.action === 'rerun') {
       const ids = runIdsFromChecks(step.failed);
       // GitHub reruns only a finished run: wait for its other jobs before asking.
       if (ids.some((id) => runStillGoing(rollup, id))) return;
-      const failedReally = step.failed.some((check) => check.conclusion === 'FAILURE');
-      const refused = !failedReally || ids.length === 0 || ids.some((id) => !gh.rerunFailed(id));
+      const refused = ids.length === 0 || ids.some((id) => !gh.rerunFailed(id));
       train.reruns += 1;
       if (refused) {
-        log(failedReally
-          ? `train #${train.pr} is red and GitHub refused to rerun its failed jobs; settling it as red`
-          : `train #${train.pr} has only cancelled contexts, which a rerun would not judge; settling it as red`);
-        train.verdict = { kind: 'red', plan: redTrainPlan({ components: train.included.map((c) => c.number), failed: step.failed, flaky: [...args.flaky, ...args.allowFailing], reruns: train.reruns }), failed: step.failed };
+        log(`train #${train.pr} is red and GitHub refused to rerun its failed jobs; settling it as red`);
+        train.verdict = { kind: 'red', plan: redTrainPlan({ components, failed: step.failed, reruns: train.reruns, rerunnable: true }), failed: step.failed };
         return;
       }
-      log(train.included.length === 1
-        ? `train #${train.pr} red on ${plan.names.join(', ')}; rerunning only the failed jobs once on the same head before ejecting #${train.included[0].number}, since a red with no code change often passes`
-        : `train #${train.pr} red only on flaky context(s) ${plan.names.join(', ')}; rerunning the failed jobs once`);
+      log(verdict.cause === 'flaky'
+        ? `train #${train.pr} red only on --flaky context(s) ${plan.names.join(', ')}; rerunning the failed jobs once`
+        : `train #${train.pr} red on ${plan.names.join(', ')} before any step judged the code; rerunning only the failed jobs once on the same head`);
       return;
     }
+    if (!verdict.rerun && train.reruns === 0) log(`train #${train.pr} is red without a rerun: ${verdict.why}`);
     train.verdict = { kind: 'red', plan, failed: step.failed };
     return;
   }
@@ -184,7 +178,7 @@ export function pollTrain({ train, deps, requiredContexts, args }) {
 
 /**
  * A red made only of jobs no runner took judges no code: rerun the run on the same head, up to
- * `RUNNER_RERUNS` times apart from the flaky rerun, then settle it red naming runner capacity.
+ * `RUNNER_RERUNS` times apart from the one same-head rerun, then settle it red naming runner capacity.
  * `true` when it acted or waits; `false` leaves the red to the code's own plan.
  */
 function settleUnacquired({ train, step, deps }) {
@@ -201,12 +195,12 @@ function settleUnacquired({ train, step, deps }) {
       return true;
     }
     log(`train #${train.pr}: ${names} was cancelled before any runner took it, and GitHub refused to rerun run ${verdict.runIds.join(', ')}; settling it as red`);
-    train.verdict = { kind: 'red', plan: redTrainPlan({ components, failed: step.failed, mayRerun: false }), failed: step.failed };
+    train.verdict = { kind: 'red', plan: redTrainPlan({ components, failed: step.failed }), failed: step.failed };
     return true;
   }
   log(`train #${train.pr}: no runner took ${names} after ${RUNNER_RERUNS} reruns; settling it as red for runner capacity, not the code`);
   const failed = step.failed.map((check) => ({ ...check, conclusion: `${check.conclusion} before any runner took it, ${RUNNER_RERUNS + 1} attempts (runner capacity, not the code)` }));
-  train.verdict = { kind: 'red', plan: redTrainPlan({ components, failed, mayRerun: false }), failed, capacity: true };
+  train.verdict = { kind: 'red', plan: redTrainPlan({ components, failed }), failed, capacity: true };
   return true;
 }
 

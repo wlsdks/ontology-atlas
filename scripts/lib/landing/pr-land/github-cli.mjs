@@ -122,11 +122,11 @@ export function createGithub(slug, run = ghRun) {
   const [owner, name] = slug.split('/');
   /**
    * A workflow run's jobs on its latest attempt, each step list counted, for telling a job no
-   * runner took from one that ran; `null` when unreadable.
+   * runner took from one that ran, with the steps it stopped at; `null` when unreadable.
    */
   const listRunJobs = (runId) => {
     const jobs = read(['api', `repos/${slug}/actions/runs/${runId}/jobs?filter=latest&per_page=100`,
-      '--jq', '[.jobs[] | {id, name, status, conclusion, runner_name, steps: ((.steps // []) | length), failed_steps: [(.steps // [])[] | select(.conclusion == "failure") | .name]}]']);
+      '--jq', '[.jobs[] | {id, name, status, conclusion, runner_name, steps: ((.steps // []) | length), stopped_steps: [(.steps // [])[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name]}]']);
     return Array.isArray(jobs.value) ? jobs.value : null;
   };
   /**

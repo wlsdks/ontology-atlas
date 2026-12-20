@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { REQUIRED_CONTEXTS, RECORDED_ROLLUP, GREEN_ROLLUP, DRAFT_ROLLUP, ROLLUP_WITH_RED_UNREQUIRED, UNACQUIRED_CHECK, UNACQUIRED_RUN_ID, UNACQUIRED_RUN_JOBS, unacquired } from './recorded-rollup.mjs';
 import { runInFlight, requiredCheckState, otherCheckState } from './check-state.mjs';
-import { RUNNER_RERUNS, cancelledRedVerdict } from './workflow-runs.mjs';
+import { RUNNER_RERUNS, cancelledRedVerdict, rerunVerdict } from './workflow-runs.mjs';
 import { trainCiStep } from '../landing-train.mjs';
 
 /** The train's CI result for a rollup, the way the conductor reads it. */
@@ -198,5 +198,30 @@ describe('a red of jobs no runner took', () => {
     assert.equal(cancelledRedVerdict({ failed: step.failed, jobsOf: rerun }).action, 'wait', 'the rollup still shows attempt 1');
     const sibling = () => UNACQUIRED_RUN_JOBS.map((job) => (job.name === 'Test Rust on macOS' ? { ...job, status: 'in_progress', conclusion: null } : job));
     assert.equal(cancelledRedVerdict({ failed: step.failed, jobsOf: sibling }).action, 'wait');
+  });
+});
+
+describe('a failed job reruns only when the runner failed it', () => {
+  const check = { name: 'MCP', conclusion: 'FAILURE', url: 'https://github.com/wlsdks/ontology-atlas/actions/runs/77/job/5' };
+  const jobs = (stopped) => () => [{ id: 5, name: 'MCP', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: stopped }];
+
+  it('reruns a job that stopped at a setup step or at no step at all', () => {
+    for (const stopped of [['Install dependencies'], ['Checkout'], ['Set up job'], ['Setup Node.js'], []]) {
+      assert.deepEqual(rerunVerdict({ failed: [check], jobsOf: jobs(stopped) }), { rerun: true, cause: 'infrastructure' }, stopped.join() || 'no step');
+    }
+  });
+
+  it('never reruns a job that stopped at a test, lint or build step', () => {
+    for (const stopped of [['Run affected MCP boundary evidence'], ['Lint Rust with clippy'], ['Install dependencies', 'Rust tests of the portable crates']]) {
+      const verdict = rerunVerdict({ failed: [check], jobsOf: jobs(stopped) });
+      assert.equal(verdict.rerun, false, stopped.join());
+      assert.match(verdict.why, new RegExp(`failed at ${stopped.at(-1)}, which judges the code`));
+    }
+  });
+
+  it('reruns a context named --flaky without reading its jobs, and not an unreadable one', () => {
+    assert.deepEqual(rerunVerdict({ failed: [check], jobsOf: () => assert.fail('a named flake needs no job read'), flaky: ['MCP'] }), { rerun: true, cause: 'flaky' });
+    assert.equal(rerunVerdict({ failed: [check], jobsOf: () => null }).rerun, false);
+    assert.equal(rerunVerdict({ failed: [{ ...check, conclusion: 'CANCELLED' }], jobsOf: jobs([]) }).rerun, false, 'nothing failed');
   });
 });

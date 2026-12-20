@@ -39,8 +39,8 @@ const TRAIN_BRANCH_PREFIX = 'train/';
 export const LANDED_MARKER = '<!-- landing-train:landed -->';
 export const EJECTED_MARKER = '<!-- landing-train:ejected -->';
 
-/** Reruns a train may spend on failures that are all in the flaky set before it splits or ejects. */
-const FLAKY_RERUNS = 1;
+/** Reruns a train may spend on a red the runner made, or one named `--flaky`, before it splits or ejects. */
+const SAME_HEAD_RERUNS = 1;
 
 /** Rebuilds a batch may spend because `main` moved into its files before it splits instead. */
 export const MAX_REBUILDS = 2;
@@ -199,22 +199,17 @@ export function splitTrain(numbers) {
 }
 
 /**
- * What a red train does next. A train that has not spent its rerun and carries one pull request, or
- * whose failing contexts are all flaky, reruns only the failed jobs on the unchanged head: ejecting a
- * lone pull request costs its author a fix-and-requeue round. A run with jobs still going, only
- * cancelled contexts, or a refused rerun settles as red without one; a job no runner took never
- * reaches this plan until its own reruns run out (`cancelledRedVerdict`). For several components a bisect
- * over a flaky context costs `log2(n)` CI runs to learn nothing, so a named one reruns at every size.
- * More than one component: split into halves, run as successive trains. One component: eject it,
- * naming the contexts.
+ * What a red train does next. A red `rerunnable` by `rerunVerdict` (`pr-land/workflow-runs.mjs`):
+ * the runner rather than the code failed it, or every failing context was named `--flaky`. It
+ * reruns only the failed jobs on the unchanged head, at any size, since a bisect over it costs
+ * `log2(n)` CI runs to learn nothing. A run with jobs still going or a refused rerun settles as red
+ * without one; a job no runner took never reaches this plan until its own reruns run out
+ * (`cancelledRedVerdict`). Any other red: more than one component splits into halves, run as
+ * successive trains; one component is ejected, naming the contexts.
  */
-export function redTrainPlan({ components, failed = [], flaky = [], reruns = 0, mayRerun = true }) {
+export function redTrainPlan({ components, failed = [], reruns = 0, rerunnable = false }) {
   const names = unique(failed.map((check) => check.name));
-  const flakySet = new Set(flaky);
-  const lone = components.length === 1;
-  if (mayRerun && names.length > 0 && (lone || names.every((name) => flakySet.has(name))) && reruns < FLAKY_RERUNS) {
-    return { action: 'rerun', names };
-  }
+  if (rerunnable && names.length > 0 && reruns < SAME_HEAD_RERUNS) return { action: 'rerun', names };
   if (components.length > 1) return { action: 'split', halves: splitTrain(components), names };
   return { action: 'eject', names };
 }

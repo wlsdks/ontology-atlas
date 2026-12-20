@@ -333,6 +333,14 @@ carries the same line. It still merges: whoever cuts the next stable release
 owns the red, because the release browser gate refuses it until the spec is
 fixed or quarantined with that run as evidence.
 
+A red run's failed jobs rerun once on the same head only when the runner, not
+the code, failed them: the job stopped at a setup step (checkout, toolchain,
+dependency install, cache, a handed-over artifact) or at no step at all. A job
+that stopped at a test, lint or build step is handed back without a rerun,
+since the same commit is judged the same way; `--flaky=<context>` names a
+context known to flake, which then reruns once. A job no runner took reruns up
+to twice, as before.
+
 While a `Release Desktop` run is unfinished, `pnpm pr:land` merges nothing: it
 prints the run it waits for, CI goes on, and a green pull request or train
 merges when the run ends. The wait also covers the 15 minutes after a commit

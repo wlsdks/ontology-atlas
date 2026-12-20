@@ -13,6 +13,13 @@ import { runSharedTests, sharedTestCommands, sharedTestPlan } from '../lib/landi
 import { runPrLand } from './pr-land.mjs';
 import { EJECTED_MARKER, LANDED_MARKER, QUEUE_LABEL, RED_CLOSE_PREFIX } from '../lib/landing/landing-train.mjs';
 
+/** A red run's jobs, every check's job stopped at `step`: `red()` names job 1 for each context. */
+const stoppedAt = (step) => () => [{ id: 1, name: 'MCP', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: [step] }];
+/** The runner, not the code: the dependency install failed. */
+const setupFailed = stoppedAt('Install dependencies');
+/** The code: a test step failed. */
+const testFailed = stoppedAt('Run affected MCP boundary evidence');
+
 describe('the conductor runs trains', () => {
   for (const mode of ['train', 'fast']) {
   it(`retains ten original commit identities, messages and authors through real Git ${mode} integration`, () => {
@@ -196,38 +203,36 @@ describe('the conductor runs trains', () => {
     assert.deepEqual(world.pulls.get(3).labels, []);
   });
 
-  it('ejects a train red at a Rust lint step without rerunning it, since the same commit fails it again', () => {
-    const lint = (failedSteps) => () => [{ id: 1, name: 'MCP', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, failed_steps: failedSteps }];
-    const settled = fakeWorld({ prs: [component(7)], queued: [7], ci: () => red(['MCP'], 993), runJobs: lint(['Lint Rust with clippy']) });
-    assert.deepEqual(runConductor(settled).landed, []);
-    assert.equal(called(settled, 'rerunFailed').length, 0, 'clippy on run 48830763959 failed again on its rerun');
-    assert.ok(settled.pulls.get(7).comments.at(-1).body.startsWith(EJECTED_MARKER));
-    assert.match(settled.out.join('\n'), /red at Lint Rust with clippy, which a rerun of the same commit cannot change/);
-
-    const tests = fakeWorld({ prs: [component(7)], queued: [7], ci: () => red(['MCP'], 994), runJobs: lint(['Rust tests of the app and platform crates on Windows']) });
-    runConductor(tests);
-    assert.equal(called(tests, 'rerunFailed').length, 1, 'a failed test step still gets its one rerun');
+  it('ejects a lone train red at a test or lint step without rerunning it', () => {
+    for (const step of ['Run affected MCP boundary evidence', 'Lint Rust with clippy']) {
+      const world = fakeWorld({ prs: [component(7)], queued: [7], ci: () => red(['MCP'], 993), runJobs: stoppedAt(step) });
+      assert.deepEqual(runConductor(world).landed, [], step);
+      assert.equal(called(world, 'rerunFailed').length, 0, `${step} judges the code; a rerun judges it again`);
+      assert.ok(world.pulls.get(7).comments.at(-1).body.startsWith(EJECTED_MARKER));
+      assert.match(world.out.join('\n'), new RegExp(`red without a rerun: it failed at ${step}, which judges the code`));
+    }
   });
 
-  it('reruns the failed jobs of a lone red train once instead of ejecting, flagged or not', () => {
+  it('reruns the failed jobs of a red train once when a setup step failed, or when the context is named --flaky', () => {
     const flakyCi = (numbers, reruns) => (reruns === 0 ? red(['Playwright (chromium 2/3)'], 991) : green());
-    const flaky = fakeWorld({ prs: [component(7)], queued: [7], ci: flakyCi });
+    const flaky = fakeWorld({ prs: [component(7)], queued: [7], ci: flakyCi, runJobs: testFailed });
     assert.deepEqual(runConductor(flaky, { flaky: ['Playwright (chromium 2/3)'] }).landed, [7]);
     assert.deepEqual(called(flaky, 'rerunFailed').map(([, id]) => id), ['991']);
     assert.equal(called(flaky, 'openPr').length, 1, 'a rerun reuses the train, not a new CI run set');
 
-    const unflagged = fakeWorld({ prs: [component(7)], queued: [7], ci: flakyCi });
-    assert.deepEqual(runConductor(unflagged).landed, [7]);
-    assert.equal(called(unflagged, 'rerunFailed').length, 1);
+    const setup = fakeWorld({ prs: [component(7), component(8)], queued: [7, 8], ci: (numbers, reruns) => (reruns === 0 ? red(['MCP'], 992) : green()), runJobs: setupFailed });
+    assert.deepEqual(runConductor(setup, { speculate: false }).landed, [7, 8], 'a setup failure is not bisected');
+    assert.equal(called(setup, 'rerunFailed').length, 1);
+    assert.match(setup.out.join('\n'), /red on MCP before any step judged the code; rerunning only the failed jobs once/);
 
-    const real = fakeWorld({ prs: [component(7)], queued: [7], ci: () => red(['MCP'], 992) });
-    assert.deepEqual(runConductor(real).landed, []);
-    assert.equal(called(real, 'rerunFailed').length, 1, 'one rerun, then the author gets it back');
-    assert.ok(real.pulls.get(7).comments.at(-1).body.startsWith(EJECTED_MARKER));
+    const again = fakeWorld({ prs: [component(7)], queued: [7], ci: () => red(['MCP'], 992), runJobs: setupFailed });
+    assert.deepEqual(runConductor(again).landed, []);
+    assert.equal(called(again, 'rerunFailed').length, 1, 'one rerun, then the author gets it back');
+    assert.ok(again.pulls.get(7).comments.at(-1).body.startsWith(EJECTED_MARKER));
   });
 
   it('settles a lone red train as red at once when GitHub refuses its rerun', () => {
-    const world = fakeWorld({ prs: [component(8)], queued: [8], ci: () => red(['MCP'], 993) });
+    const world = fakeWorld({ prs: [component(8)], queued: [8], ci: () => red(['MCP'], 993), runJobs: setupFailed });
     let asked = 0;
     world.deps.gh.rerunFailed = () => { asked += 1; return false; };
     assert.deepEqual(runConductor(world).landed, []);
@@ -628,19 +633,15 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     });
   });
 
-  it('hands back an own run red at a Rust lint step without rerunning it', () => {
-    const world = fakeWorld({
-      prs: [component(31)],
-      ownCi: () => red(['MCP'], 4343),
-      runJobs: () => [{ id: 1, name: 'MCP', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, failed_steps: ['Lint Rust with clippy'] }],
-    });
+  it('hands back an own run red at a test step without rerunning it', () => {
+    const world = fakeWorld({ prs: [component(31)], ownCi: () => red(['MCP'], 4343), runJobs: testFailed });
     assert.equal(land(world, ['31']), 1);
     assert.equal(called(world, 'rerunFailed').length, 0);
-    assert.match(world.out.join('\n'), /was not rerun \(it failed at Lint Rust with clippy, which a rerun of the same commit cannot change\)/);
+    assert.match(world.out.join('\n'), /was not rerun \(it failed at Run affected MCP boundary evidence, which judges the code; a rerun of the same commit judges it again\)/);
   });
 
   it('hands a red own run back to its author, unqueued and without a train', () => {
-    const world = fakeWorld({ prs: [component(28)], ownCi: () => red(['MCP'], 4242) });
+    const world = fakeWorld({ prs: [component(28)], ownCi: () => red(['MCP'], 4242), runJobs: setupFailed });
     assert.equal(land(world, ['28']), 1);
     assert.equal(called(world, 'mergePr').length, 0);
     assert.equal(called(world, 'addLabel').length, 0);
@@ -797,19 +798,19 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.equal(green42.pulls.get(41).state, 'CLOSED', 'and #41 did not stay queued with nobody conducting');
   });
 
-  describe('a red own run gets one rerun of its failed jobs', () => {
+  describe('a red own run the runner failed gets one rerun of its failed jobs', () => {
     const flaky = 'Playwright (chromium 2/3)';
 
     it('reruns only the failed jobs once and merges when they pass on the same head', () => {
-      const world = fakeWorld({ prs: [component(70)], ownCi: (n, reruns) => (reruns === 0 ? red([flaky], 501) : green()) });
+      const world = fakeWorld({ prs: [component(70)], ownCi: (n, reruns) => (reruns === 0 ? red([flaky], 501) : green()), runJobs: setupFailed });
       assert.equal(land(world, ['70']), 0);
       assert.deepEqual(called(world, 'rerunFailed').map(([, id]) => id), ['501']);
-      assert.ok(world.out.some((line) => /PR #70 is red on Playwright \(chromium 2\/3\) at 70ccccccc; re-running only the failed jobs of run 501 once on the same head/.test(line)));
+      assert.ok(world.out.some((line) => /PR #70 is red on Playwright \(chromium 2\/3\) at 70ccccccc, stopped before any step judged the code; re-running only the failed jobs of run 501 once on the same head/.test(line)));
       assert.equal(called(world, 'mergePr')[0][1], 70);
     });
 
     it('hands it back after the one rerun fails too, never rerunning twice', () => {
-      const world = fakeWorld({ prs: [component(71)], ownCi: () => red(['MCP'], 502) });
+      const world = fakeWorld({ prs: [component(71)], ownCi: () => red(['MCP'], 502), runJobs: setupFailed });
       assert.equal(land(world, ['71']), 1);
       assert.equal(called(world, 'rerunFailed').length, 1);
       assert.ok(world.out.some((line) => /ERROR PR #71 is red on its own CI, again after one rerun of the failed jobs; nothing was queued/.test(line)));
@@ -819,6 +820,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
       const world = fakeWorld({
         prs: [component(72, { isDraft: false, statusCheckRollup: red([flaky], 503) })],
         ownCi: (n, reruns) => (reruns === 0 ? red([flaky], 503) : green()),
+        runJobs: setupFailed,
       });
       assert.equal(land(world, ['72']), 0);
       assert.equal(called(world, 'rerunFailed').length, 1);
@@ -827,7 +829,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     });
 
     it('hands it back at once, naming the red contexts, when GitHub refuses the rerun', () => {
-      const world = fakeWorld({ prs: [component(74)], ownCi: () => red(['MCP'], 505) });
+      const world = fakeWorld({ prs: [component(74)], ownCi: () => red(['MCP'], 505), runJobs: setupFailed });
       let asked = 0;
       world.deps.gh.rerunFailed = () => { asked += 1; return false; };
       assert.equal(land(world, ['74']), 1);
@@ -848,6 +850,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
           if (reruns > 0) return green();
           return reads < 3 ? [...red(['MCP'], 506), going] : red(['MCP'], 506);
         },
+        runJobs: setupFailed,
       });
       let askedWhileGoing = false;
       const rerun = world.deps.gh.rerunFailed;
@@ -869,7 +872,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     });
 
     it('asks once per head even when the attempt still reads as the first', () => {
-      const world = fakeWorld({ prs: [component(77)], ownCi: () => red(['MCP'], 510) });
+      const world = fakeWorld({ prs: [component(77)], ownCi: () => red(['MCP'], 510), runJobs: setupFailed });
       world.deps.gh.readRunAttempt = () => 1;
       assert.equal(land(world, ['77']), 1);
       assert.equal(called(world, 'rerunFailed').length, 1);
@@ -884,7 +887,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
         startedAt: '2026-09-26T10:00:00Z',
         detailsUrl: `https://github.com/wlsdks/ontology-atlas/actions/runs/${name === 'MCP' ? 507 : 508}/job/1`,
       }));
-      const world = fakeWorld({ prs: [component(78, { isDraft: false, statusCheckRollup: rollup })] });
+      const world = fakeWorld({ prs: [component(78, { isDraft: false, statusCheckRollup: rollup })], runJobs: setupFailed });
       world.deps.gh.readRunAttempt = (id) => (String(id) === '507' ? 2 : 1);
       assert.equal(land(world, ['78']), 1);
       assert.equal(called(world, 'rerunFailed').length, 0);
@@ -1180,11 +1183,11 @@ describe('a job no runner ever took is runner capacity, not a verdict on the cod
   const ranThenCancelled = () => UNACQUIRED_RUN_JOBS.map((job) => (job.id === 149496992291 ? { ...job, runner_name: 'GitHub Actions 1000109213', steps: 4 } : job));
   const mcpRed = () => red(['MCP'], UNACQUIRED_RUN_ID);
 
-  it('reruns train #4333\'s run on the unchanged head instead of ejecting, and keeps the flaky rerun', () => {
-    // Attempt 1 is the recording; attempt 2 a real MCP failure, which the one flaky rerun settles.
+  it('reruns train #4333\'s run on the unchanged head instead of ejecting, and keeps the --flaky rerun', () => {
+    // Attempt 1 is the recording; attempt 2 an MCP failure named --flaky, which its one rerun settles.
     const ci = (numbers, reruns) => (reruns === 0 ? unacquired() : reruns === 1 ? mcpRed() : green());
     const world = fakeWorld({ prs: [component(4320)], queued: [4320], ci, runJobs: recordedJobs });
-    assert.deepEqual(runConductor(world).landed, [4320]);
+    assert.deepEqual(runConductor(world, { flaky: ['MCP'] }).landed, [4320]);
     assert.deepEqual(called(world, 'rerunFailed').map(([, id]) => String(id)), [String(UNACQUIRED_RUN_ID), String(UNACQUIRED_RUN_ID)]);
     assert.equal(called(world, 'openPr').length, 1, 'the same train reran; nothing requeued');
     assert.ok(world.out.some((line) => /Lint Rust on macOS was cancelled before any runner took it; rerunning run 48642893325 on the same head \(1 of 2\)/.test(line)));
@@ -1211,7 +1214,7 @@ describe('a job no runner ever took is runner capacity, not a verdict on the cod
     const world = fakeWorld({ prs: [component(4324)], queued: [4324], ci: () => unacquired(), runJobs: ranThenCancelled });
     assert.deepEqual(runConductor(world).landed, []);
     assert.equal(called(world, 'rerunFailed').length, 0);
-    assert.ok(world.out.some((line) => /has only cancelled contexts, which a rerun would not judge; settling it as red/.test(line)));
+    assert.ok(world.out.some((line) => /red without a rerun: nothing failed, so nothing a rerun would judge/.test(line)));
   });
 
   it('keeps today\'s red when the run\'s jobs cannot be read', () => {
@@ -1227,10 +1230,10 @@ describe('a job no runner ever took is runner capacity, not a verdict on the cod
     assert.equal(called(world, 'mergePr')[0][1], 4326);
   });
 
-  it('keeps the own run\'s one flaky rerun after a runner rerun', () => {
+  it('keeps the own run\'s one --flaky rerun after a runner rerun', () => {
     const ownCi = (n, reruns) => (reruns === 0 ? unacquired() : reruns === 1 ? mcpRed() : green());
     const world = fakeWorld({ prs: [component(4327)], ownCi, runJobs: recordedJobs });
-    assert.equal(land(world, ['4327']), 0);
+    assert.equal(land(world, ['4327', '--flaky=MCP']), 0);
     assert.equal(called(world, 'rerunFailed').length, 2);
     assert.equal(called(world, 'mergePr')[0][1], 4327);
   });
