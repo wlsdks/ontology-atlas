@@ -92,7 +92,7 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
       (scan) => {
         if (!scan) return;
         if (scan.state !== 'ready') {
-          toast.show(tNoteVault(scan.state, { vault: scan.vault }), 'info');
+          toast.show(tNoteVault(scan.state, { name: scan.vault }), 'info');
           return;
         }
         const files = scan.rows.flatMap((row) => row.files.filter((file) => file.change !== 'same'));

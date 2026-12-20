@@ -143,6 +143,23 @@ export function stopSourceCopy(scope: string): void {
   void stopTauriSourceImport(job.id);
 }
 
+/** What a copy's rows add to the line: copied (a replaced copy among them), the same bytes, failed. */
+export function tallyCopy(
+  results: readonly TauriSourceImportResult[],
+  planned: readonly SourceCopySkip[],
+  failedBefore: readonly { name: string; reason: string }[],
+): { added: number; skipped: SourceCopySkip[]; failed: { name: string; reason: string }[] } {
+  const failed = [...failedBefore];
+  const skipped = [...planned];
+  let added = 0;
+  for (const row of results) {
+    if (landed(row.status)) added += 1;
+    else if (row.status === "duplicate") skipped.push({ name: row.pickedName, reason: "same" });
+    else failed.push({ name: row.pickedName, reason: row.reason ?? "" });
+  }
+  return { added, skipped, failed };
+}
+
 /**
  * Copies a plan in the background, streaming `done` into the job; resolves with the final job, or
  * `null` without copying while another copy of the same folder runs: two would race for names.
@@ -167,14 +184,7 @@ export async function startSourceCopy(scope: string, plan: SourceCopyPlan): Prom
     job = { ...job, failed: [{ name: "", reason: reasonOf(error) }], failureReason: reasonOf(error) };
   }
   const stopped = stopRequests.delete(id) && results.length < total;
-  const failed = [...job.failed];
-  const skipped = [...plan.skipped];
-  let added = 0;
-  for (const row of results) {
-    if (landed(row.status)) added += 1;
-    else if (row.status === "duplicate") skipped.push({ name: row.pickedName, reason: "same" });
-    else failed.push({ name: row.pickedName, reason: row.reason ?? "" });
-  }
+  const { added, skipped, failed } = tallyCopy(results, plan.skipped, job.failed);
   job = {
     ...job,
     phase: stopped ? "stopped" : "done",

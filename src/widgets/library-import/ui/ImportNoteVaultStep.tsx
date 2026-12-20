@@ -50,7 +50,7 @@ export function ImportNoteVaultStep({
     return (
       <div data-testid={id} data-state="reading" className="mt-2 flex flex-col gap-4">
         <p role="status" aria-live="polite" data-testid={`${id}-reading`} className="break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
-          {t('reading', { vault: state.vault.name, count: state.files })}
+          {t('reading', { name: state.vault.name, count: state.files })}
         </p>
         <div className="flex justify-start">
           <Button ref={focusTarget as RefObject<HTMLButtonElement | null>} variant="ghost" onClick={onBack} data-testid={`${id}-back`}>
@@ -66,7 +66,7 @@ export function ImportNoteVaultStep({
     return (
       <div data-testid={id} data-state={scan.state} className="mt-2 flex flex-col gap-4">
         <p role="status" data-testid={`${id}-${scan.state}`} className="max-w-prose break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
-          {t(scan.state, { vault: scan.vault })}
+          {t(scan.state, { name: scan.vault })}
         </p>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button variant="ghost" onClick={onBack}>
@@ -86,7 +86,7 @@ export function ImportNoteVaultStep({
   return (
     <div data-testid={id} data-state="ready" data-again={again} className="mt-1 flex flex-col">
       <p data-testid={`${id}-landing`} className="max-w-prose break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
-        {t('landing', { vault: scan.vault })}
+        {t('landing', { name: scan.vault })}
       </p>
       {counts ? (
         <div className="mt-3 flex flex-col gap-1">
@@ -142,7 +142,7 @@ export function ImportNoteVaultStep({
             data-testid={`${id}-git`}
             className="break-keep border-l border-[color:var(--color-border-strong)] pl-2.5 text-label leading-prose text-[color:var(--color-text-secondary)]"
           >
-            {t('git', { vault: scan.vault })}
+            {t('git', { name: scan.vault })}
           </p>
         ) : null}
         {again && scan.gone > 0 ? (

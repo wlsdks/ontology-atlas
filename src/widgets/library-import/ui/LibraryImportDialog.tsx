@@ -296,7 +296,7 @@ function LibraryImportFlow({
           id={`${testIdPrefix}-title`}
           className="min-w-0 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
         >
-          {noteVault.state.phase === 'idle' ? t('title') : t('noteVault.confirmTitle', { vault: noteVault.state.vault.name })}
+          {noteVault.state.phase === 'idle' ? t('title') : t('noteVault.confirmTitle', { name: noteVault.state.vault.name })}
         </h2>
         <CloseButton
           label={t('close')}
