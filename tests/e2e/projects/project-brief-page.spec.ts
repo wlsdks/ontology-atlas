@@ -29,7 +29,7 @@ async function openProjectPage(page: Page) {
 
 /**
  * The Overview's real layout. What each block holds, the drift count, the reading state, the
- * inspector and the menu are proven in `ProjectDetailPage.test.tsx` and `ProjectDetailPage.now.test.tsx`.
+ * inspector and the menu are proven in `ProjectDetailPage.test.tsx`.
  */
 test.describe("the Overview reads as a map of the project", () => {
   test.use({ viewport: { width: 1512, height: 982 } });

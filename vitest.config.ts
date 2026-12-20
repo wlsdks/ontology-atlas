@@ -133,7 +133,6 @@ const domUnitFiles = [
   'src/views/home/model/trail/session-trail-store.test.ts',
   'src/views/home/model/trail/use-footprint-trail.test.ts',
   'src/views/home/model/use-map-waits-for-folder.test.ts',
-  'src/views/library/expressive/constellation-lifecycle.test.ts',
   'src/views/library/lib/compile/use-compile-batch.test.ts',
   'src/views/library/lib/wiki/use-observed-wiki-work.test.ts',
   'src/views/library/model/home/library-toast-offsets.test.ts',
@@ -303,7 +302,6 @@ const forkedDomFiles = [
   'src/views/library/lib/rounds/use-rounds-runner.test.tsx',
   'src/views/library/ui/questions/LibraryQuestionDesk.test.tsx',
   'src/views/docs-vault/ui/DocMetaBar.zone.test.tsx',
-  'src/widgets/project-drawer/ui/more-info/ProjectRecords.zone.test.tsx',
 ];
 /*
  * `contract-node` shares one module graph per worker thread too. These replace a module, a global,

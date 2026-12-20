@@ -171,8 +171,7 @@ describe("AppShell rail utility tier", () => {
       </AppShell>,
     );
 
-    // The destination entry is checked in `AppNavRail.test.tsx`: this file's `Link` mock renders
-    // children only, so its test id is absent here.
+    // This file's `Link` mock renders children only, so the destination's test id is absent here.
     expect(screen.queryByTestId("app-nav-rail-git-tile")).not.toBeInTheDocument();
   });
 });

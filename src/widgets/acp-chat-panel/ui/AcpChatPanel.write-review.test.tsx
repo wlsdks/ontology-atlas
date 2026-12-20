@@ -1,10 +1,13 @@
 /**
- * A write the agent proposes: relation previews on the map, deferral, correction and work receipts.
+ * A write the agent proposes: relation previews on the map, deferral, correction and work receipts;
+ * the undo baseline a turn waits for; and the work record a finished or replayed tool leaves.
  * The fake agent and boot helpers live in `tests/helpers/acp-chat-panel-harness.tsx`.
  */
-import { act, fireEvent, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CLAUDE_HISTORY } from '@/tests/fixtures/acp-session-load';
 import {
   answerFor,
   bootSession,
@@ -16,8 +19,9 @@ import {
   startUserTurn,
   waitFor,
 } from '@/tests/helpers/acp-chat-panel-harness';
+import type { TaskBaselineCaptureResult } from '@/features/acp-session';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
-import { type AcpOntologyRelationPreview } from './AcpChatPanel';
+import { AcpChatPanel, type AcpOntologyRelationPreview } from './AcpChatPanel';
 
 afterEach(resetPanelHarness);
 
@@ -454,4 +458,131 @@ describe('chat panel: the permission card really blocks', () => {
     expect(answerFor(102)).toBeUndefined();
   });
 
+});
+
+describe('a write turn waits for its undo baseline before the agent hears the request', () => {
+  it('forwards and awaits task baseline capture before prompting the agent', async () => {
+    let release!: (value: TaskBaselineCaptureResult) => void;
+    const captureTaskBaseline = vi.fn(() => new Promise<TaskBaselineCaptureResult>((resolve) => { release = resolve; }));
+    await bootSession({ captureTaskBaseline });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Review this task' } });
+    fireEvent.click(screen.getByRole('button', { name: 'send' }));
+    await waitFor(() => expect(captureTaskBaseline).toHaveBeenCalledTimes(1));
+    expect(bridge.sent.some((message) => message.method === 'session/prompt')).toBe(false);
+    release({ status: 'unavailable', capturedAt: 'now', vaultId: '/vault', scope: { requestedSlugs: [], capturedSlugs: [] }, counts: { requested: 0, captured: 0, bytes: 0 }, sourceUnavailableReasons: [], reasons: ['empty_scope'], documents: [], meaningBasis: null, sourceBasis: null });
+    await waitFor(() => expect(bridge.sent.some((message) => message.method === 'session/prompt')).toBe(true));
+  });
+});
+
+describe('a finished tool reaches the work record once', () => {
+  it('a finished tool row is handed to observation once and at once, regardless of a later turn cancellation', async () => {
+    const observed: Array<{ id: string; status: string; toolKind: string }> = [];
+    await bootSession({ onTerminalToolObservation: (event) => observed.push(event) });
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '읽어 줘' } });
+    fireEvent.click(screen.getByTestId('acp-chat-send'));
+    emit({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: {
+        update: {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'read-now',
+          title: 'Read now',
+          kind: 'read',
+          status: 'pending',
+          rawInput: { path: 'sources/plan.md' },
+        },
+      },
+    });
+    emit({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: { update: { sessionUpdate: 'tool_call_update', toolCallId: 'read-now', status: 'completed' } },
+    });
+    await waitFor(() => expect(observed).toEqual([
+      expect.objectContaining({ id: 'read-now', status: 'completed', toolKind: 'read' }),
+    ]));
+
+    // Adapters can repeat a terminal update. It is one observed tool, not two receipts.
+    emit({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: { update: { sessionUpdate: 'tool_call_update', toolCallId: 'read-now', status: 'cancelled' } },
+    });
+    await waitFor(() => expect(observed).toHaveLength(1));
+  });
+
+  it('drains the last completed read when its update and turn end share a React batch', async () => {
+    const observed: Array<{ id: string; status: string }> = [];
+    await bootSession({ onTerminalToolObservation: (event) => observed.push(event) });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Read once' } });
+    fireEvent.click(screen.getByTestId('acp-chat-send'));
+    await act(async () => {
+      emit({ jsonrpc: '2.0', method: 'session/update', params: { update: {
+        sessionUpdate: 'tool_call', toolCallId: 'last-read', title: 'Read', kind: 'read',
+        status: 'completed', rawInput: { path: 'sources/plan.md' },
+      } } });
+      replyTo('session/prompt', { stopReason: 'end_turn' });
+    });
+    expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+    expect(observed).toEqual([expect.objectContaining({ id: 'last-read', status: 'completed' })]);
+  });
+});
+
+/* A resumed conversation is told again by the agent before `session/load` answers; none of it is live. */
+describe('a resumed conversation', () => {
+  const CONVERSATION = { sessionId: 's-past', cwd: '/vault', title: 'What takes money?', updatedAt: '2026-12-18T09:00:00.000Z' };
+
+  const tell = (updates: readonly Record<string, unknown>[], sessionId = 's-past') => act(async () => {
+    for (const update of updates) emit({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update } });
+  });
+  const answerLoad = () => act(async () => { replyTo('session/load', {}); });
+  const status = () => screen.getByTestId('acp-chat-panel').getAttribute('data-acp-status');
+  /** The transcript as a person reads it: whose line it is and its words, or a call and how it ended. */
+  const transcript = () => [...document.querySelectorAll<HTMLElement>('[data-acp-entry]:not([data-acp-entry="tool-run"])')].map((entry) =>
+    entry.dataset.acpEntry === 'tool' ? `tool ${entry.dataset.toolOutcome}` : `${entry.dataset.acpEntry}: ${entry.textContent}`);
+
+  /** The panel with the agent asked to load the folder's latest conversation, and waiting for it. */
+  async function loading(props: Partial<ComponentProps<typeof AcpChatPanel>> = {}) {
+    render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest {...props} />);
+    await waitFor(() => expect(bridge.sent.some((message) => message.method === 'initialize')).toBe(true));
+    replyTo('initialize', { protocolVersion: 1 });
+    await waitFor(() => expect(bridge.sent.some((message) => message.method === 'session/list')).toBe(true));
+    replyTo('session/list', { sessions: [CONVERSATION] });
+    await waitFor(() => expect(bridge.sent.some((message) => message.method === 'session/load')).toBe(true));
+  }
+
+  const CLAUDE_TRANSCRIPT = [
+    'user: What takes money?',
+    // The finished turn's one thought stands behind its button, as in a live conversation.
+    'tool done',
+    'agent: A charge does.',
+    'user: Write it down.',
+    'tool done',
+    'agent: Written.',
+    // It never ended, and it does not run now.
+    'tool unfinished',
+  ];
+
+  it('moves no map, records no work and shows no working state, and the next turn is live again', async () => {
+    const heard = { onMapIntent: vi.fn(), onWorkReceipt: vi.fn(), onTerminalToolObservation: vi.fn(), onTurnToolActivityChange: vi.fn(), onTurnStarted: vi.fn(() => null) };
+    await loading({ ...heard, knownSlugs: new Set(['capabilities/charge']) });
+    // Only the first turn, so its read of one concept is the last thing the conversation did.
+    await tell(CLAUDE_HISTORY.slice(0, 5));
+    await answerLoad();
+    await waitFor(() => expect(status()).toBe('ready'));
+    expect(heard.onMapIntent).not.toHaveBeenCalled();
+    expect(heard.onWorkReceipt).not.toHaveBeenCalled();
+    expect(heard.onTerminalToolObservation).not.toHaveBeenCalled();
+    expect(heard.onTurnToolActivityChange.mock.calls.filter(([activity]) => activity !== null)).toEqual([]);
+    expect(heard.onTurnStarted).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('acp-permission-card')).toBeNull();
+
+    await startUserTurn('And what pays it back?');
+    await tell([{ ...CLAUDE_HISTORY[2], toolCallId: 'toolu_9' }, { ...CLAUDE_HISTORY[3], toolCallId: 'toolu_9' }]);
+    expect(heard.onMapIntent).toHaveBeenCalledWith({ kind: 'focus', slug: 'capabilities/charge', toolCallId: 'toolu_9' });
+    expect(heard.onTerminalToolObservation).toHaveBeenCalledTimes(1);
+    expect(transcript().slice(0, 3)).toEqual(CLAUDE_TRANSCRIPT.slice(0, 3));
+  });
 });

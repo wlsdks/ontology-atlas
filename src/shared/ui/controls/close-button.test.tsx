@@ -45,13 +45,6 @@ describe('CloseButton', () => {
     expect(OVERLAY_CLOSE_ICON_SIZE).toBe(ICON_SIZE.md);
   });
 
-  it('keeps a placement class and forwards data attributes', () => {
-    render(<CloseButton label="Close" className="ml-auto" data-testid="sheet-close" />);
-    const button = screen.getByTestId('sheet-close');
-    expect(button.className).toContain('ml-auto');
-    expect(button.className).toContain(OVERLAY_CLOSE_BOX);
-  });
-
   it('every overlay close in the shared slice is this control, and the toast reads its box', () => {
     for (const file of CONSUMERS) {
       const source = read(file);

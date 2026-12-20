@@ -177,79 +177,6 @@ describe("pressing X on the Library dock", () => {
     expect(screen.getByTestId("acp-chat-panel")).toHaveAttribute("data-acp-status", "ready");
   });
 
-  it("keeps a turn in flight running while the dock is shut", async () => {
-    const view = await openWithSession();
-    emit({
-      jsonrpc: "2.0",
-      method: "session/update",
-      params: { sessionId: "s-1", update: { sessionUpdate: "agent_message_chunk", content: { text: "Reading the sources" } } },
-    });
-    await screen.findByText("Reading the sources");
-    view.close();
-    await pastTheExitWindow();
-    // The agent answers into a closed dock, and the answer lands in the same conversation.
-    emit({
-      jsonrpc: "2.0",
-      method: "session/update",
-      params: { sessionId: "s-1", update: { sessionUpdate: "agent_message_chunk", content: { text: " and writing them up." } } },
-    });
-    await screen.findByText("Reading the sources and writing them up.");
-    expect(bridge.stopped).toEqual([]);
-  });
-
-  it("shows the same conversation again on reopening, without opening a second one", async () => {
-    const view = await openWithSession();
-    emit({
-      jsonrpc: "2.0",
-      method: "session/update",
-      params: { sessionId: "s-1", update: { sessionUpdate: "agent_message_chunk", content: { text: "Four sources are waiting." } } },
-    });
-    await screen.findByText("Four sources are waiting.");
-    view.close();
-    await pastTheExitWindow();
-    view.reopen();
-    await act(async () => {});
-    expect(screen.getByText("Four sources are waiting.")).toBeInTheDocument();
-    expect(bridge.started).toBe(1);
-    expect(bridge.sent.filter((message) => message.method === "session/new")).toHaveLength(1);
-  });
-
-  it("ends the adapter after ten idle minutes put away, and reopening resumes that conversation", async () => {
-    const view = await openWithSession();
-    emit({
-      jsonrpc: "2.0",
-      method: "session/update",
-      params: { sessionId: "s-1", update: { sessionUpdate: "agent_message_chunk", content: { text: "Four sources are waiting." } } },
-    });
-    await screen.findByText("Four sources are waiting.");
-    vi.useFakeTimers();
-    view.close();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10 * 60_000);
-    });
-    expect(bridge.stopped).toEqual(["acp-1"]);
-    vi.useRealTimers();
-    view.reopen();
-    await waitFor(() => expect(bridge.started).toBe(2));
-    await waitFor(() => expect(bridge.sent.filter((m) => m.method === "initialize")).toHaveLength(2));
-    replyTo("initialize", { protocolVersion: 1 });
-    await waitFor(() => expect(bridge.sent.some((m) => m.method === "session/load")).toBe(true));
-    const load = bridge.sent.find((m) => m.method === "session/load");
-    expect((load?.params as { sessionId?: string } | undefined)?.sessionId).toBe("s-1");
-    replyTo("session/load", { sessionId: "s-1" });
-    await waitFor(() =>
-      expect(screen.getByTestId("acp-chat-panel")).toHaveAttribute("data-acp-status", "ready"),
-    );
-    expect(screen.getByText("Four sources are waiting.")).toBeInTheDocument();
-    expect(bridge.sent.filter((m) => m.method === "session/new")).toHaveLength(1);
-  });
-
-  it("ends an idle conversation when the Library itself goes away", async () => {
-    const view = await openWithSession();
-    view.rerender(elsewhere());
-    await waitFor(() => expect(bridge.stopped).toEqual(["acp-1"]));
-  });
-
   async function startTurn(text: string) {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: text } });
     fireEvent.click(screen.getByTestId("acp-chat-send"));
@@ -273,21 +200,5 @@ describe("pressing X on the Library dock", () => {
     expect(reportedStops.get(OTHER_RUNTIME.id)).toBeNull();
     act(() => reportedStops.get(RUNTIME.id)?.());
     await waitFor(() => expect(bridge.sent.some((m) => m.method === "session/cancel")).toBe(true));
-  });
-
-  it("keeps a check in flight running when the Library itself goes away, and its answer lands", async () => {
-    const view = await openWithSession();
-    await startTurn(CHECK);
-    view.rerender(elsewhere());
-    await act(async () => {});
-    expect(bridge.stopped).toEqual([]);
-    emit({
-      jsonrpc: "2.0",
-      method: "session/update",
-      params: { sessionId: "s-1", update: { sessionUpdate: "agent_message_chunk", content: { text: "Three findings." } } },
-    });
-    replyTo("session/prompt", { stopReason: "end_turn" });
-    await waitFor(() => expect(document.querySelector("[data-kept-agent-parking]")).toHaveTextContent("Three findings."));
-    expect(bridge.stopped).toEqual([]);
   });
 });

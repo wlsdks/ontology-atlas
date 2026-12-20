@@ -436,7 +436,7 @@ The repository [license](../../LICENSE) remains unchanged.
   identical level eyes at both sizes, the floor line of every grounded clip,
   the cleaning, reduction, facial-mark, resting-body and free-ink rules, a
   nonempty clip inventory, frame count, hard alpha, margins and loop seams.
-- `mascot-state.test.ts`, `AgentMascotPresence.test.tsx` and waiting-mark tests
+- `mascot-state.test.ts` and waiting-mark tests
   cover evidence, Stop, visibility, reduced motion and finite work behavior. Companion tests cover independent decorative play and pause/resume.
 - Motion approval additionally requires a real recording through
   [the motion procedure](../engineering/motion-recording.md); still captures alone

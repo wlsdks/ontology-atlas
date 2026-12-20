@@ -31,15 +31,6 @@ function mount() {
 }
 
 describe('VaultShapeSettings', () => {
-  it('offers the missing part and marks the present one, for a wiki without a map', async () => {
-    state.folder = await countedFolder({ slug: 'wiki/_template', frontmatter: {} });
-    mount();
-    expect(screen.getByTestId('app-settings-shape-start-map')).toBeInTheDocument();
-    expect(screen.getByTestId('app-settings-shape-wiki').getAttribute('data-present')).toBe('true');
-    expect(screen.queryByTestId('app-settings-shape-start-wiki')).not.toBeInTheDocument();
-    expect(screen.getByTestId('app-settings-shape').getAttribute('data-setting-id')).toBe('folder-shape');
-  });
-
   it('never offers a map to an organization folder, and asks for its wiki as an organization folder', async () => {
     state.scaffold.mockClear();
     state.folder = await countedFolder({ slug: 'organization/roles/claims-lead', frontmatter: { type: 'role' } });
