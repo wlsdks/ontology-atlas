@@ -4,14 +4,17 @@ import { ServiceMark, serviceMarkOfListed } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
 
-import { IMPORT_SERVICES, type ImportService, type ImportServiceId } from '../model/import-flow';
+import type { ImportService, ImportServiceId } from '../model/import-flow';
 
 export function ImportServicePicker({
   testIdPrefix,
+  services,
   onPick,
   registerServiceButton,
 }: {
   testIdPrefix: string;
+  /** The tiles in draw order. */
+  services: readonly ImportService[];
   onPick: (service: ImportService) => void;
   registerServiceButton: (id: ImportServiceId, button: HTMLButtonElement | null) => void;
 }) {
@@ -25,10 +28,10 @@ export function ImportServicePicker({
         data-testid={`${testIdPrefix}-services`}
         className="mt-3 grid auto-rows-fr gap-2 grid-cols-2"
       >
-        {IMPORT_SERVICES.map((candidate, index) => (
+        {services.map((candidate, index) => (
           <li
             key={candidate.id}
-            className={cn('min-w-0', index === IMPORT_SERVICES.length - 1 && index % 2 === 0 && 'col-span-2')}
+            className={cn('min-w-0', index === services.length - 1 && index % 2 === 0 && 'col-span-2')}
           >
             <button
               ref={(node) => registerServiceButton(candidate.id, node)}

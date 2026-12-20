@@ -1,11 +1,15 @@
 {
-  "title": "Bring documents from a service",
+  "title": "Bring documents you keep elsewhere",
   "pickBody": "Pick where your documents already live. Save the service settings, then ask your coding agent to find documents and bring the ones you choose into this folder as Markdown files.",
   "absentNote": "Atlas does not offer a direct Google Drive connection here. Download documents from Drive, then use Add files.",
   "close": "Close",
   "back": "Back",
   "stepOf": "Step {step} of {total}",
   "service": {
+    "noteVault": {
+      "title": "Obsidian",
+      "body": "Notes from an Obsidian vault on this Mac. Atlas copies them and leaves your vault as it is."
+    },
     "notion": {
       "title": "Notion",
       "body": "Pages and databases from your Notion account.",
@@ -63,5 +67,26 @@
   "revokeWhere": "Where to take it back in {service}",
   "noAgentTitle": "Bringing documents in needs a coding agent the app can start",
   "noAgentBodyRuntime": "No coding agent is ready on this computer yet. The service setup is saved, but access has not been checked. Set up a coding agent, then return here to choose documents.",
-  "noAgentSeeRuntimes": "See agents"
+  "noAgentSeeRuntimes": "See agents",
+  "noteVault": {
+    "pickTitle": "Choose your Obsidian vault folder",
+    "reading": "Reading {vault}… {count, number} files so far",
+    "confirmTitle": "Bring notes from {vault}",
+    "landing": "Copies go to sources/obsidian/{vault} in this folder. Atlas changes, moves and deletes nothing in your vault.",
+    "chooseFolders": "Choose the folders to bring",
+    "topLevel": "Notes at the top of the vault",
+    "folderCount": "{count, plural, one {# note} other {# notes}}",
+    "selectAll": "Select all",
+    "notTaken": "Copied: notes, and PDFs and other documents in these folders. Not copied: images, canvases and the vault's .obsidian settings.",
+    "git": "This folder is in a Git repository. The copied notes will be in its next commit unless you leave sources/obsidian/{vault} out.",
+    "copy": "{count, plural, =0 {Choose folders to copy} one {Copy # note} other {Copy # notes}}",
+    "againSummary": "Brought before: {new, number} new · {changed, number} changed · {same, number} unchanged",
+    "againReplace": "Changed notes replace their earlier copies here; the earlier copies are not kept.",
+    "gone": "{count, plural, one {# note here is no longer in the vault. It stays until you delete it.} other {# notes here are no longer in the vault. They stay until you delete them.}}",
+    "bringChanges": "{count, plural, =0 {Nothing new to bring} one {Bring # change} other {Bring # changes}}",
+    "empty": "{vault} holds no notes to copy. Choose the folder that holds your notes: in Obsidian it is the one with a .obsidian folder inside.",
+    "holdsOpenFolder": "{vault} holds the folder Atlas has open, so nothing was copied. Choose a folder outside it.",
+    "chooseAnother": "Choose another folder",
+    "icloud": "{count, plural, one {# note is only in iCloud and not on this Mac yet. Open the vault in Obsidian to download it, then bring the vault again.} other {# notes are only in iCloud and not on this Mac yet. Open the vault in Obsidian to download them, then bring the vault again.}}"
+  }
 }

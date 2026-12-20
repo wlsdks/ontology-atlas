@@ -43,6 +43,11 @@ export async function addSources({
   return { results: results ?? [], cancelled: false };
 }
 
+/** A copy that now sits in `sources/`; a replaced note-vault copy reads as added, with no words of its own. */
+function landed(status: TauriSourceImportResult["status"]): boolean {
+  return status === "added" || status === "renamed" || status === "replaced";
+}
+
 /** One sentence naming what happened, for the toast the person actually reads. */
 export function summarizeAddSources(
   outcome: AddSourcesOutcome,
@@ -51,7 +56,7 @@ export function summarizeAddSources(
   let duplicate = 0;
   let failed = 0;
   for (const result of outcome.results) {
-    if (result.status === "added" || result.status === "renamed") added += 1;
+    if (landed(result.status)) added += 1;
     else if (result.status === "duplicate") duplicate += 1;
     else failed += 1;
   }
@@ -166,7 +171,7 @@ export async function startSourceCopy(scope: string, plan: SourceCopyPlan): Prom
   const skipped = [...plan.skipped];
   let added = 0;
   for (const row of results) {
-    if (row.status === "added" || row.status === "renamed") added += 1;
+    if (landed(row.status)) added += 1;
     else if (row.status === "duplicate") skipped.push({ name: row.pickedName, reason: "same" });
     else failed.push({ name: row.pickedName, reason: row.reason ?? "" });
   }

@@ -39,10 +39,10 @@ describe('the tiles', () => {
   it('offers no tile that leads to a connection the agent cannot use', () => {
     /* Every remaining tile resolves to a catalogue entry the in-app session can attach. */
     for (const service of IMPORT_SERVICES) {
-      if (service.id === 'other') continue;
+      if (service.connect === 'manual' || service.connect === 'folder') continue;
       expect(serviceEntry(service)).not.toBeNull();
     }
-    expect(IMPORT_SERVICES.map((service) => service.id)).toEqual(['notion', 'github', 'other']);
+    expect(IMPORT_SERVICES.map((service) => service.id)).toEqual(['noteVault', 'notion', 'github', 'other']);
   });
 
   it('asks the one token when a service is a program, and never offers a hosted sign-in', () => {

@@ -1,11 +1,15 @@
 {
-  "title": "서비스에서 자료 가져오기",
+  "title": "다른 곳에 둔 문서 가져오기",
   "pickBody": "문서가 이미 있는 곳을 고르세요. 서비스 설정을 저장한 뒤 코딩 에이전트에 문서를 찾아 달라고 요청하고, 고른 문서를 이 폴더에 마크다운 파일로 가져와요.",
   "absentNote": "여기서는 Google Drive에 직접 연결하지 않아요. Drive에서 문서를 내려받아 「파일 넣기」로 추가하세요.",
   "close": "닫기",
   "back": "뒤로",
   "stepOf": "{total}단계 중 {step}단계",
   "service": {
+    "noteVault": {
+      "title": "Obsidian",
+      "body": "이 Mac에 있는 Obsidian 보관함의 노트예요. Atlas는 노트를 복사만 하고 보관함은 그대로 둬요."
+    },
     "notion": {
       "title": "Notion",
       "body": "Notion 계정에 있는 페이지와 데이터베이스.",
@@ -63,5 +67,26 @@
   "revokeWhere": "{service}에서 되돌리는 곳",
   "noAgentTitle": "가져오려면 앱에서 실행하는 코딩 에이전트가 필요해요",
   "noAgentBodyRuntime": "이 컴퓨터에는 아직 준비된 코딩 에이전트가 없어요. 서비스 설정은 저장했지만 실제 접근은 확인하지 않았어요. 코딩 에이전트를 설정한 뒤 여기로 돌아와 문서를 고르세요.",
-  "noAgentSeeRuntimes": "에이전트 보기"
+  "noAgentSeeRuntimes": "에이전트 보기",
+  "noteVault": {
+    "pickTitle": "Obsidian 보관함 폴더를 고르세요",
+    "reading": "{vault} 읽는 중… 지금까지 파일 {count, number}개",
+    "confirmTitle": "{vault}에서 노트 가져오기",
+    "landing": "복사본은 이 폴더의 sources/obsidian/{vault}에 들어가요. Atlas는 보관함 안의 어떤 것도 바꾸거나 옮기거나 지우지 않아요.",
+    "chooseFolders": "가져올 폴더를 고르세요",
+    "topLevel": "보관함 맨 위에 있는 노트",
+    "folderCount": "{count, plural, other {노트 #개}}",
+    "selectAll": "모두 선택",
+    "notTaken": "복사하는 것: 노트, 그리고 이 폴더들 안의 PDF 같은 문서. 복사하지 않는 것: 이미지, 캔버스, 보관함의 .obsidian 설정.",
+    "git": "이 폴더는 Git 저장소 안에 있어요. sources/obsidian/{vault}를 빼지 않으면 복사한 노트가 다음 커밋에 함께 들어가요.",
+    "copy": "{count, plural, =0 {복사할 폴더를 고르세요} other {노트 #개 복사}}",
+    "againSummary": "전에 가져온 보관함이에요. 새 노트 {new, number} · 바뀐 노트 {changed, number} · 그대로 {same, number}",
+    "againReplace": "바뀐 노트는 여기 있던 이전 복사본을 덮어써요. 이전 복사본은 남지 않아요.",
+    "gone": "{count, plural, other {보관함에서 사라진 노트 #개가 여기 남아 있어요. 직접 지우기 전까지 그대로예요.}}",
+    "bringChanges": "{count, plural, =0 {새로 가져올 것이 없어요} other {바뀐 것 #개 가져오기}}",
+    "empty": "{vault}에는 복사할 노트가 없어요. 노트가 있는 폴더를 고르세요. Obsidian에서는 안에 .obsidian 폴더가 있는 폴더예요.",
+    "holdsOpenFolder": "{vault} 안에 Atlas가 연 폴더가 있어서 아무것도 복사하지 않았어요. 그 밖의 폴더를 고르세요.",
+    "chooseAnother": "다른 폴더 고르기",
+    "icloud": "{count, plural, other {노트 #개는 iCloud에만 있고 아직 이 Mac에 없어요. Obsidian에서 보관함을 열어 내려받은 뒤 다시 가져오세요.}}"
+  }
 }
