@@ -369,10 +369,14 @@ describe("workflow security contract", () => {
     expect(admission).toContain("persist-credentials: false");
     expect(admission).toContain("--mode=admit");
     expect(admission).toContain('--tag="$RELEASE_TAG"');
-    expect(admission).toContain('--sha="$RELEASE_SHA"');
-    expect(admission).toContain("release_sha=");
+    // Main's code admits the tag's commit against main's head; the script writes release_sha and release_tree.
+    expect(admission).toContain("MAIN_SHA: ${{ github.sha }}");
+    expect(admission).toContain('--main-sha="$MAIN_SHA"');
+    expect(admission).toContain("--github-output");
+    expect(admission).toContain("release_sha: ${{ steps.admit.outputs.release_sha }}");
+    expect(admission).toContain("release_tree: ${{ steps.admit.outputs.release_tree }}");
     expect(admission).toContain("release_tag=");
-    expect(admission).toContain('release_tree="$(git rev-parse --verify "$RELEASE_SHA^{tree}")"');
+    expect(admission.indexOf("desktop:release-source")).toBeLessThan(admission.indexOf('git checkout --quiet --detach "$RELEASE_SHA"'));
     expect(admission).not.toMatch(/\$\{\{\s*secrets\./);
 
     for (const jobName of ["sign-macos", "sign-macos-mcp-program"]) {
