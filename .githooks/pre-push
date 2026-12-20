@@ -15,6 +15,11 @@ started_all=$(date +%s)
 cd "$(git rev-parse --show-toplevel)"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_PREFIX
 
+# The lanes run at once, and each tool would otherwise start a process per core: Vitest and cargo
+# together asked for more cores than this computer has. Each gets the share a
+# heavy slot gets (`heavy-slots.mjs share`; a value already set stays, CI gets none).
+eval "$(node scripts/lib/heavy-slots.mjs share 2>/dev/null)" || true
+
 BASE_REF="origin/main"
 ZERO="0000000000000000000000000000000000000000"
 # Reported, not enforced — see the note beside the summary below.
