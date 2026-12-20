@@ -34,9 +34,8 @@ const MESSAGES: Record<string, Flat> = Object.fromEntries(
 );
 
 /**
- * Words not used on screen — sourced from the table in `docs/GLOSSARY.md`.
- *
- * `frontmatter` is valid **only inside parentheses** (parentheses rule). The rest is not used at all.
+ * Words not used on screen — sourced from the table in `docs/GLOSSARY.md`. A row marked
+ * `parenthesizedOk` may appear inside parentheses (parentheses rule); the rest not at all.
  */
 const BANNED: ReadonlyArray<{
   word: RegExp;

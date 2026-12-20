@@ -21,7 +21,7 @@
   "newHeading": "新しい概念（{count}）",
   "conflictHeading": "アドレスの競合（{count}）",
   "conflictNone": "競合なし：すべて新規です。",
-  "kindlessNote": "kindがないため{count}件のファイルを除外しました（取り込むには、ファイル先頭の情報ブロックにkind:を追加してください）",
+  "kindlessNote": "kindがないため{count}件のファイルを除外しました（取り込むには、ファイル先頭のfrontmatterにkind:を追加してください）",
   "resolutionLabel": "競合の扱い",
   "resolutionSkip": "スキップ",
   "resolutionPrefix": "取り込み元フォルダ名を先頭に付ける",

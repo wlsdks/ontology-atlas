@@ -104,7 +104,7 @@ the composed `messages/<locale>.json`.
 
 | Internal | Plain concept | English screen |
 |---|---|---|
-| frontmatter | file top info block | the info block at the top of the file |
+| frontmatter | frontmatter, as developers write it | the frontmatter at the top of the file |
 | node | concept | concept |
 | edge | connection | connection |
 | graph | map | map |
@@ -159,9 +159,9 @@ uses that button's label.
 Some technical words cannot simply be deleted — a user who hits an error needs
 the searchable term.
 
-- **Explaining** → plain words only: `the file top info block becomes the map as is`
+- **Explaining** → plain words only: `the map is drawn from each file's links`
 - **The user must find or search the word** (error text, examples) → plain words
-  plus one parenthesis: `the file top info block (frontmatter) is not closed`
+  plus one parenthesis: `the search prep (index) could not be read`
 - **The user types it verbatim** → leave it. `kind: project` is code
 
 One parenthesis per screen; after that, plain words only.
@@ -172,6 +172,13 @@ Decided by the owner, 2026-10-02. A term Korean developers say in English
 stays as written on both locales: `MCP`, `ACP`, `API key`, `CLI`, never an
 invented Korean phrase with the term in parentheses. Only words with settled
 Korean (settings, folder, search, map) are translated.
+
+`frontmatter` joins them, bare in every locale, since 2026-12-20: the info
+block Atlas coined for it was a second name developers did not use. In
+Korean, Git's verbs and a review of work take the loanwords Korean
+developers say (commit, push, pull, merge, review written in Hangul);
+Latin stays inside commands and code spans (`git push`). Agent prompts keep the model's own words. The `developerWords` row
+of `scripts/lib/i18n/locale-vocabulary.mjs` holds the bans.
 
 The explanation moves into a `TermHint` (`src/shared/ui/hints/term-hint.tsx`): an
 info icon whose tooltip shows the expansion, then one sentence in the current

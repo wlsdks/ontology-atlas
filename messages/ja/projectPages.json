@@ -22,7 +22,7 @@
     "nextSlotPrompt": "このOntology Atlasフォルダに、新しいプロジェクトを1つ作成してください。まずlist_conceptsで既存のプロジェクトを確認し、このコードが何を生み出すために存在するのか、名前と一文の定義を提示してください。承認したら、add_concepts（kind: \"project\" の1件）で作成してください。",
     "stageTitle": "最初のプロジェクトを作りましょう",
     "stageBody": "プロジェクトは、このコードが何を作るためにあるのかを書いた文書です。名前と一文の定義を書くと、フォルダに文書ができ、ここにカードとして表示されます。",
-    "emptyStateDesc": "フォルダにプロジェクト文書を作成すると、ここに表示されます。ファイル先頭の情報ブロックに`kind: project`を書いてください。"
+    "emptyStateDesc": "フォルダにプロジェクト文書を作成すると、ここに表示されます。ファイル先頭のfrontmatterに`kind: project`を書いてください。"
   },
   "detail": {
     "topBarProjectsLabel": "ドメイン",

@@ -27,7 +27,7 @@
     "emptyEyebrow": "オントロジーはまだありません",
     "emptyTitle": "オントロジーのスターターを作成",
     "emptyBodyLine1": "プロジェクト、ドメイン、ケイパビリティ、コンポーネント、READMEの5つのMarkdownスターターファイルを作成します。あわせて<code>.mcp.json</code>と<code>.codex/config.toml</code>も作成します。",
-    "emptyBodyLine2": "各ファイルの情報ブロックを自分のプロジェクトに合わせて編集すると、Atlasがそのファイルからツリー、マップ、エディタを更新します。",
+    "emptyBodyLine2": "各ファイルのfrontmatterを自分のプロジェクトに合わせて編集すると、Atlasがそのファイルからツリー、マップ、エディタを更新します。",
     "definitionLabel": "オントロジーが記録するもの",
     "definitionBody": "このフォルダが何を作り、何に依存し、変更が何に影響するかのMarkdownによる記録です。プロジェクト、ドメイン、ケイパビリティ、コンポーネントと、それらのつながりでオントロジーができています。",
     "proofLocalLabel": "ファイルはローカルのまま",

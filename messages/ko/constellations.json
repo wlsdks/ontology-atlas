@@ -27,7 +27,7 @@
   "previewLabel": "지도에서 선택한 개념",
   "previewEmpty": "아래에서 개념을 선택하면 실제 위치가 여기에 나타나요.",
   "nameLabel": "이름",
-  "namePlaceholder": "예: 온톨로지 쓰기 검토",
+  "namePlaceholder": "예: 온톨로지 쓰기 리뷰",
   "nameRequired": "개념 묶음 이름을 입력하세요.",
   "purposeLabel": "목적 (선택)",
   "purposeHint": "함께 모아 둔 이유나 다음에 할 일을 적어 주세요.",

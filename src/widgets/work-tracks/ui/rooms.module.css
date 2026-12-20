@@ -61,18 +61,41 @@
   inset: 0;
   z-index: 4;
   padding: 0;
-  border: 1px solid transparent;
+  border: 0;
   background: transparent;
   cursor: pointer;
+}
+
+/* The button's outline, drawn over the face so it shows even where a face lies over the button. */
+.room::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border: 1px solid transparent;
+  pointer-events: none;
   transition: border-color var(--motion-fast) var(--motion-ease);
 }
 
-.press:hover {
+.room:has(> .press:hover)::before {
   border-color: color-mix(in srgb, var(--ink) 40%, transparent);
 }
 
-.room[data-room-pressed] .press {
+.room[data-room-pressed]::before {
   border-color: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+
+/*
+ * A waiting room's state words open Needs input: the face holding them lies over the button but lets
+ * the pointer through everywhere except the words, so the rest of the room still opens its panel.
+ */
+.room > [data-room-face]:not([data-face-leaving]):has([data-room-wait]) {
+  z-index: 5;
+  pointer-events: none;
+}
+
+.room > [data-room-face] [data-room-wait] {
+  pointer-events: auto;
 }
 
 .press:focus-visible {
@@ -408,12 +431,17 @@
   white-space: nowrap;
 }
 
-/* One line of wall facts: its parts on one baseline, the last one cut short rather than wrapped. */
+/*
+ * One line of wall facts: its parts on one baseline. The time beside the state shows whole or not
+ * at all: one that does not fit wraps to a row the line's height hides, as the second line does.
+ */
 .wallLine {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  column-gap: 6px;
   min-width: 0;
+  height: var(--leading-title);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -1129,13 +1157,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.floorHeadingName {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-text-primary);
 }
 
 /* ---------- floors, the line under the stage, the shelf */

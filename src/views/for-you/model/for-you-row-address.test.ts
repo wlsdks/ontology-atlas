@@ -10,4 +10,9 @@ describe('forYouRowAddress', () => {
     expect(textOfAddress(forYouRowAddress(question))).toBe('/changes/?view=unverified&line=capabilities%2Fcatalog%3A8');
     expect(textOfAddress(forYouRowAddress({ ...question, line: null }))).toBe('/changes/?view=unverified');
   });
+
+  it('opens Agents from a waiting session, the screen its Show in Agents names', () => {
+    const session = { kind: 'session', worktreeId: 'feat-a', worktree: 'feat-a', state: 'approval', firstSeenMs: 0 } as const;
+    expect(textOfAddress(forYouRowAddress(session))).toBe('/work-status/');
+  });
 });

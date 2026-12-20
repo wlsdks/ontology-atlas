@@ -22,7 +22,7 @@
     "nextSlotPrompt": "이 Ontology Atlas 폴더에 새 프로젝트를 하나 만들어 줘. 먼저 list_concepts로 이미 있는 프로젝트를 확인하고, 이 코드가 무엇을 만들기 위해 있는지 한 문장으로 적은 정의와 이름을 나에게 보여 줘. 내가 좋다고 하면 add_concepts로 kind: \"project\" 개념 하나를 만들어 줘.",
     "stageTitle": "첫 프로젝트를 만들어 보세요",
     "stageBody": "프로젝트는 이 코드가 무엇을 만들기 위해 있는지 적은 문서예요. 이름과 한 문장 정의를 적으면 폴더에 문서가 생기고 여기에 카드로 나타나요.",
-    "emptyStateDesc": "폴더에 프로젝트 문서를 만들면 여기 나타나요. 파일 맨 위 정보칸에 `kind: project` 를 적으면 돼요."
+    "emptyStateDesc": "폴더에 프로젝트 문서를 만들면 여기 나타나요. 파일 맨 위 frontmatter에 `kind: project` 를 적으면 돼요."
   },
   "detail": {
     "topBarProjectsLabel": "도메인",
@@ -45,13 +45,13 @@
     "surfaceOpenLibrary": "위키 열기",
     "surfaceOpenHarness": "하네스 열기",
     "compositionHeading": "구성",
-    "briefAskUnstructured": "이 본문은 아직 정리되지 않았어요. 에이전트가 지도를 읽고 네 단락(무엇을 하는가 · 일이 어떻게 흐르는가 · 어디가 고르지 않은가 · 다음에 볼 곳)으로 다시 쓰게 맡길 수 있어요. 결과는 위키에서 검토한 뒤에 남아요.",
-    "briefAskStructured": "다시 정리하려면 같은 안내를 에이전트에게 주세요. 결과는 위키에서 검토한 뒤에 남아요.",
+    "briefAskUnstructured": "이 본문은 아직 정리되지 않았어요. 에이전트가 지도를 읽고 네 단락(무엇을 하는가 · 일이 어떻게 흐르는가 · 어디가 고르지 않은가 · 다음에 볼 곳)으로 다시 쓰게 맡길 수 있어요. 결과는 위키에서 리뷰한 뒤에 남아요.",
+    "briefAskStructured": "다시 정리하려면 같은 안내를 에이전트에게 주세요. 결과는 위키에서 리뷰한 뒤에 남아요.",
     "briefAskCopy": "개요 정리 안내 복사",
     "briefAskCopied": "복사됨: 에이전트 채팅에 붙여넣으세요",
     "briefAskCopyError": "복사 실패: 다시 시도",
     "briefAskOpen": "에이전트에게 맡기기",
-    "briefAskAgent": "여기서 에이전트를 열어 지도를 읽고 네 절로 다시 쓰게 해요. 파일에 쓰기 전에는 허락을 묻고, 결과는 위키에서 검토할 수 있어요.",
+    "briefAskAgent": "여기서 에이전트를 열어 지도를 읽고 네 절로 다시 쓰게 해요. 파일에 쓰기 전에는 허락을 묻고, 결과는 위키에서 리뷰할 수 있어요.",
     "briefPrompt": "{slug}의 개요를 정리해 줘. 먼저 get_concepts(slugs: [{argument}], body: \"full\")와 query_ontology('{'operation: \"project_map\", project: {argument}'}')로 지도를 읽고, 도메인·역량·요소 문서에서 근거를 확인해. 그다음 {doc}의 본문을 ## 제목 네 개로 다시 써 줘: 1) 무엇을 하는가 (두세 문장), 2) 일이 어떻게 흐르는가 (번호 목록, 각 단계에 해당 도메인을 [[domains/…]] 위키링크로), 3) 어디가 고르지 않은가 (글머리, 역량은 많은데 요소가 적은 곳과 그 반대), 4) 다음에 볼 곳 (글머리, 항목마다 근거 문서 위키링크). 지도에 없는 사실은 쓰지 마. 쓸 때는 get_concepts에서 받은 revision을 expected_revision으로 넘기고, patch_concept으로 본문만 고쳐 줘. 내가 위키에서 검토할게.",
     "connectedTitle": "연결된 프로젝트",
     "handoffTitle": "AI에게 이어서 맡기기",

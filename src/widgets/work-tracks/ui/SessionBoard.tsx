@@ -7,6 +7,7 @@ import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import type { TrackSession } from '@/shared/lib/work-status/work-tracks';
 import { BranchName } from './BranchName';
 import type { SessionBlockCopy, useRoomCopy } from './use-room-copy';
+import { WaitWords } from './WaitWords';
 import rooms from './rooms.module.css';
 import styles from './session-board.module.css';
 
@@ -90,7 +91,9 @@ function Block({ view, pressedKey, roomKeys, onPressFolder, onShowFolders }: {
       </header>
       <div className={styles.facts}>
         <p className={cn(styles.status, 'text-body leading-body')} data-testid="work-session-block-state">
-          <span className={cn(styles.state, 'flex-none font-[var(--font-weight-emphasis)]')} data-tone={view.state.tone}>{view.state.text}</span>
+          <span className={cn(styles.state, 'flex-none font-[var(--font-weight-emphasis)]')} data-tone={view.state.tone}>
+            <WaitWords waiting={view.waiting}>{view.state.text}</WaitWords>
+          </span>
           {view.time ? <span className={cn(styles.time, 'text-[color:var(--color-text-tertiary)]')}>{view.time}</span> : null}
         </p>
         {view.load ? (

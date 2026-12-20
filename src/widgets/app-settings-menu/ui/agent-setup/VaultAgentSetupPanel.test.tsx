@@ -383,7 +383,7 @@ describe('VaultAgentSetupPanel', () => {
     const codexRow = within(screen.getByTestId('agent-setup-step-3')).getByText('Codex', { selector: 'dt' }).closest('div')!;
     expect(codexRow).toHaveTextContent(setupCopy.nextInvalid.replace('{path}', '.codex/config.toml'));
     expect(within(codexRow).queryByText(setupCopy.connectionCodexCheck)).toBeNull();
-    expect(screen.getByText('점검 필요')).toBeInTheDocument();
+    expect(screen.getByText('리뷰 필요')).toBeInTheDocument();
     expect(
       screen.getByText(
         '이미 있는 파일은 덮어쓰지 않아요. 연결 설정이나 템플릿을 복사해 점검 대상 파일을 직접 바꿔주세요.',

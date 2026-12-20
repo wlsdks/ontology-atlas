@@ -20,7 +20,7 @@
     "atlasCompared": "Atlas 与代码图谱、Wiki、笔记应用和 CLAUDE.md 的比较",
     "firstFiveMinutes": "快速上手",
     "readingTheMap": "读懂地图",
-    "vaultStructure": "本体文件夹：Markdown 文件与顶部信息块",
+    "vaultStructure": "本体文件夹：Markdown 文件与顶部 frontmatter",
     "whatBecomesANode": "选择概念：领域、能力与组件",
     "relations": "概念之间的关系",
     "studio": "编辑概念和关系",

@@ -32,10 +32,10 @@ describe('OntologyStarterCta', () => {
     render(<OntologyStarterCta docCount={0} onScaffold={vi.fn()} />);
 
     expect(
-      screen.getByRole('region', { name: '온톨로지 시작 시드' }),
+      screen.getByRole('region', { name: '시작 파일' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByLabelText('시작 시드에 포함된 AI 검증 단계'),
+      screen.getByLabelText('시작 파일에 포함된 AI 검증 단계'),
     ).toBeInTheDocument();
     expect(screen.getByText(/Claude Code, Cursor, Codex용/)).toBeInTheDocument();
     expect(screen.getByText('온톨로지가 기록하는 것')).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe('OntologyStarterCta', () => {
     render(<OntologyStarterCta docCount={3} onScaffold={onScaffold} />);
 
     expect(
-      screen.getByRole('button', { name: '온톨로지 시작 시드 추가' }),
+      screen.getByRole('button', { name: '시작 파일 추가' }),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '검증 프롬프트 복사' }));

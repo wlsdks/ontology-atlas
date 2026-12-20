@@ -31,6 +31,12 @@ export interface LayoutInput {
   hasShelf: boolean;
   /** What each stage room has to list, in `stage` order. */
   stageLists?: readonly ScreenLists[];
+  /**
+   * The height of a line kept right under the stage, such as the one that folds worktrees away.
+   * What it opens (the floors and the shelf) goes below it, so opening it never moves it, and the
+   * line names the group, so the floors take no heading of their own.
+   */
+  footH?: number;
 }
 
 /** How many commits and uncommitted files one room's screen has to list, and how many folders those files are in. */
@@ -50,6 +56,8 @@ export interface BuildingLayout {
    * whose rooms each keep 300px beside it, otherwise a line above the rooms.
    */
   heading: (Box & { kind: 'plate' | 'line' }) | null;
+  /** Where the line under the stage goes (`LayoutInput.footH`); none without one. */
+  foot: Box | null;
   shelf: Box | null;
   height: number;
 }
@@ -201,12 +209,13 @@ export function layoutBuilding(input: LayoutInput): BuildingLayout {
   const banded = minis.length > MINI_ROW_LIMIT;
   const fit = (labelW: number, least = MINI_MIN_W) => Math.max(1, Math.floor((width - labelW + MINI_GAP) / (least + MINI_GAP)));
   // A single row whose rooms each keep 300px beside a plate takes the plate; otherwise a line above.
-  const plated = !banded && minis.length > 0 && minis.length <= Math.min(fit(FLOOR_LABEL_W, PLATED_MINI_MIN_W), MINI_COLUMNS);
+  const footH = input.footH ?? 0;
+  const plated = footH === 0 && !banded && minis.length > 0 && minis.length <= Math.min(fit(FLOOR_LABEL_W, PLATED_MINI_MIN_W), MINI_COLUMNS);
   const labelW = banded || plated ? FLOOR_LABEL_W : 0;
   const perRow = Math.min(fit(labelW), MINI_COLUMNS);
   const shared = (across: number, count: number) => Math.floor((across - (count - 1) * MINI_GAP) / count);
   const miniW = shared(width - labelW, Math.max(1, Math.min(perRow, banded ? perRow : minis.length)));
-  const headingH = minis.length > 0 && !plated ? HEADING_LINE_H : 0;
+  const headingH = minis.length > 0 && !plated && footH === 0 ? HEADING_LINE_H : 0;
   // Banded, every floor keeps its row, even one whose rooms are all on the stage: its plate says so.
   // A session whose rooms are all on the stage has no band below: its bezels already name it.
   const groups = banded ? input.floors.filter(floor => floor.rooms.length > 0) : minis.length > 0 ? [{ key: '', rooms: minis }] : [];
@@ -218,7 +227,9 @@ export function layoutBuilding(input: LayoutInput): BuildingLayout {
   const shelfH = input.hasShelf ? SHELF_H : 0;
   const shelfTop = height - EDGE_BOTTOM - shelfH;
   const backTop = shelfTop - (shelfH ? BAND_GAP : 0) - backH;
-  const available = backTop - (backH > 0 ? BAND_GAP : 0) - EDGE_TOP;
+  // Under a foot line the stage keeps the window's height whatever the line opens, so the line stays put.
+  const available = footH > 0 ? height - EDGE_BOTTOM - footH - EDGE_TOP : backTop - (backH > 0 ? BAND_GAP : 0) - EDGE_TOP;
+  let footTop = EDGE_TOP;
 
   let overflow = 0;
   const count = stage.length;
@@ -241,6 +252,7 @@ export function layoutBuilding(input: LayoutInput): BuildingLayout {
     const stageH = rows * roomH + (rows - 1) * STAGE_GAP;
     // The floors follow right under the stage; what the window has left stays under the shelf.
     overflow = stageH - available;
+    footTop = EDGE_TOP + stageH;
     const top = EDGE_TOP;
     const left = count < cols ? Math.round((width - roomW) / 2) : 0;
     stage.forEach((key, index) => {
@@ -258,7 +270,10 @@ export function layoutBuilding(input: LayoutInput): BuildingLayout {
     overflow = EDGE_TOP - backTop;
   }
 
-  const heading = minis.length === 0
+  // Below a foot line, what it opens starts under it, whatever the window has left.
+  if (footH > 0) overflow = footTop + footH + (backH + shelfH > 0 ? BAND_GAP : 0) - backTop;
+  const foot = footH > 0 ? { x: 0, y: footTop, w: width, h: footH } : null;
+  const heading = minis.length === 0 || footH > 0
     ? null
     : plated
       ? { x: 0, y: backTop + overflow, w: FLOOR_LABEL_W - MINI_GAP, h: MINI_H, kind: 'plate' as const }
@@ -288,6 +303,6 @@ export function layoutBuilding(input: LayoutInput): BuildingLayout {
   const groundTop = groups.length > 0 ? floorTop - MINI_GAP + BAND_GAP : shelfTop + overflow;
   const shelf = input.hasShelf ? { x: 0, y: groundTop, w: width, h: SHELF_H } : null;
   // The building ends under what it holds; it does not stretch to the window with bare floor.
-  const bottom = (shelf ? shelf.y + shelf.h : floorTop - MINI_GAP) + EDGE_BOTTOM;
-  return { rooms, floors: floorPlates, banded, heading, shelf, height: bottom };
+  const bottom = Math.max(shelf ? shelf.y + shelf.h : floorTop - MINI_GAP, foot ? foot.y + foot.h : 0) + EDGE_BOTTOM;
+  return { rooms, floors: floorPlates, banded, heading, foot, shelf, height: bottom };
 }

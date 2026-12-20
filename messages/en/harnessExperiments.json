@@ -39,11 +39,11 @@
   },
   "empty": {
     "title": "No experiments recorded in this repository",
-    "body": "A test shows here once its Markdown file, with doc_type: experiment in its info block (frontmatter), is saved in docs/experiments. Your agent writes the file; Atlas only reads it."
+    "body": "A test shows here once its Markdown file, with doc_type: experiment in its frontmatter, is saved in docs/experiments. Your agent writes the file; Atlas only reads it."
   },
   "reason": {
-    "unparsed": "The info block (frontmatter) at the top could not be read.",
-    "noDate": "There is no date in the info block (frontmatter) or the file name.",
+    "unparsed": "The frontmatter at the top could not be read.",
+    "noDate": "There is no date in the frontmatter or the file name.",
     "newerFormat": "It is written in a newer format (experiment_schema: {value}). Update Atlas to read it.",
     "tooLarge": "It is larger than 256 KB."
   },

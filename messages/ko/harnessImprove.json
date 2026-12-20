@@ -1,8 +1,8 @@
 {
   "stage": {
     "title": "에이전트가 읽는 파일 개선",
-    "proposals": "검토할 제안 {count}개",
-    "nothing": "검토할 것이 없어요",
+    "proposals": "리뷰할 제안 {count}개",
+    "nothing": "리뷰할 것이 없어요",
     "checking": "점검하고 있어요"
   },
   "folders": {
