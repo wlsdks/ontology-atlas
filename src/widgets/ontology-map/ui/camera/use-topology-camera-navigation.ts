@@ -22,7 +22,7 @@ import { spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
 import { landTierAssembly } from "../../morph/tier-assembly";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { measureBottomFitObstacle } from "../../interaction/free-area";
-import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale } from "./target/fit-targets";
+import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, type LensFitBand } from "./target/fit-targets";
 import { computeFocusCameraTarget } from "./target/focus-fit";
 import { type FocusLeashPx } from "./target/pan-leash";
 import {
@@ -93,6 +93,15 @@ function invokeSpotlightFit(ref: RefObject<(motion?: SpotlightMotion) => boolean
 }
 function invokeViewportReframe(ref: RefObject<(motion: ViewportReframeMotion) => boolean>, motion: ViewportReframeMotion) {
   return ref.current(motion);
+}
+
+/**
+ * The band a lens's ranks fit in: its overlay draws a rank only between the map's safe top and
+ * bottom (`paintLensOverlay`), and above a strip the lens stands over the map's bottom
+ * (`data-map-fit-obstacle="bottom"`).
+ */
+function lensFitBand(tokens: OntologyMapTokens, canvas: HTMLCanvasElement | null): LensFitBand {
+  return { top: tokens.safeInsetTop, bottom: Math.max(tokens.safeInsetBottom, canvas ? measureBottomFitObstacle(canvas) : 0) };
 }
 
 /** Own overview, spotlight, constellation, and viewport camera navigation. */
@@ -210,9 +219,9 @@ export function useTopologyCameraNavigation({
         { ...cameraTokens(tokens), overviewEntryRatio: 1 })
       // Fit beside the panels, not on the raw viewport, which would leave expand-all off the free
       // centre; never closer than the overview, which on a large Flat graph sits below the token floor.
-      // A lens's ranks fit above a strip it stands over the map's bottom (`data-map-fit-obstacle="bottom"`).
+      // A lens's ranks fit in the band its overlay draws them in (`lensFitBand`).
       : computeLensFitTarget(focusBounds, width, height, { ...cameraTokens(tokens), cameraScaleMin: Math.min(tokens.cameraScaleMin, overviewScaleRef.current) },
-        lensFit && canvasRef.current ? measureBottomFitObstacle(canvasRef.current) : 0);
+        lensFit ? lensFitBand(tokens, canvasRef.current) : undefined);
     if (constellationFocusId !== null && constellationCameraRef.current === null) {
       constellationCameraRef.current = {
         returnTarget: { ...cameraTargetRef.current },

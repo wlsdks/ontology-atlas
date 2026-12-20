@@ -84,7 +84,7 @@ describe("the lens frames its ranked concepts", () => {
     expect(deps.beginCameraTween).toHaveBeenCalledWith(target);
   });
 
-  it("frames the ranked concepts above a strip standing over the map's bottom", () => {
+  it("frames the ranked concepts below the map's safe top and above a strip standing over its bottom", () => {
     const at = (el: HTMLElement, x: number, y: number, width: number, height: number) => {
       el.getBoundingClientRect = () => ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, toJSON: () => null });
       document.body.append(el);
@@ -93,6 +93,8 @@ describe("the lens frames its ranked concepts", () => {
     const canvas = at(document.createElement("canvas"), 0, 0, 1200, 800) as HTMLCanvasElement;
     const strip = at(document.createElement("section"), 300, 560, 600, 160);
     strip.setAttribute("data-map-fit-obstacle", "bottom");
+    // The overlay draws a rank only below the safe top (`paintLensOverlay`).
+    Object.assign(tokens, { safeInsetTop: 148, safeInsetBottom: 96 });
     try {
       const deps = navigation(ref(canvas));
       renderHook(() => useTopologyCameraNavigation(deps));
@@ -101,8 +103,9 @@ describe("the lens frames its ranked concepts", () => {
       const camera = { x: { value: t.tx, velocity: 0 }, y: { value: t.ty, velocity: 0 }, scale: { value: t.tscale, velocity: 0 } };
       // The ranked concepts with the fit's own pad (48 world units at least) end above the strip.
       expect(worldToScreen(camera, 1200, 800, 200, 40 + 48).y).toBeLessThanOrEqual(560);
-      expect(worldToScreen(camera, 1200, 800, 200, 0 - 48).y).toBeGreaterThanOrEqual(0);
+      expect(worldToScreen(camera, 1200, 800, 200, 0 - 48).y).toBeGreaterThanOrEqual(148);
     } finally {
+      Object.assign(tokens, { safeInsetTop: 0, safeInsetBottom: 0 });
       canvas.remove();
       strip.remove();
     }
