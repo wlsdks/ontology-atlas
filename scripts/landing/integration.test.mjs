@@ -152,7 +152,9 @@ test('add runs none of the slow steps and pr runs every one of them once', () =>
   }
   assert.ok(added.some((command) => command.includes('cargo clippy')), 'a slice still lints its crates');
   for (const ran of [added, opened]) assert.equal(ran.filter((command) => command === 'pnpm test:contracts').length, 1, 'every contract runs on the slice and on the integration tree');
-  const missing = added.filter((command) => !opened.includes(command) && !/^pnpm exec (?:vitest|node --test)/.test(command));
+  // A batched `node --test` writes its report to a temporary file of its own, so compare without it.
+  const same = (command) => command.replace(/ --test-reporter-destination=\S+/g, '');
+  const missing = added.filter((command) => !opened.map(same).includes(same(command)) && !/^pnpm exec (?:vitest|node --test)/.test(command));
   assert.deepEqual(missing, [], 'integration:pr runs whatever add ran');
 }));
 
