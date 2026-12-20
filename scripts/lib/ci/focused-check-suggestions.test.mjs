@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 import { PROMPT_SOURCE_FILES } from '../benchmark/construction-prompts.mjs';
-import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
+import { RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
 
 import {
@@ -515,6 +515,7 @@ describe('focused check suggestions', () => {
       'pnpm test:desktop:bridge',
       RUST_LINT_COMMAND,
       WINDOWS_RUST_LINT_COMMAND,
+      RUST_PLAN_RULES_COMMAND,
       'pnpm desktop:check',
       // This set includes `src/views/docs-vault/**`, so the docs e2e comes with it.
       'pnpm exec playwright test tests/e2e/library/docs/docs-deeplink.spec.ts ' +

@@ -248,6 +248,19 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      # The planner's own rules, such as every file a crate reads starting this workflow, hold on every
+      # run: in the portable-crates job they ran only when it was planned, and a missing `paths:` entry
+      # first failed at a release.
+      - name: Check which crates are portable and which a change selects
+        env:
+          RUSTUP_TOOLCHAIN: stable
+        run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs
+
       - name: Plan which Rust crates to check
         id: impact
         env:
@@ -369,10 +382,6 @@ jobs:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
           save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Check which crates are portable and which a change selects
-        if: env.PLANNED == 'true'
-        run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs
 
       # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
       # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
