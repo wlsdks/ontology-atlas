@@ -13,19 +13,15 @@ import { waitForPageSettled } from '../settle';
 
 const HANGUL = '%ED%95%9C%EA%B8%80';
 
-/**
- * Addresses scripts, agents and tests write: `%20` forms, Hangul, text that looks like a number, a hash.
- * This folder is a codebase, where `/agents/` redirects to Harness › Setup, so the agent board is opened
- * at the address it is drawn on.
- */
+/** Addresses scripts, agents and tests write: `%20` forms, Hangul, text that looks like a number, a hash. */
 const OPENED_AS_WRITTEN = [
-  '/en/architecture/?view=setup&tab=mcp&note=a%20b&workbench=edit',
+  '/en/agents/?tab=mcp&note=a%20b&workbench=edit',
   `/ko/library/?tab=wiki&guides=off&q=${HANGUL}%20x`,
   '/en/projects/?p=1&guides=off',
   `/en/architecture/?role=${HANGUL}&guides=off#h`,
   '/en/topology/?p=capability%3Aa%20b&workbench=edit',
   '/en/library/?q=a+b&p=a%2Fb',
-  '/en/architecture/?tag=a&view=setup&tab=mcp&tag=b',
+  '/en/agents/?tag=a&tab=mcp&tag=b',
 ];
 
 function countDocumentRequests(page: Page) {
@@ -49,6 +45,20 @@ test.describe('router contract', () => {
       const lengthOnArrival = await page.evaluate(() => history.length);
       await waitForPageSettled(page);
       expect(page.url(), address).toBe(new URL(address, page.url()).href);
+      expect(await page.evaluate(() => history.length), `${address}: history grew`).toBe(lengthOnArrival);
+    }
+  });
+
+  test('a shipped Harness › Setup address opens Agent setup on its section, adding no history entry', async ({ page }) => {
+    await openDesktopApp(page);
+    for (const [address, landed] of [
+      ['/en/architecture/?view=setup&tab=models', '/en/agents/?tab=models'],
+      ['/en/architecture/?view=setup', '/en/agents/'],
+    ] as const) {
+      await page.goto(address);
+      const lengthOnArrival = await page.evaluate(() => history.length);
+      await expect(page).toHaveURL((url) => url.pathname + url.search === landed);
+      await expect(page.getByTestId('agents-page')).toBeVisible();
       expect(await page.evaluate(() => history.length), `${address}: history grew`).toBe(lengthOnArrival);
     }
   });

@@ -85,27 +85,24 @@ export const AGENTS_TABS = ["agents", "models", "mcp"] as const;
 /** Where an `?tab=mcp` link lands on the board: its first Connect, or the connectors card. */
 export const MCP_SECTIONS = ["share", "connectors"] as const;
 
-/** Which section of agent setup an address opens: the Agents page's, and Harness › Setup's on a codebase folder. */
-const agentSetupFields = {
+const agentsFields = {
   tab: oneOf(AGENTS_TABS),
+  returnTo: oneOf(["changes"]),
   mcp: oneOf(MCP_SECTIONS),
   install: anyText,
-  returnTo: oneOf(["changes"]),
 };
-
-const agentsFields = agentSetupFields;
 
 export type AgentsSearch = ScreenSearch<typeof agentsFields>;
 
 export const agentsSearch = screenSearch(agentsFields);
 
 /**
- * The Harness views in strip order. Setup (installing, signing in to and connecting an agent) is
- * always drawn; Improve only with a connected repository in the app, Conflicts only when that
- * repository has two or more worktrees, Experiments only when it declares an experiment record;
- * the arrival view and where an unavailable or retired address lands are `harness-view-state.ts`'s.
+ * The Harness views in strip order. Improve is drawn only with a connected repository in the app,
+ * Conflicts only when that repository has two or more worktrees, Experiments only when it declares
+ * an experiment record; the arrival view and where an unavailable or retired address lands are
+ * `harness-view-state.ts`'s. A shipped `?view=setup` opens Agent setup (`retired-setup-view.ts`).
  */
-export const HARNESS_VIEWS = ["setup", "context", "guardrails", "checks", "improve", "conflicts", "experiments"] as const;
+export const HARNESS_VIEWS = ["context", "guardrails", "checks", "improve", "conflicts", "experiments"] as const;
 /** Views an older address may name, each answered with the view that replaced it and written back as that name. */
 export const RETIRED_HARNESS_VIEWS = {
   overview: "context",
@@ -116,10 +113,16 @@ export const RETIRED_HARNESS_VIEWS = {
   guides: "context",
 } as const;
 
+/**
+ * Harness › Setup's `?view=`, agent setup's home on a codebase folder from 2026-12-20 to 2026-12-21.
+ * The parse keeps it, or the router would rewrite it away before the route sends it to Agent setup
+ * (`retired-setup-view.ts`); Harness itself draws no such view.
+ */
+export const RETIRED_SETUP_VIEW = "setup";
+const harnessView = oneOfOrRetired(HARNESS_VIEWS, RETIRED_HARNESS_VIEWS);
+
 const harnessFields = {
-  view: oneOfOrRetired(HARNESS_VIEWS, RETIRED_HARNESS_VIEWS),
-  /** Setup's section, as the Agents page's address names it (`/agents?tab=models` arrives here). */
-  ...agentSetupFields,
+  view: (text: string) => (text === RETIRED_SETUP_VIEW ? RETIRED_SETUP_VIEW : harnessView(text)),
   /** Experiments' Tested filter: the records that name this subject. */
   subject: anyText,
 };

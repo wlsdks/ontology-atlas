@@ -32,8 +32,9 @@ export const DESTINATION_IDS = [
   // Automation management owns schedules; execution context remains Map or Library.
   'automations',
   'projects',
-  // Agents: install and connect work with progress, kept out of the settings sheet. On a codebase
-  // folder it is Harness › Setup (`setupLivesInHarness`); the wiki and organization rails keep the tile.
+  // Agent setup: install and connect work with progress, kept out of the settings sheet. A codebase
+  // rail draws no tile for it: its Agents tile (`workStatus`) and board lead there; the wiki and
+  // organization rails keep the tile.
   'agents',
   'changes',
   // MCP lives on the Agents board: `/mcp/` redirects to `DESTINATION_ADDRESS.mcp`.
@@ -105,8 +106,9 @@ export const FOLDER_OPTIONAL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(
 
 /**
  * The tiles a codebase folder's rail and the folderless rail leave out. Automations keeps its
- * address, `G` key, Folder settings row and run doors, and on it no tile is active. Agents' address
- * and `G A` open Harness › Setup on a codebase folder (`setupLivesInHarness`), so it needs no tile.
+ * address, `G` key, Folder settings row and run doors, and on it no tile is active. Agent setup keeps
+ * its address and `G A`; the Agents tile marks it and opens it while no agent is installed or a
+ * finished install is unseen (`AppNavRail`), and the board's header leads to it.
  */
 const OFF_CODEBASE_RAIL: ReadonlySet<DestinationId> = new Set(['automations', 'agents']);
 
@@ -251,16 +253,6 @@ export function railDestinationsForVaultShape(
   const destinations = destinationsForVaultShape(shape);
   if (shape && !shape.map && (shape.organization || shape.wiki)) return destinations;
   return new Set([...destinations].filter((id) => !OFF_CODEBASE_RAIL.has(id) || (BUSY_RETURNS.has(id) && busy.has(id))));
-}
-
-/**
- * Whether the Agents page's setup (install, sign-in, models, MCP servers) is Harness's Setup view for
- * this folder: a codebase folder, an empty one included. Without a folder, and in a wiki or
- * organization folder, which have no Harness, `/agents` stays the Agents page.
- */
-export function setupLivesInHarness(shape: DestinationShape | null | undefined): boolean {
-  if (!shape) return false;
-  return shape.map || (!shape.organization && !shape.wiki);
 }
 
 /**

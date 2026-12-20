@@ -22,7 +22,8 @@ import { waitAgesOf } from '@/shared/lib/work-status/signals/wait-ages';
 import { withChangeSigns } from '@/shared/lib/work-status/signals/pulse';
 import { listedFolders, sessionsByPidOf } from '@/shared/lib/work-status/signals/session-lines';
 import { sessionNameOf } from '@/shared/lib/work-status/signals/session-name';
-import { Button, InfoHint, PageHeaderBar, TabBar } from '@/shared/ui';
+import { Button, InfoHint, PageHeaderBar, TabBar, buttonVariants } from '@/shared/ui';
+import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { controlClass } from '@/shared/ui/control-class';
 import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
@@ -69,6 +70,7 @@ const ALERT_CLASS = 'font-[var(--font-weight-emphasis)] text-[color:var(--color-
 export function WorkStatusPage() {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
+  const tAgents = useTranslations('agents');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
   const vault = useLocalVaultState('handle', 'restoreAttempted');
   const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
@@ -182,11 +184,19 @@ export function WorkStatusPage() {
       {t('choose.action')}
     </Button>
   );
+  // Agent setup has no tile on a codebase rail: the board's header is its door, and the Agents tile
+  // stays selected there.
+  const setupLink = (
+    <Link {...DESTINATION_ADDRESS.agents} data-testid="work-status-agent-setup" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+      <AtlasIcon name="agents" size={ICON_SIZE.md} />
+      {tAgents('title')}
+    </Link>
+  );
   const stagePage = (stage: React.ReactNode) => (
     // Keyed apart from the rooms' <main>: a reused node would carry the rooms' height into the stage's first
     // frame, and under Reduce Motion the global 0.01 ms transition paints that old height once.
     <main key="stage" id="main" data-work-status-surface className={MAIN_CLASS}>
-      <PageHeaderBar frame="page" title={t('title')} />
+      <PageHeaderBar frame="page" title={t('title')} actions={setupLink} />
       <section data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
         {/* Merged so the stage's bottom breath wins over the form frame's: every stage shares the wait's centre. */}
         <div className={cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL)}>{stage}</div>
@@ -322,11 +332,13 @@ export function WorkStatusPage() {
             />
             {cleanupButton}
             {chooseButton}
+            {setupLink}
           </span>
         ) : (
           <span className="flex items-center gap-3">
             {cleanupButton}
             {chooseButton}
+            {setupLink}
           </span>
         )}
       />

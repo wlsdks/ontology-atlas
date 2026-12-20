@@ -57,7 +57,7 @@ ordinary documents. Opening a folder does not move or rename any file.
 The map is most useful when your coding agent reads it before a task. To
 connect one in the app:
 
-1. Open **Agent setup** (**Harness** › **Setup** in a code folder), then the **MCP** tab.
+1. Open **Agent setup** (in a code folder, **Agents** › **Agent setup**), then the **MCP** tab.
 2. Press **Connect** for your agent. For Claude Code, Atlas writes `.mcp.json`
    into the folder. For Codex, it writes `.codex/config.toml`. Cursor and
    Antigravity are listed too.

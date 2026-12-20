@@ -49,6 +49,8 @@ export interface AppNavRailProps {
   contextAddresses?: NavRailContextAddresses | null;
   gitDirtyCount?: number;
   agentsNoticeCount?: number;
+  /** Whether this computer has a coding agent installed; `null` until detection answers, or outside the app. */
+  agentInstalled?: boolean | null;
   /**
    * What waits for a person, before Harness: Atlas asks open in this folder's docks and the
    * documents' rows. The rail adds Improve's proposals, so the Needs input tile carries the one
@@ -116,6 +118,7 @@ export function AppNavRail({
   hidden,
   gitDirtyCount = 0,
   agentsNoticeCount = 0,
+  agentInstalled = null,
   forYouCount = 0,
   workRuns = NO_WORK_RUNS,
   visibleDestinations = null,
@@ -138,16 +141,18 @@ export function AppNavRail({
 
   const waitingCount = forYouCount + harnessImproveCount;
   const setupTileShown = !visibleDestinations || visibleDestinations.has("agents");
-  /** Where Agent setup has no tile, Harness › Setup holds what an install finished elsewhere changed. */
+  /** Where Agent setup has no tile, the Agents tile (the board) carries what an install finished elsewhere changed. */
   const setupBadge = !setupTileShown && agentsNoticeCount > 0;
+  /** There the Agents tile opens Agent setup while that badge stands or no coding agent is installed. */
+  const boardOpensSetup = setupBadge || (!setupTileShown && agentInstalled === false);
 
-  const activeId = resolveActiveNavRailItem(pathname);
+  const activeId = resolveActiveNavRailItem(pathname, visibleDestinations);
   const mapEntryPending = useMapNavigationPending() !== null;
   // The mark moves at the press, while the pane still fades: the route changes only once it has.
   const crossfadeTarget = useCrossfadeTarget();
   const shownActiveId: AppNavRailItemId | null = mapEntryPending
     ? "map"
-    : crossfadeTarget === null ? activeId : resolveActiveNavRailItem(stripLocalePrefix(crossfadeTarget.split(/[?#]/, 1)[0]!));
+    : crossfadeTarget === null ? activeId : resolveActiveNavRailItem(stripLocalePrefix(crossfadeTarget.split(/[?#]/, 1)[0]!), visibleDestinations);
 
   const { containerRef, itemRef, indicatorStyle, placed, animated } = useSlidingIndicator(
     shownActiveId,
@@ -177,15 +182,11 @@ export function AppNavRail({
     },
     architecture: {
       id: "architecture",
-      // With proposals waiting the item lands on them; with an install to look at, on Setup, where
-      // its badge clears; otherwise Harness's own arrival rule decides.
+      // With proposals waiting the item lands on them; otherwise Harness's own arrival rule decides.
       address: harnessImproveCount > 0
         ? withSearch(DESTINATION_ADDRESS.architecture, { view: "improve" })
-        : setupBadge
-          ? withSearch(DESTINATION_ADDRESS.architecture, { view: "setup" })
-          : DESTINATION_ADDRESS.architecture,
+        : DESTINATION_ADDRESS.architecture,
       label: t("architecture"),
-      badgeCount: setupBadge ? agentsNoticeCount : undefined,
     },
     git: { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), badgeCount: gitDirtyCount },
     forYou: {
@@ -195,7 +196,12 @@ export function AppNavRail({
       badgeCount: waitingCount,
       badgeLabel: waitingCount > 0 ? t("needsInputBadge", { count: waitingCount }) : undefined,
     },
-    workStatus: { id: "workStatus", address: DESTINATION_ADDRESS.workStatus, label: t("workStatus") },
+    workStatus: {
+      id: "workStatus",
+      address: boardOpensSetup ? DESTINATION_ADDRESS.agents : DESTINATION_ADDRESS.workStatus,
+      label: t("workStatus"),
+      badgeCount: setupBadge ? agentsNoticeCount : undefined,
+    },
   };
   const destinations = RAIL_ORDER.flatMap((id) => {
     const destination = byId[id];

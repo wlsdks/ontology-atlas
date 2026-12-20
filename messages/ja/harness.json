@@ -8,7 +8,6 @@
     "conflictsAria": "{label}、{count, plural, =0 {なし} other {#組がコンフリクト}}"
   },
   "views": {
-    "setup": "セットアップ",
     "context": "コンテキスト",
     "guardrails": "ガードレール",
     "checks": "フック・CI",

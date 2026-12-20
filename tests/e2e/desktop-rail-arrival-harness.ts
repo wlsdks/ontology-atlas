@@ -146,6 +146,16 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  */
 export const NATIVE_LATENCY_MS = 40;
 
+/**
+ * Detection's answer on a computer with Claude installed, for `runtimeResponses`. Without an agent the
+ * Agents tile opens Agent setup instead of the board, so a spec that walks to the board passes this.
+ */
+const INSTALLED_CLAUDE = {
+  id: "claude-acp", label: "Claude Agent", state: "ready", verified: true, isolated: true, icon: null, brandInk: null, description: "",
+  website: null, license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: null, installable: true,
+};
+export const AN_AGENT_INSTALLED = { fast: [INSTALLED_CLAUDE], probed: [INSTALLED_CLAUDE] };
+
 export const DESKTOP_VAULT_ROOT = "/Users/probe/atlas-vault";
 
 const COMMITS = [

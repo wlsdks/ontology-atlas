@@ -33,12 +33,8 @@ import { McpTab } from './mcp/McpTab';
  */
 const WORK_FRAME = cn(PAGE_FRAME, 'md:pt-5 lg:pb-6');
 
-/**
- * Installing, signing in to and connecting the coding agents, and the models Atlas's own agent
- * uses. `inHarness` draws it as Harness › Setup on a codebase folder: the section strip leads the
- * panel instead of a title bar, and Harness owns `<main>`.
- */
-export function AgentsPage({ search, inHarness = false }: { search: AgentsSearch; inHarness?: boolean }) {
+/** Agent setup: installing, signing in to and connecting the coding agents, and the models Atlas's own agent uses. */
+export function AgentsPage({ search }: { search: AgentsSearch }) {
   const t = useTranslations('agents');
   const tBriefing = useTranslations('gitBriefing');
   const navigate = useNavigate({ from: '/$locale' });
@@ -82,8 +78,7 @@ export function AgentsPage({ search, inHarness = false }: { search: AgentsSearch
   const strip = (
     <nav data-testid="agents-tabs" className="flex self-stretch">
       <TabBar
-        placement={inHarness ? 'header' : 'toolbar'}
-        variant={inHarness ? 'segmented' : 'underline'}
+        placement="toolbar"
         idPrefix="agents"
         ariaLabel={t('workspace.aria')}
         activeKey={tab}
@@ -113,7 +108,7 @@ export function AgentsPage({ search, inHarness = false }: { search: AgentsSearch
       data-testid="agents-tabpanel"
       className={cn(
         'min-w-0 pb-6',
-        inHarness ? (tab === 'models' ? 'max-w-[960px] pt-4' : 'pt-4') : tab === 'models' ? cn(PAGE_FRAME_FORM, 'md:pt-10') : WORK_FRAME,
+        tab === 'models' ? cn(PAGE_FRAME_FORM, 'md:pt-10') : WORK_FRAME,
         fillsWindow && 'flex min-h-0 flex-1 flex-col',
         tab === 'mcp' && 'lg:pb-12',
       )}
@@ -137,18 +132,6 @@ export function AgentsPage({ search, inHarness = false }: { search: AgentsSearch
       )}
     </div>
   );
-
-  if (inHarness) {
-    return (
-      <div data-testid="agents-page" data-agents-tab={tab} className={cn('flex min-w-0 flex-1 flex-col', fillsWindow && 'min-h-[36rem]')}>
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-          {strip}
-          {findAgain}
-        </div>
-        {panel}
-      </div>
-    );
-  }
 
   return (
     /*

@@ -47,7 +47,7 @@ import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { DESTINATION_ADDRESS, destinationsForVaultShape, EXAMPLE_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
-import { useInstallNotice } from "@/features/acp-doctor";
+import { useAgentInstalled, useInstallNotice } from "@/features/acp-doctor";
 import { VaultSwitchChip } from "@/features/vault-switch";
 import { PickedCodeProjectDialog } from "@/views/first-run";
 import { NewFolderDialog } from "@/widgets/new-folder";
@@ -278,16 +278,14 @@ function AppNavRailSlot() {
   const hydrated = useHydrated();
   const desktopWithoutVault = hydrated && !vault.manifest && !vault.partialTotal;
 
-  // Setup is the Agent setup page, or Harness › Setup on a codebase folder: either clears the
-  // install notice; another Harness tab keeps it, so the badge leads to where it is answered.
-  const harnessView = new URLSearchParams(address.searchString).get("view");
-  const activeDestination = resolveActiveNavDestination(pathname);
-  const atSetup = activeDestination === "agents" || (activeDestination === "architecture" && harnessView === "setup");
-  const installNotice = useInstallNotice(atSetup);
+  // Agent setup (`/agents`) is where a finished install is seen; the rail leads there until it is,
+  // and while this computer has no coding agent installed.
+  const installNotice = useInstallNotice(resolveActiveNavDestination(pathname) === "agents");
+  const agentInstalled = useAgentInstalled();
   const { rail: workRuns, meaningRunId } = useRailWorkRuns();
 
   // The `G` keys reach every destination the folder earns; the rail draws fewer tiles
-  // (`railDestinationsForVaultShape`), so a codebase folder's Automations and setup Agents have keys and no tile.
+  // (`railDestinationsForVaultShape`), so a codebase folder's Automations and Agent setup have keys and no tile.
   const vaultShape = vault.manifest ? contentsOfFolder(vault.manifest).shape : null;
   const visibleDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
   const automationsBusy = workRuns.some((run) => run.destination === "automations");
@@ -344,6 +342,7 @@ function AppNavRailSlot() {
         }
         gitDirtyCount={gitDirtyCount}
         agentsNoticeCount={installNotice.count}
+        agentInstalled={agentInstalled}
         forYouCount={forYouCount}
         workRuns={workRuns}
         visibleDestinations={shownDestinations}

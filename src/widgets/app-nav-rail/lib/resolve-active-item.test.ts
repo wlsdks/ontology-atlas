@@ -45,4 +45,13 @@ describe("resolveActiveNavRailItem", () => {
   it("falls back to / behavior for an empty pathname", () => {
     expect(resolveActiveNavRailItem("")).toBe("map");
   });
+
+  it("marks the Agents tile on Agent setup where the rail draws no setup tile, and the setup tile where it does", () => {
+    const codebase = new Set(["map", "architecture", "forYou", "workStatus", "changes", "git"] as const);
+    const wiki = new Set(["library", "automations", "agents", "git"] as const);
+    expect(resolveActiveNavRailItem("/agents/", codebase)).toBe("workStatus");
+    expect(resolveActiveNavRailItem("/work-status/", codebase)).toBe("workStatus");
+    expect(resolveActiveNavRailItem("/agents/", wiki)).toBe("agents");
+    expect(resolveActiveNavRailItem("/agents/")).toBe("agents");
+  });
 });
