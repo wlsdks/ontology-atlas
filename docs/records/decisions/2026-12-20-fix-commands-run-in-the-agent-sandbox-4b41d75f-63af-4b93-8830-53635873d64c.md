@@ -4,23 +4,24 @@ date: 2026-12-20
 ---
 ## 2026-12-20 — A fix's commands run in the agent's own sandbox, not Atlas's
 
-**Why**: seven review rounds kept finding ways out of the Seatbelt sandbox
-Atlas built for fix commands, the last through LaunchServices. Claude Code
-and Codex, which the person already trusts, sandbox every shell command.
-**Prior**: supersedes f55ccb98, 55404c4c, 5f378ace, 84dfa0a3 and the command
-half of ba95a928; its edit half, the fix worktree and the check stay.
+**Why**: seven review rounds found ways out of Atlas's own Seatbelt sandbox for
+fix commands; Claude Code and Codex, already trusted, sandbox every command.
+**Prior**: replaces f55ccb98, 55404c4c, 5f378ace, 84dfa0a3, ba95a928 (commands).
 **Decision**: Atlas drops its fix sandbox, MCP tool, terminal and untrusted
-state. Commands run in the agent's own sandbox without a card where the
-adapter supports it; otherwise they ask, and the conversation says so.
-Claude: client settings only, no settings file (sandbox required, none
-unsandboxed, no host, Git folders unwritable), mode `default`; Codex:
-`workspace-write`, `CODEX_CONFIG` pins roots and network. Each conversation
-writes only its own worktree. When check prepare starts, Atlas ends the fix's
-conversations, commits the fix, and reads it only from Git. Residual risks:
-both read most of the disk; files that run later are as in any agent use;
-Claude calls its sandbox no security boundary; a job escaping the process
-group; other servers' command tools; as 5f378ace said, rules the agent keeps
-in its own configuration, which Atlas cannot see. Not yet verified by running.
+state. Commands run in the agent's own sandbox, without a card where proven;
+else they ask, and say so. Claude: client settings only, no settings file
+(sandbox required, none unsandboxed, no host, Git folders unwritable), mode
+`default`. Codex's `workspace-write` held in a sandbox run, but its ACP
+approvals are untried: it asks until a probe flips one switch. Each conversation
+writes only its own worktree. Before check prepare, Atlas ends the fix's
+conversations, commits the fix but no agent's or tool's settings, and reads it
+only from Git. Escaped jobs stay inside the agent's sandbox but outlive the
+conversation; Atlas therefore never reuses a path a conversation could write and
+never follows a link when it reads one. Measured: Codex's sandbox reads gh,
+Docker and aws credentials; Claude's hides ~/.aws and ~/.ssh, but gh's hosts.yml
+was readable in one config; as in ordinary use. Other risks: files that run
+later; Claude calls its sandbox no boundary; other servers' command tools; as
+5f378ace said, the agent's own configuration.
 **Dissent**: one Atlas boundary for every agent beats two vendors' settings.
 **Falsifier**: a fix command that runs without a card outside the agent's
 sandbox, writes a Git folder or reaches the network.

@@ -23,6 +23,8 @@ export interface FixRunView {
   minutes: number;
   /** The check the checking conversation runs (`checking`). */
   check?: string;
+  /** Settings paths the fix's commit left out (`checking`, `result`). */
+  leftOut?: readonly string[];
   /** Why the agent did not start (`startFailed`). */
   reason?: string;
   /** Atlas's judgment (`result`). */

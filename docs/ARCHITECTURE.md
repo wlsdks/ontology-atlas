@@ -602,19 +602,24 @@ not a route; the map switches to Flat, the only view that draws it.
 | `src/views/home/model/workarounds/` | The wiring on the map: the search param, `W`, `1`-`5` and Escape, the marks `OntologyMap` draws through `lensMarks`, and the presses the lens reports |
 
 Counting runs no agent and sends nothing. A fix lives in Git and in the app's
-data folder only: a worktree at
-`<app data>/fix-worktrees/<repo-name>-<hash8>/<branch-leaf>`, made from the
-checked-out commit on a new branch `atlas/fix-<shape>-<place-slug>` (`-2` and
-on when taken), which carries `branch.<branch>.atlas-fix-place`,
-`atlas-fix-shape` and `atlas-fix-base` in the repository's `.git/config`;
-and the check worktree `<branch-leaf>-base`, detached at the base commit,
-beside it. The agent edits and runs commands there; when the check is
+data folder only: the fix's own folder
+`<app data>/fix-worktrees/<repo-name>-<hash8>/<branch-leaf>/`, which only
+Atlas writes in, holds a worktree `fix-<id>` made from the checked-out commit
+on a new branch `atlas/fix-<shape>-<place-slug>` (`-2` and on when taken),
+which carries `branch.<branch>.atlas-fix-place`, `atlas-fix-shape` and
+`atlas-fix-base` in the repository's `.git/config`; and each check makes a
+new worktree `check-<id>` beside it, detached at the base commit. Every place
+is a name never used before, made empty by Atlas, so a job a conversation
+left running cannot plant a link where Atlas writes next. The agent edits and runs commands there; when the check is
 prepared, Atlas ends the fix's conversations and commits their changes on the
-branch, then reads the fix only from that commit. The checkout's own status never changes. Git is the fix
+branch, staging each changed path itself without following a link (a link is
+committed as a link), then reads the fix only from that commit. The checkout's own status never changes. Git is the fix
 list: after a restart a fix is found again from its branch and worktree, and
-its verdict, which lives only in memory, reads as not run. Discard
-(`git worktree remove --force`, `git branch -D`) and Remove once merged
-(`git worktree remove`, `git branch -d`) delete these and nothing else; a
+its verdict, which lives only in memory, reads as not run. Discard and Remove
+once merged (refused while the worktree holds anything not committed) end the
+fix's conversations, delete these folders without following a link, with
+Git's records of them, then the branch (`git branch -D`, `-d`), and nothing
+else; a
 worktree moved or deleted by hand is `worktree-gone` and nothing is deleted.
 `.claude/rules/local-first.md` promise 3 lists this store; decision
 b7cc25f9 records it.
@@ -863,7 +868,7 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 |---|---|
 | `src-tauri/src/acp/` (root `acp.rs` declares the submodules, grouped by job: `registry`; `detection` with `command_lookup`, `login_probe`, `search_path`; `launch` with `npx_cache`, `runtime_environment`; `isolation` with `credential_mirror`; `install` with `node`, `cli`; `session` with `agent_process`, `permission_verdict`, `fix_scope`; `runtime`; `bounded_command`; `doctor`) | Registry snapshot parsing, runtime detection (`ready` · `cli-missing` · `node-missing` · `uvx-missing` · `binary-missing`), launch resolution, isolated config + credential symlink, permission verdict, process-group termination, connection doctor, app-owned Node runtime |
 | `src-tauri/src/acp/session.rs`, `acp/runtime.rs` | The six Tauri commands (`acp_detect_runtimes`, `acp_start`, `acp_send`, `acp_stop`, `acp_permission_verdict`, `acp_command_verdict`, whose rule is `acp/session/shell_lookup.rs`) and the four `acp://*` events; `vault/scope.rs` holds the vault-root rejection that also guards a session's working directory |
-| `src-tauri/src/acp/session/fix_scope.rs` | A session `acp_start` opened with a `fixId`: `fix_scope` finds that fix's folders again on every question (its worktree and the check worktree beside it; none once discarded or moved) and judges an edit path inside the one the session started in `allow-inside-fix-worktree`. `agent_start` says how the agent starts so its commands run in its own sandbox, writing only that folder: Claude's sandbox settings, with no settings file read, sent with `session/new` and `session/load` and the `default` mode, Codex's `workspace-write` with `CODEX_CONFIG` in its launch; `acp_fix_agent_start` hands the screen its part. Any other agent asks for each command. `AcpSessions::end_fix` ends a fix's conversations, process groups included, before its check is prepared or judged and before Discard or Remove. A session started for no fix has no fix scope. Decisions ba95a928 and 4b41d75f |
+| `src-tauri/src/acp/session/fix_scope.rs` | A session `acp_start` opened with a `fixId`: `fix_scope` finds that fix's folders again on every question (its worktree and the check worktree beside it; none once discarded or moved) and judges an edit path inside the one the session started in `allow-inside-fix-worktree`. `agent_start` says how the agent starts so its commands run in its own sandbox, writing only that folder: Claude's sandbox settings, with no settings file read, sent with `session/new` and `session/load` and the `default` mode; `acp_fix_agent_start` hands the screen its part. Codex's `workspace-write` start with `CODEX_CONFIG` in its launch is off (`CODEX_RUNS_WITHOUT_ASKING`) until a run proves its approvals, so Codex, like any other agent, asks for each command. `AcpSessions::end_fix` ends a fix's conversations, process groups included, before its check is prepared or judged and before Discard or Remove. A session started for no fix has no fix scope. Decisions ba95a928 and 4b41d75f |
 | `src-tauri/src/acp-registry.json` | The committed registry snapshot, generated by `scripts/registry-snapshots/build-acp-registry.mjs` (`pnpm acp:registry`); icons are fetched at build time into `public/acp-icons/` |
 | `src/shared/lib/agent-chat/tauri-acp.ts` | The capability bridge. It never re-implements the permission policy |
 | `src/features/acp-session/` | `acp-client.ts` (JSON-RPC framing over the bridge; `permissions/permission-answer.ts` decides which requests the app answers without a card and what is written back) and `use-acp-session.ts` (one session's lifetime; a permission request blocks until the screen answers, and an unanswered one is refused; `connection/open-session.ts` resumes or creates the conversation and raises the permission gate) |

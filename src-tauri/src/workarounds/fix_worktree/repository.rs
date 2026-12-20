@@ -28,9 +28,73 @@ pub(crate) struct Fix {
     pub(crate) shape: String,
     /// The commit the branch was made from (`atlas-fix-base`); empty when the setting is missing.
     pub(crate) base_commit: String,
-    /// Where the worktree belongs: `<fix folder>/<group>/<leaf>`. Atlas acts on no other path.
+    /// Where Git records the worktree: `fix-<id>` in the fix's own folder (`fix_folder`). Atlas
+    /// acts on no other path.
     pub(crate) worktree: PathBuf,
     pub(crate) state: FixState,
+}
+
+/// The name the fix's worktree and each check worktree start with, inside the fix's own folder.
+const FIX_PLACE: &str = "fix-";
+const CHECK_PLACE: &str = "check-";
+/// Fresh names tried before a new place gives up.
+const PLACE_TRIES: u32 = 8;
+
+/// The fix's own folder, `<group>/<branch-leaf>`: Atlas alone writes in it. No conversation is
+/// ever granted it, only one place inside it, and every place is a new name: a job an agent left
+/// running keeps writing where its conversation could, and Atlas never makes or reads anything
+/// there again.
+pub(super) fn fix_folder(group: &Path, branch: &str) -> PathBuf {
+    group.join(leaf(branch))
+}
+
+/// `folder` as a real folder Atlas made, made when missing; one a link stands in for refuses.
+pub(super) fn own_folder(folder: &Path) -> Result<(), String> {
+    match fs::create_dir(folder) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(_) => return Err(failed("app-data")),
+    }
+    let real = fs::symlink_metadata(folder).is_ok_and(|meta| meta.is_dir())
+        && fs::canonicalize(folder).is_ok_and(|real| real == folder);
+    real.then_some(()).ok_or_else(|| failed("app-data"))
+}
+
+/// A new empty folder in the fix's own folder, named `<prefix><random>` and made exclusively, so
+/// no path a conversation was ever granted is used again; `git worktree add` fills it.
+fn new_place(folder: &Path, prefix: &str) -> Result<PathBuf, String> {
+    for _ in 0..PLACE_TRIES {
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let place = folder.join(format!("{prefix}{}", &id[..12]));
+        match fs::create_dir(&place) {
+            Ok(()) => return Ok(place),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(_) => return Err(failed("app-data")),
+        }
+    }
+    Err(failed("no-place"))
+}
+
+/// A new place for the fix's worktree.
+pub(super) fn new_fix_place(folder: &Path) -> Result<PathBuf, String> {
+    new_place(folder, FIX_PLACE)
+}
+
+/// A new place for a check worktree of the fix whose worktree is `worktree`.
+pub(crate) fn new_check_place(worktree: &Path) -> Result<PathBuf, String> {
+    new_place(
+        worktree.parent().ok_or_else(|| failed("base"))?,
+        CHECK_PLACE,
+    )
+}
+
+/// Whether `path` is a place named `<prefix>…` directly in `folder`.
+fn is_place(folder: &Path, prefix: &str, path: &Path) -> bool {
+    path.parent() == Some(folder)
+        && path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with(prefix))
 }
 
 /// What a `git` run printed and whether it succeeded.
@@ -118,10 +182,14 @@ pub(super) fn read_fixes(repo_root: &Path, group: &Path) -> Result<Vec<Fix>, Str
         let (Some(place_id), Some(shape)) = (values.get(PLACE_KEY), values.get(SHAPE_KEY)) else {
             continue;
         };
-        let worktree = group.join(leaf(branch));
+        let folder = fix_folder(group, branch);
+        let recorded = worktrees
+            .get(branch.as_str())
+            .filter(|path| is_place(&folder, FIX_PLACE, path));
+        let worktree = recorded.cloned().unwrap_or_else(|| folder.clone());
         // A branch whose tip is still the commit it was made from has nothing to merge.
         let base_commit = values.get(BASE_KEY).map(String::as_str).unwrap_or_default();
-        let state = if !worktree_in_place(&worktree, worktrees.get(branch.as_str())) {
+        let state = if !worktree_in_place(&worktree, recorded) {
             FixState::WorktreeGone
         } else if tip != base_commit
             && head.is_some()
@@ -230,29 +298,17 @@ fn worktree_paths(repo_root: &Path) -> Result<HashMap<String, PathBuf>, String> 
         .collect())
 }
 
-/// The fix's check worktree (`<leaf>-base`, beside it), when Atlas may delete it: Git records a
-/// worktree at exactly that path, detached or on an `atlas/fix-` branch, and it is a real folder
-/// there. Anything else at that path is left alone.
+/// The fix's check worktree, beside its own in the fix's folder, when Git records one there
+/// (`check-…`), detached or on an `atlas/fix-` branch, and it is a real folder in place.
 pub(crate) fn check_worktree(fix: &Fix) -> Result<Option<PathBuf>, String> {
-    check_worktree_at(&fix.repo_root, &fix.worktree)
-}
-
-fn check_worktree_at(repo_root: &Path, worktree: &Path) -> Result<Option<PathBuf>, String> {
-    let Some(base) = base_path(worktree) else {
+    let Some(folder) = fix.worktree.parent() else {
         return Ok(None);
     };
-    let deletable = recorded_worktrees(repo_root)?.into_iter().any(|entry| {
-        let ours = entry.detached || entry.branch.as_deref().is_some_and(is_fix_branch);
-        ours && worktree_in_place(&base, Some(&entry.path))
-    });
-    Ok(deletable.then_some(base))
-}
-
-/// `<leaf>-base` beside the fix worktree `<leaf>`.
-fn base_path(worktree: &Path) -> Option<PathBuf> {
-    let mut name = worktree.file_name()?.to_os_string();
-    name.push("-base");
-    Some(worktree.with_file_name(name))
+    Ok(recorded_worktrees(&fix.repo_root)?
+        .into_iter()
+        .filter(|entry| entry.detached || entry.branch.as_deref().is_some_and(is_fix_branch))
+        .map(|entry| entry.path)
+        .find(|path| is_place(folder, CHECK_PLACE, path) && worktree_in_place(path, Some(path))))
 }
 
 /// The repository's record of `worktree`: the `<common>/worktrees/<id>` whose `gitdir` names
@@ -301,21 +357,45 @@ pub(crate) fn verified_admin(common: &Path, worktree: &Path) -> Option<PathBuf> 
     (fs::canonicalize(pointed).ok()? == admin).then_some(admin)
 }
 
-/// Deletes the fix's check worktree (`check_worktree`) and the repository's record of it, without
-/// running `git` in it or reading its `.git` file, which a check conversation may have rewritten.
-/// Answers whether `<leaf>-base` is now free: anything else standing there is left alone.
-pub(crate) fn remove_check_worktree(repo_root: &Path, worktree: &Path) -> Result<bool, String> {
-    let base = base_path(worktree).ok_or_else(|| failed("base"))?;
+/// Deletes every check worktree in the fix's folder (`check-…`), whatever stands there, with the
+/// repository's records of them, without running `git` in one or reading its `.git` file, which a
+/// check conversation may have rewritten. Only Atlas makes entries in the fix's folder, and the
+/// removal follows no link.
+pub(crate) fn remove_check_worktrees(repo_root: &Path, worktree: &Path) -> Result<(), String> {
+    let Some(folder) = worktree.parent() else {
+        return Ok(());
+    };
     let common = common_dir(repo_root)?;
-    let record = recorded_admin(&common, &base);
-    if fs::symlink_metadata(&base).is_ok() {
-        if check_worktree_at(repo_root, worktree)?.is_none() {
-            return Ok(false);
+    let mut places: Vec<PathBuf> = fs::read_dir(folder)
+        .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
+        .unwrap_or_default();
+    // A record whose folder is already gone goes too.
+    places.extend(
+        recorded_worktrees(repo_root)?
+            .into_iter()
+            .map(|entry| entry.path),
+    );
+    places.sort();
+    places.dedup();
+    for place in places
+        .iter()
+        .filter(|path| is_place(folder, CHECK_PLACE, path))
+    {
+        if let Some(record) = recorded_admin(&common, place) {
+            fs::remove_dir_all(record).map_err(|_| failed("remove-base"))?;
         }
-        fs::remove_dir_all(&base).map_err(|_| failed("remove-base"))?;
+        remove_place(place)?;
     }
-    if let Some(record) = record {
-        fs::remove_dir_all(record).map_err(|_| failed("remove-base"))?;
+    Ok(())
+}
+
+/// Deletes `place` and whatever it holds; a link there is removed itself, never followed (the
+/// standard library's `remove_dir_all` opens each folder without following links).
+pub(super) fn remove_place(place: &Path) -> Result<(), String> {
+    match fs::symlink_metadata(place) {
+        Ok(meta) if meta.is_dir() => fs::remove_dir_all(place),
+        Ok(_) => fs::remove_file(place),
+        Err(_) => Ok(()),
     }
-    Ok(true)
+    .map_err(|_| failed("remove"))
 }

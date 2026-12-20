@@ -17,7 +17,7 @@ const FIXED: FixVerdict = { kind: 'fixed', before: 21, after: 9, removed: [], ch
 
 function started() {
   bridge.startWorkaroundFix.mockResolvedValue({ fixId: FIX, branch: FIX, worktree: '/w/fix', baseCommit: 'c1', brief: 'Fix it.' });
-  bridge.prepareWorkaroundFixCheck.mockResolvedValue({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: ['a.test.ts'], brief: 'Check it.' });
+  bridge.prepareWorkaroundFixCheck.mockResolvedValue({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: ['a.test.ts'], brief: 'Check it.', leftOut: [] });
   bridge.judgeWorkaroundFix.mockResolvedValue(FIXED);
   bridge.discardWorkaroundFix.mockResolvedValue(undefined);
   const onFixesChanged = vi.fn();
@@ -50,7 +50,7 @@ describe('a fix run', () => {
 
   it('judges a branch that changed no check file without a checking conversation', async () => {
     const { store, run } = started();
-    bridge.prepareWorkaroundFixCheck.mockResolvedValue({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: [], brief: '' });
+    bridge.prepareWorkaroundFixCheck.mockResolvedValue({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: [], brief: '', leftOut: [] });
     bridge.judgeWorkaroundFix.mockResolvedValue({ kind: 'noCheck' });
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
     store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
@@ -68,6 +68,19 @@ describe('a fix run', () => {
     await settle();
     expect(run().verdict).toEqual({ kind: 'notRun', reason: 'notCommitted' });
     expect(run().conversations.checking).toBeUndefined();
+  });
+
+  it('keeps the settings paths the commit left out on the run, until the next check', async () => {
+    const { store, run } = started();
+    bridge.prepareWorkaroundFixCheck.mockResolvedValueOnce({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: ['a.test.ts'], brief: 'Check it.', leftOut: ['.claude/settings.json'] });
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    await settle();
+    expect(run().leftOut).toEqual(['.claude/settings.json']);
+
+    store.checkAgain(FIX);
+    await settle();
+    expect(run().leftOut).toBeUndefined();
   });
 
   it('counts a check conversation that ends without answering as not run', async () => {

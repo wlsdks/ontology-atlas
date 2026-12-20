@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FixRecord, FixVerdict } from '@/shared/lib/workarounds';
@@ -214,6 +214,18 @@ describe('WorkaroundsLens states', () => {
   it('checking: names the check run on the old code, then the new', () => {
     withFix({}, { phase: 'checking', check: 'LibraryGrid.test.tsx' });
     shown('run.checking');
+  });
+
+  it('a fix whose commit left settings out names them in one line, while checking and after', () => {
+    withFix({}, { phase: 'checking', check: 'LibraryGrid.test.tsx', leftOut: ['.claude/settings.json', '.mcp.json'] });
+    shown('leftOut');
+    expect(translated.values.get('leftOut')).toEqual({ paths: '.claude/settings.json, .mcp.json' });
+    cleanup();
+    withFix({}, { phase: 'result', verdict: { kind: 'noCheck' }, leftOut: ['.codex/config.toml'] });
+    expect(screen.getAllByTestId('workarounds-left-out')).toHaveLength(1);
+    cleanup();
+    withFix({}, { phase: 'checking', check: 'LibraryGrid.test.tsx' });
+    expect(screen.queryByTestId('workarounds-left-out')).toBeNull();
   });
 
   it('fixed, waiting to merge: before and after, the fixed lines struck in place, the check, the branch, and this week outlined', () => {

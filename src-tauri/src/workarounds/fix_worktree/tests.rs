@@ -122,12 +122,19 @@ fn start_makes_a_worktree_and_branch_and_discard_takes_both_back_leaving_the_che
     assert_eq!(started.fix_id, started.branch);
     assert_eq!(started.base_commit, head);
     let worktree = PathBuf::from(&started.worktree);
-    let group = worktree.parent().unwrap();
+    // `<group>/<branch-leaf>/fix-<id>`: the fix's own folder holds its worktree at a new name.
+    let folder = worktree.parent().unwrap();
+    assert_eq!(folder.file_name().unwrap(), "fix-focusLater-src-views");
+    let group = folder.parent().unwrap();
     assert_eq!(group.parent().unwrap(), scene.fixes);
     let group_name = group.file_name().unwrap().to_string_lossy().into_owned();
     assert!(group_name.starts_with("my-repo-"), "{group_name}");
     assert_eq!(group_name.len(), "my-repo-".len() + 8);
-    assert_eq!(worktree.file_name().unwrap(), "fix-focusLater-src-views");
+    let place = worktree.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(
+        place.starts_with("fix-") && place.len() == "fix-".len() + 12,
+        "{place}"
+    );
     assert!(worktree.join(".git").is_file());
     assert_eq!(fs::read_to_string(worktree.join("a.ts")).unwrap(), "one\n");
     assert_eq!(
@@ -147,7 +154,10 @@ fn start_makes_a_worktree_and_branch_and_discard_takes_both_back_leaving_the_che
     discard_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap();
 
     assert!(!worktree.exists());
-    assert!(!group.exists(), "an empty repository folder goes too");
+    assert!(
+        !folder.exists() && !group.exists(),
+        "the empty fix and repository folders go too"
+    );
     assert!(!scene.has_branch(&started.branch));
     assert!(scene.has_branch("main"));
     assert_eq!(
@@ -378,10 +388,10 @@ fn remove_takes_a_merged_fix_and_refuses_an_open_one() {
     assert_eq!(scene.status(), before);
 }
 
-/// Adds the check's worktree beside the fix's, as the check does: detached at the base commit,
-/// holding a copied check file Git does not track.
+/// Adds a check worktree in the fix's folder, as the check does: at a new place, detached at the
+/// base commit, holding a copied check file Git does not track.
 fn add_check_worktree(scene: &Scene, started: &workaround_count::FixStarted) -> PathBuf {
-    let base = PathBuf::from(format!("{}-base", started.worktree));
+    let base = super::new_check_place(Path::new(&started.worktree)).unwrap();
     scene.git(&[
         "worktree",
         "add",
@@ -424,49 +434,64 @@ fn discard_and_remove_take_the_check_worktree_beside_the_fix() {
     );
 }
 
+/// Atlas deletes a fix's folders itself, after its conversations end: a link a job left inside
+/// the worktree, or in place of a check worktree, goes as a link, and what it leads to stays.
 #[cfg(unix)]
 #[test]
-fn discard_leaves_a_check_path_on_another_branch_or_swapped_for_a_link() {
+fn discard_follows_no_link_left_in_the_fix() {
     let scene = Scene::new();
-    let on_branch = scene.start(FOLDER, SHAPE).unwrap();
-    let base = PathBuf::from(format!("{}-base", on_branch.worktree));
-    scene.git(&[
-        "worktree",
-        "add",
-        "-q",
-        "-b",
-        "feature",
-        &base.to_string_lossy(),
-    ]);
+    let started = scene.start(FOLDER, SHAPE).unwrap();
+    let outside = scene.elsewhere.join("kept");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("note.txt"), "kept\n").unwrap();
+    let worktree = PathBuf::from(&started.worktree);
+    std::os::unix::fs::symlink(&outside, worktree.join("linked")).unwrap();
+    let check = super::new_check_place(&worktree).unwrap();
+    fs::remove_dir(&check).unwrap();
+    std::os::unix::fs::symlink(&outside, &check).unwrap();
 
-    discard_in(&scene.starts, &scene.fixes, &on_branch.fix_id).unwrap();
+    discard_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap();
 
-    assert!(
-        base.join(".git").is_file(),
-        "a worktree on the person's branch stays"
+    assert!(!worktree.exists());
+    assert!(fs::symlink_metadata(&check).is_err());
+    assert_eq!(
+        fs::read_to_string(outside.join("note.txt")).unwrap(),
+        "kept\n"
     );
-    assert!(scene.has_branch("feature"));
-    assert!(!PathBuf::from(&on_branch.worktree).exists());
+}
 
-    let linked = scene.start("folder:src/widgets", SHAPE).unwrap();
-    let outside = scene.elsewhere.join("detached");
-    scene.git(&[
-        "worktree",
-        "add",
-        "-q",
-        "--detach",
-        &outside.to_string_lossy(),
-    ]);
-    let link = PathBuf::from(format!("{}-base", linked.worktree));
-    std::os::unix::fs::symlink(&outside, &link).unwrap();
+/// Remove, unlike Discard, keeps a worktree holding a change not committed.
+#[test]
+fn remove_keeps_a_worktree_with_uncommitted_changes() {
+    let scene = Scene::new();
+    let started = scene.start(FOLDER, SHAPE).unwrap();
+    let worktree = PathBuf::from(&started.worktree);
+    fs::write(worktree.join("a.ts"), "fixed\n").unwrap();
+    scene.git_in(&worktree, &["commit", "-qam", "fix"]);
+    scene.git(&["merge", "-q", "--ff-only", &started.branch]);
+    fs::write(worktree.join("later.ts"), "not committed\n").unwrap();
 
-    discard_in(&scene.starts, &scene.fixes, &linked.fix_id).unwrap();
+    assert!(remove_in(&scene.starts, &scene.fixes, &started.fix_id).is_err());
+    assert!(worktree.join("later.ts").exists());
+    assert!(scene.has_branch(&started.branch));
+}
 
-    assert!(
-        outside.join(".git").is_file(),
-        "a worktree outside the fix folder stays"
-    );
-    assert!(fs::symlink_metadata(&link).is_ok());
+/// The settings a fix's commit left out do not keep a merged fix from being removed.
+#[test]
+fn remove_takes_a_worktree_holding_only_settings_left_out() {
+    let scene = Scene::new();
+    let started = scene.start(FOLDER, SHAPE).unwrap();
+    let worktree = PathBuf::from(&started.worktree);
+    fs::write(worktree.join("a.ts"), "fixed\n").unwrap();
+    scene.git_in(&worktree, &["commit", "-qam", "fix"]);
+    scene.git(&["merge", "-q", "--ff-only", &started.branch]);
+    fs::create_dir_all(worktree.join(".codex")).unwrap();
+    fs::write(worktree.join(".codex/config.toml"), "left out\n").unwrap();
+
+    remove_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap();
+
+    assert!(!worktree.exists());
+    assert!(!scene.has_branch(&started.branch));
 }
 
 #[test]

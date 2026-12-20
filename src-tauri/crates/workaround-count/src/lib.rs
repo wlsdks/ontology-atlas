@@ -214,7 +214,7 @@ pub struct FixRecord {
 #[serde(rename_all = "camelCase")]
 pub struct CheckPrepared {
     pub fix_id: String,
-    /// Absolute path of the detached worktree at the base commit.
+    /// Absolute path of the detached worktree at the base commit; empty with no `check_files`.
     pub base_worktree: String,
     /// Absolute path of the fix's worktree.
     pub worktree: String,
@@ -222,6 +222,8 @@ pub struct CheckPrepared {
     pub check_files: Vec<String>,
     /// The checking conversation's first message.
     pub brief: String,
+    /// Paths the fix changed that configure an agent or a tool, left out of its commit.
+    pub left_out: Vec<String>,
 }
 
 /// Why a fix's check has no result.

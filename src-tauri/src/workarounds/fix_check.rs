@@ -9,9 +9,12 @@
 
 mod changes;
 mod ground;
+mod staging;
+
+pub(crate) use staging::is_settings_path;
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
@@ -67,13 +70,6 @@ pub(crate) fn judge(
     Ok(verdict)
 }
 
-/// The detached worktree of the base commit sits beside the fix's: `<branch-leaf>-base`.
-fn base_worktree_of(worktree: &Path) -> PathBuf {
-    let mut name = worktree.file_name().unwrap_or_default().to_os_string();
-    name.push("-base");
-    worktree.with_file_name(name)
-}
-
 /// The fix's changes committed on its branch (`ground::commit`), then its check files, as that
 /// commit holds them, ready in a worktree of its base. With none there is nothing to run and no
 /// worktree is made; the page judges at once.
@@ -83,15 +79,16 @@ fn prepare_at(
     fix_id: &str,
 ) -> Result<CheckPrepared, String> {
     let fix = ground::locate(starts, fixes_root, fix_id)?;
-    let tip = ground::commit(&fix)?;
+    let (tip, left_out) = ground::commit(&fix)?;
     let changed = changes::changed_files(&fix.repo_root, &fix.base_commit, &tip)?;
     let check_files = check_files(&changed);
-    let base = base_worktree_of(&fix.worktree);
-    if !check_files.is_empty() {
-        ground::ready_base(&fix, &base)?;
+    let base_worktree = if check_files.is_empty() {
+        String::new()
+    } else {
+        let base = ground::ready_base(&fix)?;
         changes::fill_base(&base, &tip, &check_files)?;
-    }
-    let base_worktree = base.to_string_lossy().into_owned();
+        base.to_string_lossy().into_owned()
+    };
     let worktree = fix.worktree.to_string_lossy().into_owned();
     let brief = briefs::check(&CheckBrief {
         base_worktree: &base_worktree,
@@ -105,6 +102,7 @@ fn prepare_at(
         worktree,
         check_files,
         brief,
+        left_out,
     })
 }
 

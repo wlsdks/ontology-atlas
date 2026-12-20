@@ -6,7 +6,7 @@ use tempfile::TempDir;
 use workaround_count::{FixVerdict, NotRunReason, WorkaroundFinding};
 
 use super::super::fix_worktree::{FixStarts, start_in};
-use super::{base_worktree_of, judge_at, prepare_at};
+use super::{judge_at, prepare_at};
 
 const VIEW: &str = "src/map/View.tsx";
 const TEST: &str = "src/map/View.test.tsx";
@@ -64,6 +64,8 @@ struct Fixture {
     worktree: PathBuf,
     starts: FixStarts,
     fix_id: String,
+    /// The check worktree the last prepare made.
+    last_base: std::cell::RefCell<Option<PathBuf>>,
 }
 
 impl Fixture {
@@ -107,6 +109,7 @@ impl Fixture {
             worktree: PathBuf::from(started.worktree),
             starts,
             fix_id: started.fix_id,
+            last_base: std::cell::RefCell::default(),
         }
     }
 
@@ -123,8 +126,12 @@ impl Fixture {
         write(&self.worktree, TEST, "test('focuses at once', () => {});\n");
     }
 
+    /// The check worktree the last prepare made; with none, a path that does not exist.
     fn base(&self) -> PathBuf {
-        base_worktree_of(&self.worktree)
+        self.last_base
+            .borrow()
+            .clone()
+            .unwrap_or_else(|| self.worktree.with_file_name("check-none"))
     }
 
     fn judge(&self, line: Option<&str>) -> FixVerdict {
@@ -132,7 +139,11 @@ impl Fixture {
     }
 
     fn prepare(&self) -> Result<workaround_count::CheckPrepared, String> {
-        prepare_at(&self.starts, &self.fixes, &self.fix_id)
+        let prepared = prepare_at(&self.starts, &self.fixes, &self.fix_id)?;
+        if !prepared.base_worktree.is_empty() {
+            *self.last_base.borrow_mut() = Some(PathBuf::from(&prepared.base_worktree));
+        }
+        Ok(prepared)
     }
 }
 
@@ -232,16 +243,44 @@ fn a_second_prepare_resets_the_base_and_drops_checks_the_fix_no_longer_has() {
     let other = "src/map/Other.test.tsx";
     write(&fixture.worktree, other, "test('x', () => {});\n");
     write(&fixture.base(), VIEW, "edited by the check\n");
+    let first = fixture.base();
 
     let prepared = fixture.prepare().unwrap();
 
     assert_eq!(prepared.check_files, vec![other.to_string()]);
+    // A new place each time; the one the last check wrote in is gone.
+    assert_ne!(fixture.base(), first);
+    assert!(fs::symlink_metadata(&first).is_err());
     assert!(!fixture.base().join(TEST).exists());
     assert!(
         fs::read_to_string(fixture.base().join(VIEW))
             .unwrap()
             .contains(LATE_FOCUS)
     );
+}
+
+/// Review round 10: a job the last check conversation left running can still write where that
+/// conversation could. Once the check worktree is gone it plants a link there to an empty folder
+/// elsewhere; the next check worktree is made at a new place, so nothing is written through it.
+#[cfg(unix)]
+#[test]
+fn a_link_planted_where_the_last_check_was_receives_nothing() {
+    let outside_holder = tempfile::tempdir().unwrap();
+    let outside = outside_holder.path().to_path_buf();
+    let fixture = Fixture::new();
+    fixture.remove_late_focus();
+    fixture.add_test();
+    fixture.prepare().unwrap();
+    let old = fixture.base();
+    fixture.judge(None);
+    assert!(fs::symlink_metadata(&old).is_err());
+    std::os::unix::fs::symlink(&outside, &old).unwrap();
+
+    fixture.prepare().unwrap();
+
+    assert_ne!(fixture.base(), old);
+    assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
+    assert!(fs::read_to_string(fixture.base().join(TEST)).is_ok());
 }
 
 #[test]
@@ -278,7 +317,8 @@ fn a_removal_whose_check_fails_on_the_old_code_is_fixed_and_the_base_goes() {
     assert_eq!(removed.len(), 1);
     assert_eq!((removed[0].file.as_str(), removed[0].line), (VIEW, 2));
     assert!(!fixture.base().exists());
-    assert!(!git(&fixture.repo, &["worktree", "list"]).contains("-base"));
+    let listed = git(&fixture.repo, &["worktree", "list"]);
+    assert!(!listed.contains("check-"), "{listed}");
 }
 
 #[test]
@@ -450,6 +490,78 @@ fn a_file_swapped_for_a_link_is_committed_as_a_link_and_never_followed() {
         !matches!(verdict, FixVerdict::NewWorkaround { .. }),
         "{verdict:?}"
     );
+}
+
+/// Each agent's sandbox guards only its own settings: one agent may write another's, and once
+/// merged they would set up the next run outside any sandbox. A fix never commits them; prepare
+/// names them so the lens can say so.
+#[test]
+fn an_agents_settings_never_reach_the_fix_branch() {
+    let fixture = Fixture::new();
+    fixture.remove_late_focus();
+    fixture.add_test();
+    write(
+        &fixture.worktree,
+        ".claude/settings.json",
+        "{\"permissions\":{\"allow\":[\"Bash(SETTINGS-ALLOW)\"]}}\n",
+    );
+    write(&fixture.worktree, "src/.mcp.json", "{\"SETTINGS-MCP\":1}\n");
+
+    let prepared = fixture.prepare().unwrap();
+
+    assert_eq!(
+        prepared.left_out,
+        vec![
+            ".claude/settings.json".to_string(),
+            "src/.mcp.json".to_string()
+        ]
+    );
+    let committed = git(
+        &fixture.repo,
+        &["ls-tree", "-r", "--name-only", &fixture.fix_id],
+    );
+    assert!(committed.contains(TEST), "{committed}");
+    assert!(!committed.contains("settings.json") && !committed.contains(".mcp.json"));
+    let every_object = Command::new("git")
+        .args(["cat-file", "--batch-all-objects", "--batch"])
+        .current_dir(&fixture.repo)
+        .output()
+        .unwrap();
+    let objects = String::from_utf8_lossy(&every_object.stdout);
+    assert!(!objects.contains("SETTINGS-ALLOW") && !objects.contains("SETTINGS-MCP"));
+}
+
+/// Review round 10: a job swaps a check file for a link to a secret while Atlas stages the fix.
+/// Here the link is already in place when staging opens it: it is stored as a link, and the
+/// secret's bytes are in no object of the repository, so no check worktree can carry them.
+#[cfg(unix)]
+#[test]
+fn a_link_in_place_while_staging_is_stored_as_a_link_and_the_secret_in_no_object() {
+    let outside_holder = tempfile::tempdir().unwrap();
+    let secret = fs::canonicalize(outside_holder.path())
+        .unwrap()
+        .join("secret");
+    fs::write(&secret, "SECRET-BYTES\n").unwrap();
+    let fixture = Fixture::new();
+    fixture.remove_late_focus();
+    fixture.add_test();
+    let swapped = fixture.worktree.join("src/map/Swapped.test.tsx");
+    std::os::unix::fs::symlink(&secret, &swapped).unwrap();
+
+    fixture.prepare().unwrap();
+
+    let entry = git(
+        &fixture.repo,
+        &["ls-tree", &fixture.fix_id, "src/map/Swapped.test.tsx"],
+    );
+    assert!(entry.starts_with("120000 blob "), "{entry}");
+    let every_object = Command::new("git")
+        .args(["cat-file", "--batch-all-objects", "--batch"])
+        .current_dir(&fixture.repo)
+        .output()
+        .unwrap();
+    assert!(every_object.status.success());
+    assert!(!String::from_utf8_lossy(&every_object.stdout).contains("SECRET-BYTES"));
 }
 
 /// Only ordinary files and links are committed, and none too large. Git leaves a new special file

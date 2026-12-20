@@ -20,6 +20,7 @@ export interface FixRunShown {
   branch: string;
   minutes: number;
   check?: string;
+  leftOut?: FixRun['leftOut'];
   reason?: string;
   verdict?: FixRun['verdict'];
 }

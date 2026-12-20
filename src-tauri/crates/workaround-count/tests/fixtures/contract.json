@@ -98,7 +98,8 @@
     "baseWorktree": "/fix-worktrees/repo-0123abcd/fix-focusLater-map-canvas-base",
     "worktree": "/fix-worktrees/repo-0123abcd/fix-focusLater-map-canvas",
     "checkFiles": ["src/widgets/ontology-map/ui/Canvas.test.tsx"],
-    "brief": "Run the check on both."
+    "brief": "Run the check on both.",
+    "leftOut": [".claude/settings.json"]
   },
   "verdicts": [
     {

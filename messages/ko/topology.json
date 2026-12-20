@@ -487,6 +487,7 @@
       "stop": "멈추기"
     },
     "commandsAsk": "이 에이전트는 고침의 명령을 자기 샌드박스에서 실행할 수 없어서, 명령마다 먼저 물어봐요.",
+    "leftOut": "에이전트·도구 설정은 고침에 넣지 않아서, Atlas가 다음을 뺐어요: {paths}",
     "result": {
       "fixed": "{count, plural, other {우회 코드 #곳 사라짐}}",
       "beforeAfter": "{before, number} → {after, number}",

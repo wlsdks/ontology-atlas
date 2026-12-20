@@ -77,6 +77,8 @@ pub(crate) struct FixAgentStart {
 ///   `default` mode, since a new session starts in `auto`, where nothing is allowed unasked.
 /// - Codex: `workspace-write`, which runs what its sandbox allows without asking and keeps every
 ///   `.git` read-only; no other writable folder and no network, whatever a settings file says.
+///   Off until a run proves its approvals (`CODEX_RUNS_WITHOUT_ASKING`): until then a Codex fix
+///   starts read-only and each command asks.
 pub(crate) fn agent_start(
     runtime_id: &str,
     folders: &[PathBuf],
@@ -107,27 +109,36 @@ pub(crate) fn agent_start(
                 mode: "default".to_string(),
             })
         }
-        "codex-acp" => Some(FixAgentStart {
-            env: vec![
-                (
-                    "CODEX_CONFIG".to_string(),
-                    json!({ "sandbox_workspace_write": {
-                        "writable_roots": [],
-                        "network_access": false,
-                    } })
-                    .to_string(),
-                ),
-                (
-                    "INITIAL_AGENT_MODE".to_string(),
-                    "workspace-write".to_string(),
-                ),
-            ],
-            session_meta: None,
-            mode: "workspace-write".to_string(),
-        }),
+        "codex-acp" if CODEX_RUNS_WITHOUT_ASKING => Some(codex_start()),
         _ => None,
     }
 }
+
+/// Codex in `workspace-write`, with nothing writable beyond its folder and no network.
+fn codex_start() -> FixAgentStart {
+    FixAgentStart {
+        env: vec![
+            (
+                "CODEX_CONFIG".to_string(),
+                json!({ "sandbox_workspace_write": {
+                    "writable_roots": [],
+                    "network_access": false,
+                } })
+                .to_string(),
+            ),
+            (
+                "INITIAL_AGENT_MODE".to_string(),
+                "workspace-write".to_string(),
+            ),
+        ],
+        session_meta: None,
+        mode: "workspace-write".to_string(),
+    }
+}
+
+/// Whether a Codex fix runs its commands in Codex's own sandbox without a card. Its sandbox was run
+/// and held, but its approvals over ACP were not; an unproven path asks.
+const CODEX_RUNS_WITHOUT_ASKING: bool = false;
 
 /// One fix's folders and the checked-out folder it was made from.
 #[derive(Debug, Clone, PartialEq, Eq)]
