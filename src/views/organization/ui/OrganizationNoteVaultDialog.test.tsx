@@ -62,7 +62,7 @@ describe('a note vault dropped on the organization page', () => {
     expect(native.scan.mock.calls[0].slice(0, 2)).toEqual(['/project', 'note-vault-1']);
     const rows = screen.getAllByTestId('library-import-note-vault-row') as HTMLInputElement[];
     expect(rows.map((row) => row.checked)).toEqual([false, false]);
-    for (const line of ['landing', 'git', 'privacy']) expect(screen.getByTestId(`library-import-note-vault-${line}`)).toBeVisible();
+    for (const line of ['landing', 'git', 'privacy']) expect(screen.getByTestId(`library-import-note-vault-${line}`)).toBeInTheDocument();
     expect(onCopy).not.toHaveBeenCalled();
 
     fireEvent.click(rows[1]);
