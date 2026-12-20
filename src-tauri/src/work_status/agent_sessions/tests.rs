@@ -934,22 +934,12 @@ mod each_config_home {
     }
 
     #[test]
-    fn a_failed_home_is_the_status_and_the_others_rows_stay() {
+    fn one_home_read_well_is_read_and_only_every_home_failing_is_a_failure() {
         let root = scratch("failing");
         let homes = [
             home_with_sessions(&root, "first"),
             home_with_sessions(&root, "second"),
         ];
-        // An empty list from one home never hides another home's time-out.
-        let (status, listed) = listed_across(&homes, true, &open_bounds(), |config_home, _| {
-            if config_home == homes[0] {
-                Ok(b"[]".to_vec())
-            } else {
-                Err(CallFailure::TimedOut)
-            }
-        });
-        assert_eq!((status, listed.len()), (ReadStatus::TimedOut, 0));
-
         let (status, listed) = listed_across(&homes, true, &open_bounds(), |config_home, _| {
             if config_home == homes[0] {
                 Ok(list(&[(41, 1_000, "a")]))
@@ -957,17 +947,17 @@ mod each_config_home {
                 Err(CallFailure::Failed)
             }
         });
-        assert_eq!((status, pids(&listed)), (ReadStatus::Failed, vec![41]));
+        assert_eq!((status, pids(&listed)), (ReadStatus::Read, vec![41]));
 
         // Every call failing tells the first home's reason.
-        let (status, _) = listed_across(&homes, true, &open_bounds(), |config_home, _| {
+        let (status, listed) = listed_across(&homes, true, &open_bounds(), |config_home, _| {
             Err(if config_home == homes[0] {
                 CallFailure::TimedOut
             } else {
                 CallFailure::Failed
             })
         });
-        assert_eq!(status, ReadStatus::TimedOut);
+        assert_eq!((status, listed.len()), (ReadStatus::TimedOut, 0));
     }
 
     #[test]
@@ -1061,7 +1051,15 @@ mod each_config_home {
         });
         assert_eq!(limits.len(), 1);
         assert!(limits[0] <= left);
-        assert_eq!((status, pids(&listed)), (ReadStatus::TimedOut, vec![41]));
+        assert_eq!((status, pids(&listed)), (ReadStatus::Read, vec![41]));
+
+        // A deadline already passed asks no home, and the read timed out.
+        let bounds = ReadBounds {
+            deadline: Instant::now(),
+            switched_off: &never,
+        };
+        let (status, _) = listed_across(&homes, true, &bounds, |_, _| Ok(b"[]".to_vec()));
+        assert_eq!(status, ReadStatus::TimedOut);
     }
 
     #[test]

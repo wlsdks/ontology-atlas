@@ -345,9 +345,10 @@ pub(crate) struct ReadBounds<'a> {
 
 /// Each config home's list, asked one home after another through `call` with the time it may
 /// take, merged with one row per session. A home whose `sessions/` folder holds no session file
-/// runs nothing and does not count toward `HOMES_CAP`. A home whose call fails leaves the others'
-/// rows, and the read's status is the first failure, so an empty home never hides a failed one;
-/// a deadline reached before a home is asked is a time-out. A read switched off asks no further
+/// runs nothing and does not count toward `HOMES_CAP`, so a call that went well is a home that
+/// holds sessions. One such call makes the read `Read` with the merged rows, though another home
+/// failed; only when every home asked failed is the read the first failure. A deadline reached
+/// before a home is asked counts as that home timing out. A read switched off asks no further
 /// home. O(homes × listing cap + listed²).
 #[cfg(target_os = "macos")]
 pub(crate) fn listed_across(
@@ -357,6 +358,7 @@ pub(crate) fn listed_across(
     mut call: impl FnMut(&Path, Duration) -> Result<Vec<u8>, call::CallFailure>,
 ) -> (ReadStatus, Vec<ListedSession>) {
     let mut merged: Vec<ListedSession> = vec![];
+    let mut read_any = false;
     let mut failure = None;
     let asked = homes
         .iter()
@@ -373,6 +375,7 @@ pub(crate) fn listed_across(
         }
         match listed_from(call(config_home, left.min(call::TIME_LIMIT)), keep_names) {
             Ok(listed) => {
+                read_any = true;
                 for session in listed {
                     if !merged.iter().any(|kept| same_session(kept, &session)) {
                         merged.push(session);
@@ -384,7 +387,10 @@ pub(crate) fn listed_across(
             }
         }
     }
-    (failure.unwrap_or(ReadStatus::Read), merged)
+    match failure {
+        Some(status) if !read_any => (status, merged),
+        _ => (ReadStatus::Read, merged),
+    }
 }
 
 /// Whether the home's `sessions/` folder holds a session file (`<pid>.json`).
