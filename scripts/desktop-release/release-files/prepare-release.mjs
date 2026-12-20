@@ -2,8 +2,9 @@
 /**
  * Starts, on the version branch, everything a release of its Git tree reads: the release files
  * (`build-release-files.yml`), the full-set Checks run, the Windows and Linux checks and the whole browser
- * suite. The release takes them once `main`'s head holds the same tree, so the branch must already
- * contain `main`, and nothing else may land before it. A run the tree already has is not started again.
+ * suite. The release takes them when its tag names the commit that merged the branch, which holds the
+ * same tree while the branch already contains `main` and nothing else lands between; main may move on
+ * after the merge. A run the tree already has is not started again.
  * It starts nothing until the checks that could still refuse the tag pass on this checkout, which must
  * hold the branch's tree.
  *
@@ -56,7 +57,7 @@ function main(argv) {
   else startRun({ ...target, file: FILES_WORKFLOW, then: "the release takes its files" });
   startMissingGateRuns(target);
   startBrowserSuite(target);
-  log("land the branch before anything else lands, tag main's head, and dispatch the release; it takes these runs while the tree is the same.");
+  log("land the branch, tag the commit that merged it, and dispatch the release; main may move on after that merge, and the release takes these runs while the tree is the same.");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

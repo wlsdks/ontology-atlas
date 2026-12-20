@@ -49,7 +49,7 @@ function assertBetaChannel(source: string): void {
   if (!admit.includes("release_channel: ${{ steps.tag.outputs.channel }}")) {
     throw new Error("admit-release does not output the channel the tag step read");
   }
-  stepMatching(steps(admit), /id: tag\n\s+run: pnpm desktop:release-tag -- --tag="\$RELEASE_TAG" --github-output/, "tag step");
+  stepMatching(steps(admit), /id: tag\n\s+run: pnpm desktop:release-tag -- --tag="\$RELEASE_TAG" --ref="\$RELEASE_SHA" --github-output/, "tag step");
 
   const stage = steps(jobBlock(source, "stage-macos"));
   const manifest = stepMatching(stage, /build-updater-manifest\.mjs/, "manifest step");

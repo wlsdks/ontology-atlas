@@ -2,7 +2,9 @@
 import { spawnSync } from "node:child_process";
 
 import { isReleaseTag, parseReleaseTag, RELEASE_TAG_SHAPES } from "../lib/release-tag.mjs";
-import { startBrowserSuite, startMissingGateRuns } from "./release-files/start-release-runs.mjs";
+import { startBrowserSuite, startMissingGateRuns, startRun } from "./release-files/start-release-runs.mjs";
+import { chooseRun, readRunsOfFiles } from "./release-files/find-release-files.mjs";
+import { FILES_WORKFLOW } from "./release-files/release-files.mjs";
 import { RELEASE_FACTS_FILES } from "../download/release-facts-files.mjs";
 import { ghBin } from "./release-status/command-runners.mjs";
 
@@ -22,16 +24,19 @@ function printHelp() {
 
 Dispatches the macOS release workflow from the protected ref with the requested
 tag as workflow_dispatch input, then watches that exact run to completion. The
-lookup is scoped to the admitted tag commit and workflow_dispatch event so an
-operator does not accidentally watch an unrelated latest run. First it starts, on
+run is found by its title and dispatch time on the protected ref, since it runs
+main's head while the tag may name an older commit main had. First it starts, on
 the tag, each CI run the release waits for that the commit does not have yet: a
 full-set Checks run, the Windows check and the Linux check. A run already going,
 passed or failed is left alone, and a failed one is named. It also starts the
 whole browser suite (e2e.yml) on the tag, which a stable release
 must pass before it publishes, unless the tag's commit already passed a whole
 run: that verdict stands, and a second run would only compete for runners.
-Runs that \`pnpm desktop:release-prepare\` started on the version branch count for
-all of this while the branch and the tag hold the same Git tree.
+It also starts the release files (${FILES_WORKFLOW}) on the tag when no run built
+its tree, and waits until GitHub lists that run: the release run can build only
+main's head itself. Runs that \`pnpm desktop:release-prepare\` started on the
+version branch count for all of this while the branch and the tag hold the same
+Git tree.
 
 A vX.Y.Z-beta.N tag cuts a beta release: a GitHub pre-release with no
 latest.json, which no installed app is offered and /download never names. The
@@ -210,17 +215,18 @@ function dispatchRelease(options) {
   ]);
 }
 
-function findReleaseRun(options, sha) {
+/** A release runs from the protected ref's head, not the tag's commit, so it is found by title and time. */
+function findReleaseRun(options, dispatchedAt) {
   return findDispatchedRun(options, {
     workflow: options.workflow,
     title: `Release Desktop ${options.tag}`,
-    filter: ["--commit", sha],
-    matches: (candidate) => candidate?.headSha === sha,
-    describe: `${options.tag} (${sha})`,
+    filter: ["--branch", options.ref],
+    matches: (candidate) => Date.parse(candidate?.createdAt ?? "") >= dispatchedAt - DISPATCH_CLOCK_SKEW_MS,
+    describe: options.tag,
   });
 }
 
-/** A promotion runs from the protected ref's head, not the tag's commit, so it is found by title and time. */
+/** A promotion, likewise, is found by title and time. */
 function findPromotionRun(options, dispatchedAt) {
   return findDispatchedRun(options, {
     workflow: PROMOTE_WORKFLOW,
@@ -379,13 +385,40 @@ if (options.refreshOnly) {
   runRelease(options);
 }
 
+/**
+ * The release run builds only main's head itself, so the tag's files are built on the tag unless a run
+ * already built or is building its tree; the release waits for that run. Waits until GitHub lists a
+ * started run, so the release finds it going. A problem is reported, never fatal: the release refuses.
+ */
+function startReleaseFiles(target, options) {
+  const look = () => chooseRun({ ...readRunsOfFiles(target), ...target, log: () => {} });
+  try {
+    const { run: built, going } = look();
+    if (built ?? going) {
+      console.log(`[desktop-release-run] not starting ${FILES_WORKFLOW} on ${target.ref}: run ${(built ?? going).id} ${built ? "built" : "is building"} this tree`);
+      return;
+    }
+    if (!startRun({ ...target, file: FILES_WORKFLOW, then: "the release takes its files" })) return;
+    for (let attempt = 1; attempt <= options.attempts; attempt += 1) {
+      if (look().going) return;
+      sleep(options.intervalMs);
+    }
+    console.log(`[desktop-release-run] ${FILES_WORKFLOW} on ${target.ref} is not listed yet; if the release finds no build, dispatch it again once that run is going.`);
+  } catch (error) {
+    console.log(`[desktop-release-run] could not read ${FILES_WORKFLOW} runs (${error instanceof Error ? error.message : String(error)}); if the tree has none: gh workflow run ${FILES_WORKFLOW} --repo ${target.repo} --ref ${target.ref}`);
+  }
+}
+
 function runRelease(options) {
   const sha = resolveTagSha(options);
   const runs = { repo: options.repo, ref: options.tag, sha, tree: resolveTree(sha), prefix: "desktop-release-run" };
+  if (runs.tree) startReleaseFiles(runs, options);
+  else console.log(`[desktop-release-run] this clone does not hold ${sha}; start ${FILES_WORKFLOW} on ${options.tag} yourself if its tree has no build: gh workflow run ${FILES_WORKFLOW} --repo ${options.repo} --ref ${options.tag}`);
   startMissingGateRuns(runs);
+  const dispatchedAt = Date.now();
   dispatchRelease(options);
   startBrowserSuite(runs);
-  const runInfo = findReleaseRun(options, sha);
+  const runInfo = findReleaseRun(options, dispatchedAt);
   watchRun(options, options.workflow, runInfo);
   if (options.channel === "beta") {
     const { stableTag } = parseReleaseTag(options.tag);
