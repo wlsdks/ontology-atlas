@@ -2,7 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useTranslations } from 'use-intl';
-import { FolderGit2, RefreshCw } from 'lucide-react';
+import { BrushCleaning, FolderGit2, RefreshCw } from 'lucide-react';
 import { useHarnessConflicts } from '@/entities/harness-conflicts';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { useHarnessRepository } from '@/features/harness-report';
@@ -43,6 +43,9 @@ import { WorkStatusStage } from './WorkStatusStage';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WaitingLine } from './WaitingLine';
+import { CleanupDialog, type CleanupDialogActions } from './CleanupDialog';
+import { isCleanupAvailable } from '@/shared/lib/work-status/tauri-cleanup';
+import { closeCleanupDialog, confirmCleanup, hideCleanup, isCleanupBusy, pressCleanup, putBackRemoved, removedCount, useCleanup } from '../model/cleanup-run';
 
 const subscribe = () => () => {};
 const serverSnapshot = () => false;
@@ -53,6 +56,7 @@ const BRANCH_CLASS = 'font-mono';
 const MERGED_CLASS = 'text-[color:var(--color-text-secondary)] underline-offset-4 hover:text-[color:var(--color-text-primary)] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 const CONFLICTS_SEARCH = { view: 'conflicts' } as const;
 const QUIET_CLASS = 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden';
+const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHide: hideCleanup, onPutBack: putBackRemoved, onClose: closeCleanupDialog };
 const ALERT_CLASS = 'font-[var(--font-weight-emphasis)] text-[color:var(--color-status-warning)] underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 
 export function WorkStatusPage() {
@@ -125,6 +129,8 @@ export function WorkStatusPage() {
   const sameFolder = tracks ? [...tracks.sessions.flatMap(session => session.tracks), ...tracks.unheld].filter(track => track.running && track.tools.length > 1).length : 0;
   const cleanup = tracks?.stuck.length ?? 0;
   const reduced = usePrefersReducedMotion();
+  const cleanupState = useCleanup();
+  const cleanupAvailable = useSyncExternalStore(subscribe, isCleanupAvailable, serverSnapshot);
   const allRooms = useMemo(() => (plan ? [...plan.stage, ...plan.floors.flatMap(floor => floor.rooms)] : []), [plan]);
   // By session the header counts sessions that wait, not rooms; any other count names rooms.
   const waitingSessions = useMemo(
@@ -196,6 +202,25 @@ export function WorkStatusPage() {
   // The switch arranges the building's rooms, so it shows only while there are rooms to arrange.
   const building = plan !== null && tracks !== null && !empty;
   const arranged = building ? arrange : 'folder';
+  // Only with a worktree besides the main checkout, and only in the macOS app (Windows reads no working folder).
+  const canClean = cleanupAvailable && readyRoot !== null && (snapshot?.worktrees.length ?? 0) > 1;
+  const cleanupHidden = isCleanupBusy(cleanupState) && !cleanupState.open;
+  const cleanupButton = canClean || cleanupHidden ? (
+    <Button
+      size="sm"
+      variant="ghost"
+      data-testid="work-status-cleanup"
+      title={t('cleanup.buttonHint', { base: baseBranch })}
+      aria-description={t('cleanup.buttonHint', { base: baseBranch })}
+      className="tabular-nums"
+      onClick={() => (readyRoot ? void pressCleanup(readyRoot) : undefined)}
+    >
+      <BrushCleaning size={ICON_SIZE.md} aria-hidden />
+      {cleanupHidden && cleanupState.phase === 'removing'
+        ? t('cleanup.header.running', { done: removedCount(cleanupState), total: cleanupState.rows.length })
+        : t('cleanup.button')}
+    </Button>
+  ) : null;
 
   return (
     <main key="rooms" id="main" data-work-status-surface aria-busy={!plan} className="flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
@@ -263,9 +288,15 @@ export function WorkStatusPage() {
                 { key: 'session', label: t('arrange.session'), testId: 'work-status-arrange-session' },
               ]}
             />
+            {cleanupButton}
             {chooseButton}
           </span>
-        ) : chooseButton}
+        ) : (
+          <span className="flex items-center gap-3">
+            {cleanupButton}
+            {chooseButton}
+          </span>
+        )}
       />
       {load.status === 'pending' || load.status === 'read' || load.status === 'failed' ? (
         <ComputerRow status={load.status} sample={load.sample} judgement={load.judgement} />
@@ -297,6 +328,7 @@ export function WorkStatusPage() {
           repo={snapshot?.repository ?? folder}
         />
       )}
+      {cleanupState.phase !== 'idle' ? <CleanupDialog state={cleanupState} actions={CLEANUP_ACTIONS} /> : null}
     </main>
   );
 }
