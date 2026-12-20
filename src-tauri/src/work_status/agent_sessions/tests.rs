@@ -327,6 +327,17 @@ fn no_ask_runs_no_program() {
 }
 
 #[test]
+fn the_next_read_counts_from_the_end_of_a_long_read() {
+    let start = Instant::now();
+    let sessions = [(41, Some(1))];
+    let mut pace = Pace::default();
+    assert!(pace.take_turn(start, &sessions));
+    pace.read_ended(start + Duration::from_secs(8));
+    assert!(!pace.take_turn(start + STEADY_GAP, &sessions));
+    assert!(pace.take_turn(start + Duration::from_secs(8) + STEADY_GAP, &sessions));
+}
+
+#[test]
 fn a_read_switched_back_on_waits_out_the_change_gap() {
     let start = Instant::now();
     let mut pace = Pace::default();
@@ -806,33 +817,55 @@ mod the_call {
 
 #[cfg(target_os = "macos")]
 mod each_config_home {
+    use std::cell::Cell;
     use std::ffi::OsStr;
     use std::fs;
     use std::path::{Path, PathBuf};
+    use std::time::{Duration, Instant};
 
-    use super::super::call::{CallFailure, installed_program, list_command};
-    use super::super::{HOMES_CAP, ReadStatus, listed_across, read_homes};
+    use super::super::call::{CallFailure, TIME_LIMIT, installed_program, list_command};
+    use super::super::{
+        HOMES_CAP, READ_DEADLINE, ReadBounds, ReadStatus, listed_across, read_homes,
+    };
 
     fn scratch(name: &str) -> crate::test_folder::TestFolder {
         crate::test_folder::TestFolder::canonical(&format!("agent-sessions-homes-{name}"))
     }
 
-    /// A config home under `root` that holds a `sessions/` folder.
+    /// A config home under `root` whose `sessions/` folder holds one session file.
     fn home_with_sessions(root: &Path, name: &str) -> PathBuf {
         let home = root.join(name);
         fs::create_dir_all(home.join("sessions")).expect("sessions folder");
+        fs::write(home.join("sessions/41.json"), "{}").expect("session file");
         home
     }
 
-    fn entry(pid: u32, session_id: &str) -> String {
-        format!(
-            r#"{{"pid":{pid},"cwd":"/repo","kind":"interactive","startedAt":1700000005000,"sessionId":"{session_id}","status":"busy"}}"#
-        )
+    fn never() -> bool {
+        false
     }
 
-    fn list(entries: &[(u32, &str)]) -> Vec<u8> {
-        let entries: Vec<String> = entries.iter().map(|(pid, id)| entry(*pid, id)).collect();
+    /// Bounds no test reaches: a minute away, never switched off.
+    fn open_bounds() -> ReadBounds<'static> {
+        ReadBounds {
+            deadline: Instant::now() + Duration::from_secs(60),
+            switched_off: &never,
+        }
+    }
+
+    fn list(entries: &[(u32, i64, &str)]) -> Vec<u8> {
+        let entries: Vec<String> = entries
+            .iter()
+            .map(|(pid, started, id)| {
+                format!(
+                    r#"{{"pid":{pid},"cwd":"/repo","kind":"interactive","startedAt":{started},"sessionId":"{id}","status":"busy"}}"#
+                )
+            })
+            .collect();
         format!("[{}]", entries.join(",")).into_bytes()
+    }
+
+    fn pids(listed: &[super::super::ListedSession]) -> Vec<u32> {
+        listed.iter().map(|session| session.pid).collect()
     }
 
     fn variables(command: &std::process::Command) -> Vec<(&OsStr, Option<&OsStr>)> {
@@ -869,74 +902,166 @@ mod each_config_home {
     }
 
     #[test]
-    fn two_homes_merge_into_one_row_per_session() {
+    fn two_homes_merge_into_one_row_per_process_start() {
         let root = scratch("merge");
         let homes = [
             home_with_sessions(&root, "first"),
             home_with_sessions(&root, "second"),
         ];
-        let listed = listed_across(&homes, true, |config_home| {
+        let (status, listed) = listed_across(&homes, true, &open_bounds(), |config_home, _| {
             Ok(if config_home == homes[0] {
-                list(&[(41, "a"), (42, "b")])
+                list(&[(41, 1_000, "a"), (42, 2_000, "b")])
             } else {
-                // 42 again by pid and id, 44 by id alone, 43 new.
-                list(&[(42, "b"), (44, "a"), (43, "c")])
+                // 42 again, the same process start; 43 new.
+                list(&[(42, 2_000, "b"), (43, 3_000, "c")])
             })
-        })
-        .expect("both homes read");
-        let pids: Vec<u32> = listed.iter().map(|session| session.pid).collect();
-        assert_eq!(pids, [41, 42, 43]);
+        });
+        assert_eq!(
+            (status, pids(&listed)),
+            (ReadStatus::Read, vec![41, 42, 43])
+        );
     }
 
     #[test]
-    fn one_home_failing_keeps_the_others_rows() {
+    fn two_runs_sharing_a_session_id_are_both_kept() {
+        let root = scratch("continued");
+        let homes = [home_with_sessions(&root, "only")];
+        // Two `claude -c` runs of one conversation: one session id, two processes.
+        let (_, listed) = listed_across(&homes, true, &open_bounds(), |_, _| {
+            Ok(list(&[(41, 1_000, "a"), (44, 4_000, "a")]))
+        });
+        assert_eq!(pids(&listed), [41, 44]);
+    }
+
+    #[test]
+    fn a_failed_home_is_the_status_and_the_others_rows_stay() {
         let root = scratch("failing");
         let homes = [
             home_with_sessions(&root, "first"),
             home_with_sessions(&root, "second"),
         ];
-        let listed = listed_across(&homes, true, |config_home| {
+        // An empty list from one home never hides another home's time-out.
+        let (status, listed) = listed_across(&homes, true, &open_bounds(), |config_home, _| {
             if config_home == homes[0] {
-                Err(CallFailure::TimedOut)
+                Ok(b"[]".to_vec())
             } else {
-                Ok(list(&[(43, "c")]))
+                Err(CallFailure::TimedOut)
             }
         });
-        assert_eq!(listed.map(|listed| listed.len()), Ok(1));
+        assert_eq!((status, listed.len()), (ReadStatus::TimedOut, 0));
 
-        // Only when every call fails is the read a failure, in the first home's words.
-        let failed = listed_across(&homes, true, |config_home| {
+        let (status, listed) = listed_across(&homes, true, &open_bounds(), |config_home, _| {
+            if config_home == homes[0] {
+                Ok(list(&[(41, 1_000, "a")]))
+            } else {
+                Err(CallFailure::Failed)
+            }
+        });
+        assert_eq!((status, pids(&listed)), (ReadStatus::Failed, vec![41]));
+
+        // Every call failing tells the first home's reason.
+        let (status, _) = listed_across(&homes, true, &open_bounds(), |config_home, _| {
             Err(if config_home == homes[0] {
                 CallFailure::TimedOut
             } else {
                 CallFailure::Failed
             })
         });
-        assert_eq!(failed, Err(ReadStatus::TimedOut));
+        assert_eq!(status, ReadStatus::TimedOut);
     }
 
     #[test]
-    fn a_home_without_sessions_runs_nothing() {
-        let root = scratch("bare");
-        let bare = root.join("bare");
-        fs::create_dir_all(&bare).expect("bare home");
+    fn a_home_with_no_session_file_runs_nothing_and_takes_no_place() {
+        let root = scratch("empty");
+        let no_folder = root.join("no-folder");
+        fs::create_dir_all(&no_folder).expect("home");
+        let key_only = root.join("key-only");
+        fs::create_dir_all(key_only.join("sessions")).expect("sessions folder");
+        fs::write(key_only.join("sessions/41.abc.key"), "").expect("key file");
         let mut calls = 0;
-        let listed = listed_across(&[bare, root.join("missing")], true, |_| {
-            calls += 1;
-            Ok(list(&[(41, "a")]))
+        let (status, listed) = listed_across(
+            &[no_folder, key_only.clone()],
+            true,
+            &open_bounds(),
+            |_, _| {
+                calls += 1;
+                Ok(list(&[(41, 1_000, "a")]))
+            },
+        );
+        assert_eq!((status, listed.len(), calls), (ReadStatus::Read, 0, 0));
+
+        // Homes with no session file ahead of one that holds a session do not use up the cap.
+        let mut homes = vec![key_only; HOMES_CAP + 2];
+        homes.push(home_with_sessions(&root, "last"));
+        let mut asked = 0;
+        let _ = listed_across(&homes, true, &open_bounds(), |_, _| {
+            asked += 1;
+            Ok(b"[]".to_vec())
         });
-        assert_eq!(listed.map(|listed| listed.len()), Ok(0));
-        assert_eq!(calls, 0);
+        assert_eq!(asked, 1);
 
         let many: Vec<PathBuf> = (0..HOMES_CAP + 2)
             .map(|index| home_with_sessions(&root, &format!("home-{index}")))
             .collect();
         let mut asked = 0;
-        let _ = listed_across(&many, true, |_| {
+        let _ = listed_across(&many, true, &open_bounds(), |_, _| {
             asked += 1;
             Ok(b"[]".to_vec())
         });
         assert_eq!(asked, HOMES_CAP);
+    }
+
+    #[test]
+    fn a_read_switched_off_asks_no_further_home() {
+        let root = scratch("switched-off");
+        let homes = [
+            home_with_sessions(&root, "first"),
+            home_with_sessions(&root, "second"),
+        ];
+        let asked = Cell::new(0);
+        let off_after_one = || asked.get() >= 1;
+        let bounds = ReadBounds {
+            deadline: Instant::now() + Duration::from_secs(60),
+            switched_off: &off_after_one,
+        };
+        let _ = listed_across(&homes, true, &bounds, |_, _| {
+            asked.set(asked.get() + 1);
+            Ok(b"[]".to_vec())
+        });
+        assert_eq!(asked.get(), 1);
+    }
+
+    #[test]
+    fn the_read_ends_at_its_deadline_and_no_call_outlasts_it() {
+        let root = scratch("deadline");
+        let homes = [
+            home_with_sessions(&root, "first"),
+            home_with_sessions(&root, "second"),
+        ];
+        assert_eq!(READ_DEADLINE, Duration::from_secs(10));
+        // Far from the deadline a call gets its own limit.
+        let mut limits = vec![];
+        let _ = listed_across(&homes[..1], true, &open_bounds(), |_, limit| {
+            limits.push(limit);
+            Ok(b"[]".to_vec())
+        });
+        assert_eq!(limits, [TIME_LIMIT]);
+
+        // Near it, a call gets only what is left, and a home asked past it is a time-out.
+        let left = Duration::from_millis(200);
+        let bounds = ReadBounds {
+            deadline: Instant::now() + left,
+            switched_off: &never,
+        };
+        let mut limits = vec![];
+        let (status, listed) = listed_across(&homes, true, &bounds, |_, limit| {
+            limits.push(limit);
+            std::thread::sleep(left + Duration::from_millis(50));
+            Ok(list(&[(41, 1_000, "a")]))
+        });
+        assert_eq!(limits.len(), 1);
+        assert!(limits[0] <= left);
+        assert_eq!((status, pids(&listed)), (ReadStatus::TimedOut, vec![41]));
     }
 
     #[test]
@@ -951,15 +1076,22 @@ mod each_config_home {
              unset) printf '%s' '{default}' ;;\n\
              '{profile}') printf '%s' '{named}' ;;\n\
              *) exit 3 ;;\nesac",
-            default = String::from_utf8(list(&[(41, "a")])).expect("text"),
-            named = String::from_utf8(list(&[(42, "b")])).expect("text"),
+            default = String::from_utf8(list(&[(41, 1_000, "a")])).expect("text"),
+            named = String::from_utf8(list(&[(42, 2_000, "b")])).expect("text"),
             profile = profile.display(),
         );
         crate::test_program::write_stand_in(&program, &script);
-        let listed = read_homes(&program, &home, &[default_home, profile], &root, true)
-            .expect("both homes read");
-        let pids: Vec<u32> = listed.iter().map(|session| session.pid).collect();
-        assert_eq!(pids, [41, 42]);
+        let deadline = Instant::now() + READ_DEADLINE;
+        let (status, listed) = read_homes(
+            &program,
+            &home,
+            &[default_home, profile],
+            &root,
+            true,
+            deadline,
+            &never,
+        );
+        assert_eq!((status, pids(&listed)), (ReadStatus::Read, vec![41, 42]));
     }
 
     /// A hand probe of every config home on this Mac:
@@ -971,8 +1103,9 @@ mod each_config_home {
         let program = installed_program(&home).expect("Claude Code is installed");
         let homes = super::super::config_homes();
         let root = scratch("real");
-        let listed = read_homes(&program, &home, &homes, &root, false).expect("a list");
-        println!("{} config homes", homes.len());
+        let deadline = Instant::now() + READ_DEADLINE;
+        let (status, listed) = read_homes(&program, &home, &homes, &root, false, deadline, &never);
+        println!("{} config homes, {status:?}", homes.len());
         for session in &listed {
             println!("{} {:?}", session.folder.display(), session.state);
         }
