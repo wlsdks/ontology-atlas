@@ -650,3 +650,41 @@ fn a_rename_the_disk_folds_does_not_make_copies_gone() {
     let scan = scan_for(&root, &vault);
     assert_eq!(scan.gone, 0);
 }
+
+#[test]
+fn names_that_meet_at_one_copy_path_never_replace_each_other() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-trimmed-names");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    fs::write(vault.join(" Home.md"), "# Another home\n").unwrap();
+    fs::create_dir_all(vault.join("Projects ")).unwrap();
+    fs::write(
+        vault.join("Projects /Project Alpha.md"),
+        "# Another alpha\n",
+    )
+    .unwrap();
+
+    let scan = scan_for(&root, &vault);
+    assert_eq!(count(&scan, NoteVaultChange::New), 13);
+    let mut not_copied: Vec<&str> = scan
+        .skipped
+        .iter()
+        .map(|file| file.relative_path.as_str())
+        .collect();
+    not_copied.sort_unstable();
+    assert!(not_copied.contains(&" Home.md"), "{not_copied:?}");
+    assert!(
+        not_copied.contains(&"Projects /Project Alpha.md"),
+        "{not_copied:?}"
+    );
+    assert_eq!(scan.skipped_counts.not_document, 4);
+
+    bring(&root, paths_where(&scan, |_| true));
+    let landing = Path::new(&root).join(LANDING);
+    assert_eq!(
+        fs::read(landing.join("Home.md")).unwrap(),
+        fs::read(vault.join("Home.md")).unwrap()
+    );
+    let again = scan_for(&root, &vault);
+    assert_eq!(count(&again, NoteVaultChange::Same), 13);
+}

@@ -328,12 +328,28 @@ fn scan_vault(
     }
     let mut rows: BTreeMap<Option<(String, String)>, NoteVaultRow> = BTreeMap::new();
     let mut offers = Vec::with_capacity(walk.files.len());
+    let mut destinations = Vec::with_capacity(walk.files.len());
     for file in std::mem::take(&mut walk.files) {
         let relative = format!("{landing_within}/{}", file.within);
-        let Some((folders, name)) = split_destination(&relative) else {
-            walk.skip(file.within, SkipReason::NotDocument);
-            continue;
-        };
+        match split_destination(&relative) {
+            Some(destination) => destinations.push((file, relative, destination)),
+            None => walk.skip(file.within, SkipReason::NotDocument),
+        }
+    }
+    // Names that lose a leading dot or space can meet at one copy path (`Note.md`, ` Note.md`);
+    // the file whose name lands unchanged takes it, and the other is not copied, so the two never
+    // replace each other bring after bring.
+    let unchanged = |relative: &str, (folders, name): &(Vec<String>, String)| {
+        folders
+            .iter()
+            .chain(std::iter::once(name))
+            .eq(relative.split('/'))
+    };
+    destinations.sort_by_cached_key(|(file, relative, destination)| {
+        (!unchanged(relative, destination), file.within.clone())
+    });
+    let mut taken = std::collections::HashSet::new();
+    for (file, relative, (folders, name)) in destinations {
         let Some(offer) = SourceOffer::of_note_vault_file(file.path.clone(), relative.clone())
         else {
             continue;
@@ -343,6 +359,10 @@ fn scan_vault(
             .iter()
             .chain(std::iter::once(&name))
             .fold(root.join(SOURCES_DIR), |path, segment| path.join(segment));
+        if !taken.insert(landed.clone()) {
+            walk.skip(file.within, SkipReason::NotDocument);
+            continue;
+        }
         if let Ok(below) = landed.strip_prefix(&landing) {
             walk.present
                 .insert(below.to_string_lossy().replace('\\', "/"));
