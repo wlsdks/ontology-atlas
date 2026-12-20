@@ -113,6 +113,17 @@ describe('the Obsidian tile', () => {
     expect(screen.getByTestId('library-import-note-vault-git')).toHaveTextContent('sources/obsidian/obsidian-vault');
   });
 
+  it('names the folder the copies land in, not the vault, when the two differ', async () => {
+    native.scan.mockResolvedValue({ ...FIRST, vault: '.notes', landing: 'sources/obsidian/notes', inGitWorkTree: true });
+    draw();
+    fireEvent.click(screen.getAllByTestId('library-import-service')[0]);
+    await confirm();
+    for (const line of ['library-import-note-vault-landing', 'library-import-note-vault-git']) {
+      expect(screen.getByTestId(line)).toHaveTextContent('sources/obsidian/notes');
+      expect(screen.getByTestId(line)).not.toHaveTextContent('.notes');
+    }
+  });
+
   it('stays on the tiles when the folder panel is cancelled', async () => {
     native.pick.mockResolvedValue(null);
     draw();
