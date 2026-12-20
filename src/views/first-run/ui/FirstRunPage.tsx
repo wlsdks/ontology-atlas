@@ -30,6 +30,9 @@ const subscribeNever = () => () => {};
 const readApplePlatform = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
 const readApplePlatformOnServer = () => true;
 
+/** Below the folder records, past a divider: the actions are not records, so they do not wear a record's row. */
+const DOOR_ACTIONS = "mt-2 grid justify-items-start gap-3 border-t border-[color:var(--color-divider)] pt-3";
+const BROWSE_BUTTON = "min-w-0 max-w-full";
 const SECTION_HEADING = "text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]";
 
 /**
@@ -224,22 +227,26 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
   const openSection = firstRun ? (
     <section aria-labelledby="door-open-heading" className="flex flex-col gap-1.5">
       <h2 id="door-open-heading" className={cn(SECTION_HEADING, "flex h-7 shrink-0 items-center")}>{t("openShortTitle")}</h2>
-      {exampleRow}
       <RecentSlotPlaceholder
         note={t("recentNote")}
         footer={
-          <button
-            ref={firstRunBrowse}
-            type="button"
-            data-testid="first-run-open"
-            onClick={() => void handleOpen()}
-            disabled={busy}
-            className={controlClass({ shape: "row", className: "w-auto min-w-0 justify-self-start gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
-          >
-            <span className="grid w-5 shrink-0 place-items-center text-[color:var(--color-text-tertiary)]"><FolderPlus size={ICON_SIZE.lg} aria-hidden /></span>
-            <span className="truncate">{browseLabel}</span>
-            {openKey}
-          </button>
+          <div data-testid="door-actions" className={DOOR_ACTIONS}>
+            <Button
+              ref={firstRunBrowse}
+              variant="outline"
+              size="sm"
+              data-testid="first-run-open"
+              data-door-action="browse"
+              onClick={() => void handleOpen()}
+              disabled={busy}
+              className={BROWSE_BUTTON}
+            >
+              <FolderPlus size={ICON_SIZE.md} aria-hidden className="shrink-0 text-[color:var(--color-text-tertiary)]" />
+              <span className="truncate">{browseLabel}</span>
+              {openKey}
+            </Button>
+            {exampleRow}
+          </div>
         }
       />
     </section>
@@ -259,17 +266,19 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
           </>
         }
         browse={
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             data-testid="first-run-open"
+            data-door-action="browse"
             onClick={() => void handleOpen()}
             disabled={busy}
-            className={controlClass({ shape: "row", className: "w-auto min-w-0 gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
+            className={BROWSE_BUTTON}
           >
-            <span className="grid w-5 shrink-0 place-items-center text-[color:var(--color-text-tertiary)]"><FolderPlus size={ICON_SIZE.lg} aria-hidden /></span>
+            <FolderPlus size={ICON_SIZE.md} aria-hidden className="shrink-0 text-[color:var(--color-text-tertiary)]" />
             <span className="truncate">{opening && !flow.scaffolding ? t("busy") : tSwitch("door.another")}</span>
             {openKey}
-          </button>
+          </Button>
         }
         onActiveChange={activate}
         onActiveDefault={activateDefault}
@@ -279,7 +288,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         onForgetAll={(records) => void vault.forgetRecent(records)}
         onLocate={() => void handleOpen()}
       />
-      {exampleRow}
+      {exampleRow ? <div className="mt-3">{exampleRow}</div> : null}
     </section>
   );
 

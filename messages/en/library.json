@@ -271,7 +271,6 @@
     }
   },
   "eyebrow": "In this folder",
-  "lede": "The project documents you gathered, in whatever format they arrived, and the wiki pages written from them. A source is kept byte for byte, and every claim on a page cites one.",
   "index": {
     "tab": "Index",
     "aria": "Which list the index shows",
@@ -350,8 +349,7 @@
     }
   },
   "usage": {
-    "where": "Every source in the Wiki is a file in the sources folder inside {folder}. Files you add or remove there in {fileManagerName} show up by themselves.",
-    "copy": "Add files, drag and drop, and Copy all copy files into the sources folder, keeping their folders. The original files are not moved or deleted.",
+    "where": "Sources are the files in the sources folder inside {folder}. Adding copies a file there and leaves the original where it was; adding or removing one in {fileManagerName} shows up too.",
     "read": "Atlas sends your sources nowhere. An agent reads them only when you ask it to write wiki pages or answer a question, and what it reads may be sent to the agent's service."
   },
   "stageTitle": "The documents you have, as a wiki that cites them",
@@ -723,7 +721,6 @@
   "kindSourcesTitle": "Sources",
   "kindWikiTitle": "Wiki",
   "stage": {
-    "title": "Sources → wiki pages → reading",
     "state": {
       "done": "done",
       "next": "next",
@@ -732,9 +729,9 @@
       "unreadable": "can't read"
     },
     "none": "None",
-    "formatEntry": "{format} {count, number}",
     "gather": {
-      "title": "Gather"
+      "title": "Gather",
+      "count": "{count, plural, one {# source} other {# sources}}"
     },
     "compile": {
       "title": "Write wiki pages",
@@ -745,7 +742,7 @@
     "read": {
       "title": "Read",
       "startWith": "Start with {title}",
-      "nothingYet": "No wiki page yet. Write wiki page makes the first one.",
+      "nothingYet": "Once the first wiki page is written, open it from here.",
       "coveredLine": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a wiki page",
       "coveredChecking": "{compiled, number} of {total, number} {compiled, plural, one {has} other {have}} a wiki page, {checking, number} still being checked",
       "coveredPartial": "{compiled, number} of {total, number} {compiled, plural, one {has} other {have}} a wiki page, {partial, number} read in part",
