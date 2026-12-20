@@ -13,7 +13,6 @@ export { adoptBodyLabelFont, bodyLabelFontAdopted, bodyLabelFontSettled } from '
 export type { FlatDialState, FlatPlacedStore } from './ui/loop/topology-loop-contract';
 export { FLAT_LINE_BITS } from './flat-graph/attention';
 export type { OntologyMapNode, OntologyMapEdge, } from './ui/OntologyMap';
-export type { MapLensMark } from './ui/frame-draw/lens/lens-view';
 export { OntologyMapDetailPanel } from './ui/OntologyMapDetailPanel';
 export type { ConceptReview } from './ui/detail-panel/detail-panel-props';
 export { OntologyMapEdgeHoverCard } from './ui/OntologyMapEdgeHoverCard';
