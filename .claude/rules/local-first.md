@@ -17,9 +17,9 @@
    as the ontology, deleted with the folder's state once unlisted; a line per
    live hosted agent session (repository, worktree, tool, start time), gone when
    the session or an exit ends it, its row is dismissed, or a start finds its
-   place ungranted or unlisted; a fix's `fix-worktrees/` folders (app data)
-   and `atlas/fix-*` branch with `atlas-fix-*` keys, gone on Discard, or on
-   Remove once merged; and stores `surface-exceptions.md` names.
+   place ungranted or unlisted; a fix's `fix-worktrees/` folder (app data),
+   `atlas/fix-*` branch and `atlas-fix-*` keys, gone on Discard or, once
+   merged, Remove; and stores `surface-exceptions.md` names.
 4. **Single-person first.** Atlas serves one person's folder before any team.
 
 ## Outbound data
