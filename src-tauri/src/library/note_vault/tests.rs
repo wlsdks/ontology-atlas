@@ -460,3 +460,33 @@ fn only_a_note_vault_offer_replaces_a_copy() {
         fs::read(committed).unwrap()
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_link_in_the_vault_is_never_offered() {
+    let _turn = take_drop_turn();
+    let (temp, vault, root) = note_vault_fixture("note-vault-links");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    let outside = temp.join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("plan.md"), "# Outside the vault\n").unwrap();
+    std::os::unix::fs::symlink(outside.join("plan.md"), vault.join("escape.md")).unwrap();
+    std::os::unix::fs::symlink(&outside, vault.join("Linked")).unwrap();
+
+    let scan = scan_for(&root, &vault);
+    let offered = paths_where(&scan, |_| true);
+    assert_eq!(offered.len(), 13, "{offered:?}");
+    assert!(
+        scan.rows
+            .iter()
+            .flat_map(|row| row.files.iter())
+            .all(|file| !file.relative_path.contains("escape")
+                && !file.relative_path.contains("Linked")),
+        "a link was offered"
+    );
+    assert!(
+        scan.rows
+            .iter()
+            .all(|row| row.folder.as_deref() != Some("Linked"))
+    );
+}
