@@ -10,6 +10,7 @@ domain: domains/order
 dependencies: [capabilities/payment-cancel, capabilities/stock-tracking]
 relates: [capabilities/order-partial-cancel]
 elements: []
+relation_notes: { capabilities/payment-cancel: "Money returns in full through Payment Void, because the order is cancelled before shipping, while the amount is held but not yet settled.", capabilities/stock-tracking: "The held stock returns to the ledger that Stock Level Tracking keeps, where cancellations restore what sales and holds subtracted.", capabilities/order-partial-cancel: "Both stop an order before dispatch: cancellation ends all of it, while Partial Cancellation drops some items and recalculates shipping, coupon and points for the rest." }
 ---
 
 # Order Cancellation

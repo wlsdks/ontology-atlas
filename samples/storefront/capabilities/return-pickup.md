@@ -9,6 +9,7 @@ description: "Sends a courier to the shopper's door to collect something already
 domain: domains/fulfillment
 dependencies: [capabilities/carrier-integration]
 elements: [elements/pickup-request]
+relation_notes: { capabilities/carrier-integration: "A pickup is a delivery run in the opposite direction, booked with a carrier through Carrier Integration." }
 ---
 
 # Return Pickup

@@ -12,10 +12,13 @@ There is one maintainer, so expect a first reply in days rather than hours.
 
 ## What this project is, in security terms
 
-Ontology Atlas is **local-first**. The app reads and writes Markdown in a folder
-you pick, on your own disk. There is no backend, no account, no telemetry, and
-nothing is transmitted anywhere unless you explicitly ask for it. Most of the
-usual web attack surface does not exist here because the server does not exist.
+Ontology Atlas has no Atlas server. The app reads and writes Markdown in a
+folder you pick, on your own disk. There is no backend, no account and no
+telemetry. Two things do leave the computer: an agent you connect sends what it
+reads to its own provider, and the app asks ontologyatlas.com whether a newer
+version exists until you turn that off in Settings › About
+([Data, privacy and safety](docs/guide/trust.md)). Most of the usual web attack
+surface does not exist here because the server does not exist.
 
 That shifts the interesting questions to three places.
 

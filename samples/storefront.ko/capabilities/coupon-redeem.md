@@ -9,6 +9,7 @@ description: "쿠폰을 쓰려는 장바구니와 맞춰 보고 딱 한 번만 �
 domain: domains/marketing
 dependencies: [capabilities/coupon-issue]
 elements: [elements/coupon-wallet]
+relation_notes: { capabilities/coupon-issue: "쿠폰 사용은 발급할 때 정한 금액과 조건에 장바구니를 맞춰 봅니다. 발급되지 않은 쿠폰에는 맞춰 볼 조건이 없습니다." }
 ---
 
 # 쿠폰 사용

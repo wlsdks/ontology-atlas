@@ -7,6 +7,10 @@ area: product
 
 # FEATURES — ontology-atlas
 
+Ontology Atlas is a desktop app for work you hand to AI agents: you and your
+agent keep one Markdown map, of your code (a Code folder) or of a customer's
+organization (an FDE folder).
+
 This page is the index of what a person can use in Ontology Atlas. It is for
 anyone looking for the file that describes a surface or a destination: each
 row names its route and links the feature file that owns its behaviour. Routes

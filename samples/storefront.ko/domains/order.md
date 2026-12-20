@@ -9,6 +9,7 @@ description: "이 영역은 \"이 주문은 지금 어떤 상태이고, 아직 �
 capabilities: [capabilities/cart, capabilities/checkout, capabilities/order-address-change, capabilities/order-cancel, capabilities/order-lookup, capabilities/order-notification, capabilities/order-partial-cancel, capabilities/order-placement]
 elements: [elements/cart-session, elements/checkout-draft, elements/order-line-item, elements/order-number, elements/order-record, elements/order-status-log]
 relates: [domains/fulfillment, domains/payment, domains/support]
+relation_notes: { domains/fulfillment: "확정된 주문은 배송을 만듭니다. 주소 변경이나 취소 같은 변경은 택배가 나가기 전까지만 할 수 있습니다.", domains/payment: "주문은 결제를 부릅니다. 돈을 잡아 두고 돌려주는 일은 결제 영역이 하고, 주문 영역은 그것을 주문과 잇는 기록을 지킵니다.", domains/support: "배송 전 취소는 손님이 주문 영역에서 직접 하고, 배송 뒤 반품하려는 물건은 고객지원이 맡습니다." }
 ---
 
 # 주문

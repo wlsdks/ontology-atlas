@@ -9,6 +9,7 @@ description: "Counts what physically arrived from a supplier and books it, per s
 domain: domains/inventory
 dependencies: [capabilities/product-option]
 elements: [elements/purchase-order]
+relation_notes: { capabilities/product-option: "Receiving books what arrived per sellable unit, and those units are the SKUs Product Options & SKUs defines." }
 ---
 
 # Goods Receiving

@@ -8,6 +8,7 @@ display_en: Waybill
 description: "택배사의 배송망을 지나 다시 쇼핑몰 화면까지 택배를 따라다니는 번호입니다. 주문번호는 쇼핑몰이 이 배송을 부르는 이름이고, 운송장 번호는 택배사가 부르는 이름입니다."
 domain: domains/fulfillment
 relates: [elements/delivery-status-log]
+relation_notes: { elements/delivery-status-log: "둘 다 같은 택배를 따라갑니다. 운송장은 택배사 세계에서의 이름이고, 배송 상태 이력은 가는 길에 찍힌 스캔을 담습니다." }
 ---
 
 # 운송장

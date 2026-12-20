@@ -10,6 +10,7 @@ domain: domains/support
 dependencies: [capabilities/order-lookup, capabilities/return-pickup]
 relates: [capabilities/exchange-request, capabilities/refund-review]
 elements: [elements/return-record]
+relation_notes: { capabilities/order-lookup: "A return is taken only for items that already arrived and only while the return window is open, which needs the delivered state and its time that Order Lookup shows.", capabilities/return-pickup: "A return request books the collection, and Return Pickup sends the courier to the shopper's door.", capabilities/exchange-request: "Both start from goods that already arrived and both need a pickup; a return ends in money back, an exchange in a different item.", capabilities/refund-review: "The reason a shopper chooses at the request is verified by Refund Review once the goods arrive." }
 ---
 
 # Return Request

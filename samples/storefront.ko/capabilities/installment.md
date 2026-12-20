@@ -9,6 +9,7 @@ description: "카드 결제 한 번을 여러 달로 나눕니다. 달라지는 
 domain: domains/payment
 dependencies: [capabilities/payment-authorize]
 elements: []
+relation_notes: { capabilities/payment-authorize: "고른 할부 개월 수는 승인 요청에 함께 실려 갑니다. 금액을 승인받는 일은 어느 카드든 같은 결제 승인 단계입니다." }
 ---
 
 # 할부 결제

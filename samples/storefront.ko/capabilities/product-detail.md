@@ -9,6 +9,7 @@ description: "가격, 옵션, 재고, 리뷰가 모두 모이는 유일한 페�
 domain: domains/catalog
 dependencies: [capabilities/product-option, capabilities/product-pricing, capabilities/stock-tracking]
 elements: []
+relation_notes: { capabilities/product-option: "손님이 다른 색이나 사이즈를 고르면 페이지의 가격과 재고가 바뀝니다. 그 변형은 상품 옵션이 정합니다.", capabilities/product-pricing: "페이지의 가격은 판매가 관리에서 가져온 것이며, 결제할 금액과 절대 어긋나면 안 됩니다.", capabilities/stock-tracking: "페이지에 보이는 남은 재고는 재고 수량 관리가 계산한 판매 가능 수량입니다." }
 ---
 
 # 상품 상세

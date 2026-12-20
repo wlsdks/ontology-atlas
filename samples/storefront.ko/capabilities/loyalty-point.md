@@ -9,6 +9,7 @@ description: "쓴 돈의 일부를 이 쇼핑몰에서만 쓸 수 있는 적립�
 domain: domains/marketing
 dependencies: [capabilities/order-placement]
 elements: [elements/point-ledger]
+relation_notes: { capabilities/order-placement: "적립금은 구매 뒤에 쌓이고, 구매는 주문 확정에서 성립합니다. 그 주문이 취소되면 적립금도 회수합니다." }
 ---
 
 # 적립금

@@ -9,6 +9,7 @@ description: "이 영역은 \"실제로 몇 개 있고, 그중 몇 개는 이미
 capabilities: [capabilities/restock-alert, capabilities/stock-receiving, capabilities/stock-reservation, capabilities/stock-tracking]
 elements: [elements/backorder-queue, elements/purchase-order, elements/restock-subscription, elements/shelf-location, elements/stock-adjustment, elements/stock-count-sheet, elements/stock-hold, elements/stock-ledger, elements/stock-snapshot, elements/supplier-lead-time]
 relates: [domains/fulfillment]
+relation_notes: { domains/fulfillment: "둘 다 같은 상자를 다룹니다. 재고 영역은 수량을 지키고, 배송 영역은 선반에서 물건을 꺼내 옮깁니다." }
 ---
 
 # 재고

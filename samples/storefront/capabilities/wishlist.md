@@ -9,6 +9,7 @@ description: "Keeps a product in reach without buying it: memory for the shopper
 domain: domains/customer
 relates: [capabilities/restock-alert]
 elements: [elements/wishlist-entry]
+relation_notes: { capabilities/restock-alert: "Both keep track of a product a shopper wants but is not buying now; telling someone a sold-out item is back needs a request in Restock Alert." }
 ---
 
 # Wishlist

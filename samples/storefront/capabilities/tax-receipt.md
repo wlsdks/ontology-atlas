@@ -9,6 +9,7 @@ description: "Issues the document a shopper needs for their own tax records afte
 domain: domains/payment
 dependencies: [capabilities/payment-authorize]
 elements: []
+relation_notes: { capabilities/payment-authorize: "A receipt is issued after a cash or bank-transfer payment and must be voided when that payment is reversed, so it cannot stand without the payment behind it." }
 ---
 
 # Tax Receipt Issuing

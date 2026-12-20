@@ -9,6 +9,7 @@ description: "현금이나 계좌이체로 결제한 손님이 자기 세금 신
 domain: domains/payment
 dependencies: [capabilities/payment-authorize]
 elements: []
+relation_notes: { capabilities/payment-authorize: "현금영수증은 현금이나 계좌이체 결제 뒤에 발행하고, 그 결제가 되돌려지면 함께 취소해야 합니다. 그래서 뒤에 있는 결제 없이는 성립하지 않습니다." }
 ---
 
 # 현금영수증 발행

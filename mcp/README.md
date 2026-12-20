@@ -1448,7 +1448,7 @@ references).
 
 A vault's **own** folder nesting outside the schema kind folders
 (`services/auth/api.md` in an imported vault) is not this gate's business —
-local-first means the user's disk layout is respected; real tail collisions
+the user's disk layout is respected; real tail collisions
 there surface as the compiler's `ambiguous-alias` warning.
 
 This module is the only copy of the schema.

@@ -14,7 +14,7 @@ relation_notes: { domains/meaning-layer: "Atlas keeps its shared meaning as Mark
 
 ## Definition
 
-Ontology Atlas is a local-first workbench that keeps one reviewable Markdown record of what this codebase builds, why it has its current boundaries, and what a change would affect, shared by the people who own the system and the AI agents that change its code.
+Ontology Atlas is a desktop app for work handed to AI agents. For this codebase it keeps one reviewable Markdown record of what the code builds, why it has its current boundaries, and what a change would affect, shared by the people who own the system and the agents that change its code; an organization folder keeps a customer's organization apart from the code map.
 
 ## Includes
 - The meaning record lives as Markdown in the person's own folder, with Git as its history, so a change to meaning is inspectable as an ordinary diff.
@@ -22,7 +22,7 @@ Ontology Atlas is a local-first workbench that keeps one reviewable Markdown rec
 - Human judgment as the final authority over what a recorded meaning says; an agent may propose, a person decides.
 
 ## Excludes
-- A general-purpose ontology editor for knowledge unrelated to a codebase.
+- Knowledge unrelated to a codebase or a customer's organization; organization documents never join the code map (4a783c06).
 - A structural code index or search tool; structural health is not accepted meaning.
 - Any backend, login, account, or hosted store holding the person's meaning.
 

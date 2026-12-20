@@ -9,6 +9,7 @@ description: "Shows a shopper where their order stands, from acceptance to deliv
 domain: domains/order
 dependencies: [capabilities/shipment-tracking]
 elements: [elements/order-status-log]
+relation_notes: { capabilities/shipment-tracking: "Order Lookup shows each state with its time, but working out where the parcel is comes from Shipment Tracking." }
 ---
 
 # Order Lookup

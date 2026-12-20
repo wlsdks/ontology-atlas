@@ -16,6 +16,7 @@ export const GUIDE_PAGES: readonly GuidePage[] = [
   { slug: 'guide/first-five-minutes', segment: 'first-five-minutes', titleKey: 'firstFiveMinutes' },
   { slug: 'guide/connect-agent', segment: 'connect-agent', titleKey: 'connectAgent' },
   { slug: 'guide/from-your-repo', segment: 'from-your-repo', titleKey: 'fromYourRepo' },
+  { slug: 'guide/organization-folder', segment: 'organization-folder', titleKey: 'organizationFolder' },
   { slug: 'guide/reading-the-map', segment: 'reading-the-map', titleKey: 'readingTheMap' },
   { slug: 'guide/vault-structure', segment: 'vault-structure', titleKey: 'vaultStructure' },
   { slug: 'guide/what-becomes-a-node', segment: 'what-becomes-a-node', titleKey: 'whatBecomesANode' },

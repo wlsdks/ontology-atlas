@@ -10,6 +10,7 @@ domain: domains/catalog
 dependencies: [capabilities/order-placement]
 relates: [capabilities/loyalty-point]
 elements: [elements/review-record]
+relation_notes: { capabilities/order-placement: "주문 기록상 상품을 받은 구매자만 리뷰를 쓸 수 있습니다. 그래서 리뷰는 확정된 주문에 기댑니다.", capabilities/loyalty-point: "리뷰에 보상을 주면 적립금이 그 포인트를 쌓아 줍니다. 그런 보상은 포인트만 노린 한 줄 리뷰를 부릅니다." }
 ---
 
 # 상품 리뷰

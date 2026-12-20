@@ -9,6 +9,7 @@ description: "Why a shopper comes back: points they have earned, a tier they do 
 capabilities: [capabilities/expiry-policy, capabilities/points-accrual, capabilities/points-redemption, capabilities/reward-catalog, capabilities/tier-evaluation]
 elements: [elements/point-balance]
 relates: [domains/customer, domains/order]
+relation_notes: { domains/customer: "Both reach the same member: Loyalty plans how a tier is calculated, while what a tier gives its member in the store is shown by Customers.", domains/order: "Points and tiers grow out of orders, since Orders generates points when an order changes state." }
 ---
 
 # Loyalty

@@ -27,7 +27,11 @@ const STATICALLY_BUNDLED = [
   'sample-storefront.content.json',
 ] as const;
 
-const AGGREGATE_BUDGET_BYTES = 1.1 * 1024 * 1024;
+// 2026-12-20, the FDE guide chapter (+3.7 KB) and a reason on each of the storefront sample's 80
+// relations in en and ko (+27.7 KB): total 1,179,933 bytes. `pnpm build:first-load out en/download`
+// read 718 KB raw, 229 KB brotli before and 719 KB raw, 229 KB brotli after both, since a sample's
+// data loads only when it is shown.
+const AGGREGATE_BUDGET_BYTES = 1.15 * 1024 * 1024;
 
 describe('standing budget of bundled vault data', () => {
   it('the data JSON total the samples carry is within budget', () => {

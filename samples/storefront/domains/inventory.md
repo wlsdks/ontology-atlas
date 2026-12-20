@@ -9,6 +9,7 @@ description: "This area owns the question \"how many do we actually have, and ho
 capabilities: [capabilities/restock-alert, capabilities/stock-receiving, capabilities/stock-reservation, capabilities/stock-tracking]
 elements: [elements/backorder-queue, elements/purchase-order, elements/restock-subscription, elements/shelf-location, elements/stock-adjustment, elements/stock-count-sheet, elements/stock-hold, elements/stock-ledger, elements/stock-snapshot, elements/supplier-lead-time]
 relates: [domains/fulfillment]
+relation_notes: { domains/fulfillment: "Both concern the same boxes: Inventory keeps the numbers, while Fulfillment & Delivery takes the goods off the shelf and moves them." }
 ---
 
 # Inventory
