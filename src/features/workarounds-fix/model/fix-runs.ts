@@ -40,6 +40,13 @@ export interface FixRun {
   conversations: Partial<Record<FixStage, FixConversation>>;
 }
 
+/** A refused preparation: a gone worktree; a fix Atlas would not commit (`fix-not-committed:<why>:<path>`); or anything else. */
+function preparationFailed(error: unknown): FixVerdict {
+  if (failureCodeOf(error) === 'worktree-gone') return { kind: 'worktreeGone' };
+  if (typeof error === 'string' && error.startsWith('fix-not-committed:')) return { kind: 'notRun', reason: 'notCommitted' };
+  return { kind: 'notRun', reason: 'failedToRun' };
+}
+
 /** How a conversation's turn ended, as the agent dock tells it. */
 export interface FixTurnEnd {
   ended: 'answered' | 'stopped' | 'failed';
@@ -144,8 +151,7 @@ export function createFixRunsStore({
         update(fixId, (run) => ({ ...run, check: prepared.checkFiles.join(', ') }));
         send(fixId, 'checking', prepared.baseWorktree, prepared.brief);
       },
-      (error: unknown) =>
-        result(fixId, failureCodeOf(error) === 'worktree-gone' ? { kind: 'worktreeGone' } : { kind: 'notRun', reason: 'failedToRun' }),
+      (error: unknown) => result(fixId, preparationFailed(error)),
     );
   };
 

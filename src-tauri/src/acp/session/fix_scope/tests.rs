@@ -56,7 +56,12 @@ fn edits_pass_inside_the_fix_folders_and_never_in_the_checkout() {
     let inside = |path: &Path| inside_fix_roots(&roots, text(path).as_deref());
     assert!(inside(&fix.worktree.join("app.ts")));
     assert!(inside(&fix.worktree.join("src/new-file.ts")));
-    assert!(inside(&fix.base.join("app.ts")));
+    // The fixing conversation edits the fix, never the check's old code; the checking one the
+    // reverse, so it cannot change the fix it judges.
+    assert!(!inside(&fix.base.join("app.ts")));
+    let check_roots = fix.session_in(&fix.base).roots(&fix.starts).unwrap();
+    assert!(inside_fix_roots(&check_roots, text(&fix.base.join("app.ts")).as_deref()));
+    assert!(!inside_fix_roots(&check_roots, text(&fix.worktree.join("app.ts")).as_deref()));
     // ba95a928's falsifier: no file of the checked-out folder may change unasked.
     assert!(!inside(&fix.checkout.join("app.ts")));
     assert!(!inside(&fix.elsewhere.join("notes.md")));
@@ -152,36 +157,45 @@ fn fix_folders() -> Vec<PathBuf> {
     ]
 }
 
-/// Claude starts with a sandbox it may not skip or fail open, no host, the fix's other folder
-/// writable, every Git folder closed, and the `default` mode; nothing goes in its launch.
+/// Claude starts with a sandbox it may not skip or fail open, nothing left outside it, no host,
+/// no settings file read, Atlas's own permissions, every Git folder closed and nothing writable but
+/// the folder it starts in; the `default` mode, and nothing in its launch.
 #[test]
-fn claude_starts_with_its_own_sandbox_and_git_folders_closed() {
-    let folders = fix_folders();
-    let start = agent_start("claude-acp", &folders[1], &folders, Path::new("/repo/.git")).unwrap();
+fn claude_starts_with_its_own_sandbox_and_no_settings_file() {
+    let start = agent_start("claude-acp", &fix_folders(), Path::new("/repo/.git")).unwrap();
     assert_eq!(start.mode, "default");
     assert!(start.env.is_empty());
     assert_eq!(
         start.session_meta.unwrap(),
-        serde_json::json!({ "claudeCode": { "options": { "settings": { "sandbox": {
-            "enabled": true,
-            "failIfUnavailable": true,
-            "autoAllowBashIfSandboxed": true,
-            "allowUnsandboxedCommands": false,
-            "network": { "allowedDomains": [], "strictAllowlist": true },
-            "filesystem": {
-                "allowWrite": ["/fixes/repo/leaf"],
-                "denyWrite": ["/fixes/repo/leaf/.git", "/fixes/repo/leaf-base/.git", "/repo/.git"],
+        serde_json::json!({ "claudeCode": { "options": {
+            "settingSources": [],
+            "settings": {
+                "permissions": crate::acp::isolation::isolated_claude_permissions(),
+                "sandbox": {
+                    "enabled": true,
+                    "failIfUnavailable": true,
+                    "autoAllowBashIfSandboxed": true,
+                    "allowUnsandboxedCommands": false,
+                    "excludedCommands": [],
+                    "network": { "allowedDomains": [], "strictAllowlist": true },
+                    "filesystem": {
+                        "allowWrite": [],
+                        "denyWrite": ["/fixes/repo/leaf/.git", "/fixes/repo/leaf-base/.git", "/repo/.git"],
+                    },
+                },
             },
-        } } } } })
+        } } })
     );
+    let permissions = crate::acp::isolation::isolated_claude_permissions();
+    assert_eq!(permissions["allow"], serde_json::json!([]));
+    assert!(permissions["deny"].as_array().is_some_and(|deny| !deny.is_empty()));
 }
 
-/// Codex starts in `workspace-write` with only the fix's other folder writable beside its own and
-/// the network off, whatever a settings file says.
+/// Codex starts in `workspace-write` with nothing writable beyond its own folder and the network
+/// off, whatever a settings file says.
 #[test]
-fn codex_starts_in_workspace_write_with_only_the_fix_writable_and_no_network() {
-    let folders = fix_folders();
-    let start = agent_start("codex-acp", &folders[0], &folders, Path::new("/r/.git")).unwrap();
+fn codex_starts_in_workspace_write_with_nothing_else_writable_and_no_network() {
+    let start = agent_start("codex-acp", &fix_folders(), Path::new("/r/.git")).unwrap();
     assert_eq!(start.mode, "workspace-write");
     assert_eq!(start.session_meta, None);
     let env: std::collections::HashMap<_, _> = start.env.into_iter().collect();
@@ -190,7 +204,7 @@ fn codex_starts_in_workspace_write_with_only_the_fix_writable_and_no_network() {
     assert_eq!(
         config,
         serde_json::json!({ "sandbox_workspace_write": {
-            "writable_roots": ["/fixes/repo/leaf-base"],
+            "writable_roots": [],
             "network_access": false,
         } })
     );
@@ -199,8 +213,7 @@ fn codex_starts_in_workspace_write_with_only_the_fix_writable_and_no_network() {
 /// Any other agent gets nothing: its commands ask, never run unsandboxed without a card.
 #[test]
 fn an_agent_atlas_cannot_start_sandboxed_asks_for_every_command() {
-    let folders = fix_folders();
     for runtime in ["gemini", "amp-acp", "cursor", ""] {
-        assert_eq!(agent_start(runtime, &folders[0], &folders, Path::new("/r/.git")), None);
+        assert_eq!(agent_start(runtime, &fix_folders(), Path::new("/r/.git")), None);
     }
 }

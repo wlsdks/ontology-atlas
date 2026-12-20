@@ -60,6 +60,16 @@ describe('a fix run', () => {
     expect(run().verdict).toEqual({ kind: 'noCheck' });
   });
 
+  it('says plainly when Atlas would not commit the fix, and starts no check', async () => {
+    const { store, run } = started();
+    bridge.prepareWorkaroundFixCheck.mockRejectedValueOnce('fix-not-committed:too-large:large.bin');
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    await settle();
+    expect(run().verdict).toEqual({ kind: 'notRun', reason: 'notCommitted' });
+    expect(run().conversations.checking).toBeUndefined();
+  });
+
   it('counts a check conversation that ends without answering as not run', async () => {
     const { store, run } = started();
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');

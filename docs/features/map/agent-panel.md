@@ -132,16 +132,21 @@ message. Under the same setting that lets vault writes apply (Ask before every
 write off, not plan mode, not a read-only turn), an edit whose path the Rust
 check places inside the fix's worktree or its check worktree applies without a
 card, only for this session, leaving the transcript line "Applied without
-review" (decision ba95a928). Commands run in the agent's own sandbox without a
-card where Atlas can start the adapter that way (decision 4b41d75f): Claude
-with client settings that require its sandbox, allow no unsandboxed command
-and no host, and close every Git folder of the fix, in the `default` mode;
-Codex in `workspace-write`, its writable folders limited to the fix's and its
-network off. Any other agent, a resumed conversation, or a mode the agent
-refuses asks for each command, and the conversation says so. The agent does
-not commit, since its sandbox closes Git's folders: Atlas commits the fix's
-changes on its branch when the turn ends. An edit outside the fix, push and
-merge still wait for the person. The check of a fix is a second, fresh
+review" (decision ba95a928); each conversation edits only the worktree it
+started in, so the check cannot change the fix it judges. Commands run in the
+agent's own sandbox without a card where Atlas can start the adapter that way
+(decision 4b41d75f): Claude with client settings and no settings file of its
+own or the repository's, requiring its sandbox, allowing no unsandboxed
+command and no host, and closing every Git folder of the fix, in the `default`
+mode; Codex in `workspace-write`, writing only its worktree, network off. A
+resumed conversation gets the same settings and mode again. Any other agent
+asks for each command, and the conversation says so; Codex refusing its mode
+stays in read-only and asks; Claude refusing it does not open. The agent does
+not commit, since its sandbox closes Git's folders. When the check is
+prepared, Atlas ends the fix's conversations, their background jobs with them,
+commits the fix's ordinary files and links on its branch (none over 10 MB,
+50 MB in all), and reads the fix only from that commit. An edit outside the
+fix, push and merge still wait for the person. The check of a fix is a second, fresh
 conversation briefed by Atlas in a worktree of the base commit holding the
 fix's added checks; it reports one `ATLAS-CHECK-RESULT` line, and the one
 that made the fix never judges it. Discarding the fix takes the edit

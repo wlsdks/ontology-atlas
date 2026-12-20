@@ -813,15 +813,20 @@ describe('a fix session: commands in the agent\'s own sandbox, or each asks', ()
     await act(async () => { await result.current.stop(); });
   });
 
-  it.each([
-    { name: 'Rust has no start for this agent', start: null, failSetMode: false },
-    { name: 'the agent refuses the mode', start: { sessionMeta: SANDBOX, mode: 'default' }, failSetMode: true },
-  ])('says each command asks when $name, and still opens', async ({ start, failSetMode }) => {
-    bridge.fixAgentStart = start;
-    bridge.failSetMode = failSetMode;
+  it('says each command asks when Rust has no start for this agent, and still opens', async () => {
     const { result, asks } = await startFix();
     expect(result.current.status).toBe('ready');
     expect(asks()).toHaveLength(1);
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('does not open when Claude refuses the mode, rather than run in a mode that may approve for itself', async () => {
+    bridge.fixAgentStart = { sessionMeta: SANDBOX, mode: 'default' };
+    bridge.failSetMode = true;
+    const { result, asks } = await startFix();
+    expect(result.current.status).toBe('error');
+    expect(result.current.error).toContain('fix-mode-failed:default');
+    expect(asks()).toHaveLength(0);
     await act(async () => { await result.current.stop(); });
   });
 });

@@ -89,15 +89,25 @@ describe('a fix session, opened so its commands run in the agent\'s own sandbox'
     expect(client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: null }));
   });
 
-  it('falls back to asking for each command when the mode is refused, a conversation is resumed, or there is no start', async () => {
+  it('reopens a resumed conversation with the same settings and sets its mode again, whatever mode it came back in', async () => {
+    const { client, opened } = open('claude-acp', CLAUDE, { resumed: true });
+    expect(await opened).toMatchObject({ fixSandboxed: true });
+    expect(client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ meta: CLAUDE.sessionMeta }));
+    expect(client.setMode.mock.calls).toEqual([['old', 'default']]);
+  });
+
+  it('does not open when Claude refuses the mode, since it might approve for itself', async () => {
     const refused = open('claude-acp', CLAUDE, { modeTaken: false });
-    expect(await refused.opened).toMatchObject({ fixSandboxed: false });
-    expect(refused.diagnostics).toContain('fix-mode-failed:default');
+    await expect(refused.opened).rejects.toThrow('fix-mode-failed:default');
+  });
 
-    const resumed = open('claude-acp', CLAUDE, { resumed: true });
-    expect(await resumed.opened).toMatchObject({ fixSandboxed: false });
-    expect(resumed.client.setMode).not.toHaveBeenCalled();
+  it('asks for each command when Codex refuses workspace-write, its gated read-only mode standing', async () => {
+    const refused = open('codex-acp', { sessionMeta: null, mode: 'workspace-write' }, { modeTaken: false });
+    expect(await refused.opened).toMatchObject({ fixSandboxed: false, choices: { currentModeId: 'read-only' } });
+    expect(refused.diagnostics).toContain('fix-mode-failed:workspace-write');
+  });
 
+  it('moves no mode for an agent Atlas cannot start sandboxed', async () => {
     const unknown = open('gemini', null);
     expect(await unknown.opened).toMatchObject({ fixSandboxed: false });
     expect(unknown.client.setMode).not.toHaveBeenCalled();

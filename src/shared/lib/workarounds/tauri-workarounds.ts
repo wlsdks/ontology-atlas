@@ -132,7 +132,7 @@ export type FixVerdict =
   | { kind: 'checkPassesOld'; check: string }
   | { kind: 'checkFailsNew'; check: string }
   | { kind: 'newWorkaround'; count: number; first: WorkaroundFinding }
-  | { kind: 'notRun'; reason: 'restarted' | 'noReport' | 'failedToRun' }
+  | { kind: 'notRun'; reason: 'restarted' | 'noReport' | 'failedToRun' | 'notCommitted' }
   | { kind: 'worktreeGone' };
 
 /** Rejections carry the Rust code (`already-running`, `no-repository`, `worktree-failed`, `worktree-gone`). */

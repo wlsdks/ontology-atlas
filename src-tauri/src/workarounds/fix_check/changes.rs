@@ -1,8 +1,9 @@
-//! What a fix changed against its base: the files it touched, their workarounds on both sides, and
-//! its check files copied into the base worktree.
+//! What a fix changed against its base, read from Git's objects only: the commit Atlas made of the
+//! fix (`ground::commit`) against the commit it started from. Nothing here opens a file in a
+//! worktree an agent wrote in, so a file swapped for a link there is a link in the commit and is
+//! never followed.
 
-use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::Path;
 
 use workaround_count::WorkaroundFinding;
 use workaround_count::classify::is_counted_file;
@@ -11,107 +12,96 @@ use super::Classify;
 use super::ground::git;
 
 /// A file larger than this is not read: no source file a person keeps is this large.
-const LARGEST_FILE: u64 = 4 * 1024 * 1024;
+const LARGEST_FILE: usize = 4 * 1024 * 1024;
 
-fn split_paths(out: &[u8]) -> impl Iterator<Item = String> + '_ {
-    out.split(|byte| *byte == 0)
-        .filter(|path| !path.is_empty())
-        .map(|path| String::from_utf8_lossy(path).into_owned())
+/// Git's mode for an ordinary file, executable or not; a link, a submodule or no file is none.
+fn is_regular(mode: &str) -> bool {
+    mode == "100644" || mode == "100755"
 }
 
-/// The repository-relative files the worktree differs in from `base_commit`, committed or not, new
-/// files included, in path order.
-pub(super) fn changed_files(worktree: &Path, base_commit: &str) -> Result<Vec<String>, String> {
-    let tracked = git(
-        worktree,
-        &[
-            "diff",
-            "--name-only",
-            "-z",
-            "--no-renames",
-            base_commit,
-            "--",
-        ],
+/// A file the fix touched, and whether it is an ordinary file before and after.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Changed {
+    pub(super) path: String,
+    pub(super) regular_before: bool,
+    pub(super) regular_after: bool,
+}
+
+/// The files `tip` differs in from `base_commit`, in path order, read in the checked-out folder.
+pub(super) fn changed_files(
+    repo_root: &Path,
+    base_commit: &str,
+    tip: &str,
+) -> Result<Vec<Changed>, String> {
+    let raw = git(
+        repo_root,
+        &["diff", "--raw", "-z", "--no-renames", "--no-abbrev", base_commit, tip, "--"],
     )?;
-    let untracked = git(
-        worktree,
-        &["ls-files", "-z", "--others", "--exclude-standard"],
-    )?;
-    let mut files: Vec<String> = split_paths(&tracked)
-        .chain(split_paths(&untracked))
-        .collect();
-    files.sort();
-    files.dedup();
+    // `:<old mode> <new mode> <old id> <new id> <status>` then the path, each ended by NUL.
+    let mut fields = raw.split(|byte| *byte == 0).filter(|field| !field.is_empty());
+    let mut files = Vec::new();
+    while let (Some(head), Some(path)) = (fields.next(), fields.next()) {
+        let head = String::from_utf8_lossy(head);
+        let mut modes = head.trim_start_matches(':').split(' ');
+        let (Some(before), Some(after)) = (modes.next(), modes.next()) else {
+            continue;
+        };
+        files.push(Changed {
+            path: String::from_utf8_lossy(path).into_owned(),
+            regular_before: is_regular(before),
+            regular_after: is_regular(after),
+        });
+    }
+    files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(files)
 }
 
-/// `path` under `root` when it is a plain relative path to an ordinary file (no link, not too
-/// large).
-pub(super) fn regular_file(root: &Path, path: &str) -> Option<PathBuf> {
-    let relative = Path::new(path);
-    if !relative
-        .components()
-        .all(|part| matches!(part, Component::Normal(_)))
-    {
-        return None;
-    }
-    let mut full = root.to_path_buf();
-    for part in relative.components() {
-        full.push(part);
-        if fs::symlink_metadata(&full).ok()?.is_symlink() {
-            return None;
-        }
-    }
-    let meta = fs::symlink_metadata(&full).ok()?;
-    (meta.is_file() && meta.len() <= LARGEST_FILE).then_some(full)
+/// The text of `path` in `commit`, unless it is too large or not text.
+fn text_at(repo_root: &Path, commit: &str, path: &str) -> Option<String> {
+    let bytes = git(repo_root, &["cat-file", "blob", &format!("{commit}:{path}")]).ok()?;
+    (bytes.len() <= LARGEST_FILE)
+        .then(|| String::from_utf8(bytes).ok())
+        .flatten()
 }
 
-/// The workarounds of the counted files among `changed`, at `base_commit` and in the worktree.
+/// The workarounds of the counted ordinary files among `changed`, at `base_commit` and at `tip`.
 pub(super) fn recount(
-    worktree: &Path,
+    repo_root: &Path,
     base_commit: &str,
-    changed: &[String],
+    tip: &str,
+    changed: &[Changed],
     classify: Classify<'_>,
 ) -> (Vec<WorkaroundFinding>, Vec<WorkaroundFinding>) {
     let mut before = Vec::new();
     let mut after = Vec::new();
-    for path in changed.iter().filter(|path| is_counted_file(path)) {
-        let old = git(worktree, &["show", &format!("{base_commit}:{path}")])
-            .ok()
-            .and_then(|bytes| String::from_utf8(bytes).ok());
-        if let Some(text) = old {
+    for file in changed.iter().filter(|file| is_counted_file(&file.path)) {
+        let path = file.path.as_str();
+        if let Some(text) = file
+            .regular_before
+            .then(|| text_at(repo_root, base_commit, path))
+            .flatten()
+        {
             before.extend(classify(path, &text));
         }
-        let new = regular_file(worktree, path).and_then(|full| fs::read_to_string(full).ok());
-        if let Some(text) = new {
+        if let Some(text) = file
+            .regular_after
+            .then(|| text_at(repo_root, tip, path))
+            .flatten()
+        {
             after.extend(classify(path, &text));
         }
     }
     (before, after)
 }
 
-/// Copies each check file from the fix's worktree into the base worktree at the same path. A
-/// folder on the way that leads out of the base worktree (a link in the base commit) refuses.
-pub(super) fn copy_into(worktree: &Path, base: &Path, files: &[String]) -> Result<(), String> {
-    let base_root = fs::canonicalize(base).map_err(|error| format!("worktree-failed:{error}"))?;
-    for path in files {
-        let Some(from) = regular_file(worktree, path) else {
-            continue;
-        };
-        let outside = || format!("worktree-failed:outside-base:{path}");
-        let mut to = base_root.clone();
-        for part in Path::new(path).components() {
-            to.push(part);
-            match fs::symlink_metadata(&to) {
-                Ok(meta) if meta.is_symlink() => return Err(outside()),
-                Ok(_) => {}
-                Err(_) if to.as_path() != base_root.join(path) => {
-                    fs::create_dir(&to).map_err(|error| format!("worktree-failed:{error}"))?;
-                }
-                Err(_) => {}
-            }
-        }
-        fs::copy(&from, &to).map_err(|error| format!("worktree-failed:{error}"))?;
+/// Writes each check file as `tip` holds it into the base worktree, through Git, which writes no
+/// path through a link. The app's Git reads every path literally (`--literal-pathspecs`).
+pub(super) fn fill_base(base: &Path, tip: &str, files: &[String]) -> Result<(), String> {
+    if files.is_empty() {
+        return Ok(());
     }
+    let mut args = vec!["checkout", tip, "--"];
+    args.extend(files.iter().map(String::as_str));
+    git(base, &args)?;
     Ok(())
 }

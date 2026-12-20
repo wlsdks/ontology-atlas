@@ -50,14 +50,17 @@ pub(crate) fn isolation_for(id: &str) -> Option<&'static IsolationSpec> {
 /// pass in every mode, so these settings, not the protocol, make the gate. Nothing is allowed;
 /// only secret files are denied.
 fn isolated_claude_settings() -> String {
+    let settings = serde_json::json!({ "permissions": isolated_claude_permissions() });
+    format!("{settings:#}\n")
+}
+
+/// The permissions Atlas's Claude settings carry: no standing allow, and no read of a secret.
+pub(crate) fn isolated_claude_permissions() -> serde_json::Value {
     let deny: Vec<String> = secret_read_patterns()
         .iter()
         .map(|pattern| format!("Read(//**/{pattern})"))
         .collect();
-    let settings = serde_json::json!({
-        "permissions": { "defaultMode": "default", "allow": [], "deny": deny, "ask": [] }
-    });
-    format!("{settings:#}\n")
+    serde_json::json!({ "defaultMode": "default", "allow": [], "deny": deny, "ask": [] })
 }
 
 /// Names that are a secret whatever their folder: Read refuses them, and Grep and Glob leave them
