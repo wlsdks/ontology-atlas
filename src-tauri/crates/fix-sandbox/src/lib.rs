@@ -12,7 +12,7 @@ mod sandbox;
 mod scope;
 mod tail;
 
-pub use objects::keep_new_objects;
+pub use objects::CommandEnd;
 pub use refusal::{Refusal, refusal};
 pub use run::{Limits, NotRun, Ran, Stopped, run_line};
 pub use sandbox::{

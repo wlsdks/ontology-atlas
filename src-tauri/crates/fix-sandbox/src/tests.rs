@@ -411,7 +411,7 @@ fn under_home_only_the_fix_git_settings_and_toolchains_are_readable() {
     let store = fix.home.join("Library/pnpm/store");
     let package = store.join("v10/files/00/package.json");
     let line = format!(
-        "echo \"$npm_config_store_dir|$RUSTC_WRAPPER|\"; mkdir '{0}' && ln -s .. '{0}/leaf'; echo x > '{1}'",
+        "echo \"$npm_config_store_dir|$RUSTC_WRAPPER|\"; rmdir '{0}' || ln -s .. '{0}/leaf'; echo x > '{1}'",
         store.join("v10/projects").display(),
         package.display(),
     );
@@ -440,4 +440,127 @@ fn a_fix_started_again_under_its_name_is_not_the_old_scope() {
     );
     assert!(!fix.scope.standing());
     assert_eq!(fix.run("touch marker", None), Err(NotRun::FixGone));
+}
+
+/// A second repository under the home folder, unreadable to commands, with one object of its own.
+#[cfg(target_os = "macos")]
+fn other_repository(fix: &Fix) -> (PathBuf, String) {
+    let other = fix.home.join("projects/other");
+    std::fs::create_dir_all(&other).unwrap();
+    git(&other, &["init", "-q"]);
+    std::fs::write(other.join("secret.txt"), "OTHER-REPO-SECRET\n").unwrap();
+    let id = git(&other, &["hash-object", "-w", "secret.txt"]);
+    (other.join(".git/objects"), id)
+}
+
+/// The second review's reproduction: a command swaps the fix's own store, or a folder in it, for a
+/// link. Atlas, copying objects afterwards outside the sandbox, must neither delete through the
+/// link nor copy another repository's objects into this one.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_command_cannot_swap_its_object_store_or_temp_folder_for_a_link() {
+    let fix = Fix::new();
+    let victim = fix.outside.join("victim");
+    std::fs::create_dir_all(victim.join("info")).unwrap();
+    let (other_objects, id) = other_repository(&fix);
+    let line = format!(
+        "rmdir \"$GIT_OBJECT_DIRECTORY\" && ln -s '{victim}' \"$GIT_OBJECT_DIRECTORY\"; \
+         ln -s '{other}/{dir}' \"$GIT_OBJECT_DIRECTORY/{dir}\"; \
+         mkdir \"$GIT_OBJECT_DIRECTORY/info\"; \
+         rmdir \"$TMPDIR\" && ln -s '{victim}' \"$TMPDIR\"; \
+         ls -A \"$GIT_OBJECT_DIRECTORY\"",
+        victim = victim.display(),
+        other = other_objects.display(),
+        dir = &id[..2],
+    );
+    let ran = fix.run(&line, None).unwrap();
+    assert_eq!(ran.stdout, "", "{ran:?}");
+    let store = fix.scope.places.temp_parent.join("objects");
+    assert!(!std::fs::symlink_metadata(&store).unwrap().is_symlink());
+    assert!(victim.join("info").is_dir(), "{ran:?}");
+    let found = Command::new("git")
+        .args(["cat-file", "-e", &id])
+        .current_dir(&fix.checkout)
+        .status()
+        .unwrap();
+    assert!(
+        !found.success(),
+        "another repository's object was copied in"
+    );
+}
+
+/// A folder holding a link can still be moved into the store from the command's temporary folder:
+/// the copy afterwards refuses the store and says so, and nothing reaches the repository.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_link_moved_into_the_store_stops_the_copy() {
+    let fix = Fix::new();
+    let (other_objects, id) = other_repository(&fix);
+    let (dir, rest) = id.split_at(2);
+    let line = format!(
+        "mkdir \"$TMPDIR/{dir}\" && ln -s '{other}/{dir}/{rest}' \"$TMPDIR/{dir}/{rest}\" && \
+         mv \"$TMPDIR/{dir}\" \"$GIT_OBJECT_DIRECTORY/{dir}\" && echo moved",
+        other = other_objects.display(),
+    );
+    let ran = fix.run(&line, None).unwrap();
+    assert_eq!(ran.stdout, "moved\n", "{ran:?}");
+    assert!(ran.stderr.contains("objects-refused:a link"), "{ran:?}");
+    let found = Command::new("git")
+        .args(["cat-file", "-e", &id])
+        .current_dir(&fix.checkout)
+        .status()
+        .unwrap();
+    assert!(
+        !found.success(),
+        "another repository's object was copied in"
+    );
+}
+
+/// A link swapped in after the check, by a command still running, is read inside the sandbox:
+/// it leads only to what a command could read, so another repository's objects stay out.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_store_is_read_inside_the_sandbox() {
+    let fix = Fix::new();
+    let (other_objects, id) = other_repository(&fix);
+    let store = fix.scope.places.temp_parent.join("objects");
+    std::fs::create_dir_all(&store).unwrap();
+    std::os::unix::fs::symlink(other_objects.join(&id[..2]), store.join(&id[..2])).unwrap();
+    let listed = crate::sandbox::read_only_git(
+        &fix.scope,
+        &[
+            "cat-file",
+            "--batch-all-objects",
+            "--batch-check=%(objectname)",
+        ],
+    )
+    .output()
+    .unwrap();
+    assert!(
+        !String::from_utf8_lossy(&listed.stdout).contains(&id),
+        "{listed:?}"
+    );
+}
+
+/// A `packed-refs.lock` a command leaves would stop the person's next `branch -D` or `gc`; Atlas
+/// lets it go after the command, but never one that was there before.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_lock_the_command_left_goes_and_one_held_before_stays() {
+    let fix = Fix::new();
+    let lock = fix.scope.places.common_folder.join("packed-refs.lock");
+    let ran = fix
+        .run(
+            "touch \"$(git rev-parse --git-common-dir)/packed-refs.lock\"",
+            None,
+        )
+        .unwrap();
+    assert_eq!(ran.exit_code, Some(0), "{ran:?}");
+    assert!(!lock.exists());
+    std::fs::write(&lock, "").unwrap();
+    fix.run("true", None).unwrap();
+    assert!(
+        lock.exists(),
+        "a lock held before the command is not the command's"
+    );
 }

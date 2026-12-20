@@ -116,6 +116,8 @@ pub struct Rules {
     unreadable: Vec<Place>,
     readable: Vec<Place>,
     secret: Vec<Place>,
+    /// The writable places where no link may be made, as profile filters.
+    link_free: String,
 }
 
 /// The fix's own object store, beside its temporary folders: a commit writes its objects here and
@@ -157,6 +159,18 @@ pub fn rules(scope: &Scope, temp: &Path) -> Rules {
             ));
         }
     }
+    for (index, admin) in places.admin_folders.iter().enumerate() {
+        closed.push(Place::file(format!("ADMIN_{index}_ITSELF"), admin.clone()));
+    }
+    let private = private_objects(places);
+    // Writes go beneath these folders, never to the folder itself: a command that could swap one
+    // for a link would send what runs outside the sandbox afterwards somewhere else.
+    closed.extend([
+        Place::file("TEMP_ITSELF", temp.to_path_buf()),
+        Place::file("OBJECTS_ITSELF", private.clone()),
+        // `info/alternates` would add another store to what is copied into the repository.
+        Place::folder("OBJECTS_INFO", &private.join("info")),
+    ]);
     let branch_ref = common.join("refs/heads").join(&places.branch);
     let mut branch_lock = branch_ref.clone().into_os_string();
     branch_lock.push(".lock");
@@ -205,14 +219,32 @@ pub fn rules(scope: &Scope, temp: &Path) -> Rules {
     if let Some(home) = &hidden.home {
         for (index, registry) in package_store_registries(home).iter().enumerate() {
             writable.push(Place::folder(format!("PACKAGE_PROJECTS_{index}"), registry));
+            closed.push(Place::file(
+                format!("PACKAGE_PROJECTS_{index}_ITSELF"),
+                registry.clone(),
+            ));
         }
     }
+    // Git's places hold no link: what Atlas reads there after a command is what the command
+    // wrote, not what a link leads to. A folder moved in from elsewhere can still carry one, so
+    // `objects::keep_new_objects` checks again.
+    let link_free = writable
+        .iter()
+        .filter(|place| {
+            place.name.starts_with("ADMIN_")
+                || place.name == "OBJECTS"
+                || place.name.starts_with("BRANCH_")
+                || place.name == "PACKED_REFS_LOCK"
+        })
+        .map(Place::rule)
+        .collect();
     Rules {
         writable,
         closed,
         unreadable,
         readable,
         secret,
+        link_free,
     }
 }
 
@@ -238,6 +270,27 @@ impl Rules {
             list(&self.writable)
         ));
         text.push_str(&format!("(deny file-write*{})", list(&self.closed)));
+        text.push_str(&format!(
+            "(deny file-write-create (require-all (vnode-type SYMLINK) (require-any{})))",
+            self.link_free
+        ));
+        text.push_str(&self.read_rules());
+        text
+    }
+
+    /// The profile of a step that only reads as a command would: nothing is written but devices.
+    pub fn read_only_profile(&self) -> String {
+        let mut text = String::from("(version 1)(allow default)(deny network*)");
+        text.push_str(&format!(
+            "(deny file-write*)(allow file-write* {WRITABLE_DEVICES})"
+        ));
+        text.push_str(&self.read_rules());
+        text
+    }
+
+    fn read_rules(&self) -> String {
+        let list = |places: &[Place]| -> String { places.iter().map(Place::rule).collect() };
+        let mut text = String::new();
         text.push_str(&format!("(deny file-read-data{})", list(&self.unreadable)));
         text.push_str(&format!("(allow file-read-data{})", list(&self.readable)));
         if !self.secret.is_empty() {
@@ -304,22 +357,51 @@ fn package_store_env(scope: &Scope) -> Option<(&'static str, PathBuf)> {
     store.is_dir().then_some(("npm_config_store_dir", store))
 }
 
-/// The command as the agent asked, run in the sandbox from `cwd` (inside the fix's folders), with
-/// Git writing objects to the fix's own store.
-pub fn sandboxed_command(program: Program<'_>, cwd: &Path, scope: &Scope, temp: &Path) -> Command {
-    ready_branch_folders(&scope.places);
-    let rules = rules(scope, temp);
+/// `sandbox-exec` with every place of `rules` defined and `profile`, the program still to add.
+fn sandbox_exec(rules: &Rules, profile: &str) -> Command {
     let mut command = Command::new(SANDBOX_PROGRAM);
     for place in rules.every() {
         command
             .arg("-D")
             .arg(format!("{}={}", place.name, place.path.display()));
     }
+    command.arg("-p").arg(profile);
     command
-        .arg("-p")
-        .arg(rules.profile())
-        .arg(program.command)
-        .args(program.args);
+}
+
+/// `git` reading the fix's own object store as a command would read it, writing nothing: a link
+/// planted there leads only to what the command could read itself.
+pub(crate) fn read_only_git(scope: &Scope, args: &[&str]) -> Command {
+    let private = private_objects(&scope.places);
+    let rules = rules(scope, &private);
+    let mut command = sandbox_exec(&rules, &rules.read_only_profile());
+    command.arg("git").args(args).env_clear();
+    if !scope.path.is_empty() {
+        command.env("PATH", &scope.path);
+    }
+    if let Some(home) = &scope.hidden.home {
+        command.env("HOME", home);
+    }
+    command
+        .env("GIT_DIR", &scope.places.common_folder)
+        .env("GIT_OBJECT_DIRECTORY", &private)
+        .env("GIT_TERMINAL_PROMPT", "0");
+    command
+}
+
+/// The command as the agent asked, run in the sandbox from `cwd` (inside the fix's folders), with
+/// Git writing objects to the fix's own store.
+pub fn sandboxed_command(program: Program<'_>, cwd: &Path, scope: &Scope, temp: &Path) -> Command {
+    ready_branch_folders(&scope.places);
+    if let Some(home) = &scope.hidden.home {
+        // pnpm records the project here; the folder itself is closed to the command.
+        for registry in package_store_registries(home) {
+            let _ = std::fs::create_dir_all(registry);
+        }
+    }
+    let rules = rules(scope, temp);
+    let mut command = sandbox_exec(&rules, &rules.profile());
+    command.arg(program.command).args(program.args);
     base_environment(&mut command, scope.hidden.home.as_deref(), &scope.path);
     let places = &scope.places;
     command
@@ -330,8 +412,6 @@ pub fn sandboxed_command(program: Program<'_>, cwd: &Path, scope: &Scope, temp: 
             places.common_folder.join("objects"),
         )
         .envs(package_store_env(scope))
-        // A shared compiler cache would let a fix's build change what other projects' builds
-        // receive, and its server listens on a port; a fix compiles without it.
         // Git features that write to the shared repository beside the ref and objects (recorded
         // resolutions, automatic housekeeping) are off, so a commit ends cleanly instead of failing
         // on a folder it may not write.
@@ -347,6 +427,8 @@ pub fn sandboxed_command(program: Program<'_>, cwd: &Path, scope: &Scope, temp: 
                 }),
         )
         .env("GIT_CONFIG_COUNT", GIT_QUIET_SETTINGS.len().to_string())
+        // A shared compiler cache would let a fix's build change what other projects' builds
+        // receive, and its server listens on a port; a fix compiles without it.
         .env("RUSTC_WRAPPER", "")
         .env("CARGO_BUILD_RUSTC_WRAPPER", "")
         .envs(program.env.iter().map(|(name, value)| (name, value)))
