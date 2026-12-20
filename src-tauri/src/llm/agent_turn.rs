@@ -5,7 +5,7 @@
 //! each is `command.rs` (the commands, the gate, the event channel), `outbound.rs` (the one
 //! logged send) and `server_tools.rs` (the bundled tool server).
 // No send, socket or program but `outbound.rs`'s one, which takes an audit line (`clippy.toml`).
-#![deny(clippy::disallowed_methods)]
+#![deny(clippy::disallowed_methods, clippy::disallowed_types)]
 
 pub(crate) mod citation;
 pub(crate) mod command;

@@ -205,7 +205,10 @@ fn source_recovery_preserves_the_content_grant_and_binding() {
     }
     {
         let _scope =
-            crate::vault::grants::EnforcedScope::granting(&[fs::canonicalize(&f.root).unwrap()]);
+            crate::vault::grants::EnforcedScope::granting(&[crate::verbatim::canonicalize(
+                &f.root,
+            )
+            .unwrap()]);
         for other in [&f.root, &f.vault, &f.code.join("src")] {
             assert_eq!(
                 preview_gray_area_scope(

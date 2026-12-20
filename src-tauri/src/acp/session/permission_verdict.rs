@@ -19,7 +19,7 @@ pub(crate) fn permission_verdict(vault_root: &Path, file_path: Option<&str>) -> 
     if !vault_root.is_absolute() || !raw.is_absolute() {
         return PermissionVerdict::Ask;
     }
-    let Ok(root) = std::fs::canonicalize(vault_root) else {
+    let Ok(root) = crate::verbatim::canonicalize(vault_root) else {
         return PermissionVerdict::Ask;
     };
     // A root replaced by a link after start is refused: the boundary never moves mid-session.
@@ -212,7 +212,7 @@ pub(super) fn resolve_for_comparison(path: &Path) -> Option<PathBuf> {
     let mut rest: Vec<std::ffi::OsString> = Vec::new();
     let mut cursor = path;
     loop {
-        if let Ok(canonical) = std::fs::canonicalize(cursor) {
+        if let Ok(canonical) = crate::verbatim::canonicalize(cursor) {
             let mut out = canonical;
             for part in rest.iter().rev() {
                 out.push(part);

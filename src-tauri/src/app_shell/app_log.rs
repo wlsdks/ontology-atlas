@@ -113,9 +113,8 @@ impl Write for QuietStderr {
 /// Same directory as the log plugin on macOS.
 #[cfg(target_os = "macos")]
 fn panic_report_path() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
     Some(
-        PathBuf::from(home)
+        crate::home::home_folder()?
             .join("Library")
             .join("Logs")
             .join("dev.jinan.ontology-atlas")

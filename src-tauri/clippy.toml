@@ -2,11 +2,28 @@ allow-unwrap-in-tests = true
 allow-indexing-slicing-in-tests = true
 allow-panic-in-tests = true
 
-# The ways to the network or to another program. The app crate allows the lint and the agent
-# turn's tree denies it (`src/llm/agent_turn.rs`), whose one send is `outbound.rs`'s
-# `Network::post`. Clippy resolves each path to the item called, so an alias, a re-export or a
-# macro cannot hide a use. A path in this crate is named by its library name: Clippy ignores a
-# `crate::` path without a word.
+# The ways to another program or a socket. The app crate allows the lint and the agent turn's tree
+# denies it (`src/llm/agent_turn.rs`). A type is refused wherever it is named, so `Command::new`,
+# a `use` and a fully spelled path are all caught. Clippy resolves each path to the item named, so
+# an alias, a re-export or a macro cannot hide a use.
+disallowed-types = [
+  { path = "std::process::Command", reason = "the agent turn runs no program" },
+  { path = "tokio::process::Command", reason = "the agent turn runs no program" },
+  { path = "std::net::TcpStream", reason = "the agent turn sends only through send_logged" },
+  { path = "std::net::UdpSocket", reason = "the agent turn sends only through send_logged" },
+  { path = "tokio::net::TcpStream", reason = "the agent turn sends only through send_logged" },
+  { path = "tokio::net::TcpSocket", reason = "the agent turn sends only through send_logged" },
+  { path = "tokio::net::UdpSocket", reason = "the agent turn sends only through send_logged" },
+]
+
+# Refused in the whole crate. The sends are allowed where the app sends (each call says so) and
+# the agent turn's one send is `outbound.rs`'s `Network::post`. A path in this crate is named by
+# its library name: Clippy ignores a `crate::` path without a word.
+#
+# `canonicalize` spells a Windows path `\\?\C:\…`, which Git and Node refuse and which never
+# compares equal to the plain `C:\…`: a path for a program, or one compared only with itself,
+# takes `confined_files::real_path`; one compared with a path already spelled the long way (a
+# vault session's folder, the edit check, a saved digest) takes `crate::verbatim::canonicalize`.
 disallowed-methods = [
   { path = "ontology_atlas_lib::llm::http::send", reason = "the agent turn sends only through send_logged" },
   { path = "ontology_atlas_lib::llm::http::stream", reason = "the agent turn sends only through send_logged" },
@@ -14,12 +31,6 @@ disallowed-methods = [
   { path = "reqwest::Client::execute", reason = "the agent turn sends only through send_logged" },
   { path = "reqwest::RequestBuilder::send", reason = "the agent turn sends only through send_logged" },
   { path = "reqwest::get", reason = "the agent turn sends only through send_logged" },
-  { path = "std::net::TcpStream::connect", reason = "the agent turn sends only through send_logged" },
-  { path = "std::net::TcpStream::connect_timeout", reason = "the agent turn sends only through send_logged" },
-  { path = "std::net::UdpSocket::bind", reason = "the agent turn sends only through send_logged" },
-  { path = "tokio::net::TcpStream::connect", reason = "the agent turn sends only through send_logged" },
-  { path = "tokio::net::TcpSocket::connect", reason = "the agent turn sends only through send_logged" },
-  { path = "tokio::net::UdpSocket::bind", reason = "the agent turn sends only through send_logged" },
-  { path = "std::process::Command::new", reason = "the agent turn runs no program" },
-  { path = "tokio::process::Command::new", reason = "the agent turn runs no program" },
+  { path = "std::fs::canonicalize", reason = "use confined_files::real_path, or crate::verbatim::canonicalize to compare with a `\\\\?\\` path" },
+  { path = "std::path::Path::canonicalize", reason = "use confined_files::real_path, or crate::verbatim::canonicalize to compare with a `\\\\?\\` path" },
 ]

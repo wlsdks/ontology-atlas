@@ -293,7 +293,7 @@ const SESSIONS_LISTING_CAP: usize = 4096;
 /// program by `CLAUDE_CONFIG_DIR`; with them the read's status, as `listed_across` tells it.
 #[cfg(target_os = "macos")]
 fn read_list(working_folder: &Path, keep_names: bool) -> (ReadStatus, Vec<ListedSession>) {
-    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+    let Some(home) = crate::home::home_folder() else {
         return (ReadStatus::NotFound, vec![]);
     };
     let Some(program) = call::installed_program(&home) else {

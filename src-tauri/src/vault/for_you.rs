@@ -50,7 +50,7 @@ mod tests {
             "---\nkind: domain\n---\n## Uncertainty\n- Should returns close the order?\n",
         )
         .unwrap();
-        let vault = std::fs::canonicalize(vault).unwrap();
+        let vault = crate::verbatim::canonicalize(vault).unwrap();
         let scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         let elsewhere = elsewhere.to_string_lossy().to_string();
         let vault = vault.to_string_lossy().to_string();

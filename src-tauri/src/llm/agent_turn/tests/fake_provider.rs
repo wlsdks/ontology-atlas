@@ -1,6 +1,10 @@
 //! A model provider on `127.0.0.1`: it answers each chat request from a script, answers a local
 //! model check as a model on this computer would, and at the moment each request arrives reads
 //! the vault's audit file, so a test can see what was on disk before the provider heard a byte.
+#![expect(
+    clippy::disallowed_types,
+    reason = "the provider's side of the socket; the turn reaches it through `ToLoopback`"
+)]
 
 use std::collections::VecDeque;
 use std::io::{ErrorKind, Read, Write};

@@ -46,7 +46,7 @@ fn unsupported_platform_refuses_every_archive_entrypoint_without_creating_files(
     fs::create_dir(&root).unwrap();
     let path = root.to_string_lossy().into_owned();
     let expected = MeaningTransitionRootIdentity {
-        canonical_path: fs::canonicalize(&root)
+        canonical_path: crate::verbatim::canonicalize(&root)
             .unwrap()
             .to_string_lossy()
             .into_owned(),
@@ -93,7 +93,7 @@ fn a_leftover_transition_temporary_is_removed_by_the_vault_open_sweep() {
         .join(&name);
     fs::create_dir_all(leftover.parent().unwrap()).unwrap();
     fs::write(&leftover, "partial").unwrap();
-    let root = fs::canonicalize(root).unwrap();
+    let root = crate::verbatim::canonicalize(root).unwrap();
     let later = std::time::SystemTime::now()
         + crate::vault::temporary_files::sweep::STALE_AFTER
         + std::time::Duration::from_secs(1);

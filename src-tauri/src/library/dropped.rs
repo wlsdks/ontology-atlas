@@ -243,7 +243,7 @@ fn walk_drop(paths: &[PathBuf]) -> DropWalk {
             Ok(_) if discovery_skip_reason(&name) == Some(SkipReason::SecretName) => {
                 walk.skip(name, SkipReason::SecretName);
             }
-            Ok(_) => match fs::canonicalize(path) {
+            Ok(_) => match crate::verbatim::canonicalize(path) {
                 Ok(canonical) => walk.offer_file(path, canonical, name),
                 Err(_) => walk.skip(name, SkipReason::NotDocument),
             },
@@ -254,7 +254,7 @@ fn walk_drop(paths: &[PathBuf]) -> DropWalk {
 }
 
 fn walk_dropped_folder(root: &Path, name: &str, walk: &mut DropWalk) {
-    let Ok(canonical) = fs::canonicalize(root) else {
+    let Ok(canonical) = crate::verbatim::canonicalize(root) else {
         walk.skip(name.to_string(), SkipReason::NotDocument);
         return;
     };

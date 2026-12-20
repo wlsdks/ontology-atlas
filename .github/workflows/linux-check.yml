@@ -26,6 +26,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - ".github/workflows/linux-check.yml"
+      - ".github/actions/install-cargo-nextest/**"
       - "scripts/desktop/find-passing-run-of-tree.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
@@ -34,6 +35,7 @@ on:
       - main
     paths:
       - ".github/workflows/linux-check.yml"
+      - ".github/actions/install-cargo-nextest/**"
       - "scripts/desktop/find-passing-run-of-tree.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
@@ -171,25 +173,9 @@ jobs:
         if: env.PLANNED == 'true'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --all-targets -- -D warnings
 
-      # Pinned and checked as in `windows-beta-check.yml`'s test jobs, from the same release.
       - name: Install cargo-nextest
         if: env.PLANNED == 'true'
-        shell: bash
-        env:
-          NEXTEST_VERSION: 0.9.154
-          NEXTEST_ASSET: x86_64-unknown-linux-gnu.tar.gz
-          NEXTEST_SHA256: 4168dffaa1d41dd9490c7027e4f59fe654d0a139cebcc96bf418d42c7c4b0e31
-        run: |
-          bin="$RUNNER_TEMP/nextest-bin"
-          mkdir -p "$bin"
-          cd "$bin"
-          curl -fsSLo cargo-nextest.tgz \
-            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
-          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
-          tar xzf - < cargo-nextest.tgz
-          rm cargo-nextest.tgz
-          echo "$bin" >> "$GITHUB_PATH"
-          ./cargo-nextest --version
+        uses: ./.github/actions/install-cargo-nextest
 
       # A compile cannot see a runtime failure: a keyring that starts its own runtime on Tauri's
       # worker compiles and then panics. These are the app tests whose Linux branch differs: the

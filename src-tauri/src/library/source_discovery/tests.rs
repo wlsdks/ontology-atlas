@@ -22,7 +22,7 @@ fn offered_by_the_walk(label: &str, rows: &[serde_json::Value]) -> Vec<String> {
         let bytes = usize::try_from(row["bytes"].as_u64().unwrap()).unwrap();
         fs::write(&file, vec![b'x'; bytes]).unwrap();
     }
-    let project = fs::canonicalize(&project).unwrap();
+    let project = crate::verbatim::canonicalize(&project).unwrap();
     let _scope =
         crate::vault::grants::EnforcedScope::granting(&[PathBuf::from(&vault), project.clone()]);
     let report = walk_roots(&[DiscoveryRoot {
@@ -71,8 +71,8 @@ fn a_discovered_candidate_imports_through_the_string_the_page_builds() {
     fs::create_dir_all(&project).unwrap();
     fs::write(project.join("plan.pdf"), PLAN_PDF_BYTES).unwrap();
     let root_path = format!("{}/", project.to_string_lossy());
-    let vault = fs::canonicalize(&vault).unwrap();
-    let project = fs::canonicalize(&project).unwrap();
+    let vault = crate::verbatim::canonicalize(&vault).unwrap();
+    let project = crate::verbatim::canonicalize(&project).unwrap();
 
     let _scope = crate::vault::grants::EnforcedScope::granting(&[vault.clone(), project.clone()]);
 
@@ -100,7 +100,7 @@ fn discovery_refuses_a_source_root_the_vault_gate_forbids() {
     let bundle = base.join("thing.app");
     fs::create_dir_all(&bundle).unwrap();
     fs::write(bundle.join("plan.pdf"), b"%PDF-1.7\n").unwrap();
-    let bundle = fs::canonicalize(&bundle).unwrap();
+    let bundle = crate::verbatim::canonicalize(&bundle).unwrap();
 
     let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&bundle));
 
@@ -185,7 +185,7 @@ fn markdown_html_and_test_files_are_offered_only_from_the_open_folder() {
     plant_file(&project.join("tests/goldens/layout.txt"), 300);
     plant_file(&project.join("src/Test/answers.tsv"), 300);
     plant_file(&project.join("src/__tests__/spec.ts.txt"), 300);
-    let project = fs::canonicalize(&project).unwrap();
+    let project = crate::verbatim::canonicalize(&project).unwrap();
     let _scope =
         crate::vault::grants::EnforcedScope::granting(&[PathBuf::from(&vault), project.clone()]);
     let report = walk_roots(&[DiscoveryRoot {
@@ -270,7 +270,7 @@ fn the_open_folder_and_its_code_folder_offer_what_the_screen_offered_before() {
     let recorded: serde_json::Value = serde_json::from_str(OFFERED).unwrap();
     let (fixture, open) = fixture_with_vault("offered");
     fs::create_dir_all(fixture.join("code")).unwrap();
-    let code = fs::canonicalize(fixture.join("code")).unwrap();
+    let code = crate::verbatim::canonicalize(fixture.join("code")).unwrap();
     let plant = |root: &Path, files: &serde_json::Value| {
         for (path, text) in files.as_object().unwrap() {
             let file = root.join(path);

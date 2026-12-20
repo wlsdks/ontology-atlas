@@ -145,7 +145,7 @@ fn remembered_vault() -> &'static Mutex<Option<RememberedVault>> {
 /// Remembers `folder` as the vault to scan. `None` for a folder that is gone, or whose name
 /// cannot name its copy folder.
 pub(crate) fn remember_note_vault(folder: &Path) -> Option<NoteVaultPick> {
-    let canonical = fs::canonicalize(folder).ok()?;
+    let canonical = crate::verbatim::canonicalize(folder).ok()?;
     if !fs::metadata(&canonical).ok()?.is_dir() {
         return None;
     }
@@ -171,7 +171,7 @@ pub(crate) fn remember_note_vault(folder: &Path) -> Option<NoteVaultPick> {
 pub fn pick_note_vault(dialog_title: String) -> Option<NoteVaultPick> {
     let dialog = rfd::FileDialog::new().set_title(&dialog_title);
     #[cfg(target_os = "macos")]
-    let dialog = match dirs::home_dir() {
+    let dialog = match crate::home::home_folder() {
         Some(home) => dialog.set_directory(home.join(ICLOUD_NOTE_VAULTS)),
         None => dialog,
     };

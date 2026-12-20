@@ -23,8 +23,8 @@ impl Fixture {
         git(&source, &["config", "commit.gpgsign", "false"]);
         let f = Self {
             root,
-            vault: fs::canonicalize(vault).unwrap(),
-            source: fs::canonicalize(source).unwrap(),
+            vault: crate::verbatim::canonicalize(vault).unwrap(),
+            source: crate::verbatim::canonicalize(source).unwrap(),
         };
         fs::create_dir_all(f.vault.join(".ontology-atlas")).unwrap();
         let id = crate::source_digest(&[b"git", f.source.to_string_lossy().as_bytes()]);

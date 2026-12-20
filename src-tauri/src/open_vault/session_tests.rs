@@ -27,7 +27,7 @@ fn folder(notes: usize) -> tempfile::TempDir {
 }
 
 fn root_of(dir: &Path) -> VaultRoot {
-    VaultRoot::open(&dir.canonicalize().unwrap()).unwrap()
+    VaultRoot::open(&crate::verbatim::canonicalize(dir).unwrap()).unwrap()
 }
 
 fn start(folders: &HeldFolders, window: &str, dir: &Path, open_id: u32) -> Inbox<FolderMessage> {
@@ -145,7 +145,7 @@ fn an_open_sends_its_rows_then_ready_and_a_save_after_it_moves_one_revision() {
         "---\nkind: domain\ntitle: Renamed\n---\n\nIt holds 1.\n",
     )
     .unwrap();
-    let root = dir.path().canonicalize().unwrap();
+    let root = crate::verbatim::canonicalize(dir.path()).unwrap();
     folders.tell(
         &root,
         &PathBatch {
@@ -189,7 +189,7 @@ fn a_batch_told_while_the_open_still_runs_comes_after_ready_under_the_next_revis
     )
     .unwrap();
     folders.tell(
-        &dir.path().canonicalize().unwrap(),
+        &crate::verbatim::canonicalize(dir.path()).unwrap(),
         &PathBatch {
             paths: vec!["domains/d0.md".into()],
             rescan: false,
@@ -240,7 +240,10 @@ fn a_window_that_opens_another_folder_or_goes_hears_nothing_more_of_the_one_befo
         "---\nkind: domain\ntitle: X\n---\n",
     )
     .unwrap();
-    folders.tell(&first.path().canonicalize().unwrap(), &batch);
+    folders.tell(
+        &crate::verbatim::canonicalize(first.path()).unwrap(),
+        &batch,
+    );
     assert!(is_silent(&before));
     assert!(is_silent(&after));
 
@@ -250,7 +253,10 @@ fn a_window_that_opens_another_folder_or_goes_hears_nothing_more_of_the_one_befo
         "---\nkind: domain\ntitle: Y\n---\n",
     )
     .unwrap();
-    folders.tell(&second.path().canonicalize().unwrap(), &batch);
+    folders.tell(
+        &crate::verbatim::canonicalize(second.path()).unwrap(),
+        &batch,
+    );
     assert!(is_silent(&after));
     assert_eq!(folders.resync("main", 2), Err(OpenVaultError::StaleOpen));
 }
@@ -271,7 +277,7 @@ fn a_save_reaches_every_window_that_holds_its_folder_and_no_other() {
     )
     .unwrap();
     folders.tell(
-        &shared.path().canonicalize().unwrap(),
+        &crate::verbatim::canonicalize(shared.path()).unwrap(),
         &PathBatch {
             paths: vec!["domains/d0.md".into()],
             rescan: false,
@@ -329,7 +335,7 @@ fn a_question_is_answered_from_the_revision_it_names_and_refused_for_any_other()
     )
     .unwrap();
     folders.tell(
-        &dir.path().canonicalize().unwrap(),
+        &crate::verbatim::canonicalize(dir.path()).unwrap(),
         &PathBatch {
             paths: vec!["domains/d2.md".into()],
             rescan: false,
@@ -399,7 +405,7 @@ fn a_written_file_moves_the_revision_at_once_and_its_echo_sends_nothing() {
     let folders = HeldFolders::default();
     let inbox = start(&folders, "main", dir.path(), 6);
     until(&inbox, is_ready);
-    let root = dir.path().canonicalize().unwrap();
+    let root = crate::verbatim::canonicalize(dir.path()).unwrap();
     fs::write(
         dir.path().join("domains/d1.md"),
         "---\nuid: 00000000-0000-4000-8000-000000000001\nkind: domain\ntitle: Saved\n---\n",
@@ -435,7 +441,7 @@ fn a_write_under_a_folder_no_window_holds_returns_at_once() {
     let dir = folder(1);
     let folders = HeldFolders::default();
     tauri::async_runtime::block_on(folders.note_written(
-        &dir.path().canonicalize().unwrap(),
+        &crate::verbatim::canonicalize(dir.path()).unwrap(),
         &["domains/d0.md".into()],
     ));
 }
@@ -708,7 +714,7 @@ fn a_revision_names_as_own_only_the_saves_it_brings() {
     let folders = HeldFolders::default();
     let inbox = start(&folders, "main", dir.path(), 1);
     until(&inbox, is_ready);
-    let root = dir.path().canonicalize().unwrap();
+    let root = crate::verbatim::canonicalize(dir.path()).unwrap();
     let told = |note: usize| PathBatch {
         paths: vec![format!("domains/d{note}.md")],
         ..PathBatch::default()
@@ -743,7 +749,7 @@ fn a_save_at_the_time_of_the_version_held_is_still_named_as_own() {
     let folders = HeldFolders::default();
     let inbox = start(&folders, "main", dir.path(), 1);
     until(&inbox, is_ready);
-    let root = dir.path().canonicalize().unwrap();
+    let root = crate::verbatim::canonicalize(dir.path()).unwrap();
 
     retitle(dir.path(), 0, "Saved in the same tick");
     let file = fs::File::options().write(true).open(&note).unwrap();
@@ -761,7 +767,7 @@ fn a_save_is_applied_while_questions_hold_every_read_thread() {
     let folders = HeldFolders::default();
     let inbox = start(&folders, "main", dir.path(), 1);
     until(&inbox, is_ready);
-    let root = dir.path().canonicalize().unwrap();
+    let root = crate::verbatim::canonicalize(dir.path()).unwrap();
     let changed = while_every_thread_is_busy(Pool::Read, || {
         retitle(dir.path(), 0, "Saved under a long question");
         let batch = PathBatch {
@@ -791,7 +797,7 @@ fn a_check_sends_the_changes_the_watcher_never_told() {
     assert!(own_writes(&changed.event).is_empty());
 
     retitle(dir.path(), 0, "Saved here");
-    let root = dir.path().canonicalize().unwrap();
+    let root = crate::verbatim::canonicalize(dir.path()).unwrap();
     tauri::async_runtime::block_on(folders.note_written(&root, &["domains/d0.md".into()]));
     assert_eq!(own_writes(&inbox.try_recv().unwrap().event), ["domains/d0"]);
     retitle(dir.path(), 1, "Edited beside the save");

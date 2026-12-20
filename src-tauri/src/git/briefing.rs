@@ -242,7 +242,7 @@ pub(super) fn picked_identity(source_path: &str) -> Result<Identity, String> {
     })?;
     let repository = text_git(&root, &["rev-parse", "--show-toplevel"])
         .map_err(|_| refusal_status(iter::once(root.as_path())))?;
-    if fs::canonicalize(repository).ok().as_ref() != Some(&root) {
+    if crate::verbatim::canonicalize(repository).ok().as_ref() != Some(&root) {
         return Err("not-repository".into());
     }
     let (head, line) = merged_line_tip(&root)?;

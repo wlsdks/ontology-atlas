@@ -407,7 +407,7 @@ mod tests {
             std::fs::create_dir_all(base.join("elsewhere")).unwrap();
             std::fs::write(vault.join("sources/manual.md"), "above 500, and now 700.\n").unwrap();
             std::fs::write(vault.join("sources/unread.md"), "nothing cited\n").unwrap();
-            let vault = std::fs::canonicalize(vault).unwrap();
+            let vault = crate::verbatim::canonicalize(vault).unwrap();
             let folder = Self {
                 _scope: EnforcedScope::granting(std::slice::from_ref(&vault)),
                 base,

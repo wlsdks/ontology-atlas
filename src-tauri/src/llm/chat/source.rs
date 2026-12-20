@@ -64,6 +64,10 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
         None => Call::get(&url),
     };
     let started = Instant::now();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
     let echo = send_text(&call.headers(&headers).total(METADATA_TIMEOUT), Stop::Never)
         .map_err(|_| "model-unavailable".to_string());
     let status = echo.as_ref().ok().map(|(status, _)| *status);

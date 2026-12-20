@@ -6,6 +6,41 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex, mpsc};
 
+// The sends under test, each allowed once here; they shadow the glob import above, so nothing
+// else in this file is allowed a refused call.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "these tests drive the send itself"
+)]
+fn send(
+    call: &Call<'_>,
+    stop: Stop<'_>,
+    deadline: Option<std::time::Instant>,
+) -> Result<Answer, Failure> {
+    super::send(call, stop, deadline)
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "these tests drive the send itself"
+)]
+fn stream(
+    call: &Call<'_>,
+    stop: Stop<'_>,
+    deadline: Option<std::time::Instant>,
+    receive: &mut dyn Receive,
+) -> Result<u16, Failure> {
+    super::stream(call, stop, deadline, receive)
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "these tests drive the send itself"
+)]
+fn send_text(call: &Call<'_>, stop: Stop<'_>) -> Result<(u16, String), String> {
+    super::send_text(call, stop)
+}
+
 thread_local! {
     /// A resolver a test plants for the calls this thread prepares.
     static PLANTED: std::cell::RefCell<Option<Arc<dyn reqwest::dns::Resolve>>> =

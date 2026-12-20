@@ -215,7 +215,8 @@ pub(crate) fn inspect_project_source_continuity(
     if !target_metadata.file_type().is_file() || target_metadata.file_type().is_symlink() {
         return Err("continuity target must be an existing regular vault file".into());
     }
-    let canonical_target = fs::canonicalize(&target_path).map_err(|err| err.to_string())?;
+    let canonical_target =
+        crate::verbatim::canonicalize(&target_path).map_err(|err| err.to_string())?;
     if !canonical_target.starts_with(&vault) {
         return Err("continuity target must stay inside the selected vault".into());
     }

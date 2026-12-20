@@ -869,7 +869,7 @@ impl ConfigFs for SystemConfigFs {
     }
 
     fn canonicalize(&self, path: &Path) -> Result<PathBuf, Reason> {
-        fs::canonicalize(path).map_err(|error| Reason::from_io(&error))
+        crate::verbatim::canonicalize(path).map_err(|error| Reason::from_io(&error))
     }
 }
 

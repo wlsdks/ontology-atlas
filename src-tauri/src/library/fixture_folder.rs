@@ -18,14 +18,17 @@ pub(super) fn discovery_cases() -> serde_json::Value {
 
 pub(super) fn offer_as_picked(path: &Path) -> String {
     let offer_key = path.to_string_lossy().to_string();
-    remember_source_path(offer_key.clone(), fs::canonicalize(path).unwrap());
+    remember_source_path(
+        offer_key.clone(),
+        crate::verbatim::canonicalize(path).unwrap(),
+    );
     offer_key
 }
 
 pub(super) fn fixture_with_vault(label: &str) -> (crate::test_folder::TestFolder, String) {
     let root = crate::test_folder::TestFolder::new(label);
     fs::create_dir_all(root.join("vault")).unwrap();
-    let vault = fs::canonicalize(root.join("vault"))
+    let vault = crate::verbatim::canonicalize(root.join("vault"))
         .unwrap()
         .to_string_lossy()
         .into_owned();

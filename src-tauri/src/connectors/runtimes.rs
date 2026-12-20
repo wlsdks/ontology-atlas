@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use serde::Serialize;
 
 /// Resolves a fixed allow-list of runtimes to paths because the agent's spawned
@@ -20,9 +18,7 @@ pub(crate) const CONNECTOR_RUNTIMES: &[&str] = &["npx", "node", "uvx", "python3"
 /// Reads only, executes nothing.
 #[tauri::command(async)]
 pub fn resolve_connector_runtimes() -> Result<Vec<ResolvedRuntime>, String> {
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from);
+    let home = crate::home::home_folder();
     let (is_executable, list_dir, read_text, login_ok) =
         crate::acp::detection::login_probe::real_probe();
     let probe = crate::acp::detection::command_lookup::FsProbe {

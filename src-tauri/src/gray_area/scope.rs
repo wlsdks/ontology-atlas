@@ -95,7 +95,7 @@ fn binding_from_value(data: &Value, project: &str) -> Result<BoundSource, String
     {
         return Err("binding_invalid".into());
     }
-    let root = fs::canonicalize(root).map_err(|_| "source_unavailable")?;
+    let root = crate::verbatim::canonicalize(root).map_err(|_| "source_unavailable")?;
     if !root.is_dir() {
         return Err("source_unavailable".into());
     }

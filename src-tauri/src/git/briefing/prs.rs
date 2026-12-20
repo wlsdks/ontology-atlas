@@ -184,6 +184,10 @@ fn fetch(path: &str, limit: usize, cancelled: &AtomicBool) -> Result<(Value, usi
         ..Call::get(&url).headers(&headers).total(LOOKUP_TIMEOUT)
     };
     let deadline = std::time::Instant::now() + LOOKUP_DEADLINE;
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
     let answer = http::send(&call, Stop::Flag(cancelled), Some(deadline))
         .map_err(|_| FetchError::Unavailable)?;
     response::parse(

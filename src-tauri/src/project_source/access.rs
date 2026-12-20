@@ -1,7 +1,7 @@
 use std::path::Path;
 
 fn grant_selected_source(path: &Path) -> Result<String, String> {
-    let root = std::fs::canonicalize(path).map_err(|error| error.to_string())?;
+    let root = crate::verbatim::canonicalize(path).map_err(|error| error.to_string())?;
     if !root.is_dir() {
         return Err("source root must be a directory".into());
     }

@@ -26,7 +26,7 @@ impl Fixture {
         git(&source, &["config", "tag.gpgsign", "false"]);
         let f = Self {
             _root: root,
-            source: fs::canonicalize(&source).unwrap(),
+            source: crate::verbatim::canonicalize(&source).unwrap(),
             clock: std::cell::Cell::new(START),
         };
         crate::vault::grants::grant_source_root(&f.source);

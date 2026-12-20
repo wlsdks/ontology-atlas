@@ -84,8 +84,8 @@ pub(crate) fn enclosing(vault: &Path, project: &str) -> Enclosing {
 /// made there is named by the person, and the container above it holds other folders, never one
 /// project.
 fn just_start_container() -> Option<PathBuf> {
-    let home = std::env::var("HOME").ok()?;
-    std::fs::canonicalize(crate::vault::location::default_vault_parent_dir(&home)).ok()
+    let home = crate::home::home_folder()?;
+    crate::verbatim::canonicalize(crate::vault::location::default_vault_parent_dir(&home)).ok()
 }
 
 fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> Enclosing {

@@ -9,7 +9,7 @@ fn an_import_streams_the_copy_and_refuses_the_same_bytes_twice() {
     let root_temp = tempfile::tempdir().expect("a temporary folder");
     let root = root_temp.path().join("atlas-import");
     fs::create_dir_all(&root).unwrap();
-    let root_path = fs::canonicalize(&root)
+    let root_path = crate::verbatim::canonicalize(&root)
         .unwrap()
         .to_string_lossy()
         .to_string();
@@ -38,7 +38,7 @@ fn import_refuses_a_source_the_app_never_offered() {
     let root_temp = tempfile::tempdir().expect("a temporary folder");
     let root = root_temp.path().join("atlas-vended");
     fs::create_dir_all(&root).unwrap();
-    let root_path = fs::canonicalize(&root)
+    let root_path = crate::verbatim::canonicalize(&root)
         .unwrap()
         .to_string_lossy()
         .to_string();

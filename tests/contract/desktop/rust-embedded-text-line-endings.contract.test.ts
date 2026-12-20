@@ -46,15 +46,15 @@ function attribute(name: string, paths: readonly string[]): Map<string, string> 
 
 describe('every file the Rust code embeds is checked out with LF on Windows too', () => {
   const embedded = embeddedFiles();
-  const control = 'src-tauri/crates/mcp-server/unpinned-control.txt';
+  const control = 'src-tauri/crates/mcp-server/unnamed-control.txt';
   const ends = attribute('eol', [...embedded, control]);
   const text = attribute('text', [...embedded, control]);
 
-  it('finds the embedded files, a call split over lines among them, and reads an unpinned path as unpinned', () => {
+  it('finds the embedded files, a call split over lines among them, and reads a path no rule names by the global one', () => {
     expect(embedded).toContain('src-tauri/crates/mcp-server/surface/instructions.txt');
     expect(embedded).toContain('tests/fixtures/atlas-temporary-names.json');
-    expect(ends.get(control)).toBe('unspecified');
-    expect(text.get(control)).toBe('unspecified');
+    expect(ends.get(control)).toBe('lf');
+    expect(text.get(control)).toBe('auto');
   });
 
   it('pins each one to LF', () => {

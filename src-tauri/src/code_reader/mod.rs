@@ -101,7 +101,7 @@ fn resolve_inside(root: &Path, relative_path: &str) -> Result<PathBuf, String> {
     }
     let requested = crate::vault::scope::normalize_relative_path(relative_path)
         .map_err(|_| OUTSIDE.to_string())?;
-    let canonical = fs::canonicalize(root.join(&requested)).map_err(|error| {
+    let canonical = crate::verbatim::canonicalize(root.join(&requested)).map_err(|error| {
         if is_missing(&error) {
             missing_answer(root, &requested)
         } else {

@@ -25,7 +25,7 @@ fn scratch(name: &str) -> PathBuf {
     ));
     let _ = fs::remove_dir_all(&path);
     fs::create_dir_all(&path).unwrap();
-    fs::canonicalize(&path).unwrap()
+    crate::verbatim::canonicalize(&path).unwrap()
 }
 
 fn sha(path: &Path) -> String {

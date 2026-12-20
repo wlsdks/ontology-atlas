@@ -12,7 +12,7 @@ fn the_platform_writer_lands_inside_sources_and_nowhere_else() {
     let root_temp = tempfile::tempdir().expect("a temporary folder");
     let root = root_temp.path().join("atlas-lib");
     fs::create_dir_all(root.join(SOURCES_DIR)).unwrap();
-    let root_path = fs::canonicalize(&root)
+    let root_path = crate::verbatim::canonicalize(&root)
         .unwrap()
         .to_string_lossy()
         .to_string();

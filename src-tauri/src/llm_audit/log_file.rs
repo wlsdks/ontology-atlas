@@ -61,8 +61,8 @@ impl Drop for LockedLog {
 
 /// The identity both the registry and the `openat` walk key on.
 pub(super) fn canonical_vault_dir(vault_dir: &Path) -> Result<PathBuf, String> {
-    let canonical_vault =
-        fs::canonicalize(vault_dir).map_err(|err| coded("audit-vault-unreadable", err))?;
+    let canonical_vault = crate::verbatim::canonicalize(vault_dir)
+        .map_err(|err| coded("audit-vault-unreadable", err))?;
     if !canonical_vault.is_dir() {
         return Err(coded("audit-vault-unreadable", "not a directory"));
     }

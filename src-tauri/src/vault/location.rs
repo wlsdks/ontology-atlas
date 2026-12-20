@@ -4,7 +4,7 @@ use super::scope::{canonical_root, vault_root_rejection};
 use crate::app_shell::reveal_in_finder_command;
 use crate::blocking::run_blocking;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Not `async`: `NSOpenPanel` must run on the macOS main thread with its own modal
 /// loop, so moving it to a worker would break it.
@@ -19,7 +19,7 @@ pub(crate) fn pick_vault_directory(dialog_title: String) -> Result<Option<String
     };
     // Judge the real location after symlinks (`/tmp` vs `/private/tmp`); fall back to
     // the picked path when canonicalize fails.
-    let resolved = fs::canonicalize(&picked).unwrap_or_else(|_| picked.clone());
+    let resolved = crate::verbatim::canonicalize(&picked).unwrap_or_else(|_| picked.clone());
     if let Some(reason) = vault_root_rejection(&resolved) {
         // A stable code, so translation stays on the screen.
         return Err(format!("vault-root-rejected:{reason}"));
@@ -67,17 +67,17 @@ pub(crate) fn open_vault_in_finder_blocking(root_path: String) -> Result<(), Str
 /// The "just start" container under `$HOME`, not Documents, which TCC protects with a
 /// permission dialog. Pure for testing. Project vaults go to `<project>/atlas`
 /// (`src/shared/lib/vault-folder/project-vault-dir.ts`).
-pub(crate) fn default_vault_parent_dir(home: &str) -> PathBuf {
-    PathBuf::from(home).join("Ontology Atlas")
+pub(crate) fn default_vault_parent_dir(home: &Path) -> PathBuf {
+    home.join("Ontology Atlas")
 }
 
 #[tauri::command]
 pub(crate) fn ensure_default_vault_parent_dir() -> Result<String, String> {
     let home =
-        std::env::var("HOME").map_err(|_| "HOME environment variable is not set".to_string())?;
+        crate::home::home_folder().ok_or_else(|| "the home folder is not known".to_string())?;
     let parent = default_vault_parent_dir(&home);
     fs::create_dir_all(&parent).map_err(|err| err.to_string())?;
-    let canonical = fs::canonicalize(&parent).map_err(|err| err.to_string())?;
+    let canonical = crate::verbatim::canonicalize(&parent).map_err(|err| err.to_string())?;
     // The app's own "just start" container: creating a vault under it is a granted
     // operation, so the create/list/write commands that follow are allowed.
     grants::grant_vault_root(&canonical);
@@ -97,10 +97,10 @@ mod tests {
     #[test]
     fn just_start_container_sits_outside_the_protected_folders() {
         assert_eq!(
-            default_vault_parent_dir("/Users/me"),
+            default_vault_parent_dir(Path::new("/Users/me")),
             PathBuf::from("/Users/me/Ontology Atlas")
         );
-        let path = default_vault_parent_dir("/Users/me");
+        let path = default_vault_parent_dir(Path::new("/Users/me"));
         for protected in ["Documents", "Desktop", "Downloads"] {
             assert!(
                 !path.iter().any(|part| part == protected),

@@ -45,7 +45,8 @@ impl Place {
     }
 
     fn arguments(&self) -> Vec<OsString> {
-        let path = self.path().as_os_str();
+        let folder = crate::git_folder::git_folder(self.path());
+        let path = folder.as_os_str();
         let joined = |flag: &str| {
             let mut argument = OsString::from(flag);
             argument.push(path);

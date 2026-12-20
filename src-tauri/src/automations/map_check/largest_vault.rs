@@ -3,7 +3,7 @@
 //! `cargo test --release -p ontology-atlas --lib the_largest_vault -- --ignored --nocapture`.
 
 #![expect(
-    clippy::disallowed_methods,
+    clippy::disallowed_types,
     reason = "these tests start git to make the repository the check reads"
 )]
 

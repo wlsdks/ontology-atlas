@@ -28,7 +28,7 @@ fn folders() -> Folders {
     .unwrap();
     fs::write(code.join("src/pay.ts"), "export {};\n").unwrap();
     let text = |path: &Path| {
-        fs::canonicalize(path)
+        crate::verbatim::canonicalize(path)
             .unwrap()
             .to_string_lossy()
             .into_owned()

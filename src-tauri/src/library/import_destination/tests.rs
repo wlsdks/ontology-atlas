@@ -65,7 +65,7 @@ fn an_offered_landing_path_cannot_climb_out_of_sources() {
     let (fixture, vault) = fixture_with_vault("traversal");
     let original = fixture.join("plan.pdf");
     plant_file(&original, 200);
-    let canonical = fs::canonicalize(&original).unwrap();
+    let canonical = crate::verbatim::canonicalize(&original).unwrap();
     let mut keys = Vec::new();
     for (index, relative) in [
         "../escape.pdf",

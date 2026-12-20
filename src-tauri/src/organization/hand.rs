@@ -568,7 +568,7 @@ mod tests {
                 .join("crates/organization-documents/tests/fixtures/folder");
             copy_dated_long_ago(&fixture, &vault);
             dated_long_ago(&vault.join(READ_LOG_PATH), b"# Read log\n");
-            let vault = std::fs::canonicalize(vault).unwrap();
+            let vault = crate::verbatim::canonicalize(vault).unwrap();
             Self {
                 _scope: EnforcedScope::granting(std::slice::from_ref(&vault)),
                 base,
