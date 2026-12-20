@@ -275,15 +275,10 @@ fn start(
         let cwd = fix_sandbox::command_folder(&scope.places.folders, plan.cwd.as_deref())
             .ok_or("fix-cwd-outside")?;
         let temp = fix_sandbox::temp_folder(&scope.places.temp_parent, &terminal_id)?;
+        let end = fix_sandbox::CommandEnd::before(scope);
         let mut command = fix_sandbox::sandboxed_command(program, &cwd, scope, &temp);
         crate::child_process::no_console::hide_console(&mut command);
-        Terminal::spawn(
-            owner,
-            command,
-            plan.output_limit,
-            Some(temp),
-            Some(scope.clone()),
-        )?
+        Terminal::spawn(owner, command, plan.output_limit, Some(temp), Some(end))?
     } else {
         let cwd = plan.cwd.as_deref().map(Path::new);
         let mut command = fix_sandbox::approved_command(program, cwd, home, &fix.path_env);

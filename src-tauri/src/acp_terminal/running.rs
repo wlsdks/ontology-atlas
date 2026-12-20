@@ -11,7 +11,7 @@ use tokio::sync::watch;
 
 use super::{Owner, TerminalExit, TerminalOutput};
 use crate::child_process::signal::{Signal, signal_group};
-use fix_sandbox::{Scope, Tail};
+use fix_sandbox::{CommandEnd, Tail};
 
 pub(super) struct Terminal {
     pub(super) owner: Owner,
@@ -33,14 +33,14 @@ fn exit_of(status: std::process::ExitStatus) -> TerminalExit {
 }
 
 impl Terminal {
-    /// `scope` is the fix's sandbox for a sandboxed command: once it ends, the objects it wrote to
-    /// the fix's own store are copied into the repository before its end is reported.
+    /// `end` is what a sandboxed command leaves to settle (its new objects, a lock it held), done
+    /// once it ends and before its end is reported.
     pub(super) fn spawn(
         owner: Owner,
         mut command: Command,
         limit: usize,
         temp: Option<PathBuf>,
-        scope: Option<Scope>,
+        end: Option<CommandEnd>,
     ) -> Result<Self, String> {
         let mut child = match command.process_group(0).spawn() {
             Ok(child) => child,
@@ -87,7 +87,7 @@ impl Terminal {
             for reader in readers {
                 let _ = reader.join();
             }
-            if let Some(Err(err)) = scope.as_ref().map(fix_sandbox::keep_new_objects)
+            if let Some(Err(err)) = end.as_ref().map(CommandEnd::after)
                 && let Ok(mut kept) = kept_output.lock()
             {
                 kept.push(
