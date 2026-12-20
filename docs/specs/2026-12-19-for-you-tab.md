@@ -312,3 +312,4 @@ stay in slice 1; the exception's When row changes with the build slice's code.
   button under its own consequence, and one evidence line. The lede and the pinned decision bar
   are gone; the calm page shows working sessions, open questions, the last habit check and
   Improve's recent decisions.
+- 2026-12-20: For you presses Improve's Keep itself (decision e454cf78).

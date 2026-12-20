@@ -3,7 +3,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import { topologyProjectAddress } from '@/entities/project';
-import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
+import type { HarnessImproveKind, HarnessImproveProposal, HarnessImproveWriteError } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
@@ -13,7 +13,7 @@ import { Link } from '@/shared/ui/routing/link';
 
 import { conceptNameOf, forYouWaitingSince, waitAge, type ForYouAskRow, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
 import { conceptLineOf, ROW_GLYPH, useRowTitle } from './ForYouQueue';
-import { evidenceFigure, evidenceLineOf, formatBytes, kindTitle, problemOf, ruleOf, type ImproveT } from './harness-text';
+import { evidenceFigure, evidenceLineOf, formatBytes, keepRefusalOf, kindTitle, problemOf, ruleOf, type ImproveT } from './harness-text';
 
 /** Evidence sessions the open evidence line lists. */
 const EVIDENCE_SHOWN = 5;
@@ -38,12 +38,21 @@ const QUIET_BUTTON = cn(
   'border-transparent bg-[color:var(--color-overlay-2)] shadow-none hover:border-transparent hover:bg-[color:var(--color-overlay-3)] active:shadow-none',
 );
 
+/** A Keep pressed here: which proposal is being kept, and why each refused one was not. */
+export interface ForYouKeepState {
+  keeping: HarnessImproveKind | null;
+  refused: ReadonlyMap<HarnessImproveKind, HarnessImproveWriteError | null>;
+}
+
 export interface StageProps {
   row: ForYouRow;
   nowMs: number;
   onOpen: (row: ForYouRow) => void;
   /** Not now, for a Harness proposal; absent where the page cannot set one aside. */
   onNotNow?: (proposal: HarnessImproveProposal) => void;
+  /** Improve's Keep, for a Harness proposal; absent where Improve would not offer it, so the stage opens Improve. */
+  onKeep?: (proposal: HarnessImproveProposal) => void;
+  keepState?: ForYouKeepState;
   /** Claude Code's memory folder, named on the new file; `null` when Improve has not said. */
   memoryPath?: string | null;
 }
@@ -53,11 +62,13 @@ export interface StageProps {
  * that would change as the stage's one surface, what yes and no each do with each button under its
  * own consequence, and one evidence line.
  */
-export function ForYouStage({ row, nowMs, onOpen, onNotNow, memoryPath = null }: StageProps) {
+const NO_KEEP: ForYouKeepState = { keeping: null, refused: new Map() };
+
+export function ForYouStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState = NO_KEEP, memoryPath = null }: StageProps) {
   const title = useRowTitle()(row);
   return (
     <section data-testid="for-you-detail" data-row-kind={row.kind} aria-label={title} className="@container/stage flex w-full max-w-[56rem] min-w-0 flex-col">
-      {row.kind === 'harness' ? <HarnessStage proposal={row.proposal} row={row} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} memoryPath={memoryPath} /> : null}
+      {row.kind === 'harness' ? <HarnessStage proposal={row.proposal} row={row} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} memoryPath={memoryPath} /> : null}
       {row.kind === 'question' ? <QuestionStage row={row} onOpen={onOpen} /> : null}
       {row.kind === 'kept' ? <KeptStage row={row} onOpen={onOpen} /> : null}
       {row.kind === 'ask' ? <AskStage row={row} onOpen={onOpen} /> : null}
@@ -152,13 +163,32 @@ function Why({ label, children, more, clamp = true }: { label: string; children:
   );
 }
 
-function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow, memoryPath }: { proposal: HarnessImproveProposal; row: ForYouRow; nowMs: number; onOpen: (row: ForYouRow) => void; onNotNow?: (proposal: HarnessImproveProposal) => void; memoryPath: string | null }) {
+function HarnessStage({
+  proposal,
+  row,
+  nowMs,
+  onOpen,
+  onNotNow,
+  onKeep,
+  keepState,
+  memoryPath,
+}: {
+  proposal: HarnessImproveProposal;
+  row: ForYouRow;
+  nowMs: number;
+  onOpen: (row: ForYouRow) => void;
+  onNotNow?: (proposal: HarnessImproveProposal) => void;
+  onKeep?: (proposal: HarnessImproveProposal) => void;
+  keepState: ForYouKeepState;
+  memoryPath: string | null;
+}) {
   const t = useTranslations('forYou');
   const tImprove = useTranslations('harnessImprove');
   const locale = useLocale();
   const rule = ruleOf(tImprove, proposal.kind);
   const title = kindTitle(tImprove, proposal.kind);
   const since = forYouWaitingSince(row);
+  const refused = keepState.refused.has(proposal.kind) ? { error: keepState.refused.get(proposal.kind) ?? null } : null;
   return (
     <>
       <Who glyph="harness" name={t('groupHarness')} when={since === null ? null : <span className={SECONDARY}>{t('ago', { age: waitAge(Math.max(0, nowMs - since), locale) })}</span>} />
@@ -173,17 +203,36 @@ function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow, memoryPath }: { 
         </div>
         <p data-testid="for-you-rule" className={cn('break-keep text-display leading-prose', PRIMARY)}>{rule.body}</p>
       </div>
-      <p className="sr-only">{t('keys')}</p>
+      <p className="sr-only">{t(onKeep ? 'keys' : 'keysOpen')}</p>
       <Pair>
         <Consequence
           testId="for-you-yes"
           when={t('consequence.keep.when')}
           then={t('consequence.keep.then')}
           action={
-            <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
-              {t('action.improve')}
-              <KeyMark>↵</KeyMark>
-            </Button>
+            onKeep ? (
+              <Button
+                variant="primary"
+                size="sm"
+                className={KEYED}
+                data-testid="for-you-action"
+                data-action="keep"
+                data-kind={proposal.kind}
+                disabled={keepState.keeping !== null}
+                // The press keeps the proposal this button was drawn for; a double click's second press keeps nothing.
+                onClick={(event) => {
+                  if (event.detail <= 1) onKeep(proposal);
+                }}
+              >
+                {t('action.keep')}
+                <KeyMark>↵</KeyMark>
+              </Button>
+            ) : (
+              <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" data-action="improve" onClick={() => onOpen(row)}>
+                {t('action.improve')}
+                <KeyMark>↵</KeyMark>
+              </Button>
+            )
           }
         />
         <Consequence
@@ -192,7 +241,7 @@ function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow, memoryPath }: { 
           then={t('consequence.notNow.then')}
           action={
             onNotNow ? (
-              <Button variant="outline" size="sm" className={cn(QUIET_BUTTON, KEYED)} data-testid="for-you-not-now" onClick={() => onNotNow(proposal)}>
+              <Button variant="outline" size="sm" className={cn(QUIET_BUTTON, KEYED)} data-testid="for-you-not-now" disabled={keepState.keeping !== null} onClick={() => onNotNow(proposal)}>
                 {t('action.notNow')}
                 <KeyMark>N</KeyMark>
               </Button>
@@ -200,6 +249,11 @@ function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow, memoryPath }: { 
           }
         />
       </Pair>
+      {refused ? (
+        <p role="alert" data-testid="for-you-refused" className="mt-4 break-keep text-body leading-body text-[color:var(--color-status-warning)]">
+          {keepRefusalOf(tImprove, refused.error, proposal.file)}
+        </p>
+      ) : null}
       <Why label={t('why.evidence')} more={<EvidenceSessions proposal={proposal} t={tImprove} />} clamp={!tallied(proposal)}>
         <EvidenceLine proposal={proposal} />
       </Why>

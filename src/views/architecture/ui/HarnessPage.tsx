@@ -432,6 +432,12 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         * to its list pane and inspector (`HarnessPanes`).
         */}
       <main id="main" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {/* The page's lede, the body's first line; a door's stage says what to do instead. */}
+        {door ? null : (
+          <p data-testid="harness-lead" className={cn('shrink-0 break-keep pt-4 text-body leading-body text-[color:var(--color-text-secondary)]', HARNESS_GUTTER_X)}>
+            {t('explainer')}
+          </p>
+        )}
         <div
           role={door ? undefined : 'tabpanel'}
           id={door ? undefined : `harness-tabpanel-${view}`}
