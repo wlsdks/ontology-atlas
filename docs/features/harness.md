@@ -54,7 +54,8 @@ Hooks & CI · Improve, then Conflicts and Experiments. Checks shows as **Hooks &
 draws Setup and Context, Context holding the stage below.
 
 **The arrival is Improve** while it has proposals; otherwise Setup while this computer has no
-coding agent installed, then Context.
+coding agent installed; otherwise Improve when its last check read something, and Context when it
+read nothing or Improve is not drawn.
 Almost the whole harness lives in dot directories, which only the installed app's read-only harness
 commands can read. A pressed tab writes `?view=`, and an address that names a view always wins.
 

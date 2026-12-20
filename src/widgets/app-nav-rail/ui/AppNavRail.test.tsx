@@ -338,6 +338,8 @@ describe("the Needs input count on its own tile", () => {
   it("puts a finished install's notice on Harness where the codebase rail has no setup Agents tile", () => {
     renderRail(<AppNavRail visibleDestinations={codebaseRail} agentsNoticeCount={1} />);
     expect(screen.getByTestId("app-nav-rail-badge-architecture")).toHaveTextContent(/^1$/);
+    // The badge leads to Setup, the one Harness tab that clears it.
+    expect(screen.getByTestId("app-nav-rail-item-architecture").getAttribute("href")).toContain("view=setup");
     cleanup();
     renderRail(<AppNavRail visibleDestinations={new Set(["library", "agents", "git"])} agentsNoticeCount={1} />);
     expect(screen.getByTestId("app-nav-rail-badge-agents")).toHaveTextContent(/^1$/);

@@ -11,6 +11,7 @@ const query = (text: string) => {
 };
 
 const WITH_IMPROVE = { drawn: true, empty: false };
+const PROPOSING_IMPROVE = { drawn: true, empty: false, proposals: true };
 const EMPTY_IMPROVE = { drawn: true, empty: true };
 const NO_IMPROVE = { drawn: false, empty: false };
 
@@ -57,11 +58,13 @@ describe('resolveAddressView', () => {
     expect(resolveAddressView(query('view=setup&tab=models'), WITH_IMPROVE, true)).toBe('setup');
   });
 
-  it('arrives on Setup while no agent is installed, unless Improve has something, and on Context once one is or before it is known', () => {
+  it('arrives on Setup while no agent is installed, unless Improve holds proposals, and on Context once one is or before it is known', () => {
     expect(resolveAddressView(query(''), NO_IMPROVE, false)).toBe('setup');
     expect(resolveAddressView(query(''), EMPTY_IMPROVE, false)).toBe('setup');
     expect(resolveAddressView(query('view=improve'), NO_IMPROVE, false)).toBe('setup');
-    expect(resolveAddressView(query(''), WITH_IMPROVE, false)).toBe('improve');
+    expect(resolveAddressView(query(''), WITH_IMPROVE, false)).toBe('setup');
+    expect(resolveAddressView(query(''), PROPOSING_IMPROVE, false)).toBe('improve');
+    expect(resolveAddressView(query(''), WITH_IMPROVE, true)).toBe('improve');
     expect(resolveAddressView(query(''), NO_IMPROVE, true)).toBe('context');
     expect(resolveAddressView(query(''), NO_IMPROVE, null)).toBe('context');
   });

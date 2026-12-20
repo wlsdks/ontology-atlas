@@ -22,6 +22,16 @@ const shellMocks = vi.hoisted(() => ({
   },
   arriving: null as object | null,
   folder: null as string | null,
+  /** Whether the shell last told the install notice it stands where the notice is answered. */
+  atSetup: [] as boolean[],
+}));
+
+vi.mock("@/features/acp-doctor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/acp-doctor")>()),
+  useInstallNotice: (atDestination: boolean) => {
+    shellMocks.atSetup.push(atDestination);
+    return { count: 0, clear: () => undefined };
+  },
 }));
 
 /** The shell owns the rail's utility tier, so it stands even when no page injects a slot. */
@@ -94,6 +104,27 @@ beforeEach(() => {
   shellMocks.vault.isReloadingSameVault = false;
   shellMocks.arriving = null;
   shellMocks.folder = null;
+  shellMocks.atSetup = [];
+});
+
+describe("the install notice", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("clears on Harness › Setup and Agent setup, and stays on every other Harness tab", () => {
+    for (const [pathname, search, cleared] of [
+      ["/architecture/", "?view=setup", true],
+      ["/architecture/", "?view=context", false],
+      ["/architecture/", "", false],
+      ["/agents/", "", true],
+    ] as const) {
+      shellMocks.pathname = `/ko${pathname}`;
+      window.history.replaceState(null, "", `/ko${pathname}${search}`);
+      shellMocks.atSetup = [];
+      const { unmount } = render(<AppShell><div>page</div></AppShell>);
+      expect(shellMocks.atSetup.at(-1), `${pathname}${search}`).toBe(cleared);
+      unmount();
+    }
+  });
 });
 
 describe("a mapping run on the rail", () => {

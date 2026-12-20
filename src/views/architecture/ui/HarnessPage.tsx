@@ -179,7 +179,7 @@ function HarnessPageInner({ search, setup }: { search: HarnessSearch; setup: Rea
   // Read as of the router's latest navigation: a tab chosen by keyboard is focused and selected in one render.
   const view = resolveAddressView(
     useScreenSearch(search, harnessSearch),
-    { drawn: improveRoot !== null, empty: readNothing(improveState) },
+    { drawn: improveRoot !== null, empty: readNothing(improveState), proposals: (improveState?.proposals.length ?? 0) > 0 },
     agentInstalled,
   );
   const section: HarnessSectionTab | null = view === 'setup' || view === 'improve' || view === 'conflicts' || view === 'experiments' ? null : view;

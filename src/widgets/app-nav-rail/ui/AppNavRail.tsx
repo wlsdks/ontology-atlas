@@ -138,6 +138,8 @@ export function AppNavRail({
 
   const waitingCount = forYouCount + harnessImproveCount;
   const setupTileShown = !visibleDestinations || visibleDestinations.has("agents");
+  /** Where Agent setup has no tile, Harness › Setup holds what an install finished elsewhere changed. */
+  const setupBadge = !setupTileShown && agentsNoticeCount > 0;
 
   const activeId = resolveActiveNavRailItem(pathname);
   const mapEntryPending = useMapNavigationPending() !== null;
@@ -175,13 +177,15 @@ export function AppNavRail({
     },
     architecture: {
       id: "architecture",
-      // With proposals waiting the item lands on them; with none, Harness's own arrival rule decides.
+      // With proposals waiting the item lands on them; with an install to look at, on Setup, where
+      // its badge clears; otherwise Harness's own arrival rule decides.
       address: harnessImproveCount > 0
         ? withSearch(DESTINATION_ADDRESS.architecture, { view: "improve" })
-        : DESTINATION_ADDRESS.architecture,
+        : setupBadge
+          ? withSearch(DESTINATION_ADDRESS.architecture, { view: "setup" })
+          : DESTINATION_ADDRESS.architecture,
       label: t("architecture"),
-      // Where Agents has no tile, Harness › Setup holds what an install finished elsewhere changed.
-      badgeCount: setupTileShown ? undefined : agentsNoticeCount,
+      badgeCount: setupBadge ? agentsNoticeCount : undefined,
     },
     git: { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), badgeCount: gitDirtyCount },
     forYou: {

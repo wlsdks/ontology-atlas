@@ -278,8 +278,11 @@ function AppNavRailSlot() {
   const hydrated = useHydrated();
   const desktopWithoutVault = hydrated && !vault.manifest && !vault.partialTotal;
 
-  // Setup is the Agents page, or Harness on a codebase folder: either clears the install notice.
-  const atSetup = resolveActiveNavDestination(pathname) === "agents" || resolveActiveNavDestination(pathname) === "architecture";
+  // Setup is the Agent setup page, or Harness › Setup on a codebase folder: either clears the
+  // install notice; another Harness tab keeps it, so the badge leads to where it is answered.
+  const harnessView = new URLSearchParams(address.searchString).get("view");
+  const activeDestination = resolveActiveNavDestination(pathname);
+  const atSetup = activeDestination === "agents" || (activeDestination === "architecture" && harnessView === "setup");
   const installNotice = useInstallNotice(atSetup);
   const { rail: workRuns, meaningRunId } = useRailWorkRuns();
 

@@ -44,6 +44,8 @@ const state = {
   conflictsRoot: null as string | null,
   /** What Experiments' own read of the repository last answered. */
   experiments: { status: 'off' } as ReturnType<typeof useHarnessExperiments>['state'],
+  /** Whether detection found a coding agent on this computer; `null` before it answers. */
+  agentInstalled: null as boolean | null,
 };
 const readExperimentText = vi.fn<(file: string) => Promise<ExperimentText>>();
 const noticeShown = vi.fn(() => Promise.resolve());
@@ -85,6 +87,9 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (im
 vi.mock('@/shared/lib/harness-improve/tauri-harness-improve', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/harness-improve/tauri-harness-improve')>()),
   harnessImproveAvailable: () => state.app,
+}));
+vi.mock('@/views/architecture/model/use-agent-installed', () => ({
+  useAgentInstalled: () => state.agentInstalled,
 }));
 vi.mock('@/entities/harness-improve', () => ({
   useHarnessImprove: (root: string | null) => {
@@ -181,6 +186,7 @@ beforeEach(() => {
   state.conflicts = { answer: null, count: null, drawn: false };
   state.conflictsRoot = null;
   state.experiments = { status: 'off' };
+  state.agentInstalled = null;
   readExperimentText.mockReset();
   readExperimentText.mockImplementation((file) => Promise.resolve({ file, text: `# ${file}\n`, bytes: 0, followUps: [] }));
   noticeShown.mockClear();
@@ -293,6 +299,24 @@ describe('Improve', () => {
     expect(state.improveRoot).toBe('/repo');
     expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
     expect(window.location.search).toBe('');
+  });
+
+  it('arrives on Setup, not a never-checked Improve, while this computer has no coding agent', async () => {
+    state.app = true;
+    state.agentInstalled = false;
+    state.improve = improveStateFixture({ status: NEVER_CHECKED, proposals: [] });
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    await mount();
+    expect(document.querySelector('#harness-tab-setup')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('arrives on Improve while it holds proposals, even with no coding agent', async () => {
+    state.app = true;
+    state.agentInstalled = false;
+    state.improve = improveStateFixture();
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    await mount();
+    expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
   });
 
   it('draws Setup and Context alone before a repository is connected, and lands Improve’s address on the door', async () => {

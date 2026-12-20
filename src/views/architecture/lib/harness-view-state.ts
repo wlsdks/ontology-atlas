@@ -27,19 +27,24 @@ export interface ImproveAvailability {
   drawn: boolean;
   /** Its last check read nothing, so it has nothing to show on arrival. */
   empty: boolean;
+  /** It holds a proposal to decide; only that outranks Setup while no agent is installed. */
+  proposals?: boolean;
 }
 
 /**
  * The view to show. A named view stands unless it is Improve without its tab, or Conflicts without
  * a connected repository, which `improve.drawn` also says; with one, Conflicts explains why its tab
- * is missing. A plain address arrives on Improve when it is drawn and has read something, and
- * otherwise on Setup while no agent is installed (`agentInstalled` false) or Context.
+ * is missing. A plain address arrives on Improve while it holds proposals; otherwise on Setup
+ * while no agent is installed (`agentInstalled` false); otherwise on Improve when it has read
+ * something, and on Context when it has not.
  */
 export function resolveAddressView(search: HarnessSearch, improve: ImproveAvailability, agentInstalled: boolean | null = null): HarnessView {
   const fallback = fallbackView(agentInstalled);
   if (search.view === 'improve' || search.view === 'conflicts') return improve.drawn ? search.view : fallback;
   if (search.view !== undefined) return search.view;
   if (RETIRED_KEYS.some((key) => Object.hasOwn(search, key))) return fallback;
+  if (improve.drawn && improve.proposals) return ARRIVAL_VIEW;
+  if (agentInstalled === false) return fallback;
   return improve.drawn && !improve.empty ? ARRIVAL_VIEW : fallback;
 }
 
