@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { readSourceCopy, subscribeSourceCopy, type SourceCopyJob } from "../lib/sources/add-sources";
+import type { NoteVaultPick } from "@/shared/lib/vault-folder/native-vault/note-vault-protocol";
 import {
   armTauriSourceDrop,
   subscribeTauriSourceDrop,
@@ -24,20 +25,24 @@ export function useSourceCopy(scope: string): SourceCopyJob | null {
 /**
  * Drops anywhere on the window while the stage is on screen. Rust takes the paths from the native
  * drop and offers them; the page only hears what was offered. Without a native folder path there
- * is no Rust to offer, so nothing is armed and `over` stays false.
+ * is no Rust to offer, so nothing is armed and `over` stays false. A dropped note vault is offered
+ * for its confirm instead of copied.
  */
 export function useSourceDrop({
   nativeRootPath,
   onRequest,
+  onNoteVault,
 }: {
   nativeRootPath: string | null;
   onRequest: (request: CopyRequest) => void;
+  /** Without it a dropped note vault is heard and dropped: only the Library's empty stage offers its confirm. */
+  onNoteVault?: (vault: NoteVaultPick) => void;
 }): { over: boolean } {
   const [over, setOver] = useState(false);
-  const latest = useRef(onRequest);
+  const latest = useRef({ onRequest, onNoteVault });
   useEffect(() => {
-    latest.current = onRequest;
-  }, [onRequest]);
+    latest.current = { onRequest, onNoteVault };
+  }, [onRequest, onNoteVault]);
 
   useEffect(() => {
     if (!nativeRootPath) return;
@@ -49,7 +54,10 @@ export function useSourceDrop({
       else if (event.phase === "offered") {
         setOver(false);
         const request = requestFromNativeOffer(nativeRootPath, event.offer);
-        if (requestHasNews(request)) latest.current(request);
+        if (requestHasNews(request)) latest.current.onRequest(request);
+      } else if (event.phase === "noteVault") {
+        setOver(false);
+        latest.current.onNoteVault?.(event.vault);
       }
     });
     return () => {

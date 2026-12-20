@@ -17,13 +17,17 @@ function readIfPresent(root, relativePath) {
   return fs.existsSync(absolute) ? fs.readFileSync(absolute, "utf8") : null;
 }
 
-/** Reads the declared version from each file in `APP_VERSION_FILES`; a missing file or field is `undefined`. */
-export function readAppVersions(root) {
+/**
+ * Reads the declared version from each file in `APP_VERSION_FILES`; a missing file or field is
+ * `undefined`. `read(relativePath)` answers a file's text or `null`, from the working tree at
+ * `root` unless given, such as a commit's files through `git show`.
+ */
+export function readAppVersions(root, read = (relativePath) => readIfPresent(root, relativePath)) {
   const jsonVersion = (relativePath) => {
-    const text = readIfPresent(root, relativePath);
+    const text = read(relativePath);
     return text === null ? undefined : JSON.parse(text).version;
   };
-  const cargoToml = readIfPresent(root, APP_VERSION_FILES.cargo);
+  const cargoToml = read(APP_VERSION_FILES.cargo);
   return {
     package: jsonVersion(APP_VERSION_FILES.package),
     tauri: jsonVersion(APP_VERSION_FILES.tauri),

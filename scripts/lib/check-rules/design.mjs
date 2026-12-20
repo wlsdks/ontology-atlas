@@ -26,6 +26,12 @@ export const rules = [
     matches: [/^scripts\/design\/design-tokens(?:\.test)?\.mjs$/],
   },
   {
+    order: 107,
+    command: 'pnpm test:persona:ask',
+    reason: 'the persona panel, its cards or its runner changed',
+    matches: [/^scripts\/design\/persona-ask(?:\.test)?\.mjs$/, /^docs\/design\/persona-panel\.md$/],
+  },
+  {
     order: 110,
     command: 'pnpm test:ui:audit',
     reason: 'the rendered audit collector or numerical judge changed',

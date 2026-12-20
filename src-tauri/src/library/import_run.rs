@@ -7,17 +7,23 @@ use std::io::{Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use super::file_hashing::copy_hashing;
-use super::import_destination::{name_taken, split_destination, split_stem_and_extension};
-use super::source_copy::copy_source_into;
+use super::import_destination::{
+    existing_file_hashes, name_taken, split_destination, split_stem_and_extension,
+};
+use super::note_vault::NOTE_VAULT_SOURCES_FOLDER;
+use super::source_copy::{Placed, copy_source_into, place_source_at};
 use super::source_import::SourceImportResult;
-use super::source_offer::{SourceOffer, open_offered_file};
+use super::source_offer::{Landing, SourceOffer, open_offered_file};
 
 pub(super) struct ImportRun<'a> {
     pub(super) root_path: &'a str,
     pub(super) folder: &'static str,
+    /// The open folder.
+    pub(super) root: PathBuf,
     pub(super) target: PathBuf,
-    /// `(sha256, relative path)` of every file already under the folder, hashed once per import.
-    pub(super) existing: Vec<(String, String)>,
+    /// `(sha256, relative path)` of every file already under the folder, hashed once per import
+    /// when its first first-free-name offer comes; a note-vault copy never asks.
+    pub(super) existing: Option<Vec<(String, String)>>,
     pub(super) landed: HashMap<PathBuf, String>,
     pub(super) folder_names: HashMap<PathBuf, HashMap<String, String>>,
 }
@@ -58,8 +64,20 @@ impl ImportRun<'_> {
             Ok(measured) => measured,
             Err(_) => return failure("source-unreadable"),
         };
+        if offer.landing == Landing::ReplaceSamePath {
+            let placed =
+                self.place_note_vault_copy(picked_name, &folders, &base_name, &hash, source);
+            if let Some(relative) = placed
+                .relative_path
+                .as_ref()
+                .filter(|_| placed.status != "failed")
+            {
+                self.landed.insert(canonical.clone(), relative.clone());
+            }
+            return placed;
+        }
         if let Some((_, relative)) = self
-            .existing
+            .existing_hashes()
             .iter()
             .find(|(existing_hash, _)| *existing_hash == hash)
         {
@@ -71,7 +89,7 @@ impl ImportRun<'_> {
             );
         }
 
-        let (directory, folders) = match self.prepare_destination_folders(&folders) {
+        let (directory, folders) = match self.prepare_destination_folders(&folders, true) {
             Ok(prepared) => prepared,
             Err(reason) => return failure(&reason),
         };
@@ -107,7 +125,8 @@ impl ImportRun<'_> {
         };
         let renamed = candidate != base_name;
         let relative = format!("{folder_relative}/{candidate}");
-        self.existing.push((hash.clone(), relative.clone()));
+        self.existing_hashes()
+            .push((hash.clone(), relative.clone()));
         self.landed.insert(canonical.clone(), relative.clone());
         SourceImportResult {
             picked_name,
@@ -121,22 +140,89 @@ impl ImportRun<'_> {
 }
 
 impl ImportRun<'_> {
+    fn existing_hashes(&mut self) -> &mut Vec<(String, String)> {
+        let (root, folder) = (&self.root, self.folder);
+        self.existing
+            .get_or_insert_with(|| existing_file_hashes(root, folder).unwrap_or_default())
+    }
+
+    /// A note-vault file lands at its own path under `obsidian/<vault>/`, never a numbered name:
+    /// an earlier copy with other bytes is replaced and one with the same bytes is left. Its
+    /// folders keep the vault's letter case, so a replaced copy is the one the scan compared.
+    fn place_note_vault_copy(
+        &mut self,
+        picked_name: String,
+        folders: &[String],
+        base_name: &str,
+        hash: &str,
+        mut source: std::fs::File,
+    ) -> SourceImportResult {
+        let failure = |reason: &str| failed_import_result(&picked_name, reason);
+        if folders.first().map(String::as_str) != Some(NOTE_VAULT_SOURCES_FOLDER)
+            || folders.len() < 2
+        {
+            return failure("source-not-offered");
+        }
+        let folders = match self.prepare_destination_folders(folders, false) {
+            Ok((_, folders)) => folders,
+            Err(reason) => return failure(&reason),
+        };
+        let folder_relative = std::iter::once(self.folder)
+            .chain(folders.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+            .join("/");
+        let (placed, hash_now, length) = match place_source_at(
+            self.root_path,
+            &folder_relative,
+            base_name,
+            hash,
+            &mut source,
+        ) {
+            Ok(placed) => placed,
+            Err(error) => return failure(&error),
+        };
+        let relative = format!("{folder_relative}/{base_name}");
+        if let Some(existing) = self.existing.as_mut() {
+            existing.push((hash_now.clone(), relative.clone()));
+        }
+        if placed == Placed::Same {
+            return duplicate_import_result(picked_name, relative, Some(hash_now), Some(length));
+        }
+        SourceImportResult {
+            picked_name,
+            status: if placed == Placed::Replaced {
+                "replaced"
+            } else {
+                "added"
+            }
+            .into(),
+            relative_path: Some(relative),
+            sha256: Some(hash_now),
+            size: Some(length),
+            reason: None,
+        }
+    }
+
     /// Creates each folder below the destination, refusing a link or a file in the way, as
-    /// the sources folder itself is checked; the platform writer then re-checks. A folder
-    /// named like an existing one in another letter case is that folder (`Meetings` joins
-    /// `meetings`), so a case-sensitive disk never grows a second one beside it.
+    /// the sources folder itself is checked; the platform writer then re-checks. With
+    /// `fold_case`, a folder named like an existing one in another letter case is that folder
+    /// (`Meetings` joins `meetings`), so a case-sensitive disk never grows a second one beside it.
     fn prepare_destination_folders(
         &mut self,
         folders: &[String],
+        fold_case: bool,
     ) -> Result<(PathBuf, Vec<String>), String> {
         let mut directory = self.target.clone();
         let mut placed = Vec::with_capacity(folders.len());
         for asked in folders {
-            let name = self
-                .folder_names_in(&directory)
-                .get(&asked.to_lowercase())
-                .cloned()
-                .unwrap_or_else(|| asked.clone());
+            let name = if fold_case {
+                self.folder_names_in(&directory)
+                    .get(&asked.to_lowercase())
+                    .cloned()
+                    .unwrap_or_else(|| asked.clone())
+            } else {
+                asked.clone()
+            };
             let parent = directory.clone();
             directory.push(&name);
             match fs::symlink_metadata(&directory) {

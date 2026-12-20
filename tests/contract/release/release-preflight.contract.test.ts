@@ -133,27 +133,27 @@ describe("the rehearsal covers every release job", () => {
 
   it("actually reads the tag verification and source admission steps of the admit-release job", () => {
     expect(admissionSteps.map((step) => step.name)).toContain("Verify requested release version");
-    expect(admissionSteps.map((step) => step.name)).toContain("Admit tag at current main SHA");
+    expect(admissionSteps.map((step) => step.name)).toContain("Admit the tag's commit on main's history");
   });
 
-  it("given an existing tag, builds the admission command with the full SHA of the current HEAD", () => {
+  it("given an existing tag, builds the admission command with the current HEAD standing for main's head", () => {
     const sha = currentHeadSha(root);
     expect(sha).toMatch(/^[0-9a-f]{40}$/i);
     expect(admissionCheckCommands("v1.2.3", sha)).toEqual([
       {
-        name: "Verify requested release version",
-        argv: ["pnpm", "desktop:release-tag", "--", "--tag=v1.2.3"],
-      },
-      {
-        name: "Admit tag at current main SHA",
+        name: "Admit the tag's commit on main's history",
         argv: [
           "pnpm",
           "desktop:release-source",
           "--",
           "--mode=admit",
           "--tag=v1.2.3",
-          `--sha=${sha}`,
+          `--main-sha=${sha}`,
         ],
+      },
+      {
+        name: "Verify requested release version",
+        argv: ["pnpm", "desktop:release-tag", "--", "--tag=v1.2.3", "--ref=v1.2.3"],
       },
     ]);
   });
@@ -170,7 +170,7 @@ describe("the rehearsal covers every release job", () => {
 
     expect(rehearsal.status, rehearsal.stderr).toBe(0);
     expect(rehearsal.stdout).toContain("SKIP [admit-release] Verify requested release version");
-    expect(rehearsal.stdout).toContain("SKIP [admit-release] Admit tag at current main SHA");
+    expect(rehearsal.stdout).toContain("SKIP [admit-release] Admit the tag's commit on main's history");
     expect(rehearsal.stdout).toContain("ADMISSION SKIP");
   });
 
@@ -184,10 +184,10 @@ describe("the rehearsal covers every release job", () => {
 
     expect(rehearsal.status, rehearsal.stderr).toBe(0);
     expect(rehearsal.stdout).toContain(
-      "RUN [admit-release] Verify requested release version — pnpm desktop:release-tag -- --tag=v1.2.3",
+      "RUN [admit-release] Verify requested release version — pnpm desktop:release-tag -- --tag=v1.2.3 --ref=v1.2.3",
     );
     expect(rehearsal.stdout).toContain(
-      `RUN [admit-release] Admit tag at current main SHA — pnpm desktop:release-source -- --mode=admit --tag=v1.2.3 --sha=${sha}`,
+      `RUN [admit-release] Admit the tag's commit on main's history — pnpm desktop:release-source -- --mode=admit --tag=v1.2.3 --main-sha=${sha}`,
     );
   });
 

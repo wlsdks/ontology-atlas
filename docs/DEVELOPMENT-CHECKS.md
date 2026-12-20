@@ -333,12 +333,27 @@ carries the same line. It still merges: whoever cuts the next stable release
 owns the red, because the release browser gate refuses it until the spec is
 fixed or quarantined with that run as evidence.
 
-While a `Release Desktop` run is unfinished, `pnpm pr:land` merges nothing: it
-prints the run it waits for, CI goes on, and a green pull request or train
-merges when the run ends. The wait also covers the 15 minutes after a commit
-sets a new version on `main`, until that version's run starts, and it ignores a
-run left unfinished for two hours. `gh run cancel <run>` gives a release up and
-ends the wait.
+A red run's failed jobs rerun once on the same head only when the runner, not
+the code, failed them. The verdict reads every job of the red runs: a job that
+only reads other jobs' results (`Required checks`, the one context `main`
+requires, and the other `Require every ...` aggregates) does not count, and
+each failed lane behind it must have stopped at a setup step (checkout,
+toolchain, dependency install, cache, a handed-over artifact) or at no step at
+all. A lane that stopped at a test, lint or build step is handed back without a
+rerun, since the same commit is judged the same way; `--flaky=<job>` names a
+lane known to flake, which then reruns once without naming the aggregate. A
+job no runner took reruns up to twice, as before.
+
+Each `pnpm pr:land <number>` appends one JSON line to `atlas/landings.jsonl` in
+the repository's common Git folder: the pull request, its start and end, its
+minutes, the minutes it waited on each cause (`CI running`, `train`,
+`rerun of an infrastructure failure`, `fast-path lock`, `other`) and its
+outcome (`merged`, `queued`, `not merged`). It stays on this machine and is
+never tracked.
+
+A `Release Desktop` run never holds `pnpm pr:land`: the release builds the
+commit its tag names, a commit `main` had, so `main` keeps merging while it
+runs (`docs/DESKTOP-MACOS.md`, "Release runbook").
 
 ## Lane budgets
 
@@ -493,6 +508,7 @@ What each contributor command answers, sorted by command.
 | `pnpm perf:meaning -- --files=10000 --files=50000 --shape=key` | Search by meaning's preparation through Ollama on this computer: passages per generated vault (split by the app's index), embedding throughput per model, the preparation time it implies, one-question latency, and the runner's physical footprint, each with the load average; passage counts only without Ollama; a few minutes. `--builtin` measures the app's own job and search with the built-in model instead, on a store `perf:builtin-model --only=prepare` made (`--model-store=<folder>`; nothing is downloaded): passages per second, the app's peak footprint and heap while preparing, its footprint 60 s after, cold and loaded question latency, and `plan` on an unchanged folder, for 2,000 and 10,000 files; the first release build takes minutes |
 | `pnpm perf:meaning-quality` | Recall@8 of the Wiki question desk on the labelled fixture (`tests/fixtures/meaning-search/`, 60 questions): the desk's word search against word plus meaning fused by reciprocal rank, per Ollama embedding model and per subset; word only without Ollama. Passages come from the app's index through the release `vault-index-bench`, which the first run builds; about a minute after that |
 | `pnpm perf:vault-index -- --files=10000 --files=50000 --shape=key --shape=all --check` | The installed app's search index on generated vaults: build, reopen, one-file update, ranked search, size and peak memory against their limits; a few minutes |
+| `pnpm persona:ask -- --image=<png>[,<png>] [--persona=<id,...>\|all] [--ask=<question>] [--model=sonnet] [--budget=0.5] [--out=<dir>]` | Asks the persona panel of `docs/design/persona-panel.md` about screen images: one fresh headless `claude -p` per card, given only its card, the images and the panel's five questions, in a scratch folder outside the repository, with only `Read`. Prints each persona's answers and cost; `--out` also writes them to that folder. The product-designer runs it on its mockups and on the built captures; the answers are evidence about first contact, never the owner's verdict. About $0.03 and 15 s a persona with Sonnet (2026-12-20) |
 | `pnpm pr:ci <n>` | Mark a finished draft ready so its CI runs before `pnpm pr:land` |
 | `pnpm pr:land --plan <n...>` | Dry-run a merge |
 | `pnpm pr:land <n>` | Merge a pull request on its own CI run. A head behind `main` also merges directly when it shares no file with `main` and every contract and the tests reaching both sides pass on the trial merge; otherwise it takes the train. While `main`'s newest whole browser run is red it names the failing specs and still merges |
@@ -505,6 +521,7 @@ What each contributor command answers, sorted by command.
 | `pnpm rust:test [-- <nextest args>]` | The Rust tests under cargo-nextest on `src-tauri/Cargo.toml` (`-p <crate>` or `--workspace`; a bare word filters test names as under `cargo test`), each test in its own process, a failure retried once and shown as `FLAKY` when the retry passes (`src-tauri/.config/nextest.toml`). `pnpm checks:changed` names it, with each package a change touched (the app's after `pnpm mcp:build-binary`), for a change under `src-tauri/crates/<crate>/` or to the app's Rust, and leaves it out when `pnpm test:desktop:bridge` already tests every crate; CI tests them, with their dependents, in `windows-beta-check.yml`. Exits 1 with one line naming `brew install cargo-nextest` or `cargo install cargo-nextest --locked` when nextest is missing. The workspace has no doc-tests |
 | `pnpm seo:check` | After `pnpm build:site`: every sitemap URL in `out/` canonicalizes to itself, every other indexable page consolidates into a sitemap URL, `/` and each locale root point at `/{locale}/download/`, and titles and descriptions are unique per locale |
 | `pnpm site:diff -- --next=<next out folder> --vite=out` | Page-by-page parity of the site folder with a Next export kept as an artifact: whole heads (minus each side's own scripts, stylesheets and preloads), `<html lang>`, `<a href>` and `<img>` attribute sets in document order, visible text, HTML bytes not larger, the policy meta before any script, and byte-identical `robots.txt`, `sitemap.xml`, `llms.txt` and `llms-full.txt`. `--list-allowed` prints each allowed difference with its reason. Build both from the same commit, since the sitemap's `lastmod` comes from Git |
+| `pnpm test:persona:ask` | The persona panel's runner reads every card and question of the committed panel and keeps the designer's intent out of the prompt |
 | `pnpm tests:fail-first [base] [--head=<ref>] [--limit=<seconds>] [--json]` | Whether the tests of a fix can fail: for each `fix:` commit of `base..head` (default `origin/main..HEAD`) the Vitest and `node --test` cases it adds or changes run with every other file as it was before that commit, in a temporary worktree that borrows this checkout's `node_modules` and goes away at the end, on Ctrl+C too. It reads commits, so commit first; the checkout itself is never touched. It names first a fix whose every test was judged and holds without it, then each new test that holds without its fix too (often a fair guard of what must stay), then tests that ask for a name the old code lacks (they show nothing yet, and are no proof), and what it could not judge. A failure counts only when the same test passes there with the fix in place. Rust tests and browser specs are listed with the command to run by hand; a test that starts a Rust program is judged only when that program is built from the same sources. About 10 s per fix, four workers at most; it informs and blocks nothing |
 | `pnpm typecheck` | Types across every file, the generated route tree included |
 | `pnpm ui:audit -- --url=<base> --route=<path> [--setup=<module.mjs>]` | Prepare an interactive state with an optional local module, then measure rendered facts per width: horizontal overflow, occluded or unreachable controls, small touch targets, off-ramp type/radius/shadow values, low contrast, unequal repeated sets, scroll-end reserve |

@@ -7,28 +7,57 @@ when choosing clearance, scrolling and the proof surface.
 - A **ramp** is the finite set of allowed type, radius, shadow, and motion values.
 - A **hard cut** is a surface appearing or disappearing in one frame.
 
-## 0-P. Design with the planner
+## 0-P. Design with the trio
 
-The owner asked for this on 2026-12-13: design work is a conversation with the
-planner agent (`product-planner`), not a solo build. It applies to any change a
-person will see in a screen or a flow; code with no visible result skips it.
+The owner asked for this on 2026-12-13 and widened it on 2026-12-20, after a
+destination shipped that its designer first saw built: design work is a
+conversation of three agents before anyone builds, not a solo build and not a
+review afterwards. It applies to any change a person will see in a screen or
+a flow; code with no visible result skips it, and a words-only change needs
+only the content-designer.
 
-1. **Before building**, start one `product-planner` as a design partner.
-   Give it the owner's words, a capture of the screen today, what you intend
-   and why, and what you are unsure of. Ask who meets this screen at which
-   moment, whether the change serves them, and what to drop.
-2. **Talk it through.** Answer its questions and say where you disagree, in the
-   same conversation (`SendMessage` on Claude; the host's own follow-up
-   elsewhere). Settle the intent in a few sentences before the first edit.
-3. **After building**, send the same agent the before and after captures and ask
-   whether the result does what you agreed. Fix what you both accept, and look
-   again.
-4. Put the agreed intent, what its view changed and any open disagreement in the
-   pull request. When you cannot agree, the owner's words decide; ask the owner
-   only when they do not settle it.
+- **product-designer** draws: the picture, its sizes, the screen patterns.
+- **product-planner** rules: who meets the screen at which moment, the flow,
+  and what each source really holds.
+- **content-designer** names: every label, sentence and empty state, en/ko.
 
-Where no agent can be started, say so in the pull request and write the intent
-there yourself. This is the owner's named exception to "never delegate to verify
+The base persona is every developer. A screen spends one hero, draws a
+quantity, comparison or time as a small figure rather than a sentence when
+that is faster to read, and carries no more than its first five seconds need
+(`.claude/agents/product-designer.md` › The person and the bar).
+Every draft and build answers `docs/design/screen-judgement.md` first.
+
+1. **Capture today with real data.** Give the trio the owner's words, a
+   capture of the screen today with the data the person really has (the
+   installed app or a vault that reproduces the state), what you intend and
+   what you are unsure of. A state no fixture reproduces is named, never
+   imagined.
+2. **The planner rules on data, the designer draws.** The planner says what
+   each source holds and what would need a new read or a decision; the
+   designer draws distinct directions on that data (three for a new or
+   regrouped surface, one inside a chosen shape).
+3. **Ask the persona panel, then critique against the goal.** The designer
+   runs `pnpm persona:ask` on its draft (`docs/design/persona-panel.md`) and
+   redraws before anyone critiques a draft the panel misread. Then the
+   planner and the content-designer each write a critique before reading the
+   other's, each point naming the goal it serves. The designer merges, and the loop runs again while a critique still
+   names a goal the picture misses; the round cap in
+   `docs/engineering/agent-team.md` › Messages holds, and the owner's words
+   decide what the trio cannot settle.
+4. **Hand off the build sheet.** The merged mockups for every touched state
+   at 1440 and 2400, the scale sheet, the motion per state, the copy table,
+   and which parts are buildable now. The implementer builds from it without
+   choosing a value.
+5. **After building**, the designer compares the captures with its mockups
+   at the same widths, runs the persona panel on them and walks the screen end
+   to end; the planner judges it as the person would. Fix what they find before the owner looks.
+6. Put the agreed intent, the mockup paths (attached, never committed), what
+   each agent changed and any open disagreement in the pull request.
+
+The trio talks directly (`SendMessage` on Claude); where a host has no
+message tool, each writes to the task folder and the lead relays. Where no
+agent can be started, say so in the pull request and write the intent there
+yourself. This is the owner's named exception to "never delegate to verify
 your own work" in `AGENTS.md`, for design only.
 
 ## 0-Z. Search before adding a value

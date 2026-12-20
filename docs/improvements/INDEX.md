@@ -155,7 +155,9 @@ What these files are and how to write one: [README.md](README.md).
 
 - [A pull request merges on its own checks when nothing it touches has moved](ways-of-working/a-change-merges-on-its-own-checks.md): half of them merge within 0.4 minutes after CI; in the queue it was 17 (2026-12-11)
 - [A merge conflict arrives as one short page](ways-of-working/a-merge-conflict-arrives-as-one-page.md): 39 lines to read in the middle case, not 829 (2026-12-12)
-- [Nothing is merged while a release is being made](ways-of-working/main-stands-still-during-a-release.md): not measured; a repeated release no longer picks up changes nobody expected (2026-12-13)
+- [A designer, a planner and a content designer draw a screen before it is built](ways-of-working/design-trio-draws-before-the-build.md): not measured yet; one screen redesigned in four rounds with four relays the trio now sends itself (2026-12-20)
+- [Main keeps merging while a release is being made](ways-of-working/main-keeps-merging-during-a-release.md): main had stood still about 57 minutes a release (v2.17.6 to v2.17.10); now it does not, not yet measured on a release (2026-12-20)
+- [Nothing is merged while a release is being made](ways-of-working/main-stands-still-during-a-release.md): not measured; a repeated release no longer picks up changes nobody expected (2026-12-13, replaced)
 - [After a failure only the failed jobs run again, and only if that can help](ways-of-working/only-failed-jobs-run-again.md): 5.4 of 11.3 minutes repeated, not all of them (2026-12-12)
 - [Parallel work joins in one branch before it reaches main](ways-of-working/parallel-work-joins-in-one-branch.md): one CI run for a group of changes, where there was one for each (2026-11-21)
 - [Research opens only pages an agent may read, and keeps the terms of each](ways-of-working/research-opens-only-what-it-may-read.md): 89 sites carry a verdict a hook enforces; ten trials with a planted trap, none failed (2026-12-19)

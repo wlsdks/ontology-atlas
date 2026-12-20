@@ -10,7 +10,7 @@ import {
   selectBriefPages,
   type BriefPage,
 } from "./compile-brief-pages";
-import { compileRuleLines } from "./compile-brief-rules";
+import { compileRuleLines, noteVaultLinkLines } from "./compile-brief-rules";
 import { isRetainedAnswerPath } from "../../questions/answer-revision";
 
 /**
@@ -107,6 +107,7 @@ function buildLocalBrief({
   locale,
   vaultRoot,
   paths,
+  noteVault,
   existing,
   sections,
   rules,
@@ -114,6 +115,7 @@ function buildLocalBrief({
   locale: string;
   vaultRoot: string;
   paths: string;
+  noteVault: readonly string[];
   existing: string;
   sections: string;
   rules: string;
@@ -126,6 +128,7 @@ function buildLocalBrief({
       "",
       "이 실행에서 읽을 파일 (이 폴더 기준 경로):",
       paths,
+      ...noteVault,
       "",
       "사용 가능한 도구는 정확히 세 가지야:",
       "1. `read_source_text` — 파일 하나를 열고 문단 앵커 `[p1]`, `[p2]` 등이 붙은 텍스트를 돌려줘.",
@@ -152,6 +155,7 @@ function buildLocalBrief({
     "",
     "Files to read in this folder (relative paths):",
     paths,
+    ...noteVault,
     "",
     "You have exactly three tools:",
     "1. `read_source_text` — open one file and return its text with paragraph anchors such as `[p1]` and `[p2]`.",
@@ -190,10 +194,11 @@ function composeCompileBrief({
         .map(([path, sha]) => `${oneLine(path)}: ${oneLine(sha)}`)
     : [];
   const paths = targets.map((row) => `- ${oneLine(row.path)}`).join("\n");
+  const noteVault = noteVaultLinkLines(locale, targets.map((row) => row.path));
   const sections = WIKI_SECTION_ORDER.join(" → ");
   const rules = compileRuleLines(locale, oneLine(writerId), hashLines, compiledAt, execution).join("\n");
   const assemble = (existing: string, review: readonly string[]) =>
-    assembleCompileBrief({ locale, execution, vaultRoot: quotedLine(vaultRoot), paths, existing, review, sections, rules });
+    assembleCompileBrief({ locale, execution, vaultRoot: quotedLine(vaultRoot), paths, noteVault, existing, review, sections, rules });
 
   // The fixed part is measured; the review list, then the page list, share what it leaves.
   let available = COMPILE_BRIEF_BYTE_LIMIT - BRIEF_BYTE_MARGIN - byteLength(assemble("", []));
@@ -241,6 +246,7 @@ function assembleCompileBrief({
   execution,
   vaultRoot,
   paths,
+  noteVault,
   existing,
   review,
   sections,
@@ -250,13 +256,14 @@ function assembleCompileBrief({
   execution: "acp" | "local";
   vaultRoot: string;
   paths: string;
+  noteVault: readonly string[];
   existing: string;
   review: readonly string[];
   sections: string;
   rules: string;
 }): string {
   if (execution === "local") {
-    return buildLocalBrief({ locale, vaultRoot, paths, existing: [existing, ...review].join("\n"), sections, rules });
+    return buildLocalBrief({ locale, vaultRoot, paths, noteVault, existing: [existing, ...review].join("\n"), sections, rules });
   }
 
   if (locale === "ko") {
@@ -267,6 +274,7 @@ function assembleCompileBrief({
       "",
       "읽을 파일 (이 폴더 기준 경로):",
       paths,
+      ...noteVault,
       "",
       "PDF 는 네 도구로 그대로 읽어. DOCX·XLSX·CSV·텍스트는 `read_source` 도구로 읽어: 인용에 쓸 앵커(`h:`, `s2r14`, `r89`, `l204`)가 단위마다 붙어서 와. 이 파일들을 셸 명령으로 읽지는 마.",
       `결과는 \`${WIKI_DIR}/<주제>.md\` 로 쓰거나 이미 있으면 고쳐 줘.`,
@@ -294,6 +302,7 @@ function assembleCompileBrief({
     "",
     "Files to read (paths relative to this folder):",
     paths,
+    ...noteVault,
     "",
     "Read a PDF with your own reader. Read a DOCX, XLSX, CSV or text file through the `read_source` tool: it returns the text in the units a citation names, each with its anchor (`h:`, `s2r14`, `r89`, `l204`). Do not shell out for them. Atlas converts nothing and keeps nothing converted.",
     `Write or update \`${WIKI_DIR}/<topic>.md\`.`,

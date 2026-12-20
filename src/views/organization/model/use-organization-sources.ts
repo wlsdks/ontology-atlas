@@ -9,18 +9,22 @@ import {
   reportAddedSources,
   reportAddSourcesFailure,
   reportCopiedSources,
+  requestFromNoteVault,
   startSourceCopy,
   useSourceCopy,
   useSourceDrop,
   useSourceImportFeedback,
   type CopyRequest,
 } from '@/features/library';
+import type { NoteVaultFile, NoteVaultPick, NoteVaultScan } from '@/shared/lib/vault-folder/native-vault/note-vault-protocol';
 import { useToast } from '@/shared/ui';
 
 /**
  * The Wiki's two ways into `sources/` on this screen: Add files, and a drop anywhere on the window.
  * Both copy as the Wiki copies and say so in its words; the folder is then read again, so the stage
  * counts the sources waiting in place. `onAdded` hears that files went in, from either way.
+ * A dropped note vault opens the Library's note-vault confirm (`droppedNoteVault`): nothing is
+ * copied until the person ticks its folders and presses Copy, and then only those notes go.
  */
 export function useOrganizationSources(rootPath: string | null, readNow: () => Promise<unknown>, onAdded?: () => void) {
   const tLibrary = useTranslations('library');
@@ -30,6 +34,9 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
   const [adding, setAdding] = useState(false);
   const copying = useSourceCopy(scope)?.phase === 'copying';
   const [confirming, setConfirming] = useState<CopyRequest | null>(null);
+  // A vault dropped in one folder is never brought into the next one opened here.
+  const [dropped, setDropped] = useState<{ rootPath: string; vault: NoteVaultPick } | null>(null);
+  const droppedNoteVault = dropped && dropped.rootPath === rootPath ? dropped.vault : null;
 
   const addFiles = useCallback(() => {
     if (!rootPath || adding) return;
@@ -74,7 +81,21 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
     if (copyNeedsConfirm(request.files, request.totalBytes)) setConfirming(request);
     else startCopy(request);
   }, [adding, copying, scope, startCopy, tLibrary, toast]);
-  const { over } = useSourceDrop({ nativeRootPath: rootPath, onRequest: copyDropped });
+  const noteVaultDropped = useCallback((vault: NoteVaultPick) => {
+    if (adding || copying) {
+      toast.show(tLibrary('drop.busy'), 'info');
+      return;
+    }
+    if (rootPath) setDropped({ rootPath, vault });
+  }, [adding, copying, rootPath, tLibrary, toast]);
+  const closeNoteVault = useCallback(() => setDropped(null), []);
+  // The confirm was the question, so even a large bring starts without asking again.
+  const copyNoteVault = useCallback((scan: NoteVaultScan, files: NoteVaultFile[]) => {
+    if (!rootPath) return;
+    dismissSourceCopy(scope);
+    startCopy(requestFromNoteVault(rootPath, scan, files));
+  }, [rootPath, scope, startCopy]);
+  const { over } = useSourceDrop({ nativeRootPath: rootPath, onRequest: copyDropped, onNoteVault: noteVaultDropped });
 
   const cancelCopy = useCallback(() => setConfirming(null), []);
   const confirmCopy = useCallback(() => {
@@ -91,5 +112,8 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
     confirming,
     confirmCopy,
     cancelCopy,
+    droppedNoteVault,
+    closeNoteVault,
+    copyNoteVault,
   };
 }

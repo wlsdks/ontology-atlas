@@ -1,6 +1,7 @@
 //! Files and folders a person drops on the window. Rust takes the paths from the native
 //! window event and offers them as the picker does; the page never names a path. A dropped
-//! folder is walked here alone, under the discovery rules, and keeps its structure.
+//! folder is walked here alone, under the discovery rules, and keeps its structure; a dropped
+//! note vault is not walked here but handed to the note-vault confirm (`note_vault.rs`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,6 +12,7 @@ use super::discovery_rules::{
     DISCOVERY_MAX_DEPTH, DISCOVERY_MIN_FILE_BYTES, SkipReason, discovery_accepts_directory,
     discovery_skip_reason,
 };
+use super::note_vault::{NoteVaultPick, remember_note_vault};
 use super::source_offer::{SourceOffer, forget_source_offers, remember_source_offer};
 
 /// The page listens on this name; the Library stage is the only listener.
@@ -58,6 +60,7 @@ pub struct DroppedFile {
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SkippedFile {
     pub relative_path: String,
@@ -65,6 +68,7 @@ pub struct SkippedFile {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SkippedCounts {
     pub secret_name: usize,
@@ -86,13 +90,20 @@ pub struct DropOffer {
     pub holds_open_folder: Vec<String>,
 }
 
-#[derive(Clone, serde::Serialize)]
+#[derive(Clone, Debug, serde::Serialize)]
 #[serde(tag = "phase", rename_all = "camelCase")]
 pub enum SourceDropEvent {
     Over,
     Leave,
     Reading,
-    Offered { offer: DropOffer },
+    Offered {
+        offer: DropOffer,
+    },
+    /// One dropped folder holding a vault's `.obsidian/` settings: the page asks which of its
+    /// folders to bring, and nothing is offered until the person scans and chooses.
+    NoteVault {
+        vault: NoteVaultPick,
+    },
 }
 
 fn last_drop_keys() -> &'static Mutex<Vec<String>> {
@@ -122,6 +133,48 @@ pub(crate) fn offer_drop<R>(
         remember_source_offer(key, source_offer);
     }
     Some(publish(walk.offer))
+}
+
+/// Exactly one dropped folder, itself a real folder, holding `.obsidian` as a real folder.
+fn dropped_note_vault(paths: &[PathBuf]) -> Option<&Path> {
+    let [folder] = paths else {
+        return None;
+    };
+    let real_folder =
+        |path: &Path| fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir());
+    (real_folder(folder) && real_folder(&folder.join(".obsidian"))).then_some(folder.as_path())
+}
+
+/// What drop number `drop` leads to: a note vault is remembered for the confirm and nothing
+/// is walked or offered; any other drop is offered as `offer_drop` does. Either way the
+/// previous drop's offers are withdrawn, and only the newest drop reaches `publish`.
+pub(crate) fn answer_drop<R>(
+    drop: u64,
+    paths: &[PathBuf],
+    publish: impl FnOnce(SourceDropEvent) -> R,
+) -> Option<R> {
+    if let Some(folder) = dropped_note_vault(paths) {
+        let mut last = last_drop_keys()
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        if LATEST_DROP.load(Ordering::SeqCst) != drop {
+            return None;
+        }
+        if let Some(vault) = remember_note_vault(folder) {
+            forget_source_offers(&std::mem::take(&mut *last));
+            return Some(publish(SourceDropEvent::NoteVault { vault }));
+        }
+    }
+    offer_drop(drop, paths, |offer| {
+        publish(SourceDropEvent::Offered { offer })
+    })
+}
+
+/// One drop through `answer_drop`, numbered as the newest, for tests.
+#[cfg(test)]
+pub(crate) fn answer_dropped_paths(paths: &[PathBuf]) -> Option<SourceDropEvent> {
+    let drop = LATEST_DROP.fetch_add(1, Ordering::SeqCst) + 1;
+    answer_drop(drop, paths, |event| event)
 }
 
 /// One drop, numbered as the newest, for tests that do not go through the window event.

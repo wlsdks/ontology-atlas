@@ -5,8 +5,10 @@ import { isWikiPage } from "@/entities/docs-vault";
 import { useOpenWhereWaiting } from "@/features/agent-attention";
 import { opensLocally } from "@/features/vault-agent";
 import {
+  dismissSourceCopy,
   FindDocumentsDialog,
   questionDeskListingVersion,
+  requestFromNoteVault,
   showLibraryWorkStrip,
   SourceCopyStrip,
   useLibraryModel,
@@ -25,6 +27,7 @@ import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
+import type { NoteVaultFile, NoteVaultPick, NoteVaultScan } from "@/shared/lib/vault-folder/native-vault/note-vault-protocol";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { ArrowLeft } from "lucide-react";
@@ -231,6 +234,18 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const {
     importOpen, setImportOpen, connectors, routeCrossfading, openConcept, openImport, openConnectorSettings,
   } = useLibraryImportFlow({ handle });
+  /** A note vault dropped on the empty stage: the import dialog opens on its confirm, copying nothing yet. */
+  const [droppedNoteVault, setDroppedNoteVault] = useState<NoteVaultPick | null>(null);
+  const openNoteVault = useCallback((vault: NoteVaultPick) => {
+    setDroppedNoteVault(vault);
+    setImportOpen(true);
+  }, [setImportOpen]);
+  const { startCopy } = sources;
+  const copyNoteVault = useCallback((scan: NoteVaultScan, files: NoteVaultFile[]) => {
+    if (!nativeVaultRootPath) return;
+    dismissSourceCopy(sourceCopyScope);
+    startCopy(requestFromNoteVault(nativeVaultRootPath, scan, files));
+  }, [nativeVaultRootPath, sourceCopyScope, startCopy]);
   const home = useLibraryHome({
     selected, setHomeSurface, chatWidth, dockOpen, workActivity, importOpen,
   });
@@ -295,13 +310,20 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const importDialog = (
     <LibraryImportDialog
       open={importOpen && !routeCrossfading}
-      onClose={() => setImportOpen(false)}
+      onClose={() => {
+        setImportOpen(false);
+        setDroppedNoteVault(null);
+      }}
       setup={connectors.setup}
       onSetupSaved={() => void connectors.reload()}
       onAddFiles={handleAddFiles}
       onBrief={(brief) => agent.start(brief, "import")}
       canRunAgent={agent.route === "agent"}
       onOpenAdvanced={openConnectorSettings}
+      nativeRootPath={nativeVaultRootPath}
+      droppedNoteVault={droppedNoteVault}
+      busy={busy}
+      onCopyNoteVault={copyNoteVault}
     />
   );
 
@@ -380,7 +402,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
       >
         <LibraryEmptyFolderStage
           key="empty-stage"
-          t={t} handle={handle} nativeVaultRootPath={nativeVaultRootPath} busy={busy} openImport={openImport}
+          t={t} handle={handle} nativeVaultRootPath={nativeVaultRootPath} busy={busy} openImport={openImport} onNoteVault={openNoteVault}
           conversationDoor={agent.openingRequest && !agent.open ? conversationDoor : null} sources={sources}
           agentName={stageAgentName} agentConnected={agent.route === "agent"} agentChecking={agent.route === "checking"}
         />
@@ -614,7 +636,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
                 </AfterFirstFrame>
               ) : (
                 <LibraryEmptyFolderStage
-                  t={t} handle={handle} nativeVaultRootPath={nativeVaultRootPath} busy={busy} openImport={openImport}
+                  t={t} handle={handle} nativeVaultRootPath={nativeVaultRootPath} busy={busy} openImport={openImport} onNoteVault={openNoteVault}
                   conversationDoor={null} sources={sources}
                   agentName={stageAgentName} agentConnected={agent.route === "agent"} agentChecking={agent.route === "checking"} wikiOnly
                 />
