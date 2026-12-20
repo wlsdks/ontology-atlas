@@ -744,7 +744,11 @@ fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .filter(|name| !name.is_ascii())
         .collect();
-    assert_eq!(names, [decomposed.clone()], "the name's bytes changed");
+    assert_eq!(
+        names,
+        std::slice::from_ref(&decomposed),
+        "the name's bytes changed"
+    );
     assert_eq!(
         fs::read(Path::new(&root).join(&relative)).unwrap(),
         body.as_bytes()
