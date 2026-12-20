@@ -3,6 +3,7 @@ import { useLocale } from 'use-intl';
 
 import {
   acpCommandVerdict,
+  acpFixAgentStart,
   acpPermissionVerdict,
   listenToAcpSession,
   prepareAcpAdapter,
@@ -76,6 +77,12 @@ export interface UseAcpSessionOptions {
   putAway?: boolean;
   /** An unattended caller leaves it off: none of its writes applies without a card, and it keeps the adapter's own model. */
   rememberChoices?: boolean;
+  /**
+   * Starts the conversation for one workarounds fix (decision ba95a928): `vaultRoot` is then that fix's
+   * worktree, edits inside its folders apply without a card, and its commands run in the agent's own
+   * sandbox when Atlas can start it that way (`acpFixAgentStart`); otherwise each asks.
+   */
+  fixId?: string | null;
 }
 
 const PUT_AWAY_IDLE_STOP_MS = 10 * 60 * 1000;
@@ -121,6 +128,7 @@ export function useAcpSession({
   resumeLatest = false,
   putAway = false,
   rememberChoices = false,
+  fixId = null,
 }: UseAcpSessionOptions) {
   const locale = useLocale();
   const currentTurnScopeRef = useRef({ runtimeId, vaultRoot });
@@ -379,7 +387,7 @@ export function useAcpSession({
       });
       if (stale()) return;
       setDownload(null);
-      const acpSessionId = await startAcpSession(runtimeId, vaultRoot);
+      const acpSessionId = await startAcpSession(runtimeId, vaultRoot, fixId);
       if (!acpSessionId) throw new Error('bridge-unavailable');
       if (stale()) {
         await stopAcpSession(acpSessionId);
@@ -487,6 +495,8 @@ export function useAcpSession({
       clientRef.current = client;
 
       await client.initialize();
+      const fixStart = fixId ? await acpFixAgentStart(acpSessionId) : null;
+      if (stale()) return;
       const opened = await openSession({
         client,
         runtimeId,
@@ -510,6 +520,7 @@ export function useAcpSession({
         setSessions,
         updateEvents,
         keepDiagnostic,
+        fixStart,
       });
       if (!opened) return;
 
@@ -517,6 +528,11 @@ export function useAcpSession({
         setChoices(opened.choices);
         if (opened.gateRemovedMode !== null) {
           noteModeMoved(opened.gateRemovedMode, `mode-initial:${opened.gateRemovedMode}`);
+        }
+        // Fail closed and say so: without its own sandbox, in a mode that keeps the gate, the agent
+        // asks for each command.
+        if (fixId && !opened.fixSandboxed && opened.gateRemovedMode === null) {
+          push({ kind: 'notice', id: nextEventId(), text: 'fix-commands-ask' });
         }
         setStatusTracked('ready');
       }
@@ -561,6 +577,7 @@ export function useAcpSession({
     applyUpdate,
     askUser,
     finishTurn,
+    fixId,
     keepDiagnostic,
     // A locale switch must reach a session started after it, not only the next remount.
     locale,

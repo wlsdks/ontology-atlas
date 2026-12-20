@@ -18,6 +18,8 @@ interface MapLegendRowProps {
    * legend keeps its place unseen, so it first shows whole rather than widening a moment later.
    */
   pending?: boolean;
+  /** A lens owns the map and keys its own marks in its panel: the legend steps out, the camera stays. */
+  folded?: boolean;
   className?: string;
 }
 
@@ -43,7 +45,7 @@ function keysOnOneLinePx(slot: HTMLElement): number {
  * the coverage fact stands whole on the legend's line or is not drawn at all, never clipped. The
  * fact leads, so keys that arrive with the map's evidence join at the end and move nothing.
  */
-export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChange, pending = false, className }: MapLegendRowProps) {
+export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChange, pending = false, folded = false, className }: MapLegendRowProps) {
   const rowRef = useRef<HTMLDivElement | null>(null);
   const legendRef = useRef<HTMLDivElement | null>(null);
   const slotRef = useRef<HTMLDivElement | null>(null);
@@ -96,7 +98,8 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
     <div
       ref={rowRef}
       data-testid="map-bottom-row"
-      className={cn("pointer-events-none flex items-end justify-between gap-3", className)}
+      // Folded, the camera group keeps the row's right end.
+      className={cn("pointer-events-none flex items-end gap-3", folded ? "justify-end" : "justify-between", className)}
     >
       <div
         ref={legendRef}
@@ -104,11 +107,12 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
         data-chrome-group="legend-coverage"
         data-map-name-obstacle=""
         data-coverage-shown={coverageShown ? "true" : "false"}
+        data-folded={folded || undefined}
         // Drawn only from `md` and only with something to say: a key, or the coverage fact.
         className={cn(
           "topology-ui-scale group/legend relative hidden min-h-[var(--chrome-tile-size)] min-w-0 items-center whitespace-nowrap rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] px-[var(--chrome-group-inset)] text-label text-[color:var(--color-text-tertiary)] shadow-[var(--chrome-shadow)]",
-          "has-[[data-legend-key]]:flex",
-          coverageShown && "flex",
+          !folded && "has-[[data-legend-key]]:flex",
+          !folded && coverageShown && "flex",
           // Shown whole, once: the fact and the keys fade in together.
           pending ? "invisible" : "map-overlay-in",
         )}

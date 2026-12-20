@@ -331,6 +331,8 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
         <MapLegendRow
           keySlotRef={setFlatKeySlot}
           pending={(topologyRenderState.renderCanvas && !mapMountTaskReady) || mapAnalysis === undefined}
+          // The workarounds lens keys its marks in its own panel and stands its strip above this row.
+          folded={props.lensMarks != null}
           onCoverageShownChange={onCoverageShownChange}
           coverage={mapAnalysis && hasCoverageFact(mapAnalysis)
             ? <MapCoverageFact model={mapAnalysis} onMapTheRest={openVaultAgent} />

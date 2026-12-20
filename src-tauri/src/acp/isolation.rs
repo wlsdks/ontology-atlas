@@ -50,27 +50,25 @@ pub(crate) fn isolation_for(id: &str) -> Option<&'static IsolationSpec> {
 /// pass in every mode, so these settings, not the protocol, make the gate. Nothing is allowed;
 /// only secret files are denied.
 fn isolated_claude_settings() -> String {
+    let settings = serde_json::json!({ "permissions": isolated_claude_permissions() });
+    format!("{settings:#}\n")
+}
+
+/// The permissions Atlas's Claude settings carry: no standing allow, and no read of a secret.
+pub(crate) fn isolated_claude_permissions() -> serde_json::Value {
     let deny: Vec<String> = secret_read_patterns()
         .iter()
         .map(|pattern| format!("Read(//**/{pattern})"))
         .collect();
-    let settings = serde_json::json!({
-        "permissions": { "defaultMode": "default", "allow": [], "deny": deny, "ask": [] }
-    });
-    format!("{settings:#}\n")
+    serde_json::json!({ "defaultMode": "default", "allow": [], "deny": deny, "ask": [] })
 }
 
 /// Names that are a secret whatever their folder: Read refuses them, and Grep and Glob leave them
 /// out of a search, which runs without a card inside the project. A name that only may be one
 /// (`.config`, `auth.json`) is left out, since a deny cannot be allowed back: a read of it asks,
-/// a search returns it.
+/// a search returns it. A repository's own folder (`.git`, `.hg`, `.svn`) is not one: Claude Code
+/// turns a read deny into a sandbox deny, and then `git status` fails; writes to it stay closed.
 const SECRET_NAMES: &[&str] = &[
-    ".git",
-    ".git/**",
-    ".hg",
-    ".hg/**",
-    ".svn",
-    ".svn/**",
     ".ssh",
     ".ssh/**",
     ".aws",

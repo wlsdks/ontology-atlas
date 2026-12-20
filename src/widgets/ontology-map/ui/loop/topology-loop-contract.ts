@@ -13,6 +13,7 @@ import type { MapModelSource } from "../../model/map-model";
 import type { DialFrameSummary } from "../../dial/frame/frame";
 import type { DialEvidence, DialLabels } from "../../dial/dial-shapes";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
+import type { MapLensMark, MapLensView } from "../frame-draw/lens/lens-view";
 import type { NeuralImpact } from "../../model/dome-view/neural/impact-spread";
 import type { SelectionSource } from "../../model/camera/flat-selection-camera";
 import { type TierRevealConfig, type ZoomTier } from "../../model/visibility/tier-visibility";
@@ -114,6 +115,10 @@ export interface UseTopologyLoopArgs {
   spotlightIds?: ReadonlySet<string> | null;
   mapLensKind?: TopologyMapLensKind;
   pathEdgeIds?: ReadonlySet<string> | null;
+  /** The workarounds lens on Flat (`OntologyMapProps.lensMarks`). */
+  lensMarks?: readonly MapLensMark[] | null;
+  /** The concept the lens has selected (`OntologyMapProps.lensSelectedId`). */
+  lensSelectedId?: string | null;
   /** Edge selection = pair focus (show only endpoints, selected edge pale indigo). */
   selectedEdge?: { sourceId: string; targetId: string; relationType?: string; } | null;
   relationCaptions?: ReadonlyMap<string, string> | null;
@@ -263,6 +268,8 @@ export interface FlatDialFrameProps {
   evidence: ReadonlyMap<string, DialEvidence> | null;
   impactLens: boolean;
   selectionImpact: NeuralImpact | null;
+  /** The lens Flat draws over its graph, kept after it closes until its dim has lifted. */
+  lens: MapLensView | null;
   onChange: ((state: FlatDialState) => void) | undefined;
   sent: FlatDialState | null;
 }

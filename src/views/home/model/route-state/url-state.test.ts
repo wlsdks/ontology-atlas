@@ -70,6 +70,7 @@ describe("parseHomeRouteState", () => {
       recentWindow: null,
       constellationIntent: null,
       mapView: null,
+      lens: null,
     });
   });
 
@@ -93,6 +94,15 @@ describe("parseHomeRouteState", () => {
     expect(parseHomeRouteState(new URLSearchParams("view=territories")).mapView).toBeNull();
     expect(parseHomeRouteState(new URLSearchParams("view=structure")).mapView).toBeNull();
     expect(parseHomeRouteState(new URLSearchParams("view=galaxy")).mapView).toBeNull();
+  });
+
+  it("round-trips the workarounds lens, keeps it across a folder change, and drops any other lens", () => {
+    const state = parseHomeRouteState(new URLSearchParams("lens=workarounds"));
+    expect(state.lens).toBe("workarounds");
+    expect(applyHomeRouteState(new URLSearchParams(), state).get("lens")).toBe("workarounds");
+    expect(clearVaultScopedRouteState(state).lens).toBe("workarounds");
+    expect(applyHomeRouteState(new URLSearchParams("lens=workarounds"), { ...state, lens: null }).has("lens")).toBe(false);
+    expect(parseHomeRouteState(new URLSearchParams("lens=weeds")).lens).toBeNull();
   });
 
   it("an address naming coupling parses to neural and serialises as it", () => {
@@ -322,6 +332,7 @@ describe("applyHomeRouteState", () => {
       recentWindow: null,
       constellationIntent: null,
       mapView: null,
+      lens: null,
     });
 
     expect(params.toString()).toBe(
@@ -350,6 +361,7 @@ describe("applyHomeRouteState", () => {
       recentWindow: null,
       constellationIntent: null,
       mapView: null,
+      lens: null,
     });
 
     expect(params.toString()).toBe(
@@ -376,6 +388,7 @@ describe("applyHomeRouteState", () => {
       recentWindow: null,
       constellationIntent: null,
       mapView: null,
+      lens: null,
     });
 
     expect(hidden.toString()).toBe("");
@@ -404,6 +417,7 @@ describe("applyHomeRouteState", () => {
         recentWindow: null,
       constellationIntent: null,
       mapView: null,
+      lens: null,
       },
     );
 

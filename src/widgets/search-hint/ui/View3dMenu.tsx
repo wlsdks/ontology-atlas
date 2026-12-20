@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { Bookmark, BookmarkPlus, Check, Code, FileText, Hexagon, History, Map as MapIcon, Play, RefreshCcw, Square, Type, Waypoints } from 'lucide-react';
+import { Bookmark, BookmarkPlus, Check, Code, FileText, Hexagon, History, Map as MapIcon, Play, RefreshCcw, Square, TriangleAlert, Type, Waypoints } from 'lucide-react';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
@@ -60,6 +60,8 @@ export interface ViewMenuActions {
   onOpenDocuments?: () => void;
   /** The Recent changes lens, which keeps recently changed concepts bright; it lives only here. */
   recentChanges?: ViewMenuToggle;
+  /** The workarounds lens, in the app with a folder open; it switches the map to Flat. */
+  workarounds?: Omit<ViewMenuToggle, 'hint' | 'disabled'>;
 }
 
 interface ViewMenuToggle {
@@ -158,6 +160,7 @@ export function View3dMenu({
   const t = useTranslations('searchWidgets.hint');
   const tControls = useTranslations('topology.controls');
   const tScreen = useTranslations('settingsScreen');
+  const tWorkarounds = useTranslations('topology.workarounds');
   const value = useMapView();
   const [audiencePlain, setAudiencePlain] = useAudiencePlain();
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -212,11 +215,15 @@ export function View3dMenu({
         click.stopPropagation();
       };
       document.addEventListener('click', swallowClick, { capture: true, once: true });
-      // If no click follows (a drag, a press that left the canvas), drop the trap on
-      // the next frame rather than eating an unrelated later click.
-      requestAnimationFrame(() =>
-        document.removeEventListener('click', swallowClick, true),
-      );
+      // If no click follows (a drag, a press that left the canvas), the person's next press or key
+      // drops the trap, so it never eats a click of a later gesture.
+      const dropTrap = () => {
+        document.removeEventListener('click', swallowClick, true);
+        document.removeEventListener('pointerdown', dropTrap, true);
+        document.removeEventListener('keydown', dropTrap, true);
+      };
+      document.addEventListener('pointerdown', dropTrap, true);
+      document.addEventListener('keydown', dropTrap, true);
     };
     // Capture phase, or the map canvas swallows pointerdown first and the menu stays open.
     document.addEventListener('pointerdown', onDown, true);
@@ -324,9 +331,9 @@ export function View3dMenu({
               />
             </>
           ) : null}
+          {actions.recentChanges || actions.workarounds ? <Rule /> : null}
           {actions.recentChanges ? (
             <>
-              <Rule />
               <MenuRow
                 data-testid="topology-view-menu-recent"
                 aria-pressed={actions.recentChanges.pressed}
@@ -339,6 +346,18 @@ export function View3dMenu({
                 onClick={runAndClose(actions.recentChanges.onToggle)}
               />
             </>
+          ) : null}
+          {actions.workarounds ? (
+            <MenuRow
+              data-testid="topology-view-menu-workarounds"
+              aria-pressed={actions.workarounds.pressed}
+              active={actions.workarounds.pressed}
+              icon={<TriangleAlert aria-hidden />}
+              label={tWorkarounds('viewMenuRow')}
+              hint={tWorkarounds('viewMenuHint')}
+              trailing={actions.workarounds.pressed ? <Check aria-hidden className="size-3.5 text-[color:var(--color-text-primary)]" /> : null}
+              onClick={runAndClose(actions.workarounds.onToggle)}
+            />
           ) : null}
           <Rule />
           <SectionLabel>{t('viewMenuLayout')}</SectionLabel>

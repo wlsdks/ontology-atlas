@@ -35,6 +35,16 @@ impl TestFolder {
         folder
     }
 
+    /// As `canonical`, spelled as Git prints and takes paths and as the fix worktree code holds
+    /// them (`fix_worktree::fixes_root`): on Windows without the `\\?\` prefix that
+    /// `std::fs::canonicalize` adds, which `git worktree add` cannot use and which `Path` never
+    /// compares equal to the plain spelling. The same as `canonical` elsewhere.
+    pub(crate) fn plain(label: &str) -> Self {
+        let mut folder = Self::new(label);
+        folder.path = dunce::canonicalize(&folder.path).expect("a canonical temporary folder");
+        folder
+    }
+
     /// As `canonical`, for a vault whose search index the test builds: the index lives under
     /// `TestIndexRoot` while this folder does.
     pub(crate) fn indexed(label: &str) -> Self {

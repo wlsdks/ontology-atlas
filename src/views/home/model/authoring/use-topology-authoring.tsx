@@ -157,55 +157,71 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       meaningEditParam: null,
     }));
   }, [setRouteState, setMeaningEditorState, setMeaningPreview]);
-  useEffect(() => {
-    let cancelled = false;
-    window.queueMicrotask(() => {
-      if (cancelled) return;
-      if (!meaningEditorIntent || !meaningEditorSource) {
-        if (!meaningEditorIntent) setMeaningEditorState(null);
-        // A URL edit intent on the sample has no document to write: say why, offer the folder, and
-        // drop the intent from the address so it does not repeat.
-        if (
-          meaningEditorIntent &&
-          selectedOntologyNode &&
-          vault.status !== "loaded" &&
-          vault.status !== "loading" &&
-          vault.status !== "permission-needed"
-        ) {
-          setNeedsVaultReason("editNeedsVault");
-          closeMeaningEditor();
-        }
-        return;
-      }
-      const parsed = parseOntologyMeaningEditParam(meaningEditParam);
-      const initialWhy = parsed
-        ? ontologyInsight?.edges.find(
-          (edge) =>
-            edge.from === meaningEditorSource.id &&
-            edge.to === parsed.targetId &&
-            meaningEditRelationForEdgeType(edge.type) === parsed.relation,
-        )?.label?.trim() ?? ""
-        : "";
-      const next = {
-        sourceId: meaningEditorSource.id,
-        initialRelation: parsed?.relation ?? ("dependsOn" as const),
-        initialTargetId: parsed?.targetId ?? null,
-        initialWhy,
-      };
+  /*
+   * The editor follows the address's edit intent. What the address asks for is read while rendering,
+   * and the editor's state is adjusted in the same render when that ask changes (React's "adjusting
+   * state when a prop changes"), so no frame draws the editor the address no longer asks for.
+   */
+  const requestedEditor = useMemo(() => {
+    if (!meaningEditorIntent || !meaningEditorSource) return null;
+    const parsed = parseOntologyMeaningEditParam(meaningEditParam);
+    const initialWhy = parsed
+      ? ontologyInsight?.edges.find(
+        (edge) =>
+          edge.from === meaningEditorSource.id &&
+          edge.to === parsed.targetId &&
+          meaningEditRelationForEdgeType(edge.type) === parsed.relation,
+      )?.label?.trim() ?? ""
+      : "";
+    return {
+      sourceId: meaningEditorSource.id,
+      initialRelation: parsed?.relation ?? ("dependsOn" as const),
+      initialTargetId: parsed?.targetId ?? null,
+      initialWhy,
+    };
+  }, [meaningEditParam, meaningEditorIntent, meaningEditorSource, ontologyInsight]);
+  // A URL edit intent on the sample has no document to write: say why, offer the folder, and drop the
+  // intent from the address so it does not repeat.
+  const editNeedsVault =
+    meaningEditorIntent &&
+    !meaningEditorSource &&
+    selectedOntologyNode !== null &&
+    selectedOntologyNode !== undefined &&
+    vault.status !== "loaded" &&
+    vault.status !== "loading" &&
+    vault.status !== "permission-needed";
+  const editorAsk = !meaningEditorIntent
+    ? "none"
+    : requestedEditor
+      ? JSON.stringify(requestedEditor)
+      : editNeedsVault
+        ? "needs-vault"
+        : "waiting";
+  const [answeredEditorAsk, setAnsweredEditorAsk] = useState<string | null>(null);
+  if (answeredEditorAsk !== editorAsk) {
+    setAnsweredEditorAsk(editorAsk);
+    if (editorAsk === "none") setMeaningEditorState(null);
+    else if (editorAsk === "needs-vault") {
+      setNeedsVaultReason("editNeedsVault");
+      setMeaningEditorState(null);
+      setMeaningPreview(null);
+    } else if (requestedEditor) {
       setMeaningEditorState((current) =>
         current &&
-          current.sourceId === next.sourceId &&
-          current.initialRelation === next.initialRelation &&
-          current.initialTargetId === next.initialTargetId &&
-          current.initialWhy === next.initialWhy
+          current.sourceId === requestedEditor.sourceId &&
+          current.initialRelation === requestedEditor.initialRelation &&
+          current.initialTargetId === requestedEditor.initialTargetId &&
+          current.initialWhy === requestedEditor.initialWhy
           ? current
-          : next,
+          : requestedEditor,
       );
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [meaningEditParam, meaningEditorIntent, meaningEditorSource, ontologyInsight, selectedOntologyNode, vault.status, closeMeaningEditor, setNeedsVaultReason]);
+    }
+  }
+  // The address is the router's: writing the intent out of it is the one step an effect takes.
+  useEffect(() => {
+    if (!editNeedsVault) return;
+    setRouteState((current) => ({ ...current, meaningEditorIntent: false, meaningEditParam: null }));
+  }, [editNeedsVault, setRouteState]);
   const applyMeaningEditor = useCallback(
     async (relation: RelationRequest, what: MeaningEditorWrite, targetTitle: string): Promise<boolean> => {
       if (!nodeEditTarget || !meaningEditorSource) throw new Error("missing edit target");

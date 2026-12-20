@@ -26,6 +26,25 @@ fn isolated_config_never_inherits_a_permissive_allow_list() {
     );
 }
 
+/// Claude Code turns a read deny into a sandbox read deny: one on `.git` makes `git status` fail
+/// in every conversation, so neither the settings file nor a fix session's settings carry one.
+#[test]
+fn the_settings_never_deny_reading_a_repository_folder() {
+    let settings: serde_json::Value = serde_json::from_str(&isolated_claude_settings()).unwrap();
+    for permissions in [&settings["permissions"], &isolated_claude_permissions()] {
+        let deny = permissions["deny"].as_array().expect("a deny list");
+        for folder in [".git", ".hg", ".svn"] {
+            assert!(
+                !deny.iter().any(|rule| rule
+                    .as_str()
+                    .is_some_and(|rule| rule.contains(&format!("/{folder})"))
+                        || rule.contains(&format!("/{folder}/")))),
+                "{folder} is denied: {deny:?}"
+            );
+        }
+    }
+}
+
 /// The agent's own search skips secret files wherever they sit, and still reads ordinary source,
 /// prose and the vault's own concept files that only mention a secret word.
 #[test]
@@ -54,7 +73,6 @@ fn secret_files_are_denied_to_the_agent_tools_and_ordinary_ones_are_not() {
         "certs/server.pem",
         "deploy_key",
         "config/secrets.yml",
-        ".git/config",
         ".aws/credentials",
         "config/github-token.txt",
         "gcp-key.json",

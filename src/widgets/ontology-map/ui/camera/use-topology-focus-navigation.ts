@@ -36,6 +36,7 @@ import { dialFocusFrame, type DialFocusFrame } from "../world/framing/dial-world
 import { type TopologyWorld } from "../world/topology-world";
 import { lastDialFrame } from "../../dial/frame/frame";
 import { readDialTokens } from "../../dial/tokens";
+import { landTierAssembly } from "../../morph/tier-assembly";
 import { selectionSlideTarget } from "./branch-frame/selection-margin";
 import { branchFocusTarget, branchTargetLeash } from "./branch-frame/target";
 
@@ -62,6 +63,8 @@ interface Dependencies {
   dampingRef: RefObject<number>;
   cameraAngularFreqRef: RefObject<number | null>;
   lastActiveMsRef: RefObject<number>;
+  /** A focus waiting for the map's next frame; the frame loop asks it each frame until it lands. */
+  pendingFocusRef: RefObject<(() => boolean) | null>;
   beginCameraTween: (target: CameraTarget, durationOverrideMs?: number, ease?: CameraTweenEase) => void;
   focusedSlugRef: RefObject<string | null>;
   canvasRef: RefObject<HTMLCanvasElement | null>;
@@ -92,6 +95,7 @@ function leashFor(width: number, height: number, tokens: OntologyMapTokens): Foc
 /** Own focus camera transitions and reversible inspection targets. */
 export function useTopologyFocusNavigation({
   panelInsetsRef,
+  pendingFocusRef,
   lastFocusedSlugRef,
   focusedSlug,
   egoRevealBatchesRef,
@@ -200,28 +204,30 @@ export function useTopologyFocusNavigation({
     }
 
     const requested3d = view3dRef.current;
-    let raf = 0;
-    const resolveFocus = () => {
-      if (view3dRef.current !== requested3d) return;
+    /* Lands the focus once the map can frame it; `false` while it cannot yet. */
+    const resolveFocus = (): boolean => {
+      if (view3dRef.current !== requested3d) return true;
       const tokens = readOntologyMapTokensOrNull();
       const world = worldRef.current;
       const { width, height } = viewportRef.current;
       const isolated = !!canvasRef.current?.closest('[aria-hidden="true"], [inert]');
       if (isolated || !tokens || !world || width <= 0 || height <= 0 || (focusedSlug !== null && (!world.nodeById.has(focusedSlug) || realmTransitionRef.current.phase === "entering"))) {
-        raf = requestAnimationFrame(resolveFocus);
-        return;
+        return false;
       }
       handledInitialFocus.current = true;
       lastFocusedSlugRef.current = focusedSlug;
       egoRevealBatchesRef.current = 1;
       selectionPulseRef.current = focusedSlug !== null ? { nodeId: focusedSlug, startAtMs: performance.now() } : null;
+      // A selection ends the opening assembly (the physics step settles it while one is held), and this
+      // lands before the frame's stages move the concepts: frame them where they stand, not mid-rise.
+      if (focusedSlug !== null) landTierAssembly(world);
       const realmActive = realmTransitionRef.current.phase !== "idle";
       const realmData = realmDataRef.current;
       const pending = selectionSourceRef.current;
       selectionSourceRef.current = null;
       const source = focusedSlug !== null && pending?.slug === focusedSlug ? pending.source : null;
       const phase = realmTransitionRef.current.phase;
-      if (phase === "exiting" || (phase === "entering" && focusedSlug === null)) return;
+      if (phase === "exiting" || (phase === "entering" && focusedSlug === null)) return true;
       const measured = cameraTokens(tokens);
       if (focusedSlug === null && panelInsetsRef?.current) {
         const canvas = canvasRef.current;
@@ -252,13 +258,13 @@ export function useTopologyFocusNavigation({
           const between = (value: number, a: number, b: number) => Math.min(Math.max(a, b), Math.max(Math.min(a, b), value));
           cameraTargetRef.current = { tx: between(seen.x.value, edge.x, held.tx), ty: between(seen.y.value, edge.y, held.ty), tscale: held.tscale };
         }
-        if (back.kind !== "overview") return;
+        if (back.kind !== "overview") return true;
       }
       // A double-click already framed this node.
       if ((!realmActive || realmData?.flat) && focusedSlug !== null && memory?.slug === focusedSlug && memory.framed) {
         // The first fly precedes the inspector mount; this frame can measure its occupied width.
         flyToNode(focusedSlug);
-        return;
+        return true;
       }
 
       // On the Flat graph a selection from outside the canvas (explorer, search, link) frames its lit set as a click does.
@@ -277,7 +283,7 @@ export function useTopologyFocusNavigation({
           ? { x: Math.max(leash.x, Math.abs(node.x - landed.tx) * landed.tscale + 1), y: Math.max(leash.y, Math.abs(node.y - landed.ty) * landed.tscale + 1) }
           : leash;
         if (nudge) moveCamera(nudge, tokens, "spring");
-        return;
+        return true;
       }
 
       const overviewEntryScale = overviewScaleRef.current * tokens.overviewEntryRatio;
@@ -318,12 +324,34 @@ export function useTopologyFocusNavigation({
             fromOverview: holdsOverviewFit(cameraTargetRef.current, world, tokens, measured, width, height),
           })
           : null;
-      if (!target) return;
+      if (!target) return true;
       moveCamera(target, tokens);
+      return true;
     };
-    raf = requestAnimationFrame(resolveFocus);
-    return () => cancelAnimationFrame(raf);
-  }, [focusedSlug, panelInsetsRef, flyToNode, holdsOverviewFit, overviewFitTarget, beginCameraTween, cameraTokens, constellationFocusId, lastFocusedSlugRef, egoRevealBatchesRef, selectionPulseRef, view3dRef, realmTransitionRef, domeRuntimeRef, worldRef, viewportRef, overviewScaleRef, realmDataRef, cameraTargetRef, cameraGestureRevisionRef, userDrivenCameraRef, dampingRef, cameraAngularFreqRef, lastActiveMsRef, focusedSlugRef, canvasRef, expandedParentsRef, focusLeashPxRef, overviewFitRef, clusteredIdsRef, mapLensKindRef, spotlightIdsRef, selectionCameraRef, selectionSourceRef, cameraRef, moveCamera]);
+    /*
+     * The focus lands at the start of the map's next frame, after the frames before it ran their
+     * stages (an overview refit among them), and is asked again each frame while the map cannot frame it: the world, the viewport, the
+     * tokens or the realm entrance are not there yet, or a cover holds the map inert. The loop runs
+     * on its own until all but the cover are ready; the cover's lifting wakes it.
+     */
+    const pending = () => {
+      if (!resolveFocus()) return false;
+      stop();
+      return true;
+    };
+    const wake = () => {
+      lastActiveMsRef.current = performance.now();
+    };
+    const observer = new MutationObserver(wake);
+    const stop = () => {
+      observer.disconnect();
+      if (pendingFocusRef.current === pending) pendingFocusRef.current = null;
+    };
+    pendingFocusRef.current = pending;
+    observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["inert", "aria-hidden"] });
+    wake();
+    return stop;
+  }, [focusedSlug, pendingFocusRef, panelInsetsRef, flyToNode, holdsOverviewFit, overviewFitTarget, beginCameraTween, cameraTokens, constellationFocusId, lastFocusedSlugRef, egoRevealBatchesRef, selectionPulseRef, view3dRef, realmTransitionRef, domeRuntimeRef, worldRef, viewportRef, overviewScaleRef, realmDataRef, cameraTargetRef, cameraGestureRevisionRef, userDrivenCameraRef, dampingRef, cameraAngularFreqRef, lastActiveMsRef, focusedSlugRef, canvasRef, expandedParentsRef, focusLeashPxRef, overviewFitRef, clusteredIdsRef, mapLensKindRef, spotlightIdsRef, selectionCameraRef, selectionSourceRef, cameraRef, moveCamera]);
 
   // Chrome that widened over the selection (the code reader taking its seat) slides it clear, as a
   // click would frame it; a selection already in the free map stays where it is.

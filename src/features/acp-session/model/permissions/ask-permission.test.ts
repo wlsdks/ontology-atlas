@@ -180,3 +180,43 @@ describe('the judge is not passed by a change of letter case', () => {
     expect(applied(events)).toBe(true);
   });
 });
+
+describe('an edit inside a fix worktree (decision ba95a928)', () => {
+  const WORKTREE = '/Users/me/Library/Application Support/atlas/fix-worktrees/acme-1a2b3c4d/fix-focus-later-x';
+  const fixEdit = (filePath = `${WORKTREE}/src/a.ts`): AcpPermissionRequest => ({
+    ...edit(filePath),
+    pathVerdict: 'allow-inside-fix-worktree',
+  });
+
+  it('applies without a card and without a restore point: deleting the worktree undoes it', async () => {
+    undo.ready = false;
+    undo.tracked = false;
+    const { value, events, pending } = session(WORKTREE, null);
+    expect(await askPermission(fixEdit(), value)).toBe('allow');
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'applied-without-review', detail: 'a.ts' }));
+    expect(pending).toHaveLength(0);
+  });
+
+  it.each([
+    { name: 'Ask before every write', setting: { writesWithoutCard: false } },
+    { name: 'plan mode', setting: { modeId: 'plan' } },
+  ])('shows the card under $name', async ({ setting }) => {
+    const { value, events, pending } = session(WORKTREE, null, setting);
+    void askPermission(fixEdit(), value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    expect(applied(events)).toBe(false);
+  });
+
+  it('shows the card when the request names a second file beside the judged one', async () => {
+    const { value, pending } = session(WORKTREE, null);
+    void askPermission({ ...fixEdit(), statedPaths: [`${WORKTREE}/src/a.ts`, '/Users/me/acme/src/a.ts'] }, value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+  });
+
+  it('leaves the same edit judged by any other verdict to the vault rules', async () => {
+    const { value, events, pending } = session(WORKTREE, null);
+    void askPermission({ ...fixEdit(), pathVerdict: 'ask' }, value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    expect(applied(events)).toBe(false);
+  });
+});

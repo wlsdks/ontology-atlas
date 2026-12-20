@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -54,5 +54,24 @@ describe('JevCheck', () => {
     expect(screen.getByTestId('jev-send-blocked')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('jev-send'));
     expect(jev.judge).not.toHaveBeenCalled();
+  });
+
+  it('gives focus back to the send button in the commit that enables it again', async () => {
+    let answer!: (judgment: unknown) => void;
+    jev.judge.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    renderCheck('/vault');
+    fireEvent.change(screen.getByTestId('jev-claim'), { target: { value: 'A claim' } });
+    fireEvent.change(screen.getByTestId('jev-evidence'), { target: { value: 'Some evidence' } });
+    const send = screen.getByTestId('jev-send');
+    fireEvent.click(send);
+    // The disabled button lost focus to the page, as Chromium and WebKit drop it.
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => {
+      answer({
+        choice: 'supported', confidence: 0.8, probabilities: { supported: 0.8, contradicted: 0.1, insufficient: 0.1 },
+        responseModel: 'jev-latest', loggedAt: '2026-12-18T00:00:00.000Z',
+      });
+    });
+    expect(document.activeElement).toBe(send);
   });
 });

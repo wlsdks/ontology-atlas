@@ -41,6 +41,55 @@ the chip reads "Analyzing the code now" and its panel says the agent is reading
 the code; it leaves when the turn ends. The app reads
 the file's last 1 MiB, never writes it, and rereads it on the folder watch.
 
+### Workarounds
+
+Installed app, a folder in a Git repository with TypeScript or JavaScript. The
+map counts, in the background, code that puts a problem off instead of fixing
+its cause: a timer or frame callback that only focuses, sets state, waits for
+layout or another store, or retries with a counter; an error swallowed into
+`null` or an empty value; an empty `catch` with no comment; and a lint rule
+turned off. One line counts once, test files never, and a file belongs to the
+concept whose code shares its folder, else to its folder, off the map. The
+count reads the checked-out files and Git history on this computer and sends
+nothing. Spec: `docs/specs/2026-12-19-weeds-lens.md`.
+
+The top row's chip gives the total and its change over eight weeks ("218
+workarounds · +23 in 8 weeks"), or the week it is counting. The chip, `W` or
+View › **Show workarounds** opens the lens (`?lens=workarounds`), switching Hex
+or Neural to Flat, the only view that draws it; Escape or `W` closes it.
+Concepts with none dim, counted ones show their count by their name, and the
+five places with the most, mapped and off the map ranked together, carry 1-5 in
+amber, listed at the left inset and fitted into view. A place (pressed, or `1`-`5`)
+opens its inspector at the right inset: its count and the count eight weeks ago,
+the most copied shapes with one real line and `file:line`, and its files. An
+off-map row offers **Put this folder on the map**, a mapping request to the
+folder's agent. The strip along the bottom holds the last 12 weeks (each week's
+last commit, counted with today's concepts); **Replay** steps through them, any
+press stops it, and with reduced motion the arrow keys step instead. With two
+ranked places or fewer the strip is the lens's content.
+
+**Have the root cause fixed** starts one fix for the place's most copied shape
+with the ready coding agent. Atlas makes a worktree in its own data folder on a
+new branch `atlas/fix-<shape>-<place>` from the checked-out commit, so the
+checkout's status stays as it was, and opens the agent dock there with its
+brief; what the agent may do there without a card is in
+[the agent panel](agent-panel.md#fix-sessions-2026-12-20-desktop-app-only).
+When the turn ends Atlas recounts the worktree, and a second, fresh
+conversation runs the checks the fix added on the old code and on the new and
+reports one result line. A fix counts only when its workarounds are gone, it
+adds none, and an added check fails on the old code and passes on the new: the
+result then shows the count before and after, strikes the removed lines and
+waits for the merge, since the map counts the checkout. Otherwise it names why
+(nothing removed, no check, a check that passes on the old code or fails on the
+new, a new workaround) and offers **Send this back** to the same conversation.
+Once the removed lines leave the checked-out files (merge, squash or rebase),
+the counts step down once and **Remove the worktree** is offered. **Discard the
+fix** deletes the worktree and branch after a confirmation. Results live only
+while Atlas runs: after a restart a fix is found again from Git and reads "Not
+counted yet" with **Check again**. A worktree moved or deleted by hand is
+reported and nothing else is deleted. Where a fix lives:
+[`ARCHITECTURE.md`](../../ARCHITECTURE.md#workarounds-lens-and-fix-worktrees-installed-app).
+
 ### Optional continued analysis
 
 A selected concept's **More** menu and a routed concept set offer the code

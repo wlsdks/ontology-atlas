@@ -52,6 +52,10 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, useState, typ
 import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controller";
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
+import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
+import { useShownFixConversation } from "@/features/workarounds-fix";
+import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
+import { WorkaroundsLens } from "@/widgets/workarounds-lens";
 import { useHomeWorkbenchController } from "../model/use-home-workbench-controller";
 import { useNodeDatasheetModel } from "../model/inspector/use-node-datasheet-model";
 import { useConceptIndex } from "../model/index-panel/use-concept-index";
@@ -381,16 +385,13 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     // Refreshes only `--map-safe-inset-left`: a blanket cache drop on every selection forces a
     // costly style recalc.
     refreshIndexDependentTokens(root);
-    let cancelled = false;
-    // A selection keeps its camera: this overview fit, measured before the dock or INDEX has
-    // resized the free map, would pull the camera off the selection.
+    // The fit is asked for here, after the tokens above have resized the free map, so the map
+    // measures the new space in the render this state starts. A selection keeps its camera: an
+    // overview fit would pull it off the selection.
     if (!neural && !acpDockFrameOpen && selectedSlugRef.current === null) {
-      window.queueMicrotask(() => {
-        if (!cancelled) setFitViewToken((count) => count + 1);
-      });
+      setFitViewToken((count) => count + 1);
     }
     return () => {
-      cancelled = true;
       delete root.dataset.topologyIndex;
     };
   }, [renderedIndexState, neural, acpDockFrameOpen, selectedSlugRef]);
@@ -416,6 +417,34 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const { setFullDetailSlug } = topologyCanvasFocus;
   const gitVaultPath = topologyVaultReadModel.gitVaultPath;
+  const failureSentence = useFailureSentence();
+  const conceptNames = useMemo(
+    () => new Map((ontologyInsight?.nodes ?? []).map((node) => [node.id, node.display ?? node.title])),
+    [ontologyInsight],
+  );
+  // A fix's conversation seated in the dock opens the dock, as a press on a fix asks.
+  const shownFixKey = useShownFixConversation()?.conversation.key ?? null;
+  useEffect(() => {
+    if (shownFixKey) openCodingAgent();
+  }, [shownFixKey, openCodingAgent]);
+  const workaroundsLens = useWorkaroundsLens({
+    routeLens: routeState.lens,
+    setRouteState,
+    vaultRoot: gitVaultPath,
+    conceptName: (conceptId) => conceptNames.get(conceptId),
+    agentLabel: acpRuntime?.label ?? null,
+    sendToAgent: (text) => {
+      if (!gitVaultPath) return;
+      acpRuntimeController.setAgentOpeningRequest({ text, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
+      openCodingAgent();
+    },
+    openDock: openCodingAgent,
+    onFailed: (error) => toast.show(failureSentence(error, t('widgetError.body')).sentence, "error"),
+    keysBlocked: {
+      createNodeOpen: topologyAuthoring.createNodeOpen,
+      agentAwaitingDecision: topologyAuthoring.acpTurnActivityFrame?.activity.state === "blocked",
+    },
+  });
   const mapAnalysis = useMapAnalysisChip(topologyVaultReadModel.vault, gitVaultPath);
   // The legend reports whether the coverage fact stands; when it does not, the folder popover carries it.
   const [coverageShown, setCoverageShown] = useState(true);
@@ -448,6 +477,33 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     topologyAuthoring, topologyGraphProjection, topologyIndexPresentation, topologySourceReadiness,
     topologyAgentOrchestration, topologyInspectorState, acpRuntimeController
   });
+  // With the lens open, a counted concept picked on the canvas opens its place, not the concept panel.
+  const { selectConcept: selectLensConcept } = workaroundsLens;
+  const canvasNavigationActions = useMemo(() => ({
+    ...topologyNavigationActions,
+    handleSelect: (slug: string, options?: Parameters<typeof topologyNavigationActions.handleSelect>[1]) => {
+      if (selectLensConcept(slug)) return;
+      topologyNavigationActions.handleSelect(slug, options);
+    },
+  }), [topologyNavigationActions, selectLensConcept]);
+  // The lens's place inspector stands where the concept panel does, so it takes the right rail as
+  // that panel does: the top row recentres in the map left over (below xl it steps aside) and the
+  // right-hand tiles step aside.
+  const lensPlaceOwnsRightRail = workaroundsLens.lensProps?.selectedPlaceId != null && !acpDockFrameOpen;
+  const chromeInspectorState = useMemo(
+    () =>
+      lensPlaceOwnsRightRail && !topologyInspectorState.inspectorOwnsRightRail
+        ? {
+            ...topologyInspectorState,
+            inspectorOwnsRightRail: true,
+            // Below xl the top row steps aside for it too, as for the concept panel.
+            selectedNodeFocusActive: true,
+            topologyUtilityChromeState: "selected-node-inspector" as const,
+            topologyUtilityLaneSuppressionContract: "selected-node-inspector-owns-right-rail" as const,
+          }
+        : topologyInspectorState,
+    [lensPlaceOwnsRightRail, topologyInspectorState],
+  );
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
     localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
@@ -533,7 +589,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             restoreKnown={restoreKnown}
             requestVaultOpen={requestVaultOpen}
             topologyPreferences={topologyPreferences}
-            topologyInspectorState={topologyInspectorState}
+            topologyInspectorState={chromeInspectorState}
             topologyAuthoring={topologyAuthoring}
             topologyCanvasFocus={topologyCanvasFocus}
             topologyVaultReadModel={topologyVaultReadModel}
@@ -546,13 +602,15 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             topologyCreateIntent={topologyCreateIntent}
             topologyIndexPresentation={topologyIndexPresentation}
             topologyExplorationLenses={topologyExplorationLenses}
+            workaroundsLens={workaroundsLens}
           />
           <TopologyBlockingOverlays
             t={t}
             closeCreateNode={closeCreateNode}
             createNodePending={Boolean(createNodePending)} openDocsDrawer={() => setDocsDrawerOpen(true)}
           />
-          <TopologyIndexSlot
+          {/* The lens's list takes the concept list's seat while it is open. */}
+          {workaroundsLens.open ? null : <TopologyIndexSlot
             conceptIndex={conceptIndex}
             indexSlotFrames={indexSlotFrames}
             setRouteState={setRouteState}
@@ -569,7 +627,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             acpRuntimeController={acpRuntimeController}
             topologyAgentOrchestration={topologyAgentOrchestration}
             topologyCreateIntent={topologyCreateIntent}
-          />
+          />}
         </>
         <TopologyCanvasSurface
           mapAnalysis={mapAnalysis}
@@ -608,7 +666,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyPreferences={topologyPreferences}
           topologyGraphProjection={topologyGraphProjection}
           mapRelationCaptions={mapRelationCaptions}
-          topologyNavigationActions={topologyNavigationActions}
+          topologyNavigationActions={canvasNavigationActions}
           topologyRouteControls={topologyRouteControls}
           topologyInspectorState={topologyInspectorState}
           topologyCreateIntent={topologyCreateIntent}
@@ -616,7 +674,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyExplorationLenses={topologyExplorationLenses}
           impactLensActive={impactMode !== "none" && selectedSlug !== null}
           selectionReframeToken={codeReaderRoom.seatToken}
+          lensMarks={workaroundsLens.lensMarks}
+          lensSelectedId={workaroundsLens.lensSelectedId}
         />
+        {workaroundsLens.lensProps ? <WorkaroundsLens {...workaroundsLens.lensProps} /> : null}
         {/* The band over the ground moves the window, as every page's title bar does; the map pans
            from below it. Right after the ground, so the chrome stays above it. */}
         <TitleBarDragStrip place="map" />

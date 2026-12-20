@@ -382,8 +382,8 @@ export function SavedConstellationsControl({
       return;
     }
     if (store.status !== 'ready' || consumedIntentRef.current === intent) return;
-    const timeout = window.setTimeout(() => consumeIntent(intent), 0);
-    return () => window.clearTimeout(timeout);
+    // The address names a set; it is taken once the saved sets are read.
+    consumeIntent(intent);
   }, [intent, store.status]);
 
   useEffect(() => {

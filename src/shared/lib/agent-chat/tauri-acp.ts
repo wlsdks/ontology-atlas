@@ -133,9 +133,15 @@ export async function prepareAcpAdapter(
   }
 }
 
+/**
+ * `fixId` starts a conversation for one workarounds fix: `cwd` must be that fix's worktree or its
+ * base, its edits inside them answer `allow-inside-fix-worktree`, and its agent starts as
+ * `acpFixAgentStart` says. Without it the session is an ordinary vault conversation.
+ */
 export async function startAcpSession(
   runtimeId: string,
   cwd: string,
+  fixId: string | null = null,
 ): Promise<string | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
@@ -143,7 +149,7 @@ export async function startAcpSession(
   const onEvent = new Channel<AcpStreamEvent>((event) => deliver(stream, event));
   let sessionId: string;
   try {
-    sessionId = await invoke<string>('acp_start', { runtimeId, cwd, onEvent });
+    sessionId = await invoke<string>('acp_start', { runtimeId, cwd, fixId, onEvent });
   } catch (error) {
     closeStream(stream);
     throw error;
@@ -190,17 +196,21 @@ export async function stopAcpSession(sessionId: string): Promise<void> {
  * `allow-inside-vault-hidden`: inside, but a component below the root starts with `.` once links resolve.
  * `allow-inside-code-folder`: outside the vault, inside the one code folder it is bound to, never a dot
  * or secret-named path; Rust answers it only when the vault answer is `ask`.
+ * `allow-inside-fix-worktree`: only in a session started with a `fixId`, inside that fix's own worktree
+ * folders once links resolve, never its `.git` or a secret-named file. Such a session gets no other allow.
  */
 export type AcpPermissionVerdict =
   | 'allow-inside-vault'
   | 'allow-inside-vault-hidden'
   | 'allow-inside-code-folder'
+  | 'allow-inside-fix-worktree'
   | 'ask';
 
 const KNOWN_VERDICTS: ReadonlySet<string> = new Set<AcpPermissionVerdict>([
   'allow-inside-vault',
   'allow-inside-vault-hidden',
   'allow-inside-code-folder',
+  'allow-inside-fix-worktree',
   'ask',
 ]);
 
@@ -234,6 +244,28 @@ export async function acpCommandVerdict(
   if (!invoke) return 'ask';
   const verdict = await invoke<unknown>('acp_command_verdict', { sessionId, command, cwd });
   return verdict === 'allow-inside-code-folder' ? verdict : 'ask';
+}
+
+/**
+ * How a fix session's agent starts so its commands run in its own sandbox without a card
+ * (`acp_fix_agent_start`): `sessionMeta` goes with `session/new`, and `mode` is set before the first
+ * prompt. Null for an agent Atlas cannot start that way, or without the desktop bridge: then each
+ * command asks.
+ */
+export interface FixAgentStart {
+  sessionMeta: Record<string, unknown> | null;
+  mode: string;
+}
+
+/** `sessionId` is Atlas's session id (`startAcpSession`'s), which holds the fix. */
+export async function acpFixAgentStart(sessionId: string): Promise<FixAgentStart | null> {
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  try {
+    return (await invoke<FixAgentStart | null>('acp_fix_agent_start', { sessionId })) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 type AcpStreamEvent =

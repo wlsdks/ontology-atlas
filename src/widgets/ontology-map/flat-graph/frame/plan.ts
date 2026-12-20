@@ -41,6 +41,17 @@ function measureTextOf(model: DialModel): MeasureText {
 }
 
 /** Drops a model's measured widths: its names changed, or a face arrived that they were not measured in. */
+const withLensTagBoxes: Box[] = [];
+
+/** `boxes` and the lens's rank tags in one reused list; `boxes` itself with no tag. O(boxes + tags). */
+function withLensTags(boxes: readonly Box[], lensTags: readonly Box[] | undefined): readonly Box[] {
+  if (!lensTags || lensTags.length === 0) return boxes;
+  withLensTagBoxes.length = 0;
+  for (const box of boxes) withLensTagBoxes.push(box);
+  for (const box of lensTags) withLensTagBoxes.push(box);
+  return withLensTagBoxes;
+}
+
 export function forgetMeasuredNames(model: DialModel): void {
   measureByModel.delete(model);
 }
@@ -259,7 +270,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const x = domainAt.x + (c.centre.x - home.x) * input.scale + (toward ? (toward.x - domainAt.x - (c.centre.x - home.x) * input.scale) * back : 0);
     const y = domainAt.y + (c.centre.y - home.y) * input.scale + (toward ? (toward.y - domainAt.y - (c.centre.y - home.y) * input.scale) * back : 0);
     const r = c.footprint * input.scale * P.lightReach * (1 - SELECTION_LIGHT_SHRINK * back);
-    const alpha = P.lightAlpha * Math.min(1, ink * LIGHT_SINK_GAIN) * (contextMode ? P.sinkInk : 1);
+    const alpha = P.lightAlpha * Math.min(1, ink * LIGHT_SINK_GAIN) * (contextMode ? P.sinkInk : 1) * (input.lensDim ?? 1);
     if (!lensHidden(c.domainId) && alpha > 0.002 && x + r > 0 && y + r > 0 && x - r < F.W && y - r < F.H) L.lights.add(light(x, y, r, hueOf(c.domainId), alpha));
   }
 
@@ -293,7 +304,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   shownElements.seal();
 
   const presence = dialChordPresence(input.dialTokens, input.domainAppear);
-  const restAlpha = (1 - focusness) * presence;
+  const restAlpha = (1 - focusness) * presence * (input.lensDim ?? 1);
   drawnFlowKeys.restart();
   if (!contextMode && restAlpha > DRAWN_INK) {
     const rest = restArcs(model, P.restBudget);
@@ -339,7 +350,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     elementLabel: input.elementLabel, staleByDomain: measured ? evidence!.staleByDomain : null,
     lit: contextMode ? null : a.lit, focusId: a.focusId, attentionKey: contextMode ? `context|${a.key}` : a.key, openStarId: F.starNow ? input.focusedNodeId : null, agentFocusId: contextMode ? null : input.agentFocusNodeId,
     selected: a.selected, named: a.named, reach: a.reach, lines: contextMode ? NO_LINES : a.lines,
-    discRadius: stepRadius, elementSpacingPx, hubCaption: null, zoomFloorScale,
+    discRadius: stepRadius, elementSpacingPx, hubCaption: null, zoomFloorScale, tails: input.lensTails ?? null,
   });
   collectGrownMarks();
   collectLeavingNames();
@@ -380,7 +391,9 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
 
   // A dimmed name gives way to an edge tag as to the toolbar; a name the selection lights keeps its place
   // while its concept stands on the free map.
-  const tagged = obstaclesWithTags(chrome);
+  // Under a lens a name it does not count gives way to a rank tag too; a counted one keeps its place.
+  const edgeTagged = obstaclesWithTags(chrome);
+  const tagged = withLensTags(edgeTagged, input.lensTagBoxes);
   // A name gives way to the names drawn before it, so while names give way they are drawn in the
   // order they rank; with nothing grown no name gives way, and admission's order stands. O(names).
   const ranked = grownMarks.size > 0;
@@ -396,7 +409,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   for (let nIndex = 0; nIndex < admission.names.length;) {
     const end = nameBlockEnd(admission.names, nIndex);
     const id = admission.names[nIndex]!.id;
-    const under = attention.named.has(id) && !endGone(id) ? chrome : tagged;
+    const under = attention.named.has(id) && !endGone(id) ? chrome : input.lensTails?.has(id) === true ? edgeTagged : tagged;
     const show = memberOfStar(id) ? memberBlockShows(admission.names, nIndex, end, under) : blockShows(admission.names, nIndex, end, under, contextMode ? null : selectedId);
     for (let i = nIndex; i < end; i += 1) {
       planned[i] = admission.names[i]!;

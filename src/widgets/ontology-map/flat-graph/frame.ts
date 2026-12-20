@@ -9,7 +9,7 @@ import { paintPlan } from "./frame/paint";
 import { forgetSettledStars } from "./frame/place";
 import { drawnFlowKeys, buildPlan } from "./frame/plan";
 import { pool, fillProbeMarks } from "./frame/probe";
-import { frameChords, framePlan, type Arc, type Disc, type FramePlan, F } from "./frame/state";
+import { frameChords, framePlan, type Arc, type Disc, type FramePlan, type Name, F } from "./frame/state";
 
 export { lastDrawnStale, lastOpenedDomainStar } from "./frame/place";
 export { eachDrawnExitTag } from "./frame/exit-tags";
@@ -20,6 +20,29 @@ export type DrawnFocusLine = Pick<Arc, "key" | "path" | "reach">;
 /** The focus lines the last Flat frame drew. */
 export function lastFocusLines(): readonly DrawnFocusLine[] {
   return framePlan.focusArcs;
+}
+
+/** The names the last Flat frame drew, a name running out of ink included (`fading`). */
+export function lastDrawnNames(): readonly Name[] {
+  return framePlan.names;
+}
+
+/** The concept discs the last Flat frame drew, its domains and project aside. */
+export function lastDrawnDiscs(): readonly Disc[] {
+  return framePlan.discs;
+}
+
+/** The element dots the last Flat frame drew. */
+export function lastDrawnDots(): readonly { id: string; x: number; y: number; r: number; alpha: number }[] {
+  return framePlan.dots;
+}
+
+/** The rings the last Flat frame drew around a mark: the selection's and the agent's focus. */
+export function lastDrawnRings(): readonly { x: number; y: number; r: number }[] {
+  const rings = [];
+  if (framePlan.selection) rings.push(framePlan.selection);
+  if (framePlan.agentRing) rings.push(framePlan.agentRing);
+  return rings;
 }
 
 /** The project's hub disc as the last Flat frame drew it, if it drew one. */

@@ -87,7 +87,7 @@ function configuration(canvas: HTMLCanvasElement) {
   return {
     canvasRef: { current: canvas },
     projection: { domeRuntimeRef: { current: null }, cameraRef: { current: {} }, reducedMotionRef: { current: false }, neuralRampRef: { current: 0 } },
-    recovery: { lastActiveMsRef: { current: 0 }, viewportRebuildPendingRef: { current: false }, wakeFrameLoopRef: { current: () => {} } },
+    recovery: { lastActiveMsRef: { current: 0 }, viewportRebuildPendingRef: { current: false }, wakeFrameLoopRef: { current: () => {} }, pendingFocusRef: { current: null as (() => boolean) | null } },
     domeFrameStage: {}, worldMotionFrameStage: {}, cameraFrameStage: {}, clusterFrameStage: {},
     realmFrameStage: {}, revealFrameStage: {},
     frameGate: {
@@ -161,6 +161,19 @@ describe("topology frame scheduling", () => {
     act(() => nextFrame(1016));
     expect(pipeline.presentation).toHaveBeenCalledOnce();
     expect(ctx.fillRect).toHaveBeenCalledTimes(grounds);
+    unmount();
+  });
+
+  it("lands a waiting selection before the frame's stages, so that frame already moves toward it", () => {
+    const state = configuration(canvas);
+    state.recovery.pendingFocusRef.current = () => {
+      pipeline.order.push("focus");
+      return true;
+    };
+    const { unmount } = renderHook(() => useTopologyFrameLoop(state));
+    act(() => nextFrame(1016));
+    expect(pipeline.order[0]).toBe("focus");
+    expect(pipeline.order).toContain("gate");
     unmount();
   });
 
