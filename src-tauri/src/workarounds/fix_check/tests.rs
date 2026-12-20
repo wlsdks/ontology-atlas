@@ -403,6 +403,7 @@ fn a_fix_whose_git_file_leads_elsewhere_is_gone() {
 
 /// A fix whose Git folders hide something from the walk is untrusted: the app runs no `git` of its
 /// own there any more, and discarding it still works.
+#[cfg(unix)]
 #[test]
 fn a_fix_whose_git_folders_cannot_be_checked_runs_no_app_git_and_can_be_discarded() {
     use std::os::unix::fs::PermissionsExt as _;

@@ -79,6 +79,7 @@ fn edits_pass_inside_the_fix_folders_and_never_in_the_checkout() {
     assert!(!inside_fix_roots(&roots, None));
 }
 
+#[cfg(unix)]
 #[test]
 fn a_link_out_of_the_worktree_does_not_carry_an_edit_out() {
     let fix = FixFixture::new();

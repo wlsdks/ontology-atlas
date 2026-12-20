@@ -8,7 +8,11 @@
 //! No adapter Atlas ships calls these today: Claude's and Codex's run shell commands in their own
 //! process, so their commands keep the ordinary permission card. A fix session's agent runs its
 //! commands through Atlas's MCP tool `run_in_fix_worktree` instead, in the same `fix-sandbox`.
+//!
+//! The sandbox is macOS's, so only there does a command start; elsewhere `running` is
+//! `running_elsewhere`, whose start answers that fix commands run only on macOS.
 
+#[cfg_attr(not(target_os = "macos"), path = "acp_terminal/running_elsewhere.rs")]
 mod running;
 
 use std::collections::HashMap;
@@ -399,4 +403,5 @@ pub(crate) fn acp_terminal_release(
 }
 
 #[cfg(test)]
+#[cfg(target_os = "macos")]
 mod tests;

@@ -9,6 +9,8 @@ use crate::workarounds::fix_worktree::{FixStarts, start_in};
 
 pub(crate) struct FixFixture {
     _temp: tempfile::TempDir,
+    /// Read by the terminal's tests, which run only on macOS.
+    #[cfg_attr(not(target_os = "macos"), expect(dead_code))]
     pub(crate) app_data: PathBuf,
     pub(crate) fixes_root: PathBuf,
     pub(crate) checkout: PathBuf,
@@ -16,6 +18,8 @@ pub(crate) struct FixFixture {
     pub(crate) base: PathBuf,
     /// A folder outside every fix and the checkout.
     pub(crate) elsewhere: PathBuf,
+    /// Read by the terminal's tests, which run only on macOS.
+    #[cfg_attr(not(target_os = "macos"), expect(dead_code))]
     pub(crate) home: PathBuf,
     pub(crate) starts: FixStarts,
     pub(crate) fix_id: String,

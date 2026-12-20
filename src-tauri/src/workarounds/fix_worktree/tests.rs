@@ -280,6 +280,7 @@ fn a_worktree_moved_by_git_out_of_the_fix_folder_is_gone_and_nothing_is_deleted(
     assert!(scene.has_branch(&started.branch));
 }
 
+#[cfg(unix)]
 #[test]
 fn a_worktree_renamed_by_hand_or_swapped_for_a_link_is_gone_and_nothing_is_deleted() {
     let scene = Scene::new();
@@ -429,6 +430,7 @@ fn discard_and_remove_take_the_check_worktree_beside_the_fix() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn discard_leaves_a_check_path_on_another_branch_or_swapped_for_a_link() {
     let scene = Scene::new();
