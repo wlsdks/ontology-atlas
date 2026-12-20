@@ -36,6 +36,7 @@ import { dialFocusFrame, type DialFocusFrame } from "../world/framing/dial-world
 import { type TopologyWorld } from "../world/topology-world";
 import { lastDialFrame } from "../../dial/frame/frame";
 import { readDialTokens } from "../../dial/tokens";
+import { landTierAssembly } from "../../morph/tier-assembly";
 import { selectionSlideTarget } from "./branch-frame/selection-margin";
 import { branchFocusTarget, branchTargetLeash } from "./branch-frame/target";
 
@@ -217,6 +218,9 @@ export function useTopologyFocusNavigation({
       lastFocusedSlugRef.current = focusedSlug;
       egoRevealBatchesRef.current = 1;
       selectionPulseRef.current = focusedSlug !== null ? { nodeId: focusedSlug, startAtMs: performance.now() } : null;
+      // A selection ends the opening assembly (the physics step settles it while one is held), and this
+      // lands before the frame's stages move the concepts: frame them where they stand, not mid-rise.
+      if (focusedSlug !== null) landTierAssembly(world);
       const realmActive = realmTransitionRef.current.phase !== "idle";
       const realmData = realmDataRef.current;
       const pending = selectionSourceRef.current;

@@ -46,6 +46,7 @@ vi.mock("../../render/edge-fireflies", async () => {
 });
 
 import { stepTopologyPhysics } from "../frame-loop/topology-physics-step";
+import { armTierAssembly, FLAT_TIER_TIMING, stepTierAssembly } from "../../morph/tier-assembly";
 import { useTopologyFocusNavigation } from "./use-topology-focus-navigation";
 import * as branchFrame from "./branch-frame/target";
 import * as selectionMargin from "./branch-frame/selection-margin";
@@ -482,6 +483,22 @@ describe("useTopologyFocusNavigation", () => {
     select(null);
     expect(deps.beginCameraTween).not.toHaveBeenCalled();
     expect(deps.cameraTargetRef.current).toEqual({ tx: 760, ty: 0, tscale: 1.3 });
+  });
+
+  it("frames a selection where its concept lands, while the opening assembly is still raising it", () => {
+    const landed = setup();
+    landed.select("f");
+    const expected = landed.deps.cameraTargetRef.current;
+
+    // The selection lands before the frame's stages, which would otherwise settle the assembly first.
+    const rising = world();
+    armTierAssembly(rising, null, false, FLAT_TIER_TIMING);
+    stepTierAssembly(rising, 0);
+    expect(rising.nodeById.get("f")!.x).not.toBe(800);
+    const { deps, select } = setup({ worldRef: ref<TopologyWorld | null>(rising) });
+    select("f");
+    expect(deps.cameraTargetRef.current).toEqual(expected);
+    expect(rising.nodeById.get("f")!.x).toBe(800);
   });
 
   it("aims a selection at a camera the physics lets rest, when the overview refits in the frame before", () => {
