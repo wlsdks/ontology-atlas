@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: git
 date: 2026-12-20
-decisions: []
+decisions: [1607f967-22e7-4ab8-bed4-f093d20786b2]
 ---
 
 # Workshop: clean up merged work in one press
@@ -296,3 +296,4 @@ and nothing else changes.
 ## Revisions
 
 - 2026-12-20: first draft.
+- 2026-12-20: built. Removing a worktree with a 5.1 GB `target` (15,180 files) took 1.6 s, so rows do not show sizes (Risk 3). Added copy: `cleanup.cancel`, `cleanup.failed`, `cleanup.kept.morePaths`.
