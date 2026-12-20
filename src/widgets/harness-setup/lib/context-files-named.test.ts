@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SetupArea } from '../ui/HarnessItemList';
 
-import { contextFilesNamed } from './context-files-named';
+import { contextFilesNamed, subjectsNamingFile } from './context-files-named';
 
 const item = (key: string, path: string) => ({ key, path }) as unknown as SetupArea['categories'][number]['items'][number];
 
@@ -32,5 +32,34 @@ describe('a tested name in Context', () => {
     expect(contextFilesNamed(context, 'code')).toEqual([]);
     expect(contextFilesNamed(context, 'SKILL')).toEqual([]);
     expect(contextFilesNamed(undefined, 'code-reviewer')).toEqual([]);
+  });
+});
+
+describe('the records that tested a Context file', () => {
+  const reviewer = { key: '.claude/agents/code-reviewer.md', path: '.claude/agents/code-reviewer.md' };
+  const records = [
+    { subjects: ['code-reviewer', 'lead'] },
+    { subjects: ['code-reviewer', 'code-reviewer'] },
+    { subjects: ['code-reviewer.md', 'agent teams'] },
+    { subjects: ['리뷰'.normalize('NFD')] },
+  ];
+
+  it('counts each record naming the file once, per spelling, keeping the record\'s spelling', () => {
+    expect(subjectsNamingFile(reviewer, records)).toEqual([
+      { subject: 'code-reviewer', count: 2 },
+      { subject: 'code-reviewer.md', count: 1 },
+    ]);
+    expect(subjectsNamingFile({ key: 'skill:.claude/skills/리뷰', path: '.claude/skills/리뷰/SKILL.md' }, records)).toEqual([
+      { subject: '리뷰'.normalize('NFD'), count: 1 },
+    ]);
+  });
+
+  it('matches whole names only, so a role or a theme names no file', () => {
+    const lead = { key: '.claude/agents/lead-engineer.md', path: '.claude/agents/lead-engineer.md' };
+    const teams = { key: 'docs/engineering/agent-team.md', path: 'docs/engineering/agent-team.md' };
+    expect(subjectsNamingFile(lead, records)).toEqual([]);
+    expect(subjectsNamingFile(teams, records)).toEqual([]);
+    expect(subjectsNamingFile({ key: 'skill:.claude/skills/review', path: '.claude/skills/review/SKILL.md' }, [{ subjects: ['SKILL'] }])).toEqual([]);
+    expect(subjectsNamingFile(reviewer, [])).toEqual([]);
   });
 });

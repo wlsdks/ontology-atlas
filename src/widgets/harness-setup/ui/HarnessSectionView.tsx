@@ -30,7 +30,7 @@ import { categorySize, HarnessTableRows, LIST_COLUMNS, moveInPane, optionsOf, TA
 import { HarnessPermissionBar } from './HarnessPermissionBar';
 import { HarnessSessionLoad } from './HarnessSessionLoad';
 import { formatBytes } from './harness-setup-format';
-import { SetupItemDetail, type TranslateFn } from './harness-setup-item';
+import { SetupItemDetail, type ExperimentLinks, type TranslateFn } from './harness-setup-item';
 import { leadCell, ScopeHookDetail, ScopeHookList, ScopeParityList, type ExplainScope } from './scope-hooks';
 import { SkipAskingDetail, SkipAskingGroup } from './HarnessSkipAsking';
 import { skipOptionKey, skipRowOf } from '../model/skip-asking';
@@ -129,6 +129,7 @@ export function HarnessSectionView({
   missedPlace = null,
   showVendorMarks = true,
   initialItem = null,
+  experiments = null,
 }: {
   tab: HarnessSectionTab;
   model: HarnessSetupModel;
@@ -150,6 +151,8 @@ export function HarnessSectionView({
   showVendorMarks?: boolean;
   /** The row selected on arrival, as another tab's link names it; the section's first otherwise. */
   initialItem?: string | null;
+  /** Context's links from a file to the experiment records that tested it; null draws none. */
+  experiments?: ExperimentLinks | null;
 }) {
   const t = useTranslations('harness');
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
@@ -549,6 +552,7 @@ export function HarnessSectionView({
         headingId={DETAIL_TITLE_ID}
         showVendorMarks={showVendorMarks}
         onAskAgent={onAskAgent}
+        experiments={tab === 'context' ? experiments : null}
         t={t}
       />
     ) : (

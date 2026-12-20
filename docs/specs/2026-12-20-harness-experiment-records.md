@@ -386,8 +386,9 @@ and ko drafts are with the lead.
 
 ## Later
 
-1. Context's inspector lists the experiments that tested a file. Next once
-   criterion 1 shows records are read before brief edits.
+1. **Built** (see Revisions). Context's inspector links to the experiments
+   that tested a file. Next once criterion 1 shows records are read before
+   brief edits.
 2. Per-name accuracy across records sharing a declared metric pair, as the
    input for v13's autonomy dial. Next with three records under one written
    definition (contract v2), and its own decision record.
@@ -401,6 +402,9 @@ and ko drafts are with the lead.
 7. The site-data stand-in reads a too-large file's head by characters, not
    the app's 64 KiB of bytes. Next if a browser spec checks a record near the
    cap.
+8. The heading counts what the filter shows: arriving from Context's link at
+   "2 experiments", the heading still counts every record. Next when the
+   owner's 7-day use of that link reads it as a mismatch.
 
 ## Draft for the decision record
 
@@ -471,3 +475,13 @@ record above.
   measure, and Open in Context scrolls the file into view. The panes stay
   side by side under 1040px, as every Harness tab does today:
   `HarnessPanes` has no breakpoint.
+- 2026-12-20: Later 1 built ahead of its gate, by the product-planner's call.
+  The gate is circular: only this link puts records in front of a brief edit,
+  so records cannot be shown read before brief edits without it. A file in
+  Context whose name a record's subjects name exactly (`contextFilesNamed`'s
+  names, NFC) gets one Experiments row: "2 experiments tested code-reviewer",
+  opening Experiments filtered to that subject through `?subject=`. It counts
+  records naming the subject and nothing else: no verdict, no sum. No match
+  draws no row. The join runs in TypeScript beside `contextFilesNamed` over
+  the records the page already read, so no second read. Falsifier: in 7 days
+  of use the owner never presses it before a brief change; then it goes.

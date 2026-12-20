@@ -12,6 +12,7 @@ import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { Button, Disclosure } from '@/shared/ui';
 
 import { causeChain } from '../lib/cause-chain';
+import type { ContextFile, TestedSubject } from '../lib/context-files-named';
 import { fixRequestOf, type FixRequest } from '../lib/fix-request';
 import { configPreview } from '../lib/config-preview';
 import { readWhen } from '../lib/read-when';
@@ -31,6 +32,37 @@ export const NEUTRAL_BADGE = 'border border-[color:var(--color-border-soft)] tex
 const FACT_LABEL = 'text-label text-[color:var(--color-text-quaternary)]';
 
 export type TranslateFn = ReturnType<typeof useTranslations<'harness'>>;
+
+/** Context's way to Experiments: the subjects records test a file by, and opening one there. */
+export interface ExperimentLinks {
+  subjectsOf: (file: Pick<ContextFile, 'key' | 'path'>) => readonly TestedSubject[];
+  open: (subject: string) => void;
+}
+
+/* An in-app destination, so no `↗`, and no trailing arrow (forbidden.md). */
+const EXPERIMENTS_LINK = controlClass({ shape: 'link', tone: 'accent', className: 'text-body text-left [overflow-wrap:anywhere]' });
+
+/** One link per spelling records test the file by; each only counts the records naming it. */
+function TestedBy({ tested, open, t }: { tested: readonly TestedSubject[]; open: (subject: string) => void; t: TranslateFn }) {
+  return (
+    <ul className="flex flex-col items-start gap-1">
+      {tested.map(({ subject, count }) => (
+        <li key={subject} className="min-h-5">
+          <button
+            type="button"
+            data-testid="harness-context-experiments"
+            data-subject={subject}
+            className={EXPERIMENTS_LINK}
+            aria-label={t('detailExperimentsOpen', { subject, count })}
+            onClick={() => open(subject)}
+          >
+            {t('detailExperimentsTested', { subject, count })}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -312,12 +344,15 @@ export function SetupItemDetail({
   headingId,
   showVendorMarks = true,
   onAskAgent = null,
+  experiments = null,
   t,
 }: {
   item: SetupItem;
   report: HarnessReport;
   problem: SetupProblem | null;
   current: boolean;
+  /** Context's links to the records that tested this file; null elsewhere, which draws none. */
+  experiments?: ExperimentLinks | null;
   /** The group's name when this file is the largest in it. */
   largestIn?: string | null;
   headingId?: string;
@@ -347,6 +382,7 @@ export function SetupItemDetail({
         headingId={headingId}
         showVendorMarks={showVendorMarks}
         onAskAgent={onAskAgent}
+        experiments={experiments}
         t={t}
       />
     );
@@ -445,6 +481,7 @@ function FileDetail({
   headingId,
   showVendorMarks,
   onAskAgent,
+  experiments,
   t,
 }: {
   item: SetupItem;
@@ -456,6 +493,7 @@ function FileDetail({
   headingId?: string;
   showVendorMarks: boolean;
   onAskAgent: ((prompt: string) => void) | null;
+  experiments: ExperimentLinks | null;
   t: TranslateFn;
 }) {
   const capped = item.ruleId === 'agents-md' || item.ruleId === 'nested-agents-md';
@@ -468,6 +506,8 @@ function FileDetail({
   const shown = item.hasContent ? item.path : item.namedBy && report.contents.has(item.namedBy) ? item.namedBy : null;
   /* An open preview names its file above its lines, so the head names the path only when none does. */
   const previewNamesPath = shown === item.path && !twin && !skill;
+  /* No record names the file: no row, not a zero. */
+  const tested = experiments ? experiments.subjectsOf(item) : [];
   return (
     <InspectorLayout
       data-testid={current ? 'harness-item-detail' : undefined}
@@ -527,6 +567,11 @@ function FileDetail({
             <p className={cn('font-mono text-label text-[color:var(--color-text-secondary)]', BREAKABLE)}>
               <Breakable text={item.declaration} />
             </p>
+          </Fact>
+        ) : null}
+        {experiments && tested.length > 0 ? (
+          <Fact label={t('detailExperiments')}>
+            <TestedBy tested={tested} open={experiments.open} t={t} />
           </Fact>
         ) : null}
       </dl>
