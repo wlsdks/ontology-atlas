@@ -688,3 +688,65 @@ fn names_that_meet_at_one_copy_path_never_replace_each_other() {
     let again = scan_for(&root, &vault);
     assert_eq!(count(&again, NoteVaultChange::Same), 13);
 }
+
+#[test]
+fn the_git_line_shows_for_a_git_entry_in_the_open_folder_or_above() {
+    let _turn = take_drop_turn();
+    let (temp, vault, root) = note_vault_fixture("note-vault-git");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    let root_path = Path::new(&root);
+
+    // A temporary folder inside a checkout already has a `.git` above it.
+    if !temp.ancestors().any(|folder| folder.join(".git").exists()) {
+        assert!(
+            !scan_for(&root, &vault).in_git_work_tree,
+            "no .git anywhere"
+        );
+    }
+    fs::create_dir_all(root_path.join(".git")).unwrap();
+    assert!(scan_for(&root, &vault).in_git_work_tree, ".git folder");
+    fs::remove_dir_all(root_path.join(".git")).unwrap();
+
+    // A linked worktree or submodule has a `.git` file instead.
+    fs::write(
+        root_path.join(".git"),
+        "gitdir: /elsewhere/.git/worktrees/atlas\n",
+    )
+    .unwrap();
+    assert!(scan_for(&root, &vault).in_git_work_tree, ".git file");
+    fs::remove_file(root_path.join(".git")).unwrap();
+
+    fs::create_dir_all(temp.join(".git")).unwrap();
+    assert!(scan_for(&root, &vault).in_git_work_tree, ".git above");
+}
+
+#[test]
+fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-nfd");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    let decomposed = hangul_nfd(HANGUL_NOTE);
+    assert_ne!(decomposed, HANGUL_NOTE);
+    fs::remove_file(vault.join(HANGUL_NOTE)).unwrap();
+    let body = "---\ntags: [\u{1106}\u{1166}\u{1106}\u{1169}]\n---\nNFD body.\n";
+    fs::write(vault.join(&decomposed), body).unwrap();
+
+    let results = bring(&root, paths_where(&scan_for(&root, &vault), |_| true));
+    let landed = results
+        .iter()
+        .find(|result| result.picked_name.ends_with(".md") && !result.picked_name.is_ascii())
+        .unwrap();
+    let relative = landed.relative_path.clone().unwrap();
+    assert_eq!(relative, format!("{LANDING}/{decomposed}"));
+    let names: Vec<String> = fs::read_dir(Path::new(&root).join(LANDING))
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| !name.is_ascii())
+        .collect();
+    assert_eq!(names, [decomposed.clone()], "the name's bytes changed");
+    assert_eq!(
+        fs::read(Path::new(&root).join(&relative)).unwrap(),
+        body.as_bytes()
+    );
+}
