@@ -21,8 +21,12 @@ function sources(directory: string): string[] {
     .map((file) => readFileSync(path.join(ROOT, directory, file), 'utf8'));
 }
 
+/** A module fixture is imported without its extension (`@/tests/fixtures/name`). */
+const names = (entry: string) => [entry, `fixtures/${entry.replace(/\.(?:ts|tsx|mts)$/, '')}'`];
+
 /** The entries no text names, by the name a path to it holds. O(entries × characters). */
-const unread = (entries: readonly string[], texts: readonly string[]) => entries.filter((entry) => !texts.some((text) => text.includes(entry)));
+const unread = (entries: readonly string[], texts: readonly string[]) =>
+  entries.filter((entry) => !texts.some((text) => names(entry).some((name) => text.includes(name))));
 
 describe('unread fixtures', () => {
   const entries = readdirSync(FIXTURES);
@@ -38,5 +42,7 @@ describe('unread fixtures', () => {
 
   it('finds an entry nothing names and leaves one a path names', () => {
     expect(unread(['kept.json', 'lone.json'], ["readFileSync('tests/fixtures/kept.json')"])).toEqual(['lone.json']);
+    expect(unread(['history.ts', 'lone.ts'], ["import { A } from '@/tests/fixtures/history';"])).toEqual(['lone.ts']);
+    expect(unread(['history.ts'], ["import { A } from '@/tests/fixtures/history-old';"])).toEqual(['history.ts']);
   });
 });
