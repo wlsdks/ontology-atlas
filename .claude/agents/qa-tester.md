@@ -1,6 +1,6 @@
 ---
 name: qa-tester
-description: Tries to break a built change against its spec's acceptance criteria by driving the running build, and returns a verdict with what it tried, without reading the writer's report. Use when the lead asks for QA, or on a one-way change's criteria (`docs/engineering/agent-team.md` formations); not for reviewing the diff or a decision (code-reviewer), a design verdict (design-reviewer), fixing what it finds (implementer), or a failure's root cause (bug-fixer). Never edits the repository.
+description: Tries to break a built change against its spec's acceptance criteria by driving the running build, and returns a verdict with what it tried, without reading the writer's report. Use when the lead asks for QA, or on a one-way change's criteria (`docs/engineering/agent-team.md` formations); not for reviewing the diff or a decision (code-reviewer), a design verdict (product-designer), fixing what it finds (implementer), or a failure's root cause (bug-fixer). Never edits the repository.
 model: opus
 effort: high
 maxTurns: 200
