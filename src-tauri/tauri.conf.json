@@ -64,8 +64,8 @@
       "icons/icon.ico"
     ],
     "category": "DeveloperTool",
-    "shortDescription": "Local-first codebase ontology workbench for Ontology Atlas",
-    "longDescription": "Ontology Atlas is a local-first desktop app for opening a markdown ontology vault, editing codebase meaning, and handing the same graph to AI agents without a backend or login. The repository, CLI, and release assets remain under the ontology-atlas project name.",
+    "shortDescription": "Ontology Atlas: a desktop app for work you hand to AI agents",
+    "longDescription": "Ontology Atlas is a desktop app for work you hand to AI agents. You and your agent keep a Markdown map of your code or of a customer's organization, and every line on the map says what it rests on. There is no account and no Atlas server. The repository, CLI, and release assets remain under the ontology-atlas project name.",
     "copyright": "Copyright \u00a9 2026 ontology-atlas contributors",
     "macOS": {
       "minimumSystemVersion": "14.0"

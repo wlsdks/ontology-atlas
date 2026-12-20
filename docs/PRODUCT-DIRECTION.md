@@ -1,11 +1,21 @@
 ---
-title: PRODUCT DIRECTION — Codebase meaning for agent work and human judgment
+title: PRODUCT DIRECTION — The map you and your AI agent keep
 doc_type: authority
 status: current
 area: product
 ---
 
-# PRODUCT DIRECTION — Codebase meaning for agent work and human judgment
+# PRODUCT DIRECTION — The map you and your AI agent keep
+
+> **[v14 Brand: the map you and your AI agent keep, 2026-12-20]** Atlas is a
+> desktop app for work people hand to AI agents. The person and their agent
+> keep one Markdown map together, of their code (a Code folder) or of a
+> customer's organization (an FDE folder), and every line on it says what it
+> rests on. Every first screen opens on the moment after an agent's run.
+> 'Local-first' is no longer a public label; its facts are said plainly.
+> 'Codebase ontology' names the Code folder; 'ADE' is internal. v14 supersedes
+> the category of v11 and v12; v12's measure of value and v13's direction
+> stand. Words and surfaces: [the brand spec](specs/2026-12-20-brand-the-map-you-and-your-agent-keep.md).
 
 > **[v13 Agents verify facts; people set intent, 2026-12-19]** Atlas is
 > designed for a future in which agents do almost all development work. A

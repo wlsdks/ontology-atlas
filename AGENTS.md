@@ -4,8 +4,9 @@ Read only the task's authority.
 
 ## Product and architecture
 
-Ontology Atlas is a local-first codebase ontology: what code builds, why it is
-structured that way, and what changes affect. People and agents maintain the
+Ontology Atlas is a desktop app for work handed to AI agents: people and agents
+keep one Markdown map, of a codebase (what code builds, why it is structured
+that way, what changes affect) or of a customer's organization (FDE). People and agents maintain the
 same Markdown frontmatter graph; Git is truth. Atlas adds reviewed product
 meaning to source evidence. Structural health is not accepted meaning.
 
