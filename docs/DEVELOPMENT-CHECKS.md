@@ -105,8 +105,7 @@ A step also gets a share of the cores, so that all slots together fill two
 thirds of the computer instead of each starting a process per core: two thirds
 of the cores divided by slots (6 on an 18-core Mac), as `CARGO_BUILD_JOBS`,
 `NEXTEST_TEST_THREADS`, `RUST_TEST_THREADS` and `VITEST_MAX_WORKERS`; Vitest
-reads it everywhere, and the pre-push lanes get it too (`node --test` as its
-concurrency). The cap lowers the peak, not the work: Vitest at 6 workers
+reads it everywhere, and the pre-push lanes get it too. The cap lowers the peak, not the work: Vitest at 6 workers
 instead of 9 used 6.4 cores on average instead of 8.7 and took a third longer
 for the same CPU seconds (2026-12-20). A value you set yourself stays. A step in a slot runs at
 a lower priority (nice 10), so your own programs come first; Playwright and

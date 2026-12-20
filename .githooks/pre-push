@@ -15,8 +15,8 @@ started_all=$(date +%s)
 cd "$(git rev-parse --show-toplevel)"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_PREFIX
 
-# The lanes run at once, and each tool would otherwise start a process per core: Vitest, cargo and
-# node --test together asked for several times the cores this computer has. Each gets the share a
+# The lanes run at once, and each tool would otherwise start a process per core: Vitest and cargo
+# together asked for more cores than this computer has. Each gets the share a
 # heavy slot gets (`heavy-slots.mjs share`; a value already set stays, CI gets none).
 eval "$(node scripts/lib/heavy-slots.mjs share 2>/dev/null)" || true
 
@@ -162,7 +162,7 @@ elif [ -s "$TMP/lint-files" ]; then
   lane lint "xargs -0 pnpm exec eslint --max-warnings=0 --no-warn-ignored -- <'$TMP/lint-files'"
 fi
 if [ -s "$TMP/node-files" ]; then
-  lane scripts "xargs -0 pnpm exec node --test ${VITEST_MAX_WORKERS:+--test-concurrency=$VITEST_MAX_WORKERS} -- <'$TMP/node-files'"
+  lane scripts "xargs -0 pnpm exec node --test -- <'$TMP/node-files'"
 fi
 # Asked once: did every change since the merge base pass `checks:changed -- --run` on this exact
 # content? Each lane that rerun would repeat may then be skipped.
