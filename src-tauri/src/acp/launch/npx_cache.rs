@@ -177,7 +177,7 @@ pub(crate) fn launch_from_npx_cache(
         .rsplit_once('@')
         .filter(|(name, _)| !name.is_empty())?;
     let modules = npx_cache_entry_dir(&npx_cache_root(home)?, package).join("node_modules");
-    let package_dir = std::fs::canonicalize(modules.join(name)).ok()?;
+    let package_dir = confined_files::real_path(&modules.join(name)).ok()?;
     let manifest = std::fs::read_to_string(package_dir.join("package.json")).ok()?;
     let manifest: serde_json::Value = serde_json::from_str(&manifest).ok()?;
     if manifest.get("version")?.as_str()? != pinned {
@@ -188,11 +188,11 @@ pub(crate) fn launch_from_npx_cache(
         serde_json::Value::String(path) => path,
         bins => bins.get(&bin_name)?.as_str()?,
     };
-    let target = std::fs::canonicalize(package_dir.join(declared)).ok()?;
+    let target = confined_files::real_path(&package_dir.join(declared)).ok()?;
     let bin_dir = modules.join(".bin");
     let program = bin_dir.join(&bin_name);
     if !target.starts_with(&package_dir)
-        || std::fs::canonicalize(&program).ok()? != target
+        || confined_files::real_path(&program).ok()? != target
         || !is_executable(&program)
     {
         return None;

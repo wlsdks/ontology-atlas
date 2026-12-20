@@ -138,6 +138,10 @@ pub(super) fn verify_request(provider: &str, target: &Target<'_>) -> Result<Veri
 /// A connection check is a person waiting on one click.
 const VERIFY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the app's own send; only the agent turn is held to `send_logged`"
+)]
 fn send_over_http(request: &VerifyRequest) -> Result<HttpEcho, String> {
     let call = Call::get(&request.url)
         .headers(&request.headers)

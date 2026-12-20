@@ -19,7 +19,7 @@ pub(crate) fn pick_vault_directory(dialog_title: String) -> Result<Option<String
     };
     // Judge the real location after symlinks (`/tmp` vs `/private/tmp`); fall back to
     // the picked path when canonicalize fails.
-    let resolved = fs::canonicalize(&picked).unwrap_or_else(|_| picked.clone());
+    let resolved = crate::verbatim::canonicalize(&picked).unwrap_or_else(|_| picked.clone());
     if let Some(reason) = vault_root_rejection(&resolved) {
         // A stable code, so translation stays on the screen.
         return Err(format!("vault-root-rejected:{reason}"));
@@ -77,7 +77,7 @@ pub(crate) fn ensure_default_vault_parent_dir() -> Result<String, String> {
         std::env::var("HOME").map_err(|_| "HOME environment variable is not set".to_string())?;
     let parent = default_vault_parent_dir(&home);
     fs::create_dir_all(&parent).map_err(|err| err.to_string())?;
-    let canonical = fs::canonicalize(&parent).map_err(|err| err.to_string())?;
+    let canonical = crate::verbatim::canonicalize(&parent).map_err(|err| err.to_string())?;
     // The app's own "just start" container: creating a vault under it is a granted
     // operation, so the create/list/write commands that follow are allowed.
     grants::grant_vault_root(&canonical);

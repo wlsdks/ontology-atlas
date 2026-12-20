@@ -1,7 +1,7 @@
 #![expect(
-    clippy::disallowed_methods,
-    reason = "the app runs programs and reaches the network in many places; `clippy.toml`'s \
-              list holds only the agent turn's tree, which denies it again (`llm/agent_turn.rs`)"
+    clippy::disallowed_types,
+    reason = "the app runs programs and opens sockets in many places; `clippy.toml`'s list \
+              holds only the agent turn's tree, which denies it again (`llm/agent_turn.rs`)"
 )]
 // `unsafe` lives only in `system_calls/`: the system calls no safe wrapper in `std` or a linked
 // crate (`rustix`, the typed `objc2` crates) can make. Anywhere else a file, process or
@@ -64,6 +64,7 @@ mod update_install;
 mod update_offer;
 mod vault;
 mod vault_agent_tools;
+mod verbatim;
 mod webview_verify;
 mod work_status;
 mod workarounds;

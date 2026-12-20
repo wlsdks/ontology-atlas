@@ -489,6 +489,10 @@ fn download_hop(from: &tauri::Url, location: &str) -> Result<tauri::Url, String>
 
 /// Streams the release file at `url` into `file`, following GitHub's redirects one hop at a time
 /// so each hop is judged before it is asked.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the app's own send; only the agent turn is held to `send_logged`"
+)]
 fn download_into(
     file: &mut File,
     url: &str,

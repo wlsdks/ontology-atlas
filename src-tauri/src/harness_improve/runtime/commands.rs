@@ -78,7 +78,7 @@ fn repository(runtime: &Runtime, repo_root: &str) -> Result<PathBuf, String> {
     if !path.is_absolute() {
         return Err(NOT_GRANTED.into());
     }
-    let real = std::fs::canonicalize(&path).map_err(|_| NOT_GRANTED.to_string())?;
+    let real = crate::verbatim::canonicalize(&path).map_err(|_| NOT_GRANTED.to_string())?;
     if !(runtime.env.granted)(&real) {
         return Err(NOT_GRANTED.into());
     }

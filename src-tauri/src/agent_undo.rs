@@ -40,7 +40,7 @@ pub(crate) fn forget(root: &Path) {
     let Ok(stores) = stores_root() else {
         return;
     };
-    let root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let root = crate::verbatim::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     if let Err(error) = UndoStore::forget(stores, &root) {
         log::warn!("agent undo store could not be deleted: {error}");
     }
@@ -258,7 +258,7 @@ mod tests {
         let base = base_temp.path().join("atlas-agent-undo");
         let stores = base.join("stores");
         std::fs::create_dir_all(base.join("vault/notes")).unwrap();
-        let vault = std::fs::canonicalize(base.join("vault")).unwrap();
+        let vault = crate::verbatim::canonicalize(base.join("vault")).unwrap();
         std::fs::write(vault.join("notes/a.md"), "before\n").unwrap();
         let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         let store = UndoStore::new(&stores, &vault);
@@ -288,7 +288,7 @@ mod tests {
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-agent-undo-bytes");
         std::fs::create_dir_all(base.join("vault")).unwrap();
-        let vault = std::fs::canonicalize(base.join("vault")).unwrap();
+        let vault = crate::verbatim::canonicalize(base.join("vault")).unwrap();
         let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         let writer = PersonWriter {
             root_path: vault.to_string_lossy().into_owned(),
@@ -317,7 +317,7 @@ mod tests {
     #[test]
     fn the_person_s_writer_leaves_a_file_that_is_not_what_it_replaces() {
         let base_temp = tempfile::tempdir().expect("a temporary folder");
-        let vault = std::fs::canonicalize(base_temp.path()).unwrap();
+        let vault = crate::verbatim::canonicalize(base_temp.path()).unwrap();
         std::fs::write(vault.join("a.md"), "saved meanwhile\n").unwrap();
         let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         let writer = PersonWriter {
@@ -347,7 +347,7 @@ mod tests {
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-agent-undo-person");
         std::fs::create_dir_all(base.join("vault")).unwrap();
-        let vault = std::fs::canonicalize(base.join("vault")).unwrap();
+        let vault = crate::verbatim::canonicalize(base.join("vault")).unwrap();
         std::fs::write(vault.join("a.md"), "before\n").unwrap();
         let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         initialize(base.join("stores"));

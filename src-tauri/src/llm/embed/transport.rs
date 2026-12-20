@@ -145,6 +145,10 @@ impl Receive for Lines<'_> {
 }
 
 impl Transport for HttpTransport {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
     fn send(&self, request: &Request<'_>) -> Result<(u16, String), EmbedError> {
         let headers = json_headers();
         let call = call(request, &headers).total(request.timeout);
@@ -153,6 +157,10 @@ impl Transport for HttpTransport {
             .map_err(embed_error)
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
     fn send_until(
         &self,
         request: &Request<'_>,
@@ -165,6 +173,10 @@ impl Transport for HttpTransport {
             .map_err(embed_error)
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
     fn stream(
         &self,
         request: &Request<'_>,

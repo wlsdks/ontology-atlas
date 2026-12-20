@@ -184,7 +184,7 @@ fn auto_memory_directory(
     };
     // The real path, so a Keep writes where Claude Code reads even through a linked folder.
     path.is_absolute()
-        .then(|| std::fs::canonicalize(&path).ok())
+        .then(|| crate::verbatim::canonicalize(&path).ok())
         .flatten()
 }
 
@@ -325,7 +325,8 @@ pub(crate) fn discover_in(
     machine: &Machine,
 ) -> Result<Vec<MemoryFolder>, Reason> {
     // A linked config home is read and written at its real path; below it no link is followed.
-    let config_home = std::fs::canonicalize(config_home).unwrap_or_else(|_| config_home.into());
+    let config_home =
+        crate::verbatim::canonicalize(config_home).unwrap_or_else(|_| config_home.into());
     let candidates = match auto_memory_directory(fs, &config_home, machine) {
         Some(folder) => vec![folder],
         None => default_folders(fs, &config_home, repo_root),

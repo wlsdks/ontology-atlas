@@ -522,7 +522,7 @@ struct World {
 
 impl World {
     fn new(name: &str) -> Self {
-        let base = std::fs::canonicalize(scratch(name)).expect("real scratch");
+        let base = crate::verbatim::canonicalize(scratch(name)).expect("real scratch");
         let repo = base.join("repo");
         std::fs::create_dir_all(&repo).expect("repo");
         let home = base.join("claude-home");

@@ -1,4 +1,8 @@
 //! The client against servers on 127.0.0.1.
+#![expect(
+    clippy::disallowed_methods,
+    reason = "these tests drive the sends themselves"
+)]
 
 use super::*;
 use std::io::{Read, Write};

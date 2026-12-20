@@ -21,7 +21,8 @@ pub(crate) fn validate_vault_dir(vault_path: &str) -> Result<PathBuf, String> {
     if !metadata.is_dir() {
         return Err(coded("vault-path-not-a-folder", ""));
     }
-    let canonical = fs::canonicalize(&path).map_err(|err| coded("vault-path-unresolvable", err))?;
+    let canonical = crate::verbatim::canonicalize(&path)
+        .map_err(|err| coded("vault-path-unresolvable", err))?;
     // Git runs in the vault's directory; only a root the user granted may be one.
     if !crate::vault::grants::is_vault_granted(&canonical) {
         return Err(coded("vault-root-not-granted", ""));

@@ -1,4 +1,3 @@
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use source_scan::{FolderPlacementError, place_folder};
@@ -25,7 +24,7 @@ pub(crate) fn find_repo_root(vault_dir: &Path) -> Result<Option<PathBuf>, String
 /// The top Git printed for `vault_dir`, when the app may read the repository there.
 pub(crate) fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<PathBuf> {
     // Canonicalized to match vault_dir's pathspec base (for example /var vs /private/var).
-    let canonical = fs::canonicalize(&printed).unwrap_or(printed);
+    let canonical = crate::verbatim::canonicalize(&printed).unwrap_or(printed);
     (repo_toplevel_is_trustworthy(&canonical) && vault_dir.starts_with(&canonical))
         .then_some(canonical)
 }
@@ -51,7 +50,9 @@ pub(super) fn vault_pathspec(repo_root: &Path, vault_dir: &Path) -> String {
     match place_folder(repo_root, vault_dir) {
         Ok(placed) => placed.path.as_str().to_string(),
         Err(FolderPlacementError::NotAskable { real }) => real
-            .strip_prefix(fs::canonicalize(repo_root).unwrap_or_else(|_| repo_root.to_path_buf()))
+            .strip_prefix(
+                confined_files::real_path(repo_root).unwrap_or_else(|_| repo_root.to_path_buf()),
+            )
             .map(|below| below.to_string_lossy().replace('\\', "/"))
             .unwrap_or_else(|_| ".".into()),
         Err(FolderPlacementError::Outside { .. }) => ".".into(),

@@ -9,7 +9,7 @@ fn is_node_modules_bin(entry: &Path) -> bool {
 
 fn path_spellings(path: &Path) -> Vec<PathBuf> {
     let mut forms = vec![path.to_path_buf()];
-    if let Ok(canonical) = std::fs::canonicalize(path)
+    if let Ok(canonical) = confined_files::real_path(path)
         && !forms.contains(&canonical)
     {
         forms.push(canonical);

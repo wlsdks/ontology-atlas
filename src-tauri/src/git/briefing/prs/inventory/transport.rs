@@ -163,7 +163,7 @@ pub(super) fn identity_until(
         deadline,
         cancelled,
     )?;
-    if fs::canonicalize(top).ok().as_ref() != Some(&root) {
+    if crate::verbatim::canonicalize(top).ok().as_ref() != Some(&root) {
         return Err("unavailable".into());
     }
     let (head, line) = crate::git::base_line::merged_line_tip(&|args: &[&str]| {
@@ -227,6 +227,10 @@ pub(super) fn repositories_until(
 /// GitHub's own limit for one page.
 const PAGE_TIMEOUT: Duration = Duration::from_secs(15);
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the app's own send; only the agent turn is held to `send_logged`"
+)]
 pub(super) fn fetch(
     path: &str,
     limit: usize,

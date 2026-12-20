@@ -233,7 +233,8 @@ fn read_restorable(
     app_vault_container: Option<PathBuf>,
 ) -> Restored {
     let mut vaults: Vec<(PathBuf, Option<PathBuf>)> = Vec::new();
-    if let Some(container) = app_vault_container.and_then(|c| std::fs::canonicalize(c).ok()) {
+    if let Some(container) = app_vault_container.and_then(|c| crate::verbatim::canonicalize(c).ok())
+    {
         vaults.push((container.clone(), repo_root_of(&container)));
     }
     vaults.extend(
@@ -271,7 +272,7 @@ fn restorable_roots(persisted: Vec<String>) -> Vec<PathBuf> {
     persisted
         .into_iter()
         .filter_map(|raw| {
-            let root = std::fs::canonicalize(&raw).ok()?;
+            let root = crate::verbatim::canonicalize(&raw).ok()?;
             (root.as_os_str() == std::ffi::OsStr::new(&raw)).then_some(root)
         })
         .filter(|root| root.is_dir() && crate::vault_root_rejection(root).is_none())
@@ -281,7 +282,7 @@ fn restorable_roots(persisted: Vec<String>) -> Vec<PathBuf> {
 /// Grants a root the user chose through a Rust-validated path (the native picker or
 /// the app vault container) and persists it so the next launch restores it.
 pub(crate) fn grant_vault_root(root: &Path) {
-    let Ok(canonical) = std::fs::canonicalize(root) else {
+    let Ok(canonical) = crate::verbatim::canonicalize(root) else {
         return;
     };
     let repo = repo_root_of(&canonical);
@@ -293,7 +294,7 @@ pub(crate) fn grant_vault_root(root: &Path) {
 /// Grants a code folder the person picked (`project_source::access`, which applies the
 /// picker's refusals first) and persists it so the next launch restores it.
 pub(crate) fn grant_source_root(root: &Path) {
-    let Ok(canonical) = std::fs::canonicalize(root) else {
+    let Ok(canonical) = crate::verbatim::canonicalize(root) else {
         return;
     };
     with_registry(|registry| {
@@ -307,7 +308,7 @@ pub(crate) fn grant_source_root(root: &Path) {
 /// system folders, app bundles) apply to the canonical path, so a symlink or `..` to
 /// one is refused too. Returns the canonical root, or why it was refused.
 pub(crate) fn grant_launch_vault_root(root: &Path) -> Result<PathBuf, String> {
-    let canonical = std::fs::canonicalize(root).map_err(|error| error.to_string())?;
+    let canonical = crate::verbatim::canonicalize(root).map_err(|error| error.to_string())?;
     if !canonical.is_dir() {
         return Err("vault root must be a directory".into());
     }
@@ -479,7 +480,7 @@ mod tests {
             store: Some(store.clone()),
             ..Registry::default()
         };
-        reg.grant(std::fs::canonicalize(&vault).unwrap(), None);
+        reg.grant(crate::verbatim::canonicalize(&vault).unwrap(), None);
         reg.persist();
 
         let reloaded = read_persisted(&store);
@@ -538,7 +539,7 @@ mod tests {
             store: Some(store.clone()),
             ..Registry::default()
         };
-        reg.grant(std::fs::canonicalize(&vault).unwrap(), None);
+        reg.grant(crate::verbatim::canonicalize(&vault).unwrap(), None);
         reg.persist();
 
         assert_eq!(read_persisted(&store).len(), 1);
@@ -664,7 +665,7 @@ mod tests {
         let kept = base.join("code");
         std::fs::create_dir_all(&kept).unwrap();
         let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap();
-        let home = std::fs::canonicalize(home).unwrap();
+        let home = crate::verbatim::canonicalize(home).unwrap();
         let gone = base.join("gone");
         let recorded = vec![
             kept.to_string_lossy().to_string(),
@@ -761,7 +762,9 @@ mod tests {
             .unwrap();
         let refusal = grant_launch_vault_root(&home).unwrap_err();
         assert!(refusal.contains("home-directory"), "{refusal}");
-        assert!(!is_vault_granted(&std::fs::canonicalize(&home).unwrap()));
+        assert!(!is_vault_granted(
+            &crate::verbatim::canonicalize(&home).unwrap()
+        ));
     }
 
     #[cfg(unix)]
@@ -774,6 +777,8 @@ mod tests {
         std::os::unix::fs::symlink(&home, &link).unwrap();
         let refusal = grant_launch_vault_root(&link).unwrap_err();
         assert!(refusal.contains("home-directory"), "{refusal}");
-        assert!(!is_vault_granted(&std::fs::canonicalize(&home).unwrap()));
+        assert!(!is_vault_granted(
+            &crate::verbatim::canonicalize(&home).unwrap()
+        ));
     }
 }

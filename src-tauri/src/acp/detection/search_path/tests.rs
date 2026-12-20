@@ -11,8 +11,8 @@ fn a_vault_or_repo_bin_never_reaches_the_adapter_path() {
     let vault = repo.join("atlas");
     std::fs::create_dir_all(vault.join("node_modules/.bin")).unwrap();
     std::fs::create_dir_all(repo.join("node_modules/.bin")).unwrap();
-    let repo = std::fs::canonicalize(&repo).unwrap();
-    let vault = std::fs::canonicalize(&vault).unwrap();
+    let repo = crate::verbatim::canonicalize(&repo).unwrap();
+    let vault = crate::verbatim::canonicalize(&vault).unwrap();
 
     let path_env = std::env::join_paths([
         vault.join("node_modules/.bin"),

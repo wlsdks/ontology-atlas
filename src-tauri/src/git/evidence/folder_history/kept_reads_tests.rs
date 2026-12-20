@@ -87,7 +87,7 @@ impl Folder {
 fn granted(folders: &[&Path]) -> (EnforcedScope, Vec<PathBuf>) {
     let real: Vec<PathBuf> = folders
         .iter()
-        .map(|folder| std::fs::canonicalize(folder).unwrap())
+        .map(|folder| crate::verbatim::canonicalize(folder).unwrap())
         .collect();
     (EnforcedScope::granting(&real), real)
 }
@@ -429,7 +429,7 @@ fn a_name_that_leaves_the_repository_or_reads_as_an_option_gets_no_row() {
     let (scratch, _scope, mut folder) = shop("kept-reads-hostile");
     let outside = scratch.work.join("../outside.txt");
     std::fs::write(&outside, "planted").unwrap();
-    let absolute = std::fs::canonicalize(&outside).unwrap();
+    let absolute = crate::verbatim::canonicalize(&outside).unwrap();
     folder.documents = texts(&["../src/pay.ts"]);
     folder.code = texts(&[
         "../outside.txt",

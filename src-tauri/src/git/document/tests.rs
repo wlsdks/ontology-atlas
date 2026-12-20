@@ -405,7 +405,7 @@ fn restoring_a_document_named_like_a_pattern_leaves_other_documents_alone() {
     let dir_temp = tempfile::tempdir().expect("a temporary folder");
     let dir = dir_temp.path().join("atlas-restore-name");
     fs::create_dir_all(dir.join("docs/sub")).unwrap();
-    let dir = fs::canonicalize(&dir).unwrap();
+    let dir = crate::verbatim::canonicalize(&dir).unwrap();
     let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&dir));
     let git = |args: &[&str]| {
         let out = std::process::Command::new("git")

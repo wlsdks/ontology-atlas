@@ -1143,7 +1143,7 @@ mod tests {
             .insert(
                 "bound-session".to_string(),
                 33,
-                std::fs::canonicalize(&vault).unwrap(),
+                crate::verbatim::canonicalize(&vault).unwrap(),
                 ControlledWriter::recording(),
             )
             .unwrap();
@@ -1260,7 +1260,7 @@ mod tests {
         std::fs::create_dir_all(base.join("vault/.ontology-atlas")).unwrap();
         std::fs::create_dir_all(base.join("repo")).unwrap();
         std::fs::create_dir_all(base.join("other")).unwrap();
-        let base = std::fs::canonicalize(&base).unwrap();
+        let base = crate::verbatim::canonicalize(&base).unwrap();
         let (vault, repo, other) = (base.join("vault"), base.join("repo"), base.join("other"));
         let bind = |rows: &[(&str, &Path)]| {
             let bindings: Vec<serde_json::Value> = rows
@@ -1313,7 +1313,7 @@ mod tests {
         let base = base_temp.path().join("atlas-acp-code-project");
         std::fs::create_dir_all(base.join("product/atlas")).unwrap();
         std::fs::create_dir_all(base.join("plain/notes")).unwrap();
-        let base = std::fs::canonicalize(&base).unwrap();
+        let base = crate::verbatim::canonicalize(&base).unwrap();
         let (project, vault) = (base.join("product"), base.join("product/atlas"));
         let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
 

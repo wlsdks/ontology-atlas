@@ -70,6 +70,10 @@ fn construction_request_policy(request: &ChatRequest) -> Result<(), String> {
     }
     Ok(())
 }
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the app's own send; only the agent turn is held to `send_logged`"
+)]
 fn send_chat(
     request: &ChatRequest,
     timeout: Duration,

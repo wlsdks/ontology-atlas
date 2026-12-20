@@ -23,7 +23,7 @@ pub(super) fn resolve_inside(root_path: &str, relative_path: &str) -> Result<Pat
 }
 
 pub(crate) fn canonical_root(root_path: &str) -> Result<PathBuf, String> {
-    let root = fs::canonicalize(root_path).map_err(|err| err.to_string())?;
+    let root = crate::verbatim::canonicalize(root_path).map_err(|err| err.to_string())?;
     let metadata = fs::metadata(&root).map_err(|err| err.to_string())?;
     if !metadata.is_dir() {
         return Err("vault root must be a directory".into());
@@ -40,7 +40,7 @@ pub(crate) fn canonical_root(root_path: &str) -> Result<PathBuf, String> {
 /// Like `canonical_root`, but also admits the repository a granted vault lives in, for
 /// project-source inspection and document discovery.
 pub(crate) fn canonical_source_root(root_path: &str) -> Result<PathBuf, String> {
-    let root = fs::canonicalize(root_path).map_err(|err| err.to_string())?;
+    let root = crate::verbatim::canonicalize(root_path).map_err(|err| err.to_string())?;
     let metadata = fs::metadata(&root).map_err(|err| err.to_string())?;
     if !metadata.is_dir() {
         return Err("vault root must be a directory".into());
@@ -90,7 +90,7 @@ pub(crate) fn vault_root_rejection(root: &Path) -> Option<&'static str> {
 
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(PathBuf::from)
-        .and_then(|p| fs::canonicalize(p).ok());
+        .and_then(|p| crate::verbatim::canonicalize(p).ok());
     let root_directory = DirectoryIdentity::of(root);
     if home
         .as_deref()
@@ -170,7 +170,7 @@ impl<'a> DirectoryIdentity<'a> {
         }
         #[cfg(not(unix))]
         {
-            fs::canonicalize(named).is_ok_and(|named| named == self.path)
+            crate::verbatim::canonicalize(named).is_ok_and(|named| named == self.path)
         }
     }
 }
@@ -183,7 +183,7 @@ fn device_inode(path: &Path) -> Option<(u64, u64)> {
 
 pub(crate) fn ensure_inside_canonical(root_path: &str, path: &Path) -> Result<PathBuf, String> {
     let root = canonical_root(root_path)?;
-    let canonical_path = fs::canonicalize(path).map_err(|err| err.to_string())?;
+    let canonical_path = crate::verbatim::canonicalize(path).map_err(|err| err.to_string())?;
     if !canonical_path.starts_with(&root) {
         return Err("resolved path must stay inside the selected vault".into());
     }
@@ -217,7 +217,8 @@ pub(crate) fn resolve_write_target_inside(
             .parent()
             .ok_or_else(|| "write target must stay inside the selected vault".to_string())?;
     }
-    let canonical_ancestor = fs::canonicalize(ancestor).map_err(|err| err.to_string())?;
+    let canonical_ancestor =
+        crate::verbatim::canonicalize(ancestor).map_err(|err| err.to_string())?;
     if !canonical_ancestor.starts_with(&root) {
         return Err("resolved path must stay inside the selected vault".into());
     }
@@ -246,7 +247,8 @@ pub(crate) fn resolve_directory_target_inside(
             .parent()
             .ok_or_else(|| "directory target must stay inside the selected vault".to_string())?;
     }
-    let canonical_ancestor = fs::canonicalize(ancestor).map_err(|err| err.to_string())?;
+    let canonical_ancestor =
+        crate::verbatim::canonicalize(ancestor).map_err(|err| err.to_string())?;
     if !canonical_ancestor.starts_with(&root) {
         return Err("resolved path must stay inside the selected vault".into());
     }
@@ -368,7 +370,7 @@ mod tests {
         let Some(home) = std::env::var_os(key).map(PathBuf::from) else {
             return; // no home directory in some CI
         };
-        let Ok(home) = fs::canonicalize(home) else {
+        let Ok(home) = crate::verbatim::canonicalize(home) else {
             return;
         };
         assert_eq!(
@@ -381,7 +383,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn vault_root_rejection_sees_through_the_data_volume_names() {
-        let home = fs::canonicalize(std::env::var_os("HOME").unwrap()).unwrap();
+        let home = crate::verbatim::canonicalize(std::env::var_os("HOME").unwrap()).unwrap();
         let data_home = Path::new("/System/Volumes/Data").join(home.strip_prefix("/").unwrap());
         assert!(data_home.exists(), "{data_home:?}");
         assert_eq!(vault_root_rejection(&data_home), Some("home-directory"));
@@ -404,7 +406,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn vault_root_rejection_blocks_canonical_windows_system_directories() {
-        let windows = fs::canonicalize("C:\\Windows").unwrap();
+        let windows = crate::verbatim::canonicalize("C:\\Windows").unwrap();
         assert_eq!(vault_root_rejection(&windows), Some("system-directory"));
     }
 

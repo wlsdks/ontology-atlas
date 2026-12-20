@@ -86,7 +86,7 @@ mod tests {
                 let mut root = base.join(format!("r{index}"));
                 root.extend(std::iter::repeat_n("x", DEPTH));
                 std::fs::create_dir_all(&root).unwrap();
-                root.canonicalize().unwrap()
+                crate::verbatim::canonicalize(root).unwrap()
             })
             .collect();
         let (notices, received) = mpsc::channel();

@@ -31,7 +31,8 @@ impl TestFolder {
     /// for a test that compares it with a path the code under test canonicalised.
     pub(crate) fn canonical(label: &str) -> Self {
         let mut folder = Self::new(label);
-        folder.path = std::fs::canonicalize(&folder.path).expect("a canonical temporary folder");
+        folder.path =
+            crate::verbatim::canonicalize(&folder.path).expect("a canonical temporary folder");
         folder
     }
 

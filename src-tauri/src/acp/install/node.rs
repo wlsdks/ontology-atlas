@@ -341,6 +341,10 @@ fn archive_call(url: &str, total: u64) -> crate::llm::http::Call<'_> {
     }
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the app's own send; only the agent turn is held to `send_logged`"
+)]
 pub(crate) fn download_with_progress(
     url: &str,
     dest: &Path,

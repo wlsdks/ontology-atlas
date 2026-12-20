@@ -291,6 +291,10 @@ where
 /// `async` keeps the up-to-30-second network wait off the macOS main thread,
 /// as the `secret_verify` command does in `llm/`.
 #[tauri::command(async)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the app's own send; only the agent turn is held to `send_logged`"
+)]
 pub fn jev_judge(vault_path: String, payload: String) -> Result<JevJudgment, String> {
     // The judgment writes an audit line under the vault and sends the payload out, so
     // the vault must be a granted root — checked before the keychain is touched.

@@ -157,7 +157,7 @@ fn a_worktree_record_whose_folder_is_gone_is_skipped() {
 #[test]
 fn worktree_records_past_the_limit_are_not_read() {
     use crate::harness_improve::runtime::roots::{WORKTREE_MAX, repo_roots};
-    let base = std::fs::canonicalize(scratch("worktree-limit")).expect("scratch");
+    let base = crate::verbatim::canonicalize(scratch("worktree-limit")).expect("scratch");
     let repo = base.join("repo");
     std::fs::create_dir_all(&repo).expect("repo");
     for n in 0..=WORKTREE_MAX {
@@ -190,7 +190,7 @@ fn link_worktree(repo: &Path, name: &str, worktree: &Path) {
 
 #[test]
 fn a_granted_submodule_does_not_reach_its_superproject() {
-    let base = std::fs::canonicalize(scratch("roots-submodule")).expect("scratch");
+    let base = crate::verbatim::canonicalize(scratch("roots-submodule")).expect("scratch");
     let sub = base.join("super").join("sub");
     std::fs::create_dir_all(base.join("super/.git/modules/sub")).expect("modules");
     std::fs::create_dir_all(&sub).expect("sub");
@@ -201,7 +201,7 @@ fn a_granted_submodule_does_not_reach_its_superproject() {
 
 #[test]
 fn a_planted_git_file_reaches_no_other_folder() {
-    let base = std::fs::canonicalize(scratch("roots-planted")).expect("scratch");
+    let base = crate::verbatim::canonicalize(scratch("roots-planted")).expect("scratch");
     let any = base.join("any");
     std::fs::create_dir_all(any.join(".git/worktrees/none")).expect("any");
     let plain = base.join("plain");
@@ -227,7 +227,7 @@ fn a_planted_git_file_reaches_no_other_folder() {
 
 #[test]
 fn a_planted_git_file_with_commondir_reaches_no_other_checkout() {
-    let base = std::fs::canonicalize(scratch("roots-commondir")).expect("scratch");
+    let base = crate::verbatim::canonicalize(scratch("roots-commondir")).expect("scratch");
     let other = base.join("other");
     std::fs::create_dir_all(other.join(".git")).expect("other");
     link_worktree(&other, "other-wt", &base.join("other-wt"));
@@ -259,7 +259,7 @@ fn a_planted_git_file_with_commondir_reaches_no_other_checkout() {
 
 #[test]
 fn a_granted_linked_worktree_finds_its_checkout_and_siblings() {
-    let base = std::fs::canonicalize(scratch("roots-linked")).expect("scratch");
+    let base = crate::verbatim::canonicalize(scratch("roots-linked")).expect("scratch");
     let main = base.join("main");
     std::fs::create_dir_all(main.join(".git")).expect("main");
     link_worktree(&main, "a-wt", &base.join("a-wt"));

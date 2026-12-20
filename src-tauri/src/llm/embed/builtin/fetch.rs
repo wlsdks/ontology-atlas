@@ -162,6 +162,10 @@ impl Receive for ToSink<'_> {
 }
 
 impl Fetch for HttpFetch {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
     fn get(
         &self,
         url: &str,

@@ -1,6 +1,5 @@
 //! Offers the files a person picks in the native dialog.
 
-use std::fs;
 use std::path::PathBuf;
 
 use super::source_offer::{SourceOffer, remember_source_offer};
@@ -28,7 +27,7 @@ pub fn pick_source_files(dialog_title: Option<String>) -> Result<Vec<String>, St
         .map(|path| path.to_string_lossy().to_string())
         .collect();
     for (path, offer_key) in picked.iter().zip(offer_keys.iter()) {
-        if let Ok(canonical) = fs::canonicalize(path) {
+        if let Ok(canonical) = crate::verbatim::canonicalize(path) {
             remember_source_path(offer_key.clone(), canonical);
         }
     }

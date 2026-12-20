@@ -85,7 +85,7 @@ pub(crate) fn enclosing(vault: &Path, project: &str) -> Enclosing {
 /// project.
 fn just_start_container() -> Option<PathBuf> {
     let home = std::env::var("HOME").ok()?;
-    std::fs::canonicalize(crate::vault::location::default_vault_parent_dir(&home)).ok()
+    crate::verbatim::canonicalize(crate::vault::location::default_vault_parent_dir(&home)).ok()
 }
 
 fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> Enclosing {

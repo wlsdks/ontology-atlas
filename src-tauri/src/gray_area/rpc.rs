@@ -207,7 +207,7 @@ impl InputNamespace {
                 .create(&path)
                 .map_err(|_| "reader_unavailable")?;
             Ok(Self(
-                std::fs::canonicalize(path).map_err(|_| "reader_unavailable")?,
+                confined_files::real_path(&path).map_err(|_| "reader_unavailable")?,
             ))
         }
         #[cfg(not(unix))]

@@ -119,7 +119,7 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
     let main = dir.join("main");
     fs::create_dir_all(&main).unwrap();
     let fixture = Fixture {
-        dir: fs::canonicalize(&dir).unwrap(),
+        dir: crate::verbatim::canonicalize(&dir).unwrap(),
     };
     let main = fixture.dir.join("main");
     git(&main, &["init", "-q", "-b", "main"]);

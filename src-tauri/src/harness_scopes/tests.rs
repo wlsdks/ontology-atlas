@@ -666,7 +666,7 @@ fn a_linked_worktree_reads_the_local_file_the_vendor_rule_names() {
     run_git(&main, &["init", "-q"]);
     run_git(&main, &["commit", "-q", "--allow-empty", "-m", "first"]);
     run_git(&main, &["worktree", "add", "-q", "../feature"]);
-    let worktree = fs::canonicalize(scratch.base.join("feature")).unwrap();
+    let worktree = crate::verbatim::canonicalize(scratch.base.join("feature")).unwrap();
     scratch.put(
         "main/.claude/settings.local.json",
         claude_settings_with_planted_values("main-local.sh"),
@@ -698,11 +698,11 @@ fn a_linked_worktree_reads_the_local_file_the_vendor_rule_names() {
     assert_eq!(scopes["localFileGit"]["tracked"], false);
 
     scratch.put("main/.gitignore", ".claude/settings.local.json\n");
-    let main_scopes = read(&host, &fs::canonicalize(&main).unwrap(), &[]);
+    let main_scopes = read(&host, &crate::verbatim::canonicalize(&main).unwrap(), &[]);
     assert_eq!(main_scopes["worktree"]["linked"], false);
     assert_eq!(main_scopes["localFileGit"]["ignored"], true);
     run_git(&main, &["add", "-f", ".claude/settings.local.json"]);
-    let main_scopes = read(&host, &fs::canonicalize(&main).unwrap(), &[]);
+    let main_scopes = read(&host, &crate::verbatim::canonicalize(&main).unwrap(), &[]);
     assert_eq!(
         main_scopes["localFileGit"],
         json!({ "tracked": true, "ignored": true })

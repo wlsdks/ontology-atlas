@@ -341,7 +341,7 @@ mod tests {
         let leftover = root.join(ARCHIVE_DIRECTORY).join(temporary_name());
         fs::create_dir_all(leftover.parent().unwrap()).unwrap();
         fs::write(&leftover, "partial").unwrap();
-        let root = fs::canonicalize(root).unwrap();
+        let root = crate::verbatim::canonicalize(root).unwrap();
         let later = std::time::SystemTime::now()
             + crate::vault::temporary_files::sweep::STALE_AFTER
             + std::time::Duration::from_secs(1);

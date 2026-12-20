@@ -1,4 +1,5 @@
 use super::*;
+use std::fs;
 
 #[test]
 fn a_redirected_or_dangerous_toplevel_is_not_a_trustworthy_repo_root() {
@@ -10,10 +11,10 @@ fn a_redirected_or_dangerous_toplevel_is_not_a_trustworthy_repo_root() {
     fs::create_dir_all(&plain).unwrap();
 
     assert!(repo_toplevel_is_trustworthy(
-        &fs::canonicalize(&repo).unwrap()
+        &crate::verbatim::canonicalize(&repo).unwrap()
     ));
     assert!(
-        !repo_toplevel_is_trustworthy(&fs::canonicalize(&plain).unwrap()),
+        !repo_toplevel_is_trustworthy(&crate::verbatim::canonicalize(&plain).unwrap()),
         "a core.worktree redirect target holds no .git of its own"
     );
     assert!(

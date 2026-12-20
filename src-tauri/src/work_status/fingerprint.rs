@@ -39,7 +39,9 @@ pub(super) fn admin_fingerprint(root: &Path, processes: &[AgentProcess]) -> Opti
             .and_then(|text| Path::new(text.trim()).parent());
         // A removed worktree keeps its folder, so work there never counts for its parent.
         folders.extend(
-            folder.map(|folder| std::fs::canonicalize(folder).unwrap_or_else(|_| folder.into())),
+            folder.map(|folder| {
+                crate::verbatim::canonicalize(folder).unwrap_or_else(|_| folder.into())
+            }),
         );
     }
     let mut placed: Vec<(u32, &PathBuf)> = processes
@@ -104,7 +106,7 @@ pub(super) fn common_dir(root: &Path) -> Option<PathBuf> {
     let pointer = read_admin_file(&dot_git)?;
     let record = root.join(pointer.trim().strip_prefix("gitdir:")?.trim());
     let common = read_admin_file(&record.join("commondir"))?;
-    let common = std::fs::canonicalize(record.join(common.trim())).ok()?;
+    let common = crate::verbatim::canonicalize(record.join(common.trim())).ok()?;
     is_git_directory(&common).then_some(common)
 }
 

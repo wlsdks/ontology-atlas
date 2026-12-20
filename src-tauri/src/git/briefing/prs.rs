@@ -173,6 +173,10 @@ fn introduced(root: &Path, merge: &str, integration: &str) -> bool {
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
 const LOOKUP_DEADLINE: Duration = Duration::from_secs(20);
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the app's own send; only the agent turn is held to `send_logged`"
+)]
 fn fetch(path: &str, limit: usize, cancelled: &AtomicBool) -> Result<(Value, usize), FetchError> {
     use crate::llm::http::{self, Call, Stop};
     let url = format!("https://api.github.com/repos/{path}");

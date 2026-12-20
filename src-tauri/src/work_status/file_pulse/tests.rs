@@ -582,7 +582,7 @@ mod with_the_watcher {
         let folder_temp = tempfile::tempdir().expect("a temporary folder");
         let folder = folder_temp.path().join("atlas-pulse-lapse");
         std::fs::create_dir_all(&folder).expect("folder");
-        let folder = std::fs::canonicalize(&folder).expect("canonical");
+        let folder = crate::verbatim::canonicalize(&folder).expect("canonical");
         set_watching(true);
         set_ask_lapse(Duration::from_millis(300));
         let drawn = ["lapse".to_string()];
@@ -611,7 +611,7 @@ mod with_the_watcher {
         let base = base_temp.path().join("atlas-pulse-budget");
         let [first, second] = ["first", "second"].map(|name| {
             std::fs::create_dir_all(base.join(name)).expect("folder");
-            std::fs::canonicalize(base.join(name)).expect("canonical")
+            crate::verbatim::canonicalize(base.join(name)).expect("canonical")
         });
         let listed = vec![
             (first.clone(), "first".to_string()),
@@ -643,7 +643,7 @@ mod with_the_watcher {
         let folder_temp = tempfile::tempdir().expect("a temporary folder");
         let folder = folder_temp.path().join("atlas-pulse-pause");
         std::fs::create_dir_all(&folder).expect("folder");
-        let folder = std::fs::canonicalize(&folder).expect("canonical");
+        let folder = crate::verbatim::canonicalize(&folder).expect("canonical");
         let listed = vec![(folder.clone(), "paused".to_string())];
         let drawn = vec!["paused".to_string()];
         set_watching(true);
@@ -691,7 +691,7 @@ mod with_the_watcher {
         let base = base_temp.path().join("atlas-file-pulse");
         let repo = base.join("repo");
         std::fs::create_dir_all(&repo).expect("repo folder");
-        let repo = std::fs::canonicalize(&repo).expect("canonical repo");
+        let repo = crate::verbatim::canonicalize(&repo).expect("canonical repo");
         // macOS can report the setup's own writes after the watcher starts, seconds late, so the
         // setup writes only under `.git`, where no notice counts: the ignore rules go to
         // `info/exclude`, which every linked worktree reads, and the commit is empty.

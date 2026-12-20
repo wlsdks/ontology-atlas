@@ -256,14 +256,14 @@ fn folder_name(root: &Path) -> String {
 /// (Windows canonical paths are `\\?\C:\...`, Git's listing `C:/...`).
 pub(super) fn normalize(path: &str) -> PathBuf {
     let path = PathBuf::from(path);
-    if let Ok(canonical) = std::fs::canonicalize(&path) {
+    if let Ok(canonical) = crate::verbatim::canonicalize(&path) {
         return canonical;
     }
     let mut rest = Vec::new();
     let mut current = path.as_path();
     while let Some(parent) = current.parent() {
         rest.extend(current.file_name());
-        if let Ok(canonical) = std::fs::canonicalize(parent) {
+        if let Ok(canonical) = crate::verbatim::canonicalize(parent) {
             return rest
                 .iter()
                 .rev()
