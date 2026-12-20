@@ -1,10 +1,10 @@
 ---
 title: "Bring an Obsidian vault in as sources: a copy the agent reads, never a second note graph"
 doc_type: spec
-status: draft
+status: current
 area: library
 date: 2026-12-20
-decisions: []
+decisions: [35332ab3-c5e6-4103-9c0f-e570cc9cb26b]
 ---
 
 # Bring an Obsidian vault in as sources
@@ -122,7 +122,7 @@ Naming: copy names Obsidian nominatively, as the Notion tile does ("Obsidian",
 like `sources/notion/`. The branch `feat/obsidian-vault-import` breaks
 `forbidden.md`'s branch-name rule; `feat/note-vault-import` fits.
 
-Decision record to draft (lead): **"An Obsidian vault arrives as a copy under
+Decision record (35332ab3): **"An Obsidian vault arrives as a copy under
 sources/obsidian/<vault>/, refreshed only when brought again."** Narrows "a copy
 never replaces a file in the sources folder" (`workspace.md:397`, spec
 `2026-11-21-library-words-and-first-run.md`) and the sha256 refusal to
@@ -142,9 +142,9 @@ of their vault.
    shows the confirm view: landing path, one row per first-level folder plus
    top-level notes with counts, none ticked, what is not copied, the Git line
    when the open folder is in a Git work tree, the privacy line.
-4. When they drop a folder holding `.obsidian/` on the empty stage or Sources
-   home, Atlas opens the dialog at step 3 instead of copying. Any other dropped
-   folder copies as today.
+4. When they drop one folder holding `.obsidian/` on the empty stage, Atlas
+   opens the dialog at step 3 instead of copying. Any other drop copies as
+   today. Sources home takes no drop (Revisions, 2026-12-20).
 5. When they tick folders and press **Copy N notes**, the dialog closes and the
    existing copy line runs (progress, **Stop copying**), then the not-copied
    counts by reason.
@@ -289,7 +289,7 @@ insensitive matching is an assumption about Obsidian on macOS.)
    unreadable, When brought again, Then it finishes with no `(2)` file and
    the unreadable note counted. Rust test plus walk.
 7. Given a vault note with `kind: element`, When brought, Then `list_concepts`'
-   census is unchanged and `get_concept` does not answer it. MCP test.
+   census is unchanged and `get_concepts` does not answer it. MCP test.
 8. Given Compile on `Projects/Project Alpha.md`, `Projects/Project Beta.md` and
    `Meetings/Meeting 2026-12-01.md` in the installed app, Then every cited path
    exists under `sources/obsidian/`; Beta's page reads `[[Alpha]]` as Project
@@ -326,3 +326,32 @@ first; reverse by ticking all by default if walkers tick every folder 4 of 5 tim
 ## Revisions
 
 - 2026-12-20: first draft.
+- 2026-12-20: built; status `current`, decision 35332ab3. Choices the build
+  made where this spec was silent or did not match the code: (1) a vault drop
+  opens the confirm on the empty stage only, because Sources home has no drop
+  target (`useSourceDrop` is used by the empty stage alone); step 4 now says so.
+  A drop goes to the confirm only when exactly one folder is dropped and it
+  holds `.obsidian` directly as a real directory. (2) Confirm rows: top-level
+  notes first, then first-level folders by lowercase name; a row with no file
+  to copy (such as `Attachments`) is hidden. A row's count and N in `copy` and
+  `bringChanges` are the files to copy in ticked rows; the not-copied and
+  iCloud counts cover the whole vault. (3) Only offers made by a note-vault
+  scan replace a file and skip the sha256 refusal: the same bytes already at
+  the path are a duplicate, other bytes replace it atomically (`replaced`),
+  and an absent file is created under that one name, never a `(2)` name. Drop,
+  **Add files** and **Find documents** offers copy as before. (4) The test
+  vault is committed as `tests/fixtures/note-vault/obsidian-vault/` with ASCII
+  text only (`People/Kim Minji.md` links `[[Ideas]]`); a test helper writes
+  the PNG and the Hangul-named note into a temporary copy, since Git keeps no
+  media the product does not ship and Hangul text in a committed file fails
+  `docs:language`. (5) The Compile paragraph's English is the sentence above; the Korean
+  brief gets a translation; either is added only when a waiting source path
+  starts with `sources/obsidian/`. (6) Japanese and Chinese copy is translated
+  from the English, which the catalogue coverage check requires; the Korean
+  is the planner's as given; unprefixed keys sit under
+  `libraryImport.noteVault.`. (7) Criterion 7 named `get_concept`; the tool
+  is `get_concepts`, corrected above. (8) Left as they are and raised with the
+  product-planner: `source_text.rs` cites an older import line in its header,
+  and `start.drop.failed` ("Drop it again, or press Add files") and
+  `libraryImport.pickBody` read wrong for the Obsidian tile; neither is in
+  the Copy table.
