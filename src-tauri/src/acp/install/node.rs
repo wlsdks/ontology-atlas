@@ -341,10 +341,6 @@ fn archive_call(url: &str, total: u64) -> crate::llm::http::Call<'_> {
     }
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the app's own send; only the agent turn is held to `send_logged`"
-)]
 pub(crate) fn download_with_progress(
     url: &str,
     dest: &Path,
@@ -366,6 +362,10 @@ pub(crate) fn download_with_progress(
     };
     let call = archive_call(url, total);
     let deadline = std::time::Instant::now() + limit;
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
     let streamed = http::stream(&call, Stop::Flag(stop), Some(deadline), &mut writer);
     if let Some(failure) = writer.failure {
         return Err(failure);

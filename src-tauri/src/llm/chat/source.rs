@@ -34,10 +34,6 @@ fn endpoint(base_url: &str) -> Result<String, String> {
     }
     Ok(base.trim_end_matches("/v1").to_owned())
 }
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the app's own send; only the agent turn is held to `send_logged`"
-)]
 fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<Value, String> {
     let url = format!("{base}/api/{path}");
     let payload = body.unwrap_or("");
@@ -68,6 +64,10 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
         None => Call::get(&url),
     };
     let started = Instant::now();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
     let echo = send_text(&call.headers(&headers).total(METADATA_TIMEOUT), Stop::Never)
         .map_err(|_| "model-unavailable".to_string());
     let status = echo.as_ref().ok().map(|(status, _)| *status);

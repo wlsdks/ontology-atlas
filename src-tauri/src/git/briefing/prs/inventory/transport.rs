@@ -227,10 +227,6 @@ pub(super) fn repositories_until(
 /// GitHub's own limit for one page.
 const PAGE_TIMEOUT: Duration = Duration::from_secs(15);
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the app's own send; only the agent turn is held to `send_logged`"
-)]
 pub(super) fn fetch(
     path: &str,
     limit: usize,
@@ -246,6 +242,10 @@ pub(super) fn fetch(
         .ok_or(PageError::Deadline)?;
     let url = format!("https://api.github.com/repos/{path}");
     let headers = response::github_headers();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
     let answer = http::send(
         &public_call(&url, &headers, remaining.min(PAGE_TIMEOUT), limit),
         Stop::Flag(cancelled),

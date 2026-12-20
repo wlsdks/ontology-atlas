@@ -290,10 +290,6 @@ where
 
 /// `async` keeps the up-to-30-second network wait off the macOS main thread,
 /// as the `secret_verify` command does in `llm/`.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the app's own send; only the agent turn is held to `send_logged`"
-)]
 #[tauri::command(async)]
 pub fn jev_judge(vault_path: String, payload: String) -> Result<JevJudgment, String> {
     // The judgment writes an audit line under the vault and sends the payload out, so
@@ -306,9 +302,16 @@ pub fn jev_judge(vault_path: String, payload: String) -> Result<JevJudgment, Str
     if secret.contains(['\r', '\n']) {
         return Err(coded("secret-has-newline", ""));
     }
-    judge_with(&vault, &payload, &secret, |call| {
-        send_text(call, Stop::Never)
-    })
+    judge_with(&vault, &payload, &secret, send_judgment)
+}
+
+/// The judgment's one send.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the app's own send; only the agent turn is held to `send_logged`"
+)]
+fn send_judgment(call: &Call<'_>) -> Result<(u16, String), String> {
+    send_text(call, Stop::Never)
 }
 
 #[cfg(test)]

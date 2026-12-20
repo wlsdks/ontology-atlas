@@ -489,10 +489,6 @@ fn download_hop(from: &tauri::Url, location: &str) -> Result<tauri::Url, String>
 
 /// Streams the release file at `url` into `file`, following GitHub's redirects one hop at a time
 /// so each hop is judged before it is asked.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the app's own send; only the agent turn is held to `send_logged`"
-)]
 fn download_into(
     file: &mut File,
     url: &str,
@@ -516,6 +512,10 @@ fn download_into(
             max_body: MAX_PACKAGE_BYTES,
             ..Call::get(address.as_str())
         };
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the app's own send; only the agent turn is held to `send_logged`"
+        )]
         let streamed = http::stream(&call, Stop::Never, Some(deadline), &mut writer);
         if let Some(failure) = writer.failure.take() {
             return Err(failure);
