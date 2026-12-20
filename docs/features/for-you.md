@@ -19,7 +19,7 @@ The plan and its acceptance criteria live in
 - Press the first tile of the rail's work group on a code folder, or `g y`.
   The page is called Your turn. The title bar says in a sentence what waits,
   by kind: stopped agents first, then questions, documents to decide and
-  habit proposals, and how long ago the oldest decision began when no agent
+  memory proposals, and how long ago the oldest decision began when no agent
   is stopped and a row's source says when it began.
 - Read the queue on the left (27rem), in three groups with their counts:
   **Agents stopped for you**, the longest wait first (an agent in one of
@@ -27,7 +27,7 @@ The plan and its acceptance criteria live in
   waiting for approval or an answer in a worktree of the folder's
   repository); **Questions to answer** (concepts kept for a person,
   `review_state: human_decides`, then the questions the documents ask, by
-  concept); **Claude Code habit proposals** (Harness › Improve's proposals,
+  concept); **Claude Code memory proposals** (Harness › Improve's proposals,
   each titled by its kind with one fact under it, a number with its noun).
   Rows wrap rather than truncate. A right-aligned age column draws a
   week-old row strongest and a row under a day faintest; a stopped agent is
@@ -57,23 +57,32 @@ The plan and its acceptance criteria live in
   outcomes under it as description. A stopped agent's age is amber in the
   queue and on the stage. From 1100 px of the page's width the stage stands
   beside the queue; below, it opens under its row.
-- Press Enter or the stage's first button to open where the row is decided:
-  the conversation on the screen that holds the card, the document, Review's
-  Unverified tab, Improve (Keep in Improve), or Workshop. A question's second button shows its
+- Press Enter or Keep on a memory proposal's stage to keep it: Improve's own
+  Keep (`harness_improve_keep`, the kind and the locale only) writes the note
+  and its index line, the row leaves, and a toast says
+  "{title}: kept in {file}." with Undo, which runs Improve's own Undo and
+  brings the row back. A Keep Rust refuses (a file changed since the check)
+  writes nothing: the row stays with the reason in one line. Where Improve
+  itself would show no Keep (several memory folders and none chosen, managed
+  settings, or no check yet) the button is Open in Improve, as Enter is.
+  Decision `e454cf78`.
+- Press Enter or the stage's first button on any other row to open where it
+  is decided: the conversation on the screen that holds the card, the
+  document, Review's Unverified tab, or Workshop. A question's second button shows its
   concept on the map. A row settled elsewhere before the press opens nothing,
   says so in a toast and is read again. A document's row is read again before
   it opens; leaving the page or pressing another row meanwhile cancels it.
 - Press N, or Not now on the stage, to set a proposal aside: the row leaves,
   the next row is selected, and a toast offers Undo. Improve records it, so
   Improve shows the same state. N does nothing on other rows, in a text
-  field, under a dialog or while an input method is composing.
+  field, under a dialog or while an input method is composing; Enter neither.
 - Come back after deciding: the row is gone and the selection stands on the
   row after it. A row that arrives or leaves while the page is open opens or
   closes once in height and opacity; nothing pulses.
 - When nothing waits the page says so in one sentence and shows what is
   known in three more, each with its figure set stronger: the Claude Code
   sessions working, with each worktree by a dot and its name; no open
-  question among the folder's documents; the last habit check. Beside them,
+  question among the folder's documents; the last check of Claude Code sessions. Beside them,
   Improve's recent decisions, each by a verdict word and one sentence: a
   judged change's figure before and after and which way it went, a watched
   one's sessions left, a put-off one's return. The line under the queue says
@@ -102,8 +111,10 @@ The plan and its acceptance criteria live in
   you takes a session's state, its worktree and when it first saw it waiting.
 - Improve's proposals, kept changes, Not now list and last check:
   `useHarnessImprove` on `useHarnessRepository`, read again on every Improve
-  change and every folder read. Not now and Undo are Improve's own
-  `dismiss` and `restore`.
+  change and every folder read. Not now, Keep and their Undos are Improve's
+  own `dismiss`, `restore`, `keep` and `undo`; whether Keep is offered is
+  Improve's own condition (`improveOffersKeep`). The quoted note is Improve's
+  `rules.<key>.body`, the text Keep writes (a Rust test holds the two equal).
 - The rail: `AppNavRail` draws one count on For you's tile, the open asks and
   documents' rows (`useForYouCount`) plus Improve's proposals. Review and
   Harness draw none; Harness still opens Improve while proposals wait.
@@ -124,9 +135,9 @@ The plan and its acceptance criteria live in
 - When no row's source says when it began (only documents' rows), the title
   bar gives the count alone; questions carry no age until their lines' Git
   dates are read.
-- Keep, allow and reject are not made here: they stay on Improve and on the
-  conversation's permission card.
-- The proposal's action opens Improve on its first proposal, not on the one
+- Allow and reject are not made here: they stay on the conversation's
+  permission card. Never (stop proposing a kind) stays on Improve.
+- Open in Improve opens Improve on its first proposal, not on the one
   selected here: Improve takes no proposal address yet.
 - Not on the bundled example's rail, a wiki folder's rail, an organization
   folder's rail, or the bottom bar below `lg`.
@@ -140,11 +151,17 @@ The plan and its acceptance criteria live in
 - `src/views/for-you/ui/ForYouView.test.tsx`: the head and the age weights,
   three proposals with three titles and facts and one shared age, a
   proposal's stage, N with
-  Undo, no key in a field or mid-composition, J/K and Enter, the watch line,
+  Undo, Keep by Enter with its toast and Undo, a refused Keep's reason, Open
+  in Improve where Keep is not offered, no key in a field or mid-composition, J/K and Enter, the watch line,
   a failed Harness read and its recovery, the selection after a row leaves,
   the session tally and its sentence past 24 sessions, three questions then
   forty more, the calm sentences and the ledger's
   verdict words and sentences.
+- `src/views/for-you/model/improve-offers-keep.test.ts`: Keep offered only
+  as Improve offers it.
+- `src-tauri/src/harness_improve/memory/tests.rs`
+  (`the_note_your_turn_quotes_is_the_note_keep_writes`): the note the stage
+  quotes is the note Keep writes, in every kind and language.
 - `src/views/for-you/model/for-you-copy.test.ts`: the Korean copy never
   uses the translated second-person pronoun, and the head line is a sentence.
 - `src/shared/ui/measure/session-tally.test.tsx`: 4 of 12 as four amber and
@@ -158,6 +175,8 @@ The plan and its acceptance criteria live in
 - `tests/e2e/for-you.spec.ts`: two rows admitted with no write; an agent's ask
   first, opening its conversation, gone after a reject; a proposal's stage at
   1440×900 with both answers in view; N, Undo and Improve's matching state,
-  with no key in a field or mid-composition; with `FOR_YOU_SHOTS`, captures
-  of the four states (a proposal, a question, stopped agents, nothing
-  waiting) in both languages at 1440 and 2400.
+  with no key in a field or mid-composition; Keep by Enter sending only the
+  kind and the locale, its toast and Undo; a refused Keep; with
+  `FOR_YOU_SHOTS`, captures of the four states (a proposal, a question,
+  stopped agents, nothing waiting) in both languages at 1440 and 2400, and a
+  Keep's toast at 1440.
