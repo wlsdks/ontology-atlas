@@ -205,7 +205,10 @@ fn a_dropped_folder_holding_obsidian_settings_is_offered_as_a_vault() {
     // The dropped vault is the one a scan answers, and only it.
     let scan = scan_remembered_vault(&root, &pick.vault_key, "drop".into(), &|_| {}).unwrap();
     assert_eq!(count(&scan, NoteVaultChange::New), 13);
-    assert!(paths_where(&scan, |file| file.change == NoteVaultChange::New).contains(&home));
+    assert!(
+        paths_where(&scan, |file| file.change == NoteVaultChange::New)
+            .contains(&format!("note-vault:drop:{home}"))
+    );
     assert_eq!(
         scan_remembered_vault(&root, "/elsewhere", "drop".into(), &|_| {}).unwrap_err(),
         "note-vault-not-offered"
@@ -489,4 +492,39 @@ fn a_link_in_the_vault_is_never_offered() {
             .iter()
             .all(|row| row.folder.as_deref() != Some("Linked"))
     );
+}
+
+#[test]
+fn a_find_documents_offer_and_a_vault_offer_never_take_each_others_place() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-offer-keys");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, paths_where(&scan_for(&root, &vault), |_| true));
+    fs::write(vault.join("Home.md"), "# Home, edited\n").unwrap();
+    let home = vault.join("Home.md").to_string_lossy().into_owned();
+    let found = || {
+        let offer = SourceOffer::of_file(
+            vault.join("Home.md"),
+            "obsidian/obsidian-vault/Home.md".into(),
+        );
+        crate::library::source_offer::remember_source_offer(home.clone(), offer.unwrap());
+    };
+    let home_offer = |scan: &NoteVaultScan| {
+        paths_where(scan, |file| file.relative_path.ends_with("/Home.md")).remove(0)
+    };
+
+    // Find documents runs between the scan and Copy: the vault's Copy still replaces.
+    let scan = scan_for(&root, &vault);
+    found();
+    let results = bring(&root, vec![home_offer(&scan)]);
+    assert_eq!(results[0].status, "replaced", "{results:?}");
+    assert_eq!(numbered_copies(&root), Vec::<String>::new());
+
+    // A scan runs between Find documents and its add: that add still lands beside.
+    fs::write(vault.join("Home.md"), "# Home, edited again\n").unwrap();
+    found();
+    let scan = scan_for(&root, &vault);
+    let results = bring(&root, vec![home]);
+    assert_eq!(results[0].status, "renamed", "{results:?}");
+    let _ = take_source_offer(&home_offer(&scan));
 }

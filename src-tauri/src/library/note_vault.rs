@@ -247,7 +247,8 @@ pub(crate) fn scan_remembered_vault(
         .lock()
         .unwrap_or_else(|err| err.into_inner())
         .insert(scan_id.clone(), stop.clone());
-    let outcome = scan_vault(&root, &vault, &stop, progress);
+    let key_prefix = format!("note-vault:{scan_id}:");
+    let outcome = scan_vault(&root, &vault, &key_prefix, &stop, progress);
     running_scans()
         .lock()
         .unwrap_or_else(|err| err.into_inner())
@@ -269,10 +270,13 @@ pub(crate) fn scan_remembered_vault(
 
 type Offers = Vec<(String, SourceOffer)>;
 
-/// The scan and the offers it makes, or `None` when it was stopped.
+/// The scan and the offers it makes, or `None` when it was stopped. Each offer's key starts with
+/// `key_prefix`, so a Find-documents or drop offer of the same file, keyed by its bare path, never
+/// takes a vault offer's place, nor a vault offer its.
 fn scan_vault(
     root: &Path,
     vault: &RememberedVault,
+    key_prefix: &str,
     stop: &AtomicBool,
     progress: &dyn Fn(usize),
 ) -> Option<(NoteVaultScan, Offers)> {
@@ -342,7 +346,7 @@ fn scan_vault(
                 files: Vec::new(),
             });
         row.brought_before |= change != NoteVaultChange::New;
-        let key = file.path.to_string_lossy().into_owned();
+        let key = format!("{key_prefix}{}", file.path.to_string_lossy());
         row.files.push(NoteVaultFile {
             path: key.clone(),
             relative_path: relative,
