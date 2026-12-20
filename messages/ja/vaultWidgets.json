@@ -162,7 +162,7 @@
     "mentionLabel": "文書を選択{query}",
     "mentionFooter": "↑↓で移動 · ↵で選択 · Escで閉じる",
     "mentionRelationLabel": "「{title}」とのつながりを選択",
-    "mentionRelationFooter": "ファイル先頭の情報ブロックに関係として保存され、本文にはリンクが入ります",
+    "mentionRelationFooter": "ファイル先頭のfrontmatterに関係として保存され、本文にはリンクが入ります",
     "mentionEmpty": "このフォルダにその名前のものはありません",
     "mentionRelationAdded": "関係を追加しました。マップに線で表示されます",
     "mentionRelationExists": "すでに関係があります",

@@ -39,11 +39,11 @@
   },
   "empty": {
     "title": "此仓库中没有实验记录",
-    "body": "在信息块 (frontmatter) 中写有 doc_type: experiment 的 Markdown 文件保存到 docs/experiments 后，测试会显示在这里。文件由你的代理编写，Atlas 只读取。"
+    "body": "在 frontmatter 中写有 doc_type: experiment 的 Markdown 文件保存到 docs/experiments 后，测试会显示在这里。文件由你的代理编写，Atlas 只读取。"
   },
   "reason": {
-    "unparsed": "无法读取开头的信息块 (frontmatter)。",
-    "noDate": "信息块 (frontmatter) 和文件名中都没有日期。",
+    "unparsed": "无法读取开头的 frontmatter。",
+    "noDate": "frontmatter 和文件名中都没有日期。",
     "newerFormat": "它使用了更新的格式 (experiment_schema: {value})。请更新 Atlas 后再读取。",
     "tooLarge": "文件大于 256 KB。"
   },

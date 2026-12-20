@@ -11,7 +11,7 @@
     "kindLabel": "类型",
     "projectLabel": "项目 · {count}",
     "clearFilter": "清除筛选",
-    "emptyNoCorpus": "还没有可搜索的概念。在此文件夹中某个文件顶部的信息块里写上类型，该文件就会成为第一个概念。",
+    "emptyNoCorpus": "还没有可搜索的概念。在此文件夹中某个文件顶部的 frontmatter 里写上类型，该文件就会成为第一个概念。",
     "emptyIndexed": "可搜索 {count} 项，中英文均可。",
     "emptyNoMatch": "{scope} 中没有与“{query}”匹配的概念。",
     "emptyNoMatchFiltered": "在当前筛选条件下，没有与“{query}”匹配的结果。清除上方的筛选可以扩大搜索范围。",

@@ -490,10 +490,10 @@
     "refusal": {
       "unreadable": {
         "notUtf8": "UTF-8のテキストファイルではありません。",
-        "noFrontmatter": "ファイル先頭に情報ブロックがありません。",
-        "neverCloses": "ファイル先頭の情報ブロックが閉じていません。",
+        "noFrontmatter": "ファイル先頭にfrontmatterがありません。",
+        "neverCloses": "ファイル先頭のfrontmatterが閉じていません。",
         "tooLarge": "自動化として読むにはファイルが大きすぎます。",
-        "notYaml": "ファイル先頭の情報ブロックが素のYAMLではありません。"
+        "notYaml": "ファイル先頭のfrontmatterが素のYAMLではありません。"
       },
       "unknownKey": "「{key}」は自動化にない項目です。",
       "missingTitle": "自動化にタイトルがありません。",

@@ -139,3 +139,68 @@ describe('words the user reads — one thing, one name', () => {
     expect(empty.kicker).not.toContain(word);
   });
 });
+
+describe('technical words stay as developers say them', () => {
+  const { agentFacing } = (VOCABULARY as unknown as { developerWords: { agentFacing: RegExp } }).developerWords;
+  const people = (catalog: unknown) => strings(catalog).filter((entry) => !agentFacing.test(entry.path));
+  /** The text outside `code spans`, where a command such as `git push` keeps its own spelling. */
+  const prose = (text: string) => text.replace(/`[^`]*`/g, ' ');
+
+  it('Korean copy brings back none of the coined words for frontmatter, starter files and merge', () => {
+    const { banned } = column('developerWords', 'ko');
+    for (const word of banned as RegExp[]) {
+      expect(people(ko).filter((entry) => word.test(entry.text)).map((entry) => entry.path), String(word)).toEqual([]);
+    }
+  });
+
+  it('no Korean status label blurs review into a needs-checking word', () => {
+    const { statusLabel } = column('developerWords', 'ko');
+    expect(people(ko).filter((entry) => statusLabel.test(entry.text.trim())).map((entry) => entry.path)).toEqual([]);
+  });
+
+  it('English copy says frontmatter, never "info block"', () => {
+    const { banned } = column('developerWords', 'en');
+    for (const word of banned as RegExp[]) {
+      expect(people(en).filter((entry) => word.test(entry.text)).map((entry) => entry.path), String(word)).toEqual([]);
+    }
+  });
+
+  it('Korean labels and prose spell commit, push and pull in Hangul outside code spans', () => {
+    const { gitVerb } = column('developerWords', 'ko');
+    expect(people(ko).filter((entry) => gitVerb.test(prose(entry.text))).map((entry) => entry.path)).toEqual([]);
+  });
+
+  it('the checks catch the shapes they ban and let prompts and commands pass', () => {
+    const { statusLabel, gitVerb } = column('developerWords', 'ko');
+    expect(statusLabel.test('자료 검토 필요')).toBe(true);
+    expect(statusLabel.test('확인 필요')).toBe(true);
+    expect(statusLabel.test('코드 다시 확인 필요')).toBe(false);
+    expect(gitVerb.test(prose('origin에 Push'))).toBe(true);
+    expect(gitVerb.test(prose('터미널에서 `git Push` 실행'))).toBe(false);
+    expect(agentFacing.test('harness.checks.missed.prompt')).toBe(true);
+    expect(agentFacing.test('vaultAgentPanel.quick.request')).toBe(true);
+  });
+});
+
+describe('the first-run screen speaks of code and folders', () => {
+  type FirstRun = { firstRunStarter: Record<string, unknown>; featuresMisc: { localVaultPicker: Record<string, unknown> } };
+  const WORDS = {
+    en: { build: 'Build a map from my code', open: 'Open a folder', pick: 'Choose your code folder', banned: /ontology/i },
+    ko: { build: '내 코드로 지도 만들기', open: '폴더 열기', pick: '코드 폴더 고르기', banned: /온톨로지/ },
+  } as const;
+
+  it.each([
+    ['en', en],
+    ['ko', ko],
+  ] as const)('in %s it names the acts, and says ontology only in the product name', (locale, catalog) => {
+    const { firstRunStarter, featuresMisc } = catalog as unknown as FirstRun;
+    const words = WORDS[locale];
+    expect(firstRunStarter.buildFromCodeLabel).toBe(words.build);
+    expect(featuresMisc.localVaultPicker.openLabel).toBe(words.open);
+    expect(featuresMisc.localVaultPicker.pickerTitle).toBe(words.open);
+    expect(firstRunStarter.projectPickerTitle).toBe(words.pick);
+    const read = [...strings(firstRunStarter), ...strings(featuresMisc.localVaultPicker)];
+    expect(read.length).toBeGreaterThan(10);
+    expect(read.filter((entry) => words.banned.test(entry.text.replace(/Ontology Atlas/g, ''))).map((entry) => entry.path)).toEqual([]);
+  });
+});

@@ -21,7 +21,7 @@
   "newHeading": "새 개념 {count}",
   "conflictHeading": "주소 충돌 {count}",
   "conflictNone": "충돌 없음: 전부 새 개념이에요.",
-  "kindlessNote": "종류가 없어 제외된 파일 {count}개 (파일 맨 위 정보칸에 kind: 를 채우면 가져올 수 있어요)",
+  "kindlessNote": "종류가 없어 제외된 파일 {count}개 (파일 맨 위 frontmatter에 kind: 를 채우면 가져올 수 있어요)",
   "resolutionLabel": "충돌 처리",
   "resolutionSkip": "건너뛰기",
   "resolutionPrefix": "가져온 폴더 이름을 앞에 붙이기",

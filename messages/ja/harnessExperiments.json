@@ -39,11 +39,11 @@
   },
   "empty": {
     "title": "このリポジトリには実験記録がありません",
-    "body": "情報ブロック(frontmatter)にdoc_type: experimentと書いたMarkdownファイルをdocs/experimentsに保存すると、ここに表示されます。ファイルはエージェントが書き、Atlasは読むだけです。"
+    "body": "frontmatterにdoc_type: experimentと書いたMarkdownファイルをdocs/experimentsに保存すると、ここに表示されます。ファイルはエージェントが書き、Atlasは読むだけです。"
   },
   "reason": {
-    "unparsed": "先頭の情報ブロック(frontmatter)を読めませんでした。",
-    "noDate": "情報ブロック(frontmatter)にもファイル名にも日付がありません。",
+    "unparsed": "先頭のfrontmatterを読めませんでした。",
+    "noDate": "frontmatterにもファイル名にも日付がありません。",
     "newerFormat": "新しい形式(experiment_schema: {value})で書かれています。読むにはAtlasを更新してください。",
     "tooLarge": "256 KBより大きいファイルです。"
   },

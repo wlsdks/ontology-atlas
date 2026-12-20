@@ -47,7 +47,7 @@ later from Settings.
 
 ### What Atlas does with the folder
 
-Any Markdown folder works. A file whose frontmatter (the info block at the top)
+Any Markdown folder works. A file whose frontmatter (the YAML lines at the top)
 has a `kind:` line becomes a concept on the map. Other Markdown files stay
 ordinary documents. Opening a folder does not move or rename any file.
 [The ontology folder](/guide/vault-structure) describes the layout.

@@ -19,7 +19,7 @@
   "close": "닫기",
   "detailOpen": "{name} 설정",
   "whatRunsLabel": "실행되는 명령",
-  "searchLabel": "찾기",
+  "searchLabel": "검색",
   "searchPlaceholder": "이름, 명령, 주소",
   "groupFound": "이 컴퓨터에 이미 있는 것",
   "groupCatalogue": "바로 추가할 수 있는 서버",

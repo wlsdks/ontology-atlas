@@ -307,7 +307,7 @@ describe('i18n message catalog', () => {
     assert.equal(commands.scaffoldTopology, undefined);
   });
 
-  it('keeps Korean docs vault welcome contract understandable without frontmatter jargon', async () => {
+  it('keeps Korean docs vault welcome contract understandable without implementation jargon', async () => {
     const ko = await readJson(path.join(MESSAGES_DIR, 'ko.json'));
     const welcomeCopy = [
       ko.docsVault.desktopWelcome.title,
@@ -341,13 +341,13 @@ describe('i18n message catalog', () => {
     assert.equal(ko.docsVault.sourceContract.filesLabel, '폴더 파일');
     assert.equal(ko.docsVault.sourceContract.graphValue, '개념 {nodes}개 · 관계 {edges}개');
     assert.equal(ko.docsVault.sourceContract.agentLabel, '쓰기 전 검사');
-    // The plain phrase replaced "Properties at the top of the document" / "Document Properties" — both screens now
-    // say "File Top Info Bar", and the glossary gate keeps the old names out.
-    assert.match(ko.docsVault.desktopWelcome.contractGraphValue, /정보칸/);
+    // "Properties at the top of the document" / "Document Properties" gave way to the word developers
+    // write, frontmatter, on both screens; the glossary gate keeps the old names out.
+    assert.match(ko.docsVault.desktopWelcome.contractGraphValue, /frontmatter/);
     assert.match(ko.docsVault.sourceContract.graphBody, /지도/);
     assert.doesNotMatch(
       welcomeCopy,
-      /frontmatter|vault|Vault|토폴로지|source|Source|온톨로지 저장소|저장소 파일|온톨로지 노드|\bAgent\b|\bagent\b|에이전트|노드 \{nodes\}개|그래프 DB/,
+      /vault|Vault|토폴로지|source|Source|온톨로지 저장소|저장소 파일|온톨로지 노드|\bAgent\b|\bagent\b|에이전트|노드 \{nodes\}개|그래프 DB/,
     );
   });
 
@@ -415,7 +415,7 @@ describe('i18n message catalog', () => {
     assert.doesNotMatch(en.docsVault.desktopWelcome.contractAriaLabel, /\bcontract\b/i);
     assert.ok(en.docsVault.desktopWelcome.contractAriaLabel.length > 0);
     assert.equal(en.docsVault.desktopWelcome.contractFilesLabel, 'Folder files');
-    assert.doesNotMatch(en.docsVault.desktopWelcome.contractGraphValue, /frontmatter/i);
+    assert.match(en.docsVault.desktopWelcome.contractGraphValue, /frontmatter/);
     assert.equal(en.docsVault.desktopWelcome.contractAgentLabel, 'Agent check');
     assert.equal(en.docsVault.desktopWelcome.actionsAriaLabel, 'Folder actions');
     assert.equal(en.docsVault.sourceContract.filesLabel, 'Folder files');
@@ -427,7 +427,7 @@ describe('i18n message catalog', () => {
     assert.equal(en.docsVault.sourceContract.agentCopyGate, 'Copy graph check');
     assert.doesNotMatch(
       welcomeCopy,
-      /frontmatter|vault|Vault|Source Vault|source vault|Source records|source records|Graph DB|graph DB|DB proof|nodes \{nodes\}|proof gate|relation_name_parity|pattern_walk|project_map/,
+      /vault|Vault|Source Vault|source vault|Source records|source records|Graph DB|graph DB|DB proof|nodes \{nodes\}|proof gate|relation_name_parity|pattern_walk|project_map/,
     );
   });
 
@@ -457,13 +457,13 @@ describe('i18n message catalog', () => {
       ko.featuresMisc.starterCta.secondaryLabel,
     ].join('\n');
 
-    assert.equal(ko.featuresMisc.starterCta.emptyAriaLabel, '온톨로지 시작 시드');
+    assert.equal(ko.featuresMisc.starterCta.emptyAriaLabel, '시작 파일');
     assert.equal(ko.featuresMisc.starterCta.proofLocalLabel, '로컬 파일');
     assert.equal(ko.featuresMisc.starterCta.proofGraphLabel, '연결 검사');
     assert.equal(ko.featuresMisc.starterCta.proofAgentLabel, '먼저 읽기');
     assert.doesNotMatch(
       startCopy,
-      /ontology\s*가|다음 \d+ 단계|첫 트리|ontology starter|starter|frontmatter|codebase ontology|typed relation|graph proof|agent loop|AI agent|agent 검증|CLI proof|JSON gate|fallback self-check|read-first/,
+      /ontology\s*가|다음 \d+ 단계|첫 트리|ontology starter|starter|시작 시드|codebase ontology|typed relation|graph proof|agent loop|AI agent|agent 검증|CLI proof|JSON gate|fallback self-check|read-first/,
     );
   });
 

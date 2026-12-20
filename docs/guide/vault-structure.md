@@ -1,13 +1,13 @@
 ---
-title: "The ontology folder: Markdown files and their info block"
+title: "The ontology folder: Markdown files and their frontmatter"
 doc_type: guide
 status: current
 area: product
 ---
 
-# The ontology folder: Markdown files and their info block
+# The ontology folder: Markdown files and their frontmatter
 
-An Atlas ontology is a folder of plain Markdown files. Each concept is one `.md` file. The info block at the top of the file, its YAML frontmatter, says what the concept is and how it connects to other concepts. There is no database behind it: the files are the ontology. Below are the file format, the fields Atlas reads, and where the files go.
+An Atlas ontology is a folder of plain Markdown files. Each concept is one `.md` file. The YAML frontmatter at the top of the file says what the concept is and how it connects to other concepts. There is no database behind it: the files are the ontology. Below are the file format, the fields Atlas reads, and where the files go.
 
 ## One concept, one file
 

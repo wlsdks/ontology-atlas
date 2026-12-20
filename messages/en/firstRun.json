@@ -27,7 +27,7 @@
   },
   "example": {
     "title": "How files become a map",
-    "body": "The kind in the info block at the top of a file sets its shape",
+    "body": "The kind in the frontmatter at the top of a file sets its shape",
     "badge": "Example",
     "row": "Open the example map",
     "hint": "An online store · read only, so nothing is created on this computer",

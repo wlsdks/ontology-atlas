@@ -17,7 +17,7 @@
       "factMemoryLabel": "메모리",
       "factMemory": "준비하는 동안 쓰는 메모리: 약 {memory}. 백그라운드에서 돌아서 하던 일을 계속할 수 있고, 언제든 중지할 수 있어요.",
       "factMemoryCpu": "준비하는 동안 쓰는 메모리: 약 {memory}. 이 컴퓨터에서는 프로세서로 준비해서 더 느려요. 하던 일을 계속할 수 있고, 언제든 중지할 수 있어요.",
-      "factDeleteLabel": "지우기",
+      "factDeleteLabel": "삭제",
       "cancel": "취소",
       "downloadAndPrepare": "다운로드하고 준비",
       "prepare": "파일 {files, number}개 준비",
@@ -183,7 +183,7 @@
     "outdated": "검색한 뒤 폴더가 변경됐어요. 현재 파일로 다시 검색하세요.",
     "wikiCaveat": "페이지에 적힌 문장이지 검증된 답이 아니에요. 자료의 해시가 같아도 주장이 자료에서 따라오는지는 별개예요.",
     "noCitation": "이 주장에는 자료 앵커가 없어 여기서 자료를 확인할 수 없어요.",
-    "reviewBadge": "자료 검토 필요",
+    "reviewBadge": "자료 리뷰 필요",
     "sourceState": {
       "stale": "위키 작성 뒤 자료 변경됨",
       "missing": "자료 없음"
@@ -192,17 +192,17 @@
       "summarize": "보고서 만들기",
       "investigate": "자료 조사",
       "agentUnavailable": "설치된 앱에서 에이전트를 연결하면 보고서 초안을 만들 수 있어요. 아래 로컬 근거는 계속 사용할 수 있어요.",
-      "unreviewed": "에이전트 초안 · 미검토",
+      "unreviewed": "에이전트 초안 · 리뷰 전",
       "masthead": "ONTOLOGY ATLAS / 질문 보고서",
-      "caveat": "주장을 받아들이기 전에 인용된 자료를 읽으세요. 이 초안은 검토되지 않았고 폴더에 저장되지 않았어요.",
+      "caveat": "주장을 받아들이기 전에 인용된 자료를 읽으세요. 이 초안은 리뷰되지 않았고 폴더에 저장되지 않았어요.",
       "file": "위키에 저장",
       "filing": "저장 중…",
       "fileRefused": {
-        "shape": "위키에 저장하려면 요청한 보고서 구획 네 개가 순서대로 한 번씩 있어야 해요. 자유 형식 초안은 검토하거나 내보낼 수 있어요.",
-        "no-evidence": "위키에 저장하려면 자료 인용이 각각 있는 근거 항목이 하나 이상 필요해요. 초안은 검토하거나 내보낼 수 있어요.",
+        "shape": "위키에 저장하려면 요청한 보고서 구획 네 개가 순서대로 한 번씩 있어야 해요. 자유 형식 초안은 리뷰하거나 내보낼 수 있어요.",
+        "no-evidence": "위키에 저장하려면 자료 인용이 각각 있는 근거 항목이 하나 이상 필요해요. 초안은 리뷰하거나 내보낼 수 있어요.",
         "citation": "자료 인용 위치가 올바르지 않아 저장하지 않았어요. 자료를 열어 초안을 고치세요.",
         "source": "인용된 자료를 이 폴더에서 찾을 수 없어 저장하지 않았어요.",
-        "unsafe": "초안에 외부 링크, 이미지 또는 원시 HTML이 있어 저장하지 않았어요. 먼저 검토하세요.",
+        "unsafe": "초안에 외부 링크, 이미지 또는 원시 HTML이 있어 저장하지 않았어요. 먼저 리뷰하세요.",
         "changed": "폴더를 확인한 뒤 인용된 자료가 바뀌어 저장하지 않았어요. 다시 검색하세요.",
         "anchor": "인용한 위치가 현재 자료의 정확한 구절로 연결되지 않아 저장하지 않았어요."
       },
@@ -213,7 +213,7 @@
       "searchScope": "검색 당시 범위와 한계",
       "citationNote": "인용은 에이전트 초안의 텍스트 주소예요. 사용 가능 여부는 검색 당시 파일 목록 기준이며, 내보낼 때 자료를 다시 읽지 않아요.",
       "rawFallback": "에이전트 응답이 요청한 네 구획을 따르지 않았어요. 제목을 짐작해 만들지 않고 받은 그대로 보여 줘요.",
-      "readyNotice": "미검토 질문 보고서가 본문에 도착했어요. 초점은 현재 작업 위치에 남아 있어요.",
+      "readyNotice": "리뷰 전 질문 보고서가 본문에 도착했어요. 초점은 현재 작업 위치에 남아 있어요.",
       "emptySection": "에이전트가 이 구획에 쓴 내용이 없어요.",
       "outdated": "이 초안은 이전 검색 또는 폴더 버전을 가리켜요. 내보내거나 위키에 저장하기 전에 다시 검색하고 보고서를 다시 만드세요.",
       "citationUnavailable": "이 인용은 목록에 있는 자료의 정확한 자리로 연결되지 않아요.",
@@ -260,7 +260,7 @@
       "proposal": "쓰기 준비 중",
       "waiting": "권한 승인 대기",
       "write": "저장 중",
-      "error": "확인 필요"
+      "error": "주의 필요"
     },
     "complete": {
       "read": "파일을 읽었어요",
@@ -424,7 +424,7 @@
     "proposeTooltip": "에이전트가 이 문서들을 읽고 온톨로지 개념 하나를 제안해요. 쓰기 전에 권한을 요청해요.",
     "logLint": "마지막 검사 {when}: {summary}",
     "unknownAuthor": "미상",
-    "transfer": "코딩 에이전트가 제공자에게 직접 요청하며 Atlas는 그 통신을 기록하지 않아요. 서식에 맞는 위키 문서는 자동으로 저장할 수 있지만, 저장한 답은 항상 따로 검토해야 해요.",
+    "transfer": "코딩 에이전트가 제공자에게 직접 요청하며 Atlas는 그 통신을 기록하지 않아요. 서식에 맞는 위키 문서는 자동으로 저장할 수 있지만, 저장한 답은 항상 따로 리뷰해야 해요.",
     "compileFailed": "에이전트를 실행하지 못했어요: {reason}",
     "agentMissing": "코딩 에이전트를 연결하면 위키 검사와 위키 문서 만들기를 맡길 수 있어요.",
     "agentMissingDoor": "에이전트 연결하기",
@@ -437,7 +437,7 @@
     },
     "status": {
       "draft": "초안",
-      "reviewed": "검토됨"
+      "reviewed": "리뷰됨"
     },
     "originalMissing": "근거로 인용한 {name}, 이 폴더에는 없어요.",
     "compileCreateFile": "{path} 만들기",
@@ -525,7 +525,7 @@
         "do": "그 줄을 지우세요. 정말 개념이라면 파일을 위키 폴더 밖으로 옮기세요."
       },
       "missing-field": {
-        "what": "파일 맨 위 정보칸에 {field} 줄이 없어요.",
+        "what": "파일 맨 위 frontmatter에 {field} 줄이 없어요.",
         "do": "{field} 줄을 한 줄 더해 주세요."
       },
       "section-order-missing": {
@@ -622,7 +622,7 @@
       },
       "page-not-in-format": {
         "what": "위키 문서 서식에 맞지 않는 곳이 있어요.",
-        "do": "구획 다섯 개와 파일 맨 위 정보칸을 확인해 주세요."
+        "do": "구획 다섯 개와 파일 맨 위 frontmatter를 확인해 주세요."
       },
       "no-cited-fact": {
         "what": "답이 자료의 어느 곳에서 나왔는지 밝히지 않았어요.",
@@ -817,7 +817,7 @@
       "cloud-model-unconfirmed": "이 모델이 이 컴퓨터에서 돌아가는지 러너가 확인해 주지 않아 보내지 않았어요. 다시 시도하거나 다른 모델을 골라 주세요.",
       "provider-refused": "모델이 답하기를 거절했어요. 다른 모델을 골라 다시 시도해 주세요.",
       "failed": "쓰는 도중에 문제가 생겼어요. 다시 시도해 주세요.",
-      "page-changed": "검토하는 동안 바뀐 문서가 있어서 덮어쓰지 않았어요: {paths}. 지금 문서를 바탕으로 다시 만들어 주세요.",
+      "page-changed": "리뷰하는 동안 바뀐 문서가 있어서 덮어쓰지 않았어요: {paths}. 지금 문서를 바탕으로 다시 만들어 주세요.",
       "write": "문서를 저장하지 못했어요. 이 폴더에 쓸 수 있는지 확인한 뒤 다시 시도해 주세요."
     },
     "noSnapshot": "커밋을 자동으로 만들지는 않아요.",
@@ -851,7 +851,7 @@
     "emptyLede": "위키 검사는 문서를 읽고 보고만 해요. 아무것도 쓰지 않아요.",
     "rule": {
       "kind-present": "지도 표시가 붙어 있어요",
-      "missing-field": "정보칸에 빠진 줄이 있어요",
+      "missing-field": "frontmatter에 빠진 줄이 있어요",
       "describes-target-missing": "이어진 개념이 여기 없어요",
       "bad-describes": "개념 목록이 목록 형식이 아니에요",
       "section-order": "구획이 빠졌거나 순서가 달라요",
@@ -894,7 +894,7 @@
     "state": {
       "changed": "인용한 자료가 바뀌었어요",
       "missing": "인용한 자료가 없어요",
-      "new-sources": "새 자료를 검토해 주세요",
+      "new-sources": "새 자료를 리뷰해 주세요",
       "rewritten": "인용한 자료가 바뀌었고, 이 답은 그 버전으로 다시 쓰였어요",
       "unmeasured": "저장한 뒤 자료가 바뀌었는지 알 수 없어요",
       "unchanged": "지난 자료 확인 이후 변경 없음"
@@ -938,11 +938,11 @@
     "paths": {
       "changed": "바뀐 자료",
       "missing": "없는 자료",
-      "added": "검토할 새 자료",
+      "added": "리뷰할 새 자료",
       "rewritten": "다시 쓴 자료"
     },
     "evidenceMore": "관찰 내용 보기",
-    "refreshBlockedHistory": "이력을 확인해 주세요. 이전 버전 연결이 올바르지 않아 갱신 초안을 요청할 수 없어요. 파일 맨 위 정보칸의 answer_thread 값을 고친 뒤 다시 열어 주세요.",
+    "refreshBlockedHistory": "이력을 확인해 주세요. 이전 버전 연결이 올바르지 않아 갱신 초안을 요청할 수 없어요. 파일 맨 위 frontmatter의 answer_thread 값을 고친 뒤 다시 열어 주세요.",
     "refreshFailed": "갱신 초안을 요청하지 못했어요. 잠시 뒤에 다시 시도해 주세요."
   },
   "workspace": {
@@ -988,7 +988,7 @@
     "membersWithReferencesNamed": "{name}의 개념과 참고 항목",
     "noMembers": "이 개념 묶음에는 저장한 항목이 없어요.",
     "missing": "찾을 수 없음",
-    "ambiguous": "확인 필요",
+    "ambiguous": "리뷰 필요",
     "openDocumentNamed": "온톨로지에서 {name} 열기",
     "kind": {
       "sourceReference": "자료",
@@ -1007,7 +1007,7 @@
       "everyHours": "{count, number}시간마다"
     },
     "outcome": {
-      "reviewed": "검토 완료",
+      "reviewed": "리뷰 완료",
       "stale": "오래됨 {count, number}",
       "redrafted": "다시 씀 {count, number}",
       "refused": "차단됨",
@@ -1048,9 +1048,9 @@
       },
       "undoneReason": {
         "notDraft": "status: draft로 남지 않았어요. 예약 작업은 초안만 써요.",
-        "duplicateKey": "파일 맨 위 정보칸(frontmatter)에 {key}: 항목이 두 번 있어 읽는 쪽마다 다르게 읽을 수 있었어요.",
+        "duplicateKey": "파일 맨 위 frontmatter에 {key}: 항목이 두 번 있어 읽는 쪽마다 다르게 읽을 수 있었어요.",
         "forbiddenKey": "{key}: 항목을 넣거나 바꾸거나 지웠어요. 예약 작업은 이 항목을 처음 그대로 둬야 해요.",
-        "noFrontmatter": "파일 맨 위 정보칸(frontmatter)이 없어 초안으로 읽을 수 없었어요.",
+        "noFrontmatter": "파일 맨 위 frontmatter가 없어 초안으로 읽을 수 없었어요.",
         "unreadable": "Atlas가 다시 읽어 확인하지 못했어요."
       },
       "undoneCopy": "Atlas가 빼낸 글은 {copy}에 보관했어요.",
@@ -1187,7 +1187,7 @@
     "cardWriting": "보고서 쓰는 중",
     "figures": "{read, plural, =0 {아직 읽은 문서 없음} other {문서 <count>#</count>개 읽음}} · {elapsed}",
     "asking": "{agent}가 계속하기 전에 묻고 있어요. 답할 때까지 검사가 멈춰 있어요.",
-    "review": "검토",
+    "review": "리뷰",
     "doneTitle": "위키 검사가 끝났어요",
     "foundTitle": "문서 {pages, number}개에서 항목 {findings, number}개",
     "foundBody": "위키 검사가 끝났어요. 검사 결과에 모두 있어요.",

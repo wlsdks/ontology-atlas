@@ -162,7 +162,7 @@
     "mentionLabel": "选择文档 {query}",
     "mentionFooter": "↑↓ 移动 · ↵ 选择 · Esc 关闭",
     "mentionRelationLabel": "选择它与“{title}”的关系",
-    "mentionRelationFooter": "会作为关系保存在文件顶部的信息块中，正文里会加入链接",
+    "mentionRelationFooter": "会作为关系保存在文件顶部的 frontmatter 中，正文里会加入链接",
     "mentionEmpty": "此文件夹里没有这个名称的文档",
     "mentionRelationAdded": "已添加关系，会在地图上显示",
     "mentionRelationExists": "关系已存在",

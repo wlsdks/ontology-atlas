@@ -16,7 +16,7 @@
     "ended": "セッション終了",
     "started": "{time}開始",
     "worktrees": "ワークツリー{count}個",
-    "waiting": "入力待ち {count}件",
+    "waiting": "入力待ち{count}件",
     "cleanup": "要整理{count}",
     "onStage": "ステージ{count}",
     "below": "下に{count}"
@@ -213,7 +213,7 @@
   "gitRefusedBody": "そのフォルダでgit statusを実行すると理由がわかります。解決したら、もう一度読み込んでください。",
   "readAgain": "もう一度読み込む",
   "header": {
-    "waiting": "入力待ち {count}件",
+    "waiting": "入力待ち{count}件",
     "sameFolder": "同じフォルダ{count}",
     "cleanup": "整理{count}",
     "pointTo": "どのワークツリーか表示",
@@ -330,8 +330,8 @@
     },
     "fit": {
       "label": "CPUを使っているワークツリー",
-      "count": "{working, number}件中 {running, number}件",
-      "room": "同時に約 {fits, number} 件まで"
+      "count": "{working, number}件中{running, number}件",
+      "room": "同時に約{fits, number}件まで"
     },
     "queue": "待ち行列 ×{times}",
     "pressure": {
@@ -347,7 +347,7 @@
     "resting": "休止中"
   },
   "withoutAgent": "エージェントのいないワークツリー（{count, number}）",
-  "withoutAgentMerged": " · {branch} にマージ済み {merged, number}",
+  "withoutAgentMerged": " · {branch}にマージ済み{merged, number}",
   "row": {
     "commits": "コミット{count}",
     "live": {

@@ -525,7 +525,7 @@
         "do": "Delete that line, or move the file out of the wiki folder if it really is a concept."
       },
       "missing-field": {
-        "what": "The info block at the top of the file has no {field} line.",
+        "what": "The frontmatter at the top of the file has no {field} line.",
         "do": "Add a {field} line."
       },
       "section-order-missing": {
@@ -622,7 +622,7 @@
       },
       "page-not-in-format": {
         "what": "Something on this page does not fit the wiki page format.",
-        "do": "Check the five sections and the info block at the top of the file."
+        "do": "Check the five sections and the frontmatter at the top of the file."
       },
       "no-cited-fact": {
         "what": "The answer names no place in any source.",
@@ -942,7 +942,7 @@
       "rewritten": "Rewritten from"
     },
     "evidenceMore": "Show what was observed",
-    "refreshBlockedHistory": "Revision history needs review. The link to earlier versions is not valid, so a refresh cannot be asked for. Fix answer_thread in the info block at the top of the file, then reopen this answer.",
+    "refreshBlockedHistory": "Revision history needs review. The link to earlier versions is not valid, so a refresh cannot be asked for. Fix answer_thread in the frontmatter at the top of the file, then reopen this answer.",
     "refreshFailed": "The refresh draft could not be requested. Try again in a moment."
   },
   "workspace": {
@@ -1048,9 +1048,9 @@
       },
       "undoneReason": {
         "notDraft": "It did not read status: draft, and a schedule writes drafts only.",
-        "duplicateKey": "The info block at the top of the page had two {key}: lines, so readers could disagree about it.",
+        "duplicateKey": "The frontmatter at the top of the page had two {key}: lines, so readers could disagree about it.",
         "forbiddenKey": "It added, changed or removed a {key}: line, which a schedule may not do; it keeps that line as it found it.",
-        "noFrontmatter": "It had no info block at the top, so it could not be read as a draft.",
+        "noFrontmatter": "It had no frontmatter at the top, so it could not be read as a draft.",
         "unreadable": "Atlas could not read it back to check it."
       },
       "undoneCopy": "The text Atlas took out is saved in {copy}.",
