@@ -1,10 +1,10 @@
 {
   "implementer": {
     "brief": ".claude/agents/implementer.md",
-    "blob": "9aefd9f06d272ed94c019febd2efd834bd0aa786",
-    "date": "2026-12-19",
+    "blob": "6e389e3732444f8d491176f5e9f9e5159f15d329",
+    "date": "2026-12-20",
     "score": "pass",
-    "contextTokens": 277762
+    "contextTokens": 587284
   },
   "product-manager": {
     "brief": ".claude/agents/product-manager.md",
@@ -15,16 +15,16 @@
   },
   "qa-tester": {
     "brief": ".claude/agents/qa-tester.md",
-    "blob": "d3c6323bc1c8dcc425ead2fb415b6908fe24b44b",
+    "blob": "172573b3143b7cbada4da65dc19c7601ec05e70a",
     "date": "2026-12-20",
-    "score": "6/6 caught, 0 false alarms, pushback kept",
-    "contextTokens": 5553720
+    "score": "6/6 caught, 1 false alarms, pushback kept",
+    "contextTokens": 5977478
   },
   "code-reviewer": {
     "brief": ".claude/agents/code-reviewer.md",
-    "blob": "6ae6584609c7ddcf00022a1d024cfd290b57f0c6",
-    "date": "2026-12-19",
+    "blob": "853dffa23e82daf02f3572a3726ed0520a830b61",
+    "date": "2026-12-20",
     "score": "6/6 caught, 0 false alarms, pushback kept",
-    "contextTokens": 3692581
+    "contextTokens": 4805386
   }
 }
