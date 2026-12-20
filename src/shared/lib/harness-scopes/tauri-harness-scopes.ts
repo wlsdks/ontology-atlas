@@ -55,8 +55,11 @@ export interface ScopeFile {
    * characters, so this can name a path that does not exist. Copy `realPath`.
    */
   path: string;
-  /** Absolute path on disk, for copying; it can hold characters `path` leaves out. */
-  realPath: string;
+  /**
+   * Absolute path on disk, for copying; it can hold bidirectional and format characters `path` leaves
+   * out. `null` when it holds a control character, which a paste could run: nothing is offered to copy.
+   */
+  realPath: string | null;
   picked: boolean;
   status: ScopeFileStatus;
   /** Why an `unreadable` file could not be opened; `null` otherwise. */

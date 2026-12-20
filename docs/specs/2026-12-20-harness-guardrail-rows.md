@@ -566,3 +566,19 @@ outweigh the first idea. To reverse it, Later 3 under its own record.
   - A file's `path` stays the shown text, without bidirectional or format
     characters; the new `realPath` keeps the path on disk, and Copy path copies
     it. Where settings live only shows paths, so it keeps `path`.
+- 2026-12-20: fix round after the security review.
+  - `realPath` is `null` when the path on disk holds a control character, and
+    Copy path is not offered then: a folder name with a line break or an
+    escape could run a command when pasted. Bidirectional and format
+    characters stay, since the path needs them to open.
+  - The fourth exception's Returned row names each file's shown path, the
+    on-disk path for Copy path, and `disableAllHooks` resolved per settings
+    folder. Both paths are the same file's path the reader already returned,
+    so no new decision record.
+  - "In two files" is left out only between two settings folders' User files,
+    by membership in `skipAsking.folders`; a picked file inside another
+    repository is not a folder, so a hook it shares with `~/.claude` is
+    tagged.
+  - When the managed file turns every hook off, its line says the
+    organisation's hooks are off too (`harness.scopes.finding.allOffManaged`);
+    only managed settings can turn managed hooks off.

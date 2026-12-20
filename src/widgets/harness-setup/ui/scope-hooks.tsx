@@ -144,7 +144,8 @@ function FindingLine({ finding, scopes, t }: { finding: ScopeFinding; scopes: Ha
     finding.kind === 'tool-gap' ?
       say('scopes.finding.toolGap', { toolA: AGENT_TOOL_LABELS[finding.blocking], toolB: AGENT_TOOL_LABELS[finding.unblocked] })
     : finding.kind === 'all-off' ?
-      finding.folder ?
+      finding.fileId === 'claude-managed' ? say('scopes.finding.allOffManaged', { file: displayPath(finding.path, scopes) })
+      : finding.folder ?
         say('scopes.finding.allOffFolder', { file: displayPath(finding.path, scopes), folder: displayPath(finding.folder, scopes) })
       : say('scopes.finding.allOff', { file: displayPath(finding.path, scopes) })
     : finding.kind === 'managed-only' ? say('scopes.finding.managedOnly', { count: finding.skippedCount })

@@ -47,8 +47,9 @@ pub(crate) struct ScopeFile {
     scope: Scope,
     /// The path as shown: a profile folder's name loses bidirectional and format characters.
     path: String,
-    /// The path on disk, for copying; it can hold characters `path` leaves out.
-    real_path: String,
+    /// The path on disk, for copying; it can hold bidirectional and format characters `path`
+    /// leaves out. `None` when it holds a control character, which a paste could run.
+    real_path: Option<String>,
     picked: bool,
     status: FileStatus,
     failure: Option<OpenFailure>,
@@ -289,7 +290,7 @@ fn scope_file(
         id,
         tool,
         scope,
-        real_path: opened.path.clone(),
+        real_path: (!opened.path.chars().any(char::is_control)).then(|| opened.path.clone()),
         path: opened.path,
         picked,
         status,

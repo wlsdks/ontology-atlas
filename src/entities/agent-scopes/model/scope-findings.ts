@@ -113,7 +113,8 @@ function localFindings(scopes: HarnessScopes): ScopeFinding[] {
   return out;
 }
 
-function hookTags(files: readonly ScopeFile[]): Map<string, ScopeHookTag[]> {
+function hookTags(scopes: HarnessScopes): Map<string, ScopeHookTag[]> {
+  const files = scopes.files;
   const tags = new Map<string, ScopeHookTag[]>();
   const add = (key: string, tag: ScopeHookTag) => tags.set(key, [...(tags.get(key) ?? []), tag]);
   const sameHook = new Map<string, { file: ScopeFile; hook: ScopeHook }[]>();
@@ -125,9 +126,11 @@ function hookTags(files: readonly ScopeFile[]): Map<string, ScopeHookTag[]> {
       sameHook.set(identity, [...(sameHook.get(identity) ?? []), { file, hook }]);
     }
   }
-  // Two User files are two settings folders (`~/.claude`, a profile home, a picked file): a session
-  // reads one of them, so the same hook in both is not in two files for any session.
-  const readTogether = (a: ScopeFile, b: ScopeFile) => a.scope !== 'user' || b.scope !== 'user';
+  // Two settings folders' User files (`~/.claude`, a profile home, a picked file outside any
+  // repository): a session reads one of them, so the same hook in both is not in two files for any
+  // session. A picked file inside another repository is that repository's Project file, not a folder.
+  const folders = new Set(scopes.skipAsking?.folders.map((folder) => folder.id));
+  const readTogether = (a: ScopeFile, b: ScopeFile) => !folders.has(a.id) || !folders.has(b.id);
   for (const entries of sameHook.values()) {
     for (const { file, hook } of entries) {
       const otherPaths = [
@@ -165,5 +168,5 @@ export function scopeFindings(
         }),
       ),
   ].filter((finding): finding is ScopeFinding => finding !== null);
-  return { lines, tags: hookTags(scopes.files) };
+  return { lines, tags: hookTags(scopes) };
 }

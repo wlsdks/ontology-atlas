@@ -433,6 +433,33 @@ fn a_profile_folder_name_is_shown_without_bidi_or_format_characters() {
     assert!(real.exists(), "{}", real.display());
 }
 
+/// A folder name with a line break or an escape could run a command when its path is pasted, so
+/// no path to copy is returned for it. Windows does not allow such names.
+#[cfg(unix)]
+#[test]
+fn a_profile_folder_name_with_a_control_character_has_no_path_to_copy() {
+    let scratch = Scratch::new();
+    let repository = scratch.repository();
+    scratch.profile("x\n\u{1b}[201~echo pwned\n", Some("{}"));
+    let scopes = read(&scratch.host(), &repository);
+    let file = scopes["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|file| file["id"] == "claude-home-1")
+        .unwrap();
+    assert!(file["realPath"].is_null(), "{}", file["realPath"]);
+    let shown = file["path"].as_str().unwrap();
+    assert!(!shown.chars().any(char::is_control), "{shown:?}");
+    let user = scopes["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|file| file["id"] == "claude-user")
+        .unwrap();
+    assert!(user["realPath"].is_string(), "a plain path is still copied");
+}
+
 fn hooks_off(scopes: &Value) -> Vec<(Value, Value)> {
     scopes["skipAsking"]["hooksOff"]
         .as_array()
@@ -661,4 +688,29 @@ fn the_settings_reader_holds_no_write_call() {
             );
         }
     }
+}
+
+#[test]
+fn a_managed_false_keeps_hooks_on_above_a_local_or_project_true() {
+    let scratch = Scratch::new();
+    let repository = scratch.repository();
+    scratch.put_scope("managed", r#"{"disableAllHooks": false}"#);
+    scratch.put_scope("local", r#"{"disableAllHooks": true}"#);
+    scratch.put_scope("project", r#"{"disableAllHooks": true}"#);
+    scratch.profile("p", Some(r#"{"disableAllHooks": true}"#));
+    assert_eq!(hooks_off(&read(&scratch.host(), &repository)), []);
+}
+
+#[test]
+fn with_no_home_folder_hooks_off_names_no_folder() {
+    let scratch = Scratch::new();
+    let repository = scratch.repository();
+    scratch.put_scope("local", r#"{"disableAllHooks": true}"#);
+    let host = Host {
+        home: None,
+        ..scratch.host()
+    };
+    let scopes = read(&host, &repository);
+    assert_eq!(scopes["skipAsking"]["folders"], json!([]));
+    assert_eq!(hooks_off(&scopes), [(Value::Null, json!("claude-local"))]);
 }

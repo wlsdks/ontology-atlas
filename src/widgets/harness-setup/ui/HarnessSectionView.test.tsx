@@ -384,6 +384,34 @@ describe('hooks from this computer’s own settings', () => {
     expect(lines[0]).toHaveTextContent('다른 설정 폴더를 쓰는 세션과 조직이 관리하는 훅은 그대로 실행돼요');
   });
 
+  it('says a managed disableAllHooks turns off every hook, the organisation\'s included', () => {
+    const MANAGED = '/Library/Application Support/ClaudeCode/managed-settings.json';
+    const managed: ScopeFile = {
+      ...scopeFile('claude-managed', 'claude-code', MANAGED, [scopeHook('PreToolUse', 'bash /opt/org/guard.sh', 'Bash', 0, 0)]),
+      scope: 'managed',
+      disableAllHooks: true,
+    };
+    const scopes: HarnessScopes = {
+      ...WITH_USER,
+      files: [...WITH_USER.files, managed],
+      skipAsking: {
+        folders: [{ id: 'claude-user', path: '/Users/probe/.claude' }],
+        hooksOff: [{ folderId: 'claude-user', fileId: 'claude-managed' }],
+        homesNotRead: 0,
+        count: 0,
+        on: 0,
+        unresolved: 0,
+        rulesReadOn: '2026-12-20',
+        rows: [],
+      },
+    };
+    renderSection('guardrails', null, scopes);
+    const lines = [...document.querySelectorAll('[data-scope-finding="all-off"]')];
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toHaveTextContent(koMessages.harness.scopes.finding.allOffManaged.replace('{file}', MANAGED));
+    expect(lines[0]).not.toHaveTextContent('조직이 관리하는 훅은 그대로 실행돼요');
+  });
+
   it('says a Checks hook runs after a file edit in a few words on its row and in one sentence in its detail', () => {
     renderSection('checks', null, WITH_USER);
     const row = document.querySelector<HTMLElement>('[role=option][data-scope-hook="scope:claude-project:PostToolUse:1:0"]')!;

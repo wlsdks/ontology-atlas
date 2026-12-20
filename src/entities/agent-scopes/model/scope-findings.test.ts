@@ -74,6 +74,16 @@ describe('what Setup points out', () => {
     ]);
   });
 
+  it('keeps the plain words for a User file when it is the only settings folder', () => {
+    const scopes = testScopes({
+      files: [testFile('claude-user', { disableAllHooks: true })],
+      skipAsking: testSkipAsking(['claude-user'], [{ folderId: 'claude-user', fileId: 'claude-user' }]),
+    });
+    expect(findings(scopes).lines).toEqual([
+      { kind: 'all-off', fileId: 'claude-user', path: '/home/.claude/settings.json', folder: null },
+    ]);
+  });
+
   it('names the folder a User file turns hooks off for, and only that folder', () => {
     const scopes = testScopes({
       files: [testFile('claude-user'), testFile('claude-home-1', { disableAllHooks: true })],
@@ -107,8 +117,10 @@ describe('what Setup points out', () => {
 
   it('does not tag a hook in two settings folders as in two files: a session reads one of them', () => {
     const same = testHook('PreToolUse', 'guard.sh');
+    const folders = testSkipAsking(['claude-user', 'claude-home-1']);
     const twoFolders = testScopes({
       files: [testFile('claude-user', { hooks: [same] }), testFile('claude-home-1', { hooks: [same] })],
+      skipAsking: folders,
     });
     expect(findings(twoFolders).tags).toEqual({});
     const withProject = testScopes({
@@ -117,6 +129,7 @@ describe('what Setup points out', () => {
         testFile('claude-user', { hooks: [same] }),
         testFile('claude-home-1', { hooks: [same] }),
       ],
+      skipAsking: folders,
     });
     expect(findings(withProject).tags).toEqual({
       'claude-project:PreToolUse:0:0': [
@@ -131,6 +144,22 @@ describe('what Setup points out', () => {
       ],
       'claude-home-1:PreToolUse:0:0': [
         { kind: 'two-files', tool: 'claude-code', otherPaths: ['/repo/.claude/settings.json'] },
+      ],
+    });
+  });
+
+  it('tags a hook in ~/.claude and in a picked file of another repository: a session there reads both', () => {
+    const same = testHook('PreToolUse', 'guard.sh');
+    const scopes = testScopes({
+      files: [testFile('claude-user', { hooks: [same] }), testFile('picked-1', { hooks: [same] })],
+      skipAsking: testSkipAsking(['claude-user']),
+    });
+    expect(findings(scopes).tags).toEqual({
+      'claude-user:PreToolUse:0:0': [
+        { kind: 'two-files', tool: 'claude-code', otherPaths: ['/profiles/work/settings.json'] },
+      ],
+      'picked-1:PreToolUse:0:0': [
+        { kind: 'two-files', tool: 'claude-code', otherPaths: ['/home/.claude/settings.json'] },
       ],
     });
   });

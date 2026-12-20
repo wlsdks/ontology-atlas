@@ -287,6 +287,18 @@ describe('Settings that skip asking', () => {
     }
   });
 
+  it('offers no Copy path for a file whose path on disk holds a control character', () => {
+    const folders = [
+      { id: 'claude-user', path: `${HOME}/.claude` },
+      { id: 'claude-home-1', path: PROFILE },
+    ];
+    const files = [...BASE_FILES, file('claude-home-1', 'user', `${PROFILE}/settings.json`, { realPath: null })];
+    const answers = { inbound: folders.map((folder) => inbound('hold', folder.id, { scope: 'user' as const, fileId: 'claude-home-1' }, false)) };
+    renderGuardrails(scopesOf({ folders, files, answers }));
+    fireEvent.click(rowOf('inbound'));
+    expect(within(screen.getByTestId('harness-skip-detail')).queryByTestId('harness-copy-path')).toBeNull();
+  });
+
   it('names the terminal profiles past sixteen, and with ~/.claude alone says how to add another folder', () => {
     const { rerender } = renderGuardrails(scopesOf());
     expect(screen.getByTestId('harness-skip-detail').querySelector('[data-skip-only-default]')).toHaveTextContent(ko.homes.onlyDefault);
