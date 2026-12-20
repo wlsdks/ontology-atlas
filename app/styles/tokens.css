@@ -383,15 +383,10 @@
    */
   --gateway-gutter: 200;
   /*
-   * Gateway body column cap. Origin is `max(gutter, (vw - this) / 2)`; keep it at least `--page-max`
-   * (1600) so 1440 to 1920 renders do not move.
+   * The one column cap of every website tab and its header. Origin is `max(gutter, (vw - this) / 2)`,
+   * so up to about 1600 the gutter decides and past it the margins grow, alike on every tab.
    */
-  --gateway-page-max: 1920px;
-  /*
-   * The Overview's column cap, the hero capture's own width: `.gateway-page` re-derives its origin
-   * from it, so a wide screen grows the margins instead of the column (`gateway.css`).
-   */
-  --overview-column-max: 65rem;
+  --gateway-page-max: 75rem;
   /* The one gap every Overview section leaves above itself (`.overview-section`, `gateway.css`). */
   --gateway-block-gap: 64px;
 

@@ -1,6 +1,6 @@
 # 什么是 Ontology Atlas？
 
-Ontology Atlas 是为交给 AI 智能体的工作而做的桌面应用。你和智能体一起把你的代码或客户的组织整理成一张 Markdown 地图，地图上的每一条线都写明它依据的是什么。
+Ontology Atlas 是为交给 AI 智能体的工作而做的桌面应用。你和智能体一起，把你的代码，或你驻场客户公司时那家公司的团队与系统，整理成你电脑上一个文件夹里的 Markdown 地图。每条依赖关系都可以写明它为什么存在。
 
 **代码** 文件夹里是你的代码做了什么、为什么这样做的地图，Claude Code、Codex、Cursor 和 Antigravity 通过 MCP(Model Context Protocol)读写这些文件。**FDE** 文件夹里是根据你的笔记和客户文档整理出的、客户组织实际如何运作的地图。两者都在屏幕上以地图呈现。
 
