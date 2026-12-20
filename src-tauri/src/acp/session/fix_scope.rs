@@ -188,13 +188,13 @@ impl FixSession {
             return Err(gone());
         }
         let fix = located(starts, &self.fixes_root, &self.fix_id)?;
-        let checkout = std::fs::canonicalize(&fix.repo_root).map_err(|_| gone())?;
-        let worktree = std::fs::canonicalize(&fix.worktree).map_err(|_| gone())?;
+        let checkout = dunce::canonicalize(&fix.repo_root).map_err(|_| gone())?;
+        let worktree = dunce::canonicalize(&fix.worktree).map_err(|_| gone())?;
         // A check worktree whose `.git` file leads elsewhere is left out rather than trusted.
         let common = common_dir(&checkout)?;
         let mut folders = vec![worktree];
         if let Some(base) = check_worktree(&fix)? {
-            let base = std::fs::canonicalize(base).map_err(|_| gone())?;
+            let base = dunce::canonicalize(base).map_err(|_| gone())?;
             if verified_admin(&common, &base).is_some() {
                 folders.push(base);
             }
@@ -211,7 +211,7 @@ pub(crate) fn fix_session_folder(
     cwd: &str,
 ) -> Result<PathBuf, String> {
     let places = fix.places(starts)?;
-    let folder = std::fs::canonicalize(cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
+    let folder = dunce::canonicalize(cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
     if !places.folders.contains(&folder) {
         return Err("fix-cwd-outside".to_string());
     }

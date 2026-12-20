@@ -56,7 +56,7 @@ pub(super) fn own_folder(folder: &Path) -> Result<(), String> {
         Err(_) => return Err(failed("app-data")),
     }
     let real = fs::symlink_metadata(folder).is_ok_and(|meta| meta.is_dir())
-        && fs::canonicalize(folder).is_ok_and(|real| real == folder);
+        && dunce::canonicalize(folder).is_ok_and(|real| real == folder);
     real.then_some(()).ok_or_else(|| failed("app-data"))
 }
 
@@ -134,7 +134,7 @@ pub(crate) fn common_dir(repo_root: &Path) -> Result<PathBuf, String> {
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
         "common-dir",
     )?;
-    fs::canonicalize(out.trim()).map_err(|_| failed("common-dir"))
+    dunce::canonicalize(out.trim()).map_err(|_| failed("common-dir"))
 }
 
 /// The checked-out commit.
@@ -224,7 +224,7 @@ pub(super) fn worktree_in_place(expected: &Path, recorded: Option<&PathBuf>) -> 
         return false;
     };
     metadata.is_dir()
-        && fs::canonicalize(expected).is_ok_and(|real| real == expected)
+        && dunce::canonicalize(expected).is_ok_and(|real| real == expected)
         && fs::symlink_metadata(expected.join(".git")).is_ok_and(|git| git.is_file())
 }
 
@@ -314,8 +314,8 @@ pub(crate) fn check_worktree(fix: &Fix) -> Result<Option<PathBuf>, String> {
 /// The repository's record of `worktree`: the `<common>/worktrees/<id>` whose `gitdir` names
 /// `<worktree>/.git`, found without reading anything inside the worktree.
 pub(crate) fn recorded_admin(common: &Path, worktree: &Path) -> Option<PathBuf> {
-    let common = fs::canonicalize(common).ok()?;
-    let parent = fs::canonicalize(worktree.parent()?).ok()?;
+    let common = dunce::canonicalize(common).ok()?;
+    let parent = dunce::canonicalize(worktree.parent()?).ok()?;
     let worktree = parent.join(worktree.file_name()?);
     let admin = fs::read_dir(common.join("worktrees"))
         .ok()?
@@ -336,11 +336,11 @@ pub(crate) fn recorded_admin(common: &Path, worktree: &Path) -> Option<PathBuf> 
 /// `.git` file points at it. A worktree whose `.git` file was rewritten to lead elsewhere has none,
 /// and the app runs no `git` in it.
 pub(crate) fn verified_admin(common: &Path, worktree: &Path) -> Option<PathBuf> {
-    let common = fs::canonicalize(common).ok()?;
-    let worktree = fs::canonicalize(worktree).ok()?;
-    let admin = fs::canonicalize(recorded_admin(&common, &worktree)?).ok()?;
+    let common = dunce::canonicalize(common).ok()?;
+    let worktree = dunce::canonicalize(worktree).ok()?;
+    let admin = dunce::canonicalize(recorded_admin(&common, &worktree)?).ok()?;
     let back_to_common = fs::read_to_string(admin.join("commondir")).ok()?;
-    if fs::canonicalize(admin.join(back_to_common.trim())).ok()? != common {
+    if dunce::canonicalize(admin.join(back_to_common.trim())).ok()? != common {
         return None;
     }
     let dot_git = worktree.join(".git");
@@ -354,7 +354,7 @@ pub(crate) fn verified_admin(common: &Path, worktree: &Path) -> Option<PathBuf> 
     } else {
         worktree.join(pointed)
     };
-    (fs::canonicalize(pointed).ok()? == admin).then_some(admin)
+    (dunce::canonicalize(pointed).ok()? == admin).then_some(admin)
 }
 
 /// The options that pin a `git` Atlas runs on a fix's or a check's worktree to that worktree's
@@ -366,7 +366,7 @@ pub(crate) fn pinned_args(repo_root: &Path, worktree: &Path) -> Result<[String; 
     let gone = || super::WORKTREE_GONE.to_string();
     let common = common_dir(repo_root)?;
     let admin = verified_admin(&common, worktree).ok_or_else(gone)?;
-    let real = fs::canonicalize(worktree).map_err(|_| gone())?;
+    let real = dunce::canonicalize(worktree).map_err(|_| gone())?;
     let (Some(admin), Some(real)) = (admin.to_str(), real.to_str()) else {
         return Err(gone());
     };

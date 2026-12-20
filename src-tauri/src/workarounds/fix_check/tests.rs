@@ -88,7 +88,7 @@ impl Fixture {
 
     fn made(init: &[&str], before_fix: impl FnOnce(&Path)) -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let root = fs::canonicalize(dir.path()).unwrap();
+        let root = dunce::canonicalize(dir.path()).unwrap();
         let repo = root.join("repo");
         fs::create_dir_all(&repo).unwrap();
         git(&repo, init);
@@ -449,7 +449,7 @@ fn a_check_is_never_written_through_a_link_out_of_the_base() {
 #[test]
 fn a_file_swapped_for_a_link_is_committed_as_a_link_and_never_followed() {
     let outside_holder = tempfile::tempdir().unwrap();
-    let outside = fs::canonicalize(outside_holder.path()).unwrap();
+    let outside = dunce::canonicalize(outside_holder.path()).unwrap();
     let secret = outside.join("secret.ts");
     fs::write(
         &secret,
@@ -634,7 +634,7 @@ fn a_deletion_commits_in_a_sha256_repository() {
 #[test]
 fn a_link_in_place_while_staging_is_stored_as_a_link_and_the_secret_in_no_object() {
     let outside_holder = tempfile::tempdir().unwrap();
-    let secret = fs::canonicalize(outside_holder.path())
+    let secret = dunce::canonicalize(outside_holder.path())
         .unwrap()
         .join("secret");
     fs::write(&secret, "SECRET-BYTES\n").unwrap();

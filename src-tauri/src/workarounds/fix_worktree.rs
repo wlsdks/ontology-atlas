@@ -129,7 +129,7 @@ pub(crate) fn fixes_root(app: &AppHandle) -> Result<PathBuf, String> {
     let data = app.path().app_data_dir().map_err(|_| failed("app-data"))?;
     let root = data.join(FIXES_FOLDER);
     fs::create_dir_all(&root).map_err(|_| failed("app-data"))?;
-    fs::canonicalize(&root).map_err(|_| failed("app-data"))
+    dunce::canonicalize(&root).map_err(|_| failed("app-data"))
 }
 
 /// The top of the repository that holds a granted vault.

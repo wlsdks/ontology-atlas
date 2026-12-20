@@ -3957,6 +3957,7 @@ dependencies = [
  "candle-transformers",
  "confined-files",
  "dirs",
+ "dunce",
  "folder-answers",
  "futures-util",
  "hardened-git",

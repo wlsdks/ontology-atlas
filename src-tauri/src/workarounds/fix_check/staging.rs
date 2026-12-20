@@ -220,7 +220,7 @@ mod tests {
         let root_holder = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
         // The walk starts at `/` and follows no link, so the temporary folder's real path.
-        let root = &std::fs::canonicalize(root_holder.path()).unwrap();
+        let root = &dunce::canonicalize(root_holder.path()).unwrap();
         let outside_path = outside.path();
         std::fs::write(outside_path.join("a.ts"), "SECRET").unwrap();
         std::os::unix::fs::symlink(outside_path, root.join("src")).unwrap();

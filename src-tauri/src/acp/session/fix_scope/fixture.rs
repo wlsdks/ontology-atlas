@@ -40,7 +40,7 @@ pub(crate) fn git(cwd: &Path, args: &[&str]) -> String {
 impl FixFixture {
     pub(crate) fn new() -> Self {
         let temp = tempfile::tempdir().expect("a temporary folder");
-        let base_dir = std::fs::canonicalize(temp.path()).unwrap();
+        let base_dir = dunce::canonicalize(temp.path()).unwrap();
         let checkout = base_dir.join("checkout");
         let app_data = base_dir.join("app-data");
         let fixes_root = app_data.join("fix-worktrees");
