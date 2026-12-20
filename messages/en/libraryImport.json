@@ -1,6 +1,6 @@
 {
   "title": "Bring documents you keep elsewhere",
-  "pickBody": "Pick where your documents already live. Save the service settings, then ask your coding agent to find documents and bring the ones you choose into this folder as Markdown files.",
+  "pickBody": "Pick where your documents already live. An Obsidian vault is copied as it is. For a service, save its settings, then ask your coding agent to bring the documents you choose into this folder as Markdown files.",
   "absentNote": "Atlas does not offer a direct Google Drive connection here. Download documents from Drive, then use Add files.",
   "close": "Close",
   "back": "Back",
