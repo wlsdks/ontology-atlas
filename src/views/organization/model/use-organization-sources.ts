@@ -16,28 +16,27 @@ import {
   useSourceImportFeedback,
   type CopyRequest,
 } from '@/features/library';
-import type { NoteVaultPick } from '@/shared/lib/vault-folder/native-vault/note-vault-protocol';
-import { scanTauriNoteVault } from '@/shared/lib/vault-folder/native-vault/tauri-note-vault';
+import type { NoteVaultFile, NoteVaultPick, NoteVaultScan } from '@/shared/lib/vault-folder/native-vault/note-vault-protocol';
 import { useToast } from '@/shared/ui';
-
-let nextScanNumber = 1;
 
 /**
  * The Wiki's two ways into `sources/` on this screen: Add files, and a drop anywhere on the window.
  * Both copy as the Wiki copies and say so in its words; the folder is then read again, so the stage
  * counts the sources waiting in place. `onAdded` hears that files went in, from either way.
- * A dropped note vault is read under note rules and asked about before anything is copied: this
- * screen has no folder ticks, so every new or changed note goes, under `sources/obsidian/<vault>/`.
+ * A dropped note vault opens the Library's note-vault confirm (`droppedNoteVault`): nothing is
+ * copied until the person ticks its folders and presses Copy, and then only those notes go.
  */
 export function useOrganizationSources(rootPath: string | null, readNow: () => Promise<unknown>, onAdded?: () => void) {
   const tLibrary = useTranslations('library');
-  const tNoteVault = useTranslations('libraryImport.noteVault');
   const toast = useToast();
   const scope = useVaultIdentityScope();
   const { state: addFeedback, begin } = useSourceImportFeedback(rootPath);
   const [adding, setAdding] = useState(false);
   const copying = useSourceCopy(scope)?.phase === 'copying';
   const [confirming, setConfirming] = useState<CopyRequest | null>(null);
+  // A vault dropped in one folder is never brought into the next one opened here.
+  const [dropped, setDropped] = useState<{ rootPath: string; vault: NoteVaultPick } | null>(null);
+  const droppedNoteVault = dropped && dropped.rootPath === rootPath ? dropped.vault : null;
 
   const addFiles = useCallback(() => {
     if (!rootPath || adding) return;
@@ -87,25 +86,15 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
       toast.show(tLibrary('drop.busy'), 'info');
       return;
     }
+    if (rootPath) setDropped({ rootPath, vault });
+  }, [adding, copying, rootPath, tLibrary, toast]);
+  const closeNoteVault = useCallback(() => setDropped(null), []);
+  // The confirm was the question, so even a large bring starts without asking again.
+  const copyNoteVault = useCallback((scan: NoteVaultScan, files: NoteVaultFile[]) => {
     if (!rootPath) return;
-    void scanTauriNoteVault(rootPath, vault.vaultKey, `note-vault-scan-${Date.now()}-${nextScanNumber++}`, () => undefined).then(
-      (scan) => {
-        if (!scan) return;
-        if (scan.state !== 'ready') {
-          toast.show(tNoteVault(scan.state, { name: scan.vault }), 'info');
-          return;
-        }
-        const files = scan.rows.flatMap((row) => row.files.filter((file) => file.change !== 'same'));
-        if (files.length === 0) {
-          toast.show(tNoteVault('bringChanges', { count: 0 }), 'info');
-          return;
-        }
-        dismissSourceCopy(scope);
-        setConfirming(requestFromNoteVault(rootPath, scan, files));
-      },
-      () => toast.show(tNoteVault('scanFailed'), 'error'),
-    );
-  }, [adding, copying, rootPath, scope, tLibrary, tNoteVault, toast]);
+    dismissSourceCopy(scope);
+    startCopy(requestFromNoteVault(rootPath, scan, files));
+  }, [rootPath, scope, startCopy]);
   const { over } = useSourceDrop({ nativeRootPath: rootPath, onRequest: copyDropped, onNoteVault: noteVaultDropped });
 
   const cancelCopy = useCallback(() => setConfirming(null), []);
@@ -123,5 +112,8 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
     confirming,
     confirmCopy,
     cancelCopy,
+    droppedNoteVault,
+    closeNoteVault,
+    copyNoteVault,
   };
 }
