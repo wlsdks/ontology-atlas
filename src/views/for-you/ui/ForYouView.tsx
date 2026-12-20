@@ -138,10 +138,10 @@ function useDecidedHere(proposals: readonly HarnessImproveProposal[], actions: F
   const enterHeld = useRef(false);
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
-      if (event.key === 'Enter') enterHeld.current = true;
+      if (event.key === 'Enter' && !isImeComposing(event)) enterHeld.current = true;
     };
     const up = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter') return;
+      if (event.key !== 'Enter' || isImeComposing(event)) return;
       enterHeld.current = false;
       settled.current.enterUp = true;
     };
