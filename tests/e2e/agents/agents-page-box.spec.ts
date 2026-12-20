@@ -83,6 +83,9 @@ for (const width of [1512, 1920]) {
       await page.getByTestId(`agents-chat-row-${id}`).click();
       const name = page.locator("#agents-chat-detail-name");
       await expect(name).toHaveText(label);
+      // The registry's English line waits behind Details; each agent's detail opens with it closed.
+      await page.getByTestId("agents-chat-details").click();
+      await expect(page.getByTestId("agents-chat-description")).toBeVisible();
       const read = await name.evaluate((heading) => {
         const description = document.querySelector('[data-testid="agents-chat-description"]')!;
         return {
