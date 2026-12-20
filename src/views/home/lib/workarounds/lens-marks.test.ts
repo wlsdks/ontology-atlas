@@ -92,7 +92,7 @@ describe('the chip', () => {
     expect(chipOf(report({ total: 89, weeks: twelveWeeks(66) }), null, [])).toEqual({
       kind: 'count',
       count: 89,
-      change: { direction: 'up', amount: 23 },
+      change: { direction: 'up', amount: 23, since: '2026-09-04' },
       fixesWaiting: 0,
     });
   });

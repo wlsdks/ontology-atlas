@@ -443,9 +443,11 @@
   "workarounds": {
     "chip": "{count, plural, other {우회 코드 #곳}}",
     "chipChange": "{direction, select, up {8주 동안 +{amount, number}} down {8주 동안 −{amount, number}} other {8주 전과 같음}}",
+    "chipSince": "{direction, select, up {{since}보다 +{amount, number}} down {{since}보다 −{amount, number}} other {{since}과 같음}}",
     "chipFixWaiting": "{count, plural, other {병합을 기다리는 고침 #개}}",
     "chipCounting": "우회 코드 세는 중 · 12주 중 {week, number}주째",
     "chipLabel": "우회 코드 {count, number}곳. 누르면 지도에서 어디 있는지 보여요.",
+    "chipLabelChange": "지금 우회 코드 {count, number}곳, {direction, select, up {{since}보다 {amount, number}곳 늘었어요} down {{since}보다 {amount, number}곳 줄었어요} other {{since}과 같아요}}(생긴 것에서 없어진 것을 뺀 수). 적을수록 좋아요. 누르면 지도에서 어디 있는지 보여요.",
     "viewMenuRow": "우회 코드 보기",
     "viewMenuHint": "문제를 미뤄 둔 코드를, 그 코드를 맡은 개념 위에",
     "shortcut": "우회 코드 보이기·숨기기",

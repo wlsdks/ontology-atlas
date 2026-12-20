@@ -443,9 +443,11 @@
   "workarounds": {
     "chip": "{count, plural, other {临时补丁 # 处}}",
     "chipChange": "{direction, select, up {8 周内 +{amount, number}} down {8 周内 −{amount, number}} other {与 8 周前相同}}",
+    "chipSince": "{direction, select, up {较 {since} +{amount, number}} down {较 {since} −{amount, number}} other {与 {since} 相同}}",
     "chipFixWaiting": "{count, plural, other {# 个修复等待合并}}",
     "chipCounting": "正在统计临时补丁 · 第 {week, number} 周，共 12 周",
     "chipLabel": "代码中的临时补丁：{count, number} 处。按下即可在地图上看到它们的位置。",
+    "chipLabelChange": "现在代码中有 {count, number} 处临时补丁，{direction, select, up {比 {since} 多 {amount, number} 处} down {比 {since} 少 {amount, number} 处} other {与 {since} 相同}}（新增减去移除）。越少越好。按下即可在地图上看到它们的位置。",
     "viewMenuRow": "显示临时补丁",
     "viewMenuHint": "把问题推迟的代码，放在负责它的概念上",
     "shortcut": "显示或隐藏临时补丁",

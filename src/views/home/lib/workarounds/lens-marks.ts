@@ -70,7 +70,8 @@ export type WorkaroundsChip =
   | {
       kind: 'count';
       count: number;
-      change: { direction: 'up' | 'down' | 'same'; amount: number } | null;
+      /** Net change since `since`, the Monday eight weeks back (`YYYY-MM-DD`): added minus removed. */
+      change: { direction: 'up' | 'down' | 'same'; amount: number; since: string } | null;
       /** Workarounds a judged fix removed, waiting for its branch to merge. */
       fixesWaiting: number;
     };
@@ -88,11 +89,12 @@ export function chipOf(
   if (counting && (!report || report.status === 'ready')) return { kind: 'counting', week: counting.week };
   if (!report || report.status !== 'ready') return null;
   const weeks = report.weeks;
-  const before = weeks.length > EIGHT_WEEKS ? weeks[weeks.length - 1 - EIGHT_WEEKS]!.total : null;
+  const base = weeks.length > EIGHT_WEEKS ? weeks[weeks.length - 1 - EIGHT_WEEKS]! : null;
+  const before = base?.total ?? null;
   const change =
-    before === null
+    base === null || before === null
       ? null
-      : { direction: report.total > before ? 'up' : report.total < before ? 'down' : 'same', amount: Math.abs(report.total - before) } as const;
+      : { direction: report.total > before ? 'up' : report.total < before ? 'down' : 'same', amount: Math.abs(report.total - before), since: base.weekStart } as const;
   if (report.total === 0 && (!change || change.direction === 'same')) return null;
   const fixesWaiting = fixes.filter((fix) => fix.state === 'open' && fix.verdict?.kind === 'fixed').length;
   return { kind: 'count', count: report.total, change, fixesWaiting };

@@ -443,9 +443,11 @@
   "workarounds": {
     "chip": "{count, plural, one {# workaround} other {# workarounds}}",
     "chipChange": "{direction, select, up {+{amount, number} in 8 weeks} down {−{amount, number} in 8 weeks} other {same as 8 weeks ago}}",
+    "chipSince": "{direction, select, up {+{amount, number} since {since}} down {−{amount, number} since {since}} other {same as {since}}}",
     "chipFixWaiting": "{count, plural, one {# fix waiting to merge} other {# fixes waiting to merge}}",
     "chipCounting": "Counting workarounds · week {week, number} of 12",
     "chipLabel": "Workarounds in the code: {count, number}. Press to see where they are on the map.",
+    "chipLabelChange": "{count, number} workarounds now, {direction, select, up {{amount, number} more than on {since}} down {{amount, number} fewer than on {since}} other {the same as on {since}}} (added minus removed). Fewer is better. Press to see where they are on the map.",
     "viewMenuRow": "Show workarounds",
     "viewMenuHint": "Code that puts a problem off, on the concepts that own it",
     "shortcut": "Show or hide workarounds",

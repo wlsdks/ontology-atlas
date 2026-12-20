@@ -443,9 +443,11 @@
   "workarounds": {
     "chip": "{count, plural, other {その場しのぎ#か所}}",
     "chipChange": "{direction, select, up {8週間で +{amount, number}} down {8週間で −{amount, number}} other {8週間前と同じ}}",
+    "chipSince": "{direction, select, up {{since}より +{amount, number}} down {{since}より −{amount, number}} other {{since}と同じ}}",
     "chipFixWaiting": "{count, plural, other {マージ待ちの修正#件}}",
     "chipCounting": "その場しのぎを数えています · 12週のうち{week, number}週目",
     "chipLabel": "コードのその場しのぎ{count, number}か所。押すと地図上のどこにあるかが表示されます。",
+    "chipLabelChange": "いまコードのその場しのぎは{count, number}か所、{direction, select, up {{since}より{amount, number}か所増えました} down {{since}より{amount, number}か所減りました} other {{since}と同じです}}（増えた数から減った数を引いた値）。少ないほど良い状態です。押すと地図上のどこにあるかが表示されます。",
     "viewMenuRow": "その場しのぎを表示",
     "viewMenuHint": "問題を先送りしたコードを、そのコードを受け持つ概念の上に",
     "shortcut": "その場しのぎの表示・非表示",
