@@ -92,11 +92,6 @@ fn node_present_at(bin: &Path) -> bool {
         .exists()
 }
 
-#[cfg(test)]
-pub(crate) fn managed_node_present(app_data_dir: &Path) -> bool {
-    MANAGED_NODE.is_some_and(|artifact| managed_node_present_for(app_data_dir, &artifact))
-}
-
 pub(crate) fn managed_node_present_for(
     app_data_dir: &Path,
     artifact: &ManagedNodeArtifact,
@@ -392,6 +387,10 @@ pub(crate) fn download_with_progress(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn managed_node_present(app_data_dir: &Path) -> bool {
+        MANAGED_NODE.is_some_and(|artifact| managed_node_present_for(app_data_dir, &artifact))
+    }
 
     #[test]
     fn hash_check_accepts_the_real_thing_and_refuses_anything_else() {
