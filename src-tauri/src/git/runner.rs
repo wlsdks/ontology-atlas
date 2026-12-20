@@ -21,7 +21,8 @@ pub(crate) fn validate_vault_dir(vault_path: &str) -> Result<PathBuf, String> {
     if !metadata.is_dir() {
         return Err(coded("vault-path-not-a-folder", ""));
     }
-    let canonical = fs::canonicalize(&path).map_err(|err| coded("vault-path-unresolvable", err))?;
+    let canonical = crate::verbatim::canonicalize(&path)
+        .map_err(|err| coded("vault-path-unresolvable", err))?;
     // Git runs in the vault's directory; only a root the user granted may be one.
     if !crate::vault::grants::is_vault_granted(&canonical) {
         return Err(coded("vault-root-not-granted", ""));
@@ -52,9 +53,7 @@ pub(super) struct GitRun {
 /// Rebuilt for every command (about 40 µs), so a Node installed while the app is open
 /// is found by the next commit.
 fn git_search_path() -> OsString {
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from);
+    let home = crate::home::home_folder();
     search_path_from(home.as_deref(), std::env::var_os("PATH").as_deref())
 }
 

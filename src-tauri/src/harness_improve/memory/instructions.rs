@@ -237,8 +237,8 @@ fn resolve(fs: &dyn ConfigFs, root: &Path, path: &Path) -> Option<(PathBuf, Entr
     if meta.kind != EntryKind::Link {
         return Some((path.to_path_buf(), meta.kind));
     }
-    let target = std::fs::canonicalize(path).ok()?;
-    let inside = std::fs::canonicalize(root)
+    let target = confined_files::real_path(path).ok()?;
+    let inside = confined_files::real_path(root)
         .ok()
         .is_some_and(|root| target.starts_with(root));
     let kind = fs.metadata(&target).ok()?.kind;

@@ -4,7 +4,6 @@
 //! comparison itself is `source-scan`'s too (`crates/source-scan/src/comparable_code.rs`).
 //! This side adds the app's own refusal of names the code reader will not open.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use confined_files::{DiskSource, MAX_EVIDENCE_TEXT_BYTES, ReadBudget, ScanRoots};
@@ -26,7 +25,7 @@ struct AppEvidenceFiles {
 
 impl AppEvidenceFiles {
     fn new(repo_root: &Path) -> Self {
-        let root = fs::canonicalize(repo_root).unwrap_or_else(|_| repo_root.to_path_buf());
+        let root = confined_files::real_path(repo_root).unwrap_or_else(|_| repo_root.to_path_buf());
         let disk = ScanRoots::new(root.clone(), root.clone())
             .ok()
             .and_then(|roots| roots.allow(&root, "repository").ok())
@@ -41,7 +40,7 @@ impl EvidenceFiles for AppEvidenceFiles {
     }
 
     fn working_text(&self, path: &RepoPath, budget: &mut ReadBudget) -> Option<String> {
-        let real = fs::canonicalize(self.root.join(path.as_str())).ok()?;
+        let real = confined_files::real_path(&self.root.join(path.as_str())).ok()?;
         let resolved: Vec<&str> = real
             .strip_prefix(&self.root)
             .ok()?

@@ -163,7 +163,7 @@ pub(super) fn identity_until(
         deadline,
         cancelled,
     )?;
-    if fs::canonicalize(top).ok().as_ref() != Some(&root) {
+    if crate::verbatim::canonicalize(top).ok().as_ref() != Some(&root) {
         return Err("unavailable".into());
     }
     let (head, line) = crate::git::base_line::merged_line_tip(&|args: &[&str]| {
@@ -242,6 +242,10 @@ pub(super) fn fetch(
         .ok_or(PageError::Deadline)?;
     let url = format!("https://api.github.com/repos/{path}");
     let headers = response::github_headers();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
     let answer = http::send(
         &public_call(&url, &headers, remaining.min(PAGE_TIMEOUT), limit),
         Stop::Flag(cancelled),

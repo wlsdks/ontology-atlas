@@ -176,6 +176,10 @@ impl Fetch for HttpFetch {
             slowest: self.slowest,
             window: (Instant::now(), 0),
         };
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the app's own send; only the agent turn is held to `send_logged`"
+        )]
         let streamed = http::stream(
             &self.call(url, &range),
             Stop::Flag(cancel),

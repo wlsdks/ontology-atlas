@@ -120,10 +120,7 @@ pub(super) struct Host {
 impl Host {
     fn current() -> Self {
         let platform = Platform::current();
-        let home_key = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-        let home = std::env::var_os(home_key)
-            .filter(|home| !home.is_empty())
-            .map(PathBuf::from);
+        let home = crate::home::home_folder();
         let program_data = std::env::var("ProgramData")
             .ok()
             .filter(|_| platform == Platform::Windows);
@@ -150,15 +147,12 @@ impl Host {
             .filter_map(|location| {
                 let mut path = home.clone();
                 path.extend(location.relative);
-                std::fs::canonicalize(path).ok()
+                crate::verbatim::canonicalize(path).ok()
             })
             .collect();
-        paths.extend(
-            self.claude_homes()
-                .homes
-                .iter()
-                .filter_map(|folder| std::fs::canonicalize(folder.join(CLAUDE_HOME_FILE)).ok()),
-        );
+        paths.extend(self.claude_homes().homes.iter().filter_map(|folder| {
+            crate::verbatim::canonicalize(folder.join(CLAUDE_HOME_FILE)).ok()
+        }));
         paths
     }
 
@@ -170,7 +164,9 @@ impl Host {
             .home
             .as_deref()
             .map_or_else(ClaudeHomes::default, profile_homes);
-        let real = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        let real = |path: &Path| {
+            crate::verbatim::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+        };
         let mut seen: Vec<PathBuf> = default.iter().map(|path| real(path)).collect();
         let mut homes = Vec::new();
         for folder in self.claude_config_dir.iter().chain(&profiles.homes) {

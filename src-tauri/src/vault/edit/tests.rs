@@ -16,7 +16,7 @@ struct Folder {
 impl Folder {
     fn with(files: &[(&str, &str)]) -> Self {
         let temp = tempfile::tempdir().expect("a folder");
-        let root = std::fs::canonicalize(temp.path()).expect("a real path");
+        let root = crate::verbatim::canonicalize(temp.path()).expect("a real path");
         for (name, text) in files {
             let path = root.join(name);
             std::fs::create_dir_all(path.parent().expect("a parent")).expect("folders");

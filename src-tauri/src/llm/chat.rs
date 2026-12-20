@@ -79,6 +79,10 @@ fn send_chat(
     let call = Call::post(&request.url, request.body.as_bytes())
         .headers(&request.headers)
         .total(timeout);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
     let answer =
         http::send(&call, Stop::Signal(cancellation), None).map_err(|failure| failure.coded())?;
     Ok(ChatEcho {

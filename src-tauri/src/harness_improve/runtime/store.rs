@@ -330,7 +330,7 @@ impl Store {
     /// Deletes the history of every repository at `folder`, inside it, or holding it: the folder
     /// left the app's list. Paths compare as given and as real paths.
     pub(crate) fn forget(&self, folder: &Path) -> Vec<String> {
-        let real = fs::canonicalize(folder).ok();
+        let real = crate::verbatim::canonicalize(folder).ok();
         let mut forgotten = Vec::new();
         for (key, state) in self.repos() {
             let root = Path::new(&state.root);

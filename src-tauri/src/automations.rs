@@ -94,7 +94,7 @@ mod tests {
             let base = crate::test_folder::TestFolder::new(&format!("automations-{name}"));
             let vault = base.join("vault");
             std::fs::create_dir_all(&vault).unwrap();
-            let vault = std::fs::canonicalize(vault).unwrap();
+            let vault = crate::verbatim::canonicalize(vault).unwrap();
             Self {
                 _scope: EnforcedScope::granting(std::slice::from_ref(&vault)),
                 _base: base,

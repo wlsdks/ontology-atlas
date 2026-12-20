@@ -19,7 +19,7 @@ fn ok_outcome() -> AuditOutcome {
 #[test]
 fn windows_refuses_a_log_reached_through_an_ancestor_junction() {
     let ancestor = temp_vault("win-ancestor");
-    let parent = fs::canonicalize(&ancestor).unwrap();
+    let parent = crate::verbatim::canonicalize(&ancestor).unwrap();
     let real = parent.join("real");
     fs::create_dir(&real).unwrap();
     let through = parent.join("through");

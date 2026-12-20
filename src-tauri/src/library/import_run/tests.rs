@@ -16,7 +16,7 @@ fn the_same_offered_file_ticked_twice_reports_one_add_and_one_duplicate() {
     let root_temp = tempfile::tempdir().expect("a temporary folder");
     let root = root_temp.path().join("atlas-twice");
     fs::create_dir_all(&root).unwrap();
-    let root_path = fs::canonicalize(&root)
+    let root_path = crate::verbatim::canonicalize(&root)
         .unwrap()
         .to_string_lossy()
         .to_string();
@@ -38,7 +38,7 @@ fn an_offered_file_that_has_since_gone_missing_says_so() {
     let root_temp = tempfile::tempdir().expect("a temporary folder");
     let root = root_temp.path().join("atlas-gone");
     fs::create_dir_all(&root).unwrap();
-    let root_path = fs::canonicalize(&root)
+    let root_path = crate::verbatim::canonicalize(&root)
         .unwrap()
         .to_string_lossy()
         .to_string();
@@ -121,7 +121,7 @@ fn a_linked_folder_inside_sources_is_refused_not_followed() {
     remember_source_offer(
         key.clone(),
         SourceOffer::of_file(
-            fs::canonicalize(&original).unwrap(),
+            crate::verbatim::canonicalize(&original).unwrap(),
             "meetings/weekly.pdf".into(),
         )
         .unwrap(),

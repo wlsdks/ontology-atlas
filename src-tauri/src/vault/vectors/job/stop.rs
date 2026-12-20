@@ -50,7 +50,7 @@ impl Vectors {
         root: Option<&Path>,
         delete: impl FnOnce() -> Result<T, E>,
     ) -> Result<T, E> {
-        let canonical = root.and_then(|root| std::fs::canonicalize(root).ok());
+        let canonical = root.and_then(|root| crate::verbatim::canonicalize(root).ok());
         let mut entries: Vec<Arc<Entry>> = self
             .all_entries()
             .into_iter()

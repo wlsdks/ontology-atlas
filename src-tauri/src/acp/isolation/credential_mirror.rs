@@ -209,7 +209,7 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
     #[cfg(target_os = "macos")]
     {
         // Only the real home has a terminal login; tests would leave keychain litter.
-        if std::env::var_os("HOME").map(PathBuf::from).as_deref() != Some(home) {
+        if crate::home::home_folder().as_deref() != Some(home) {
             return false;
         }
 

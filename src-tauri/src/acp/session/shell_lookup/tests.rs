@@ -38,7 +38,7 @@ impl Project {
             .unwrap();
             std::os::unix::fs::symlink(base.join("outside"), code.join("src").join("out")).unwrap();
         }
-        let code = std::fs::canonicalize(&code).unwrap();
+        let code = crate::verbatim::canonicalize(&code).unwrap();
         let vault = code.join("atlas");
         Self { base, code, vault }
     }

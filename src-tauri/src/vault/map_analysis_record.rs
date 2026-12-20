@@ -89,7 +89,7 @@ mod tests {
         let elsewhere = base_temp.path().join("elsewhere");
         std::fs::create_dir_all(&vault).unwrap();
         std::fs::create_dir_all(&elsewhere).unwrap();
-        let vault = std::fs::canonicalize(vault).unwrap();
+        let vault = crate::verbatim::canonicalize(vault).unwrap();
         let scope = EnforcedScope::granting(std::slice::from_ref(&vault));
 
         let refused = tauri::async_runtime::block_on(read_map_analysis_record(
@@ -110,7 +110,7 @@ mod tests {
     #[test]
     fn the_record_reads_as_its_analyses_or_unreadable_when_no_line_parses() {
         let folder = tempfile::tempdir().expect("a temporary folder");
-        let vault = std::fs::canonicalize(folder.path()).unwrap();
+        let vault = crate::verbatim::canonicalize(folder.path()).unwrap();
         std::fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
         let record = vault.join(".ontology-atlas/map-analysis.jsonl");
 
@@ -151,7 +151,7 @@ mod tests {
     #[test]
     fn a_record_past_the_bound_is_read_from_its_last_whole_lines() {
         let folder = tempfile::tempdir().expect("a temporary folder");
-        let vault = std::fs::canonicalize(folder.path()).unwrap();
+        let vault = crate::verbatim::canonicalize(folder.path()).unwrap();
         std::fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
         let old = line("old", "2026-09-20T14:00:00.000Z");
         let mut text = format!("{}\n", line("first", "2026-09-19T14:00:00.000Z"));
@@ -177,7 +177,9 @@ mod tests {
     #[test]
     fn a_record_that_is_a_link_is_not_followed() {
         let folder = tempfile::tempdir().expect("a temporary folder");
-        let vault = std::fs::canonicalize(folder.path()).unwrap().join("vault");
+        let vault = crate::verbatim::canonicalize(folder.path())
+            .unwrap()
+            .join("vault");
         std::fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
         let outside = folder.path().join("outside.jsonl");
         std::fs::write(

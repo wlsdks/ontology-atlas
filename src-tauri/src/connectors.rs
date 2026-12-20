@@ -295,9 +295,7 @@ pub fn discover_mcp_connectors(vault_path: Option<String>) -> Result<ConnectorDi
 }
 
 fn home_dir() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .filter(|home| !home.is_empty())
-        .map(PathBuf::from)
+    crate::home::home_folder()
 }
 
 #[cfg(test)]

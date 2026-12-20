@@ -42,7 +42,7 @@ mod vault_scope_tests {
         std::fs::create_dir_all(home.join(".ssh")).unwrap();
         std::fs::write(base.join("vault/note.md"), b"# note").unwrap();
         std::fs::write(home.join(".ssh/id_rsa"), b"fixture, not a key").unwrap();
-        let vault = std::fs::canonicalize(base.join("vault")).unwrap();
+        let vault = crate::verbatim::canonicalize(base.join("vault")).unwrap();
         let home_path = home.to_string_lossy().to_string();
         let vault_path = vault.to_string_lossy().to_string();
         let scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault));

@@ -276,8 +276,11 @@ the catalogue values only.
    `nextFrame` call, the count is unchanged; a `no-restricted-syntax` disable over a
    `.catch(() => null)` counts once, as `swallowed`; a removal with no new check is
    `result.noCheck`. (Rust test.)
-4. Given this repository at a pinned commit, `src/views/change-briefing` ranks as an off-map row
-   with 37 and `library-workspace` holds the workarounds of `src/views/library/`. (Rust test.)
+4. Given a repository whose pinned commit has `library-workspace` covering `src/views/library/`
+   and `src/views/change-briefing` on no concept, the count at that commit, not a later one, ranks
+   `src/views/change-briefing` as an off-map row with its timer workarounds and `library-workspace`
+   holds those of `src/views/library/`; the audit's 37 there are the classifier's, from its
+   fixture. (Rust tests.)
 5. Given the lens is entered, the five ranks show on the canvas and in the list in one order,
    uncounted concepts dim, every mapped top-five mark is in view, and no file in the folder
    changes. (`tests/e2e/map-workarounds-lens.spec.ts`.)
@@ -364,3 +367,6 @@ slice adds with a decision record.
 - 2026-12-20: a job a conversation leaves running outlives it, so each fix has a folder only Atlas
   writes in, every worktree there is a name never used before (a new check worktree each time),
   Atlas stages the fix itself without following a link, and deletes without following one.
+- 2026-12-20: criterion 4 runs on a repository the test makes, with its own pinned commit, instead
+  of this one's: a depth-1 CI clone lacked the audit's commit. The audit's 37 stay pinned by the
+  classifier's fixture.

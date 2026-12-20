@@ -112,7 +112,7 @@ pub(super) fn hold_picked(
     if !entry.is_file() {
         return refused(PickRefusal::NotAFile, picked, None);
     }
-    let Ok(canonical) = fs::canonicalize(picked) else {
+    let Ok(canonical) = crate::verbatim::canonicalize(picked) else {
         return refused(PickRefusal::Unreadable, picked, None);
     };
     let work_tree = enclosing_work_tree(&canonical);

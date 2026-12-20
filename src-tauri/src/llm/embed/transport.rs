@@ -148,8 +148,12 @@ impl Transport for HttpTransport {
     fn send(&self, request: &Request<'_>) -> Result<(u16, String), EmbedError> {
         let headers = json_headers();
         let call = call(request, &headers).total(request.timeout);
-        http::send(&call, Stop::Never, request.deadline)
-            .map(|answer| (answer.status, answer.text()))
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the app's own send; only the agent turn is held to `send_logged`"
+        )]
+        let sent = http::send(&call, Stop::Never, request.deadline);
+        sent.map(|answer| (answer.status, answer.text()))
             .map_err(embed_error)
     }
 
@@ -160,8 +164,12 @@ impl Transport for HttpTransport {
     ) -> Result<(u16, String), EmbedError> {
         let headers = json_headers();
         let call = call(request, &headers).total(request.timeout);
-        http::send(&call, Stop::Flag(cancel), request.deadline)
-            .map(|answer| (answer.status, answer.text()))
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the app's own send; only the agent turn is held to `send_logged`"
+        )]
+        let sent = http::send(&call, Stop::Flag(cancel), request.deadline);
+        sent.map(|answer| (answer.status, answer.text()))
             .map_err(embed_error)
     }
 
@@ -185,6 +193,10 @@ impl Transport for HttpTransport {
             stopped: false,
             too_long: false,
         };
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the app's own send; only the agent turn is held to `send_logged`"
+        )]
         let status = http::stream(&call, Stop::Flag(cancel), request.deadline, &mut lines)
             .map_err(embed_error)?;
         if lines.too_long {

@@ -453,7 +453,7 @@ fn remove_vault_entry_after_validation(
     let name = path
         .file_name()
         .ok_or_else(|| "remove target must include a final name".to_string())?;
-    let canonical_parent = fs::canonicalize(parent).map_err(|err| err.to_string())?;
+    let canonical_parent = crate::verbatim::canonicalize(parent).map_err(|err| err.to_string())?;
     // The parent's real path below the root: the removal opens each of its folders from the
     // root without following a link, so a link inside the vault still works and a folder swapped
     // for one after this check cannot send the removal elsewhere. Atlas's own folder is taken as
@@ -470,7 +470,8 @@ fn remove_vault_entry_after_validation(
 
     let entry_metadata = fs::symlink_metadata(&path).map_err(|err| err.to_string())?;
     if entry_metadata.file_type().is_symlink() {
-        let canonical_target = fs::canonicalize(&path).map_err(|err| err.to_string())?;
+        let canonical_target =
+            crate::verbatim::canonicalize(&path).map_err(|err| err.to_string())?;
         if !canonical_target.starts_with(&root) {
             return Err("resolved path must stay inside the selected vault".into());
         }
@@ -556,7 +557,7 @@ pub(crate) fn vault_path_exists_blocking(
 ) -> Result<bool, String> {
     let path = resolve_inside(&root_path, &relative_path)?;
     let root = canonical_root(&root_path)?;
-    let path = match fs::canonicalize(&path) {
+    let path = match crate::verbatim::canonicalize(&path) {
         Ok(path) => path,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(err) => return Err(err.to_string()),

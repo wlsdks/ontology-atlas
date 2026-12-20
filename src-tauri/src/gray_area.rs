@@ -420,7 +420,7 @@ pub fn preview_gray_area_scope(
         return Err(json!("binding_changed"));
     }
     if let Some(selected) = selected_source_path
-        && std::fs::canonicalize(selected).ok().as_ref() != Some(&binding.root)
+        && crate::verbatim::canonicalize(selected).ok().as_ref() != Some(&binding.root)
     {
         return Err(json!("source_selection_mismatch"));
     }

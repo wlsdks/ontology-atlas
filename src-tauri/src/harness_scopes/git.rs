@@ -51,7 +51,7 @@ pub(super) fn worktree_layout(folder: &Path) -> Option<WorktreeLayout> {
     let text = String::from_utf8(output.stdout).ok()?;
     let mut lines = text.lines().map(PathBuf::from);
     let (git_dir, common_dir, top_level) = (lines.next()?, lines.next()?, lines.next()?);
-    let canonical = |path: &Path| std::fs::canonicalize(path).ok();
+    let canonical = |path: &Path| confined_files::real_path(path).ok();
     let common_dir = canonical(&common_dir)?;
     if canonical(&git_dir)? == common_dir {
         return Some(WorktreeLayout {

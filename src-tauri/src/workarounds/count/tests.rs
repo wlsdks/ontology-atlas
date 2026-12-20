@@ -1,5 +1,5 @@
-//! The count on this repository: criterion 4 at the timer audit's commit, and how long a count
-//! of the working tree and its weeks takes.
+//! The count at a pinned commit of a repository made here (criterion 4), and how long a count of
+//! this repository's working tree and its weeks takes.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -12,9 +12,6 @@ use workaround_count::classify::classify_file;
 use super::concepts::concept_paths;
 use super::{CountCache, count_repository};
 use crate::workarounds::history::{self, count_commit};
-
-/// `main` when the timer audit of 2026-12-19 was read (its 349 labelled calls sit on these lines).
-const AUDIT_COMMIT: &str = "73cbd29c699bf2a7831f57ac5f81814ef0a8ee4a";
 
 fn this_repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -31,9 +28,77 @@ fn git(root: &Path, args: &[&str]) -> std::process::Output {
         .expect("git runs")
 }
 
-/// The concepts as the audit's commit wrote them, read from its `docs/ontology`. Neither Git nor
-/// `tar` is handed a path of the folder: on Windows its canonical spelling (`\\?\D:\…`) is one Git
-/// cannot open, and the GNU `tar` of Git's shell reads the colon of `D:` as a remote host.
+fn git_ok(root: &Path, args: &[&str]) -> String {
+    let output = git(root, args);
+    assert!(
+        output.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).trim().to_string()
+}
+
+/// A component that moves focus a frame later `count` times: the audit's commonest timer shape.
+fn deferred_focus(count: usize) -> String {
+    let mut text = String::from("export function Panel({ el }: { el: HTMLElement }) {\n");
+    for _ in 0..count {
+        text.push_str(
+            "  useEffect(() => {\n    requestAnimationFrame(() => el.focus());\n  }, [el]);\n",
+        );
+    }
+    text.push_str("}\n");
+    text
+}
+
+const LIBRARY_CONCEPT: &str = "---\nuid: 0b9b3d52-2f4e-4a4c-9a55-6c1f8f0e4a11\nslug: capabilities/library-workspace\nkind: capability\ntitle: Library workspace\npath: src/views/library/ui/LibraryPage.tsx\n---\n\nThe library.\n";
+
+/// A repository whose first commit, the pinned one, has a library concept covering
+/// `src/views/library/`, two deferred focuses there and three in `src/views/change-briefing/`, which
+/// no concept covers. The commit after it adds a fourth there and removes the concept, so a count
+/// that read the working tree or `HEAD` instead of the pinned commit would differ.
+fn pinned_repository() -> (crate::test_folder::TestFolder, String) {
+    let folder = crate::test_folder::TestFolder::canonical("workaround-pinned-repo");
+    let root = folder.to_path_buf();
+    git_ok(&root, &["init", "-q", "-b", "main"]);
+    for (key, value) in [
+        ("user.email", "test@example.invalid"),
+        ("user.name", "atlas test"),
+        ("commit.gpgsign", "false"),
+        ("core.autocrlf", "false"),
+    ] {
+        git_ok(&root, &["config", key, value]);
+    }
+    let write = |path: &str, text: &str| {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    write(
+        "docs/ontology/capabilities/library-workspace.md",
+        LIBRARY_CONCEPT,
+    );
+    write("src/views/library/ui/LibraryPage.tsx", &deferred_focus(1));
+    write("src/views/library/lib/rows.tsx", &deferred_focus(1));
+    write(
+        "src/views/change-briefing/ui/Briefing.tsx",
+        &deferred_focus(3),
+    );
+    git_ok(&root, &["add", "-A"]);
+    git_ok(&root, &["commit", "-qm", "pinned"]);
+    let pinned = git_ok(&root, &["rev-parse", "HEAD"]);
+    write(
+        "src/views/change-briefing/ui/Briefing.tsx",
+        &deferred_focus(4),
+    );
+    std::fs::remove_file(root.join("docs/ontology/capabilities/library-workspace.md")).unwrap();
+    git_ok(&root, &["add", "-A"]);
+    git_ok(&root, &["commit", "-qm", "later"]);
+    (folder, pinned)
+}
+
+/// The concepts as `commit` wrote them, read from its `docs/ontology`. Neither Git nor `tar` is
+/// handed a path of the folder: on Windows its canonical spelling (`\\?\D:\…`) is one Git cannot
+/// open, and the GNU `tar` of Git's shell reads the colon of `D:` as a remote host.
 fn concepts_at(root: &Path, commit: &str) -> (crate::test_folder::TestFolder, Attribution) {
     let folder = crate::test_folder::TestFolder::canonical("workaround-pinned-vault");
     let archived = git(root, &["archive", "--format=tar", commit, "docs/ontology"]);
@@ -52,27 +117,21 @@ fn concepts_at(root: &Path, commit: &str) -> (crate::test_folder::TestFolder, At
     let concepts = concept_paths(&folder.join("docs/ontology")).unwrap();
     assert!(
         !concepts.is_empty(),
-        "the audit's commit has concepts with paths"
+        "the pinned commit has concepts with paths"
     );
     (folder, Attribution::new(&concepts))
 }
 
-/// Criterion 4. Runs once the classifier is built (R1); until then the classifier finds nothing
-/// and this fails. Without the commit (a shallow clone) it fails too, never skips.
+/// Criterion 4, on a repository made here: the library's concept holds the workarounds of
+/// `src/views/library/`, and `src/views/change-briefing` ranks off the map with its own timer
+/// workarounds, as the pinned commit has them. The audit's 37 there are the classifier's
+/// (`crates/workaround-count/tests/classify_audit.rs`).
 #[test]
 fn pinned_commit_places() {
-    let root = this_repository();
-    let present = git(
-        &root,
-        &["cat-file", "-e", &format!("{AUDIT_COMMIT}^{{commit}}")],
-    );
-    assert!(
-        present.status.success(),
-        "the timer audit's commit {AUDIT_COMMIT} is not in this clone; fetch the full history"
-    );
-    let (_vault, attribution) = concepts_at(&root, AUDIT_COMMIT);
-    let counted =
-        count_commit(&root, AUDIT_COMMIT, &CountCache::default(), &classify_file).unwrap();
+    let (repository, pinned) = pinned_repository();
+    let root = repository.to_path_buf();
+    let (_vault, attribution) = concepts_at(&root, &pinned);
+    let counted = count_commit(&root, &pinned, &CountCache::default(), &classify_file).unwrap();
     let places = workaround_count::rank::rank(attribute::places(&counted.findings, &attribution));
 
     let library = |finding: &&WorkaroundFinding| finding.file.starts_with("src/views/library/");
@@ -89,14 +148,13 @@ fn pinned_commit_places() {
         .iter()
         .find(|place| place.id == "concept:capabilities/library-workspace");
     assert!(
-        in_library > 0 && workspace.is_some_and(|place| place.count as usize >= in_library),
+        in_library == 2 && workspace.is_some_and(|place| place.count as usize == in_library),
         "library-workspace holds the {in_library} workarounds of src/views/library/: {workspace:?}"
     );
 
     let briefing = places
         .iter()
         .find(|place| place.id == "folder:src/views/change-briefing");
-    // The audit's 37 are deferrals that focus or scroll; the place's catches count beside them.
     let timers = briefing.map(|place| {
         place
             .shapes
@@ -110,8 +168,8 @@ fn pinned_commit_places() {
             .sum::<u32>()
     });
     assert!(
-        briefing.is_some_and(|place| place.concept_id.is_none()) && timers == Some(37),
-        "src/views/change-briefing ranks off the map with the audit's 37 timer workarounds: \
+        briefing.is_some_and(|place| place.concept_id.is_none()) && timers == Some(3),
+        "src/views/change-briefing ranks off the map with the pinned commit's 3 timer workarounds: \
          {timers:?} in {briefing:?}; total {}",
         counted.findings.len()
     );

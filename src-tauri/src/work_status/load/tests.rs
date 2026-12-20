@@ -708,8 +708,8 @@ mod on_this_mac {
         let scratch = base.join("scratch");
         std::fs::create_dir_all(&worktree).expect("worktree folder");
         std::fs::create_dir_all(&scratch).expect("scratch folder");
-        let worktree = std::fs::canonicalize(&worktree).expect("canonical worktree");
-        let scratch = std::fs::canonicalize(&scratch).expect("canonical scratch");
+        let worktree = crate::verbatim::canonicalize(&worktree).expect("canonical worktree");
+        let scratch = crate::verbatim::canonicalize(&scratch).expect("canonical scratch");
         let agent = base.join("claude");
         std::fs::copy(std::env::current_exe().expect("this program"), &agent)
             .expect("stand-in agent");

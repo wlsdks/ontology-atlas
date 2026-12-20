@@ -248,7 +248,7 @@ mod tests {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, "# note").unwrap();
         }
-        let root = std::fs::canonicalize(&root).unwrap();
+        let root = crate::verbatim::canonicalize(&root).unwrap();
         let mut app: Vec<String> = Vec::new();
         let walked = confined_files::walk_vault_files(&root, &mut |file| {
             if file.relative.ends_with(".md") {
@@ -281,7 +281,7 @@ mod tests {
             .map(|file| {
                 // Both sides canonical: on Windows the listing and `canonicalize` spell the same
                 // folder differently (a `\\?\` prefix), so only canonical forms compare.
-                std::fs::canonicalize(file.as_path())
+                crate::verbatim::canonicalize(file.as_path())
                     .unwrap()
                     .strip_prefix(&root)
                     .unwrap()

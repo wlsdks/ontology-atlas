@@ -68,7 +68,8 @@ pub(crate) fn bound_inside_a_hidden_folder(root: &Path) -> bool {
     let Some(granted) = crate::vault::grants::nearest_granted_root(root) else {
         return false;
     };
-    let Ok(below) = root.strip_prefix(&granted) else {
+    // Grants keep the plain spelling where Windows has one; `root` may carry `\\?\`.
+    let Ok(below) = crate::vault::grants::comparable(root).strip_prefix(&granted) else {
         return true;
     };
     below.components().any(|component| {
@@ -123,7 +124,7 @@ fn resolve_inside(root: &Path, relative_path: &str, want: Want) -> Result<Resolv
     check_class(&want, relative_path)?;
     let requested =
         normalize_relative_path(relative_path).map_err(|_| "harness-path-invalid".to_string())?;
-    let canonical = fs::canonicalize(root.join(&requested)).map_err(|error| {
+    let canonical = crate::verbatim::canonicalize(root.join(&requested)).map_err(|error| {
         if is_missing(&error) {
             "harness-path-missing".to_string()
         } else {
@@ -207,7 +208,7 @@ pub(crate) fn path_exists(root: &Path, relative_path: &str) -> Result<bool, Stri
     }
     let requested =
         normalize_relative_path(relative_path).map_err(|_| "harness-path-invalid".to_string())?;
-    let Ok(canonical) = fs::canonicalize(root.join(requested)) else {
+    let Ok(canonical) = crate::verbatim::canonicalize(root.join(requested)) else {
         return Ok(false);
     };
     let Ok(relative) = canonical.strip_prefix(root) else {

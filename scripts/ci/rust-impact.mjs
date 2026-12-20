@@ -20,7 +20,8 @@
  *
  * Every crate runs for a manual run, a push with no earlier commit, a planner that cannot
  * read the change, and a change to the toolchain, Cargo configuration, the workspace manifest or
- * lockfile (beyond version fields), `.gitattributes`, this workflow or the crate-selection scripts.
+ * lockfile (beyond version fields), `.gitattributes`, this workflow, its nextest install action or the
+ * crate-selection scripts.
  *
  * A file whose changed lines are all version fields (`[package] version`, an own crate's lockfile
  * version, a JSON `"version"`, the MCP surface's `serverVersion`, and the ACP registry snapshot's
@@ -75,6 +76,7 @@ const EVERY_CRATE = [
   /^src-tauri\/(?:clippy|rustfmt|\.rustfmt)\.toml$/,
   /^src-tauri\/Cargo\.(?:toml|lock)$/,
   /^\.github\/workflows\/windows-beta-check\.yml$/,
+  /^\.github\/actions\/install-cargo-nextest\//,
   /^scripts\/ci\/rust-(?:impact|test-crates)(?:\.test)?\.mjs$/,
 ];
 

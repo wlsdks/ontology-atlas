@@ -3,7 +3,7 @@
 //! with no agent and no network. It writes no file; the page keeps the result and the ledger.
 
 // The network and other programs are refused here; Git runs through `crate::git`.
-#![deny(clippy::disallowed_methods)]
+#![deny(clippy::disallowed_methods, clippy::disallowed_types)]
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

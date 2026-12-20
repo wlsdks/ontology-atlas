@@ -142,6 +142,10 @@ fn send_over_http(request: &VerifyRequest) -> Result<HttpEcho, String> {
     let call = Call::get(&request.url)
         .headers(&request.headers)
         .total(VERIFY_TIMEOUT);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
     let (status, body) = send_text(&call, Stop::Never)?;
     Ok(HttpEcho {
         status,

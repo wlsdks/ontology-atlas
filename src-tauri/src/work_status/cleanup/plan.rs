@@ -162,7 +162,7 @@ pub(super) fn holders_of(facts: &[ProcessFacts], acp_pids: &[u32]) -> Vec<Holder
                 HolderKind::Program
             };
             Some(Holder {
-                folder: std::fs::canonicalize(folder).unwrap_or_else(|_| folder.clone()),
+                folder: crate::verbatim::canonicalize(folder).unwrap_or_else(|_| folder.clone()),
                 kind,
             })
         })

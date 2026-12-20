@@ -46,7 +46,7 @@ fn git(cwd: &Path, args: &[&str]) -> String {
 impl FixFixture {
     pub(crate) fn new() -> Self {
         let temp = tempfile::tempdir().expect("a temporary folder");
-        let base_dir = std::fs::canonicalize(temp.path()).unwrap();
+        let base_dir = crate::verbatim::canonicalize(temp.path()).unwrap();
         let checkout = base_dir.join("checkout");
         let elsewhere = base_dir.join("elsewhere");
         let fixes_root = base_dir.join("app-data").join("fix-worktrees");
@@ -81,8 +81,8 @@ impl FixFixture {
             _temp: temp,
             fixes_root,
             checkout,
-            worktree: std::fs::canonicalize(&started_worktree).unwrap(),
-            base: std::fs::canonicalize(&base).unwrap(),
+            worktree: crate::verbatim::canonicalize(&started_worktree).unwrap(),
+            base: crate::verbatim::canonicalize(&base).unwrap(),
             elsewhere,
             starts,
             fix_id: started.fix_id,

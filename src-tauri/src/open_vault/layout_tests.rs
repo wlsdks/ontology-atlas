@@ -351,7 +351,8 @@ fn held_shop(folders: &HeldFolders) -> (tempfile::TempDir, Receiver<FolderMessag
     ] {
         std::fs::write(dir.path().join(path), text).unwrap();
     }
-    let root = confined_files::VaultRoot::open(&dir.path().canonicalize().unwrap()).unwrap();
+    let root = confined_files::VaultRoot::open(&crate::verbatim::canonicalize(dir.path()).unwrap())
+        .unwrap();
     let (sender, inbox) = channel();
     let receiver = move |message: FolderMessage| {
         let _ = sender.send(message);
@@ -411,7 +412,7 @@ fn a_layout_of_a_folder_that_moved_on_is_refused_as_stale() {
         paths: vec!["plan.md".into()],
         ..PathBatch::default()
     };
-    folders.tell(&dir.path().canonicalize().unwrap(), &batch);
+    folders.tell(&crate::verbatim::canonicalize(dir.path()).unwrap(), &batch);
     wait_for(&inbox, |event| matches!(event, FolderEvent::Changed(_)));
     for (number, open_id, revision, code) in [
         (1, 7, 1, OpenVaultError::StaleRevision),

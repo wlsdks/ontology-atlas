@@ -202,7 +202,8 @@ fn no_folder_is_an_empty_answer_and_an_unreadable_one_fails() {
 #[cfg(unix)]
 #[test]
 fn reads_this_repositorys_experiment_posts() {
-    let root = fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("..")).unwrap();
+    let root =
+        crate::verbatim::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("..")).unwrap();
     let folder = root.join("docs/experiments");
     let mut posts = Vec::new();
     let mut followed = Vec::new();

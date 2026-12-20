@@ -1,7 +1,7 @@
 #![expect(
-    clippy::disallowed_methods,
-    reason = "the app runs programs and reaches the network in many places; `clippy.toml`'s \
-              list holds only the agent turn's tree, which denies it again (`llm/agent_turn.rs`)"
+    clippy::disallowed_types,
+    reason = "the app runs programs and opens sockets in many places; `clippy.toml`'s list \
+              holds only the agent turn's tree, which denies it again (`llm/agent_turn.rs`)"
 )]
 // `unsafe` lives only in `system_calls/`: the system calls no safe wrapper in `std` or a linked
 // crate (`rustix`, the typed `objc2` crates) can make. Anywhere else a file, process or
@@ -37,6 +37,7 @@ mod harness_conflicts;
 mod harness_improve;
 mod harness_scopes;
 mod harness_source;
+mod home;
 mod jev;
 mod library;
 mod llm;
@@ -64,6 +65,7 @@ mod update_install;
 mod update_offer;
 mod vault;
 mod vault_agent_tools;
+mod verbatim;
 mod webview_verify;
 mod work_status;
 mod workarounds;
@@ -297,9 +299,8 @@ pub fn run() {
             // on, choose where grants persist, and re-grant the app's own vault
             // container plus every vault and code folder a prior launch recorded.
             if let Ok(store) = app.path().app_data_dir() {
-                let container = std::env::var("HOME")
-                    .ok()
-                    .map(|home| default_vault_parent_dir(&home));
+                let container =
+                    crate::home::home_folder().map(|home| default_vault_parent_dir(&home));
                 vault::grants::initialize(
                     store.join("granted-vault-roots.json"),
                     store.join("granted-source-roots.json"),

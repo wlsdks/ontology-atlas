@@ -52,7 +52,7 @@ pub(super) fn read_settings_below(
         path.extend(relative);
         opened.borrow_mut().push(path);
     });
-    let base = fs::canonicalize(base).map_err(|error| io_failure(&error))?;
+    let base = crate::verbatim::canonicalize(base).map_err(|error| io_failure(&error))?;
     let file = open_below(&base, relative)?;
     read_bounded(file)
 }
@@ -72,7 +72,7 @@ pub(super) fn read_tail_below(
         path.extend(relative);
         opened.borrow_mut().push(path);
     });
-    let base = fs::canonicalize(base).map_err(|error| io_failure(&error))?;
+    let base = crate::verbatim::canonicalize(base).map_err(|error| io_failure(&error))?;
     let mut file = open_below(&base, relative)?;
     let metadata = file.metadata().map_err(|error| io_failure(&error))?;
     if !metadata.is_file() {

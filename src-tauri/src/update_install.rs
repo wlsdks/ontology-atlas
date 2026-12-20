@@ -388,7 +388,7 @@ fn package_file_name(url: &tauri::Url, format: PackageFormat) -> Option<String> 
 fn downloads_folder() -> Option<PathBuf> {
     dirs::download_dir()
         .filter(|folder| folder.is_dir())
-        .or_else(dirs::home_dir)
+        .or_else(crate::home::home_folder)
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -512,6 +512,10 @@ fn download_into(
             max_body: MAX_PACKAGE_BYTES,
             ..Call::get(address.as_str())
         };
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the app's own send; only the agent turn is held to `send_logged`"
+        )]
         let streamed = http::stream(&call, Stop::Never, Some(deadline), &mut writer);
         if let Some(failure) = writer.failure.take() {
             return Err(failure);

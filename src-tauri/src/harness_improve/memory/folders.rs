@@ -39,7 +39,7 @@ pub(crate) struct Machine {
 impl Machine {
     pub fn current() -> Self {
         Self {
-            home: std::env::var_os("HOME").map(PathBuf::from),
+            home: crate::home::home_folder(),
             managed: MANAGED_SETTINGS.iter().map(PathBuf::from).collect(),
         }
     }
@@ -49,8 +49,8 @@ impl Machine {
 /// terminal profile's `home`, in that order, each once.
 pub fn config_homes(fs: &dyn ConfigFs) -> Vec<PathBuf> {
     let configured = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from);
-    match std::env::var_os("HOME") {
-        Some(home) => config_homes_from(fs, Path::new(&home), configured),
+    match crate::home::home_folder() {
+        Some(home) => config_homes_from(fs, &home, configured),
         None => Vec::new(),
     }
 }
@@ -184,7 +184,7 @@ fn auto_memory_directory(
     };
     // The real path, so a Keep writes where Claude Code reads even through a linked folder.
     path.is_absolute()
-        .then(|| std::fs::canonicalize(&path).ok())
+        .then(|| crate::verbatim::canonicalize(&path).ok())
         .flatten()
 }
 
@@ -265,10 +265,7 @@ pub(crate) fn shown_path(path: &Path, home: Option<&Path>) -> String {
 
 /// The folder a `MemoryFolder` names, its `~` expanded again.
 pub fn folder_path(folder: &MemoryFolder) -> PathBuf {
-    expand_shown(
-        &folder.path,
-        std::env::var_os("HOME").map(PathBuf::from).as_deref(),
-    )
+    expand_shown(&folder.path, crate::home::home_folder().as_deref())
 }
 
 pub(crate) fn expand_shown(path: &str, home: Option<&Path>) -> PathBuf {
@@ -325,7 +322,8 @@ pub(crate) fn discover_in(
     machine: &Machine,
 ) -> Result<Vec<MemoryFolder>, Reason> {
     // A linked config home is read and written at its real path; below it no link is followed.
-    let config_home = std::fs::canonicalize(config_home).unwrap_or_else(|_| config_home.into());
+    let config_home =
+        crate::verbatim::canonicalize(config_home).unwrap_or_else(|_| config_home.into());
     let candidates = match auto_memory_directory(fs, &config_home, machine) {
         Some(folder) => vec![folder],
         None => default_folders(fs, &config_home, repo_root),

@@ -61,7 +61,7 @@ mod tests {
             "---\nkind: domain\n---\n## Uncertainty\n- [ ] Run the import.\n",
         )
         .unwrap();
-        let vault = std::fs::canonicalize(vault).unwrap();
+        let vault = crate::verbatim::canonicalize(vault).unwrap();
         let scope = EnforcedScope::granting(std::slice::from_ref(&vault));
 
         let refused = tauri::async_runtime::block_on(recorded_unknowns(

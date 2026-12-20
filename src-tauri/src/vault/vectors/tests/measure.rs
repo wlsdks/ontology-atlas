@@ -217,7 +217,8 @@ fn a_folder_prepared_and_asked_on_this_computer() {
         "prepare the store with perf:builtin-model first"
     );
     let root =
-        std::fs::canonicalize(std::env::var(VAULT_ENV).expect("set ATLAS_VECTORS_VAULT")).unwrap();
+        crate::verbatim::canonicalize(std::env::var(VAULT_ENV).expect("set ATLAS_VECTORS_VAULT"))
+            .unwrap();
     let questions = questions();
 
     let model = Arc::new(BuiltinModel::with_launch(

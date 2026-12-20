@@ -162,10 +162,11 @@ fn codex_start() -> FixAgentStart {
 const CODEX_RUNS_WITHOUT_ASKING: bool = false;
 
 /// One fix's folders and the checked-out folder it was made from, spelled as every session's paths
-/// are (`std::fs::canonicalize`): the edit check resolves an agent's path that way
-/// (`resolve_for_comparison`), the grants hold a checkout that way, and a vault session's folder is
-/// that way (`canonical_root`). On Windows that is `\\?\D:\…`, which `Path` never compares equal to
-/// the plain `D:\…` the fix worktree code hands Git, so the plain spelling stops at this seam.
+/// are (`crate::verbatim::canonicalize`): the edit check resolves an agent's path that way
+/// (`resolve_for_comparison`), and a vault session's folder is that way (`canonical_root`). On
+/// Windows that is `\\?\D:\…`, which `Path` never compares equal to the plain `D:\…` the fix
+/// worktree code hands Git, so the plain spelling stops at this seam. Grants keep the plain spelling
+/// and match a path in either (`vault::grants::comparable`), so the checkout's grant check takes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FixPlaces {
     /// The fix worktree first, then its check worktree when one stands.
@@ -213,13 +214,13 @@ impl FixSession {
             return Err(gone());
         }
         let fix = located(starts, &self.fixes_root, &self.fix_id)?;
-        let checkout = std::fs::canonicalize(&fix.repo_root).map_err(|_| gone())?;
-        let worktree = std::fs::canonicalize(&fix.worktree).map_err(|_| gone())?;
+        let checkout = crate::verbatim::canonicalize(&fix.repo_root).map_err(|_| gone())?;
+        let worktree = crate::verbatim::canonicalize(&fix.worktree).map_err(|_| gone())?;
         // A check worktree whose `.git` file leads elsewhere is left out rather than trusted.
         let common = common_dir(&checkout)?;
         let mut folders = vec![worktree];
         if let Some(base) = check_worktree(&fix)? {
-            let base = std::fs::canonicalize(base).map_err(|_| gone())?;
+            let base = crate::verbatim::canonicalize(base).map_err(|_| gone())?;
             if verified_admin(&common, &base).is_some() {
                 folders.push(base);
             }
@@ -237,7 +238,8 @@ pub(crate) fn fix_session_folder(
     cwd: &str,
 ) -> Result<PathBuf, String> {
     let places = fix.places(starts)?;
-    let folder = std::fs::canonicalize(cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
+    let folder =
+        crate::verbatim::canonicalize(cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
     if !places.folders.contains(&folder) {
         return Err("fix-cwd-outside".to_string());
     }

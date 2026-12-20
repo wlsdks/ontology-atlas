@@ -138,7 +138,7 @@ impl SetupJobs {
 }
 
 fn home_dir() -> Option<PathBuf> {
-    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
+    crate::home::home_folder()
 }
 
 fn plan_for(app: &tauri::AppHandle, runtime_id: &str) -> Result<Plan, String> {

@@ -17,6 +17,9 @@ doctest = false
 [dependencies]
 # One `Error` derive per error type; the app already links this version (through tauri).
 thiserror = "2"
+# The plain `C:\…` for a Windows `\\?\C:\…` folder Git is pointed at (`git_folder.rs`); the
+# workspace already links this version through `confined-files`.
+dunce = "1.0"
 
 [features]
 # Lets a test start a read from its own environment (`Repository::with_environment`). The

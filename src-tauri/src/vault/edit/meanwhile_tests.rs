@@ -215,7 +215,7 @@ enum Other {
 /// whether there was such a point.
 fn while_another(edit: &Edit, name: &str, other: Other, point: usize, seed: u64) -> bool {
     let temp = tempfile::tempdir().expect("a folder");
-    let root: PathBuf = std::fs::canonicalize(temp.path()).expect("a real path");
+    let root: PathBuf = crate::verbatim::canonicalize(temp.path()).expect("a real path");
     let mut notes = Notes::seeded(seed);
     let note = notes.note(
         UIDS[0],

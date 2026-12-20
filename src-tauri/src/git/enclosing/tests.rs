@@ -30,8 +30,8 @@ impl Project {
             .output()
             .unwrap();
         assert!(out.status.success(), "git init");
-        let root = fs::canonicalize(&root).unwrap();
-        let vault = fs::canonicalize(&vault).unwrap();
+        let root = crate::verbatim::canonicalize(&root).unwrap();
+        let vault = crate::verbatim::canonicalize(&vault).unwrap();
         let scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         grant_source_root(&root);
         Project {

@@ -283,8 +283,12 @@ pub(crate) fn stream(
 
 /// `send` for the callers that want status and text and the screen's error codes.
 pub(crate) fn send_text(call: &Call<'_>, stop: Stop<'_>) -> Result<(u16, String), String> {
-    send(call, stop, None)
-        .map(|answer| (answer.status, answer.text()))
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the app's own send; only the agent turn is held to `send_logged`"
+    )]
+    let sent = send(call, stop, None);
+    sent.map(|answer| (answer.status, answer.text()))
         .map_err(|failure| failure.coded())
 }
 
@@ -295,7 +299,12 @@ struct Prepared {
 
 impl Prepared {
     async fn run(self) -> Result<reqwest::Response, Failure> {
-        self.client.execute(self.request).await.map_err(classify)
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the app's own send; only the agent turn is held to `send_logged`"
+        )]
+        let sent = self.client.execute(self.request).await;
+        sent.map_err(classify)
     }
 }
 

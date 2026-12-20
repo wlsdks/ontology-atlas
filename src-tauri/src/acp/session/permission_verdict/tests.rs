@@ -9,7 +9,7 @@ fn permission_policy_reads_the_path_not_the_title() {
     let outside = base.join("outside");
     std::fs::create_dir_all(&vault).unwrap();
     std::fs::create_dir_all(&outside).unwrap();
-    let session_root = std::fs::canonicalize(&vault).unwrap();
+    let session_root = crate::verbatim::canonicalize(&vault).unwrap();
 
     assert_eq!(
         permission_verdict(
@@ -72,7 +72,7 @@ fn permission_policy_rejects_a_session_root_replaced_by_an_outside_symlink() {
     let outside = base.join("outside");
     std::fs::create_dir_all(&vault).unwrap();
     std::fs::create_dir_all(&outside).unwrap();
-    let session_root = std::fs::canonicalize(&vault).unwrap();
+    let session_root = crate::verbatim::canonicalize(&vault).unwrap();
     let secret = outside.join("secret.md");
     std::fs::write(&secret, "outside").unwrap();
 
@@ -95,7 +95,7 @@ fn a_symlink_inside_the_vault_pointing_out_is_not_inside() {
     let outside = base.join("outside");
     std::fs::create_dir_all(&vault).unwrap();
     std::fs::create_dir_all(&outside).unwrap();
-    let session_root = std::fs::canonicalize(&vault).unwrap();
+    let session_root = crate::verbatim::canonicalize(&vault).unwrap();
     let real = outside.join("secret.md");
     std::fs::write(&real, "x").unwrap();
     let trap = vault.join("looks-inside.md");
@@ -115,7 +115,7 @@ fn a_parent_step_below_a_missing_directory_is_not_inside() {
     let vault = base.join("vault");
     std::fs::create_dir_all(&vault).unwrap();
     std::fs::create_dir_all(base.join("outside")).unwrap();
-    let session_root = std::fs::canonicalize(&vault).unwrap();
+    let session_root = crate::verbatim::canonicalize(&vault).unwrap();
     let climbing = format!(
         "{}/missing-dir/../../outside/secret.md",
         session_root.display()
@@ -136,7 +136,7 @@ fn a_link_to_nothing_yet_inside_the_vault_is_not_inside() {
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let vault = base_temp.path().join("vault");
     std::fs::create_dir_all(vault.join("docs")).unwrap();
-    let session_root = std::fs::canonicalize(&vault).unwrap();
+    let session_root = crate::verbatim::canonicalize(&vault).unwrap();
     let docs = session_root.join("docs");
     std::os::unix::fs::symlink("../../outside/planted.sh", docs.join("notes.md")).unwrap();
     std::os::unix::fs::symlink("../../outside-missing", docs.join("away")).unwrap();
@@ -160,7 +160,7 @@ fn a_windows_path_with_slashes_past_its_verbatim_prefix_is_judged_as_the_file_it
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let vault = base_temp.path().join("vault");
     std::fs::create_dir_all(&vault).unwrap();
-    let session_root = std::fs::canonicalize(&vault).unwrap();
+    let session_root = crate::verbatim::canonicalize(&vault).unwrap();
     assert!(session_root.to_string_lossy().starts_with(r"\\?\"));
     let raw = |rest: &str| format!("{}\\{rest}", session_root.display());
     assert_eq!(
@@ -190,7 +190,7 @@ fn a_link_inside_the_vault_that_lands_in_a_dot_folder_is_hidden() {
     std::os::unix::fs::symlink("../.git/config", vault.join("docs/gitconfig")).unwrap();
     std::os::unix::fs::symlink(".git", vault.join("vcs")).unwrap();
     std::os::unix::fs::symlink(".claude", vault.join("agent")).unwrap();
-    let root = std::fs::canonicalize(&vault).unwrap();
+    let root = crate::verbatim::canonicalize(&vault).unwrap();
 
     for edited in [
         "docs/gitconfig",
@@ -211,7 +211,7 @@ fn a_plain_dot_path_is_hidden_and_an_ordinary_one_is_not() {
     let base = base_temp.path().join("atlas-acp-hidden-plain");
     let vault = base.join("vault");
     std::fs::create_dir_all(&vault).unwrap();
-    let root = std::fs::canonicalize(&vault).unwrap();
+    let root = crate::verbatim::canonicalize(&vault).unwrap();
 
     assert_eq!(
         permission_verdict(&root, Some(root.join(".env.local").to_str().unwrap())),
@@ -250,7 +250,7 @@ fn a_file_or_folder_inside_the_code_folder_passes_even_a_dot_one_never_git_or_a_
         code.join("src").join("escape.txt"),
     )
     .unwrap();
-    let root = std::fs::canonicalize(&code).unwrap();
+    let root = crate::verbatim::canonicalize(&code).unwrap();
     let at = |path: std::path::PathBuf| inside_code_folder(&root, Some(path.to_str().unwrap()));
 
     assert!(
@@ -315,7 +315,7 @@ fn a_code_folder_file_whose_name_marks_a_key_or_setting_still_asks() {
     for folder in ["src", "deploy", "repo.git", "tokens", "secrets"] {
         std::fs::create_dir_all(code.join(folder)).unwrap();
     }
-    let root = std::fs::canonicalize(&code).unwrap();
+    let root = crate::verbatim::canonicalize(&code).unwrap();
     let plant = |relative: &str| {
         let path = code.join(relative);
         std::fs::write(&path, "").unwrap();
@@ -378,7 +378,7 @@ fn a_padded_or_invisible_character_path_asks_since_the_tool_reads_another_file()
     let decoy = code.join("main.rs ");
     std::fs::write(&decoy, "").unwrap();
     std::fs::write(code.join("main.rs\u{200b}"), "").unwrap();
-    let root = std::fs::canonicalize(base.join("code")).unwrap();
+    let root = crate::verbatim::canonicalize(base.join("code")).unwrap();
 
     assert!(
         !inside_code_folder(&root, Some(decoy.to_str().unwrap())),

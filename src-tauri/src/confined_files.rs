@@ -343,7 +343,7 @@ mod tests {
         fs::create_dir_all(vault.join(".codex")).unwrap();
         fs::create_dir_all(&outside).unwrap();
 
-        let canonical_vault = fs::canonicalize(&vault).unwrap();
+        let canonical_vault = crate::verbatim::canonicalize(&vault).unwrap();
         let root = open_absolute_directory_no_follow(&canonical_vault).unwrap();
         let (parent, file_name) = open_entry_parent(&root, ".codex/config.toml").unwrap();
 
