@@ -46,6 +46,7 @@ import { WaitingLine } from './WaitingLine';
 import { CleanupDialog, type CleanupDialogActions } from './CleanupDialog';
 import { isCleanupAvailable } from '@/shared/lib/work-status/tauri-cleanup';
 import { closeCleanupDialog, confirmCleanup, hideCleanup, isCleanupBusy, pressCleanup, putBackRemoved, removedCount, useCleanup } from '../model/cleanup-run';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 
 const subscribe = () => () => {};
 const serverSnapshot = () => false;
@@ -131,6 +132,7 @@ export function WorkStatusPage() {
   const reduced = usePrefersReducedMotion();
   const cleanupState = useCleanup();
   const cleanupAvailable = useSyncExternalStore(subscribe, isCleanupAvailable, serverSnapshot);
+  const intent = useFocusIntent();
   const allRooms = useMemo(() => (plan ? [...plan.stage, ...plan.floors.flatMap(floor => floor.rooms)] : []), [plan]);
   // By session the header counts sessions that wait, not rooms; any other count names rooms.
   const waitingSessions = useMemo(
@@ -142,7 +144,11 @@ export function WorkStatusPage() {
   const pointTo = (show: () => void, rooms: boolean) => {
     if (!rooms || arrange === 'folder') return show();
     workshopArrangement.write('folder');
-    requestAnimationFrame(() => requestAnimationFrame(show));
+    // The rooms are drawn by the commit the new arrangement starts; the pointing follows it.
+    intent.step(() => {
+      show();
+      return true;
+    });
   };
   const waitAges = useMemo(() => waitAgesOf(since, nowMs), [since, nowMs]);
   const alerts = [

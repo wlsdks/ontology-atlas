@@ -68,6 +68,7 @@ const URL_KEY_REGISTRY: Record<string, { scope: Scope; note: string;
   recent: { scope: "global", note: "auto|1|7|30" },
   ask: { scope: "global", note: "enumeration of intent kinds" },
   view: { scope: "global", note: "map view enumeration: hex, neural; coupling reads as neural, and a retired view as the flat map" },
+  lens: { scope: "global", note: "workarounds: the lens over the flat map, recounted for each folder" },
 };
 
 interface StorageEntry {

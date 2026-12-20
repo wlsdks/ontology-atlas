@@ -1,0 +1,136 @@
+{
+  "report": {
+    "status": "ready",
+    "total": 3,
+    "filesCounted": 40,
+    "unreadable": 1,
+    "offMapTotal": 1,
+    "places": [
+      {
+        "id": "concept:map-canvas",
+        "conceptId": "map-canvas",
+        "folder": "src/widgets/ontology-map",
+        "count": 2,
+        "countEightWeeksAgo": 1,
+        "rank": 1,
+        "shapes": [
+          {
+            "shape": "focusLater",
+            "count": 1,
+            "example": {
+              "shape": "focusLater",
+              "file": "src/widgets/ontology-map/ui/Canvas.tsx",
+              "line": 42,
+              "text": "requestAnimationFrame(() => input.focus());"
+            },
+            "fixBranch": "atlas/fix-focusLater-map-canvas"
+          },
+          {
+            "shape": "lintOff",
+            "count": 1,
+            "example": {
+              "shape": "lintOff",
+              "file": "src/widgets/ontology-map/ui/Canvas.tsx",
+              "line": 7,
+              "text": "// eslint-disable-next-line react-hooks/exhaustive-deps",
+              "rule": "react-hooks/exhaustive-deps"
+            },
+            "fixBranch": "atlas/fix-lintOff-map-canvas"
+          }
+        ],
+        "files": [{ "file": "src/widgets/ontology-map/ui/Canvas.tsx", "count": 2 }]
+      },
+      {
+        "id": "folder:src/widgets/change-briefing",
+        "conceptId": null,
+        "folder": "src/widgets/change-briefing",
+        "count": 1,
+        "countEightWeeksAgo": null,
+        "rank": null,
+        "shapes": [
+          {
+            "shape": "swallowed",
+            "count": 1,
+            "example": {
+              "shape": "swallowed",
+              "file": "src/widgets/change-briefing/model/read.ts",
+              "line": 12,
+              "text": "const read = await load().catch(() => null);"
+            },
+            "fixBranch": "atlas/fix-swallowed-src-widgets-change-briefing"
+          }
+        ],
+        "files": [{ "file": "src/widgets/change-briefing/model/read.ts", "count": 1 }]
+      }
+    ],
+    "weeks": [
+      {
+        "weekStart": "2026-12-07",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "total": 2,
+        "byPlace": { "concept:map-canvas": 1, "folder:src/widgets/change-briefing": 1 }
+      }
+    ],
+    "historyStart": "2026-12-01",
+    "head": "89abcdef0123456789abcdef0123456789abcdef"
+  },
+  "progress": [
+    { "kind": "week", "index": 1, "week": { "weekStart": "2026-12-14", "commit": "fedcba9876543210fedcba9876543210fedcba98", "total": 0, "byPlace": {} } }
+  ],
+  "fixStarted": {
+    "fixId": "atlas/fix-focusLater-map-canvas",
+    "branch": "atlas/fix-focusLater-map-canvas",
+    "worktree": "/fix-worktrees/repo-0123abcd/fix-focusLater-map-canvas",
+    "baseCommit": "89abcdef0123456789abcdef0123456789abcdef",
+    "brief": "Fix the cause."
+  },
+  "fixRecord": {
+    "fixId": "atlas/fix-focusLater-map-canvas",
+    "branch": "atlas/fix-focusLater-map-canvas",
+    "worktree": "/fix-worktrees/repo-0123abcd/fix-focusLater-map-canvas",
+    "placeId": "concept:map-canvas",
+    "shape": "focusLater",
+    "state": "open",
+    "verdict": null
+  },
+  "checkPrepared": {
+    "fixId": "atlas/fix-focusLater-map-canvas",
+    "baseWorktree": "/fix-worktrees/repo-0123abcd/fix-focusLater-map-canvas-base",
+    "worktree": "/fix-worktrees/repo-0123abcd/fix-focusLater-map-canvas",
+    "checkFiles": ["src/widgets/ontology-map/ui/Canvas.test.tsx"],
+    "brief": "Run the check on both.",
+    "leftOut": [".claude/settings.json"]
+  },
+  "verdicts": [
+    {
+      "kind": "fixed",
+      "before": 2,
+      "after": 1,
+      "removed": [
+        {
+          "shape": "focusLater",
+          "file": "src/widgets/ontology-map/ui/Canvas.tsx",
+          "line": 42,
+          "text": "requestAnimationFrame(() => input.focus());"
+        }
+      ],
+      "check": "pnpm vitest run src/widgets/ontology-map/ui/Canvas.test.tsx"
+    },
+    { "kind": "nothingRemoved" },
+    { "kind": "noCheck" },
+    { "kind": "checkPassesOld", "check": "pnpm vitest run src/widgets/ontology-map/ui/Canvas.test.tsx" },
+    { "kind": "checkFailsNew", "check": "pnpm vitest run src/widgets/ontology-map/ui/Canvas.test.tsx" },
+    {
+      "kind": "newWorkaround",
+      "count": 1,
+      "first": {
+        "shape": "waitLayout",
+        "file": "src/widgets/ontology-map/ui/Canvas.tsx",
+        "line": 50,
+        "text": "setTimeout(() => measure(), 0);"
+      }
+    },
+    { "kind": "notRun", "reason": "restarted" },
+    { "kind": "worktreeGone" }
+  ]
+}

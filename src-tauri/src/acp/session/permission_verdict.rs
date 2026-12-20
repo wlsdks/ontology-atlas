@@ -26,7 +26,9 @@ pub(crate) fn permission_verdict(vault_root: &Path, file_path: Option<&str>) -> 
     if root != vault_root || !root.is_dir() || root.parent().is_none() {
         return PermissionVerdict::Ask;
     }
-    let resolved = resolve_for_comparison(raw);
+    let Some(resolved) = resolve_for_comparison(raw) else {
+        return PermissionVerdict::Ask;
+    };
     let Ok(below_root) = resolved.strip_prefix(&root) else {
         return PermissionVerdict::Ask;
     };
@@ -61,7 +63,9 @@ pub(crate) fn inside_code_folder(source_root: &Path, file_path: Option<&str>) ->
     {
         return false;
     }
-    let resolved = resolve_for_comparison(raw);
+    let Some(resolved) = resolve_for_comparison(raw) else {
+        return false;
+    };
     let Ok(meta) = std::fs::metadata(&resolved) else {
         return false;
     };
@@ -90,16 +94,42 @@ pub(crate) fn inside_code_folder(source_root: &Path, file_path: Option<&str>) ->
         && !secret_word_in_file_name(file_name)
 }
 
+/// `name` as a file system may open it, to compare with the names that always ask; None when that
+/// cannot be told, and the name asks. Windows opens `.claude.` and `.claude ` as `.claude`, and
+/// `.claude::$INDEX_ALLOCATION` or `.git:x` as that folder or a stream of it: the name is cut at
+/// `:` and loses trailing dots and spaces, and compares in ASCII lower case. A case-folding file
+/// system opens a name holding a letter that folds to ASCII as the ASCII one (APFS opens `.agentſ`
+/// as `.agents`), so such a name asks, as does a dot-name holding any character beyond ASCII.
+pub(super) fn comparable_name(name: &str) -> Option<String> {
+    if name.chars().any(folds_to_ascii) || (name.starts_with('.') && !name.is_ascii()) {
+        return None;
+    }
+    let opened = name.split(':').next().unwrap_or_default();
+    Some(opened.trim_end_matches(['.', ' ']).to_ascii_lowercase())
+}
+
+/// A letter case folding can turn into ASCII: `ſ` (s), the Kelvin sign (k), `ı` and `İ` (i), and
+/// the Latin ligatures `ﬀ` to `ﬆ`.
+fn folds_to_ascii(c: char) -> bool {
+    matches!(
+        c,
+        '\u{017F}' | '\u{212A}' | '\u{0130}' | '\u{0131}' | '\u{FB00}'..='\u{FB06}'
+    )
+}
+
 /// A name below the code folder the agent may read without a card. Dot folders such as `.github`
-/// pass; `.git`, Harness's secret names and the credential folders below do not.
+/// pass; `.git`, Harness's secret names and the credential folders below do not, however the name
+/// spells them (`comparable_name`).
 pub(super) fn ordinary_name(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
+    let Some(lower) = comparable_name(name) else {
+        return false;
+    };
     !lower.ends_with(".git")
         && !CREDENTIAL_NAMES.contains(&lower.as_str())
-        && !crate::harness_source::scope::is_denied_name(name)
+        && !crate::harness_source::scope::is_denied_name(&lower)
         && !SECRET_FRAGMENTS
             .iter()
-            .any(|fragment| name.to_lowercase().contains(fragment))
+            .any(|fragment| lower.contains(fragment))
 }
 
 /// Folders and files that hold registry, cloud, cluster, database or MCP logins, beyond Harness's
@@ -160,18 +190,25 @@ const SECRET_FRAGMENTS: &[&str] = &[
 /// `prod.env`, `deploy_key`, `github-token.txt`. A folder such as `tokens/` may hold design tokens.
 pub(super) fn secret_word_in_file_name(name: &str) -> bool {
     const WORDS: &[&str] = &["env", "token", "tokens", "key", "keys", "private"];
-    name.to_lowercase()
-        .split(['.', '-', '_', ' '])
-        .any(|word| WORDS.contains(&word))
+    comparable_name(name).is_none_or(|lower| {
+        lower
+            .split(['.', '-', '_', ' '])
+            .any(|word| WORDS.contains(&word))
+    })
 }
 
 /// Canonicalizes the deepest existing ancestor and re-appends the rest: a new file
 /// cannot be canonicalized (`/var` vs `/private/var`), yet an inside link pointing
-/// outside must resolve.
-pub(super) fn resolve_for_comparison(path: &Path) -> PathBuf {
-    if let Ok(canonical) = std::fs::canonicalize(path) {
-        return canonical;
-    }
+/// outside must resolve. None when an entry on the way is there but does not resolve: a link
+/// whose target is missing, at the end or in the middle, would be judged where it stands while a
+/// write through it lands where it leads, so the caller asks.
+///
+/// The names re-appended go through `PathBuf::push`, which below Windows's `\\?\` still splits at
+/// `/` and drops `.` and `..`: `\\?\D:\fix\docs/.git/config` is judged as `docs\.git\config`.
+///
+/// This judges the disk as it is at the question. A link put in place after it and before the
+/// agent's write still leads that write elsewhere; nothing here can see it.
+pub(super) fn resolve_for_comparison(path: &Path) -> Option<PathBuf> {
     let mut rest: Vec<std::ffi::OsString> = Vec::new();
     let mut cursor = path;
     loop {
@@ -180,7 +217,10 @@ pub(super) fn resolve_for_comparison(path: &Path) -> PathBuf {
             for part in rest.iter().rev() {
                 out.push(part);
             }
-            return out;
+            return Some(out);
+        }
+        if std::fs::symlink_metadata(cursor).is_ok() {
+            return None;
         }
         match (cursor.file_name(), cursor.parent()) {
             (Some(name), Some(parent)) => {
@@ -188,7 +228,7 @@ pub(super) fn resolve_for_comparison(path: &Path) -> PathBuf {
                 cursor = parent;
             }
             // No canonicalizable ancestor: compare as is.
-            _ => return path.to_path_buf(),
+            _ => return Some(path.to_path_buf()),
         }
     }
 }
@@ -202,6 +242,9 @@ pub(crate) enum PermissionVerdict {
     AllowInsideVaultHidden,
     /// Outside the vault, inside its connected code folder as `inside_code_folder` judges it.
     AllowInsideCodeFolder,
+    /// Only for a session started with a fix: inside that fix's own worktree folders as
+    /// `fix_scope::inside_fix_roots` judges it.
+    AllowInsideFixWorktree,
     Ask,
 }
 

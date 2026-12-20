@@ -209,12 +209,6 @@ export function ProjectDetailPage({
   const failureSentence = useFailureSentence();
   const navigate = useNavigate({ from: '/$locale' });
   const { show: showToast } = useToast();
-  const [project, setProject] = useState<FolderProject | null>(
-    initialProject,
-  );
-  const [related, setRelated] = useState<Project[]>(
-    initialRelated,
-  );
   // One clock per visit, so every "days ago" on the page counts from the same moment.
   const [nowMs] = useState(() => Date.now());
   const buildPromptCopy = useCopyFeedback();
@@ -237,6 +231,17 @@ export function ProjectDetailPage({
     [navigate, slug],
   );
 
+  const projectsQuery = useProjects();
+  /* Read from the folder's projects as they render: a settled local source is the only truth, even
+     for a slug the static data knows; until it settles, the page shows what it was given. */
+  const resolved = useMemo(
+    () => (slug ? resolveSubscribeUpdate(projectsQuery.projects, slug) : null),
+    [projectsQuery.projects, slug],
+  );
+  const sourceSettled = projectsQuery.loaded || projectsQuery.error !== null;
+  const project: FolderProject | null = resolved ? (resolved.next ?? (sourceSettled ? null : initialProject)) : initialProject;
+  const related: Project[] = resolved ? resolved.related : initialRelated;
+
   const locale = useLocale();
   const displayName = project ? projectDisplayName(project, locale) : undefined;
   useDocumentTitle(
@@ -249,38 +254,11 @@ export function ProjectDetailPage({
     ).join(" · ") || null,
   );
 
-  const projectsQuery = useProjects();
   useRecordSelectedProject(project?.slug ?? null);
   const projectMutations = useProjectMutations();
   // Most documents have no `detail:` field, so the body is read from the file itself.
   const { body: vaultBody } = useProjectBody(project?.slug ?? null);
   const bodyContent = project?.detail ?? vaultBody ?? null;
-  useEffect(() => {
-    if (!slug) return;
-    let cancelled = false;
-    const { next, related: nextRelated } = resolveSubscribeUpdate(
-      projectsQuery.projects,
-      slug,
-    );
-    window.queueMicrotask(() => {
-      if (cancelled) return;
-      if (next) {
-        setProject(next);
-      } else if (projectsQuery.loaded || projectsQuery.error !== null) {
-        // A settled local source is the only truth, even for a slug the static data knows.
-        setProject(null);
-      }
-      setRelated(nextRelated);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    projectsQuery.projects,
-    projectsQuery.loaded,
-    projectsQuery.error,
-    slug,
-  ]);
 
   /*
    * An address can outlive its project: another folder's link, a folder switch, a removed document.

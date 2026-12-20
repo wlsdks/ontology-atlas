@@ -21,7 +21,8 @@ import { resolveViewportReframeMode } from "../../model/camera/viewport-reframe"
 import { spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
 import { landTierAssembly } from "../../morph/tier-assembly";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
-import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale } from "./target/fit-targets";
+import { measureBottomFitObstacle } from "../../interaction/free-area";
+import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, type LensFitBand } from "./target/fit-targets";
 import { computeFocusCameraTarget } from "./target/focus-fit";
 import { type FocusLeashPx } from "./target/pan-leash";
 import {
@@ -59,6 +60,8 @@ interface Dependencies {
   lastActiveMsRef: RefObject<number>;
   overviewFitRef: RefObject<"full" | "spine">;
   spotlightIdsRef: RefObject<ReadonlySet<string> | null>;
+  /** While a lens with ranked concepts is open, the concepts the spotlight fit frames instead of the spotlight. */
+  lensFitIdsRef: RefObject<ReadonlySet<string> | null>;
   runSpotlightFitRef: RefObject<(() => boolean) | null>;
   clusteredIdsRef: RefObject<ReadonlySet<string>>;
   cameraTokens: <T extends { safeInsetLeft: number; safeInsetRight: number; }>(tokens: T) => T;
@@ -92,6 +95,15 @@ function invokeViewportReframe(ref: RefObject<(motion: ViewportReframeMotion) =>
   return ref.current(motion);
 }
 
+/**
+ * The band a lens's ranks fit in: its overlay draws a rank only between the map's safe top and
+ * bottom (`paintLensOverlay`), and above a strip the lens stands over the map's bottom
+ * (`data-map-fit-obstacle="bottom"`).
+ */
+function lensFitBand(tokens: OntologyMapTokens, canvas: HTMLCanvasElement | null): LensFitBand {
+  return { top: tokens.safeInsetTop, bottom: Math.max(tokens.safeInsetBottom, canvas ? measureBottomFitObstacle(canvas) : 0) };
+}
+
 /** Own overview, spotlight, constellation, and viewport camera navigation. */
 export function useTopologyCameraNavigation({
   focusLeashPxRef,
@@ -112,6 +124,7 @@ export function useTopologyCameraNavigation({
   lastActiveMsRef,
   overviewFitRef,
   spotlightIdsRef,
+  lensFitIdsRef,
   runSpotlightFitRef, clusteredIdsRef,
   cameraTokens,
   overviewScaleRef,
@@ -152,8 +165,10 @@ export function useTopologyCameraNavigation({
    * Returns `true` on success. "Not ready" lets the caller record debt; "nothing to fit" ends there.
    */
   const spotlightFitImplementation = (motion: SpotlightMotion = "tween"): boolean => {
-    const ids = spotlightIdsRef.current;
-    if (ids === null || ids.size === 0 || !spotlightRevealsHidden(mapLensKindRef.current, ids.size)) return true; // No debt to record.
+    const lensIds = lensFitIdsRef.current;
+    const lensFit = lensIds !== null && lensIds.size > 0;
+    const ids = lensFit ? lensIds : spotlightIdsRef.current;
+    if (ids === null || ids.size === 0 || (!lensFit && !spotlightRevealsHidden(mapLensKindRef.current, ids.size))) return true; // No debt to record.
     const tokens = readOntologyMapTokensOrNull();
     const world = worldRef.current;
     const { width, height } = viewportRef.current;
@@ -178,7 +193,7 @@ export function useTopologyCameraNavigation({
     // A path is read against the ring it sits in; fitting only its endpoints crops the rest of the
     // spine. The ring is as drawn: a hub folded behind a crowded parent counts only if the path
     // runs through it.
-    if (mapLensKindRef.current === "path") {
+    if (!lensFit && mapLensKindRef.current === "path") {
       const spine = computeDrawnSpineBounds(world, tokens, expandedParentsRef.current);
       if (spine.minX < minX) minX = spine.minX;
       if (spine.minY < minY) minY = spine.minY;
@@ -204,7 +219,9 @@ export function useTopologyCameraNavigation({
         { ...cameraTokens(tokens), overviewEntryRatio: 1 })
       // Fit beside the panels, not on the raw viewport, which would leave expand-all off the free
       // centre; never closer than the overview, which on a large Flat graph sits below the token floor.
-      : computeLensFitTarget(focusBounds, width, height, { ...cameraTokens(tokens), cameraScaleMin: Math.min(tokens.cameraScaleMin, overviewScaleRef.current) });
+      // A lens's ranks fit in the band its overlay draws them in (`lensFitBand`).
+      : computeLensFitTarget(focusBounds, width, height, { ...cameraTokens(tokens), cameraScaleMin: Math.min(tokens.cameraScaleMin, overviewScaleRef.current) },
+        lensFit ? lensFitBand(tokens, canvasRef.current) : undefined);
     if (constellationFocusId !== null && constellationCameraRef.current === null) {
       constellationCameraRef.current = {
         returnTarget: { ...cameraTargetRef.current },

@@ -66,6 +66,7 @@ mod vault;
 mod vault_agent_tools;
 mod webview_verify;
 mod work_status;
+mod workarounds;
 
 use acp::runtime::AcpInstallProgressState;
 use acp::session::{AcpSessions, terminate_all_acp_sessions};
@@ -266,6 +267,9 @@ pub fn run() {
         .manage(git::kept_dates::KeptDates::default())
         .manage(source_search::SourceSearches::default())
         .manage(open_vault::search::desk::QuestionDesks::default())
+        .manage(workarounds::count::CountCache::default())
+        .manage(workarounds::fix_worktree::FixStarts::default())
+        .manage(workarounds::fix_check::FixVerdicts::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
@@ -395,6 +399,7 @@ pub fn run() {
             acp::install::setup::commands::acp_setup_stop_sign_in,
             acp::install::setup::commands::acp_setup_remove,
             acp::session::acp_start,
+            acp::session::acp_fix_agent_start,
             acp::session::acp_send,
             acp::session::acp_stop,
             acp::session::acp_permission_verdict,
@@ -422,6 +427,14 @@ pub fn run() {
             harness_improve::runtime::commands::harness_improve_set_retention,
             harness_improve::runtime::commands::harness_improve_delete_history,
             harness_conflicts::harness_conflicts_read,
+            workarounds::workarounds_read,
+            workarounds::workarounds_fix_start,
+            workarounds::workarounds_fix_list,
+            workarounds::workarounds_fix_check_prepare,
+            workarounds::workarounds_fix_judge,
+            workarounds::workarounds_fix_discard,
+            workarounds::workarounds_fix_remove,
+            workarounds::workarounds_map_folder_brief,
             harness_scopes::read_harness_scopes,
             harness_scopes::pick_harness_scope_file,
             project_source::inspect_project_source,

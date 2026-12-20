@@ -128,6 +128,55 @@ fn a_parent_step_below_a_missing_directory_is_not_inside() {
     );
 }
 
+/// A link whose target does not exist yet: a write through it makes the file where it leads, out
+/// of the vault, so it asks, at the end of the path or in the middle.
+#[cfg(unix)]
+#[test]
+fn a_link_to_nothing_yet_inside_the_vault_is_not_inside() {
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let vault = base_temp.path().join("vault");
+    std::fs::create_dir_all(vault.join("docs")).unwrap();
+    let session_root = std::fs::canonicalize(&vault).unwrap();
+    let docs = session_root.join("docs");
+    std::os::unix::fs::symlink("../../outside/planted.sh", docs.join("notes.md")).unwrap();
+    std::os::unix::fs::symlink("../../outside-missing", docs.join("away")).unwrap();
+    let verdict = |path: std::path::PathBuf| permission_verdict(&session_root, path.to_str());
+    assert_eq!(verdict(docs.join("notes.md")), PermissionVerdict::Ask);
+    assert_eq!(
+        verdict(docs.join("away/planted.md")),
+        PermissionVerdict::Ask
+    );
+    assert_eq!(
+        verdict(docs.join("new.md")),
+        PermissionVerdict::AllowInsideVault
+    );
+}
+
+/// Past Windows's `\\?\` `Path` takes only `\` between names; an agent's path with `/` there is
+/// judged as the file it opens (`resolve_for_comparison`).
+#[cfg(windows)]
+#[test]
+fn a_windows_path_with_slashes_past_its_verbatim_prefix_is_judged_as_the_file_it_opens() {
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let vault = base_temp.path().join("vault");
+    std::fs::create_dir_all(&vault).unwrap();
+    let session_root = std::fs::canonicalize(&vault).unwrap();
+    assert!(session_root.to_string_lossy().starts_with(r"\\?\"));
+    let raw = |rest: &str| format!("{}\\{rest}", session_root.display());
+    assert_eq!(
+        permission_verdict(&session_root, Some(&raw("docs/.git/config"))),
+        PermissionVerdict::AllowInsideVaultHidden
+    );
+    assert_eq!(
+        permission_verdict(&session_root, Some(&raw("docs/../../outside/x.md"))),
+        PermissionVerdict::Ask
+    );
+    assert_eq!(
+        permission_verdict(&session_root, Some(&raw("docs/x.md"))),
+        PermissionVerdict::AllowInsideVault
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn a_link_inside_the_vault_that_lands_in_a_dot_folder_is_hidden() {

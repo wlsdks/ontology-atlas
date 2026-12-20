@@ -47,6 +47,8 @@ import { useFolderCrumb } from "@/shared/ui/layout/folder-crumb";
 import { TopologyPathChip } from "./TopologyPathChip";
 import { TopologyRealmChip } from "./TopologyRealmChip";
 import { TopologyTrailChip } from "./TopologyTrailChip";
+import { TopologyWorkaroundsChip } from "./TopologyWorkaroundsChip";
+import type { WorkaroundsLensWiring } from "../../model/workarounds/use-workarounds-lens";
 
 /** The View menu lists this many saved concept sets; the rest wait behind Manage. */
 const VIEW_MENU_RECENT_SETS = 2;
@@ -136,6 +138,8 @@ interface TopologyCommandChromeProps {
   >;
   topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "renderedIndexState">;
   topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "topologyBlockingOverlayState" | "createNodePending" | "topologyBlockingOverlayActive">;
+  /** The workarounds lens's chip and View menu row. */
+  workaroundsLens: Pick<WorkaroundsLensWiring, "open" | "toggle" | "chip" | "offered">;
 }
 
 export function TopologyCommandChrome({
@@ -148,7 +152,7 @@ export function TopologyCommandChrome({
   topologyPreferences, topologyInspectorState, topologyAuthoring, topologyCanvasFocus,
   topologyVaultReadModel, topologyGraphProjection, topologyAgentOrchestration, topologySceneControls,
   topologyRouteControls, topologyNavigationActions, topologyAgentActivity,
-  topologyCreateIntent, topologyIndexPresentation, topologyExplorationLenses
+  topologyCreateIntent, topologyIndexPresentation, topologyExplorationLenses, workaroundsLens
 }: TopologyCommandChromeProps) {
   const { topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive } = topologyCreateIntent;
   const { renderedIndexState } = topologyIndexPresentation;
@@ -376,6 +380,7 @@ export function TopologyCommandChrome({
                 disabled: recentDisabled,
                 onToggle: handleToggleSpotlight,
               },
+              workarounds: workaroundsLens.offered ? { pressed: workaroundsLens.open, onToggle: workaroundsLens.toggle } : undefined,
               onOpenDocuments: () => void navigate(selectedDocumentAddress ?? docsVaultAddress({
                 via: canvasSelectedSlug ? buildTopologyReturnMarker(canvasSelectedSlug) : null,
               })),
@@ -419,6 +424,11 @@ export function TopologyCommandChrome({
             // Below `md` expanded INDEX is a full-bleed sheet, so the top chrome column is demoted
             // like the activity group.
             phoneSheetSuppressed={renderedIndexState === "expanded"}
+            lensChip={
+              workaroundsLens.chip ? (
+                <TopologyWorkaroundsChip chip={workaroundsLens.chip} open={workaroundsLens.open} onToggle={workaroundsLens.toggle} />
+              ) : undefined
+            }
             mapHasNoConcepts={topologyOverlayState.kind === "structural-empty" && topologyOverlayState.emptyReason === "no-projects"}
             onOpenSearch={() => {
               setOntologySearchOpen(true);

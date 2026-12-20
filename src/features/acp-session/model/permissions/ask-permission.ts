@@ -13,6 +13,7 @@ import { readToolConceptArgument } from '../tool-calls/tool-targets';
 import type { AcpTurnStart, ActiveTurn } from '../turns/acp-turn';
 import { workReceipt } from '../work-receipts/work-receipt';
 import { isCodeFolderLookup } from './code-folder-read';
+import { fixWorktreeEdit } from './fix-worktree-edit';
 import { organizationWriteDecision, type OrganizationWriteDecision, type OrganizationWriteJudge } from './organization-write-judge';
 import { REMOVALS_PER_TURN_WITHOUT_CARD, standingApproval } from './standing-approval';
 import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
@@ -189,7 +190,7 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
     }
     // A file edit applies unasked only where the undo store copies it, by the store's own walk rules.
     const editedPath = decided === null && withoutCardAtArrival && request.reviewKind === 'permission'
-      && request.toolKind === 'edit' ? request.filePath : null;
+      && request.toolKind === 'edit' && request.pathVerdict !== 'allow-inside-fix-worktree' ? request.filePath : null;
     const tracked = editedPath && vaultRoot ? await isTrackedByUndo(vaultRoot, [editedPath]) : true;
     if (closed()) return null;
     return presentDecided(decided, tracked, organizationFits);
@@ -216,10 +217,21 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       resolve(codeFolderAllow.optionId);
       return;
     }
+    const planMode = modeCopyKey(choicesRef.current.currentModeId) === 'plan';
+    // In a fix's own worktree an edit applies without a card under the same setting as vault writes;
+    // deleting the worktree undoes it, so it waits for no restore point.
+    const fixEdit = decided === null && origin.turn && !readOnlyTurn && withoutCardAtArrival
+      && writesWithoutCardNow() && !planMode ? fixWorktreeEdit(request) : null;
+    const fixAllow = fixEdit !== null ? request.options.find((option) => option.kind === 'allow_once') : undefined;
+    if (fixEdit !== null && fixAllow) {
+      push({ kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: fixEdit });
+      resolve(fixAllow.optionId);
+      return;
+    }
     // Only a turn the person sent applies writes without a card; a plan-mode turn runs nothing to apply.
     const withoutCard = decided === null && origin.turn && !readOnlyTurn && tracked
       ? standingApproval(request, {
-          enabled: withoutCardAtArrival && writesWithoutCardNow() && modeCopyKey(choicesRef.current.currentModeId) !== 'plan',
+          enabled: withoutCardAtArrival && writesWithoutCardNow() && !planMode,
           vaultRoot,
           vaultMcpServerName: hasVaultMcpServer(mcpServers) ? VAULT_MCP_SERVER_NAME : null,
           organizationFits,

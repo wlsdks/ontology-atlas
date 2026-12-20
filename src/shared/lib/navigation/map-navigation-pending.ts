@@ -2,6 +2,7 @@ import { startTransition, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { focusMapCanvasWhenReady } from '../map-canvas/focus-map-canvas';
 import { readCrossfadeBudgetMs } from './route-crossfade';
+import { afterPaint } from '@/shared/lib/scheduling/after-paint';
 import { deadline, holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 interface MapNavigationPending {
@@ -20,13 +21,6 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
-/**
- * Runs `callback` once the frame being drawn has painted: the waiting cover must be on screen
- * before the map's mount takes the main thread. Private to the map navigation, its only caller.
- */
-function afterPaint(callback: () => void): void {
-  requestAnimationFrame(() => requestAnimationFrame(callback));
-}
 
 export const readMapNavigationPending = () => current;
 export function useMapNavigationPending() {
@@ -76,12 +70,23 @@ export function cancelMapNavigation(id?: number | null) {
   emit();
 }
 
+/** The navigation whose end owes the map canvas focus, once the shell is live again. */
+let focusOnRelease: number | null = null;
+
 export function completeMapNavigation(id: number | null) {
   if (id === null || current?.id !== id) return;
   const focus = current.focusCanvas;
   cancelMapNavigation(id);
-  const generation = sequence;
-  if (focus) requestAnimationFrame(() => {
-    if (sequence === generation && current === null) focusMapCanvasWhenReady();
-  });
+  if (focus) focusOnRelease = sequence;
+}
+
+/**
+ * The shell calls this in the commit that lifts `inert` off the page a map navigation held: only
+ * then can the canvas take the focus the navigation owed it. A navigation begun since owes nothing.
+ */
+export function landMapNavigationFocus() {
+  if (focusOnRelease === null) return;
+  const owed = focusOnRelease === sequence && current === null;
+  focusOnRelease = null;
+  if (owed) focusMapCanvasWhenReady();
 }

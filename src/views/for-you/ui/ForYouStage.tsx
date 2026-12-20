@@ -1,10 +1,11 @@
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import { topologyProjectAddress } from '@/entities/project';
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
+import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { Button, buttonVariants, controlClass } from '@/shared/ui';
 import { AgeFigure, SessionTally, sessionTallyFits } from '@/shared/ui/measure';
@@ -357,10 +358,7 @@ function StopClock({ since, atLeast = false }: { since: number; atLeast?: boolea
   const t = useTranslations('forYou');
   const locale = useLocale();
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setTimeout(() => setNow(Date.now()), 60_000 - (Math.max(0, now - since) % 60_000));
-    return () => window.clearTimeout(timer);
-  }, [now, since]);
+  useTimeout(() => setNow(Date.now()), { at: now + 60_000 - (Math.max(0, now - since) % 60_000) });
   const waited = Math.max(0, now - since);
   const [before = '', after = ''] = t(atLeast ? 'stoppedForAtLeast' : 'stoppedFor', { age: AGE_SLOT }).split(AGE_SLOT);
   return (

@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { beginMapNavigation, cancelMapNavigation, completeMapNavigation, readMapNavigationPending } from './map-navigation-pending';
+import { beginMapNavigation, cancelMapNavigation, completeMapNavigation, landMapNavigationFocus, readMapNavigationPending } from './map-navigation-pending';
 import { ROUTE_CROSSFADE_FALLBACK_MS as COVER_MS } from './route-crossfade';
 
 describe('map navigation pending', () => {
@@ -72,5 +73,40 @@ describe('map navigation pending', () => {
     frame(); frame();
     vi.advanceTimersByTime(COVER_MS);
     expect(readMapNavigationPending()?.phase).toBe('stalled');
+  });
+
+  it('focuses the canvas the navigation owed in the commit that lifts inert, and not a frame later', () => {
+    const page = document.createElement('div');
+    page.inert = true;
+    const canvas = document.createElement('div');
+    canvas.tabIndex = 0;
+    canvas.dataset.surfaceRole = 'map-canvas';
+    page.append(canvas);
+    document.body.append(page);
+    try {
+      const id = beginMapNavigation(vi.fn(), '/mcp/', true);
+      completeMapNavigation(id);
+      expect(document.activeElement).not.toBe(canvas);
+      page.inert = false;
+      landMapNavigationFocus();
+      expect(document.activeElement).toBe(canvas);
+    } finally {
+      page.remove();
+    }
+  });
+
+  it('owes no focus once another navigation has begun', () => {
+    const canvas = document.createElement('div');
+    canvas.tabIndex = 0;
+    canvas.dataset.surfaceRole = 'map-canvas';
+    document.body.append(canvas);
+    try {
+      completeMapNavigation(beginMapNavigation(vi.fn(), '/mcp/', true));
+      beginMapNavigation(vi.fn(), '/library/');
+      landMapNavigationFocus();
+      expect(document.activeElement).not.toBe(canvas);
+    } finally {
+      canvas.remove();
+    }
   });
 });

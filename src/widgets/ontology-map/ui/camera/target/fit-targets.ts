@@ -105,22 +105,33 @@ export function computeOverviewCameraTarget(
   return { ...centerForInsets(centerX, centerY, insets, tscale), tscale };
 }
 
+/** The top and bottom bands, in screen px, a lens fit keeps its bounds out of. */
+export interface LensFitBand {
+  top: number;
+  bottom: number;
+}
+
+const NO_BAND: LensFitBand = { top: 0, bottom: 0 };
+
 /**
- * The lens fit (expand-all, recent-changes spotlight): fits the lens bounds into the width beside
- * the side panels and centres them. Top and bottom lanes are not reserved: the lens bounds carry
- * their own 18% padding (`runSpotlightFit`). With zero insets this is exactly `fitWorldTarget`.
+ * The lens fit (expand-all, recent-changes spotlight, a lens's ranks): fits the lens bounds into the
+ * width beside the side panels and between the `band`'s top and bottom, and centres them there.
+ * Expand-all and the spotlight reserve no band: their bounds carry their own 18% padding
+ * (`runSpotlightFit`). A lens's ranks pass the band its overlay draws in (`lensFitBand`). With zero
+ * insets and no band this is exactly `fitWorldTarget`.
  */
 export function computeLensFitTarget(
   bounds: { minX: number; minY: number; maxX: number; maxY: number },
   viewportWidth: number,
   viewportHeight: number,
   tokens: Pick<OntologyMapTokens, "cameraScaleMax" | "cameraScaleMin"> & SafeInsetTokens,
+  band: LensFitBand = NO_BAND,
 ): CameraTarget {
-  const insets = { left: tokens.safeInsetLeft ?? 0, right: tokens.safeInsetRight ?? 0, top: 0, bottom: 0 };
+  const insets = { left: tokens.safeInsetLeft ?? 0, right: tokens.safeInsetRight ?? 0, top: band.top, bottom: band.bottom };
   const fit = fitWorldTarget(
     bounds,
     Math.max(1, viewportWidth - insets.left - insets.right),
-    viewportHeight,
+    Math.max(1, viewportHeight - insets.top - insets.bottom),
     tokens.cameraScaleMax,
     tokens.cameraScaleMin,
   );

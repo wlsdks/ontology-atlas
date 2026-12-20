@@ -15,6 +15,19 @@ import { spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
 import { passState, effectiveAlphaByIdReused } from "./frame-state";
 import { paintFocusLineCaptions } from "./labels/line-captions";
 import type { FrameInputs } from "./frame-begin";
+import type { Box } from "../../dial/dial-shapes";
+import { lensDialInput, paintLensOverlay } from "./lens/lens-frame";
+
+/** The map left free of the panels and the top and bottom insets, where names may be drawn. */
+function freeRectOf(frame: FrameInputs): Box {
+  const insets = frame.panelInsets ?? { left: 0, right: 0 };
+  return {
+    minX: Math.max(0, insets.left),
+    minY: frame.tokens.safeInsetTop,
+    maxX: frame.viewportWidth - Math.max(0, insets.right),
+    maxY: frame.viewportHeight - frame.tokens.safeInsetBottom,
+  };
+}
 
 function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, number>, contextInkAlphas?: ReadonlyMap<string, number>): DialFrameResult | null {
   const { world, camera, viewportWidth, viewportHeight, tokens, now, reducedMotion, appearById, selectionPulse, ctx } = frame;
@@ -37,7 +50,6 @@ function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, 
   const halfW = viewportWidth / 2;
   const halfH = viewportHeight / 2;
   const toScreen = (x: number, y: number) => ({ x: (x - camX) * scale + halfW, y: (y - camY) * scale + halfH });
-  const insets = frame.panelInsets ?? { left: 0, right: 0 };
   const hub = dial.model.projectId === null ? undefined : world.nodeById.get(dial.model.projectId);
   const pulse = !reducedMotion && selectionPulse !== null
     ? computeSelectionPulse(now - selectionPulse.startAtMs, tokens.selectPulseDurationMs, tokens.selectPulseScaleDelta)
@@ -58,12 +70,7 @@ function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, 
     nodeAt: (id) => world.nodeById.get(id),
     toScreen, scale, zoomRatio: frame.zoomRatio,
     viewportWidth, viewportHeight,
-    freeRect: {
-      minX: Math.max(0, insets.left),
-      minY: tokens.safeInsetTop,
-      maxX: viewportWidth - Math.max(0, insets.right),
-      maxY: viewportHeight - tokens.safeInsetBottom,
-    },
+    freeRect: freeRectOf(frame),
     nameObstacles: frame.panelInsets?.nameObstacles,
     mapTokens: tokens, dialTokens, labels: frame.dial?.labels ?? null, evidence: frame.dial?.evidence ?? null,
     hoveredNodeId: frame.hoveredNodeId, focusedNodeId: frame.focusedNodeId, agentFocusNodeId: frame.agentFocusNodeId,
@@ -75,6 +82,7 @@ function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, 
     elementLabel: (id) => world.nodeById.get(id)?.label ?? null,
     now, reducedMotion,
     domainAppear: tierAssemblyAppear(world, "domain", now) ?? 1,
+    ...(graphTokens ? lensDialInput(frame) : null),
   };
   const result = graphTokens ? paintFlatGraphFrame(input, graphTokens) : paintDialFrame(input);
   if (passState.effectiveAlphaWorld?.deref() !== world) {
@@ -83,7 +91,8 @@ function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, 
   }
   for (let i = 0; i < world.nodes.length; i += 1) {
     const id = world.nodes[i]!.id;
-    effectiveAlphaByIdReused.set(id, result.alphas.get(id) ?? 0);
+    // The lens's dim is part of the alpha a concept is drawn at.
+    effectiveAlphaByIdReused.set(id, (result.alphas.get(id) ?? 0) * (input.lensInk?.(id) ?? 1));
   }
   passState.drawnLabelBoxes = result.labelBoxes;
   passState.drawnRelationCaptions = [];
@@ -107,8 +116,10 @@ export function prepareBranchContext(frame: FrameInputs, alphas: ReadonlyMap<str
 
 export function paintBranchContext(frame: FrameInputs, result: DialFrameResult) {
   const marks = result.marks as DialFrameMarks;
-  if ((frame.realmDial ?? frame.world.dial)?.scene.graph) paintDeferredFlatGraph(frame.ctx, frame.zoomRatio);
-  else paintDialMarks(frame.ctx, marks, frame.tokens, { now: frame.now, reducedMotion: frame.reducedMotion, numeralHaloPx: readDialTokens().numeralHaloPx });
+  if ((frame.realmDial ?? frame.world.dial)?.scene.graph) {
+    paintDeferredFlatGraph(frame.ctx, frame.zoomRatio);
+    paintLensOverlay(frame, freeRectOf(frame), result.labelBoxes);
+  } else paintDialMarks(frame.ctx, marks, frame.tokens, { now: frame.now, reducedMotion: frame.reducedMotion, numeralHaloPx: readDialTokens().numeralHaloPx });
   const insets = frame.panelInsets ?? { left: 0, right: 0 };
   return {
     reservations: (marks.blocks ?? []).map((block) => ({ bbox: block.box, priority: 100, ownerId: block.id })),
@@ -141,6 +152,9 @@ export function paintDial(frame: FrameInputs): boolean {
   const result = paintOwnedDial(frame);
   if (!result) return false;
   const painted = frame.realmDial ?? world.dial;
-  if (painted?.scene.graph) paintFocusLineCaptions(frame, result, painted.model);
+  if (painted?.scene.graph) {
+    paintFocusLineCaptions(frame, result, painted.model);
+    paintLensOverlay(frame, freeRectOf(frame), result.labelBoxes);
+  }
   return true;
 }
