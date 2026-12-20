@@ -28,7 +28,8 @@ const STAGES = [
     stage: "[data-testid='library-start-stage']",
     actions: ["library-start-add-files"],
   },
-  { name: "Harness with no repository", route: "architecture", files: { "project.md": PROJECT }, stage: "[data-testid='harness-unread-stage']", actions: [] },
+  // With no agent installed Harness arrives on Setup; the no-repository stage is its Context tab.
+  { name: "Harness with no repository", route: "architecture", query: "view=context&", files: { "project.md": PROJECT }, stage: "[data-testid='harness-unread-stage']", actions: [] },
   { name: "Automations with none yet", route: "automations", files: { "project.md": PROJECT }, stage: "[data-testid='automations-empty-workbench']", actions: [] },
   { name: "Workshop with no repository", route: "work-status", files: { "project.md": PROJECT }, stage: "[data-testid='work-status-stage']", actions: [] },
 ] as const;
@@ -56,7 +57,7 @@ test.describe("stages fit the smallest window", () => {
       await page.setViewportSize(SMALLEST_WINDOW);
       await installDesktopRailRuntime(page, entry.files, undefined, { replaceFixture: true, writable: true, proposeSources: true });
       await mountDesktopVault(page, "en");
-      await page.goto(`/en/${entry.route}/?guides=off`);
+      await page.goto(`/en/${entry.route}/?${"query" in entry ? entry.query : ""}guides=off`);
       const stage = page.locator(entry.stage);
       await expect(stage).toBeVisible();
       const actions = entry.actions.length > 0
