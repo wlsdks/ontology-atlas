@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
@@ -27,6 +28,14 @@ const ARTIFACT = 'mt-2 rounded-panel bg-[color:var(--color-elevated)] px-7 py-6'
 const KEY_MARK = 'rounded-micro px-1 font-mono text-caption leading-label opacity-55 ring-1 ring-current ring-inset';
 /** A button with its key: the key sits 10px after the label. */
 const KEYED = 'gap-2.5';
+/**
+ * The stage's second answer (Not now, Show on the map): a filled plane with no edge, one form for
+ * both, so the primary button stays the only one that stands out.
+ */
+const QUIET_BUTTON = cn(
+  buttonVariants({ variant: 'outline', size: 'sm' }),
+  'border-transparent bg-[color:var(--color-overlay-2)] shadow-none hover:border-transparent hover:bg-[color:var(--color-overlay-3)] active:shadow-none',
+);
 
 export interface StageProps {
   row: ForYouRow;
@@ -133,6 +142,7 @@ function Why({ label, children, more, clamp = true }: { label: string; children:
             className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'flex-none' })}
           >
             {t(open ? 'why.close' : 'why.open')}
+            <ChevronDown aria-hidden data-testid="for-you-why-mark" className={cn('ml-1 inline size-3.5 align-[-0.15em] transition-transform duration-[var(--motion-base)] motion-reduce:transition-none', open && 'rotate-180')} />
           </button>
         ) : null}
       </div>
@@ -181,7 +191,7 @@ function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow, memoryPath }: { 
           then={t('consequence.notNow.then')}
           action={
             onNotNow ? (
-              <Button variant="outline" size="sm" className={KEYED} data-testid="for-you-not-now" onClick={() => onNotNow(proposal)}>
+              <Button variant="outline" size="sm" className={cn(QUIET_BUTTON, KEYED)} data-testid="for-you-not-now" onClick={() => onNotNow(proposal)}>
                 {t('action.notNow')}
                 <KeyMark>N</KeyMark>
               </Button>
@@ -254,7 +264,7 @@ function EvidenceSessions({ proposal, t }: { proposal: HarnessImproveProposal; t
 function MapLink({ slug }: { slug: string }) {
   const t = useTranslations('forYou');
   return (
-    <Link {...topologyProjectAddress(slug)} data-testid="for-you-map" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+    <Link {...topologyProjectAddress(slug)} data-testid="for-you-map" className={QUIET_BUTTON}>
       {t('action.map')}
     </Link>
   );
@@ -403,19 +413,44 @@ function AskStage({ row, onOpen }: { row: ForYouAskRow; onOpen: (row: ForYouRow)
   );
 }
 
+/**
+ * A Claude Code session waiting in a worktree. Atlas never reads what it asks (decision 37ad7ca2),
+ * so the stage holds what the session list already says: where, which tool, what it waits for and
+ * since when, and what opening it or leaving it does.
+ */
 function SessionStage({ row, title, onOpen }: { row: ForYouSessionRow; title: string; onOpen: (row: ForYouRow) => void }) {
   const t = useTranslations('forYou');
   return (
     <>
-      <Who glyph="agents" name={row.worktree} when={<StopClock since={row.firstSeenMs} atLeast />} />
+      <Who glyph="agents" name="Claude Code" detail={row.worktree} />
       <Ask>{title}</Ask>
-      <p data-testid="for-you-advice" className={cn('mt-7 break-keep text-body-lg leading-body-lg', SECONDARY)}>{t('session.unread')}</p>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
-          {t('action.workshop')}
-          <KeyMark>↵</KeyMark>
-        </Button>
+      <div data-testid="for-you-artifact" className={cn(ARTIFACT, 'mt-7')}>
+        <div className={cn('mb-3 flex justify-between gap-4 text-label leading-label', TERTIARY)}>
+          <span className="min-w-0 font-mono [overflow-wrap:anywhere]">{row.worktree}</span>
+          <span className="flex-none">Claude Code</span>
+        </div>
+        <p className={cn('break-keep text-display leading-display', PRIMARY)}>{t(`session.state.${row.state}`)}</p>
+        <div className={cn('mt-3 text-body-lg leading-body-lg', SECONDARY)}>
+          <StopClock since={row.firstSeenMs} atLeast />
+        </div>
       </div>
+      <Pair>
+        <Consequence
+          testId="for-you-yes"
+          when={t('consequence.workshop.when')}
+          then={t('consequence.workshop.then')}
+          action={
+            <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
+              {t('action.workshop')}
+              <KeyMark>↵</KeyMark>
+            </Button>
+          }
+        />
+        <Consequence testId="for-you-no" when={t('consequence.wait.when')} then={t('consequence.wait.then')} />
+      </Pair>
+      <Why label={t('why.evidence')}>
+        <span data-testid="for-you-advice">{t('session.unread')}</span>
+      </Why>
     </>
   );
 }

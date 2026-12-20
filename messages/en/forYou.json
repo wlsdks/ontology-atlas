@@ -35,7 +35,11 @@
   "session": {
     "approval": "Claude Code waits for your approval in {worktree}",
     "answer": "Claude Code waits for your answer in {worktree}",
-    "unread": "Atlas does not read what the session asks. Answer it in the terminal or app it runs in."
+    "unread": "Atlas does not read what the session asks. Answer it in the terminal or app it runs in.",
+    "state": {
+      "approval": "Waiting for approval",
+      "answer": "Waiting for an answer"
+    }
   },
   "kept": {
     "title": "{concept} is kept for your decision",
@@ -88,6 +92,14 @@
     "reject": {
       "when": "Reject it",
       "then": "{agent} looks for another way or asks again."
+    },
+    "workshop": {
+      "when": "Open in Workshop",
+      "then": "Allow or refuse it in this session's terminal"
+    },
+    "wait": {
+      "when": "Leave it",
+      "then": "Claude Code keeps waiting"
     }
   },
   "askInCard": "Allow or reject it on the conversation's permission card",

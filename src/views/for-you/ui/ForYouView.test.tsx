@@ -141,6 +141,8 @@ describe('For you', () => {
     expect(evidence.querySelector('[data-session-tally]')).toHaveAttribute('data-session-tally', '4/12');
     expect(evidence).toHaveTextContent(`${enMessages.forYou.tally.longSession} 4${enMessages.forYou.tally.rest} 8`);
     expect(evidence).toHaveTextContent(enMessages.harnessImprove.kinds.longSession.trigger);
+    // The fold says it opens.
+    expect(within(stage()).getByTestId('for-you-why-mark')).toBeInTheDocument();
     fireEvent.click(within(stage()).getByTestId('for-you-why-toggle'));
     expect(within(stage()).getByTestId('for-you-why')).toHaveTextContent('the largest grew to 310K tokens of context over 21 messages.');
     expect(within(stage()).getByTestId('for-you-bytes')).toHaveTextContent('Each session start reads 132 bytes more with this note');
@@ -158,6 +160,8 @@ describe('For you', () => {
     const notNow = vi.fn(() => Promise.resolve());
     const restore = vi.fn(() => Promise.resolve());
     const { update } = renderView({ ...calm, harness: { status: 'ready', rows: [longSession, waitTurns] } }, { harnessActions: { notNow, restore } });
+    // Not now wears the same quiet plane as a question's map link.
+    expect(within(stage()).getByTestId('for-you-not-now').className).toContain('bg-[color:var(--color-overlay-2)]');
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
     expect(notNow).toHaveBeenCalledWith('longSession');
     expect(rowTitles()).toEqual([enMessages.harnessImprove.kinds.waitTurns.title]);
@@ -203,8 +207,12 @@ describe('For you', () => {
     expect(within(within(stage()).getByTestId('for-you-yes')).queryByRole('button')).toBeNull();
 
     fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
-    expect(within(stage()).getByTestId('for-you-advice')).toHaveTextContent(enMessages.forYou.session.unread);
+    // A session's stage says what the list holds and what each answer does; what Atlas does not read sits in the evidence line.
+    expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent(`feat-aClaude Code${enMessages.forYou.session.state.answer}`);
     expect(within(stage()).getByTestId('for-you-stop-clock')).toHaveTextContent(/^Stopped over /);
+    expect(within(stage()).getByTestId('for-you-yes')).toHaveTextContent(enMessages.forYou.consequence.workshop.then);
+    expect(within(stage()).getByTestId('for-you-no')).toHaveTextContent(enMessages.forYou.consequence.wait.then);
+    expect(within(stage()).getByTestId('for-you-why')).toHaveTextContent(enMessages.forYou.session.unread);
     fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
     expect(within(stage()).getByTestId('for-you-evidence')).toHaveTextContent('“Who owns refunds?”“Which currency?”');
     fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
@@ -213,6 +221,9 @@ describe('For you', () => {
     expect(within(stage()).getByTestId('for-you-line')).toHaveTextContent('Line 3');
     expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent('Answer in Review');
     expect(within(stage()).getByTestId('for-you-map')).toHaveAttribute('href', '/topology/?p=capabilities%2Fcache');
+    expect(within(stage()).getByTestId('for-you-map').className).toContain('bg-[color:var(--color-overlay-2)]');
+    // Nothing to unfold under a question's document line, so no toggle.
+    expect(within(stage()).queryByTestId('for-you-why-toggle')).toBeNull();
     fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK' });
     fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
 

@@ -16,4 +16,9 @@ describe('For you copy', () => {
     expect([ko.head.stopped, ko.head.waiting, ko.head.waitingToo].filter((text) => !text.endsWith('요'))).toEqual([]);
     expect(en.head.waiting).toBe('{parts} waiting');
   });
+
+  it('counts a kept change by how many times, not by turns, where the figure is a count', () => {
+    expect(ko.change.waitTurns).toMatch(/^확인만 하던 횟수가 세션마다 \{before\}번에서/);
+    expect(ko.change.wideSubagent).toMatch(/도구를 부른 횟수가 \{before\}번에서/);
+  });
 });

@@ -35,7 +35,11 @@
   "session": {
     "approval": "{worktree}でClaude Codeが承認を待っています",
     "answer": "{worktree}でClaude Codeが回答を待っています",
-    "unread": "Atlasはセッションが尋ねている内容を読みません。セッションが動いているターミナルかアプリで答えてください。"
+    "unread": "Atlasはセッションが尋ねている内容を読みません。セッションが動いているターミナルかアプリで答えてください。",
+    "state": {
+      "approval": "承認を待っています",
+      "answer": "答えを待っています"
+    }
   },
   "kept": {
     "title": "{concept}は決めるために残されています",
@@ -88,6 +92,14 @@
     "reject": {
       "when": "拒否すると",
       "then": "{agent}はこれを使わずに別の方法を探すか、もう一度尋ねます。"
+    },
+    "workshop": {
+      "when": "作業室で開くと",
+      "then": "このセッションのターミナルで許可または拒否します"
+    },
+    "wait": {
+      "when": "そのままにすると",
+      "then": "Claude Codeは待ち続けます"
     }
   },
   "askInCard": "会話の許可カードで許可または拒否します",
@@ -154,9 +166,9 @@
     "longSession": "ターンごとに超えたトークンが{before}から{after}に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
     "bigOutput": "セッションごとに丸ごと読んだ長い結果が{before}件から{after}件に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
     "repeatCommand": "同じコマンドを再実行した回数がセッションごとに{before}回から{after}回に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
-    "wideSubagent": "サブエージェント1つが呼んだツールが{before}回から{after}回に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
+    "wideSubagent": "サブエージェント1つがツールを呼んだ回数が{before}回から{after}回に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
     "longCall": "3分を超えて待った時間がセッションごとに{before}分から{after}分に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
-    "waitTurns": "確認だけのターンがセッションごとに{before}回から{after}回に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
+    "waitTurns": "確認だけした回数がセッションごとに{before}回から{after}回に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
     "overlap": "ほかのセッションと重なった時間がセッションごとに{before}分から{after}分に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}"
   },
   "sub": {

@@ -49,7 +49,10 @@ The plan and its acceptance criteria live in
   a caption quoting Improve's condition for a long session; any other
   finding, or more sessions, in one sentence; it opens to the whole finding, what the note adds to every session
   start, and up to five sessions; a question's document; the task an agent
-  was given). A stopped agent's stage puts its one button first, with the
+  was given; for a Claude Code session, that Atlas does not read what it
+  asks). A Claude Code session's stage holds only what the session list
+  says: its worktree, the tool, what it waits for and how long, and what
+  opening it in Workshop or leaving it does. An Atlas agent's stage puts its one button first, with the
   note that the answer is given on the conversation's card, and the two
   outcomes under it as description. A stopped agent's age is amber in the
   queue and on the stage. From 1100 px of the page's width the stage stands

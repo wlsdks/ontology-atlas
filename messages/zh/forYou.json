@@ -35,7 +35,11 @@
   "session": {
     "approval": "Claude Code 正在 {worktree} 等你批准",
     "answer": "Claude Code 正在 {worktree} 等你回答",
-    "unread": "Atlas 不读取会话问的内容。请在运行它的终端或应用中回答。"
+    "unread": "Atlas 不读取会话问的内容。请在运行它的终端或应用中回答。",
+    "state": {
+      "approval": "在等待批准",
+      "answer": "在等待回答"
+    }
   },
   "kept": {
     "title": "{concept} 留给你来决定",
@@ -88,6 +92,14 @@
     "reject": {
       "when": "拒绝后",
       "then": "{agent} 会另找办法，或再次询问。"
+    },
+    "workshop": {
+      "when": "在工作室中打开后",
+      "then": "在这个会话的终端中允许或拒绝"
+    },
+    "wait": {
+      "when": "保持不动",
+      "then": "Claude Code 会继续等待"
     }
   },
   "askInCard": "在对话的许可卡片上允许或拒绝",
@@ -154,9 +166,9 @@
     "longSession": "每轮超出的 token 从 {before} 变为 {after}，{direction, select, down {减少了} up {增加了} other {没有变化}}",
     "bigOutput": "每个会话完整读取的长结果从 {before} 个变为 {after} 个，{direction, select, down {减少了} up {增加了} other {没有变化}}",
     "repeatCommand": "每个会话重复运行同一命令的次数从 {before} 次变为 {after} 次，{direction, select, down {减少了} up {增加了} other {没有变化}}",
-    "wideSubagent": "一个子智能体调用的工具从 {before} 次变为 {after} 次，{direction, select, down {减少了} up {增加了} other {没有变化}}",
+    "wideSubagent": "一个子智能体调用工具的次数从 {before} 次变为 {after} 次，{direction, select, down {减少了} up {增加了} other {没有变化}}",
     "longCall": "每个会话超过 3 分钟的等待时间从 {before} 分钟变为 {after} 分钟，{direction, select, down {减少了} up {增加了} other {没有变化}}",
-    "waitTurns": "每个会话只做检查的轮次从 {before} 次变为 {after} 次，{direction, select, down {减少了} up {增加了} other {没有变化}}",
+    "waitTurns": "每个会话只做检查的次数从 {before} 次变为 {after} 次，{direction, select, down {减少了} up {增加了} other {没有变化}}",
     "overlap": "每个会话与其他会话重叠的时间从 {before} 分钟变为 {after} 分钟，{direction, select, down {减少了} up {增加了} other {没有变化}}"
   },
   "sub": {
