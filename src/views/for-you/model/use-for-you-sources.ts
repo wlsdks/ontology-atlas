@@ -13,16 +13,40 @@ import { useAgentSessions, type SessionListStatus } from '@/shared/lib/work-stat
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
 import type { ForYouAskRow, ForYouKeptRow, ForYouQuestionRow, ForYouSessionRow } from './for-you-row';
-import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
+import type {
+  HarnessImproveDismissed,
+  HarnessImproveKeptRow,
+  HarnessImproveKind,
+  HarnessImproveProposal,
+} from '@/shared/lib/harness-improve/tauri-harness-improve';
 
 /** One source's read: `pending` before its first answer, `failed` when it could not be read. */
 export type SourceRead<T> = { status: 'pending' } | { status: 'ready'; rows: readonly T[] } | { status: 'failed' };
+
+/** What Improve already decided, for the calm page: its kept changes, its Not now, its last check. */
+export interface ForYouLedger {
+  kept: readonly HarnessImproveKeptRow[];
+  dismissed: readonly HarnessImproveDismissed[];
+  checkedAtMs: number | null;
+}
 
 export interface ForYouSourceReads {
   asks: readonly ForYouAskRow[];
   sessions: SourceRead<ForYouSessionRow>;
   vault: SourceRead<ForYouKeptRow | ForYouQuestionRow>;
   harness: SourceRead<HarnessImproveProposal>;
+  /** The worktree names of the Claude Code sessions working now; `null` while the list is not read. */
+  working: readonly string[] | null;
+  /** Improve's decisions; `null` until Improve has read. */
+  ledger: ForYouLedger | null;
+  /** The open folder's concept count, as its record holds it; `null` when it holds none. */
+  documents: number | null;
+}
+
+/** Not now and its undo, both Improve's own commands, which re-read Improve when they end. */
+export interface ForYouHarnessActions {
+  notNow: (kind: HarnessImproveKind) => Promise<void>;
+  restore: (kind: HarnessImproveKind) => Promise<void>;
 }
 
 /** The Atlas asks of this folder's docks; a wait from another folder is the notification's, not this list's. */
@@ -120,7 +144,17 @@ export function sessionRowsOf(rows: readonly AgentSessionRow[], worktrees: WorkS
  * and the session-list switch is on (`surface-exceptions-workshop.md`, fifth exception). The
  * worktree list is read once per visit, for each row's worktree name.
  */
-export function useSessionRows(rootPath: string | null): SourceRead<ForYouSessionRow> {
+/** The worktree name of each session working now, one per worktree, in the list's order. */
+export function workingWorktreesOf(rows: readonly AgentSessionRow[], worktrees: WorkStatusSnapshot['worktrees']): string[] {
+  const names = rows.flatMap((row) => {
+    if (row.state !== 'working') return [];
+    const worktree = worktrees.find((candidate) => candidate.id === row.worktreeId);
+    return [worktree ? folderName(worktree.path) : row.worktreeId];
+  });
+  return [...new Set(names)];
+}
+
+export function useSessionRows(rootPath: string | null): { read: SourceRead<ForYouSessionRow>; working: readonly string[] | null } {
   const listOn = useSessionListReadEnabled();
   const namesOn = useSessionNamesEnabled();
   const [snapshot, setSnapshot] = useState<{ rootPath: string; snapshot: WorkStatusSnapshot | null } | null>(null);
@@ -144,40 +178,54 @@ export function useSessionRows(rootPath: string | null): SourceRead<ForYouSessio
   const list = useAgentSessions(repository, listOn, namesOn);
   const worktrees = held?.status === 'ready' ? held.worktrees : null;
   const rows = useMemo(() => (worktrees ? sessionRowsOf(list.rows, worktrees, list.readAtMs) : []), [list.rows, list.readAtMs, worktrees]);
-  if (!listOn || list.status === 'off' || list.status === 'unsupported') return { status: 'ready', rows: [] };
+  const working = useMemo(() => (worktrees ? workingWorktreesOf(list.rows, worktrees) : []), [list.rows, worktrees]);
+  if (!listOn || list.status === 'off' || list.status === 'unsupported') return { read: { status: 'ready', rows: [] }, working: null };
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.
-  if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { status: 'ready', rows: [] };
-  if (SESSION_FAILURES.has(list.status)) return { status: 'failed' };
-  if (list.status === 'pending') return { status: 'pending' };
-  return { status: 'ready', rows };
+  if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { read: { status: 'ready', rows: [] }, working: null };
+  if (SESSION_FAILURES.has(list.status)) return { read: { status: 'failed' }, working: null };
+  if (list.status === 'pending' || !worktrees) return { read: { status: 'pending' }, working: null };
+  return { read: { status: 'ready', rows }, working };
 }
 
 /**
  * Improve's proposals for the folder's repository, read again on every Improve change and on
  * every folder read, so a read that failed recovers with the next one.
  */
-export function useHarnessRows(folderStamp: unknown): SourceRead<HarnessImproveProposal> {
+export function useHarnessRows(folderStamp: unknown): { read: SourceRead<HarnessImproveProposal>; ledger: ForYouLedger | null; actions: ForYouHarnessActions } {
   const { load, actions } = useHarnessImprove(useHarnessRepository());
-  const { reload } = actions;
+  const { reload, dismiss, restore } = actions;
   const readStamp = useRef(folderStamp);
   useEffect(() => {
     if (readStamp.current === folderStamp) return;
     readStamp.current = folderStamp;
     reload();
   }, [folderStamp, reload]);
-  if (load.status === 'ready') return { status: 'ready', rows: load.state.proposals };
-  if (load.status === 'failed') return { status: 'failed' };
-  if (load.status === 'loading') return { status: 'pending' };
-  return { status: 'ready', rows: [] };
+  const harnessActions = useMemo<ForYouHarnessActions>(() => ({ notNow: (kind) => dismiss(kind, 'notNow'), restore }), [dismiss, restore]);
+  const ledger = useMemo<ForYouLedger | null>(
+    () =>
+      load.status === 'ready'
+        ? { kept: load.state.kept, dismissed: load.state.read.dismissed.filter((row) => row.mode === 'notNow'), checkedAtMs: load.state.status.checkedAtMs }
+        : null,
+    [load],
+  );
+  if (load.status === 'ready') return { read: { status: 'ready', rows: load.state.proposals }, ledger, actions: harnessActions };
+  if (load.status === 'failed') return { read: { status: 'failed' }, ledger, actions: harnessActions };
+  if (load.status === 'loading') return { read: { status: 'pending' }, ledger, actions: harnessActions };
+  return { read: { status: 'ready', rows: [] }, ledger, actions: harnessActions };
 }
 
 /** Every source the page reads, for the open folder; a new `refreshKey` reads the documents again. */
-export function useForYouSources(refreshKey: number = 0): ForYouSourceReads & { rootPath: string | null } {
+export function useForYouSources(refreshKey: number = 0): { reads: ForYouSourceReads; rootPath: string | null; harnessActions: ForYouHarnessActions } {
   const rootPath = useForYouRootPath();
   const { manifest } = useLocalVaultState('manifest');
   const asks = useAskRows(rootPath);
   const vault = useVaultRows(rootPath, manifest, refreshKey);
   const sessions = useSessionRows(rootPath);
   const harness = useHarnessRows(manifest);
-  return { rootPath, asks, vault, sessions, harness };
+  const documents = manifest?.contents?.conceptCount ?? null;
+  const reads = useMemo<ForYouSourceReads>(
+    () => ({ asks, vault, sessions: sessions.read, harness: harness.read, working: sessions.working, ledger: harness.ledger, documents }),
+    [asks, vault, sessions.read, sessions.working, harness.read, harness.ledger, documents],
+  );
+  return { reads, rootPath, harnessActions: harness.actions };
 }

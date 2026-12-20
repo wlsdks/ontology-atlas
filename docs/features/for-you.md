@@ -16,32 +16,51 @@ The plan and its acceptance criteria live in
 
 ## What you can do
 
-- Press the first tile of the rail's work group on a code folder, or `g y`. The page names
-  itself in one sentence, and the title bar says how many rows wait and how
-  long the longest has waited, when any row's source says when it began.
-- Read two groups. **Agents stopped for you**, the longest wait first: an
-  agent in one of Atlas's docks stopped on a permission card, and a Claude Code
-  session waiting for approval or an answer in a worktree of the folder's
-  repository. **Decisions waiting**: concepts kept for a person
-  (`review_state: human_decides`) with their open questions folded into the
-  row, then the questions the documents ask, by concept, then Harness ›
-  Improve's proposals.
-- Move with Up and Down or a click; the selected row's detail says what is
-  asked, the recommendation its source holds (an agent's own request, a kept
-  concept's note, a proposal's kind) or the fixed line that says it holds
-  none, at most five lines of evidence with the rest counted, and one action.
-  From 1100 px of the page's width the detail stands beside the list; below,
-  it opens under its row.
-- Press the action or Enter to open where the row is decided: the
-  conversation on the screen that holds the card, the document, Review's
-  Unverified tab, Improve, or Workshop. A row settled elsewhere before the press opens nothing,
+- Press the first tile of the rail's work group on a code folder, or `g y`.
+  The page is called Your turn (내 차례). The title bar says how many rows
+  wait and how long the oldest has waited, when any row's source says when it
+  began.
+- Read the queue on the left (27rem), in three groups with their counts:
+  **Agents stopped for you**, the longest wait first (an agent in one of
+  Atlas's docks stopped on a permission card, and a Claude Code session
+  waiting for approval or an answer in a worktree of the folder's
+  repository); **Questions to answer** (concepts kept for a person,
+  `review_state: human_decides`, then the questions the documents ask, by
+  concept); **Claude Code habit proposals** (Harness › Improve's proposals,
+  each titled by its kind with Improve's two facts under it). Rows wrap
+  rather than truncate. A right-aligned age column draws a week-old row
+  strongest and a row under a day faintest; a stopped agent is always the
+  strongest. With no agent stopped and Claude Code sessions working, the
+  queue's top line says how many work.
+- Move with J and K, Up and Down, or a click. The stage on the right shows one
+  decision: who and how long (a stopped agent's clock ticks each second), the
+  ask in one line, the thing that would change as its one surface (a
+  proposal's note in large type with the index line it adds, a question
+  quoted with its line number, a command or file an agent asked for, a kept
+  concept's note and questions), what yes and no each do with each button
+  under its own consequence, and one evidence line (a proposal's finding in
+  numbers, which opens to up to five sessions; a question's concept; an
+  agent's request). From 960 px of the page's width the stage stands beside
+  the queue; below, it opens under its row.
+- Press Enter or the stage's first button to open where the row is decided:
+  the conversation on the screen that holds the card, the document, Review's
+  Unverified tab, Improve, or Workshop. A question's second button shows its
+  concept on the map. A row settled elsewhere before the press opens nothing,
   says so in a toast and is read again. A document's row is read again before
   it opens; leaving the page or pressing another row meanwhile cancels it.
+- Press N, or Not now on the stage, to set a proposal aside: the row leaves,
+  the next row is selected, and a toast offers Undo. Improve records it, so
+  Improve shows the same state. N does nothing on other rows, in a text
+  field, under a dialog or while an input method is composing.
 - Come back after deciding: the row is gone and the selection stands on the
   row after it. A row that arrives or leaves while the page is open opens or
-  closes once in height and opacity (`--motion-base`); nothing pulses.
-- On a calm day the page says nothing waits, in one sentence, and the line
-  under the list says everything was read on this computer.
+  closes once in height and opacity; nothing pulses.
+- When nothing waits the page says so in one sentence and shows what is
+  known: the worktrees with a Claude Code session working, no open question
+  among the folder's concepts, the last habit check, and Improve's recent
+  decisions, a judged change as before → after with its verdict and a watched
+  one by the sessions it still needs. The line under the queue says the page
+  only reads on this Mac.
 
 ## Where it lives
 
@@ -50,7 +69,9 @@ The plan and its acceptance criteria live in
   shows the app-only page there, as at every app address.
 - Page and rows: `src/views/for-you/` (`model/for-you-row.ts` orders the
   groups, `model/use-for-you-sources.ts` reads each source, `ui/ForYouView.tsx`
-  draws them).
+  holds the queue, the stage and the keys, `ui/ForYouQueue.tsx`,
+  `ui/ForYouStage.tsx` and `ui/ForYouCalm.tsx` draw them, and
+  `ui/harness-text.ts` reads Improve's catalogue as Improve does).
 - Atlas asks: `chatWaits` (`src/features/agent-attention/model/chat-waits.ts`),
   published by each dock's conversation panel; only waits of the open folder
   are listed.
@@ -62,8 +83,10 @@ The plan and its acceptance criteria live in
   page is visible and the session-list switch is on, under the fifth exception
   of `.claude/rules/surface-exceptions-workshop.md` (decision `37ad7ca2`). For
   you takes a session's state, its worktree and when it first saw it waiting.
-- Improve's proposals: `useHarnessImprove` on `useHarnessRepository`, read again
-  on every Improve change and every folder read.
+- Improve's proposals, kept changes, Not now list and last check:
+  `useHarnessImprove` on `useHarnessRepository`, read again on every Improve
+  change and every folder read. Not now and Undo are Improve's own
+  `dismiss` and `restore`.
 - The rail: `AppNavRail` draws one count on For you's tile, the open asks and
   documents' rows (`useForYouCount`) plus Improve's proposals. Review and
   Harness draw none; Harness still opens Improve while proposals wait.
@@ -82,7 +105,12 @@ The plan and its acceptance criteria live in
 - An agent card in the Agents page's API-key panel publishes no wait, so it
   is not listed.
 - When no row's source says when it began (only documents' rows), the title
-  bar draws no head line.
+  bar gives the count alone; questions carry no age until their lines' Git
+  dates are read.
+- Keep, allow and reject are not made here: they stay on Improve and on the
+  conversation's permission card.
+- The proposal's action opens Improve on its first proposal, not on the one
+  selected here: Improve takes no proposal address yet.
 - Not on the bundled example's rail, a wiki folder's rail, an organization
   folder's rail, or the bottom bar below `lg`.
 
@@ -90,10 +118,14 @@ The plan and its acceptance criteria live in
 
 - `src/views/for-you/model/for-you-row.test.ts`: group order, a kept
   document's questions folded into its row, the head, asks of other folders
-  left out, the sessions' first-seen age.
-- `src/views/for-you/ui/ForYouView.test.tsx`: the calm day, the head, each
-  source's fixed lines, Up/Down and Enter, a failed Harness read and its
-  recovery, the selection after a row leaves, forty rows a group.
+  left out, the sessions' first-seen age, the working worktrees.
+- `src/views/for-you/ui/ForYouView.test.tsx`: the head and the age weights,
+  three proposals with three titles and facts, a proposal's stage, N with
+  Undo, no key in a field or mid-composition, J/K and Enter, the watch line,
+  a failed Harness read and its recovery, the selection after a row leaves,
+  forty rows a group, the calm page and its ledger.
+- `src/views/for-you/model/for-you-copy.test.ts`: no 당신 in the Korean copy,
+  and a head line that is a sentence.
 - `src/views/for-you/model/use-latest-press.test.ts`: a press answered only
   while the page is mounted and no later press came in.
 - `src/views/for-you/ui/ForYouUnlessOrganization.test.tsx`: Today in an
@@ -101,4 +133,6 @@ The plan and its acceptance criteria live in
 - `src/widgets/app-nav-rail/ui/AppNavRail.test.tsx`: one count on For you,
   none on Review or Harness.
 - `tests/e2e/for-you.spec.ts`: two rows admitted with no write; an agent's ask
-  first, opening its conversation, gone after a reject.
+  first, opening its conversation, gone after a reject; a proposal's stage at
+  1440×900 with both answers in view; N, Undo and Improve's matching state,
+  with no key in a field or mid-composition.

@@ -1,21 +1,19 @@
 {
   "title": "あなたの番",
-  "lede": "いま、あなただけが決められること。行を押すと、決める場所が開きます。",
-  "head": "{count}件が待っています · 最も長いものは{age}",
+  "head": "{count}件が待っています · 最も古いものは{age}",
   "headCount": "{count}件が待っています",
-  "calm": "いま、あなたを待っているものはありません。あなただけが決められることでエージェントが止まると、ここに表示されます。",
-  "privacy": "このコンピューターで読むだけです。何も送らず、ファイルも書きません。",
-  "noFolder": "フォルダーを開くと、あなたを待っているものが表示されます",
-  "groupStopped": "あなたを待って止まっているエージェント",
-  "groupDecisions": "決定を待っているもの",
-  "waited": "{age}待っています",
+  "watch": "Claude Code {running}件が作業中 · 止まっているものはありません",
+  "groupStopped": "止まって待っているエージェント",
+  "groupQuestions": "答えを待っている質問",
+  "groupHarness": "Claude Code の習慣の提案",
+  "waited": "{age}",
+  "stoppedFor": "{time} 停止中",
   "ask": {
     "execute": "{agent}がコマンドを実行しようとしています",
     "edit": "{agent}が{target}を変更しようとしています",
     "delete": "{agent}が{target}を削除しようとしています",
     "read": "{agent}がこのフォルダーの外を読もうとしています",
-    "other": "{agent}が続ける前に確認しています",
-    "evidence": "この依頼の作業中に尋ねました：「{request}」"
+    "other": "{agent}が続ける前に確認しています"
   },
   "session": {
     "approval": "{worktree}でClaude Codeが承認を待っています",
@@ -23,23 +21,96 @@
     "unread": "Atlasはセッションが尋ねている内容を読みません。セッションが動いているターミナルかアプリで答えてください。"
   },
   "kept": {
-    "title": "{concept}はあなたが決めるために残されています",
+    "title": "{concept}は決めるために残されています",
     "note": "エージェントのメモ：{note}",
     "noNote": "メモは残されていません。"
   },
   "question": {
-    "noAdvice": "エージェントはこの質問に推奨を残していません。"
+    "noAdvice": "エージェントの意見はありません。"
   },
-  "harness": {
-    "title": "Claude Codeがセッションの開始ごとに読む内容の変更"
+  "decide": {
+    "harness": "{title}：このメモを Claude Code のメモに加えますか？",
+    "question": "{concept}のドキュメントがまだ決めていないことです。答えてください。",
+    "kept": "{concept}のドキュメントに決めることが残っています。開いて決めてください。",
+    "execute": "このコマンドを実行してもよいですか？",
+    "edit": "このファイルを変更してもよいですか？",
+    "delete": "これを削除してもよいですか？",
+    "read": "このフォルダーの外を読んでもよいですか？",
+    "other": "続けてもよいですか？"
+  },
+  "artifact": {
+    "harness": "Claude Code がセッションごとに読むようになります",
+    "adds": "セッションごとに +{bytes}",
+    "indexLine": "目次 {file} に1行：",
+    "question": "エージェントがドキュメントに残したままです",
+    "kept": "エージェントがドキュメントに残したメモと質問です",
+    "execute": "{agent}が実行しようとしているコマンド",
+    "edit": "{agent}が変更しようとしているファイル",
+    "delete": "{agent}が削除しようとしているもの",
+    "read": "{agent}が読もうとしている場所",
+    "other": "{agent}が尋ねていること"
+  },
+  "consequence": {
+    "keep": {
+      "when": "適用すると",
+      "then": "Claude Code のメモフォルダーにメモが1つでき、セッションを始めるたびに{bytes}多く読みます。元に戻せます。"
+    },
+    "notNow": {
+      "when": "今はやめておくと",
+      "then": "半分以上大きくなったときだけ再び表示します。"
+    },
+    "answer": {
+      "when": "答えると",
+      "then": "エージェントがドキュメントに答えを書き、この質問を消します。"
+    },
+    "leave": {
+      "when": "そのままにすると",
+      "then": "質問はドキュメントに残り、ここで待ち続けます。"
+    },
+    "allow": {
+      "when": "許可すると",
+      "then": "{agent}はこれを一度だけ行い、作業を続けます。"
+    },
+    "reject": {
+      "when": "拒否すると",
+      "then": "{agent}はこれを使わずに別の方法を探すか、もう一度尋ねます。"
+    }
+  },
+  "askInCard": "許可と拒否はこの会話の許可カードで行います",
+  "why": {
+    "evidence": "根拠",
+    "concept": "概念",
+    "request": "依頼",
+    "open": "開く",
+    "close": "閉じる"
   },
   "action": {
     "conversation": "会話を開く",
     "workshop": "作業室で表示",
     "document": "ドキュメントを開く",
-    "unknowns": "未検証で答える",
-    "improve": "改善で確認する"
+    "unknowns": "答えを書きに行く",
+    "improve": "メモを見て適用する",
+    "notNow": "今はやめておく",
+    "map": "マップで表示"
   },
+  "notNowDone": "{title}：今はやめておきました。半分以上大きくなったら再び表示します。",
+  "undo": "元に戻す",
+  "harnessFailed": "ハーネスの提案を変更できませんでした。ハーネスでもう一度試してください。",
+  "calm": "いま、あなたの番のものはありません",
+  "calmBody": "エージェントが自分で決めずに残したものができると、ここにすぐ表示されます。",
+  "calmFacts": {
+    "working": "作業中の Claude Code",
+    "checked": "最後の習慣チェック",
+    "todayAt": "今日 {time}",
+    "questions": "未解決の質問 {open}件",
+    "documents": "ドキュメント {read}件のうち"
+  },
+  "recent": "最近決めたこと",
+  "recentKept": "{date} 適用 · その後のセッション {sessions}件",
+  "recentWatching": "判断まであと {rest}セッション",
+  "recentNotNow": "{date} 今はやめておく",
+  "privacy": "この画面はこの Mac で読むだけです。何も送らず、フォルダーのファイルも変更しません。",
+  "noFolder": "フォルダーを開くと、あなたの番のものが表示されます",
   "more": "さらに{count}件を表示",
   "gone": "ほかの場所ですでに決まったため、何も開きませんでした。",
   "notRead": {
@@ -52,5 +123,5 @@
     "harness": "ハーネス",
     "vault": "未検証"
   },
-  "organizationRedirect": "組織フォルダーでは、あなたを待っているものは「今日」にあるため、「今日」を開きました。"
+  "organizationRedirect": "組織フォルダーでは、あなたの番のものは「今日」にあるため、「今日」を開きました。"
 }

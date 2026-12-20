@@ -1,21 +1,19 @@
 {
-  "title": "For you",
-  "lede": "What only you can decide right now. Each row opens where you decide it.",
-  "head": "{count, plural, one {# waits} other {# wait}} · the longest for {age}",
-  "headCount": "{count, plural, one {# waits} other {# wait}}",
-  "calm": "Nothing waits for you. When an agent stops for a decision only you can make, it appears here.",
-  "privacy": "Read on this computer. Nothing is sent and no file is written.",
-  "noFolder": "Open a folder to see what waits for you",
+  "title": "Your turn",
+  "head": "{count} waiting · the oldest for {age}",
+  "headCount": "{count} waiting",
+  "watch": "{running, plural, one {# Claude Code session working} other {# Claude Code sessions working}} · none stopped",
   "groupStopped": "Agents stopped for you",
-  "groupDecisions": "Decisions waiting",
-  "waited": "waiting {age}",
+  "groupQuestions": "Questions to answer",
+  "groupHarness": "Claude Code habit proposals",
+  "waited": "{age}",
+  "stoppedFor": "stopped {time}",
   "ask": {
     "execute": "{agent} wants to run a command",
     "edit": "{agent} wants to change {target}",
     "delete": "{agent} wants to delete {target}",
     "read": "{agent} wants to read outside this folder",
-    "other": "{agent} asks before it goes on",
-    "evidence": "Asked while working on: “{request}”"
+    "other": "{agent} asks before it goes on"
   },
   "session": {
     "approval": "Claude Code waits for your approval in {worktree}",
@@ -28,18 +26,91 @@
     "noNote": "No note was left with it."
   },
   "question": {
-    "noAdvice": "The agent left no recommendation with this question."
+    "noAdvice": "No agent opinion with it."
   },
-  "harness": {
-    "title": "A change to what Claude Code reads at every session start"
+  "decide": {
+    "harness": "{title}: add this note to Claude Code's memory?",
+    "question": "The {concept} document has not settled this yet. Answer it.",
+    "kept": "Something in the {concept} document is left for you. Open it and decide.",
+    "execute": "May it run this command?",
+    "edit": "May it change this file?",
+    "delete": "May it delete this?",
+    "read": "May it read outside this folder?",
+    "other": "May it go on?"
+  },
+  "artifact": {
+    "harness": "Claude Code reads this at every session start",
+    "adds": "+{bytes} each session",
+    "indexLine": "One line in the index {file}:",
+    "question": "As the agent left it in the document",
+    "kept": "The note and questions the agent left in the document",
+    "execute": "The command {agent} wants to run",
+    "edit": "The file {agent} wants to change",
+    "delete": "What {agent} wants to delete",
+    "read": "Where {agent} wants to read",
+    "other": "What {agent} asks about"
+  },
+  "consequence": {
+    "keep": {
+      "when": "Keep it",
+      "then": "Claude Code's memory folder gains one note; each session start reads {bytes} more. You can undo it."
+    },
+    "notNow": {
+      "when": "Not now",
+      "then": "It returns only if it grows by half."
+    },
+    "answer": {
+      "when": "Answer it",
+      "then": "The agent writes it into the document and removes the question."
+    },
+    "leave": {
+      "when": "Leave it",
+      "then": "The question stays in the document and keeps waiting here."
+    },
+    "allow": {
+      "when": "Allow it",
+      "then": "{agent} does this once and goes on with its work."
+    },
+    "reject": {
+      "when": "Reject it",
+      "then": "{agent} looks for another way or asks again."
+    }
+  },
+  "askInCard": "Allow and reject on the permission card in this conversation",
+  "why": {
+    "evidence": "Evidence",
+    "concept": "Concept",
+    "request": "Request",
+    "open": "Show",
+    "close": "Hide"
   },
   "action": {
     "conversation": "Open the conversation",
     "workshop": "Show in Workshop",
     "document": "Open the document",
-    "unknowns": "Answer in Unverified",
-    "improve": "Review in Improve"
+    "unknowns": "Go answer it",
+    "improve": "See the note and keep it",
+    "notNow": "Not now",
+    "map": "Show on the map"
   },
+  "notNowDone": "{title}: set to Not now. It returns only if it grows by half.",
+  "undo": "Undo",
+  "harnessFailed": "The Harness proposal could not be changed. Try again in Harness.",
+  "calm": "Nothing is waiting on you",
+  "calmBody": "When an agent leaves something for you to decide, it appears here.",
+  "calmFacts": {
+    "working": "Claude Code sessions working",
+    "checked": "Last habit check",
+    "todayAt": "Today {time}",
+    "questions": "{open} open questions",
+    "documents": "in {read} documents"
+  },
+  "recent": "Recently decided",
+  "recentKept": "Kept {date} · {sessions} sessions since",
+  "recentWatching": "{rest} more sessions to judge",
+  "recentNotNow": "Not now on {date}",
+  "privacy": "This page only reads on this Mac. It sends nothing and changes no file in your folder.",
+  "noFolder": "Open a folder to see what waits on you",
   "more": "Show {count} more",
   "gone": "This was settled elsewhere, so nothing opened.",
   "notRead": {
@@ -52,5 +123,5 @@
     "harness": "Harness",
     "vault": "Unverified"
   },
-  "organizationRedirect": "In an organization folder, what waits for you is on Today, so this opened Today."
+  "organizationRedirect": "In an organization folder, what waits on you is on Today, so this opened Today."
 }

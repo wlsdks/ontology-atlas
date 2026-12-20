@@ -1,21 +1,19 @@
 {
   "title": "轮到你",
-  "lede": "此刻只有你能决定的事。点一行，就会打开决定它的地方。",
-  "head": "{count} 项在等待 · 最久的已等 {age}",
+  "head": "{count} 项在等待 · 最早的已等 {age}",
   "headCount": "{count} 项在等待",
-  "calm": "现在没有等你的事。当智能体为只有你能做的决定停下时，它会出现在这里。",
-  "privacy": "只在这台电脑上读取。不发送任何内容，也不写入文件。",
-  "noFolder": "打开一个文件夹，查看在等你的事",
+  "watch": "{running} 个 Claude Code 会话在工作 · 没有停下的",
   "groupStopped": "停下来等你的智能体",
-  "groupDecisions": "等待决定的事",
-  "waited": "已等 {age}",
+  "groupQuestions": "等你回答的问题",
+  "groupHarness": "Claude Code 习惯提议",
+  "waited": "{age}",
+  "stoppedFor": "已停 {time}",
   "ask": {
     "execute": "{agent} 想运行一条命令",
     "edit": "{agent} 想修改 {target}",
     "delete": "{agent} 想删除 {target}",
     "read": "{agent} 想读取这个文件夹之外的内容",
-    "other": "{agent} 在继续之前先问你",
-    "evidence": "在处理这个请求时提出：“{request}”"
+    "other": "{agent} 在继续之前先问你"
   },
   "session": {
     "approval": "Claude Code 正在 {worktree} 等你批准",
@@ -28,18 +26,91 @@
     "noNote": "没有留下备注。"
   },
   "question": {
-    "noAdvice": "智能体没有为这个问题留下建议。"
+    "noAdvice": "没有智能体的意见。"
   },
-  "harness": {
-    "title": "更改 Claude Code 每次会话开始时读取的内容"
+  "decide": {
+    "harness": "{title}：把这条备注加入 Claude Code 的记忆吗？",
+    "question": "{concept} 文档还没有定下这件事。请回答。",
+    "kept": "{concept} 文档里还有要你决定的事。请打开文档来决定。",
+    "execute": "可以运行这条命令吗？",
+    "edit": "可以修改这个文件吗？",
+    "delete": "可以删除它吗？",
+    "read": "可以读取这个文件夹之外的内容吗？",
+    "other": "可以继续吗？"
+  },
+  "artifact": {
+    "harness": "Claude Code 每次会话都会读到它",
+    "adds": "每次会话 +{bytes}",
+    "indexLine": "目录 {file} 中的一行：",
+    "question": "智能体在文档中留下的原文",
+    "kept": "智能体在文档中留下的备注和问题",
+    "execute": "{agent} 想运行的命令",
+    "edit": "{agent} 想修改的文件",
+    "delete": "{agent} 想删除的内容",
+    "read": "{agent} 想读取的位置",
+    "other": "{agent} 在问的事"
+  },
+  "consequence": {
+    "keep": {
+      "when": "应用后",
+      "then": "Claude Code 的记忆文件夹会多一条备注，每次开始会话时多读 {bytes}。可以撤销。"
+    },
+    "notNow": {
+      "when": "设为暂不",
+      "then": "只有它增长一半以上时才会再次出现。"
+    },
+    "answer": {
+      "when": "回答后",
+      "then": "智能体会把答案写进文档，并删除这个问题。"
+    },
+    "leave": {
+      "when": "保持不动",
+      "then": "问题会留在文档中，并继续在这里等待。"
+    },
+    "allow": {
+      "when": "允许后",
+      "then": "{agent} 会做这一次，然后继续手头的工作。"
+    },
+    "reject": {
+      "when": "拒绝后",
+      "then": "{agent} 会另找办法，或再次询问。"
+    }
+  },
+  "askInCard": "在这段对话的许可卡片上允许或拒绝",
+  "why": {
+    "evidence": "依据",
+    "concept": "概念",
+    "request": "请求",
+    "open": "展开",
+    "close": "收起"
   },
   "action": {
     "conversation": "打开对话",
     "workshop": "在工作室中查看",
     "document": "打开文档",
-    "unknowns": "在未验证中回答",
-    "improve": "在改进中查看"
+    "unknowns": "去写答案",
+    "improve": "查看备注并应用",
+    "notNow": "暂不",
+    "map": "在地图上查看"
   },
+  "notNowDone": "{title}：已设为暂不。只有增长一半以上时才会再次出现。",
+  "undo": "撤销",
+  "harnessFailed": "无法更改 Harness 提议。请在 Harness 中重试。",
+  "calm": "现在没有轮到你的事",
+  "calmBody": "智能体留下需要你决定的事时，会立刻出现在这里。",
+  "calmFacts": {
+    "working": "正在工作的 Claude Code",
+    "checked": "上次习惯检查",
+    "todayAt": "今天 {time}",
+    "questions": "{open} 个未决问题",
+    "documents": "来自 {read} 篇文档"
+  },
+  "recent": "最近的决定",
+  "recentKept": "{date} 应用 · 之后 {sessions} 个会话",
+  "recentWatching": "还需 {rest} 个会话才能判断",
+  "recentNotNow": "{date} 暂不",
+  "privacy": "此页面只在这台 Mac 上读取。不发送任何内容，也不修改文件夹中的文件。",
+  "noFolder": "打开一个文件夹，查看轮到你的事",
   "more": "再显示 {count} 项",
   "gone": "这件事已在别处决定，所以没有打开任何内容。",
   "notRead": {
@@ -52,5 +123,5 @@
     "harness": "Harness",
     "vault": "未验证"
   },
-  "organizationRedirect": "在组织文件夹中，等你的事在“今天”里，所以打开了“今天”。"
+  "organizationRedirect": "在组织文件夹中，轮到你的事在“今天”里，所以打开了“今天”。"
 }
