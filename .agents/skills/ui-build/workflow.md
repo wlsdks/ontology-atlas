@@ -25,6 +25,7 @@ The base persona is every developer. A screen spends one hero, draws a
 quantity, comparison or time as a small figure rather than a sentence when
 that is faster to read, and carries no more than its first five seconds need
 (`.claude/agents/product-designer.md` › The person and the bar).
+Every draft and build answers `docs/design/screen-judgement.md` first.
 
 1. **Capture today with real data.** Give the trio the owner's words, a
    capture of the screen today with the data the person really has (the
@@ -35,9 +36,11 @@ that is faster to read, and carries no more than its first five seconds need
    each source holds and what would need a new read or a decision; the
    designer draws distinct directions on that data (three for a new or
    regrouped surface, one inside a chosen shape).
-3. **Critique against the goal.** The planner and the content-designer each
-   write a critique before reading the other's, each point naming the goal it
-   serves. The designer merges, and the loop runs again while a critique still
+3. **Ask the persona panel, then critique against the goal.** The designer
+   runs `pnpm persona:ask` on its draft (`docs/design/persona-panel.md`) and
+   redraws before anyone critiques a draft the panel misread. Then the
+   planner and the content-designer each write a critique before reading the
+   other's, each point naming the goal it serves. The designer merges, and the loop runs again while a critique still
    names a goal the picture misses; the round cap in
    `docs/engineering/agent-team.md` › Messages holds, and the owner's words
    decide what the trio cannot settle.
@@ -46,8 +49,8 @@ that is faster to read, and carries no more than its first five seconds need
    and which parts are buildable now. The implementer builds from it without
    choosing a value.
 5. **After building**, the designer compares the captures with its mockups
-   at the same widths and walks the screen end to end; the planner judges it
-   as the person would. Fix what they find before the owner looks.
+   at the same widths, runs the persona panel on them and walks the screen end
+   to end; the planner judges it as the person would. Fix what they find before the owner looks.
 6. Put the agreed intent, the mockup paths (attached, never committed), what
    each agent changed and any open disagreement in the pull request.
 
