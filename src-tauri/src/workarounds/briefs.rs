@@ -105,7 +105,8 @@ pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
     let _ = write!(
         text,
         "\nWork in `{worktree}`, on branch `{branch}`, made from the commit the person has checked out. \
-         It has no installed dependencies: run `{INSTALL}` in it before any test or lint.\n\n\
+         It has no installed dependencies: run `{INSTALL}` in it before any test or lint, and leave \
+         them installed, since the check runs there without installing again.\n\n\
          1. Find what makes each wait or each silenced error necessary, and change that. Moving the \
          call into a helper, renaming it, or adding a timer, a catch or a lint disable elsewhere is \
          still a workaround.\n\
@@ -143,8 +144,9 @@ pub(crate) fn check(brief: &CheckBrief<'_>) -> String {
     }
     let _ = write!(
         text,
-        "\n1. Neither worktree has installed dependencies: run `{INSTALL}` in each first. If it \
-         fails in either, run nothing more and report `error` for both sides.\n\
+        "\n1. The old code has no installed dependencies: run `{INSTALL}` in it first; the new \
+         code's were installed by the conversation that made the fix, and you cannot write there. \
+         If the install fails, run nothing more and report `error` for both sides.\n\
          2. Pick the one command that runs these checks, such as the test runner on these files, \
          or the linter when a lint rule changed.\n\
          3. Run it from the root of the old code, then from the root of the new code, the same \
@@ -279,7 +281,7 @@ mod tests {
         }
         assert_eq!(text.trim_end().lines().last(), Some(RESULT_FORMAT));
         // An install that fails is reported as an error on both sides, which judges as not run.
-        assert!(text.contains(&format!("run `{INSTALL}` in each first")));
+        assert!(text.contains(&format!("run `{INSTALL}` in it first")));
         assert!(text.contains("report `error` for both sides"));
         assert!(text.contains("with your own shell from that worktree's root"));
     }

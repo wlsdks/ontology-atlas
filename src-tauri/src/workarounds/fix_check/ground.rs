@@ -60,21 +60,68 @@ pub(super) fn locate(
     })
 }
 
-/// Commits everything the fix worktree holds on the fix branch, when anything changed: the agent's
-/// own sandbox keeps Git's folders closed to it, so its turn ends with the changes uncommitted.
-/// The app's hardened Git runs no hook or monitor the worktree could name, and stores a link as a
-/// link.
-pub(super) fn commit(fix: &FixGround) -> Result<(), String> {
-    git(&fix.worktree, &["add", "--all"])?;
-    if run(&fix.worktree, &["diff", "--cached", "--quiet"])?.status.success() {
-        return Ok(());
-    }
-    let message = format!("fix: {} (an Atlas fix conversation)", fix.branch);
-    git(
+/// A file larger than this is not committed, nor a change larger than `LARGEST_CHANGE` in all.
+const LARGEST_FILE: u64 = 10 * 1024 * 1024;
+const LARGEST_CHANGE: u64 = 50 * 1024 * 1024;
+
+/// Why Atlas did not commit a fix, in the code the page reads (`fix-not-committed`).
+fn not_committed(why: &str, path: &str) -> String {
+    format!("fix-not-committed:{why}:{path}")
+}
+
+/// Commits everything the fix worktree holds on the fix branch, when anything changed, and answers
+/// the branch's commit: the agent's own sandbox keeps Git's folders closed to it, so its changes
+/// are uncommitted. Every conversation of the fix has ended first, so nothing changes the files
+/// while this runs. Only ordinary files and links are committed, each within `LARGEST_FILE` and
+/// all within `LARGEST_CHANGE`; anything else refuses the commit. The app's hardened Git runs no
+/// hook or monitor the worktree could name, and stores a link as a link, never reading through it.
+pub(super) fn commit(fix: &FixGround) -> Result<String, String> {
+    let status = git(
         &fix.worktree,
-        &["commit", "--quiet", "--no-verify", "--message", &message],
+        &["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"],
     )?;
-    Ok(())
+    let mut total = 0;
+    // Each entry is two status letters, a space, then the path.
+    for path in status.split(|byte| *byte == 0).filter_map(|entry| entry.get(3..)) {
+        if path.is_empty() {
+            continue;
+        }
+        let path = String::from_utf8_lossy(path).into_owned();
+        let Ok(meta) = std::fs::symlink_metadata(fix.worktree.join(&path)) else {
+            continue;
+        };
+        // A link is stored as its target's name; a folder that replaced a file has its files
+        // listed one by one.
+        if meta.is_symlink() || meta.is_dir() {
+            continue;
+        }
+        if !meta.is_file() {
+            return Err(not_committed("not-a-file", &path));
+        }
+        if meta.len() > LARGEST_FILE {
+            return Err(not_committed("too-large", &path));
+        }
+        total += meta.len();
+        if total > LARGEST_CHANGE {
+            return Err(not_committed("too-large", &path));
+        }
+    }
+    git(&fix.worktree, &["add", "--all"])?;
+    if !run(&fix.worktree, &["diff", "--cached", "--quiet"])?.status.success() {
+        let message = format!("fix: {} (an Atlas fix conversation)", fix.branch);
+        git(
+            &fix.worktree,
+            &["commit", "--quiet", "--no-verify", "--message", &message],
+        )?;
+    }
+    tip(fix)
+}
+
+/// The fix branch's commit, read in the checked-out folder.
+pub(super) fn tip(fix: &FixGround) -> Result<String, String> {
+    let reference = format!("refs/heads/{}^{{commit}}", fix.branch);
+    let out = git(&fix.repo_root, &["rev-parse", "--verify", "--quiet", &reference])?;
+    Ok(String::from_utf8_lossy(&out).trim().to_string())
 }
 
 /// A fresh detached worktree of the fix's base commit at `base`, made from the checked-out folder.

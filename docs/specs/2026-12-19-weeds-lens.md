@@ -359,4 +359,5 @@ slice adds with a decision record.
   not counted.
 - 2026-12-20: Atlas's own fix sandbox, its MCP tool and terminal removed after seven review rounds
   found ways out; commands run in the agent's own sandbox where the adapter supports it, otherwise
-  they ask, and Atlas commits the fix when the turn ends (decision 4b41d75f).
+  they ask; when the check is prepared Atlas ends the fix's conversations, commits the fix, and
+  reads it only from that commit (decision 4b41d75f).

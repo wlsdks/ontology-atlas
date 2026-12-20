@@ -83,11 +83,17 @@ impl FixFixture {
         }
     }
 
+    /// The fixing conversation's session, started in the fix's worktree.
     pub(crate) fn session(&self) -> FixSession {
+        self.session_in(&self.worktree)
+    }
+
+    pub(crate) fn session_in(&self, folder: &Path) -> FixSession {
         FixSession {
             fix_id: self.fix_id.clone(),
             fixes_root: self.fixes_root.clone(),
             ended: Default::default(),
+            folder: folder.to_path_buf(),
             agent: None,
         }
     }

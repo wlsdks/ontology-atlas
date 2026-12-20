@@ -529,8 +529,11 @@ export function useAcpSession({
         if (opened.gateRemovedMode !== null) {
           noteModeMoved(opened.gateRemovedMode, `mode-initial:${opened.gateRemovedMode}`);
         }
-        // Fail closed and say so: without its own sandbox the agent asks for each command.
-        if (fixId && !opened.fixSandboxed) push({ kind: 'notice', id: nextEventId(), text: 'fix-commands-ask' });
+        // Fail closed and say so: without its own sandbox, in a mode that keeps the gate, the agent
+        // asks for each command.
+        if (fixId && !opened.fixSandboxed && opened.gateRemovedMode === null) {
+          push({ kind: 'notice', id: nextEventId(), text: 'fix-commands-ask' });
+        }
         setStatusTracked('ready');
       }
       // The list is filled after the session stands, so it does not hold up the frame the screen appears in.

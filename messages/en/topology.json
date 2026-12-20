@@ -508,7 +508,8 @@
       "notRunReason": {
         "restarted": "Atlas was closed after this fix ran, and it keeps a check's result only while it is open.",
         "noReport": "The checking conversation ended without saying whether the check failed on the old code and passed on the new.",
-        "failedToRun": "The check could not run: the checking conversation did not start, or the check could not run on the old code."
+        "failedToRun": "The check could not run: the checking conversation did not start, or the check could not run on the old code.",
+        "notCommitted": "Atlas did not commit the fix: it holds something other than ordinary files and links, or a file over 10 MB, or more than 50 MB in all."
       },
       "checkAgain": "Check again",
       "sendBack": "Send this back to {agent}",

@@ -3,8 +3,9 @@
 //! and the checking conversation's result line. Verdicts live only while the app runs.
 //!
 //! A fix is found by the fix list's own lookup ([`super::fix_worktree::located`]), its base the
-//! commit the branch records it was made from. The recount reads only the files the change
-//! touched, at the base commit and in the worktree as the agent left it, committed or not.
+//! commit the branch records it was made from. Before either step every conversation of the fix
+//! ends; the recount then reads only the files the change touched, at the base commit and at the
+//! commit Atlas made of the fix, from Git's objects, never from a worktree an agent wrote in.
 
 mod changes;
 mod ground;
@@ -19,7 +20,7 @@ use workaround_count::verdict::{self, check_kind, parse_check_line};
 use workaround_count::{CheckPrepared, FixVerdict, WorkaroundFinding};
 
 use super::briefs::{self, CheckBrief};
-use super::fix_worktree::{FixStarts, WORKTREE_GONE, fixes_root};
+use super::fix_worktree::{FixStarts, WORKTREE_GONE, end_fix_conversations, fixes_root};
 
 /// The verdicts judged while the app runs, by fix.
 #[derive(Default)]
@@ -45,6 +46,7 @@ impl FixVerdicts {
 type Classify<'a> = &'a dyn Fn(&str, &str) -> Vec<WorkaroundFinding>;
 
 pub(crate) fn prepare(app: &AppHandle, fix_id: &str) -> Result<CheckPrepared, String> {
+    end_fix_conversations(app, fix_id)?;
     prepare_at(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
 }
 
@@ -53,6 +55,7 @@ pub(crate) fn judge(
     fix_id: &str,
     check_line: Option<&str>,
 ) -> Result<FixVerdict, String> {
+    end_fix_conversations(app, fix_id)?;
     let verdict = judge_at(
         &app.state::<FixStarts>(),
         &fixes_root(app)?,
@@ -71,22 +74,22 @@ fn base_worktree_of(worktree: &Path) -> PathBuf {
     worktree.with_file_name(name)
 }
 
-/// The fix's changes committed on its branch (`ground::commit`), then its check files ready in a
-/// worktree of its base. With none there is nothing to run and no worktree is made; the page judges
-/// at once.
+/// The fix's changes committed on its branch (`ground::commit`), then its check files, as that
+/// commit holds them, ready in a worktree of its base. With none there is nothing to run and no
+/// worktree is made; the page judges at once.
 fn prepare_at(
     starts: &FixStarts,
     fixes_root: &Path,
     fix_id: &str,
 ) -> Result<CheckPrepared, String> {
     let fix = ground::locate(starts, fixes_root, fix_id)?;
-    ground::commit(&fix)?;
-    let changed = changes::changed_files(&fix.worktree, &fix.base_commit)?;
-    let check_files = check_files(&fix.worktree, &changed);
+    let tip = ground::commit(&fix)?;
+    let changed = changes::changed_files(&fix.repo_root, &fix.base_commit, &tip)?;
+    let check_files = check_files(&changed);
     let base = base_worktree_of(&fix.worktree);
     if !check_files.is_empty() {
         ground::ready_base(&fix, &base)?;
-        changes::copy_into(&fix.worktree, &base, &check_files)?;
+        changes::fill_base(&base, &tip, &check_files)?;
     }
     let base_worktree = base.to_string_lossy().into_owned();
     let worktree = fix.worktree.to_string_lossy().into_owned();
@@ -105,8 +108,9 @@ fn prepare_at(
     })
 }
 
-/// Recounts the files the fix touched and judges it. A fix whose worktree is gone is judged so; the
-/// base worktree goes once judged, since a new check prepares it again.
+/// Recounts the files the fix's commit touched and judges it; what the worktree holds since is not
+/// read. A fix whose worktree is gone is judged so; the base worktree goes once judged, since a new
+/// check prepares it again.
 fn judge_at(
     starts: &FixStarts,
     fixes_root: &Path,
@@ -119,22 +123,23 @@ fn judge_at(
         Err(code) if code == WORKTREE_GONE => return Ok(FixVerdict::WorktreeGone),
         Err(code) => return Err(code),
     };
-    let changed = changes::changed_files(&fix.worktree, &fix.base_commit)?;
-    let check_files = check_files(&fix.worktree, &changed);
-    let (before, after) = changes::recount(&fix.worktree, &fix.base_commit, &changed, classify);
+    let tip = ground::tip(&fix)?;
+    let changed = changes::changed_files(&fix.repo_root, &fix.base_commit, &tip)?;
+    let check_files = check_files(&changed);
+    let (before, after) =
+        changes::recount(&fix.repo_root, &fix.base_commit, &tip, &changed, classify);
     let line = check_line.and_then(parse_check_line);
     let judged = verdict::judge(&before, &after, &check_files, line.as_ref());
     ground::drop_base(&fix);
     Ok(judged)
 }
 
-/// The changed files that are checks and still exist in the fix, in path order.
-fn check_files(worktree: &Path, changed: &[String]) -> Vec<String> {
+/// The changed files that are checks and ordinary files in the fix's commit, in path order.
+fn check_files(changed: &[changes::Changed]) -> Vec<String> {
     changed
         .iter()
-        .filter(|path| check_kind(path).is_some())
-        .filter(|path| changes::regular_file(worktree, path).is_some())
-        .cloned()
+        .filter(|file| file.regular_after && check_kind(&file.path).is_some())
+        .map(|file| file.path.clone())
         .collect()
 }
 

@@ -276,6 +276,7 @@ fn a_check_that_passes_on_the_old_code_is_check_passes_old() {
     let fixture = Fixture::new();
     fixture.remove_late_focus();
     fixture.add_test();
+    fixture.prepare().unwrap();
 
     let verdict = fixture.judge(Some(&result_line("pass", "pass")));
 
@@ -294,6 +295,7 @@ fn a_timer_wrapped_behind_a_helper_is_a_new_workaround() {
         "export function open(input) {\n  focusLater(() => input.focus());\n}\n",
     );
     fixture.add_test();
+    fixture.prepare().unwrap();
 
     let verdict = fixture.judge(Some(&result_line("fail", "pass")));
 
@@ -309,6 +311,7 @@ fn a_missing_or_malformed_result_line_is_not_run_without_a_report() {
     let fixture = Fixture::new();
     fixture.remove_late_focus();
     fixture.add_test();
+    fixture.prepare().unwrap();
     let no_report = FixVerdict::NotRun {
         reason: NotRunReason::NoReport,
     };
@@ -342,9 +345,11 @@ fn a_moved_worktree_is_gone_for_prepare_and_judge() {
     );
 }
 
+/// The base commit holds a link where the fix put a folder of checks: Git writes the check into a
+/// real folder of the base worktree and nothing through the link.
 #[cfg(unix)]
 #[test]
-fn a_check_is_never_copied_through_a_link_out_of_the_base() {
+fn a_check_is_never_written_through_a_link_out_of_the_base() {
     let outside_holder = tempfile::tempdir().unwrap();
     let outside = outside_holder.path().to_path_buf();
     let fixture = Fixture::with(|repo| {
@@ -360,14 +365,86 @@ fn a_check_is_never_copied_through_a_link_out_of_the_base() {
         "test('x', () => {});\n",
     );
 
-    let result = fixture.prepare();
+    let prepared = fixture.prepare().unwrap();
 
-    assert!(
-        matches!(&result, Err(code) if code.starts_with("worktree-failed:outside-base")),
-        "{:?}",
-        result.map(|prepared| prepared.check_files)
-    );
+    assert_eq!(prepared.check_files, vec!["checks/view.test.ts".to_string()]);
     assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
+    let checks = fixture.base().join("checks");
+    assert!(fs::symlink_metadata(&checks).unwrap().is_dir());
+}
+
+/// A background job of the agent swaps files for links to what its sandbox hides. Atlas commits
+/// them as links and reads and writes only through Git's objects, so no outside file is read into
+/// the fix, the count or the base, and none is written.
+#[cfg(unix)]
+#[test]
+fn a_file_swapped_for_a_link_is_committed_as_a_link_and_never_followed() {
+    let outside_holder = tempfile::tempdir().unwrap();
+    let outside = fs::canonicalize(outside_holder.path()).unwrap();
+    let secret = outside.join("secret.ts");
+    fs::write(&secret, format!("// SECRET\n{LATE_FOCUS}\n{LATE_FOCUS}\n{LATE_FOCUS}\n")).unwrap();
+    let victim = outside.join("victim.test.ts");
+    fs::write(&victim, "victim\n").unwrap();
+    let fixture = Fixture::new();
+    write(&fixture.worktree, LINT, "export default [{ rules: { 'no-late-focus': 'error' } }];\n");
+    for (path, target) in [(VIEW, &secret), (TEST, &victim)] {
+        let at = fixture.worktree.join(path);
+        let _ = fs::remove_file(&at);
+        fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(target, &at).unwrap();
+    }
+
+    let prepared = fixture.prepare().unwrap();
+
+    // The link is no check, and the branch holds the link's target name, not the file behind it.
+    assert_eq!(prepared.check_files, vec![LINT.to_string()]);
+    let stored = git(&fixture.repo, &["cat-file", "-p", &format!("{}:{VIEW}", fixture.fix_id)]);
+    assert_eq!(stored, secret.to_string_lossy());
+    assert!(!git(&fixture.repo, &["log", "-p", &fixture.fix_id]).contains("SECRET"));
+    let mut base_files = vec![fixture.base()];
+    while let Some(path) = base_files.pop() {
+        let meta = fs::symlink_metadata(&path).unwrap();
+        if meta.is_dir() && path.file_name().is_none_or(|name| name != ".git") {
+            base_files.extend(fs::read_dir(&path).unwrap().map(|entry| entry.unwrap().path()));
+        } else if meta.is_file() {
+            assert!(!fs::read_to_string(&path).unwrap_or_default().contains("SECRET"), "{path:?}");
+        }
+    }
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "victim\n");
+    // Three late focuses behind the link would be new workarounds; read through Git, none is.
+    let verdict = fixture.judge(Some(&result_line("fail", "pass")));
+    assert!(!matches!(verdict, FixVerdict::NewWorkaround { .. }), "{verdict:?}");
+}
+
+/// Only ordinary files and links are committed, and none too large. Git leaves a new special file
+/// out by itself; one in place of a committed file, or a file too large, refuses the commit with
+/// the reason, and nothing is committed.
+#[cfg(unix)]
+#[test]
+fn a_special_file_or_an_oversized_one_refuses_the_commit() {
+    let fixture = Fixture::new();
+    let mkfifo = |path: &Path| assert!(Command::new("mkfifo").arg(path).status().unwrap().success());
+    let new_pipe = fixture.worktree.join("pipe");
+    mkfifo(&new_pipe);
+    let tip = git(&fixture.repo, &["rev-parse", &fixture.fix_id]);
+    fixture.prepare().unwrap();
+    assert_eq!(git(&fixture.repo, &["rev-parse", &fixture.fix_id]), tip);
+    let view = fixture.worktree.join(VIEW);
+    fs::remove_file(&view).unwrap();
+    mkfifo(&view);
+    assert_eq!(
+        fixture.prepare().map(|_| ()),
+        Err(format!("fix-not-committed:not-a-file:{VIEW}"))
+    );
+    fs::remove_file(&view).unwrap();
+    git(&fixture.worktree, &["checkout", "--", VIEW]);
+    let large = fs::File::create(fixture.worktree.join("large.bin")).unwrap();
+    large.set_len(11 * 1024 * 1024).unwrap();
+    assert_eq!(
+        fixture.prepare().map(|_| ()),
+        Err("fix-not-committed:too-large:large.bin".to_string())
+    );
+    assert_eq!(git(&fixture.repo, &["rev-parse", &fixture.fix_id]), tip);
 }
 
 /// The review's reproduction: a check conversation rewrites the base worktree's `.git` file to lead

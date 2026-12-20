@@ -98,20 +98,23 @@ pub(crate) fn list(app: &AppHandle, vault_root: &str) -> Result<Vec<FixRecord>, 
     list_in(&app.state::<FixStarts>(), &fixes_root, &repo_root)
 }
 
-/// Ends its sessions' reach first: a conversation started for the fix keeps no folder of it.
+/// Ends its conversations first (`end_fix_conversations`).
 pub(crate) fn discard(app: &AppHandle, fix_id: &str) -> Result<(), String> {
-    end_fix_sessions(app, fix_id);
+    end_fix_conversations(app, fix_id)?;
     discard_in(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
 }
 
 pub(crate) fn remove(app: &AppHandle, fix_id: &str) -> Result<(), String> {
-    end_fix_sessions(app, fix_id);
+    end_fix_conversations(app, fix_id)?;
     remove_in(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
 }
 
-fn end_fix_sessions(app: &AppHandle, fix_id: &str) {
-    if let Some(sessions) = app.try_state::<crate::acp::session::AcpSessions>() {
-        sessions.end_fix(fix_id);
+/// Ends every conversation started for the fix, each agent's process group included, before
+/// Atlas commits, reads or deletes its files: nothing the agent started can change them after.
+pub(crate) fn end_fix_conversations(app: &AppHandle, fix_id: &str) -> Result<(), String> {
+    match app.try_state::<crate::acp::session::AcpSessions>() {
+        Some(sessions) => sessions.end_fix(fix_id),
+        None => Ok(()),
     }
 }
 

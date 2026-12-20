@@ -135,17 +135,39 @@ impl AcpSessions {
             .ok_or_else(|| "session-not-found".to_string())
     }
 
-    /// Marks every session started for `fix_id` as ended: discarding or removing the fix leaves
-    /// them no folder, even if a new fix is started later under the same name.
-    pub(crate) fn end_fix(&self, fix_id: &str) {
-        let Ok(map) = self.0.lock() else {
-            return;
-        };
-        for handle in map.values() {
-            if let Some(fix) = handle.fix.as_ref().filter(|fix| fix.fix_id == fix_id) {
-                fix.ended.store(true, std::sync::atomic::Ordering::Relaxed);
+    /// Takes every session started for `fix_id` out of the registry, marking each ended so it keeps
+    /// no folder even if a new fix is started later under the same name, and answers their pids.
+    fn take_fix(&self, fix_id: &str) -> Result<Vec<u32>, String> {
+        let mut map = self
+            .0
+            .lock()
+            .map_err(|_| "session-registry-poisoned".to_string())?;
+        let ids: Vec<String> = map
+            .iter()
+            .filter(|(_, handle)| handle.fix.as_ref().is_some_and(|fix| fix.fix_id == fix_id))
+            .map(|(id, _)| id.clone())
+            .collect();
+        let mut pids = Vec::new();
+        for id in ids {
+            if let Some(handle) = map.remove(&id) {
+                if let Some(fix) = &handle.fix {
+                    fix.ended.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+                pids.push(handle.pid);
             }
         }
+        Ok(pids)
+    }
+
+    /// Ends every conversation started for `fix_id`, its agent's whole process group with it, and
+    /// waits until they are gone: a job the agent left running in the background must not change
+    /// the fix's files while Atlas commits, reads or deletes them. A conversation the person goes
+    /// on with starts again.
+    pub(crate) fn end_fix(&self, fix_id: &str) -> Result<(), String> {
+        for pid in self.take_fix(fix_id)? {
+            acp::session::agent_process::terminate_tree(pid)?;
+        }
+        Ok(())
     }
 
     /// Queues the line behind the session's earlier ones and waits until it is written, or
@@ -1159,7 +1181,7 @@ mod tests {
     }
 
     #[test]
-    fn a_fix_session_allows_its_own_folders_and_asks_for_everything_else() {
+    fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
         use acp::session::fix_scope::fixture::FixFixture;
         use acp::session::permission_verdict::PermissionVerdict;
         let fix = FixFixture::new();
@@ -1180,10 +1202,8 @@ mod tests {
             verdict(&fix.worktree.join("app.ts")),
             PermissionVerdict::AllowInsideFixWorktree
         );
-        assert_eq!(
-            verdict(&fix.base.join("app.ts")),
-            PermissionVerdict::AllowInsideFixWorktree
-        );
+        // The check's worktree is the checking conversation's, not this one's.
+        assert_eq!(verdict(&fix.base.join("app.ts")), PermissionVerdict::Ask);
         assert_eq!(
             verdict(&fix.checkout.join("app.ts")),
             PermissionVerdict::Ask

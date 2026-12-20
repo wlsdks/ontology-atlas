@@ -87,6 +87,8 @@ export interface AcpClient {
     cwd: string;
     mcpServers?: unknown[];
     appendSystemPrompt?: string;
+    /** As on `newSession`: the adapter reads it again for the conversation it reopens. */
+    meta?: Record<string, unknown> | null;
   }): Promise<{ sessionId: string; choices: AcpSessionChoices }>;
   /** Some adapters do not offer this (claude's `session/set_model` is "no such method"), so failure is swallowed and false returned. */
   setModel(sessionId: string, modelId: string): Promise<boolean>;
@@ -307,6 +309,12 @@ export function createAcpClient(
       ? { systemPrompt: { mode: 'append', content: [{ type: 'text', text: append }] } }
       : { _meta: { systemPrompt: { append } } };
   };
+  /** Appended, never replacing: the agent's own instructions are what make that tool itself. A caller's `_meta` travels beside the prompt's. */
+  const promptAndMeta = (append: string | undefined, extra: Record<string, unknown> | null | undefined) => {
+    const prompt: { _meta?: Record<string, unknown> } = systemPromptParams(append);
+    const meta = extra ? { ...prompt._meta, ...extra } : prompt._meta;
+    return { ...prompt, ...(meta ? { _meta: meta } : {}) };
+  };
 
   return {
     initialize: async () => {
@@ -325,14 +333,10 @@ export function createAcpClient(
     },
     newSession: async (params) => {
       correlation.clear();
-      // Appended, never replacing: the agent's own instructions are what make that tool itself.
-      const prompt: { _meta?: Record<string, unknown> } = systemPromptParams(params.appendSystemPrompt);
-      const meta = params.meta ? { ...prompt._meta, ...params.meta } : prompt._meta;
       const result = await call('session/new', {
         cwd: params.cwd,
         mcpServers: params.mcpServers ?? [],
-        ...prompt,
-        ...(meta ? { _meta: meta } : {}),
+        ...promptAndMeta(params.appendSystemPrompt, params.meta),
       });
       const sessionId = typeof result.sessionId === 'string' ? result.sessionId : null;
       if (!sessionId) throw new Error('session/new response missing sessionId');
@@ -365,7 +369,7 @@ export function createAcpClient(
         sessionId: params.sessionId,
         cwd: params.cwd,
         mcpServers: params.mcpServers ?? [],
-        ...systemPromptParams(params.appendSystemPrompt),
+        ...promptAndMeta(params.appendSystemPrompt, params.meta),
       });
       // The calls it told again ran long ago: no later request is about one of them.
       correlation.clear();

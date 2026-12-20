@@ -115,6 +115,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
         cwd: vaultRoot,
         mcpServers,
         appendSystemPrompt: sessionSystemPrompt(hasVaultMcp, locale, systemPromptAppendixRef.current),
+        meta: fixStart?.sessionMeta ?? null,
       });
     } catch {
       keepDiagnostic('resume-failed');
@@ -129,8 +130,6 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     replay.rows.push({ kind: 'notice', id: nextEventId(), text: 'replay-cut-short' });
     updateEvents((previous) => [...replay.rows, ...previous.filter(isGateOff)]);
   }
-  // A resumed conversation was opened without the fix's sandbox settings, so only a new one has them.
-  const openedNew = session === null;
   session ??= await client.newSession({
     cwd: vaultRoot,
     mcpServers,
@@ -179,14 +178,19 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     }
   }
 
-  // A fix's mode lets its sandbox run commands without a card; refused, the gated mode stands and
-  // each command asks. Never without the sandbox settings, which a resumed conversation lacks.
+  // A fix's mode lets its sandbox run commands without a card, set on a resumed conversation too,
+  // which may come back in any mode. Refused, only a gated mode already applied is known to ask;
+  // otherwise the session might approve for itself, so it does not open.
   let fixSandboxed = false;
-  if (fixStart && openedNew) {
+  if (fixStart) {
     fixSandboxed = await client.setMode(session.sessionId, fixStart.mode);
     if (isStale()) return null;
     if (fixSandboxed) choices = { ...choices, currentModeId: fixStart.mode };
-    else keepDiagnostic(`fix-mode-failed:${fixStart.mode}`);
+    else {
+      const failure = `fix-mode-failed:${fixStart.mode}`;
+      keepDiagnostic(failure);
+      if (!gatedMode) throw new Error(failure);
+    }
   }
 
   // A resumed `session/load` can start in a mode the filter hides. Runs after the gate: the

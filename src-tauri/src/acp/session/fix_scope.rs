@@ -38,6 +38,9 @@ pub(crate) struct FixSession {
     /// Set when the fix is discarded or removed, shared by every copy of the session: it keeps no
     /// folder even if a new fix is started under the same name.
     pub(crate) ended: Arc<AtomicBool>,
+    /// The fix folder the conversation started in, the one place its edits apply unasked: the
+    /// checking conversation cannot change the fix it judges, nor the fixing one the check.
+    pub(crate) folder: PathBuf,
     /// How the agent was started so its commands run in its own sandbox; none when Atlas does not
     /// know how for this agent, and then each command asks.
     pub(crate) agent: Option<FixAgentStart>,
@@ -60,41 +63,46 @@ pub(crate) struct FixAgentStart {
     pub(crate) mode: String,
 }
 
-/// `agent_start` for the agent program `runtime_id` (`acp-registry.json`) started in `cwd`, one of
-/// the fix's `folders`, worktrees of the repository whose `.git` is `common`. Its sandbox may write
-/// in every one of them, the checking conversation installs in both, and in none of their Git
-/// folders. Only the two pinned adapters whose sandboxes Atlas read are started this way.
+/// `agent_start` for the agent program `runtime_id` (`acp-registry.json`) started in one of the
+/// fix's `folders`, worktrees of the repository whose `.git` is `common`. Its sandbox writes only
+/// in the folder it started in, never in a Git folder of the fix or the repository's: the checking
+/// conversation cannot change the fix it judges. Only the two pinned adapters whose sandboxes Atlas read are started
+/// this way.
 ///
-/// - Claude: client settings, which a repository's own settings cannot loosen. The sandbox must
-///   start or nothing runs; a sandboxed command runs without a card, an unsandboxed one never;
-///   no host is reachable. The `default` mode, since a new session starts in `auto`, where nothing
-///   is allowed unasked.
+/// - Claude: client settings, which a repository's own settings cannot loosen, and no settings
+///   file read at all (`settingSources`), so neither the repository's `.claude/` (its standing
+///   allows, its commands left outside the sandbox, its hooks) nor any other file adds to them;
+///   Atlas's own permissions come along instead. The sandbox must start or nothing runs; a
+///   sandboxed command runs without a card, an unsandboxed one never; no host is reachable. The
+///   `default` mode, since a new session starts in `auto`, where nothing is allowed unasked.
 /// - Codex: `workspace-write`, which runs what its sandbox allows without asking and keeps every
-///   `.git` read-only; its other writable folders and its network are pinned whatever a settings
-///   file says.
+///   `.git` read-only; no other writable folder and no network, whatever a settings file says.
 pub(crate) fn agent_start(
     runtime_id: &str,
-    cwd: &Path,
     folders: &[PathBuf],
     common: &Path,
 ) -> Option<FixAgentStart> {
-    let others: Vec<&PathBuf> = folders.iter().filter(|folder| *folder != cwd).collect();
     match runtime_id {
         "claude-acp" => {
             let mut closed: Vec<PathBuf> = folders.iter().map(|folder| folder.join(".git")).collect();
             closed.push(common.to_path_buf());
             Some(FixAgentStart {
                 env: Vec::new(),
-                session_meta: Some(json!({
-                    "claudeCode": { "options": { "settings": { "sandbox": {
-                        "enabled": true,
-                        "failIfUnavailable": true,
-                        "autoAllowBashIfSandboxed": true,
-                        "allowUnsandboxedCommands": false,
-                        "network": { "allowedDomains": [], "strictAllowlist": true },
-                        "filesystem": { "allowWrite": others, "denyWrite": closed },
-                    } } } }
-                })),
+                session_meta: Some(json!({ "claudeCode": { "options": {
+                    "settingSources": [],
+                    "settings": {
+                        "permissions": crate::acp::isolation::isolated_claude_permissions(),
+                        "sandbox": {
+                            "enabled": true,
+                            "failIfUnavailable": true,
+                            "autoAllowBashIfSandboxed": true,
+                            "allowUnsandboxedCommands": false,
+                            "excludedCommands": [],
+                            "network": { "allowedDomains": [], "strictAllowlist": true },
+                            "filesystem": { "allowWrite": [], "denyWrite": closed },
+                        },
+                    },
+                } } })),
                 mode: "default".to_string(),
             })
         }
@@ -103,7 +111,7 @@ pub(crate) fn agent_start(
                 (
                     "CODEX_CONFIG".to_string(),
                     json!({ "sandbox_workspace_write": {
-                        "writable_roots": others,
+                        "writable_roots": [],
                         "network_access": false,
                     } })
                     .to_string(),
@@ -137,19 +145,26 @@ pub(crate) fn begin(
         fix_id,
         fixes_root: crate::workarounds::fix_worktree::fixes_root(app)?,
         ended: Arc::default(),
+        folder: PathBuf::new(),
         agent: None,
     };
     let starts = app.state::<FixStarts>();
     let folder = fix_session_folder(&fix, &starts, cwd)?;
+    fix.folder.clone_from(&folder);
     let places = fix.places(&starts)?;
     let common = common_dir(&places.checkout)?;
-    fix.agent = agent_start(runtime_id, &folder, &places.folders, &common);
+    fix.agent = agent_start(runtime_id, &places.folders, &common);
     Ok((folder, fix))
 }
 
 impl FixSession {
+    /// The session's own folder while the fix still has it; none once discarded or moved.
     pub(crate) fn roots(&self, starts: &FixStarts) -> Result<Vec<PathBuf>, String> {
-        Ok(self.places(starts)?.folders)
+        let folders = self.places(starts)?.folders;
+        Ok(folders
+            .into_iter()
+            .filter(|folder| *folder == self.folder)
+            .collect())
     }
 
     pub(crate) fn places(&self, starts: &FixStarts) -> Result<FixPlaces, String> {

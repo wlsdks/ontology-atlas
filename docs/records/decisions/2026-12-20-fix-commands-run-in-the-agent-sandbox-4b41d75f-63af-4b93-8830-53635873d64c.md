@@ -12,14 +12,16 @@ half of ba95a928; its edit half, the fix worktree and the check stay.
 **Decision**: Atlas drops its fix sandbox, MCP tool, terminal and untrusted
 state. Commands run in the agent's own sandbox without a card where the
 adapter supports it; otherwise they ask, and the conversation says so.
-Claude starts with client settings (sandbox required, none unsandboxed, no
-host, the fix's Git folders unwritable) in `default`; Codex in
-`workspace-write`, roots and network pinned by `CODEX_CONFIG`. Atlas commits
-the fix when the turn ends. Residual risks: both read most of the disk;
-files that run later are as in any agent use; Claude calls its sandbox no
-security boundary; other servers' command tools and agent-written edits.
-**Dissent**: one Atlas boundary for every agent beats two vendors' settings
-that a version bump can change.
+Claude: client settings only, no settings file (sandbox required, none
+unsandboxed, no host, Git folders unwritable), mode `default`; Codex:
+`workspace-write`, `CODEX_CONFIG` pins roots and network. Each conversation
+writes only its own worktree. When check prepare starts, Atlas ends the fix's
+conversations, commits the fix, and reads it only from Git. Residual risks:
+both read most of the disk; files that run later are as in any agent use;
+Claude calls its sandbox no security boundary; a job escaping the process
+group; other servers' command tools; as 5f378ace said, rules the agent keeps
+in its own configuration, which Atlas cannot see. Not yet verified by running.
+**Dissent**: one Atlas boundary for every agent beats two vendors' settings.
 **Falsifier**: a fix command that runs without a card outside the agent's
 sandbox, writes a Git folder or reaches the network.
 **Owner**: the repository owner, 2026-12-20.
