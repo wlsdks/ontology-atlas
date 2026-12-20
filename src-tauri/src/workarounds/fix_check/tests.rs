@@ -424,6 +424,10 @@ fn a_fix_whose_git_folders_cannot_be_checked_runs_no_app_git_and_can_be_discarde
         fs::read_to_string(fixture.repo.join("README.md")).unwrap(),
         "repo\n"
     );
+    let listed =
+        super::super::fix_worktree::list_in(&fixture.starts, &fixture.fixes, &fixture.repo)
+            .unwrap();
+    assert_eq!(listed[0].state, workaround_count::FixState::Untrusted);
 
     fs::set_permissions(&hidden, fs::Permissions::from_mode(0o755)).unwrap();
     super::super::fix_worktree::discard_in(&fixture.starts, &fixture.fixes, &fixture.fix_id)

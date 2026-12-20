@@ -321,6 +321,37 @@ pub(crate) struct TerminalRequest {
     output_byte_limit: Option<u64>,
 }
 
+/// Checks, just before the person's yes on the agent's own shell command reaches the agent in the
+/// Atlas session `session_id`, that the command's fix may still run anything: the fix is found
+/// again and its Git folders walked (`FixSession::places`). That command runs outside the sandbox,
+/// so an untrusted fix answers `UNTRUSTED_LINE` and any other failure its code; the screen then
+/// refuses. A session started for no fix has nothing to check.
+#[tauri::command(async)]
+pub(crate) fn acp_fix_shell_check(
+    sessions: State<'_, AcpSessions>,
+    starts: State<'_, FixStarts>,
+    session_id: String,
+) -> Result<(), String> {
+    fix_shell_check(&sessions, &starts, &session_id)
+}
+
+pub(crate) fn fix_shell_check(
+    sessions: &AcpSessions,
+    starts: &FixStarts,
+    session_id: &str,
+) -> Result<(), String> {
+    let Some(fix) = sessions.fix_session(session_id)? else {
+        return Ok(());
+    };
+    fix.places(starts).map(|_| ()).map_err(|code| {
+        if code == fix_sandbox::UNTRUSTED_CODE {
+            fix_sandbox::UNTRUSTED_LINE.to_string()
+        } else {
+            code
+        }
+    })
+}
+
 /// Starts `request` for the Atlas session `session_id` (the id `acp_start` returned), or answers
 /// that it waits on a card.
 #[tauri::command(async)]
@@ -402,6 +433,6 @@ pub(crate) fn acp_terminal_release(
     Ok(())
 }
 
-#[cfg(test)]
 #[cfg(target_os = "macos")]
+#[cfg(test)]
 mod tests;

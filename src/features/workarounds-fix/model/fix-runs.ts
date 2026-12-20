@@ -126,10 +126,23 @@ export function createFixRunsStore({
     update(fixId, (run) => ({ ...run, phase: 'result', verdict }));
     onFixesChanged();
   };
+  /**
+   * A check Rust refused: a gone worktree is judged so; an untrusted fix gets no verdict, as Git's list,
+   * read again, says it (`untrusted`) and the lens shows only that; anything else did not run.
+   */
+  const failed = (fixId: string, error: unknown) => {
+    const code = failureCodeOf(error);
+    if (code === 'fix-untrusted') {
+      onFixesChanged();
+      return;
+    }
+    result(fixId, code === 'worktree-gone' ? { kind: 'worktreeGone' } : { kind: 'notRun', reason: 'failedToRun' });
+  };
+
   const judge = (fixId: string, line: string | null) => {
     bridge.judgeWorkaroundFix(fixId, line).then(
       (verdict) => result(fixId, verdict),
-      () => result(fixId, { kind: 'notRun', reason: 'failedToRun' }),
+      (error: unknown) => failed(fixId, error),
     );
   };
 
@@ -144,8 +157,7 @@ export function createFixRunsStore({
         update(fixId, (run) => ({ ...run, check: prepared.checkFiles.join(', ') }));
         send(fixId, 'checking', prepared.baseWorktree, prepared.brief);
       },
-      (error: unknown) =>
-        result(fixId, failureCodeOf(error) === 'worktree-gone' ? { kind: 'worktreeGone' } : { kind: 'notRun', reason: 'failedToRun' }),
+      (error: unknown) => failed(fixId, error),
     );
   };
 

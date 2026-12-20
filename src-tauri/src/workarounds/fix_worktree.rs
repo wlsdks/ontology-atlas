@@ -251,10 +251,19 @@ pub(super) fn list_in(
     repo_root: &Path,
 ) -> Result<Vec<FixRecord>, String> {
     let fixes = read_fixes(repo_root, &group_of(fixes_root, repo_root))?;
+    let common = common_dir(repo_root)?;
     Ok(fixes
         .into_iter()
-        .map(|fix| {
+        .map(|mut fix| {
             starts.remember(&fix.branch, repo_root);
+            // The list walks each fix's Git folders too, so the lens says a fix is untrusted
+            // before the person presses anything in it.
+            if fix.state != FixState::WorktreeGone
+                && let Some(admin) = verified_admin(&common, &fix.worktree)
+                && guard_git_folders(&fix, &common, admin).is_err()
+            {
+                fix.state = FixState::Untrusted;
+            }
             FixRecord {
                 fix_id: fix.branch.clone(),
                 branch: fix.branch,
@@ -284,16 +293,24 @@ pub(crate) fn located(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Re
     };
     // Nor may that `git` pass through a link a sandboxed command left in Git's folders of the fix;
     // a fix whose folders cannot be checked is no longer trusted at all.
+    guard_git_folders(&fix, &common, admin)?;
+    Ok(fix)
+}
+
+/// Walks Git's folders of `fix` (its administrative folder `admin`, its check worktree's, its own
+/// object store) for links a command left (`fix_sandbox::guard_git_folders`); `fix-untrusted` once
+/// that fails, and from then until the fix is discarded.
+fn guard_git_folders(fix: &Fix, common: &Path, admin: PathBuf) -> Result<(), String> {
     let temp_parent = temp_parent_of(&fix.worktree);
     let mut folders = vec![admin, fix_sandbox::private_objects_in(&temp_parent)];
-    if let Some(base) = repository::check_worktree(&fix)?
-        && let Some(base_admin) = repository::recorded_admin(&common, &base)
+    if let Some(base) = repository::check_worktree(fix)?
+        && let Some(base_admin) = repository::recorded_admin(common, &base)
     {
         folders.push(base_admin);
     }
     fix_sandbox::guard_git_folders(&temp_parent, &folders)
-        .map_err(|_| fix_sandbox::UNTRUSTED_CODE.to_string())?;
-    Ok(fix)
+        .map(|_| ())
+        .map_err(|_| fix_sandbox::UNTRUSTED_CODE.to_string())
 }
 
 /// The fix `fix_id` names as Git records it, its worktree not yet checked. Only what runs `git`

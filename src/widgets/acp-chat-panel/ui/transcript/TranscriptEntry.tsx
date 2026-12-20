@@ -60,6 +60,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   fold?: { line: string; doorLabel: string; onOpen: () => void } | null;
 }) {
   const t = useTranslations('acpChat');
+  // A fix's refused shell command says what the lens says of that fix, in the same words.
+  const tWorkarounds = useTranslations('topology.workarounds');
 
   const revealedText = useTypewriterReveal(
     event.kind === 'agent' ? event.text : '',
@@ -285,6 +287,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               ? t('notice.appliedWithoutReview', {
                 target: [appliedWrite.kind === 'known' ? t(`tool.${appliedWrite.text}`) : appliedWrite.text, event.concept].filter(Boolean).join(' · '),
               })
+              : event.text === 'fix-untrusted'
+                ? tWorkarounds('result.untrusted')
               : event.text === 'undo-not-ready'
                 ? t('notice.undoNotReady')
               : event.text === 'replay-cut-short'
