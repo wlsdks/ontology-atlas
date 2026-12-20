@@ -8,6 +8,7 @@
  *
  *   node scripts/lib/heavy-slots.mjs run --name <command name> -- <shell command>
  *   node scripts/lib/heavy-slots.mjs who            (`pnpm heavy:who`)
+ *   node scripts/lib/heavy-slots.mjs share          prints `export NAME=value` lines of `shareOfMachine`
  *
  * Beside each lock a holder file names the process, the worktree's folder name, the command's name
  * and the start time; no argument and no other path is written. `who` lists them, and names a
@@ -54,13 +55,16 @@ export function slotCount(env = process.env, cores = availableParallelism()) {
 }
 
 /**
- * What one step may start at once, so that all slots together fill the computer once: each runner
- * would otherwise start a process per core in every slot. A number the caller set stays; CI has the
- * whole machine.
+ * What one step may start at once, so that all slots together fill two thirds of the computer: each
+ * runner would otherwise start a process per core in every slot, and the person's own programs and
+ * other sessions are left the rest. On an 18-core Mac a Vitest run at 6 workers instead of 9 used
+ * 6.4 cores on average instead of 8.7 and took a third longer, with the same CPU seconds
+ * (2026-12-20, load 11-16), so the cap lowers the peak that spins the fans, not the work. A number
+ * the caller set stays; CI has the whole machine.
  */
 export function shareOfMachine(env = process.env, cores = availableParallelism()) {
   if (env.CI) return {};
-  const share = String(Math.max(2, Math.floor(cores / slotCount(env, cores))));
+  const share = String(Math.max(2, Math.floor((cores * 2) / 3 / slotCount(env, cores))));
   return Object.fromEntries(['CARGO_BUILD_JOBS', 'NEXTEST_TEST_THREADS', 'RUST_TEST_THREADS', 'VITEST_MAX_WORKERS']
     .filter((name) => !env[name]).map((name) => [name, share]));
 }
@@ -318,6 +322,10 @@ export function heavyCommandLine(command, name = commandName(command)) {
 
 async function main(argv) {
   const [verb, ...rest] = argv;
+  if (verb === 'share') {
+    for (const [name, value] of Object.entries(shareOfMachine())) process.stdout.write(`export ${name}=${value}\n`);
+    return 0;
+  }
   if (verb === 'who') {
     const directory = slotDirectory();
     for (const line of whoLines(listHolders({ directory }), { count: slotCount(), directory })) console.log(line);
@@ -325,7 +333,7 @@ async function main(argv) {
   }
   const split = rest.indexOf('--');
   if (verb !== 'run' || split < 0 || split === rest.length - 1) {
-    console.error('usage: heavy-slots.mjs run [--name <command name>] -- <shell command>\n       heavy-slots.mjs who');
+    console.error('usage: heavy-slots.mjs run [--name <command name>] -- <shell command>\n       heavy-slots.mjs who\n       heavy-slots.mjs share');
     return 2;
   }
   const nameAt = rest.indexOf('--name');

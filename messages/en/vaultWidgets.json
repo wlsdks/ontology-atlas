@@ -162,7 +162,7 @@
     "mentionLabel": "Pick a document{query}",
     "mentionFooter": "↑↓ move · ↵ pick · Esc close",
     "mentionRelationLabel": "Pick how this relates to \"{title}\"",
-    "mentionRelationFooter": "Saved as a relation in the info block at the top, and a link goes into the text",
+    "mentionRelationFooter": "Saved as a relation in the frontmatter at the top, and a link goes into the text",
     "mentionEmpty": "Nothing by that name in this folder",
     "mentionRelationAdded": "Relation added: it shows on the map",
     "mentionRelationExists": "Relation already exists",

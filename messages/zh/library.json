@@ -525,7 +525,7 @@
         "do": "删除那一行；如果它确实是一个概念，则把文件移出 Wiki 文件夹。"
       },
       "missing-field": {
-        "what": "文件顶部的信息块缺少 {field} 行。",
+        "what": "文件顶部的 frontmatter 缺少 {field} 行。",
         "do": "添加 {field} 行。"
       },
       "section-order-missing": {
@@ -622,7 +622,7 @@
       },
       "page-not-in-format": {
         "what": "此页面有不符合 Wiki 页面格式的地方。",
-        "do": "请检查五个章节和文件顶部的信息块。"
+        "do": "请检查五个章节和文件顶部的 frontmatter。"
       },
       "no-cited-fact": {
         "what": "答案没有说明出自来源的哪一处。",
@@ -942,7 +942,7 @@
       "rewritten": "重写自"
     },
     "evidenceMore": "显示观察到的内容",
-    "refreshBlockedHistory": "修订历史需要复核。指向早期版本的链接无效，因此无法请求刷新。请修正文件顶部信息块中的 answer_thread，再重新打开此答案。",
+    "refreshBlockedHistory": "修订历史需要复核。指向早期版本的链接无效，因此无法请求刷新。请修正文件顶部 frontmatter 中的 answer_thread，再重新打开此答案。",
     "refreshFailed": "无法请求刷新草稿。请稍后重试。"
   },
   "workspace": {
@@ -1048,9 +1048,9 @@
       },
       "undoneReason": {
         "notDraft": "它不是 status: draft，而计划只能写草稿。",
-        "duplicateKey": "页面顶部的信息块有两行 {key}:，读取方可能得出不同结论。",
+        "duplicateKey": "页面顶部的 frontmatter 有两行 {key}:，读取方可能得出不同结论。",
         "forbiddenKey": "它添加、修改或删除了 {key}: 这一行，而计划必须让这一行保持原样。",
-        "noFrontmatter": "它顶部没有信息块，因此无法作为草稿读取。",
+        "noFrontmatter": "它顶部没有 frontmatter，因此无法作为草稿读取。",
         "unreadable": "Atlas 无法回读它来检查。"
       },
       "undoneCopy": "Atlas 取出的文本保存在 {copy} 中。",

@@ -7,8 +7,8 @@
   "wholeProject": "온톨로지 전체",
   "rationaleMissingShort": "이유 없음",
   "save": {
-    "saving": "검토 결과 저장 중…",
-    "saved": "검토 결과를 Markdown으로 저장했어요",
-    "error": "검토 결과를 저장하지 못했어요"
+    "saving": "리뷰 결과 저장 중…",
+    "saved": "리뷰 결과를 Markdown으로 저장했어요",
+    "error": "리뷰 결과를 저장하지 못했어요"
   }
 }

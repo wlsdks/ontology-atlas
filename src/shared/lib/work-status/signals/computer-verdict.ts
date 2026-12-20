@@ -43,7 +43,7 @@ export interface ComputerJudgement {
   queueTimes: number | null;
   /** Worktrees at work in this sample. */
   atWork: number;
-  /** About how many worktrees this computer keeps up with; `null` without a 5-minute load average. */
+  /** About how many worktrees this computer keeps up with; `null` without a 5-minute load average or with no worktree using CPU in the window. */
   fit: number | null;
   /** `null` before the first good sample, which then sets the verdict at once. */
   hold: Hold | null;
@@ -58,10 +58,14 @@ export function worktreesAtWork(worktrees: Readonly<Record<string, WorktreeLoad>
   return Object.values(worktrees).filter(load => (load.cpuCores ?? 0) >= AT_WORK_CORES).length;
 }
 
-/** floor(A × 2.5 ÷ r5), at least 1: A the worktrees at work averaged over the window, r5 the 5-minute load per core. O(window). */
+/**
+ * floor(A × 2.5 ÷ r5), at least 1: A the worktrees at work averaged over the window, r5 the 5-minute
+ * load per core. With A at 0 no worktree used CPU, so there is nothing to scale and no estimate. O(window).
+ */
 export function fitOf(atWorkWindow: readonly number[], loadPerCore5: number | null): number | null {
   if (loadPerCore5 === null || loadPerCore5 <= 0 || atWorkWindow.length === 0) return null;
   const averageAtWork = atWorkWindow.reduce((sum, count) => sum + count, 0) / atWorkWindow.length;
+  if (averageAtWork === 0) return null;
   return Math.max(1, Math.floor((averageAtWork * OVER_TIMES) / loadPerCore5));
 }
 

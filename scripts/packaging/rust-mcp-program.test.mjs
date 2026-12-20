@@ -28,18 +28,39 @@ test('the Windows program is an .exe in both places and a cross build lands unde
   const windows = 'x86_64-pc-windows-msvc';
   assert.ok(sidecarPath(root, windows).endsWith('ontology-atlas-mcp-x86_64-pc-windows-msvc.exe'));
   assert.ok(
-    cargoProgramPath(root, windows, 'aarch64-apple-darwin').endsWith(
+    cargoProgramPath(root, windows, 'aarch64-apple-darwin', 'release', {}).endsWith(
       path.join('target', windows, 'release', 'ontology-atlas-mcp-rust.exe'),
     ),
   );
   assert.ok(
-    cargoProgramPath(root, 'aarch64-apple-darwin', 'aarch64-apple-darwin').endsWith(
+    cargoProgramPath(root, 'aarch64-apple-darwin', 'aarch64-apple-darwin', 'release', {}).endsWith(
       path.join('target', 'release', 'ontology-atlas-mcp-rust'),
     ),
   );
   assert.ok(
-    cargoProgramPath(root, windows, windows, 'debug').endsWith(path.join('target', 'debug', 'ontology-atlas-mcp-rust.exe')),
+    cargoProgramPath(root, windows, windows, 'debug', {}).endsWith(path.join('target', 'debug', 'ontology-atlas-mcp-rust.exe')),
     'the debug build CI test jobs place comes from target/debug',
+  );
+});
+
+test('the program is looked for in the folder CARGO_TARGET_DIR names, read from the checkout when relative', () => {
+  const host = 'aarch64-apple-darwin';
+  const shared = path.resolve(path.sep, 'shared', 'target');
+  assert.equal(
+    cargoProgramPath(root, host, host, 'release', { CARGO_TARGET_DIR: shared }),
+    path.join(shared, 'release', 'ontology-atlas-mcp-rust'),
+  );
+  assert.equal(
+    cargoProgramPath(root, host, host, 'release', { CARGO_TARGET_DIR: '../other/target' }),
+    path.resolve(root, '../other/target', 'release', 'ontology-atlas-mcp-rust'),
+  );
+  assert.equal(
+    cargoProgramPath(root, host, host, 'release', { CARGO_BUILD_TARGET_DIR: shared }),
+    path.join(shared, 'release', 'ontology-atlas-mcp-rust'),
+  );
+  assert.equal(
+    cargoProgramPath(root, host, host, 'release', {}),
+    path.join(root, 'src-tauri', 'target', 'release', 'ontology-atlas-mcp-rust'),
   );
 });
 

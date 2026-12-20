@@ -81,6 +81,7 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/lib/ci/focused-checks-proof.mjs', runs: 'nothing' },
   { command: 'node scripts/mcp/server-build/build-stale-server.mjs', runs: 'nothing' },
   { command: 'node scripts/mcp/server-build/wait-for-server-build.mjs', runs: 'nothing' },
+  { command: 'node scripts/lib/heavy-slots.mjs share', runs: 'nothing' },
   // `--skip-verify` builds without the check the script otherwise runs, so only that form is listed.
   { command: 'node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify', runs: 'nothing' },
   { command: 'node scripts/packaging/build-mcp-binary.mjs --skip-verify', runs: 'nothing' },

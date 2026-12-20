@@ -109,7 +109,7 @@ describe('ChecksPathView', () => {
 
   it('opens a detail for every row of every stage, and each row has a name (criterion 6)', async () => {
     renderSection(report);
-    for (const name of ['커밋', '푸시', '풀 리퀘스트', '병합 후']) {
+    for (const name of ['커밋', '푸시', '풀 리퀘스트', '머지 후']) {
       fireEvent.click(stageTab(name));
       const rows = options();
       expect(rows.length, name).toBeGreaterThan(0);

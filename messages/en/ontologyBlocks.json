@@ -21,7 +21,7 @@
   "newHeading": "New concepts {count}",
   "conflictHeading": "Address conflicts {count}",
   "conflictNone": "No conflicts: everything is new.",
-  "kindlessNote": "{count, plural, one {# file} other {# files}} excluded for missing kind (add kind: to the info block at the top of the file to import them)",
+  "kindlessNote": "{count, plural, one {# file} other {# files}} excluded for missing kind (add kind: to the frontmatter at the top of the file to import them)",
   "resolutionLabel": "Conflict handling",
   "resolutionSkip": "Skip",
   "resolutionPrefix": "Prefix the source folder's name",

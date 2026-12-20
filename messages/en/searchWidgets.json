@@ -11,7 +11,7 @@
     "kindLabel": "Kind",
     "projectLabel": "Project · {count}",
     "clearFilter": "Clear filters",
-    "emptyNoCorpus": "No concepts to search yet. Name a kind in the info block at the top of a file in this folder, and that file becomes your first concept.",
+    "emptyNoCorpus": "No concepts to search yet. Name a kind in the frontmatter at the top of a file in this folder, and that file becomes your first concept.",
     "emptyIndexed": "{count, plural, one {# item} other {# items}} searchable.",
     "emptyNoMatch": "No concept in {scope} matches \"{query}\".",
     "emptyNoMatchFiltered": "No results match \"{query}\" with the active filters. Clear the filters above to widen the search.",

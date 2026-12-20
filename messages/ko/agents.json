@@ -144,7 +144,7 @@
     "localTitleHint": "주소로 연결 · 키 필요 없음",
     "keysTitle": "API key",
     "keysTitleHint": "내 키, 키체인에 보관",
-    "externalTitle": "외부 모델로 검토",
+    "externalTitle": "외부 모델로 리뷰",
     "experimental": "실험 기능",
     "runnerOllama": "Ollama",
     "runnerLmStudio": "LM Studio",

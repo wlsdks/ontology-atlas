@@ -34,9 +34,9 @@ describe('how many slots', () => {
 });
 
 describe('what one step may start at once', () => {
-  it('gives every runner the cores divided by the slots, keeps a number the caller set, and leaves CI alone', () => {
-    assert.deepEqual(shareOfMachine({}, 18), { CARGO_BUILD_JOBS: '9', NEXTEST_TEST_THREADS: '9', RUST_TEST_THREADS: '9', VITEST_MAX_WORKERS: '9' });
-    assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: '6' }, 18).CARGO_BUILD_JOBS, '3');
+  it('gives every runner two thirds of the cores divided by the slots, keeps a number the caller set, and leaves CI alone', () => {
+    assert.deepEqual(shareOfMachine({}, 18), { CARGO_BUILD_JOBS: '6', NEXTEST_TEST_THREADS: '6', RUST_TEST_THREADS: '6', VITEST_MAX_WORKERS: '6' });
+    assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: '3' }, 18).CARGO_BUILD_JOBS, '4');
     assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: '40' }, 18).CARGO_BUILD_JOBS, '2');
     assert.equal(shareOfMachine({ CARGO_BUILD_JOBS: '4' }, 18).CARGO_BUILD_JOBS, undefined);
     assert.deepEqual(shareOfMachine({ CI: 'true' }, 18), {});
@@ -56,6 +56,16 @@ describe('what one step may start at once', () => {
       assert.equal(readFileSync(seen, 'utf8'), `${share} ${own}`);
       assert.equal(getPriority(), own);
     } finally { rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('gives the push hook\'s lanes the same share, since they run at once', { skip: process.platform === 'win32' && 'a POSIX hook' }, () => {
+    const hook = readFileSync(path.join(path.dirname(SELF), '..', '..', '.githooks', 'pre-push'), 'utf8');
+    const line = hook.split('\n').find((text) => /^eval .*heavy-slots\.mjs share/.test(text));
+    assert.ok(line, 'the push hook evaluates the share');
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CI|CARGO_BUILD_JOBS|NEXTEST_TEST_THREADS|RUST_TEST_THREADS|VITEST_MAX_WORKERS)$/.test(name)));
+    const shown = spawnSync('sh', ['-c', `${line}\necho "$VITEST_MAX_WORKERS $CARGO_BUILD_JOBS"`], { cwd: path.join(path.dirname(SELF), '..', '..'), env, encoding: 'utf8' });
+    const share = shareOfMachine(env);
+    assert.equal(shown.stdout.trim(), `${share.VITEST_MAX_WORKERS} ${share.CARGO_BUILD_JOBS}`);
   });
 
   it('counts browser and timing steps as measuring', () => {

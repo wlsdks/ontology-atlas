@@ -100,7 +100,10 @@ function answerForYouRows(byLocale) {
   };
 }
 
-/** Worktrees of a repository where agents work on the sample's own topics. */
+/**
+ * Worktrees of a repository where agents work on the sample's own topics: one session waits for
+ * the person, two agents work, and two worktrees have no agent, one of them merged.
+ */
 async function workshopRows() {
   const { CLAUDE, CLAUDE_LATER, NOW_S, main, row, working } = await importFixture(WORKSHOP_FIXTURE);
   return [
@@ -108,8 +111,20 @@ async function workshopRows() {
     working("feat/partial-refund-points", CLAUDE),
     working("fix/coupon-minimum-on-cancel", CLAUDE_LATER),
     row("feat/reservation-hold-time", { agentProcesses: [{ pid: 301, tool: "codex", startedAt: NOW_S - 3600 }] }),
+    row("docs/refund-policy-notes", { lastCommitAt: NOW_S - 2 * 86_400 }),
     row("fix/account-closure-copy", { standing: "merged", ahead: 0 }),
   ];
+}
+
+/** What the Claude Code sessions say of themselves: the first waits for approval, the second works. */
+const WORKSHOP_SESSIONS = [
+  { worktreeId: "feat-partial-refund-points", pid: 101, state: "waitingApproval" },
+  { worktreeId: "fix-coupon-minimum-on-cancel", pid: 102, state: "working" },
+];
+
+/** Hands the Workshop's stub the sessions' answer before the page first asks. */
+function answerWorkshopSessions(sessions) {
+  window.__workStatusSessions?.(sessions);
 }
 
 const GIB = 1024 ** 3;
@@ -167,5 +182,6 @@ export async function nativeStubScripts(files) {
     { script: keepRuntimeBridge },
     ...workshopScripts,
     { script: routeWorkshopCommands },
+    { script: answerWorkshopSessions, arg: WORKSHOP_SESSIONS },
   ];
 }

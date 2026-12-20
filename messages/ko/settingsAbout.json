@@ -40,7 +40,7 @@
   "licencesFailed": "라이선스 파일을 읽지 못했어요.",
   "licencesClose": "닫기",
   "diagnosticsCaption": "버그를 알릴 때 쓰는 사실이에요. 폴더 이름과 경로는 넣지 않아요.",
-  "diagnosticsPreview": "미리 보기",
+  "diagnosticsPreview": "미리보기",
   "diagnosticsHide": "숨기기",
   "diagnosticsCopy": "복사",
   "diagnosticsCopied": "복사했어요",

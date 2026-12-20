@@ -69,11 +69,11 @@ function screenLists(room: RoomEntry): ScreenLists {
   return { commits: activity?.onBase ? Math.min(commits, BASE_SCREEN_COMMITS) : commits, files: activity?.files.length ?? 0, areas: changedAreas(activity?.files ?? []).length };
 }
 
-function RoomFace({ room, live, face, copy, retiring, showOwner, alone }: { room: RoomEntry; live: RoomLive; face: FaceSize; copy: RoomCopy; retiring: boolean; showOwner: boolean; alone: boolean }) {
-  if (face.size !== 'large') return <MiniRoom room={room} live={live} copy={copy} showOwner={showOwner} retiring={retiring} />;
+function RoomFace({ room, live, face, copy, retiring, showOwner, alone, linked }: { room: RoomEntry; live: RoomLive; face: FaceSize; copy: RoomCopy; retiring: boolean; showOwner: boolean; alone: boolean; linked: boolean }) {
+  if (face.size !== 'large') return <MiniRoom room={room} live={live} copy={copy} showOwner={showOwner} retiring={retiring} linked={linked} />;
   const lists = screenLists(room);
   const areas = listsAreas(face.w, lists, alone);
-  return <LargeRoom room={room} live={live} unit={face.unit} rows={screenRows(face)} fileColumns={fileColumns(face.w, lists.commits > 0, areas)} areas={areas} copy={copy} retiring={retiring} />;
+  return <LargeRoom room={room} live={live} unit={face.unit} rows={screenRows(face)} fileColumns={fileColumns(face.w, lists.commits > 0, areas)} areas={areas} copy={copy} retiring={retiring} linked={linked} />;
 }
 
 /** A merged room fades its content to its own wall, then the wall fades, in the last moments of its stay. */
@@ -228,11 +228,11 @@ function DrawnRoom({ room, live, box, copy, retiring, showOwner, alone, reduced,
           className={cn(styles.face, styles.notched)}
           style={{ width: faces.leaving.w, height: faces.leaving.h }}
         >
-          <RoomFace room={faces.leaving.room} live={live} face={faces.leaving} copy={copy} retiring={retiring} showOwner={showOwner} alone={alone} />
+          <RoomFace room={faces.leaving.room} live={live} face={faces.leaving} copy={copy} retiring={retiring} showOwner={showOwner} alone={alone} linked={false} />
         </div>
       ) : null}
       <div key={`face-${current.id}`} data-room-face data-spread={current.size === 'mini' && current.w >= SPREAD_MINI_W} data-unit={current.unit} className={cn(styles.face, styles.notched, 'h-full w-full')}>
-        {faces.ready ? <RoomFace room={room} live={live} face={current} copy={copy} retiring={retiring} showOwner={showOwner} alone={alone} /> : null}
+        {faces.ready ? <RoomFace room={room} live={live} face={current} copy={copy} retiring={retiring} showOwner={showOwner} alone={alone} linked={!ghost} /> : null}
       </div>
       {onPress && !ghost ? (
         <button
@@ -248,6 +248,9 @@ function DrawnRoom({ room, live, box, copy, retiring, showOwner, alone, reduced,
     </div>
   );
 }
+
+/** The height of the line under the stage (`LayoutInput.footH`): one body line and its space above. */
+const FOOT_H = 40;
 
 function Placed({ box, children, className, testId, id }: { box: Box; children: ReactNode; className?: string; testId?: string; id?: string }) {
   return (
@@ -307,7 +310,7 @@ function FloorPlate({ session, name, total, waiting, attention, onStage, below, 
 }
 
 /**
- * The lower floor's heading: what the floors below hold, with how many of their rooms are working.
+ * The lower floor's heading: how many rooms the floors below hold and how many of them are working.
  * A plate beside a single row of rooms, or a line above them.
  */
 function FloorHeading({ kind, working, total }: { kind: 'plate' | 'line'; working: number; total: number }) {
@@ -320,9 +323,6 @@ function FloorHeading({ kind, working, total }: { kind: 'plate' | 'line'; workin
   );
   return (
     <div className={cn(styles.floorHeading, 'h-full w-full')} data-kind={kind} data-testid="work-floor-heading">
-      <div className={cn(styles.floorHeadingName, 'text-body leading-body font-[var(--font-weight-emphasis)]')}>
-        {t('floor.below')}
-      </div>
       {kind === 'plate' ? <div className="mt-0.5 text-label leading-label">{sum}</div> : <span className="text-body leading-body">{sum}</span>}
     </div>
   );
@@ -403,7 +403,7 @@ function emphasise(board: HTMLElement | null, event: ReactPointerEvent<HTMLEleme
  * where each room was drawn, and nothing reads the DOM to lay them out. Pressing a room opens the
  * room panel beside the building.
  */
-export function WorkBuilding({ tracks, live, seenRunningAt, baseBranch, nowMs, arrange = 'folder', onArrange, repo = '' }: {
+export function WorkBuilding({ tracks, live, seenRunningAt, baseBranch, nowMs, arrange = 'folder', onArrange, repo = '', foot }: {
   tracks: WorkTracks;
   /** What the session list, the file-change pulse and load say beside Git. */
   live: BuildingLive;
@@ -415,6 +415,8 @@ export function WorkBuilding({ tracks, live, seenRunningAt, baseBranch, nowMs, a
   onArrange?: (arrange: WorkshopArrangement) => void;
   /** The repository's name, for the board with no session. */
   repo?: string;
+  /** What the page says right under the last row of rooms or session blocks, in either arrangement. */
+  foot?: ReactNode;
 }) {
   const t = useTranslations('workStatus');
   const reduced = usePrefersReducedMotion();
@@ -453,7 +455,8 @@ export function WorkBuilding({ tracks, live, seenRunningAt, baseBranch, nowMs, a
     floors: shown.floors.map(floor => ({ key: floor.key, rooms: floor.rooms.map(room => room.key) })),
     hasShelf,
     stageLists,
-  }), [size, shown, hasShelf, stageLists]);
+    footH: foot ? FOOT_H : 0,
+  }), [size, shown, hasShelf, stageLists, foot]);
   const firstStageBox = shown.stage.length > 0 ? layout.rooms.get(shown.stage[0].key) : undefined;
   const stageRows = firstStageBox ? screenRows(firstStageBox) : 0;
 
@@ -588,6 +591,11 @@ export function WorkBuilding({ tracks, live, seenRunningAt, baseBranch, nowMs, a
                 <Room key={room.key} room={room} live={liveOf(room)} box={box} copy={copy} retiring={retiring.has(room.key)} showOwner={!layout.banded} alone={alone} reduced={reduced} windowKey={windowKey} pressed={pressedRoom?.key === room.key} onPress={pressRoom} panelId={panelId} />
               ) : null;
             })}
+            {layout.foot ? (
+              <Placed box={layout.foot} testId="work-building-foot" className="flex items-center">
+                {foot}
+              </Placed>
+            ) : null}
             {layout.shelf ? (
               <Placed box={layout.shelf} id={SHELF_DOM_ID}>
                 <RoomShelf merged={shelfMerged} untouched={plan.shelf.untouched} baseBranch={baseBranch} nowMs={nowMs} />
@@ -602,6 +610,8 @@ export function WorkBuilding({ tracks, live, seenRunningAt, baseBranch, nowMs, a
           <SessionBoard board={board} sessions={tracks.sessions} load={live.load.status === 'read' ? live.load.sample : null} copy={copy} repo={repo} pressedKey={pressedRoom?.key ?? null} onPressFolder={pressFolder} onShowFolders={showFolders} />
         </div>
       ) : null}
+      {/* By folder the line sits in the building, under the stage; by session, under the blocks. */}
+      {bySession ? <div className="shrink-0 px-10 pt-3">{foot}</div> : null}
     </div>
     <RoomPanel room={pressedRoom} live={live} tracks={tracks} copy={copy} id={panelId} onClose={closePanel} />
     </div>

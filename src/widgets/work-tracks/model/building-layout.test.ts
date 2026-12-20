@@ -41,6 +41,19 @@ describe('layoutBuilding', () => {
     expectNoOverlap([...result.rooms.values()]);
   });
 
+  it('keeps a foot line under the stage in place whatever it opens, and puts what it opens below it with no heading', () => {
+    const folded = layout({ stage: keys('s', 3), floors: [], hasShelf: false, footH: 40 });
+    const opened = layout({ stage: keys('s', 3), floors: [{ key: '', rooms: keys('m', 4) }], hasShelf: true, footH: 40 });
+    const stage = folded.rooms.get('s0')!;
+    expect(folded.foot).toEqual({ x: 0, y: stage.y + stage.h, w: 1776, h: 40 });
+    expect(opened.foot).toEqual(folded.foot);
+    expect(opened.rooms.get('s0')).toEqual(stage);
+    expect(opened.heading).toBeNull();
+    for (const box of [...keys('m', 4).map(key => opened.rooms.get(key)!), opened.shelf!]) expect(box.y).toBeGreaterThanOrEqual(opened.foot!.y + opened.foot!.h);
+    expectNoOverlap([...opened.rooms.values(), opened.shelf!, opened.foot!]);
+    expect(folded.height).toBeGreaterThanOrEqual(folded.foot!.y + folded.foot!.h);
+  });
+
   it('keeps one height under every room\'s screen at every width', () => {
     const roomAt = (width: number) => layout({ width, height: 1020, stage: keys('s', 3), hasShelf: false }).rooms.get('s0')!;
     expect([roomAt(1296).h, roomAt(2300).h]).toEqual([12 + SCREEN_H + 68, 12 + SCREEN_H + 68]);

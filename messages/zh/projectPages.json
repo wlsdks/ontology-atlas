@@ -22,7 +22,7 @@
     "nextSlotPrompt": "在这个 Ontology Atlas 文件夹中新建一个项目。先用 list_concepts 查看现有项目，再给我看一个名称，以及一句话说明这些代码是为了创造什么而存在。我批准后，用 add_concepts（一条，kind: \"project\"）创建。",
     "stageTitle": "创建第一个项目",
     "stageBody": "项目是一篇说明这份代码为了构建什么而存在的文档。写下名称和一句话定义，文件夹中会生成文档，并在这里显示为卡片。",
-    "emptyStateDesc": "在文件夹中创建一份项目文档，它就会出现在这里。在文件顶部的信息块中写入 `kind: project`。"
+    "emptyStateDesc": "在文件夹中创建一份项目文档，它就会出现在这里。在文件顶部的 frontmatter 中写入 `kind: project`。"
   },
   "detail": {
     "topBarProjectsLabel": "领域",

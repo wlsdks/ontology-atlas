@@ -1,5 +1,5 @@
 {
-  "title": "Agent",
+  "title": "Chat",
   "close": "Close panel",
   "unsupported": "This answer was made without reading the folder. Do not take it as fact.",
   "boundary": "Here the agent reads your document folder and the code repository it belongs to, and writes only the folder's Markdown. It cannot run commands; work that needs them is better done by the AI in your own terminal.",

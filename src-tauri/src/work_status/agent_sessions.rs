@@ -26,7 +26,8 @@ mod tests;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
@@ -107,10 +108,15 @@ struct Reader {
     answered: Vec<(u32, String)>,
 }
 
-/// Held through one read: the list call (killed after 5 s) and at most 1 MiB of files per joined
-/// session. An ask finding it held answers `None` at once, so no page ask waits on it; only a
-/// switch waits out the read in flight.
+/// Held through one read: one list call per config home, one after another (each killed after
+/// 5 s), and at most 1 MiB of files per joined session. An ask finding it held answers `None` at
+/// once, so no page ask waits on it; only a switch waits out the read in flight.
 static READER: Mutex<Option<Reader>> = Mutex::new(None);
+/// Set as soon as the person switches the read off, before the switch waits out a read in flight,
+/// so that read asks no further config home.
+static SWITCHED_OFF: AtomicBool = AtomicBool::new(false);
+/// One read of every config home ends within this, however many homes it asks.
+pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(10);
 
 /// Each Claude Code session standing in one of the repository's worktrees, with what it says of
 /// itself, and how the last read went. Reads the list when `Pace` allows, else answers from the
@@ -131,13 +137,13 @@ pub(super) fn sessions_read(
     let sessions = claude_sessions(processes);
     let worktrees = worktree_folders(root);
     if reader.pace.take_turn(Instant::now(), &sessions) {
-        let (status, listed) = match read_list(working_folder, !reader.names_off) {
-            Ok(listed) => (ReadStatus::Read, listed),
-            Err(status) => (status, vec![]),
-        };
+        let (status, listed) = read_list(working_folder, !reader.names_off);
+        // A long read counts from its end, so the next one never follows it at once.
+        reader.pace.read_ended(Instant::now());
         reader.take(status, listed);
+        // Rows some home gave are followed even when another home's call failed.
         #[cfg(target_os = "macos")]
-        if reader.status == ReadStatus::Read {
+        if reader.status == ReadStatus::Read || !reader.listed.is_empty() {
             let joined = joined(&reader.listed, &sessions, &worktrees);
             let homes = config_homes();
             if reader
@@ -216,6 +222,7 @@ fn now_ms() -> i64 {
 /// and holds here, so an ask already on its way starts nothing. The pace is kept: switching back
 /// on reads one second after the last read at the soonest. The same choice again changes nothing.
 pub(super) fn set_reading(on: bool) {
+    SWITCHED_OFF.store(!on, Ordering::SeqCst);
     let Ok(mut guard) = READER.lock() else {
         return;
     };
@@ -274,16 +281,134 @@ pub(crate) fn claude_sessions(processes: &[AgentProcess]) -> Vec<SeenSession> {
     sessions
 }
 
+/// At most this many config homes holding a session are asked, one after another, within
+/// `READ_DEADLINE`.
 #[cfg(target_os = "macos")]
-fn read_list(working_folder: &Path, keep_names: bool) -> Result<Vec<ListedSession>, ReadStatus> {
-    let home = crate::home::home_folder();
-    let home = home.ok_or(ReadStatus::NotFound)?;
-    let program = call::installed_program(&home).ok_or(ReadStatus::NotFound)?;
-    let command = call::list_command(&program, &home, working_folder);
-    listed_from(
-        call::run_capped(command, call::TIME_LIMIT, call::OUTPUT_CAP_BYTES),
+pub(crate) const HOMES_CAP: usize = 8;
+/// Entries of one `sessions/` folder looked at for a session file.
+#[cfg(target_os = "macos")]
+const SESSIONS_LISTING_CAP: usize = 4096;
+
+/// The sessions of every config home: `~/.claude` asked as before, each other home named to the
+/// program by `CLAUDE_CONFIG_DIR`; with them the read's status, as `listed_across` tells it.
+#[cfg(target_os = "macos")]
+fn read_list(working_folder: &Path, keep_names: bool) -> (ReadStatus, Vec<ListedSession>) {
+    let Some(home) = crate::home::home_folder() else {
+        return (ReadStatus::NotFound, vec![]);
+    };
+    let Some(program) = call::installed_program(&home) else {
+        return (ReadStatus::NotFound, vec![]);
+    };
+    let deadline = Instant::now() + READ_DEADLINE;
+    let switched_off = || SWITCHED_OFF.load(Ordering::SeqCst);
+    let homes = config_homes();
+    read_homes(
+        &program,
+        &home,
+        &homes,
+        working_folder,
         keep_names,
+        deadline,
+        &switched_off,
     )
+}
+
+/// `read_list` with its program, home folder, config homes, deadline and switch given.
+#[cfg(target_os = "macos")]
+pub(crate) fn read_homes(
+    program: &Path,
+    home: &Path,
+    homes: &[PathBuf],
+    working_folder: &Path,
+    keep_names: bool,
+    deadline: Instant,
+    switched_off: &dyn Fn() -> bool,
+) -> (ReadStatus, Vec<ListedSession>) {
+    let default_home = home.join(".claude");
+    let bounds = ReadBounds {
+        deadline,
+        switched_off,
+    };
+    listed_across(homes, keep_names, &bounds, |config_home, time_limit| {
+        let config_dir = (config_home != default_home).then_some(config_home);
+        let command = call::list_command(program, home, config_dir, working_folder);
+        call::run_capped(command, time_limit, call::OUTPUT_CAP_BYTES)
+    })
+}
+
+/// When a read of several homes stops asking: at its deadline, or once the read is switched off.
+#[cfg(target_os = "macos")]
+pub(crate) struct ReadBounds<'a> {
+    pub(crate) deadline: Instant,
+    pub(crate) switched_off: &'a dyn Fn() -> bool,
+}
+
+/// Each config home's list, asked one home after another through `call` with the time it may
+/// take, merged with one row per session. A home whose `sessions/` folder holds no session file
+/// runs nothing and does not count toward `HOMES_CAP`, so a call that went well is a home that
+/// holds sessions. One such call makes the read `Read` with the merged rows, though another home
+/// failed; only when every home asked failed is the read the first failure. A deadline reached
+/// before a home is asked counts as that home timing out. A read switched off asks no further
+/// home. O(homes × listing cap + listed²).
+#[cfg(target_os = "macos")]
+pub(crate) fn listed_across(
+    homes: &[PathBuf],
+    keep_names: bool,
+    bounds: &ReadBounds<'_>,
+    mut call: impl FnMut(&Path, Duration) -> Result<Vec<u8>, call::CallFailure>,
+) -> (ReadStatus, Vec<ListedSession>) {
+    let mut merged: Vec<ListedSession> = vec![];
+    let mut read_any = false;
+    let mut failure = None;
+    let asked = homes
+        .iter()
+        .filter(|config_home| holds_session_files(config_home))
+        .take(HOMES_CAP);
+    for config_home in asked {
+        if (bounds.switched_off)() {
+            break;
+        }
+        let left = bounds.deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            failure.get_or_insert(ReadStatus::TimedOut);
+            break;
+        }
+        match listed_from(call(config_home, left.min(call::TIME_LIMIT)), keep_names) {
+            Ok(listed) => {
+                read_any = true;
+                for session in listed {
+                    if !merged.iter().any(|kept| same_session(kept, &session)) {
+                        merged.push(session);
+                    }
+                }
+            }
+            Err(status) => {
+                failure.get_or_insert(status);
+            }
+        }
+    }
+    match failure {
+        Some(status) if !read_any => (status, merged),
+        _ => (ReadStatus::Read, merged),
+    }
+}
+
+/// Whether the home's `sessions/` folder holds a session file (`<pid>.json`).
+#[cfg(target_os = "macos")]
+fn holds_session_files(config_home: &Path) -> bool {
+    std::fs::read_dir(config_home.join("sessions")).is_ok_and(|entries| {
+        entries
+            .take(SESSIONS_LISTING_CAP)
+            .filter_map(Result::ok)
+            .any(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
+    })
+}
+
+/// Two homes list one session when they give the same process start: its pid and when it began.
+/// A session id alone is no key, since two `claude -c` runs share one.
+#[cfg(target_os = "macos")]
+fn same_session(kept: &ListedSession, other: &ListedSession) -> bool {
+    kept.pid == other.pid && kept.started_at_ms == other.started_at_ms
 }
 
 /// The list in what a call printed, or the reason there is none.
@@ -304,8 +429,8 @@ pub(crate) fn listed_from(
 
 /// Only macOS can run the program with no network, so only macOS runs it.
 #[cfg(not(target_os = "macos"))]
-fn read_list(_working_folder: &Path, _keep_names: bool) -> Result<Vec<ListedSession>, ReadStatus> {
-    Err(ReadStatus::Unsupported)
+fn read_list(_working_folder: &Path, _keep_names: bool) -> (ReadStatus, Vec<ListedSession>) {
+    (ReadStatus::Unsupported, vec![])
 }
 
 /// The main checkout and each linked worktree Git records that lies under it or names this

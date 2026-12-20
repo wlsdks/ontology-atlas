@@ -525,7 +525,7 @@
         "do": "その行を削除してください。本当に概念なら、ファイルをwikiフォルダの外へ移してください。"
       },
       "missing-field": {
-        "what": "ファイル先頭の情報ブロックに{field}の行がありません。",
+        "what": "ファイル先頭のfrontmatterに{field}の行がありません。",
         "do": "{field}の行を追加してください。"
       },
       "section-order-missing": {
@@ -622,7 +622,7 @@
       },
       "page-not-in-format": {
         "what": "Wikiページの形式に合わない箇所があります。",
-        "do": "5つのセクションとファイル先頭の情報ブロックを確かめてください。"
+        "do": "5つのセクションとファイル先頭のfrontmatterを確かめてください。"
       },
       "no-cited-fact": {
         "what": "回答が、資料のどこに基づくかを示していません。",
@@ -942,7 +942,7 @@
       "rewritten": "書き直しの元"
     },
     "evidenceMore": "観察された内容を表示",
-    "refreshBlockedHistory": "改訂履歴の確認が必要です。以前のバージョンへのリンクが無効なため、更新を依頼できません。ファイル先頭の情報ブロックにあるanswer_threadを直してから、この回答を開き直してください。",
+    "refreshBlockedHistory": "改訂履歴の確認が必要です。以前のバージョンへのリンクが無効なため、更新を依頼できません。ファイル先頭のfrontmatterにあるanswer_threadを直してから、この回答を開き直してください。",
     "refreshFailed": "更新の下書きを依頼できませんでした。しばらくしてからもう一度試してください。"
   },
   "workspace": {
@@ -1048,9 +1048,9 @@
       },
       "undoneReason": {
         "notDraft": "status: draftとは書かれておらず、スケジュールが書き込めるのは下書きだけです。",
-        "duplicateKey": "ページ先頭の情報ブロックに{key}: の行が2つあり、読む側で解釈が分かれる状態でした。",
+        "duplicateKey": "ページ先頭のfrontmatterに{key}: の行が2つあり、読む側で解釈が分かれる状態でした。",
         "forbiddenKey": "{key}: の行を追加・変更・削除していました。スケジュールはこの行を元のまま残す必要があります。",
-        "noFrontmatter": "先頭に情報ブロックがなく、下書きとして読めませんでした。",
+        "noFrontmatter": "先頭にfrontmatterがなく、下書きとして読めませんでした。",
         "unreadable": "Atlasが確認のために読み戻すことができませんでした。"
       },
       "undoneCopy": "Atlasが取り除いたテキストは{copy}に保存されています。",
