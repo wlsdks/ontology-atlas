@@ -17,7 +17,7 @@ function labelsIn(locale: string, messages: Record<string, unknown>) {
 }
 
 describe('useOntologyKindLabel', () => {
-  // Developers say "component" and 기능; the files keep the value `element`.
+  // The screen uses the words developers say; the files keep the value `element`.
   it('names the file values capability and element in the words developers use', () => {
     const english = labelsIn('en', en);
     const korean = labelsIn('ko', ko);

@@ -176,7 +176,7 @@ export const VOCABULARY = {
     },
   },
   // The kinds' display words follow developer usage (decision "Display words follow developer
-  // usage"): a capability is 기능 and an element 컴포넌트 on screen, while files keep `element`.
+  // usage"): Korean screens use the developers' words for capability and component, while files keep `element`.
   kindWord: {
     applies: ['ko'],
     notApplicable: {
@@ -192,8 +192,8 @@ export const VOCABULARY = {
       fileNames: /^firstRun\.preview\.starterNames\./,
     },
   },
-  // The Review destination's name in Korean: 리뷰 is the developers' word (decision "Display words
-  // follow developer usage"); the labels that name the screen may not go back to 검토.
+  // The Review destination's Korean name is the developers' loanword (decision "Display words
+  // follow developer usage"); the labels that name the screen may not go back to the older word.
   reviewWord: {
     applies: ['ko'],
     notApplicable: {
