@@ -25,8 +25,6 @@
     },
     "chatAction": {
       "chat": "대화 열기",
-      "signIn": "로그인",
-      "signingIn": "로그인하는 중…",
       "signInGuide": "로그인 방법",
       "install": "설치",
       "installGuide": "설치 방법",
@@ -241,10 +239,6 @@
         "title": "로그인 상태를 확인하는 중",
         "body": "잠시 뒤 다음 단계가 여기 보여요."
       },
-      "signInApp": {
-        "title": "로그인해요",
-        "body": "브라우저에서 로그인하면 앱이 쓰는 {agent} 폴더에 로그인이 남아요."
-      },
       "signInTerminal": {
         "title": "터미널에서 로그인해요",
         "body": "{agent}는 터미널의 로그인을 그대로 써요. 아래 명령으로 로그인한 뒤 에이전트 다시 찾기를 눌러요."
@@ -286,6 +280,7 @@
     "copyCommand": "복사",
     "copyCommandName": "명령 복사: {command}",
     "factsTitle": "이 에이전트",
+    "details": "자세히",
     "facts": {
       "launch": "실행 방식",
       "program": "프로그램",

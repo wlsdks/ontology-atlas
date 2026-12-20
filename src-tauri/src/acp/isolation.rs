@@ -1,7 +1,9 @@
 mod credential_mirror;
 mod sign_in;
 
-pub(crate) use sign_in::{sign_in_isolated, signed_in_here, stop_sign_in};
+pub(crate) use sign_in::{
+    SIGN_IN_FOLDER_ENV, sign_in_command, sign_in_isolated, signed_in_here, stop_sign_in,
+};
 
 use std::path::{Path, PathBuf};
 

@@ -258,6 +258,7 @@ pub fn run() {
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
+        .manage(acp::install::setup::commands::SetupJobs::default())
         .manage(AcpSessions::default())
         .manage(open_vault::OpenVaults::default())
         .manage(open_vault::session::HeldFolders::default())
@@ -388,6 +389,11 @@ pub fn run() {
             acp::runtime::acp_install_cli,
             acp::runtime::acp_install_progress,
             acp::runtime::acp_prepare_adapter,
+            acp::install::setup::commands::acp_setup_plan,
+            acp::install::setup::commands::acp_setup_run,
+            acp::install::setup::commands::acp_setup_stop,
+            acp::install::setup::commands::acp_setup_stop_sign_in,
+            acp::install::setup::commands::acp_setup_remove,
             acp::session::acp_start,
             acp::session::acp_send,
             acp::session::acp_stop,
@@ -666,6 +672,10 @@ pub fn run() {
             acp::isolation::stop_sign_in();
             if let Some(fetches) = app_handle.try_state::<acp::install::adapter::AdapterFetches>() {
                 fetches.terminate_all();
+            }
+            if let Some(setups) = app_handle.try_state::<acp::install::setup::commands::SetupJobs>()
+            {
+                setups.stop_all();
             }
             // After the agents, so the last scan sees what they left.
             agent_undo::end_open_turns_on_exit();

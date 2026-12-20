@@ -4,9 +4,11 @@ import { useTranslations } from 'use-intl';
 
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { authRepairOf, isGuardedRuntime } from '@/features/acp-session';
+import { AgentSetupCard, SETS_UP_IN_APP } from '@/features/agent-setup';
+import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
-import { Button, CompactCopyButton, Surface } from '@/shared/ui';
+import { Button, CompactCopyButton, Disclosure, Surface } from '@/shared/ui';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -45,6 +47,12 @@ export function ChatAgentDetail({
   const mark = markOf(runtime, entry.client);
   const repair = authRepairOf(runtime.id);
   const terminalCommand = lane.reason === 'signIn' && repair.tool === 'codex' ? repair.command : null;
+  /* A setup or sign-in finished here: every screen asks detection again, and the chat opens. */
+  const setUpReady = () => {
+    onRuntimesChanged();
+    announceAcpRuntimesChanged();
+    onOpenChat(runtime.id);
+  };
   return (
     <article
       aria-labelledby="agents-chat-detail-name"
@@ -75,42 +83,34 @@ export function ChatAgentDetail({
           {/* The check's own press stands in for this one, so the pane never offers two checks. */}
           {guarded && lane.action !== 'check' ? doctor.scanButton : null}
         </div>
-        {runtime.description ? (
-          // The row is the full-width item and the text holds the reading width: a width limit on the
-          // row itself lets the description fit beside the name and squeeze it.
-          <div className="basis-full" data-testid="agents-chat-description">
-            <p className="break-keep text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)] max-w-[42rem]">
-              {runtime.description}
-            </p>
-          </div>
-        ) : null}
       </header>
 
-      <NextStepCard
-        entry={entry}
-        terminalCommand={terminalCommand}
-        press={
-          lane.action ? (
-            <ChatPress
-              lane={lane}
-              runtimeId={runtime.id}
-              agentName={entry.label}
-              website={runtime.website}
-              onOpenChat={onOpenChat}
-              doctor={{
-                signIn: () => void doctor.signIn(),
-                signingIn: doctor.signingIn,
-                scan: () => void doctor.scan(),
-                scanning: doctor.scanning,
-              }}
-            />
-          ) : nextStepOf(lane, false) === 'noChat' && mcpLane ? (
-            <Button variant="outline" size="md" onClick={onOpenMcp}>
-              {t('chat.toMcp')}
-            </Button>
-          ) : null
-        }
-      />
+      {lane.action === 'setUp' ? (
+        <AgentSetupCard runtimeId={runtime.id} onReady={setUpReady} removable className="p-6" />
+      ) : (
+        <NextStepCard
+          entry={entry}
+          terminalCommand={terminalCommand}
+          press={
+            lane.action ? (
+              <ChatPress
+                lane={lane}
+                runtimeId={runtime.id}
+                agentName={entry.label}
+                website={runtime.website}
+                onOpenChat={onOpenChat}
+                doctor={{ scan: () => void doctor.scan(), scanning: doctor.scanning }}
+              />
+            ) : nextStepOf(lane, false) === 'noChat' && mcpLane ? (
+              <Button variant="outline" size="md" onClick={onOpenMcp}>
+                {t('chat.toMcp')}
+              </Button>
+            ) : null
+          }
+        />
+      )}
+      {/* What Atlas installed stays removable once the agent is ready. */}
+      {lane.reason === 'ready' && SETS_UP_IN_APP.has(runtime.id) ? <AgentSetupCard runtimeId={runtime.id} removeOnly /> : null}
 
       {doctor.result ? (
         <Surface open className="min-w-0">
@@ -265,6 +265,14 @@ function AgentFacts({ entry, guarded, footer }: { entry: ChatAgentEntry; guarded
           </div>
         ))}
       </dl>
+      {runtime.description ? (
+        // The registry writes this line in English for every language, so it waits behind Details.
+        <Disclosure summary={tChat('details')} summaryTestId="agents-chat-details" className="mt-1">
+          <p data-testid="agents-chat-description" lang="en" className="mt-2 break-keep text-body leading-prose text-[color:var(--color-text-tertiary)] max-w-[42rem]">
+            {runtime.description}
+          </p>
+        </Disclosure>
+      ) : null}
       {footer ? <div className="mt-1 border-t border-[color:var(--color-border-soft)] pt-4">{footer}</div> : null}
     </section>
   );

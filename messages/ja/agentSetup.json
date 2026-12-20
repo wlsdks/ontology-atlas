@@ -1,0 +1,63 @@
+{
+  "card": {
+    "title": "ここでClaudeが答えられます",
+    "factFound": "{thing}: このコンピュータにあります",
+    "factMissing": "{thing}: まだありません",
+    "things": {
+      "program": "Claude Code",
+      "runtime": "Node.js（Claude Codeの実行に必要）",
+      "signIn": "サインイン"
+    },
+    "account": "ClaudeのPro、Max、Ultra、Team、EnterpriseまたはConsoleアカウントが必要です。無料プランにはClaude Codeが含まれていません。",
+    "setUp": "Claudeを準備する",
+    "other": "ほかの方法で答える"
+  },
+  "sheet": {
+    "title": "AtlasでClaudeを準備する",
+    "lede": "Atlas専用のフォルダにインストールします。システムとターミナルは変わらず、Atlasを削除すると一緒に削除されます。",
+    "stepNode": "nodejs.orgからNode.js {version}をダウンロード（{size}）し、公開されたファイルと一致するか確認",
+    "stepCli": "npmレジストリからClaude Code {version}をインストール",
+    "stepConnector": "Claude CodeがAtlasの中で答えるための接続ツールをダウンロード（{size}）",
+    "stepSignIn": "そのあとブラウザでClaudeにサインイン",
+    "leaves": "nodejs.orgとnpmレジストリにダウンロードのリクエストだけを送ります。フォルダの内容は送りません。",
+    "commands": "実際のコマンドを表示",
+    "install": "インストール",
+    "cancel": "キャンセル"
+  },
+  "progress": {
+    "step": "ステップ{n}/{total}: {step} · {done}/{all} MB",
+    "stepOnly": "ステップ{n}/{total}: {step}",
+    "steps": {
+      "node": "Node.js",
+      "cli": "Claude Code",
+      "connector": "接続ツール"
+    },
+    "stop": "停止",
+    "starting": "開始しています…"
+  },
+  "checking": "このコンピュータでClaudeを探しています…",
+  "signIn": {
+    "action": "Claudeにサインイン",
+    "again": "サインインページをもう一度開く",
+    "waiting": "ブラウザでサインインを完了してください。終わると自動で次に進みます。",
+    "notFinished": "サインインが完了しませんでした。Claudeはインストール済みです。準備ができたらサインインしてください。"
+  },
+  "error": {
+    "hashMismatch": "ダウンロードしたNode.jsが公開ファイルと一致しなかったため削除しました。何もインストールしていません。もう一度お試しください。",
+    "network": "接続が切れてダウンロードが止まりました。何もインストールしていません。オンラインに戻ったらもう一度お試しください。",
+    "offline": "このコンピュータはオフラインです。Claudeの準備には約{size}のダウンロードが必要です。オンラインに戻ったらもう一度お試しください。",
+    "disk": "準備には{size}必要ですが、このディスクの空きは{free}です。空き容量を増やしてからもう一度お試しください。",
+    "installFailed": "Claude Codeをインストールできませんでした（{reason}）。Atlasが追加したものは削除しました。もう一度お試しください。",
+    "unsupported": "この種類のコンピュータでは、AtlasはまだClaudeを準備できません。ほかの方法で答えることはできます。",
+    "tryAgain": "もう一度試す"
+  },
+  "codex": {
+    "terminal": "Codexは今のところターミナルからサインインします。そこで一度サインインすれば、Atlasはそのサインインを使います。"
+  },
+  "remove": {
+    "action": "Atlasがインストールしたものを削除",
+    "body": "Atlasが準備したNode.js、Claude Code、サインインを削除します。ご自身でインストールしたClaude Codeには触れません。",
+    "removing": "削除しています…",
+    "failed": "すべては削除できませんでした（{reason}）。残ったものはアプリのフォルダーにあります。もう一度お試しください。"
+  }
+}

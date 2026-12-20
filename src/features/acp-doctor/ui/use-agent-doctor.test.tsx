@@ -551,6 +551,16 @@ describe('completion that survives unmount', () => {
     expect(screen.queryByTestId('agent-doctor-progress')).toBeNull();
   });
 
+  it('leaves the setup card\'s run to the card, live and held', async () => {
+    diagnoseAgent.mockResolvedValue([ok('cli')]);
+    lastInstallProgress.mockResolvedValue({ ...done, job: 'setup' });
+    renderHarness();
+    await waitFor(() => expect(emitProgress).not.toBeNull());
+    emitProgress?.({ ...done, job: 'setup', stage: 'downloading', received: 1, total: 2, step: 1, steps: 3, stepKind: 'node' });
+    await waitFor(() => expect(lastInstallProgress).toHaveBeenCalled());
+    expect(screen.queryByTestId('agent-doctor-progress')).toBeNull();
+  });
+
   it('keeps a subscription event that arrived before the held progress', async () => {
     diagnoseAgent.mockResolvedValue([ok('cli')]);
     // Rust holds an old completion while a new install is running.

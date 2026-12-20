@@ -9,7 +9,7 @@ use crate::acp::bounded_command::bounded_output;
 /// Change the hash and file names with the version; contract tests catch a mismatch.
 pub(crate) const MANAGED_NODE_VERSION: &str = "v24.22.1";
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ManagedNodeArtifact {
     pub platform: &'static str,
     pub filename: &'static str,
@@ -71,23 +71,32 @@ fn managed_node_install_dir(app_data_dir: &Path, artifact: &ManagedNodeArtifact)
 }
 
 pub(crate) fn managed_node_bin_dir(app_data_dir: &Path) -> Option<PathBuf> {
-    let artifact = MANAGED_NODE?;
-    let root = managed_node_install_dir(app_data_dir, &artifact);
+    Some(managed_node_bin_dir_for(app_data_dir, &MANAGED_NODE?))
+}
+
+pub(crate) fn managed_node_bin_dir_for(
+    app_data_dir: &Path,
+    artifact: &ManagedNodeArtifact,
+) -> PathBuf {
+    let root = managed_node_install_dir(app_data_dir, artifact);
     // Windows archives put `node.exe` and `npm.cmd` at the root, with no `bin/`.
-    Some(if cfg!(windows) {
+    if cfg!(windows) {
         root
     } else {
         root.join("bin")
-    })
+    }
 }
 
-pub(crate) fn managed_node_present(app_data_dir: &Path) -> bool {
-    managed_node_bin_dir(app_data_dir)
-        .map(|bin| {
-            bin.join(if cfg!(windows) { "node.exe" } else { "node" })
-                .exists()
-        })
-        .unwrap_or(false)
+fn node_present_at(bin: &Path) -> bool {
+    bin.join(if cfg!(windows) { "node.exe" } else { "node" })
+        .exists()
+}
+
+pub(crate) fn managed_node_present_for(
+    app_data_dir: &Path,
+    artifact: &ManagedNodeArtifact,
+) -> bool {
+    node_present_at(&managed_node_bin_dir_for(app_data_dir, artifact))
 }
 
 pub(crate) fn managed_node_plan() -> Option<String> {
@@ -99,7 +108,7 @@ pub(crate) fn managed_node_plan() -> Option<String> {
     ))
 }
 
-fn download_url(artifact: &ManagedNodeArtifact) -> String {
+pub(crate) fn download_url(artifact: &ManagedNodeArtifact) -> String {
     format!(
         "https://nodejs.org/dist/{MANAGED_NODE_VERSION}/{}",
         artifact.filename
@@ -121,39 +130,113 @@ pub(crate) fn ensure_managed_node(
     report: NodeProgress<'_>,
 ) -> Result<PathBuf, String> {
     let artifact = MANAGED_NODE.ok_or_else(|| "unsupported-platform".to_string())?;
-    let bin =
-        managed_node_bin_dir(app_data_dir).ok_or_else(|| "unsupported-platform".to_string())?;
-    if managed_node_present(app_data_dir) {
+    let fetch = |url: &str, dest: &Path, stop: &std::sync::atomic::AtomicBool| {
+        download_with_progress(
+            url,
+            dest,
+            artifact.bytes,
+            std::time::Duration::from_secs(660),
+            stop,
+            report,
+        )
+    };
+    let run = |command: std::process::Command| run_extract(command);
+    install_node(
+        app_data_dir,
+        &artifact,
+        &fetch,
+        &run,
+        &std::sync::atomic::AtomicBool::new(false),
+        report,
+    )
+}
+
+/// Downloads the archive into this path, under the app's Node root.
+pub(crate) fn archive_path(app_data_dir: &Path, artifact: &ManagedNodeArtifact) -> PathBuf {
+    managed_node_root(app_data_dir).join(artifact.filename)
+}
+
+/// The one extract command: the setup sheet shows it and `install_node` runs it.
+pub(crate) fn extract_command(archive: &Path, into: &Path) -> std::process::Command {
+    #[cfg(windows)]
+    {
+        let mut c = std::process::Command::new("powershell");
+        crate::child_process::no_console::hide_console(&mut c);
+        c.args(["-NoProfile", "-Command", "Expand-Archive", "-LiteralPath"])
+            .arg(archive)
+            .arg("-DestinationPath")
+            .arg(into)
+            .arg("-Force");
+        c
+    }
+    #[cfg(not(windows))]
+    {
+        let mut c = std::process::Command::new("/usr/bin/tar");
+        c.arg("-xzf").arg(archive).arg("-C").arg(into);
+        c
+    }
+}
+
+/// Downloads into the archive path; `Err` carries the reason code.
+pub(crate) type NodeFetch<'a> =
+    &'a dyn Fn(&str, &Path, &std::sync::atomic::AtomicBool) -> Result<(), String>;
+/// Runs one command to its end; `Err` carries the reason code.
+pub(crate) type NodeRun<'a> = &'a dyn Fn(std::process::Command) -> Result<(), String>;
+
+/// Download, hash check, extract, place. Any failure removes what this call wrote, so a hash
+/// mismatch or a dropped connection leaves the Node root as it found it.
+pub(crate) fn install_node(
+    app_data_dir: &Path,
+    artifact: &ManagedNodeArtifact,
+    fetch: NodeFetch<'_>,
+    run: NodeRun<'_>,
+    stop: &std::sync::atomic::AtomicBool,
+    report: NodeProgress<'_>,
+) -> Result<PathBuf, String> {
+    let bin = managed_node_bin_dir_for(app_data_dir, artifact);
+    if node_present_at(&bin) {
         return Ok(bin);
     }
+    let root = managed_node_root(app_data_dir);
+    let root_existed = root.exists();
+    let outcome = install_node_steps(app_data_dir, artifact, fetch, run, stop, report);
+    if outcome.is_err() {
+        remove_node_install(app_data_dir, artifact, root_existed);
+    }
+    outcome.map(|()| bin)
+}
 
+fn install_node_steps(
+    app_data_dir: &Path,
+    artifact: &ManagedNodeArtifact,
+    fetch: NodeFetch<'_>,
+    run: NodeRun<'_>,
+    stop: &std::sync::atomic::AtomicBool,
+    report: NodeProgress<'_>,
+) -> Result<(), String> {
     let root = managed_node_root(app_data_dir);
     std::fs::create_dir_all(&root).map_err(|err| format!("node-dir-failed:{err}"))?;
-    let archive = root.join(artifact.filename);
+    let archive = archive_path(app_data_dir, artifact);
     let _ = std::fs::remove_file(&archive);
 
-    download_with_progress(
-        &download_url(&artifact),
-        &archive,
-        artifact.bytes,
-        std::time::Duration::from_secs(660),
-        report,
-    )?;
+    fetch(&download_url(artifact), &archive, stop)?;
+    if stop.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("stopped".to_string());
+    }
 
     report("verifying", None, None);
     let verified = file_sha256_matches(&archive, artifact.sha256)
         .map_err(|err| format!("node-read-failed:{err}"))?;
     if !verified {
-        let _ = std::fs::remove_file(&archive);
         return Err("node-hash-mismatch".to_string());
     }
 
     report("extracting", None, None);
-    extract(&archive, &root)?;
+    run(extract_command(&archive, &root))?;
     let _ = std::fs::remove_file(&archive);
 
-    let unpacked = root.join(format!("node-{MANAGED_NODE_VERSION}-{}", artifact.platform));
-    let target = managed_node_install_dir(app_data_dir, &artifact);
+    let unpacked = unpacked_dir(app_data_dir, artifact);
+    let target = managed_node_install_dir(app_data_dir, artifact);
     if unpacked.exists() {
         let _ = std::fs::remove_dir_all(&target);
         std::fs::create_dir_all(target.parent().unwrap_or(&root))
@@ -161,10 +244,42 @@ pub(crate) fn ensure_managed_node(
         std::fs::rename(&unpacked, &target).map_err(|err| format!("node-move-failed:{err}"))?;
     }
 
-    if !managed_node_present(app_data_dir) {
+    if !node_present_at(&managed_node_bin_dir_for(app_data_dir, artifact)) {
         return Err("node-missing-after-install".to_string());
     }
-    Ok(bin)
+    Ok(())
+}
+
+fn unpacked_dir(app_data_dir: &Path, artifact: &ManagedNodeArtifact) -> PathBuf {
+    managed_node_root(app_data_dir)
+        .join(format!("node-{MANAGED_NODE_VERSION}-{}", artifact.platform))
+}
+
+/// Everything one install may have written: the archive, the unpacked folder, the versioned
+/// folder, and the root itself when that install created it.
+pub(crate) fn remove_node_install(
+    app_data_dir: &Path,
+    artifact: &ManagedNodeArtifact,
+    root_existed: bool,
+) {
+    let root = managed_node_root(app_data_dir);
+    if !root_existed {
+        let _ = std::fs::remove_dir_all(&root);
+        return;
+    }
+    let _ = std::fs::remove_file(archive_path(app_data_dir, artifact));
+    let _ = std::fs::remove_dir_all(unpacked_dir(app_data_dir, artifact));
+    let _ = std::fs::remove_dir_all(managed_node_install_dir(app_data_dir, artifact));
+    let version_dir = root.join(MANAGED_NODE_VERSION);
+    if std::fs::read_dir(&version_dir).is_ok_and(|mut entries| entries.next().is_none()) {
+        let _ = std::fs::remove_dir(&version_dir);
+    }
+}
+
+fn run_extract(command: std::process::Command) -> Result<(), String> {
+    bounded_output(command, std::time::Duration::from_secs(300))
+        .ok_or_else(|| "node-extract-failed".to_string())?;
+    Ok(())
 }
 
 /// The archive's own limit; `limit` is the whole step's.
@@ -226,11 +341,12 @@ fn archive_call(url: &str, total: u64) -> crate::llm::http::Call<'_> {
     }
 }
 
-fn download_with_progress(
+pub(crate) fn download_with_progress(
     url: &str,
     dest: &Path,
     total: u64,
     limit: std::time::Duration,
+    stop: &std::sync::atomic::AtomicBool,
     report: NodeProgress<'_>,
 ) -> Result<(), String> {
     use crate::llm::http::{self, Failure, Stop};
@@ -246,7 +362,7 @@ fn download_with_progress(
     };
     let call = archive_call(url, total);
     let deadline = std::time::Instant::now() + limit;
-    let streamed = http::stream(&call, Stop::Never, Some(deadline), &mut writer);
+    let streamed = http::stream(&call, Stop::Flag(stop), Some(deadline), &mut writer);
     if let Some(failure) = writer.failure {
         return Err(failure);
     }
@@ -260,46 +376,21 @@ fn download_with_progress(
             Ok(())
         }
         Err(Failure::Deadline) => Err("node-download-failed:timeout".to_string()),
+        Err(Failure::Cancelled) => Err("stopped".to_string()),
+        Err(Failure::HostNotFound | Failure::ConnectionRefused) => {
+            Err("node-download-failed:offline".to_string())
+        }
         Err(_) => Err("node-download-failed".to_string()),
     }
-}
-
-fn extract(archive: &Path, into: &Path) -> Result<(), String> {
-    #[cfg(windows)]
-    let mut command = {
-        let mut c = std::process::Command::new("powershell");
-        crate::child_process::no_console::hide_console(&mut c);
-        c.args(["-NoProfile", "-Command", "Expand-Archive", "-LiteralPath"])
-            .arg(archive)
-            .arg("-DestinationPath")
-            .arg(into)
-            .arg("-Force");
-        c
-    };
-    #[cfg(not(windows))]
-    let mut command = {
-        let mut c = std::process::Command::new("/usr/bin/tar");
-        c.arg("-xzf").arg(archive).arg("-C").arg(into);
-        c
-    };
-    bounded_output(
-        command_ref(&mut command),
-        std::time::Duration::from_secs(300),
-    )
-    .ok_or_else(|| "node-extract-failed".to_string())?;
-    Ok(())
-}
-
-fn command_ref(command: &mut std::process::Command) -> std::process::Command {
-    let mut out = std::process::Command::new(command.get_program());
-    crate::child_process::no_console::hide_console(&mut out);
-    out.args(command.get_args());
-    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn managed_node_present(app_data_dir: &Path) -> bool {
+        MANAGED_NODE.is_some_and(|artifact| managed_node_present_for(app_data_dir, &artifact))
+    }
 
     #[test]
     fn hash_check_accepts_the_real_thing_and_refuses_anything_else() {
