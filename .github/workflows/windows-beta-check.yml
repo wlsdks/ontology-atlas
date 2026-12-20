@@ -70,6 +70,7 @@ on:
       # What a crate's Rust reads outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
       - "app/styles/tokens.css"
       - "docs/ARCHITECTURE.md"
+      - "docs/experiments/**"
       - "docs/ontology/**"
       - "messages/*/harnessImprove.json"
       - "messages/en/library.json"
@@ -118,6 +119,7 @@ on:
       # What a crate's Rust reads outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
       - "app/styles/tokens.css"
       - "docs/ARCHITECTURE.md"
+      - "docs/experiments/**"
       - "docs/ontology/**"
       - "messages/*/harnessImprove.json"
       - "messages/en/library.json"
