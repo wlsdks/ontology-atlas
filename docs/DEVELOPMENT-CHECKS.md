@@ -341,6 +341,13 @@ since the same commit is judged the same way; `--flaky=<context>` names a
 context known to flake, which then reruns once. A job no runner took reruns up
 to twice, as before.
 
+Each `pnpm pr:land <number>` appends one JSON line to `atlas/landings.jsonl` in
+the repository's common Git folder: the pull request, its start and end, its
+minutes, the minutes it waited on each cause (`CI running`, `train`,
+`rerun of an infrastructure failure`, `fast-path lock`, `other`) and its
+outcome (`merged`, `queued`, `not merged`). It stays on this machine and is
+never tracked.
+
 While a `Release Desktop` run is unfinished, `pnpm pr:land` merges nothing: it
 prints the run it waits for, CI goes on, and a green pull request or train
 merges when the run ends. The wait also covers the 15 minutes after a commit

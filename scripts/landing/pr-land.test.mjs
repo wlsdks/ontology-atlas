@@ -809,6 +809,18 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
       assert.equal(called(world, 'mergePr')[0][1], 70);
     });
 
+    it('logs where the landing waited: its CI, then the rerun of the infrastructure failure', () => {
+      const world = fakeWorld({ prs: [component(73)], ownCi: (n, reruns) => (reruns === 0 ? red(['MCP'], 504) : green()), runJobs: setupFailed });
+      assert.equal(land(world, ['73']), 0);
+      assert.equal(world.landings.length, 1);
+      const [line] = world.landings;
+      assert.equal(line.pr, 73);
+      assert.equal(line.outcome, 'merged');
+      assert.ok(line.waited['CI running'] > 0, JSON.stringify(line));
+      assert.ok(line.waited['rerun of an infrastructure failure'] > 0, JSON.stringify(line));
+      assert.ok(Date.parse(line.ended) > Date.parse(line.started));
+    });
+
     it('hands it back after the one rerun fails too, never rerunning twice', () => {
       const world = fakeWorld({ prs: [component(71)], ownCi: () => red(['MCP'], 502), runJobs: setupFailed });
       assert.equal(land(world, ['71']), 1);

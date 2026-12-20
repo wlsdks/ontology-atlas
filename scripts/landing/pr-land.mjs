@@ -24,6 +24,7 @@ import { mainHealthWarnings, startWholeRunIfDue } from '../lib/landing/pr-land/m
 import { readReleaseHold } from '../lib/landing/pr-land/release-hold.mjs';
 import { conduct } from '../lib/landing/pr-land/train-conductor.mjs';
 import { superviseConductor } from '../lib/landing/pr-land/conductor-supervisor.mjs';
+import { withLandingLog } from '../lib/landing/pr-land/landing-log.mjs';
 
 /** Conduct the queue a direct merge would otherwise leave unconducted. `null` when there was none. */
 function conductLeftovers({ deps, args, requiredContexts, token, deadline, except }) {
@@ -84,6 +85,7 @@ function waitForOutcome({ number, sinceIso, deps, args, requiredContexts, token,
     const line = `queued${position ? ` at ${position} of ${queue.length}` : ''}; landing now: ${describeLock(lock, deps.now())}`;
     if (line !== lastLine) deps.log(line);
     lastLine = line;
+    deps.waitingFor?.('train');
     deps.sleep(waiterPollSeconds(position, args.batch ?? DEFAULT_BATCH));
   }
   deps.error(`stopped waiting after ${args.timeoutMinutes} minutes. PR #${number} stays queued and the next conductor lands it;`);
@@ -256,7 +258,16 @@ export function runPrLand(argv, io = console, makeDeps = defaultDeps) {
 
   if (args.plan) return planLanding({ args, deps });
   if (args.conduct) return conductOnly({ args, deps });
-  return landOne({ args, deps });
+  const log = withLandingLog(deps, args.number);
+  const code = landOne({ args, deps: log.deps });
+  let state = null;
+  try {
+    state = deps.gh.readPr(args.number)?.state ?? null;
+  } catch {
+    // The outcome then rests on the exit code alone.
+  }
+  log.finish(state === 'MERGED' ? 'merged' : code === 0 ? 'queued' : 'not merged');
+  return code;
 }
 
 if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {

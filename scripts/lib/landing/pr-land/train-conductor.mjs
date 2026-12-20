@@ -197,6 +197,7 @@ export function conduct({ deps, args, requiredContexts, token, force = false, de
         return { state: 'drained', landed };
       }
 
+      deps.waitingFor?.(flight.some((train) => train.reruns > 0 || train.runnerReruns > 0) ? 'rerun of an infrastructure failure' : 'train');
       holder.hold(POLL_SECONDS);
       for (const train of flight) pollTrain({ train, deps, requiredContexts, args });
 

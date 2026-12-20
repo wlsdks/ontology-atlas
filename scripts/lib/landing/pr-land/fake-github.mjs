@@ -42,6 +42,7 @@ export function component(number, extra = {}) {
  * - `releaseRuns(now)` lists the release workflow's runs, newest first; `bump(now)` is when `main`'s
  *   newest commit set a version, or `null`.
  * - `sharedTests(input)` answers the shared-tests run of a head behind `main`; every call is in `calls`.
+ * - `landings` holds each line the landing log wrote.
  */
 const MAIN = 'main'.padEnd(40, '0');
 
@@ -243,6 +244,7 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
   git.isContained = (base, sha) => String(sha).startsWith('train-head-') && pulls.get(Number(String(sha).slice('train-head-'.length)))?.state === 'MERGED';
 
   const out = [];
+  const landings = [];
   const deps = {
     gh,
     git,
@@ -263,8 +265,9 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
       calls.push(['sharedTests', input]);
       return sharedTests(input);
     },
+    recordLanding: (line) => landings.push(line),
   };
-  return { deps, calls, events, out, pulls, locks, trains, io: { log: (l) => out.push(l), error: (l) => out.push(`ERROR ${l}`) } };
+  return { deps, calls, events, out, pulls, locks, trains, landings, io: { log: (l) => out.push(l), error: (l) => out.push(`ERROR ${l}`) } };
 }
 
 const conductArgs = (extra = {}) => ({ batch: 20, allowFailing: [], flaky: [], ...extra });

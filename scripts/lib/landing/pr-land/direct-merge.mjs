@@ -137,6 +137,7 @@ export function takeFastLock(deps, token, number) {
     const lock = readLockState(deps, FAST_LOCK_REF);
     if (lock.state === 'free' && deps.gh.takeLock(FAST_LOCK_REF, body())) return true;
     if ((lock.state === 'stale' || lock.state === 'unreadable') && deps.gh.takeLock(FAST_LOCK_REF, body(), { force: true })) return true;
+    deps.waitingFor?.('fast-path lock');
     deps.sleep(5);
   }
   return false;
@@ -281,6 +282,7 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
   let refires = 0;
   let current = pr;
   while (deps.now() < deadline) {
+    deps.waitingFor?.(rerunHead || runnerReruns.size > 0 ? 'rerun of an infrastructure failure' : 'CI running');
     deps.sleep(OWN_CI_POLL_SECONDS);
     current = gh.readPr(pr.number);
     if (current.state !== 'OPEN') return { state: 'stopped', reason: `it is ${String(current.state).toLowerCase()} now`, pr: current };
