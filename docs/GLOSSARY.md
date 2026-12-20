@@ -174,10 +174,10 @@ invented Korean phrase with the term in parentheses. Only words with settled
 Korean (settings, folder, search, map) are translated.
 
 `frontmatter` joins them, bare in every locale, since 2026-12-20: the info
-block Atlas coined for it was a second name developers did not use. Git's
-verbs take the Korean developers' loanwords, 커밋, 푸시, 풀 and 머지, and a
-review of work is 리뷰; Latin stays inside commands and code spans (`git
-push`). Agent prompts keep the model's own words. The `developerWords` row
+block Atlas coined for it was a second name developers did not use. In
+Korean, Git's verbs and a review of work take the loanwords Korean
+developers say (commit, push, pull, merge, review written in Hangul);
+Latin stays inside commands and code spans (`git push`). Agent prompts keep the model's own words. The `developerWords` row
 of `scripts/lib/i18n/locale-vocabulary.mjs` holds the bans.
 
 The explanation moves into a `TermHint` (`src/shared/ui/hints/term-hint.tsx`): an
