@@ -27,7 +27,7 @@ reviewed meaning to source evidence. Structural health is not accepted meaning.
   concept runs in TypeScript (`docs/specs/2026-11-29-app-logic-in-rust.md`).
   Add no new TypeScript copy.
 - MCP internals split by responsibility.
-- State is React/URL/in-memory; IndexedDB stores only the vault handle. The
+- State is React/URL/in-memory; IndexedDB stores only folder records. The
   app's derived index (OS cache) is rebuildable and never canonical.
   Only the app opens a folder.
 
