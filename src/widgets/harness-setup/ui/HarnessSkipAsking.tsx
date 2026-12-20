@@ -289,7 +289,7 @@ export function SkipAskingDetail({
           </p>
         </div>
       }
-      foot={copyTarget ? <CopyPath path={copyTarget.path} t={t} /> : undefined}
+      foot={copyTarget?.realPath ? <CopyPath path={copyTarget.realPath} t={t} /> : undefined}
     >
       {leftOutLines(row, scopes, say).map((line) => (
         <p key={line} data-skip-left-out className="text-pretty text-body text-[color:var(--color-text-primary)]">

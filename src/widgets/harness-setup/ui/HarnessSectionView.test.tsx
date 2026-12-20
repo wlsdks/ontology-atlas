@@ -80,7 +80,7 @@ function scopeHook(event: string, command: string, matcher: string, group: numbe
 
 function scopeFile(id: string, tool: ScopeFile['tool'], path: string, hooks: ScopeHook[]): ScopeFile {
   return {
-    id, tool, scope: 'project', path, picked: false, status: 'read', failure: null, bytes: 2, modifiedMs: 0,
+    id, tool, scope: 'project', path, realPath: path, picked: false, status: 'read', failure: null, bytes: 2, modifiedMs: 0,
     hooks, hooksTruncated: 0, unknownEvents: 0, disableAllHooks: null, allowManagedHooksOnly: null, permissionCounts: null,
   };
 }
@@ -349,6 +349,67 @@ describe('hooks from this computer’s own settings', () => {
     expect(within(detail).getByTestId('scope-hook-excerpt')).toHaveTextContent('"command": "bash ~/.claude/hooks/agent-status.sh pre-tool"');
     expect(document.querySelector('[data-scope-file-note="truncated"]')).toHaveTextContent('이 파일의 훅 499개 중 처음 2개만');
     expect(document.querySelector('[data-scope-file-note="unknown-events"]')).toHaveTextContent('도구 문서에 없는 이벤트 2개');
+  });
+
+  it('says a profile home turns hooks off only for the sessions that use its folder', () => {
+    const PROFILE = '/Users/probe/Library/Application Support/orca/claude-profiles/work/home';
+    const home: ScopeFile = {
+      ...scopeFile('claude-home-1', 'claude-code', `${PROFILE}/settings.json`, [scopeHook('PreToolUse', 'bash ~/hooks/guard.sh', 'Bash', 0, 0)]),
+      scope: 'user',
+      disableAllHooks: true,
+    };
+    const scopes: HarnessScopes = {
+      ...WITH_USER,
+      files: [...WITH_USER.files, home],
+      skipAsking: {
+        folders: [
+          { id: 'claude-user', path: '/Users/probe/.claude' },
+          { id: 'claude-home-1', path: PROFILE },
+        ],
+        hooksOff: [{ folderId: 'claude-home-1', fileId: 'claude-home-1' }],
+        homesNotRead: 0,
+        count: 0,
+        on: 0,
+        unresolved: 0,
+        rulesReadOn: '2026-12-20',
+        rows: [],
+      },
+    };
+    renderSection('guardrails', null, scopes);
+    const lines = [...document.querySelectorAll('[data-scope-finding="all-off"]')];
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toHaveTextContent(
+      '~/Library/Application Support/orca/claude-profiles/work/home/settings.json에 disableAllHooks가 켜져 있어서 ~/Library/Application Support/orca/claude-profiles/work/home를 쓰는 Claude Code 세션은',
+    );
+    expect(lines[0]).toHaveTextContent('다른 설정 폴더를 쓰는 세션과 조직이 관리하는 훅은 그대로 실행돼요');
+  });
+
+  it('says a managed disableAllHooks turns off every hook, the organisation\'s included', () => {
+    const MANAGED = '/Library/Application Support/ClaudeCode/managed-settings.json';
+    const managed: ScopeFile = {
+      ...scopeFile('claude-managed', 'claude-code', MANAGED, [scopeHook('PreToolUse', 'bash /opt/org/guard.sh', 'Bash', 0, 0)]),
+      scope: 'managed',
+      disableAllHooks: true,
+    };
+    const scopes: HarnessScopes = {
+      ...WITH_USER,
+      files: [...WITH_USER.files, managed],
+      skipAsking: {
+        folders: [{ id: 'claude-user', path: '/Users/probe/.claude' }],
+        hooksOff: [{ folderId: 'claude-user', fileId: 'claude-managed' }],
+        homesNotRead: 0,
+        count: 0,
+        on: 0,
+        unresolved: 0,
+        rulesReadOn: '2026-12-20',
+        rows: [],
+      },
+    };
+    renderSection('guardrails', null, scopes);
+    const lines = [...document.querySelectorAll('[data-scope-finding="all-off"]')];
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toHaveTextContent(koMessages.harness.scopes.finding.allOffManaged.replace('{file}', MANAGED));
+    expect(lines[0]).not.toHaveTextContent('조직이 관리하는 훅은 그대로 실행돼요');
   });
 
   it('says a Checks hook runs after a file edit in a few words on its row and in one sentence in its detail', () => {
