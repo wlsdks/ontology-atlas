@@ -35,10 +35,21 @@ pub(super) fn changed_files(
 ) -> Result<Vec<Changed>, String> {
     let raw = git(
         repo_root,
-        &["diff", "--raw", "-z", "--no-renames", "--no-abbrev", base_commit, tip, "--"],
+        &[
+            "diff",
+            "--raw",
+            "-z",
+            "--no-renames",
+            "--no-abbrev",
+            base_commit,
+            tip,
+            "--",
+        ],
     )?;
     // `:<old mode> <new mode> <old id> <new id> <status>` then the path, each ended by NUL.
-    let mut fields = raw.split(|byte| *byte == 0).filter(|field| !field.is_empty());
+    let mut fields = raw
+        .split(|byte| *byte == 0)
+        .filter(|field| !field.is_empty());
     let mut files = Vec::new();
     while let (Some(head), Some(path)) = (fields.next(), fields.next()) {
         let head = String::from_utf8_lossy(head);
@@ -58,7 +69,11 @@ pub(super) fn changed_files(
 
 /// The text of `path` in `commit`, unless it is too large or not text.
 fn text_at(repo_root: &Path, commit: &str, path: &str) -> Option<String> {
-    let bytes = git(repo_root, &["cat-file", "blob", &format!("{commit}:{path}")]).ok()?;
+    let bytes = git(
+        repo_root,
+        &["cat-file", "blob", &format!("{commit}:{path}")],
+    )
+    .ok()?;
     (bytes.len() <= LARGEST_FILE)
         .then(|| String::from_utf8(bytes).ok())
         .flatten()

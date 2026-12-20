@@ -84,7 +84,8 @@ pub(crate) fn agent_start(
 ) -> Option<FixAgentStart> {
     match runtime_id {
         "claude-acp" => {
-            let mut closed: Vec<PathBuf> = folders.iter().map(|folder| folder.join(".git")).collect();
+            let mut closed: Vec<PathBuf> =
+                folders.iter().map(|folder| folder.join(".git")).collect();
             closed.push(common.to_path_buf());
             Some(FixAgentStart {
                 env: Vec::new(),
@@ -116,7 +117,10 @@ pub(crate) fn agent_start(
                     } })
                     .to_string(),
                 ),
-                ("INITIAL_AGENT_MODE".to_string(), "workspace-write".to_string()),
+                (
+                    "INITIAL_AGENT_MODE".to_string(),
+                    "workspace-write".to_string(),
+                ),
             ],
             session_meta: None,
             mode: "workspace-write".to_string(),

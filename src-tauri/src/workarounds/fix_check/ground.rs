@@ -78,11 +78,20 @@ fn not_committed(why: &str, path: &str) -> String {
 pub(super) fn commit(fix: &FixGround) -> Result<String, String> {
     let status = git(
         &fix.worktree,
-        &["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"],
+        &[
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+            "--no-renames",
+        ],
     )?;
     let mut total = 0;
     // Each entry is two status letters, a space, then the path.
-    for path in status.split(|byte| *byte == 0).filter_map(|entry| entry.get(3..)) {
+    for path in status
+        .split(|byte| *byte == 0)
+        .filter_map(|entry| entry.get(3..))
+    {
         if path.is_empty() {
             continue;
         }
@@ -107,7 +116,10 @@ pub(super) fn commit(fix: &FixGround) -> Result<String, String> {
         }
     }
     git(&fix.worktree, &["add", "--all"])?;
-    if !run(&fix.worktree, &["diff", "--cached", "--quiet"])?.status.success() {
+    if !run(&fix.worktree, &["diff", "--cached", "--quiet"])?
+        .status
+        .success()
+    {
         let message = format!("fix: {} (an Atlas fix conversation)", fix.branch);
         git(
             &fix.worktree,
@@ -120,7 +132,10 @@ pub(super) fn commit(fix: &FixGround) -> Result<String, String> {
 /// The fix branch's commit, read in the checked-out folder.
 pub(super) fn tip(fix: &FixGround) -> Result<String, String> {
     let reference = format!("refs/heads/{}^{{commit}}", fix.branch);
-    let out = git(&fix.repo_root, &["rev-parse", "--verify", "--quiet", &reference])?;
+    let out = git(
+        &fix.repo_root,
+        &["rev-parse", "--verify", "--quiet", &reference],
+    )?;
     Ok(String::from_utf8_lossy(&out).trim().to_string())
 }
 

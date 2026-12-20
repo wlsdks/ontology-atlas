@@ -750,9 +750,7 @@ pub(crate) fn acp_fix_agent_start(
     sessions: State<'_, AcpSessions>,
     session_id: String,
 ) -> Result<Option<fix_scope::FixAgentStart>, String> {
-    Ok(sessions
-        .fix_session(&session_id)?
-        .and_then(|fix| fix.agent))
+    Ok(sessions.fix_session(&session_id)?.and_then(|fix| fix.agent))
 }
 
 #[tauri::command]

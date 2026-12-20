@@ -150,14 +150,24 @@ fn prepare_commits_what_the_agent_left_on_the_fix_branch() {
     fixture.remove_late_focus();
     fixture.add_test();
     let hook = fixture.repo.join(".git/hooks/pre-commit");
-    write(&fixture.worktree, ".husky/pre-commit", "#!/bin/sh
+    write(
+        &fixture.worktree,
+        ".husky/pre-commit",
+        "#!/bin/sh
 touch ran
-");
+",
+    );
     git(&fixture.repo, &["config", "core.hooksPath", ".husky"]);
     fixture.prepare().unwrap();
     assert_eq!(git(&fixture.worktree, &["status", "--porcelain"]), "");
-    let shown = git(&fixture.repo, &["show", &format!("{}:{VIEW}", fixture.fix_id)]);
-    assert!(shown.contains("input.focus();") && !shown.contains(LATE_FOCUS), "{shown}");
+    let shown = git(
+        &fixture.repo,
+        &["show", &format!("{}:{VIEW}", fixture.fix_id)],
+    );
+    assert!(
+        shown.contains("input.focus();") && !shown.contains(LATE_FOCUS),
+        "{shown}"
+    );
     assert!(!fixture.worktree.join("ran").exists() && !hook.exists());
     // Nothing changed since: no second commit.
     let tip = git(&fixture.repo, &["rev-parse", &fixture.fix_id]);
@@ -367,7 +377,10 @@ fn a_check_is_never_written_through_a_link_out_of_the_base() {
 
     let prepared = fixture.prepare().unwrap();
 
-    assert_eq!(prepared.check_files, vec!["checks/view.test.ts".to_string()]);
+    assert_eq!(
+        prepared.check_files,
+        vec!["checks/view.test.ts".to_string()]
+    );
     assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
     let checks = fixture.base().join("checks");
     assert!(fs::symlink_metadata(&checks).unwrap().is_dir());
@@ -382,11 +395,19 @@ fn a_file_swapped_for_a_link_is_committed_as_a_link_and_never_followed() {
     let outside_holder = tempfile::tempdir().unwrap();
     let outside = fs::canonicalize(outside_holder.path()).unwrap();
     let secret = outside.join("secret.ts");
-    fs::write(&secret, format!("// SECRET\n{LATE_FOCUS}\n{LATE_FOCUS}\n{LATE_FOCUS}\n")).unwrap();
+    fs::write(
+        &secret,
+        format!("// SECRET\n{LATE_FOCUS}\n{LATE_FOCUS}\n{LATE_FOCUS}\n"),
+    )
+    .unwrap();
     let victim = outside.join("victim.test.ts");
     fs::write(&victim, "victim\n").unwrap();
     let fixture = Fixture::new();
-    write(&fixture.worktree, LINT, "export default [{ rules: { 'no-late-focus': 'error' } }];\n");
+    write(
+        &fixture.worktree,
+        LINT,
+        "export default [{ rules: { 'no-late-focus': 'error' } }];\n",
+    );
     for (path, target) in [(VIEW, &secret), (TEST, &victim)] {
         let at = fixture.worktree.join(path);
         let _ = fs::remove_file(&at);
@@ -398,22 +419,37 @@ fn a_file_swapped_for_a_link_is_committed_as_a_link_and_never_followed() {
 
     // The link is no check, and the branch holds the link's target name, not the file behind it.
     assert_eq!(prepared.check_files, vec![LINT.to_string()]);
-    let stored = git(&fixture.repo, &["cat-file", "-p", &format!("{}:{VIEW}", fixture.fix_id)]);
+    let stored = git(
+        &fixture.repo,
+        &["cat-file", "-p", &format!("{}:{VIEW}", fixture.fix_id)],
+    );
     assert_eq!(stored, secret.to_string_lossy());
     assert!(!git(&fixture.repo, &["log", "-p", &fixture.fix_id]).contains("SECRET"));
     let mut base_files = vec![fixture.base()];
     while let Some(path) = base_files.pop() {
         let meta = fs::symlink_metadata(&path).unwrap();
         if meta.is_dir() && path.file_name().is_none_or(|name| name != ".git") {
-            base_files.extend(fs::read_dir(&path).unwrap().map(|entry| entry.unwrap().path()));
+            base_files.extend(
+                fs::read_dir(&path)
+                    .unwrap()
+                    .map(|entry| entry.unwrap().path()),
+            );
         } else if meta.is_file() {
-            assert!(!fs::read_to_string(&path).unwrap_or_default().contains("SECRET"), "{path:?}");
+            assert!(
+                !fs::read_to_string(&path)
+                    .unwrap_or_default()
+                    .contains("SECRET"),
+                "{path:?}"
+            );
         }
     }
     assert_eq!(fs::read_to_string(&victim).unwrap(), "victim\n");
     // Three late focuses behind the link would be new workarounds; read through Git, none is.
     let verdict = fixture.judge(Some(&result_line("fail", "pass")));
-    assert!(!matches!(verdict, FixVerdict::NewWorkaround { .. }), "{verdict:?}");
+    assert!(
+        !matches!(verdict, FixVerdict::NewWorkaround { .. }),
+        "{verdict:?}"
+    );
 }
 
 /// Only ordinary files and links are committed, and none too large. Git leaves a new special file
@@ -423,7 +459,8 @@ fn a_file_swapped_for_a_link_is_committed_as_a_link_and_never_followed() {
 #[test]
 fn a_special_file_or_an_oversized_one_refuses_the_commit() {
     let fixture = Fixture::new();
-    let mkfifo = |path: &Path| assert!(Command::new("mkfifo").arg(path).status().unwrap().success());
+    let mkfifo =
+        |path: &Path| assert!(Command::new("mkfifo").arg(path).status().unwrap().success());
     let new_pipe = fixture.worktree.join("pipe");
     mkfifo(&new_pipe);
     let tip = git(&fixture.repo, &["rev-parse", &fixture.fix_id]);
