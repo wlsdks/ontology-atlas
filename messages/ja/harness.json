@@ -114,6 +114,9 @@
   "detailReadBy": "読むツール",
   "detailSize": "サイズ",
   "detailDeclared": "宣言",
+  "detailExperiments": "実験記録",
+  "detailExperimentsTested": "{subject}を試した記録{count}件",
+  "detailExperimentsOpen": "実験記録で{subject}を試した記録{count}件を開く",
   "close": "閉じる",
   "scopes": {
     "open": "設定の場所",

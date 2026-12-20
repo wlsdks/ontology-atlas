@@ -36,3 +36,30 @@ export function contextFilesNamed(context: SetupArea | undefined, name: string):
   }
   return found;
 }
+
+/** A name experiment records test a file by, and how many records name it. */
+export interface TestedSubject {
+  subject: string;
+  count: number;
+}
+
+/**
+ * The subjects of `records` that name `file`, the reverse of `contextFilesNamed` by the same names
+ * and NFC, each with how many records list it: the most-named first, then by name. A subject keeps
+ * the record's spelling, which Experiments' filter matches exactly. O(records · subjects).
+ */
+export function subjectsNamingFile(
+  file: Pick<ContextFile, 'key' | 'path'>,
+  records: readonly { subjects: readonly string[] }[],
+): TestedSubject[] {
+  const names = new Set(namesOf(file.key, file.path).map((name) => name.normalize('NFC')));
+  const counts = new Map<string, number>();
+  for (const record of records) {
+    for (const subject of new Set(record.subjects)) {
+      if (names.has(subject.normalize('NFC'))) counts.set(subject, (counts.get(subject) ?? 0) + 1);
+    }
+  }
+  return [...counts]
+    .map(([subject, count]) => ({ subject, count }))
+    .sort((a, b) => b.count - a.count || (a.subject < b.subject ? -1 : a.subject > b.subject ? 1 : 0));
+}
