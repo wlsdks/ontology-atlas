@@ -138,14 +138,19 @@ agent's own sandbox without a card where Atlas can start the adapter that way
 (decision 4b41d75f): Claude with client settings and no settings file of its
 own or the repository's, requiring its sandbox, allowing no unsandboxed
 command and no host, and closing every Git folder of the fix, in the `default`
-mode; Codex in `workspace-write`, writing only its worktree, network off. A
-resumed conversation gets the same settings and mode again. Any other agent
-asks for each command, and the conversation says so; Codex refusing its mode
-stays in read-only and asks; Claude refusing it does not open. The agent does
+mode. A resumed conversation gets the same settings and mode again. Codex,
+whose sandbox held in a run but whose approvals over ACP were not yet tried,
+starts read-only and asks for each command, as any other agent does, and the
+conversation says so; its `workspace-write` start (writing only its worktree,
+network off) is one switch away. Claude refusing its mode does not open. The agent does
 not commit, since its sandbox closes Git's folders. When the check is
 prepared, Atlas ends the fix's conversations, their background jobs with them,
 commits the fix's ordinary files and links on its branch (none over 10 MB,
-50 MB in all), and reads the fix only from that commit. An edit outside the
+50 MB in all), never following a link, and reads the fix only from that
+commit. A change to an agent's or a tool's settings (`.claude/`, `.codex/`,
+`.agents/`, `.mcp.json`, `.cursor/`, `.vscode/`, `.idea/`, `.envrc`,
+`.gitmodules`, `.gitattributes`, `.githooks/`) is left out of the commit, and
+the lens names what it left out. An edit outside the
 fix, push and merge still wait for the person. The check of a fix is a second, fresh
 conversation briefed by Atlas in a worktree of the base commit holding the
 fix's added checks; it reports one `ATLAS-CHECK-RESULT` line, and the one

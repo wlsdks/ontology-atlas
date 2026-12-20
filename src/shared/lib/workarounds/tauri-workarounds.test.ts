@@ -69,6 +69,7 @@ const checkPreparedKeys: Keys<CheckPrepared> = {
   worktree: true,
   checkFiles: true,
   brief: true,
+  leftOut: true,
 };
 const verdictKeys: { [K in FixVerdict['kind']]: Keys<Extract<FixVerdict, { kind: K }>> } = {
   fixed: { kind: true, before: true, after: true, removed: true, check: true },

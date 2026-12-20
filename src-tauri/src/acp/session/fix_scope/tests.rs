@@ -201,11 +201,20 @@ fn claude_starts_with_its_own_sandbox_and_no_settings_file() {
     );
 }
 
-/// Codex starts in `workspace-write` with nothing writable beyond its own folder and the network
-/// off, whatever a settings file says.
+/// Codex's approvals over ACP are not yet proven by a run, so a Codex fix asks for each command.
+#[test]
+fn codex_asks_for_every_command_until_its_approvals_are_proven() {
+    assert_eq!(
+        agent_start("codex-acp", &fix_folders(), Path::new("/r/.git")),
+        None
+    );
+}
+
+/// Once turned on, Codex starts in `workspace-write` with nothing writable beyond its own folder
+/// and the network off, whatever a settings file says.
 #[test]
 fn codex_starts_in_workspace_write_with_nothing_else_writable_and_no_network() {
-    let start = agent_start("codex-acp", &fix_folders(), Path::new("/r/.git")).unwrap();
+    let start = super::codex_start();
     assert_eq!(start.mode, "workspace-write");
     assert_eq!(start.session_meta, None);
     let env: std::collections::HashMap<_, _> = start.env.into_iter().collect();

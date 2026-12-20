@@ -487,6 +487,7 @@
       "stop": "停止"
     },
     "commandsAsk": "这个代理无法在自己的沙箱里运行这个修复的命令，所以每条命令都会先询问你。",
+    "leftOut": "代理和工具的设置不会放进修复，因此 Atlas 略去了这些：{paths}",
     "result": {
       "fixed": "{count, plural, other {# 处临时补丁已消失}}",
       "beforeAfter": "{before, number} → {after, number}",

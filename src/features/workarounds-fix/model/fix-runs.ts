@@ -35,6 +35,8 @@ export interface FixRun {
   branch: string;
   startedAt: number;
   check?: string;
+  /** Settings paths the fix's commit left out, once its check is prepared. */
+  leftOut?: readonly string[];
   reason?: string;
   verdict?: FixVerdict;
   conversations: Partial<Record<FixStage, FixConversation>>;
@@ -141,9 +143,10 @@ export function createFixRunsStore({
   };
 
   const beginCheck = (fixId: string) => {
-    update(fixId, (run) => ({ ...run, phase: 'checking', verdict: undefined }));
+    update(fixId, (run) => ({ ...run, phase: 'checking', verdict: undefined, leftOut: undefined }));
     bridge.prepareWorkaroundFixCheck(fixId).then(
       (prepared) => {
+        if (prepared.leftOut.length > 0) update(fixId, (run) => ({ ...run, leftOut: prepared.leftOut }));
         if (prepared.checkFiles.length === 0) {
           judge(fixId, null);
           return;

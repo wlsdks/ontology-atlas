@@ -123,6 +123,8 @@ export interface CheckPrepared {
   checkFiles: string[];
   /** The checking conversation's first message. */
   brief: string;
+  /** Paths the fix changed that configure an agent or a tool, left out of its commit. */
+  leftOut: string[];
 }
 
 export type FixVerdict =

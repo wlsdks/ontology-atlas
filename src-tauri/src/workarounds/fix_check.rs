@@ -11,6 +11,8 @@ mod changes;
 mod ground;
 mod staging;
 
+pub(crate) use staging::is_settings_path;
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
@@ -77,7 +79,7 @@ fn prepare_at(
     fix_id: &str,
 ) -> Result<CheckPrepared, String> {
     let fix = ground::locate(starts, fixes_root, fix_id)?;
-    let tip = ground::commit(&fix)?;
+    let (tip, left_out) = ground::commit(&fix)?;
     let changed = changes::changed_files(&fix.repo_root, &fix.base_commit, &tip)?;
     let check_files = check_files(&changed);
     let base_worktree = if check_files.is_empty() {
@@ -100,6 +102,7 @@ fn prepare_at(
         worktree,
         check_files,
         brief,
+        left_out,
     })
 }
 

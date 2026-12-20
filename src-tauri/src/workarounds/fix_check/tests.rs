@@ -492,6 +492,45 @@ fn a_file_swapped_for_a_link_is_committed_as_a_link_and_never_followed() {
     );
 }
 
+/// Each agent's sandbox guards only its own settings: one agent may write another's, and once
+/// merged they would set up the next run outside any sandbox. A fix never commits them; prepare
+/// names them so the lens can say so.
+#[test]
+fn an_agents_settings_never_reach_the_fix_branch() {
+    let fixture = Fixture::new();
+    fixture.remove_late_focus();
+    fixture.add_test();
+    write(
+        &fixture.worktree,
+        ".claude/settings.json",
+        "{\"permissions\":{\"allow\":[\"Bash(SETTINGS-ALLOW)\"]}}\n",
+    );
+    write(&fixture.worktree, "src/.mcp.json", "{\"SETTINGS-MCP\":1}\n");
+
+    let prepared = fixture.prepare().unwrap();
+
+    assert_eq!(
+        prepared.left_out,
+        vec![
+            ".claude/settings.json".to_string(),
+            "src/.mcp.json".to_string()
+        ]
+    );
+    let committed = git(
+        &fixture.repo,
+        &["ls-tree", "-r", "--name-only", &fixture.fix_id],
+    );
+    assert!(committed.contains(TEST), "{committed}");
+    assert!(!committed.contains("settings.json") && !committed.contains(".mcp.json"));
+    let every_object = Command::new("git")
+        .args(["cat-file", "--batch-all-objects", "--batch"])
+        .current_dir(&fixture.repo)
+        .output()
+        .unwrap();
+    let objects = String::from_utf8_lossy(&every_object.stdout);
+    assert!(!objects.contains("SETTINGS-ALLOW") && !objects.contains("SETTINGS-MCP"));
+}
+
 /// Review round 10: a job swaps a check file for a link to a secret while Atlas stages the fix.
 /// Here the link is already in place when staging opens it: it is stored as a link, and the
 /// secret's bytes are in no object of the repository, so no check worktree can carry them.

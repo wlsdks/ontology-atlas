@@ -189,6 +189,7 @@ fn sample() -> Value {
             worktree: FIX_WORKTREE.to_string(),
             check_files: vec!["src/widgets/ontology-map/ui/Canvas.test.tsx".to_string()],
             brief: "Run the check on both.".to_string(),
+            left_out: vec![".claude/settings.json".to_string()],
         },
         "verdicts": verdicts,
     })

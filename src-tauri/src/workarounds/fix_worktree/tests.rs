@@ -476,6 +476,24 @@ fn remove_keeps_a_worktree_with_uncommitted_changes() {
     assert!(scene.has_branch(&started.branch));
 }
 
+/// The settings a fix's commit left out do not keep a merged fix from being removed.
+#[test]
+fn remove_takes_a_worktree_holding_only_settings_left_out() {
+    let scene = Scene::new();
+    let started = scene.start(FOLDER, SHAPE).unwrap();
+    let worktree = PathBuf::from(&started.worktree);
+    fs::write(worktree.join("a.ts"), "fixed\n").unwrap();
+    scene.git_in(&worktree, &["commit", "-qam", "fix"]);
+    scene.git(&["merge", "-q", "--ff-only", &started.branch]);
+    fs::create_dir_all(worktree.join(".codex")).unwrap();
+    fs::write(worktree.join(".codex/config.toml"), "left out\n").unwrap();
+
+    remove_in(&scene.starts, &scene.fixes, &started.fix_id).unwrap();
+
+    assert!(!worktree.exists());
+    assert!(!scene.has_branch(&started.branch));
+}
+
 #[test]
 fn the_report_names_a_fix_branch_as_a_start_makes_it() {
     let scene = Scene::new();

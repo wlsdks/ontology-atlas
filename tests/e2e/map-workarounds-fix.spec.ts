@@ -62,14 +62,18 @@ function report(concepts: string[], fixedCount: number | null = null): Workaroun
   return { status: "ready", total, filesCounted: 412, unreadable: 0, offMapTotal: 0, places, weeks, historyStart: null, head: "c11" };
 }
 
-/** What Rust hands the screen for Codex, the ready agent here: the mode set before the brief. */
-const CODEX_START = { sessionMeta: null, mode: "workspace-write" };
+/**
+ * A sandboxed start as Rust hands it to the screen: the mode set before the brief. The page reads
+ * no agent name, so the fake's ready agent stands in for one Atlas starts sandboxed (Claude now;
+ * Codex's start stays off until its approvals are proven).
+ */
+const SANDBOXED_START = { sessionMeta: null, mode: "workspace-write" };
 
-function fixOf(verdict: FixVerdict, agentStart: FakeFix["agentStart"] = CODEX_START): FakeFix {
+function fixOf(verdict: FixVerdict, agentStart: FakeFix["agentStart"] = SANDBOXED_START): FakeFix {
   const branch = "atlas/fix-focusLater-cart";
   return {
     started: { fixId: branch, branch, worktree: WORKTREE, baseCommit: "c11", brief: BRIEF },
-    prepared: { fixId: branch, baseWorktree: BASE, worktree: WORKTREE, checkFiles: [CHECK], brief: CHECK_BRIEF },
+    prepared: { fixId: branch, baseWorktree: BASE, worktree: WORKTREE, checkFiles: [CHECK], brief: CHECK_BRIEF, leftOut: [] },
     verdict,
     checkLine: CHECK_LINE,
     agentStart,

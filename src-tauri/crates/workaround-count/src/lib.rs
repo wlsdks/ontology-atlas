@@ -222,6 +222,8 @@ pub struct CheckPrepared {
     pub check_files: Vec<String>,
     /// The checking conversation's first message.
     pub brief: String,
+    /// Paths the fix changed that configure an agent or a tool, left out of its commit.
+    pub left_out: Vec<String>,
 }
 
 /// Why a fix's check has no result.

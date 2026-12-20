@@ -487,6 +487,7 @@
       "stop": "Stop"
     },
     "commandsAsk": "This agent can't run the fix's commands in its own sandbox, so each command asks you first.",
+    "leftOut": "Agent and tool settings never go into a fix, so Atlas left these out: {paths}",
     "result": {
       "fixed": "{count, plural, one {# workaround gone} other {# workarounds gone}}",
       "beforeAfter": "{before, number} → {after, number}",

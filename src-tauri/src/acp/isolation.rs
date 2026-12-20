@@ -66,14 +66,9 @@ pub(crate) fn isolated_claude_permissions() -> serde_json::Value {
 /// Names that are a secret whatever their folder: Read refuses them, and Grep and Glob leave them
 /// out of a search, which runs without a card inside the project. A name that only may be one
 /// (`.config`, `auth.json`) is left out, since a deny cannot be allowed back: a read of it asks,
-/// a search returns it.
+/// a search returns it. A repository's own folder (`.git`, `.hg`, `.svn`) is not one: Claude Code
+/// turns a read deny into a sandbox deny, and then `git status` fails; writes to it stay closed.
 const SECRET_NAMES: &[&str] = &[
-    ".git",
-    ".git/**",
-    ".hg",
-    ".hg/**",
-    ".svn",
-    ".svn/**",
     ".ssh",
     ".ssh/**",
     ".aws",

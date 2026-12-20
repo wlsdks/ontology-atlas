@@ -84,6 +84,7 @@ export function FixArea({
       return (
         <Block testId="workarounds-run-checking">
           <Line live>{t('run.checking', { check: run.check ?? '' })}</Line>
+          <LeftOut paths={run.leftOut} />
         </Block>
       );
     }
@@ -147,7 +148,23 @@ export function FixArea({
     );
   }
   const agentName = state.kind === 'run' ? state.run.agent : (agent?.name ?? null);
-  return <Verdict verdict={verdict} fixId={fixId} branch={branch} worktree={worktree} agentName={agentName} seeChange={seeChange} actions={actions} />;
+  return (
+    <>
+      <Verdict verdict={verdict} fixId={fixId} branch={branch} worktree={worktree} agentName={agentName} seeChange={seeChange} actions={actions} />
+      {state.kind === 'run' ? <LeftOut paths={state.run.leftOut} /> : null}
+    </>
+  );
+}
+
+/** The settings paths the fix's commit left out, named once in a plain line. */
+function LeftOut({ paths }: { paths: readonly string[] | undefined }) {
+  const t = useTranslations('topology.workarounds');
+  if (!paths?.length) return null;
+  return (
+    <Block testId="workarounds-left-out">
+      <Line>{t('leftOut', { paths: paths.join(', ') })}</Line>
+    </Block>
+  );
 }
 
 /** The press, with what it does and what leaves the computer; without an agent, how to get one. */

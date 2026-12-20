@@ -76,8 +76,10 @@ fn not_committed(why: &str, path: &str) -> String {
 /// over a tree a job of the agent may still change: an ordinary file's bytes from the descriptor
 /// its type and size came from, a link as its target's name. Anything else, a file over
 /// `LARGEST_FILE` or a change over `LARGEST_CHANGE` refuses the commit, and nothing is staged.
-/// The app's hardened Git runs no hook or monitor the worktree could name.
-pub(super) fn commit(fix: &FixGround) -> Result<String, String> {
+/// A change to an agent's or a tool's settings (`staging::is_settings_path`) stays out and is
+/// answered beside the commit. The app's hardened Git runs no hook or monitor the worktree could
+/// name.
+pub(super) fn commit(fix: &FixGround) -> Result<(String, Vec<String>), String> {
     let status = git(
         &fix.worktree,
         &[
@@ -89,6 +91,7 @@ pub(super) fn commit(fix: &FixGround) -> Result<String, String> {
         ],
     )?;
     let mut entries = Vec::new();
+    let mut left_out = Vec::new();
     let mut total = 0;
     // Each entry is two status letters, a space, then the path; a nested repository ends in `/`
     // and is not committed.
@@ -100,6 +103,10 @@ pub(super) fn commit(fix: &FixGround) -> Result<String, String> {
             continue;
         };
         if path.is_empty() || path.ends_with('/') {
+            continue;
+        }
+        if staging::is_settings_path(path) {
+            left_out.push(path.to_string());
             continue;
         }
         let entry = staging::read_entry(&fix.worktree, path, LARGEST_FILE).map_err(|refusal| {
@@ -147,7 +154,7 @@ pub(super) fn commit(fix: &FixGround) -> Result<String, String> {
             &["commit", "--quiet", "--no-verify", "--message", &message],
         )?;
     }
-    tip(fix)
+    Ok((tip(fix)?, left_out))
 }
 
 /// Writes `bytes` into the repository's objects as they are, no filter applied, and answers the id.

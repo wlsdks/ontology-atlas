@@ -331,16 +331,21 @@ pub(super) fn remove_in(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> 
 /// Deletes the fix's check worktrees first, then its own, then its branch. Its conversations have
 /// ended; Atlas deletes the folders itself, following no link, and the repository's records of
 /// them, rather than have `git` walk a tree a job of the agent may still change. Without `force`,
-/// a worktree holding anything not committed stays, as `git worktree remove` would keep it.
+/// a worktree holding anything not committed stays, as `git worktree remove` would keep it; the
+/// settings the commit left out (`fix_check::is_settings_path`) do not count.
 fn delete(fix: &Fix, force: bool) -> Result<(), String> {
     repository::remove_check_worktrees(&fix.repo_root, &fix.worktree)?;
     if !force {
         let status = git_ok(
             &fix.worktree,
-            &["status", "--porcelain", "--untracked-files=all"],
+            &["status", "--porcelain", "-z", "--untracked-files=all"],
             "remove",
         )?;
-        if !status.trim().is_empty() {
+        let kept = status
+            .split('\0')
+            .filter_map(|entry| entry.get(3..))
+            .any(|path| !super::fix_check::is_settings_path(path));
+        if kept {
             return Err(failed("remove"));
         }
     }

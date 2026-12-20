@@ -487,6 +487,7 @@
       "stop": "止める"
     },
     "commandsAsk": "このエージェントは修正のコマンドを自分のサンドボックスで実行できないため、コマンドごとに先に確認します。",
+    "leftOut": "エージェントやツールの設定は修正に入れないため、Atlasは次を除きました：{paths}",
     "result": {
       "fixed": "{count, plural, other {その場しのぎ#か所が消えました}}",
       "beforeAfter": "{before, number} → {after, number}",

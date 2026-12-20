@@ -8,6 +8,28 @@
 use std::io::Read;
 use std::path::{Component, Path};
 
+/// Names that configure an agent, an editor or Git itself wherever they sit. A fix never commits a
+/// change under one: each agent's sandbox guards only its own settings, so one agent could write
+/// another's, and once merged they would set up the next run outside any sandbox.
+const SETTINGS_NAMES: &[&str] = &[
+    ".claude",
+    ".codex",
+    ".agents",
+    ".mcp.json",
+    ".cursor",
+    ".vscode",
+    ".idea",
+    ".envrc",
+    ".gitmodules",
+    ".gitattributes",
+    ".githooks",
+];
+
+/// Whether `path` is, or lies under, a name in `SETTINGS_NAMES`.
+pub(crate) fn is_settings_path(path: &str) -> bool {
+    path.split('/').any(|name| SETTINGS_NAMES.contains(&name))
+}
+
 /// One changed path as the worktree holds it now.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Entry {
