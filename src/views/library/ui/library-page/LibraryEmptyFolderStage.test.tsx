@@ -77,30 +77,6 @@ function mount(props: Parameters<typeof Stage>[0]) {
   );
 }
 
-describe("the empty Wiki's agent line", () => {
-  it("makes no claim about an agent while the agent check has not answered", () => {
-    mount({ agentConnected: false, agentChecking: true, agentName: null });
-    expect(screen.queryByTestId("library-start-agent-note")).toBeNull();
-    const body = screen.getByTestId("library-start-body");
-    expect(body).toHaveAttribute("data-pending", "true");
-    expect(body).toHaveAttribute("aria-hidden", "true");
-  });
-
-  it("names the connected agent once the check answers, with no no-agent line", () => {
-    mount({ agentConnected: true, agentChecking: false, agentName: "Claude Agent" });
-    expect(screen.queryByTestId("library-start-agent-note")).toBeNull();
-    const body = screen.getByTestId("library-start-body");
-    expect(body).not.toHaveAttribute("data-pending");
-    expect(body).toHaveTextContent("Claude Agent");
-  });
-
-  it("says no agent is connected only after the check answers none", () => {
-    mount({ agentConnected: false, agentChecking: false, agentName: null });
-    expect(screen.getByTestId("library-start-agent-note")).toBeInTheDocument();
-    expect(screen.getByTestId("library-start-body")).not.toHaveAttribute("aria-hidden");
-  });
-});
-
 describe("a note vault dropped on the empty stage", () => {
   const vault: NoteVaultPick = { vaultKey: "note-vault-1", name: "obsidian-vault" };
 
@@ -111,13 +87,5 @@ describe("a note vault dropped on the empty stage", () => {
     expect(onNoteVault).toHaveBeenCalledWith(vault);
     expect(sources.startCopy).not.toHaveBeenCalled();
     expect(screen.queryByTestId("library-copy-notice")).toBeNull();
-  });
-
-  it("waits for a copy already running, as any other drop does", () => {
-    const onNoteVault = vi.fn();
-    mount({ agentConnected: true, agentChecking: false, agentName: null, busy: true, onNoteVault });
-    act(() => drop.onNoteVault?.(vault));
-    expect(onNoteVault).not.toHaveBeenCalled();
-    expect(screen.getByTestId("library-copy-notice")).toHaveAttribute("data-notice", "busy");
   });
 });

@@ -12,7 +12,7 @@ import {
 /**
  * Behaviour layer over `controlClass()`: what a className cannot carry, namely `type="button"`,
  * an icon control's required name and a real `<button>` for rows. Values come only
- * through `controlClass()` (`controls.test.tsx`). Each emits `data-control="chip|icon|row"` so
+ * through `controlClass()`. Each emits `data-control="chip|icon|row"` so
  * tests and instruments can query a class of control
  * (`tests/e2e/gateway/touch-target-contract.spec.ts`, `scripts/design/measure-contrast.mjs`).
  */

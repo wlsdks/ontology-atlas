@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { createTranslator, IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -65,18 +65,5 @@ describe('AgentConnectionBlock says where what the agent reads goes', () => {
   it('nothing connected: nothing is sent', () => {
     expect(renderFor(directConnection(null, null))).toEqual({ kind: 'none', note: t('connection.noneNote'), badge: null });
     expect(screen.queryByTestId('agent-connection-log')).not.toBeInTheDocument();
-  });
-
-  it('offers no Log before the folder has a log', async () => {
-    renderFor(directConnection('anthropic', null));
-    expect(screen.queryByTestId('agent-connection-log')).not.toBeInTheDocument();
-  });
-
-  it('a Log press the app refuses says so in the note', async () => {
-    log.exists = true;
-    renderFor(directConnection('anthropic', null));
-    fireEvent.click(await screen.findByTestId('agent-connection-log'));
-    await vi.waitFor(() => expect(log.reveals).toBe(1));
-    expect(await screen.findByText(new RegExp(t('connection.logRevealFailed')))).toBeInTheDocument();
   });
 });

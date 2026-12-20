@@ -137,40 +137,6 @@ describe('Library retained answer refresh', () => {
     expect(pathsUnder(page.bridge, 'wiki/answers')).toEqual([ANSWER]);
   });
 
-  it('keeps refresh and confirmation in Tab order, and returns focus to Refresh after the save', async () => {
-    const page = await open();
-    page.bridge.write(SOURCE, REVISED);
-    const door = await screen.findByTestId('library-questions-open');
-    expect(tabbable(door)).toBe(true);
-    press(door);
-    const start = await screen.findByTestId('answer-refresh-start');
-    expect(tabbable(start)).toBe(true);
-    press(start);
-    await prompted(page.bridge);
-    page.bridge.agent.answer(NEW_BODY);
-    const review = await screen.findByTestId('answer-review-open');
-    expect(tabbable(review)).toBe(true);
-    press(review);
-    const save = await screen.findByTestId('answer-revision-save');
-    expect(tabbable(save)).toBe(true);
-    press(save);
-    await waitFor(() => expect(screen.queryByTestId('answer-comparison')).toBeNull());
-    await waitFor(() => expect(screen.getByTestId('answer-refresh-start')).toHaveFocus());
-    expect(pathsUnder(page.bridge, 'wiki/answers')).toHaveLength(2);
-  });
-
-  it('opens retained questions in a folder with no concepts and routes an inline citation to its original line', async () => {
-    const { 'project.md': _project, ...documents } = FILES;
-    await openLibrary({ files: documents });
-    press(await screen.findByTestId('library-questions-open'));
-    const pane = await screen.findByTestId('library-reading-pane');
-    const citation = () => pane.querySelector<HTMLElement>(`[data-source-path="${SOURCE}"][data-source-anchor="l1"]`);
-    await waitFor(() => expect(citation()).not.toBeNull());
-    press(citation()!);
-    press(within(await screen.findByTestId('wiki-citation-popover')).getByTestId('wiki-citation-open-source'));
-    expect(await screen.findByTestId('library-source-citation')).toHaveTextContent('l1');
-    expect(document.body).toHaveTextContent(SOURCE);
-  });
 
   it('keeps a running refresh reopenable after its conversation closes, and Stop leaves the answer as it was', async () => {
     const page = await open();

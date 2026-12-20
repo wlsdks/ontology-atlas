@@ -166,14 +166,8 @@ count stays on its tile.
   quotes is the note Keep writes, in every kind and language.
 - `src/views/for-you/model/for-you-copy.test.ts`: the Korean copy never
   uses the translated second-person pronoun, and the head line is a sentence.
-- `src/shared/ui/measure/session-tally.test.tsx`: 4 of 12 as four amber and
-  eight neutral cells under their labels; nothing drawn past 24.
 - `src/views/for-you/model/use-latest-press.test.ts`: a press answered only
   while the page is mounted and no later press came in.
-- `src/views/for-you/ui/ForYouUnlessOrganization.test.tsx`: Today in an
-  organization folder, the app screen on the website.
-- `src/widgets/app-nav-rail/ui/AppNavRail.test.tsx`: one count on For you,
-  none on Review or Harness.
 - `tests/e2e/for-you.spec.ts`: two rows admitted with no write; an agent's ask
   first, opening its conversation, gone after a reject; a proposal's stage at
   1440×900 with both answers in view; N, Undo and Improve's matching state,

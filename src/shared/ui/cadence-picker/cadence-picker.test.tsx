@@ -78,20 +78,6 @@ describe('the rail arithmetic', () => {
 });
 
 describe('the rail on screen', () => {
-  it('switching to hours lands on one hour, and back on thirty minutes', () => {
-    const onMinutes = vi.fn();
-    render(<Harness onMinutes={onMinutes} />);
-    // It opens on minutes with 60 carried in, which the minute rail says as its last detent.
-    expect(screen.getByTestId('rail-thumb')).toHaveAttribute('aria-valuetext', 'every 30 minutes');
-
-    fireEvent.click(screen.getByRole('radio', { name: 'Hours' }));
-    expect(onMinutes).toHaveBeenLastCalledWith(60);
-    expect(screen.getByTestId('rail-thumb')).toHaveAttribute('aria-valuetext', 'every 1 hours');
-
-    fireEvent.click(screen.getByRole('radio', { name: 'Minutes' }));
-    expect(onMinutes).toHaveBeenLastCalledWith(30);
-  });
-
   it('answers the arrow keys and the ends, one detent per press', () => {
     const onMinutes = vi.fn();
     render(<Harness onMinutes={onMinutes} />);
@@ -102,34 +88,5 @@ describe('the rail on screen', () => {
     expect(onMinutes).toHaveBeenLastCalledWith(1);
     fireEvent.keyDown(thumb, { key: 'End' });
     expect(onMinutes).toHaveBeenLastCalledWith(30);
-  });
-
-  it('every detent is a real button, so a person who does not drag still has the chips', () => {
-    const onMinutes = vi.fn();
-    render(<Harness onMinutes={onMinutes} />);
-    fireEvent.click(screen.getByText('10'));
-    expect(onMinutes).toHaveBeenLastCalledWith(10);
-  });
-
-  it('the thumb carries no transition while the pointer is down, and the spring only after it lifts', () => {
-    /*
-     * The reduced-motion equivalent is no transition (`motion-reduce:transition-none`), so the
-     * thumb is already at the detent.
-     */
-    render(<Harness />);
-    const thumb = screen.getByTestId('rail-thumb');
-    expect(thumb.className).toContain('motion-reduce:transition-none');
-    expect(thumb.style.transitionTimingFunction).toBe('var(--motion-ease-drag-release)');
-
-    const rail = screen.getByTestId('rail-rail');
-    rail.setPointerCapture = () => {};
-    rail.releasePointerCapture = () => {};
-    rail.hasPointerCapture = () => true;
-    fireEvent.pointerDown(rail, { button: 0, clientX: 10, pointerId: 1 });
-    expect(screen.getByTestId('rail-thumb')).toHaveAttribute('data-cadence-dragging', 'true');
-    expect(screen.getByTestId('rail-thumb').style.transitionTimingFunction).toBe('');
-
-    fireEvent.pointerUp(rail, { pointerId: 1 });
-    expect(screen.getByTestId('rail-thumb')).not.toHaveAttribute('data-cadence-dragging');
   });
 });

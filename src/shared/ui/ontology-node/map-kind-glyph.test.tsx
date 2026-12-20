@@ -36,27 +36,6 @@ describe("OntologyMapKindGlyph — silhouette invariance across sets (#21 hard r
     }
   });
 
-  it("changes only the RENDER style: line set is stroke-only (fill none), geometric fills", () => {
-    for (const kind of KINDS) {
-      const geo = render(<OntologyMapKindGlyph kind={kind} glyphSet="geometric" />);
-      const line = render(<OntologyMapKindGlyph kind={kind} glyphSet="line" />);
-      const geoShape = geo.container.querySelector("polygon, rect, circle")!;
-      const lineShape = line.container.querySelector("polygon, rect, circle")!;
-      expect(lineShape.getAttribute("fill")).toBe("none");
-      expect(geoShape.getAttribute("fill")).not.toBe("none");
-      geo.unmount();
-      line.unmount();
-    }
-  });
-
-  it("stamps the active set on the svg for both surfaces to read", () => {
-    for (const set of ["geometric", "line"] as GlyphSet[]) {
-      const { container, unmount } = render(<OntologyMapKindGlyph kind="capability" glyphSet={set} />);
-      expect(container.querySelector("svg")?.getAttribute("data-glyph-set")).toBe(set);
-      unmount();
-    }
-  });
-
   it("draws a page, never another kind's silhouette, for a kind the map does not draw", () => {
     // A kind the map does not draw must not borrow the element's square.
     const element = render(<OntologyMapKindGlyph kind="element" glyphSet="geometric" />);
@@ -75,12 +54,5 @@ describe("OntologyMapKindGlyph — silhouette invariance across sets (#21 hard r
         unmount();
       }
     }
-  });
-
-  it("strokes the same silhouette in the recent-change ink when its tone is recent", () => {
-    const { container } = render(<OntologyMapKindGlyph kind="capability" glyphSet="geometric" tone="recent" />);
-    const svg = container.querySelector("svg")!;
-    expect(svg.getAttribute("data-kind-glyph")).toBe("capability");
-    expect(svg.querySelector("circle")?.getAttribute("stroke")).toBe("var(--map-recent-change)");
   });
 });

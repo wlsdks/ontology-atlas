@@ -22,6 +22,14 @@ candidates). This file owns escalation and test shape.
 3. Only the important interactions of composite `widgets/` and `views/`.
 4. A small set of e2e journeys and regression barriers.
 
+A rendered (jsdom) test is the exception, kept for a promise a silent
+regression would break and nothing else catches: what is written to disk,
+approval, undo and write review, a permission or security boundary, what
+leaves the computer, a keyboard, focus or accessibility contract, a named
+regression. Never write one for wiring, copy, class names, markup or a prop
+passed through; move logic out of the component and test it in node. A jsdom
+file costs its environment before its first test.
+
 ## Commands
 
 ```bash

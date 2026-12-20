@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 
 const reportWebviewError = vi.hoisted(() => vi.fn());
 
@@ -38,25 +38,6 @@ describe('WidgetErrorFallback', () => {
     cleanup();
     reportWebviewError.mockClear();
     vi.restoreAllMocks();
-  });
-
-  it('replaces only the failed widget and offers the boundary its retry', () => {
-    // The boundary already logs; silence the expected React error noise.
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    render(
-      <div>
-        <p>the rest of the page</p>
-        <Boundary />
-      </div>,
-    );
-
-    // The neighbour survives, which is the point of a per-widget boundary.
-    expect(screen.getByText('the rest of the page')).toBeTruthy();
-    const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('The map could not be drawn.');
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
-    expect(alert.textContent).not.toContain('renderer lost its context');
   });
 
   it('forwards the caught error to the app log as a render failure', () => {

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import type React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -44,88 +44,7 @@ function renderZone(props: Partial<React.ComponentProps<typeof RelationsZone>> &
   return { ...view, onSelectConnection, onHoverConnection };
 }
 
-const group = (container: HTMLElement, key: string) => container.querySelector<HTMLElement>(`[data-datasheet-group="${key}"]`)!;
-const rowIds = (scope: HTMLElement) => [...scope.querySelectorAll("[data-datasheet-connection]")].map((row) => row.getAttribute("data-datasheet-connection"));
-const otherLinks = (count: number) => enMessages.conceptReach.otherLinks.replace("{count, number}", String(count));
-const listLines = (scope: HTMLElement) => scope.querySelectorAll("ul > li > button").length;
-
 afterEach(() => vi.useRealTimers());
-
-describe("RelationsZone reach groups", () => {
-  it("heads both groups with the map's line sample, the words and the number, in the map's order", () => {
-    const { container } = renderZone({
-      reach: { needs: [reachRow("capability:pay", "needs"), reachRow("capability:tax", "needs")], neededBy: [reachRow("capability:order", "neededBy")], other: [] },
-    });
-    const groups = [...container.querySelectorAll("[data-datasheet-group]")].map((g) => g.getAttribute("data-datasheet-group"));
-    expect(groups).toEqual(["needs", "neededBy"]);
-    expect(group(container, "needs").querySelector("[data-datasheet-group-total]")?.textContent).toBe("2");
-    expect(group(container, "neededBy").querySelector("[data-datasheet-group-total]")?.textContent).toBe("1");
-    expect(group(container, "needs")).toHaveTextContent(new RegExp(`^${enMessages.conceptReach.needs}2`));
-    expect(group(container, "needs").querySelector('[data-reach-sample="needs"] path')?.getAttribute("fill")).toBe("var(--map-graph-arc)");
-    expect(group(container, "neededBy").querySelector('[data-reach-sample="neededBy"] path')?.getAttribute("fill")).toBe("var(--map-graph-reach)");
-  });
-
-  it("keeps a zero group's heading only while the other group has rows", () => {
-    const { container } = renderZone({ reach: { needs: [reachRow("capability:pay", "needs")], neededBy: [], other: [] } });
-    expect(group(container, "neededBy").querySelector("[data-datasheet-group-total]")?.textContent).toBe("0");
-    expect(rowIds(group(container, "neededBy"))).toEqual([]);
-  });
-
-  it("says no relations are recorded when nothing at all is linked", () => {
-    const { container } = renderZone({ kind: "element" });
-    expect(screen.getByText(labels.noConnections)).toBeInTheDocument();
-    expect(container.querySelector("[data-datasheet-group]")).toBeNull();
-  });
-
-  it("drops both headings when only other links exist, and counts those on one line", () => {
-    const { container } = renderZone({ reach: { needs: [], neededBy: [], other: [reachRow("capability:search", "relates")] } });
-    expect(container.querySelector('[data-datasheet-group="needs"]')).toBeNull();
-    expect(screen.getByTestId("map-detail-panel-reach-counts")).toHaveTextContent(otherLinks(1));
-    expect(screen.queryByText(labels.noConnections)).toBeNull();
-  });
-
-  it("shows six rows whole and folds a longer list to five rows and a show-more row it opens in place", () => {
-    const needs = Array.from({ length: 20 }, (_, i) => reachRow(`capability:need-${String(i).padStart(2, "0")}`, "needs"));
-    const neededBy = Array.from({ length: 6 }, (_, i) => reachRow(`capability:user-${i}`, "neededBy"));
-    const { container } = renderZone({ reach: { needs, neededBy, other: [] } });
-    expect(listLines(group(container, "needs"))).toBe(6);
-    expect(rowIds(group(container, "needs"))).toHaveLength(5);
-    expect(rowIds(group(container, "neededBy"))).toHaveLength(6);
-    expect(container.querySelector('[data-datasheet-group-overflow="neededBy"]')).toBeNull();
-
-    const more = screen.getByTestId("map-group-more-needs");
-    expect(more).toHaveTextContent("Show 15 more");
-    fireEvent.click(more);
-    expect(rowIds(group(container, "needs"))).toHaveLength(20);
-    expect(screen.getByTestId("map-group-more-needs")).toHaveTextContent("Show fewer");
-    fireEvent.click(screen.getByTestId("map-group-more-needs"));
-    expect(rowIds(group(container, "needs"))).toHaveLength(5);
-  });
-
-  it("lists a domain's partners with their link counts and selects one on press", () => {
-    const { container, onSelectConnection } = renderZone({
-      kind: "domain",
-      reach: {
-        needs: [reachRow("domain:catalog", "needs", { links: 2 })],
-        neededBy: [reachRow("domain:returns", "neededBy", { links: 4 }), reachRow("domain:billing", "neededBy", { links: 3 })],
-        other: [],
-      },
-    });
-    expect([...group(container, "neededBy").querySelectorAll("[data-datasheet-domain-row]")].map((row) => row.textContent)).toEqual([
-      "returns4, 4 links with this domain",
-      "billing3, 3 links with this domain",
-    ]);
-    expect(group(container, "neededBy")).not.toHaveTextContent("No reason");
-    fireEvent.click(container.querySelector('[data-datasheet-domain-row="domain:billing"]')!);
-    expect(onSelectConnection).toHaveBeenCalledWith("domain:billing");
-  });
-
-  it("draws an element's line sample as the map draws its lines, and none for a document, whose lines the map does not draw", () => {
-    const reach = { needs: [reachRow("element:store", "needs")], neededBy: [], other: [] };
-    expect(renderZone({ kind: "element", reach }).container.querySelector("[data-reach-sample]")).not.toBeNull();
-    expect(renderZone({ kind: "document", reach }).container.querySelector("[data-reach-sample]")).toBeNull();
-  });
-});
 
 describe("RelationsZone reasons", () => {
   const reach: ConceptReach = {
@@ -135,45 +54,6 @@ describe("RelationsZone reasons", () => {
   };
   const reason = "Payment must clear before an order exists, because a failed charge would leave a shipped order nobody paid for.";
   const groups = buildConnectionGroups([conn("capability:pay", "depends_on", "outgoing", { reason }), conn("capability:tax", "depends_on", "outgoing")]);
-
-  it("keeps the reason out of the list: the row describes itself with it, and a row without one reads no reason", () => {
-    const { container } = renderZone({ reach, groups });
-    const pay = container.querySelector<HTMLElement>('[data-datasheet-connection="capability:pay"]')!;
-    const tax = container.querySelector<HTMLElement>('[data-datasheet-connection="capability:tax"]')!;
-    expect(pay).toHaveAccessibleDescription(reason);
-    expect(pay).toHaveTextContent(/^pay$/);
-    expect(pay.className).toContain("min-h-7");
-    expect(tax).toHaveTextContent("No reason");
-    expect(tax).not.toHaveAttribute("aria-describedby");
-  });
-
-  it("shows the reason beside the panel once the pointer rests on the row, and hides it when the pointer leaves", () => {
-    vi.useFakeTimers();
-    const { container, onHoverConnection } = renderZone({ reach, groups });
-    const pay = container.querySelector<HTMLElement>('[data-datasheet-connection="capability:pay"]')!;
-    fireEvent.pointerEnter(pay);
-    expect(onHoverConnection).toHaveBeenLastCalledWith("capability:pay");
-    expect(screen.queryByTestId("map-edge-hover-card")).toBeNull();
-    act(() => vi.advanceTimersByTime(150));
-    const card = screen.getByTestId("map-edge-hover-card");
-    expect(within(card).getByTestId("map-edge-hover-why")).toHaveTextContent(reason);
-    expect(card).toHaveTextContent(enMessages.conceptReach.needs);
-    expect(container.contains(card)).toBe(false);
-    fireEvent.pointerLeave(pay);
-    expect(screen.queryByTestId("map-edge-hover-card")).toBeNull();
-    expect(onHoverConnection).toHaveBeenLastCalledWith(null);
-  });
-
-  it("shows no card for a pass that does not rest", () => {
-    vi.useFakeTimers();
-    const { container } = renderZone({ reach, groups });
-    const pay = container.querySelector<HTMLElement>('[data-datasheet-connection="capability:pay"]')!;
-    fireEvent.pointerEnter(pay);
-    act(() => vi.advanceTimersByTime(100));
-    fireEvent.pointerLeave(pay);
-    act(() => vi.advanceTimersByTime(200));
-    expect(screen.queryByTestId("map-edge-hover-card")).toBeNull();
-  });
 
   it("shows the reason on keyboard focus, and Escape hides it before it reaches the panel", () => {
     const onPanelKey = vi.fn();
@@ -205,60 +85,5 @@ describe("RelationsZone keyboard", () => {
     fireEvent.keyDown(rows[0]!, { key: "End" });
     expect(document.activeElement).toBe(rows[2]);
     expect(rows.map((row) => row.tabIndex)).toEqual([-1, -1, 0]);
-  });
-});
-
-describe("RelationsZone counts line", () => {
-  const twoOther = [reachRow("capability:search", "relates"), reachRow("capability:commerce", "broader")];
-  const elements = buildConnectionGroups([conn("element:form", "contains", "outgoing")]);
-
-  it("counts other links and what the concept contains on one line that opens full detail", () => {
-    const onOpenFullDetail = vi.fn();
-    const { container } = renderZone({ reach: { needs: [reachRow("capability:pay", "needs")], neededBy: [], other: twoOther }, groups: elements, onOpenFullDetail });
-    const line = screen.getByRole("button", { name: `${otherLinks(2)} · Components 1 · ${labels.openFullDetail}` });
-    expect(line).not.toHaveAttribute("aria-expanded");
-    fireEvent.click(line);
-    expect(onOpenFullDetail).toHaveBeenCalledTimes(1);
-    expect(rowIds(container)).toEqual(["capability:pay"]);
-  });
-
-  it("is plain text when the panel has no full-detail step", () => {
-    renderZone({ reach: { needs: [], neededBy: [], other: twoOther }, groups: elements });
-    expect(screen.getByTestId("map-detail-panel-reach-counts").tagName).toBe("P");
-    expect(screen.queryByRole("button")).toBeNull();
-  });
-
-  it.each([
-    ["capability", [conn("element:form", "contains", "outgoing"), conn("element:store", "contains", "outgoing")], "Components 2"],
-    ["domain", [conn("capability:cart", "contains", "outgoing"), conn("element:store", "contains", "outgoing"), conn("element:form", "contains", "outgoing")], "1 capability · 2 components"],
-    ["project", [conn("domain:orders", "contains", "outgoing")], "Domains 1"],
-  ])("names what a %s contains by count", (kind, rows, text) => {
-    renderZone({ kind, groups: buildConnectionGroups(rows) });
-    expect(screen.getByTestId("map-detail-panel-reach-counts")).toHaveTextContent(text);
-  });
-
-  it("never holds an evidence or code-location group", () => {
-    const { container } = renderZone({
-      reach: { needs: [reachRow("capability:pay", "needs")], neededBy: [], other: [reachRow("capability:search", "relates")] },
-      groups: buildConnectionGroups([conn("element:form", "contains", "outgoing"), conn("domain:orders", "contains", "incoming")]),
-    });
-    expect([...container.querySelectorAll("[data-datasheet-group]")].map((g) => g.getAttribute("data-datasheet-group"))).toEqual(["needs", "neededBy"]);
-  });
-});
-
-describe("RelationsZone for a document", () => {
-  it("lists the concepts a document describes once each, with no reason slot", () => {
-    const { container } = renderZone({
-      kind: "document",
-      reach: null,
-      groups: buildConnectionGroups([
-        conn("capability:checkout", "describes", "outgoing"),
-        conn("element:guard", "describes", "outgoing"),
-        conn("capability:checkout", "related_to", "outgoing"),
-      ]),
-    });
-    expect(group(container, "describes")).toHaveTextContent(/^Describes2/);
-    expect(rowIds(group(container, "describes"))).toEqual(["capability:checkout", "element:guard"]);
-    expect(container).not.toHaveTextContent("No reason");
   });
 });

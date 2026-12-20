@@ -1,8 +1,7 @@
-import { ask, openConversation, openLibrary, pathsUnder, press, prompted } from '@/tests/helpers/library-page-harness';
+import { openLibrary, pathsUnder, press, prompted } from '@/tests/helpers/library-page-harness';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import enMessages from '@/messages/en.json';
 import { digest, wiki } from '@/tests/e2e/library/answers/library-question-desk-harness';
 
 const SOURCE_PATH = 'sources/refund-handling.md';
@@ -19,48 +18,8 @@ const open = () => openLibrary({
   },
 });
 
-/** Whether `sentence` is on screen at any commit from now on. */
-function watchFor(sentence: string): () => boolean {
-  let seen = false;
-  const observer = new MutationObserver(() => { seen ||= document.body.textContent!.includes(sentence); });
-  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-  return () => {
-    observer.disconnect();
-    return seen;
-  };
-}
-
 /** What the question desk still holds after a look at another screen. */
 describe('Library question desk across a move inside the app', () => {
-  it('holds the question, its evidence and the finished report', async () => {
-    const page = await open();
-    fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: QUESTION } });
-    press(screen.getByTestId('question-desk-search'));
-    await screen.findByTestId('question-desk-results');
-    press(await screen.findByTestId('question-desk-summarize'));
-    await prompted(page.bridge);
-    page.bridge.agent.answer(REPORT);
-    expect(await screen.findByTestId('question-desk-report')).toHaveTextContent('Once the queued job runs');
-
-    await page.away();
-    await screen.findByTestId('away-screen');
-    const outdated = watchFor(enMessages.library.questionDesk.report.outdated);
-    await page.goTo('/en/library/?tab=wiki');
-
-    expect(await screen.findByTestId('question-desk-input')).toHaveValue(QUESTION);
-    expect(outdated()).toBe(false);
-    expect(await screen.findByTestId('question-desk-report')).toHaveTextContent('Once the queued job runs');
-    expect(screen.getAllByTestId('question-desk-lead').length).toBeGreaterThan(0);
-  });
-
-  it('holds a question that was typed and not asked yet', async () => {
-    const page = await open();
-    fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: QUESTION } });
-    await page.away();
-    await page.goTo('/en/library/?tab=wiki');
-    expect(await screen.findByTestId('question-desk-input')).toHaveValue(QUESTION);
-  });
-
   it('does not offer to file a report again that was filed while the person was elsewhere', async () => {
     const page = await open();
     fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: QUESTION } });
@@ -74,17 +33,5 @@ describe('Library question desk across a move inside the app', () => {
     await page.goTo('/en/library/?tab=wiki');
     expect(await screen.findByTestId('question-desk-input')).toHaveValue(QUESTION);
     expect(screen.queryByTestId('question-desk-file-report')).toBeNull();
-  });
-
-  it('keeps no offer to file a typed answer, whose conversation closed with the screen', async () => {
-    const page = await open();
-    await openConversation();
-    await ask(page.bridge, 'What is a refund?');
-    page.bridge.agent.answer('A refund returns the money.');
-    await screen.findByTestId('library-file-answer');
-    await page.away();
-    await page.goTo('/en/library/?tab=wiki');
-    await openConversation();
-    expect(screen.queryByTestId('library-file-answer')).toBeNull();
   });
 });

@@ -1,9 +1,9 @@
 /**
  * Which requests the permission card stops, which pass on the vault verdict, and how it is
- * answered.
+ * answered; what the panel says when a conversation's mode leaves the gate.
  * The fake agent and boot helpers live in `tests/helpers/acp-chat-panel-harness.tsx`.
  */
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -20,7 +20,9 @@ import {
   undo,
   waitFor,
 } from '@/tests/helpers/acp-chat-panel-harness';
+import { TURN_SILENCE_LIMIT_MS } from '@/features/acp-session/model/turn-liveness';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
+import { AcpChatPanel } from './AcpChatPanel';
 
 afterEach(resetPanelHarness);
 
@@ -370,5 +372,128 @@ describe('permission card: must be impossible to miss', () => {
     expect(document.activeElement).toBe(screen.getByTestId('acp-permission-reject'));
     // The other thing the role promises — a body that reads out what is being asked.
     expect(card.getAttribute('aria-describedby')).toBe('acp-permission-body');
+  });
+});
+
+describe('chat panel: a conversation that left the gate says so', () => {
+  it('a work mode that was never measured does not look safe', async () => {
+    render(
+      <AcpChatPanel
+        resumeLatest={false}
+        runtimeId="claude-acp"
+        runtimeLabel="Claude Code"
+        vaultRoot="/vault"
+        mcpServers={[{ name: 'atlas-vault' }]}
+      />,
+    );
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
+    replyTo('initialize', { protocolVersion: 1 });
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/new')).toBe(true));
+    replyTo('session/new', {
+      sessionId: 's-1',
+      modes: {
+        currentModeId: 'default',
+        availableModes: [
+          { id: 'default', name: 'Default' },
+          { id: 'turbo-yolo', name: 'Turbo' },
+        ],
+      },
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'),
+    );
+
+    fireEvent.click(screen.getByTestId('acp-chat-mode'));
+    expect(screen.getByText('modeUnverified:{"name":"Turbo"}')).toBeInTheDocument();
+    expect(screen.getByText('modeUnverifiedHint')).toBeInTheDocument();
+  });
+
+  it('names the mode the tool moved this conversation into', async () => {
+    /*
+     * The sentence has to point at something the person can find in the tool itself, so the mode id
+     * travels into the copy verbatim. Without the mode in the interpolation the line reads as a
+     * general warning and the reader has no way to tell which mode to leave.
+     *
+     * `mcpServers` here carries no `OATLAS_WRITE_CONSENT`, which is the real shape for a
+     * config-isolated runtime — so the variant without the server-checkpoint promise is the one
+     * that must render.
+     */
+    render(
+      <AcpChatPanel
+        resumeLatest={false}
+        runtimeId="claude-acp"
+        runtimeLabel="Claude Code"
+        vaultRoot="/vault"
+        mcpServers={[{ name: 'atlas-vault' }]}
+      />,
+    );
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
+    replyTo('initialize', { protocolVersion: 1 });
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/new')).toBe(true));
+    replyTo('session/new', {
+      sessionId: 's-1',
+      modes: {
+        currentModeId: 'acceptEdits',
+        availableModes: [
+          { id: 'default', name: 'Manual', _meta: { kind: 'standard' } },
+          { id: 'acceptEdits', name: 'Accept edits', _meta: { kind: 'standard' } },
+        ],
+      },
+    });
+
+    await waitFor(() => {
+      const said = [...document.querySelectorAll('[data-acp-entry="notice"]')].map((n) =>
+        n.getAttribute('data-notice'),
+      );
+      expect(said, 'the conversation opened without the gate and said nothing').toContain(
+        'mode-moved',
+      );
+    });
+    expect(screen.getByText('notice.modeMoved:{"mode":"acceptEdits"}')).toBeInTheDocument();
+    // The server-checkpoint promise is not made where the checkpoint is switched off.
+    expect(screen.queryByText(/notice\.modeMovedServerGate/)).toBeNull();
+    // And `gate-off` keeps its own job rather than being borrowed for this.
+    expect(screen.queryByText('notice.gateOff')).toBeNull();
+  });
+
+  it.each([false, true])('states profile uncertainty with server consent %s', async (serverGate) => {
+    render(<AcpChatPanel resumeLatest={false} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault"
+      mcpServers={[{ name: 'atlas-vault', env: serverGate ? [{ name: 'OATLAS_WRITE_CONSENT', value: 'on' }] : [] }]} />);
+    await waitFor(() => expect(bridge.sent.some(m => m.method === 'initialize')).toBe(true));
+    replyTo('initialize', { protocolVersion: 1 });
+    await waitFor(() => expect(bridge.sent.some(m => m.method === 'session/new')).toBe(true));
+    replyTo('session/new', { sessionId: 's-1', modes: {
+      currentModeId: 'permission-profile:local', availableModes: [{ id: 'default', name: 'Manual' }],
+    } });
+    const key = serverGate ? 'notice.profileModeMovedServerGate' : 'notice.profileModeMoved';
+    await waitFor(() => expect(screen.getByText(`${key}:{"mode":"permission-profile:local"}`)).toBeInTheDocument());
+    expect(screen.queryByText(/notice\.modeMoved/)).toBeNull();
+  });
+});
+
+describe('permission card: a person deciding is not a stalled turn', () => {
+  /*
+   * ⚠️ Caught by this very fix's first outing in the installed rc.12 build: a permission card sat on
+   * screen while the notice under it said the agent had gone quiet for three minutes. Updates do
+   * stop while an answer is awaited -- but the person is the thing that has stopped, the card
+   * already explains the wait, and telling somebody nothing is happening while they are the thing
+   * not happening is worse than saying nothing.
+   */
+  it('while an approval card is up it is not called stalled even when quiet', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await bootSession();
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '지도 만들어줘' } });
+      fireEvent.click(screen.getByTestId('acp-chat-send'));
+      emit(permissionRequest('/tmp/vault/a.md', 91));
+      await waitFor(() =>
+        expect(screen.getByTestId("acp-permission-card")).toBeInTheDocument(),
+      );
+
+      await vi.advanceTimersByTimeAsync(TURN_SILENCE_LIMIT_MS + 6_000);
+      expect(screen.queryByTestId('acp-chat-turn-silent')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

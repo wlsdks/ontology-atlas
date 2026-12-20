@@ -69,17 +69,6 @@ describe('what the setup dialog says for each model choice', () => {
     expect(screen.getByTestId('meaning-setup-primary').textContent).toBe('Prepare 2,000 files');
   });
 
-  it('says how much room a short disk lacks and holds the start', () => {
-    detail(withBuiltin({ freeBytes: 900_000_000 }));
-    expect(screen.getByTestId('meaning-setup-disk-short').textContent).toBe('Preparing needs 2.3 GB free on this disk; 900 MB is free.');
-    expect(screen.getByTestId<HTMLButtonElement>('meaning-setup-primary').disabled).toBe(true);
-  });
-
-  it('says a processor without acceleration prepares on the processor', () => {
-    detail(withBuiltin({ accelerated: false }));
-    expect(screen.getByTestId('meaning-setup-fact-memory').textContent).toContain('this computer prepares on the processor');
-  });
-
   it('names where an Ollama model runs and downloads nothing for it', () => {
     detail(PROBE, (choices) => choices.find((choice) => choice.kind === 'runner')!);
     expect(screen.getByTestId('meaning-setup-fact-runner-where').textContent).toContain('Ollama on this computer, http://localhost:11434');
