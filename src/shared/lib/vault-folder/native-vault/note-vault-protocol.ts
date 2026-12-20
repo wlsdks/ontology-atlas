@@ -1,0 +1,88 @@
+// Generated from `src-tauri/src/library/note_vault.rs` by ts-rs; do not edit. Regenerate with
+// `NOTE_VAULT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml note_vault::bindings`.
+
+import type { DiscoverySkipReason } from './source-discovery-protocol';
+
+/**
+ * The vault the person chose, as the page may name it back.
+ */
+export type NoteVaultPick = {
+/**
+ * The string a scan sends back; only the vault Rust remembers answers to it.
+ */
+vaultKey: string,
+/**
+ * The vault folder's own name, which its copy folder takes.
+ */
+name: string, };
+
+/**
+ * A note against its copy at the same path under the landing folder.
+ */
+export type NoteVaultChange = "new" | "changed" | "same";
+
+export type NoteVaultFile = {
+/**
+ * The offer the page sends back to copy this file.
+ */
+path: string,
+/**
+ * Where the copy lands under `sources/`: `obsidian/<vault>/…`.
+ */
+relativePath: string, size: number, change: NoteVaultChange, };
+
+/**
+ * The notes at the top of the vault (`folder` null) or under one first-level folder.
+ */
+export type NoteVaultRow = { folder: string | null,
+/**
+ * A copy of one of its files is already there, so a second bring starts with it ticked.
+ */
+broughtBefore: boolean, files: Array<NoteVaultFile>, };
+
+export type NoteVaultScanState = "ready" | "empty" | "holdsOpenFolder";
+
+export type NoteVaultScanProgress = {
+/**
+ * Files met so far, copyable or not.
+ */
+files: number, };
+
+export type NoteVaultScan = {
+/**
+ * The vault folder's name.
+ */
+vault: string,
+/**
+ * `sources/obsidian/<vault>`, relative to the open folder.
+ */
+landing: string, state: NoteVaultScanState,
+/**
+ * A `.git` entry sits in the open folder or a folder above it.
+ */
+inGitWorkTree: boolean,
+/**
+ * The landing folder already exists.
+ */
+broughtBefore: boolean,
+/**
+ * Top-level notes first, then first-level folders by lowercase name; a row with nothing
+ * to copy is left out.
+ */
+rows: Array<NoteVaultRow>,
+/**
+ * Files in the landing folder no longer in the vault; they stay.
+ */
+gone: number,
+/**
+ * iCloud placeholders and files whose bytes are not on this Mac, counted and never opened.
+ */
+icloudOnly: number,
+/**
+ * The first 1,000 files not copied; `skippedCounts` counts them all.
+ */
+skipped: Array<{ relativePath: string, reason: DiscoverySkipReason, }>, skippedCounts: { secretName: number, licence: number, notDocument: number, },
+/**
+ * The walk stopped at 20,000 files or 200,000 entries.
+ */
+truncated: boolean, };

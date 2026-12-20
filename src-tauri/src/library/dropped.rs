@@ -58,6 +58,7 @@ pub struct DroppedFile {
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SkippedFile {
     pub relative_path: String,
@@ -65,6 +66,7 @@ pub struct SkippedFile {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SkippedCounts {
     pub secret_name: usize,
