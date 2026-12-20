@@ -22,14 +22,8 @@ export function gatewayScreenLocale(locale: string): GatewayScreenLocale {
 }
 
 /**
- * Device pixels per CSS pixel of each store picture (`PICTURE_RATIO` in
- * `scripts/download/gateway-capture/store-screens.mjs`).
- */
-export const STORE_PICTURE_RATIO = 2.5;
-
-/**
  * The Overview's pictures of its example store (`pnpm gateway:capture -- --only=store`), in CSS
- * pixels, held at `STORE_PICTURE_RATIO`: the resting map with the commit's features marked, the
+ * pixels, held at the capture's `PICTURE_RATIO`: the resting map with the commit's features marked, the
  * same map before that commit, and one marked feature open.
  */
 export const STORE_PICTURES = {
