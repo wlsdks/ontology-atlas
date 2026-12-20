@@ -408,6 +408,12 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
     assert.ok(sidecarAt > -1 && sidecarAt < job(name).indexOf(`run: ${command}`), `${name} places the sidecar before the first cargo call`);
   }
   assert.match(job('lint-rust-macos'), /runs-on: macos-15/);
+  // The planner's own rules run on every run of the workflow, never only when a job is planned: under
+  // a condition, a crate read that starts no run first failed at a release.
+  const planRules = job('plan').indexOf(`run: ${RUST_PLAN_RULES_COMMAND}`);
+  assert.ok(planRules > -1, `plan must run: ${RUST_PLAN_RULES_COMMAND}`);
+  const planRulesStep = job('plan').slice(job('plan').lastIndexOf('\n      - name:', planRules), planRules);
+  assert.doesNotMatch(planRulesStep, /\n {8}if:/, "the planner's rules run without a condition");
   // Rustfmt is the same on every OS: it runs once, early and on its own, and a reused run must have passed it.
   assert.ok(job('format-rust').includes(`run: ${format}`), 'rustfmt runs in format-rust');
   assert.match(job('format-rust'), /components: rustfmt/);
