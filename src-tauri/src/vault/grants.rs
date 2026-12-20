@@ -38,7 +38,17 @@ pub(crate) struct Registry {
     source_store: Option<PathBuf>,
 }
 
+/// The spelling grants are kept and compared in: on Windows the plain `C:\…` where it names the
+/// same folder as `\\?\C:\…` (`dunce::simplified`), so a grant matches a path in either spelling,
+/// and a record written with `\\?\` before grants were kept plain still restores. A path whose
+/// plain spelling would name another folder (too long, or a part such as `con` or `notes.`) keeps
+/// its prefix. Elsewhere `path` itself.
+pub(crate) fn comparable(path: &Path) -> &Path {
+    dunce::simplified(path)
+}
+
 fn within(roots: &HashSet<PathBuf>, path: &Path) -> bool {
+    let path = comparable(path);
     roots
         .iter()
         .any(|root| path == root || path.starts_with(root))
@@ -47,6 +57,7 @@ fn within(roots: &HashSet<PathBuf>, path: &Path) -> bool {
 impl Registry {
     /// The most specific granted root holding `path`, vault or source.
     fn nearest_root(&self, path: &Path) -> Option<PathBuf> {
+        let path = comparable(path);
         self.vaults
             .iter()
             .chain(self.sources.iter())
@@ -66,8 +77,9 @@ impl Registry {
     /// Adds `root` (already canonical) and, when given, the repository root the vault
     /// lives in so a project-source inspection of that repo is allowed.
     fn grant(&mut self, root: PathBuf, repo_root: Option<PathBuf>) {
+        let root = comparable(&root).to_path_buf();
         if let Some(repo) = repo_root {
-            self.sources.insert(repo);
+            self.sources.insert(comparable(&repo).to_path_buf());
         }
         // A genuine choice outlives the launch even when a verification run named it first.
         self.launch_only.remove(&root);
@@ -76,6 +88,7 @@ impl Registry {
 
     /// Like `grant`, but a root the person had not already chosen is not persisted.
     fn grant_for_launch(&mut self, root: PathBuf, repo_root: Option<PathBuf>) {
+        let root = comparable(&root).to_path_buf();
         // An earlier launch grant of the same root is in `vaults` too; it is not a choice.
         let already_chosen = self.vaults.contains(&root) && !self.launch_only.contains(&root);
         self.grant(root.clone(), repo_root);
@@ -86,6 +99,7 @@ impl Registry {
 
     /// Adds a picked code folder (already canonical and past the picker's refusals).
     fn grant_source(&mut self, root: PathBuf) {
+        let root = comparable(&root).to_path_buf();
         self.sources.insert(root.clone());
         self.picked_sources.insert(root);
     }
@@ -233,8 +247,7 @@ fn read_restorable(
     app_vault_container: Option<PathBuf>,
 ) -> Restored {
     let mut vaults: Vec<(PathBuf, Option<PathBuf>)> = Vec::new();
-    if let Some(container) = app_vault_container.and_then(|c| crate::verbatim::canonicalize(c).ok())
-    {
+    if let Some(container) = app_vault_container.and_then(|c| confined_files::real_path(&c).ok()) {
         vaults.push((container.clone(), repo_root_of(&container)));
     }
     vaults.extend(
@@ -265,15 +278,16 @@ pub(crate) fn initialize(
 
 /// The recorded roots a launch may grant again. The record is a file any process of
 /// this user can write, so each root passes the picker's refusals again; a refused one
-/// is dropped and leaves the record at its next save. Only canonical paths are recorded,
+/// is dropped and leaves the record at its next save. Only real paths are recorded,
 /// so a path that no longer resolves to itself had a part turned into a link after the
-/// grant: following it would grant a folder the person never picked, so it is dropped.
+/// grant: following it would grant a folder the person never picked, so it is dropped. The two
+/// are compared as grants compare (`comparable`), so a `\\?\` record still resolves to itself.
 fn restorable_roots(persisted: Vec<String>) -> Vec<PathBuf> {
     persisted
         .into_iter()
         .filter_map(|raw| {
-            let root = crate::verbatim::canonicalize(&raw).ok()?;
-            (root.as_os_str() == std::ffi::OsStr::new(&raw)).then_some(root)
+            let root = confined_files::real_path(Path::new(&raw)).ok()?;
+            (comparable(&root) == comparable(Path::new(&raw))).then_some(root)
         })
         .filter(|root| root.is_dir() && crate::vault_root_rejection(root).is_none())
         .collect()
@@ -282,7 +296,7 @@ fn restorable_roots(persisted: Vec<String>) -> Vec<PathBuf> {
 /// Grants a root the user chose through a Rust-validated path (the native picker or
 /// the app vault container) and persists it so the next launch restores it.
 pub(crate) fn grant_vault_root(root: &Path) {
-    let Ok(canonical) = crate::verbatim::canonicalize(root) else {
+    let Ok(canonical) = confined_files::real_path(root) else {
         return;
     };
     let repo = repo_root_of(&canonical);
@@ -294,7 +308,7 @@ pub(crate) fn grant_vault_root(root: &Path) {
 /// Grants a code folder the person picked (`project_source::access`, which applies the
 /// picker's refusals first) and persists it so the next launch restores it.
 pub(crate) fn grant_source_root(root: &Path) {
-    let Ok(canonical) = crate::verbatim::canonicalize(root) else {
+    let Ok(canonical) = confined_files::real_path(root) else {
         return;
     };
     with_registry(|registry| {
@@ -308,7 +322,7 @@ pub(crate) fn grant_source_root(root: &Path) {
 /// system folders, app bundles) apply to the canonical path, so a symlink or `..` to
 /// one is refused too. Returns the canonical root, or why it was refused.
 pub(crate) fn grant_launch_vault_root(root: &Path) -> Result<PathBuf, String> {
-    let canonical = crate::verbatim::canonicalize(root).map_err(|error| error.to_string())?;
+    let canonical = confined_files::real_path(root).map_err(|error| error.to_string())?;
     if !canonical.is_dir() {
         return Err("vault root must be a directory".into());
     }
@@ -334,6 +348,7 @@ pub(crate) fn is_vault_granted(path: &Path) -> bool {
 /// Whether `path` (canonical) is a granted vault root or a folder above one. A drop of such a
 /// folder would copy the open folder into its own `sources/`.
 pub(crate) fn holds_a_vault_root(path: &Path) -> bool {
+    let path = comparable(path);
     let holds = |reg: &Registry| reg.vaults.iter().any(|root| root.starts_with(path));
     if let Some(answer) = thread_override(holds) {
         return answer;
@@ -596,6 +611,30 @@ mod tests {
             2,
             "a later genuine choice of the fixture is kept"
         );
+    }
+
+    /// A record written before grants were kept plain holds `\\?\C:\…`; it restores, and the
+    /// folder is granted in either spelling.
+    #[cfg(windows)]
+    #[test]
+    fn a_verbatim_record_restores_and_grants_both_spellings() {
+        let base = tmp("verbatim");
+        let kept = base.join("notes");
+        std::fs::create_dir_all(&kept).unwrap();
+        let verbatim = crate::verbatim::canonicalize(&kept).unwrap();
+        assert!(verbatim.to_string_lossy().starts_with(r"\\?\"));
+
+        let restored = restorable_roots(vec![verbatim.to_string_lossy().into_owned()]);
+        assert_eq!(restored, vec![kept.clone()], "the old record restores");
+
+        let mut reg = Registry::default();
+        reg.grant(verbatim.clone(), None);
+        assert!(reg.is_vault_granted(&kept.join("x")), "the plain spelling");
+        assert!(
+            reg.is_vault_granted(&verbatim.join("x")),
+            "the long spelling"
+        );
+        assert_eq!(reg.nearest_root(&verbatim.join("x")), Some(kept));
     }
 
     #[test]

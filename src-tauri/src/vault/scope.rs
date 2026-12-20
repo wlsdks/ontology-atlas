@@ -170,7 +170,11 @@ impl<'a> DirectoryIdentity<'a> {
         }
         #[cfg(not(unix))]
         {
-            crate::verbatim::canonicalize(named).is_ok_and(|named| named == self.path)
+            // A root granted in the plain spelling is the same place (`grants::comparable`).
+            crate::verbatim::canonicalize(named).is_ok_and(|named| {
+                crate::vault::grants::comparable(&named)
+                    == crate::vault::grants::comparable(self.path)
+            })
         }
     }
 }

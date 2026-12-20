@@ -68,7 +68,8 @@ pub(crate) fn bound_inside_a_hidden_folder(root: &Path) -> bool {
     let Some(granted) = crate::vault::grants::nearest_granted_root(root) else {
         return false;
     };
-    let Ok(below) = root.strip_prefix(&granted) else {
+    // Grants keep the plain spelling where Windows has one; `root` may carry `\\?\`.
+    let Ok(below) = crate::vault::grants::comparable(root).strip_prefix(&granted) else {
         return true;
     };
     below.components().any(|component| {
