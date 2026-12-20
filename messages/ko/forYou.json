@@ -1,5 +1,6 @@
 {
   "title": "입력 필요",
+  "lede": "멈춘 에이전트, 열린 질문, Claude Code 메모리 제안처럼 내가 정해야 하는 것을 하나씩 보여 줘요.",
   "head": {
     "stopped": "에이전트 {count}개가 멈춰 있어요",
     "waiting": "{parts}가 기다려요",
