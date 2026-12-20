@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import enMessages from '../../../../messages/en.json';
 import jaMessages from '../../../../messages/ja.json';
@@ -32,7 +32,7 @@ const PROFILE = `${HOME}/Library/Application Support/orca/claude-profiles/work/h
 
 function file(id: string, scope: ScopeFile['scope'], path: string, extra: Partial<ScopeFile> = {}): ScopeFile {
   return {
-    id, tool: 'claude-code', scope, path, picked: false, status: 'read', failure: null, bytes: 2, modifiedMs: Date.UTC(2026, 11, 20),
+    id, tool: 'claude-code', scope, path, realPath: path, picked: false, status: 'read', failure: null, bytes: 2, modifiedMs: Date.UTC(2026, 11, 20),
     hooks: [], hooksTruncated: 0, unknownEvents: 0, disableAllHooks: null, allowManagedHooksOnly: null, permissionCounts: null, ...extra,
   };
 }
@@ -107,6 +107,7 @@ function scopesOf(plan: Plan = {}): HarnessScopes {
     count: rows.length,
     on: rows.filter((row) => row.skips).length,
     unresolved: rows.filter((row) => row.leftOut.length > 0).length,
+    hooksOff: [],
     rulesReadOn: '2026-12-20',
     rows,
   };
@@ -255,6 +256,47 @@ describe('Settings that skip asking', () => {
     expect(detail).toHaveTextContent(ko.homes.which);
     expect(detail).toHaveTextContent('~/Library/Application Support/orca/claude-profiles/play/home');
     expect(detail).toHaveTextContent(ko.value.inbound.hold);
+  });
+
+  it('copies a profile folder as it is on disk and shows it without bidirectional or format characters', async () => {
+    const real = `${HOME}/Library/Application Support/orca/claude-profiles/a\u202Eemoh\u200B/home`;
+    const shown = `${HOME}/Library/Application Support/orca/claude-profiles/aemoh/home`;
+    const folders = [
+      { id: 'claude-user', path: `${HOME}/.claude` },
+      { id: 'claude-home-1', path: shown },
+    ];
+    const files = [
+      ...BASE_FILES,
+      file('claude-home-1', 'user', `${shown}/settings.json`, { realPath: `${real}/settings.json` }),
+    ];
+    const answers = { inbound: folders.map((folder) => inbound('hold', folder.id, { scope: 'user' as const, fileId: 'claude-home-1' }, false)) };
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    try {
+      renderGuardrails(scopesOf({ folders, files, answers }));
+      fireEvent.click(rowOf('inbound'));
+      const detail = screen.getByTestId('harness-skip-detail');
+      expect(detail).toHaveTextContent('claude-profiles/aemoh/home');
+      for (const region of [group(), detail]) {
+        expect(region.textContent).not.toMatch(/[\u202E\u200B]/);
+      }
+      fireEvent.click(within(detail).getByTestId('harness-copy-path'));
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(`${real}/settings.json`));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('offers no Copy path for a file whose path on disk holds a control character', () => {
+    const folders = [
+      { id: 'claude-user', path: `${HOME}/.claude` },
+      { id: 'claude-home-1', path: PROFILE },
+    ];
+    const files = [...BASE_FILES, file('claude-home-1', 'user', `${PROFILE}/settings.json`, { realPath: null })];
+    const answers = { inbound: folders.map((folder) => inbound('hold', folder.id, { scope: 'user' as const, fileId: 'claude-home-1' }, false)) };
+    renderGuardrails(scopesOf({ folders, files, answers }));
+    fireEvent.click(rowOf('inbound'));
+    expect(within(screen.getByTestId('harness-skip-detail')).queryByTestId('harness-copy-path')).toBeNull();
   });
 
   it('names the terminal profiles past sixteen, and with ~/.claude alone says how to add another folder', () => {

@@ -2,6 +2,7 @@ import type {
   HarnessScopes,
   ScopeFile,
   ScopeHook,
+  SkipAsking,
 } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
 const FILE_PLACES: Record<string, Pick<ScopeFile, 'tool' | 'scope' | 'path'>> = {
@@ -17,7 +18,25 @@ const FILE_PLACES: Record<string, Pick<ScopeFile, 'tool' | 'scope' | 'path'>> = 
   'codex-user': { tool: 'codex', scope: 'user', path: '/home/.codex/hooks.json' },
   'codex-system': { tool: 'codex', scope: 'system', path: '/etc/codex/hooks.json' },
   'picked-1': { tool: 'claude-code', scope: 'user', path: '/profiles/work/settings.json' },
+  'claude-home-1': { tool: 'claude-code', scope: 'user', path: '/profiles/play/home/settings.json' },
 };
+
+/** The settings folders and the hooks-off answers Rust resolves; rows are left out. */
+export function testSkipAsking(
+  folderIds: readonly string[],
+  hooksOff: SkipAsking['hooksOff'] = [],
+): SkipAsking {
+  return {
+    folders: folderIds.map((id) => ({ id, path: FILE_PLACES[id]!.path.replace(/[\\/][^\\/]+$/, '') })),
+    hooksOff,
+    homesNotRead: 0,
+    count: 0,
+    on: 0,
+    unresolved: 0,
+    rulesReadOn: '2026-12-20',
+    rows: [],
+  };
+}
 
 export function testHook(event: string, command: string, overrides: Partial<ScopeHook> = {}): ScopeHook {
   return {
@@ -37,6 +56,7 @@ export function testFile(id: string, overrides: Partial<ScopeFile> = {}): ScopeF
   return {
     id,
     ...FILE_PLACES[id]!,
+    realPath: FILE_PLACES[id]!.path,
     picked: id.startsWith('picked-'),
     status: 'read',
     failure: null,
