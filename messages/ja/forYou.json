@@ -1,45 +1,187 @@
 {
   "title": "あなたの番",
-  "lede": "いま、あなただけが決められること。行を押すと、決める場所が開きます。",
-  "head": "{count}件が待っています · 最も長いものは{age}",
-  "headCount": "{count}件が待っています",
-  "calm": "いま、あなたを待っているものはありません。あなただけが決められることでエージェントが止まると、ここに表示されます。",
-  "privacy": "このコンピューターで読むだけです。何も送らず、ファイルも書きません。",
-  "noFolder": "フォルダーを開くと、あなたを待っているものが表示されます",
-  "groupStopped": "あなたを待って止まっているエージェント",
-  "groupDecisions": "決定を待っているもの",
-  "waited": "{age}待っています",
+  "head": {
+    "stopped": "エージェント{count}件が止まっています",
+    "waiting": "{parts}が待っています",
+    "waitingToo": "{parts}も待っています",
+    "part": {
+      "questions": "質問{count}件",
+      "harness": "習慣の提案{count}件",
+      "kept": "決めるドキュメント{count}件"
+    },
+    "join": {
+      "two": "{a}と{b}",
+      "three": "{a}、{b}と{c}"
+    },
+    "oldest": "最も古いものは{age}前",
+    "none": "待っているものはありません"
+  },
+  "watch": "Claude Code {running}件が作業中 · 止まっているものはありません",
+  "groupStopped": "止まって待っているエージェント",
+  "groupQuestions": "答えを待っている質問",
+  "groupHarness": "Claude Codeの習慣の提案",
+  "groupAgeAll": "すべて{age}前の習慣チェックから",
+  "groupAgeStopped": "停止から",
+  "ago": "{age}前",
+  "stoppedFor": "停止から{age}",
+  "stoppedForAtLeast": "停止から{age}以上",
   "ask": {
     "execute": "{agent}がコマンドを実行しようとしています",
     "edit": "{agent}が{target}を変更しようとしています",
     "delete": "{agent}が{target}を削除しようとしています",
     "read": "{agent}がこのフォルダーの外を読もうとしています",
-    "other": "{agent}が続ける前に確認しています",
-    "evidence": "この依頼の作業中に尋ねました：「{request}」"
+    "other": "{agent}が続ける前に確認しています"
   },
   "session": {
     "approval": "{worktree}でClaude Codeが承認を待っています",
     "answer": "{worktree}でClaude Codeが回答を待っています",
-    "unread": "Atlasはセッションが尋ねている内容を読みません。セッションが動いているターミナルかアプリで答えてください。"
+    "unread": "Atlasはセッションが尋ねている内容を読みません。セッションが動いているターミナルかアプリで答えてください。",
+    "state": {
+      "approval": "承認を待っています",
+      "answer": "答えを待っています"
+    }
   },
   "kept": {
-    "title": "{concept}はあなたが決めるために残されています",
+    "title": "{concept}は決めるために残されています",
     "note": "エージェントのメモ：{note}",
     "noNote": "メモは残されていません。"
   },
-  "question": {
-    "noAdvice": "エージェントはこの質問に推奨を残していません。"
+  "questionLine": "{line}行目",
+  "decide": {
+    "harness": "{title}：このメモをClaude Codeのメモに加えますか？",
+    "question": "{concept}のドキュメントがまだ決めていないことです。答えてください。",
+    "kept": "{concept}のドキュメントに決めることが残っています。開いて決めてください。",
+    "execute": "このコマンドを実行してもよいですか？",
+    "edit": "このファイルを変更してもよいですか？",
+    "delete": "これを削除してもよいですか？",
+    "read": "このフォルダーの外を読んでもよいですか？",
+    "other": "続けてもよいですか？"
   },
-  "harness": {
-    "title": "Claude Codeがセッションの開始ごとに読む内容の変更"
+  "artifact": {
+    "harness": "Claude Codeがセッションごとに読むようになります",
+    "question": "エージェントがドキュメントに残したままです",
+    "kept": "エージェントがドキュメントに残したメモと質問です",
+    "execute": "{agent}が実行しようとしているコマンド",
+    "edit": "{agent}が変更しようとしているファイル",
+    "delete": "{agent}が削除しようとしているもの",
+    "read": "{agent}が読もうとしている場所",
+    "other": "{agent}が尋ねていること",
+    "newFile": "Claude Codeのメモフォルダーに新しいファイル"
+  },
+  "consequence": {
+    "keep": {
+      "when": "適用すると",
+      "then": "次のセッションから、Claude Codeは開始時にこのメモを読みます。改善で元に戻せます。"
+    },
+    "notNow": {
+      "when": "今はやめておくと",
+      "then": "今の1.5倍以上に大きくなったときだけ再び表示します。"
+    },
+    "answer": {
+      "when": "答えると",
+      "then": "エージェントがドキュメントに答えを書き、この質問を消します。"
+    },
+    "leave": {
+      "when": "そのままにすると",
+      "then": "質問はドキュメントに残り、ここで待ち続けます。"
+    },
+    "allow": {
+      "when": "許可すると",
+      "then": "{agent}はこれを一度だけ行い、作業を続けます。"
+    },
+    "reject": {
+      "when": "拒否すると",
+      "then": "{agent}はこれを使わずに別の方法を探すか、もう一度尋ねます。"
+    },
+    "workshop": {
+      "when": "作業室で開くと",
+      "then": "このセッションのターミナルで許可または拒否します"
+    },
+    "wait": {
+      "when": "そのままにすると",
+      "then": "Claude Codeは待ち続けます"
+    }
+  },
+  "askInCard": "会話の許可カードで許可または拒否します",
+  "why": {
+    "evidence": "根拠",
+    "concept": "ドキュメント",
+    "request": "任せた作業",
+    "open": "開く",
+    "close": "閉じる",
+    "bytes": "このメモで、セッションを始めるたびに{bytes}多く読みます",
+    "line": {
+      "longSession": "セッション{total}件のうち{count}件が長くなりました · {name}：{trigger}",
+      "waitTurns": "セッション{sessions}件で、待つか確認するだけのターンが{turns}回ありました",
+      "overlap": "30秒を超えるコマンドがほかのセッションと{minutes}重なり、最も多いときで{peak}件が同時に動きました",
+      "bigOutput": "セッション{sessions}件で、15,000字を超える結果{count}件を丸ごと読みました",
+      "repeatCommand": "セッション{sessions}件で同じコマンドを3回以上実行し、2回目以降に合計{minutes}かかりました",
+      "wideSubagent": "サブエージェント{count}件がツールを80回を超えて呼び出し、最も多いものは{calls}回でした",
+      "longCall": "コマンド{count}件がセッションを3分を超えて止め、合計{minutes}でした"
+    }
+  },
+  "tally": {
+    "longSession": "長くなったセッション",
+    "rest": "残り",
+    "caption": "1マスが1セッション · {name}：{trigger}"
   },
   "action": {
     "conversation": "会話を開く",
     "workshop": "作業室で表示",
     "document": "ドキュメントを開く",
-    "unknowns": "未検証で答える",
-    "improve": "改善で確認する"
+    "unknowns": "レビューで答える",
+    "improve": "改善で適用する",
+    "notNow": "今はやめておく",
+    "map": "マップで表示"
   },
+  "keys": "↵で改善で開く · Nで今はやめておく · J/Kで移動",
+  "notNowDone": "{title}：今はやめておきました。今の1.5倍以上に大きくなったときだけ再び表示します。",
+  "undo": "元に戻す",
+  "harnessFailed": "ハーネスの提案を変更できませんでした。ハーネスでもう一度試してください。",
+  "calm": "いま、あなたの番のものはありません",
+  "calmBody": "エージェントが自分で決めずに残したものができると、ここにすぐ表示されます。",
+  "calmFacts": {
+    "working": "Claude Code <b>{running}件</b>が作業中で、止まっているものはありません",
+    "questions": "このフォルダーのドキュメント{read}件に、未解決の質問は<b>{open}件</b>です",
+    "checked": "Claude Codeの習慣を最後に確認したのは<b>{when}</b>です",
+    "todayAt": "今日{time}"
+  },
+  "recent": "最近決めた習慣",
+  "recentKept": "{date}適用 · その後のセッション{sessions}件",
+  "recentNotNow": "{date}今はやめておく",
+  "recentNever": "{date}表示をやめる",
+  "verdict": {
+    "helped": "効果がありました",
+    "same": "変化はありませんでした",
+    "worse": "悪くなりました",
+    "noSpread": "判断できませんでした",
+    "notEnough": "記録が足りませんでした",
+    "watching": "見守り中",
+    "watchingLine": "あと{rest}セッション見て判断します",
+    "notNow": "後回しにしました",
+    "never": "表示をやめました",
+    "notNowLine": "問題が大きくなったら再び表示します"
+  },
+  "change": {
+    "longSession": "ターンごとに超えたトークンが{before}から{after}に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
+    "bigOutput": "セッションごとに丸ごと読んだ長い結果が{before}件から{after}件に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
+    "repeatCommand": "同じコマンドを再実行した回数がセッションごとに{before}回から{after}回に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
+    "wideSubagent": "サブエージェント1つがツールを呼んだ回数が{before}回から{after}回に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
+    "longCall": "3分を超えて待った時間がセッションごとに{before}分から{after}分に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
+    "waitTurns": "確認だけした回数がセッションごとに{before}回から{after}回に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
+    "overlap": "ほかのセッションと重なった時間がセッションごとに{before}分から{after}分に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}"
+  },
+  "sub": {
+    "longSession": "セッション{total}件のうち{count}件が長くなりすぎました",
+    "waitTurns": "確認だけして待ったのが{turns}回です",
+    "overlap": "重いコマンドが一時{peak}件同時に動きました",
+    "bigOutput": "15,000字を超える結果を丸ごと{count}回読みました",
+    "repeatCommand": "同じコマンドを3回以上実行したセッションが{sessions}件です",
+    "wideSubagent": "ツールを80回を超えて呼んだサブエージェントが{count}件です",
+    "longCall": "セッションを3分を超えて止めたコマンドが{count}件です"
+  },
+  "privacy": "この画面は何もこのMacの外に送りません。ファイルが変わるのは、自分がボタンを押したときだけです。",
+  "noFolder": "フォルダーを開くと、あなたの番のものが表示されます",
   "more": "さらに{count}件を表示",
   "gone": "ほかの場所ですでに決まったため、何も開きませんでした。",
   "notRead": {
@@ -52,5 +194,5 @@
     "harness": "ハーネス",
     "vault": "未検証"
   },
-  "organizationRedirect": "組織フォルダーでは、あなたを待っているものは「今日」にあるため、「今日」を開きました。"
+  "organizationRedirect": "組織フォルダーでは、あなたの番のものは「今日」にあるため、「今日」を開きました。"
 }
