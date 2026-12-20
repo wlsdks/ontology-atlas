@@ -1,10 +1,9 @@
 /**
- * Line-delimited JSON-RPC ACP client: `session/request_permission` and `session/update`, and the
- * `terminal/*` methods for a fix session only.
+ * Line-delimited JSON-RPC ACP client; only `session/request_permission` and `session/update` are implemented.
  * Never pick `allow_always` for the user (it grants the directory); inside-vault is decided in Rust.
  */
 
-import { atlasToolMode, isFixCommandTool } from './permissions/atlas-tool-policy';
+import { atlasToolMode } from './permissions/atlas-tool-policy';
 import { shellCommandOf } from './permissions/shell-command';
 import {
   createMcpToolCorrelation,
@@ -13,17 +12,10 @@ import {
 } from './permissions/mcp-tool-correlation';
 import { cancelledOutcome, autoAllowOption, permissionOutcome, selectedOutcome } from './permissions/permission-answer';
 import { toPermissionRequest, type AcpPermissionRequest } from './permissions/permission-request';
-import { readTerminalRequest, terminalCard } from './permissions/terminal-card';
 import { readSessionChoices, type AcpSessionChoices } from './session-choices/acp-session-choices';
 import { asRecord, textValue } from './adapter-json';
 import { readSessionSummaries, type AcpSessionSummary } from './session-summaries';
-import type {
-  AcpPermissionVerdict,
-  AcpTerminalCreated,
-  AcpTerminalExit,
-  AcpTerminalOutput,
-  AcpTerminalRequest,
-} from '@/shared/lib/agent-chat/tauri-acp';
+import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export interface AcpTransport {
@@ -55,22 +47,6 @@ export interface AcpClientHandlers {
    */
   cancelRequested?: () => boolean;
   onProtocolNotice?: (message: string) => void;
-  terminal?: AcpTerminalHandlers;
-  /** A session started for a fix: Atlas's server there has `run_in_fix_worktree`, whose request is marked `fixCommand`. */
-  fixSession?: boolean;
-}
-
-/**
- * A fix session's terminals, all decided in Rust (`acp_terminal.rs`): a command inside the fix runs
- * sandboxed at once; any other comes back as a card for the person. Given, the client declares the
- * ACP `terminal` capability; omitted, it declares none and refuses every `terminal/*` request.
- */
-export interface AcpTerminalHandlers {
-  create(request: AcpTerminalRequest, approval: string | null): Promise<AcpTerminalCreated>;
-  output(terminalId: string): Promise<AcpTerminalOutput>;
-  waitForExit(terminalId: string): Promise<AcpTerminalExit>;
-  kill(terminalId: string): Promise<void>;
-  release(terminalId: string): Promise<void>;
 }
 
 interface PendingCall {
@@ -81,8 +57,6 @@ interface PendingCall {
 
 
 const METHOD_NOT_FOUND = -32601;
-const INVALID_PARAMS = -32602;
-const INTERNAL_ERROR = -32603;
 
 /** An error the agent answered, with its JSON-RPC code; the message stays the error object as sent. */
 export class AcpRpcError extends Error {
@@ -101,6 +75,8 @@ export interface AcpClient {
     cwd: string;
     mcpServers?: unknown[];
     appendSystemPrompt?: string;
+    /** Sent as `session/new`'s `_meta`, beside the system prompt's when that travels there too. */
+    meta?: Record<string, unknown> | null;
   }): Promise<{ sessionId: string; choices: AcpSessionChoices }>;
   prompt(sessionId: string, blocks: unknown[]): Promise<{ stopReason?: string }>;
   cancel(sessionId: string): Promise<void>;
@@ -204,9 +180,7 @@ export function createAcpClient(
       request.toolName,
       handlers.vaultMcpServerName ?? '',
     );
-    // A fix's command runs in Atlas's sandbox and writes no vault note, so it is no ontology write.
-    const fixCommand = handlers.fixSession === true && isFixCommandTool(request.toolName, handlers.vaultMcpServerName ?? '');
-    const ontologyWrite = atlasMode === 'write' && !fixCommand;
+    const ontologyWrite = atlasMode === 'write';
     /*
      * Answer even when the check fails: a rejected IPC would leave the request unanswered.
      * Undecidable falls through to asking.
@@ -238,7 +212,6 @@ export function createAcpClient(
         ...request,
         pathVerdict: verdict,
         ...(ontologyWrite ? { reviewKind: 'ontology-write' as const } : {}),
-        ...(fixCommand ? { fixCommand: true as const } : {}),
       });
     } catch {
       chosen = null; // a failure while asking is a rejection
@@ -249,77 +222,6 @@ export function createAcpClient(
       return;
     }
     write({ jsonrpc: '2.0', id, result: permissionOutcome(request.options, chosen) });
-  };
-
-  const fail = (id: unknown, code: number, message: string) => {
-    write({ jsonrpc: '2.0', id, error: { code, message } });
-  };
-
-  /** A command Rust refused to run unasked runs only after the person allows the very command Rust kept. */
-  const answerTerminalCreate = async (id: unknown, params: Record<string, unknown>, terminal: AcpTerminalHandlers) => {
-    const request = readTerminalRequest(params);
-    if (!request) {
-      fail(id, INVALID_PARAMS, 'terminal/create needs a command');
-      return;
-    }
-    if (handlers.cancelRequested?.()) {
-      fail(id, INTERNAL_ERROR, 'cancelled');
-      return;
-    }
-    let created = await terminal.create(request, null);
-    if (created.kind === 'needsCard') {
-      const card = terminalCard(
-        typeof id === 'string' || typeof id === 'number' ? id : null,
-        textValue(params.sessionId),
-        request,
-      );
-      let chosen: string | null = null;
-      try {
-        chosen = await handlers.askUser(card);
-      } catch {
-        chosen = null;
-      }
-      const allowed = card.options.find((option) => option.optionId === chosen)?.kind === 'allow_once';
-      if (handlers.cancelRequested?.() || !allowed) {
-        fail(id, INTERNAL_ERROR, `refused:${created.reason}`);
-        return;
-      }
-      created = await terminal.create(request, created.token);
-    }
-    if (created.kind !== 'started') {
-      fail(id, INTERNAL_ERROR, 'not-started');
-      return;
-    }
-    write({ jsonrpc: '2.0', id, result: { terminalId: created.terminalId } });
-  };
-
-  const answerTerminal = async (id: unknown, method: string, params: Record<string, unknown>, terminal: AcpTerminalHandlers) => {
-    try {
-      if (method === 'terminal/create') {
-        await answerTerminalCreate(id, params, terminal);
-        return;
-      }
-      const terminalId = textValue(params.terminalId);
-      if (!terminalId) {
-        fail(id, INVALID_PARAMS, `${method} needs a terminalId`);
-        return;
-      }
-      let result: Record<string, unknown> = {};
-      if (method === 'terminal/output') {
-        const { output, truncated, exitStatus } = await terminal.output(terminalId);
-        result = exitStatus ? { output, truncated, exitStatus } : { output, truncated };
-      } else if (method === 'terminal/wait_for_exit') {
-        const { exitCode, signal } = await terminal.waitForExit(terminalId);
-        result = { exitCode, signal };
-      } else if (method === 'terminal/kill') {
-        await terminal.kill(terminalId);
-      } else {
-        await terminal.release(terminalId);
-      }
-      write({ jsonrpc: '2.0', id, result });
-    } catch (error) {
-      fail(id, INTERNAL_ERROR, String(error));
-    }
   };
 
   const handle = (message: Record<string, unknown>) => {
@@ -344,10 +246,6 @@ export function createAcpClient(
           return;
         }
         void answerPermission(message.id, params);
-        return;
-      }
-      if (handlers.terminal && TERMINAL_METHODS.has(method)) {
-        void answerTerminal(message.id, method, asRecord(message.params), handlers.terminal);
         return;
       }
     // An undeclared capability. Staying silent leaves the other side stalled.
@@ -414,9 +312,8 @@ export function createAcpClient(
     initialize: async () => {
       const result = await call('initialize', {
         protocolVersion: 1,
-        // File capabilities are not declared; undeclared means "unsupported" (the ACP initialization convention).
-        // Only a fix session declares a terminal, which Rust runs in its sandbox.
-        clientCapabilities: handlers.terminal ? { terminal: true } : {},
+        // File and terminal capabilities are not declared; undeclared means "unsupported" (the ACP initialization convention).
+        clientCapabilities: {},
         clientInfo: {
           name: 'ontology-atlas',
           title: 'Ontology Atlas',
@@ -428,11 +325,14 @@ export function createAcpClient(
     },
     newSession: async (params) => {
       correlation.clear();
+      // Appended, never replacing: the agent's own instructions are what make that tool itself.
+      const prompt: { _meta?: Record<string, unknown> } = systemPromptParams(params.appendSystemPrompt);
+      const meta = params.meta ? { ...prompt._meta, ...params.meta } : prompt._meta;
       const result = await call('session/new', {
         cwd: params.cwd,
         mcpServers: params.mcpServers ?? [],
-        // Appended, never replacing: the agent's own instructions are what make that tool itself.
-        ...systemPromptParams(params.appendSystemPrompt),
+        ...prompt,
+        ...(meta ? { _meta: meta } : {}),
       });
       const sessionId = typeof result.sessionId === 'string' ? result.sessionId : null;
       if (!sessionId) throw new Error('session/new response missing sessionId');
@@ -505,14 +405,6 @@ export function createAcpClient(
     },
   };
 }
-
-const TERMINAL_METHODS: ReadonlySet<string> = new Set([
-  'terminal/create',
-  'terminal/output',
-  'terminal/wait_for_exit',
-  'terminal/kill',
-  'terminal/release',
-]);
 
 /** `agentCapabilities.sessionCapabilities.systemPrompt` in the `initialize` result. */
 export function advertisesSystemPrompt(result: Record<string, unknown>): boolean {

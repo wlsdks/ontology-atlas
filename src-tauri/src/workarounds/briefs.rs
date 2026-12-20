@@ -7,7 +7,6 @@
 
 use std::fmt::Write as _;
 
-use fix_sandbox::COMMAND_TOOL;
 use tauri::AppHandle;
 use workaround_count::WorkaroundFinding;
 use workaround_count::verdict::RESULT_FORMAT;
@@ -16,7 +15,7 @@ use workaround_count::verdict::RESULT_FORMAT;
 const LISTED_FINDINGS: usize = 30;
 
 /// A fix or base worktree holds no installed dependencies; this installs them from the local store,
-/// which works with the sandbox's network turned off.
+/// which works without a network.
 const INSTALL: &str = "pnpm install --frozen-lockfile --offline";
 
 /// What the fixing conversation is told.
@@ -116,13 +115,10 @@ pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
          When your turn ends Atlas recounts the files you changed. The fix counts only when these \
          workarounds are gone, the change adds none, and a separate conversation finds that your \
          check fails on the old commit and passes on yours.\n\n\
-         Run every command, the install, tests, lint and Git included, through Atlas's \
-         `{COMMAND_TOOL}` tool; its `cwd` starts in this worktree. It runs without a card, \
-         sandboxed with no network and writes only inside the worktree, and it can commit on \
-         `{branch}`. A command through your own shell asks the person each time. Edits inside \
-         this worktree need no card; any write outside it asks. `{COMMAND_TOOL}` refuses push, \
-         pull, merge, fetch, remote and `gh`: do not push or merge, bringing the fix into the main \
-         branch is the person's choice.\n"
+         Run commands, the install, tests and lint included, with your own shell from this \
+         worktree, and use no network. Do not commit: Git's folders are closed to you, and Atlas \
+         commits what you changed on `{branch}` when your turn ends. Do not push, pull, merge, \
+         fetch or use `gh`: bringing the fix into the main branch is the person's choice.\n"
     );
     text
 }
@@ -155,10 +151,8 @@ pub(crate) fn check(brief: &CheckBrief<'_>) -> String {
          command both times.\n\
          4. For each side, `fail` means the check ran and failed, `pass` that it ran and passed, \
          `error` that it could not run.\n\n\
-         Run every command, the install included, through Atlas's `{COMMAND_TOOL}` tool with \
-         `cwd` set to that worktree's root. It runs without a card, sandboxed with no network. A \
-         command through your own shell asks the person each time. `{COMMAND_TOOL}` refuses push, \
-         pull, merge, fetch, remote and `gh`; do none of them.\n\n\
+         Run every command, the install included, with your own shell from that worktree's root, \
+         and use no network. Do not commit, push, pull, merge, fetch or use `gh`.\n\n\
          End your answer with exactly this line, filled in, as its last line:\n\
          {RESULT_FORMAT}\n"
     );
@@ -246,9 +240,8 @@ mod tests {
         // The verdict counts a test file or a lint rule with its configuration, nothing else.
         assert!(text.contains("a test file, or a lint rule"));
         assert!(text.contains(&format!("run `{INSTALL}` in it")));
-        // Every command goes through Atlas's sandboxed tool; the agent's own shell asks each time.
-        assert!(text.contains(&format!("Run every command, the install, tests, lint and Git included, through Atlas's `{COMMAND_TOOL}`")));
-        assert!(text.contains("your own shell asks the person each time"));
+        assert!(text.contains("with your own shell from this worktree"));
+        assert!(text.contains("Do not commit: Git's folders are closed to you"));
     }
 
     #[test]
@@ -288,10 +281,7 @@ mod tests {
         // An install that fails is reported as an error on both sides, which judges as not run.
         assert!(text.contains(&format!("run `{INSTALL}` in each first")));
         assert!(text.contains("report `error` for both sides"));
-        assert!(text.contains(&format!(
-            "through Atlas's `{COMMAND_TOOL}` tool with `cwd` set"
-        )));
-        assert!(text.contains("your own shell asks the person each time"));
+        assert!(text.contains("with your own shell from that worktree's root"));
     }
 
     #[test]

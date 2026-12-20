@@ -294,17 +294,6 @@ describe('WorkaroundsLens states', () => {
     expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
   });
 
-  it('untrusted (review r4): one line and only Discard, even while its run was checking', () => {
-    const props = withFix({ state: 'untrusted', verdict: fixedVerdict }, { phase: 'checking' });
-    shown('result.untrusted');
-    expect(screen.queryByText('result.checkAgain')).toBeNull();
-    expect(screen.queryByText('result.seeChange')).toBeNull();
-    expect(screen.queryByText(/run\.checking/)).toBeNull();
-    fireEvent.click(screen.getByTestId('workarounds-discard'));
-    fireEvent.click(screen.getByText('result.discardYes'));
-    expect(props.onDiscard).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
-  });
-
   it('discard asks with the worktree and branch, and only the confirmation discards', () => {
     const props = withFix({ verdict: fixedVerdict });
     fireEvent.click(screen.getByTestId('workarounds-discard'));

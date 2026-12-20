@@ -60,6 +60,23 @@ pub(super) fn locate(
     })
 }
 
+/// Commits everything the fix worktree holds on the fix branch, when anything changed: the agent's
+/// own sandbox keeps Git's folders closed to it, so its turn ends with the changes uncommitted.
+/// The app's hardened Git runs no hook or monitor the worktree could name, and stores a link as a
+/// link.
+pub(super) fn commit(fix: &FixGround) -> Result<(), String> {
+    git(&fix.worktree, &["add", "--all"])?;
+    if run(&fix.worktree, &["diff", "--cached", "--quiet"])?.status.success() {
+        return Ok(());
+    }
+    let message = format!("fix: {} (an Atlas fix conversation)", fix.branch);
+    git(
+        &fix.worktree,
+        &["commit", "--quiet", "--no-verify", "--message", &message],
+    )?;
+    Ok(())
+}
+
 /// A fresh detached worktree of the fix's base commit at `base`, made from the checked-out folder.
 /// The last check's worktree goes first: one a check wrote in is never used again. A path there
 /// Atlas did not make is left alone and refuses the check.

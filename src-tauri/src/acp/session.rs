@@ -279,14 +279,7 @@ pub(crate) fn acp_start(
             (root, None)
         }
         Some(fix_id) => {
-            let fix = fix_scope::FixSession {
-                fix_id,
-                fixes_root: crate::workarounds::fix_worktree::fixes_root(&app)?,
-                path_env: String::new(),
-                ended: Default::default(),
-            };
-            let starts = app.state::<crate::workarounds::fix_worktree::FixStarts>();
-            let folder = fix_scope::fix_session_folder(&fix, &starts, &cwd)?;
+            let (folder, fix) = fix_scope::begin(&app, &runtime_id, fix_id, &cwd)?;
             (folder, Some(fix))
         }
     };
@@ -323,10 +316,6 @@ pub(crate) fn acp_start(
         &root,
         repo_root.as_deref(),
     );
-    let fix = fix.map(|fix| fix_scope::FixSession {
-        path_env: launch.path_env.clone(),
-        ..fix
-    });
 
     // Heal a half-downloaded npx entry just before launch (see `acp/npx_cache.rs`), never one
     // the app's own adapter fetch is still writing: that entry is unfinished, not broken.
@@ -390,6 +379,9 @@ pub(crate) fn acp_start(
         &spawned.path_env,
     );
     command.env(isolation_env, isolation_dir);
+    if let Some(start) = fix.as_ref().and_then(|fix| fix.agent.as_ref()) {
+        command.envs(start.env.iter().map(|(name, value)| (name, value)));
+    }
 
     #[cfg(unix)]
     {
@@ -455,10 +447,6 @@ pub(crate) fn acp_start(
             }
             if let Some(state) = app.try_state::<AcpSessions>() {
                 let _ = state.remove(&session_id);
-            }
-            // A command the conversation started ends with it.
-            if let Some(terminals) = app.try_state::<crate::acp_terminal::AcpTerminals>() {
-                terminals.release_session(&session_id);
             }
             let _ = on_event.send(AcpStreamEvent::Exit { code });
         });
@@ -732,28 +720,31 @@ fn verdict_wire_name(verdict: acp::session::permission_verdict::PermissionVerdic
 
 /// The newline is appended here, or the peer waits forever. Off the main thread: an agent that
 /// stops reading holds this send for at most `SEND_DEADLINE`, never the window.
+/// How the screen starts the agent of fix session `session_id` so its commands run in the agent's
+/// own sandbox (`fix_scope::agent_start`); none for any other session, or an agent Atlas does not
+/// know how to start that way.
+#[tauri::command]
+pub(crate) fn acp_fix_agent_start(
+    sessions: State<'_, AcpSessions>,
+    session_id: String,
+) -> Result<Option<fix_scope::FixAgentStart>, String> {
+    Ok(sessions
+        .fix_session(&session_id)?
+        .and_then(|fix| fix.agent))
+}
+
 #[tauri::command]
 pub(crate) async fn acp_send(
-    app: AppHandle,
     sessions: State<'_, AcpSessions>,
     session_id: String,
     line: String,
 ) -> Result<(), String> {
     // Connector tokens become values only here; the resolved line then waits in this session's
     // queue, in memory, for at most `SEND_DEADLINE`. Ordinary lines pass after one substring
-    // check, and a Keychain read may wait on a prompt. A line that attaches servers also gets the
-    // fix scope on Atlas's own server in a fix session, and loses it in any other.
-    let fix = sessions.fix_session(&session_id)?;
-    let line = crate::blocking::run_blocking(move || {
-        let line = connectors::secrets::resolve_secret_refs(&line)?;
-        fix_scope::tool_server::scoped_line(line, || {
-            let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
-            let starts = app.state::<crate::workarounds::fix_worktree::FixStarts>();
-            fix.map(|fix| fix.scope(&starts, home.as_deref()))
-                .transpose()
-        })
-    })
-    .await?;
+    // check, and a Keychain read may wait on a prompt.
+    let line =
+        crate::blocking::run_blocking(move || connectors::secrets::resolve_secret_refs(&line))
+            .await?;
     sessions.send_line(&session_id, line, SEND_DEADLINE).await
 }
 
@@ -774,9 +765,6 @@ pub(crate) fn terminate_all_acp_sessions(app: &AppHandle) {
     let Some(state) = app.try_state::<AcpSessions>() else {
         return;
     };
-    if let Some(terminals) = app.try_state::<crate::acp_terminal::AcpTerminals>() {
-        terminals.release_all();
-    }
     let handles = match state.drain_pids() {
         Ok(handles) => handles,
         Err(_) => return,

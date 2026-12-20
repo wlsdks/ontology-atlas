@@ -135,8 +135,8 @@ export async function prepareAcpAdapter(
 
 /**
  * `fixId` starts a conversation for one workarounds fix: `cwd` must be that fix's worktree or its
- * base, its edits inside them answer `allow-inside-fix-worktree`, and its commands may go through the
- * sandboxed `acpTerminal*` calls. Without it the session is an ordinary vault conversation.
+ * base, its edits inside them answer `allow-inside-fix-worktree`, and its agent starts as
+ * `acpFixAgentStart` says. Without it the session is an ordinary vault conversation.
  */
 export async function startAcpSession(
   runtimeId: string,
@@ -246,89 +246,26 @@ export async function acpCommandVerdict(
   return verdict === 'allow-inside-code-folder' ? verdict : 'ask';
 }
 
-/** ACP `terminal/create` params, as the agent sent them. */
-export interface AcpTerminalRequest {
-  command: string;
-  args?: string[];
-  env?: Array<{ name: string; value: string }>;
-  cwd?: string | null;
-  outputByteLimit?: number | null;
-}
-
 /**
- * Rust's answer to a fix session's command: started inside the sandbox, or waiting on a card. The
- * token names the command Rust kept; sent back after the person allowed it, Rust runs that command.
+ * How a fix session's agent starts so its commands run in its own sandbox without a card
+ * (`acp_fix_agent_start`): `sessionMeta` goes with `session/new`, and `mode` is set before the first
+ * prompt. Null for an agent Atlas cannot start that way, or without the desktop bridge: then each
+ * command asks.
  */
-export type AcpTerminalCreated =
-  | { kind: 'started'; terminalId: string }
-  | { kind: 'needsCard'; token: string; reason: 'cwd-outside-fix' | 'git-remote-or-merge' | 'gh' };
-
-export interface AcpTerminalExit {
-  exitCode: number | null;
-  signal: string | null;
-}
-
-export interface AcpTerminalOutput {
-  output: string;
-  truncated: boolean;
-  exitStatus: AcpTerminalExit | null;
-}
-
-/**
- * Asks Rust, just before the person's yes on the agent's own shell command reaches the agent, whether
- * the command's fix may still run anything (`acp_fix_shell_check`). Null when it may; otherwise why
- * not, Rust's line for an untrusted fix. Without the desktop bridge nothing can be checked, so no.
- */
-export async function acpFixShellCheck(sessionId: string | null): Promise<string | null> {
-  const invoke = nativeInvoke();
-  if (!invoke || !sessionId) return 'bridge-unavailable';
-  try {
-    await invoke<void>('acp_fix_shell_check', { sessionId });
-    return null;
-  } catch (error) {
-    return typeof error === 'string' && error ? error : 'fix-check-failed';
-  }
-}
-
-function terminalInvoke() {
-  const invoke = nativeInvoke();
-  if (!invoke) throw new Error('bridge-unavailable');
-  return invoke;
+export interface FixAgentStart {
+  sessionMeta: Record<string, unknown> | null;
+  mode: string;
 }
 
 /** `sessionId` is Atlas's session id (`startAcpSession`'s), which holds the fix. */
-export function acpTerminalCreate(
-  sessionId: string,
-  request: AcpTerminalRequest,
-  approval: string | null = null,
-): Promise<AcpTerminalCreated> {
-  return terminalInvoke()<AcpTerminalCreated>('acp_terminal_create', {
-    sessionId,
-    request: {
-      command: request.command,
-      args: request.args ?? [],
-      env: request.env ?? [],
-      cwd: request.cwd ?? null,
-      outputByteLimit: request.outputByteLimit ?? null,
-    },
-    approval,
-  });
-}
-
-export function acpTerminalOutput(sessionId: string, terminalId: string): Promise<AcpTerminalOutput> {
-  return terminalInvoke()<AcpTerminalOutput>('acp_terminal_output', { sessionId, terminalId });
-}
-
-export function acpTerminalWait(sessionId: string, terminalId: string): Promise<AcpTerminalExit> {
-  return terminalInvoke()<AcpTerminalExit>('acp_terminal_wait', { sessionId, terminalId });
-}
-
-export function acpTerminalKill(sessionId: string, terminalId: string): Promise<void> {
-  return terminalInvoke()<void>('acp_terminal_kill', { sessionId, terminalId });
-}
-
-export function acpTerminalRelease(sessionId: string, terminalId: string): Promise<void> {
-  return terminalInvoke()<void>('acp_terminal_release', { sessionId, terminalId });
+export async function acpFixAgentStart(sessionId: string): Promise<FixAgentStart | null> {
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  try {
+    return (await invoke<FixAgentStart | null>('acp_fix_agent_start', { sessionId })) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 type AcpStreamEvent =

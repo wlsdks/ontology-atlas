@@ -486,6 +486,7 @@
       "checking": "Checking the fix: running {check} on the old code, then on the new.",
       "stop": "Stop"
     },
+    "commandsAsk": "This agent can't run the fix's commands in its own sandbox, so each command asks you first.",
     "result": {
       "fixed": "{count, plural, one {# workaround gone} other {# workarounds gone}}",
       "beforeAfter": "{before, number} → {after, number}",
@@ -509,7 +510,6 @@
         "noReport": "The checking conversation ended without saying whether the check failed on the old code and passed on the new.",
         "failedToRun": "The check could not run: the checking conversation did not start, or the check could not run on the old code."
       },
-      "untrusted": "Atlas couldn't check this fix's Git folders, so it won't run anything more here. Discard the fix and start again.",
       "checkAgain": "Check again",
       "sendBack": "Send this back to {agent}",
       "stopped": "The agent stopped before finishing. {branch} keeps what it changed.",

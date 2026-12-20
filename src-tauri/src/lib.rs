@@ -14,7 +14,6 @@ use std::io::Write;
 use tauri::{Manager, RunEvent};
 
 mod acp;
-mod acp_terminal;
 mod agent_attention;
 mod agent_files;
 mod agent_setup;
@@ -270,7 +269,6 @@ pub fn run() {
         .manage(workarounds::count::CountCache::default())
         .manage(workarounds::fix_worktree::FixStarts::default())
         .manage(workarounds::fix_check::FixVerdicts::default())
-        .manage(acp_terminal::AcpTerminals::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
@@ -395,16 +393,11 @@ pub fn run() {
             acp::runtime::acp_install_progress,
             acp::runtime::acp_prepare_adapter,
             acp::session::acp_start,
+            acp::session::acp_fix_agent_start,
             acp::session::acp_send,
             acp::session::acp_stop,
             acp::session::acp_permission_verdict,
             acp::session::acp_command_verdict,
-            acp_terminal::acp_terminal_create,
-            acp_terminal::acp_terminal_output,
-            acp_terminal::acp_terminal_wait,
-            acp_terminal::acp_terminal_kill,
-            acp_terminal::acp_terminal_release,
-            acp_terminal::acp_fix_shell_check,
             acp::task_baseline::acp_task_baseline_capture,
             vault::location::pick_vault_directory,
             app_shell::save_text_file::save_text_file,

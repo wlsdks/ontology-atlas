@@ -2,10 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpEvent } from '../conversation/acp-events';
 import type { ActiveTurn } from '../turns/acp-turn';
-import { askPermission, FIX_SHELL_CHECK_MS, type PendingPermission, type PermissionAskSession } from './ask-permission';
+import { askPermission, type PendingPermission, type PermissionAskSession } from './ask-permission';
 import type { OrganizationWriteJudge } from './organization-write-judge';
 import type { AcpPermissionRequest } from './permission-request';
-import { terminalCard } from './terminal-card';
 
 const undo = vi.hoisted(() => ({ ready: true, tracked: true }));
 vi.mock('@/shared/lib/agent-undo', () => ({ isTrackedByUndo: async () => undo.tracked, isUndoReady: () => undo.ready }));
@@ -219,139 +218,5 @@ describe('an edit inside a fix worktree (decision ba95a928)', () => {
     void askPermission({ ...fixEdit(), pathVerdict: 'ask' }, value);
     await vi.waitFor(() => expect(pending).toHaveLength(1));
     expect(applied(events)).toBe(false);
-  });
-
-  const fixCommand = (marked = true): AcpPermissionRequest => ({
-    title: 'run_in_fix_worktree',
-    toolCallId: 'call-2',
-    toolName: 'mcp__atlas-vault__run_in_fix_worktree',
-    toolKind: 'other',
-    filePath: null,
-    rawInput: { command: 'pnpm vitest run src/a.test.ts' },
-    reviewKind: 'permission',
-    pathVerdict: 'ask',
-    options: OPTIONS,
-    ...(marked ? { fixCommand: true as const } : {}),
-  });
-
-  it('runs the fix command tool without a card', async () => {
-    const { value, pending } = session(WORKTREE, null);
-    expect(await askPermission(fixCommand(), value)).toBe('allow');
-    expect(pending).toHaveLength(0);
-  });
-
-  it.each([
-    { name: 'Ask before every write', setting: { writesWithoutCard: false } },
-    { name: 'plan mode', setting: { modeId: 'plan' } },
-  ])('shows the card for the fix command tool under $name', async ({ setting }) => {
-    const { value, pending } = session(WORKTREE, null, setting);
-    void askPermission(fixCommand(), value);
-    await vi.waitFor(() => expect(pending).toHaveLength(1));
-  });
-
-  it('shows the card for the same tool name the client did not mark as a fix session\'s', async () => {
-    const { value, pending } = session(WORKTREE, null);
-    void askPermission(fixCommand(false), value);
-    await vi.waitFor(() => expect(pending).toHaveLength(1));
-  });
-
-  it('never lets a standing rule answer a command the sandbox refused', async () => {
-    const { value, events, pending } = session(WORKTREE, null);
-    value.autoDecideRef.current = () => 'a standing note';
-    const card = terminalCard(9, 'agent-1', { command: 'git', args: ['push'], cwd: WORKTREE });
-    void askPermission(card, value);
-    await vi.waitFor(() => expect(pending).toHaveLength(1));
-    expect(events.some((event) => event.kind === 'notice' && event.text === 'auto-allowed')).toBe(false);
-  });
-});
-
-describe('the agent\'s own shell command in a fix session (review r4)', () => {
-  const WORKTREE = '/Users/me/Library/Application Support/atlas/fix-worktrees/acme-1a2b3c4d/fix-focus-later-x';
-  const shell: AcpPermissionRequest = {
-    title: 'git commit -am fix',
-    toolCallId: 'call-3',
-    toolName: 'Bash',
-    toolKind: 'execute',
-    filePath: null,
-    rawInput: { command: 'git commit -am fix' },
-    reviewKind: 'permission',
-    pathVerdict: 'ask',
-    options: OPTIONS,
-  };
-  const untrusted = (events: AcpEvent[]) => events.some((event) => event.kind === 'notice' && event.text === 'fix-untrusted');
-
-  /** Allows the card the person sees, once it shows. */
-  async function allowCard(pending: PendingPermission[]) {
-    await vi.waitFor(() => expect(pending).toHaveLength(1));
-    pending[0]?.resolve('allow');
-  }
-
-  it('reaches the agent once Rust says the fix may still run anything', async () => {
-    const { value, events, pending } = session(WORKTREE, null);
-    const check = vi.fn(async () => null);
-    value.fixShellCheck = check;
-    const answered = askPermission(shell, value);
-    await allowCard(pending);
-    expect(await answered).toBe('allow');
-    expect(check).toHaveBeenCalledOnce();
-    expect(untrusted(events)).toBe(false);
-  });
-
-  it('is refused, with the lens\'s line, when Rust no longer trusts the fix', async () => {
-    const { value, events, pending } = session(WORKTREE, null);
-    value.fixShellCheck = async () => 'Atlas no longer runs anything in this fix';
-    const answered = askPermission(shell, value);
-    await allowCard(pending);
-    expect(await answered).toBe('reject');
-    expect(untrusted(events)).toBe(true);
-  });
-
-  it.each([
-    { name: 'the check fails', check: async () => { throw new Error('bridge gone'); } },
-    { name: 'the check never answers', check: () => new Promise<string | null>(() => {}) },
-  ])('is refused when $name', async ({ check }) => {
-    vi.useFakeTimers();
-    try {
-      const { value, events, pending } = session(WORKTREE, null);
-      value.fixShellCheck = check;
-      const answered = askPermission(shell, value);
-      await vi.waitFor(() => expect(pending).toHaveLength(1));
-      pending[0]?.resolve('allow');
-      await vi.advanceTimersByTimeAsync(FIX_SHELL_CHECK_MS);
-      expect(await answered).toBe('reject');
-      expect(untrusted(events)).toBe(true);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('offers no standing yes in a fix session, so every later command asks and is checked (review r5)', async () => {
-    const always = { optionId: 'always', kind: 'allow_always', name: 'Always' };
-    const fix = session(WORKTREE, null);
-    fix.value.fixShellCheck = async () => null;
-    void askPermission({ ...shell, options: [...OPTIONS, always] }, fix.value);
-    await vi.waitFor(() => expect(fix.pending).toHaveLength(1));
-    expect(fix.pending[0]?.request.options.map((option) => option.kind)).toEqual(['allow_once', 'reject_once']);
-
-    const plain = session(WORKTREE, null);
-    void askPermission({ ...shell, options: [...OPTIONS, always] }, plain.value);
-    await vi.waitFor(() => expect(plain.pending).toHaveLength(1));
-    expect(plain.pending[0]?.request.options).toContainEqual(always);
-  });
-
-  it('asks nothing of Rust for a refusal, or outside a fix session', async () => {
-    const refused = session(WORKTREE, null);
-    const check = vi.fn(async () => 'never asked');
-    refused.value.fixShellCheck = check;
-    const answered = askPermission(shell, refused.value);
-    await vi.waitFor(() => expect(refused.pending).toHaveLength(1));
-    refused.pending[0]?.resolve('reject');
-    expect(await answered).toBe('reject');
-    expect(check).not.toHaveBeenCalled();
-
-    const plain = session(WORKTREE, null);
-    const alsoAnswered = askPermission(shell, plain.value);
-    await allowCard(plain.pending);
-    expect(await alsoAnswered).toBe('allow');
   });
 });

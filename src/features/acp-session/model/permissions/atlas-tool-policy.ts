@@ -34,11 +34,3 @@ export function atlasToolMode(
   if (!toolName || toolName.includes('__')) return null;
   return ATLAS_READ_TOOLS.has(toolName) ? 'read' : 'write';
 }
-
-/** Atlas's command tool for a fix session (`run_in_fix_worktree`); its server lists it only in a session started for a fix. */
-export const FIX_COMMAND_TOOL = 'run_in_fix_worktree';
-
-/** Whether `permissionToolName` is exactly Atlas's fix command tool on the server named `serverName`. */
-export function isFixCommandTool(permissionToolName: string | null, serverName: string): boolean {
-  return Boolean(serverName) && permissionToolName === `mcp__${serverName}__${FIX_COMMAND_TOOL}`;
-}

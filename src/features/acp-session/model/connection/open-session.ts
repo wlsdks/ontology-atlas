@@ -1,6 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import type { AcpClient } from '../acp-client';
+import type { FixAgentStart } from '@/shared/lib/agent-chat/tauri-acp';
 import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import { GATED_SESSION_MODE } from '../runtime-wiring/runtime-gate';
 import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
@@ -37,12 +38,19 @@ export interface SessionOpening {
   setSessions: Dispatch<SetStateAction<AcpSessionSummary[]>>;
   updateEvents: (update: (previous: AcpEvent[]) => AcpEvent[]) => void;
   keepDiagnostic: (line: string) => void;
+  /**
+   * How a fix session's agent starts so its commands run in its own sandbox (`acpFixAgentStart`);
+   * null for any other session, or an agent Atlas cannot start that way.
+   */
+  fixStart?: FixAgentStart | null;
 }
 
 export interface OpenedSession {
   choices: AcpSessionChoices;
   /** The mode the session opened in when that mode removes the permission gate; null when the gate stands. */
   gateRemovedMode: string | null;
+  /** Whether a fix session opened new with its agent's sandbox and mode; otherwise each command asks. */
+  fixSandboxed: boolean;
 }
 
 /** The kept or default model, only when this adapter offers it and the session is not already on it. */
@@ -84,6 +92,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     setSessions,
     updateEvents,
     keepDiagnostic,
+    fixStart = null,
   } = opening;
   // Read before the session is created: only that order changes which one is created. An adapter
   // without `session/list` yields an empty list and falls to `newSession`.
@@ -120,10 +129,13 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     replay.rows.push({ kind: 'notice', id: nextEventId(), text: 'replay-cut-short' });
     updateEvents((previous) => [...replay.rows, ...previous.filter(isGateOff)]);
   }
+  // A resumed conversation was opened without the fix's sandbox settings, so only a new one has them.
+  const openedNew = session === null;
   session ??= await client.newSession({
     cwd: vaultRoot,
     mcpServers,
     appendSystemPrompt: sessionSystemPrompt(hasVaultMcp, locale, systemPromptAppendixRef.current),
+    meta: fixStart?.sessionMeta ?? null,
   });
   if (idleStoppedSessionIdRef.current !== null && idleStoppedSessionIdRef.current !== session.sessionId) {
     updateEvents(() => []);
@@ -167,10 +179,20 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     }
   }
 
+  // A fix's mode lets its sandbox run commands without a card; refused, the gated mode stands and
+  // each command asks. Never without the sandbox settings, which a resumed conversation lacks.
+  let fixSandboxed = false;
+  if (fixStart && openedNew) {
+    fixSandboxed = await client.setMode(session.sessionId, fixStart.mode);
+    if (isStale()) return null;
+    if (fixSandboxed) choices = { ...choices, currentModeId: fixStart.mode };
+    else keepDiagnostic(`fix-mode-failed:${fixStart.mode}`);
+  }
+
   // A resumed `session/load` can start in a mode the filter hides. Runs after the gate: the
-  // applied mode is where the session is.
+  // applied mode is where the session is. The fix's own mode is Atlas's choice, said apart.
   const openingMode = choices.currentModeId;
-  const openedWithoutGate = openingMode !== null && !modeKeepsGate(openingMode);
+  const openedWithoutGate = openingMode !== null && !modeKeepsGate(openingMode) && !fixSandboxed;
   if (openingMode !== null) choices = applyCurrentMode(choices, openingMode);
-  return { choices, gateRemovedMode: openedWithoutGate ? openingMode : null };
+  return { choices, gateRemovedMode: openedWithoutGate ? openingMode : null, fixSandboxed };
 }

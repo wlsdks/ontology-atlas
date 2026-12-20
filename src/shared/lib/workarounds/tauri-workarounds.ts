@@ -106,8 +106,7 @@ export interface FixRecord {
   worktree: string;
   placeId: PlaceId;
   shape: WorkaroundShape;
-  /** `untrusted`: a command left Git's folders of the fix in a state Atlas could not check; only Discard is left. */
-  state: 'open' | 'merged' | 'worktreeGone' | 'untrusted';
+  state: 'open' | 'merged' | 'worktreeGone';
   /** Null until judged in this run of the app. */
   verdict: FixVerdict | null;
 }
@@ -136,7 +135,7 @@ export type FixVerdict =
   | { kind: 'notRun'; reason: 'restarted' | 'noReport' | 'failedToRun' }
   | { kind: 'worktreeGone' };
 
-/** Rejections carry the Rust code (`already-running`, `no-repository`, `worktree-failed`, `worktree-gone`, `fix-untrusted`). */
+/** Rejections carry the Rust code (`already-running`, `no-repository`, `worktree-failed`, `worktree-gone`). */
 async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw codedFailure('workarounds-bridge-unavailable');
   try {

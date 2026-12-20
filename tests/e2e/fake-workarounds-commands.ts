@@ -6,6 +6,7 @@ import type {
   WorkaroundProgress,
   WorkaroundReport,
 } from "../../src/shared/lib/workarounds";
+import type { FixAgentStart } from "../../src/shared/lib/agent-chat/tauri-acp";
 import type { CheckPrepared, FixStarted } from "../../src/shared/lib/workarounds/tauri-workarounds";
 
 /**
@@ -17,8 +18,8 @@ import type { CheckPrepared, FixStarted } from "../../src/shared/lib/workarounds
  *
  * With `fix`, a press on Fix makes the given worktree and a session started with a `fixId` is the
  * fix's agent: it answers ACP itself, says it fixed the cause in the fix's worktree and, in the
- * base's worktree, ends with the result line the check brief asks for. Rust's verdict is the
- * fixture's. Nothing here writes a file.
+ * base's worktree, ends with the result line the check brief asks for. Rust's verdict and how it
+ * starts the agent (`acp_fix_agent_start`) are the fixture's. Nothing here writes a file.
  */
 export const WORKAROUND_COMMANDS = [
   "workarounds_read",
@@ -37,6 +38,8 @@ export interface FakeFix {
   verdict: FixVerdict;
   /** What the checking conversation writes last. */
   checkLine: string;
+  /** How Rust starts the fix's agent so its commands run in its own sandbox; null when it cannot. */
+  agentStart: FixAgentStart | null;
 }
 
 export interface FakeWorkarounds {
@@ -50,6 +53,8 @@ export interface FakeWorkarounds {
   prompts: { cwd: string; text: string }[];
   /** The check line Rust was asked to judge. */
   judged: (string | null)[];
+  /** Each fix session's ACP requests in order: `session/new` with its `_meta.claudeCode`, `session/set_mode` with its mode. */
+  acp: { cwd: string; method: string; detail: unknown }[];
 }
 
 export interface FakeWorkaroundsWindow {
@@ -72,7 +77,7 @@ export async function listWorkaroundFixes(page: Page, fixes: FixRecord[]): Promi
 export const fakeWorkarounds = (page: Page) =>
   page.evaluate(() => {
     const fake = (window as unknown as FakeWorkaroundsWindow).__fakeWorkarounds;
-    return { calls: [...fake.calls], prompts: [...fake.prompts], judged: [...fake.judged] };
+    return { calls: [...fake.calls], prompts: [...fake.prompts], judged: [...fake.judged], acp: [...fake.acp] };
   });
 
 /** Runs in the page, so it uses nothing from this module. */
@@ -91,6 +96,7 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
   const calls: string[] = [];
   const prompts: { cwd: string; text: string }[] = [];
   const judged: (string | null)[] = [];
+  const acp: { cwd: string; method: string; detail: unknown }[] = [];
 
   const read = async (channel: Channel<WorkaroundProgress>): Promise<WorkaroundReport> => {
     const report = answered ?? (await new Promise<WorkaroundReport>((resolve) => waiting.push(resolve)));
@@ -123,8 +129,16 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
   const sessions = new Map<string, { channel: Channel<{ kind: "message"; line: string }>; cwd: string }>();
   const agentAnswer = (sessionId: string, line: string) => {
     const session = sessions.get(sessionId)!;
-    const message = JSON.parse(line) as { id?: number; method?: string; params?: { prompt?: { text?: string }[] } };
+    const message = JSON.parse(line) as {
+      id?: number;
+      method?: string;
+      params?: { prompt?: { text?: string }[]; _meta?: { claudeCode?: unknown }; modeId?: string };
+    };
     if (message.id === undefined || !message.method) return;
+    if (message.method === "session/new" || message.method === "session/set_mode" || message.method === "session/prompt") {
+      const detail = message.method === "session/new" ? message.params?._meta?.claudeCode ?? null : message.params?.modeId ?? null;
+      acp.push({ cwd: session.cwd, method: message.method, detail });
+    }
     const say = (payload: unknown) => session.channel.onmessage({ kind: "message", line: JSON.stringify(payload) });
     // After the send settles, as an adapter's reply arrives on its own.
     void Promise.resolve().then(() => {
@@ -150,6 +164,7 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
     const sessionId = String(args.sessionId ?? "");
     if (!sessions.has(sessionId)) return null;
     if (command === "acp_send") agentAnswer(sessionId, String(args.line ?? "{}"));
+    if (command === "acp_fix_agent_start") return Promise.resolve(fix?.agentStart ?? null);
     return Promise.resolve(command === "acp_permission_verdict" ? "ask" : null);
   };
 
@@ -175,6 +190,7 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
     calls,
     prompts,
     judged,
+    acp,
   };
   if (host.__TAURI_INTERNALS__) {
     host.__TAURI_INTERNALS__ = wrap(host.__TAURI_INTERNALS__);

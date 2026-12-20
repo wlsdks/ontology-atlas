@@ -9,18 +9,12 @@ use crate::workarounds::fix_worktree::{FixStarts, start_in};
 
 pub(crate) struct FixFixture {
     _temp: tempfile::TempDir,
-    /// Read by the terminal's tests, which run only on macOS.
-    #[cfg_attr(not(target_os = "macos"), expect(dead_code))]
-    pub(crate) app_data: PathBuf,
     pub(crate) fixes_root: PathBuf,
     pub(crate) checkout: PathBuf,
     pub(crate) worktree: PathBuf,
     pub(crate) base: PathBuf,
     /// A folder outside every fix and the checkout.
     pub(crate) elsewhere: PathBuf,
-    /// Read by the terminal's tests, which run only on macOS.
-    #[cfg_attr(not(target_os = "macos"), expect(dead_code))]
-    pub(crate) home: PathBuf,
     pub(crate) starts: FixStarts,
     pub(crate) fix_id: String,
 }
@@ -51,8 +45,7 @@ impl FixFixture {
         let app_data = base_dir.join("app-data");
         let fixes_root = app_data.join("fix-worktrees");
         let elsewhere = base_dir.join("elsewhere");
-        let home = base_dir.join("home");
-        for folder in [&checkout, &fixes_root, &elsewhere, &home] {
+        for folder in [&checkout, &fixes_root, &elsewhere] {
             std::fs::create_dir_all(folder).unwrap();
         }
         git(&checkout, &["init", "-q", "-b", "main"]);
@@ -80,13 +73,11 @@ impl FixFixture {
         );
         Self {
             _temp: temp,
-            app_data,
             fixes_root,
             checkout,
             worktree,
             base,
             elsewhere,
-            home,
             starts,
             fix_id: started.fix_id,
         }
@@ -96,8 +87,8 @@ impl FixFixture {
         FixSession {
             fix_id: self.fix_id.clone(),
             fixes_root: self.fixes_root.clone(),
-            path_env: "/usr/bin:/bin".to_string(),
             ended: Default::default(),
+            agent: None,
         }
     }
 

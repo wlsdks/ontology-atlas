@@ -20,11 +20,6 @@ use crate::runtime::{Modes, ToolProfile};
 const TOOLS_JSON: &str = include_str!("../surface/tools.json");
 const REGISTRY_JSON: &str = include_str!("../surface/registry.json");
 const INSTRUCTIONS: &str = include_str!("../surface/instructions.txt");
-/// The one tool outside `tools.json`: only a server the app started for a fix lists it.
-const FIX_TOOL_JSON: &str = include_str!("../surface/fix-tool.json");
-
-/// The name of the fix session's command tool.
-pub const FIX_TOOL: &str = fix_sandbox::COMMAND_TOOL;
 
 /// One advertised tool, as `tools/list` shows it.
 #[derive(Debug)]
@@ -39,16 +34,6 @@ pub struct ToolDef {
 }
 
 impl ToolDef {
-    fn read(advertised: &'static RawValue) -> Result<Self, serde_json::Error> {
-        let header: ToolHeader = serde_json::from_str(advertised.get())?;
-        Ok(Self {
-            name: header.name,
-            advertised,
-            argument_names: header.input_schema.properties.keys().cloned().collect(),
-            read_only: header.annotations.read_only,
-        })
-    }
-
     /// The tool exactly as `tools/list` sends it, for the hash that tells a client the set changed.
     pub fn advertised_text(&self) -> &'static str {
         self.advertised.get()
@@ -108,8 +93,6 @@ pub struct Surface {
     retired: HashMap<String, String>,
     construction: HashSet<String>,
     non_blank: HashMap<String, Vec<String>>,
-    /// `run_in_fix_worktree`, kept apart from `tools` so no other launch names it anywhere.
-    fix_tool: ToolDef,
     pub server_name: String,
     pub server_version: String,
 }
@@ -131,11 +114,15 @@ impl Surface {
         let mut tools = Vec::with_capacity(adverts.len());
         let mut by_name = HashMap::with_capacity(adverts.len());
         for advertised in adverts {
-            let tool = ToolDef::read(advertised)?;
-            by_name.insert(tool.name.clone(), tools.len());
-            tools.push(tool);
+            let header: ToolHeader = serde_json::from_str(advertised.get())?;
+            by_name.insert(header.name.clone(), tools.len());
+            tools.push(ToolDef {
+                name: header.name,
+                advertised,
+                argument_names: header.input_schema.properties.keys().cloned().collect(),
+                read_only: header.annotations.read_only,
+            });
         }
-        let fix_tool = ToolDef::read(serde_json::from_str(FIX_TOOL_JSON)?)?;
         Ok(Self {
             tools,
             by_name,
@@ -147,7 +134,6 @@ impl Surface {
                 .collect(),
             construction: registry.construction_tools,
             non_blank: registry.non_blank,
-            fix_tool,
             server_name: registry.server_name,
             server_version: registry.server_version,
         })
@@ -208,7 +194,7 @@ impl Surface {
     }
 
     /// The tools `tools/list` shows under `modes`: not retired, read tools only in read-only mode,
-    /// and only the construction set under that profile; then the fix tool in a fix session.
+    /// and only the construction set under that profile.
     pub fn tools_for_list(&self, modes: &Modes) -> Vec<&ToolDef> {
         self.tools
             .iter()
@@ -218,13 +204,7 @@ impl Surface {
                     && (modes.profile == ToolProfile::Full
                         || self.construction.contains(&tool.name))
             })
-            .chain(modes.fix_commands.then_some(&self.fix_tool))
             .collect()
-    }
-
-    /// `run_in_fix_worktree`, whose arguments a fix session's call is checked against.
-    pub fn fix_tool(&self) -> &ToolDef {
-        &self.fix_tool
     }
 
     /// The `tools/list` result: each listed tool exactly as the registry advertises it.
@@ -299,28 +279,6 @@ mod tests {
                 surface().retired_and_gone(gone).is_some(),
                 "{gone} answers tool_retired"
             );
-        }
-    }
-
-    #[test]
-    fn only_a_fix_session_lists_the_fix_tool_and_lists_it_last() {
-        let named = |modes: &Modes| -> Vec<String> {
-            surface()
-                .tools_for_list(modes)
-                .iter()
-                .map(|tool| tool.name.clone())
-                .collect()
-        };
-        assert_eq!(surface().fix_tool().name, FIX_TOOL);
-        assert!(!named(&Modes::FULL).iter().any(|name| name == FIX_TOOL));
-        assert!(surface().tool(FIX_TOOL).is_none());
-        for profile in [ToolProfile::Full, ToolProfile::Construction] {
-            let fix = Modes {
-                fix_commands: true,
-                profile,
-                ..Modes::FULL
-            };
-            assert_eq!(named(&fix).last().map(String::as_str), Some(FIX_TOOL));
         }
     }
 

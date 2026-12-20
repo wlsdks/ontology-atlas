@@ -287,8 +287,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               ? t('notice.appliedWithoutReview', {
                 target: [appliedWrite.kind === 'known' ? t(`tool.${appliedWrite.text}`) : appliedWrite.text, event.concept].filter(Boolean).join(' · '),
               })
-              : event.text === 'fix-untrusted'
-                ? tWorkarounds('result.untrusted')
+              : event.text === 'fix-commands-ask'
+                ? tWorkarounds('commandsAsk')
               : event.text === 'undo-not-ready'
                 ? t('notice.undoNotReady')
               : event.text === 'replay-cut-short'

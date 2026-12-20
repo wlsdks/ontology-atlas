@@ -486,6 +486,7 @@
       "checking": "正在确认修复：先在旧代码上运行 {check}，再在新代码上运行。",
       "stop": "停止"
     },
+    "commandsAsk": "这个代理无法在自己的沙箱里运行这个修复的命令，所以每条命令都会先询问你。",
     "result": {
       "fixed": "{count, plural, other {# 处临时补丁已消失}}",
       "beforeAfter": "{before, number} → {after, number}",
@@ -509,7 +510,6 @@
         "noReport": "检查对话结束时没有说明检查是否在旧代码上失败、在新代码上通过。",
         "failedToRun": "检查没能运行：检查对话没有启动，或者检查无法在旧代码上运行。"
       },
-      "untrusted": "Atlas 无法检查这个修复的 Git 文件夹，所以不会再在这里运行任何东西。请丢弃这个修复，然后重新开始。",
       "checkAgain": "重新检查",
       "sendBack": "按这个原因再次交给 {agent}",
       "stopped": "代理在完成前停止了。它的改动保留在 {branch} 中。",

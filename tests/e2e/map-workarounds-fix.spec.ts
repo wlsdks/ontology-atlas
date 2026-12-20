@@ -62,13 +62,17 @@ function report(concepts: string[], fixedCount: number | null = null): Workaroun
   return { status: "ready", total, filesCounted: 412, unreadable: 0, offMapTotal: 0, places, weeks, historyStart: null, head: "c11" };
 }
 
-function fixOf(verdict: FixVerdict): FakeFix {
+/** What Rust hands the screen for Codex, the ready agent here: the mode set before the brief. */
+const CODEX_START = { sessionMeta: null, mode: "workspace-write" };
+
+function fixOf(verdict: FixVerdict, agentStart: FakeFix["agentStart"] = CODEX_START): FakeFix {
   const branch = "atlas/fix-focusLater-cart";
   return {
     started: { fixId: branch, branch, worktree: WORKTREE, baseCommit: "c11", brief: BRIEF },
     prepared: { fixId: branch, baseWorktree: BASE, worktree: WORKTREE, checkFiles: [CHECK], brief: CHECK_BRIEF },
     verdict,
     checkLine: CHECK_LINE,
+    agentStart,
   };
 }
 
@@ -80,10 +84,10 @@ const drawnCapabilities = (page: Page) =>
   page.evaluate(() => (window.__atlasMap?.nodes() ?? []).filter((node) => node.kind === "capability").map((node) => node.id).sort());
 
 /** Opens the map with an agent ready, counts, opens the lens and selects the place a fix takes on. */
-async function openOnPlace(page: Page, verdict: FixVerdict) {
+async function openOnPlace(page: Page, verdict: FixVerdict, agentStart?: FakeFix["agentStart"]) {
   await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_AGENT, { replaceFixture: true });
   await page.addInitScript((key) => window.sessionStorage.setItem(key, "1"), FIRST_RUN_STARTER_DISMISSED_KEY);
-  await serveFakeWorkarounds(page, fixOf(verdict));
+  await serveFakeWorkarounds(page, fixOf(verdict, agentStart));
   await openMapOnApp(page, "/en/topology/?guides=off&e2e=1");
   await expect.poll(async () => (await drawnCapabilities(page)).length, { timeout: 30_000 }).toBeGreaterThan(5);
   // The places are the sample's first five capabilities by id; the fix takes on the second.
@@ -120,6 +124,18 @@ test("a held check shows before and after, keeps the count until merge, then ste
     { cwd: BASE, text: CHECK_BRIEF },
   ]);
   expect(fake.judged).toEqual([CHECK_LINE]);
+  // Each conversation moved from the gated read-only mode to the sandbox's before the brief, so its
+  // commands run without a card and nothing says they will ask.
+  const opened = (cwd: string) => fake.acp.filter((request) => request.cwd === cwd);
+  for (const cwd of [WORKTREE, BASE]) {
+    expect(opened(cwd)).toEqual([
+      { cwd, method: "session/new", detail: null },
+      { cwd, method: "session/set_mode", detail: "read-only" },
+      { cwd, method: "session/set_mode", detail: "workspace-write" },
+      { cwd, method: "session/prompt", detail: null },
+    ]);
+  }
+  await expect(page.locator('[data-notice="fix-commands-ask"]')).toHaveCount(0);
 
   await expect(page.getByTestId("workarounds-before-after")).toHaveText(/21\s*→\s*9/);
   await expect(page.getByTestId("workarounds-result-fixed")).toContainText(`pnpm vitest run ${CHECK} failed on the old code and passed on the new.`);
@@ -149,8 +165,8 @@ test("a held check shows before and after, keeps the count until merge, then ste
   expect(commands.filter((command) => /^vault_edit_/.test(command)), `nothing written in ${DESKTOP_VAULT_ROOT}`).toEqual([]);
 });
 
-test("a check that passes on the old code too counts nothing", async ({ page }) => {
-  const { placeId } = await openOnPlace(page, { kind: "checkPassesOld", check: `pnpm vitest run ${CHECK}` });
+test("a check that passes on the old code too counts nothing; an agent Atlas cannot sandbox asks for each command", async ({ page }) => {
+  const { placeId } = await openOnPlace(page, { kind: "checkPassesOld", check: `pnpm vitest run ${CHECK}` }, null);
   await page.getByTestId("workarounds-fix-press").click();
   const notCounted = page.getByTestId("workarounds-result-not-counted");
   await expect(notCounted).toHaveAttribute("data-kind", "checkPassesOld", { timeout: 20_000 });
@@ -158,4 +174,7 @@ test("a check that passes on the old code too counts nothing", async ({ page }) 
   await expect(row(page, placeId)).toContainText("21");
   await expect(page.getByTestId("workarounds-week-fixed")).toHaveCount(0);
   await expect(page.getByTestId("workarounds-chip")).toHaveText(/87 workarounds/);
+  // No sandbox start: the gated read-only mode stands, so each command asks.
+  const modes = (await fakeWorkarounds(page)).acp.filter((request) => request.method === "session/set_mode");
+  expect(modes.map((request) => request.detail)).toEqual(["read-only", "read-only"]);
 });
