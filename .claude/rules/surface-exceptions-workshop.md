@@ -87,7 +87,7 @@ amended by `docs/specs/2026-12-09-workshop-tower.md`):
 | Press | Rust cannot tell a press from a page script; the guard is the content policy (`tests/contract/security/web-csp-parity.contract.test.ts`) |
 | Signal | one press on a list Rust offered, then a question in place: `SIGTERM` to a leftover; `SIGTERM` to one dev server: a process under the tree of a pid the page sent that Rust's own listing names as Claude Code or Codex, not the agent program, holding a listening TCP port, of the kind Node.js, Python or Java (never Agent programs, Git, Xcode build, Rust build, Gradle daemon or Other programs), the question naming port, kind and GB |
 | Write | a log line before each signal (no path, last 1,000) |
-| Never | `SIGKILL`, `SIGSTOP`, group signals; agent programs, Atlas or its ancestors, pid 1, another user, a terminal's job other than that dev server; a pid whose start, uid, parent, name or folder changed; a priority change; a worktree unlocked or removed; acting hidden or unpressed |
+| Never | `SIGKILL`, `SIGSTOP`, group signals; agent programs, Atlas or its ancestors, pid 1, another user, a terminal's job other than that dev server; a pid whose start, uid, parent, name or folder changed; a priority change; a worktree unlocked or removed (the one-press cleanup below does that); acting hidden or unpressed |
 | Gate | the controls spec's criteria; the tower spec's slices TW-12 to TW-14 and its criterion 7 |
 | Record | `ed30a160`; the dev server, priority and removal dropped: `80f8a6cb` |
 
@@ -122,6 +122,18 @@ A line leaves the file when its session ends, when an exit that ran the end
 rule removes it, when the person dismisses its row, or at a start that finds
 its repository ungranted or its worktree unlisted. Another program, argument,
 variable, kept value or signal needs a record.
+
+## Workshop: one-press cleanup of merged work
+
+Built (`docs/specs/2026-12-20-workshop-one-press-cleanup.md`):
+
+| | |
+|---|---|
+| Run | on a press in Workshop, macOS and Linux: `git fetch --prune origin` through the hardened network runner (outbound row `git-remote`); local Git reads of the repository's worktrees, branches, `origin/*` refs, status with ignored entries, and `check-ignore` in the main checkout |
+| Read | once per plan and once per item before its act: the working folder of each of the person's own processes (uid filter first), its parent and kernel name, only to keep a worktree a process works in |
+| Write | `git worktree unlock` of a stale lock, `git worktree remove` without `--force`, `git update-ref -d` at the checked sha; Put back: `git update-ref` creating the branch, its `branch.<name>.remote` and `.merge`, `git worktree add`; a log line before each act and with its result (time, action, branch, sha; no path; last 1,000) in `<app data>/workshop-cleanup.log` |
+| Never | a branch on origin; `--force`; an item outside the plan Rust offered (one plan id, ten minutes); a path or pid from the page; the main checkout, the base, a dirty, locked or occupied worktree, one outside the repository folder, one holding a `.git`, a secret name or an ignored path the main checkout lacks; Windows |
+| Record | `1607f967`, widening `ed30a160` |
 
 ## Workshop: worktree changes and build folders
 

@@ -6,6 +6,7 @@
 
 mod activity;
 mod agent_processes;
+pub(crate) mod cleanup;
 mod agent_sessions;
 mod file_pulse;
 mod fingerprint;
