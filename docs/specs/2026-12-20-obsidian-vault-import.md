@@ -198,17 +198,17 @@ lead with this draft into `messages/ko/`, both exactly.
 | `library.sources.importTooltip` (changed) | door tooltip | Choose where your documents are, then which ones to bring into this folder |
 | `libraryImport.title` (changed) | dialog title | Bring documents you keep elsewhere |
 | `libraryImport.service.noteVault.title` | tile | Obsidian |
-| `libraryImport.service.noteVault.body` | tile | Notes from an Obsidian vault on this Mac. Atlas copies them and leaves your vault as it is. |
+| `libraryImport.service.noteVault.body` | tile | Notes from an Obsidian vault on this computer. Atlas copies them and leaves your vault as it is. |
 | `pickTitle` | panel title | Choose your Obsidian vault folder |
 | `reading` | confirm, while walking | Reading {vault}… {count, number} files so far |
 | `confirmTitle` | confirm | Bring notes from {vault} |
-| `landing` | confirm | Copies go to sources/obsidian/{vault} in this folder. Atlas changes, moves and deletes nothing in your vault. |
+| `landing` | confirm | Copies go to {landing} in this folder. Atlas changes, moves and deletes nothing in your vault. |
 | `chooseFolders` | confirm, above rows | Choose the folders to bring |
 | `topLevel` | confirm row | Notes at the top of the vault |
 | `folderCount` | confirm row | {count, plural, one {# note} other {# notes}} |
 | `selectAll` | confirm | Select all |
 | `notTaken` | confirm | Copied: notes, and PDFs and other documents in these folders. Not copied: images, canvases and the vault's .obsidian settings. |
-| `git` | confirm, in Git | This folder is in a Git repository. The copied notes will be in its next commit unless you leave sources/obsidian/{vault} out. |
+| `git` | confirm, in Git | This folder is in a Git repository. The copied notes will be in its next commit unless you leave {landing} out. |
 | `copy` | confirm button | {count, plural, =0 {Choose folders to copy} one {Copy # note} other {Copy # notes}} |
 | `againSummary` | confirm, again | Brought before: {new, number} new · {changed, number} changed · {same, number} unchanged |
 | `againReplace` | confirm, again | Changed notes replace their earlier copies here; the earlier copies are not kept. |
@@ -355,3 +355,13 @@ first; reverse by ticking all by default if walkers tick every folder 4 of 5 tim
   and `start.drop.failed` ("Drop it again, or press Add files") and
   `libraryImport.pickBody` read wrong for the Obsidian tile; neither is in
   the Copy table.
+- 2026-12-20: review fixes. `landing` and `git` name `{landing}`, the folder
+  the copies land in (`sources/obsidian/<trimmed vault name>`), since it can
+  differ from the vault's name; the tile says "on this computer", since
+  Windows skips cloud placeholders too; `libraryImport.pickBody` now reads
+  "Pick where your documents already live. An Obsidian vault is copied as it
+  is. For a service, save its settings, then ask your coding agent to bring
+  the documents you choose into this folder as Markdown files." A vault
+  dropped on the organization page opens the same confirm; its Back shows the
+  tiles, where the Obsidian tile and **Add files** still work and a service
+  tile says where an import runs, since that page starts no import.
