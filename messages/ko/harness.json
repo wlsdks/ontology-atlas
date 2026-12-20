@@ -116,7 +116,7 @@
   "detailDeclared": "선언",
   "detailExperiments": "실험 기록",
   "detailExperimentsTested": "시험 대상이 {subject}인 기록 {count}건",
-  "detailExperimentsOpen": "실험 기록에서 시험 대상이 {subject}인 기록 {count}건 열기",
+  "detailExperimentsOpen": "시험 대상이 {subject}인 기록 {count}건, 실험 기록에서 열기",
   "close": "닫기",
   "scopes": {
     "open": "설정이 있는 곳",

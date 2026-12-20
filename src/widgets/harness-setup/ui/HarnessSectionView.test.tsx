@@ -517,12 +517,27 @@ describe('a Context file an experiment record tested', () => {
   it('counts the records naming it and opens Experiments filtered to that name', () => {
     renderAt('context', 'skill:.claude/skills/big');
     const link = within(screen.getByTestId('harness-item-detail')).getByRole('button', {
-      name: '실험 기록에서 시험 대상이 big인 기록 2건 열기',
+      name: '시험 대상이 big인 기록 2건, 실험 기록에서 열기',
     });
     expect(link).toHaveTextContent('시험 대상이 big인 기록 2건');
     expect(link.closest('div')).toHaveTextContent('실험 기록');
     fireEvent.click(link);
     expect(open).toHaveBeenCalledWith('big');
+  });
+
+  it('gives each spelling of a name its own link, never a total', () => {
+    const spellings: ExperimentLinks = {
+      subjectsOf: (file) => subjectsNamingFile(file, [{ subjects: ['AGENTS'] }, { subjects: ['AGENTS.md'] }, { subjects: ['AGENTS.md'] }]),
+      open,
+    };
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <Section tab="context" initialItem="file:AGENTS.md" experiments={spellings} />
+      </IntlProvider>,
+    );
+    const links = within(screen.getByTestId('harness-item-detail')).getAllByRole('button', { name: /^시험 대상이 AGENTS/ });
+    expect(links.map((link) => link.textContent)).toEqual(['시험 대상이 AGENTS.md인 기록 2건', '시험 대상이 AGENTS인 기록 1건']);
+    expect(within(screen.getByTestId('harness-item-detail')).queryByText(/기록 3건/)).toBeNull();
   });
 
   it('draws no row for a file no record names', () => {

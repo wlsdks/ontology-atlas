@@ -402,6 +402,9 @@ and ko drafts are with the lead.
 7. The site-data stand-in reads a too-large file's head by characters, not
    the app's 64 KiB of bytes. Next if a browser spec checks a record near the
    cap.
+8. The heading counts what the filter shows: arriving from Context's link at
+   "2 experiments", the heading still counts every record. Next when the
+   owner's 7-day use of that link reads it as a mismatch.
 
 ## Draft for the decision record
 
