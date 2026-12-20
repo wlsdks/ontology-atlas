@@ -27,6 +27,13 @@ const RUST_LINT_INPUTS = [
   /^src-tauri\/crates\/[^/]+\/(?:Cargo\.toml|tests\/.+\.rs)$/,
 ];
 
+/**
+ * The Rust CI planner's own rules, such as every file a crate reads starting `windows-beta-check.yml`
+ * on a pull request. `Plan Rust checks` runs them on every run of that workflow; `cargo metadata`
+ * reads the workspace, so the CI planner keeps this command out of its lanes too.
+ */
+export const RUST_PLAN_RULES_COMMAND = 'node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs';
+
 /** cargo-nextest on `src-tauri/Cargo.toml` (`scripts/ci/rust-test.mjs`), as CI runs the tests. */
 const RUST_TEST = 'pnpm rust:test';
 const APP_PACKAGE = 'ontology-atlas';
@@ -164,6 +171,12 @@ export const rules = [
     command: WINDOWS_RUST_LINT_COMMAND,
     reason: 'Rust changed — lint the code only the Windows target compiles, as CI\'s Windows lint does',
     matches: [...RUST_LINT_INPUTS, /^scripts\/ci\/(?:lint-rust-windows|windows-c-stand-in|rust-test-crates)\.mjs$/],
+  },
+  {
+    order: 377,
+    command: RUST_PLAN_RULES_COMMAND,
+    reason: 'Rust or its workflow changed — every file a crate reads must start the Rust workflow on a pull request',
+    matches: [...RUST_LINT_INPUTS, /^\.github\/workflows\/windows-beta-check\.yml$/, /^scripts\/ci\/rust-(?:impact|test-crates)(?:\.test)?\.mjs$/],
   },
   {
     order: 380,
