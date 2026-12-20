@@ -490,8 +490,9 @@ fn ending_a_fix_ends_its_running_commands_and_cards() {
     );
 }
 
-/// A link hidden from the walk in a folder it cannot read: a card-approved command, which runs
-/// outside the sandbox, does not start, and says why in one line; nor does any later command.
+/// Class `sandbox-residue`, review r4: a link hidden from the walk in a folder it cannot read. A
+/// card-approved command, which runs outside the sandbox, does not start, and says why in one line;
+/// nor does any later command, nor the agent's own shell.
 #[test]
 fn an_approved_command_does_not_start_in_a_fix_whose_folders_cannot_be_checked() {
     use std::os::unix::fs::PermissionsExt as _;

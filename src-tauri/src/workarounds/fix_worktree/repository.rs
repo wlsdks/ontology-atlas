@@ -7,10 +7,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
+use fix_sandbox::WrittenFolder;
 use workaround_count::FixState;
 
 use super::failed;
 use super::names::{BRANCH_PREFIX, is_fix_branch, leaf};
+
+/// Larger than any of Git's one-line path files (`gitdir`, `commondir`, a worktree's `.git`).
+const PATH_FILE: u64 = 64 * 1024;
 
 /// The settings that mark a branch as a fix Atlas started; `git branch -D` drops them with it.
 /// They live in the repository's config rather than a file in the app's data folder because they
@@ -41,6 +45,7 @@ pub(super) struct Run {
 
 /// Runs `git` in `cwd` through the app's hardened runner. Only a run that could not start fails.
 pub(super) fn git(cwd: &Path, args: &[&str]) -> Result<Run, String> {
+    // sandbox-residue: as `fix_check::ground::git`.
     let output = crate::git::git_command(cwd, args)
         .map_err(|_| failed("git-refused"))?
         .env("LC_ALL", "C")
@@ -70,6 +75,7 @@ pub(crate) fn common_dir(repo_root: &Path) -> Result<PathBuf, String> {
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
         "common-dir",
     )?;
+    // sandbox-residue: the repository's `.git`, which no command writes.
     fs::canonicalize(out.trim()).map_err(|_| failed("common-dir"))
 }
 
@@ -152,6 +158,8 @@ pub(super) fn worktree_in_place(expected: &Path, recorded: Option<&PathBuf>) -> 
     if recorded.map(PathBuf::as_path) != Some(expected) {
         return false;
     }
+    // sandbox-residue: the worktree folder itself, which no command can replace, and the name
+    //   `.git`, never followed.
     let Ok(metadata) = fs::symlink_metadata(expected) else {
         return false;
     };
@@ -256,48 +264,70 @@ fn base_path(worktree: &Path) -> Option<PathBuf> {
 }
 
 /// The repository's record of `worktree`: the `<common>/worktrees/<id>` whose `gitdir` names
-/// `<worktree>/.git`, found without reading anything inside the worktree.
-pub(crate) fn recorded_admin(common: &Path, worktree: &Path) -> Option<PathBuf> {
+/// `<worktree>/.git`, found without reading anything inside the worktree. A fix's command writes
+/// its own record, so each `gitdir` is read through `fix_sandbox::WrittenFolder`, a refusal marking
+/// the fix whose temporary folders sit in `temp_parent`.
+pub(crate) fn recorded_admin(
+    common: &Path,
+    worktree: &Path,
+    temp_parent: &Path,
+) -> Option<PathBuf> {
+    // sandbox-residue: the repository's `.git` and the worktree's parent, which no command writes.
     let common = fs::canonicalize(common).ok()?;
+    // sandbox-residue: as above.
     let parent = fs::canonicalize(worktree.parent()?).ok()?;
     let worktree = parent.join(worktree.file_name()?);
-    let admin = fs::read_dir(common.join("worktrees"))
-        .ok()?
+    // sandbox-residue: `worktrees` itself is closed to commands; each record is read below.
+    let records = fs::read_dir(common.join("worktrees")).ok()?;
+    records
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .find(|admin| {
-            fs::read_to_string(admin.join("gitdir"))
-                .is_ok_and(|recorded| Path::new(recorded.trim()) == worktree.join(".git"))
-        })?;
-    // Only a folder of the records themselves, never one a link leads out to.
-    fs::symlink_metadata(&admin)
-        .is_ok_and(|meta| meta.is_dir())
-        .then_some(admin)
+            let recorded = WrittenFolder::open(admin, temp_parent)
+                .ok()
+                .flatten()
+                .and_then(|folder| folder.read("gitdir", PATH_FILE).ok().flatten());
+            recorded.is_some_and(|file| {
+                Path::new(String::from_utf8_lossy(&file.bytes).trim()) == worktree.join(".git")
+            })
+        })
 }
 
 /// The canonical administrative folder of `worktree`, from the repository's own record of it
 /// (`recorded_admin`), when that record's `commondir` leads back to `common` and the worktree's
 /// `.git` file points at it. A worktree whose `.git` file was rewritten to lead elsewhere has none,
-/// and the app runs no `git` in it.
-pub(crate) fn verified_admin(common: &Path, worktree: &Path) -> Option<PathBuf> {
+/// and the app runs no `git` in it. A refusal reading them marks the fix of `temp_parent`.
+pub(crate) fn verified_admin(
+    common: &Path,
+    worktree: &Path,
+    temp_parent: &Path,
+) -> Option<PathBuf> {
+    // sandbox-residue: the repository's `.git` and the fix's worktree as Atlas made it; resolved
+    // only to compare.
     let common = fs::canonicalize(common).ok()?;
+    // sandbox-residue: as above.
     let worktree = fs::canonicalize(worktree).ok()?;
-    let admin = fs::canonicalize(recorded_admin(&common, &worktree)?).ok()?;
-    let back_to_common = fs::read_to_string(admin.join("commondir")).ok()?;
-    if fs::canonicalize(admin.join(back_to_common.trim())).ok()? != common {
+    let admin = recorded_admin(&common, &worktree, temp_parent)?;
+    let read = |folder: &Path, name: &str| {
+        let file = WrittenFolder::open(folder, temp_parent)
+            .ok()??
+            .read(name, PATH_FILE)
+            .ok()??;
+        Some(String::from_utf8_lossy(&file.bytes).trim().to_string())
+    };
+    let back_to_common = read(&admin, "commondir")?;
+    // sandbox-residue: resolved only to compare with the repository's `.git`.
+    if fs::canonicalize(admin.join(back_to_common)).ok()? != common {
         return None;
     }
-    let dot_git = worktree.join(".git");
-    if !fs::symlink_metadata(&dot_git).ok()?.is_file() {
-        return None;
-    }
-    let pointer = fs::read_to_string(&dot_git).ok()?;
-    let pointed = Path::new(pointer.trim().strip_prefix("gitdir:")?.trim());
+    let pointer = read(&worktree, ".git")?;
+    let pointed = Path::new(pointer.strip_prefix("gitdir:")?.trim());
     let pointed = if pointed.is_absolute() {
         pointed.to_path_buf()
     } else {
         worktree.join(pointed)
     };
+    // sandbox-residue: resolved only to compare with the record found above.
     (fs::canonicalize(pointed).ok()? == admin).then_some(admin)
 }
 
@@ -307,15 +337,16 @@ pub(crate) fn verified_admin(common: &Path, worktree: &Path) -> Option<PathBuf> 
 pub(crate) fn remove_check_worktree(repo_root: &Path, worktree: &Path) -> Result<bool, String> {
     let base = base_path(worktree).ok_or_else(|| failed("base"))?;
     let common = common_dir(repo_root)?;
-    let record = recorded_admin(&common, &base);
+    let record = recorded_admin(&common, &base, &super::temp_parent_of(worktree));
+    // sandbox-residue: the name `<leaf>-base` in Atlas's own folder, never followed.
     if fs::symlink_metadata(&base).is_ok() {
         if check_worktree_at(repo_root, worktree)?.is_none() {
             return Ok(false);
         }
-        fs::remove_dir_all(&base).map_err(|_| failed("remove-base"))?;
+        fix_sandbox::remove_tree(&base).map_err(|_| failed("remove-base"))?;
     }
     if let Some(record) = record {
-        fs::remove_dir_all(record).map_err(|_| failed("remove-base"))?;
+        fix_sandbox::remove_tree(&record).map_err(|_| failed("remove-base"))?;
     }
     Ok(true)
 }

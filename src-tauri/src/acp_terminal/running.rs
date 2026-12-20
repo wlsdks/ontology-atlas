@@ -46,7 +46,7 @@ impl Terminal {
             Ok(child) => child,
             Err(err) => {
                 if let Some(temp) = &temp {
-                    let _ = std::fs::remove_dir_all(temp);
+                    let _ = fix_sandbox::remove_tree(temp);
                 }
                 return Err(format!("spawn-failed:{err}"));
             }
@@ -155,7 +155,7 @@ impl Terminal {
     pub(super) fn release(&self) {
         self.kill();
         if let Some(temp) = &self.temp {
-            let _ = std::fs::remove_dir_all(temp);
+            let _ = fix_sandbox::remove_tree(temp);
         }
     }
 }

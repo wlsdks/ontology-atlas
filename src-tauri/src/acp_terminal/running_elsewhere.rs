@@ -25,7 +25,7 @@ impl Terminal {
         _end: Option<CommandEnd>,
     ) -> Result<Self, String> {
         if let Some(temp) = temp {
-            let _ = std::fs::remove_dir_all(temp);
+            let _ = fix_sandbox::remove_tree(&temp);
         }
         Err(ONLY_ON_MACOS.to_string())
     }

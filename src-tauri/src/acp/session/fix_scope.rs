@@ -61,16 +61,20 @@ impl FixSession {
             return Err(gone());
         }
         let fix = located(starts, &self.fixes_root, &self.fix_id)?;
+        // sandbox-residue: the checkout and the fix's worktrees as Atlas made them, resolved only
+        //   to compare.
         let checkout = std::fs::canonicalize(&fix.repo_root).map_err(|_| gone())?;
         let common_folder = common_dir(&checkout)?;
         let worktree = std::fs::canonicalize(&fix.worktree).map_err(|_| gone())?;
         // Each folder's administrative folder comes from the repository's own records; a check
         // worktree whose `.git` file leads elsewhere is left out rather than trusted.
         let mut folders = vec![worktree.clone()];
-        let mut admin_folders = vec![verified_admin(&common_folder, &worktree).ok_or_else(gone)?];
+        let temp_parent = temp_parent_of(&worktree);
+        let mut admin_folders =
+            vec![verified_admin(&common_folder, &worktree, &temp_parent).ok_or_else(gone)?];
         if let Some(base) = check_worktree(&fix)? {
             let base = std::fs::canonicalize(base).map_err(|_| gone())?;
-            if let Some(admin) = verified_admin(&common_folder, &base) {
+            if let Some(admin) = verified_admin(&common_folder, &base, &temp_parent) {
                 folders.push(base);
                 admin_folders.push(admin);
             }
@@ -97,6 +101,8 @@ pub(crate) fn fix_session_folder(
     cwd: &str,
 ) -> Result<PathBuf, String> {
     let places = fix.places(starts)?;
+    // sandbox-residue: resolved only to compare with the fix's folders; the command then runs
+    //   inside the sandbox.
     let folder = std::fs::canonicalize(cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
     if !places.sandbox.folders.contains(&folder) {
         return Err("fix-cwd-outside".to_string());

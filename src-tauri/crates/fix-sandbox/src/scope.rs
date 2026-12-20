@@ -37,6 +37,7 @@ pub fn folder_id(folder: &Path) -> Option<u64> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt as _;
+        // sandbox-residue: the owner of a place the app found, looked at and never followed.
         std::fs::symlink_metadata(folder)
             .ok()
             .map(|meta| meta.ino())
@@ -113,6 +114,7 @@ impl Scope {
             && places
                 .folders
                 .iter()
+                // sandbox-residue: a place resolved only to compare it with itself.
                 .all(|folder| std::fs::canonicalize(folder).is_ok_and(|found| &found == folder))
     }
 }
@@ -128,6 +130,8 @@ pub fn command_folder(roots: &[PathBuf], cwd: Option<&str>) -> Option<PathBuf> {
     if !raw.is_absolute() {
         return None;
     }
+    // sandbox-residue: resolved only to compare with the fix's places; the command then runs inside
+    //   the sandbox.
     let canonical = std::fs::canonicalize(raw).ok()?;
     (canonical.is_dir() && roots.iter().any(|root| canonical.starts_with(root)))
         .then_some(canonical)

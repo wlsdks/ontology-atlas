@@ -6,41 +6,21 @@
 //! an object it is not. The fix's branch and index then resolve in the person's own Git.
 //!
 //! The command may still run in the background when this happens, and it wrote the store, so the
-//! store is trusted for nothing: links are removed first (`end`), a store still holding one is
-//! refused, and the reading half runs in the same sandbox, writing nothing, so even a link
-//! swapped in after the check leads only to what the command could read itself.
+//! store is trusted for nothing: links are removed first (`end`), and the reading half runs in the
+//! same sandbox, writing nothing, so even a link swapped in after that walk leads only to what the
+//! command could read itself.
 
 use std::io::Write as _;
-use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::sandbox::{private_objects, read_only_git};
 use crate::scope::Scope;
-
-/// The first link inside `folder`, read without following any. Anything but a file, a folder or
-/// a link (a pipe would stall Git), and any folder that cannot be read, is an error: the walk
-/// must see everything Git outside the sandbox could pass through.
-pub(crate) fn first_link(folder: &Path) -> Result<Option<PathBuf>, String> {
-    let failed = |err: std::io::Error| format!("{}: {err}", folder.display());
-    for entry in std::fs::read_dir(folder).map_err(failed)? {
-        let entry = entry.map_err(failed)?;
-        let kind = entry.file_type().map_err(failed)?;
-        if kind.is_symlink() {
-            return Ok(Some(entry.path()));
-        }
-        if kind.is_dir() {
-            if let Some(link) = first_link(&entry.path())? {
-                return Ok(Some(link));
-            }
-        } else if !kind.is_file() {
-            return Err(format!("{}: not a file or folder", entry.path().display()));
-        }
-    }
-    Ok(None)
-}
+use crate::written::WrittenFolder;
 
 /// `git` with only what these commands need: the repository's `.git`, the search path and home.
 fn git(scope: &Scope, args: &[&str]) -> Command {
+    // sandbox-residue: `unpack-objects` writes the repository's shared store, which no command
+    //   writes, from the pack Atlas holds in memory.
     let mut command = Command::new("git");
     command
         .env_clear()
@@ -88,19 +68,8 @@ fn output(mut command: Command, input: &[u8]) -> Result<Vec<u8>, String> {
 /// shared store already holds are skipped by `unpack-objects`.
 pub fn keep_new_objects(scope: &Scope) -> Result<(), String> {
     let private = private_objects(&scope.places);
-    match std::fs::symlink_metadata(&private) {
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Ok(meta) if meta.is_dir() => {}
-        _ => return Err("objects-refused:the fix's object store is not a folder".to_string()),
-    }
-    if std::fs::symlink_metadata(private.join("info")).is_ok() {
-        return Err("objects-refused:the fix's object store names other stores".to_string());
-    }
-    if let Some(link) = first_link(&private)? {
-        let inside = link.strip_prefix(&private).unwrap_or(&link).display();
-        return Err(format!(
-            "objects-refused:a link in the fix's object store ({inside})"
-        ));
+    if WrittenFolder::open(&private, &scope.places.temp_parent)?.is_none() {
+        return Ok(());
     }
     let list = read_only_git(
         scope,

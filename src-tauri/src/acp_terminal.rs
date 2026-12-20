@@ -151,6 +151,7 @@ impl AcpTerminals {
     pub(crate) fn release_fix(&self, fix_id: &str) {
         for parent in self.release_where(|owner| owner.fix_id == fix_id) {
             // Only an empty folder goes; a command started meanwhile may still use it.
+            // sandbox-residue: an empty folder of Atlas's, which `remove_dir` never follows.
             let _ = std::fs::remove_dir(parent);
         }
     }

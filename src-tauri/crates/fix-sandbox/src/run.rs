@@ -136,7 +136,7 @@ fn run_in(
     let mut child = match command.process_group(0).spawn() {
         Ok(child) => child,
         Err(err) => {
-            let _ = std::fs::remove_dir_all(&temp);
+            let _ = crate::remove_tree(&temp);
             return Err(NotRun::Failed(err.to_string()));
         }
     };
@@ -171,7 +171,7 @@ fn run_in(
     let deadline = Instant::now() + READERS_GRACE;
     let (stdout, stdout_truncated) = stdout.finish(deadline);
     let (mut stderr, stderr_truncated) = stderr.finish(deadline);
-    let _ = std::fs::remove_dir_all(&temp);
+    let _ = crate::remove_tree(&temp);
     if let Some(note) = end.after() {
         stderr.push_str(&note);
     }
