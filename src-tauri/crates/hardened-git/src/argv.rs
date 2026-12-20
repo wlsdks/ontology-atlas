@@ -164,7 +164,11 @@ pub fn hardened_git_argv<S: AsRef<str>>(
     }
     argv.extend(overrides.every_verb.iter().map(OsString::from));
     argv.push(OsString::from("-C"));
-    argv.push(cwd.as_os_str().to_os_string());
+    argv.push(
+        crate::git_folder::git_folder(cwd)
+            .as_os_str()
+            .to_os_string(),
+    );
     argv.extend(with_diff_family_guard(args).into_iter().map(OsString::from));
     Ok(argv)
 }
