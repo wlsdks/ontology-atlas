@@ -383,7 +383,7 @@ fn scan_vault(
         .collect();
     // A capped walk did not see every note, so it cannot say which copies are gone.
     if !walk.truncated && report.brought_before {
-        report.gone = copies_gone_from(&landing, &walk);
+        report.gone = copies_gone_from(&landing, &vault.canonical, &walk);
     }
     report.state = if report.rows.is_empty() && walk.icloud_only == 0 {
         NoteVaultScanState::Empty
@@ -441,8 +441,10 @@ fn linked_folder_between(landing: &Path, landed: &Path) -> bool {
 }
 
 /// Regular files in the copy folder whose path the vault no longer holds. Links are not
-/// followed and dot entries are not the vault's.
-fn copies_gone_from(landing: &Path, walk: &VaultWalk) -> usize {
+/// followed and dot entries are not the vault's. A path the walk did not meet by its bytes is
+/// looked up in the vault, so a folder renamed only in letter case, or a name whose Unicode
+/// form the disk changed, is found where a file system that folds them finds it.
+fn copies_gone_from(landing: &Path, vault: &Path, walk: &VaultWalk) -> usize {
     let mut gone = 0;
     let mut folders = vec![(landing.to_path_buf(), String::new(), 0)];
     while let Some((folder, within, depth)) = folders.pop() {
@@ -463,7 +465,15 @@ fn copies_gone_from(landing: &Path, walk: &VaultWalk) -> usize {
                 Ok(kind) if kind.is_dir() && depth < DISCOVERY_MAX_DEPTH => {
                     folders.push((entry.path(), below, depth + 1));
                 }
-                Ok(kind) if kind.is_file() && !walk.present.contains(&below) => gone += 1,
+                Ok(kind) if kind.is_file() && !walk.present.contains(&below) => {
+                    let in_vault = entry
+                        .path()
+                        .strip_prefix(landing)
+                        .is_ok_and(|path| fs::symlink_metadata(vault.join(path)).is_ok());
+                    if !in_vault {
+                        gone += 1;
+                    }
+                }
                 _ => {}
             }
         }

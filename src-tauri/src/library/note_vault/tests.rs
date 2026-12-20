@@ -612,3 +612,41 @@ fn a_linked_copy_folder_is_never_read_as_the_copy() {
         .unwrap();
     assert_eq!(alpha.change, NoteVaultChange::Changed);
 }
+
+/// `name` with each precomposed Hangul syllable decomposed into its jamo (Unicode NFD).
+fn hangul_nfd(name: &str) -> String {
+    let mut decomposed = String::new();
+    for letter in name.chars() {
+        let index = u32::from(letter).wrapping_sub(0xAC00);
+        if index >= 11_172 {
+            decomposed.push(letter);
+            continue;
+        }
+        let jamo = [
+            Some(0x1100 + index / 588),
+            Some(0x1161 + (index % 588) / 28),
+            (index % 28 != 0).then_some(0x11A7 + index % 28),
+        ];
+        decomposed.extend(jamo.into_iter().flatten().filter_map(char::from_u32));
+    }
+    decomposed
+}
+
+#[test]
+fn a_rename_the_disk_folds_does_not_make_copies_gone() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-folded-rename");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, paths_where(&scan_for(&root, &vault), |_| true));
+
+    // A folder renamed in letter case only, and the Hangul note's name stored decomposed.
+    fs::rename(vault.join("People"), vault.join("people")).unwrap();
+    fs::rename(vault.join(HANGUL_NOTE), vault.join(hangul_nfd(HANGUL_NOTE))).unwrap();
+    let folds = vault.join("PEOPLE").is_dir() && vault.join(HANGUL_NOTE).is_file();
+    if !folds {
+        // A file system that keeps both apart holds neither old path: both copies are gone.
+        return;
+    }
+    let scan = scan_for(&root, &vault);
+    assert_eq!(scan.gone, 0);
+}
