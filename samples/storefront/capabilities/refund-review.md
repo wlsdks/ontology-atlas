@@ -9,6 +9,7 @@ description: "Decides whether the returned goods justify giving money back, and 
 domain: domains/support
 dependencies: [capabilities/refund]
 elements: []
+relation_notes: { capabilities/refund: "Review sets whether money goes back and how much, and moving that money is left to Refund Processing." }
 ---
 
 # Refund Review

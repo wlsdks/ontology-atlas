@@ -9,6 +9,7 @@ description: "Finds products by the words a shopper types, not the identifiers t
 domain: domains/catalog
 dependencies: [capabilities/product-category]
 elements: [elements/search-index]
+relation_notes: { capabilities/product-category: "Search matches typed words against categories too and narrows results by category, both drawn from the tree Category Management keeps." }
 ---
 
 # Product Search

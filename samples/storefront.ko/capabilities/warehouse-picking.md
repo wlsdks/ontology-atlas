@@ -9,6 +9,7 @@ description: "확정된 주문을 창고에서 일하는 사람이 따라 걸을
 domain: domains/fulfillment
 dependencies: [capabilities/stock-tracking]
 elements: [elements/picking-list]
+relation_notes: { capabilities/stock-tracking: "출고 중에 선반이 비어 있으면 재고 수량 관리가 수치를 바로잡습니다." }
 ---
 
 # 출고 지시

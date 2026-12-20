@@ -9,6 +9,7 @@ description: "Decides who pays to move the parcel and how much, before the shopp
 domain: domains/fulfillment
 relates: [capabilities/coupon-issue]
 elements: [elements/shipping-fee-rule]
+relation_notes: { capabilities/coupon-issue: "Both decide what the shopper pays for delivery: this policy sets the fee and the free-shipping threshold, while free-shipping coupons are handed out by Coupon Issuing." }
 ---
 
 # Shipping Fee Policy

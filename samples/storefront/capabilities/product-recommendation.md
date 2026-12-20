@@ -10,6 +10,7 @@ domain: domains/catalog
 dependencies: [capabilities/product-category]
 relates: [capabilities/product-review]
 elements: [elements/recommendation-rule]
+relation_notes: { capabilities/product-category: "When an item is too new to have a sales record, the row falls back to the same category, taken from the tree Category Management keeps.", capabilities/product-review: "Both help a shopper decide on the catalog's pages: recommendations from what was bought together, reviews from what buyers said." }
 ---
 
 # Related Product Recommendation

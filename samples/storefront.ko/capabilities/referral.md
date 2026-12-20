@@ -9,6 +9,7 @@ description: "새 손님을 데려온 기존 회원에게 보답합니다. 두 �
 domain: domains/marketing
 dependencies: [capabilities/coupon-issue]
 elements: [elements/referral-code]
+relation_notes: { capabilities/coupon-issue: "친구 추천은 양쪽에 쿠폰으로 보상합니다. 조건이 채워지면 그 쿠폰은 쿠폰 발급이 만들어 줍니다." }
 ---
 
 # 친구 추천

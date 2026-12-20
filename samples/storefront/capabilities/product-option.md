@@ -9,6 +9,7 @@ description: "Splits one registered product into the variants that are actually 
 domain: domains/catalog
 dependencies: [capabilities/product-registration]
 elements: [elements/sku]
+relation_notes: { capabilities/product-registration: "Options split a product that Product Registration already created, and the name, copy and photos all variants share stay there." }
 ---
 
 # Product Options & SKUs

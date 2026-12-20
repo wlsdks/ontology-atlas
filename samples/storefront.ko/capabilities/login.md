@@ -9,6 +9,7 @@ description: "화면 앞의 사람이 회원 가입 때 만든 계정의 주인�
 domain: domains/customer
 dependencies: [capabilities/signup]
 elements: [elements/login-session]
+relation_notes: { capabilities/signup: "로그인은 지금 화면 앞의 사람이 회원 가입에서 만든 신원의 주인임을 증명합니다. 그 계정이 없으면 증명할 대상이 없습니다." }
 ---
 
 # 로그인

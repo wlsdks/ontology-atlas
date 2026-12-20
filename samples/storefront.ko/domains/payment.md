@@ -9,6 +9,7 @@ description: "이 영역은 \"돈은 지금 어디 있나?\"라는 질문을 맡
 capabilities: [capabilities/installment, capabilities/payment-authorize, capabilities/payment-cancel, capabilities/refund, capabilities/tax-receipt, capabilities/wallet-payment]
 elements: [elements/bank-transfer, elements/card-payment, elements/kakao-pay, elements/naver-pay, elements/payment-gateway, elements/payment-transaction, elements/refund-record, elements/toss-pay, elements/virtual-account]
 relates: [domains/support]
+relation_notes: { domains/support: "돈을 돌려줄지는 고객지원이 심사하고, 결제 영역은 결정된 환불을 실제 돈으로 처리합니다." }
 ---
 
 # 결제

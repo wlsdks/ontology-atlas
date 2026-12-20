@@ -9,6 +9,7 @@ description: "Creates the identity everything else in the store attaches to: ord
 domain: domains/customer
 relates: [capabilities/coupon-issue]
 elements: [elements/customer-account]
+relation_notes: { capabilities/coupon-issue: "A new account often gets a welcome coupon, and that coupon is created by Coupon Issuing rather than by Sign-up." }
 ---
 
 # Sign-up

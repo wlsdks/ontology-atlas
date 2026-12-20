@@ -9,6 +9,7 @@ description: "Gives back a fraction of what was spent as credit that only works 
 domain: domains/marketing
 dependencies: [capabilities/order-placement]
 elements: [elements/point-ledger]
+relation_notes: { capabilities/order-placement: "Points are credited after a purchase, and the purchase becomes real at Order Placement; when that order is cancelled, the points are taken back." }
 ---
 
 # Loyalty Points

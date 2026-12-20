@@ -9,6 +9,7 @@ description: "This area owns the question \"where is the money right now?\": rec
 capabilities: [capabilities/installment, capabilities/payment-authorize, capabilities/payment-cancel, capabilities/refund, capabilities/tax-receipt, capabilities/wallet-payment]
 elements: [elements/bank-transfer, elements/card-payment, elements/kakao-pay, elements/naver-pay, elements/payment-gateway, elements/payment-transaction, elements/refund-record, elements/toss-pay, elements/virtual-account]
 relates: [domains/support]
+relation_notes: { domains/support: "Whether money goes back is Customer Support's review, and this area executes the decided refund with real money." }
 ---
 
 # Payments

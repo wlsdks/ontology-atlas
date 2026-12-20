@@ -11,6 +11,9 @@ import path from 'node:path';
  */
 const TRANSLATED_FRONTMATTER = new Set(['description', 'review_note', 'reviewed_digest']);
 
+/** Frontmatter whose values an overlay translates while its keys, the relations noted, stay the English file's. */
+const TRANSLATED_VALUES = new Set(['relation_notes']);
+
 /** A locale as an overlay folder's suffix spells it: two lowercase letters. */
 const LOCALE = /^[a-z]{2}$/;
 
@@ -39,6 +42,12 @@ function overlayProblem(overlayDoc, baseDoc, locale) {
   const keys = new Set([...Object.keys(baseDoc.frontmatter), ...Object.keys(overlayDoc.frontmatter)]);
   for (const key of keys) {
     if (TRANSLATED_FRONTMATTER.has(key)) continue;
+    if (TRANSLATED_VALUES.has(key)) {
+      if (!sameValue(Object.keys(baseDoc.frontmatter[key] ?? {}).sort(), Object.keys(overlayDoc.frontmatter[key] ?? {}).sort())) {
+        return `${where} notes other relations in \`${key}\` than its English file`;
+      }
+      continue;
+    }
     if (!sameValue(baseDoc.frontmatter[key], overlayDoc.frontmatter[key])) {
       return `${where} changes frontmatter \`${key}\`; only ${[...TRANSLATED_FRONTMATTER].join(' and ')} are translated`;
     }
