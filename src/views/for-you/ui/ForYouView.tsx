@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useLocale, useTranslations } from 'use-intl';
 
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import type { HarnessImproveKind, HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
+import { harnessImproveWriteError, type HarnessImproveKind, type HarnessImproveProposal, type HarnessImproveWriteError } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { blockingSurfaceOpen } from '@/shared/lib/keyboard/use-destination-shortcuts';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -16,7 +16,7 @@ import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, t
 import type { ForYouHarnessActions, ForYouSourceReads, SourceRead } from '../model/use-for-you-sources';
 import { ForYouCalm } from './ForYouCalm';
 import { GROUP_PAGE, QUESTIONS_FIRST, QueueGroupSection, type QueueGroup } from './ForYouQueue';
-import { ForYouStage } from './ForYouStage';
+import { ForYouStage, type ForYouKeepState } from './ForYouStage';
 import { kindTitle, type ForYouT } from './harness-text';
 
 
@@ -26,6 +26,9 @@ const NOT_READ_DOOR = {
   harness: DESTINATION_ADDRESS.architecture,
   vault: DESTINATION_ADDRESS.unverified,
 } as const satisfies Record<'sessions' | 'harness' | 'vault', AppAddress>;
+
+/** How long after a Keep ends the next one waits, past a double click or a second Enter. */
+const KEEP_SETTLE_MS = 400;
 
 /** From this width of the page the stage stands beside the queue; below it opens under its row. */
 const SIDE_STAGE_MIN_PX = 1100;
@@ -108,15 +111,46 @@ function useWiderThan(minPx: number): [(element: HTMLElement | null) => void, bo
 }
 
 /**
- * Not now from this page: the row leaves at once, Improve records it, and a toast offers Undo.
- * A proposal stays set aside until Improve's next read leaves it out, or until Undo brings it back.
+ * Not now and Keep from this page. Not now: the row leaves at once, Improve records it, and a toast
+ * offers Undo. Keep: Improve's own Keep runs; once it has written, the row leaves and a toast names
+ * the file and offers Undo; a refused Keep wrote nothing, so the row stays with the reason. A
+ * proposal stays out until Improve's next read leaves it out, or until Undo brings it back.
  */
-function useSetAside(proposals: readonly HarnessImproveProposal[], actions: ForYouHarnessActions | undefined) {
+function useDecidedHere(proposals: readonly HarnessImproveProposal[], actions: ForYouHarnessActions | undefined) {
   const t = useTranslations('forYou');
   const tImprove = useTranslations('harnessImprove');
+  const locale = useLocale();
   const toast = useToast();
   const [setAside, setSetAside] = useState<ReadonlySet<HarnessImproveKind>>(new Set());
+  const setAsideNow = useRef(setAside);
+  useEffect(() => {
+    setAsideNow.current = setAside;
+  });
+  const [keepState, setKeepState] = useState<ForYouKeepState>({ keeping: null, refused: new Map() });
   const pending = useRef(new Map<HarnessImproveKind, Promise<void>>());
+  const keeping = useRef<HarnessImproveKind | null>(null);
+  /**
+   * After a Keep ends, the next waits for this time and, when Enter was held as it ended, for that
+   * Enter to come up: a press meant for the kept proposal never lands on the one that replaced it.
+   */
+  const settled = useRef<{ until: number; enterUp: boolean }>({ until: 0, enterUp: true });
+  const enterHeld = useRef(false);
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      if (event.key === 'Enter' && !isImeComposing(event)) enterHeld.current = true;
+    };
+    const up = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || isImeComposing(event)) return;
+      enterHeld.current = false;
+      settled.current.enterUp = true;
+    };
+    window.addEventListener('keydown', down, true);
+    window.addEventListener('keyup', up, true);
+    return () => {
+      window.removeEventListener('keydown', down, true);
+      window.removeEventListener('keyup', up, true);
+    };
+  }, []);
   const drop = useCallback((kind: HarnessImproveKind) => {
     setSetAside((was) => {
       if (!was.has(kind)) return was;
@@ -125,7 +159,7 @@ function useSetAside(proposals: readonly HarnessImproveProposal[], actions: ForY
       return next;
     });
   }, []);
-  // Once a read no longer holds a set-aside kind, the read itself keeps it out.
+  // Once a read no longer holds a kind set aside or kept here, the read itself keeps it out.
   useEffect(() => {
     const held = new Set(proposals.map((proposal) => proposal.kind));
     setSetAside((was) => {
@@ -136,7 +170,8 @@ function useSetAside(proposals: readonly HarnessImproveProposal[], actions: ForY
 
   const notNow = useCallback(
     (proposal: HarnessImproveProposal) => {
-      if (!actions) return;
+      // Not now waits while a Keep writes, as Improve's busy buttons do.
+      if (!actions || keeping.current !== null) return;
       const { kind } = proposal;
       setSetAside((was) => new Set(was).add(kind));
       const written = actions.notNow(kind);
@@ -161,7 +196,52 @@ function useSetAside(proposals: readonly HarnessImproveProposal[], actions: ForY
     },
     [actions, drop, t, tImprove, toast],
   );
-  return { setAside, notNow: actions ? notNow : undefined };
+
+  const keep = useCallback(
+    (proposal: HarnessImproveProposal) => {
+      const ready = settled.current.enterUp && Date.now() >= settled.current.until;
+      if (!actions || keeping.current !== null || !ready) return;
+      const { kind } = proposal;
+      // A press for a proposal already kept or set aside here keeps nothing.
+      if (setAsideNow.current.has(kind)) return;
+      keeping.current = kind;
+      setKeepState((was) => ({ ...was, keeping: kind }));
+      const settle = (refusal: { error: HarnessImproveWriteError | null } | null) => {
+        keeping.current = null;
+        settled.current = { until: Date.now() + KEEP_SETTLE_MS, enterUp: !enterHeld.current };
+        setKeepState((was) => {
+          const refused = new Map(was.refused);
+          if (refusal) refused.set(kind, refusal.error);
+          else refused.delete(kind);
+          return { keeping: null, refused };
+        });
+      };
+      actions.keep(kind, locale).then(
+        (row) => {
+          settle(null);
+          setSetAside((was) => new Set(was).add(kind));
+          const undo = () => {
+            actions.undo(row.keepId).then(
+              () => drop(kind),
+              (error: unknown) => {
+                if (harnessImproveWriteError(error) !== 'noteEdited') {
+                  toast.show(t('harnessFailed'), 'error');
+                  return;
+                }
+                // Undo removed the index line but left the note the person edited, and says so as Improve does.
+                drop(kind);
+                toast.show(tImprove('error.noteEdited', { note: row.file }), 'warning');
+              },
+            );
+          };
+          toast.show(t('keepDone', { title: kindTitle(tImprove, kind), file: row.file }), 'success', { label: t('undo'), onClick: undo });
+        },
+        (error: unknown) => settle({ error: harnessImproveWriteError(error) }),
+      );
+    },
+    [actions, drop, locale, t, tImprove, toast],
+  );
+  return { setAside, notNow: actions ? notNow : undefined, keep: actions ? keep : undefined, keepState };
 }
 
 export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey = null, onSelect, openFolder, harnessActions }: ForYouViewProps) {
@@ -169,7 +249,8 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
   const tSwitch = useTranslations('vaultSwitch');
   const locale = useLocale();
   const proposals = rowsOf(reads.harness);
-  const { setAside, notNow } = useSetAside(proposals, harnessActions);
+  const { setAside, notNow, keep, keepState } = useDecidedHere(proposals, harnessActions);
+  const keepOffered = reads.ledger?.keepOffered ?? false;
   const groups = useMemo(() => groupsOfReads(reads, setAside), [reads, setAside]);
   const head = forYouHead(groups, nowMs);
   const notReadSources = (['sessions', 'harness', 'vault'] as const).filter((source) => reads[source].status === 'failed');
@@ -253,6 +334,8 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
             running={reads.working}
             onOpen={onOpen}
             onNotNow={notNow}
+            onKeep={keepOffered ? keep : undefined}
+            keepState={keepState}
             memoryPath={reads.ledger?.memoryPath ?? null}
             initialKey={initialKey}
             onSelect={onSelect}
@@ -272,6 +355,9 @@ interface WorkProps {
   running: readonly string[] | null;
   onOpen: (row: ForYouRow) => void;
   onNotNow?: (proposal: HarnessImproveProposal) => void;
+  /** Improve's Keep, present only where Improve itself would offer it; else Enter opens Improve. */
+  onKeep?: (proposal: HarnessImproveProposal) => void;
+  keepState: ForYouKeepState;
   /** Claude Code's memory folder, which a proposal's new file would go into; `null` when unknown. */
   memoryPath: string | null;
   initialKey: { key: string; index: number } | null;
@@ -290,13 +376,14 @@ function verbOf(event: KeyboardEvent): 'next' | 'previous' | 'open' | 'notNow' |
   if (isImeComposing(event)) return null;
   if (event.key === 'ArrowDown' || event.code === 'KeyJ') return 'next';
   if (event.key === 'ArrowUp' || event.code === 'KeyK') return 'previous';
-  if (event.key === 'Enter') return 'open';
-  if (event.code === 'KeyN') return 'notNow';
+  // A held Enter or N repeats; only its first press decides.
+  if (event.key === 'Enter') return event.repeat ? null : 'open';
+  if (event.code === 'KeyN') return event.repeat ? null : 'notNow';
   return null;
 }
 
 /** The queue and the selected row's stage, beside the queue or under the row by the page's width. */
-function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, memoryPath, initialKey, onSelect, notRead, privacy }: WorkProps) {
+function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, onKeep, keepState, memoryPath, initialKey, onSelect, notRead, privacy }: WorkProps) {
   const t = useTranslations('forYou');
   const [measure, wide] = useWiderThan(SIDE_STAGE_MIN_PX);
   const [shown, setShown] = useState({ stopped: GROUP_PAGE, questions: QUESTIONS_FIRST, harness: GROUP_PAGE });
@@ -322,11 +409,11 @@ function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, memoryPath, init
     rootRef.current?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(selectedKey)}"]`)?.focus();
   }, [selectedKey]);
 
-  const latest = useRef({ keys, selectedIndex, selectedRow, onOpen, onNotNow });
+  const latest = useRef({ keys, selectedIndex, selectedRow, onOpen, onNotNow, onKeep });
   useEffect(() => {
-    latest.current = { keys, selectedIndex, selectedRow, onOpen, onNotNow };
+    latest.current = { keys, selectedIndex, selectedRow, onOpen, onNotNow, onKeep };
   });
-  // J/K and Up/Down move, Enter opens, N sets a proposal aside. No key fires in a field, in an open
+  // J/K and Up/Down move, Enter keeps a proposal or opens any other row, N sets a proposal aside. No key fires in a field, in an open
   // menu, under a dialog or while an input method is composing.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -338,12 +425,15 @@ function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, memoryPath, init
       if (blockingSurfaceOpen()) return;
       const onPage = target === null || target === document.body || (rootRef.current?.contains(target) ?? false);
       const onRow = target?.closest('[data-row-key]') !== null && target !== null;
-      const { keys: rowKeys, selectedIndex: index, selectedRow: row, onOpen: open, onNotNow: setAside } = latest.current;
+      const { keys: rowKeys, selectedIndex: index, selectedRow: row, onOpen: open, onNotNow: setAside, onKeep: keep } = latest.current;
       if (verb === 'open') {
-        // A button's own Enter stays its own; Enter opens from a row or from nowhere in particular.
+        // A button's own Enter stays its own; Enter acts from a row or from nowhere in particular.
         if (!row || !(onRow || target === null || target === document.body)) return;
         event.preventDefault();
-        open(row);
+        if (row.kind === 'harness' && keep) {
+          focusOnSelect.current = true;
+          keep(row.proposal);
+        } else open(row);
         return;
       }
       if (verb === 'notNow') {
@@ -365,7 +455,9 @@ function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, memoryPath, init
   }, []);
 
   const select = (key: string) => setSelected({ key, index: keys.indexOf(key) });
-  const stage = selectedRow ? <ForYouStage key={selectedKey} row={selectedRow} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} memoryPath={memoryPath} /> : null;
+  const stage = selectedRow ? (
+    <ForYouStage key={selectedKey} row={selectedRow} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} memoryPath={memoryPath} />
+  ) : null;
   const watch = groups.stopped.length === 0 && running && running.length > 0 ? (
     <p data-testid="for-you-watch" className="flex items-center gap-2 px-3 text-body leading-body text-[color:var(--color-text-tertiary)]">
       <AtlasIcon name="agents" className="size-5 flex-none" />

@@ -6,7 +6,7 @@
     "waitingToo": "{parts} also waiting",
     "part": {
       "questions": "{count, plural, one {# question} other {# questions}}",
-      "harness": "{count, plural, one {# habit proposal} other {# habit proposals}}",
+      "harness": "{count, plural, one {# memory proposal} other {# memory proposals}}",
       "kept": "{count, plural, one {# document to decide} other {# documents to decide}}"
     },
     "join": {
@@ -19,8 +19,8 @@
   "watch": "{running, plural, one {# Claude Code session working} other {# Claude Code sessions working}} · none stopped",
   "groupStopped": "Agents stopped for you",
   "groupQuestions": "Questions to answer",
-  "groupHarness": "Claude Code habit proposals",
-  "groupAgeAll": "All from the habit check {age} ago",
+  "groupHarness": "Claude Code memory proposals",
+  "groupAgeAll": "All from the check {age} ago",
   "groupAgeStopped": "Stopped",
   "ago": "{age} ago",
   "stoppedFor": "Stopped {age}",
@@ -71,7 +71,7 @@
   "consequence": {
     "keep": {
       "when": "Keep it",
-      "then": "From the next session, Claude Code reads this note when it starts. You can undo it in Improve."
+      "then": "From the next session, Claude Code reads this note when it starts. You can undo it here or in Improve."
     },
     "notNow": {
       "when": "Not now",
@@ -130,11 +130,14 @@
     "workshop": "Show in Workshop",
     "document": "Open the document",
     "unknowns": "Answer in Review",
-    "improve": "Keep in Improve",
+    "keep": "Keep",
+    "improve": "Open in Improve",
     "notNow": "Not now",
     "map": "Show on the map"
   },
-  "keys": "↵ open in Improve · N not now · J/K move",
+  "keys": "↵ keep · N not now · J/K move",
+  "keysOpen": "↵ open in Improve · N not now · J/K move",
+  "keepDone": "{title}: kept in {file}.",
   "notNowDone": "{title}: set to Not now. Shown again only if it grows to 1.5 times what it is now.",
   "undo": "Undo",
   "harnessFailed": "The Harness proposal could not be changed. Try again in Harness.",
@@ -143,10 +146,10 @@
   "calmFacts": {
     "working": "<b>{running}</b> Claude Code {running, plural, one {session is} other {sessions are}} working, and none is stopped",
     "questions": "This folder's {read} documents hold <b>{open, plural, one {# open question} other {# open questions}}</b>",
-    "checked": "Claude Code habits were last checked <b>{when}</b>",
+    "checked": "Claude Code sessions were last checked <b>{when}</b>",
     "todayAt": "today at {time}"
   },
-  "recent": "Recently decided habits",
+  "recent": "Recently decided notes",
   "recentKept": "Kept {date} · {sessions} sessions since",
   "recentNotNow": "Not now on {date}",
   "recentNever": "Stopped showing on {date}",

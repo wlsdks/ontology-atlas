@@ -121,11 +121,16 @@ interface Scene {
   /** Sessions by worktree and state; absent leaves the session list to the runtime. */
   sessions?: { worktree: string; state: 'waitingApproval' | 'waitingAnswer' | 'working' }[];
   memoryPath?: string | null;
+  /** Keep answers Rust's refusal for a file changed since the check, and writes nothing. */
+  keepRefused?: boolean;
 }
 
+/** Each Keep's arguments as the page sent them. */
+type KeepLog = { __forYouKeeps: Record<string, unknown>[] };
+
 /**
- * Improve's bridge as a store: Not now moves a proposal into `dismissed` and Restore moves it back,
- * so For you and Improve read one state. By default the documents hold no question, so the queue is
+ * Improve's bridge as a store: Not now moves a proposal into `dismissed` and Restore moves it back;
+ * Keep moves it into `kept` and Undo moves it back, so For you and Improve read one state. By default the documents hold no question, so the queue is
  * Improve's.
  */
 async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG_SESSION, WAIT_TURNS] }) {
@@ -151,12 +156,15 @@ async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG
   };
   const questions = scene.questions ?? [];
   const sessions = scene.sessions ?? null;
-  await page.addInitScript(({ initial, questions, sessions }: { initial: HarnessImproveState; questions: Scene['questions']; sessions: Scene['sessions'] | null }) => {
+  const keepRefused = scene.keepRefused ?? false;
+  await page.addInitScript(({ initial, questions, sessions, keepRefused }: { initial: HarnessImproveState; questions: Scene['questions']; sessions: Scene['sessions'] | null; keepRefused: boolean }) => {
     type Internals = { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
     const internals = (window as unknown as { __TAURI_INTERNALS__: Internals }).__TAURI_INTERNALS__;
     const inner = internals.invoke.bind(internals);
     const held = structuredClone(initial);
     const aside = new Map<string, HarnessImproveState['proposals'][number]>();
+    const keeps: Record<string, unknown>[] = [];
+    (window as unknown as KeepLog).__forYouKeeps = keeps;
     const worktrees = [...new Set((sessions ?? []).map((session) => session.worktree))].map((name) => ({ id: name, path: `/Users/probe/storefront/.claude/worktrees/${name}` }));
     internals.invoke = (command, args = {}) => {
       if (command === 'for_you_rows') return Promise.resolve({ kept: [], questions });
@@ -178,13 +186,29 @@ async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG
         aside.delete(kind!);
         held.read.dismissed = held.read.dismissed.filter((row) => row.kind !== kind);
       }
+      if (command === 'harness_improve_keep') {
+        keeps.push(structuredClone(args));
+        const at = held.proposals.findIndex((row) => row.kind === kind);
+        if (keepRefused || at < 0) return Promise.reject(keepRefused ? 'changedSince' : 'held');
+        const kept = held.proposals.splice(at, 1)[0]!;
+        aside.set(`keep-${kind}`, kept);
+        const row = { keepId: `keep-${kind}`, atMs: Date.now(), kind: kept.kind, file: kept.file, before: null, after: null, watching: 0, verdict: null, edited: false, bytesAdded: kept.bytesAdded };
+        held.kept.unshift(row);
+        return Promise.resolve(structuredClone(row));
+      }
+      if (command === 'harness_improve_undo') {
+        const keepId = (args as { keepId?: string }).keepId!;
+        if (aside.has(keepId)) held.proposals.unshift(aside.get(keepId)!);
+        aside.delete(keepId);
+        held.kept = held.kept.filter((row) => row.keepId !== keepId);
+      }
       if (command === 'harness_improve_state') return Promise.resolve(structuredClone(held));
       return Promise.resolve(null);
     };
-  }, { initial: state, questions, sessions });
+  }, { initial: state, questions, sessions, keepRefused });
 }
 
-test.describe('a Claude Code habit proposal', () => {
+test.describe('a Claude Code memory proposal', () => {
   test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
 
   test.beforeEach(async ({ page }) => {
@@ -231,6 +255,34 @@ test.describe('a Claude Code habit proposal', () => {
     // Improve reads the same store: the proposal is back there too.
     await page.goto('/en/architecture/?view=improve');
     await expect(page.locator('[data-testid="harness-improve-detail"][data-kind="longSession"]')).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("Enter presses Improve's Keep with the kind and locale alone; the toast names the file and Undo brings it back", async ({ page }) => {
+    const rows = page.getByTestId('for-you-row');
+    await expect(page.getByTestId('for-you-detail').getByTestId('for-you-action')).toHaveText(/^Keep/);
+    await rows.first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('New task, new session: kept in atlas-longSession.md.')).toBeVisible();
+    await expect(page.locator('[data-testid="for-you-row"][data-row-kind="harness"]:not([data-row-phase="leave"] *)')).toHaveCount(1);
+    expect(await page.evaluate(() => (window as unknown as KeepLog).__forYouKeeps)).toEqual([{ repoRoot: expect.any(String), kind: 'longSession', locale: 'en' }]);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(rows).toHaveCount(2);
+  });
+});
+
+test.describe('a Keep Rust refuses', () => {
+  test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
+
+  test('writes nothing, keeps the row and says why in one line', async ({ page }) => {
+    await installHarnessRuntime(page);
+    await installImproveStore(page, { proposals: [LONG_SESSION, WAIT_TURNS], keepRefused: true });
+    await mountHarnessVault(page);
+    await page.goto('/en/for-you/');
+    const stage = page.getByTestId('for-you-detail');
+    await stage.getByTestId('for-you-action').click();
+    await expect(stage.getByTestId('for-you-refused')).toContainText('atlas-longSession.md changed after the check');
+    await expect(page.getByTestId('for-you-row')).toHaveCount(2);
   });
 });
 
@@ -289,5 +341,20 @@ test.describe('the four states, captured', () => {
         });
       }
     }
+  }
+  for (const locale of ['ko', 'en'] as const) {
+    test(`a Keep's toast in ${locale} at 1440`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await installHarnessRuntime(page);
+      await installImproveStore(page, SCENES.four.scene);
+      await mountHarnessVault(page);
+      await page.goto(`/${locale}/for-you/`);
+      await page.locator('[data-testid="for-you-row"][data-row-kind="harness"]').first().click();
+      await page.getByTestId('for-you-detail').getByTestId('for-you-action').click();
+      await expect(page.locator('[data-sonner-toast]')).toBeVisible();
+      await page.mouse.move(0, 0);
+      await waitForAnimationsDone(page.locator('body'));
+      await page.screenshot({ path: `${SHOTS}/${locale}_four-kept@1440.png` });
+    });
   }
 });
