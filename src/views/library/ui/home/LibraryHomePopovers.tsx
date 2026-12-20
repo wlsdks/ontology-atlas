@@ -64,16 +64,10 @@ export function LibraryHomePopovers({
         onClose={closeGuide}
         anchorRef={guideDoorRef}
         fallbackAnchorRef={overflowDoorRef}
-        title={t("stage.title")}
+        title={t("home.guide")}
         testId="library-guide-popover"
         t={t}
       >
-        <div data-testid="library-guide-lede" className="px-4 pt-3 text-body [word-break:keep-all]">
-          <p className="text-[color:var(--color-text-secondary)]">{t("lede")}</p>
-          {providerDisclosure ? (
-            <p className="mt-1.5 text-[color:var(--color-text-tertiary)]">{providerDisclosure}</p>
-          ) : null}
-        </div>
         <LibraryStage
           model={model}
           route={agent.route}
@@ -89,6 +83,7 @@ export function LibraryHomePopovers({
           onLint={agent.route === "agent" ? handleLint : null}
           lintBlockedReason={agentOnlyReason}
           lintBlockedReasonId={null}
+          providerDisclosure={providerDisclosure}
           agentDoor={agentDoor}
           onOpenWiki={(slug) => { closeGuide(); choose({ kind: "wiki", slug }); }}
           answerSlugs={retainedAnswerSlugs}

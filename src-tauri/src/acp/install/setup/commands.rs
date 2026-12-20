@@ -1,0 +1,428 @@
+//! The setup's native commands: the plan the card and sheet draw, Install, Stop and Remove. Install
+//! runs only on the person's press, and only the plan whose lines the sheet showed: a request whose
+//! lines differ from the plan built now is refused with `plan-changed`, and the sheet draws again.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use tauri::Manager;
+
+use super::run::{Effects, Progress, run_plan};
+use super::{Facts, Plan, StepKind, StepSize};
+use crate::acp;
+use crate::acp::install::adapter::{self, AdapterFetches, CacheCheck, FetchPlan};
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StepView {
+    kind: StepKind,
+    version: Option<String>,
+    size: Option<StepSize>,
+    /// Exactly what Install runs for this step, one line per action.
+    commands: Vec<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PlanView {
+    runtime_id: String,
+    facts: Facts,
+    steps: Vec<StepView>,
+    download_bytes: Option<u64>,
+    disk_bytes: Option<u64>,
+    /// An Install for this runtime is in flight; a new press joins it.
+    running: bool,
+}
+
+pub(crate) fn plan_view(plan: &Plan, running: bool) -> PlanView {
+    PlanView {
+        runtime_id: plan.runtime_id.clone(),
+        facts: plan.facts,
+        steps: plan
+            .steps
+            .iter()
+            .map(|step| StepView {
+                kind: step.kind,
+                version: step.version.clone(),
+                size: step.size,
+                commands: step.lines(),
+            })
+            .collect(),
+        download_bytes: plan.download_bytes(),
+        disk_bytes: plan.disk_bytes(),
+        running,
+    }
+}
+
+/// One Install in flight per runtime: a second press, from another window too, waits on it.
+#[derive(Default)]
+pub(crate) struct SetupJobs {
+    jobs: Mutex<HashMap<String, Arc<SetupJob>>>,
+}
+
+#[derive(Default)]
+pub(crate) struct SetupJob {
+    stop: AtomicBool,
+    /// The process running now, so Stop can end it.
+    pid: Mutex<Option<u32>>,
+    outcome: Mutex<Option<Result<(), String>>>,
+    finished: Condvar,
+}
+
+impl SetupJob {
+    fn wait(&self) -> Result<(), String> {
+        let mut slot = self.outcome.lock().unwrap_or_else(PoisonError::into_inner);
+        loop {
+            if let Some(outcome) = slot.as_ref() {
+                return outcome.clone();
+            }
+            slot = self
+                .finished
+                .wait(slot)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    fn stop(&self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(pid) = *self.pid.lock().unwrap_or_else(PoisonError::into_inner) {
+            let _ = acp::session::agent_process::terminate_tree(pid);
+        }
+    }
+}
+
+impl SetupJobs {
+    fn running(&self, runtime_id: &str) -> Option<Arc<SetupJob>> {
+        self.jobs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(runtime_id)
+            .cloned()
+    }
+
+    /// Registers a new job, or hands back the one another press registered first.
+    fn claim(&self, runtime_id: &str) -> (Arc<SetupJob>, bool) {
+        let mut jobs = self.jobs.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(job) = jobs.get(runtime_id) {
+            return (Arc::clone(job), false);
+        }
+        let job = Arc::new(SetupJob::default());
+        jobs.insert(runtime_id.to_string(), Arc::clone(&job));
+        (job, true)
+    }
+
+    fn finish(&self, runtime_id: &str, job: &Arc<SetupJob>, outcome: Result<(), String>) {
+        self.jobs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(runtime_id);
+        *job.outcome.lock().unwrap_or_else(PoisonError::into_inner) = Some(outcome);
+        job.finished.notify_all();
+    }
+
+    /// The app is exiting: every Install stops, and its run removes what it added.
+    pub(crate) fn stop_all(&self) {
+        for job in self
+            .jobs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .values()
+        {
+            job.stop();
+        }
+    }
+}
+
+fn home_dir() -> Option<PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
+}
+
+fn plan_for(app: &tauri::AppHandle, runtime_id: &str) -> Result<Plan, String> {
+    let app_data = app
+        .path()
+        .app_data_dir()
+        .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
+    let (is_executable, list_dir, read_text, _) = acp::detection::login_probe::real_probe();
+    let skip_login = |_: &str, _: &Path, _: &[&str], _: &str| None;
+    let probe = acp::detection::command_lookup::FsProbe {
+        is_executable: &is_executable,
+        list_dir: &list_dir,
+        read_text: &read_text,
+        login_ok: &skip_login,
+    };
+    let home = home_dir();
+    // The same question detection asks: the app's folder gets what a session start gives it,
+    // then that folder is asked whether it is signed in.
+    let signed_in = |cli: &Path, path_env: &str| {
+        acp::isolation::prepare_isolated_config(
+            runtime_id,
+            &app_data,
+            home.as_deref(),
+            Some(cli),
+            path_env,
+        )
+        .is_ok_and(|folder| {
+            acp::isolation::probe_isolated_logged_out(cli, &folder, path_env) == Some(false)
+        })
+    };
+    super::plan(&super::Inputs {
+        runtime_id,
+        home: home.as_deref(),
+        path_env: std::env::var_os("PATH").as_deref(),
+        app_data: &app_data,
+        probe: &probe,
+        signed_in: &signed_in,
+        node_artifact: acp::install::node::MANAGED_NODE,
+    })
+}
+
+/// Reads only, apart from preparing the app's agent folder as detection does.
+#[tauri::command(async)]
+pub(crate) fn acp_setup_plan(
+    app: tauri::AppHandle,
+    runtime_id: String,
+) -> Result<PlanView, String> {
+    let running = app
+        .try_state::<SetupJobs>()
+        .is_some_and(|jobs| jobs.running(&runtime_id).is_some());
+    plan_for(&app, &runtime_id).map(|plan| plan_view(&plan, running))
+}
+
+/// Only on the Install press, with the lines the sheet showed. Waits until the run ends; a closed
+/// dock does not end it.
+#[tauri::command(async)]
+pub(crate) fn acp_setup_run(
+    app: tauri::AppHandle,
+    runtime_id: String,
+    shown: Vec<String>,
+) -> Result<(), String> {
+    let jobs = app.try_state::<SetupJobs>().ok_or("unsupported")?;
+    if let Some(job) = jobs.running(&runtime_id) {
+        return job.wait();
+    }
+    let plan = plan_for(&app, &runtime_id)?;
+    if plan.shown() != shown {
+        return Err("plan-changed".to_string());
+    }
+    let (job, owner) = jobs.claim(&runtime_id);
+    if !owner {
+        return job.wait();
+    }
+    let effects = AppEffects {
+        app: app.clone(),
+        job: Arc::clone(&job),
+        home: home_dir(),
+    };
+    let report = |progress: Progress| {
+        acp::runtime::emit_setup_progress(&app, &runtime_id, progress.stage, Some(&progress));
+    };
+    let outcome = run_plan(&plan, &effects, &job.stop, &report);
+    acp::runtime::emit_setup_progress(
+        &app,
+        &runtime_id,
+        if outcome.is_ok() { "done" } else { "failed" },
+        None,
+    );
+    jobs.finish(&runtime_id, &job, outcome.clone());
+    outcome
+}
+
+/// Ends the Install in flight; its run then removes what it added.
+#[tauri::command]
+pub(crate) fn acp_setup_stop(app: tauri::AppHandle, runtime_id: String) {
+    if let Some(job) = app
+        .try_state::<SetupJobs>()
+        .and_then(|jobs| jobs.running(&runtime_id))
+    {
+        job.stop();
+    }
+}
+
+/// Ends a sign-in still waiting on the browser, so "Open the sign-in page again" can start a new one.
+#[tauri::command]
+pub(crate) fn acp_setup_stop_sign_in() {
+    acp::isolation::stop_sign_in();
+}
+
+/// Deletes what Atlas installed and the app folder's sign-in, never a program the person
+/// installed. Refused while an Install runs.
+#[tauri::command(async)]
+pub(crate) fn acp_setup_remove(app: tauri::AppHandle, runtime_id: String) -> Result<(), String> {
+    if app
+        .try_state::<SetupJobs>()
+        .is_some_and(|jobs| jobs.running(&runtime_id).is_some())
+    {
+        return Err("running".to_string());
+    }
+    let app_data = app
+        .path()
+        .app_data_dir()
+        .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
+    super::remove::remove_setup(&runtime_id, &app_data)
+}
+
+struct AppEffects {
+    app: tauri::AppHandle,
+    job: Arc<SetupJob>,
+    home: Option<PathBuf>,
+}
+
+/// npm's install was measured at 30-90 s; past this it is stuck.
+const COMMAND_DEADLINE: Duration = Duration::from_secs(20 * 60);
+const POLL: Duration = Duration::from_millis(200);
+
+impl Effects for AppEffects {
+    fn online(&self, hosts: &[&str]) -> bool {
+        use std::net::ToSocketAddrs;
+        hosts.iter().any(|host| {
+            (*host, 443)
+                .to_socket_addrs()
+                .is_ok_and(|mut addresses| addresses.next().is_some())
+        })
+    }
+
+    fn free_space(&self, at: &Path) -> Option<u64> {
+        #[cfg(unix)]
+        {
+            let stat = rustix::fs::statvfs(at).ok()?;
+            Some(stat.f_bavail.saturating_mul(stat.f_frsize))
+        }
+        #[cfg(windows)]
+        {
+            crate::system_calls::windows::free_disk_space(at).ok()
+        }
+    }
+
+    fn download(
+        &self,
+        url: &str,
+        to: &Path,
+        total: u64,
+        stop: &AtomicBool,
+        received: &dyn Fn(u64),
+    ) -> Result<(), String> {
+        let report = |stage: &'static str, bytes: Option<u64>, _: Option<u64>| {
+            if stage == "downloading"
+                && let Some(bytes) = bytes
+            {
+                received(bytes);
+            }
+        };
+        acp::install::node::download_with_progress(
+            url,
+            to,
+            total,
+            Duration::from_secs(660),
+            stop,
+            &report,
+        )
+    }
+
+    fn run(
+        &self,
+        mut command: Command,
+        stop: &AtomicBool,
+        line: &dyn Fn(&str),
+    ) -> Result<(), String> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            // Its own group, so Stop ends npm and everything npm started.
+            command.process_group(0);
+        }
+        let mut child = command
+            .spawn()
+            .map_err(|err| format!("install-failed:{err}"))?;
+        *self.job.pid.lock().unwrap_or_else(PoisonError::into_inner) = Some(child.id());
+        let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+        let (sender, receiver) = std::sync::mpsc::channel::<String>();
+        let pump = child.stderr.take().map(|pipe| {
+            let lines = Arc::clone(&lines);
+            std::thread::spawn(move || {
+                use std::io::BufRead;
+                for text in std::io::BufReader::new(pipe).lines().map_while(Result::ok) {
+                    let text = text.trim().to_string();
+                    if text.is_empty() {
+                        continue;
+                    }
+                    let mut kept = lines.lock().unwrap_or_else(PoisonError::into_inner);
+                    if kept.len() == 50 {
+                        kept.remove(0);
+                    }
+                    kept.push(text.clone());
+                    let _ = sender.send(text);
+                }
+            })
+        });
+        let started = Instant::now();
+        let status = loop {
+            while let Ok(text) = receiver.try_recv() {
+                line(&text);
+            }
+            match child.try_wait() {
+                Ok(Some(status)) => break Ok(status),
+                Ok(None) => {}
+                Err(err) => break Err(format!("install-failed:{err}")),
+            }
+            if stop.load(Ordering::SeqCst) || started.elapsed() > COMMAND_DEADLINE {
+                let _ = acp::session::agent_process::terminate_tree(child.id());
+                let _ = child.wait();
+                break Err(if stop.load(Ordering::SeqCst) {
+                    "stopped".to_string()
+                } else {
+                    "install-failed:timed out".to_string()
+                });
+            }
+            std::thread::sleep(POLL);
+        };
+        *self.job.pid.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        if let Some(handle) = pump {
+            let _ = handle.join();
+        }
+        let status = status?;
+        if status.success() {
+            return Ok(());
+        }
+        let kept = lines.lock().unwrap_or_else(PoisonError::into_inner);
+        Err(format!("install-failed:{}", adapter::failure_line(&kept)))
+    }
+
+    fn fetch_connector(&self, plan: FetchPlan, stop: &AtomicBool) -> Result<(), String> {
+        let fetches = self
+            .app
+            .try_state::<AdapterFetches>()
+            .ok_or("unsupported")?
+            .inner()
+            .clone();
+        let recorder = fetches.clone();
+        let job = Arc::clone(&self.job);
+        let launch = plan.launch.clone();
+        let home = self.home.clone();
+        let runtime_id = plan.runtime_id.clone();
+        let outcome = fetches.ensure(
+            &runtime_id,
+            || {
+                CacheCheck::from_preflight(&acp::launch::npx_cache::preflight_npx_cache(
+                    &launch,
+                    home.as_deref(),
+                ))
+            },
+            move || {
+                let id = plan.runtime_id.clone();
+                let on_spawn = |pid| {
+                    recorder.record_pid(&id, pid);
+                    *job.pid.lock().unwrap_or_else(PoisonError::into_inner) = Some(pid);
+                };
+                adapter::run_fetch(&plan, &on_spawn, &|_| {})
+            },
+        );
+        if stop.load(Ordering::SeqCst) {
+            return Err("stopped".to_string());
+        }
+        outcome.map(|_| ())
+    }
+}

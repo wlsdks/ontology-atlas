@@ -47,15 +47,16 @@ export function useAgentDoctor(
   useEffect(() => {
     let alive = true;
     let stop: (() => void) | null = null;
+    // The setup card draws its own run; this row follows only the check's installs.
     void listenInstallProgress(runtimeId, (next) => {
-      if (alive) setProgress(next);
+      if (alive && next.job !== 'setup') setProgress(next);
     }).then((unlisten) => {
       if (alive) stop = unlisten;
       else unlisten();
     });
     /* The sheet unmounts when closed and `done` is a single event, so the last state is fetched on mount; a value already received is newer. */
     void lastInstallProgress(runtimeId).then((last) => {
-      if (alive && last) setProgress((current) => current ?? last);
+      if (alive && last && last.job !== 'setup') setProgress((current) => current ?? last);
     });
     return () => {
       alive = false;

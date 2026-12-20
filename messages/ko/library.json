@@ -271,7 +271,6 @@
     }
   },
   "eyebrow": "이 폴더 안",
-  "lede": "형식을 가리지 않고 모아 둔 문서와, 그 문서를 읽고 쓴 위키 문서가 여기 있어요. 자료는 받은 그대로 보관하고, 위키 문서의 문장은 저마다 자료를 인용해요.",
   "index": {
     "tab": "색인",
     "aria": "색인이 보여 줄 목록",
@@ -350,8 +349,7 @@
     }
   },
   "usage": {
-    "where": "위키의 자료는 모두 「{folder}」 폴더 안 sources 폴더에 있는 파일이에요. {fileManagerName}에서 넣거나 빼면 위키에도 알아서 반영돼요.",
-    "copy": "「파일 넣기」, 끌어다 놓기, 「모두 복사」는 파일을 sources 폴더로 복사해요. 원래 폴더 구조를 그대로 따르고, 원래 파일은 옮기거나 지우지 않아요.",
+    "where": "자료는 「{folder}」 안 sources 폴더의 파일이에요. 넣으면 복사본이 들어가고 원래 파일은 그대로예요. {fileManagerName}에서 넣거나 빼도 반영돼요.",
     "read": "Atlas는 자료를 어디로도 보내지 않아요. 에이전트에게 위키 문서 쓰기나 질문을 맡길 때만 그 에이전트가 자료를 읽고, 읽은 내용은 그 에이전트의 서비스로 보내질 수 있어요."
   },
   "stageTitle": "갖고 있는 문서를, 출처가 달린 위키로",
@@ -723,7 +721,6 @@
   "kindSourcesTitle": "자료",
   "kindWikiTitle": "위키",
   "stage": {
-    "title": "자료 → 위키 문서 → 읽기",
     "state": {
       "done": "완료",
       "next": "다음",
@@ -732,9 +729,9 @@
       "unreadable": "읽을 수 없음"
     },
     "none": "없음",
-    "formatEntry": "{format} {count, number}",
     "gather": {
-      "title": "모으기"
+      "title": "모으기",
+      "count": "{count, plural, other {자료 #개}}"
     },
     "compile": {
       "title": "위키 문서 만들기",
@@ -745,7 +742,7 @@
     "read": {
       "title": "읽기",
       "startWith": "{title}부터 읽기",
-      "nothingYet": "아직 위키 문서가 없어요. 「위키 문서 만들기」로 첫 문서를 만들어요.",
+      "nothingYet": "첫 위키 문서가 생기면 여기서 바로 열 수 있어요.",
       "coveredLine": "자료 {total, number}개 중 {compiled, number}개에 위키 문서가 있어요",
       "coveredChecking": "자료 {total, number}개 중 {compiled, number}개에 위키 문서가 있어요 · {checking, number}개는 확인하고 있어요",
       "coveredPartial": "자료 {total, number}개 중 {compiled, number}개에 위키 문서가 있어요 · {partial, number}개는 앞부분만 읽었어요",

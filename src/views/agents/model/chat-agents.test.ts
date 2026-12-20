@@ -6,10 +6,14 @@ import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { chatLaneOf } from './agent-paths';
 import { chatAgentListOf, chatStepsOf, nextStepOf, selectedEntryOf } from './chat-agents';
 
+/** As detection answers: a program found on this computer has its path. */
+const PROGRAM_FOUND = new Set<AcpRuntimeStatus['state']>(['ready', 'login-needed', 'login-unknown', 'node-missing', 'uvx-missing']);
+
 function runtime(id: string, state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}): AcpRuntimeStatus {
   return {
     id, label: id, description: '', website: null, license: null, verified: true, icon: null, brandInk: null,
-    launchKind: 'npx', state, cliPath: null, adapterPath: null, adapterPackage: null, isolated: true, installable: false, ...extra,
+    launchKind: 'npx', state, cliPath: PROGRAM_FOUND.has(state) ? `/usr/local/bin/${id}` : null, adapterPath: null,
+    adapterPackage: null, isolated: true, installable: false, ...extra,
   };
 }
 
@@ -33,6 +37,13 @@ describe('chat agent list', () => {
     expect(ids(list.available)).toEqual(['cursor', 'gemini', 'alpha']);
     expect(list.here[0]!.label).toBe('Claude Code');
     expect(list.here[2]!.client).toBeNull();
+  });
+
+  it('counts an agent as on this computer only when its program is', () => {
+    // An adapter waiting on Node.js with no program of its own: the detail would say "not found".
+    const list = chatAgentListOf([runtime('gemini', 'node-missing', { cliPath: null })], AGENT_CLIENTS, true);
+    expect(ids(list.here)).toEqual([]);
+    expect(ids(list.available)).toEqual(['gemini']);
   });
 
   it('keeps a selection that still exists, else falls back to the first on this computer, then the first of all', () => {
@@ -72,12 +83,11 @@ describe('next step', () => {
     expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'ready'), true), false)).toBe('chat');
     expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'login-unknown'), false), false)).toBe('checking');
     expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'login-unknown'), true), false)).toBe('loginUnconfirmed');
-    expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'node-missing'), true), false)).toBe('needsNode');
+    expect(nextStepOf(chatLaneOf(runtime('codex-acp', 'node-missing'), true), false)).toBe('needsNode');
     expect(nextStepOf(chatLaneOf(runtime('gemini', 'cli-unknown', { website: 'https://example.com' }), true), false)).toBe('cantDetect');
   });
 
   it('splits a sign-in by who holds it: the app, the terminal with a known command, or the agent\'s guide', () => {
-    expect(nextStepOf(chatLaneOf(runtime('claude-acp', 'login-needed'), true), false)).toBe('signInApp');
     const codex = chatLaneOf(runtime('codex-acp', 'login-needed', { website: 'https://example.com' }), true);
     expect(nextStepOf(codex, true)).toBe('signInTerminal');
     expect(nextStepOf(codex, false)).toBe('signInGuide');

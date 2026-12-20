@@ -247,7 +247,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
     startCopy(requestFromNoteVault(nativeVaultRootPath, scan, files));
   }, [nativeVaultRootPath, sourceCopyScope, startCopy]);
   const home = useLibraryHome({
-    selected, setHomeSurface, chatWidth, dockOpen, workActivity, importOpen,
+    selected, setHomeSurface, chatWidth, dockOpen, workActivity,
   });
   const { homeVisible } = home;
   const sendCompile = useCompileSender({ agent, model, locale, nativeVaultRootPath, t, toast });

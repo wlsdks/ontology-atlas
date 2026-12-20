@@ -229,6 +229,29 @@ fn own_processes() -> Vec<ProcessFacts> {
     facts
 }
 
+/// Every one of the person's own processes with its working folder, for Workshop's cleanup on a
+/// press: a folder any of them works in, an idle shell's included, is never removed. `None` when
+/// the kernel refuses the listing or the system cannot tell a process's working folder.
+#[cfg(not(windows))]
+pub(crate) fn processes_with_folders() -> Option<Vec<ProcessFacts>> {
+    #[cfg(target_os = "macos")]
+    {
+        let mut facts = listed_processes()?;
+        for fact in &mut facts {
+            fact.folder = mac_working_folder(fact.pid as libc::pid_t);
+        }
+        Some(facts)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        Some(own_processes())
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        None
+    }
+}
+
 /// The person's own processes without their working folders: one listing and one kernel record
 /// per process. The name is checked first, so only an agent-looking process pays for its path
 /// read. `None` when the kernel refuses the listing.

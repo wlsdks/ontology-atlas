@@ -36,7 +36,6 @@ import { readAgentDefaults, writeAutomationsRuntimeDefault } from "./agent-defau
 import { chooseCompileBrain, readCompileBrain } from "./compile-brain-preference";
 import { DEFAULT_FOOTPRINT, useFootprint, writeFootprint } from "./footprint-preferences";
 import {
-  useLibraryGuideSeen,
   useLibraryIndexSegment,
   useWikiWriteMode,
   writeLibraryGuideSeen,
@@ -325,7 +324,7 @@ const storedPreferences: StoredPreference[] = [
     defaultValue: false,
     savedRaw: "on",
     savedValue: true,
-    read: readHook(useLibraryGuideSeen),
+    read: () => window.localStorage.getItem("atlas.library.guide-seen") === "on",
     write: () => writeLibraryGuideSeen(true),
     writtenRaw: "on",
   },

@@ -291,9 +291,13 @@ describe('FirstRunPage', () => {
     render(<FirstRunPage />);
     const slot = screen.getByTestId('door-recent-slot');
     expect(slot).toHaveTextContent('recentNote');
-    // The line, then Browse: nothing else.
+    // The line, then the actions past their divider: Browse alone when there is no example.
     expect(slot.children).toHaveLength(2);
-    expect(slot.children[1]).toBe(screen.getByTestId('first-run-open'));
+    const actions = screen.getByTestId('door-actions');
+    expect(slot.children[1]).toBe(actions);
+    expect(actions.children).toHaveLength(1);
+    expect(actions.firstElementChild).toBe(screen.getByTestId('first-run-open'));
+    expect(screen.getByTestId('first-run-open')).toHaveAttribute('data-door-action', 'browse');
   });
 
   it('with no folder known, Browse is the folder picker itself', () => {
@@ -768,13 +772,20 @@ describe('FirstRunPage', () => {
     const follows = (first: HTMLElement, second: HTMLElement) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-    it('leads the Open group on a first run, fetches the sample only on the press, and hands it on without opening a folder', async () => {
+    it('follows Browse on a first run, fetches the sample only on the press, and hands it on without opening a folder', async () => {
       const load = vi.spyOn(bundledSamples, 'load').mockResolvedValue(example);
       const onOpenExample = session();
       render(<FirstRunPage onOpenExample={onOpenExample} />);
 
-      expect(follows(screen.getByTestId('door-example'), screen.getByTestId('door-recent-slot'))).toBe(true);
-      expect(screen.getByTestId('door-example')).toHaveTextContent('hint');
+      const open = screen.getByTestId('door-example-open');
+      expect(within(screen.getByTestId('door-actions')).getByTestId('door-example')).toBeTruthy();
+      expect(follows(screen.getByTestId('first-run-open'), open)).toBe(true);
+      // A link to a map, not a fourth folder: its name alone, no record icon, the hint beside it and announced with it.
+      expect(open).toHaveAttribute('data-door-action', 'example');
+      expect(open).toHaveTextContent(/^row$/);
+      expect(open.querySelector('svg')).toBeNull();
+      expect(open).toHaveAccessibleDescription('hint');
+      expect(open).not.toContainElement(screen.getByTestId('door-example-hint'));
       expect(load).not.toHaveBeenCalled();
 
       fireEvent.click(screen.getByTestId('door-example-open'));
@@ -791,6 +802,8 @@ describe('FirstRunPage', () => {
       render(<FirstRunPage onOpenExample={vi.fn()} />);
 
       expect(follows(await screen.findByTestId('recent-vault-list'), screen.getByTestId('door-example'))).toBe(true);
+      expect(follows(screen.getByTestId('first-run-open'), screen.getByTestId('door-example-open'))).toBe(true);
+      expect(screen.getByTestId('first-run-open')).toHaveAttribute('data-door-action', 'browse');
     });
 
     it('says a failed fetch on the door, and Try again asks once more', async () => {

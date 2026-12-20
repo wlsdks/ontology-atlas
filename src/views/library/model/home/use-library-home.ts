@@ -1,36 +1,25 @@
-import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
-import {
-  readLibraryGuideSeen,
-  useLibraryGuideSeen,
-  writeLibraryGuideSeen,
-} from "@/shared/lib/preferences/library-preferences";
+import { useCallback, useEffect, type Dispatch, type SetStateAction } from "react";
+import { writeLibraryGuideSeen } from "@/shared/lib/preferences/library-preferences";
 import { RIGHT_DOCK_WIDTH_VAR } from "@/shared/lib/overlays/right-dock-reserve";
 import { useChatWidth } from "@/widgets/acp-chat-panel";
 import type { LibrarySelection, LibraryHomeSurface } from "../library-selection";
 import type { useLibraryWorkActivity } from "../turns/use-library-work-activity";
 
+/**
+ * The guide opens only from its door. Raised by itself it covered the home's one primary press at
+ * the moment a first copy made that press worth taking.
+ */
 export function useLibraryHome({
-  selected, setHomeSurface, chatWidth, dockOpen, workActivity, importOpen,
+  selected, setHomeSurface, chatWidth, dockOpen, workActivity,
 }: {
   selected: LibrarySelection;
   setHomeSurface: Dispatch<SetStateAction<LibraryHomeSurface>>;
   chatWidth: ReturnType<typeof useChatWidth>;
   dockOpen: boolean;
   workActivity: ReturnType<typeof useLibraryWorkActivity>;
-  /** The first-visit guide waits while the service import dialog is up, so two surfaces never stack. */
-  importOpen: boolean;
 }) {
   const { localReviewVisible } = workActivity;
   const homeVisible = selected === null && !localReviewVisible;
-  const guideSeen = useLibraryGuideSeen();
-  const guideRaisedRef = useRef(false);
-  useEffect(() => {
-    // `useLibraryGuideSeen` answers `false` on a static export's first client render, so the direct
-    // read decides; `guideSeen` stays a dependency so a change in another tab still settles here.
-    if (!homeVisible || importOpen || guideSeen || guideRaisedRef.current || readLibraryGuideSeen()) return;
-    guideRaisedRef.current = true;
-    setHomeSurface("guide");
-  }, [guideSeen, homeVisible, importOpen, setHomeSurface]);
   const closeGuide = useCallback(() => {
     writeLibraryGuideSeen(true);
     setHomeSurface(null);
@@ -48,5 +37,5 @@ export function useLibraryHome({
     };
   }, [chatWidth.width, dockOpen]);
 
-  return { homeVisible, guideSeen, guideRaisedRef, closeGuide };
+  return { homeVisible, closeGuide };
 }

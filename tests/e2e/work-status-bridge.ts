@@ -89,6 +89,22 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
     let sessionsSerial = 0;
     target.isTauri = true;
     target.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => undefined };
+    const cleanupItem = (branch: string, index: number, worktree = true) => ({
+      key: `branch:${branch}`, branch, sha: `${(index + 10).toString(16)}c4e1f9a7b20d3`, worktree: worktree ? branch.replace("/", "-") : null, lastCommitAt: 1_766_200_000 + index,
+    });
+    const cleanupPlan = () => ({
+      planId: "plan-look",
+      baseBranch: "main",
+      fetch: { state: "fetched", at: Date.now() - 4_000 },
+      remove: Array.from({ length: 11 }, (_, index) => cleanupItem(`feat/workarounds-lens-${String.fromCharCode(97 + index)}`, index, index !== 10)),
+      kept: [
+        { ...cleanupItem("refactor/timers-4", 20), reason: { kind: "inOther", branch: "integration/workarounds-lens" } },
+        { ...cleanupItem("docs/workarounds-lens-d", 21), reason: { kind: "inOther", branch: "integration/workarounds-lens" } },
+        { ...cleanupItem("integration/workarounds-lens", 22), reason: { kind: "uncommitted" } },
+        { ...cleanupItem("docs/lens-experiment-posts", 23), reason: { kind: "notInBase" } },
+        { ...cleanupItem("fix/landing-train", 24), reason: { kind: "terminal" } },
+      ],
+    });
     target.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
       invoke(command: string, args: { worktreeId?: string; on?: boolean; sessionPids?: number[]; readSerial?: number | null } = {}) {
@@ -155,6 +171,18 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
           return answer(read ? { stamp: `s${state.activityVersion}`, ...structuredClone(read) } : null);
         }
         if (command === "work_status_merged_count") return answer(mergedToday);
+        if (command === "work_status_cleanup_plan") return answer(cleanupPlan());
+        if (command === "work_status_cleanup_run") {
+          // Three removed, the fourth removing, and the run holds there for a look.
+          // The page's channel handler is called directly: the look's runtime owns the callbacks.
+          const channel = (args as { onEvent?: { onmessage?: (message: unknown) => void } }).onEvent;
+          const keys = cleanupPlan().remove;
+          const steps = keys.slice(0, 3).flatMap(item => [{ event: "removing", key: item.key }, { event: "removed", key: item.key, sha: item.sha }]);
+          steps.push({ event: "removing", key: keys[3]!.key });
+          steps.forEach((message, index) => setTimeout(() => channel?.onmessage?.(message), 20 * (index + 1)));
+          return answer(null);
+        }
+        if (command === "work_status_cleanup_put_back" || command === "work_status_cleanup_close") return answer(null);
         if (command === "work_status_read") {
           return answer({ status: "ready", root: "/Users/probe/repo", repository: "repo", host: "github.com", baseBranch: "main", worktrees: structuredClone(state.rows) });
         }
