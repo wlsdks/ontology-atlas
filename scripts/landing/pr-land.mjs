@@ -21,19 +21,13 @@ import { hasQueueLabel, queueNeedsConductorOrWarn, queueNeedsConductor, readLock
 import { planLanding, printQueue } from '../lib/landing/pr-land/landing-reports.mjs';
 import { absoluteCleanupArgs, parseArgs } from '../lib/landing/pr-land/land-args.mjs';
 import { mainHealthWarnings, startWholeRunIfDue } from '../lib/landing/pr-land/main-health.mjs';
-import { readReleaseHold } from '../lib/landing/pr-land/release-hold.mjs';
 import { conduct } from '../lib/landing/pr-land/train-conductor.mjs';
 import { superviseConductor } from '../lib/landing/pr-land/conductor-supervisor.mjs';
+import { withLandingLog } from '../lib/landing/pr-land/landing-log.mjs';
 
 /** Conduct the queue a direct merge would otherwise leave unconducted. `null` when there was none. */
 function conductLeftovers({ deps, args, requiredContexts, token, deadline, except }) {
   if (!queueNeedsConductor(deps, except)) return null;
-  // Conducting here would keep whoever landed the version from starting its release.
-  const hold = readReleaseHold(deps);
-  if (hold) {
-    deps.log(`${hold}; the queue stays for the next lander, or \`pnpm pr:land --conduct\``);
-    return 'held';
-  }
   const lock = readLockState(deps);
   deps.log('pull requests are queued and nobody conducts them; conducting them before leaving');
   return conduct({ deps, args, requiredContexts, token, force: lock.state !== 'free', deadline }).state;
@@ -84,6 +78,7 @@ function waitForOutcome({ number, sinceIso, deps, args, requiredContexts, token,
     const line = `queued${position ? ` at ${position} of ${queue.length}` : ''}; landing now: ${describeLock(lock, deps.now())}`;
     if (line !== lastLine) deps.log(line);
     lastLine = line;
+    deps.waitingFor?.('train');
     deps.sleep(waiterPollSeconds(position, args.batch ?? DEFAULT_BATCH));
   }
   deps.error(`stopped waiting after ${args.timeoutMinutes} minutes. PR #${number} stays queued and the next conductor lands it;`);
@@ -146,7 +141,7 @@ function landOne({ args, deps }) {
       }
       return code;
     };
-    let attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token, deadline });
+    let attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token });
     if (attempt.merged) return direct();
     const route = attempt.verdict
       ? landingRoute({ verdict: attempt.verdict, checks: attempt.verdict.checks, other: attempt.verdict.other, tolerated })
@@ -170,7 +165,7 @@ function landOne({ args, deps }) {
         return 1;
       }
       if (own.state === 'green') {
-        attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token, deadline });
+        attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token });
         if (attempt.merged) return direct();
       }
       deps.log(own.state === 'red'
@@ -256,7 +251,16 @@ export function runPrLand(argv, io = console, makeDeps = defaultDeps) {
 
   if (args.plan) return planLanding({ args, deps });
   if (args.conduct) return conductOnly({ args, deps });
-  return landOne({ args, deps });
+  const log = withLandingLog(deps, args.number);
+  const code = landOne({ args, deps: log.deps });
+  let state = null;
+  try {
+    state = deps.gh.readPr(args.number)?.state ?? null;
+  } catch {
+    // The outcome then rests on the exit code alone.
+  }
+  log.finish(state === 'MERGED' ? 'merged' : code === 0 ? 'queued' : 'not merged');
+  return code;
 }
 
 if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {

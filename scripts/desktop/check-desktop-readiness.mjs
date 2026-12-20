@@ -940,14 +940,15 @@ if (
 
 if (
   needsAdmission(takeReleaseFilesJob) &&
-  hasAdmittedCheckout(takeReleaseFilesJob) &&
+  /ref:\s*\$\{\{\s*github\.sha\s*\}\}/.test(takeReleaseFilesJob) &&
   takeReleaseFilesJob.includes('release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE"') &&
   /RELEASE_TREE:\s*\$\{\{\s*needs\.admit-release\.outputs\.release_tree\s*\}\}/.test(takeReleaseFilesJob) &&
+  /RELEASE_VERSION:\s*\$\{\{\s*needs\.admit-release\.outputs\.release_version\s*\}\}/.test(takeReleaseFilesJob) &&
   /needs:\s*\[[^\]]*\btake-release-files\b[^\]]*\]/.test(signMacosJob)
 ) {
   pass("the release takes built files only through the job that checks their provenance against the admitted source tree");
 } else {
-  fail("take-release-files in release-macos.yml must need admit-release, checkout its release_sha, and run release-files/take-release-files.mjs with the admitted RELEASE_SHA and RELEASE_TREE before sign-macos");
+  fail("take-release-files in release-macos.yml must need admit-release, run main's release-files/take-release-files.mjs (checkout github.sha) with the admitted RELEASE_SHA, RELEASE_TREE and RELEASE_VERSION, and finish before sign-macos");
 }
 
 if (
@@ -969,13 +970,13 @@ if (buildWindowsJob.includes("pnpm desktop:build:windows") && !/\$\{\{\s*secrets
 if (
   pkg.scripts?.["desktop:release-source"] === "node scripts/desktop-release/check-macos-release-source.mjs" &&
   releaseWorkflow.includes('pnpm desktop:release-source -- --mode=pin --tag="${RELEASE_TAG}" --sha="${RELEASE_SHA}"') &&
-  releaseSourceScript.includes("default-branch head") &&
+  releaseSourceScript.includes('"--first-parent"') &&
   /RELEASE_SHA:\s*\$\{\{\s*needs\.admit-release\.outputs\.release_sha\s*\}\}/.test(releaseWorkflow)
 ) {
-  pass("desktop release source gate blocks tags from unmerged or stale commits before signing");
+  pass("desktop release source gate blocks tags from commits main never had before signing");
 } else {
   fail(
-    "package.json and .github/workflows/release-macos.yml must run scripts/desktop-release/check-macos-release-source.mjs with shell environment expansion before signing so release artifacts only publish from the default-branch head",
+    "package.json and .github/workflows/release-macos.yml must run scripts/desktop-release/check-macos-release-source.mjs with shell environment expansion before signing so release artifacts only publish a commit on the default branch's first-parent history",
   );
 }
 
@@ -1062,7 +1063,7 @@ if (
   releaseRunScript.includes("workflow_dispatch") &&
   releaseRunScript.includes('"workflow"') &&
   releaseRunScript.includes('"--ref"') &&
-  releaseRunScript.includes("--commit") &&
+  releaseRunScript.includes("DISPATCH_CLOCK_SKEW_MS") &&
   releaseRunScript.includes("git") &&
   releaseRunScript.includes("rev-list") &&
   releaseRunScript.includes('"watch"') &&

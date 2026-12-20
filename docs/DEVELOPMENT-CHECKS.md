@@ -333,12 +333,27 @@ carries the same line. It still merges: whoever cuts the next stable release
 owns the red, because the release browser gate refuses it until the spec is
 fixed or quarantined with that run as evidence.
 
-While a `Release Desktop` run is unfinished, `pnpm pr:land` merges nothing: it
-prints the run it waits for, CI goes on, and a green pull request or train
-merges when the run ends. The wait also covers the 15 minutes after a commit
-sets a new version on `main`, until that version's run starts, and it ignores a
-run left unfinished for two hours. `gh run cancel <run>` gives a release up and
-ends the wait.
+A red run's failed jobs rerun once on the same head only when the runner, not
+the code, failed them. The verdict reads every job of the red runs: a job that
+only reads other jobs' results (`Required checks`, the one context `main`
+requires, and the other `Require every ...` aggregates) does not count, and
+each failed lane behind it must have stopped at a setup step (checkout,
+toolchain, dependency install, cache, a handed-over artifact) or at no step at
+all. A lane that stopped at a test, lint or build step is handed back without a
+rerun, since the same commit is judged the same way; `--flaky=<job>` names a
+lane known to flake, which then reruns once without naming the aggregate. A
+job no runner took reruns up to twice, as before.
+
+Each `pnpm pr:land <number>` appends one JSON line to `atlas/landings.jsonl` in
+the repository's common Git folder: the pull request, its start and end, its
+minutes, the minutes it waited on each cause (`CI running`, `train`,
+`rerun of an infrastructure failure`, `fast-path lock`, `other`) and its
+outcome (`merged`, `queued`, `not merged`). It stays on this machine and is
+never tracked.
+
+A `Release Desktop` run never holds `pnpm pr:land`: the release builds the
+commit its tag names, a commit `main` had, so `main` keeps merging while it
+runs (`docs/DESKTOP-MACOS.md`, "Release runbook").
 
 ## Lane budgets
 
