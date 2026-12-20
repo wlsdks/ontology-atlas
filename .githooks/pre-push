@@ -1,6 +1,9 @@
 #!/bin/sh
-# Type check, lint, and the unit and script tests the change maps, in parallel. Every other gate
-# (documents, records, workflows, languages, licenses) runs in CI, which runs it either way.
+# Type check, lint, the script tests the change maps and the crate-boundary contract, in parallel.
+# Vitest unit tests and every other gate (documents, records, workflows, languages, licenses) run in
+# CI, which runs them on every landing either way. The unit lane left the push on 2026-12-20: it was
+# 80% of local push time and found at most one real failure in three days
+# (docs/records/decisions/2026-12-20-ci-owns-unit-tests-not-pre-push-fda56087-82b4-4f16-bd79-c51730405598.md).
 # Lane timings are reported, never used as pass/fail criteria.
 
 set -e
@@ -15,8 +18,8 @@ started_all=$(date +%s)
 cd "$(git rev-parse --show-toplevel)"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_PREFIX
 
-# The lanes run at once, and each tool would otherwise start a process per core: Vitest and cargo
-# together asked for more cores than this computer has. Each gets the share a
+# The lanes run at once, and each tool would otherwise start a process per core; together
+# they asked for more cores than this computer has. Each gets the share a
 # heavy slot gets (`heavy-slots.mjs share`; a value already set stays, CI gets none).
 eval "$(node scripts/lib/heavy-slots.mjs share 2>/dev/null)" || true
 
@@ -84,7 +87,6 @@ trap "rm -rf '$TMP'" EXIT INT TERM
 
 MERGE_BASE=$(git merge-base "$BASE_REF" HEAD)
 node scripts/lib/prepush/fast-checks.mjs "--base=$MERGE_BASE" "--output=$TMP"
-UNIT_COMMAND=$(node scripts/ci/prepush-unit-plan.mjs "--base=$MERGE_BASE")
 
 # Only a lane that starts the MCP program needs a current one (`asks-program`: an `mcp/`
 # change, or a selected script test whose imports enter `mcp/`). A Rust-only change starts no such
@@ -145,8 +147,10 @@ echo "[pre-push] Selecting parallel lanes from $n_changed files changed on this 
 TS='\.tsx?$|\.mjs$|tsconfig.*\.json$'
 APP='^src/|^app/'
 
-# Unit tests read the generated docs vault; derived output is never staged.
-if touched '^docs/|^samples/storefront(\.[a-z]{2})?/|^scripts/(docs-vault/build-docs-vault|lib/records/(record-ledgers|po-pilot-records))|^scripts/lib/frontmatter-codec\.mjs'; then
+# The type check imports the generated docs vault and script tests read it; derived output is never
+# staged. A change no such lane checks builds nothing.
+if touched '^docs/|^samples/storefront(\.[a-z]{2})?/|^scripts/(docs-vault/build-docs-vault|lib/records/(record-ledgers|po-pilot-records))|^scripts/lib/frontmatter-codec\.mjs' \
+  && { touched "$TS" "$APP" || [ -s "$TMP/node-files" ]; }; then
   pnpm docs-vault:build || exit 1
 fi
 
@@ -173,14 +177,8 @@ proven() {
   fi
   [ "$proof" = yes ]
 }
-# The import graph selects unit files once; performance and full contract suites stay in CI.
-if [ -n "$UNIT_COMMAND" ] && [ "$UNIT_COMMAND" != ':' ]; then
-  if ! touched '^messages/' && proven; then
-    echo '[pre-push] unit: every change since the merge base passed checks:changed --run on this exact content; skipped (CI reruns it)'
-    skipped_lanes="$skipped_lanes unit:proven"
-  else
-    lane unit "$UNIT_COMMAND"
-  fi
+if touched "$APP"; then
+  echo '[pre-push] unit: Vitest runs in CI (Checks, Unit shards) on every landing; for feedback now, run pnpm checks:changed -- --run'
 fi
 # The crate-boundary contract reads every crate manifest, the route trees and the register in
 # docs/ARCHITECTURE.md it generates. Its inputs are those of its `checks:changed` row
@@ -200,18 +198,13 @@ if touched "$FAMILY_BOUNDARY_INPUTS"; then
   fi
 fi
 if [ "$lane_count" -eq 0 ]; then
-  echo '[pre-push] No type, lint, unit, script or crate lane matches this change; CI runs the rest.'
+  echo '[pre-push] No type, lint, script or crate lane matches this change; CI runs the rest, unit tests included.'
   record_push_times pass
   exit 0
 fi
 
 echo "[pre-push] Running $lane_count lanes:$lane_names"
 wait
-# Record which unit files passed, so the next push reruns only the failures and what a later
-# change reaches (`scripts/lib/prepush/unit-pass-record.mjs`). It never decides this push.
-case " $lane_names " in
-  *" unit "*) node scripts/ci/prepush-unit-record.mjs || true ;;
-esac
 total=$(( $(date +%s) - started_all ))
 
 failed=""
@@ -257,5 +250,5 @@ if [ "$total" -gt "$BUDGET_SECONDS" ]; then
 else
   echo "[pre-push] All local lanes passed in ${total}s (budget ${BUDGET_SECONDS}s, slowest '$slowest_name' at ${slowest_secs}s)."
 fi
-echo "[pre-push] CI owns the repo-wide lint pass and every other gate."
+echo "[pre-push] CI owns the unit tests, the repo-wide lint pass and every other gate."
 record_push_times pass

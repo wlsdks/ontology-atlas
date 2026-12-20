@@ -3,29 +3,24 @@ import test from 'node:test';
 import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 
 import { contentTree, proofFile, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
 import { rules as DOCS_RULES } from '../lib/check-rules/docs.mjs';
-import { createTestReach } from '../lib/import-graph/test-reach.mjs';
 import { fastCheckPlan, selectNodeTestFiles } from '../lib/prepush/fast-checks.mjs';
 import { PUSH_TIMES_NAME } from '../lib/prepush/push-times-record.mjs';
 import { spawnWithInput } from '../lib/spawn-with-input.mjs';
-import { prepushUnitCommand } from './prepush-unit-plan.mjs';
 
 const BASE = 'a'.repeat(40);
 
-function writeNodeShim(bin, { unitCommand = null, proof = true, record = true } = {}) {
+function writeNodeShim(bin, { proof = true, record = true } = {}) {
   writeFileSync(join(bin, '../.git/info/exclude'), '/scripts/quality/source-language/source-paths.mjs\n/scripts/lib/ci/focused-checks-proof.mjs\n');
   const root = new URL('../..', import.meta.url).pathname;
   const quote = (value) => `'${value.replaceAll("'", `'"'"'`)}'`;
   const realNode = quote(process.execPath);
-  const unit = unitCommand === null
-    ? `shift; exec ${realNode} ${quote(`${root}scripts/ci/prepush-unit-plan.mjs`)} "$@"`
-    : `printf '%s\\n' ${quote(unitCommand)}`;
   const proofRun = proof ? `shift; exec ${realNode} ${quote(`${root}scripts/lib/ci/focused-checks-proof.mjs`)} "$@"` : 'exit 1';
   const recordRun = record ? `shift; exec ${realNode} ${quote(`${root}scripts/ci/prepush-times-record.mjs`)} "$@"` : 'exit 0';
-  writeFileSync(join(bin, 'node'), `#!/bin/sh\ncase "$1" in\n  --input-type=module) exec ${realNode} "$@" ;;\n  scripts/lib/prepush/fast-checks.mjs) shift; exec ${realNode} ${quote(`${root}scripts/lib/prepush/fast-checks.mjs`)} "$@" ;;\n  scripts/ci/prepush-unit-plan.mjs) ${unit} ;;\n  scripts/lib/ci/focused-checks-proof.mjs) ${proofRun} ;;\n  scripts/ci/prepush-times-record.mjs) ${recordRun} ;;\nesac\nexit 0\n`, { mode: 0o755 });
+  writeFileSync(join(bin, 'node'), `#!/bin/sh\ncase "$1" in\n  --input-type=module) exec ${realNode} "$@" ;;\n  scripts/lib/prepush/fast-checks.mjs) shift; exec ${realNode} ${quote(`${root}scripts/lib/prepush/fast-checks.mjs`)} "$@" ;;\n  scripts/lib/ci/focused-checks-proof.mjs) ${proofRun} ;;\n  scripts/ci/prepush-times-record.mjs) ${recordRun} ;;\nesac\nexit 0\n`, { mode: 0o755 });
 }
 
 function hookFixture(t, changes) {
@@ -148,8 +143,31 @@ test('documents, workflows and the lockfile start no lane, so CI alone judges th
   });
   const result = fixture.run();
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /No type, lint, unit, script or crate lane matches this change/);
+  assert.match(result.stdout, /No type, lint, script or crate lane matches this change/);
   assert.deepEqual(fixture.commands(), []);
+});
+
+test('a source and test change runs the type check and lint but no Vitest, which CI owns', (t) => {
+  const fixture = hookFixture(t, {
+    'src/value.ts': 'export const value = 1;\n',
+    'src/value.test.ts': "import { value } from './value';\nvoid value;\n",
+  });
+  const result = fixture.run();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const commands = fixture.commands();
+  assert.ok(commands.some((args) => args.includes('tsc')), JSON.stringify(commands));
+  assert.ok(commands.some((args) => args.includes('eslint')), JSON.stringify(commands));
+  assert.deepEqual(commands.filter((args) => args.includes('vitest')), []);
+  assert.match(result.stdout, /unit: Vitest runs in CI/);
+});
+
+test('the docs vault is built only for a lane that reads it', (t) => {
+  const docsOnly = hookFixture(t, { 'docs/guide.md': '# Guide\n' });
+  assert.equal(docsOnly.run().status, 0);
+  assert.deepEqual(docsOnly.commands(), []);
+  const withSource = hookFixture(t, { 'docs/guide.md': '# Guide\n', 'src/value.ts': 'export const value = 1;\n' });
+  assert.equal(withSource.run().status, 0);
+  assert.deepEqual(withSource.commands()[0], ['docs-vault:build']);
 });
 
 const FAMILY_BOUNDARY = 'cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary';
@@ -192,40 +210,6 @@ test('the hook starts the crate-boundary contract for exactly the paths its chec
   const selected = samples.filter((path) => rule.matches.some((pattern) => pattern.test(path)));
   assert.ok(selected.length > 20, `the rule matched only ${selected.length} tracked paths`);
   assert.deepEqual(samples.filter((path) => hookPattern.test(path)), selected);
-});
-
-test('unit plan targets only existing changed tests while ignoring package metadata', () => {
-  const existing = new Set(['src/a.test.ts', 'app/b.spec.tsx']);
-  const command = prepushUnitCommand({
-    paths: ['package.json', 'src/a.test.ts', 'app/b.spec.tsx'],
-    base: BASE,
-    exists: (path) => existing.has(path),
-  });
-  assert.match(command, /vitest run 'app\/b\.spec\.tsx' 'src\/a\.test\.ts'/);
-  assert.doesNotMatch(command, /--changed/);
-  assert.match(command, /\*\/\*\.perf\.test/);
-  assert.match(command, /tests\/contract/);
-  assert.doesNotMatch(command, /--passWithNoTests/);
-});
-
-test('unit plan unions cross-package, deleted-source and message reach in one run', (t) => {
-  const fixture = hookFixture(t, {
-    'mcp/value.mjs': 'export const value = 1;\n',
-    'messages/ko.json': '{}\n',
-    'src/one.test.ts': "import '../mcp/value.mjs'; import '../../messages/ko.json';\n",
-    'src/two.test.ts': "import '../mcp/deleted.mjs';\n",
-    'src/timing.perf.test.ts': "import '../mcp/value.mjs';\n",
-    'tests/contract/example.test.ts': "import '../../mcp/value.mjs';\n",
-  });
-  const command = prepushUnitCommand({
-    paths: ['mcp/value.mjs', 'mcp/deleted.mjs', 'messages/ko/library.json', 'src/one.test.ts'],
-    base: BASE,
-    exists: (file) => existsSync(join(fixture.cwd, file)),
-    reach: createTestReach(fixture.cwd),
-  });
-  assert.equal(command, "pnpm exec vitest run 'src/one.test.ts' 'src/two.test.ts' --exclude='**/*.perf.test.*' --exclude='tests/contract/**'");
-  assert.equal(prepushUnitCommand({ paths: ['src/old.test.ts'], base: BASE, exists: () => false }), ':');
-  assert.throws(() => prepushUnitCommand({ paths: ['src/a.test.ts'], base: 'HEAD' }), /40-character/);
 });
 
 test('fast Node selection expands only exact aliases and never drops lifecycle hooks', () => {
@@ -275,33 +259,6 @@ test('the MCP program is asked for only by a change a lane starts it for', () =>
   assert.equal(ask(['scripts/mcp/server-build/build-stale-server.test.mjs']), true, 'a script test whose imports enter mcp/ starts it');
 });
 
-test('quoted test paths stay literal when the emitted command reaches a shell', () => {
-  const cwd = mkdtempSync(join(tmpdir(), 'atlas-unit-plan-'));
-  try {
-    const bin = join(cwd, 'bin');
-    mkdirSync(bin);
-    const output = join(cwd, 'args');
-    writeFileSync(join(bin, 'pnpm'), `#!/bin/sh\nprintf '%s\\n' "$@" >'${output}'\n`, { mode: 0o755 });
-    const hostile = "src/quote'-$()-probe.test.ts";
-    const command = prepushUnitCommand({ paths: [hostile], base: BASE, exists: () => true, reach: { testsReaching: () => ({ unit: [] }) } });
-    const result = spawnSync('sh', ['-c', command], { cwd, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
-    assert.equal(result.status, 0, result.stderr);
-    const args = readFileSync(output, 'utf8').trim().split('\n');
-    assert.deepEqual(args.slice(0, 4), ['exec', 'vitest', 'run', hostile]);
-  } finally { rmSync(cwd, { recursive: true, force: true }); }
-});
-
-test('planner CLI exits nonzero when the exact Git scope cannot be read', () => {
-  const cwd = mkdtempSync(join(tmpdir(), 'atlas-unit-plan-scope-'));
-  try {
-    const cli = new URL('./prepush-unit-plan.mjs', import.meta.url).pathname;
-    const result = spawnSync(process.execPath, [cli, `--base=${BASE}`], { cwd, encoding: 'utf8' });
-    assert.notEqual(result.status, 0);
-    assert.equal(result.stdout, '');
-    assert.match(result.stderr, /prepush-unit-plan/);
-  } finally { rmSync(cwd, { recursive: true, force: true }); }
-});
-
  test('a changed file name reaches eslint as data and is never executed', () => {
   const cwd=mkdtempSync(join(tmpdir(),'atlas-hook-names-'));
   try {
@@ -316,7 +273,7 @@ test('planner CLI exits nonzero when the exact Git scope cannot be read', () => 
     const bin=join(cwd,'bin'); mkdirSync(bin);
     const eslintArgs=join(cwd,'eslint-args');
     writeFileSync(join(bin,'pnpm'),`#!/bin/sh\nif [ "$1" = exec ] && [ "$2" = eslint ]; then shift 2; printf '%s\\n' "$@" >'${eslintArgs}'; fi\nexit 0\n`,{mode:0o755});
-    writeNodeShim(bin, { unitCommand: ':', proof: false });
+    writeNodeShim(bin, { proof: false });
     const hook=new URL('../../.githooks/pre-push',import.meta.url).pathname;
     const result=spawnWithInput('sh',[hook],{cwd,encoding:'utf8',input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH}});
     assert.equal(result.status,0,result.stdout+result.stderr);
@@ -339,38 +296,12 @@ test('planner CLI exits nonzero when the exact Git scope cannot be read', () => 
     const bin=join(cwd,'bin'); mkdirSync(bin);
     // The typecheck lane stands in for any fixture test: a fresh repository in a temp dir.
     writeFileSync(join(bin,'pnpm'),'#!/bin/sh\ncase "$2" in tsc) d=$(mktemp -d) && cd "$d" && git init -q . && git config user.name Leak ;; esac\nexit 0\n',{mode:0o755});
-    writeNodeShim(bin, { unitCommand: ':', proof: false });
+    writeNodeShim(bin, { proof: false });
     const hook=new URL('../../.githooks/pre-push',import.meta.url).pathname;
     const result=spawnWithInput('sh',[hook],{cwd,encoding:'utf8',input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH,GIT_DIR:join(cwd,'.git')}});
     assert.equal(result.status,0,result.stdout+result.stderr);
     assert.match(result.stdout,/Running .*typecheck/);
     assert.equal(git('config','user.name'),'Owner','a lane rewrote the pushing repository\'s config');
-  } finally {rmSync(cwd,{recursive:true,force:true});}
- });
-
- test('the unit lane is skipped only when a proof covers the merge base to HEAD', () => {
-  const cwd=mkdtempSync(join(tmpdir(),'atlas-hook-proof-'));
-  try {
-    const git=(...args)=>execFileSync('git',args,{cwd,stdio:'pipe',encoding:'utf8'}).trim();
-    git('init'); git('config','user.email','test@example.com'); git('config','user.name','Test');
-    mkdirSync(join(cwd,'src')); writeFileSync(join(cwd,'src/a.ts'),'export const a = 1;\n'); git('add','.'); git('commit','-m','base');
-    git('update-ref','refs/remotes/origin/main','HEAD');
-    const base=treeOf('HEAD',{cwd});
-    writeFileSync(join(cwd,'src/a.ts'),'export const a = 2;\n');
-    const content=contentTree({cwd});
-    git('add','.'); git('commit','-m','change');
-    const bin=join(cwd,'bin'); mkdirSync(bin);
-    writeFileSync(join(bin,'pnpm'),'#!/bin/sh\nexit 0\n',{mode:0o755});
-    mkdirSync(join(cwd,'scripts/lib/ci'),{recursive:true});
-    copyFileSync(new URL('../lib/ci/focused-checks-proof.mjs',import.meta.url),join(cwd,'scripts/lib/ci/focused-checks-proof.mjs'));
-    writeNodeShim(bin, { unitCommand: "pnpm exec vitest run src/a.test.ts" });
-    const hook=new URL('../../.githooks/pre-push',import.meta.url).pathname;
-    const run=()=>spawnWithInput('sh',[hook],{cwd,encoding:'utf8',input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH}});
-    const without=run(); assert.equal(without.status,0,without.stdout+without.stderr);
-    assert.match(without.stdout,/Running .*\bunit\b/); assert.doesNotMatch(without.stdout,/unit: every change/);
-    recordProof({from:base,to:content,file:proofFile({cwd})});
-    const withProof=run(); assert.equal(withProof.status,0,withProof.stdout+withProof.stderr);
-    assert.match(withProof.stdout,/unit: every change since the merge base passed/); assert.doesNotMatch(withProof.stdout,/Running .*\bunit\b/);
   } finally {rmSync(cwd,{recursive:true,force:true});}
  });
 
@@ -403,7 +334,7 @@ test('a push that selects no lane records only its push line, with the branches 
   for (const input of [refs, refs.slice(2), many]) {
     const result = fixture.run({ input: `${input.join('\n')}\n` });
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.match(result.stdout, /No type, lint, unit, script or crate lane matches/);
+    assert.match(result.stdout, /No type, lint, script or crate lane matches/);
   }
   assert.deepEqual(recordedLines(fixture.record()), [
     ['push', 'N', 'pass', 'N', 'detached test', '90'],
@@ -423,7 +354,7 @@ test('a crate-boundary skip for want of cargo records its cause', (t) => {
   assert.deepEqual(recordedLines(fixture.record()), [['lane', 'crates', 'skip', 'N', 'missing'], ['push', 'N', 'pass', 'N', 'test', '90']]);
 });
 
-test('the unit and crate-boundary lanes a proof covers record a proven skip', (t) => {
+test('the crate-boundary lane a proof covers records a proven skip', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'atlas-hook-proven-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe', encoding: 'utf8' }).trim();
@@ -441,7 +372,7 @@ test('the unit and crate-boundary lanes a proof covers record a proven skip', (t
   writeFileSync(join(bin, 'cargo'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   mkdirSync(join(cwd, 'scripts/lib/ci'), { recursive: true });
   copyFileSync(new URL('../lib/ci/focused-checks-proof.mjs', import.meta.url), join(cwd, 'scripts/lib/ci/focused-checks-proof.mjs'));
-  writeNodeShim(bin, { unitCommand: 'pnpm exec vitest run src/a.test.ts' });
+  writeNodeShim(bin);
   recordProof({ from: base, to: content, file: proofFile({ cwd }) });
   const hook = new URL('../../.githooks/pre-push', import.meta.url).pathname;
   const result = spawnWithInput('sh', [hook], { cwd, encoding: 'utf8', input: `refs/heads/test ${git('rev-parse', 'HEAD')} refs/heads/test ${BASE}\n`, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
@@ -449,7 +380,6 @@ test('the unit and crate-boundary lanes a proof covers record a proven skip', (t
   assert.deepEqual(recordedLines(readFileSync(join(cwd, '.git', PUSH_TIMES_NAME), 'utf8')), [
     ['lane', 'typecheck', 'pass', 'N'],
     ['lane', 'lint', 'pass', 'N'],
-    ['lane', 'unit', 'skip', 'N', 'proven'],
     ['lane', 'crates', 'skip', 'N', 'proven'],
     ['push', 'N', 'pass', 'N', 'test', '90'],
   ]);

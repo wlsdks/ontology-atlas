@@ -160,12 +160,17 @@ headers of `scripts/ci/classify-change.mjs`, `scripts/ci/run-ci-lane.mjs`,
 under `.github/workflows/`.
 
 Pre-push validates the pushed commit, refuses a checkout that could mask its
-inputs, and runs up to five lanes in parallel: the type check, lint on the
-changed files, the unit and Node tests the change maps, and the crate-boundary
+inputs, and runs up to four lanes in parallel: the type check, lint on the
+changed files, the Node tests the change maps, and the crate-boundary
 contract (`family_boundary`) when a crate manifest, a route tree or the register
-in `docs/ARCHITECTURE.md` changed, the same inputs as its `checks:changed` row. Message-part changes use
-their composed catalogue once; cross-package imports also select their frontend
-tests. Every other gate (documents, records, workflows, languages, licenses)
+in `docs/ARCHITECTURE.md` changed, the same inputs as its `checks:changed` row.
+It runs no Vitest: the Unit · Contract shards in Checks run the tests a change
+reaches on every landing, and the hook's own unit lane had been 80% of local
+push time while finding at most one real failure in three days
+(`docs/records/decisions/2026-12-20-ci-owns-unit-tests-not-pre-push-fda56087-82b4-4f16-bd79-c51730405598.md`).
+For unit feedback before the push, run `pnpm checks:changed -- --run` (a slice:
+`--slice`). It builds the docs vault only when the type check or a Node test
+will read it. Every other gate (documents, records, workflows, languages, licenses)
 runs in CI only, which ran each of them either way and had seen none of them
 fail in two months. The whole hook includes preparation in its reported
 duration. Full contract, Knip and browser suites remain CI work. The hook builds a stale MCP program only
@@ -174,14 +179,6 @@ test whose imports enter `mcp/`); beyond that contract a Rust change runs no
 Rust in the hook, because CI compiles, lints and tests it on every OS it ships
 on, and `pnpm checks:changed` names the changed crates' `pnpm rust:test` locally, and that of a
 crate whose Rust names a changed file by its repository path, as a shared case table.
-
-The unit lane remembers which test files passed at which tree
-(`scripts/lib/prepush/unit-pass-record.mjs`, kept in the Git directory). The
-next push reruns only the files that failed, were not run, or reach a path
-changed since that tree through imports or a disk read. Any doubt runs every
-planned file: no record, another Node, or a changed path that is no code or JSON
-under `app/` or `src/`.
-CI runs every affected file either way.
 
 Rust runs in `windows-beta-check.yml`, on a pull request or push that touches
 native inputs. `node scripts/ci/rust-test-crates.mjs` splits the workspace: a
@@ -393,8 +390,7 @@ shows each lane's last time and the range of its recent passes from it.
 
 | Lane | Budget | Measured | What it guards |
 |---|---|---|---|
-| **pre-push, whole hook** | 90 s | **50 s** for one web file, three lanes, against 54 s and six lanes before the cut (both 2026-11-30); the unit lane is 49-53 s of it | the common failure, found before CI |
-| pre-push `unit` | — | 49-53 s for one web file (2026-11-30); after one failed file of 105, the next push ran 5 files in 14 s against 105 s (2026-12-12); skipped when every change since the merge base passed `checks:changed -- --run` on the same content | the tests that import the change |
+| **pre-push, whole hook** | 90 s | 2026-12-20, 89 pushes: 4,059 s of lane time, 3,247 s of it the unit lane (p90 105 s), which left the hook that day; re-measure from `atlas-push-times.tsv` | the common failure, found before CI |
 | pre-push `crates` | — | 7.8 s from an empty build folder, 0.6 s warm (2026-12-14) | the crate-boundary contract, which a crate manifest's new dependency turned red in CI twice |
 | pre-push `typecheck` · `lint` · `scripts` | — | 2-8 s · 2-3 s · 14 s for this branch's script tests (2026-11-30) | types, ESLint on the changed files, the Node tests a changed script maps |
 | **PR CI, wall clock** | 8 min | plan 25 s, then the slowest job | — |
@@ -478,7 +474,7 @@ What each contributor command answers, sorted by command.
 | `pnpm build:unless-built` | `pnpm build`, skipped when the app folder and the site folder were built from exactly the current inputs; fails without writing the reuse stamp if inputs change during the build |
 | `pnpm bundle:plan` · `pnpm bundle:prune` | Plan a merge and its trial conflicts, then delete every branch (local and origin, also origin-only), `worktree-agent-*` twin and worktree whose head `git merge-base --is-ancestor` finds in `origin/main` (a squashed or cherry-picked copy keeps it), close open drafts, and run `git worktree prune` and `git fetch --prune` (`/merge`, `/integrate`) |
 | `pnpm checks:changed` | Which gates this change needs; `-- --run` runs them ordered and batched, skipping steps, browser spec files and crates that passed on the same inputs (`--fresh` ignores the records, `--keep-going` reports every failure, `--also=<command>` adds one, `--deleted=<path>` names a path that is gone, as a named path without a file is read) and, before the first browser spec or Vitest file whose imports reach the program's staleness check (`siteDataRefusal`), builds the `site-data` program once when it is missing or older than its sources; `--slice` leaves the slow steps, `knip` and the `test:mcp` suites to `integration:pr` and names them |
-| `pnpm ci:programs` | Rewrites `.github/check-programs.yml`, which tells Harness › Checks what each script a Git hook or workflow calls checks: a CI lane's checks from the planner over the full plan plus the rule rows it passes on as written, and a hand table in `scripts/ci/check-programs.mjs` for every other script (it runs nothing, it is the check, or the check it hands the hook). Fails on a `node scripts/…` call in a workflow or `.githooks/pre-push` that no entry declares, or a table row nothing calls |
+| `pnpm ci:programs` | Rewrites `.github/check-programs.yml`, which tells Harness › Checks what each script a Git hook or workflow calls checks: a CI lane's checks from the planner over the full plan plus the rule rows it passes on as written, and a hand table in `scripts/ci/check-programs.mjs` for every other script (it runs nothing, or it is the check). Fails on a `node scripts/…` call in a workflow or `.githooks/pre-push` that no entry declares, or a table row nothing calls |
 | `pnpm ci:programs:check` | Fails when `.github/check-programs.yml` differs from what `pnpm ci:programs` would write; CI's gates lane runs it, and `node --test scripts/ci/check-programs.test.mjs` runs before a push whenever one of its inputs changes |
 | `pnpm conflicts:resolve` | Merges `origin/main` (`-- --onto=<ref>`) into this branch without committing: generated files go to their generator, a text conflict to [mergiraf](https://mergiraf.org) when it is on PATH or in `ATLAS_MERGIRAF` (optional, external, GPL-3.0) and its answer keeps every line of both sides, and the rest into one packet in the Git folder, each hunk with what both sides did to the merge base and the commits behind it. `--dry-run` merges nothing. `-- --check`, after your edits and before the commit, exits 1 on a line a side wrote that the result lacks; `"--dropped=<file>:<reason>"` accepts one and prints the line for the commit body |
 | `pnpm conflicts:scan` | Which open pull requests change the same files as this branch, and whether a trial merge conflicts; also the other worktrees of this clone that change them, pushed or not, which `pnpm checks:changed` names on every local run |
