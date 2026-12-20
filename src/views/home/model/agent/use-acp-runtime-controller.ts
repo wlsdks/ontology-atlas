@@ -1,6 +1,7 @@
 import { isGuardedRuntime, type InvestigationSendGuard } from "@/features/acp-session";
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { detectAcpRuntimes } from "@/shared/lib/agent-chat/tauri-acp";
+import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
 import { keptAwayRuntimeId, useChatWidth, useRememberedTool } from "@/widgets/acp-chat-panel";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -64,8 +65,13 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
       apply(fast);
       void detectAcpRuntimes({ probeLogin: true }).then(apply);
     });
+    // A setup that ended ready asks again, so the dock waiting with no agent opens the chat.
+    const stopListening = onAcpRuntimesChanged(() => {
+      void detectAcpRuntimes({ probeLogin: true, force: true }).then(apply);
+    });
     return () => {
       cancelled = true;
+      stopListening();
     };
   }, []);
 

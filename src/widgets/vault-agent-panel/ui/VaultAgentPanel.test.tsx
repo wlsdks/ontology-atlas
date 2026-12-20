@@ -79,7 +79,7 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
   };
 });
 
-/** What detection finds on this computer: the dock's Connect names the first of Claude Code and Codex. */
+/** What detection finds on this computer. */
 const detection = vi.hoisted(() => ({ list: null as { id: string; state: string }[] | null }));
 vi.mock('@/shared/lib/agent-chat/tauri-acp', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/agent-chat/tauri-acp')>()),
@@ -94,10 +94,24 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 });
 
 /** The installed app's command channel: off unless a test stands in the app. */
-const native = vi.hoisted(() => ({ on: false }));
+const native = vi.hoisted(() => ({ on: false, setupPlan: null as unknown }));
 vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
-  nativeInvoke: () => (native.on ? vi.fn(async () => null) : null),
+  nativeInvoke: () => (native.on ? vi.fn(async (command: string) => (command === 'acp_setup_plan' ? native.setupPlan : null)) : null),
 }));
+
+/** Rust's plan for a Mac with neither Node.js nor Claude Code. */
+const FROM_NOTHING = {
+  runtimeId: 'claude-acp',
+  facts: { program: false, runtime: false, signedIn: false, atlasInstalled: false },
+  steps: [
+    { kind: 'node', version: 'v24.22.1', size: { download: 53_062_778, disk: 209_072_128 }, commands: ['download https://nodejs.org/dist/v24.22.1/node-v24.22.1-darwin-arm64.tar.gz /app/runtimes/node/node.tar.gz'] },
+    { kind: 'cli', version: '2.1.237', size: { download: 90_236_363, disk: 317_283_538 }, commands: ['/app/npm install --prefix /app/managed-node --global @anthropic-ai/claude-code@2.1.237'] },
+    { kind: 'sign-in', version: null, size: null, commands: ['CLAUDE_CONFIG_DIR=/app/agent-config/claude-acp /app/claude auth login --claudeai'] },
+  ],
+  downloadBytes: 143_299_141,
+  diskBytes: 669_655_007,
+  running: false,
+};
 
 /** Whether the folder's audit log exists yet; a fresh folder has none. */
 const logFile = vi.hoisted(() => ({ exists: true }));
@@ -128,6 +142,7 @@ beforeEach(() => {
   navigation.pushed.length = 0;
   detection.list = null;
   native.on = false;
+  native.setupPlan = null;
   logFile.exists = true;
 });
 
@@ -253,31 +268,31 @@ describe('VaultAgentPanel', () => {
     expect(screen.getByTestId('vault-agent-panel').style.width).toBe('0px');
   });
 
-  it('with no key it offers to connect a coding agent first, and a key as the second way', async () => {
-    // The composer's position is one working control that connects an agent; the key stays one link away.
+  it('with nothing connected it offers Claude set up by Atlas first, and folds the other ways under it', async () => {
     secrets.stored = false;
+    native.on = true;
+    native.setupPlan = FROM_NOTHING;
     renderPanel();
-    const connect = await screen.findByTestId('vault-agent-connect-agent');
-    expect(connect).toHaveAccessibleName('Claude Code 연결');
+    const card = await screen.findByTestId('agent-setup-card');
+    await waitFor(() => expect(card).toHaveAttribute('data-setup-phase', 'offer'));
+    expect(within(card).getByTestId('agent-setup-account')).toHaveTextContent(messages.agentSetup.card.account);
+    expect(within(card).getByTestId('agent-setup-action')).toHaveTextContent(messages.agentSetup.card.setUp);
+    expect(screen.getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'none');
     expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
-    fireEvent.click(connect);
-    expect(navigation.pushed).toEqual(['/agents/?tab=agents']);
+    expect(screen.queryByTestId('vault-agent-open-settings')).not.toBeInTheDocument();
 
-    const key = screen.getByTestId('vault-agent-open-settings');
+    fireEvent.click(within(card).getByTestId('agent-setup-action'));
+    const sheet = await screen.findByTestId('agent-setup-sheet');
+    expect([...sheet.querySelectorAll('[data-step]')].map((step) => step.getAttribute('data-step'))).toEqual(['node', 'cli', 'sign-in']);
+    fireEvent.click(within(sheet).getByTestId('agent-setup-commands-toggle'));
+    expect(within(sheet).getByTestId('agent-setup-commands')).toHaveTextContent(FROM_NOTHING.steps[1]!.commands[0]!);
+    fireEvent.click(within(sheet).getByTestId('agent-setup-cancel'));
+
+    fireEvent.click(screen.getByTestId('vault-agent-other-ways'));
+    const key = await screen.findByTestId('vault-agent-open-settings');
     expect(key).toHaveAccessibleName(messages.vaultAgentPanel.choose.key);
     fireEvent.click(key);
-    expect(navigation.pushed).toEqual(['/agents/?tab=agents', '/agents/?tab=models']);
-    secrets.stored = true;
-  });
-
-  it('with nothing connected the block says so and the three ways in stand in order, with no box', async () => {
-    secrets.stored = false;
-    renderPanel();
-    const rows = within(await screen.findByTestId('agent-choose-connection')).getAllByRole('button');
-    expect(rows.map((row) => row.dataset.testid)).toEqual(['vault-agent-connect-agent', 'vault-agent-open-settings', 'vault-agent-use-local']);
-    expect(screen.getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'none');
-    expect(rows[0]).toHaveAttribute('data-agent-found', 'false');
-    expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
+    expect(navigation.pushed).toEqual(['/agents/?tab=models']);
     secrets.stored = true;
   });
 
@@ -298,15 +313,13 @@ describe('VaultAgentPanel', () => {
     expect(within(block).queryByTestId('agent-connection-log')).not.toBeInTheDocument();
   });
 
-  it('names Codex when it is on this computer and Claude Code is not', async () => {
+  it('gives Codex, which signs in only from the terminal, a sentence and no press', async () => {
     secrets.stored = false;
-    detection.list = [
-      { id: 'claude-acp', state: 'cli-missing' },
-      { id: 'codex-acp', state: 'login-needed' },
-    ];
     renderPanel();
-    await waitFor(() => expect(screen.getByTestId('vault-agent-connect-agent')).toHaveAccessibleName('Codex 연결'));
-    expect(screen.getByTestId('vault-agent-connect-agent')).toHaveAttribute('data-agent-found', 'true');
+    fireEvent.click(await screen.findByTestId('vault-agent-other-ways'));
+    const codex = await screen.findByTestId('vault-agent-codex-terminal');
+    expect(codex).toHaveTextContent(messages.agentSetup.codex.terminal);
+    expect(within(codex).queryByRole('button')).toBeNull();
     secrets.stored = true;
   });
 
@@ -314,12 +327,12 @@ describe('VaultAgentPanel', () => {
     // Demanding F5 from a user who just registered a key is a defect.
     secrets.stored = false;
     renderPanel();
-    expect(await screen.findByTestId('vault-agent-open-settings')).toBeInTheDocument();
+    expect(await screen.findByTestId('agent-choose-connection')).toBeInTheDocument();
 
     secrets.stored = true;
     emitSecretChange();
     expect(await screen.findByTestId('agent-scope-sheet')).toBeInTheDocument();
-    expect(screen.queryByTestId('vault-agent-open-settings')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('agent-choose-connection')).not.toBeInTheDocument();
   });
 
   it('an empty conversation gets first-words chips first, rather than handing over a blank page', async () => {
@@ -369,7 +382,7 @@ describe('VaultAgentPanel', () => {
     secrets.stored = false;
     loadQueueFolder();
     renderPanel({ insight: { nodes: [payNode, refundNode], edges: [] } as never });
-    await screen.findByTestId('vault-agent-open-settings');
+    await screen.findByTestId('agent-choose-connection');
     expect(screen.queryAllByTestId('agent-first-words-chip')).toHaveLength(0);
     const lines = screen.getAllByTestId('agent-first-words-line');
     expect(lines[0]).toHaveTextContent('결제 처리');
