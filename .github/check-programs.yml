@@ -333,6 +333,8 @@ programs:
     checks: []
   - command: node scripts/lib/ci/focused-checks-proof.mjs
     checks: []
+  - command: node scripts/lib/heavy-slots.mjs share
+    checks: []
   - command: node scripts/lib/prepush/fast-checks.mjs
     checks:
       - lib-prepush-fast-checks
