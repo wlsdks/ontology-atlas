@@ -23,8 +23,19 @@ describe('Library home popups', () => {
 
     // Only the lead step's press is strong: step two leads while a source waits.
     expect(within(guide).getByTestId('library-stage-compile')).toHaveAttribute('data-step-state', 'next');
-    expect(within(guide).getByTestId('library-stage-compile-button').className).toContain('text-[color:var(--color-text-primary)]');
-    expect(within(guide).getByTestId('library-stage-add-files').className).toContain('text-[color:var(--color-text-quaternary)]');
+    expect(within(guide).getByTestId('library-stage-compile-button').className.split(' ')).toContain('text-[color:var(--color-text-primary)]');
+    expect(within(guide).getByTestId('library-stage-add-files').className.split(' ')).toContain('text-[color:var(--color-text-quaternary)]');
+  });
+
+  it('makes the press of the lead step the strong one, whichever step leads', async () => {
+    // A page and no source: gathering leads, so Add files is strong and Start with stays muted.
+    await openLibrary({ files: { 'wiki/workshop.md': FILES['wiki/workshop.md'] }, address: '/en/library/?tab=wiki' });
+    press(await screen.findByTestId('library-guide-open'));
+    const guide = await screen.findByTestId('library-guide-popover');
+    expect(within(guide).getByTestId('library-stage-gather')).toHaveAttribute('data-step-state', 'next');
+    expect(within(guide).getByTestId('library-stage-add-files').className.split(' ')).toContain('text-[color:var(--color-text-primary)]');
+    expect(within(guide).getByTestId('library-stage-find-documents').className.split(' ')).toContain('text-[color:var(--color-text-quaternary)]');
+    expect(within(guide).getByTestId('library-stage-start-with').className.split(' ')).toContain('text-[color:var(--color-text-quaternary)]');
   });
 
   it('returns focus to the door on Escape and on its close button, reopens at once, and an outside press closes it', async () => {
