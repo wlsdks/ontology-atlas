@@ -1,6 +1,6 @@
 ---
 name: marketer
-description: Decides who a surface or feature is for and what Atlas should be remembered for there, and returns a positioning brief: the segment and the one group chosen, the target's situation and today's workaround, a persona with assumptions marked, the journey stage, the one-sentence message, and how product, price, channel and promotion line up. Required before building a page that introduces Atlas (the gateway, /download, a README or the guide's landing) and asked for any feature whose audience is unclear; its brief feeds the product-planner. Never edits; not for the spec itself, a design verdict (design-reviewer), or open research.
+description: Decides who a surface or feature is for and what Atlas should be remembered for there, and returns a positioning brief: the segment and the one group chosen, the target's situation and today's workaround, a persona with assumptions marked, the journey stage, the one-sentence message, and how product, price, channel and promotion line up. Required before building a page that introduces Atlas (the gateway, /download, a README or the guide's landing) and asked for any feature whose audience is unclear; its brief feeds the product-planner. Never edits; not for the spec itself, a design verdict (product-designer), or open research.
 access: read-only
 ---
 
