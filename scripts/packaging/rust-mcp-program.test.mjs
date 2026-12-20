@@ -45,7 +45,7 @@ test('the Windows program is an .exe in both places and a cross build lands unde
 
 test('the program is looked for in the folder CARGO_TARGET_DIR names, read from the checkout when relative', () => {
   const host = 'aarch64-apple-darwin';
-  const shared = path.join(path.sep, 'shared', 'target');
+  const shared = path.resolve(path.sep, 'shared', 'target');
   assert.equal(
     cargoProgramPath(root, host, host, 'release', { CARGO_TARGET_DIR: shared }),
     path.join(shared, 'release', 'ontology-atlas-mcp-rust'),
