@@ -940,14 +940,15 @@ if (
 
 if (
   needsAdmission(takeReleaseFilesJob) &&
-  hasAdmittedCheckout(takeReleaseFilesJob) &&
+  /ref:\s*\$\{\{\s*github\.sha\s*\}\}/.test(takeReleaseFilesJob) &&
   takeReleaseFilesJob.includes('release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE"') &&
   /RELEASE_TREE:\s*\$\{\{\s*needs\.admit-release\.outputs\.release_tree\s*\}\}/.test(takeReleaseFilesJob) &&
+  /RELEASE_VERSION:\s*\$\{\{\s*needs\.admit-release\.outputs\.release_version\s*\}\}/.test(takeReleaseFilesJob) &&
   /needs:\s*\[[^\]]*\btake-release-files\b[^\]]*\]/.test(signMacosJob)
 ) {
   pass("the release takes built files only through the job that checks their provenance against the admitted source tree");
 } else {
-  fail("take-release-files in release-macos.yml must need admit-release, checkout its release_sha, and run release-files/take-release-files.mjs with the admitted RELEASE_SHA and RELEASE_TREE before sign-macos");
+  fail("take-release-files in release-macos.yml must need admit-release, run main's release-files/take-release-files.mjs (checkout github.sha) with the admitted RELEASE_SHA, RELEASE_TREE and RELEASE_VERSION, and finish before sign-macos");
 }
 
 if (
