@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-import { forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouAskRow, type ForYouSessionRow } from './for-you-row';
-import { askRowsOf, sessionRowsOf, vaultRowsOf } from './use-for-you-sources';
+import { forYouGroups, forYouHead, forYouRowKey, sharedSince, waitAge, type ForYouAskRow, type ForYouSessionRow } from './for-you-row';
+import { askRowsOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
 
 const ask = (key: string, since: number): ForYouAskRow => ({
   kind: 'ask', key, agent: 'Claude', action: 'execute', target: null, request: null, since, door: { to: '/$locale/topology/' },
@@ -14,7 +14,7 @@ const session = (worktreeId: string, firstSeenMs: number): ForYouSessionRow => (
 const proposal = { kind: 'longSession', triggerAtMs: 500 } as HarnessImproveProposal;
 
 describe('For you rows', () => {
-  it('puts the longest stopped agent first, then kept concepts, questions by concept and Harness', () => {
+  it('puts the longest stopped agent first, then kept concepts and questions by concept, then Harness', () => {
     const groups = forYouGroups({
       asks: [ask('a', 300), ask('b', 100)],
       sessions: [session('w', 200)],
@@ -27,13 +27,13 @@ describe('For you rows', () => {
       proposals: [proposal],
     });
     expect(groups.stopped.map(forYouRowKey)).toEqual(['ask:b', 'session:w', 'ask:a']);
-    expect(groups.decisions.map(forYouRowKey)).toEqual([
+    expect(groups.questions.map(forYouRowKey)).toEqual([
       'kept:b/kept',
       'question:a/one:3:First?',
       'question:c/two:2:Earlier?',
       'question:c/two:9:Later?',
-      'harness:longSession',
     ]);
+    expect(groups.harness.map(forYouRowKey)).toEqual(['harness:longSession']);
   });
 
   it("keeps a kept document's questions in its row, never as rows of their own", () => {
@@ -49,14 +49,23 @@ describe('For you rows', () => {
       questions: [...rows.flatMap((row) => (row.kind === 'question' ? [row] : [])), { kind: 'question', slug: 'k', line: 4, statement: 'Which owner?', name: null, domain: null }],
       proposals: [],
     });
-    expect(groups.decisions.map(forYouRowKey)).toEqual(['kept:k', 'question:q:2:Is it cached?']);
-    expect(groups.decisions[0]).toMatchObject({ questions: ['Which owner?', 'Which date?'] });
+    expect(groups.questions.map(forYouRowKey)).toEqual(['kept:k', 'question:q:2:Is it cached?']);
+    expect(groups.questions[0]).toMatchObject({ questions: ['Which owner?', 'Which date?'] });
   });
 
-  it('heads the page with every row and the longest known wait', () => {
+  it('heads the page with every row by kind, and the oldest decision with a start', () => {
     const groups = forYouGroups({ asks: [ask('a', 1_000)], sessions: [], kept: [{ kind: 'kept', slug: 'k', note: null, questions: [], name: null, domain: null }], questions: [], proposals: [] });
-    expect(forYouHead(groups, 61_000)).toEqual({ count: 2, longestMs: 60_000 });
-    expect(forYouHead(forYouGroups({ asks: [], sessions: [], kept: [], questions: [], proposals: [] }), 0)).toEqual({ count: 0, longestMs: null });
+    // A stopped agent says its own wait; a document has no start, so no decision is aged.
+    expect(forYouHead(groups, 61_000)).toEqual({ count: 2, stopped: 1, questions: 0, kept: 1, harness: 0, longestMs: null });
+    expect(forYouHead(forYouGroups({ asks: [], sessions: [], kept: [], questions: [], proposals: [] }), 0)).toMatchObject({ count: 0, longestMs: null });
+  });
+
+  it('gives a group one start only when two or more rows began on one day', () => {
+    const day = (ms: number) => String(Math.floor(ms / 86_400_000));
+    const at = (since: number) => ask(String(since), since);
+    expect(sharedSince([at(1_000), at(5_000)], day)).toBe(1_000);
+    expect(sharedSince([at(1_000), at(90_000_000)], day)).toBeNull();
+    expect(sharedSince([at(1_000)], day)).toBeNull();
   });
 
   it('says a wait in the largest whole unit', () => {
@@ -84,5 +93,15 @@ describe('For you rows', () => {
     expect(sessionRowsOf(waiting, worktrees, 900, seen)[0]?.firstSeenMs).toBe(100);
     expect(sessionRowsOf([{ ...waiting[0]!, state: 'working' as const }], worktrees, 1_000, seen)).toEqual([]);
     expect(seen.size).toBe(0);
+  });
+
+  it('names each worktree with a session working once, and none that only waits', () => {
+    const worktrees = [{ id: 'w1', path: '/repo/main-4' }, { id: 'w2', path: '/repo/.claude/worktrees/feat-a' }] as never;
+    const rows = [
+      { worktreeId: 'w1', pid: 1, state: 'working' as const },
+      { worktreeId: 'w1', pid: 2, state: 'working' as const },
+      { worktreeId: 'w2', pid: 3, state: 'waitingAnswer' as const },
+    ] as never;
+    expect(workingWorktreesOf(rows, worktrees)).toEqual(['main-4']);
   });
 });

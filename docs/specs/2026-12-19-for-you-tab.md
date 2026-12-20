@@ -302,3 +302,13 @@ stay in slice 1; the exception's When row changes with the build slice's code.
   Review, Git), since that decision set the rail to lead with Map and Harness. Unknowns became
   Review's Unverified tab, so a question row opens `/changes?view=unverified&line=<slug>:<line>`;
   `/unknowns?line=` still redirects there with its line.
+- 2026-12-20: rebuilt as a decision stage, renamed Your turn. Flow step 4 now reads:
+  For you decides only Not now itself, on a Harness proposal (N or its button, with Undo in a
+  toast), through Improve's own dismiss and restore; every other decision still opens where it is
+  made. The queue (27rem) holds three groups, Agents stopped for you, Questions to answer and
+  Claude Code habit proposals, with each row's age in a right-aligned column weighted by age and a
+  stopped agent always strongest; J and K move beside Up and Down. The stage shows one decision:
+  who and how long, the ask, the thing that would change, what yes and no each do with each
+  button under its own consequence, and one evidence line. The lede and the pinned decision bar
+  are gone; the calm page shows working sessions, open questions, the last habit check and
+  Improve's recent decisions.

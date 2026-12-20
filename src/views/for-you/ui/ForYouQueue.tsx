@@ -1,0 +1,215 @@
+import type { ReactNode } from 'react';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
+
+import { cn } from '@/shared/lib/cn';
+import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
+import { Button, RowButton } from '@/shared/ui';
+import { AgeFigure } from '@/shared/ui/measure';
+
+import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedSince, waitAge, waitWeight, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
+import { kindTitle, subLineOf } from './harness-text';
+import { useRowPresence, type RowPhase } from './row-presence';
+
+/** Each group draws this many rows, and this many more at each press. */
+export const GROUP_PAGE = 40;
+
+/**
+ * The questions group draws only this many at first: a question carries no age yet, so a long
+ * list of them would push the decisions with one out of sight.
+ */
+export const QUESTIONS_FIRST = 3;
+
+/** The glyph each kind of row carries in the queue and on the stage. */
+export const ROW_GLYPH = { ask: 'agents', session: 'agents', kept: 'unknowns', question: 'unknowns', harness: 'harness' } as const;
+
+/** The title's weight and ink by the row's age: a stopped agent and a week-old row lead. */
+const TITLE_INK: Record<WaitWeight | 'none', string> = {
+  stopped: 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]',
+  week: 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]',
+  days: 'font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]',
+  fresh: 'font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]',
+  none: 'font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]',
+};
+
+const AGE_INK: Record<WaitWeight, string> = {
+  // The amber of a stopped agent is `AgeFigure`'s own `watch` tone.
+  stopped: 'font-[var(--font-weight-strong)]',
+  week: 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]',
+  days: 'font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]',
+  fresh: 'text-[color:var(--color-text-tertiary)]',
+};
+
+/** A document row's second line: the concept a question belongs to, then its domain; a kept row names its concept already. */
+export function conceptLineOf(row: ForYouKeptRow | ForYouQuestionRow): string | null {
+  const parts = row.kind === 'question' ? [conceptNameOf(row), row.domain] : [row.domain];
+  const line = parts.filter((part): part is string => Boolean(part)).join(' · ');
+  return line || null;
+}
+
+/** The row's one line, as the person reads what waits. */
+export function useRowTitle(): (row: ForYouRow) => string {
+  const t = useTranslations('forYou');
+  const tImprove = useTranslations('harnessImprove');
+  return (row) => {
+    switch (row.kind) {
+      case 'ask':
+        return t(`ask.${row.action}`, { agent: row.agent, target: row.target ?? '' });
+      case 'session':
+        return t(`session.${row.state}`, { worktree: row.worktree });
+      case 'kept':
+        return t('kept.title', { concept: conceptNameOf(row) });
+      case 'question':
+        return row.statement;
+      case 'harness':
+        return kindTitle(tImprove, row.proposal.kind);
+    }
+  };
+}
+
+/** The row's second line: an ask's target, a document's concept, a proposal's one fact. */
+function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null {
+  const t = useTranslations('forYou');
+  const locale = useLocale();
+  return (row) => {
+    switch (row.kind) {
+      case 'ask':
+        return row.target ? { text: row.target, mono: row.action === 'execute' } : null;
+      case 'session':
+        return null;
+      case 'kept':
+      case 'question': {
+        const line = conceptLineOf(row);
+        return line ? { text: line, mono: false } : null;
+      }
+      case 'harness':
+        return { text: subLineOf(t, row.proposal, locale), mono: false };
+    }
+  };
+}
+
+export interface QueueGroup {
+  id: 'stopped' | 'questions' | 'harness';
+  rows: readonly ForYouRow[];
+  /** Rows the group holds beyond those drawn. */
+  rest: number;
+}
+
+export function QueueGroupSection({
+  group,
+  selectedKey,
+  nowMs,
+  onSelect,
+  onMore,
+  detailUnder,
+}: {
+  group: QueueGroup;
+  selectedKey: string | null;
+  nowMs: number;
+  onSelect: (key: string) => void;
+  onMore: () => void;
+  detailUnder: ReactNode;
+}) {
+  const t = useTranslations('forYou');
+  const locale = useLocale();
+  const format = useFormatter();
+  const label = { stopped: 'groupStopped', questions: 'groupQuestions', harness: 'groupHarness' } as const;
+  const present = useRowPresence(group.rows, forYouRowKey);
+  const total = group.rows.length + group.rest;
+  // Rows from one day say their age once, on the group's line, over the age column.
+  const shared = group.id === 'harness' ? sharedSince(group.rows, (ms) => format.dateTime(new Date(ms), { year: 'numeric', month: 'numeric', day: 'numeric' })) : null;
+  const tail = group.id === 'stopped' ? t('groupAgeStopped') : shared !== null ? t('groupAgeAll', { age: waitAge(Math.max(0, nowMs - shared), locale) }) : null;
+  return (
+    <section aria-labelledby={`for-you-group-${group.id}`} data-testid={`for-you-group-${group.id}`} className="flex min-w-0 flex-col">
+      <h2 id={`for-you-group-${group.id}`} className="flex items-baseline gap-2 px-3 pb-1.5 text-label leading-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
+        {t(label[group.id])}
+        <span className="font-normal tabular-nums">{total}</span>
+        {tail ? (
+          <span data-testid="for-you-group-age" className="ml-auto font-normal">
+            {tail}
+          </span>
+        ) : null}
+      </h2>
+      <ul className="flex min-w-0 flex-col">
+        {present.map(({ key, row, phase }) => (
+          <PresentRowItem key={key} phase={phase}>
+            <QueueRow row={row} rowKey={key} selected={key === selectedKey && phase !== 'leave'} nowMs={nowMs} ageOnGroup={shared !== null} onSelect={() => onSelect(key)} />
+            {key === selectedKey && phase !== 'leave' && detailUnder ? <div className="px-3 pt-2 pb-6">{detailUnder}</div> : null}
+          </PresentRowItem>
+        ))}
+      </ul>
+      {group.rest > 0 ? (
+        <div className="px-3 pt-2">
+          <Button variant="outline" size="sm" className="h-[var(--control-h-sm)]" data-testid={`for-you-more-${group.id}`} onClick={onMore}>
+            {t('more', { count: Math.min(group.rest, GROUP_PAGE) })}
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * A row that opens and closes in height and opacity once as it arrives or goes; it is simply there
+ * otherwise. An arriving row opens from its `@starting-style`.
+ */
+function PresentRowItem({ phase, children }: { phase: RowPhase; children: ReactNode }) {
+  const closed = phase === 'leave';
+  return (
+    <li
+      data-row-phase={phase}
+      inert={phase === 'leave' || undefined}
+      className={cn(
+        'grid transition-[grid-template-rows,opacity] duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none',
+        closed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100',
+        phase === 'enter' && 'starting:grid-rows-[0fr] starting:opacity-0 duration-[var(--motion-settle)]',
+      )}
+    >
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </li>
+  );
+}
+
+function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, onSelect }: { row: ForYouRow; rowKey: string; selected: boolean; nowMs: number; ageOnGroup: boolean; onSelect: () => void }) {
+  const t = useTranslations('forYou');
+  const locale = useLocale();
+  const title = useRowTitle()(row);
+  const sub = useRowSub()(row);
+  const since = forYouWaitingSince(row);
+  const waited = since === null ? null : Math.max(0, nowMs - since);
+  const weight = waitWeight(row, waited);
+  return (
+    <RowButton
+      data-testid="for-you-row"
+      data-row-key={rowKey}
+      data-row-kind={row.kind}
+      data-wait-weight={weight ?? undefined}
+      aria-current={selected ? 'true' : undefined}
+      active={selected}
+      hoverSurface="lift"
+      onClick={onSelect}
+      onFocus={onSelect}
+      className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(3.5rem,auto)] items-start gap-x-3 rounded-card px-3 py-2"
+    >
+      <AtlasIcon name={ROW_GLYPH[row.kind]} className="mt-px size-5 text-[color:var(--color-text-tertiary)]" />
+      <span className="flex min-w-0 flex-col">
+        <span data-row-title className={cn('break-keep text-body-lg leading-body-lg', TITLE_INK[weight ?? 'none'])}>{title}</span>
+        {sub ? (
+          <span className={cn('mt-1 truncate text-label leading-label text-[color:var(--color-text-tertiary)]', sub.mono ? 'font-mono' : 'tabular-nums')}>{sub.text}</span>
+        ) : null}
+      </span>
+      {waited !== null && weight && !ageOnGroup ? (
+        // A session's age counts from when Atlas first saw it waiting, so it stopped at least that long ago.
+        <span data-testid="for-you-age" title={row.kind === 'session' ? t('stoppedForAtLeast', { age: waitAge(waited, locale) }) : undefined} className="text-right whitespace-nowrap">
+          <AgeFigure
+            minutes={waited / 60_000}
+            label={waitAge(waited, locale)}
+            tone={weight === 'stopped' ? 'watch' : 'quiet'}
+            className={cn('text-body-lg leading-body-lg', AGE_INK[weight])}
+          />
+        </span>
+      ) : (
+        <span />
+      )}
+    </RowButton>
+  );
+}
