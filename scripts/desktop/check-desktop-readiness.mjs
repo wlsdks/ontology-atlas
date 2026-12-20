@@ -1386,15 +1386,15 @@ if (
 
 if (
   tauriConfig?.bundle?.category === "DeveloperTool" &&
-  tauriConfig?.bundle?.shortDescription?.includes("Local-first codebase ontology workbench") &&
+  tauriConfig?.bundle?.shortDescription?.includes("work you hand to AI agents") &&
   tauriConfig?.bundle?.shortDescription?.includes("Ontology Atlas") &&
   tauriConfig?.bundle?.longDescription?.includes("Ontology Atlas") &&
   tauriConfig?.bundle?.longDescription?.includes("ontology-atlas project name") &&
-  tauriConfig?.bundle?.longDescription?.includes("markdown ontology vault") &&
-  tauriConfig?.bundle?.longDescription?.includes("without a backend or login") &&
+  tauriConfig?.bundle?.longDescription?.includes("work you hand to AI agents") &&
+  tauriConfig?.bundle?.longDescription?.includes("no account and no Atlas server") &&
   tauriConfig?.bundle?.copyright?.includes("ontology-atlas contributors")
 ) {
-  pass("Tauri bundle metadata identifies Ontology Atlas as the local-first app while preserving the ontology-atlas project identity");
+  pass("Tauri bundle metadata identifies Ontology Atlas as a desktop app for work handed to AI agents while preserving the ontology-atlas project identity");
 } else {
   fail(
     "src-tauri/tauri.conf.json must set macOS bundle category, Ontology Atlas descriptions, and ontology-atlas copyright/project identity so the installed app is not a generic wrapper",
