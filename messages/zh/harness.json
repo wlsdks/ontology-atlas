@@ -8,10 +8,11 @@
     "conflictsAria": "{label}，{count, plural, =0 {没有} other {# 对分支有冲突}}"
   },
   "views": {
-    "improve": "改进",
+    "setup": "设置",
     "context": "上下文",
     "guardrails": "护栏",
-    "checks": "检查",
+    "checks": "钩子·CI",
+    "improve": "改进",
     "conflicts": "冲突",
     "experiments": "实验记录"
   },
@@ -274,8 +275,8 @@
       "twoFilesCodexPart": "仅 {tools} 可能运行两次",
       "twoFilesCodexPartHint": "{tools} 部分在 {files} 中都有。Codex 可能在一个事件中运行它两次。",
       "needsReview": "需批准",
-      "workStatus": "由工作室添加",
-      "workStatusHint": "工作室添加了这个钩子，用来显示代理正在做什么。",
+      "workStatus": "Atlas 为显示智能体而添加",
+      "workStatusHint": "Atlas 添加了这个钩子，用来在智能体页面显示代理正在做什么。",
       "typeOnly": "这是 {type} 钩子。Atlas 只显示它存在，不显示它发送的内容。"
     },
     "reading": "正在读取 {file}",

@@ -10,6 +10,12 @@ routes: [/agents]
 
 ### `/agents` — Agents
 
+On a codebase folder this page has no rail tile since 2026-12-20 (decision "Agent setup moves
+into Harness"): its address, with `?tab=`, `?mcp=` and `?install=`, opens Harness › Setup
+(`/architecture?view=setup`), which renders the same sections. A wiki or organization folder, no
+folder and the example keep this page and its tile; the codebase rail's Agents tile is the
+Agents page of waiting and working sessions ([Work status](./work-status.md)).
+
 The page's tabs are Chat agents, MCP and Models, in the order of
 `src/views/agents/lib/agents-tab-state.ts`. `?tab=mcp` (or the old `?mcp=connectors` and
 `?install=` addresses) selects MCP, `?tab=models` selects Models, `?tab=agents` selects Chat

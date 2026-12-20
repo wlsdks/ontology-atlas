@@ -8,10 +8,11 @@
     "conflictsAria": "{label}、{count, plural, =0 {なし} other {#組がコンフリクト}}"
   },
   "views": {
-    "improve": "改善",
+    "setup": "セットアップ",
     "context": "コンテキスト",
     "guardrails": "ガードレール",
-    "checks": "検証",
+    "checks": "フック・CI",
+    "improve": "改善",
     "conflicts": "コンフリクト",
     "experiments": "実験記録"
   },
@@ -274,8 +275,8 @@
       "twoFilesCodexPart": "{tools}のみ2回実行されることがあります",
       "twoFilesCodexPartHint": "{tools}の部分は{files}の両方にあります。Codexは1つのイベントで2回実行することがあります。",
       "needsReview": "承認が必要",
-      "workStatus": "作業室が追加",
-      "workStatusHint": "作業室が、エージェントの作業を表示するために追加したフックです。",
+      "workStatus": "エージェントを表示するためにAtlasが追加",
+      "workStatusHint": "エージェント画面でエージェントの作業を表示するために、Atlasが追加したフックです。",
       "typeOnly": "{type}フックです。Atlasはこのフックがあることだけを表示し、何を送るかは表示しません。"
     },
     "reading": "{file}を読み込み中",

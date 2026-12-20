@@ -13,7 +13,9 @@ for (const width of [1440, 1920, 2560]) {
     await page.setViewportSize({ width, height: 900 });
     await installDesktopRailRuntime(page);
     await mountDesktopVault(page);
-    await page.getByTestId("app-nav-rail-item-agents").click();
+    // A code folder keeps agent setup in Harness › Setup.
+    await page.getByTestId("app-nav-rail-item-architecture").click();
+    await page.locator("#harness-tab-setup").click();
     // A folder no agent reads yet lands on MCP; this measures the chat tab.
     await page.getByTestId("agents-tab-agents").click();
     const stage = page.getByTestId("agents-chat-empty");
@@ -72,7 +74,9 @@ for (const width of [1512, 1920]) {
     ];
     await installDesktopRailRuntime(page, {}, { fast: runtimes, probed: runtimes });
     await mountDesktopVault(page);
-    await page.getByTestId("app-nav-rail-item-agents").click();
+    // A code folder keeps agent setup in Harness › Setup.
+    await page.getByTestId("app-nav-rail-item-architecture").click();
+    await page.locator("#harness-tab-setup").click();
     // A folder no agent reads yet lands on MCP; this measures the chat tab.
     await page.getByTestId("agents-tab-agents").click();
     for (const { id, label } of runtimes) {

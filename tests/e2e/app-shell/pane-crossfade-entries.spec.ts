@@ -75,9 +75,9 @@ test('a destination shortcut crossfades the pane to another screen', async ({ pa
     page,
     async () => {
       await page.keyboard.press('g');
-      await page.keyboard.press('a');
+      await page.keyboard.press('w');
     },
-    /\/en\/agents\//,
+    /\/en\/work-status\//,
   );
 
   expect(crossfaded, 'the pane crossfades from Library to Agents').toBe(true);
@@ -101,7 +101,7 @@ test('a tour of the screens captures no picture of any of them', async ({ page }
   const rail = page.getByRole('navigation', { name: 'Primary navigation' });
 
   let crossfades = 0;
-  for (const [tile, address] of [['changes', /\/changes\//], ['library', /\/library\//], ['git', /\/git\//], ['agents', /\/agents\//]] as const) {
+  for (const [tile, address] of [['changes', /\/changes\//], ['library', /\/library\//], ['git', /\/git\//], ['workStatus', /\/work-status\//]] as const) {
     const frames = await paneFramesWhile(page, () => rail.getByTestId(`app-nav-rail-item-${tile}`).click(), address);
     if (frames.length > 0) crossfades += 1;
   }
@@ -112,7 +112,7 @@ test('a tour of the screens captures no picture of any of them', async ({ page }
 
 test('leaving the map, the map is gone before the next screen draws, with or without reduced motion', async ({ page }) => {
   const rail = page.getByRole('navigation', { name: 'Primary navigation' });
-  for (const [reducedMotion, tile, address] of [['no-preference', 'changes', /\/en\/changes\//], ['reduce', 'agents', /\/en\/agents\//]] as const) {
+  for (const [reducedMotion, tile, address] of [['no-preference', 'changes', /\/en\/changes\//], ['reduce', 'workStatus', /\/en\/work-status\//]] as const) {
     await page.emulateMedia({ reducedMotion });
     await page.goto('/en/topology/?guides=off&e2e=1');
     await waitForMapSettled(page);
