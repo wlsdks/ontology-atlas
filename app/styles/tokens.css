@@ -465,6 +465,11 @@
    * `--git-setup-measure` (520, one task column) and `--measure-stage-column` (640, a whole stage).
    */
   --measure-note-column: 560px;
+  /*
+   * One cell of a session tally (`SessionTally`): one session, square. The smallest the persona
+   * panel read without hunting for a legend; the 5px Workshop pips (`--workshop-pip-size`) failed.
+   */
+  --measure-tally-cell: 14px;
 
   /*
    * Harness › Checks marks (`HarnessMark`): one step for the path, group headings and verdicts, so the

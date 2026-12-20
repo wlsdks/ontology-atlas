@@ -1,7 +1,7 @@
 {
   "ariaLabel": "주요 이동",
   "organization": "조직",
-  "forYou": "당신 차례",
+  "forYou": "내 차례",
   "map": "지도",
   "architecture": "하네스",
   "docs": "온톨로지",
@@ -14,7 +14,7 @@
   "changes": "검토",
   "workStatus": "작업실",
   "hints": {
-    "forYou": "에이전트와 화면 곳곳에서 당신만 정할 수 있는 것",
+    "forYou": "에이전트가 혼자 정하지 않고 남긴 것",
     "map": "코드가 하는 일을 이어진 개념으로 그린 지도",
     "changes": "에이전트 작업 뒤에 볼 곳: 검토할 것, 미검증 줄, 머지된 변경",
     "projects": "프로젝트를 도메인별로 나눠 각 도메인의 개념을 보여 줘요",
@@ -48,5 +48,5 @@
   "measures": "지표",
   "flow": "흐름",
   "today": "오늘",
-  "forYouBadge": "당신을 기다리는 것 {count}개"
+  "forYouBadge": "기다리는 것 {count}개"
 }

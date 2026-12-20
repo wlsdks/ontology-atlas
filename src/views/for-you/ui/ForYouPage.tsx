@@ -64,8 +64,7 @@ export function ForYouPage() {
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status');
   const [settledAt, setSettledAt] = useState(0);
-  const sources = useForYouSources(settledAt);
-  const { rootPath, ...reads } = sources;
+  const { reads, rootPath, harnessActions } = useForYouSources(settledAt);
   const nowMs = useNow();
 
   const latest = useRef({ reads, rootPath });
@@ -112,6 +111,7 @@ export function ForYouPage() {
       initialKey={initialKey}
       onSelect={onSelect}
       openFolder={<OpenVaultCta testId="for-you-open-vault" />}
+      harnessActions={harnessActions}
     />
   );
 }
