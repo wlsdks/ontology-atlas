@@ -17,21 +17,23 @@ use std::process::{Command, Stdio};
 use crate::sandbox::{private_objects, read_only_git};
 use crate::scope::Scope;
 
-/// The first link inside `folder`, read without following any.
+/// The first link inside `folder`, read without following any. Anything but a file, a folder or
+/// a link (a pipe would stall Git), and any folder that cannot be read, is an error: the walk
+/// must see everything Git outside the sandbox could pass through.
 pub(crate) fn first_link(folder: &Path) -> Result<Option<PathBuf>, String> {
-    let entries = std::fs::read_dir(folder).map_err(|err| format!("objects-failed:{err}"))?;
-    for entry in entries {
-        let entry = entry.map_err(|err| format!("objects-failed:{err}"))?;
-        let kind = entry
-            .file_type()
-            .map_err(|err| format!("objects-failed:{err}"))?;
+    let failed = |err: std::io::Error| format!("{}: {err}", folder.display());
+    for entry in std::fs::read_dir(folder).map_err(failed)? {
+        let entry = entry.map_err(failed)?;
+        let kind = entry.file_type().map_err(failed)?;
         if kind.is_symlink() {
             return Ok(Some(entry.path()));
         }
-        if kind.is_dir()
-            && let Some(link) = first_link(&entry.path())?
-        {
-            return Ok(Some(link));
+        if kind.is_dir() {
+            if let Some(link) = first_link(&entry.path())? {
+                return Ok(Some(link));
+            }
+        } else if !kind.is_file() {
+            return Err(format!("{}: not a file or folder", entry.path().display()));
         }
     }
     Ok(None)

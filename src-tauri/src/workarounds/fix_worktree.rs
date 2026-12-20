@@ -271,14 +271,28 @@ pub(super) fn list_in(
 /// The fix `fix_id` names, read again from Git, with its worktree where Atlas put it. Refuses a
 /// name Atlas would not have made, a fix not started or listed in this run, and a branch without
 /// Atlas's settings; a worktree moved or deleted by hand, or whose `.git` file no longer leads to
-/// the repository's own record of it, is `worktree-gone`.
+/// the repository's own record of it, is `worktree-gone`. Each call walks Git's folders of the fix
+/// for links a command left (`fix_sandbox::guard_git_folders`); a fix that fails it is
+/// `fix-untrusted` from then until it is discarded.
 pub(crate) fn located(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Result<Fix, String> {
     let fix = found(starts, fixes_root, fix_id)?;
     // Every caller runs `git` in the worktree next; one whose `.git` file no longer leads to its
     // own record would run it in another repository.
-    if verified_admin(&common_dir(&fix.repo_root)?, &fix.worktree).is_none() {
+    let common = common_dir(&fix.repo_root)?;
+    let Some(admin) = verified_admin(&common, &fix.worktree) else {
         return Err(WORKTREE_GONE.to_string());
+    };
+    // Nor may that `git` pass through a link a sandboxed command left in Git's folders of the fix;
+    // a fix whose folders cannot be checked is no longer trusted at all.
+    let temp_parent = temp_parent_of(&fix.worktree);
+    let mut folders = vec![admin, fix_sandbox::private_objects_in(&temp_parent)];
+    if let Some(base) = repository::check_worktree(&fix)?
+        && let Some(base_admin) = repository::recorded_admin(&common, &base)
+    {
+        folders.push(base_admin);
     }
+    fix_sandbox::guard_git_folders(&temp_parent, &folders)
+        .map_err(|_| fix_sandbox::UNTRUSTED_CODE.to_string())?;
     Ok(fix)
 }
 

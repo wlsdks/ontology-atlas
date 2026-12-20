@@ -649,6 +649,10 @@ fn a_lock_made_after_a_clean_end_goes_before_the_next_command_once_stale() {
         )
         .unwrap();
     assert_eq!(ran.stdout, "free\n", "{ran:?}");
+    assert!(
+        ran.stderr.contains("removed a packed-refs.lock"),
+        "the person is told: {ran:?}"
+    );
 
     std::fs::write(&lock, "").unwrap();
     age(&lock);
@@ -666,4 +670,46 @@ fn age(file: &Path) {
         .unwrap()
         .set_modified(back)
         .unwrap();
+}
+
+/// The fourth review's reproduction: a folder holding a link, made unreadable but still passable
+/// in the temporary folder and moved into the administrative folder. The walk cannot read it, so
+/// Atlas stops trusting the fix and runs nothing more in it; the file the link leads to stays as
+/// it was. Changing a mode there directly is refused.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_folder_the_walk_cannot_read_makes_the_fix_untrusted() {
+    let fix = Fix::new();
+    let outside = fix.outside.join("precious.txt");
+    std::fs::write(&outside, "precious\n").unwrap();
+    let admin = fix.scope.places.admin_folders[0].clone();
+    let refused = fix
+        .run(
+            &format!(
+                "chmod 300 '{0}/logs' || chmod +a 'everyone deny list' '{0}/logs' || echo kept",
+                admin.display()
+            ),
+            None,
+        )
+        .unwrap();
+    assert_eq!(refused.stdout, "kept\n", "{refused:?}");
+    let line = format!(
+        "mkdir \"$TMPDIR/logs\" && ln -s '{outside}' \"$TMPDIR/logs/HEAD\" && \
+         chmod 300 \"$TMPDIR/logs\" && rm -rf '{admin}/logs' && \
+         mv \"$TMPDIR/logs\" '{admin}/logs' && echo moved",
+        outside = outside.display(),
+        admin = admin.display(),
+    );
+    let ran = fix.run(&line, None).unwrap();
+    assert_eq!(ran.stdout, "moved\n", "{ran:?}");
+    assert!(ran.stderr.contains(crate::UNTRUSTED_LINE), "{ran:?}");
+    assert!(crate::untrusted(&fix.scope.places.temp_parent).is_some());
+    assert_eq!(
+        fix.run("true", None),
+        Err(NotRun::Untrusted(crate::UNTRUSTED_LINE.to_string()))
+    );
+    assert_eq!(std::fs::read_to_string(&outside).unwrap(), "precious\n");
+    // Let the test's folder go.
+    let logs = admin.join("logs");
+    std::fs::set_permissions(&logs, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
 }

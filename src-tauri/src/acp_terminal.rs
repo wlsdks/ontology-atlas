@@ -208,8 +208,16 @@ pub(crate) fn create_terminal(
     let fix = sessions
         .fix_session(session_id)?
         .ok_or("not-a-fix-session")?;
-    // A discarded fix has no folders, and nothing of it runs any more, asked or not.
-    let scope = fix.scope(starts, home)?;
+    // A discarded fix has no folders, and nothing of it runs any more, asked or not; nor does an
+    // untrusted one, whose folders Git outside the sandbox would follow somewhere else. Finding
+    // the scope walks them again, so a card-approved command starts only on checked folders.
+    let scope = fix.scope(starts, home).map_err(|code| {
+        if code == fix_sandbox::UNTRUSTED_CODE {
+            fix_sandbox::UNTRUSTED_LINE.to_string()
+        } else {
+            code
+        }
+    })?;
     if let Some(token) = approval {
         let plan = take_card(terminals, session_id, token)?;
         return start(terminals, session_id, &fix, &scope, plan, home, false);
@@ -274,8 +282,8 @@ fn start(
     let terminal = if sandboxed {
         let cwd = fix_sandbox::command_folder(&scope.places.folders, plan.cwd.as_deref())
             .ok_or("fix-cwd-outside")?;
+        let end = fix_sandbox::CommandEnd::before(scope)?;
         let temp = fix_sandbox::temp_folder(&scope.places.temp_parent, &terminal_id)?;
-        let end = fix_sandbox::CommandEnd::before(scope);
         let mut command = fix_sandbox::sandboxed_command(program, &cwd, scope, &temp);
         crate::child_process::no_console::hide_console(&mut command);
         Terminal::spawn(owner, command, plan.output_limit, Some(temp), Some(end))?

@@ -13,12 +13,14 @@ mod sandbox;
 mod scope;
 mod tail;
 
-pub use end::{CommandEnd, clear_left_lock};
+pub use end::{
+    CommandEnd, UNTRUSTED_CODE, UNTRUSTED_LINE, clear_left_lock, guard_git_folders, untrusted,
+};
 pub use refusal::{Refusal, refusal};
 pub use run::{Limits, NotRun, Ran, Stopped, run_line};
 pub use sandbox::{
     AGENT_CONFIG_NAMES, Program, SANDBOX_PROGRAM, approved_command, private_objects,
-    sandboxed_command, temp_folder,
+    private_objects_in, sandboxed_command, temp_folder,
 };
 pub use scope::{Hidden, Places, SCOPE_VARIABLE, Scope, command_folder, folder_id};
 pub use tail::Tail;

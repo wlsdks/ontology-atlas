@@ -118,12 +118,19 @@ pub struct Rules {
     secret: Vec<Place>,
     /// The writable places where no link may be made, as profile filters.
     link_free: String,
+    /// The writable places whose modes, flags, owner and access lists stay as Git made them.
+    walked: String,
 }
 
 /// The fix's own object store, beside its temporary folders: a commit writes its objects here and
 /// reads the repository's through Git's alternates, so the shared store is never written.
 pub fn private_objects(places: &Places) -> PathBuf {
-    places.temp_parent.join("objects")
+    private_objects_in(&places.temp_parent)
+}
+
+/// `private_objects` from the fix's `temp_parent` alone.
+pub fn private_objects_in(temp_parent: &Path) -> PathBuf {
+    temp_parent.join("objects")
 }
 
 /// Where a fix's command may write: the fix's folders, its temporary folder, its own object store,
@@ -227,7 +234,7 @@ pub fn rules(scope: &Scope, temp: &Path) -> Rules {
     }
     // Git's places hold no link: what Atlas reads there after a command is what the command
     // wrote, not what a link leads to. A folder moved in from elsewhere can still carry one, so
-    // `objects::keep_new_objects` checks again.
+    // `end` walks them again and stops trusting the fix if it cannot.
     let link_free = writable
         .iter()
         .filter(|place| {
@@ -238,6 +245,13 @@ pub fn rules(scope: &Scope, temp: &Path) -> Rules {
         })
         .map(Place::rule)
         .collect();
+    // The folders `end` walks keep the modes Git gave them: a folder made unreadable there would
+    // hide a link from the walk while Git outside still passes through it.
+    let walked = writable
+        .iter()
+        .filter(|place| place.name.starts_with("ADMIN_") || place.name == "OBJECTS")
+        .map(Place::rule)
+        .collect();
     Rules {
         writable,
         closed,
@@ -245,6 +259,7 @@ pub fn rules(scope: &Scope, temp: &Path) -> Rules {
         readable,
         secret,
         link_free,
+        walked,
     }
 }
 
@@ -273,6 +288,10 @@ impl Rules {
         text.push_str(&format!(
             "(deny file-write-create (require-all (vnode-type SYMLINK) (require-any{})))",
             self.link_free
+        ));
+        text.push_str(&format!(
+            "(deny file-write-mode file-write-flags file-write-owner file-write-acl{})",
+            self.walked
         ));
         text.push_str(&self.read_rules());
         text

@@ -400,3 +400,32 @@ fn a_fix_whose_git_file_leads_elsewhere_is_gone() {
     assert_eq!(fixture.judge(None), FixVerdict::WorktreeGone);
     assert_eq!(fixture.prepare().err().as_deref(), Some("worktree-gone"));
 }
+
+/// A fix whose Git folders hide something from the walk is untrusted: the app runs no `git` of its
+/// own there any more, and discarding it still works.
+#[test]
+fn a_fix_whose_git_folders_cannot_be_checked_runs_no_app_git_and_can_be_discarded() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let fixture = Fixture::new();
+    fixture.remove_late_focus();
+    let common = fixture.repo.join(".git");
+    let admin = super::super::fix_worktree::verified_admin(&common, &fixture.worktree).unwrap();
+    let hidden = admin.join("hidden");
+    fs::create_dir(&hidden).unwrap();
+    std::os::unix::fs::symlink(fixture.repo.join("README.md"), hidden.join("HEAD")).unwrap();
+    fs::set_permissions(&hidden, fs::Permissions::from_mode(0o300)).unwrap();
+
+    assert_eq!(
+        fixture.prepare().err().as_deref(),
+        Some(fix_sandbox::UNTRUSTED_CODE)
+    );
+    assert_eq!(
+        fs::read_to_string(fixture.repo.join("README.md")).unwrap(),
+        "repo\n"
+    );
+
+    fs::set_permissions(&hidden, fs::Permissions::from_mode(0o755)).unwrap();
+    super::super::fix_worktree::discard_in(&fixture.starts, &fixture.fixes, &fixture.fix_id)
+        .unwrap();
+    assert!(!fixture.worktree.exists());
+}
