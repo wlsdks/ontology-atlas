@@ -107,9 +107,9 @@ struct Reader {
     answered: Vec<(u32, String)>,
 }
 
-/// Held through one read: the list call (killed after 5 s) and at most 1 MiB of files per joined
-/// session. An ask finding it held answers `None` at once, so no page ask waits on it; only a
-/// switch waits out the read in flight.
+/// Held through one read: one list call per config home, one after another (each killed after
+/// 5 s), and at most 1 MiB of files per joined session. An ask finding it held answers `None` at
+/// once, so no page ask waits on it; only a switch waits out the read in flight.
 static READER: Mutex<Option<Reader>> = Mutex::new(None);
 
 /// Each Claude Code session standing in one of the repository's worktrees, with what it says of
@@ -274,16 +274,81 @@ pub(crate) fn claude_sessions(processes: &[AgentProcess]) -> Vec<SeenSession> {
     sessions
 }
 
+/// At most this many config homes are asked, one after another, so one read ends within
+/// `HOMES_CAP` times the call's time limit.
+#[cfg(target_os = "macos")]
+pub(crate) const HOMES_CAP: usize = 8;
+
+/// The sessions of every config home: `~/.claude` asked as before, each other home named to the
+/// program by `CLAUDE_CONFIG_DIR`.
 #[cfg(target_os = "macos")]
 fn read_list(working_folder: &Path, keep_names: bool) -> Result<Vec<ListedSession>, ReadStatus> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let home = home.ok_or(ReadStatus::NotFound)?;
     let program = call::installed_program(&home).ok_or(ReadStatus::NotFound)?;
-    let command = call::list_command(&program, &home, working_folder);
-    listed_from(
-        call::run_capped(command, call::TIME_LIMIT, call::OUTPUT_CAP_BYTES),
-        keep_names,
-    )
+    read_homes(&program, &home, &config_homes(), working_folder, keep_names)
+}
+
+/// `read_list` with its program, home folder and config homes given.
+#[cfg(target_os = "macos")]
+pub(crate) fn read_homes(
+    program: &Path,
+    home: &Path,
+    homes: &[PathBuf],
+    working_folder: &Path,
+    keep_names: bool,
+) -> Result<Vec<ListedSession>, ReadStatus> {
+    let default_home = home.join(".claude");
+    listed_across(homes, keep_names, |config_home| {
+        let config_dir = (config_home != default_home).then_some(config_home);
+        let command = call::list_command(program, home, config_dir, working_folder);
+        call::run_capped(command, call::TIME_LIMIT, call::OUTPUT_CAP_BYTES)
+    })
+}
+
+/// Each config home's list, asked one home after another through `call`, merged with one row per
+/// session. A home with no `sessions/` folder holds no session, so nothing runs for it; past
+/// `HOMES_CAP` homes nothing runs either. A home whose call fails leaves the others' rows; only
+/// when every call fails is the read a failure, told by the first home's reason.
+/// O(homes + listed²).
+#[cfg(target_os = "macos")]
+pub(crate) fn listed_across(
+    homes: &[PathBuf],
+    keep_names: bool,
+    mut call: impl FnMut(&Path) -> Result<Vec<u8>, call::CallFailure>,
+) -> Result<Vec<ListedSession>, ReadStatus> {
+    let mut merged: Vec<ListedSession> = vec![];
+    let mut read_any = false;
+    let mut failure = None;
+    let asked = homes
+        .iter()
+        .filter(|config_home| config_home.join("sessions").is_dir())
+        .take(HOMES_CAP);
+    for config_home in asked {
+        match listed_from(call(config_home), keep_names) {
+            Ok(listed) => {
+                read_any = true;
+                for session in listed {
+                    if !merged.iter().any(|kept| same_session(kept, &session)) {
+                        merged.push(session);
+                    }
+                }
+            }
+            Err(status) => {
+                failure.get_or_insert(status);
+            }
+        }
+    }
+    match failure {
+        Some(status) if !read_any => Err(status),
+        _ => Ok(merged),
+    }
+}
+
+/// Two listed entries are one session when they share a pid or a session id.
+#[cfg(target_os = "macos")]
+fn same_session(kept: &ListedSession, other: &ListedSession) -> bool {
+    kept.pid == other.pid || (kept.key.is_some() && kept.key == other.key)
 }
 
 /// The list in what a call printed, or the reason there is none.
