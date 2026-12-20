@@ -9,8 +9,8 @@ area: product
 
 Ontology Atlas is a desktop app for work you hand to AI agents. You and your
 agent keep a map of your code, or of a client's teams and systems when you work
-inside their company, as Markdown files in a folder on your computer. Every
-connection on the map says why it is there.
+inside their company, as Markdown files in a folder on your computer. Each
+dependency on the map can say why it is there.
 
 A **Code** folder holds a map of what your code builds and why; Claude Code,
 Codex, Cursor and Antigravity read and update it over MCP (Model Context

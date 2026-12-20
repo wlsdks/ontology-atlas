@@ -12,7 +12,7 @@ export function llmsTxt(): string {
   const guide = GUIDE_PAGES.map((page) => `- [${titles[page.titleKey] ?? page.segment}](${SITE_URL}/en/${guideCanonicalPath(page)}/)`).join('\n');
   return `# Ontology Atlas
 
-> Your agent did the work. See on the map what changed and what is yours to decide. Ontology Atlas is a desktop app for work you hand to AI agents. You and your agent keep a map of your code, or of a client's teams and systems when you work inside their company, as Markdown files in a folder on your computer. Every connection on the map says why it is there.
+> Your agent did the work. See on the map what changed and what is yours to decide. Ontology Atlas is a desktop app for work you hand to AI agents. You and your agent keep a map of your code, or of a client's teams and systems when you work inside their company, as Markdown files in a folder on your computer. Each dependency on the map can say why it is there.
 
 - One Markdown file per concept, in an \`atlas/\` folder of your repository, versioned and reviewed in Git like the code.
 - Claude Code, Codex, Cursor and Antigravity read the map over MCP before a task. Every agent edit is a Markdown diff you keep, correct or revert; in the app's own chat a Markdown edit applies at once and Undo takes it back.
