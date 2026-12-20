@@ -254,13 +254,11 @@ merge commit once `main` has moved on.
 The version pull request changes `package.json`, so its CI run executes every
 lane. When a last change still has to ship, put the version commit on that
 change's branch (or on the integration branch of parallel work) so one CI run
-covers both. Otherwise merge `origin/main` into the version branch and run
-`pnpm pr:land <version>` after everything else has merged, since the tag must
-name the head it leaves on `main`. From that merge until the release run ends,
-`pnpm pr:land` merges nothing else, so no other session has to be asked to wait;
-tag and dispatch within 15 minutes. A beta of a version `main` already carries
-is covered only from its dispatch. To land a fix a failing run needs, cancel
-that run first.
+covers both. Otherwise merge `origin/main` into the version branch and land it
+with `pnpm pr:land <version>`. Other pull requests keep landing meanwhile and
+while the release runs: the release builds the tagged commit, not `main`'s head.
+A run that fails is dispatched again with the same tag at the same commit; a fix
+it needs lands on `main` and is cut as the next version or `-beta.N`.
 
 Prepare the version branch as soon as it contains all of `main` and its own last
 commit is pushed. This starts, on the branch, the release files, a full-set

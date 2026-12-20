@@ -39,14 +39,12 @@ export function component(number, extra = {}) {
  * - `runJobs(runId, attempt)` lists a run's jobs on its latest attempt; `null` reads as unreadable.
  * - `mainHead()` is `origin/main`'s sha now; a test moves `main` by returning another.
  * - `mainConflicts` is the set of numbers whose trial merge onto `main` conflicts.
- * - `releaseRuns(now)` lists the release workflow's runs, newest first; `bump(now)` is when `main`'s
- *   newest commit set a version, or `null`.
  * - `sharedTests(input)` answers the shared-tests run of a head behind `main`; every call is in `calls`.
  * - `landings` holds each line the landing log wrote.
  */
 const MAIN = 'main'.padEnd(40, '0');
 
-export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], ownRuns = () => [], jobs = () => 0, runJobs = () => null, mainHead = () => MAIN, mainConflicts = new Set(), releaseRuns = () => [], bump = () => null, sharedTests = () => ({ state: 'passed', count: 0, command: 'pnpm exec vitest run tests/contract', detail: 'every command exited 0' }) } = {}) {
+export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], ownRuns = () => [], jobs = () => 0, runJobs = () => null, mainHead = () => MAIN, mainConflicts = new Set(), sharedTests = () => ({ state: 'passed', count: 0, command: 'pnpm exec vitest run tests/contract', detail: 'every command exited 0' }) } = {}) {
   const calls = [];
   const events = [];
   let clock = Date.parse('2026-09-26T10:00:00Z');
@@ -177,7 +175,6 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
       const train = trains.get(Number(String(sha).slice('train-head-'.length)));
       return train ? runs(train.components) : ownRuns(sha);
     },
-    listReleaseRuns: () => releaseRuns(clock),
     countRunJobs: (runId) => jobs(runId),
     listRunJobs: (runId) => {
       calls.push(['listRunJobs', runId]);
@@ -218,9 +215,8 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
     },
     showFile: (ref, path) => {
       if (path !== 'package.json') return null;
-      return JSON.stringify({ version: ref === 'origin/main' && bump(clock) !== null ? '2.0.0' : '1.0.0' });
+      return JSON.stringify({ version: '1.0.0' });
     },
-    commitMs: () => bump(clock),
     hasCommit: () => true,
     mergeTreeClean: (left, right) => !mainConflicts.has(byHead(right)?.number),
     mergeBase: () => 'base'.padEnd(40, '0'),

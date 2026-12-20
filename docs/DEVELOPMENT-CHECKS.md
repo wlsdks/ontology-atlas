@@ -348,12 +348,9 @@ minutes, the minutes it waited on each cause (`CI running`, `train`,
 outcome (`merged`, `queued`, `not merged`). It stays on this machine and is
 never tracked.
 
-While a `Release Desktop` run is unfinished, `pnpm pr:land` merges nothing: it
-prints the run it waits for, CI goes on, and a green pull request or train
-merges when the run ends. The wait also covers the 15 minutes after a commit
-sets a new version on `main`, until that version's run starts, and it ignores a
-run left unfinished for two hours. `gh run cancel <run>` gives a release up and
-ends the wait.
+A `Release Desktop` run never holds `pnpm pr:land`: the release builds the
+commit its tag names, a commit `main` had, so `main` keeps merging while it
+runs (`docs/DESKTOP-MACOS.md`, "Release runbook").
 
 ## Lane budgets
 
