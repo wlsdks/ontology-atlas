@@ -11,7 +11,7 @@
 
 <p align="center">
   Ontology Atlas is a desktop app for work you hand to AI agents.<br />
-  You and your agent build a Markdown map of your code or of a customer's organization together, and every line on the map says what it rests on.
+  You and your agent keep a map of your code, or of a client's teams and systems when you work inside their company, as Markdown files in a folder on your computer. Each dependency on the map can say why it is there.
 </p>
 
 <p align="center">
@@ -171,10 +171,10 @@ Your agent reaches the folder two ways:
 
 ## What stays on your computer, and what leaves
 
-- No account, no Atlas server and no telemetry. Your map stays plain Markdown in your folder.
+- No account, no Atlas server and no telemetry. Your map stays plain Markdown in a folder you choose: an `atlas/` folder Atlas creates inside your project once you confirm, a new folder under `~/Ontology Atlas`, or any folder you pick.
 - Model calls with your API key or a local model are opt-in, and each records its destination in `.ontology-atlas/llm-audit.jsonl`.
 - A connected coding agent may send your prompt and what it reads to its own provider; Atlas's log does not cover those transfers.
-- The app asks ontologyatlas.com whether a newer version exists; turn it off in Settings › About.
+- To see whether a newer version exists, the app reads one public file from ontologyatlas.com. The request carries no file, folder name or account; turn it off in Settings › About.
 
 [Trust](docs/guide/trust.md) · [Security](SECURITY.md)
 
