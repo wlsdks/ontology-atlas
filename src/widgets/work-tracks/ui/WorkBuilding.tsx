@@ -116,18 +116,6 @@ function sameRoomProps(a: RoomProps, b: RoomProps) {
 
 const Room = memo(DrawnRoom, sameRoomProps);
 
-/** A waiting room's state words on its face now, which open Needs input (`WaitWords`). */
-const waitWordsOf = (room: HTMLElement) => room.querySelector<HTMLElement>(':scope > [data-room-face]:not([data-face-leaving]) [data-room-wait]');
-
-/** Whether the pointer is over a waiting room's state words, under the button that covers the room. */
-function overWaitWords(event: ReactPointerEvent<HTMLDivElement>): boolean {
-  const target = event.target instanceof Element ? event.target : null;
-  if (target?.closest('[data-room-wait]')) return true;
-  if (!target?.matches('[data-room-press]')) return false;
-  const rect = waitWordsOf(event.currentTarget)?.getBoundingClientRect();
-  return rect !== undefined && event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
-}
-
 /**
  * One room's frame. Its element sits at its box by transform. When the building gives it a new size,
  * its old face stays at the old size, showing what it showed, only while its content fades to the room's wall
@@ -193,14 +181,6 @@ function DrawnRoom({ room, live, box, copy, retiring, showOwner, alone, reduced,
     return () => fades.forEach(fade => fade.cancel());
   }, [retiring, reduced]);
 
-  // The button covering the room lets the pointer through to a waiting room's state words while
-  // over them, so they open Needs input and the rest of the room still opens its panel.
-  const [overWait, setOverWait] = useState(false);
-  const waitable = Boolean(onPress) && !ghost && room.state.kind === 'waiting';
-  const trackWait = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const over = overWaitWords(event);
-    if (over !== overWait) setOverWait(over);
-  };
   const look = roomLook(room.state);
   const style = {
     transform: translate(ghost?.from ?? box),
@@ -221,9 +201,6 @@ function DrawnRoom({ room, live, box, copy, retiring, showOwner, alone, reduced,
       data-room-retiring={retiring || undefined}
       data-room-alert={ghost ? undefined : roomAlertOf(room.state) ?? undefined}
       data-room-pressed={pressed || undefined}
-      data-over-wait={(waitable && overWait) || undefined}
-      onPointerMove={waitable ? trackWait : undefined}
-      onPointerLeave={waitable && overWait ? () => setOverWait(false) : undefined}
       data-session={ghost ? undefined : room.session?.key}
       data-room-flashes={ghost ? undefined : live.flash}
       aria-hidden={ghost ? true : undefined}

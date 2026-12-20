@@ -61,24 +61,41 @@
   inset: 0;
   z-index: 4;
   padding: 0;
-  border: 1px solid transparent;
+  border: 0;
   background: transparent;
   cursor: pointer;
+}
+
+/* The button's outline, drawn over the face so it shows even where a face lies over the button. */
+.room::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border: 1px solid transparent;
+  pointer-events: none;
   transition: border-color var(--motion-fast) var(--motion-ease);
 }
 
-.press:hover {
+.room:has(> .press:hover)::before {
   border-color: color-mix(in srgb, var(--ink) 40%, transparent);
 }
 
-.room[data-room-pressed] .press {
+.room[data-room-pressed]::before {
   border-color: color-mix(in srgb, var(--ink) 80%, transparent);
 }
 
-/* Over a waiting room's state words the button lets the pointer through, so the words open Needs input. */
-.room[data-over-wait] > .press {
+/*
+ * A waiting room's state words open Needs input: the face holding them lies over the button but lets
+ * the pointer through everywhere except the words, so the rest of the room still opens its panel.
+ */
+.room > [data-room-face]:not([data-face-leaving]):has([data-room-wait]) {
+  z-index: 5;
   pointer-events: none;
-  border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+.room > [data-room-face] [data-room-wait] {
+  pointer-events: auto;
 }
 
 .press:focus-visible {
