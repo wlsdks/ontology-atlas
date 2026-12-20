@@ -9,6 +9,7 @@ description: "Ties a return pickup and a re-shipment into one case, so no money 
 domain: domains/support
 dependencies: [capabilities/return-pickup, capabilities/stock-reservation]
 elements: [elements/exchange-record]
+relation_notes: { capabilities/return-pickup: "An exchange ties a return pickup to a re-shipment, so the old item comes back through Return Pickup's courier visit.", capabilities/stock-reservation: "An exchange stands only if the replacement is in stock and set aside, which is the hold Stock Reservation places." }
 ---
 
 # Exchange Request

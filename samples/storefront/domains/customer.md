@@ -9,6 +9,7 @@ description: "This area owns two questions: is the person at the screen really t
 capabilities: [capabilities/account-closure, capabilities/address-book, capabilities/login, capabilities/membership-tier, capabilities/signup, capabilities/wishlist]
 elements: [elements/address-record, elements/customer-account, elements/login-session, elements/tier-rule, elements/wishlist-entry]
 relates: [domains/marketing, domains/order]
+relation_notes: { domains/marketing: "Marketing & Promotions chooses whom to write to, but only within the consents this area keeps.", domains/order: "This area holds facts about the person and Orders holds what was bought; account closure cuts the two apart so the orders remain." }
 ---
 
 # Customers

@@ -345,11 +345,11 @@ describe('sample locale overlay', () => {
   const english = (frontmatter, body) => `---\n${frontmatter}\n---\n\n${body}\n`;
   const ORDER = 'uid: 1\nslug: domains/order\nkind: domain\ntitle: Orders\ndescription: "Owns the order."';
 
-  async function sampleWith(overlayFiles) {
+  async function sampleWith(overlayFiles, englishOrder = english(ORDER, '# Orders\n\nSee [[domains/payment|payment]].')) {
     const root = await mkdtemp(path.join(os.tmpdir(), 'docs-vault-overlay-'));
     const sample = path.join(root, 'sample');
     await mkdir(path.join(sample, 'domains'), { recursive: true });
-    await writeFile(path.join(sample, 'domains/order.md'), english(ORDER, '# Orders\n\nSee [[domains/payment|payment]].'), 'utf8');
+    await writeFile(path.join(sample, 'domains/order.md'), englishOrder, 'utf8');
     await writeFile(path.join(sample, 'domains/payment.md'), english('uid: 2\nslug: domains/payment\nkind: domain\ntitle: Payments', '# Payments'), 'utf8');
     // Only a two-letter suffix names an overlay.
     await mkdir(path.join(root, 'sample.toolong'), { recursive: true });
@@ -387,6 +387,20 @@ describe('sample locale overlay', () => {
       assert.match(overlay.content['domains/order'], /# 주문/);
     } finally {
       await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('takes a translated relation reason but refuses one that notes another relation', async () => {
+    const noted = (note) => `${ORDER}\nrelates: [domains/payment]\nrelation_notes: { ${note} }`;
+    const englishOrder = english(noted('domains/payment: "An order is final once payment ends."'), '# Orders\n\nSee [[domains/payment|payment]].');
+    const translated = await sampleWith({ 'domains/order.md': english(noted('domains/payment: "결제가 끝나야 주문이 확정됩니다."'), '# 주문\n\n[[domains/payment|결제]]를 봅니다.') }, englishOrder);
+    const other = await sampleWith({ 'domains/order.md': english(noted('domains/refund: "환불"'), '# 주문\n\n[[domains/payment|결제]]를 봅니다.') }, englishOrder);
+    try {
+      assert.deepEqual(translated.build().docs.map((doc) => doc.slug), ['domains/order']);
+      assert.throws(other.build, /domains\/order\.md notes other relations in `relation_notes`/);
+    } finally {
+      await rm(translated.root, { recursive: true, force: true });
+      await rm(other.root, { recursive: true, force: true });
     }
   });
 

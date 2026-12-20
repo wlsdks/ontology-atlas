@@ -9,6 +9,7 @@ description: "Turns a cart into a concrete proposal: these items, to this addres
 domain: domains/order
 dependencies: [capabilities/address-book, capabilities/cart, capabilities/coupon-redeem]
 elements: [elements/checkout-draft]
+relation_notes: { capabilities/address-book: "Checkout offers the default place from the Address Book first, which turns its slowest step into a single tap.", capabilities/cart: "Checkout turns the selection held in the Shopping Cart into a proposal; without the cart there are no items to address, discount or pay for.", capabilities/coupon-redeem: "Checkout adds the discount to the amount to be paid but does not judge whether a coupon is valid; Coupon Redemption tests it against the cart." }
 ---
 
 # Checkout

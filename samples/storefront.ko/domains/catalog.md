@@ -9,6 +9,7 @@ description: "이 영역은 질문 하나를 맡습니다. 손님에게 무엇�
 capabilities: [capabilities/product-category, capabilities/product-detail, capabilities/product-option, capabilities/product-pricing, capabilities/product-recommendation, capabilities/product-registration, capabilities/product-review, capabilities/product-search]
 elements: [elements/category-tree, elements/price-history, elements/product-image-store, elements/product-record, elements/recommendation-rule, elements/review-record, elements/search-index, elements/sku]
 relates: [domains/inventory, domains/marketing]
+relation_notes: { domains/inventory: "둘 다 같은 상품을 다룹니다. 상품 영역은 그것이 무엇인지, 재고 영역은 몇 개 남았는지 말하고, 품절 상품을 화면에 어떻게 보일지는 상품 영역의 몫입니다.", domains/marketing: "둘 다 구매 전에 손님이 보는 것을 만듭니다. 상품 영역은 평소 가격을 정하고, 마케팅은 지금 살 이유를 줍니다." }
 ---
 
 # 상품

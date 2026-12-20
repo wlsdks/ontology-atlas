@@ -9,6 +9,7 @@ description: "이 영역은 \"이 택배는 지금 어디 있고 언제 도착�
 capabilities: [capabilities/carrier-integration, capabilities/return-pickup, capabilities/shipment-tracking, capabilities/shipping-fee, capabilities/warehouse-picking]
 elements: [elements/cj-logistics, elements/delivery-status-log, elements/hanjin-express, elements/korea-post, elements/picking-list, elements/pickup-request, elements/shipping-fee-rule, elements/waybill]
 relates: [domains/support]
+relation_notes: { domains/support: "둘 다 반품을 다룹니다. 반품을 받을지는 고객지원이 판단하고, 배송 영역은 물건을 되가져오는 일만 맡습니다." }
 ---
 
 # 배송

@@ -9,6 +9,7 @@ description: "This area owns the question \"what state is this order in, and wha
 capabilities: [capabilities/cart, capabilities/checkout, capabilities/order-address-change, capabilities/order-cancel, capabilities/order-lookup, capabilities/order-notification, capabilities/order-partial-cancel, capabilities/order-placement]
 elements: [elements/cart-session, elements/checkout-draft, elements/order-line-item, elements/order-number, elements/order-record, elements/order-status-log]
 relates: [domains/fulfillment, domains/payment, domains/support]
+relation_notes: { domains/fulfillment: "A confirmed order creates a delivery, and changes such as an address move or a cancellation are possible only until the parcel leaves.", domains/payment: "An order calls payment, and holding money and giving it back is carried out by Payments while this area keeps the record that ties them to the order.", domains/support: "Cancelling before dispatch is the shopper's own action in Orders, and goods they want to return after delivery are taken up by Customer Support." }
 ---
 
 # Orders

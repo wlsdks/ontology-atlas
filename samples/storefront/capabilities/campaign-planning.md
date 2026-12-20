@@ -9,6 +9,7 @@ description: "Assembles a themed selection with its own page and its own story, 
 domain: domains/marketing
 dependencies: [capabilities/customer-messaging, capabilities/product-category]
 elements: [elements/campaign-page]
+relation_notes: { capabilities/customer-messaging: "A campaign announces its opening through Customer Messaging, and its typical failure is timing: the announcement must wait until the page is ready.", capabilities/product-category: "A campaign draws its products from the category tree that Category Management keeps, while leaving the tree itself as it is." }
 ---
 
 # Campaign Planning

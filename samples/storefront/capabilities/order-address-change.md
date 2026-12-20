@@ -10,6 +10,7 @@ domain: domains/order
 dependencies: [capabilities/address-book]
 relates: [capabilities/warehouse-picking]
 elements: []
+relation_notes: { capabilities/address-book: "The new address is chosen from the Address Book to keep typos out, so a change needs the saved places to choose from.", capabilities/warehouse-picking: "Warehouse Picking sets this change's deadline: an address can change until the box is picked and not after." }
 ---
 
 # Delivery Address Change

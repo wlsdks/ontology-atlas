@@ -9,6 +9,7 @@ description: "Lets a shopper spend points at checkout, alongside or instead of m
 domain: domains/loyalty
 dependencies: [capabilities/payment-authorize]
 elements: []
+relation_notes: { capabilities/payment-authorize: "Deducting points before a failed card approval looks, to the shopper, like points vanishing for nothing, so points are handed back if the card is refused." }
 ---
 
 # Points Redemption

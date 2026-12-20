@@ -10,6 +10,7 @@ domain: domains/support
 dependencies: [capabilities/customer-messaging]
 relates: [capabilities/faq]
 elements: [elements/inquiry-ticket]
+relation_notes: { capabilities/customer-messaging: "답변이 달리면 고객 메시지 발송이 손님에게 알립니다. 알리지 않은 답변은 답변이 없는 것과 같습니다.", capabilities/faq: "둘 다 손님의 질문에 답합니다. 자주 묻는 질문은 반복되는 질문에 미리 답하고, 1:1 문의는 특정 주문이나 상품에 관한 질문을 받습니다." }
 ---
 
 # 1:1 문의

@@ -8,6 +8,7 @@ display_en: Waybill
 description: "The number that follows the parcel through the carrier's network and back into the store's screens. The order number is the store's name for the shipment; the waybill is its name in the carrier's world."
 domain: domains/fulfillment
 relates: [elements/delivery-status-log]
+relation_notes: { elements/delivery-status-log: "Both follow the same parcel: the waybill names it in the carrier's world, and the delivery status log lists the scans made along the way." }
 ---
 
 # Waybill

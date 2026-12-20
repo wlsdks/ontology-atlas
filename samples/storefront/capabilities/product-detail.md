@@ -9,6 +9,7 @@ description: "The one page where price, options, stock, and reviews meet, and wh
 domain: domains/catalog
 dependencies: [capabilities/product-option, capabilities/product-pricing, capabilities/stock-tracking]
 elements: []
+relation_notes: { capabilities/product-option: "The page switches the price and stock shown when the shopper picks another colour or size, which are the variants Product Options & SKUs defines.", capabilities/product-pricing: "The price on the page is repeated from Price Management, and it must never disagree with what checkout charges.", capabilities/stock-tracking: "The remaining stock shown on the page is the sellable number Stock Level Tracking works out." }
 ---
 
 # Product Detail Page

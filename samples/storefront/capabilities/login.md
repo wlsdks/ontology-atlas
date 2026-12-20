@@ -9,6 +9,7 @@ description: "Proves, for this visit only, that the person at the keyboard owns 
 domain: domains/customer
 dependencies: [capabilities/signup]
 elements: [elements/login-session]
+relation_notes: { capabilities/signup: "Login proves that the person at the keyboard owns the identity created at Sign-up; without that account there is nothing to prove." }
 ---
 
 # Login
