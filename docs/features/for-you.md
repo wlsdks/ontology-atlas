@@ -38,10 +38,14 @@ The plan and its acceptance criteria live in
   proposal's note in large type with the index line it adds, a question
   quoted with its line number, a command or file an agent asked for, a kept
   concept's note and questions), what yes and no each do with each button
-  under its own consequence, and one evidence line (a proposal's finding in
-  numbers, which opens to up to five sessions; a question's concept; an
-  agent's request). From 960 px of the page's width the stage stands beside
-  the queue; below, it opens under its row.
+  under its own consequence (a proposal's also says what Claude Code reads at
+  session start before and after a Keep, from Improve's own figures), and one
+  evidence line (a proposal's sessions as pips against all of them, numbers
+  alone past twelve, with its condition and its share of the week, which
+  opens to the whole finding and up to five sessions; a question's concept;
+  an agent's request). A stopped agent's age is amber in the queue and on the
+  stage. From 1100 px of the page's width the stage stands beside the queue;
+  below, it opens under its row.
 - Press Enter or the stage's first button to open where the row is decided:
   the conversation on the screen that holds the card, the document, Review's
   Unverified tab, Improve, or Workshop. A question's second button shows its
@@ -56,10 +60,11 @@ The plan and its acceptance criteria live in
   row after it. A row that arrives or leaves while the page is open opens or
   closes once in height and opacity; nothing pulses.
 - When nothing waits the page says so in one sentence and shows what is
-  known: the worktrees with a Claude Code session working, no open question
-  among the folder's concepts, the last habit check, and Improve's recent
-  decisions, a judged change as before → after with its verdict and a watched
-  one by the sessions it still needs. The line under the queue says the page
+  known: the worktrees with a Claude Code session working, each by a dot and
+  its name, no open question among the folder's concepts, the last habit
+  check, and Improve's recent decisions: a judged change on its usual range
+  with before → after and its verdict, and a watched one by the sessions it
+  still needs. The line under the queue says the page
   only reads on this Mac.
 
 ## Where it lives

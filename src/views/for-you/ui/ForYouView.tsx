@@ -10,7 +10,7 @@ import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
-import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
 import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouGroups, type ForYouRow } from '../model/for-you-row';
 import type { ForYouHarnessActions, ForYouSourceReads, SourceRead } from '../model/use-for-you-sources';
@@ -29,10 +29,10 @@ const NOT_READ_DOOR = {
 } as const satisfies Record<'sessions' | 'harness' | 'vault', AppAddress>;
 
 /** From this width of the page the stage stands beside the queue; below it opens under its row. */
-const SIDE_STAGE_MIN_PX = 960;
+const SIDE_STAGE_MIN_PX = 1100;
 
-/** The page's body inset and its widest frame, the queue and stage side by side within it. */
-const BODY = 'mx-auto w-full max-w-[90rem] px-5 pt-7 md:px-10';
+/** The page's body inset and its widest frame (1520px inside the page's padding). */
+const BODY = PAGE_FRAME;
 
 export type ForYouState = 'no-folder' | 'reading' | 'ready';
 
@@ -181,7 +181,7 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
   );
 
   return (
-    <div className={cn('atlas-scroll-quiet relative flex min-h-0 flex-1 bg-[color:var(--color-canvas)]', working ? 'overflow-hidden' : 'overflow-y-auto')}>
+    <div className={cn('atlas-scroll-quiet relative flex min-h-0 flex-1 break-keep bg-[color:var(--color-canvas)]', working ? 'overflow-hidden' : 'overflow-y-auto')}>
       <main
         id="main"
         tabIndex={-1}
@@ -193,7 +193,8 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
           frame="page"
           title={t('title')}
           meta={working ? (
-            <span data-testid="for-you-head" className="text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
+            <span data-testid="for-you-head" className="flex items-center gap-2 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
+              {groups.stopped.length ? <span aria-hidden data-testid="for-you-head-stopped" className="size-2 flex-none rounded-full bg-[color:var(--workshop-watch)]" /> : null}
               {/* Document rows carry no start time: with only those waiting the count stands alone. */}
               {head.longestMs !== null ? t('head', { count: head.count, age: waitAge(head.longestMs, locale) }) : t('headCount', { count: head.count })}
             </span>
@@ -223,9 +224,9 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
             />
           </div>
         ) : calm ? (
-          <div className={cn(BODY, 'flex flex-col gap-10 pb-10')}>
+          <div className={cn(BODY, 'flex flex-col gap-14')}>
             <ForYouCalm nowMs={nowMs} working={reads.working} documents={reads.vault.status === 'ready' ? reads.documents : null} ledger={reads.ledger} notRead={notRead} />
-            <div className="mx-auto w-full max-w-[65rem] [&>p]:px-0">{privacy}</div>
+            <div className="mx-auto w-full max-w-[70rem] [&>p]:px-0">{privacy}</div>
           </div>
         ) : (
           <ForYouWork
@@ -234,6 +235,7 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
             running={reads.working}
             onOpen={onOpen}
             onNotNow={notNow}
+            loadedBytes={reads.ledger?.loadedBytes ?? null}
             initialKey={initialKey}
             onSelect={onSelect}
             notRead={notRead}
@@ -252,6 +254,7 @@ interface WorkProps {
   running: readonly string[] | null;
   onOpen: (row: ForYouRow) => void;
   onNotNow?: (proposal: HarnessImproveProposal) => void;
+  loadedBytes: number | null;
   initialKey: { key: string; index: number } | null;
   onSelect?: (selected: { key: string; index: number }) => void;
   notRead: ReactNode;
@@ -270,7 +273,7 @@ function verbOf(event: KeyboardEvent): 'next' | 'previous' | 'open' | 'notNow' |
 }
 
 /** The queue and the selected row's stage, beside the queue or under the row by the page's width. */
-function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, initialKey, onSelect, notRead, privacy }: WorkProps) {
+function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, loadedBytes, initialKey, onSelect, notRead, privacy }: WorkProps) {
   const t = useTranslations('forYou');
   const [measure, wide] = useWiderThan(SIDE_STAGE_MIN_PX);
   const [shown, setShown] = useState({ stopped: GROUP_PAGE, questions: GROUP_PAGE, harness: GROUP_PAGE });
@@ -339,7 +342,7 @@ function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, initialKey, onSe
   }, []);
 
   const select = (key: string) => setSelected({ key, index: keys.indexOf(key) });
-  const stage = selectedRow ? <ForYouStage key={selectedKey} row={selectedRow} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} /> : null;
+  const stage = selectedRow ? <ForYouStage key={selectedKey} row={selectedRow} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} loadedBytes={loadedBytes} /> : null;
   const watch = groups.stopped.length === 0 && running && running.length > 0 ? (
     <p data-testid="for-you-watch" className="flex items-center gap-2 px-3 text-body leading-body text-[color:var(--color-text-tertiary)]">
       <AtlasIcon name="agents" className="size-5 flex-none" />

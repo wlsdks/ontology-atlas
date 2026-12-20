@@ -7,7 +7,7 @@
   "groupQuestions": "Questions to answer",
   "groupHarness": "Claude Code habit proposals",
   "waited": "{age}",
-  "stoppedFor": "stopped {time}",
+  "stoppedFor": "Stopped for",
   "ask": {
     "execute": "{agent} wants to run a command",
     "edit": "{agent} wants to change {target}",
@@ -48,7 +48,8 @@
     "edit": "The file {agent} wants to change",
     "delete": "What {agent} wants to delete",
     "read": "Where {agent} wants to read",
-    "other": "What {agent} asks about"
+    "other": "What {agent} asks about",
+    "loaded": "Read at session start"
   },
   "consequence": {
     "keep": {
@@ -82,7 +83,9 @@
     "concept": "Concept",
     "request": "Request",
     "open": "Show",
-    "close": "Hide"
+    "close": "Hide",
+    "sessions": "{count}/{total} sessions",
+    "share": "{share} of the last 7 days’ {unit}"
   },
   "action": {
     "conversation": "Open the conversation",

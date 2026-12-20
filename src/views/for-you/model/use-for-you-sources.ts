@@ -26,6 +26,8 @@ export type SourceRead<T> = { status: 'pending' } | { status: 'ready'; rows: rea
 /** What Improve already decided, for the calm page: its kept changes, its Not now, its last check. */
 export interface ForYouLedger {
   kept: readonly HarnessImproveKeptRow[];
+  /** What Claude Code reads at session start now, so a proposal can say what it adds to it. */
+  loadedBytes: number;
   dismissed: readonly HarnessImproveDismissed[];
   checkedAtMs: number | null;
 }
@@ -204,7 +206,7 @@ export function useHarnessRows(folderStamp: unknown): { read: SourceRead<Harness
   const ledger = useMemo<ForYouLedger | null>(
     () =>
       load.status === 'ready'
-        ? { kept: load.state.kept, dismissed: load.state.read.dismissed.filter((row) => row.mode === 'notNow'), checkedAtMs: load.state.status.checkedAtMs }
+        ? { kept: load.state.kept, loadedBytes: load.state.loadedBytes, dismissed: load.state.read.dismissed.filter((row) => row.mode === 'notNow'), checkedAtMs: load.state.status.checkedAtMs }
         : null,
     [load],
   );

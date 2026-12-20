@@ -5,6 +5,7 @@ import { installDesktopRailRuntime, mountDesktopVault } from './desktop-rail-arr
 import { installHarnessRuntime, mountHarnessVault } from './harness-tab-fixture';
 import { installLibraryWorkHarness } from './library-work-harness';
 import { openFolderFromFirstRun } from './open-folder';
+import { waitForAnimationsDone } from './settle';
 
 /**
  * For you behind the desktop bridge. The documents' rows are what Rust's `for_you_rows` answers
@@ -208,4 +209,25 @@ test.describe('a Claude Code habit proposal', () => {
     await page.goto('/en/architecture/?view=improve');
     await expect(page.locator('[data-testid="harness-improve-detail"][data-kind="longSession"]')).toBeVisible({ timeout: 30_000 });
   });
+});
+
+/** With `FOR_YOU_SHOTS=<dir>`, the proposal stage in both languages at the two widths the design names. */
+const SHOTS = process.env.FOR_YOU_SHOTS;
+test.describe('the proposal stage, captured', () => {
+  test.skip(!SHOTS, 'set FOR_YOU_SHOTS to a folder to capture');
+  test.use({ colorScheme: 'dark' });
+  for (const locale of ['ko', 'en'] as const) {
+    for (const width of [1440, 2400]) {
+      test(`${locale} at ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: width === 2400 ? 1350 : 900 });
+        await installHarnessRuntime(page);
+        await installImproveStore(page);
+        await mountHarnessVault(page);
+        await page.goto(`/${locale}/for-you/`);
+        await expect(page.getByTestId('for-you-detail')).toBeVisible();
+        await waitForAnimationsDone(page.locator('body'));
+        await page.screenshot({ path: `${SHOTS}/${locale}_four@${width}.png` });
+      });
+    }
+  }
 });

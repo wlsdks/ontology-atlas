@@ -1,27 +1,33 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
+import { sessionStartBytes } from '@/entities/harness-improve';
 import { topologyProjectAddress } from '@/entities/project';
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { Button, buttonVariants, controlClass } from '@/shared/ui';
+import { AgeFigure, CountPips } from '@/shared/ui/measure';
 import { Link } from '@/shared/ui/routing/link';
 
 import { conceptNameOf, forYouWaitingSince, waitAge, type ForYouAskRow, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
 import { conceptLineOf, ROW_GLYPH, useRowTitle } from './ForYouQueue';
-import { evidenceFigure, formatBytes, indexLineOf, kindTitle, MEMORY_INDEX_FILE, problemOf, ruleOf, type ImproveT } from './harness-text';
+import { evidenceFigure, formatBytes, formatShare, indexLineOf, kindTitle, MEMORY_INDEX_FILE, problemOf, ruleOf, shareUnitOf, type ImproveT } from './harness-text';
 
 /** Evidence sessions the open evidence line lists. */
 const EVIDENCE_SHOWN = 5;
+/** Pips stand for sessions only up to this many; past it the figures stand alone (`PIPS_SHOWN`). */
+const PIPS_UP_TO = 12;
 
 const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 const SECONDARY = 'text-[color:var(--color-text-secondary)]';
 const PRIMARY = 'text-[color:var(--color-text-primary)]';
 /** The one surface on a stage: the thing that would change. */
-const ARTIFACT = 'mt-2.5 rounded-panel bg-[color:var(--color-elevated)] px-7 pt-5.5 pb-6';
+const ARTIFACT = 'mt-2 rounded-panel bg-[color:var(--color-elevated)] px-7 py-6';
 /** Buttons wear the system's heights; the key a button answers to sits on it. */
-const KEY_MARK = 'rounded-micro px-1 font-mono text-caption leading-caption opacity-55 ring-1 ring-current ring-inset';
+const KEY_MARK = 'rounded-micro px-1 font-mono text-caption leading-label opacity-55 ring-1 ring-current ring-inset';
+/** A button with its key: the key sits 10px after the label. */
+const KEYED = 'gap-2.5';
 
 export interface StageProps {
   row: ForYouRow;
@@ -29,6 +35,8 @@ export interface StageProps {
   onOpen: (row: ForYouRow) => void;
   /** Not now, for a Harness proposal; absent where the page cannot set one aside. */
   onNotNow?: (proposal: HarnessImproveProposal) => void;
+  /** What Claude Code reads at session start now; `null` before Improve has read. */
+  loadedBytes?: number | null;
 }
 
 /**
@@ -36,11 +44,11 @@ export interface StageProps {
  * that would change as the stage's one surface, what yes and no each do with each button under its
  * own consequence, and one evidence line.
  */
-export function ForYouStage({ row, nowMs, onOpen, onNotNow }: StageProps) {
+export function ForYouStage({ row, nowMs, onOpen, onNotNow, loadedBytes = null }: StageProps) {
   const title = useRowTitle()(row);
   return (
     <section data-testid="for-you-detail" data-row-kind={row.kind} aria-label={title} className="@container/stage flex w-full max-w-[56rem] min-w-0 flex-col">
-      {row.kind === 'harness' ? <HarnessStage proposal={row.proposal} row={row} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} /> : null}
+      {row.kind === 'harness' ? <HarnessStage proposal={row.proposal} row={row} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} loadedBytes={loadedBytes} /> : null}
       {row.kind === 'question' ? <QuestionStage row={row} onOpen={onOpen} /> : null}
       {row.kind === 'kept' ? <KeptStage row={row} onOpen={onOpen} /> : null}
       {row.kind === 'ask' ? <AskStage row={row} onOpen={onOpen} /> : null}
@@ -51,7 +59,7 @@ export function ForYouStage({ row, nowMs, onOpen, onNotNow }: StageProps) {
 
 function Who({ glyph, name, detail, when }: { glyph: (typeof ROW_GLYPH)[ForYouRow['kind']]; name: ReactNode; detail?: string | null; when?: ReactNode }) {
   return (
-    <div data-testid="for-you-who" className={cn('flex min-w-0 items-center gap-2.5 pt-2.5 text-body leading-body', TERTIARY)}>
+    <div data-testid="for-you-who" className={cn('flex min-w-0 items-center gap-2.5 pt-2 text-body leading-body', TERTIARY)}>
       <AtlasIcon name={glyph} className="size-5 flex-none" />
       <span className="min-w-0 break-keep">
         <b className={cn('font-[var(--font-weight-signature)]', SECONDARY)}>{name}</b>
@@ -64,7 +72,7 @@ function Who({ glyph, name, detail, when }: { glyph: (typeof ROW_GLYPH)[ForYouRo
 
 function Ask({ children }: { children: ReactNode }) {
   return (
-    <p data-testid="for-you-ask" className={cn('mt-4.5 break-keep text-title leading-title font-[var(--font-weight-emphasis)]', PRIMARY)}>
+    <p data-testid="for-you-ask" className={cn('mt-4 break-keep text-title leading-title font-[var(--font-weight-emphasis)]', PRIMARY)}>
       {children}
     </p>
   );
@@ -82,19 +90,23 @@ function KeyMark({ children }: { children: ReactNode }) {
   );
 }
 
-/** One side of the decision: what it does, then the button that does it. */
-function Consequence({ when, then, action, testId }: { when: string; then: string; action?: ReactNode; testId: string }) {
+/**
+ * One side of the decision: what it does, then the button that does it. The button sits at the
+ * column's foot, so both buttons share a line however long either sentence runs.
+ */
+function Consequence({ when, then, figure, action, testId }: { when: string; then: string; figure?: ReactNode; action?: ReactNode; testId: string }) {
   return (
     <div data-testid={testId} className="flex min-w-0 flex-col items-start">
       <h4 className={cn('text-body leading-body font-[var(--font-weight-emphasis)]', SECONDARY)}>{when}</h4>
-      <p className={cn('mt-1.5 break-keep text-body-lg leading-body-lg', SECONDARY)}>{then}</p>
-      {action ? <div className="mt-3.5">{action}</div> : null}
+      <p className={cn('mt-1 break-keep text-body-lg leading-body-lg', SECONDARY)}>{then}</p>
+      {figure ? <div className="mt-3">{figure}</div> : null}
+      {action ? <div className="mt-auto pt-4">{action}</div> : null}
     </div>
   );
 }
 
 function Pair({ children }: { children: ReactNode }) {
-  return <div className="mt-7.5 grid gap-7 @min-[36rem]/stage:grid-cols-2 @min-[36rem]/stage:gap-9">{children}</div>;
+  return <div className="mt-8 grid gap-8 @min-[36rem]/stage:grid-cols-2 @min-[36rem]/stage:gap-10">{children}</div>;
 }
 
 /** The evidence line: one hairline above it, folded to a line unless it says no more. */
@@ -103,7 +115,7 @@ function Why({ label, children, more }: { label: string; children: ReactNode; mo
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   return (
-    <div data-testid="for-you-why" className={cn('mt-7.5 border-t border-[color:var(--color-divider)] pt-3.5 text-body leading-body', TERTIARY)}>
+    <div data-testid="for-you-why" className={cn('mt-8 border-t border-[color:var(--color-divider)] pt-3 text-body leading-body', TERTIARY)}>
       <div className="flex min-w-0 items-baseline gap-2.5">
         <b className={cn('flex-none font-[var(--font-weight-signature)]', SECONDARY)}>{label}</b>
         <div data-testid="for-you-evidence" className={cn('min-w-0 flex-1 break-keep', more && !open && 'line-clamp-1')}>
@@ -127,7 +139,7 @@ function Why({ label, children, more }: { label: string; children: ReactNode; mo
   );
 }
 
-function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow }: { proposal: HarnessImproveProposal; row: ForYouRow; nowMs: number; onOpen: (row: ForYouRow) => void; onNotNow?: (proposal: HarnessImproveProposal) => void }) {
+function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow, loadedBytes }: { proposal: HarnessImproveProposal; row: ForYouRow; nowMs: number; onOpen: (row: ForYouRow) => void; onNotNow?: (proposal: HarnessImproveProposal) => void; loadedBytes: number | null }) {
   const t = useTranslations('forYou');
   const tImprove = useTranslations('harnessImprove');
   const locale = useLocale();
@@ -141,11 +153,11 @@ function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow }: { proposal: Ha
       <Ask>{t('decide.harness', { title })}</Ask>
       <ArtifactLabel>{t('artifact.harness')}</ArtifactLabel>
       <div data-testid="for-you-artifact" className={ARTIFACT}>
-        <div className={cn('mb-3.5 flex justify-between gap-4 text-label leading-label', TERTIARY)}>
+        <div className={cn('mb-3 flex justify-between gap-4 text-label leading-label', TERTIARY)}>
           <span className="min-w-0 font-mono [overflow-wrap:anywhere]">{proposal.file}</span>
           <span data-testid="for-you-bytes" className="flex-none tabular-nums">{t('artifact.adds', { bytes })}</span>
         </div>
-        <p data-testid="for-you-rule" className={cn('break-keep text-display leading-hero', PRIMARY)}>{rule.body}</p>
+        <p data-testid="for-you-rule" className={cn('break-keep text-display leading-prose', PRIMARY)}>{rule.body}</p>
         <p className={cn('mt-4 text-label leading-label [overflow-wrap:anywhere]', TERTIARY)}>
           {t('artifact.indexLine', { file: MEMORY_INDEX_FILE })} <code className={cn('font-mono', SECONDARY)}>{indexLineOf(proposal.file, rule)}</code>
         </p>
@@ -155,8 +167,9 @@ function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow }: { proposal: Ha
           testId="for-you-yes"
           when={t('consequence.keep.when')}
           then={t('consequence.keep.then', { bytes })}
+          figure={loadedBytes === null ? null : <LoadPair loadedBytes={loadedBytes} bytesAdded={proposal.bytesAdded} />}
           action={
-            <Button variant="primary" size="sm" data-testid="for-you-action" onClick={() => onOpen(row)}>
+            <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
               {t('action.improve')}
               <KeyMark>↵</KeyMark>
             </Button>
@@ -168,7 +181,7 @@ function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow }: { proposal: Ha
           then={t('consequence.notNow.then')}
           action={
             onNotNow ? (
-              <Button variant="outline" size="sm" data-testid="for-you-not-now" onClick={() => onNotNow(proposal)}>
+              <Button variant="outline" size="sm" className={KEYED} data-testid="for-you-not-now" onClick={() => onNotNow(proposal)}>
                 {t('action.notNow')}
                 <KeyMark>N</KeyMark>
               </Button>
@@ -177,9 +190,46 @@ function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow }: { proposal: Ha
         />
       </Pair>
       <Why label={t('why.evidence')} more={<EvidenceSessions proposal={proposal} t={tImprove} />}>
-        {problemOf(tImprove, proposal, locale)}
+        <EvidenceLine proposal={proposal} t={tImprove} />
       </Why>
     </>
+  );
+}
+
+/** What Claude Code reads at session start now and after a Keep, the after figure stronger. */
+function LoadPair({ loadedBytes, bytesAdded }: { loadedBytes: number; bytesAdded: number }) {
+  const t = useTranslations('forYou');
+  const locale = useLocale();
+  const { from, to } = sessionStartBytes(loadedBytes, bytesAdded);
+  return (
+    <p data-testid="for-you-load" className={cn('flex flex-wrap items-baseline gap-x-2 text-label leading-label tabular-nums', TERTIARY)}>
+      <span>{t('artifact.loaded')}</span>
+      <span>
+        {formatBytes(from, locale)} → <b className={cn('font-[var(--font-weight-emphasis)]', PRIMARY)}>{formatBytes(to, locale)}</b>
+      </span>
+    </p>
+  );
+}
+
+/**
+ * The finding at a glance: the sessions it showed in as pips against all of them (numbers alone
+ * past twelve), the kind's condition, and its share of the week. A kind that counts no sessions
+ * out of a total says its finding in its own sentence.
+ */
+function EvidenceLine({ proposal, t }: { proposal: HarnessImproveProposal; t: ImproveT }) {
+  const tForYou = useTranslations('forYou');
+  const locale = useLocale();
+  const { count, total } = proposal.problem;
+  const share = tForYou('why.share', { unit: shareUnitOf(t, proposal), share: formatShare(proposal.cost.share, locale) });
+  if (count === null || total === null || total <= 0) return <>{problemOf(t, proposal, locale)}</>;
+  return (
+    <span className="inline-flex max-w-full items-baseline gap-x-2">
+      {total <= PIPS_UP_TO ? <CountPips count={count} limit={total} className="self-center" /> : null}
+      <span className="flex-none tabular-nums">{tForYou('why.sessions', { count, total })}</span>
+      <span className="min-w-0 truncate">{t(`kinds.${proposal.kind}.trigger`)}</span>
+      <span aria-hidden>·</span>
+      <span className={cn('flex-none tabular-nums', SECONDARY)}>{share}</span>
+    </span>
   );
 }
 
@@ -225,9 +275,9 @@ function QuestionStage({ row, onOpen }: { row: ForYouQuestionRow; onOpen: (row: 
       <Ask>{t('decide.question', { concept })}</Ask>
       <ArtifactLabel>{t('artifact.question')}</ArtifactLabel>
       <div data-testid="for-you-artifact" className={ARTIFACT}>
-        <p className={cn('mb-3.5 font-mono text-label leading-label [overflow-wrap:anywhere]', TERTIARY)}>{row.slug}</p>
-        <div className="grid grid-cols-[2.25rem_minmax(0,1fr)]">
-          <span className="pt-1.5 font-mono text-label leading-label tabular-nums text-[color:var(--color-text-quaternary)]">{row.line ?? ''}</span>
+        <p className={cn('mb-3 font-mono text-label leading-label [overflow-wrap:anywhere]', TERTIARY)}>{row.slug}</p>
+        <div className="grid grid-cols-[2.2rem_minmax(0,1fr)]">
+          <span className="pt-2 font-mono text-caption leading-caption tabular-nums text-[color:var(--color-text-quaternary)]">{row.line ?? ''}</span>
           <blockquote data-testid="for-you-quote" className={cn('relative break-keep text-hero leading-hero', PRIMARY)}>
             <span aria-hidden className="absolute -ml-[0.5em] text-[color:var(--color-text-quaternary)]">“</span>
             {row.statement}
@@ -241,7 +291,7 @@ function QuestionStage({ row, onOpen }: { row: ForYouQuestionRow; onOpen: (row: 
           when={t('consequence.answer.when')}
           then={t('consequence.answer.then')}
           action={
-            <Button variant="primary" size="sm" data-testid="for-you-action" onClick={() => onOpen(row)}>
+            <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
               {t('action.unknowns')}
               <KeyMark>↵</KeyMark>
             </Button>
@@ -263,7 +313,7 @@ function KeptStage({ row, onOpen }: { row: ForYouKeptRow; onOpen: (row: ForYouRo
       <Ask>{t('decide.kept', { concept })}</Ask>
       <ArtifactLabel>{t('artifact.kept')}</ArtifactLabel>
       <div data-testid="for-you-artifact" className={ARTIFACT}>
-        <p className={cn('mb-3.5 font-mono text-label leading-label [overflow-wrap:anywhere]', TERTIARY)}>{row.slug}</p>
+        <p className={cn('mb-3 font-mono text-label leading-label [overflow-wrap:anywhere]', TERTIARY)}>{row.slug}</p>
         <p data-testid="for-you-advice" className={cn('break-keep text-body-lg leading-body-lg', SECONDARY)}>
           {row.note ? t('kept.note', { note: row.note }) : t('kept.noNote')}
         </p>
@@ -279,8 +329,8 @@ function KeptStage({ row, onOpen }: { row: ForYouKeptRow; onOpen: (row: ForYouRo
           </ul>
         ) : null}
       </div>
-      <div className="mt-7.5 flex flex-wrap items-center gap-3">
-        <Button variant="primary" size="sm" data-testid="for-you-action" onClick={() => onOpen(row)}>
+      <div className="mt-8 flex flex-wrap items-center gap-3">
+        <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
           {t('action.document')}
           <KeyMark>↵</KeyMark>
         </Button>
@@ -290,7 +340,7 @@ function KeptStage({ row, onOpen }: { row: ForYouKeptRow; onOpen: (row: ForYouRo
   );
 }
 
-/** Minutes and seconds since the agent stopped, moving once a second while the stage shows it. */
+/** Minutes and seconds since the agent stopped, in amber, moving once a second while the stage shows it. */
 function StopClock({ since }: { since: number }) {
   const t = useTranslations('forYou');
   const [now, setNow] = useState(() => Date.now());
@@ -300,13 +350,13 @@ function StopClock({ since }: { since: number }) {
   }, []);
   const seconds = Math.max(0, Math.floor((now - since) / 1000));
   const hours = Math.floor(seconds / 3600);
-  const clock = hours > 0
-    ? `${hours}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
-    : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const clock = hours > 0 ? `${hours}:${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}` : `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
   return (
-    <span data-testid="for-you-stop-clock" className={cn('flex items-center gap-2 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]', PRIMARY)}>
-      <span aria-hidden className="size-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
-      {t('stoppedFor', { time: clock })}
+    <span data-testid="for-you-stop-clock" className="flex items-baseline gap-2">
+      <span aria-hidden className="size-2 self-center rounded-full bg-[color:var(--workshop-watch)]" />
+      <span>{t('stoppedFor')}</span>
+      <AgeFigure minutes={seconds / 60} label={clock} tone="watch" className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]" />
     </span>
   );
 }
@@ -333,7 +383,7 @@ function AskStage({ row, onOpen }: { row: ForYouAskRow; onOpen: (row: ForYouRow)
         <Consequence testId="for-you-no" when={t('consequence.reject.when')} then={t('consequence.reject.then', { agent: row.agent })} />
       </Pair>
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Button variant="primary" size="sm" data-testid="for-you-action" onClick={() => onOpen(row)}>
+        <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
           {t('action.conversation')}
           <KeyMark>↵</KeyMark>
         </Button>
@@ -356,7 +406,7 @@ function SessionStage({ row, title, onOpen }: { row: ForYouSessionRow; title: st
       <Ask>{title}</Ask>
       <p data-testid="for-you-advice" className={cn('mt-7 break-keep text-body-lg leading-body-lg', SECONDARY)}>{t('session.unread')}</p>
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Button variant="primary" size="sm" data-testid="for-you-action" onClick={() => onOpen(row)}>
+        <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
           {t('action.workshop')}
           <KeyMark>↵</KeyMark>
         </Button>

@@ -96,6 +96,8 @@ describe('For you', () => {
     ]);
     // A stopped agent is the strongest whatever its age; a week-old proposal leads its own group.
     expect(shownRows().map((row) => row.dataset.waitWeight ?? null)).toEqual(['stopped', 'stopped', null, null, 'week']);
+    expect(screen.getAllByTestId('for-you-age').map((age) => age.querySelector('[data-age-tone]')?.getAttribute('data-age-tone'))).toEqual(['watch', 'watch', 'quiet']);
+    expect(within(stage()).getByTestId('for-you-stop-clock').querySelector('[data-age-tone]')).toHaveAttribute('data-age-tone', 'watch');
     expect(shownRows()[0]).toHaveAttribute('aria-current', 'true');
   });
 
@@ -114,13 +116,20 @@ describe('For you', () => {
   });
 
   it("puts a proposal's ask, its note at full size, what it adds each session and its finding in numbers on the stage", () => {
-    renderView({ ...calm, harness: { status: 'ready', rows: [longSession] } });
+    renderView({ ...calm, harness: { status: 'ready', rows: [longSession] }, ledger: { kept: [], dismissed: [], checkedAtMs: null, loadedBytes: 29_100 } });
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(`${enMessages.harnessImprove.kinds.longSession.title}: add this note to Claude Code's memory?`);
     expect(within(stage()).getByTestId('for-you-rule')).toHaveTextContent(enMessages.harnessImprove.rules.newSession.body);
     expect(within(stage()).getByTestId('for-you-bytes')).toHaveTextContent('+132 bytes each session');
     expect(within(stage()).getByTestId('for-you-yes')).toHaveTextContent('each session start reads 132 bytes more');
-    expect(within(stage()).getByTestId('for-you-evidence')).toHaveTextContent('4 of 12 sessions grew past 150K tokens of context or 15 messages from you; the largest grew to 310K tokens of context over 21 messages.');
+    // What session start reads now and after a Keep, from Improve's own figures.
+    expect(within(stage()).getByTestId('for-you-load')).toHaveTextContent('Read at session start29.1 kB → 29.2 kB');
+    // The sessions it showed in as pips against all twelve, then its share of the week.
+    const evidence = within(stage()).getByTestId('for-you-evidence');
+    expect(evidence.querySelector('[data-pips]')).toHaveAttribute('data-pips', '4+0/12');
+    expect(evidence).toHaveTextContent('4/12 sessions');
+    expect(evidence).toHaveTextContent('6% of the last 7 days’ context');
     fireEvent.click(within(stage()).getByTestId('for-you-why-toggle'));
+    expect(within(stage()).getByTestId('for-you-why')).toHaveTextContent('the largest grew to 310K tokens of context over 21 messages.');
     expect(within(stage()).getByTestId('for-you-evidence-sessions')).toHaveTextContent('3f2a9c01');
   });
 
@@ -226,10 +235,11 @@ describe('For you with nothing waiting', () => {
   });
 
   it('says so in one sentence, with what still works, what was read and the last check', () => {
-    renderView({ ...calm, working: ['main-4'], documents: 214, ledger: { kept: [], dismissed: [], checkedAtMs: NOW - 30 * 60_000 } });
+    renderView({ ...calm, working: ['main-4'], documents: 214, ledger: { kept: [], dismissed: [], checkedAtMs: NOW - 30 * 60_000, loadedBytes: 0 } });
     expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'calm');
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent(enMessages.forYou.calm);
     expect(screen.getByTestId('for-you-calm-working')).toHaveTextContent('1Claude Code sessions workingmain-4');
+    expect(screen.getByTestId('for-you-calm-working').querySelector('[data-state-dot]')).toHaveAttribute('data-state-dot', 'live');
     expect(screen.getByTestId('for-you-calm-questions')).toHaveTextContent('0 open questionsin 214 documents');
     expect(screen.getByTestId('for-you-calm-checked')).toHaveTextContent('Today 11:30');
     expect(screen.getByTestId('for-you-privacy')).toHaveTextContent(enMessages.forYou.privacy);
@@ -238,11 +248,14 @@ describe('For you with nothing waiting', () => {
   });
 
   it('shows a judged change before and after with its verdict, and a watched one only by the sessions left', () => {
-    renderView({ ...calm, ledger: { kept: [kept({}), kept({ keepId: 'k2', atMs: NOW - DAY, kind: 'overlap', after: null, verdict: null, watching: 6 })], dismissed: [], checkedAtMs: null } });
+    renderView({ ...calm, ledger: { kept: [kept({}), kept({ keepId: 'k2', atMs: NOW - DAY, kind: 'overlap', after: null, verdict: null, watching: 6 })], dismissed: [], checkedAtMs: null, loadedBytes: 0 } });
     const [watched, judged] = screen.getAllByTestId('for-you-recent-row');
     expect(judged).toHaveTextContent(enMessages.harnessImprove.kinds.waitTurns.title);
     expect(within(judged!).getByTestId('for-you-recent-outcome')).toHaveTextContent(`6.3 → 1.8${enMessages.harnessImprove.verdict.helped}`);
     expect(within(watched!).getByTestId('for-you-recent-outcome')).toHaveTextContent('9 more sessions to judge');
     expect(within(watched!).getByTestId('for-you-recent-outcome')).not.toHaveTextContent('→');
+    // The judged change sits on its usual range, its after dot in the verdict's ink; a watched one draws none.
+    expect(judged!.querySelector('[data-range-verdict]')).toHaveAttribute('data-range-verdict', 'helped');
+    expect(watched!.querySelector('[data-range-verdict]')).toBeNull();
   });
 });

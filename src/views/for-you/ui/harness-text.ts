@@ -136,3 +136,13 @@ export function evidenceFigure(t: ImproveT, kind: HarnessImproveKind, value: num
       return formatCount(value, locale);
   }
 }
+
+/** A share as Improve writes it: one decimal under a tenth. */
+export function formatShare(share: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: share < 0.1 ? 1 : 0 }).format(share);
+}
+
+/** What a proposal's share is a fraction of, by Improve's own name for it. */
+export function shareUnitOf(t: ImproveT, proposal: HarnessImproveProposal): string {
+  return proposal.cost.minutes !== null && proposal.cost.tokens === null ? t('unit.turnTime') : t('unit.context');
+}

@@ -7,7 +7,7 @@
   "groupQuestions": "답을 기다리는 질문",
   "groupHarness": "Claude Code 습관 제안",
   "waited": "{age}째",
-  "stoppedFor": "{time} 멈춤",
+  "stoppedFor": "멈춘 지",
   "ask": {
     "execute": "{agent}가 명령을 실행하려고 해요",
     "edit": "{agent}가 {target} 파일을 바꾸려고 해요",
@@ -48,7 +48,8 @@
     "edit": "{agent}가 바꾸려는 파일",
     "delete": "{agent}가 지우려는 것",
     "read": "{agent}가 읽으려는 곳",
-    "other": "{agent}가 묻는 것"
+    "other": "{agent}가 묻는 것",
+    "loaded": "세션 시작 때 읽는 양"
   },
   "consequence": {
     "keep": {
@@ -82,7 +83,9 @@
     "concept": "개념",
     "request": "요청",
     "open": "펼치기",
-    "close": "접기"
+    "close": "접기",
+    "sessions": "{count}/{total} 세션",
+    "share": "지난 7일 {unit}의 {share}"
   },
   "action": {
     "conversation": "대화 열기",

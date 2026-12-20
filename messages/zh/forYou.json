@@ -7,7 +7,7 @@
   "groupQuestions": "等你回答的问题",
   "groupHarness": "Claude Code 习惯提议",
   "waited": "{age}",
-  "stoppedFor": "已停 {time}",
+  "stoppedFor": "已停",
   "ask": {
     "execute": "{agent} 想运行一条命令",
     "edit": "{agent} 想修改 {target}",
@@ -48,7 +48,8 @@
     "edit": "{agent} 想修改的文件",
     "delete": "{agent} 想删除的内容",
     "read": "{agent} 想读取的位置",
-    "other": "{agent} 在问的事"
+    "other": "{agent} 在问的事",
+    "loaded": "会话开始时读取的量"
   },
   "consequence": {
     "keep": {
@@ -82,7 +83,9 @@
     "concept": "概念",
     "request": "请求",
     "open": "展开",
-    "close": "收起"
+    "close": "收起",
+    "sessions": "{count}/{total} 个会话",
+    "share": "过去 7 天{unit}的 {share}"
   },
   "action": {
     "conversation": "打开对话",
