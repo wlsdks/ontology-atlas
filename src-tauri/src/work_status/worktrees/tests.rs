@@ -403,25 +403,32 @@ fn the_remote_host_never_carries_user_information() {
     assert_eq!(host_and_slug("https://host.example/../../user").1, None);
 }
 
-/// Dogfood: the repository this crate lives in, however many worktrees it has today.
+/// Every worktree `git worktree list` reports has its row: twelve linked ones made here, one locked
+/// and one whose folder is gone. A repository of its own, so another session adding or removing a
+/// worktree of this one cannot change the count between the listing and the read.
 #[test]
-fn every_worktree_the_listing_reports_appears_in_this_repository() {
-    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let listing = Command::new("git")
-        .args(["worktree", "list", "--porcelain", "-z"])
-        .current_dir(crate_dir)
-        .output()
-        .unwrap();
-    let expected = parse_porcelain(&String::from_utf8_lossy(&listing.stdout)).len();
-    let started = std::time::Instant::now();
-    let read = read_repository(crate_dir, &[], &[]).expect("this repository reads");
-    let elapsed = started.elapsed();
-    println!(
-        "work status read {} worktrees in {elapsed:?}",
-        read.rows.len()
+fn every_worktree_the_listing_reports_has_a_row() {
+    let repo = Repo::new("listing");
+    let made: Vec<PathBuf> = (0..12)
+        .map(|index| repo.worktree(&format!("feat/w{index}")))
+        .collect();
+    repo.lock(&made[0], "held by a session");
+    fs::remove_dir_all(&made[1]).unwrap();
+    let listing = repo.git(&repo.main, &["worktree", "list", "--porcelain", "-z"]);
+    let expected = parse_porcelain(&listing).len();
+    assert_eq!(
+        expected, 13,
+        "the main checkout and twelve linked worktrees"
     );
+
+    let started = std::time::Instant::now();
+    let read = read_repository(&repo.main, &[], &[]).expect("repository reads");
+    let elapsed = started.elapsed();
     assert_eq!(read.rows.len(), expected);
-    // Measured: 34 worktrees in 0.7 s at load 50 (2026-11-21), 11 in 0.21 s with six workers (11-22).
+    for index in 0..12 {
+        row(&read.rows, &format!("feat/w{index}"));
+    }
+    // Measured on this repository: 34 worktrees in 0.7 s at load 50 (2026-11-21).
     assert!(elapsed < std::time::Duration::from_secs(10), "{elapsed:?}");
 }
 
