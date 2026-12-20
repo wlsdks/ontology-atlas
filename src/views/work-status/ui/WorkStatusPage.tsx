@@ -210,7 +210,9 @@ export function WorkStatusPage() {
 
   const baseBranch = snapshot?.baseBranch ?? 'main';
   const branch = (chunks: React.ReactNode) => <code className={BRANCH_CLASS}>{chunks}</code>;
-  const empty = plan !== null && plan.stage.length === 0 && plan.floors.length === 0;
+  // Empty is a repository with no worktree beside main; worktrees folded away for want of an agent
+  // still keep the board, its header and the line that opens them.
+  const empty = plan !== null && plan.stage.length === 0 && plan.floors.length === 0 && !working?.without;
   const onlyMain = empty && snapshot !== null && snapshot.worktrees.length <= 1;
   // The switch arranges the building's rooms, so it shows only while there are rooms to arrange.
   const building = plan !== null && tracks !== null && !empty;

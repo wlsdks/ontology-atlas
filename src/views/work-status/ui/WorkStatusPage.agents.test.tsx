@@ -112,3 +112,12 @@ it('draws only the worktrees an agent is in; an ended session and an idle worktr
   await act(async () => {});
   expect(roomKeys()).toEqual(['ended', 'idle', 'waits']);
 });
+
+it('keeps the header and the folded line when no worktree has an agent', async () => {
+  const read = env.read as { snapshot: { worktrees: { id: string }[] } };
+  env.read = { ...read, snapshot: { ...read.snapshot, worktrees: read.snapshot.worktrees.filter((worktree) => worktree.id !== 'waits') } };
+  await openAgents();
+  expect(roomKeys()).toEqual([]);
+  expect(screen.getByTestId('work-status-arrange')).toBeInTheDocument();
+  expect(screen.getByTestId('agents-without-agent')).toHaveTextContent('Worktrees without an agent (2)');
+});
