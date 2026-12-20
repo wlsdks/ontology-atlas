@@ -219,6 +219,18 @@ describe('a failed job reruns only when the runner failed it', () => {
     }
   });
 
+  it('lets the aggregate that reads the lanes cast no vote, so the lanes behind it decide', () => {
+    const aggregate = { name: 'Required checks', conclusion: 'FAILURE', url: 'https://github.com/wlsdks/ontology-atlas/actions/runs/77/job/2' };
+    const live = (stopped, conclusion = 'failure') => () => [
+      { id: 2, name: 'Required checks', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 1, stopped_steps: ['Require every lane'] },
+      { id: 5, name: 'MCP', status: 'completed', conclusion, runner_name: 'r', steps: 9, stopped_steps: stopped },
+    ];
+    assert.deepEqual(rerunVerdict({ failed: [aggregate], jobsOf: live(['Install dependencies']) }), { rerun: true, cause: 'infrastructure' });
+    assert.equal(rerunVerdict({ failed: [aggregate], jobsOf: live(['Run affected MCP boundary evidence']) }).rerun, false);
+    assert.deepEqual(rerunVerdict({ failed: [aggregate], jobsOf: live(['Run affected MCP boundary evidence']), flaky: ['MCP'] }), { rerun: true, cause: 'flaky' });
+    assert.match(rerunVerdict({ failed: [aggregate], jobsOf: live([], 'skipped') }).why, /only a job that reads other jobs failed/);
+  });
+
   it('reruns a context named --flaky without reading its jobs, and not an unreadable one', () => {
     assert.deepEqual(rerunVerdict({ failed: [check], jobsOf: () => assert.fail('a named flake needs no job read'), flaky: ['MCP'] }), { rerun: true, cause: 'flaky' });
     assert.equal(rerunVerdict({ failed: [check], jobsOf: () => null }).rerun, false);

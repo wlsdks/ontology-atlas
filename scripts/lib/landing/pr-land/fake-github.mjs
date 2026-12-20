@@ -267,10 +267,10 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
 }
 
 const conductArgs = (extra = {}) => ({ batch: 20, allowFailing: [], flaky: [], ...extra });
-export const runConductor = (world, extra) => conduct({
+export const runConductor = (world, extra, requiredContexts = REQUIRED_CONTEXTS) => conduct({
   deps: world.deps,
   args: conductArgs(extra),
-  requiredContexts: REQUIRED_CONTEXTS,
+  requiredContexts,
   token: 'fakehost-4242-1',
   deadline: world.deps.now() + 24 * 60 * 60_000,
 });

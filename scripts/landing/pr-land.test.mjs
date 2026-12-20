@@ -1258,6 +1258,60 @@ describe('a job no runner ever took is runner capacity, not a verdict on the cod
   });
 });
 
+describe('main requires only `Required checks`, an aggregate that reads the lanes', () => {
+  // Today's protection (`required_status_checks` of main): one context, whose one step reads the
+  // lanes' results. The lanes it reads decide a rerun; it does not.
+  const land = (world, argv) => runPrLand(argv, world.io, () => world.deps);
+  const AGGREGATE = ['Required checks'];
+  const at = (runId, job) => `https://github.com/wlsdks/ontology-atlas/actions/runs/${runId}/job/${job}`;
+  const liveRed = (runId) => [
+    { name: 'Required checks', status: 'COMPLETED', conclusion: 'FAILURE', startedAt: '2026-12-20T10:00:00Z', detailsUrl: at(runId, 2) },
+    { name: 'MCP', status: 'COMPLETED', conclusion: 'FAILURE', startedAt: '2026-12-20T10:00:00Z', detailsUrl: at(runId, 3) },
+    { name: 'Types · Lint · Docs', status: 'COMPLETED', conclusion: 'SUCCESS', startedAt: '2026-12-20T10:00:00Z', detailsUrl: at(runId, 4) },
+  ];
+  const liveGreen = () => [{ name: 'Required checks', status: 'COMPLETED', conclusion: 'SUCCESS', startedAt: '2026-12-20T10:00:00Z' }];
+  const liveJobs = (step) => () => [
+    { id: 2, name: 'Required checks', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 3, stopped_steps: ['Require every lane'] },
+    { id: 3, name: 'MCP', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: [step] },
+    { id: 4, name: 'Types · Lint · Docs', status: 'completed', conclusion: 'success', runner_name: 'r', steps: 12, stopped_steps: [] },
+  ];
+  const world = (step, runId) => {
+    const made = fakeWorld({ prs: [component(4400)], ownCi: (n, reruns) => (reruns === 0 ? liveRed(runId) : liveGreen()), runJobs: liveJobs(step) });
+    made.deps.gh.readRequiredContexts = () => ({ contexts: AGGREGATE, failure: null });
+    return made;
+  };
+
+  it('reruns its own run once when the lane behind the aggregate failed at Install dependencies', () => {
+    const setup = world('Install dependencies', 601);
+    assert.equal(land(setup, ['4400']), 0);
+    assert.deepEqual(called(setup, 'rerunFailed').map(([, id]) => String(id)), ['601']);
+    assert.equal(called(setup, 'mergePr')[0][1], 4400);
+  });
+
+  it('hands it back without a rerun when that lane failed at a test step', () => {
+    const tested = world('Run affected MCP boundary evidence', 602);
+    assert.equal(land(tested, ['4400']), 1);
+    assert.equal(called(tested, 'rerunFailed').length, 0);
+    assert.match(tested.out.join('\n'), /was not rerun \(it failed at Run affected MCP boundary evidence, which judges the code/);
+  });
+
+  it('reruns a lane named --flaky without naming the aggregate', () => {
+    const flaky = world('Run affected MCP boundary evidence', 603);
+    assert.equal(land(flaky, ['4400', '--flaky=MCP']), 0);
+    assert.equal(called(flaky, 'rerunFailed').length, 1);
+  });
+
+  it('reruns a lone train whose lane failed at Install dependencies, and ejects one that failed at a test', () => {
+    const train = (step) => fakeWorld({ prs: [component(4401)], queued: [4401], ci: (n, reruns) => (reruns === 0 ? liveRed(604) : liveGreen()), runJobs: liveJobs(step) });
+    const setup = train('Install dependencies');
+    assert.deepEqual(runConductor(setup, {}, AGGREGATE).landed, [4401]);
+    assert.equal(called(setup, 'rerunFailed').length, 1);
+    const tested = train('Run affected MCP boundary evidence');
+    assert.deepEqual(runConductor(tested, {}, AGGREGATE).landed, []);
+    assert.equal(called(tested, 'rerunFailed').length, 0);
+  });
+});
+
 describe('the tests a head behind main shares with main', () => {
   /** Stands in for the contract run, which a planted repository does not hold. */
   const CONTRACTS_PASS = [['node', ['-e', '']]];

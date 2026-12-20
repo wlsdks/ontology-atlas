@@ -58,12 +58,21 @@ export function neverAcquiredRunner(job) {
 const SETUP_STEP = /^(?:Set up job|Set ?up |Checkout\b|Install |Enable Corepack|Cache |Restore |Download |Look up |Wait for )/i;
 
 /**
- * Whether a red's failed jobs may run again on the same commit, and why not. A job may when it
- * stopped at a setup step, or with no step stopped at all (its runner was lost, or it timed out
- * between steps), or when the person landing named its context with `--flaky`. Any other step
- * judged the code, and a rerun judges it again: of 13 one-time reruns up to 2026-12-20, 8 failed
- * the same way (about 33 job-minutes) and 3 turned a flaky test green without anyone seeing it.
- * A run whose jobs cannot be read is not known to be the runner's, so it is not rerun either.
+ * Steps that only read other jobs' results: `Required checks` (`Require every lane`, the one context
+ * `main`'s protection requires) and the `Unit · Contract` and Windows aggregates. A job that failed
+ * there failed because a lane did, so it does not vote; the lanes it read do.
+ */
+const AGGREGATE_STEP = /^Require every /;
+
+/**
+ * Whether a red's failed jobs may run again on the same commit, and why not. It reads every job of
+ * the runs the red names, so an aggregate context alone still reaches the lanes behind it. A lane
+ * may run again when it stopped at a setup step, or with no step stopped at all (its runner was
+ * lost, or it timed out between steps), or when the person landing named it with `--flaky`. Any
+ * other step judged the code, and a rerun judges it again: of 13 one-time reruns up to
+ * 2026-12-20, 8 failed the same way (about 33 job-minutes) and 3 turned a flaky test green
+ * without anyone seeing it. A run whose jobs cannot be read is not known to be the runner's, so it
+ * is not rerun either.
  *
  * `failed` is the red's `{ name, conclusion, url }` rows; `jobsOf(runId)` lists a run's jobs with
  * `stopped_steps`, the steps that ended failed, cancelled or timed out, or `null` when unreadable.
@@ -74,24 +83,25 @@ export function rerunVerdict({ failed = [], jobsOf, flaky = [] }) {
   if (judged.length === 0) return { rerun: false, why: 'nothing failed, so nothing a rerun would judge' };
   const named = new Set(flaky);
   if (judged.every((check) => named.has(check.name))) return { rerun: true, cause: 'flaky' };
-  const listed = new Map();
-  const code = [];
-  for (const check of judged) {
-    if (named.has(check.name)) continue;
-    const url = check.url ?? check.detailsUrl;
-    const runId = runIdFromUrl(url);
-    if (runId && !listed.has(runId)) listed.set(runId, jobsOf(runId));
-    const jobs = runId ? listed.get(runId) : null;
-    const job = Array.isArray(jobs)
-      ? jobs.find((candidate) => candidate.id === jobIdFromUrl(url)) ?? jobs.find((candidate) => candidate.name === check.name)
-      : null;
-    if (!job || !Array.isArray(job.stopped_steps)) return { rerun: false, why: `the jobs of ${check.name} could not be read, so its failure is not known to be the runner's` };
-    code.push(...job.stopped_steps.filter((step) => !SETUP_STEP.test(step)));
+  const runIds = [...new Set(judged.map((check) => runIdFromUrl(check.url ?? check.detailsUrl)))];
+  if (runIds.some((id) => !id)) return { rerun: false, why: 'a failed context names no workflow run, so its failure is not known to be the runner\'s' };
+  const lanes = [];
+  for (const runId of runIds) {
+    const jobs = jobsOf(runId);
+    if (!Array.isArray(jobs)) return { rerun: false, why: `the jobs of run ${runId} could not be read, so its failure is not known to be the runner's` };
+    for (const job of jobs) {
+      if (!['failure', 'timed_out'].includes(String(job?.conclusion ?? '').toLowerCase())) continue;
+      if (!Array.isArray(job.stopped_steps)) return { rerun: false, why: `the steps of ${job.name} could not be read, so its failure is not known to be the runner's` };
+      if (job.stopped_steps.length > 0 && job.stopped_steps.every((step) => AGGREGATE_STEP.test(step))) continue;
+      lanes.push(job);
+    }
   }
+  if (lanes.length === 0) return { rerun: false, why: 'only a job that reads other jobs failed, and no job it reads failed, so nothing a rerun would judge' };
+  const code = lanes.filter((job) => !named.has(job.name)).flatMap((job) => job.stopped_steps.filter((step) => !SETUP_STEP.test(step)));
   if (code.length > 0) {
     return { rerun: false, why: `it failed at ${[...new Set(code)].join(', ')}, which judges the code; a rerun of the same commit judges it again` };
   }
-  return { rerun: true, cause: 'infrastructure' };
+  return { rerun: true, cause: lanes.every((job) => named.has(job.name)) ? 'flaky' : 'infrastructure' };
 }
 
 const runIdFromUrl = (url) => /\/actions\/runs\/(\d+)/.exec(String(url ?? ''))?.[1] ?? null;
