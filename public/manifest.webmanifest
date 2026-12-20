@@ -3,7 +3,7 @@
   "scope": "/",
   "name": "Ontology Atlas",
   "short_name": "Ontology Atlas",
-  "description": "After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repository.",
+  "description": "Your agent did the work. See on the map what changed and what is yours to decide.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",

@@ -12,13 +12,14 @@ export function llmsTxt(): string {
   const guide = GUIDE_PAGES.map((page) => `- [${titles[page.titleKey] ?? page.segment}](${SITE_URL}/en/${guideCanonicalPath(page)}/)`).join('\n');
   return `# Ontology Atlas
 
-> After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repository. Ontology Atlas is an open-source app that keeps a map of what your code does and why as Markdown in your repository, read by both you and your coding agent.
+> Your agent did the work. See on the map what changed and what is yours to decide. Ontology Atlas is a desktop app for work you hand to AI agents. You and your agent build a Markdown map of your code or of a customer's organization together, and every line on the map says what it rests on.
 
 - One Markdown file per concept, in an \`atlas/\` folder of your repository, versioned and reviewed in Git like the code.
 - Claude Code, Codex, Cursor and Antigravity read the map over MCP before a task. Every agent edit is a Markdown diff you keep, correct or revert; in the app's own chat a Markdown edit applies at once and Undo takes it back.
-- After a commit, the map marks the concepts whose files changed, so you know what to recheck.
+- After you commit your agent's work, the map marks the features whose code changed, so you know what to recheck.
 - A line on the map is a declared relationship, not proof of runtime impact; missing evidence shows as unknown.
-- Free and MIT licensed. No account and no backend run by Atlas; a coding agent you connect talks to its own provider.
+- FDE folder: a map of a customer's organization from your notes and their documents; every record keeps whether it was written, said or seen, by whom, when, and the exact words, and you rule which account stands.
+- Free and MIT licensed. No account, no Atlas server and no telemetry; a coding agent you connect talks to its own provider.
 - Desktop app for macOS (Apple Silicon, notarized), Linux x64 and, as a beta, Windows x64. Elsewhere, the MCP server runs from the source code.
 
 ## Start
@@ -50,5 +51,5 @@ export function llmsFullTxt(): string {
     if (!body) return [];
     return [`<!-- ${SITE_URL}/en/${guideCanonicalPath(page)}/ -->\n\n${body.trim()}`];
   });
-  return `# Ontology Atlas guide\n\n> The full guide of Ontology Atlas, an open-source app that keeps a map of what your code does and why as Markdown in your repository. Summary and links: ${SITE_URL}/llms.txt\n\n${chapters.join('\n\n---\n\n')}\n`;
+  return `# Ontology Atlas guide\n\n> The full guide of Ontology Atlas, a desktop app for work you hand to AI agents. Summary and links: ${SITE_URL}/llms.txt\n\n${chapters.join('\n\n---\n\n')}\n`;
 }
