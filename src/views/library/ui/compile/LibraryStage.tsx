@@ -60,6 +60,11 @@ export interface LibraryStageProps {
    * false on the web (the `/download/` card is the door there) and while an agent is still being looked for.
    */
   agentDoor: boolean;
+  /**
+   * The agent route's sentence on its provider traffic, under the press that starts that traffic.
+   * Null on the other routes, whose own transfer sentence stands there instead.
+   */
+  providerDisclosure?: string | null;
   onOpenWiki: (slug: string) => void;
   /** The slugs step three lists as saved questions, so Start with does not advertise the same page twice. */
   answerSlugs?: ReadonlySet<string>;
@@ -88,6 +93,7 @@ export function LibraryStage({
   lintBlockedReason,
   lintBlockedReasonId,
   agentDoor,
+  providerDisclosure = null,
   onOpenWiki,
   answerSlugs,
   questions,
@@ -101,6 +107,11 @@ export function LibraryStage({
   } = libraryStageLines({
     model, route, localModel, canCheck: onLint !== null, lintBlockedReason, lintBlockedReasonId, answerSlugs, t,
   });
+  /* One strong press in the panel, on the lead step: three equal chips gave the eye no first move. */
+  const pressClass = (strong: boolean, className: string) =>
+    strong
+      ? controlClass({ shape: "chip", tone: "strong", hoverSurface: "lift", hoverBorder: "strong", className })
+      : controlClass({ shape: "chip", tone: "muted", hoverInk: "strong", className });
 
   return (
     <div data-testid="library-stage" className="w-full px-3 pb-3 pt-2">
@@ -122,8 +133,8 @@ export function LibraryStage({
                 onClick={onAddFiles}
                 disabled={busy}
                 data-testid="library-stage-add-files"
-              aria-busy={addFilesFeedback === 'working' || undefined}
-                className={controlClass({ shape: "chip", tone: "muted", hoverInk: "strong", className: "gap-1.5" })}
+                aria-busy={addFilesFeedback === 'working' || undefined}
+                className={pressClass(leadIndex === 0, "gap-1.5")}
               >
                 <ActionFeedbackGlyph state={addFilesFeedback} icon={<FilePlus2 size={ICON_SIZE.sm} aria-hidden />} size={ICON_SIZE.sm} />
                 {t("sources.add")}
@@ -165,13 +176,11 @@ export function LibraryStage({
                 /* Only when that paragraph is actually drawn; when the caption above is
                    the reason, the row already reads it. */
                 aria-describedby={blockedBelow ? "library-stage-compile-blocked" : undefined}
-                className={controlClass({
-                  shape: "chip",
-                  tone: blocked === null ? "strong" : "muted",
-                  hoverSurface: blocked === null ? "lift" : "none",
-                  hoverBorder: blocked === null ? "strong" : "none",
-                  className: "gap-1.5",
-                })}
+                className={
+                  blocked === null
+                    ? pressClass(leadIndex === 1, "gap-1.5")
+                    : controlClass({ shape: "chip", tone: "muted", className: "gap-1.5" })
+                }
               >
                 <Sparkles size={ICON_SIZE.sm} aria-hidden />
                 {t("wiki.compile")}
@@ -212,13 +221,23 @@ export function LibraryStage({
             </>
           }
           extra={
-            <CompileStepNotes
-              blockedBelow={blockedBelow}
-              lintReasonBelow={lintReasonBelow}
-              partialNote={partialNote}
-              transfer={transfer}
-              agentDoor={agentDoor}
-            />
+            <>
+              <CompileStepNotes
+                blockedBelow={blockedBelow}
+                lintReasonBelow={lintReasonBelow}
+                partialNote={partialNote}
+                transfer={transfer}
+                agentDoor={agentDoor}
+              />
+              {providerDisclosure ? (
+                <p
+                  data-testid="library-stage-provider"
+                  className="mt-2 text-label leading-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]"
+                >
+                  {providerDisclosure}
+                </p>
+              ) : null}
+            </>
           }
         />
 
@@ -240,7 +259,8 @@ export function LibraryStage({
            * Which coverage clause wins lives in `libraryCoverageCaption`, beside the arithmetic the rest of
            * this stepper reads, so a state that needs a clause is caught by a test.
            */
-          caption={t(`stage.read.${coverage.key}`, coverage.values)}
+          /* With no page yet the action row's one line says it all; a coverage line above it repeated step two. */
+          caption={model.wikiPages.length === 0 ? null : t(`stage.read.${coverage.key}`, coverage.values)}
           state={readState}
           t={t}
           action={
@@ -249,12 +269,7 @@ export function LibraryStage({
                 type="button"
                 onClick={() => onOpenWiki(newest.slug)}
                 data-testid="library-stage-start-with"
-                className={controlClass({
-                  shape: "chip",
-                  tone: "muted",
-                  hoverInk: "strong",
-                  className: "max-w-full gap-1.5",
-                })}
+                className={pressClass(leadIndex === 2, "max-w-full gap-1.5")}
               >
                 <BookText size={ICON_SIZE.sm} aria-hidden />
                 <span className="min-w-0 truncate">
@@ -262,7 +277,10 @@ export function LibraryStage({
                 </span>
               </button>
             ) : (
-              <p className="text-caption leading-body text-[color:var(--color-text-quaternary)] [word-break:keep-all]">
+              <p
+                data-testid="library-stage-read-nothing-yet"
+                className="text-label leading-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]"
+              >
                 {t("stage.read.nothingYet")}
               </p>
             )

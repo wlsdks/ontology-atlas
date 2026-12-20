@@ -1,5 +1,5 @@
 import { openLibrary, press } from '@/tests/helpers/library-page-harness';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const FILES = {
@@ -8,6 +8,25 @@ const FILES = {
 };
 
 describe('Library home popups', () => {
+  it('never raises How to use by itself, even on a first visit, so the home keeps its own press', async () => {
+    await openLibrary({ files: { 'sources/notes.txt': 'Workshop source notes.\n' }, address: '/en/library/', firstVisit: true });
+    await screen.findByTestId('sources-overview');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(screen.queryByTestId('library-guide-popover')).toBeNull();
+    press(screen.getByTestId('library-guide-open'));
+    const guide = await screen.findByTestId('library-guide-popover');
+
+    // With no page yet, step three is the one line saying where the first page will open.
+    const read = within(guide).getByTestId('library-stage-read');
+    expect([...read.querySelectorAll('p')].map((line) => line.dataset.testid)).toEqual(['library-stage-read-nothing-yet']);
+    expect(read).toHaveTextContent('Once the first wiki page is written, open it from here.');
+
+    // Only the lead step's press is strong: step two leads while a source waits.
+    expect(within(guide).getByTestId('library-stage-compile')).toHaveAttribute('data-step-state', 'next');
+    expect(within(guide).getByTestId('library-stage-compile-button').className).toContain('text-[color:var(--color-text-primary)]');
+    expect(within(guide).getByTestId('library-stage-add-files').className).toContain('text-[color:var(--color-text-quaternary)]');
+  });
+
   it('returns focus to the door on Escape and on its close button, reopens at once, and an outside press closes it', async () => {
     await openLibrary({ files: FILES, address: '/en/library/?tab=wiki' });
     const row = await screen.findByTestId('library-wiki-wiki/workshop');

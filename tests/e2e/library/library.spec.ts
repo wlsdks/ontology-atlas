@@ -410,7 +410,7 @@ test.describe("the Library pane", () => {
     const overview = page.getByTestId("sources-overview");
     await expect(overview).toBeVisible();
     await expect(page.getByTestId("library-reader-landing").locator("canvas")).toHaveCount(0);
-    // Not raised over the overview: the guide's self-raise is once per machine and seeded.
+    // Not raised over the overview: the guide opens only from its door.
     await expect(page.getByTestId("library-guide-popover")).toHaveCount(0);
     await expect(page.getByTestId("library-stage")).toHaveCount(0);
 
@@ -425,7 +425,13 @@ test.describe("the Library pane", () => {
     expect(reachable, "the home's first row is covered by another surface").toBe(true);
 
     // The next step is the progress band's door (in the app, Continue), not a header door or a second header row.
-    await expect(page.getByTestId("library-progress-continue")).toBeVisible();
+    const next = page.getByTestId("library-progress-continue");
+    await expect(next).toBeVisible();
+    const pressable = await next.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    });
+    expect(pressable, "the home's primary press is covered by another surface").toBe(true);
     await expect(page.getByTestId("library-doors")).not.toContainText("Write wiki page:");
     await expect(page.getByTestId("library-status-strip")).toHaveCount(0);
     await expect(page.getByTestId("library-needs-compile")).toHaveCount(0);
@@ -456,15 +462,33 @@ test.describe("the Library pane", () => {
     for (const height of cores) expect(Math.abs(height - cores[0]!)).toBeLessThanOrEqual(2);
     expect(await stage.locator("dl").count()).toBe(0);
 
+    /*
+     * At most one strong press, on the lead step: the other steps' presses stay muted. Here no agent
+     * can write, so the lead press is dead and muted too (the unit test reads the live case).
+     */
+    const ink = (testId: string) =>
+      stage.getByTestId(testId).evaluate((element) => {
+        const probe = (value: string) => {
+          const span = document.createElement("span");
+          span.style.color = value;
+          document.body.append(span);
+          const color = getComputedStyle(span).color;
+          span.remove();
+          return color;
+        };
+        const color = getComputedStyle(element).color;
+        return color === probe("var(--color-text-primary)") ? "primary" : color === probe("var(--color-text-quaternary)") ? "quaternary" : color;
+      });
+    await expect(stage.getByTestId("library-stage-compile")).toHaveAttribute("data-step-state", "next");
+    await expect(stage.getByTestId("library-stage-compile-button")).toBeDisabled();
+    expect(await ink("library-stage-add-files")).toBe("quaternary");
+    expect(await ink("library-stage-start-with")).toBe("quaternary");
+
     // Escape closes it and the door takes focus back — the anchored contract.
     await page.keyboard.press("Escape");
     await expect(guide).toHaveCount(0);
     await expect(page.getByTestId("library-guide-open")).toBeFocused();
     await expect(overview).toBeVisible();
-    // And the machine remembers, so it never raises itself again.
-    expect(
-      await page.evaluate(() => window.localStorage.getItem("atlas.library.guide-seen")),
-    ).toBe("on");
   });
 
   test("a Wiki page returns to its question desk while Sources retains the overview", async ({ page }) => {
@@ -639,7 +663,7 @@ test.describe("the Library pane", () => {
     expect(Math.abs(headGeometry.lastCentre - headGeometry.stripCentre), "the doors are centred on their row").toBeLessThanOrEqual(1);
     expect(Math.abs(headGeometry.lastRight - headGeometry.stripInnerRight), "the last door stops at the strip's inner edge").toBeLessThanOrEqual(0.5);
     await page.getByTestId("library-guide-open").click();
-    await expect(page.getByTestId("library-guide-lede")).toContainText("kept byte for byte");
+    await expect(page.getByTestId("library-guide-popover").getByRole("heading", { level: 2 })).toHaveText("How to use");
 
     /* 2 — A page is left by the list's own home row, which then holds focus and the selection. */
     await page.keyboard.press("Escape");

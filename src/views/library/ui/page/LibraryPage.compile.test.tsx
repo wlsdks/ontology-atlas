@@ -73,7 +73,7 @@ describe('Compile and Check the wiki open the agent dock', () => {
   };
   const disclosure = () => screen.queryAllByText(/Atlas does not record that traffic/);
 
-  it('prints the provider disclosure once, at the opening of How to use, and nowhere inline', async () => {
+  it('prints the provider disclosure once, under the Write wiki page press in How to use, and nowhere else', async () => {
     await openLibrary({ files: FILES });
     await openWikiPlace();
     for (const id of ['library-stage', 'library-stage-transfer', 'library-transfer']) expect(screen.queryByTestId(id)).toBeNull();
@@ -97,10 +97,21 @@ describe('Compile and Check the wiki open the agent dock', () => {
     expect(disclosure()).toHaveLength(0);
 
     press(screen.getByTestId('library-guide-open'));
-    const lede = await screen.findByTestId('library-guide-lede');
-    expect(lede).toHaveTextContent('kept byte for byte');
-    expect(lede).toHaveTextContent('Atlas does not record that traffic');
+    const guide = await screen.findByTestId('library-guide-popover');
+    // Titled as its door, with no lede restating that title and no file-format codes.
+    expect(within(guide).getByRole('heading', { level: 2 })).toHaveTextContent(/^How to use$/);
+    expect(within(guide).queryByTestId('library-guide-lede')).toBeNull();
+    expect(guide.textContent).not.toMatch(/\bMD\b|\bDOCX\b|\bPDF\b/);
+    expect(within(guide).getByTestId('library-stage-gather')).toHaveTextContent('4 sources');
+    // One sentence, under the press that starts the traffic it describes.
+    const provider = within(within(guide).getByTestId('library-stage-compile')).getByTestId('library-stage-provider');
+    expect(provider).toHaveTextContent('Atlas does not record that traffic');
+    expect(
+      within(guide).getByTestId('library-stage-compile-button').compareDocumentPosition(provider) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(disclosure()).toHaveLength(1);
+    // Where sources live and what adding does are one row now, beside when an agent reads them.
+    expect(within(guide).getByTestId('library-usage-rows').querySelectorAll('li')).toHaveLength(2);
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('library-guide-popover')).toBeNull());
   });

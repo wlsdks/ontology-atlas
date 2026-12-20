@@ -271,7 +271,6 @@
     }
   },
   "eyebrow": "此文件夹中",
-  "lede": "你收集的各种格式的文档，以及据此撰写的 Wiki 页面。来源按原样保留，Wiki 页面上的每条论断都引用来源。",
   "index": {
     "tab": "索引",
     "aria": "索引显示的列表",
@@ -350,8 +349,7 @@
     }
   },
   "usage": {
-    "where": "Wiki 中的每个来源都是“{folder}”文件夹中 sources 文件夹里的文件。你在 {fileManagerName} 中添加或移除的文件会自动显示。",
-    "copy": "“添加文件”、拖放和“全部复制”都会把文件复制到 sources 文件夹，并保留原有的文件夹结构。原文件不会被移动或删除。",
+    "where": "来源是“{folder}”中 sources 文件夹里的文件。添加时会在那里放入副本，原文件保持不动；在 {fileManagerName} 中添加或移除文件也会显示出来。",
     "read": "Atlas 不会把你的来源发送到任何地方。只有当你让智能体撰写 Wiki 页面或回答问题时，该智能体才会读取来源，读取的内容可能会发送到该智能体的服务。"
   },
   "stageTitle": "把已有的文档，变成注明出处的 Wiki",
@@ -723,7 +721,6 @@
   "kindSourcesTitle": "来源",
   "kindWikiTitle": "Wiki",
   "stage": {
-    "title": "来源 → Wiki 页面 → 阅读",
     "state": {
       "done": "已完成",
       "next": "下一步",
@@ -732,9 +729,9 @@
       "unreadable": "无法读取"
     },
     "none": "无",
-    "formatEntry": "{format} {count, number}",
     "gather": {
-      "title": "收集"
+      "title": "收集",
+      "count": "{count, plural, other {# 个来源}}"
     },
     "compile": {
       "title": "生成 Wiki 页面",
@@ -745,7 +742,7 @@
     "read": {
       "title": "阅读",
       "startWith": "从 {title} 开始",
-      "nothingYet": "还没有 Wiki 页面。用“生成 Wiki 页面”生成第一个。",
+      "nothingYet": "第一个 Wiki 页面写好后，可以从这里直接打开。",
       "coveredLine": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面",
       "coveredChecking": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面 · {checking, number} 份核对中",
       "coveredPartial": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面 · {partial, number} 份只读了一部分",
