@@ -36,6 +36,8 @@ fn git(folder: &Path, args: &[&str]) {
 struct Fix {
     _root: tempfile::TempDir,
     worktree: PathBuf,
+    // Only the macOS test reads it: there the sandbox runs and an escape could reach it.
+    #[cfg_attr(not(target_os = "macos"), expect(dead_code))]
     outside: PathBuf,
     scope: Scope,
 }
