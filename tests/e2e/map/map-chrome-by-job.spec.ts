@@ -192,7 +192,7 @@ for (const [locale, width, height] of LOCALE_WINDOWS) {
   }
 }
 
-test("reads as a plain Agent entry with no session, overlapping nothing at the smallest window or a wide one", async ({ page }) => {
+test("reads as a plain Chat entry with no session, overlapping nothing at the smallest window or a wide one", async ({ page }) => {
   test.setTimeout(180_000);
   await installDesktopRailRuntime(page, crowdedFolder({ session: false }), undefined, { writable: true });
   let mounted = false;
@@ -205,7 +205,7 @@ test("reads as a plain Agent entry with no session, overlapping nothing at the s
       mounted = true;
       const toggle = page.getByTestId("topology-vault-agent-toggle");
       await expect(toggle).toHaveAttribute("data-conversation-form", "entry", { timeout: 30_000 });
-      await expect(toggle).toHaveText(locale === "ko" ? "에이전트" : "Agent");
+      await expect(toggle).toHaveText(locale === "ko" ? "대화" : "Chat");
       await expect(page.getByTestId("agent-activity-status-trigger")).toHaveCount(0);
       await expect(page.getByTestId("map-analysis-chip")).toBeAttached();
       await expectRestingChrome(page, `${locale} ${width} no session`, width);
