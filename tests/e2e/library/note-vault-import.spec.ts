@@ -1,0 +1,137 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import type { NoteVaultPick, NoteVaultRow, NoteVaultScan } from "../../../src/shared/lib/vault-folder/native-vault/note-vault-protocol";
+import {
+  dropNoteVaultOnApp,
+  installDesktopRailRuntime,
+  listDesktopFiles,
+  mountDesktopVault,
+  offerNoteVault,
+} from "../desktop-rail-arrival-harness";
+import { seedFirstRunSeen } from "../first-run-seed";
+
+/**
+ * Bringing an Obsidian vault into the empty Library: a dropped vault, or the Obsidian tile, opens
+ * a confirm with nothing ticked; nothing is copied before Copy, and then only the ticked folders.
+ * Rust walks the vault; the harness answers its walk as `offerNoteVault` sets it.
+ */
+
+const VAULT_PATH = "/Users/probe/Obsidian/obsidian-vault";
+const VAULT: NoteVaultPick = { vaultKey: "note-vault-e2e", name: "obsidian-vault" };
+
+/** The test vault's notes by path in the vault; `Board.canvas` and the image are not copied. */
+const NOTES: Record<string, string> = {
+  "Home.md": "# Home\n\nWhere the project notes start: [[Projects/Index]] and [[Meetings/Index]].\n",
+  "Ideas.md": "# Ideas\n\nA payment retry queue, maybe.\n",
+  "\u{D55C}\u{AE00} \u{B178}\u{D2B8}.md": "# Note\n\nA note whose name is not ASCII.\n",
+  "Areas/Research/Payment providers.md": "# Payment providers\n\nWhat each provider charges.\n",
+  "Daily notes/2026-12-18.md": "# 2026-12-18\n\nPaired on the retry queue.\n",
+  "Meetings/Index.md": "# Meetings\n\n[[Meeting 2026-12-01]]\n",
+  "Meetings/Meeting 2026-12-01.md": "# Meeting 2026-12-01\n\nDecided: Alpha ships first.\n",
+  "People/Kim Minji.md": "# Kim Minji\n\nOwns Project Alpha. See [[Ideas]].\n",
+  "People/Lee Jun.md": "# Lee Jun\n\nReviews Beta.\n",
+  "Projects/Index.md": "# Projects\n\n[[Project Alpha]]\n",
+  "Projects/Project Alpha.md": "---\naliases: [Alpha]\n---\n# Project Alpha\n\nThe payment rewrite.\n",
+  "Projects/Project Beta.md": "# Project Beta\n\nBuilds on [[Alpha]].\n",
+  "Templates/Daily.md": "# {{date}}\n",
+};
+
+/** What Rust answers for the vault: top-level notes first, then first-level folders by lowercase name. */
+function scanOf({ inGitWorkTree }: { inGitWorkTree: boolean }): { scan: NoteVaultScan; bodies: Record<string, string> } {
+  const rows = new Map<string | null, NoteVaultRow>();
+  const bodies: Record<string, string> = {};
+  for (const [relative, body] of Object.entries(NOTES)) {
+    const slash = relative.indexOf("/");
+    const folder = slash < 0 ? null : relative.slice(0, slash);
+    const path = `${VAULT_PATH}/${relative}`;
+    bodies[path] = body;
+    const row = rows.get(folder) ?? { folder, broughtBefore: false, files: [] };
+    row.files.push({ path, relativePath: `obsidian/${VAULT.name}/${relative}`, size: new TextEncoder().encode(body).length, change: "new" });
+    rows.set(folder, row);
+  }
+  const ordered = [...rows.values()].sort((left, right) =>
+    left.folder === null ? -1 : right.folder === null ? 1 : left.folder.toLowerCase().localeCompare(right.folder.toLowerCase()),
+  );
+  return {
+    bodies,
+    scan: {
+      vault: VAULT.name,
+      landing: `sources/obsidian/${VAULT.name}`,
+      state: "ready",
+      inGitWorkTree,
+      broughtBefore: false,
+      rows: ordered,
+      gone: 0,
+      icloudOnly: 0,
+      skipped: [
+        { relativePath: `obsidian/${VAULT.name}/Board.canvas`, reason: "notDocument" },
+        { relativePath: `obsidian/${VAULT.name}/Attachments/architecture.png`, reason: "notDocument" },
+      ],
+      skippedCounts: { secretName: 0, licence: 0, notDocument: 2 },
+      truncated: false,
+    },
+  };
+}
+
+async function openEmptyLibrary(page: Page) {
+  await seedFirstRunSeen(page);
+  await installDesktopRailRuntime(page, { "project.md": "---\nkind: project\nslug: notes-project\ntitle: Notes project\n---\n" }, undefined, {
+    replaceFixture: true,
+    writable: true,
+  });
+  await mountDesktopVault(page, "en");
+  await page.goto("/en/library/?guides=off");
+  await expect(page.getByTestId("library-start-stage")).toBeVisible();
+}
+
+const copiesAsked = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.filter((call) => call.command === "import_offered_sources").length);
+
+test.describe("an Obsidian vault comes in as sources", () => {
+  test("a dropped vault opens its confirm with nothing ticked, and only the ticked folder is copied", async ({ page }) => {
+    await openEmptyLibrary(page);
+    await offerNoteVault(page, { pick: VAULT, ...scanOf({ inGitWorkTree: false }) });
+    await dropNoteVaultOnApp(page, VAULT);
+
+    const confirm = page.getByTestId("library-import-note-vault");
+    await expect(confirm).toHaveAttribute("data-state", "ready");
+    await expect(page.getByRole("heading", { name: "Bring notes from obsidian-vault" })).toBeVisible();
+    const rows = confirm.getByTestId("library-import-note-vault-row");
+    await expect(rows).toHaveCount(7);
+    for (const row of await rows.all()) await expect(row).not.toBeChecked();
+    await expect(confirm.getByTestId("library-import-note-vault-copy")).toBeDisabled();
+    await expect(confirm.getByTestId("library-import-note-vault-git")).toHaveCount(0);
+    expect(await copiesAsked(page)).toBe(0);
+
+    await confirm.getByText("Projects", { exact: true }).click();
+    const copy = confirm.getByTestId("library-import-note-vault-copy");
+    await expect(copy).toHaveText("Copy 3 notes");
+    expect(await copiesAsked(page)).toBe(0);
+    await copy.click();
+
+    await expect(page.getByTestId("library-import-dialog")).toHaveCount(0);
+    await expect
+      .poll(async () => ((await listDesktopFiles(page)) ?? []).filter((path) => path.startsWith("sources/")))
+      .toEqual([
+        "sources/obsidian/obsidian-vault/Projects/Index.md",
+        "sources/obsidian/obsidian-vault/Projects/Project Alpha.md",
+        "sources/obsidian/obsidian-vault/Projects/Project Beta.md",
+      ]);
+  });
+
+  test("the Obsidian tile is first, and the Git line shows when the open folder is in a Git work tree", async ({ page }) => {
+    await openEmptyLibrary(page);
+    await offerNoteVault(page, { pick: VAULT, ...scanOf({ inGitWorkTree: true }) });
+    await page.getByTestId("library-start-import").click();
+
+    const tiles = page.getByTestId("library-import-service");
+    await expect(tiles.first()).toHaveAttribute("data-service", "noteVault");
+    await tiles.first().click();
+
+    const confirm = page.getByTestId("library-import-note-vault");
+    await expect(confirm).toHaveAttribute("data-state", "ready");
+    await expect(confirm.getByTestId("library-import-note-vault-git")).toContainText("sources/obsidian/obsidian-vault");
+    for (const row of await confirm.getByTestId("library-import-note-vault-row").all()) await expect(row).not.toBeChecked();
+    expect(await copiesAsked(page)).toBe(0);
+  });
+});

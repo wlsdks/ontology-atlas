@@ -1,11 +1,15 @@
 {
-  "title": "从服务导入文档",
+  "title": "导入保存在其他地方的文档",
   "pickBody": "选择文档所在的服务。先保存服务设置，再让编码智能体查找文档，将你选择的文档作为 Markdown 文件导入此文件夹。",
   "absentNote": "Atlas 在这里不提供 Google Drive 直连。请先从 Drive 下载文档，再用“添加文件”导入。",
   "close": "关闭",
   "back": "返回",
   "stepOf": "第 {step} 步，共 {total} 步",
   "service": {
+    "noteVault": {
+      "title": "Obsidian",
+      "body": "这台 Mac 上 Obsidian 仓库中的笔记。Atlas 只复制笔记，仓库保持原样。"
+    },
     "notion": {
       "title": "Notion",
       "body": "来自你的 Notion 账号的页面和数据库。",
@@ -63,5 +67,27 @@
   "setupStopped": "设置已停止。已开始的保存仍可能完成。请先查看已保存设置再继续。",
   "setupFolderUnavailable": "此文件夹不可用。请重新打开文件夹以继续设置，或关闭此窗口。",
   "setupRuntimeUnavailable": "Atlas 找不到该服务所需的本地工具。请在“智能体”中查看服务设置，或使用“添加文件”。",
-  "addFiles": "添加文件"
+  "addFiles": "添加文件",
+  "noteVault": {
+    "pickTitle": "选择你的 Obsidian 仓库文件夹",
+    "reading": "正在读取 {name}… 已有 {count, number} 个文件",
+    "confirmTitle": "从 {name} 导入笔记",
+    "landing": "副本会放在此文件夹的 sources/obsidian/{name} 中。Atlas 不会更改、移动或删除仓库中的任何内容。",
+    "chooseFolders": "选择要导入的文件夹",
+    "topLevel": "仓库顶层的笔记",
+    "folderCount": "{count, plural, other {# 篇笔记}}",
+    "selectAll": "全选",
+    "notTaken": "会复制：笔记，以及这些文件夹中的 PDF 等文档。不会复制：图片、画布和仓库的 .obsidian 设置。",
+    "git": "此文件夹位于 Git 仓库中。除非你排除 sources/obsidian/{name}，复制的笔记会进入下一次提交。",
+    "copy": "{count, plural, =0 {选择要复制的文件夹} other {复制 # 篇笔记}}",
+    "againSummary": "之前导入过：新增 {new, number} · 已更改 {changed, number} · 未更改 {same, number}",
+    "againReplace": "已更改的笔记会替换这里之前的副本；之前的副本不会保留。",
+    "gone": "{count, plural, other {这里有 # 篇笔记已不在仓库中。它们会一直保留，直到你删除。}}",
+    "bringChanges": "{count, plural, =0 {没有新的内容可导入} other {导入 # 处更改}}",
+    "empty": "{name} 中没有可复制的笔记。请选择存放笔记的文件夹：在 Obsidian 中，就是里面有 .obsidian 文件夹的那个。",
+    "holdsOpenFolder": "{name} 中包含 Atlas 打开的文件夹，因此没有复制任何内容。请选择它之外的文件夹。",
+    "chooseAnother": "选择其他文件夹",
+    "icloud": "{count, plural, other {# 篇笔记只在 iCloud 中，还不在这台 Mac 上。请在 Obsidian 中打开仓库下载后，再导入一次。}}",
+    "scanFailed": "Atlas 无法读取该文件夹。请重新选择，或选择其他文件夹。"
+  }
 }
