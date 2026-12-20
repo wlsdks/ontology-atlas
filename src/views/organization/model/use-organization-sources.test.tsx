@@ -11,10 +11,13 @@ const drop = vi.hoisted(() => ({ onNoteVault: null as ((vault: NoteVaultPick) =>
 const native = vi.hoisted(() => ({ scan: vi.fn() }));
 const toast = vi.hoisted(() => ({ show: vi.fn() }));
 
+const copy = vi.hoisted(() => ({ start: vi.fn(async () => null) }));
+
 vi.mock('@/features/library', async (original) => ({
   ...(await original<typeof import('@/features/library')>()),
   useSourceCopy: () => null,
   useSourceImportFeedback: () => ({ state: 'idle', begin: vi.fn() }),
+  startSourceCopy: copy.start,
   useSourceDrop: ({ onNoteVault }: { onNoteVault?: (vault: NoteVaultPick) => void }) => {
     drop.onNoteVault = onNoteVault ?? null;
     return { over: false };
@@ -51,21 +54,26 @@ const SCAN: NoteVaultScan = {
 const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale="en" messages={messages}>{children}</IntlProvider>;
 
 describe('a note vault dropped on the organization page', () => {
-  it('is read and asked about before copying, instead of being lost', async () => {
-    native.scan.mockResolvedValueOnce(SCAN);
-    const { result } = renderHook(() => useOrganizationSources('/project', async () => undefined), { wrapper });
+  it('opens the Library confirm and copies nothing until its Copy names the notes', async () => {
+    const { result, rerender } = renderHook(({ root }) => useOrganizationSources(root, async () => undefined), {
+      wrapper,
+      initialProps: { root: '/project' as string | null },
+    });
     await act(async () => drop.onNoteVault?.(VAULT));
 
-    expect(native.scan.mock.calls[0].slice(0, 2)).toEqual(['/project', 'note-vault-1']);
-    expect(result.current.confirming).toMatchObject({ files: 2, totalBytes: 200 });
-    expect(result.current.confirming?.plan.paths).toEqual(['/notes/obsidian-vault/Ideas.md', '/notes/obsidian-vault/Projects/Alpha.md']);
-  });
-
-  it('says so when the vault cannot be read', async () => {
-    native.scan.mockRejectedValueOnce('vault-root-not-granted');
-    const { result } = renderHook(() => useOrganizationSources('/project', async () => undefined), { wrapper });
-    await act(async () => drop.onNoteVault?.(VAULT));
+    expect(result.current.droppedNoteVault).toEqual(VAULT);
     expect(result.current.confirming).toBeNull();
-    expect(toast.show).toHaveBeenCalledWith('Atlas could not read that folder. Choose it again, or choose another folder.', 'error');
+    expect(native.scan).not.toHaveBeenCalled();
+    expect(copy.start).not.toHaveBeenCalled();
+
+    const ticked = SCAN.rows[1].files;
+    await act(async () => result.current.copyNoteVault(SCAN, ticked));
+    expect(copy.start).toHaveBeenCalledTimes(1);
+    expect(copy.start.mock.calls[0]).toEqual(['organization-scope', expect.objectContaining({ paths: ['/notes/obsidian-vault/Projects/Alpha.md'] })]);
+    expect(result.current.confirming).toBeNull();
+
+    // Another folder opened here never inherits the drop.
+    rerender({ root: '/elsewhere' });
+    expect(result.current.droppedNoteVault).toBeNull();
   });
 });

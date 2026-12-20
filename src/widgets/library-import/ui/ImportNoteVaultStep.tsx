@@ -86,7 +86,7 @@ export function ImportNoteVaultStep({
   return (
     <div data-testid={id} data-state="ready" data-again={again} className="mt-1 flex flex-col">
       <p data-testid={`${id}-landing`} className="max-w-prose break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
-        {t('landing', { name: scan.vault })}
+        {t('landing', { landing: scan.landing })}
       </p>
       {counts ? (
         <div className="mt-3 flex flex-col gap-1">
@@ -142,7 +142,7 @@ export function ImportNoteVaultStep({
             data-testid={`${id}-git`}
             className="break-keep border-l border-[color:var(--color-border-strong)] pl-2.5 text-label leading-prose text-[color:var(--color-text-secondary)]"
           >
-            {t('git', { name: scan.vault })}
+            {t('git', { landing: scan.landing })}
           </p>
         ) : null}
         {again && scan.gone > 0 ? (

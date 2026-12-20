@@ -205,7 +205,10 @@ fn a_dropped_folder_holding_obsidian_settings_is_offered_as_a_vault() {
     // The dropped vault is the one a scan answers, and only it.
     let scan = scan_remembered_vault(&root, &pick.vault_key, "drop".into(), &|_| {}).unwrap();
     assert_eq!(count(&scan, NoteVaultChange::New), 13);
-    assert!(paths_where(&scan, |file| file.change == NoteVaultChange::New).contains(&home));
+    assert!(
+        paths_where(&scan, |file| file.change == NoteVaultChange::New)
+            .contains(&format!("note-vault:drop:{home}"))
+    );
     assert_eq!(
         scan_remembered_vault(&root, "/elsewhere", "drop".into(), &|_| {}).unwrap_err(),
         "note-vault-not-offered"
@@ -458,5 +461,296 @@ fn only_a_note_vault_offer_replaces_a_copy() {
     assert_eq!(
         fs::read(Path::new(&root).join(LANDING).join("Home.md")).unwrap(),
         fs::read(committed).unwrap()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_in_the_vault_is_never_offered() {
+    let _turn = take_drop_turn();
+    let (temp, vault, root) = note_vault_fixture("note-vault-links");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    let outside = temp.join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("plan.md"), "# Outside the vault\n").unwrap();
+    std::os::unix::fs::symlink(outside.join("plan.md"), vault.join("escape.md")).unwrap();
+    std::os::unix::fs::symlink(&outside, vault.join("Linked")).unwrap();
+
+    let scan = scan_for(&root, &vault);
+    let offered = paths_where(&scan, |_| true);
+    assert_eq!(offered.len(), 13, "{offered:?}");
+    assert!(
+        scan.rows
+            .iter()
+            .flat_map(|row| row.files.iter())
+            .all(|file| !file.relative_path.contains("escape")
+                && !file.relative_path.contains("Linked")),
+        "a link was offered"
+    );
+    assert!(
+        scan.rows
+            .iter()
+            .all(|row| row.folder.as_deref() != Some("Linked"))
+    );
+}
+
+#[test]
+fn a_find_documents_offer_and_a_vault_offer_never_take_each_others_place() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-offer-keys");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, paths_where(&scan_for(&root, &vault), |_| true));
+    fs::write(vault.join("Home.md"), "# Home, edited\n").unwrap();
+    let home = vault.join("Home.md").to_string_lossy().into_owned();
+    let found = || {
+        let offer = SourceOffer::of_file(
+            vault.join("Home.md"),
+            "obsidian/obsidian-vault/Home.md".into(),
+        );
+        crate::library::source_offer::remember_source_offer(home.clone(), offer.unwrap());
+    };
+    let home_offer = |scan: &NoteVaultScan| {
+        paths_where(scan, |file| file.relative_path.ends_with("/Home.md")).remove(0)
+    };
+
+    // Find documents runs between the scan and Copy: the vault's Copy still replaces.
+    let scan = scan_for(&root, &vault);
+    found();
+    let results = bring(&root, vec![home_offer(&scan)]);
+    assert_eq!(results[0].status, "replaced", "{results:?}");
+    assert_eq!(numbered_copies(&root), Vec::<String>::new());
+
+    // A scan runs between Find documents and its add: that add still lands beside.
+    fs::write(vault.join("Home.md"), "# Home, edited again\n").unwrap();
+    found();
+    let scan = scan_for(&root, &vault);
+    let results = bring(&root, vec![home]);
+    assert_eq!(results[0].status, "renamed", "{results:?}");
+    let _ = take_source_offer(&home_offer(&scan));
+}
+
+#[test]
+fn a_file_where_a_copy_folder_would_be_holds_no_copy() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-file-in-the-way");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+
+    // `Projects` under the copy folder is a file, so no project note was brought before.
+    let landing = Path::new(&root).join(LANDING);
+    fs::create_dir_all(&landing).unwrap();
+    fs::write(landing.join("Projects"), b"not a folder").unwrap();
+    let scan = scan_for(&root, &vault);
+    let projects = scan
+        .rows
+        .iter()
+        .find(|row| row.folder.as_deref() == Some("Projects"))
+        .unwrap();
+    assert!(!projects.brought_before);
+    assert!(
+        projects
+            .files
+            .iter()
+            .all(|file| file.change == NoteVaultChange::New)
+    );
+
+    // `sources/obsidian` is a file: nothing was brought, so no row starts ticked.
+    fs::remove_dir_all(Path::new(&root).join("sources")).unwrap();
+    fs::create_dir_all(Path::new(&root).join("sources")).unwrap();
+    fs::write(Path::new(&root).join("sources/obsidian"), b"not a folder").unwrap();
+    let scan = scan_for(&root, &vault);
+    assert!(!scan.brought_before);
+    assert!(scan.rows.iter().all(|row| !row.brought_before));
+    assert_eq!(count(&scan, NoteVaultChange::New), 13);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_linked_copy_folder_is_never_read_as_the_copy() {
+    let _turn = take_drop_turn();
+    let (temp, vault, root) = note_vault_fixture("note-vault-linked-landing");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    // Outside the open folder: what a copy folder would hold, the same bytes as the vault's.
+    let outside = temp.join("outside");
+    let outside_landing = outside.join(LANDING);
+    fs::create_dir_all(outside_landing.join("Projects")).unwrap();
+    fs::copy(vault.join("Home.md"), outside_landing.join("Home.md")).unwrap();
+    fs::copy(
+        vault.join("Projects/Project Alpha.md"),
+        outside_landing.join("Projects/Project Alpha.md"),
+    )
+    .unwrap();
+    fs::write(outside_landing.join("Stray.md"), "# Not in the vault\n").unwrap();
+
+    for level in ["sources", "sources/obsidian", LANDING] {
+        let sources = Path::new(&root).join("sources");
+        // Removes a link itself, never what it points at.
+        if fs::symlink_metadata(&sources).is_ok() {
+            fs::remove_dir_all(&sources).unwrap();
+        }
+        let planted = Path::new(&root).join(level);
+        fs::create_dir_all(planted.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(outside.join(level), &planted).unwrap();
+
+        let scan = scan_for(&root, &vault);
+        assert!(!scan.brought_before, "{level}");
+        assert_eq!(count(&scan, NoteVaultChange::New), 13, "{level}");
+        assert_eq!(scan.gone, 0, "{level}");
+    }
+
+    // Below a real copy folder, a linked `Projects` is not read either.
+    let sources = Path::new(&root).join("sources");
+    fs::remove_dir_all(&sources).unwrap();
+    let landing = Path::new(&root).join(LANDING);
+    fs::create_dir_all(&landing).unwrap();
+    std::os::unix::fs::symlink(outside_landing.join("Projects"), landing.join("Projects")).unwrap();
+    let scan = scan_for(&root, &vault);
+    let alpha = scan
+        .rows
+        .iter()
+        .flat_map(|row| row.files.iter())
+        .find(|file| file.relative_path.ends_with("Project Alpha.md"))
+        .unwrap();
+    assert_eq!(alpha.change, NoteVaultChange::Changed);
+}
+
+/// `name` with each precomposed Hangul syllable decomposed into its jamo (Unicode NFD).
+fn hangul_nfd(name: &str) -> String {
+    let mut decomposed = String::new();
+    for letter in name.chars() {
+        let index = u32::from(letter).wrapping_sub(0xAC00);
+        if index >= 11_172 {
+            decomposed.push(letter);
+            continue;
+        }
+        let jamo = [
+            Some(0x1100 + index / 588),
+            Some(0x1161 + (index % 588) / 28),
+            (index % 28 != 0).then_some(0x11A7 + index % 28),
+        ];
+        decomposed.extend(jamo.into_iter().flatten().filter_map(char::from_u32));
+    }
+    decomposed
+}
+
+#[test]
+fn a_rename_the_disk_folds_does_not_make_copies_gone() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-folded-rename");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, paths_where(&scan_for(&root, &vault), |_| true));
+
+    // A folder renamed in letter case only, and the Hangul note's name stored decomposed.
+    fs::rename(vault.join("People"), vault.join("people")).unwrap();
+    fs::rename(vault.join(HANGUL_NOTE), vault.join(hangul_nfd(HANGUL_NOTE))).unwrap();
+    let folds = vault.join("PEOPLE").is_dir() && vault.join(HANGUL_NOTE).is_file();
+    if !folds {
+        // A file system that keeps both apart holds neither old path: both copies are gone.
+        return;
+    }
+    let scan = scan_for(&root, &vault);
+    assert_eq!(scan.gone, 0);
+}
+
+#[test]
+fn names_that_meet_at_one_copy_path_never_replace_each_other() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-trimmed-names");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    fs::write(vault.join(" Home.md"), "# Another home\n").unwrap();
+    fs::create_dir_all(vault.join("Projects ")).unwrap();
+    fs::write(
+        vault.join("Projects /Project Alpha.md"),
+        "# Another alpha\n",
+    )
+    .unwrap();
+
+    let scan = scan_for(&root, &vault);
+    assert_eq!(count(&scan, NoteVaultChange::New), 13);
+    let mut not_copied: Vec<&str> = scan
+        .skipped
+        .iter()
+        .map(|file| file.relative_path.as_str())
+        .collect();
+    not_copied.sort_unstable();
+    assert!(not_copied.contains(&" Home.md"), "{not_copied:?}");
+    assert!(
+        not_copied.contains(&"Projects /Project Alpha.md"),
+        "{not_copied:?}"
+    );
+    assert_eq!(scan.skipped_counts.not_document, 4);
+
+    bring(&root, paths_where(&scan, |_| true));
+    let landing = Path::new(&root).join(LANDING);
+    assert_eq!(
+        fs::read(landing.join("Home.md")).unwrap(),
+        fs::read(vault.join("Home.md")).unwrap()
+    );
+    let again = scan_for(&root, &vault);
+    assert_eq!(count(&again, NoteVaultChange::Same), 13);
+}
+
+#[test]
+fn the_git_line_shows_for_a_git_entry_in_the_open_folder_or_above() {
+    let _turn = take_drop_turn();
+    let (temp, vault, root) = note_vault_fixture("note-vault-git");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    let root_path = Path::new(&root);
+
+    // A temporary folder inside a checkout already has a `.git` above it.
+    if !temp.ancestors().any(|folder| folder.join(".git").exists()) {
+        assert!(
+            !scan_for(&root, &vault).in_git_work_tree,
+            "no .git anywhere"
+        );
+    }
+    fs::create_dir_all(root_path.join(".git")).unwrap();
+    assert!(scan_for(&root, &vault).in_git_work_tree, ".git folder");
+    fs::remove_dir_all(root_path.join(".git")).unwrap();
+
+    // A linked worktree or submodule has a `.git` file instead.
+    fs::write(
+        root_path.join(".git"),
+        "gitdir: /elsewhere/.git/worktrees/atlas\n",
+    )
+    .unwrap();
+    assert!(scan_for(&root, &vault).in_git_work_tree, ".git file");
+    fs::remove_file(root_path.join(".git")).unwrap();
+
+    fs::create_dir_all(temp.join(".git")).unwrap();
+    assert!(scan_for(&root, &vault).in_git_work_tree, ".git above");
+}
+
+#[test]
+fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-nfd");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    let decomposed = hangul_nfd(HANGUL_NOTE);
+    assert_ne!(decomposed, HANGUL_NOTE);
+    fs::remove_file(vault.join(HANGUL_NOTE)).unwrap();
+    let body = "---\ntags: [\u{1106}\u{1166}\u{1106}\u{1169}]\n---\nNFD body.\n";
+    fs::write(vault.join(&decomposed), body).unwrap();
+
+    let results = bring(&root, paths_where(&scan_for(&root, &vault), |_| true));
+    let landed = results
+        .iter()
+        .find(|result| result.picked_name.ends_with(".md") && !result.picked_name.is_ascii())
+        .unwrap();
+    let relative = landed.relative_path.clone().unwrap();
+    assert_eq!(relative, format!("{LANDING}/{decomposed}"));
+    let names: Vec<String> = fs::read_dir(Path::new(&root).join(LANDING))
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| !name.is_ascii())
+        .collect();
+    assert_eq!(
+        names,
+        std::slice::from_ref(&decomposed),
+        "the name's bytes changed"
+    );
+    assert_eq!(
+        fs::read(Path::new(&root).join(&relative)).unwrap(),
+        body.as_bytes()
     );
 }

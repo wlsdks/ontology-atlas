@@ -1,6 +1,6 @@
 {
   "title": "导入保存在其他地方的文档",
-  "pickBody": "选择文档所在的服务。先保存服务设置，再让编码智能体查找文档，将你选择的文档作为 Markdown 文件导入此文件夹。",
+  "pickBody": "选择文档现在所在的位置。Obsidian 仓库会按原样复制。对于服务，请先保存其设置，再让编码智能体将你选择的文档作为 Markdown 文件导入此文件夹。",
   "absentNote": "Atlas 在这里不提供 Google Drive 直连。请先从 Drive 下载文档，再用“添加文件”导入。",
   "close": "关闭",
   "back": "返回",
@@ -8,7 +8,7 @@
   "service": {
     "noteVault": {
       "title": "Obsidian",
-      "body": "这台 Mac 上 Obsidian 仓库中的笔记。Atlas 只复制笔记，仓库保持原样。"
+      "body": "这台电脑上 Obsidian 仓库中的笔记。Atlas 只复制笔记，仓库保持原样。"
     },
     "notion": {
       "title": "Notion",
@@ -72,13 +72,13 @@
     "pickTitle": "选择你的 Obsidian 仓库文件夹",
     "reading": "正在读取 {name}… 已有 {count, number} 个文件",
     "confirmTitle": "从 {name} 导入笔记",
-    "landing": "副本会放在此文件夹的 sources/obsidian/{name} 中。Atlas 不会更改、移动或删除仓库中的任何内容。",
+    "landing": "副本会放在此文件夹的 {landing} 中。Atlas 不会更改、移动或删除仓库中的任何内容。",
     "chooseFolders": "选择要导入的文件夹",
     "topLevel": "仓库顶层的笔记",
     "folderCount": "{count, plural, other {# 篇笔记}}",
     "selectAll": "全选",
     "notTaken": "会复制：笔记，以及这些文件夹中的 PDF 等文档。不会复制：图片、画布和仓库的 .obsidian 设置。",
-    "git": "此文件夹位于 Git 仓库中。除非你排除 sources/obsidian/{name}，复制的笔记会进入下一次提交。",
+    "git": "此文件夹位于 Git 仓库中。除非你排除 {landing}，复制的笔记会进入下一次提交。",
     "copy": "{count, plural, =0 {选择要复制的文件夹} other {复制 # 篇笔记}}",
     "againSummary": "之前导入过：新增 {new, number} · 已更改 {changed, number} · 未更改 {same, number}",
     "againReplace": "已更改的笔记会替换这里之前的副本；之前的副本不会保留。",

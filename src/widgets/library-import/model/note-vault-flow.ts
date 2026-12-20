@@ -14,10 +14,11 @@ export function noteVaultRowKey(row: NoteVaultRow): string {
 }
 
 /**
- * Rows brought before start ticked; on a first bring nothing is, so a whole vault of journals
- * never leaves by one press.
+ * Rows brought before start ticked; on a first bring nothing is, whatever a row says, so a whole
+ * vault of journals never leaves by one press.
  */
 export function initialNoteVaultTicks(scan: NoteVaultScan): Set<string> {
+  if (!scan.broughtBefore) return new Set();
   return new Set(scan.rows.filter((row) => row.broughtBefore).map(noteVaultRowKey));
 }
 

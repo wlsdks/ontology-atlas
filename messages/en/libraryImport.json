@@ -1,6 +1,6 @@
 {
   "title": "Bring documents you keep elsewhere",
-  "pickBody": "Pick where your documents already live. Save the service settings, then ask your coding agent to find documents and bring the ones you choose into this folder as Markdown files.",
+  "pickBody": "Pick where your documents already live. An Obsidian vault is copied as it is. For a service, save its settings, then ask your coding agent to bring the documents you choose into this folder as Markdown files.",
   "absentNote": "Atlas does not offer a direct Google Drive connection here. Download documents from Drive, then use Add files.",
   "close": "Close",
   "back": "Back",
@@ -8,7 +8,7 @@
   "service": {
     "noteVault": {
       "title": "Obsidian",
-      "body": "Notes from an Obsidian vault on this Mac. Atlas copies them and leaves your vault as it is."
+      "body": "Notes from an Obsidian vault on this computer. Atlas copies them and leaves your vault as it is."
     },
     "notion": {
       "title": "Notion",
@@ -72,13 +72,13 @@
     "pickTitle": "Choose your Obsidian vault folder",
     "reading": "Reading {name}… {count, number} files so far",
     "confirmTitle": "Bring notes from {name}",
-    "landing": "Copies go to sources/obsidian/{name} in this folder. Atlas changes, moves and deletes nothing in your vault.",
+    "landing": "Copies go to {landing} in this folder. Atlas changes, moves and deletes nothing in your vault.",
     "chooseFolders": "Choose the folders to bring",
     "topLevel": "Notes at the top of the vault",
     "folderCount": "{count, plural, one {# note} other {# notes}}",
     "selectAll": "Select all",
     "notTaken": "Copied: notes, and PDFs and other documents in these folders. Not copied: images, canvases and the vault's .obsidian settings.",
-    "git": "This folder is in a Git repository. The copied notes will be in its next commit unless you leave sources/obsidian/{name} out.",
+    "git": "This folder is in a Git repository. The copied notes will be in its next commit unless you leave {landing} out.",
     "copy": "{count, plural, =0 {Choose folders to copy} one {Copy # note} other {Copy # notes}}",
     "againSummary": "Brought before: {new, number} new · {changed, number} changed · {same, number} unchanged",
     "againReplace": "Changed notes replace their earlier copies here; the earlier copies are not kept.",

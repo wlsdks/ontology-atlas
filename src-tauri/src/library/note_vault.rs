@@ -14,7 +14,9 @@ use crate::canonical_root;
 use super::discovery_rules::{DISCOVERY_MAX_DEPTH, SkipReason};
 use super::dropped::{SkippedCounts, SkippedFile};
 use super::file_hashing::{copy_hashing, hash_path};
-use super::import_destination::{SOURCES_DIR, safe_source_file_name, split_destination};
+use super::import_destination::{
+    SOURCES_DIR, refuse_linked_folder, safe_source_file_name, split_destination,
+};
 use super::source_offer::{
     SourceOffer, forget_source_offers, open_offered_file, remember_source_offer,
 };
@@ -247,7 +249,8 @@ pub(crate) fn scan_remembered_vault(
         .lock()
         .unwrap_or_else(|err| err.into_inner())
         .insert(scan_id.clone(), stop.clone());
-    let outcome = scan_vault(&root, &vault, &stop, progress);
+    let key_prefix = format!("note-vault:{scan_id}:");
+    let outcome = scan_vault(&root, &vault, &key_prefix, &stop, progress);
     running_scans()
         .lock()
         .unwrap_or_else(|err| err.into_inner())
@@ -269,16 +272,30 @@ pub(crate) fn scan_remembered_vault(
 
 type Offers = Vec<(String, SourceOffer)>;
 
-/// The scan and the offers it makes, or `None` when it was stopped.
+/// The scan and the offers it makes, or `None` when it was stopped. Each offer's key starts with
+/// `key_prefix`, so a Find-documents or drop offer of the same file, keyed by its bare path, never
+/// takes a vault offer's place, nor a vault offer its.
 fn scan_vault(
     root: &Path,
     vault: &RememberedVault,
+    key_prefix: &str,
     stop: &AtomicBool,
     progress: &dyn Fn(usize),
 ) -> Option<(NoteVaultScan, Offers)> {
     let landing_name = safe_source_file_name(&vault.name).unwrap_or_else(|| vault.name.clone());
     let landing_within = format!("{NOTE_VAULT_SOURCES_FOLDER}/{landing_name}");
     let landing = root.join(SOURCES_DIR).join(&landing_within);
+    // A link or a file at `sources/`, `sources/obsidian/` or the copy folder would lead the
+    // comparison outside the open folder; then nothing there counts as a copy, and the copy
+    // itself refuses the path and says so.
+    let sources = root.join(SOURCES_DIR);
+    let comparable = [
+        sources.as_path(),
+        &sources.join(NOTE_VAULT_SOURCES_FOLDER),
+        &landing,
+    ]
+    .into_iter()
+    .all(|folder| refuse_linked_folder(folder).is_ok());
     let mut report = NoteVaultScan {
         vault: vault.name.clone(),
         landing: format!("{SOURCES_DIR}/{landing_within}"),
@@ -286,7 +303,8 @@ fn scan_vault(
         in_git_work_tree: root
             .ancestors()
             .any(|folder| fs::symlink_metadata(folder.join(".git")).is_ok()),
-        brought_before: fs::symlink_metadata(&landing).is_ok_and(|metadata| metadata.is_dir()),
+        brought_before: comparable
+            && fs::symlink_metadata(&landing).is_ok_and(|metadata| metadata.is_dir()),
         rows: Vec::new(),
         gone: 0,
         icloud_only: 0,
@@ -310,12 +328,28 @@ fn scan_vault(
     }
     let mut rows: BTreeMap<Option<(String, String)>, NoteVaultRow> = BTreeMap::new();
     let mut offers = Vec::with_capacity(walk.files.len());
+    let mut destinations = Vec::with_capacity(walk.files.len());
     for file in std::mem::take(&mut walk.files) {
         let relative = format!("{landing_within}/{}", file.within);
-        let Some((folders, name)) = split_destination(&relative) else {
-            walk.skip(file.within, SkipReason::NotDocument);
-            continue;
-        };
+        match split_destination(&relative) {
+            Some(destination) => destinations.push((file, relative, destination)),
+            None => walk.skip(file.within, SkipReason::NotDocument),
+        }
+    }
+    // Names that lose a leading dot or space can meet at one copy path (`Note.md`, ` Note.md`);
+    // the file whose name lands unchanged takes it, and the other is not copied, so the two never
+    // replace each other bring after bring.
+    let unchanged = |relative: &str, (folders, name): &(Vec<String>, String)| {
+        folders
+            .iter()
+            .chain(std::iter::once(name))
+            .eq(relative.split('/'))
+    };
+    destinations.sort_by_cached_key(|(file, relative, destination)| {
+        (!unchanged(relative, destination), file.within.clone())
+    });
+    let mut taken = std::collections::HashSet::new();
+    for (file, relative, (folders, name)) in destinations {
         let Some(offer) = SourceOffer::of_note_vault_file(file.path.clone(), relative.clone())
         else {
             continue;
@@ -325,11 +359,19 @@ fn scan_vault(
             .iter()
             .chain(std::iter::once(&name))
             .fold(root.join(SOURCES_DIR), |path, segment| path.join(segment));
+        if !taken.insert(landed.clone()) {
+            walk.skip(file.within, SkipReason::NotDocument);
+            continue;
+        }
         if let Ok(below) = landed.strip_prefix(&landing) {
             walk.present
                 .insert(below.to_string_lossy().replace('\\', "/"));
         }
-        let change = change_against_copy(&landed, &offer);
+        let change = if comparable {
+            change_against_copy(&landing, &landed, &offer)
+        } else {
+            NoteVaultChange::New
+        };
         let folder = file
             .within
             .split_once('/')
@@ -342,7 +384,7 @@ fn scan_vault(
                 files: Vec::new(),
             });
         row.brought_before |= change != NoteVaultChange::New;
-        let key = file.path.to_string_lossy().into_owned();
+        let key = format!("{key_prefix}{}", file.path.to_string_lossy());
         row.files.push(NoteVaultFile {
             path: key.clone(),
             relative_path: relative,
@@ -361,7 +403,7 @@ fn scan_vault(
         .collect();
     // A capped walk did not see every note, so it cannot say which copies are gone.
     if !walk.truncated && report.brought_before {
-        report.gone = copies_gone_from(&landing, &walk);
+        report.gone = copies_gone_from(&landing, &vault.canonical, &walk);
     }
     report.state = if report.rows.is_empty() && walk.icloud_only == 0 {
         NoteVaultScanState::Empty
@@ -376,11 +418,24 @@ fn scan_vault(
 }
 
 /// The note against its copy at `landed`. A note that cannot be read to compare is `changed`,
-/// so the copy step says why it failed.
-fn change_against_copy(landed: &Path, offer: &SourceOffer) -> NoteVaultChange {
+/// so the copy step says why it failed. Only a path that is absent, or has a file where a folder
+/// on its way should be, holds no copy: any other failure to look is `changed`, never `new`. A
+/// copy reached through a linked folder below `landing` is never read: `changed`, and the copy
+/// refuses the link.
+fn change_against_copy(landing: &Path, landed: &Path, offer: &SourceOffer) -> NoteVaultChange {
     match fs::symlink_metadata(landed) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => NoteVaultChange::New,
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            NoteVaultChange::New
+        }
         Ok(copy) if copy.is_file() && copy.len() == offer.length() => {
+            if linked_folder_between(landing, landed) {
+                return NoteVaultChange::Changed;
+            }
             let note = open_offered_file(offer).ok().and_then(|mut file| {
                 copy_hashing(&mut file, &mut std::io::sink())
                     .ok()
@@ -395,9 +450,21 @@ fn change_against_copy(landed: &Path, offer: &SourceOffer) -> NoteVaultChange {
     }
 }
 
+/// A folder below `landing` on the way to `landed` is a link.
+fn linked_folder_between(landing: &Path, landed: &Path) -> bool {
+    landed.starts_with(landing)
+        && landed
+            .ancestors()
+            .skip(1)
+            .take_while(|folder| *folder != landing)
+            .any(|folder| fs::symlink_metadata(folder).is_ok_and(|kind| kind.is_symlink()))
+}
+
 /// Regular files in the copy folder whose path the vault no longer holds. Links are not
-/// followed and dot entries are not the vault's.
-fn copies_gone_from(landing: &Path, walk: &VaultWalk) -> usize {
+/// followed and dot entries are not the vault's. A path the walk did not meet by its bytes is
+/// looked up in the vault, so a folder renamed only in letter case, or a name whose Unicode
+/// form the disk changed, is found where a file system that folds them finds it.
+fn copies_gone_from(landing: &Path, vault: &Path, walk: &VaultWalk) -> usize {
     let mut gone = 0;
     let mut folders = vec![(landing.to_path_buf(), String::new(), 0)];
     while let Some((folder, within, depth)) = folders.pop() {
@@ -418,7 +485,15 @@ fn copies_gone_from(landing: &Path, walk: &VaultWalk) -> usize {
                 Ok(kind) if kind.is_dir() && depth < DISCOVERY_MAX_DEPTH => {
                     folders.push((entry.path(), below, depth + 1));
                 }
-                Ok(kind) if kind.is_file() && !walk.present.contains(&below) => gone += 1,
+                Ok(kind) if kind.is_file() && !walk.present.contains(&below) => {
+                    let in_vault = entry
+                        .path()
+                        .strip_prefix(landing)
+                        .is_ok_and(|path| fs::symlink_metadata(vault.join(path)).is_ok());
+                    if !in_vault {
+                        gone += 1;
+                    }
+                }
                 _ => {}
             }
         }

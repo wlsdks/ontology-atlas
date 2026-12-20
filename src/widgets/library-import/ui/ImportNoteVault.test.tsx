@@ -97,12 +97,31 @@ describe('the Obsidian tile', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('ticks nothing on a first bring even when a row reads as brought before', async () => {
+    native.scan.mockResolvedValue(scanOf([row(null, [file('Ideas.md', 'changed')], true), row('Projects', [file('Projects/Alpha.md')])]));
+    draw();
+    fireEvent.click(screen.getAllByTestId('library-import-service')[0]);
+    await confirm();
+    expect(screen.getAllByTestId('library-import-note-vault-row').map((input) => (input as HTMLInputElement).checked)).toEqual([false, false]);
+  });
+
   it('says the copies join the next commit only when the open folder is in Git', async () => {
     native.scan.mockResolvedValue({ ...FIRST, inGitWorkTree: true });
     draw();
     fireEvent.click(screen.getAllByTestId('library-import-service')[0]);
     await confirm();
     expect(screen.getByTestId('library-import-note-vault-git')).toHaveTextContent('sources/obsidian/obsidian-vault');
+  });
+
+  it('names the folder the copies land in, not the vault, when the two differ', async () => {
+    native.scan.mockResolvedValue({ ...FIRST, vault: '.notes', landing: 'sources/obsidian/notes', inGitWorkTree: true });
+    draw();
+    fireEvent.click(screen.getAllByTestId('library-import-service')[0]);
+    await confirm();
+    for (const line of ['library-import-note-vault-landing', 'library-import-note-vault-git']) {
+      expect(screen.getByTestId(line)).toHaveTextContent('sources/obsidian/notes');
+      expect(screen.getByTestId(line)).not.toHaveTextContent('.notes');
+    }
   });
 
   it('stays on the tiles when the folder panel is cancelled', async () => {
