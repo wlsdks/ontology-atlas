@@ -4,6 +4,13 @@
 //! (docs/specs/2026-12-20-obsidian-vault-import.md, criterion 7). The same note in the vault's own
 //! folder does count, so the comparison can tell the two apart.
 
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::indexing_slicing,
+    reason = "this test plants a vault's files, starts the program, and reads answers by key"
+)]
+
 mod support;
 
 use serde_json::{Value, json};
