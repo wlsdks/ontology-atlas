@@ -50,9 +50,15 @@ async function install(page: Page, runtimes: unknown[], options: Parameters<type
   }, runtimes);
 }
 
+/**
+ * Reads that start no session and say nothing to an agent: detection, and the setup plan, which asks
+ * detection's question of one agent. The map's closed key panel reads Claude's plan for its setup card.
+ */
+const READS: ReadonlySet<string> = new Set(["acp_detect_runtimes", "acp_setup_plan"]);
+
 /** Every command that would start an agent or say something to one. */
 const agentCalls = async (page: Page) =>
-  (await page.evaluate(() => (window as unknown as { __calls: Calls }).__calls)).filter(({ command }) => command !== "acp_detect_runtimes");
+  (await page.evaluate(() => (window as unknown as { __calls: Calls }).__calls)).filter(({ command }) => !READS.has(command));
 
 const missed = (page: Page) => page.getByTestId("checks-missed");
 const stage = (page: Page, id: string) => page.locator(`[role=tab][data-checks-stage="${id}"]`);
