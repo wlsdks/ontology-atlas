@@ -248,3 +248,15 @@ record. To reverse, put the guide link back as the main action.
 ## Revisions
 
 - 2026-12-20: first draft.
+- 2026-12-20: steps 1, 3, 4 and 5 built; step 2 (the Codex probe) waits for a Mac
+  without a terminal login, so Codex shows `codex.terminal` and no press. Settled
+  while building: Install starts the browser sign-in itself, so a Mac with nothing
+  takes two Atlas presses (Set up Claude, Install) and Sign in to Claude is the
+  press only when the sign-in alone is missing. Sizes are measured per pinned
+  version and platform (Node.js 51 MB, the connection tool 146 MB; the Claude Code
+  step keeps its line without a size). Offline means every DNS lookup of
+  nodejs.org and registry.npmjs.org failed; the disk check needs the download plus
+  the unpacked size. Remove deletes the app's Node.js, Claude Code and sign-in
+  folder and keeps the connection tool's npx cache and any other package in the
+  app's npm prefix. `error.noAccess` waits for Risk 2's probe, since the failure
+  it names is not yet known.
