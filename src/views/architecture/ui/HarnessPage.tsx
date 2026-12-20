@@ -456,16 +456,16 @@ function HarnessPageInner({ search, setup }: { search: HarnessSearch; setup: Rea
           ref={setScroller}
           data-testid="harness-scroll"
           /* Tab-bar reserve plus breath, the calc `globals.css` uses for the download band below `lg`. */
-          /* The header row ends in a rule, not padding, so the body brings its own top inset; the
-             unread stage centres itself in its own inset, so it takes none and fits 1040x720. */
+          /* The header row ends in a rule, not padding, so the body brings its own top inset and
+             bottom breath; the unread stage centres itself in its own inset, so it takes neither
+             and fits 1040x720 below the Setup and Context tabs. */
           className={cn(
             'min-h-0 flex-1 overflow-y-auto',
             paned
               ? HARNESS_PANES_HOST
               : [
-                  'pb-[var(--page-bottom-breath)]',
                   HARNESS_GUTTER_X,
-                  (!door || onSetup) && 'pt-6',
+                  (!door || onSetup) && 'pt-6 pb-[var(--page-bottom-breath)]',
                   fills && 'flex flex-col',
                 ],
           )}

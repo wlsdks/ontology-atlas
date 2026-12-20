@@ -1,5 +1,6 @@
 {
   "title": "需要输入",
+  "lede": "停下的代理、未解决的问题和 Claude Code 记忆建议等需要你决定的事，一次展示一件。",
   "head": {
     "stopped": "{count} 个智能体停下了",
     "waiting": "{parts} 在等待",

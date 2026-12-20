@@ -13,7 +13,7 @@ import {
 } from "./scheduled-run-fixture";
 
 /** Every top-level tab from the map, where the walk starts, and back; Automations is the run's own stage. */
-const WALK_TABS = ["library", "architecture", "projects", "agents", "changes", "git", "map"] as const;
+const WALK_TABS = ["library", "architecture", "projects", "forYou", "workStatus", "changes", "git", "map"] as const;
 
 interface CardFrame { t: number; path: string; card: number; opacity: number; documents: number; seconds: number }
 
@@ -123,6 +123,11 @@ test.describe("a scheduled check keeps running and in view away from Automations
     const card = page.getByTestId("work-run-card");
     await expect(card).toHaveAttribute("data-state", "open");
     await waitForAnimationsDone(card);
+    // The walk covers every tile the rail draws, so a tile the rail gains or renames fails here.
+    const tiles = await rail(page).locator('[data-testid^="app-nav-rail-item-"]').evaluateAll((items) =>
+      items.map((item) => item.getAttribute("data-testid")!.replace("app-nav-rail-item-", "")).sort(),
+    );
+    expect(tiles, "the walk misses a rail tile").toEqual([...WALK_TABS, "automations"].sort());
     await startFrameLog(page);
 
     let read = 0;
