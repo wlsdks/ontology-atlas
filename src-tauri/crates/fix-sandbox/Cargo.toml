@@ -20,8 +20,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 
 [target.'cfg(unix)'.dependencies]
-# Ends a command's whole process group; the app already links this version with these features.
-rustix = { version = "1", default-features = false, features = ["std", "process"] }
+# Ends a command's whole process group, and opens each name beneath a folder a command wrote from
+# the folder's handle (`written`); the app already links this version with these features.
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
 
 [dev-dependencies]
 # Test folders the operating system names and removes when a test ends; already in the graph.

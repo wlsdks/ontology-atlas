@@ -280,6 +280,7 @@ fn a_worktree_moved_by_git_out_of_the_fix_folder_is_gone_and_nothing_is_deleted(
     assert!(scene.has_branch(&started.branch));
 }
 
+#[cfg(unix)]
 #[test]
 fn a_worktree_renamed_by_hand_or_swapped_for_a_link_is_gone_and_nothing_is_deleted() {
     let scene = Scene::new();
@@ -429,6 +430,7 @@ fn discard_and_remove_take_the_check_worktree_beside_the_fix() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn discard_leaves_a_check_path_on_another_branch_or_swapped_for_a_link() {
     let scene = Scene::new();
@@ -507,8 +509,9 @@ fn the_report_names_a_fix_branch_as_a_start_makes_it() {
     assert_eq!(started.branch, "atlas/fix-focusLater-src-n-code-folder-x-y");
 }
 
-/// A `packed-refs.lock` a fix's job left after its command ended cleanly would stop the discard's
-/// own `branch -D`; Atlas clears it first, as its record allows.
+/// Class `sandbox-residue`, decision 55404c4c: a `packed-refs.lock` a fix's job left after its
+/// command ended cleanly would stop the discard's own `branch -D`; Atlas clears it first, as its
+/// record allows.
 #[test]
 fn discard_clears_a_lock_a_fix_job_left() {
     let scene = Scene::new();

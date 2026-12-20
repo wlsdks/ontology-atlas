@@ -404,6 +404,7 @@ pub fn run() {
             acp_terminal::acp_terminal_wait,
             acp_terminal::acp_terminal_kill,
             acp_terminal::acp_terminal_release,
+            acp_terminal::acp_fix_shell_check,
             acp::task_baseline::acp_task_baseline_capture,
             vault::location::pick_vault_directory,
             app_shell::save_text_file::save_text_file,

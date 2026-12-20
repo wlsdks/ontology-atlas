@@ -102,6 +102,20 @@ describe('a fix run', () => {
     expect(onFixesChanged).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    { stage: 'preparing', fail: () => bridge.prepareWorkaroundFixCheck.mockRejectedValueOnce('fix-untrusted') },
+    { stage: 'judging', fail: () => bridge.judgeWorkaroundFix.mockRejectedValueOnce('fix-untrusted') },
+  ])('holds no false verdict for a fix Rust no longer trusts while $stage, and reads Git\'s list again (review r4)', async ({ fail }) => {
+    const { store, run, onFixesChanged } = started();
+    bridge.prepareWorkaroundFixCheck.mockResolvedValue({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: [], brief: '' });
+    fail();
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    await settle();
+    expect(run().verdict).toBeUndefined();
+    expect(onFixesChanged).toHaveBeenCalledTimes(2);
+  });
+
   it('checks a fix Git listed again, and forgets one whose worktree went', async () => {
     const { store, run } = started();
     store.checkAgain(FIX, { placeId: 'concept:cart', shape: 'focusLater', agent: 'Agent' });

@@ -1,8 +1,10 @@
 //! What a fix changed against its base: the files it touched, their workarounds on both sides, and
-//! its check files copied into the base worktree.
+//! its check files copied into the base worktree. A command of the fix wrote both worktrees, so
+//! every file is read and written through `fix_sandbox::WrittenFolder`.
 
-use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::Path;
+
+use fix_sandbox::{PlainFile, UNTRUSTED_CODE, WrittenFolder};
 
 use workaround_count::WorkaroundFinding;
 use workaround_count::classify::is_counted_file;
@@ -45,34 +47,28 @@ pub(super) fn changed_files(worktree: &Path, base_commit: &str) -> Result<Vec<St
     Ok(files)
 }
 
-/// `path` under `root` when it is a plain relative path to an ordinary file (no link, not too
-/// large).
-pub(super) fn regular_file(root: &Path, path: &str) -> Option<PathBuf> {
-    let relative = Path::new(path);
-    if !relative
-        .components()
-        .all(|part| matches!(part, Component::Normal(_)))
-    {
-        return None;
-    }
-    let mut full = root.to_path_buf();
-    for part in relative.components() {
-        full.push(part);
-        if fs::symlink_metadata(&full).ok()?.is_symlink() {
-            return None;
-        }
-    }
-    let meta = fs::symlink_metadata(&full).ok()?;
-    (meta.is_file() && meta.len() <= LARGEST_FILE).then_some(full)
+/// `folder` of the fix whose temporary folders sit in `temp_parent`, opened once.
+pub(super) fn written(folder: &Path, temp_parent: &Path) -> Result<WrittenFolder, String> {
+    WrittenFolder::open(folder, temp_parent)
+        .map_err(|_| UNTRUSTED_CODE.to_string())?
+        .ok_or_else(|| "worktree-gone".to_string())
+}
+
+/// The ordinary file at `path` in `folder` (no link, not too large), or none.
+pub(super) fn plain_file(folder: &WrittenFolder, path: &str) -> Result<Option<PlainFile>, String> {
+    folder
+        .read(path, LARGEST_FILE)
+        .map_err(|_| UNTRUSTED_CODE.to_string())
 }
 
 /// The workarounds of the counted files among `changed`, at `base_commit` and in the worktree.
 pub(super) fn recount(
     worktree: &Path,
+    folder: &WrittenFolder,
     base_commit: &str,
     changed: &[String],
     classify: Classify<'_>,
-) -> (Vec<WorkaroundFinding>, Vec<WorkaroundFinding>) {
+) -> Result<(Vec<WorkaroundFinding>, Vec<WorkaroundFinding>), String> {
     let mut before = Vec::new();
     let mut after = Vec::new();
     for path in changed.iter().filter(|path| is_counted_file(path)) {
@@ -82,36 +78,19 @@ pub(super) fn recount(
         if let Some(text) = old {
             before.extend(classify(path, &text));
         }
-        let new = regular_file(worktree, path).and_then(|full| fs::read_to_string(full).ok());
+        let new = plain_file(folder, path)?.and_then(|file| String::from_utf8(file.bytes).ok());
         if let Some(text) = new {
             after.extend(classify(path, &text));
         }
     }
-    (before, after)
+    Ok((before, after))
 }
 
-/// Copies each check file from the fix's worktree into the base worktree at the same path. A
-/// folder on the way that leads out of the base worktree (a link in the base commit) refuses.
-pub(super) fn copy_into(worktree: &Path, base: &Path, files: &[String]) -> Result<(), String> {
-    let base_root = fs::canonicalize(base).map_err(|error| format!("worktree-failed:{error}"))?;
-    for path in files {
-        let Some(from) = regular_file(worktree, path) else {
-            continue;
-        };
-        let outside = || format!("worktree-failed:outside-base:{path}");
-        let mut to = base_root.clone();
-        for part in Path::new(path).components() {
-            to.push(part);
-            match fs::symlink_metadata(&to) {
-                Ok(meta) if meta.is_symlink() => return Err(outside()),
-                Ok(_) => {}
-                Err(_) if to.as_path() != base_root.join(path) => {
-                    fs::create_dir(&to).map_err(|error| format!("worktree-failed:{error}"))?;
-                }
-                Err(_) => {}
-            }
-        }
-        fs::copy(&from, &to).map_err(|error| format!("worktree-failed:{error}"))?;
+/// Writes each check file of the fix into the base worktree `base` at the same path.
+pub(super) fn copy_into(base: &WrittenFolder, files: &[(String, PlainFile)]) -> Result<(), String> {
+    for (path, file) in files {
+        base.write(path, file)
+            .map_err(|_| UNTRUSTED_CODE.to_string())?;
     }
     Ok(())
 }

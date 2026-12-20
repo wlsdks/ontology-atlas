@@ -274,6 +274,22 @@ export interface AcpTerminalOutput {
   exitStatus: AcpTerminalExit | null;
 }
 
+/**
+ * Asks Rust, just before the person's yes on the agent's own shell command reaches the agent, whether
+ * the command's fix may still run anything (`acp_fix_shell_check`). Null when it may; otherwise why
+ * not, Rust's line for an untrusted fix. Without the desktop bridge nothing can be checked, so no.
+ */
+export async function acpFixShellCheck(sessionId: string | null): Promise<string | null> {
+  const invoke = nativeInvoke();
+  if (!invoke || !sessionId) return 'bridge-unavailable';
+  try {
+    await invoke<void>('acp_fix_shell_check', { sessionId });
+    return null;
+  } catch (error) {
+    return typeof error === 'string' && error ? error : 'fix-check-failed';
+  }
+}
+
 function terminalInvoke() {
   const invoke = nativeInvoke();
   if (!invoke) throw new Error('bridge-unavailable');

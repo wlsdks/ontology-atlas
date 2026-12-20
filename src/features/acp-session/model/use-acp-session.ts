@@ -3,6 +3,7 @@ import { useLocale } from 'use-intl';
 
 import {
   acpCommandVerdict,
+  acpFixShellCheck,
   acpPermissionVerdict,
   acpTerminalCreate,
   acpTerminalKill,
@@ -381,7 +382,9 @@ export function useAcpSession({
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,
-  }), [approvalSettleMs, writesWithoutCardNow, emitWorkReceipt, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
+    // Read at answer time: the Atlas session that holds the fix exists only once started.
+    fixShellCheck: fixId ? () => acpFixShellCheck(acpSessionRef.current) : null,
+  }), [approvalSettleMs, writesWithoutCardNow, emitWorkReceipt, fixId, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
 
   const start = useCallback(async () => {
     if (!vaultRoot) return;

@@ -8,7 +8,11 @@
 //! No adapter Atlas ships calls these today: Claude's and Codex's run shell commands in their own
 //! process, so their commands keep the ordinary permission card. A fix session's agent runs its
 //! commands through Atlas's MCP tool `run_in_fix_worktree` instead, in the same `fix-sandbox`.
+//!
+//! The sandbox is macOS's, so only there does a command start; elsewhere `running` is
+//! `running_elsewhere`, whose start answers that fix commands run only on macOS.
 
+#[cfg_attr(not(target_os = "macos"), path = "acp_terminal/running_elsewhere.rs")]
 mod running;
 
 use std::collections::HashMap;
@@ -147,6 +151,7 @@ impl AcpTerminals {
     pub(crate) fn release_fix(&self, fix_id: &str) {
         for parent in self.release_where(|owner| owner.fix_id == fix_id) {
             // Only an empty folder goes; a command started meanwhile may still use it.
+            // sandbox-residue: an empty folder of Atlas's, which `remove_dir` never follows.
             let _ = std::fs::remove_dir(parent);
         }
     }
@@ -208,8 +213,16 @@ pub(crate) fn create_terminal(
     let fix = sessions
         .fix_session(session_id)?
         .ok_or("not-a-fix-session")?;
-    // A discarded fix has no folders, and nothing of it runs any more, asked or not.
-    let scope = fix.scope(starts, home)?;
+    // A discarded fix has no folders, and nothing of it runs any more, asked or not; nor does an
+    // untrusted one, whose folders Git outside the sandbox would follow somewhere else. Finding
+    // the scope walks them again, so a card-approved command starts only on checked folders.
+    let scope = fix.scope(starts, home).map_err(|code| {
+        if code == fix_sandbox::UNTRUSTED_CODE {
+            fix_sandbox::UNTRUSTED_LINE.to_string()
+        } else {
+            code
+        }
+    })?;
     if let Some(token) = approval {
         let plan = take_card(terminals, session_id, token)?;
         return start(terminals, session_id, &fix, &scope, plan, home, false);
@@ -274,8 +287,8 @@ fn start(
     let terminal = if sandboxed {
         let cwd = fix_sandbox::command_folder(&scope.places.folders, plan.cwd.as_deref())
             .ok_or("fix-cwd-outside")?;
+        let end = fix_sandbox::CommandEnd::before(scope)?;
         let temp = fix_sandbox::temp_folder(&scope.places.temp_parent, &terminal_id)?;
-        let end = fix_sandbox::CommandEnd::before(scope);
         let mut command = fix_sandbox::sandboxed_command(program, &cwd, scope, &temp);
         crate::child_process::no_console::hide_console(&mut command);
         Terminal::spawn(owner, command, plan.output_limit, Some(temp), Some(end))?
@@ -307,6 +320,37 @@ pub(crate) struct TerminalRequest {
     env: Vec<TerminalEnvVariable>,
     cwd: Option<String>,
     output_byte_limit: Option<u64>,
+}
+
+/// Checks, just before the person's yes on the agent's own shell command reaches the agent in the
+/// Atlas session `session_id`, that the command's fix may still run anything: the fix is found
+/// again and its Git folders walked (`FixSession::places`). That command runs outside the sandbox,
+/// so an untrusted fix answers `UNTRUSTED_LINE` and any other failure its code; the screen then
+/// refuses. A session started for no fix has nothing to check.
+#[tauri::command(async)]
+pub(crate) fn acp_fix_shell_check(
+    sessions: State<'_, AcpSessions>,
+    starts: State<'_, FixStarts>,
+    session_id: String,
+) -> Result<(), String> {
+    fix_shell_check(&sessions, &starts, &session_id)
+}
+
+pub(crate) fn fix_shell_check(
+    sessions: &AcpSessions,
+    starts: &FixStarts,
+    session_id: &str,
+) -> Result<(), String> {
+    let Some(fix) = sessions.fix_session(session_id)? else {
+        return Ok(());
+    };
+    fix.places(starts).map(|_| ()).map_err(|code| {
+        if code == fix_sandbox::UNTRUSTED_CODE {
+            fix_sandbox::UNTRUSTED_LINE.to_string()
+        } else {
+            code
+        }
+    })
 }
 
 /// Starts `request` for the Atlas session `session_id` (the id `acp_start` returned), or answers
@@ -390,5 +434,6 @@ pub(crate) fn acp_terminal_release(
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 #[cfg(test)]
 mod tests;

@@ -19,7 +19,9 @@ use workaround_count::verdict::{self, check_kind, parse_check_line};
 use workaround_count::{CheckPrepared, FixVerdict, WorkaroundFinding};
 
 use super::briefs::{self, CheckBrief};
-use super::fix_worktree::{FixStarts, WORKTREE_GONE, fixes_root};
+use fix_sandbox::{PlainFile, WrittenFolder};
+
+use super::fix_worktree::{FixStarts, WORKTREE_GONE, fixes_root, temp_parent_of};
 
 /// The verdicts judged while the app runs, by fix.
 #[derive(Default)]
@@ -79,12 +81,15 @@ fn prepare_at(
     fix_id: &str,
 ) -> Result<CheckPrepared, String> {
     let fix = ground::locate(starts, fixes_root, fix_id)?;
+    let temp_parent = temp_parent_of(&fix.worktree);
+    let folder = changes::written(&fix.worktree, &temp_parent)?;
     let changed = changes::changed_files(&fix.worktree, &fix.base_commit)?;
-    let check_files = check_files(&fix.worktree, &changed);
+    let files = check_files(&folder, &changed)?;
+    let check_files: Vec<String> = files.iter().map(|(path, _)| path.clone()).collect();
     let base = base_worktree_of(&fix.worktree);
-    if !check_files.is_empty() {
+    if !files.is_empty() {
         ground::ready_base(&fix, &base)?;
-        changes::copy_into(&fix.worktree, &base, &check_files)?;
+        changes::copy_into(&changes::written(&base, &temp_parent)?, &files)?;
     }
     let base_worktree = base.to_string_lossy().into_owned();
     let worktree = fix.worktree.to_string_lossy().into_owned();
@@ -117,23 +122,32 @@ fn judge_at(
         Err(code) if code == WORKTREE_GONE => return Ok(FixVerdict::WorktreeGone),
         Err(code) => return Err(code),
     };
+    let folder = changes::written(&fix.worktree, &temp_parent_of(&fix.worktree))?;
     let changed = changes::changed_files(&fix.worktree, &fix.base_commit)?;
-    let check_files = check_files(&fix.worktree, &changed);
-    let (before, after) = changes::recount(&fix.worktree, &fix.base_commit, &changed, classify);
+    let check_files: Vec<String> = check_files(&folder, &changed)?
+        .into_iter()
+        .map(|(path, _)| path)
+        .collect();
+    let (before, after) =
+        changes::recount(&fix.worktree, &folder, &fix.base_commit, &changed, classify)?;
     let line = check_line.and_then(parse_check_line);
     let judged = verdict::judge(&before, &after, &check_files, line.as_ref());
     ground::drop_base(&fix);
     Ok(judged)
 }
 
-/// The changed files that are checks and still exist in the fix, in path order.
-fn check_files(worktree: &Path, changed: &[String]) -> Vec<String> {
-    changed
-        .iter()
-        .filter(|path| check_kind(path).is_some())
-        .filter(|path| changes::regular_file(worktree, path).is_some())
-        .cloned()
-        .collect()
+/// The changed files that are checks and still exist in the fix, in path order, as read there.
+fn check_files(
+    folder: &WrittenFolder,
+    changed: &[String],
+) -> Result<Vec<(String, PlainFile)>, String> {
+    let mut files = Vec::new();
+    for path in changed.iter().filter(|path| check_kind(path).is_some()) {
+        if let Some(file) = changes::plain_file(folder, path)? {
+            files.push((path.clone(), file));
+        }
+    }
+    Ok(files)
 }
 
 #[cfg(test)]

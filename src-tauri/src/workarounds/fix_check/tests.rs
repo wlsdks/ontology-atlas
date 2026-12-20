@@ -311,34 +311,6 @@ fn a_moved_worktree_is_gone_for_prepare_and_judge() {
     );
 }
 
-#[cfg(unix)]
-#[test]
-fn a_check_is_never_copied_through_a_link_out_of_the_base() {
-    let outside_holder = tempfile::tempdir().unwrap();
-    let outside = outside_holder.path().to_path_buf();
-    let fixture = Fixture::with(|repo| {
-        std::os::unix::fs::symlink(&outside, repo.join("checks")).unwrap();
-        git(repo, &["add", "checks"]);
-        git(repo, &["commit", "-qm", "link"]);
-    });
-    // The agent turns the link into a folder holding a test.
-    fs::remove_file(fixture.worktree.join("checks")).unwrap();
-    write(
-        &fixture.worktree,
-        "checks/view.test.ts",
-        "test('x', () => {});\n",
-    );
-
-    let result = fixture.prepare();
-
-    assert!(
-        matches!(&result, Err(code) if code.starts_with("worktree-failed:outside-base")),
-        "{:?}",
-        result.map(|prepared| prepared.check_files)
-    );
-    assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
-}
-
 /// The review's reproduction: a check conversation rewrites the base worktree's `.git` file to lead
 /// into the person's own repository. The next check and the judge must not run `git` there: the
 /// checked-out branch stays checked out, and the base is made again from the record.
@@ -399,4 +371,43 @@ fn a_fix_whose_git_file_leads_elsewhere_is_gone() {
     .unwrap();
     assert_eq!(fixture.judge(None), FixVerdict::WorktreeGone);
     assert_eq!(fixture.prepare().err().as_deref(), Some("worktree-gone"));
+}
+
+/// Class `sandbox-residue`, review r4: a fix whose Git folders hide something from the walk is
+/// untrusted; the app runs no `git` of its own there any more, lists it so, and can still discard it.
+#[cfg(unix)]
+#[test]
+fn a_fix_whose_git_folders_cannot_be_checked_runs_no_app_git_and_can_be_discarded() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let fixture = Fixture::new();
+    fixture.remove_late_focus();
+    let common = fixture.repo.join(".git");
+    let admin = super::super::fix_worktree::verified_admin(
+        &common,
+        &fixture.worktree,
+        &super::super::fix_worktree::temp_parent_of(&fixture.worktree),
+    )
+    .unwrap();
+    let hidden = admin.join("hidden");
+    fs::create_dir(&hidden).unwrap();
+    std::os::unix::fs::symlink(fixture.repo.join("README.md"), hidden.join("HEAD")).unwrap();
+    fs::set_permissions(&hidden, fs::Permissions::from_mode(0o300)).unwrap();
+
+    assert_eq!(
+        fixture.prepare().err().as_deref(),
+        Some(fix_sandbox::UNTRUSTED_CODE)
+    );
+    assert_eq!(
+        fs::read_to_string(fixture.repo.join("README.md")).unwrap(),
+        "repo\n"
+    );
+    let listed =
+        super::super::fix_worktree::list_in(&fixture.starts, &fixture.fixes, &fixture.repo)
+            .unwrap();
+    assert_eq!(listed[0].state, workaround_count::FixState::Untrusted);
+
+    fs::set_permissions(&hidden, fs::Permissions::from_mode(0o755)).unwrap();
+    super::super::fix_worktree::discard_in(&fixture.starts, &fixture.fixes, &fixture.fix_id)
+        .unwrap();
+    assert!(!fixture.worktree.exists());
 }

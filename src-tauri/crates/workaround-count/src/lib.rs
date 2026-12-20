@@ -192,6 +192,9 @@ pub enum FixState {
     /// The branch is an ancestor of HEAD, or every workaround it removed is gone from the checkout.
     Merged,
     WorktreeGone,
+    /// A command left Git's folders of the fix in a state Atlas could not check; Atlas runs nothing
+    /// more in it until it is discarded.
+    Untrusted,
 }
 
 /// A fix Atlas started in this repository.

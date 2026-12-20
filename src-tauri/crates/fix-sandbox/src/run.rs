@@ -35,6 +35,8 @@ pub enum NotRun {
     CwdOutside,
     /// The fix's folders are gone.
     FixGone,
+    /// Atlas no longer trusts the fix (`end::UNTRUSTED_LINE`).
+    Untrusted(String),
     /// The sandbox could not start it.
     Failed(String),
 }
@@ -120,6 +122,7 @@ fn run_in(
         std::process::id(),
         RUNS.fetch_add(1, Ordering::Relaxed)
     );
+    let end = crate::end::CommandEnd::before(scope).map_err(NotRun::Untrusted)?;
     let temp =
         crate::sandbox::temp_folder(&scope.places.temp_parent, &name).map_err(NotRun::Failed)?;
     let args = ["-c".to_string(), line.to_string()];
@@ -128,13 +131,12 @@ fn run_in(
         args: &args,
         env: &[],
     };
-    let end = crate::end::CommandEnd::before(scope);
     let mut command = crate::sandbox::sandboxed_command(program, &cwd, scope, &temp);
     let started = Instant::now();
     let mut child = match command.process_group(0).spawn() {
         Ok(child) => child,
         Err(err) => {
-            let _ = std::fs::remove_dir_all(&temp);
+            let _ = crate::remove_tree(&temp);
             return Err(NotRun::Failed(err.to_string()));
         }
     };
@@ -169,7 +171,7 @@ fn run_in(
     let deadline = Instant::now() + READERS_GRACE;
     let (stdout, stdout_truncated) = stdout.finish(deadline);
     let (mut stderr, stderr_truncated) = stderr.finish(deadline);
-    let _ = std::fs::remove_dir_all(&temp);
+    let _ = crate::remove_tree(&temp);
     if let Some(note) = end.after() {
         stderr.push_str(&note);
     }

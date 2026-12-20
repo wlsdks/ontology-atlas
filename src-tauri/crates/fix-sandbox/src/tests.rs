@@ -457,9 +457,10 @@ fn other_repository(fix: &Fix) -> (PathBuf, String) {
     (other.join(".git/objects"), id)
 }
 
-/// The second review's reproduction: a command swaps the fix's own store, or a folder in it, for a
-/// link. Atlas, copying objects afterwards outside the sandbox, must neither delete through the
-/// link nor copy another repository's objects into this one.
+/// Class `sandbox-residue`, review r2's reproduction, the profile's half: a command can swap
+/// neither the fix's own store, nor a folder in it, nor its temporary folder for a link, so Atlas
+/// copying objects afterwards finds none there. A link moved in inside a folder is the table's
+/// (`written::tests`).
 #[cfg(target_os = "macos")]
 #[test]
 fn a_command_cannot_swap_its_object_store_or_temp_folder_for_a_link() {
@@ -493,69 +494,9 @@ fn a_command_cannot_swap_its_object_store_or_temp_folder_for_a_link() {
     );
 }
 
-/// A folder holding a link can still be moved into the store from the command's temporary folder:
-/// the link goes after the command, said in its error output, and nothing reaches the repository.
-#[cfg(target_os = "macos")]
-#[test]
-fn a_link_moved_into_the_store_is_removed_and_copies_nothing() {
-    let fix = Fix::new();
-    let (other_objects, id) = other_repository(&fix);
-    let (dir, rest) = id.split_at(2);
-    let line = format!(
-        "mkdir \"$TMPDIR/{dir}\" && ln -s '{other}/{dir}/{rest}' \"$TMPDIR/{dir}/{rest}\" && \
-         mv \"$TMPDIR/{dir}\" \"$GIT_OBJECT_DIRECTORY/{dir}\" && echo moved",
-        other = other_objects.display(),
-    );
-    let ran = fix.run(&line, None).unwrap();
-    assert_eq!(ran.stdout, "moved\n", "{ran:?}");
-    assert!(ran.stderr.contains("removed 1 link(s)"), "{ran:?}");
-    let store = fix.scope.places.temp_parent.join("objects");
-    assert!(std::fs::symlink_metadata(store.join(dir).join(rest)).is_err());
-    assert!(
-        other_objects.join(dir).join(rest).is_file(),
-        "the link's target stays"
-    );
-    let found = Command::new("git")
-        .args(["cat-file", "-e", &id])
-        .current_dir(&fix.checkout)
-        .status()
-        .unwrap();
-    assert!(
-        !found.success(),
-        "another repository's object was copied in"
-    );
-}
-
-/// The third review's reproduction: a folder holding a link moved into the worktree's
-/// administrative folder. The person's own Git, committing there later, would append its log to
-/// the file the link leads to. The link goes once the command ends; the file is untouched.
-#[cfg(target_os = "macos")]
-#[test]
-fn a_link_moved_into_the_administrative_folder_is_removed() {
-    let fix = Fix::new();
-    let outside = fix.outside.join("precious.txt");
-    std::fs::write(&outside, "precious\n").unwrap();
-    let admin = fix.scope.places.admin_folders[0].clone();
-    let line = format!(
-        "mkdir \"$TMPDIR/logs\" && ln -s '{outside}' \"$TMPDIR/logs/HEAD\" && \
-         rm -rf '{admin}/logs' && mv \"$TMPDIR/logs\" '{admin}/logs' && echo moved",
-        outside = outside.display(),
-        admin = admin.display(),
-    );
-    let ran = fix.run(&line, None).unwrap();
-    assert_eq!(ran.stdout, "moved\n", "{ran:?}");
-    assert!(ran.stderr.contains("removed 1 link(s)"), "{ran:?}");
-    assert!(std::fs::symlink_metadata(admin.join("logs/HEAD")).is_err());
-    std::fs::write(fix.worktree.join("app.ts"), "export const fixed = 1;\n").unwrap();
-    git(
-        &fix.worktree,
-        &["commit", "-qam", "the person's own commit"],
-    );
-    assert_eq!(std::fs::read_to_string(&outside).unwrap(), "precious\n");
-}
-
-/// A link swapped in after the check, by a command still running, is read inside the sandbox:
-/// it leads only to what a command could read, so another repository's objects stay out.
+/// Class `sandbox-residue`, review r2: a link a job still running swaps in after the walk is read
+/// inside the sandbox, so it leads only to what a command could read; another repository's objects
+/// stay out.
 #[cfg(target_os = "macos")]
 #[test]
 fn the_store_is_read_inside_the_sandbox() {
@@ -580,8 +521,9 @@ fn the_store_is_read_inside_the_sandbox() {
     );
 }
 
-/// A `packed-refs.lock` a command leaves would stop the person's next `branch -D` or `gc`; Atlas
-/// lets it go after the command, but never one that was there before.
+/// Class `sandbox-residue`, review r2: a `packed-refs.lock` a command leaves would stop the
+/// person's next `branch -D` or `gc`; Atlas lets it go after the command, but never one that was
+/// there before.
 #[cfg(target_os = "macos")]
 #[test]
 fn a_lock_the_command_left_goes_and_one_held_before_stays() {
@@ -603,7 +545,8 @@ fn a_lock_the_command_left_goes_and_one_held_before_stays() {
     );
 }
 
-/// A lock held before any command of the fix ended cleanly is the person's: it stays however old.
+/// Class `sandbox-residue`, decision 55404c4c: a lock held before any command of the fix ended
+/// cleanly is the person's, and stays however old.
 #[cfg(target_os = "macos")]
 #[test]
 fn the_persons_old_lock_stays() {
@@ -620,7 +563,8 @@ fn the_persons_old_lock_stays() {
     assert!(lock.exists(), "the person's lock was cleared");
 }
 
-/// A job a command left running can make the lock again after the command ended. The next command,
+/// Class `sandbox-residue`, decision 55404c4c: a job a command left running can make the lock
+/// again after the command ended. The next command,
 /// or discarding the fix, clears it once it is older than Git ever holds one, because Atlas's
 /// record says the last command ended with none held.
 #[cfg(target_os = "macos")]
@@ -649,6 +593,10 @@ fn a_lock_made_after_a_clean_end_goes_before_the_next_command_once_stale() {
         )
         .unwrap();
     assert_eq!(ran.stdout, "free\n", "{ran:?}");
+    assert!(
+        ran.stderr.contains("removed a packed-refs.lock"),
+        "the person is told: {ran:?}"
+    );
 
     std::fs::write(&lock, "").unwrap();
     age(&lock);
@@ -666,4 +614,32 @@ fn age(file: &Path) {
         .unwrap()
         .set_modified(back)
         .unwrap();
+}
+
+/// Class `sandbox-residue`, review r4, the profile's half: a command cannot change the mode or the
+/// access list of Git's folders of the fix. A folder the walk cannot read that gets there anyway marks the fix untrusted (the table's `Mode300` row), and no command
+/// runs in it after.
+#[cfg(target_os = "macos")]
+#[test]
+fn git_folders_keep_their_modes_and_an_untrusted_fix_runs_nothing() {
+    let fix = Fix::new();
+    let admin = fix.scope.places.admin_folders[0].clone();
+    let refused = fix
+        .run(
+            &format!(
+                "chmod 300 '{0}/logs' || chmod +a 'everyone deny list' '{0}/logs' || echo kept",
+                admin.display()
+            ),
+            None,
+        )
+        .unwrap();
+    assert_eq!(refused.stdout, "kept\n", "{refused:?}");
+    let hidden = admin.join("logs/hidden");
+    std::fs::create_dir(&hidden).unwrap();
+    std::fs::set_permissions(&hidden, std::os::unix::fs::PermissionsExt::from_mode(0o300)).unwrap();
+    assert_eq!(
+        fix.run("true", None),
+        Err(NotRun::Untrusted(crate::UNTRUSTED_LINE.to_string()))
+    );
+    std::fs::set_permissions(&hidden, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
 }

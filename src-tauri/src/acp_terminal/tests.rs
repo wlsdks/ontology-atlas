@@ -489,3 +489,58 @@ fn ending_a_fix_ends_its_running_commands_and_cards() {
         ["objects", "packed-refs-clear"].map(std::ffi::OsString::from)
     );
 }
+
+/// Class `sandbox-residue`, review r4: a link hidden from the walk in a folder it cannot read. A
+/// card-approved command, which runs outside the sandbox, does not start, and says why in one line;
+/// nor does any later command, nor the agent's own shell.
+#[test]
+fn an_approved_command_does_not_start_in_a_fix_whose_folders_cannot_be_checked() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let fix = FixFixture::new();
+    let run = Run::new(&fix);
+    let (token, _) = run.card(shell("true", Some(&fix.elsewhere)));
+    let admin = fix
+        .session()
+        .places(&fix.starts)
+        .unwrap()
+        .sandbox
+        .admin_folders[0]
+        .clone();
+    let hidden = admin.join("hidden");
+    std::fs::create_dir(&hidden).unwrap();
+    std::os::unix::fs::symlink(fix.elsewhere.join("notes.md"), hidden.join("HEAD")).unwrap();
+    std::fs::set_permissions(&hidden, std::fs::Permissions::from_mode(0o300)).unwrap();
+
+    assert_eq!(
+        super::fix_shell_check(&run.sessions, &fix.starts, SESSION),
+        Err(fix_sandbox::UNTRUSTED_LINE.to_string()),
+        "the agent's own shell command, which runs outside the sandbox, is refused too"
+    );
+    let refused = run.create(shell("true", None), Some(&token)).unwrap_err();
+
+    assert_eq!(refused, fix_sandbox::UNTRUSTED_LINE);
+    std::fs::set_permissions(&hidden, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(
+        run.create(shell("true", None), None).unwrap_err(),
+        fix_sandbox::UNTRUSTED_LINE,
+        "trust does not come back once the folder can be read again"
+    );
+}
+
+/// The agent's own shell command in a fix session asks Rust first: a fix still trusted passes, a
+/// discarded one does not, and a session started for no fix has nothing to check.
+#[test]
+fn the_agents_own_shell_command_passes_only_while_its_fix_stands() {
+    let fix = FixFixture::new();
+    let run = Run::new(&fix);
+    assert_eq!(
+        super::fix_shell_check(&run.sessions, &fix.starts, SESSION),
+        Ok(())
+    );
+    assert_eq!(
+        super::fix_shell_check(&run.sessions, &fix.starts, "no-such-session"),
+        Err("session-not-found".to_string())
+    );
+    run.sessions.end_fix(&fix.fix_id);
+    assert!(super::fix_shell_check(&run.sessions, &fix.starts, SESSION).is_err());
+}

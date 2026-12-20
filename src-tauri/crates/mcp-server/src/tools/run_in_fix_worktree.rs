@@ -68,6 +68,7 @@ fn not_run(reason: NotRun) -> ToolError {
         NotRun::FixGone => {
             "Nothing ran: this fix's worktree is gone (discarded or removed). Stop and tell the person.".to_string()
         }
+        NotRun::Untrusted(line) => format!("Nothing ran. {line} Tell the person."),
         NotRun::Failed(detail) => format!("The sandbox could not start the command: {detail}"),
     };
     ToolError::new(ErrorCode::ToolError, message)
