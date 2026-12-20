@@ -23,7 +23,7 @@ function plantDonor(name, options) {
   return { worktree, target };
 }
 const seed = (worktree, options = {}) => seedRustCrates(worktree, { env: PLAIN_ENV, platform: 'darwin', host: HOST, waitSeconds: 0, ...options });
-const build = (worktree) => path.join(worktree, 'src-tauri/target/debug/build');
+const build = (worktree, profile = 'debug') => path.join(worktree, 'src-tauri/target', profile, 'build');
 const leftovers = (worktree) => readdirSync(git(worktree, 'rev-parse', '--absolute-git-dir')).filter((name) => name.startsWith(STAGING_PREFIX));
 
 describe('what may be cloned', () => {
@@ -56,7 +56,7 @@ describe('what may be cloned', () => {
 describe('when a worktree is left alone', () => {
   it('names the reason: CI, the switch, another build folder, another system, no lock file, a target', () => {
     repository = plantRepository(LOCK);
-    const at = (env, platform = 'darwin', root = repository.main) => refusal(root, { env, platform });
+    const at = (env, platform = 'darwin', root = repository.main, profile = 'debug') => refusal(root, { env, platform, profile });
     assert.match(at({ CI: '1' }), /CI/);
     assert.match(at({ OATLAS_SEED_WORKTREES: '0' }), /OATLAS_SEED_WORKTREES/);
     assert.match(at({ CARGO_TARGET_DIR: '/x' }), /elsewhere/);
@@ -64,7 +64,8 @@ describe('when a worktree is left alone', () => {
     assert.match(at({}, 'darwin', repository.scratch), /Cargo\.lock/);
     assert.equal(at({}), null);
     mkdirSync(path.join(repository.main, 'src-tauri/target/debug'), { recursive: true });
-    assert.match(at({}), /exists/);
+    assert.match(at({}), /target\/debug exists/);
+    assert.equal(at({}, 'darwin', repository.main, 'release'), null, 'a debug folder leaves release open');
   });
 });
 
@@ -110,7 +111,8 @@ describe('seeding a worktree', onMac, () => {
     plantUnit(donor.target, 'serde', B, { files: { 'run/root-output': `${donor.target}/debug/build/serde/${B}/out`, 'out/paths': donor.target } });
     const fresh = repository.worktree('fresh');
     const result = await seed(fresh);
-    assert.deepEqual(result, { seeded: true, donor: donor.worktree, packages: 1 });
+    assert.deepEqual(result.debug, { seeded: true, donor: donor.worktree, packages: 1 });
+    assert.match(result.release.reason, /no other worktree/);
     assert.deepEqual(readdirSync(build(fresh)), ['serde']);
     assert.deepEqual(readdirSync(path.join(build(fresh), 'serde')), [A]);
     const unit = `serde/${A}/fingerprint/lib-serde`;
@@ -128,11 +130,11 @@ describe('seeding a worktree', onMac, () => {
     assert.equal(await lock.ready, true);
     try {
       const alone = repository.worktree('alone');
-      assert.match((await seed(alone)).reason, /build is running/);
+      assert.match((await seed(alone)).debug.reason, /build is running/);
       assert.equal(existsSync(path.join(alone, 'src-tauri/target')), false);
       const next = plantDonor('next');
       plantUnit(next.target, 'serde', A);
-      assert.equal((await seed(alone)).donor, next.worktree);
+      assert.equal((await seed(alone)).debug.donor, next.worktree);
     } finally {
       lock.release();
     }
@@ -144,7 +146,7 @@ describe('seeding a worktree', onMac, () => {
     for (const name of ['serde', 'tauri']) plantUnit(donor.target, name, A);
     const both = [repository.worktree('left'), repository.worktree('right')];
     const results = await Promise.all(both.map((worktree) => seed(worktree, { waitSeconds: 10 })));
-    assert.deepEqual(results.map((result) => result.seeded), [true, true]);
+    assert.deepEqual(results.map((result) => result.debug.seeded), [true, true]);
     for (const worktree of both) assert.deepEqual(readdirSync(build(worktree)), ['serde', 'tauri']);
   });
 
@@ -153,7 +155,7 @@ describe('seeding a worktree', onMac, () => {
     const donor = plantDonor('donor');
     for (let unit = 0; unit < 300; unit += 1) plantUnit(donor.target, 'serde', unit.toString(16).padStart(16, '0'));
     const fresh = repository.worktree('fresh');
-    assert.match((await seed(fresh, { limitMs: 1 })).reason, /did not finish/);
+    assert.match((await seed(fresh, { limitMs: 1 })).debug.reason, /did not finish/);
     assert.equal(existsSync(path.join(fresh, 'src-tauri/target')), false);
     assert.deepEqual(leftovers(fresh), []);
   });
@@ -163,8 +165,63 @@ describe('seeding a worktree', onMac, () => {
     plantUnit(plantDonor('donor').target, 'serde', A);
     const fresh = repository.worktree('fresh');
     put(fresh, 'src-tauri/target/debug/mine', 'kept');
-    assert.match((await seed(fresh)).reason, /exists/);
+    assert.match((await seed(fresh)).debug.reason, /exists/);
     assert.deepEqual(readdirSync(path.join(fresh, 'src-tauri/target/debug')), ['mine']);
+  });
+});
+
+describe('seeding each profile on its own', onMac, () => {
+  /** A donor with `serde` built for both profiles, and one release unit whose output names its folder. */
+  function plantBothProfiles() {
+    repository = plantRepository(LOCK);
+    const donor = plantDonor('donor', { profiles: ['debug', 'release'] });
+    for (const profile of ['debug', 'release']) plantUnit(donor.target, 'serde', A, { profile });
+    plantUnit(donor.target, 'tauri', B, {
+      profile: 'release',
+      files: { 'run/root-output': `${donor.target}/release/build/tauri/${B}/out`, 'out/paths': `${donor.target}/release/x.toml` },
+    });
+    return donor;
+  }
+
+  it('clones the release units a donor has, by the same rules as debug', async () => {
+    const donor = plantBothProfiles();
+    const fresh = repository.worktree('fresh');
+    const result = await seed(fresh);
+    assert.deepEqual(result.release, { seeded: true, donor: donor.worktree, packages: 2 });
+    assert.deepEqual(readdirSync(build(fresh, 'release')), ['serde', 'tauri']);
+    assert.deepEqual(readdirSync(path.join(build(fresh, 'release'), 'tauri')), [], 'the unit naming its folder is dropped');
+    assert.match(readFileSync(path.join(build(fresh, 'release'), `serde/${A}/out/libserde.rlib`), 'utf8'), /for release$/);
+    assert.equal(result.debug.seeded, true);
+    assert.deepEqual(leftovers(fresh), []);
+  });
+
+  it('seeds release when debug is already there, and debug when release is', async () => {
+    plantBothProfiles();
+    const withDebug = repository.worktree('with-debug');
+    put(withDebug, 'src-tauri/target/debug/mine', 'kept');
+    const first = await seed(withDebug);
+    assert.match(first.debug.reason, /target\/debug exists/);
+    assert.equal(first.release.seeded, true);
+    assert.deepEqual(readdirSync(path.join(withDebug, 'src-tauri/target/debug')), ['mine']);
+    const withRelease = repository.worktree('with-release');
+    put(withRelease, 'src-tauri/target/release/mine', 'kept');
+    const second = await seed(withRelease);
+    assert.match(second.release.reason, /target\/release exists/);
+    assert.equal(second.debug.seeded, true);
+    assert.deepEqual(readdirSync(path.join(withRelease, 'src-tauri/target/release')), ['mine']);
+  });
+
+  it('seeds release while a build holds the donor\'s debug folder', async () => {
+    const donor = plantBothProfiles();
+    const lock = holdLock(path.join(donor.target, 'debug/.cargo-build-lock'), { wait: false });
+    assert.equal(await lock.ready, true);
+    try {
+      const result = await seed(repository.worktree('fresh'));
+      assert.match(result.debug.reason, /build is running/);
+      assert.equal(result.release.seeded, true);
+    } finally {
+      lock.release();
+    }
   });
 });
 
