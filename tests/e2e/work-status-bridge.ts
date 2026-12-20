@@ -89,9 +89,6 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
     let sessionsSerial = 0;
     target.isTauri = true;
     target.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => undefined };
-    // Channels register here, so the cleanup's run can stream its steps as Rust does.
-    const callbacks = new Map<number, (message: unknown) => void>();
-    let nextCallback = 1;
     const cleanupItem = (branch: string, index: number, worktree = true) => ({
       key: `branch:${branch}`, branch, sha: `${(index + 10).toString(16)}c4e1f9a7b20d3`, worktree: worktree ? branch.replace("/", "-") : null, lastCommitAt: 1_766_200_000 + index,
     });
@@ -109,11 +106,7 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
       ],
     });
     target.__TAURI_INTERNALS__ = {
-      transformCallback: (callback?: (message: unknown) => void) => {
-        const id = nextCallback++;
-        if (callback) callbacks.set(id, callback);
-        return id;
-      },
+      transformCallback: () => 1,
       invoke(command: string, args: { worktreeId?: string; on?: boolean; sessionPids?: number[]; readSerial?: number | null } = {}) {
         calls.sent.push(JSON.stringify(args ?? {}));
         const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
@@ -181,11 +174,12 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
         if (command === "work_status_cleanup_plan") return answer(cleanupPlan());
         if (command === "work_status_cleanup_run") {
           // Three removed, the fourth removing, and the run holds there for a look.
-          const send = callbacks.get((args as { onEvent?: { id: number } }).onEvent?.id ?? 0);
+          // The page's channel handler is called directly: the look's runtime owns the callbacks.
+          const channel = (args as { onEvent?: { onmessage?: (message: unknown) => void } }).onEvent;
           const keys = cleanupPlan().remove;
           const steps = keys.slice(0, 3).flatMap(item => [{ event: "removing", key: item.key }, { event: "removed", key: item.key, sha: item.sha }]);
           steps.push({ event: "removing", key: keys[3]!.key });
-          steps.forEach((message, index) => setTimeout(() => send?.({ index, message }), 20 * (index + 1)));
+          steps.forEach((message, index) => setTimeout(() => channel?.onmessage?.(message), 20 * (index + 1)));
           return answer(null);
         }
         if (command === "work_status_cleanup_put_back" || command === "work_status_cleanup_close") return answer(null);
