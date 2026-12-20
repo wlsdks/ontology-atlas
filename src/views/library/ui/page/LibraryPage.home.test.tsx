@@ -11,7 +11,8 @@ describe('Library home popups', () => {
   it('never raises How to use by itself, even on a first visit, so the home keeps its own press', async () => {
     await openLibrary({ files: { 'sources/notes.txt': 'Workshop source notes.\n' }, address: '/en/library/', firstVisit: true });
     await screen.findByTestId('sources-overview');
-    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    // The old self-raise ran in an effect on the home's commit, so one flushed update is enough to see it.
+    await act(async () => undefined);
     expect(screen.queryByTestId('library-guide-popover')).toBeNull();
     press(screen.getByTestId('library-guide-open'));
     const guide = await screen.findByTestId('library-guide-popover');
