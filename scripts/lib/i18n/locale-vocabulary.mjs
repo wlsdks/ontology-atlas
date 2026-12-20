@@ -231,7 +231,7 @@ export const VOCABULARY = {
     shortTile: { ko: 'navRail.agents', ja: 'navRail.agents' },
   },
   // Technical words stay as developers say them (decision 187bca02 and "Display words follow
-  // developer usage"): frontmatter, and in Korean 커밋 / 푸시 / 풀 / 머지 / 리뷰. The words Atlas coined
+  // developer usage"): frontmatter, and in Korean the loanwords for commit, push, pull, merge and review. The words Atlas coined
   // in their place, and status labels that blur review into checking, may not come back. An agent
   // reads a prompt in the model's own words, so prompt keys are exempt.
   developerWords: {
@@ -242,9 +242,9 @@ export const VOCABULARY = {
     },
     ko: {
       banned: [/정보칸/, /시작 시드/, /병합/],
-      // A whole short label, such as "검토 필요" or "자료 검토 필요"; a sentence that uses the words passes.
+      // A whole short label reading "needs checking", with or without one noun before it; a sentence that uses the words passes.
       statusLabel: /^(?:\S+ )?(?:검토|점검|확인) 필요$/,
-      // Latin git verbs outside a code span: "origin에 Push" reads as a button name, not Korean.
+      // Latin git verbs outside a code span read as a button name, not Korean.
       gitVerb: /(?:Commit|Push|Pull)(?![a-z])/,
     },
     en: { banned: [/info block/i] },
