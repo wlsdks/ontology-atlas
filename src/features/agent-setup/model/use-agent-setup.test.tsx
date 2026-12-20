@@ -122,4 +122,24 @@ describe('useAgentSetup', () => {
     expect(deps.run).toHaveBeenCalledTimes(2);
     expect(result.current.sheetOpen).toBe(false);
   });
+
+  it('says a plan Rust could not read instead of calling the computer unsupported', async () => {
+    const { deps } = fakeComputer(fromNothing);
+    vi.mocked(deps.plan).mockRejectedValueOnce('install-failed:could not read the app folder');
+    const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
+    await settle();
+    expect(result.current.phase).toEqual({ kind: 'failed', error: { code: 'installFailed', reason: 'could not read the app folder' } });
+  });
+
+  it('keeps what Remove could not delete on screen, in Rust\'s words', async () => {
+    const { deps } = fakeComputer(signInOnly);
+    vi.mocked(deps.remove).mockRejectedValueOnce('running');
+    const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
+    await settle();
+    act(() => result.current.remove());
+    await settle();
+    await settle();
+    expect(result.current.removeError).toBe('running');
+    expect(result.current.phase.kind).toBe('signIn');
+  });
 });

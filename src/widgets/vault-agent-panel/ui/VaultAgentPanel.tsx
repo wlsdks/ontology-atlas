@@ -349,7 +349,6 @@ export function VaultAgentPanel({
                     }
                   : null
               }
-              open={open}
               onFocusNode={onFocusNode}
               onHoverSlug={onHoverSlug}
               onPrefill={prefill}

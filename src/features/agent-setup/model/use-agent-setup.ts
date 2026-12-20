@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import { listenInstallProgress, type AcpInstallProgress } from '@/features/acp-doctor';
 
 import {
+  listenSetupProgress,
   removeSetup,
   runSetup,
   setupErrorOf,
@@ -15,7 +15,11 @@ import {
   stopSignIn,
   type SetupError,
   type SetupPlan,
+  type SetupProgressEvent,
 } from './agent-setup';
+
+/** A plan read: the plan (null outside the app), or the failure the card words. */
+type PlanRead = { plan: SetupPlan | null; error: SetupError | null };
 
 /** How often the card asks whether the browser sign-in finished, while it waits on the browser. */
 export const SIGN_IN_POLL_MS = 3_000;
@@ -48,7 +52,7 @@ export interface AgentSetupDeps {
   remove: (runtimeId: string) => Promise<void>;
   /** Whether the app's folder is signed in now: detection, asked again, says the agent is ready. */
   signedIn: (runtimeId: string) => Promise<boolean>;
-  listen: (runtimeId: string, onProgress: (progress: AcpInstallProgress) => void) => Promise<() => void>;
+  listen: (runtimeId: string, onProgress: (progress: SetupProgressEvent) => void) => Promise<() => void>;
 }
 
 const NATIVE: AgentSetupDeps = {
@@ -62,14 +66,15 @@ const NATIVE: AgentSetupDeps = {
     const runtimes = await detectAcpRuntimes({ probeLogin: true, force: true });
     return runtimes?.find((runtime) => runtime.id === runtimeId)?.state === 'ready';
   },
-  listen: listenInstallProgress,
+  listen: listenSetupProgress,
 };
 
 function installs(plan: SetupPlan): boolean {
   return plan.steps.some((step) => step.kind !== 'sign-in');
 }
 
-function phaseOf(plan: SetupPlan | null): SetupPhase {
+function phaseOf({ plan, error }: PlanRead): SetupPhase {
+  if (error) return { kind: 'failed', error };
   if (!plan) return { kind: 'unsupported' };
   if (plan.running) return { kind: 'installing', progress: null };
   if (installs(plan)) return { kind: 'offer' };
@@ -99,10 +104,14 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
     onReadyRef.current?.();
   }, [onReadyRef]);
 
-  const refresh = useCallback(async () => {
-    const next = await depsRef.current.plan(runtimeId).catch(() => null);
-    if (live.current) setPlan(next);
-    return next;
+  const refresh = useCallback(async (): Promise<PlanRead> => {
+    try {
+      const next = await depsRef.current.plan(runtimeId);
+      if (live.current) setPlan(next);
+      return { plan: next, error: null };
+    } catch (raw) {
+      return { plan: null, error: setupErrorOf(raw) };
+    }
   }, [runtimeId, depsRef]);
 
   const startSignIn = useCallback(() => {
@@ -130,20 +139,21 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
       } catch (raw) {
         if (!live.current) return;
         const error = setupErrorOf(raw);
-        const next = await refresh();
+        const read = await refresh();
         if (error.code === 'planChanged') {
-          setPhase(phaseOf(next));
-          setSheetOpen(next !== null && installs(next));
+          setPhase(phaseOf(read));
+          setSheetOpen(read.plan !== null && installs(read.plan));
         } else if (error.code === 'stopped') {
-          setPhase(phaseOf(next));
+          setPhase(phaseOf(read));
         } else {
           setPhase({ kind: 'failed', error });
         }
         return;
       }
       if (!live.current) return;
-      const next = await refresh();
-      if (next && installs(next)) setPhase(phaseOf(next));
+      const read = await refresh();
+      const next = read.plan;
+      if (read.error || (next && installs(next))) setPhase(phaseOf(read));
       else if (next && next.steps.length > 0) startSignIn();
       else becomeReady();
     },
@@ -155,7 +165,7 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
     void refresh().then((first) => {
       if (!live.current) return;
       setPhase(phaseOf(first));
-      if (first?.running) void follow([]);
+      if (first.plan?.running) void follow([]);
     });
     return () => {
       live.current = false;
@@ -169,7 +179,7 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
     let cancelled = false;
     void depsRef.current
       .listen(runtimeId, (progress) => {
-        if (progress.job !== 'setup' || progress.step === null || progress.steps === null) return;
+        if (progress.step === null || progress.steps === null) return;
         setPhase((current) =>
           current.kind === 'installing'
             ? {
@@ -216,27 +226,35 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
 
   /** The same plan runs again with no second sheet; a changed plan is shown before it runs. */
   const tryAgain = useCallback(async () => {
-    const next = await refresh();
+    const read = await refresh();
     if (!live.current) return;
+    const next = read.plan;
     const shown = next ? shownLines(next) : null;
     if (next && installs(next) && shown && lastShown.current && shown.join('\n') === lastShown.current.join('\n')) {
       void follow(shown);
       return;
     }
-    setPhase(phaseOf(next));
+    setPhase(phaseOf(read));
     setSheetOpen(next !== null && installs(next));
   }, [refresh, follow]);
 
-  const signInAgain = useCallback(async () => {
-    await depsRef.current.stopSignIn().catch(() => undefined);
-    startSignIn();
+  /* A sign-in process that would not stop ends with its own browser page; the new one starts either way. */
+  const signInAgain = useCallback(() => {
+    const again = () => startSignIn();
+    void depsRef.current.stopSignIn().then(again, again);
   }, [startSignIn, depsRef]);
 
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const remove = useCallback(async () => {
     setPhase({ kind: 'removing' });
-    await depsRef.current.remove(runtimeId).catch(() => undefined);
-    const next = await refresh();
-    if (live.current) setPhase(phaseOf(next));
+    setRemoveError(null);
+    try {
+      await depsRef.current.remove(runtimeId);
+    } catch (raw) {
+      if (live.current) setRemoveError(typeof raw === 'string' ? raw : raw instanceof Error ? raw.message : String(raw));
+    }
+    const read = await refresh();
+    if (live.current) setPhase(phaseOf(read));
   }, [runtimeId, refresh, depsRef]);
 
   return {
@@ -248,8 +266,10 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
     install,
     stop: useCallback(() => void depsRef.current.stop(runtimeId), [runtimeId, depsRef]),
     signIn: startSignIn,
-    signInAgain: () => void signInAgain(),
+    signInAgain,
     tryAgain: () => void tryAgain(),
     remove: () => void remove(),
+    /** What Rust said when Remove failed; the files it could not delete are still there. */
+    removeError,
   };
 }

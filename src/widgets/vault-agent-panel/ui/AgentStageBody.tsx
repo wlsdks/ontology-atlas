@@ -29,7 +29,6 @@ export function AgentStageBody({
   headerSubject,
   firstWordsChips,
   build,
-  open,
   onFocusNode,
   onHoverSlug,
   onPrefill,
@@ -53,7 +52,6 @@ export function AgentStageBody({
     onBuild: () => void;
     onConnectSource?: () => void;
   } | null;
-  open: boolean;
   onFocusNode: (slug: string) => void;
   onHoverSlug?: (slug: string | null) => void;
   onPrefill: (text: string) => void;

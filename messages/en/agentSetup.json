@@ -57,6 +57,7 @@
   "remove": {
     "action": "Remove what Atlas installed",
     "body": "Deletes the Node.js, Claude Code and sign-in Atlas set up. A Claude Code you installed yourself is not touched.",
-    "removing": "Removing…"
+    "removing": "Removing…",
+    "failed": "Could not remove everything: {reason}. What is left stays in the app's folder; try again."
   }
 }

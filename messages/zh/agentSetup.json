@@ -57,6 +57,7 @@
   "remove": {
     "action": "删除 Atlas 安装的内容",
     "body": "删除 Atlas 准备的 Node.js、Claude Code 和登录。你自己安装的 Claude Code 不会被改动。",
-    "removing": "正在删除…"
+    "removing": "正在删除…",
+    "failed": "未能全部删除：{reason}。剩下的仍在应用的文件夹里，请再试一次。"
   }
 }

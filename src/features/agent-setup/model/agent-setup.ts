@@ -31,11 +31,30 @@ export interface SetupPlan {
 export async function setupPlan(runtimeId: string): Promise<SetupPlan | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  try {
-    return await invoke<SetupPlan>('acp_setup_plan', { runtimeId });
-  } catch {
-    return null;
-  }
+  return invoke<SetupPlan>('acp_setup_plan', { runtimeId });
+}
+
+/** One event of the setup's run, as `emit_setup_progress` in `src-tauri/src/acp/runtime.rs` sends it. */
+export interface SetupProgressEvent {
+  runtimeId: string;
+  job: string;
+  received: number | null;
+  total: number | null;
+  step: number | null;
+  steps: number | null;
+  stepKind: 'node' | 'cli' | 'connector' | null;
+}
+
+/** Follows this agent's setup run; outside the app there is none to follow. */
+export async function listenSetupProgress(
+  runtimeId: string,
+  onProgress: (progress: SetupProgressEvent) => void,
+): Promise<() => void> {
+  if (nativeInvoke() === null) return () => undefined;
+  const { listen } = await import('@tauri-apps/api/event');
+  return listen<SetupProgressEvent>('acp-install://progress', (event) => {
+    if (event.payload?.runtimeId === runtimeId && event.payload.job === 'setup') onProgress(event.payload);
+  });
 }
 
 /** Every line the sheet showed, in order; Rust refuses a run whose plan no longer matches them. */

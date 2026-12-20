@@ -42,7 +42,7 @@ export function AgentSetupCard({
     // A ready agent needs no card; what Atlas installed for it stays removable.
     return plan?.facts.atlasInstalled && (phase.kind === 'ready' || phase.kind === 'removing') ? (
       <section data-testid="agent-setup-remove-only" className={cn('grid min-w-0 gap-2 rounded-card border border-[color:var(--color-border-soft)] p-4', className)}>
-        <RemoveBlock onRemove={setup.remove} removing={phase.kind === 'removing'} />
+        <RemoveBlock onRemove={setup.remove} removing={phase.kind === 'removing'} error={setup.removeError} />
       </section>
     ) : null;
   }
@@ -76,7 +76,7 @@ export function AgentSetupCard({
           <Next phase={phase} setup={setup} />
           {removable && plan?.facts.atlasInstalled && phase.kind !== 'installing' ? (
             <div className="grid gap-2 border-t border-[color:var(--color-border-soft)] pt-3">
-              <RemoveBlock onRemove={setup.remove} removing={phase.kind === 'removing'} />
+              <RemoveBlock onRemove={setup.remove} removing={phase.kind === 'removing'} error={setup.removeError} />
             </div>
           ) : null}
         </>
@@ -86,11 +86,16 @@ export function AgentSetupCard({
   );
 }
 
-function RemoveBlock({ onRemove, removing }: { onRemove: () => void; removing: boolean }) {
+function RemoveBlock({ onRemove, removing, error }: { onRemove: () => void; removing: boolean; error: string | null }) {
   const t = useTranslations('agentSetup.remove');
   return (
     <>
       <p className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">{t('body')}</p>
+      {error ? (
+        <p role="alert" data-testid="agent-setup-remove-error" className="break-keep text-label leading-prose text-[color:var(--color-text-secondary)]">
+          {t('failed', { reason: error })}
+        </p>
+      ) : null}
       <div>
         <Button variant="ghost" size="sm" data-testid="agent-setup-remove" disabled={removing} onClick={onRemove}>
           {removing ? t('removing') : t('action')}

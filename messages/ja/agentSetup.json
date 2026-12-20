@@ -57,6 +57,7 @@
   "remove": {
     "action": "Atlas がインストールしたものを削除",
     "body": "Atlas が準備した Node.js、Claude Code、サインインを削除します。ご自身でインストールした Claude Code には触れません。",
-    "removing": "削除しています…"
+    "removing": "削除しています…",
+    "failed": "すべては削除できませんでした: {reason}。残ったものはアプリのフォルダーにあります。もう一度お試しください。"
   }
 }

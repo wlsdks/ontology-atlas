@@ -57,6 +57,7 @@
   "remove": {
     "action": "Atlas가 설치한 것 지우기",
     "body": "Atlas가 준비한 Node.js, Claude Code, 로그인을 지워요. 직접 설치한 Claude Code는 건드리지 않아요.",
-    "removing": "지우는 중…"
+    "removing": "지우는 중…",
+    "failed": "다 지우지 못했어요: {reason}. 남은 것은 앱 폴더에 그대로 있어요. 다시 시도해 주세요."
   }
 }
