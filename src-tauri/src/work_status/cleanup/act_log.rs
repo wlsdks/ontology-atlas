@@ -72,7 +72,11 @@ impl ActLog {
     fn trim(&self) -> std::io::Result<()> {
         let text = std::fs::read_to_string(&self.path)?;
         let lines: Vec<&str> = text.lines().collect();
-        let kept = lines[lines.len().saturating_sub(KEPT_LINES)..].join("\n") + "\n";
+        let kept = lines
+            .get(lines.len().saturating_sub(KEPT_LINES)..)
+            .unwrap_or_default()
+            .join("\n")
+            + "\n";
         let next = self.path.with_extension("log.next");
         std::fs::write(&next, kept)?;
         std::fs::rename(next, &self.path)

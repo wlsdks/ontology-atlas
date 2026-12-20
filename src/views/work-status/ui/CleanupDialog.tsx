@@ -153,7 +153,7 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
             <div className="atlas-scroll-quiet flex max-h-48 flex-col overflow-y-auto">
               {groups.map(group => (
                 <details key={group.key} className="group px-0.5 py-1" data-kept-group={group.reason.kind}>
-                  <summary className={cn('flex cursor-pointer items-baseline gap-2', TEXT_SECONDARY)}>
+                  <summary className={cn('flex items-baseline gap-2', TEXT_SECONDARY)}>
                     <span className="min-w-0 flex-1">{reasonText(group.reason)}</span>
                     <span className="shrink-0 tabular-nums text-[color:var(--color-text-tertiary)]">{group.items.length}</span>
                   </summary>
@@ -176,7 +176,7 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
             <>
               {/* Cancel is the default on the plan: a press that deletes folders is never the reflex. */}
               <Button variant="ghost" onClick={actions.onClose} data-testid="cleanup-cancel" autoFocus>{t('cancel')}</Button>
-              <Button variant="danger" onClick={actions.onConfirm} data-testid="cleanup-confirm">{t('first.confirm', { count: plan?.remove.length ?? 0 })}</Button>
+              <Button variant="primary" onClick={actions.onConfirm} data-testid="cleanup-confirm">{t('first.confirm', { count: plan?.remove.length ?? 0 })}</Button>
             </>
           ) : busy ? (
             <Button variant="ghost" onClick={actions.onHide} data-testid="cleanup-hide">{t('hide')}</Button>

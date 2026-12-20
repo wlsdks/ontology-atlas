@@ -11,7 +11,8 @@ mod act;
 mod act_log;
 #[cfg(not(windows))]
 mod plan;
-#[cfg(all(test, not(windows)))]
+#[cfg(test)]
+#[cfg(not(windows))]
 mod tests;
 
 use tauri::State;
@@ -338,7 +339,8 @@ pub fn work_status_cleanup_close(run_id: String) {
     let _ = run_id;
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod windows_tests {
     #[test]
     fn windows_never_plans_or_runs_a_cleanup() {

@@ -190,7 +190,7 @@ export function putBackRemoved() {
 
 /** Cancel or Close: Put back ends, and Rust drops what it held for the dialog. */
 export function closeCleanupDialog() {
-  if (state.plan) void closeCleanup(state.plan.planId).catch(() => undefined);
+  if (state.plan) void closeCleanup(state.plan.planId);
   set(IDLE_CLEANUP);
 }
 
