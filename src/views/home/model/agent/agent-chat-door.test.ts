@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 
-import { agentChatDoor, type AgentChatDoorInput } from './agent-chat-door';
+import { agentChatDoor, keyBranchYieldsToRuntime, type AgentChatDoorInput } from './agent-chat-door';
 import { parseHomeRouteState } from '../route-state/url-state';
 
 const homePageSource = readFileSync('src/views/home/ui/HomePage.tsx', 'utf8');
@@ -147,6 +147,21 @@ describe('one chat window: which branch owns it', () => {
     expect(dockSource).not.toMatch(
       /openingRequest=\{[^}]*askPrefill[^}]*\}/,
     );
+  });
+
+  it('a key window opened before detection found the coding agent yields to it', () => {
+    const openedBeforeDetection = { runtimeOpen: false, keyOpen: true, hasAskIntent: false };
+    expect(keyBranchYieldsToRuntime({ ...openedBeforeDetection, hasRuntime: false })).toBe(false);
+    expect(keyBranchYieldsToRuntime({ ...openedBeforeDetection, hasRuntime: true })).toBe(true);
+  });
+
+  it('nothing yields without a coding agent, while the coding agent owns the window, or with nothing open', () => {
+    for (const input of ALL) {
+      const door = agentChatDoor(input);
+      if (!input.hasRuntime || door.runtime || !door.open) {
+        expect(keyBranchYieldsToRuntime(input), JSON.stringify(input)).toBe(false);
+      }
+    }
   });
 
   it('nothing opens when nobody opened it', () => {
