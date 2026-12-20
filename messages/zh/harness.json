@@ -114,6 +114,9 @@
   "detailReadBy": "读取工具",
   "detailSize": "大小",
   "detailDeclared": "声明",
+  "detailExperiments": "实验记录",
+  "detailExperimentsTested": "测试过 {subject} 的记录 {count} 条",
+  "detailExperimentsOpen": "在实验记录中打开测试过 {subject} 的记录 {count} 条",
   "close": "关闭",
   "scopes": {
     "open": "设置所在位置",

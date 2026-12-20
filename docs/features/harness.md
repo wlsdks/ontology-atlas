@@ -25,7 +25,10 @@ found, read before a brief changes. The list is newest first, with date, verdict
 what was tested; a Tested filter writes `?subject=`. The inspector shows the numbers as the file
 writes them, each tested name's file in Context (exact name, NFC, one link per file), the record's
 links (http(s) through the app's external opener), each Follow-up line quoted, which records it
-cites and which cite it, and the file. A file that declares itself but cannot be read is named on
+cites and which cite it, and the file. The way back: Context's inspector gives a file whose name a
+record tests (the same exact name, NFC) an Experiments row, one link per spelling, such as "2
+experiments tested code-reviewer", that opens Experiments filtered to it; it only counts records,
+and a file no record names has no row. A file that declares itself but cannot be read is named on
 the skipped line with its reason; a failed read keeps the earlier list under a line naming the
 failure. Atlas only reads these files; the agent writes them. With no declared record the tab is
 not drawn and `?view=experiments` shows an empty state; in a browser the address is the app-only

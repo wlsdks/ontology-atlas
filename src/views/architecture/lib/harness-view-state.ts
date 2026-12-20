@@ -46,3 +46,8 @@ export function withHarnessSubject(search: HarnessSearch, subject: string | unde
   const { subject: _dropped, ...rest } = search;
   return subject === undefined ? rest : { ...rest, subject };
 }
+
+/** Where Context's link to a file's records goes: Experiments, filtered to `subject`; every other key kept. */
+export function withExperimentsTesting(search: HarnessSearch, subject: string): HarnessSearch {
+  return withHarnessSubject(withHarnessView(search, 'experiments'), subject);
+}
