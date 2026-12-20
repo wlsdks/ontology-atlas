@@ -347,6 +347,7 @@
     "resting": "Resting"
   },
   "withoutAgent": "Worktrees without an agent ({count, number})",
+  "withoutAgentMerged": " · {merged, number} merged into {branch}",
   "row": {
     "commits": "{count, plural, one {# commit} other {# commits}}",
     "live": {

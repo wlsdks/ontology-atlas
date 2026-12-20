@@ -64,7 +64,7 @@ const ALERT_CLASS = 'font-[var(--font-weight-emphasis)] text-[color:var(--color-
 
 /**
  * Agents: the worktrees an agent is in now, with what this computer carries. Worktrees with no
- * agent fold into one line at the bottom, since no other screen shows a worktree's work.
+ * agent fold into one line right under the last cards, since no other screen shows a worktree's work.
  */
 export function WorkStatusPage() {
   const t = useTranslations('workStatus');
@@ -218,6 +218,22 @@ export function WorkStatusPage() {
 
   const baseBranch = snapshot?.baseBranch ?? 'main';
   const branch = (chunks: React.ReactNode) => <code className={BRANCH_CLASS}>{chunks}</code>;
+  // The line names how many of them are merged, which the header's Clean up merged would take; it adds no action of its own.
+  const withoutRow = working && working.without > 0 ? (
+    <div className="shrink-0 px-10 pb-2 pt-3">
+      <button
+        type="button"
+        data-testid="agents-without-agent"
+        aria-expanded={showWithout}
+        onClick={() => setShowWithout(shown => !shown)}
+        className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'text-body leading-body' })}
+      >
+        <ChevronRight size={ICON_SIZE.sm} aria-hidden className={cn('motion-safe:transition-transform', showWithout && 'rotate-90')} />
+        {t('withoutAgent', { count: working.without })}
+        {working.withoutMerged > 0 ? t('withoutAgentMerged', { merged: working.withoutMerged, branch: baseBranch }) : null}
+      </button>
+    </div>
+  ) : null;
   // Empty is a repository with no worktree beside main; worktrees folded away for want of an agent
   // still keep the board, its header and the line that opens them.
   const empty = plan !== null && plan.stage.length === 0 && plan.floors.length === 0 && !working?.without;
@@ -345,22 +361,9 @@ export function WorkStatusPage() {
           arrange={arrange}
           onArrange={workshopArrangement.write}
           repo={snapshot?.repository ?? folder}
+          foot={withoutRow}
         />
       )}
-      {working && working.without > 0 ? (
-        <div className="shrink-0 border-t border-[color:var(--color-divider)] px-10 py-2">
-          <button
-            type="button"
-            data-testid="agents-without-agent"
-            aria-expanded={showWithout}
-            onClick={() => setShowWithout(shown => !shown)}
-            className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'text-body leading-body' })}
-          >
-            <ChevronRight size={ICON_SIZE.sm} aria-hidden className={cn('motion-safe:transition-transform', showWithout && 'rotate-90')} />
-            {t('withoutAgent', { count: working.without })}
-          </button>
-        </div>
-      ) : null}
       </section>
       {cleanupState.phase !== 'idle' ? <CleanupDialog state={cleanupState} actions={CLEANUP_ACTIONS} /> : null}
     </main>

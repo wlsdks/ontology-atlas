@@ -347,6 +347,7 @@
     "resting": "休止中"
   },
   "withoutAgent": "エージェントのいないワークツリー（{count, number}）",
+  "withoutAgentMerged": " · {branch} にマージ済み {merged, number}",
   "row": {
     "commits": "コミット{count}",
     "live": {

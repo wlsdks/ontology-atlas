@@ -36,6 +36,10 @@ vi.mock('@/shared/lib/work-status/use-agent-sessions', async (importOriginal) =>
   ...(await importOriginal<object>()),
   useAgentSessions: () => ({ rows: env.sessions, status: env.sessions.length > 0 ? 'read' : 'off', readAtMs: NOW_S * 1000 }),
 }));
+vi.mock('@/shared/lib/work-status/tauri-cleanup', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isCleanupAvailable: () => true,
+}));
 vi.mock('../model/use-work-status', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useWorkStatus: () => env.read,
@@ -140,4 +144,22 @@ it('points every wait at Needs input: the header names it in that tile\'s words 
   const state = within(room).getByTestId('work-room-wait');
   expect(state).toHaveTextContent(en.workStatus.room.waitingApproval);
   expect(state).toHaveAttribute('href', '/for-you/');
+});
+
+it('folds the worktrees without an agent right under the cards, naming the merged ones Clean up merged would take', async () => {
+  const read = env.read as { snapshot: { worktrees: WorktreeRow[] } };
+  const worktrees = [...read.snapshot.worktrees.filter((worktree) => worktree.id !== 'ended'), row('shipped', { standing: 'merged', ahead: 0 })];
+  env.read = { ...read, snapshot: { ...read.snapshot, worktrees } };
+  await openAgents();
+  const folded = screen.getByTestId('agents-without-agent');
+  expect(folded).toHaveTextContent('Worktrees without an agent (2) · 1 merged into main');
+  // In the page flow under the rooms, not docked to the window's bottom edge below the building.
+  expect(within(screen.getByTestId('work-building-viewport')).getByTestId('agents-without-agent')).toBe(folded);
+  // Cleanup stays the header's one action; the line adds none.
+  expect(screen.getAllByRole('button', { name: en.workStatus.cleanup.button })).toHaveLength(1);
+  expect(folded.parentElement!.querySelectorAll('button')).toHaveLength(1);
+
+  fireEvent.click(folded);
+  await act(async () => {});
+  expect(within(screen.getByTestId('work-building')).getByText('Merged into main')).toBeInTheDocument();
 });

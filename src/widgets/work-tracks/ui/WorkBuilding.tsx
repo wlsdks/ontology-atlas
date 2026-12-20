@@ -426,7 +426,7 @@ function emphasise(board: HTMLElement | null, event: ReactPointerEvent<HTMLEleme
  * where each room was drawn, and nothing reads the DOM to lay them out. Pressing a room opens the
  * room panel beside the building.
  */
-export function WorkBuilding({ tracks, live, seenRunningAt, baseBranch, nowMs, arrange = 'folder', onArrange, repo = '' }: {
+export function WorkBuilding({ tracks, live, seenRunningAt, baseBranch, nowMs, arrange = 'folder', onArrange, repo = '', foot }: {
   tracks: WorkTracks;
   /** What the session list, the file-change pulse and load say beside Git. */
   live: BuildingLive;
@@ -438,6 +438,8 @@ export function WorkBuilding({ tracks, live, seenRunningAt, baseBranch, nowMs, a
   onArrange?: (arrange: WorkshopArrangement) => void;
   /** The repository's name, for the board with no session. */
   repo?: string;
+  /** What the page says right under the last row of rooms or session blocks, in either arrangement. */
+  foot?: ReactNode;
 }) {
   const t = useTranslations('workStatus');
   const reduced = usePrefersReducedMotion();
@@ -625,6 +627,7 @@ export function WorkBuilding({ tracks, live, seenRunningAt, baseBranch, nowMs, a
           <SessionBoard board={board} sessions={tracks.sessions} load={live.load.status === 'read' ? live.load.sample : null} copy={copy} repo={repo} pressedKey={pressedRoom?.key ?? null} onPressFolder={pressFolder} onShowFolders={showFolders} />
         </div>
       ) : null}
+      {foot}
     </div>
     <RoomPanel room={pressedRoom} live={live} tracks={tracks} copy={copy} id={panelId} onClose={closePanel} />
     </div>

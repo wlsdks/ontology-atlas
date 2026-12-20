@@ -347,6 +347,7 @@
     "resting": "空闲"
   },
   "withoutAgent": "没有智能体的工作树（{count, number}）",
+  "withoutAgentMerged": " · 已合并到 {branch} {merged, number}",
   "row": {
     "commits": "{count} 个提交",
     "live": {

@@ -46,6 +46,7 @@ describe('agentWorktreesOf', () => {
     const working = agentWorktreesOf(all);
     expect(keysOf(working.tracks)).toEqual(['codex', 'held']);
     expect(working.without).toBe(3);
+    expect(working.withoutMerged).toBe(1);
   });
 
   it('keeps a merged worktree while an agent still works in it', () => {
@@ -56,10 +57,11 @@ describe('agentWorktreesOf', () => {
     const working = agentWorktreesOf(all);
     expect(keysOf(working.tracks)).toEqual(['merged-at-work']);
     expect(working.without).toBe(1);
+    expect(working.withoutMerged).toBe(1);
   });
 
   it('leaves the tracks as they are when every worktree has an agent', () => {
     const all = tracksOf([row('held', { lock: lock('live') })]);
-    expect(agentWorktreesOf(all)).toEqual({ tracks: all, without: 0 });
+    expect(agentWorktreesOf(all)).toEqual({ tracks: all, without: 0, withoutMerged: 0 });
   });
 });
