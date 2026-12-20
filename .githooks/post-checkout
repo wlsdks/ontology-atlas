@@ -3,7 +3,8 @@
 # new worktree checkout, and rebuild the MCP program in the background when a branch
 # switch changed its sources (that step never fails or delays the checkout). A new worktree, whose
 # previous commit is all zeros, also takes the third-party crates another worktree compiled, in a few
-# seconds, so its first Rust build compiles only our own code; this never fails the checkout either.
+# seconds, so its first Rust build compiles only our own code, and the `site-data` program another
+# worktree built from the same sources; neither ever fails the checkout.
 [ "$3" = "1" ] || exit 0
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 if [ -f "$root/scripts/mcp/server-build/rebuild-after-pull.mjs" ]; then
@@ -13,6 +14,10 @@ case "$1" in
   *[!0]*) ;;
   *) if [ -f "$root/scripts/worktrees/seed-rust-crates.mjs" ]; then
     (cd "$root" && node scripts/worktrees/seed-rust-crates.mjs) >/dev/null 2>&1 || true
+  fi
+  # After the seed: it leaves a profile alone once src-tauri/target/<profile> exists.
+  if [ -f "$root/scripts/packaging/build-site-data.mjs" ]; then
+    (cd "$root" && node scripts/packaging/build-site-data.mjs --restore) || true
   fi ;;
 esac
 if [ -f "$root/scripts/docs-vault/build-docs-vault.mjs" ] && ! out=$(cd "$root" && node scripts/docs-vault/build-docs-vault.mjs 2>&1); then

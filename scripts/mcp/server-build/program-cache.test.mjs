@@ -52,6 +52,7 @@ test('a different source, compiler or Rust flag is a miss, and an unaskable comp
   const key = programKey(root, { rustc: rustc('1.100.0'), env: {} });
   assert.notEqual(programKey(root, { rustc: rustc('1.100.1'), env: {} }), key, 'E0514 came from mixing compilers');
   assert.notEqual(programKey(root, { rustc: rustc('1.100.0'), env: { RUSTFLAGS: '-C debuginfo=2' } }), key);
+  assert.equal(programKey(root, { rustc: rustc('1.100.0'), env: { CARGO_BUILD_JOBS: '6' } }), key, 'a runner slot sets the job count');
   assert.equal(programKey(root, { rustc: rustc('1.100.0'), env: { HOME: '/elsewhere' } }), key, 'unrelated variables do not split the store');
   write(root, 'src-tauri/crates/shared-rules/src/lib.rs', 'pub fn changed() {}\n');
   assert.notEqual(programKey(root, { rustc: rustc('1.100.0'), env: {} }), key, 'a crate the server names by path');
@@ -70,7 +71,27 @@ test('the store keeps the newest programs', (t) => {
     const at = new Date(2024, 0, 1 + i);
     utimesSync(path.join(storeFolder(root), key), at, at);
   }
-  const kept = readdirSync(storeFolder(root)).sort();
+  const kept = readdirSync(storeFolder(root)).filter((name) => !name.endsWith('.sha256')).sort();
   assert.equal(kept.length, KEEP);
+  assert.equal(readdirSync(storeFolder(root)).length, 2 * KEEP, 'a checksum goes with its program');
   assert.ok(!kept.includes('0'.repeat(64)), 'the oldest went');
+});
+
+test('a stored program whose bytes or checksum went wrong is a miss and leaves the placed one alone', (t) => {
+  const root = makeCheckout(t);
+  const key = programKey(root, { rustc: rustc('1.100.0'), env: {} });
+  place(root, 'built program');
+  assert.ok(storeProgram(root, key));
+  const store = storeFolder(root);
+  place(root, 'the program already here');
+
+  writeFileSync(path.join(store, key), 'built progrXm');
+  assert.equal(restoreProgram(root, { key, store }), 'miss', 'a flipped byte');
+  rmSync(path.join(store, `${key}.sha256`));
+  assert.equal(restoreProgram(root, { key, store }), 'miss', 'no checksum, as an entry stored before checksums');
+  assert.equal(readFileSync(programPath(root), 'utf8'), 'the program already here');
+  assert.deepEqual(readdirSync(path.dirname(programPath(root))), [path.basename(programPath(root))], 'no copy is left behind');
+
+  assert.ok(storeProgram(root, key), 'the next build stores a good program over the bad one');
+  assert.equal(restoreProgram(root, { key, store }), 'restored');
 });
