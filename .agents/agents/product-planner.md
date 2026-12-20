@@ -59,8 +59,14 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
   shown; someone using it every day needs shortcuts, filters and jumps. Say
   what each sees and what stays hidden from the other.
 - Name things in the words the person uses, not the team's ("node",
-  "generate"): ask "what would they call this?" before writing copy, take the
-  words from the marketer's brief, and keep `user-facing-vocabulary` intact.
+  "generate"): ask "what would they call this?" before writing copy, draw the
+  candidates from research into the words developers already use for that
+  thing (common tools' en/ko interfaces, developer writing, with counts), never
+  from names the team invents, test them with readers, and keep
+  `user-facing-vocabulary` intact.
+- Plain is not paraphrase: a technical term developers already say (worktree,
+  commit, push, merge, MCP, hook) stays as they say it, in Korean as the
+  transliteration developers use; replace only names Atlas invented.
 - Before teaching an unfamiliar feature, find a habit or picture people
   already know (a trash can, a cart, a map's neighbourhoods and zooming in and
   out) and build on it; a feature that resembles nothing known still needs
