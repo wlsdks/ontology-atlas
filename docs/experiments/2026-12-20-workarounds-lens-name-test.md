@@ -159,3 +159,5 @@ and the `lens=workarounds` link parameter keep matching the name.
 Written with AI agents; edited by the maintainer.
 
 Text CC BY 4.0; code MIT.
+
+Follow-up (2026-12-20): a first-contact retest with 24 readers kept the name and found the "+3" change unclear [newer post](2026-12-20-workarounds-name-first-contact-retest.md).
