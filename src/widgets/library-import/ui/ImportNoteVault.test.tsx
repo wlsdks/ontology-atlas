@@ -97,6 +97,14 @@ describe('the Obsidian tile', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('ticks nothing on a first bring even when a row reads as brought before', async () => {
+    native.scan.mockResolvedValue(scanOf([row(null, [file('Ideas.md', 'changed')], true), row('Projects', [file('Projects/Alpha.md')])]));
+    draw();
+    fireEvent.click(screen.getAllByTestId('library-import-service')[0]);
+    await confirm();
+    expect(screen.getAllByTestId('library-import-note-vault-row').map((input) => (input as HTMLInputElement).checked)).toEqual([false, false]);
+  });
+
   it('says the copies join the next commit only when the open folder is in Git', async () => {
     native.scan.mockResolvedValue({ ...FIRST, inGitWorkTree: true });
     draw();

@@ -380,10 +380,18 @@ fn scan_vault(
 }
 
 /// The note against its copy at `landed`. A note that cannot be read to compare is `changed`,
-/// so the copy step says why it failed.
+/// so the copy step says why it failed. Only a path that is absent, or has a file where a folder
+/// on its way should be, holds no copy: any other failure to look is `changed`, never `new`.
 fn change_against_copy(landed: &Path, offer: &SourceOffer) -> NoteVaultChange {
     match fs::symlink_metadata(landed) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => NoteVaultChange::New,
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            NoteVaultChange::New
+        }
         Ok(copy) if copy.is_file() && copy.len() == offer.length() => {
             let note = open_offered_file(offer).ok().and_then(|mut file| {
                 copy_hashing(&mut file, &mut std::io::sink())

@@ -528,3 +528,37 @@ fn a_find_documents_offer_and_a_vault_offer_never_take_each_others_place() {
     assert_eq!(results[0].status, "renamed", "{results:?}");
     let _ = take_source_offer(&home_offer(&scan));
 }
+
+#[test]
+fn a_file_where_a_copy_folder_would_be_holds_no_copy() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-file-in-the-way");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+
+    // `Projects` under the copy folder is a file, so no project note was brought before.
+    let landing = Path::new(&root).join(LANDING);
+    fs::create_dir_all(&landing).unwrap();
+    fs::write(landing.join("Projects"), b"not a folder").unwrap();
+    let scan = scan_for(&root, &vault);
+    let projects = scan
+        .rows
+        .iter()
+        .find(|row| row.folder.as_deref() == Some("Projects"))
+        .unwrap();
+    assert!(!projects.brought_before);
+    assert!(
+        projects
+            .files
+            .iter()
+            .all(|file| file.change == NoteVaultChange::New)
+    );
+
+    // `sources/obsidian` is a file: nothing was brought, so no row starts ticked.
+    fs::remove_dir_all(Path::new(&root).join("sources")).unwrap();
+    fs::create_dir_all(Path::new(&root).join("sources")).unwrap();
+    fs::write(Path::new(&root).join("sources/obsidian"), b"not a folder").unwrap();
+    let scan = scan_for(&root, &vault);
+    assert!(!scan.brought_before);
+    assert!(scan.rows.iter().all(|row| !row.brought_before));
+    assert_eq!(count(&scan, NoteVaultChange::New), 13);
+}
