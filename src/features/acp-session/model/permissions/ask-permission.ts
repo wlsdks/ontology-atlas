@@ -88,7 +88,8 @@ export interface PermissionAskSession {
   setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
   /**
    * In a fix session, the one Rust check before an allowed shell command of the agent's own reaches
-   * it (`acpFixShellCheck`): null when the fix may still run anything, otherwise why not.
+   * it (`acpFixShellCheck`): null when the fix may still run anything, otherwise why not. Its
+   * presence marks the fix session, which offers no allow_always.
    */
   fixShellCheck?: (() => Promise<string | null>) | null;
 }
@@ -97,7 +98,7 @@ export interface PermissionAskSession {
 export const FIX_SHELL_CHECK_MS = 10_000;
 
 /** Creates the promise that waits until the screen answers. Concurrent asks queue up. */
-export function askPermission(request: AcpPermissionRequest, session: PermissionAskSession): Promise<string | null> {
+export function askPermission(asked: AcpPermissionRequest, session: PermissionAskSession): Promise<string | null> {
   const {
     runtimeId,
     vaultRoot,
@@ -123,7 +124,11 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
     setApprovedOntologyWriteTracked,
     fixShellCheck = null,
   } = session;
-  request = snapshotPermissionRequest(request);
+  // A standing yes in a fix session would let the agent's later commands run without asking, so
+  // past `fixShellCheck` too: only allow_once is offered there.
+  const request = snapshotPermissionRequest(fixShellCheck
+    ? { ...asked, options: asked.options.filter((option) => option.kind !== 'allow_always') }
+    : asked);
   const generation = generationRef.current;
   // A request that arrived while every write asked still shows its card after the switch.
   const withoutCardAtArrival = writesWithoutCardNow() && activeTurnRef.current?.investigation !== true;

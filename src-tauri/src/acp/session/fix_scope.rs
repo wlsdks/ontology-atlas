@@ -61,8 +61,6 @@ impl FixSession {
             return Err(gone());
         }
         let fix = located(starts, &self.fixes_root, &self.fix_id)?;
-        // sandbox-residue: the checkout and the fix's worktrees as Atlas made them, resolved only
-        //   to compare.
         let checkout = std::fs::canonicalize(&fix.repo_root).map_err(|_| gone())?;
         let common_folder = common_dir(&checkout)?;
         let worktree = std::fs::canonicalize(&fix.worktree).map_err(|_| gone())?;
@@ -101,8 +99,6 @@ pub(crate) fn fix_session_folder(
     cwd: &str,
 ) -> Result<PathBuf, String> {
     let places = fix.places(starts)?;
-    // sandbox-residue: resolved only to compare with the fix's folders; the command then runs
-    //   inside the sandbox.
     let folder = std::fs::canonicalize(cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
     if !places.sandbox.folders.contains(&folder) {
         return Err("fix-cwd-outside".to_string());

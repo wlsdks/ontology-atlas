@@ -27,7 +27,7 @@ enum Residue {
     Fifo,
     /// `dir/file` is a second name of a file outside.
     HardLink,
-    /// A tree deeper than Git's folders go, a link to outside at its bottom.
+    /// A tree deeper than Git's folders go.
     Deep,
     /// `dir` is swapped for a link to outside and back while Atlas works (review r2: a job left
     /// running).
@@ -58,9 +58,9 @@ const OPS: [Op; 4] = [Op::Walk, Op::Read, Op::Write, Op::Remove];
 
 /// Per residue, the outcome of `OPS` in order.
 const TABLE: [(Residue, [Outcome; 4]); 9] = [
-    (Residue::LinkOut, [Inside, Refused, Refused, Inside]),
-    (Residue::LinkFile, [Inside, Inside, Inside, Inside]),
-    (Residue::LinkLoop, [Inside, Refused, Refused, Inside]),
+    (Residue::LinkOut, [Refused, Refused, Refused, Inside]),
+    (Residue::LinkFile, [Refused, Inside, Inside, Inside]),
+    (Residue::LinkLoop, [Refused, Refused, Refused, Inside]),
     (Residue::Mode000, [Refused, Refused, Refused, Refused]),
     (Residue::Mode300, [Refused, Refused, Refused, Refused]),
     (Residue::Fifo, [Refused, Refused, Inside, Inside]),
@@ -132,7 +132,6 @@ impl Ground {
                     deep.push("a");
                 }
                 std::fs::create_dir_all(&deep).unwrap();
-                link(&self.outside, &deep.join("out"));
             }
             Residue::Swapped => link(&self.outside, &self.fix.join("swap")),
         }
@@ -163,7 +162,7 @@ impl Ground {
     fn run(&self, op: Op) -> Result<Option<String>, String> {
         let opened = || WrittenFolder::open(&self.fix, &self.temp).map(Option::unwrap);
         match op {
-            Op::Walk => opened()?.remove_links().map(|_| None),
+            Op::Walk => opened()?.refuse_links().map(|()| None),
             Op::Read => opened()?
                 .read("dir/file", 1024)
                 .map(|file| file.map(|file| String::from_utf8_lossy(&file.bytes).into_owned())),
@@ -201,8 +200,8 @@ fn swapper(fix: &Path, stop: &Arc<AtomicBool>) -> std::thread::JoinHandle<()> {
 /// Class `sandbox-residue`: whatever a command left in a folder it writes, every operation Atlas
 /// runs there from outside stays inside the folder or refuses, and a refusal marks the fix
 /// untrusted. The rows fold the outside half of reviews r2 (the object store's link swap; a link
-/// moved into the store), r3 (a link moved into the administrative folder) and r4 (a folder the
-/// walk cannot read), each once a test of its own.
+/// moved into the store), r3 (a link moved into the administrative folder), r4 (a folder the walk
+/// cannot read) and r5 (a link removed, then planted again: the walk now refuses any link).
 #[test]
 fn every_outside_operation_stays_inside_or_refuses_whatever_a_command_left() {
     let root = rustix::process::geteuid().is_root();

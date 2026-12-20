@@ -131,7 +131,6 @@ fn end_fix_commands(app: &AppHandle, fix_id: &str) {
 pub(crate) fn fixes_root(app: &AppHandle) -> Result<PathBuf, String> {
     let data = app.path().app_data_dir().map_err(|_| failed("app-data"))?;
     let root = data.join(FIXES_FOLDER);
-    // sandbox-residue: Atlas's own folders in its app data, which no command writes.
     fs::create_dir_all(&root).map_err(|_| failed("app-data"))?;
     fs::canonicalize(&root).map_err(|_| failed("app-data"))
 }
@@ -167,7 +166,6 @@ pub(crate) fn start_in(
     let base_commit = head_commit(repo_root)?;
     let branch = free_name(starts, fixes_root, repo_root, &wanted)?;
     let worktree = group.join(names::leaf(&branch));
-    // sandbox-residue: as above.
     fs::create_dir_all(&group).map_err(|_| failed("app-data"))?;
     let path = worktree.to_string_lossy();
     git_ok(
@@ -212,7 +210,6 @@ fn free_name(
         .into_keys()
         .map(|name| name.to_ascii_lowercase())
         .collect();
-    // sandbox-residue: as above.
     let groups: Vec<PathBuf> = fs::read_dir(fixes_root)
         .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
         .unwrap_or_default();
@@ -387,7 +384,6 @@ fn delete(fix: &Fix, force: bool) -> Result<(), String> {
     let _ = fix_sandbox::remove_tree(&temp_parent_of(&fix.worktree));
     // The repository's folder goes once it holds no fix; a folder with anything left stays.
     if let Some(group) = fix.worktree.parent() {
-        // sandbox-residue: an empty folder of Atlas's, which `remove_dir` never follows.
         let _ = fs::remove_dir(group);
     }
     Ok(())
