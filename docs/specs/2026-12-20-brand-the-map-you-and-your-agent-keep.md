@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: product
 date: 2026-12-20
-decisions: []
+decisions: [4ec978df-65b5-46ff-baad-e83b2334ed8a]
 ---
 
 # Brand: the map you and your AI agent keep
@@ -155,7 +155,7 @@ Departures, each with its evidence and falsifier:
 | Footer | `footer.stack` (C15) | Out of scope: the app has no site footer |
 | Guide landing | `gatewayNav.guideLead` (C13) over chapter one's new lead (C14) | Out of scope: the guide is a website page |
 | Guide FDE chapter, en and ko | Body from `docs/guide/organization-folder.md` and its ko translation | Out of scope |
-| Guide FDE chapter, ja and zh (no body yet) | Existing `gatewayNav.bodyLanguageNote` and the English body | Out of scope |
+| Guide FDE chapter, ja and zh | Body from `docs-i18n/guide/{ja,zh}/organization-folder.md` | Out of scope |
 | OS package listing (Linux `.deb`/`.rpm` summary) | Out of scope: not a website | `bundle.shortDescription`/`longDescription` (C16) |
 | App window title on `/` | Out of scope | `metadata.homeTitle` (C8) |
 
@@ -237,7 +237,7 @@ Action R = rewrite, X = removed outright, A = added. Line numbers are from
 
 Headings and lead sentences in English; the ko headings and leads are in the
 copy sheet. Facts: `docs/features/organization.md:24-45,64-71,448-472,496-530,
-596-599`, `README.md:87,100`. ja and zh bodies are Later; their titles and
+596-599`, `README.md:87,100`. ja and zh bodies, titles and
 descriptions ship now.
 
 1. `# Map a customer's organization (FDE)`: This chapter is for a forward
@@ -314,7 +314,7 @@ descriptions ship now.
   under `docs/specs/` alone), so a rename leaves dead links in history that may
   not be edited, and the always-loaded byte budget and loader lists name it.
   Rename only if a contributor or agent is shown to read the rule's name as the
-  product's positioning; then rename to `.claude/rules/data-on-disk.md` with a
+  product's positioning; then rename to a name such as data-on-disk with a
   one-line stub at the old path.
 
 ## Acceptance criteria
@@ -357,8 +357,7 @@ descriptions ship now.
 
 1. One capture of the after-run moment with chat, For you or Workshop for the
    README; next when those screens have captures (brief row 9).
-2. ja and zh bodies of the FDE chapter; next once the ko chapter is read by one
-   Korean FDE reader.
+2. One Korean FDE reader reads the ko chapter; next once one is available.
 3. Re-check directory listings (mcpservers.org, Glama, StackMap) against S14-S15;
    next right after the release that carries them.
 4. JSON-LD `operatingSystem` omits Linux (`structured-data.ts:31`); next with any
@@ -398,3 +397,4 @@ with a new `BRAND_TAGLINE`.
 ## Revisions
 
 - 2026-12-20: first draft, after the owner chose direction B and approved its Korean one-liner and tagline.
+- 2026-12-20: the FDE chapter ships ja and zh bodies now, because `tests/contract/routes/gateway-routes.contract.test.ts` requires every locale's body for each guide page; "Merged" leaves S23's rail list, since it is a Review tab, not a rail item; the rename recommendation names no file path.
