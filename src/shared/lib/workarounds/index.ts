@@ -17,3 +17,4 @@ export {
   type WorkaroundShape,
   type WorkaroundWeek,
 } from './tauri-workarounds';
+export { weekEndDay } from './week-end';

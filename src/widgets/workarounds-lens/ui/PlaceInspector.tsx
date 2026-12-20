@@ -22,6 +22,7 @@ const sameLine = (a: WorkaroundFinding, b: WorkaroundFinding) => a.file === b.fi
  */
 export function PlaceInspector({
   place,
+  since,
   name,
   fixState,
   agentReady,
@@ -31,6 +32,8 @@ export function PlaceInspector({
   onClose,
 }: {
   place: WorkaroundPlace;
+  /** The day the eight-week baseline was counted, formatted; null when the history is shorter. */
+  since: string | null;
   name: string;
   fixState: FixState;
   agentReady: boolean;
@@ -70,7 +73,7 @@ export function PlaceInspector({
               <span data-testid="workarounds-inspector-count" className="font-mono text-display tabular-nums text-[color:var(--map-panel-text-primary)]">
                 {format.number(place.count)}
               </span>
-              {change ? <span className="text-label text-[color:var(--map-panel-text-tertiary)]">{t('chipChange', change)}</span> : null}
+              {change && since ? <span data-testid="workarounds-inspector-change" className="text-label text-[color:var(--map-panel-text-tertiary)]">{t('chipSince', { ...change, since })}</span> : null}
             </p>
           </div>
           <CloseButton label={tTopology('controls.close')} onClick={onClose} />

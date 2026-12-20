@@ -92,9 +92,19 @@ describe('the chip', () => {
     expect(chipOf(report({ total: 89, weeks: twelveWeeks(66) }), null, [])).toEqual({
       kind: 'count',
       count: 89,
-      change: { direction: 'up', amount: 23, since: '2026-09-04' },
+      change: { direction: 'up', amount: 23, since: '2026-09-10' },
       fixesWaiting: 0,
     });
+  });
+
+  it('dates the change at the end of the baseline week, where its snapshot commit was taken, across a month', () => {
+    // The week of Monday 2026-10-26 is counted at its last commit, as late as Sunday 2026-11-01.
+    const weeks = Array.from({ length: 9 }, (_, index) => {
+      const monday = new Date(Date.UTC(2026, 9, 26 + index * 7)).toISOString().slice(0, 10);
+      return week(monday, index === 0 ? 40 : 45);
+    });
+    const chip = chipOf(report({ total: 45, weeks }), null, []);
+    expect(chip?.kind === 'count' && chip.change).toEqual({ direction: 'up', amount: 5, since: '2026-11-01' });
   });
 
   it('shows no chip without a repository, or at zero after eight still weeks', () => {

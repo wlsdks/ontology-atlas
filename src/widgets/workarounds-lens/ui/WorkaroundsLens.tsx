@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react';
+import { useFormatter } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import type { FixRecord, PlaceId, WorkaroundProgress, WorkaroundReport, WorkaroundWeek } from '@/shared/lib/workarounds';
+import { weekEndDay, type FixRecord, type PlaceId, type WorkaroundProgress, type WorkaroundReport, type WorkaroundWeek } from '@/shared/lib/workarounds';
 
 import {
   fixStateOf,
@@ -53,6 +54,7 @@ export interface WorkaroundsLensProps extends FixAreaActions {
  */
 export function WorkaroundsLens(props: WorkaroundsLensProps) {
   const { report, progress, selectedPlaceId, onSelect, fixes, runs, onPutOnMap, onBack, agentReady, agent } = props;
+  const format = useFormatter();
   const weeks = useMemo(() => report?.weeks ?? [], [report]);
   const replay = useWeekReplay(weeks.length, weekOfLargestChange(weeks));
   const shownWeek = replay.shown === null ? null : (weeks[replay.shown] ?? null);
@@ -68,7 +70,10 @@ export function WorkaroundsLens(props: WorkaroundsLensProps) {
   const rows: LensRow[] = !report || !ready ? [] : shownWeek ? rowsOfWeek(report, shownWeek) : rowsNow(report);
   const calm = !report || isCalm(report);
   const nameOf = (row: Pick<LensRow, 'conceptId' | 'folder'>) => (row.conceptId ? (props.conceptName?.(row.conceptId) ?? row.folder) : row.folder);
-  const eightWeeksAgo = weeks.length > EIGHT_WEEKS && !counting ? weeks[weeks.length - 1 - EIGHT_WEEKS]!.total : null;
+  const baseWeek = weeks.length > EIGHT_WEEKS && !counting ? weeks[weeks.length - 1 - EIGHT_WEEKS]! : null;
+  const eightWeeksAgo = baseWeek?.total ?? null;
+  /* The chip's words: a change dates from the day its baseline was counted. */
+  const since = baseWeek ? format.dateTime(new Date(`${weekEndDay(baseWeek.weekStart)}T00:00:00Z`), { month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
   const selected = ready ? (report.places.find((place) => place.id === selectedPlaceId) ?? null) : null;
 
   return (
@@ -79,7 +84,7 @@ export function WorkaroundsLens(props: WorkaroundsLensProps) {
           countingWeek={countingWeek}
           rows={rows}
           shownWeek={shownWeek}
-          totalLine={ready && !calm && !counting ? { now: report.total, eightWeeksAgo } : null}
+          totalLine={ready && !calm && !counting ? { now: report.total, eightWeeksAgo, since } : null}
           selectedPlaceId={selectedPlaceId}
           nameOf={nameOf}
           onSelect={onSelect}
@@ -90,6 +95,7 @@ export function WorkaroundsLens(props: WorkaroundsLensProps) {
         <div className="absolute right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)]">
           <PlaceInspector
             place={selected}
+            since={since}
             name={nameOf(selected)}
             fixState={fixStateOf(selected.id, fixes, runs)}
             agentReady={agentReady}

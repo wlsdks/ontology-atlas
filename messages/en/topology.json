@@ -396,8 +396,8 @@
     "agent": {
       "title": "Connect a coding agent",
       "bodyFound": "Found a coding agent on this computer. Connect it to fill the ontology together in conversation.",
-      "bodyMissing": "Open Agents to see installed agents and which can chat beside the map. You can also connect an agent you run yourself through the MCP server. You can continue without an agent.",
-      "cta": "Open Agents",
+      "bodyMissing": "Open Agent setup to see installed agents and which can chat beside the map. You can also connect an agent you run yourself through the MCP server. You can continue without an agent.",
+      "cta": "Open Agent setup",
       "runtimeReady": "Ready to talk to inside the app"
     },
     "analyze": {
@@ -442,7 +442,6 @@
   },
   "workarounds": {
     "chip": "{count, plural, one {# workaround} other {# workarounds}}",
-    "chipChange": "{direction, select, up {+{amount, number} in 8 weeks} down {−{amount, number} in 8 weeks} other {same as 8 weeks ago}}",
     "chipSince": "{direction, select, up {+{amount, number} since {since}} down {−{amount, number} since {since}} other {same as {since}}}",
     "chipFixWaiting": "{count, plural, one {# fix waiting to merge} other {# fixes waiting to merge}}",
     "chipCounting": "Counting workarounds · week {week, number} of 12",
@@ -518,7 +517,7 @@
       "sendBack": "Send this back to {agent}",
       "stopped": "The agent stopped before finishing. {branch} keeps what it changed.",
       "startFailed": "{agent} did not start: {reason}. The new worktree held no change and was removed.",
-      "openAgents": "Open Agents",
+      "openAgents": "Open Agent setup",
       "worktreeGone": "The worktree {path} is no longer there, so this fix cannot be checked. The branch {branch} is kept if it still exists."
     },
     "empty": {

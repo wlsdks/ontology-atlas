@@ -396,8 +396,8 @@
     "agent": {
       "title": "코딩 에이전트 연결",
       "bodyFound": "이 컴퓨터에서 코딩 에이전트를 찾았어요. 연결하면 대화하면서 온톨로지를 같이 채울 수 있어요.",
-      "bodyMissing": "에이전트 화면에서 설치된 에이전트와 지도 옆에서 대화할 수 있는 에이전트를 확인하세요. 직접 실행한 에이전트는 MCP 서버로 연결할 수도 있어요. 에이전트 없이도 계속할 수 있어요.",
-      "cta": "에이전트 열기",
+      "bodyMissing": "에이전트 설정에서 설치된 에이전트와 지도 옆에서 대화할 수 있는 에이전트를 확인하세요. 직접 실행한 에이전트는 MCP 서버로 연결할 수도 있어요. 에이전트 없이도 계속할 수 있어요.",
+      "cta": "에이전트 설정 열기",
       "runtimeReady": "앱 안에서 바로 대화할 수 있어요"
     },
     "analyze": {
@@ -442,7 +442,6 @@
   },
   "workarounds": {
     "chip": "{count, plural, other {우회 코드 #곳}}",
-    "chipChange": "{direction, select, up {8주 동안 +{amount, number}} down {8주 동안 −{amount, number}} other {8주 전과 같음}}",
     "chipSince": "{direction, select, up {{since}보다 +{amount, number}} down {{since}보다 −{amount, number}} other {{since}과 같음}}",
     "chipFixWaiting": "{count, plural, other {병합을 기다리는 고침 #개}}",
     "chipCounting": "우회 코드 세는 중 · 12주 중 {week, number}주째",
@@ -518,7 +517,7 @@
       "sendBack": "{agent}에게 이 이유로 다시 맡기기",
       "stopped": "에이전트가 끝내기 전에 멈췄어요. 바꾼 내용은 {branch}에 남아 있어요.",
       "startFailed": "{agent}가 시작하지 않았어요: {reason}. 새 워크트리에는 바뀐 것이 없어서 지웠어요.",
-      "openAgents": "에이전트 열기",
+      "openAgents": "에이전트 설정 열기",
       "worktreeGone": "워크트리가 없어져서 이 고침을 확인할 수 없어요: {path}. 브랜치 {branch}가 남아 있다면 그대로 둬요."
     },
     "empty": {

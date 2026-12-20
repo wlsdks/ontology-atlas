@@ -1,4 +1,4 @@
-import type { FixRecord, PlaceId, WorkaroundReport, WorkaroundWeek } from '@/shared/lib/workarounds';
+import { weekEndDay, type FixRecord, type PlaceId, type WorkaroundReport, type WorkaroundWeek } from '@/shared/lib/workarounds';
 
 /** What the flat map draws for one counted concept (`OntologyMap`'s `lensMarks`). */
 export interface WorkaroundLensMark {
@@ -70,7 +70,10 @@ export type WorkaroundsChip =
   | {
       kind: 'count';
       count: number;
-      /** Net change since `since`, the Monday eight weeks back (`YYYY-MM-DD`): added minus removed. */
+      /**
+       * Net change since `since` (`YYYY-MM-DD`): added minus removed. The baseline is the last commit
+       * before the week eight weeks back ended, so `since` is that week's Sunday, not its Monday.
+       */
       change: { direction: 'up' | 'down' | 'same'; amount: number; since: string } | null;
       /** Workarounds a judged fix removed, waiting for its branch to merge. */
       fixesWaiting: number;
@@ -94,7 +97,7 @@ export function chipOf(
   const change =
     base === null || before === null
       ? null
-      : { direction: report.total > before ? 'up' : report.total < before ? 'down' : 'same', amount: Math.abs(report.total - before), since: base.weekStart } as const;
+      : { direction: report.total > before ? 'up' : report.total < before ? 'down' : 'same', amount: Math.abs(report.total - before), since: weekEndDay(base.weekStart) } as const;
   if (report.total === 0 && (!change || change.direction === 'same')) return null;
   const fixesWaiting = fixes.filter((fix) => fix.state === 'open' && fix.verdict?.kind === 'fixed').length;
   return { kind: 'count', count: report.total, change, fixesWaiting };

@@ -88,7 +88,7 @@ test("the lens, entered from Hex, ranks the same five on the canvas and in the l
     .slice(0, 5);
   const report = reportOn(concepts);
   await answerWorkarounds(page, report);
-  await expect(page.getByTestId("workarounds-chip")).toHaveText(/89 workarounds · \+23 in 8 weeks/);
+  await expect(page.getByTestId("workarounds-chip")).toHaveText(/89 workarounds · \+23 since Oct 25/);
 
   await page.getByTestId("topology-view-3d").click();
   await page.getByTestId("topology-view-3d-choice-hex").click();

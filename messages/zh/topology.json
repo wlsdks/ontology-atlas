@@ -396,8 +396,8 @@
     "agent": {
       "title": "连接编码智能体",
       "bodyFound": "在这台电脑上找到了编码智能体。连接后可以通过对话一起填充本体。",
-      "bodyMissing": "打开“智能体”页面，查看已安装的智能体以及哪些可以在地图旁对话。你也可以通过 MCP 服务器连接自己运行的智能体。没有智能体也可以继续。",
-      "cta": "打开智能体",
+      "bodyMissing": "打开“智能体设置”，查看已安装的智能体以及哪些可以在地图旁对话。你也可以通过 MCP 服务器连接自己运行的智能体。没有智能体也可以继续。",
+      "cta": "打开智能体设置",
       "runtimeReady": "可在应用内对话"
     },
     "analyze": {
@@ -442,7 +442,6 @@
   },
   "workarounds": {
     "chip": "{count, plural, other {临时补丁 # 处}}",
-    "chipChange": "{direction, select, up {8 周内 +{amount, number}} down {8 周内 −{amount, number}} other {与 8 周前相同}}",
     "chipSince": "{direction, select, up {较 {since} +{amount, number}} down {较 {since} −{amount, number}} other {与 {since} 相同}}",
     "chipFixWaiting": "{count, plural, other {# 个修复等待合并}}",
     "chipCounting": "正在统计临时补丁 · 第 {week, number} 周，共 12 周",
@@ -518,7 +517,7 @@
       "sendBack": "按这个原因再次交给 {agent}",
       "stopped": "代理在完成前停止了。它的改动保留在 {branch} 中。",
       "startFailed": "{agent} 没有启动：{reason}。新的工作树中没有改动，已将其删除。",
-      "openAgents": "打开代理",
+      "openAgents": "打开智能体设置",
       "worktreeGone": "工作树 {path} 已不存在，无法确认这次修复。如果分支 {branch} 还在，会保留它。"
     },
     "empty": {

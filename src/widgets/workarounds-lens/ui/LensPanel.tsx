@@ -29,7 +29,7 @@ export function LensPanel({
   rows: readonly LensRow[];
   shownWeek: WorkaroundWeek | null;
   /** The total and its change over eight weeks; the calm strip headlines them itself. */
-  totalLine: { now: number; eightWeeksAgo: number | null } | null;
+  totalLine: { now: number; eightWeeksAgo: number | null; since: string | null } | null;
   selectedPlaceId: PlaceId | null;
   nameOf: (row: Pick<LensRow, 'conceptId' | 'folder'>) => string;
   onSelect: (placeId: PlaceId | null) => void;
@@ -83,7 +83,7 @@ export function LensPanel({
               <Zone testId="workarounds-total">
                 <p className="flex flex-wrap items-baseline gap-x-2">
                   <span className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]">{t('chip', { count: totalLine.now })}</span>
-                  {change ? <span className="text-label text-[color:var(--map-panel-text-tertiary)]">{t('chipChange', change)}</span> : null}
+                  {change && totalLine?.since ? <span data-testid="workarounds-total-change" className="text-label text-[color:var(--map-panel-text-tertiary)]">{t('chipSince', { ...change, since: totalLine.since })}</span> : null}
                 </p>
               </Zone>
             ) : null}

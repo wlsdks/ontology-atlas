@@ -396,8 +396,8 @@
     "agent": {
       "title": "コーディングエージェントを接続",
       "bodyFound": "このコンピュータでコーディングエージェントが見つかりました。接続すると、会話しながら一緒にオントロジーを埋められます。",
-      "bodyMissing": "エージェント画面で、インストール済みのエージェントとマップの横で会話できるエージェントを確認してください。自分で起動したエージェントはMCPサーバーで接続することもできます。エージェントなしでも続けられます。",
-      "cta": "エージェントを開く",
+      "bodyMissing": "エージェント設定で、インストール済みのエージェントとマップの横で会話できるエージェントを確認してください。自分で起動したエージェントはMCPサーバーで接続することもできます。エージェントなしでも続けられます。",
+      "cta": "エージェント設定を開く",
       "runtimeReady": "アプリ内で会話できます"
     },
     "analyze": {
@@ -442,7 +442,6 @@
   },
   "workarounds": {
     "chip": "{count, plural, other {その場しのぎ#か所}}",
-    "chipChange": "{direction, select, up {8週間で +{amount, number}} down {8週間で −{amount, number}} other {8週間前と同じ}}",
     "chipSince": "{direction, select, up {{since}より +{amount, number}} down {{since}より −{amount, number}} other {{since}と同じ}}",
     "chipFixWaiting": "{count, plural, other {マージ待ちの修正#件}}",
     "chipCounting": "その場しのぎを数えています · 12週のうち{week, number}週目",
@@ -518,7 +517,7 @@
       "sendBack": "この理由で{agent}にもう一度任せる",
       "stopped": "エージェントは終える前に止まりました。変えた内容は{branch}に残っています。",
       "startFailed": "{agent}が起動しませんでした：{reason}。新しいワークツリーには変更がなかったため削除しました。",
-      "openAgents": "エージェントを開く",
+      "openAgents": "エージェント設定を開く",
       "worktreeGone": "ワークツリー{path}がなくなったため、この修正を確認できません。ブランチ{branch}が残っていればそのままにします。"
     },
     "empty": {
