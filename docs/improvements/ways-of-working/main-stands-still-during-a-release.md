@@ -1,10 +1,11 @@
 ---
 title: "Nothing is merged while a release is being made"
 doc_type: improvement
-status: current
+status: superseded
 area: process
 date: 2026-12-13
 result: "not measured; a repeated release no longer picks up changes nobody expected"
+superseded_by: docs/improvements/ways-of-working/main-keeps-merging-during-a-release.md
 ---
 
 # Nothing is merged while a release is being made
@@ -19,7 +20,8 @@ running had to be stopped by hand.
 
 The command that merges looks whether the release workflow is running. If so, or for 15 minutes
 after a new version number, it merges nothing and waits. Checks go on, so a ready change merges as
-soon as the release has ended. The code is in `scripts/lib/landing/pr-land/release-hold.mjs`.
+soon as the release has ended. The code was `scripts/lib/landing/pr-land/release-hold.mjs`, deleted
+on 2026-12-20 when a release began to take a tag on any commit main had.
 
 ## What it saved
 

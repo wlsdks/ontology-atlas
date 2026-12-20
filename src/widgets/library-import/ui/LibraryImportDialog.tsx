@@ -8,6 +8,7 @@ import {
   runtimePath,
 } from '@/shared/lib/connectors/tauri-connector-runtimes';
 import type { ConnectorSetup, SetupInspection } from '@/shared/lib/connectors/connector-setup';
+import type { NoteVaultFile, NoteVaultPick, NoteVaultScan } from '@/shared/lib/vault-folder/native-vault/note-vault-protocol';
 
 import {
   DEFAULT_IMPORT_LIMIT,
@@ -24,8 +25,11 @@ import {
   type ImportSetupFailure,
   type ImportStep,
 } from '../model/import-flow';
+import { noteVaultFilesToCopy, toggleAllNoteVaultRows } from '../model/note-vault-flow';
+import { useNoteVault } from '../model/use-note-vault';
 import { ImportChooseStep } from './ImportChooseStep';
 import { ImportConnectStep } from './ImportConnectStep';
+import { ImportNoteVaultStep } from './ImportNoteVaultStep';
 import { ImportServicePicker } from './ImportServicePicker';
 
 type LibraryImportProps = {
@@ -41,6 +45,17 @@ type LibraryImportProps = {
    * coding tool), the last press is not offered and the runtime remedy shows instead.
    */
   canRunAgent: boolean;
+  /**
+   * The open folder in the app. With `onCopyNoteVault` it offers the note-vault tile, whose copy
+   * lands in this folder; without either the tile is not drawn.
+   */
+  nativeRootPath?: string | null;
+  /** A note vault dropped on the window: the dialog opens on its confirm instead of the tiles. */
+  droppedNoteVault?: NoteVaultPick | null;
+  /** Another copy of this folder runs; a note-vault copy waits for it. */
+  busy?: boolean;
+  /** The files the note-vault confirm chose, for the existing copy line; the dialog closes. */
+  onCopyNoteVault?: (scan: NoteVaultScan, files: NoteVaultFile[]) => void;
   testIdPrefix?: string;
 };
 
@@ -59,9 +74,22 @@ function LibraryImportFlow({
   onBrief,
   onOpenAdvanced,
   canRunAgent,
+  nativeRootPath = null,
+  droppedNoteVault = null,
+  busy = false,
+  onCopyNoteVault,
   testIdPrefix = 'library-import',
 }: LibraryImportProps) {
   const t = useTranslations('libraryImport');
+  const tLibrary = useTranslations('library');
+  const offersNoteVault = nativeRootPath !== null && onCopyNoteVault !== undefined;
+  const services = useMemo(
+    () => IMPORT_SERVICES.filter((candidate) => candidate.connect !== 'folder' || offersNoteVault),
+    [offersNoteVault],
+  );
+  const noteVault = useNoteVault({ rootPath: nativeRootPath, pickTitle: t('noteVault.pickTitle') });
+  const noteVaultFocus = useRef<HTMLElement | null>(null);
+  const { reset: resetNoteVault, scan: scanNoteVault, pick: pickNoteVault } = noteVault;
   const [step, setStep] = useState<ImportStep>('pick');
   const [serviceId, setServiceId] = useState<ImportServiceId | null>(null);
   const [token, setToken] = useState('');
@@ -86,13 +114,29 @@ function LibraryImportFlow({
     else serviceButtons.current.delete(id);
   }, []);
 
+  /** Which note-vault view is drawn, so focus moves when it changes and not on every count. */
+  const noteVaultView = noteVault.state.phase === 'scanned' ? noteVault.state.scan.state : noteVault.state.phase;
   useEffect(() => {
     if (!open) return;
+    if (noteVaultView !== 'idle') {
+      noteVaultFocus.current?.focus({ preventScroll: true });
+      return;
+    }
     const target = step === 'connect' ? pending ? saveStatus.current : inspection?.hasSecret ? saveButton.current : tokenField.current
       : step === 'choose' ? requestField.current
         : serviceId ? serviceButtons.current.get(serviceId) : null;
     target?.focus({ preventScroll: true });
-  }, [open, step, serviceId, pending, checking, inspection?.hasSecret]);
+  }, [open, step, serviceId, pending, checking, inspection?.hasSecret, noteVaultView]);
+
+  // Each drop is a new event object: the confirm opens once per drop, never again on a re-render.
+  const scannedDrop = useRef<NoteVaultPick | null>(null);
+  useEffect(() => {
+    if (!open || !droppedNoteVault || !offersNoteVault || scannedDrop.current === droppedNoteVault) return;
+    scannedDrop.current = droppedNoteVault;
+    setStep('pick');
+    setServiceId('noteVault');
+    scanNoteVault(droppedNoteVault);
+  }, [open, droppedNoteVault, offersNoteVault, scanNoteVault]);
 
   const service = useMemo(
     () => IMPORT_SERVICES.find((candidate) => candidate.id === serviceId) ?? null,
@@ -103,6 +147,7 @@ function LibraryImportFlow({
   const askName = ask?.kind === 'token' ? ask.name : null;
 
   const reset = useCallback(() => {
+    resetNoteVault();
     generation.current += 1;
     saving.current = false;
     setPending(false);
@@ -114,7 +159,7 @@ function LibraryImportFlow({
     setWhat('');
     setFailed(null);
     setConnectedName(null);
-  }, []);
+  }, [resetNoteVault]);
 
   const close = useCallback(() => {
     reset();
@@ -134,6 +179,11 @@ function LibraryImportFlow({
 
   const pick = useCallback(
     (next: ImportService) => {
+      if (next.connect === 'folder') {
+        setServiceId(next.id);
+        void pickNoteVault();
+        return;
+      }
       if (next.connect === 'manual') {
         // Closing first means two blocking surfaces never stand at once (`.claude/rules/design.md`).
         closeThen(onOpenAdvanced);
@@ -145,7 +195,7 @@ function LibraryImportFlow({
       setStep('connect');
       setFailed(null);
     },
-    [closeThen, onOpenAdvanced],
+    [closeThen, pickNoteVault, onOpenAdvanced],
   );
 
   useEffect(() => {
@@ -218,6 +268,14 @@ function LibraryImportFlow({
     close();
   }, [close, connectedName, onBrief, service, t, what]);
 
+  const copyNoteVault = () => {
+    if (noteVault.state.phase !== 'scanned' || !onCopyNoteVault) return;
+    const files = noteVaultFilesToCopy(noteVault.state.scan, noteVault.state.ticked);
+    if (files.length === 0 || busy) return;
+    onCopyNoteVault(noteVault.state.scan, files);
+    close();
+  };
+
   const addFiles = () => {
     close();
     onAddFiles();
@@ -238,7 +296,7 @@ function LibraryImportFlow({
           id={`${testIdPrefix}-title`}
           className="min-w-0 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
         >
-          {t('title')}
+          {noteVault.state.phase === 'idle' ? t('title') : t('noteVault.confirmTitle', { name: noteVault.state.vault.name })}
         </h2>
         <CloseButton
           label={t('close')}
@@ -248,9 +306,34 @@ function LibraryImportFlow({
         />
       </div>
 
-      {step === 'pick' ? (
+      {step === 'pick' && noteVault.state.phase !== 'idle' ? (
+        <ImportNoteVaultStep
+          testIdPrefix={testIdPrefix}
+          state={noteVault.state}
+          busyLine={busy ? tLibrary('drop.busy') : null}
+          privacyLine={tLibrary('usage.read')}
+          focusTarget={noteVaultFocus}
+          onBack={resetNoteVault}
+          onChooseAnother={() => void pickNoteVault()}
+          onToggleRow={(key, ticked) => {
+            if (noteVault.state.phase !== 'scanned') return;
+            const next = new Set(noteVault.state.ticked);
+            if (ticked) next.add(key);
+            else next.delete(key);
+            noteVault.setTicked(next);
+          }}
+          onToggleAll={() => {
+            if (noteVault.state.phase === 'scanned') noteVault.setTicked(toggleAllNoteVaultRows(noteVault.state.scan, noteVault.state.ticked));
+          }}
+          onCopy={copyNoteVault}
+        />
+      ) : null}
+
+      {step === 'pick' && noteVault.state.phase === 'idle' ? (
         <ImportServicePicker
           testIdPrefix={testIdPrefix}
+          services={services}
+          failedLine={noteVault.failed ? t('noteVault.scanFailed') : null}
           onPick={pick}
           registerServiceButton={registerServiceButton}
         />

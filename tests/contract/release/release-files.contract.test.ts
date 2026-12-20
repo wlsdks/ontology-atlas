@@ -100,7 +100,8 @@ function releaseProblems(source: string): string[] {
 
   check(writesOf(find).length === 0 && writesOf(take).length === 0, "finding or taking files holds a write token");
   check(same(build.uses, `./${FILES}`) && build.with === undefined && build.secrets === undefined, "the release builds files through something other than the files workflow, or hands it a secret");
-  check(build.if === "${{ needs.find-release-files.outputs.run == '' }}", "the release builds its files under another condition");
+  // The in-run build checks out main's head, so it may build only when that is the admitted commit.
+  check(build.if === "${{ needs.find-release-files.outputs.run == '' && needs.admit-release.outputs.release_sha == github.sha }}", "the release builds its files under another condition");
   check(
     take.if ===
       "${{ !cancelled() && needs.admit-release.result == 'success' && needs.find-release-files.result == 'success' && (needs.build-release-files.result == 'success' || (needs.build-release-files.result == 'skipped' && needs.find-release-files.outputs.run != '')) }}",
@@ -116,7 +117,7 @@ function releaseProblems(source: string): string[] {
   check(steps.every((step) => step.if === undefined && step["continue-on-error"] === undefined) && take["continue-on-error"] === undefined, "the verification may be skipped or ignored");
   check(
     steps[verifyAt]?.run?.trim() ===
-      'node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files',
+      'node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files --version="$RELEASE_VERSION"',
     "the verification command changed",
   );
   check(
@@ -213,6 +214,7 @@ describe("release files built before the tag", () => {
     ["the verification may fail", releaseProblems, "        id: take\n", "        id: take\n        continue-on-error: true\n"],
     ["the verification reads the branch's tree", releaseProblems, /( {8}id: take\n[\s\S]*?RELEASE_TREE: )\$\{\{ needs\.admit-release\.outputs\.release_tree \}\}/, "$1${{ github.sha }}"],
     ["files come from a run that is not verified", releaseProblems, "          run-id: ${{ env.FILES_RUN }}\n", "          run-id: 1\n"],
+    ["the release builds main's head for an older tag", releaseProblems, " && needs.admit-release.outputs.release_sha == github.sha }}", " }}"],
     ["files are taken after a failed build", releaseProblems, "(needs.build-release-files.result == 'success' || ", "(needs.build-release-files.result != 'cancelled' || "],
     ["signing reads the unverified artifact", releaseProblems, /(\n {2}sign-macos:\n[\s\S]*?name: )ontology-atlas-unsigned-macos-aarch64/, "$1release-files-macos"],
     ["signing no longer waits for the verification", releaseProblems, /(sign-linux:\n(?: {4}.*\n)*? {4}needs: \[admit-release, check-release-credentials), take-release-files\]/, "$1]"],

@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useTranslations } from 'use-intl';
@@ -45,6 +45,7 @@ import { WorkStatusStage } from './WorkStatusStage';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WaitingLine } from './WaitingLine';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 
 const subscribe = () => () => {};
 const serverSnapshot = () => false;
@@ -57,17 +58,11 @@ const CONFLICTS_SEARCH = { view: 'conflicts' } as const;
 const QUIET_CLASS = 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden';
 const ALERT_CLASS = 'font-[var(--font-weight-emphasis)] text-[color:var(--color-status-warning)] underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 
-/** Agents' Working group, after a gap under the header or Needs input. */
-const WORKING_HEADING_CLASS = 'shrink-0 px-10 pt-6 pb-3 text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]';
-/** The anchor a waiting session's row and the header's own count point at. */
-const WORKING_ANCHOR = 'working';
-
 /**
- * Agents: `needsInput` (what only the person decides now) first, then Working, the worktrees an
- * agent is in now with what this computer carries. Worktrees with no agent fold into one line
- * at the bottom, since no other screen shows a worktree's work.
+ * Agents: the worktrees an agent is in now, with what this computer carries. Worktrees with no
+ * agent fold into one line at the bottom, since no other screen shows a worktree's work.
  */
-export function WorkStatusPage({ needsInput = null }: { needsInput?: ReactNode } = {}) {
+export function WorkStatusPage() {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
@@ -140,6 +135,7 @@ export function WorkStatusPage({ needsInput = null }: { needsInput?: ReactNode }
   const sameFolder = tracks ? [...tracks.sessions.flatMap(session => session.tracks), ...tracks.unheld].filter(track => track.running && track.tools.length > 1).length : 0;
   const cleanup = allTracks?.stuck.length ?? 0;
   const reduced = usePrefersReducedMotion();
+  const intent = useFocusIntent();
   const allRooms = useMemo(() => (plan ? [...plan.stage, ...plan.floors.flatMap(floor => floor.rooms)] : []), [plan]);
   // By session the header counts sessions that wait, not rooms; any other count names rooms.
   const waitingSessions = useMemo(
@@ -153,7 +149,11 @@ export function WorkStatusPage({ needsInput = null }: { needsInput?: ReactNode }
     if (!unfold && (!rooms || arrange === 'folder')) return show();
     if (unfold) setShowWithout(true);
     if (rooms && arrange !== 'folder') workshopArrangement.write('folder');
-    requestAnimationFrame(() => requestAnimationFrame(show));
+    // The rooms are drawn by the commit the new arrangement or the unfolded line starts; the pointing follows it.
+    intent.step(() => {
+      show();
+      return true;
+    });
   };
   const waitAges = useMemo(() => waitAgesOf(since, nowMs), [since, nowMs]);
   const alerts = [
@@ -174,19 +174,12 @@ export function WorkStatusPage({ needsInput = null }: { needsInput?: ReactNode }
       {t('choose.action')}
     </Button>
   );
-  const workingHeading = (
-    <h2 id="working-title" className={WORKING_HEADING_CLASS}>
-      {t('group.working')}
-    </h2>
-  );
   const stagePage = (stage: React.ReactNode) => (
     // Keyed apart from the rooms' <main>: a reused node would carry the rooms' height into the stage's first
     // frame, and under Reduce Motion the global 0.01 ms transition paints that old height once.
     <main key="stage" id="main" data-work-status-surface className={MAIN_CLASS}>
       <PageHeaderBar frame="page" title={t('title')} />
-      {needsInput}
-      <section id={WORKING_ANCHOR} aria-labelledby="working-title" data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
-        {needsInput ? workingHeading : null}
+      <section data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
         {/* Merged so the stage's bottom breath wins over the form frame's: every stage shares the wait's centre. */}
         <div className={cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL)}>{stage}</div>
       </section>
@@ -293,9 +286,7 @@ export function WorkStatusPage({ needsInput = null }: { needsInput?: ReactNode }
           </span>
         ) : chooseButton}
       />
-      {needsInput}
-      <section id={WORKING_ANCHOR} aria-labelledby="working-title" data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
-      {needsInput ? workingHeading : null}
+      <section data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
       {load.status === 'pending' || load.status === 'read' || load.status === 'failed' ? (
         <ComputerRow status={load.status} sample={load.sample} judgement={load.judgement} />
       ) : null}

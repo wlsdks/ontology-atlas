@@ -423,6 +423,8 @@ describe("ProjectDetailPage", () => {
     expect(screen.queryByTestId("project-detail-connected")).not.toBeInTheDocument();
     unmount();
 
+    // The folder lists what this render shows: the page reads its project and neighbours from it.
+    mocks.projects = [];
     const related = [{ ...baseProject(), slug: "sibling", name: "Sibling Project" }];
     renderPage({ project: { dependencies: ["sibling"] }, related });
     openMoreMenu();
@@ -488,6 +490,7 @@ describe("ProjectDetailPage", () => {
     expect(screen.getByTestId("project-detail-description")).toHaveTextContent("A local-first ontology workbench");
     unmount();
 
+    mocks.projects = [];
     mocks.vaultBody = "## What it does\n\nA store that sells one thing. It ships weekly.";
     renderPage({ project: { description: "" } });
     expect(screen.getByTestId("project-detail-description")).toHaveTextContent(/^A store that sells one thing\.$/);

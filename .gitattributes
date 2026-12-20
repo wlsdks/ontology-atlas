@@ -23,6 +23,8 @@ src-tauri/**/*.rs text eol=lf
 src-tauri/**/*.js text eol=lf
 src-tauri/**/*.json text eol=lf
 src-tauri/**/*.sql text eol=lf
+# The workarounds crate's tests read the English catalogue to check every counted shape has a name.
+messages/en/topology.json text eol=lf
 # A gzip golden is bytes with no line ends; marking it binary keeps Git from ever converting it.
 src-tauri/**/*.json.gz binary
 src-tauri/crates/mcp-server/surface/** text eol=lf
@@ -33,6 +35,7 @@ templates/organization/ko/automations/*.md text eol=lf
 tests/fixtures/*.json text eol=lf
 tests/fixtures/*.jsonl text eol=lf
 tests/fixtures/repeated-fixes/*.md text eol=lf
+tests/fixtures/note-vault/** -text
 cli/src/lib/vault-files/atomic-write.mjs text eol=lf
 src/entities/analysis-record/model/analysis-record.mts text eol=lf
 src/features/acp-doctor/model/acp-doctor.ts text eol=lf

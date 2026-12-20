@@ -16,7 +16,7 @@ import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import type { SetupFailure, SetupInspection } from '@/shared/lib/connectors/connector-setup';
 
 /** The tiles in draw order; `other` is always last. */
-export type ImportServiceId = 'notion' | 'github' | 'other';
+export type ImportServiceId = 'noteVault' | 'notion' | 'github' | 'other';
 
 export interface ImportService {
   id: ImportServiceId;
@@ -24,19 +24,22 @@ export interface ImportService {
   catalogueId: string | null;
   /**
    * How the person connects: `browser` (press Allow in a window), `token` (one value with a link to
-   * its issuer), `manual` (the technical dialog).
+   * its issuer), `manual` (the technical dialog), `folder` (a folder on this computer, copied by
+   * Atlas itself after a confirm; no agent and no connection).
    */
-  connect: 'browser' | 'token' | 'manual';
+  connect: 'browser' | 'token' | 'manual' | 'folder';
   /** Where the agent will be asked to put what it brings, under `sources/`. */
   subfolder: string | null;
 }
 
 /**
- * Each tile needs a committed catalogue entry and a connection path this surface supports.
+ * Each service tile needs a committed catalogue entry and a connection path this surface supports;
+ * the note-vault tile, first, needs neither.
  * Confluence and Jira wait for an adapter that can sign in: a hosted OAuth address given to the
  * in-app session only reports "requires authentication".
  */
 export const IMPORT_SERVICES: readonly ImportService[] = [
+  { id: 'noteVault', catalogueId: null, connect: 'folder', subfolder: 'obsidian' },
   { id: 'notion', catalogueId: 'notion', connect: 'token', subfolder: 'notion' },
   { id: 'github', catalogueId: 'github', connect: 'token', subfolder: 'github' },
   { id: 'other', catalogueId: null, connect: 'manual', subfolder: null },

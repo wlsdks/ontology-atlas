@@ -1003,14 +1003,14 @@ describe('ACP client: an unanswered request eventually ends', () => {
 });
 
 describe('appended instructions', () => {
-  async function sessionParams(agentCapabilities: Record<string, unknown>) {
+  async function sessionParams(agentCapabilities: Record<string, unknown>, meta: Record<string, unknown> | null = null) {
     const channel = fakeTransport();
     const client = createAcpClient(channel.transport, { verdict: alwaysAsk, askUser: async () => null });
     const initialized = client.initialize();
     await Promise.resolve();
     channel.reply({ protocolVersion: 1, agentCapabilities });
     await initialized;
-    const created = client.newSession({ cwd: '/vault', appendSystemPrompt: 'Write only inside this folder.' });
+    const created = client.newSession({ cwd: '/vault', appendSystemPrompt: 'Write only inside this folder.', meta });
     await Promise.resolve();
     const request = channel.sent.find((message) => message.method === 'session/new');
     channel.reply({ sessionId: 's1' });
@@ -1031,6 +1031,12 @@ describe('appended instructions', () => {
     const params = await sessionParams({});
     expect(params.systemPrompt).toBeUndefined();
     expect(params._meta).toEqual({ systemPrompt: { append: 'Write only inside this folder.' } });
+  });
+
+  it('travel beside a fix session\'s _meta, neither replacing the other', async () => {
+    const fix = { claudeCode: { options: { settings: { sandbox: { enabled: true } } } } };
+    expect((await sessionParams({}, fix))._meta).toEqual({ systemPrompt: { append: 'Write only inside this folder.' }, ...fix });
+    expect((await sessionParams({ sessionCapabilities: { systemPrompt: {} } }, fix))._meta).toEqual(fix);
   });
 });
 

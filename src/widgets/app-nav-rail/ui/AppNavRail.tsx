@@ -37,7 +37,7 @@ import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
 
 /** The destinations whose rail tile carries a one-line meaning (`navRail.hints`). */
 const RAIL_HINT_IDS: ReadonlySet<AppNavRailItemId> = new Set([
-  "map", "architecture", "projects", "library", "workStatus", "changes", "git", "agents",
+  "map", "architecture", "projects", "library", "forYou", "workStatus", "changes", "git", "agents",
 ]);
 
 /** Long enough that a pointer crossing the rail raises no hint; moving along it then shows each at once. */
@@ -51,8 +51,8 @@ export interface AppNavRailProps {
   agentsNoticeCount?: number;
   /**
    * What waits for a person, before Harness: Atlas asks open in this folder's docks and the
-   * documents' rows. The rail adds Improve's proposals, so the Agents tile carries the one Needs
-   * input count.
+   * documents' rows. The rail adds Improve's proposals, so the Needs input tile carries the one
+   * count.
    */
   forYouCount?: number;
   /**
@@ -132,8 +132,8 @@ export function AppNavRail({
     isTauriVaultRuntime,
     getServerRuntimeSnapshot,
   );
-  // Improve's proposals exist only in the app, so only the app reads them. They count on the Agents
-  // tile's Needs input, and Harness's tile still lands on Improve while any wait.
+  // Improve's proposals exist only in the app, so only the app reads them. They count on the Needs input
+  // tile, and Harness's tile still lands on Improve while any wait.
   const [harnessImproveCount, setHarnessImproveCount] = useState(0);
 
   const waitingCount = forYouCount + harnessImproveCount;
@@ -184,13 +184,14 @@ export function AppNavRail({
       badgeCount: setupTileShown ? undefined : agentsNoticeCount,
     },
     git: { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), badgeCount: gitDirtyCount },
-    workStatus: {
-      id: "workStatus",
-      address: DESTINATION_ADDRESS.workStatus,
-      label: t("workStatus"),
+    forYou: {
+      id: "forYou",
+      address: DESTINATION_ADDRESS.forYou,
+      label: t("forYou"),
       badgeCount: waitingCount,
       badgeLabel: waitingCount > 0 ? t("needsInputBadge", { count: waitingCount }) : undefined,
     },
+    workStatus: { id: "workStatus", address: DESTINATION_ADDRESS.workStatus, label: t("workStatus") },
   };
   const destinations = RAIL_ORDER.flatMap((id) => {
     const destination = byId[id];

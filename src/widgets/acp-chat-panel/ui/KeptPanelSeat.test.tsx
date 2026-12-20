@@ -1,0 +1,47 @@
+import { render } from '@testing-library/react';
+import { StrictMode, type ReactNode } from 'react';
+import { IntlProvider } from 'use-intl';
+
+import en from '../../../../messages/en.json';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { keptPanels } from '../model/kept-panels';
+import type { AcpChatPanelProps } from './chat-panel/chat-panel-props';
+import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
+import { KeptPanelSeat } from './KeptPanelSeat';
+
+/** The app as it holds kept panels: the keeper beside the screen that seats one. */
+function App({ children }: { children?: ReactNode }) {
+  return (
+    <StrictMode>
+      <IntlProvider locale="en" messages={en}>
+        <AcpChatPanelKeeper />
+        {children}
+      </IntlProvider>
+    </StrictMode>
+  );
+}
+
+const props: AcpChatPanelProps = { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/a', resumeLatest: false };
+const keys = () => keptPanels.read().map((panel) => panel.key);
+
+afterEach(() => keptPanels.reset());
+
+
+describe('KeptPanelSeat', () => {
+  it('drops a panel at rest in the commit that leaves its screen, with no timer to wait for', () => {
+    const view = render(<App><KeptPanelSeat keepKey="map:a" props={props} /></App>);
+    expect(keys()).toEqual(['map:a']);
+    view.rerender(<App />);
+    expect(keys()).toEqual([]);
+  });
+
+  it('hands the same panel to a seat of the same key that replaces it in one commit, under StrictMode too', () => {
+    const view = render(<App><KeptPanelSeat key="first" keepKey="map:a" props={props} /></App>);
+    const node = keptPanels.read()[0]!.node;
+    view.rerender(<App><KeptPanelSeat key="second" keepKey="map:a" props={props} /></App>);
+    expect(keys()).toEqual(['map:a']);
+    expect(keptPanels.read()[0]!.node).toBe(node);
+    expect(keptPanels.read()[0]!.seated).toBe(true);
+  });
+});

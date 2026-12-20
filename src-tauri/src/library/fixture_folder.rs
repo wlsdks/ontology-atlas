@@ -47,3 +47,45 @@ pub(super) fn plant_file(path: &Path, bytes: usize) {
 pub(super) fn import_offered(vault: &str, keys: Vec<String>) -> Vec<SourceImportResult> {
     import_sources(vault, keys, &ImportControl::default()).unwrap()
 }
+
+/// The test vault's note that Git cannot carry as committed: its name is Hangul.
+pub(super) const HANGUL_NOTE: &str = "\u{d55c}\u{ae00} \u{b178}\u{d2b8}.md";
+const HANGUL_NOTE_TEXT: &str = "---\ntags: [\u{ba54}\u{baa8}]\n---\n\u{d55c}\u{ae00} \u{c81c}\u{baa9} \u{b178}\u{d2b8}. [[Project Alpha]]\u{c640} \u{c5f0}\u{acb0}.\n";
+const NOTE_VAULT_FIXTURE: &str = "../tests/fixtures/note-vault/obsidian-vault";
+
+/// An open folder (`atlas/`, granted by the caller) and beside it a copy of the committed test
+/// vault named `obsidian-vault`, completed with the two files the repository cannot hold: an
+/// 8-byte `Attachments/architecture.png` and the Hangul-named note. Both paths are canonical.
+pub(super) fn note_vault_fixture(
+    label: &str,
+) -> (crate::test_folder::TestFolder, std::path::PathBuf, String) {
+    let temp = crate::test_folder::TestFolder::canonical(label);
+    let vault = temp.join("obsidian-vault");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join(NOTE_VAULT_FIXTURE),
+        &vault,
+    );
+    fs::create_dir_all(vault.join("Attachments")).unwrap();
+    fs::write(
+        vault.join("Attachments/architecture.png"),
+        b"\x89PNG\r\n\x1a\n",
+    )
+    .unwrap();
+    fs::write(vault.join(HANGUL_NOTE), HANGUL_NOTE_TEXT).unwrap();
+    fs::create_dir_all(temp.join("atlas")).unwrap();
+    let root = temp.join("atlas").to_string_lossy().into_owned();
+    (temp, vault, root)
+}
+
+fn copy_tree(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_tree(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), &target).unwrap();
+        }
+    }
+}

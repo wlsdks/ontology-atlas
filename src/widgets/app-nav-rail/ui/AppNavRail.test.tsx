@@ -266,15 +266,15 @@ describe("rail order, groups and hints", () => {
   }
 
   it.each([
-    ["en", enMessages, ["Map", "Harness", "Domains", "Wiki", "Agents", "Review", "Git"]],
-    ["ko", koMessages, ["지도", "하네스", "도메인", "위키", "에이전트", "리뷰", "Git"]],
-    ["ja", jaMessages, ["マップ", "ハーネス", "ドメイン", "Wiki", "エージェント", "レビュー", "Git"]],
-    ["zh", zhMessages, ["地图", "Harness", "领域", "Wiki", "智能体", "审阅", "Git"]],
-  ] as const)("reads Map, Harness, Domains, Wiki, then after a gap Agents, Review, Git on a codebase folder in %s, with no For you or second Agents tile", (locale, messages, labels) => {
+    ["en", enMessages, ["Map", "Harness", "Domains", "Wiki", "Needs input", "Agents", "Review", "Git"]],
+    ["ko", koMessages, ["지도", "하네스", "도메인", "위키", "입력 필요", "에이전트", "리뷰", "Git"]],
+    ["ja", jaMessages, ["マップ", "ハーネス", "ドメイン", "Wiki", "入力待ち", "エージェント", "レビュー", "Git"]],
+    ["zh", zhMessages, ["地图", "Harness", "领域", "Wiki", "需要输入", "智能体", "审阅", "Git"]],
+  ] as const)("reads Map, Harness, Domains, Wiki, then after a gap Needs input, Agents, Review, Git on a codebase folder in %s, with no second Agents tile", (locale, messages, labels) => {
     mocks.pathname = "/topology";
     renderRail(<AppNavRail visibleDestinations={codebaseRail} />, locale, messages as typeof koMessages);
-    expect(drawnIds()).toEqual(["map", "architecture", "projects", "library", "workStatus", "changes", "git"]);
-    expect(groupStartIds()).toEqual(["workStatus"]);
+    expect(drawnIds()).toEqual(["map", "architecture", "projects", "library", "forYou", "workStatus", "changes", "git"]);
+    expect(groupStartIds()).toEqual(["forYou"]);
     expect(screen.getAllByTestId(/^app-nav-rail-item-/).map((item) => item.textContent)).toEqual(labels);
   });
 
@@ -302,7 +302,7 @@ describe("rail order, groups and hints", () => {
     expect(screen.getAllByRole("listitem").some((item) => item.hasAttribute("data-rail-group-start"))).toBe(false);
   });
 
-  it.each(["map", "architecture", "projects", "library", "workStatus", "changes", "git", "agents"] as const)(
+  it.each(["map", "architecture", "projects", "library", "forYou", "workStatus", "changes", "git", "agents"] as const)(
     "shows %s's one-line meaning on keyboard focus, and Escape puts it away",
     async (id) => {
       renderRail(<AppNavRail visibleDestinations={new Set([...codebaseRail, "agents"])} />);
@@ -317,21 +317,22 @@ describe("rail order, groups and hints", () => {
   );
 });
 
-describe("the Needs input count on the Agents tile", () => {
+describe("the Needs input count on its own tile", () => {
   const codebaseRail = railDestinationsForVaultShape({ map: true, wiki: false, organization: false });
 
-  it("counts every waiting row on the Agents tile, says it needs input, and counts none on Review or Harness", () => {
+  it("counts every waiting row on the Needs input tile, and none on Agents, Review or Harness", () => {
     mocks.pathname = "/topology";
     renderRail(<AppNavRail visibleDestinations={codebaseRail} forYouCount={2} />, "en", enMessages as typeof koMessages);
-    expect(screen.getByTestId("app-nav-rail-badge-workStatus")).toHaveTextContent(/^2$/);
-    expect(screen.getByTestId("app-nav-rail-item-workStatus")).toHaveAccessibleName("Agents, 2 need input");
+    expect(screen.getByTestId("app-nav-rail-badge-forYou")).toHaveTextContent(/^2$/);
+    expect(screen.getByTestId("app-nav-rail-item-forYou")).toHaveAccessibleName("Needs input, 2 need input");
+    expect(screen.queryByTestId("app-nav-rail-badge-workStatus")).toBeNull();
     expect(screen.queryByTestId("app-nav-rail-badge-changes")).toBeNull();
     expect(screen.queryByTestId("app-nav-rail-badge-architecture")).toBeNull();
   });
 
   it("draws no count when nothing waits", () => {
     renderRail(<AppNavRail visibleDestinations={codebaseRail} forYouCount={0} />);
-    expect(screen.queryByTestId("app-nav-rail-badge-workStatus")).toBeNull();
+    expect(screen.queryByTestId("app-nav-rail-badge-forYou")).toBeNull();
   });
 
   it("puts a finished install's notice on Harness where the codebase rail has no setup Agents tile", () => {

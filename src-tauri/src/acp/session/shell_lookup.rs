@@ -292,10 +292,13 @@ pub(crate) fn is_read_only_lookup(
     {
         return false;
     }
-    let roots = [
+    let (Some(code), Some(vault)) = (
         resolve_for_comparison(code_root),
         resolve_for_comparison(vault_root),
-    ];
+    ) else {
+        return false;
+    };
+    let roots = [code, vault];
     if !roots
         .iter()
         .all(|root| root.is_absolute() && root.parent().is_some())
@@ -572,7 +575,9 @@ fn path_reads(roots: &[PathBuf], path: &Path, expands: bool, folder_allowed: boo
         }
         kept
     };
-    let resolved = resolve_for_comparison(&literal);
+    let Some(resolved) = resolve_for_comparison(&literal) else {
+        return false;
+    };
     if !roots.iter().any(|root| resolved.starts_with(root)) {
         return false;
     }

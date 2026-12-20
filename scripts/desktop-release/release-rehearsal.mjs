@@ -22,11 +22,13 @@ const FULL_SHA = /^[0-9a-f]{40}$/i;
 /** Steps that only hold with secrets, a real tag, or GitHub state. The key is the workflow's `name:`; the value says why it cannot run here, so a person knows where to check it instead. */
 export const REHEARSAL_SKIPS = {
   "Require protected main dispatch context":
-    "The ref, event SHA and workflow SHA of workflow_dispatch can only be compared inside the execution context GitHub builds. A --tag rehearsal also runs the tag/current-main admission checks below.",
+    "The ref, event SHA and workflow SHA of workflow_dispatch can only be compared inside the execution context GitHub builds. A --tag rehearsal also runs the admission and version checks below against the current HEAD.",
   "Verify requested release version":
-    "ADMISSION SKIP — create the tag first, then pass --tag=vX.Y.Z to run desktop:release-tag.",
-  "Admit tag at current main SHA":
-    "ADMISSION SKIP — create the tag first, then pass --tag=vX.Y.Z to run desktop:release-source --mode=admit against the full SHA of the current HEAD.",
+    "ADMISSION SKIP — create the tag first, then pass --tag=vX.Y.Z to run desktop:release-tag on the tag's commit.",
+  "Admit the tag's commit on main's history":
+    "ADMISSION SKIP — create the tag first, then pass --tag=vX.Y.Z to run desktop:release-source --mode=admit with the current HEAD standing for main's head.",
+  "Check out the release commit":
+    "It moves the runner's checkout from main's head to the admitted tag commit. On this machine the checkout is already the commit being rehearsed.",
   "Name the source tree the app embeds":
     "It hands the Git tree of the checkout to the build step through GITHUB_OUTPUT, which exists only on a runner. A local build embeds no tree, so the updater compares versions alone.",
   "Recheck release source commit before signing":
@@ -167,24 +169,25 @@ export function currentHeadSha(root = process.cwd()) {
   return sha;
 }
 
+/** The workflow's admission and version checks for `tag`, with `sha`, the current HEAD, standing for main's head. */
 export function admissionCheckCommands(tag, sha) {
   if (!tag) return [];
   if (!FULL_SHA.test(sha)) throw new Error("admission needs the full 40-character commit SHA.");
   return [
     {
-      name: "Verify requested release version",
-      argv: ["pnpm", "desktop:release-tag", "--", `--tag=${tag}`],
-    },
-    {
-      name: "Admit tag at current main SHA",
+      name: "Admit the tag's commit on main's history",
       argv: [
         "pnpm",
         "desktop:release-source",
         "--",
         "--mode=admit",
         `--tag=${tag}`,
-        `--sha=${sha}`,
+        `--main-sha=${sha}`,
       ],
+    },
+    {
+      name: "Verify requested release version",
+      argv: ["pnpm", "desktop:release-tag", "--", `--tag=${tag}`, `--ref=${tag}`],
     },
   ];
 }
@@ -269,11 +272,11 @@ function main() {
         "",
         "Walks the release-macos.yml `admit-release`, `build-macos` and `sign-macos` jobs on this",
         "machine, in file order. Without --tag, admission is explicitly SKIP; after creating an",
-        "existing tag, --tag runs the workflow's release-tag and source-admit checks locally.",
+        "existing tag, --tag runs the workflow's source-admit and release-tag checks locally.",
         "",
         "  --fast   stop before the long app compile / DMG steps",
         "  --list   print the plan without running anything",
-        "  --tag    existing v-prefixed release tag to admit against the current HEAD",
+        "  --tag    existing v-prefixed release tag to admit with the current HEAD as main's head",
       ].join("\n"),
     );
     return 0;

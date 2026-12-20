@@ -344,8 +344,7 @@
   },
   "group": {
     "working": "作業中",
-    "resting": "休止中",
-    "needsInput": "入力待ち"
+    "resting": "休止中"
   },
   "withoutAgent": "エージェントのいないワークツリー（{count, number}）",
   "row": {

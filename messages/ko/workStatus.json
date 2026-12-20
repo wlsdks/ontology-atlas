@@ -344,8 +344,7 @@
   },
   "group": {
     "working": "작업 중",
-    "resting": "쉬는 중",
-    "needsInput": "입력 필요"
+    "resting": "쉬는 중"
   },
   "withoutAgent": "에이전트 없는 워크트리 ({count, number})",
   "row": {

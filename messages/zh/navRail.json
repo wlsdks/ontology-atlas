@@ -20,7 +20,8 @@
     "agents": "读写这个文件夹的编程代理",
     "architecture": "代理读什么、被什么拦下、由什么检查",
     "git": "尚未提交的文件，以及推送它们",
-    "workStatus": "等待你输入的智能体，以及在各个工作树中工作的智能体"
+    "workStatus": "哪个代理在哪里工作，以及电脑的负载",
+    "forYou": "来自每个智能体和界面、只有你能决定的事"
   },
   "usage": {
     "agentFallback": "智能体",
@@ -46,5 +47,6 @@
   "measures": "指标",
   "flow": "流程",
   "today": "今天",
+  "forYou": "需要输入",
   "needsInputBadge": "{count} 项需要输入"
 }

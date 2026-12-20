@@ -55,6 +55,7 @@ interface NameCache {
   floor: number;
   stale: ReadonlyMap<string, number> | null;
   hubCaption: string | null;
+  tails: ReadonlyMap<string, number> | null;
   withoutElements: NameSteps;
   withElements: NameSteps;
 }
@@ -104,9 +105,10 @@ export function admittedNames(input: NameInput): NameAdmission {
   const elementNames = input.elementSpacingPx >= input.tokens.elementNameSpacingPx;
   let cache = caches.get(input.layout);
   const floor = input.zoomFloorScale ?? 0;
-  if (!cache || cache.font !== input.fontFamily || cache.floor !== floor || cache.stale !== input.staleByDomain || cache.hubCaption !== input.hubCaption) {
+  const tails = input.tails ?? null;
+  if (!cache || cache.font !== input.fontFamily || cache.floor !== floor || cache.stale !== input.staleByDomain || cache.hubCaption !== input.hubCaption || cache.tails !== tails) {
     cache = {
-      font: input.fontFamily, floor, stale: input.staleByDomain, hubCaption: input.hubCaption,
+      font: input.fontFamily, floor, stale: input.staleByDomain, hubCaption: input.hubCaption, tails,
       withoutElements: { rest: new Map(), focus: new Map() }, withElements: { rest: new Map(), focus: new Map() },
     };
     caches.set(input.layout, cache);

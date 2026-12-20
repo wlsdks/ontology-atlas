@@ -25,6 +25,7 @@ export const KEEP_TERMS = [
   'llama.cpp',
   'Jev',
   'Notion',
+  'Obsidian',
   'Confluence',
   'Jira',
   'Intel',

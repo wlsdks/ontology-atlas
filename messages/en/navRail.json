@@ -1,6 +1,7 @@
 {
   "ariaLabel": "Primary navigation",
   "organization": "Organization",
+  "forYou": "Needs input",
   "map": "Map",
   "architecture": "Harness",
   "docs": "Ontology",
@@ -13,6 +14,7 @@
   "changes": "Review",
   "workStatus": "Agents",
   "hints": {
+    "forYou": "What your agents left for you to decide",
     "map": "What the code does, drawn as connected concepts",
     "changes": "After an agent's work: what to review, unverified lines, and merged changes",
     "projects": "This project by domain, with the concepts each one holds",
@@ -20,7 +22,7 @@
     "agents": "Coding agents that read and write this folder",
     "architecture": "What your agent reads, what stops it, what checks it",
     "git": "Files not committed yet, and sending them",
-    "workStatus": "Agents waiting for your input, and agents at work in each worktree"
+    "workStatus": "Which agent works where, and what your computer is carrying"
   },
   "usage": {
     "agentFallback": "Your agent",

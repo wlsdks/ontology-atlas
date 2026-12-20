@@ -56,15 +56,15 @@ function drawn(ids: ReadonlySet<DestinationId>): string {
 }
 
 describe('railDestinationsForVaultShape', () => {
-  it('draws Map, Harness, Domains, Wiki, then Agents, Review, Git, with no For you or setup Agents tile, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
+  it('draws Map, Harness, Domains, Wiki, then Needs input, Agents, Review, Git, with no setup Agents tile, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
     for (const parts of [shape({ map: true, wiki: true }), shape({ map: true }), shape({}), shape({ map: true, organization: true }), null, undefined]) {
-      expect(drawn(railDestinationsForVaultShape(parts))).toBe('map architecture projects library | workStatus changes git');
+      expect(drawn(railDestinationsForVaultShape(parts))).toBe('map architecture projects library | forYou workStatus changes git');
     }
   });
 
-  it('draws the Automations tile on the codebase rail while a scheduled run is going or unread, last, and never For you or Agents for a busy id', () => {
-    const busy = railDestinationsForVaultShape(shape({ map: true }), new Set<DestinationId>(['automations', 'forYou', 'agents']));
-    expect(drawn(busy)).toBe('map architecture projects library | workStatus changes git | automations');
+  it('draws the Automations tile on the codebase rail while a scheduled run is going or unread, last, and never setup Agents for a busy id', () => {
+    const busy = railDestinationsForVaultShape(shape({ map: true }), new Set<DestinationId>(['automations', 'agents']));
+    expect(drawn(busy)).toBe('map architecture projects library | forYou workStatus changes git | automations');
   });
 
   it('keeps the wiki and organization rails as the folder earns them, Automations included', () => {
@@ -87,9 +87,9 @@ describe('FOLDER_OPTIONAL_RAIL_DESTINATIONS', () => {
   });
 });
 
-describe('the For you and Agents keys', () => {
-  it('opens Agents with Needs input in view on G Y, and the Agents address on G A', () => {
-    expect(DESTINATION_ADDRESS[DESTINATION_BY_KEY.y!]).toEqual({ to: '/$locale/work-status/', hash: 'needs-input' });
+describe('the Needs input and Agents keys', () => {
+  it('opens Needs input on G Y, and the Agents address on G A', () => {
+    expect(DESTINATION_ADDRESS[DESTINATION_BY_KEY.y!]).toEqual({ to: '/$locale/for-you/' });
     expect(DESTINATION_ADDRESS[DESTINATION_BY_KEY.a!]).toEqual({ to: '/$locale/agents/' });
   });
 });

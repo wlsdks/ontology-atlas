@@ -343,9 +343,8 @@
     "gapShort": "已关闭"
   },
   "group": {
-    "working": "进行中",
-    "resting": "空闲",
-    "needsInput": "需要输入"
+    "working": "工作中",
+    "resting": "空闲"
   },
   "withoutAgent": "没有智能体的工作树（{count, number}）",
   "row": {

@@ -16,6 +16,7 @@ import {
 } from "@/shared/lib/vault-folder/native-vault/tauri-project-source";
 import { pickTauriVaultDirectory } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { askedProjectSource } from "../lib/project-source-scope";
 
 export type ProjectSourceModelError = ProjectSourceFailure | "picker_failed";
@@ -27,7 +28,6 @@ export interface ProjectSourceRuntime {
   read: typeof readTauriProjectSource;
   propose: typeof proposeTauriProjectSource;
   measure: typeof measureTauriProjectSource;
-  restoreFocus(element: HTMLElement): void;
 }
 
 const defaultRuntime: ProjectSourceRuntime = {
@@ -42,11 +42,6 @@ const defaultRuntime: ProjectSourceRuntime = {
   read: readTauriProjectSource,
   propose: proposeTauriProjectSource,
   measure: measureTauriProjectSource,
-  restoreFocus: (element) => {
-    window.requestAnimationFrame(() => {
-      if (element.isConnected) element.focus({ preventScroll: true });
-    });
-  },
 };
 
 function sourceActionUsesPicker(view: ProjectSourceView): boolean {
@@ -113,15 +108,19 @@ export function useProjectSourceModel(input: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ProjectSourceModelError | null>(null);
   const generation = useRef(0);
+  const intent = useFocusIntent();
+  // A new question clears the last one's error, and no question drops the reading: derived while
+  // rendering, so no frame draws the old project's state.
+  const [answering, setAnswering] = useState(question);
+  if (answering !== question) {
+    setAnswering(question);
+    setError(null);
+    if (!question) setHeld(null);
+  }
 
   useEffect(() => {
     const currentGeneration = ++generation.current;
     const isCurrent = () => generation.current === currentGeneration;
-    window.queueMicrotask(() => {
-      if (!isCurrent()) return;
-      setError(null);
-      if (!question) setHeld(null);
-    });
     if (question) {
       void runtime.read(question).then((next) => {
         if (!isCurrent()) return;
@@ -185,9 +184,10 @@ export function useProjectSourceModel(input: {
       else setError(result.failure);
     } finally {
       setBusy(false);
-      if (trigger) runtime.restoreFocus(trigger);
+      // The trigger is disabled while busy; focus returns once the commit enables it again.
+      if (trigger) intent.focus(() => trigger, { preventScroll: true });
     }
-  }, [question, view, busy, runtime, input.pickerTitle]);
+  }, [question, view, busy, runtime, input.pickerTitle, intent]);
 
   const repairTarget = useMemo(() => {
     const repair = reading?.repair;

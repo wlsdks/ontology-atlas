@@ -1,6 +1,7 @@
 import { Channel } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
+import type { NoteVaultPick } from './note-vault-protocol';
 import type { DiscoverySkipReason, SourceDiscoveryReport } from './source-discovery-protocol';
 import { getTauriInvoke } from './tauri-vault-runtime';
 
@@ -16,7 +17,8 @@ export async function pickTauriSourceFiles(dialogTitle?: string): Promise<string
 
 export interface TauriSourceImportResult {
   pickedName: string;
-  status: 'added' | 'duplicate' | 'renamed' | 'failed';
+  /** `replaced`: a note-vault copy whose bytes changed took the place of its earlier copy. */
+  status: 'added' | 'duplicate' | 'renamed' | 'replaced' | 'failed';
   relativePath: string | null;
   sha256: string | null;
   size: number | null;
@@ -91,7 +93,9 @@ export type TauriSourceDropEvent =
   | { phase: 'over' }
   | { phase: 'leave' }
   | { phase: 'reading' }
-  | { phase: 'offered'; offer: TauriDropOffer };
+  | { phase: 'offered'; offer: TauriDropOffer }
+  /** One dropped folder holding note-vault settings: Rust remembers it and copies nothing yet. */
+  | { phase: 'noteVault'; vault: NoteVaultPick };
 
 /** Rust walks a native drop only while armed, so a drop on another screen reads nothing. */
 export async function armTauriSourceDrop(armed: boolean): Promise<void> {

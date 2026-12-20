@@ -100,44 +100,24 @@ describe("a dock mounted while already open", () => {
    * not wait on `transitionend`.
    */
   it("enables the session when opened with no request at all — the Conversation chip", async () => {
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      callback(0);
-      return 1;
-    });
     const { getByTestId } = mount("wide");
-    await act(async () => {});
-    expect(getByTestId("chat-panel").getAttribute("data-session-enabled")).toBe("true");
+    await waitFor(() => expect(getByTestId("chat-panel").getAttribute("data-session-enabled")).toBe("true"));
   });
 
   it("still enables below xl, where the overlay never reflows", async () => {
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      callback(0);
-      return 1;
-    });
     const { getByTestId } = mount("narrow");
-    await act(async () => {});
-    expect(getByTestId("chat-panel").getAttribute("data-session-enabled")).toBe("true");
+    await waitFor(() => expect(getByTestId("chat-panel").getAttribute("data-session-enabled")).toBe("true"));
   });
 });
 
 describe("an opening starts its entrance before the conversation mounts", () => {
-  it("opens the frame in the press's own render and mounts the panel on a later frame", () => {
-    const frames: FrameRequestCallback[] = [];
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      frames.push(callback);
-      return frames.length;
-    });
-    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+  it("opens the frame in the press's own render and mounts the panel after the browser's next turn", async () => {
     const view = render(dock(false));
     view.rerender(dock(true));
     expect(view.getByTestId("library-agent-dock-frame").getAttribute("data-dock-state")).toBe("open");
     expect(view.getByTestId("library-agent-dock")).toBeInTheDocument();
     expect(view.queryByTestId("chat-panel")).toBeNull();
-
-    act(() => {
-      for (const frame of frames.splice(0)) frame(0);
-    });
-    expect(view.getByTestId("chat-panel")).toBeInTheDocument();
+    expect(await view.findByTestId("chat-panel")).toBeInTheDocument();
   });
 });
 

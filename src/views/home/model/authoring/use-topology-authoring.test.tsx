@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
+import { useLayoutEffect } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
@@ -50,7 +51,10 @@ function node(overrides: Partial<KnowledgeGraphNode>): KnowledgeGraphNode {
 
 type Write = (...args: unknown[]) => Promise<unknown>;
 
-function renderAuthoring(writes: { saveDoc?: Write; saveDocBody?: Write; updateFrontmatter?: Write; createNodeDoc?: Write } = {}) {
+function renderAuthoring(
+  writes: { saveDoc?: Write; saveDocBody?: Write; updateFrontmatter?: Write; createNodeDoc?: Write } = {},
+  ask: { meaningEditorIntent: boolean; meaningEditParam: string | null; seen?: unknown[] } = { meaningEditorIntent: false, meaningEditParam: null },
+) {
   const toast = { show: vi.fn(), dismiss: vi.fn() };
   const fileHandle = {
     getFile: async () => ({
@@ -77,8 +81,8 @@ function renderAuthoring(writes: { saveDoc?: Write; saveDocBody?: Write; updateF
   // Built once, since the hook's effects key on these identities.
   const options = {
     setRouteState: vi.fn(),
-    meaningEditorIntent: false,
-    meaningEditParam: null,
+    meaningEditorIntent: ask.meaningEditorIntent,
+    meaningEditParam: ask.meaningEditParam,
     toast,
     topologyPreferences: {
       reducedMotion: true,
@@ -108,7 +112,13 @@ function renderAuthoring(writes: { saveDoc?: Write; saveDocBody?: Write; updateF
       vaultIdentity: "local:fixture" as const,
     },
   };
-  const hook = renderHook(() => useTopologyAuthoring(options));
+  const hook = renderHook(() => {
+    const authoring = useTopologyAuthoring(options);
+    useLayoutEffect(() => {
+      ask.seen?.push(authoring.meaningEditorState);
+    });
+    return authoring;
+  });
   return { ...hook, toast };
 }
 
@@ -179,5 +189,13 @@ describe("useTopologyAuthoring — the domain a new concept is filed under (D10)
     expect(createNodeDoc.mock.calls).toEqual([
       [{ kind: "capability", title: "Billing", displayNames: [], createdBy: "human", description: "Charges customers." }],
     ]);
+  });
+});
+
+describe("useTopologyAuthoring — the address's edit intent", () => {
+  it("opens the meaning editor the address asks for in the first commit, with the relation it names", () => {
+    const seen: unknown[] = [];
+    renderAuthoring({}, { meaningEditorIntent: true, meaningEditParam: "dependsOn:domain:agent-access", seen });
+    expect(seen[0]).toMatchObject({ sourceId: "capability:doctor", initialRelation: "dependsOn", initialTargetId: "domain:agent-access" });
   });
 });

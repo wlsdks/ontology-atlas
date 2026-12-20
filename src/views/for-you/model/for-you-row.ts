@@ -98,14 +98,19 @@ export interface ForYouSources {
 export interface ForYouGroups {
   /** Agents stopped mid-turn, the longest wait first. */
   stopped: ForYouRow[];
-  /** Kept concepts, then questions by concept, then Harness proposals. */
-  decisions: ForYouRow[];
+  /** Kept concepts, then questions by concept. */
+  questions: ForYouRow[];
+  /** Harness › Improve proposals, in Improve's order. */
+  harness: ForYouRow[];
 }
+
+/** The groups in the order the queue draws them, which is also the order J and K walk. */
+export const FOR_YOU_GROUP_ORDER = ['stopped', 'questions', 'harness'] as const satisfies readonly (keyof ForYouGroups)[];
 
 const bySince = (a: { since: number }, b: { since: number }) => a.since - b.since;
 
 /**
- * The page's two groups. A question of a kept document is in that row's detail, never a row of
+ * The page's three groups. A question of a kept document is in that row's detail, never a row of
  * its own, so one document never asks twice.
  */
 export function forYouGroups(sources: ForYouSources): ForYouGroups {
@@ -123,14 +128,43 @@ export function forYouGroups(sources: ForYouSources): ForYouGroups {
     .sort((a, b) => compareText(a.row.slug, b.row.slug) || (a.row.line ?? Infinity) - (b.row.line ?? Infinity) || a.order - b.order)
     .map(({ row }) => row);
   const harness = sources.proposals.map((proposal): ForYouHarnessRow => ({ kind: 'harness', proposal }));
-  return { stopped, decisions: [...kept, ...questions, ...harness] };
+  return { stopped, questions: [...kept, ...questions], harness };
 }
 
-/** How many rows wait, and how long the longest of those with a known start has waited. */
-export function forYouHead(groups: ForYouGroups, nowMs: number): { count: number; longestMs: number | null } {
-  const rows = [...groups.stopped, ...groups.decisions];
-  const starts = rows.map(forYouWaitingSince).filter((since): since is number => since !== null);
-  return { count: rows.length, longestMs: starts.length ? Math.max(0, nowMs - Math.min(...starts)) : null };
+/** How many rows wait, of each kind, and how long the oldest decision with a known start has waited. */
+export interface ForYouHead {
+  count: number;
+  stopped: number;
+  questions: number;
+  kept: number;
+  harness: number;
+  /** The oldest wait outside the stopped agents, who say their own; `null` when none has a start. */
+  longestMs: number | null;
+}
+
+export function forYouHead(groups: ForYouGroups, nowMs: number): ForYouHead {
+  const decisions = [...groups.questions, ...groups.harness];
+  const starts = decisions.map(forYouWaitingSince).filter((since): since is number => since !== null);
+  return {
+    count: groups.stopped.length + decisions.length,
+    stopped: groups.stopped.length,
+    questions: groups.questions.filter((row) => row.kind === 'question').length,
+    kept: groups.questions.filter((row) => row.kind === 'kept').length,
+    harness: groups.harness.length,
+    longestMs: starts.length ? Math.max(0, nowMs - Math.min(...starts)) : null,
+  };
+}
+
+/**
+ * The start a group's rows share when two or more began on one calendar day (`dayOf` names the
+ * day in the page's time zone), so the group says the age once; `null` when any row differs.
+ */
+export function sharedSince(rows: readonly ForYouRow[], dayOf: (ms: number) => string): number | null {
+  if (rows.length < 2) return null;
+  const starts = rows.map(forYouWaitingSince);
+  if (starts.some((since) => since === null)) return null;
+  const days = new Set((starts as number[]).map(dayOf));
+  return days.size === 1 ? Math.min(...(starts as number[])) : null;
 }
 
 const MINUTE_MS = 60_000;
@@ -142,6 +176,19 @@ export function waitAge(ms: number, locale: string): string {
   const [value, unit] =
     ms < HOUR_MS ? [Math.max(1, Math.floor(ms / MINUTE_MS)), 'minute'] : ms < 2 * DAY_MS ? [Math.floor(ms / HOUR_MS), 'hour'] : [Math.floor(ms / DAY_MS), 'day'];
   return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(value);
+}
+
+/**
+ * How strongly a row's age is drawn: under a day it recedes, from a day it reads, from a week it
+ * leads. A stopped agent is `stopped` whatever its age, since a minute's block outranks a week's
+ * proposal.
+ */
+export type WaitWeight = 'fresh' | 'days' | 'week' | 'stopped';
+
+export function waitWeight(row: ForYouRow, waitedMs: number | null): WaitWeight | null {
+  if (row.kind === 'ask' || row.kind === 'session') return 'stopped';
+  if (waitedMs === null) return null;
+  return waitedMs < DAY_MS ? 'fresh' : waitedMs < 7 * DAY_MS ? 'days' : 'week';
 }
 
 /** What a document row calls its concept: the name Rust read, else the slug's last part. */

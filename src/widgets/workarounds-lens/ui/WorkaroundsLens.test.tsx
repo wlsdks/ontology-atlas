@@ -1,0 +1,406 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { FixRecord, FixVerdict } from '@/shared/lib/workarounds';
+
+import type { FixRunView } from '../model/lens-model';
+import {
+  calmReport,
+  countingReport,
+  fixRecord,
+  fixRun,
+  fixedVerdict,
+  LIBRARY_PLACE,
+  manyReport,
+  noLanguageReport,
+  noRepositoryReport,
+  mergedReport,
+  noneReport,
+  shortReport,
+} from '../model/lens.fixture';
+import { byRank } from '../model/lens-model';
+import { REPLAY_WEEK_MS } from '../model/use-week-replay';
+import { WorkaroundsLens, type WorkaroundsLensProps } from './WorkaroundsLens';
+
+// Every string is its catalogue key, so a test reads which States row rendered; the values each
+// key was given are kept for a test that reads them.
+const translated = vi.hoisted(() => ({ values: new Map<string, Record<string, unknown>>() }));
+vi.mock('use-intl', () => ({
+  useTranslations: () => (key: string, values?: Record<string, unknown>) => {
+    if (values) translated.values.set(key, values);
+    return key;
+  },
+  useFormatter: () => ({ number: (value: number) => String(value), dateTime: (value: Date) => value.toISOString().slice(0, 10) }),
+}));
+
+const motion = vi.hoisted(() => ({ reduce: false }));
+vi.mock('@/shared/lib/render-timing/use-prefers-reduced-motion', () => ({ usePrefersReducedMotion: () => motion.reduce }));
+
+function renderLens(overrides: Partial<WorkaroundsLensProps> = {}) {
+  const props: WorkaroundsLensProps = {
+    report: manyReport,
+    progress: null,
+    selectedPlaceId: null,
+    onSelect: vi.fn(),
+    fixes: [],
+    runs: [],
+    onFix: vi.fn(),
+    onSendBack: vi.fn(),
+    onDiscard: vi.fn(),
+    onRemove: vi.fn(),
+    onPutOnMap: vi.fn(),
+    onBack: vi.fn(),
+    onSetUpAgent: vi.fn(),
+    onOpenAgents: vi.fn(),
+    onStop: vi.fn(),
+    onSeeChange: vi.fn(),
+    onCheckAgain: vi.fn(),
+    agentReady: true,
+    agent: { name: 'Claude Code', provider: 'Anthropic' },
+    conceptName: (id) => id,
+    ...overrides,
+  };
+  render(<WorkaroundsLens {...props} />);
+  return props;
+}
+
+function withFix(fix: Partial<FixRecord> | null, run?: Partial<FixRunView>) {
+  return renderLens({
+    selectedPlaceId: LIBRARY_PLACE,
+    fixes: fix ? [fixRecord(fix)] : [],
+    runs: run ? [fixRun(run)] : [],
+  });
+}
+
+const shown = (key: string) => expect(screen.getByText(key)).toBeTruthy();
+const selectedWeek = () => screen.getAllByTestId('workarounds-week').findIndex((cell) => cell.getAttribute('aria-pressed') === 'true');
+
+beforeEach(() => {
+  translated.values.clear();
+  motion.reduce = false;
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('WorkaroundsLens states', () => {
+  it.each([
+    ['not in a Git repository', noRepositoryReport, 'empty.noRepository'],
+    ['no TypeScript or JavaScript', noLanguageReport, 'empty.noLanguage'],
+  ])('%s: says why and offers the way back, with no strip', (_, report, key) => {
+    const props = renderLens({ report });
+    shown(key);
+    fireEvent.click(screen.getByText('back'));
+    expect(props.onBack).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('workarounds-strip')).toBeNull();
+  });
+
+  it('counting: names the week while the weeks still arrive, and offers no replay yet', () => {
+    renderLens({ report: countingReport, progress: { kind: 'week', index: 5, week: countingReport.weeks[4]! } });
+    shown('chipCounting');
+    expect(screen.getAllByTestId('workarounds-week')).toHaveLength(5);
+    expect(screen.queryByText('strip.replay')).toBeNull();
+  });
+
+  it('counting before the working tree is counted: the counting line alone', () => {
+    renderLens({ report: null, progress: null });
+    shown('chipCounting');
+    expect(screen.queryByTestId('workarounds-row')).toBeNull();
+  });
+
+  it('no workarounds: says so, and the strip with its replay stays', () => {
+    renderLens({ report: noneReport });
+    shown('empty.none');
+    shown('strip.replay');
+    expect(screen.getByTestId('workarounds-strip').dataset.size).toBe('large');
+  });
+
+  it('few after a fall: only the counted places rank, and the large strip headlines the fall with a reason to come back', () => {
+    renderLens({ report: calmReport });
+    expect(screen.getAllByTestId('workarounds-row').map((row) => row.dataset.rank)).toEqual(['1', '2']);
+    expect(screen.getByTestId('workarounds-strip').dataset.size).toBe('large');
+    expect(screen.getByTestId('workarounds-strip-headline').textContent).toBe('calmHeadline');
+    shown('calmWatch');
+    expect(screen.getByText(/strip\.thisWeek/)).toBeTruthy();
+    expect(screen.queryByTestId('workarounds-total')).toBeNull();
+  });
+
+  it('some or many: five ranked rows, off-map ones among them, the share and the strip along the bottom', () => {
+    renderLens();
+    shown('listTitle');
+    expect(screen.getAllByTestId('workarounds-row').map((row) => row.dataset.place)).toEqual(
+      manyReport.places.filter((place) => place.rank !== null).map((place) => place.id),
+    );
+    expect(screen.getAllByText('offMapWhere')).toHaveLength(2);
+    expect(screen.getAllByText('rowGrowth').length).toBeGreaterThan(0);
+    shown('offMapShare');
+    within(screen.getByTestId('workarounds-total')).getByText('chip');
+    within(screen.getByTestId('workarounds-total')).getByText('chipChange');
+    expect(screen.getByTestId('workarounds-strip').dataset.size).toBe('compact');
+  });
+
+  it('some files unreadable and a short history: both are said', () => {
+    renderLens({ report: shortReport });
+    shown('empty.unreadable');
+    expect(screen.getByText(/strip\.shortHistory/)).toBeTruthy();
+    expect(screen.getByText(/strip\.countedWith/)).toBeTruthy();
+  });
+
+  it('an off-map place: why it matters, and the press that puts it on the map', () => {
+    const props = renderLens({ selectedPlaceId: 'folder:src/views/change-briefing' });
+    const inspector = within(screen.getByTestId('workarounds-inspector'));
+    inspector.getByText('offMapHint');
+    inspector.getByText('putOnMapScope');
+    fireEvent.click(inspector.getByText('putOnMap'));
+    expect(props.onPutOnMap).toHaveBeenCalledWith('src/views/change-briefing');
+  });
+
+  it('a mapped place: count, most copied shapes with a real line, files, what counts, and the fix press', () => {
+    const props = renderLens({ selectedPlaceId: LIBRARY_PLACE });
+    expect(screen.getByTestId('workarounds-fix-press')).toBeTruthy();
+    const inspector = within(screen.getByTestId('workarounds-inspector'));
+    inspector.getByText('mostCopied');
+    inspector.getByText('queueMicrotask(() => setDrawn(true));');
+    inspector.getByText('files');
+    inspector.getByText('countsWhen');
+    inspector.getByText('fixScope');
+    fireEvent.click(inspector.getByText('fix'));
+    expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
+  });
+
+  it('the fix press always says what leaves the computer, on the branch the report names', () => {
+    const report = structuredClone(manyReport);
+    const library = report.places.find((place) => place.id === LIBRARY_PLACE)!;
+    library.shapes[0]!.fixBranch = 'atlas/fix-stateLater-named-by-rust';
+    renderLens({ report, selectedPlaceId: LIBRARY_PLACE });
+    shown('fixScope');
+    expect(translated.values.get('fixScope')).toMatchObject({ branch: 'atlas/fix-stateLater-named-by-rust' });
+  });
+
+  it('no agent ready: says what fixing needs and opens the agents', () => {
+    const props = renderLens({ selectedPlaceId: LIBRARY_PLACE, agentReady: false, agent: null });
+    shown('fixNeedsAgent');
+    expect(screen.queryByText('fix')).toBeNull();
+    fireEvent.click(screen.getByText('setUpAgent'));
+    expect(props.onSetUpAgent).toHaveBeenCalledOnce();
+  });
+
+  it('a fix already runs for this concept: says so instead of the press, and opens it', () => {
+    const onShowFix = vi.fn();
+    renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: [fixRecord()], onShowFix });
+    shown('fixAlreadyRunning');
+    expect(screen.queryByText('fix')).toBeNull();
+    fireEvent.click(screen.getByText('showRunningFix'));
+    expect(onShowFix).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+  });
+
+  it('once a fix exists its run leads the inspector and the explanation before the press goes', () => {
+    withFix({}, { phase: 'working' });
+    const inspector = screen.getByTestId('workarounds-inspector');
+    expect(within(inspector).queryByText('countsWhen')).toBeNull();
+    const zones = [...inspector.querySelectorAll('[data-testid]')].map((node) => node.getAttribute('data-testid'));
+    expect(zones.indexOf('workarounds-fix-zone')).toBeLessThan(zones.indexOf('workarounds-shape'));
+  });
+
+  it('agent working: the run, the meanwhile line and Stop', () => {
+    const props = withFix({}, { phase: 'working' });
+    shown('run.working');
+    shown('run.meanwhile');
+    fireEvent.click(screen.getByText('run.stop'));
+    expect(props.onStop).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+  });
+
+  it('checking: names the check run on the old code, then the new', () => {
+    withFix({}, { phase: 'checking', check: 'LibraryGrid.test.tsx' });
+    shown('run.checking');
+  });
+
+  it('a fix whose commit left settings out names them in one line, while checking and after', () => {
+    withFix({}, { phase: 'checking', check: 'LibraryGrid.test.tsx', leftOut: ['.claude/settings.json', '.mcp.json'] });
+    shown('leftOut');
+    expect(translated.values.get('leftOut')).toEqual({ paths: '.claude/settings.json, .mcp.json' });
+    cleanup();
+    withFix({}, { phase: 'result', verdict: { kind: 'noCheck' }, leftOut: ['.codex/config.toml'] });
+    expect(screen.getAllByTestId('workarounds-left-out')).toHaveLength(1);
+    cleanup();
+    withFix({}, { phase: 'checking', check: 'LibraryGrid.test.tsx' });
+    expect(screen.queryByTestId('workarounds-left-out')).toBeNull();
+  });
+
+  it('fixed, waiting to merge: before and after, the fixed lines struck in place, the check, the branch, and this week outlined', () => {
+    const props = withFix({ verdict: fixedVerdict });
+    shown('result.fixed');
+    shown('result.beforeAfter');
+    const stateLater = screen.getAllByTestId('workarounds-shape').find((row) => row.dataset.shape === 'stateLater')!;
+    within(stateLater).getByText(/shapeGone/);
+    expect(within(stateLater).getByText('queueMicrotask(() => setDrawn(true));').className).toContain('line-through');
+    const swallowed = screen.getAllByTestId('workarounds-shape').find((row) => row.dataset.shape === 'swallowed')!;
+    expect(within(swallowed).queryByText(/shapeGone/)).toBeNull();
+    expect(screen.queryByTestId('workarounds-removed')).toBeNull();
+    shown('result.checkHeld');
+    shown('result.waitingMerge');
+    expect(screen.getByText(/strip\.fixed/)).toBeTruthy();
+    expect(screen.getByTestId('workarounds-week-fixed')).toBeTruthy();
+    fireEvent.click(screen.getByText('result.seeChange'));
+    expect(props.onSeeChange).toHaveBeenCalledOnce();
+  });
+
+  it.each<[string, FixVerdict]>([
+    ['result.noCheck', { kind: 'noCheck' }],
+    ['result.nothingRemoved', { kind: 'nothingRemoved' }],
+    ['result.checkFailsNew', { kind: 'checkFailsNew', check: 'LibraryGrid.test.tsx' }],
+    ['result.checkPassesOld', { kind: 'checkPassesOld', check: 'LibraryGrid.test.tsx' }],
+    ['result.newWorkaround', { kind: 'newWorkaround', count: 2, first: { shape: 'focusLater', file: 'a.ts', line: 1, text: 'x' } }],
+  ])('not counted (%s): nothing counts, and the sentence goes back to the same agent', (key, verdict) => {
+    const props = withFix({ verdict });
+    shown(key);
+    expect(screen.queryByText('strip.fixed')).toBeNull();
+    shown('result.discard');
+    fireEvent.click(screen.getByText('result.sendBack'));
+    expect(props.onSendBack).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace', key);
+  });
+
+  it.each(['restarted', 'noReport', 'failedToRun'] as const)('check not run (%s): the reason and Check again', (reason) => {
+    const props = withFix({ verdict: { kind: 'notRun', reason } });
+    shown('result.notRun');
+    shown('result.discard');
+    fireEvent.click(screen.getByText('result.checkAgain'));
+    expect(props.onCheckAgain).toHaveBeenCalledOnce();
+  });
+
+  it('stopped: the branch keeps what changed, which can be seen or discarded', () => {
+    withFix({}, { phase: 'stopped' });
+    shown('result.stopped');
+    shown('result.seeChange');
+    shown('result.discard');
+  });
+
+  it('failed to start: the reason and Open Agents, with no record left', () => {
+    const props = withFix(null, { phase: 'startFailed', reason: 'offline' });
+    shown('result.startFailed');
+    fireEvent.click(screen.getByText('result.openAgents'));
+    expect(props.onOpenAgents).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByText('fix'));
+    expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
+  });
+
+  it('merged: the settled count everywhere, fewer this week, and removing the worktree asks first', () => {
+    const props = renderLens({ report: mergedReport, selectedPlaceId: LIBRARY_PLACE, fixes: [fixRecord({ state: 'merged', verdict: fixedVerdict })] });
+    expect(screen.getByTestId('workarounds-inspector-count').textContent).toBe('9');
+    expect(screen.getAllByTestId('workarounds-row').find((row) => row.dataset.place === LIBRARY_PLACE)!.textContent).toContain('9');
+    expect(screen.getAllByTestId('workarounds-week').at(-1)!.getAttribute('aria-label')).toBe('strip.week');
+    expect(screen.getByText(/strip\.thisWeek/).textContent).toContain(String(mergedReport.total));
+    expect(screen.getAllByText(/result\.merged/).length).toBe(2);
+    fireEvent.click(screen.getByText('result.removeWorktree'));
+    shown('result.removeConfirm');
+    fireEvent.click(screen.getByTestId('workarounds-confirm-yes'));
+    expect(props.onRemove).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+  });
+
+  it('worktree moved or deleted: says so, offers nothing that deletes, and the place can be fixed again', () => {
+    const props = withFix({ state: 'worktreeGone' });
+    shown('result.worktreeGone');
+    expect(screen.queryByText('result.discard')).toBeNull();
+    fireEvent.click(screen.getByText('fix'));
+    expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
+  });
+
+  it('discard asks with the worktree and branch, and only the confirmation discards', () => {
+    const props = withFix({ verdict: fixedVerdict });
+    fireEvent.click(screen.getByTestId('workarounds-discard'));
+    shown('result.discardConfirm');
+    expect(props.onDiscard).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('result.discardYes'));
+    expect(props.onDiscard).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+  });
+});
+
+describe('WorkaroundsLens replay', () => {
+  it('steps a week at a time and stops on any press', () => {
+    vi.useFakeTimers();
+    const onWeekShown = vi.fn();
+    renderLens({ report: calmReport, onWeekShown });
+    fireEvent.click(screen.getByText('strip.replay'));
+    expect(selectedWeek()).toBe(0);
+    shown('strip.stop');
+    act(() => vi.advanceTimersByTime(REPLAY_WEEK_MS));
+    expect(selectedWeek()).toBe(1);
+    expect(onWeekShown).toHaveBeenLastCalledWith(calmReport.weeks[1]);
+    fireEvent.pointerDown(document.body);
+    act(() => vi.advanceTimersByTime(REPLAY_WEEK_MS * 5));
+    expect(selectedWeek()).toBe(1);
+    shown('strip.replay');
+  });
+
+  it('a key press stops it too', () => {
+    vi.useFakeTimers();
+    renderLens({ report: calmReport });
+    fireEvent.click(screen.getByText('strip.replay'));
+    fireEvent.keyDown(document.body, { key: 'a' });
+    act(() => vi.advanceTimersByTime(REPLAY_WEEK_MS * 3));
+    expect(selectedWeek()).toBe(0);
+  });
+
+  it('ends on the week that changed most, selected', () => {
+    vi.useFakeTimers();
+    renderLens({ report: calmReport });
+    fireEvent.click(screen.getByText('strip.replay'));
+    // Each held week schedules the next once React has drawn it, so the clock moves a week at a time.
+    for (let week = 0; week < calmReport.weeks.length; week += 1) act(() => vi.advanceTimersByTime(REPLAY_WEEK_MS));
+    // 181 → 97 is the largest fall of the fixture's twelve weeks.
+    expect(selectedWeek()).toBe(calmReport.weeks.findIndex((week) => week.total === 97));
+    shown('strip.replay');
+  });
+
+  it('under reduced motion it does not play: it shows the oldest week and arrow keys step', () => {
+    vi.useFakeTimers();
+    motion.reduce = true;
+    renderLens({ report: calmReport });
+    fireEvent.click(screen.getByText('strip.replay'));
+    act(() => vi.advanceTimersByTime(REPLAY_WEEK_MS * 3));
+    expect(selectedWeek()).toBe(0);
+    fireEvent.keyDown(screen.getAllByTestId('workarounds-week')[0]!, { key: 'ArrowRight' });
+    expect(selectedWeek()).toBe(1);
+    expect(document.activeElement).toBe(screen.getAllByTestId('workarounds-week')[1]);
+    fireEvent.keyDown(screen.getAllByTestId('workarounds-week')[1]!, { key: 'ArrowLeft' });
+    expect(selectedWeek()).toBe(0);
+  });
+
+  it('a shown week shows that week’s ranks and off-map share, and Escape or the button returns to this week', () => {
+    renderLens({ report: calmReport });
+    expect(screen.getAllByTestId('workarounds-row')).toHaveLength(2);
+    const week = calmReport.weeks[0]!;
+    fireEvent.click(screen.getAllByTestId('workarounds-week')[0]!);
+    const expected = (Object.entries(week.byPlace) as [never, number][]).sort(byRank).slice(0, 5).map(([id]) => id);
+    expect(screen.getAllByTestId('workarounds-row').map((row) => row.dataset.place)).toEqual(expected);
+    expect(screen.getByTestId('workarounds-off-map-share')).toBeTruthy();
+    fireEvent.keyDown(screen.getAllByTestId('workarounds-week')[0]!, { key: 'Escape' });
+    expect(selectedWeek()).toBe(-1);
+    fireEvent.click(screen.getAllByTestId('workarounds-week')[3]!);
+    fireEvent.click(screen.getByText('strip.backToNow'));
+    expect(selectedWeek()).toBe(-1);
+  });
+
+  it('weekly ranks break ties as Rust does: count down, then place id', () => {
+    // The case of `workaround-count` `rank.rs` `places_rank_by_count_then_id_...`.
+    const counts: [`concept:${string}` | `folder:${string}`, number][] = [
+      ['concept:b', 3],
+      ['folder:src/views/change-briefing', 37],
+      ['concept:a', 3],
+      ['concept:c', 12],
+      ['folder:x', 1],
+      ['folder:y', 2],
+      ['folder:z', 2],
+    ];
+    expect([...counts].sort(byRank).map(([id]) => id)).toEqual([
+      'folder:src/views/change-briefing',
+      'concept:c',
+      'concept:a',
+      'concept:b',
+      'folder:y',
+      'folder:z',
+      'folder:x',
+    ]);
+  });
+});

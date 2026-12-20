@@ -1,51 +1,198 @@
 {
-  "head": "{count}개가 기다려요 · 가장 오래 기다린 것은 {age}",
-  "headCount": "{count}개가 기다려요",
-  "calm": "지금 당신을 기다리는 것은 없어요. 당신만 정할 수 있는 일로 에이전트가 멈추면 여기에 나타나요.",
-  "privacy": "이 컴퓨터에서 읽기만 해요. 보내는 것도, 쓰는 파일도 없어요.",
-  "groupStopped": "당신을 기다리며 멈춘 에이전트",
-  "groupDecisions": "결정을 기다리는 것",
-  "waited": "{age}째 기다리는 중",
+  "title": "입력 필요",
+  "head": {
+    "stopped": "에이전트 {count}개가 멈춰 있어요",
+    "waiting": "{parts}가 기다려요",
+    "waitingToo": "{parts}도 기다려요",
+    "part": {
+      "questions": "질문 {count}개",
+      "harness": "습관 제안 {count}개",
+      "kept": "정할 문서 {count}개"
+    },
+    "join": {
+      "two": "{a}와 {b}",
+      "three": "{a}, {b}와 {c}"
+    },
+    "oldest": "가장 오래된 것은 {age} 전",
+    "none": "기다리는 것 없음"
+  },
+  "watch": "Claude Code {running}개가 일하는 중 · 멈춘 것은 없어요",
+  "groupStopped": "멈춰서 기다리는 에이전트",
+  "groupQuestions": "답을 기다리는 질문",
+  "groupHarness": "Claude Code 습관 제안",
+  "groupAgeAll": "모두 {age} 전 습관 점검에서",
+  "groupAgeStopped": "멈춘 지",
+  "ago": "{age} 전",
+  "stoppedFor": "멈춘 지 {age}",
+  "stoppedForAtLeast": "멈춘 지 {age} 넘음",
   "ask": {
     "execute": "{agent}가 명령을 실행하려고 해요",
     "edit": "{agent}가 {target} 파일을 바꾸려고 해요",
     "delete": "{agent}가 {target} 파일을 지우려고 해요",
     "read": "{agent}가 이 폴더 밖을 읽으려고 해요",
-    "other": "{agent}가 계속하기 전에 묻고 있어요",
-    "evidence": "이 요청을 하던 중에 물었어요: “{request}”"
+    "other": "{agent}가 계속하기 전에 묻고 있어요"
   },
   "session": {
     "approval": "{worktree}에서 Claude Code가 승인을 기다려요",
     "answer": "{worktree}에서 Claude Code가 답을 기다려요",
-    "unread": "Atlas는 세션이 묻는 내용을 읽지 않아요. 세션이 실행 중인 터미널이나 앱에서 답해 주세요."
+    "unread": "Atlas는 세션이 묻는 내용을 읽지 않아요. 세션이 열린 터미널이나 앱에서 답해 주세요.",
+    "state": {
+      "approval": "승인을 기다려요",
+      "answer": "답을 기다려요"
+    }
   },
   "kept": {
-    "title": "{concept} 개념은 당신이 정하도록 남겨 두었어요",
+    "title": "{concept} 개념은 내가 정할 차례예요",
     "note": "에이전트 메모: {note}",
     "noNote": "함께 남긴 메모가 없어요."
   },
-  "question": {
-    "noAdvice": "에이전트가 이 질문에 추천을 남기지 않았어요."
+  "questionLine": "{line}행",
+  "decide": {
+    "harness": "{title}: 이 메모를 Claude Code 메모에 더할까요?",
+    "question": "{concept} 문서가 아직 정하지 못한 것이에요. 답해 주세요.",
+    "kept": "{concept} 문서에서 정할 것이 남아 있어요. 문서를 열어 정해 주세요.",
+    "execute": "이 명령을 실행해도 될까요?",
+    "edit": "이 파일을 바꿔도 될까요?",
+    "delete": "이 파일을 지워도 될까요?",
+    "read": "이 폴더 밖을 읽어도 될까요?",
+    "other": "계속해도 될까요?"
   },
-  "harness": {
-    "title": "Claude Code가 세션마다 읽는 내용을 바꾸는 제안"
+  "artifact": {
+    "harness": "Claude Code가 세션마다 읽게 돼요",
+    "question": "에이전트가 문서에 남긴 그대로예요",
+    "kept": "에이전트가 문서에 남긴 메모와 질문이에요",
+    "execute": "{agent}가 실행하려는 명령",
+    "edit": "{agent}가 바꾸려는 파일",
+    "delete": "{agent}가 지우려는 것",
+    "read": "{agent}가 읽으려는 곳",
+    "other": "{agent}가 묻는 것",
+    "newFile": "Claude Code 메모 폴더에 새 파일"
+  },
+  "consequence": {
+    "keep": {
+      "when": "적용하면",
+      "then": "다음 세션부터 Claude Code가 세션을 시작할 때 이 메모를 읽어요. 개선에서 되돌릴 수 있어요."
+    },
+    "notNow": {
+      "when": "지금은 말고",
+      "then": "지금보다 1.5배 이상 커질 때만 다시 보여 줘요."
+    },
+    "answer": {
+      "when": "답하면",
+      "then": "에이전트가 문서에 답을 적고 이 질문을 지워요."
+    },
+    "leave": {
+      "when": "그대로 두면",
+      "then": "질문은 문서에 남고, 여기에서 계속 기다려요."
+    },
+    "allow": {
+      "when": "허락하면",
+      "then": "{agent}가 이 일을 한 번 하고 하던 일을 이어 가요."
+    },
+    "reject": {
+      "when": "거절하면",
+      "then": "{agent}가 이 일 없이 다른 방법을 찾거나 다시 물어요."
+    },
+    "workshop": {
+      "when": "에이전트 화면에서 열면",
+      "then": "이 세션의 터미널에서 허락하거나 거절해요"
+    },
+    "wait": {
+      "when": "그대로 두면",
+      "then": "Claude Code는 계속 기다려요"
+    }
+  },
+  "askInCard": "대화의 허락 카드에서 허락하거나 거절해요",
+  "why": {
+    "evidence": "근거",
+    "concept": "문서",
+    "request": "맡긴 일",
+    "open": "펼치기",
+    "close": "접기",
+    "bytes": "이 메모로 세션을 시작할 때마다 {bytes}를 더 읽어요",
+    "line": {
+      "longSession": "세션 {total}개 중 {count}개가 길어졌어요 · {name}: {trigger}",
+      "waitTurns": "세션 {sessions}개에서 기다리거나 확인만 한 차례가 {turns}번이었어요",
+      "overlap": "30초 넘는 명령이 다른 세션과 {minutes} 겹쳤고, 가장 많을 때 {peak}개가 함께 돌았어요",
+      "bigOutput": "세션 {sessions}개에서 15,000자 넘는 결과 {count}개를 통째로 읽었어요",
+      "repeatCommand": "세션 {sessions}개에서 같은 명령을 세 번 이상 돌렸고, 두 번째 이후에 모두 {minutes} 걸렸어요",
+      "wideSubagent": "하위 에이전트 {count}개가 도구를 80번 넘게 불렀고, 가장 많은 것은 {calls}번이었어요",
+      "longCall": "명령 {count}개가 세션을 3분 넘게 붙잡았고, 모두 합쳐 {minutes} 걸렸어요"
+    }
+  },
+  "tally": {
+    "longSession": "길어진 세션",
+    "rest": "나머지",
+    "caption": "한 칸이 세션 하나 · {name}: {trigger}"
   },
   "action": {
     "conversation": "대화 열기",
-    "workshop": "워크트리 보기",
+    "workshop": "에이전트 화면에서 보기",
     "document": "문서 열기",
-    "unknowns": "미검증에서 답하기",
-    "improve": "개선에서 살펴보기"
+    "unknowns": "검토에서 답하기",
+    "improve": "개선에서 적용하기",
+    "notNow": "지금은 말고",
+    "map": "지도에서 보기"
   },
+  "keys": "↵ 개선에서 열기 · N 지금은 말고 · J/K 이동",
+  "notNowDone": "{title}: 지금은 말고로 넘겼어요. 지금보다 1.5배 이상 커질 때만 다시 보여 줘요.",
+  "undo": "되돌리기",
+  "harnessFailed": "하네스 제안을 바꾸지 못했어요. 하네스에서 다시 해 주세요.",
+  "calm": "지금 내 차례인 건 없어요",
+  "calmBody": "에이전트가 혼자 정하지 않고 남긴 것이 생기면 여기에 바로 나타나요.",
+  "calmFacts": {
+    "working": "Claude Code <b>{running}개</b>가 일하는 중이고, 멈춘 것은 없어요",
+    "questions": "이 폴더의 문서 {read}개에 열린 질문은 <b>{open}개</b>예요",
+    "checked": "Claude Code 습관은 <b>{when}</b>에 마지막으로 살폈어요",
+    "todayAt": "오늘 {time}"
+  },
+  "recent": "최근에 정한 습관",
+  "recentKept": "{date} 적용 · 그 뒤 세션 {sessions}개",
+  "recentNotNow": "{date} 지금은 말고",
+  "recentNever": "{date} 그만 보기",
+  "verdict": {
+    "helped": "효과 있었어요",
+    "same": "변화 없었어요",
+    "worse": "나빠졌어요",
+    "noSpread": "판단할 수 없었어요",
+    "notEnough": "기록이 부족했어요",
+    "watching": "지켜보는 중",
+    "watchingLine": "세션 {rest}개 더 보고 판단해요",
+    "notNow": "미뤘어요",
+    "never": "그만 보기로 했어요",
+    "notNowLine": "문제가 커지면 다시 보여 줘요"
+  },
+  "change": {
+    "longSession": "턴마다 넘은 토큰이 {before}개에서 {after}개로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}",
+    "bigOutput": "세션마다 통째로 읽은 긴 결과가 {before}개에서 {after}개로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}",
+    "repeatCommand": "같은 명령을 다시 돌린 횟수가 세션마다 {before}번에서 {after}번으로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}",
+    "wideSubagent": "하위 에이전트 하나가 도구를 부른 횟수가 {before}번에서 {after}번으로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}",
+    "longCall": "3분을 넘겨 기다린 시간이 세션마다 {before}분에서 {after}분으로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}",
+    "waitTurns": "확인만 하던 횟수가 세션마다 {before}번에서 {after}번으로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}",
+    "overlap": "다른 세션과 겹친 시간이 세션마다 {before}분에서 {after}분으로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}"
+  },
+  "sub": {
+    "longSession": "세션 {total}개 중 {count}개가 너무 길어졌어요",
+    "waitTurns": "확인만 하며 기다린 게 {turns}번이에요",
+    "overlap": "무거운 명령이 한때 {peak}개 함께 돌았어요",
+    "bigOutput": "15,000자 넘는 결과를 통째로 {count}번 읽었어요",
+    "repeatCommand": "같은 명령을 세 번 이상 돌린 세션이 {sessions}개예요",
+    "wideSubagent": "도구를 80번 넘게 부른 하위 에이전트가 {count}개예요",
+    "longCall": "세션을 3분 넘게 붙잡은 명령이 {count}개예요"
+  },
+  "privacy": "이 화면은 아무것도 이 Mac 밖으로 보내지 않아요. 파일은 내가 버튼을 눌렀을 때만 바뀌어요.",
+  "noFolder": "폴더를 열면 내 차례가 보여요",
   "more": "{count}개 더 보기",
   "gone": "다른 곳에서 이미 정해져서 아무것도 열지 않았어요.",
   "notRead": {
+    "sessions": "지금은 Claude Code 세션을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
     "harness": "지금은 하네스 제안을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
     "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요."
   },
   "notReadPlace": {
+    "sessions": "에이전트 화면",
     "harness": "하네스",
     "vault": "미검증"
   },
-  "organizationRedirect": "조직 폴더에서는 당신을 기다리는 것이 오늘 화면에 있어서 오늘을 열었어요."
+  "organizationRedirect": "조직 폴더에서는 내 차례가 오늘 화면에 있어서 오늘을 열었어요."
 }

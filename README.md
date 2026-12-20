@@ -82,7 +82,8 @@ Also in a code folder:
 - **Automations** runs checks on a schedule and shows what each run found; open it from **Settings** › **Ontology folder** › **Scheduled checks**. [Automations](docs/features/automations.md)
 - **Harness** also has **Improve**, up to three proposed notes from how your Claude Code sessions went, and **Conflicts**, branches in your worktrees that will collide. Both run on macOS. [Harness](docs/features/harness.md)
 - **Search by meaning** in the Wiki finds passages in other words or another language, with a model on your computer; it is off until you set it up. [Wiki](docs/features/library/workspace.md)
-- **Agents** lists what only you decide first, under Needs input: an agent stopped on a permission, a Claude Code session waiting, and open decisions; each row opens where it is decided. Under Working it shows which agent works in which Git worktree now and whether its work is merged. Press `g` then `w`. [Agents](docs/features/work-status.md), [Needs input](docs/features/for-you.md)
+- **Needs input** lists what only you decide in one place: an agent stopped on a permission, a Claude Code session waiting, and open decisions; each row opens where it is decided. Press `g` then `y`. [Needs input](docs/features/for-you.md)
+- **Agents** shows which agent works in which Git worktree now and whether its work is merged; worktrees without an agent fold into one line. Press `g` then `w`. [Agents](docs/features/work-status.md)
 
 ### FDE: a map of a customer's organization
 

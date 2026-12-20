@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { FilePlus2, Library } from "lucide-react";
 
@@ -8,6 +8,8 @@ import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { cn } from "@/shared/lib/cn";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
+import { deadline } from "@/shared/lib/scheduling/delays";
+import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Chip, Surface, Tooltip } from "@/shared/ui";
 import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, DOCK_SETTLE_FALLBACK_MS } from "@/widgets/acp-chat-panel";
 
@@ -129,13 +131,19 @@ export function LibraryAgentDock({
   if (open && !standing) setStanding(true);
   /*
    * The conversation's first mount is the opening's heaviest work, so a dock that opens draws its frame
-   * and surface on time and mounts the panel a frame later; a dock born open has no entrance to protect.
+   * and surface on time and mounts the panel after the browser's next turn, as a transition that yields
+   * to input; a dock born open has no entrance to protect.
    */
   const [panelMounted, setPanelMounted] = useState(open);
   useEffect(() => {
     if (!standing || panelMounted) return;
-    const frame = window.requestAnimationFrame(() => setPanelMounted(true));
-    return () => window.cancelAnimationFrame(frame);
+    let live = true;
+    void yieldToFrame().then(() => {
+      if (live) startTransition(() => setPanelMounted(true));
+    });
+    return () => {
+      live = false;
+    };
   }, [panelMounted, standing]);
   /* The session starts once the dock has its width, however it opened, not only for a door's request. */
   const [settled, setSettled] = useState(false);
@@ -148,24 +156,25 @@ export function LibraryAgentDock({
     if (!open) bornOpenRef.current = false;
   }, [open]);
 
+  // The flag falls with the dock, so the next opening waits for its own width.
+  if (!open && settled) setSettled(false);
   useEffect(() => {
-    if (!open) {
-      // A frame later, like the enabling below: the flag falls with the dock, never inside
-      // the render that closed it.
-      const frame = window.requestAnimationFrame(() => setSettled(false));
-      return () => window.cancelAnimationFrame(frame);
-    }
+    if (!open) return;
     const wide =
       typeof window === "undefined" || typeof window.matchMedia !== "function"
         ? true
         : window.matchMedia("(min-width: 1280px)").matches;
-    // Wide and not born open: the width transition's end is the handoff (below), or the timer when none runs.
-    if (wide && !bornOpenRef.current) {
-      const timer = window.setTimeout(() => setSettled(true), DOCK_SETTLE_FALLBACK_MS);
-      return () => window.clearTimeout(timer);
-    }
-    const frame = window.requestAnimationFrame(() => setSettled(true));
-    return () => window.cancelAnimationFrame(frame);
+    // Wide and not born open: the width transition's end is the handoff (below); the deadline stands
+    // in when no transition runs (reduced motion, the launch cover holding the app still).
+    if (wide && !bornOpenRef.current) return deadline(() => setSettled(true), DOCK_SETTLE_FALLBACK_MS);
+    // No width moves: the session starts once the browser has drawn the opened dock.
+    let live = true;
+    void yieldToFrame().then(() => {
+      if (live) setSettled(true);
+    });
+    return () => {
+      live = false;
+    };
   }, [open]);
 
   /*
@@ -185,26 +194,36 @@ export function LibraryAgentDock({
       const active = document.activeElement;
       const node = active instanceof HTMLElement && active !== document.body && !frameRef.current?.contains(active) ? active : null;
       openerRef.current = { node, testId: node?.getAttribute("data-testid") ?? null };
-      /* `Surface` mounts its node a frame or two after `open`, so the move waits for it —
-         bounded, and abandoned the moment the dock is shut again. */
-      let tries = 0;
+      /* `Surface` mounts its node after `open`, and the conversation its composer after the dock, so
+         the move waits for them as the dock's DOM changes. It is abandoned once the dock is shut
+         again or the person presses a key or the pointer. */
       const land = () => {
-        if (!wasOpenRef.current) return;
+        if (!wasOpenRef.current) return true;
         const surface = surfaceRef.current;
-        if (surface) {
-          /* The composer when it takes text; the dock itself otherwise — a composer that
-             cannot take focus yet (disabled, or not laid out) leaves focus where it was. */
-          const composer = surface.querySelector<HTMLTextAreaElement>("textarea:not([disabled])");
-          composer?.focus({ preventScroll: true });
-          if (!surface.contains(document.activeElement)) surface.focus({ preventScroll: true });
-          /* The conversation mounts a frame after the dock, so the dock holds focus until its
-             composer exists; a focus the person has since moved inside the dock is left alone. */
-          const waitsForComposer = composer === null && document.activeElement === surface;
-          if (surface.contains(document.activeElement) && !waitsForComposer) return;
-        }
-        if (++tries < 30) window.requestAnimationFrame(land);
+        if (!surface) return false;
+        /* The composer when it takes text; the dock itself otherwise — a composer that
+           cannot take focus yet (disabled, or not laid out) leaves focus where it was. */
+        const composer = surface.querySelector<HTMLTextAreaElement>("textarea:not([disabled])");
+        composer?.focus({ preventScroll: true });
+        if (!surface.contains(document.activeElement)) surface.focus({ preventScroll: true });
+        /* The dock holds focus until its composer exists; a focus the person has since moved
+           inside the dock is left alone. */
+        const waitsForComposer = composer === null && document.activeElement === surface;
+        return surface.contains(document.activeElement) && !waitsForComposer;
       };
-      window.requestAnimationFrame(land);
+      const frame = frameRef.current;
+      if (land() || !frame) return;
+      const observer = new MutationObserver(() => {
+        if (land()) stop();
+      });
+      function stop() {
+        observer.disconnect();
+        window.removeEventListener("keydown", stop, true);
+        window.removeEventListener("pointerdown", stop, true);
+      }
+      observer.observe(frame, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "inert", "hidden"] });
+      window.addEventListener("keydown", stop, true);
+      window.addEventListener("pointerdown", stop, true);
       return;
     }
     /* Only when the close left the keyboard nowhere — inside the now-inert dock or on
@@ -231,12 +250,12 @@ export function LibraryAgentDock({
     const onFocusOut = (event: FocusEvent) => {
       const surface = surfaceRef.current;
       if (!surface || event.relatedTarget || !surface.contains(event.target as Node)) return;
-      window.requestAnimationFrame(() => {
-        const active = document.activeElement;
-        if (surfaceRef.current && document.hasFocus() && (active === null || active === document.body)) {
-          surfaceRef.current.focus({ preventScroll: true });
-        }
-      });
+      /* While `focusout` runs, a focus dropped to nowhere already reads as `body`; a window losing
+         focus keeps its element active and reports no focus, so it is left alone. */
+      const active = document.activeElement;
+      if (document.hasFocus() && (active === null || active === document.body)) {
+        surface.focus({ preventScroll: true });
+      }
     };
     document.addEventListener("focusout", onFocusOut, true);
     return () => document.removeEventListener("focusout", onFocusOut, true);

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
@@ -58,7 +58,7 @@ import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
 import { ColdStartCover } from "./ColdStartCover";
 import { VaultOpeningStage, vaultOpeningWords, type VaultOpeningWords } from "./VaultOpeningStage";
-import { beginMapNavigation, cancelMapNavigation, useMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
+import { beginMapNavigation, cancelMapNavigation, landMapNavigationFocus, useMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
 import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
 import { topologyReturnAddress } from "@/entities/knowledge-graph";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
@@ -104,6 +104,10 @@ function ShellColumn({ children }: { children: ReactNode }) {
   );
   const mapPending = useMapNavigationPending();
   const busy = mapPending !== null;
+  // The commit that drops `busy` has lifted `inert` off the page: the canvas can take focus now.
+  useLayoutEffect(() => {
+    if (!busy) landMapNavigationFocus();
+  }, [busy]);
   const paneNavigation = useMemo<PaneNavigation>(() => ({
     pathname,
     crossfadeTo: (href, navigatePane) => {
@@ -280,7 +284,7 @@ function AppNavRailSlot() {
   const { rail: workRuns, meaningRunId } = useRailWorkRuns();
 
   // The `G` keys reach every destination the folder earns; the rail draws fewer tiles
-  // (`railDestinationsForVaultShape`), so a codebase folder's Automations, For you and setup Agents have keys and no tile.
+  // (`railDestinationsForVaultShape`), so a codebase folder's Automations and setup Agents have keys and no tile.
   const vaultShape = vault.manifest ? contentsOfFolder(vault.manifest).shape : null;
   const visibleDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
   const automationsBusy = workRuns.some((run) => run.destination === "automations");
@@ -289,8 +293,8 @@ function AppNavRailSlot() {
     [vault.example, vaultShape, automationsBusy],
   );
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  // Only the codebase rail's Agents tile carries the Needs input count, so only there is it read.
-  const forYouShown = Boolean(vault.manifest) && railDestinations.has("workStatus");
+  // Only the codebase rail draws Needs input, so only there is its count read.
+  const forYouShown = Boolean(vault.manifest) && railDestinations.has("forYou");
   const forYouCount = useForYouCount(forYouShown ? rootPath : null, vault.manifest);
   // The count the Git screen shows beside Commit, so the tile never counts what git has recorded.
   const gitDirtyCount = useUncommittedCount(rootPath, vault.manifest);

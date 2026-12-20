@@ -1,33 +1,33 @@
 # No Atlas server: what stays on disk, what leaves
 
 > Auto-loaded. Layer 1: choose one Markdown folder and begin; `forbidden.md`
-> owns optional Layer 2. Public copy never says "local-first" (`4ec978df`).
+> owns Layer 2. Public copy never says "local-first" (`4ec978df`).
 
 ## Layer 1 promises
 
 1. **Start without a gate.** `pnpm desktop:dev` opens a usable first screen;
    no login or access check.
-2. **Choose a folder and continue.** The app opens a Markdown folder straight
-   into the map and editing; the website opens none.
+2. **Choose a folder and continue.** The app opens a Markdown folder into the
+   map and editing; the website opens none.
 3. **The answer lives on the user's disk.** Vault frontmatter is the ontology;
    only the user's files hold it. Atlas keeps beside them only:
    - what it can rebuild or ask again: folder records and grants,
      preferences, the app's index;
-   - the agent undo store: a turn's files, copied at its start only to restore
-     them, never read as the ontology, pruned to the last conversations and
-     deleted with an unlisted folder's state;
+   - the agent undo store: a turn's files, kept only to restore them, never
+     read as the ontology, pruned to the last conversations and deleted with
+     an unlisted folder's state;
    - a line per live hosted agent session (repository, worktree, tool, start
      time), gone when it ends, is dismissed, or its place is ungranted or
      unlisted;
+   - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
    - what `surface-exceptions.md` names.
 4. **Single-person first.** One person's folder before any team.
 
 ## What leaves the computer
 
 - Each outbound path is a row of
-  `src/widgets/app-settings-menu/model/outbound-paths.ts` (Settings and
-  `docs/guide/trust.md` list them); `outbound-inventory.contract.test.ts`
-  fails on an unlisted host. Only the update check runs unasked, and it can
+  `src/widgets/app-settings-menu/model/outbound-paths.ts`, which Settings
+  lists; `outbound-inventory.contract.test.ts` fails on an unlisted host. Only the update check runs unasked, and it can
   be turned off; a new unasked transfer needs a decision record.
 - An LLM connection (own key or local model) is opt-in, says what leaves,
   and logs each transfer locally.
@@ -45,7 +45,7 @@
   folder records (path, counts, kind, map picture), preferences live in
   localStorage, and the derived index only what files recompute: no user
   state, edits, approvals or drafts. The files on disk win.
-- Do not pre-install authentication for a future cloud mode.
+- Pre-install no authentication for a future cloud mode.
 
 ## Security
 

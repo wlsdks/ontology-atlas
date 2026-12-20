@@ -1103,3 +1103,41 @@ test("desktop release tag gate refuses a tag when only the MCP server version la
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("desktop release tag gate reads the tag commit's versions with --ref while main has moved past it", () => {
+  // The release runs main's head and admits an older commit; main may already carry the next version.
+  const root = mkdtempSync(join(tmpdir(), "release-tag-ref-"));
+  const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8" }).stdout.trim();
+  const files = ["package.json", "vite.config.ts", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml", "mcp/package.json", "src/views/download/lib/release/release-facts.ts"];
+  const setVersion = (next) => {
+    for (const file of ["package.json", "src-tauri/tauri.conf.json", "mcp/package.json"]) {
+      writeFileSync(join(root, file), JSON.stringify({ ...JSON.parse(readFileSync(join(root, file), "utf8")), version: next }));
+    }
+    const cargo = readFileSync(join(root, "src-tauri/Cargo.toml"), "utf8");
+    writeFileSync(join(root, "src-tauri/Cargo.toml"), cargo.replace(/(\[package\][\s\S]*?\nversion\s*=\s*")[^"]+"/, `$1${next}"`));
+    git("add", "-A");
+    git("-c", "user.name=Release", "-c", "user.email=release@example.com", "commit", "-q", "-m", `chore: version ${next}`);
+    return git("rev-parse", "HEAD");
+  };
+  const check = (...args) => spawnSync(process.execPath, [join(process.cwd(), "scripts/desktop-release/check-macos-release-tag.mjs"), "--tag=v7.0.0", ...args], { cwd: root, encoding: "utf8" });
+  try {
+    for (const file of files) {
+      mkdirSync(join(root, file, ".."), { recursive: true });
+      writeFileSync(join(root, file), readFileSync(file));
+    }
+    git("init", "-q", "-b", "main");
+    const tagged = setVersion("7.0.0");
+    const moved = setVersion("7.0.1");
+
+    const atTag = check(`--ref=${tagged}`);
+    assert.equal(atTag.status, 0, atTag.stderr);
+    const workingTree = check();
+    assert.equal(workingTree.status, 1, "main's head holds 7.0.1");
+    assert.match(workingTree.stderr, /package=7\.0\.1/);
+    const atHead = check(`--ref=${moved}`);
+    assert.equal(atHead.status, 1);
+    assert.match(atHead.stderr, /package=7\.0\.1/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

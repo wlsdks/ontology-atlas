@@ -54,23 +54,35 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
     closeRef.current?.focus({ preventScroll: true });
     return () => {
       /*
-       * Restore after the panel is gone or put away and the target is focusable;
-       * stand down once focus moves elsewhere, or after about 0.66s.
+       * Restore once the panel is gone or put away and the target is focusable, as the page's DOM
+       * changes, and again if a route container takes focus back from it; stand down once focus moves
+       * anywhere else or the person presses a key or the pointer.
        */
-      let frames = 0;
-      const restore = () => {
+      const targetNow = () => (origin?.isConnected && !origin.closest('[inert]')
+        ? origin : returnFocusSelector ? document.querySelector<HTMLElement>(returnFocusSelector) : null);
+      const settle = () => {
         const current = document.activeElement;
-        if (!isPageContainer(current) && current?.isConnected && !panel?.contains(current)) return;
-        const target = origin?.isConnected && !origin.closest('[inert]')
-          ? origin : returnFocusSelector ? document.querySelector<HTMLElement>(returnFocusSelector) : null;
-        const putAway = !panel?.isConnected || !!panel.closest('[inert]');
-        if (putAway && target?.isConnected && !target.closest('[inert]')) {
-          focusWithoutTooltip(target, { preventScroll: true });
+        const target = targetNow();
+        if (current === target) return;
+        if (!isPageContainer(current) && current?.isConnected && !panel?.contains(current)) {
+          stop();
           return;
         }
-        if ((frames += 1) < 40) window.requestAnimationFrame(restore);
+        const putAway = !panel?.isConnected || !!panel.closest('[inert]');
+        if (putAway && target?.isConnected && !target.closest('[inert]')) focusWithoutTooltip(target, { preventScroll: true });
       };
-      window.requestAnimationFrame(restore);
+      const observer = new MutationObserver(settle);
+      function stop() {
+        observer.disconnect();
+        document.removeEventListener('focusin', settle, true);
+        window.removeEventListener('keydown', stop, true);
+        window.removeEventListener('pointerdown', stop, true);
+      }
+      observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['inert', 'hidden'] });
+      document.addEventListener('focusin', settle, true);
+      window.addEventListener('keydown', stop, true);
+      window.addEventListener('pointerdown', stop, true);
+      settle();
     };
   }, [open, returnFocusSelector, takesFocusOnOpenRef]);
   /* A failure is one readable sentence; the raw exception stays folded under it. */

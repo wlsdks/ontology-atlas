@@ -23,7 +23,7 @@ describe('kept agent panels', () => {
     vi.useFakeTimers();
     keptPanels.seat('map:a', props('/a'));
     keptPanels.leave('map:a');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     expect(keys()).toEqual([]);
   });
 
@@ -32,10 +32,10 @@ describe('kept agent panels', () => {
     keptPanels.seat('map:a', props('/a'));
     keptPanels.busyReporter('map:a')(true);
     keptPanels.leave('map:a');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     expect(keys()).toEqual(['map:a']);
     keptPanels.busyReporter('map:a')(false);
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     expect(keys()).toEqual(['map:a']);
   });
 
@@ -44,7 +44,7 @@ describe('kept agent panels', () => {
     const first = keptPanels.seat('map:a', props('/a'));
     keptPanels.busyReporter('map:a')(true);
     keptPanels.leave('map:a');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     expect(keptPanels.seat('map:a', props('/a'))).toBe(first);
     expect(keptPanels.read()[0]).toMatchObject({ seated: true, held: false });
   });
@@ -54,7 +54,7 @@ describe('kept agent panels', () => {
     const first = keptPanels.seat('map:a', props('/a'));
     keptPanels.leave('map:a');
     expect(keptPanels.seat('map:a', props('/a'))).toBe(first);
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     expect(keys()).toEqual(['map:a']);
   });
 
@@ -63,7 +63,7 @@ describe('kept agent panels', () => {
     keptPanels.seat('map:a', props('/a'));
     keptPanels.busyReporter('map:a')(true);
     keptPanels.leave('map:a');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     keptPanels.seat('library:a', props('/a'));
     expect(keys()).toEqual(['library:a']);
   });
@@ -73,7 +73,7 @@ describe('kept agent panels', () => {
     keptPanels.seat('library:a', props('/a'));
     keptPanels.busyReporter('library:a')(true, true);
     keptPanels.leave('library:a');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     keptPanels.seat('map:a', props('/a'));
     expect(keys()).toEqual(['library:a', 'map:a']);
   });
@@ -83,10 +83,10 @@ describe('kept agent panels', () => {
     keptPanels.seat('library:a', props('/a', { turnReadOnly: () => true }));
     keptPanels.busyReporter('library:a')(true, true);
     keptPanels.leave('library:a');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     keptPanels.seat('library:a', props('/a', { turnReadOnly: () => false }));
     keptPanels.leave('library:a');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     keptPanels.seat('map:a', props('/a'));
     expect(keys()).toEqual(['library:a', 'map:a']);
   });
@@ -96,7 +96,7 @@ describe('kept agent panels', () => {
     keptPanels.seat('library:a', props('/a'));
     keptPanels.busyReporter('library:a')(true, false);
     keptPanels.leave('library:a');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     keptPanels.seat('map:a', props('/a'));
     expect(keys()).toEqual(['map:a']);
   });
@@ -107,7 +107,7 @@ describe('kept agent panels', () => {
     keptPanels.seat('library:a:claude', props('/a', { parksTurns: 'chosen' }));
     keptPanels.busyReporter('library:a:claude')(true, false, true, stop);
     keptPanels.leave('library:a:claude');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     expect(folderHolder('map:a', '/a')?.stop).toBe(stop);
     expect(folderHolder('map:b', '/b')).toBeNull();
     keptPanels.seat('map:a', props('/a'));
@@ -121,7 +121,7 @@ describe('kept agent panels', () => {
     keptPanels.seat('library:a:claude', props('/a', { parksTurns: 'chosen' }));
     keptPanels.busyReporter('library:a:claude')(true, false, false);
     keptPanels.leave('library:a:claude');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     expect(keys()).toEqual([]);
   });
 
@@ -130,7 +130,7 @@ describe('kept agent panels', () => {
     const first = keptPanels.seat('library:a:claude', props('/a', { parksTurns: 'chosen' }));
     keptPanels.busyReporter('library:a:claude')(true, false, false, null, true);
     keptPanels.leave('library:a:claude');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     expect(keys()).toEqual(['library:a:claude']);
     expect(keptPanels.seat('library:a:claude', props('/a', { parksTurns: 'chosen' }))).toBe(first);
   });
@@ -140,7 +140,7 @@ describe('kept agent panels', () => {
     keptPanels.seat('library:a:claude', props('/a', { parksTurns: 'chosen' }));
     keptPanels.busyReporter('library:a:claude')(true, false, false, null, true);
     keptPanels.leave('library:a:claude');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     keptPanels.busyReporter('library:a:claude')(true, false, false, null, false);
     expect(keys()).toEqual([]);
   });
@@ -150,7 +150,7 @@ describe('kept agent panels', () => {
     keptPanels.seat('map:a', props('/a'));
     keptPanels.busyReporter('map:a')(true);
     keptPanels.leave('map:a');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     keptPanels.seat('library:a', props('/a', { sessionEnabled: false }));
     expect(keys()).toEqual(['map:a', 'library:a']);
   });
@@ -160,7 +160,7 @@ describe('kept agent panels', () => {
     keptPanels.seat('map:a', props('/a'));
     keptPanels.busyReporter('map:a')(true);
     keptPanels.leave('map:a');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     keptPanels.seat('map:b', props('/b'));
     expect(keys()).toEqual(['map:a', 'map:b']);
     keptPanels.busyReporter('map:a')(false);
@@ -199,7 +199,7 @@ describe('kept agent panels', () => {
     expect(keptAwayRuntimeId()).toBeNull();
     keptPanels.busyReporter('map:a:codex')(true);
     keptPanels.leave('map:a:codex');
-    vi.runAllTimers();
+    keptPanels.dropLeft();
     expect(keptAwayRuntimeId()).toBe('codex');
   });
 });

@@ -35,10 +35,3 @@ export function resolveCommitTree({ repo, sha, readJson, fail }) {
   if (!FULL_SHA.test(tree ?? "")) fail(`commit ${sha} did not resolve to a Git tree.`);
   return String(tree).toLowerCase();
 }
-
-export function requireDefaultBranchCommit({ repo, branch, readJson, fail }) {
-  const ref = readJson(["api", `repos/${repo}/git/ref/heads/${branch}`]);
-  const object = requireGitObject(ref?.object, `${repo} ${branch} head`, fail);
-  if (object.type !== "commit") fail(`${repo} ${branch} head is not a commit.`);
-  return object.sha;
-}

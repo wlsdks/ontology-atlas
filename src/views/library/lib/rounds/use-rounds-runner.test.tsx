@@ -69,6 +69,8 @@ vi.mock('@/entities/vault-session', () => ({
   useLocalVaultState: () => h.vault,
   useLocalVaultActions: () => h.vault,
   useAgentServer: () => h.agentServer,
+  heldFolderOf: () => null,
+  useRevisionPast: ((past) => () => past)(async () => false),
 }));
 vi.mock('@/entities/library-round', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/library-round')>()),

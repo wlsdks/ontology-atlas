@@ -344,8 +344,7 @@
   },
   "group": {
     "working": "Working",
-    "resting": "Resting",
-    "needsInput": "Needs input"
+    "resting": "Resting"
   },
   "withoutAgent": "Worktrees without an agent ({count, number})",
   "row": {

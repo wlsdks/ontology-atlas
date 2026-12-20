@@ -44,6 +44,8 @@ interface Props {
   trailChip?: ReactNode;
   /** The active concept set and what it offers: a mode you are in, with its own exit. */
   conceptSetChip?: ReactNode;
+  /** A count the map can show as a lens (the workarounds chip), after the bar. */
+  lensChip?: ReactNode;
   /** Search, View and the layout actions have nothing to act on before the first concept. */
   mapHasNoConcepts?: boolean;
 }
@@ -76,6 +78,7 @@ export function SearchHint({
   realmChip,
   trailChip,
   conceptSetChip,
+  lensChip,
   mapHasNoConcepts = false,
 }: Props) {
   const t = useTranslations('searchWidgets.hint');
@@ -239,6 +242,7 @@ export function SearchHint({
             </ChromeSegment>
           ) : null}
         </ChromeGroup>
+        {tools ? lensChip : null}
         {contextChips ? (
           // The context chips are modes you are in, each with its own exit; past `max-w-md`
           // each truncates its label (full text in hover and accessible name).
