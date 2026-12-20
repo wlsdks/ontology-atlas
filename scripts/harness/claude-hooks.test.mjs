@@ -379,48 +379,42 @@ const INJECT_HOOKS = [
   '.codex/hooks/inject-ontology-summary.sh',
 ];
 
-// Every node needs a `uid:`; without it the graph fails to compile and the hook stays silent, so
-// fixtures would compare an empty string to an empty string.
-const ALPHA_UID = '9b0f5a2c-7d31-4e58-b0c6-2f1a4e7d3c88';
-const BETA_UID = '4c7e1d90-6a2b-4f13-9d5e-8b0c3a6f2e41';
-
-// Clean vault — alpha depends on beta and beta exists → 0 unresolved.
-const CLEAN_VAULT = {
-  'alpha.md': `---\nkind: capability\nuid: ${ALPHA_UID}\nslug: alpha\ntitle: Alpha\ndependencies:\n  - beta\n---\n# Alpha\n`,
-  'beta.md': `---\nkind: capability\nuid: ${BETA_UID}\nslug: beta\ntitle: Beta\n---\n# Beta\n`,
-};
-
-// Vault with drift — alpha references a ghost slug that does not exist → 1
-// unresolved edge + 1 compile issue. The agent must notice this at session start.
-const DRIFT_VAULT = {
-  'alpha.md': `---\nkind: capability\nuid: ${ALPHA_UID}\nslug: alpha\ntitle: Alpha\ndependencies:\n  - beta\n  - ghost-nonexistent\n---\n# Alpha\n`,
-  'beta.md': `---\nkind: capability\nuid: ${BETA_UID}\nslug: beta\ntitle: Beta\n---\n# Beta\n`,
-};
-
-// **A vault that does not even compile** — the state anyone actually produces by
-// adding a node by hand (no `uid:`). If the hook is silent here, that session
-// starts with no ontology context at all and no idea why it is quiet.
-const BROKEN_VAULT = {
-  'alpha.md': '---\nkind: capability\nslug: alpha\ntitle: Alpha\n---\n# Alpha\n',
-};
+// The hook asks the checkout's MCP server for an overview; here a stand-in server answers. These tests
+// prove how the hook turns an answer or a refusal into session context. A real server tied them to
+// a program built from the current Rust sources, so every push after a Rust change failed with "the
+// built MCP server is older than this checkout" until someone rebuilt it (2026-12-20). The fields
+// the stand-in answers with are `OverviewAnswer` in
+// `src-tauri/crates/ontology-graph/src/query/selection/graph_summary.rs`.
+const overview = ({ nodes, unresolvedEdges = 0, issues = 0 }) => JSON.stringify({
+  operation: 'overview',
+  byKind: nodes ? { capability: nodes } : {},
+  graph: { nodes, edges: 1, resolvedEdges: 1 - unresolvedEdges, unresolvedEdges, ambiguousAliases: 0, issues },
+});
 
 // python3 builds the summary body, so silence is correct where it is absent —
 // skip.
 const hasPython = spawnSync('python3', ['--version']).status === 0;
 
-async function writeVault(files) {
-  const directory = await mkdtemp(join(tmpdir(), 'ontology-atlas-hook-'));
-  for (const [name, content] of Object.entries(files)) {
-    await writeFile(join(directory, name), content);
-  }
-  return directory;
-}
-
-function runInjectHook(hookPath, vaultDir) {
-  return spawnSync('bash', [hookPath], {
-    env: { ...process.env, CLAUDE_PROJECT_DIR: '', OATLAS_VAULT: vaultDir },
-    encoding: 'utf8',
-  });
+/** Runs both inject hooks in a checkout whose MCP server prints `answer` or refuses with `refusal`. */
+async function runInjectHooks(t, { answer, refusal }) {
+  const root = await mkdtemp(join(tmpdir(), 'ontology-atlas-hook-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const checkout = join(root, 'checkout');
+  const vault = join(root, 'vault');
+  await mkdir(join(checkout, 'mcp', 'scripts'), { recursive: true });
+  await mkdir(vault);
+  assert.equal(spawnSync('git', ['init', '-q', checkout]).status, 0, 'fixture requires git init');
+  await writeFile(join(checkout, 'mcp', 'scripts', 'call-tool.mjs'), answer === undefined
+    ? `process.stderr.write(${JSON.stringify(`${refusal}\n`)}); process.exit(1);\n`
+    : `process.stdout.write(${JSON.stringify(`${answer}\n`)});\n`);
+  return INJECT_HOOKS.map((hook) => ({
+    hook,
+    result: spawnSync('bash', [resolve(hook)], {
+      cwd: checkout,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: '', OATLAS_VAULT: vault },
+      encoding: 'utf8',
+    }),
+  }));
 }
 
 describe('inject-ontology-summary health awareness', () => {
@@ -429,22 +423,16 @@ describe('inject-ontology-summary health awareness', () => {
       t.skip('python3 unavailable — hook is silent by design');
       return;
     }
-    const directory = await writeVault(CLEAN_VAULT);
-    try {
-      for (const hook of INJECT_HOOKS) {
-        const result = runInjectHook(hook, directory);
-        assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        // The hook's stdout names the fix when the tools cannot start (`pnpm mcp:build-binary`).
-        assert.match(result.stdout, /Ontology vault: 2 nodes/, `${hook}: census present\n${result.stdout}`);
-        assert.ok(result.stdout.length < 500, `${hook}: session context stays compact`);
-        assert.doesNotMatch(
-          result.stdout,
-          /Needs attention/,
-          `${hook}: clean vault must not emit a health warning (no noise)`,
-        );
-      }
-    } finally {
-      await rm(directory, { recursive: true, force: true });
+    for (const { hook, result } of await runInjectHooks(t, { answer: overview({ nodes: 2 }) })) {
+      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+      // The hook's stdout names the fix when the tools cannot start (`pnpm mcp:build-binary`).
+      assert.match(result.stdout, /Ontology vault: 2 nodes/, `${hook}: census present\n${result.stdout}`);
+      assert.ok(result.stdout.length < 500, `${hook}: session context stays compact`);
+      assert.doesNotMatch(
+        result.stdout,
+        /Needs attention/,
+        `${hook}: clean vault must not emit a health warning (no noise)`,
+      );
     }
   });
 
@@ -453,63 +441,46 @@ describe('inject-ontology-summary health awareness', () => {
       t.skip('python3 unavailable — hook is silent by design');
       return;
     }
-    const directory = await writeVault(DRIFT_VAULT);
-    try {
-      for (const hook of INJECT_HOOKS) {
-        const result = runInjectHook(hook, directory);
-        assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        assert.match(result.stdout, /Needs attention/, `${hook}: drift surfaced\n${result.stdout}`);
-        assert.match(result.stdout, /unresolved edge/, `${hook}: names the unresolved edge`);
-        assert.match(
-          result.stdout,
-          /call-tool\.mjs .* query_ontology '\{"operation":"health"\}'/,
-          `${hook}: points to a fix command`,
-        );
-      }
-    } finally {
-      await rm(directory, { recursive: true, force: true });
+    for (const { hook, result } of await runInjectHooks(t, { answer: overview({ nodes: 2, unresolvedEdges: 1, issues: 1 }) })) {
+      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+      assert.match(result.stdout, /Needs attention/, `${hook}: drift surfaced\n${result.stdout}`);
+      assert.match(result.stdout, /unresolved edge/, `${hook}: names the unresolved edge`);
+      assert.match(
+        result.stdout,
+        /call-tool\.mjs .* query_ontology '\{"operation":"health"\}'/,
+        `${hook}: points to a fix command`,
+      );
     }
   });
 
   // The hook's silence convention had a hole: the old code was
   // `2>/dev/null … || exit 0`, which flattened **could not invoke the tool** and
   // **found the vault but could not read it** into the same silence. The latter is
-  // the moment a session most needs to hear about — and adding one node by hand puts
-  // you in exactly that state.
+  // the moment a session most needs to hear about — and adding one node by hand (no
+  // `uid:`) puts you in exactly that state.
   it('speaks up: a vault that is found but will not compile is never silent', async (t) => {
     if (!hasPython) {
       t.skip('python3 unavailable — hook is silent by design');
       return;
     }
-    const directory = await writeVault(BROKEN_VAULT);
-    try {
-      for (const hook of INJECT_HOOKS) {
-        const result = runInjectHook(hook, directory);
-        // It never blocks the session — a SessionStart hook always exits 0.
-        assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        assert.match(result.stdout, /will not compile/, `${hook}: does not stay silent\n${result.stdout}`);
-        assert.match(result.stdout, /missing-uid/, `${hook}: names what is broken`);
-        assert.match(result.stdout, /call-tool\.mjs .* query_ontology '\{"operation":"health"\}'/, `${hook}: names the command that fixes it`);
-        assert.ok(result.stdout.length < 700, `${hook}: session context stays short`);
-      }
-    } finally {
-      await rm(directory, { recursive: true, force: true });
+    const refusal = 'Error: vault does not compile: alpha.md: missing-uid (every node needs a uid)';
+    for (const { hook, result } of await runInjectHooks(t, { refusal })) {
+      // It never blocks the session — a SessionStart hook always exits 0.
+      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+      assert.match(result.stdout, /will not compile/, `${hook}: does not stay silent\n${result.stdout}`);
+      assert.match(result.stdout, /missing-uid/, `${hook}: names what is broken`);
+      assert.match(result.stdout, /call-tool\.mjs .* query_ontology '\{"operation":"health"\}'/, `${hook}: names the command that fixes it`);
+      assert.ok(result.stdout.length < 700, `${hook}: session context stays short`);
     }
   });
 
   // The silence convention itself must hold — adding no noise to a repository with
   // no vault is this hook's original contract. This measures that the check above
   // did not widen it.
-  it('stays silent, as before, when there is no vault at all', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'ontology-atlas-hook-empty-'));
-    try {
-      for (const hook of INJECT_HOOKS) {
-        const result = runInjectHook(hook, directory);
-        assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        assert.equal(result.stdout, '', `${hook}: says nothing in an empty folder`);
-      }
-    } finally {
-      await rm(directory, { recursive: true, force: true });
+  it('stays silent, as before, when there is no vault at all', async (t) => {
+    for (const { hook, result } of await runInjectHooks(t, { answer: overview({ nodes: 0 }) })) {
+      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+      assert.equal(result.stdout, '', `${hook}: says nothing in an empty folder`);
     }
   });
 });

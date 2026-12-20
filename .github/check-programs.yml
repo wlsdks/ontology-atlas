@@ -77,7 +77,7 @@ checks:
   test-ci-impact: pnpm test:ci:impact
   test-ci-prepush-test: node --test scripts/ci/prepush.test.mjs
   test-ci-run-playwright-ci-test: node --test scripts/ci/run-playwright-ci.test.mjs
-  test-ci-run-playwright-ci-test-ci-vitest-shard-sequence-1ac6ce01: node --test scripts/ci/run-playwright-ci.test.mjs scripts/ci/vitest-shard-sequencer.test.mjs scripts/ci/prepush.test.mjs scripts/ci/prepush-times-record.test.mjs scripts/lib/prepush/push-times-record.test.mjs scripts/lib/prepush/unit-pass-record.test.mjs
+  test-ci-run-playwright-ci-test-ci-vitest-shard-sequence-2423e463: node --test scripts/ci/run-playwright-ci.test.mjs scripts/ci/vitest-shard-sequencer.test.mjs scripts/ci/prepush.test.mjs scripts/ci/prepush-times-record.test.mjs scripts/lib/prepush/push-times-record.test.mjs
   test-ci-vitest-shard-sequencer-test: node --test scripts/ci/vitest-shard-sequencer.test.mjs
   test-claude-hooks: pnpm test:claude:hooks
   test-contracts: pnpm test:contracts
@@ -132,7 +132,6 @@ checks:
   verify-linux-check-glibc-floor: node scripts/verify-linux/check-glibc-floor.mjs
   verify-linux-verify-linux-app-launch: node scripts/verify-linux/verify-linux-app-launch.mjs
   verify-windows-verify-windows-app-launch: node scripts/verify-windows/verify-windows-app-launch.mjs
-  vitest-on-reached-unit-files: vitest run on the unit files the change reaches
   vitest-run-project-contract-node-project-contract-node-aea76e99: vitest run --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks
   vitest-run-src-shared-lib-cn-test-ts: vitest run src/shared/lib/cn.test.ts
 programs:
@@ -142,11 +141,6 @@ programs:
   - command: node scripts/ci/classify-change.mjs
     checks: []
   - command: node scripts/ci/prepush-times-record.mjs
-    checks: []
-  - command: node scripts/ci/prepush-unit-plan.mjs
-    checks:
-      - vitest-on-reached-unit-files
-  - command: node scripts/ci/prepush-unit-record.mjs
     checks: []
   - command: node scripts/ci/prune-superseded-caches.mjs
     checks: []
@@ -214,7 +208,7 @@ programs:
       - test-ci-impact
       - test-ci-prepush-test
       - test-ci-run-playwright-ci-test
-      - test-ci-run-playwright-ci-test-ci-vitest-shard-sequence-1ac6ce01
+      - test-ci-run-playwright-ci-test-ci-vitest-shard-sequence-2423e463
       - test-ci-vitest-shard-sequencer-test
       - test-claude-hooks
       - test-decisions
@@ -284,7 +278,6 @@ programs:
     checks:
       - knip
       - test-contracts
-      - vitest-on-reached-unit-files
       - vitest-run-project-contract-node-project-contract-node-aea76e99
       - vitest-run-src-shared-lib-cn-test-ts
   - command: node scripts/ci/run-ci-lane.mjs --lane=web
