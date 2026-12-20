@@ -101,10 +101,14 @@ run k at once took, per run, 9.6/17.1/31.8/33.0 s and, run twice per run,
 minute than one after another; three and four did no more, and every run took
 2-4 times as long. So 18 cores get two slots.
 
-A step also gets a share of the cores, so that all slots together fill the
-computer once instead of each starting a process per core: cores divided by
-slots, as `CARGO_BUILD_JOBS`, `NEXTEST_TEST_THREADS`, `RUST_TEST_THREADS` and
-`VITEST_MAX_WORKERS`. A value you set yourself stays. A step in a slot runs at
+A step also gets a share of the cores, so that all slots together fill two
+thirds of the computer instead of each starting a process per core: two thirds
+of the cores divided by slots (6 on an 18-core Mac), as `CARGO_BUILD_JOBS`,
+`NEXTEST_TEST_THREADS`, `RUST_TEST_THREADS` and `VITEST_MAX_WORKERS`; Vitest
+reads it everywhere, and the pre-push lanes get it too (`node --test` as its
+concurrency). The cap lowers the peak, not the work: Vitest at 6 workers
+instead of 9 used 6.4 cores on average instead of 8.7 and took a third longer
+for the same CPU seconds (2026-12-20). A value you set yourself stays. A step in a slot runs at
 a lower priority (nice 10), so your own programs come first; Playwright and
 `*.perf.*` steps keep the ordinary one, because they measure frames and time.
 CI gets neither.
