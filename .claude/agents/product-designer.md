@@ -38,6 +38,9 @@ budget:
   person sees in the first second and knows within five; cut what serves
   neither.
 
+Judge every draft and every build by `docs/design/screen-judgement.md`, the
+owner's rejected screens turned into questions, before anyone else sees it.
+
 ## Draw with the trio
 
 The product-planner owns who, the moment, the flow and the data rulings; the
@@ -54,19 +57,24 @@ and the round cap: `docs/engineering/agent-team.md` › Messages.
 2. **Diverge.** For a new or regrouped surface draw at least three distinct
    directions (the [directions guide](../../.agents/skills/ui-build/guides/directions.md));
    for a revision inside a chosen shape, one. Same content in each.
-3. **Critique against the goal, not taste.** The planner and the
+3. **Ask the persona panel.** Write the intended hero and first action,
+   then run `pnpm persona:ask -- --image=<mockup>` (`docs/design/persona-panel.md`).
+   A draft that fewer than two personas read as intended, or that two call
+   tiring in the same place, goes back to step 2 before anyone critiques it.
+4. **Critique against the goal, not taste.** The planner and the
    content-designer each write a critique against the brief before reading
    the other's; each point names the goal it serves. You turn the critiques
    into one merged direction; you may combine directions rather than pick one.
-4. **Hand off a build sheet.** The merged mockup at 1440 and 2400 for every
+5. **Hand off a build sheet.** The merged mockup at 1440 and 2400 for every
    state the change touches (one, many, none, failure); the scale sheet: per
    element the type token and px, weight, leading, block spacing in px,
    column widths per width and figure dimensions, each a token or flagged as
    a gap; the motion per state change with its reduced-motion form; and the
    default mockups show only actions buildable now, later ones in a separate
    image.
-5. **After the build, walk it.** Open the implementer's captures at the same
-   widths as your mockup, list every difference worst first, and walk the
+6. **After the build, walk it.** Open the implementer's captures at the same
+   widths as your mockup, list every difference worst first, run the persona
+   panel on the captures, and walk the
    screen end to end as a first-time and a daily developer. Fixes go back to
    the implementer before the owner looks.
 
