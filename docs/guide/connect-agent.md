@@ -100,6 +100,65 @@ After you trust it, `codex mcp list` should show `ontology-atlas`.
 To give a client read-only access, add `"OATLAS_READ_ONLY": "1"` to `env`. The
 server then lists only its read tools and refuses every write.
 
+## Connect OpenCode or Kilo
+
+The app has no **Connect** row for OpenCode or Kilo, so write their config
+yourself. Neither tool uses the `mcpServers` shape above: each takes a
+`command` list, the program first and then its arguments, and puts variables in
+`environment`. The examples point at the server inside the app; from a source
+checkout, use `["node", "/absolute/path/to/ontology-atlas/mcp/src/index.js"]`
+as the `command`.
+
+**OpenCode** reads `opencode.json` or `opencode.jsonc` at the root of your
+repository, or `~/.config/opencode/opencode.json` for every project
+([OpenCode: MCP servers](https://opencode.ai/docs/mcp-servers/),
+[config locations](https://opencode.ai/docs/config/)):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "ontology-atlas": {
+        "type": "local",
+        "command": ["/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp"],
+        "environment": { "OATLAS_VAULT": "/absolute/path/to/your/atlas" }
+      }
+    }
+  }
+}
+```
+
+**Kilo** reads `kilo.jsonc` or `kilo.json` at the root of your repository, the
+same file under `.kilo/`, or `~/.config/kilo/kilo.jsonc` for every project.
+The Kilo CLI and its VS Code extension read the same file
+([Kilo: using MCP](https://kilo.ai/docs/automate/mcp/using-in-kilo-code)). Kilo
+documents its servers directly under `mcp`, without `servers`:
+
+```json
+{
+  "mcp": {
+    "ontology-atlas": {
+      "type": "local",
+      "command": ["/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp"],
+      "environment": { "OATLAS_VAULT": "/absolute/path/to/your/atlas" }
+    }
+  }
+}
+```
+
+From the folder that holds the config, `opencode mcp list` or `kilo mcp list`
+should show `ontology-atlas` as connected. Read-only access works as above:
+add `"OATLAS_READ_ONLY": "1"` to `environment`.
+
+What does not work for these two tools:
+
+- The app writes no config for them, and **Confirm the connection** does not
+  check their files.
+- These examples were checked on 2026-12-20 with OpenCode 1.19.6 and the Kilo
+  CLI 7.10.0 only. The Kilo VS Code extension was not checked, and either tool
+  may change its config shape in a later version; its own documentation wins.
+
 ## Check the connection
 
 A config file on disk does not prove that the agent has loaded it. After the
