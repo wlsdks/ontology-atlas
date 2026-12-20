@@ -73,7 +73,8 @@ When the brief puts you in the design trio (`/ui-build` §0-P), the
 `product-designer` draws and the product-planner rules on what the screen
 holds. Read the designer's mockups as a person would and write your critique
 of their words before reading the planner's: each label, sentence and empty
-state judged against the lenses above, and every sentence that carries a
+state judged against the lenses above and the Words section of
+`docs/design/screen-judgement.md`, and every sentence that carries a
 quantity, comparison or time flagged where a figure would say it faster.
 Write it to the task folder; the lead delivers it.
 

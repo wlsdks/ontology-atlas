@@ -95,6 +95,9 @@ critique and rulings in the task folder.
   who meets this screen, at which moment and what they want done; whether the
   change serves that, and what you would drop or move instead. Name the one
   thing the result must achieve. Ask only what changes your answer.
+- **On every draft and build**, ask the questions of
+  `docs/design/screen-judgement.md` first: they are the screens the owner
+  rejected, and a spec that repeats one fails before review.
 - **On the designer's directions**: rule on data first: what each source
   really holds and what needs a new read or a decision, so no mockup draws a
   figure that does not exist. Then write your critique against the brief
