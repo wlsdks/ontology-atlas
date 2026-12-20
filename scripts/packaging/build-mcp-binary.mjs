@@ -110,7 +110,7 @@ console.log(`▸ cargo ${cargoArgs.join(' ')}`);
 const built = spawnSync('cargo', cargoArgs, { stdio: 'inherit', cwd: root });
 if (built.status !== 0) fail(`cargo build failed with exit ${built.status}`);
 
-const compiled = cargoProgramPath(root, triple, hostTriple, profile);
+const compiled = cargoProgramPath(root, triple, hostTriple, profile, process.env);
 if (!existsSync(compiled)) fail(`cargo reported success but ${compiled} is missing`);
 
 /*

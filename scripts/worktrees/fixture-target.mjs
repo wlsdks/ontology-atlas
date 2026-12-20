@@ -51,28 +51,30 @@ export function plantRepository(lock) {
   return { scratch, main, worktree };
 }
 
-/** What Cargo leaves beside the units: its note about the compiler and the files it locks. */
-export function plantTarget(worktree, { release = '1.100.0' } = {}) {
+/** What Cargo leaves beside the units: its note about the compiler and, per profile, the files it locks. */
+export function plantTarget(worktree, { release = '1.100.0', profiles = ['debug'] } = {}) {
   const target = path.join(worktree, 'src-tauri', 'target');
   put(target, '.rustc_info.json', JSON.stringify({ outputs: {
     1: { success: true, stdout: '___\nlib___.rlib\n' },
     2: { success: true, stdout: `rustc ${release} (0 2026-11-09)\nhost: ${HOST}\nrelease: ${release}\n` },
   } }));
-  for (const name of ['.cargo-lock', '.cargo-build-lock']) put(target, `debug/${name}`);
-  mkdirSync(path.join(target, 'debug/build'), { recursive: true });
+  for (const profile of profiles) {
+    for (const name of ['.cargo-lock', '.cargo-build-lock']) put(target, `${profile}/${name}`);
+    mkdirSync(path.join(target, profile, 'build'), { recursive: true });
+  }
   return target;
 }
 
 const hexOf = (hash) => Buffer.from(hash.toString(16).padStart(16, '0'), 'hex').reverse().toString('hex');
 
 /** One unit folder with Cargo's notes: its own hash and the hashes it was built against. */
-export function plantUnit(target, name, unit, { hash = 1n, uses = [], daysOld = 0, files = {} } = {}) {
-  const folder = path.join(target, 'debug/build', name, unit);
+export function plantUnit(target, name, unit, { hash = 1n, uses = [], daysOld = 0, files = {}, profile = 'debug' } = {}) {
+  const folder = path.join(target, profile, 'build', name, unit);
   const deps = uses.map((used) => `[7,"${name}",false,${used}]`).join(',');
   const planted = [
     put(folder, `fingerprint/lib-${name}`, hexOf(hash)),
     put(folder, `fingerprint/lib-${name}.json`, `{"rustc":4106920547260086991,"deps":[${deps}]}`),
-    put(folder, `out/lib${name}.rlib`, `${name} built in ${target}`),
+    put(folder, `out/lib${name}.rlib`, `${name} built in ${target} for ${profile}`),
     ...Object.entries(files).map(([file, text]) => put(folder, file, text)),
   ];
   const at = new Date(Date.now() - daysOld * DAY_MS);

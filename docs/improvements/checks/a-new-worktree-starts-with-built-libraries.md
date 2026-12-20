@@ -32,7 +32,8 @@ once 13 s.
 
 Copying the whole build folder: Cargo judges our own code by file times, said there was nothing to
 build and ran the other worktree's code. One shared folder for all, where branches can use each
-other's output. Copying release builds too: less processor time, the same wait.
+other's output. Release builds were left out at first, for saving processor time and no waiting;
+[a later change](release-builds-start-with-built-libraries.md) copies them too.
 
 ## What it can miss, and when to go back
 

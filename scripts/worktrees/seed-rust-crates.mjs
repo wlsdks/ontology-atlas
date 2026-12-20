@@ -6,9 +6,12 @@
  *
  *   node scripts/worktrees/seed-rust-crates.mjs [--say] [--from=<worktree>]
  *
- * The `post-checkout` hook runs it when `git worktree add` makes a folder. Only the `debug` profile is
- * filled, which tests, clippy and the app's own build use: a release build spends most of its time
- * linking the whole program as one unit, so cloned crates saved it processor time and no waiting.
+ * The `post-checkout` hook runs it when `git worktree add` makes a folder. The `debug` profile, which
+ * tests, clippy and the app's development build use, and the `release` profile, which the app and the
+ * MCP program ship from, are filled each on its own: one already there, without a donor or failing
+ * leaves the other to go on. A release build spends most of its wait linking the whole program as one
+ * unit, so its cloned crates save little waiting; they save the processor time of compiling every
+ * crate again on all cores, which on a machine shared by several sessions slows all of them.
  *
  * What keeps it safe:
  * - Only packages `Cargo.lock` takes from a registry are cloned. Their sources never change under
@@ -18,13 +21,13 @@
  *   unit is cloned half written.
  * - A build script's output that names its own folder is left out, because the donor may be deleted.
  *   Cargo runs that script again.
- * - The clone is made in the worktree's Git folder and renamed to `src-tauri/target/debug` in one
+ * - The clone is made in the worktree's Git folder and renamed to `src-tauri/target/<profile>` in one
  *   step. If that folder appeared meanwhile, the clone is dropped.
  * - Cargo still compares every unit with its own fingerprint, so a unit built another way is not used.
  *
  * Files are cloned copy on write, so they take no space until one side changes. It does nothing in CI,
- * off macOS, on a disk that cannot clone, with `CARGO_TARGET_DIR` set, when `src-tauri/target/debug`
- * exists, or with `OATLAS_SEED_WORKTREES=0`.
+ * off macOS, on a disk that cannot clone, with `CARGO_TARGET_DIR` set, or with
+ * `OATLAS_SEED_WORKTREES=0`; a profile is left alone when `src-tauri/target/<profile>` exists.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
@@ -36,7 +39,7 @@ import { hostProgramTriple, pinnedToolchain } from '../packaging/rust-mcp-progra
 import { builtWith, filesIn, foldersIn, holdProfile, registryPackages, unitsIn } from './build-folder.mjs';
 
 export const STAGING_PREFIX = 'atlas-target-seed-';
-const PROFILE = 'debug';
+export const PROFILES = Object.freeze(['debug', 'release']);
 const TIME_LIMIT_MS = 20_000;
 /** When every donor is busy, the best one may only be seeding another worktree, which ends soon. */
 const WAIT_FOR_SEEDER_SECONDS = 4;
@@ -47,22 +50,22 @@ const read = (file) => { try { return readFileSync(file, 'utf8'); } catch { retu
 const targetOf = (worktree) => path.join(worktree, 'src-tauri', 'target');
 
 /** The packages a donor can give: wanted here, from a registry there too, and present in its build folder. */
-function offer(donor, wanted) {
+function offer(donor, wanted, profile) {
   const theirs = registryPackages(read(path.join(donor, 'src-tauri', 'Cargo.lock')));
-  const build = path.join(targetOf(donor), PROFILE, 'build');
+  const build = path.join(targetOf(donor), profile, 'build');
   const packages = foldersIn(build).filter((name) => wanted.has(name) && theirs.has(name) && unitsIn(path.join(build, name)).length > 0);
   const matching = packages.filter((name) => [...wanted.get(name)].every((version) => theirs.get(name).has(version)));
   return { donor, build, packages, score: matching.length };
 }
 
-/** Every worktree that could give something, the fullest first and then the one built last. */
-export function rankDonors({ root, worktrees, host }) {
+/** Every worktree that could give something to `profile`, the fullest first and then the one built last. */
+export function rankDonors({ root, worktrees, host, profile = 'debug' }) {
   const wanted = registryPackages(read(path.join(root, 'src-tauri', 'Cargo.lock')));
   const release = pinnedToolchain(read(path.join(root, 'rust-toolchain.toml')));
   const device = statSync(root).dev;
   return worktrees
     .filter((donor) => path.resolve(donor) !== path.resolve(root) && builtWith(targetOf(donor), { release, host }))
-    .map((donor) => offer(donor, wanted))
+    .map((donor) => offer(donor, wanted, profile))
     .filter(({ score, build }) => score > 0 && statSync(build).dev === device)
     .map((row) => ({ ...row, builtAt: statSync(row.build).mtimeMs }))
     .sort((a, b) => b.score - a.score || b.builtAt - a.builtAt);
@@ -99,12 +102,13 @@ function anyFileNames(folder, needles) {
  * earlier donor's folder when the unit was itself cloned.
  */
 export function dropUnitsThatNameTheirFolder(build, donorTarget) {
+  const profile = path.basename(path.dirname(build));
   const dropped = [];
   for (const name of foldersIn(build)) {
     for (const unit of unitsIn(path.join(build, name))) {
       const folder = path.join(build, name, unit);
       if (!existsSync(path.join(folder, 'run'))) continue;
-      const made = read(path.join(folder, 'run', 'root-output')).trim().split(`/${PROFILE}/build/`)[0];
+      const made = read(path.join(folder, 'run', 'root-output')).trim().split(`/${profile}/build/`)[0];
       if (!anyFileNames(path.join(folder, 'out'), [donorTarget, made].filter(Boolean))) continue;
       rmSync(folder, { recursive: true, force: true });
       dropped.push(`${name}/${unit}`);
@@ -139,42 +143,60 @@ async function cloneFrom({ donor, build, packages }, into, { wait, limitMs }) {
   return 'cloned';
 }
 
-/** Why a worktree is left as it is before any donor is looked at, or null. */
-export function refusal(root, { env, platform }) {
+/** Why a worktree's `profile` is left as it is before any donor is looked at, or null. */
+export function refusal(root, { env, platform, profile }) {
   if (env.CI) return 'CI keeps its own caches';
   if (env.OATLAS_SEED_WORKTREES === '0') return 'turned off by OATLAS_SEED_WORKTREES=0';
   if (env.CARGO_TARGET_DIR || env.CARGO_BUILD_BUILD_DIR) return 'Cargo is told to build elsewhere';
   if (platform !== 'darwin') return 'only macOS is supported';
   if (!existsSync(path.join(root, 'src-tauri', 'Cargo.lock'))) return 'there is no src-tauri/Cargo.lock';
-  if (existsSync(path.join(targetOf(root), PROFILE))) return 'src-tauri/target/debug exists';
+  if (existsSync(path.join(targetOf(root), profile))) return `src-tauri/target/${profile} exists`;
   return null;
 }
 
-/** Seeds `root` and resolves `{ seeded, reason }` or `{ seeded, donor, packages }`. */
+/** Seeds one profile of `root` and resolves `{ seeded, reason }` or `{ seeded, donor, packages }`. */
+async function seedProfile(root, profile, { worktrees, host, staging, limitMs, waitSeconds }) {
+  const donors = rankDonors({ root, worktrees, host, profile });
+  if (donors.length === 0) return { seeded: false, reason: 'no other worktree has crates built by this compiler' };
+  for (const [offered, wait] of [...donors.map((donor) => [donor, 0]), [donors[0], waitSeconds]]) {
+    const outcome = await cloneFrom(offered, path.join(staging, profile, 'build'), { wait, limitMs });
+    if (outcome === 'busy') continue;
+    if (outcome === 'failed') return { seeded: false, reason: `cloning from ${offered.donor} did not finish` };
+    const target = targetOf(root);
+    if (mkdirSync(target, { recursive: true })) leaveOutOfBackups(target);
+    if (existsSync(path.join(target, profile))) return { seeded: false, reason: `src-tauri/target/${profile} appeared meanwhile` };
+    renameSync(path.join(staging, profile), path.join(target, profile));
+    return { seeded: true, donor: offered.donor, packages: offered.packages.length };
+  }
+  return { seeded: false, reason: 'a build is running in every worktree that could give crates' };
+}
+
+/** Seeds each profile of `root` on its own and resolves one result per profile, keyed by its name. */
 export async function seedRustCrates(root, {
   env = process.env, platform = process.platform, host = hostProgramTriple(), git = makeGit(root), limitMs = TIME_LIMIT_MS,
-  waitSeconds = WAIT_FOR_SEEDER_SECONDS, from = null,
+  waitSeconds = WAIT_FOR_SEEDER_SECONDS, from = null, profiles = PROFILES,
 } = {}) {
-  const refused = refusal(root, { env, platform });
-  if (refused) return { seeded: false, reason: refused };
-  if (!clonesFiles(root)) return { seeded: false, reason: 'this disk does not clone files' };
+  const results = {};
+  const open = profiles.filter((profile) => {
+    const refused = refusal(root, { env, platform, profile });
+    if (refused) results[profile] = { seeded: false, reason: refused };
+    return !refused;
+  });
+  if (open.length === 0) return results;
+  const leaveAll = (reason) => { for (const profile of open) results[profile] = { seeded: false, reason }; return results; };
+  if (!clonesFiles(root)) return leaveAll('this disk does not clone files');
   const worktrees = from ? [from] : parseWorktrees(git.out('worktree', 'list', '--porcelain')).map((tree) => tree.path);
-  const donors = rankDonors({ root, worktrees, host });
-  if (donors.length === 0) return { seeded: false, reason: 'no other worktree has crates built by this compiler' };
   const staging = mkdtempSync(path.join(git.out('rev-parse', '--absolute-git-dir'), STAGING_PREFIX));
   try {
-    if (statSync(staging).dev !== statSync(root).dev) return { seeded: false, reason: 'its Git folder is on another disk' };
-    for (const [offered, wait] of [...donors.map((donor) => [donor, 0]), [donors[0], waitSeconds]]) {
-      const outcome = await cloneFrom(offered, path.join(staging, PROFILE, 'build'), { wait, limitMs });
-      if (outcome === 'busy') continue;
-      if (outcome === 'failed') return { seeded: false, reason: `cloning from ${offered.donor} did not finish` };
-      const target = targetOf(root);
-      if (mkdirSync(target, { recursive: true })) leaveOutOfBackups(target);
-      if (existsSync(path.join(target, PROFILE))) return { seeded: false, reason: 'src-tauri/target/debug appeared meanwhile' };
-      renameSync(path.join(staging, PROFILE), path.join(target, PROFILE));
-      return { seeded: true, donor: offered.donor, packages: offered.packages.length };
+    if (statSync(staging).dev !== statSync(root).dev) return leaveAll('its Git folder is on another disk');
+    for (const profile of open) {
+      try {
+        results[profile] = await seedProfile(root, profile, { worktrees, host, staging, limitMs, waitSeconds });
+      } catch (error) {
+        results[profile] = { seeded: false, reason: error instanceof Error ? error.message : String(error) };
+      }
     }
-    return { seeded: false, reason: 'a build is running in every worktree that could give crates' };
+    return results;
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
@@ -185,9 +207,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const started = performance.now();
     const from = process.argv.find((arg) => arg.startsWith('--from='))?.slice('--from='.length);
-    const result = await seedRustCrates(process.cwd(), { from });
-    if (result.seeded) console.log(`[seed] ${result.packages} packages cloned from ${result.donor} in ${((performance.now() - started) / 1000).toFixed(1)} s`);
-    else say(result.reason);
+    const results = await seedRustCrates(process.cwd(), { from });
+    const seconds = ((performance.now() - started) / 1000).toFixed(1);
+    for (const [profile, result] of Object.entries(results)) {
+      if (result.seeded) console.log(`[seed] ${profile}: ${result.packages} packages cloned from ${result.donor} (${seconds} s in all)`);
+      else say(`${profile}: ${result.reason}`);
+    }
   } catch (error) {
     say(error instanceof Error ? error.message : String(error));
   }
