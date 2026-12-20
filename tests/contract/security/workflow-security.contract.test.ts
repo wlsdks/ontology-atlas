@@ -426,9 +426,16 @@ describe("workflow security contract", () => {
       expect(header, `${jobName} must stay outside the secret environment`).not.toMatch(/environment:/);
       expect(header.match(/^      [a-z-]+: write$/gm) ?? [], `${jobName} must not write`).toEqual([]);
       expect(expressions(block).filter((body) => SECRETS.test(body))).toEqual([]);
-      expect(block, `${jobName} trusted checkout`).toContain("ref: ${{ needs.admit-release.outputs.release_sha }}");
+      // The jobs that judge GitHub's state run main's scripts, so a judge fixed after the tag applies;
+      // the audit reads the release commit's own lock file.
+      const judge = jobName !== "audit-javascript";
+      expect(block, `${jobName} trusted checkout`).toContain(judge ? "ref: ${{ github.sha }}" : "ref: ${{ needs.admit-release.outputs.release_sha }}");
       expect(block).toMatch(/^\s+persist-credentials: false$/m);
     }
+    const take = jobBlock(release, "take-release-files");
+    expect(take, "take-release-files judges with main's scripts").toContain("ref: ${{ github.sha }}");
+    expect(take, "the files are judged for the admitted version, not main's").toContain("RELEASE_VERSION: ${{ needs.admit-release.outputs.release_version }}");
+    expect(jobBlock(release, "admit-release")).toContain("release_version: ${{ steps.tag.outputs.version }}");
 
     // `always()` in the staging condition turns a failed need into a skipped check unless
     // the condition names that need, so every needed job must be required by name.

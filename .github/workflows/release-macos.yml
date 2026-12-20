@@ -41,6 +41,9 @@ jobs:
       # The Git tree of that commit: what the release files, the CI verdicts and the updater feed name.
       release_tree: ${{ steps.admit.outputs.release_tree }}
       release_tag: ${{ steps.admit.outputs.release_tag }}
+      # X.Y.Z as the tag commit's version files declare it; the jobs that judge with main's scripts
+      # take it from here, not from main's package.json, which may already name the next version.
+      release_version: ${{ steps.tag.outputs.version }}
       # `stable` for vX.Y.Z, `beta` for vX.Y.Z-beta.N (scripts/lib/release-tag.mjs). A beta is a
       # GitHub pre-release that never carries latest.json and never writes /download.
       release_channel: ${{ steps.tag.outputs.channel }}
@@ -140,11 +143,13 @@ jobs:
       actions: read
       contents: read
     steps:
-      - name: Checkout
+      # Main's scripts judge the release commit's verdicts, so a fix to a judge that lands after the
+      # tag applies; the commit and tree they judge come from admission.
+      - name: Checkout main's judging scripts
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          ref: ${{ needs.admit-release.outputs.release_sha }}
+          ref: ${{ github.sha }}
           sparse-checkout: |
             scripts/desktop
             scripts/desktop-release
@@ -180,11 +185,12 @@ jobs:
     outputs:
       run: ${{ steps.find.outputs.run }}
     steps:
-      - name: Checkout
+      # Main's scripts judge which run may supply the release commit's files.
+      - name: Checkout main's judging scripts
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          ref: ${{ needs.admit-release.outputs.release_sha }}
+          ref: ${{ github.sha }}
           sparse-checkout: scripts
 
       - name: Find a finished build of this tree
@@ -247,11 +253,12 @@ jobs:
       linux_mcp_sha256sums: ${{ steps.take.outputs.linux_mcp_sha256sums }}
       macos_mcp_sha256sums: ${{ steps.take.outputs.macos_mcp_sha256sums }}
     steps:
-      - name: Checkout
+      # Main's scripts verify the files; the version they expect comes from admission.
+      - name: Checkout main's judging scripts
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          ref: ${{ needs.admit-release.outputs.release_sha }}
+          ref: ${{ github.sha }}
           sparse-checkout: scripts
 
       - name: Download the built files
@@ -268,7 +275,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
           RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
-        run: node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files
+          RELEASE_VERSION: ${{ needs.admit-release.outputs.release_version }}
+        run: node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files --version="$RELEASE_VERSION"
 
       - name: Hand over the unsigned macOS app
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

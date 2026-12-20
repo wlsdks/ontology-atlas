@@ -213,7 +213,9 @@ contain the newest published stable release, and its `.github/workflows` must
 equal those of `main`'s head, whose workflow file runs the release. Every later
 job builds, pins and rechecks that tag commit, not `main`'s head, before
 signing, draft creation, and publication, so `main` keeps merging during a
-release. One release runs at a time (the workflow's concurrency group).
+release. The jobs that only judge GitHub's state (`require-green-ci`,
+`find-release-files`, `take-release-files`) run `main`'s scripts on that
+commit's verdicts and files, so a fix to a judge applies to a tag cut before it. One release runs at a time (the workflow's concurrency group).
 
 The unsigned files come from a second workflow,
 `.github/workflows/build-release-files.yml`, which can finish before the tag

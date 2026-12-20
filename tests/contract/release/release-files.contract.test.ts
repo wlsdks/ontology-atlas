@@ -117,7 +117,7 @@ function releaseProblems(source: string): string[] {
   check(steps.every((step) => step.if === undefined && step["continue-on-error"] === undefined) && take["continue-on-error"] === undefined, "the verification may be skipped or ignored");
   check(
     steps[verifyAt]?.run?.trim() ===
-      'node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files',
+      'node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files --version="$RELEASE_VERSION"',
     "the verification command changed",
   );
   check(
