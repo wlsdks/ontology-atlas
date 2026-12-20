@@ -8,7 +8,7 @@
   "service": {
     "noteVault": {
       "title": "Obsidian",
-      "body": "Notes from an Obsidian vault on this Mac. Atlas copies them and leaves your vault as it is."
+      "body": "Notes from an Obsidian vault on this computer. Atlas copies them and leaves your vault as it is."
     },
     "notion": {
       "title": "Notion",

@@ -8,7 +8,7 @@
   "service": {
     "noteVault": {
       "title": "Obsidian",
-      "body": "이 Mac에 있는 Obsidian 보관함의 노트예요. Atlas는 노트를 복사만 하고 보관함은 그대로 둬요."
+      "body": "이 컴퓨터에 있는 Obsidian 보관함의 노트예요. Atlas는 노트를 복사만 하고 보관함은 그대로 둬요."
     },
     "notion": {
       "title": "Notion",

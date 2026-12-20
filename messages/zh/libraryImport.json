@@ -8,7 +8,7 @@
   "service": {
     "noteVault": {
       "title": "Obsidian",
-      "body": "这台 Mac 上 Obsidian 仓库中的笔记。Atlas 只复制笔记，仓库保持原样。"
+      "body": "这台电脑上 Obsidian 仓库中的笔记。Atlas 只复制笔记，仓库保持原样。"
     },
     "notion": {
       "title": "Notion",

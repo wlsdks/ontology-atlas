@@ -8,7 +8,7 @@
   "service": {
     "noteVault": {
       "title": "Obsidian",
-      "body": "このMacにあるObsidian保管庫のノートです。Atlasはノートをコピーするだけで、保管庫はそのままにします。"
+      "body": "このコンピューターにあるObsidian保管庫のノートです。Atlasはノートをコピーするだけで、保管庫はそのままにします。"
     },
     "notion": {
       "title": "Notion",
