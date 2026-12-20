@@ -14,7 +14,7 @@
     "changelog": "Changelog"
   },
   "descriptions": {
-    "home": "For work you hand to AI agents: you and your agent keep a Markdown map of your code or a customer's organization, and every line says what it rests on.",
+    "home": "For work you hand to AI agents: you and your agent keep a Markdown map of your code or a client's teams and systems, and every connection says why it is there.",
     "download": "Download Ontology Atlas, a desktop app for work you hand to AI agents. macOS (signed), Linux x64, Windows beta. Free, MIT, no account and no Atlas server.",
     "topology": "See your project's domains, capabilities, elements and dependencies as one map. Each file's info block is the map, and the files stay on your own disk.",
     "docs": "Read and edit the markdown folder directly. Change the info block at the top of a file and the map follows.",
