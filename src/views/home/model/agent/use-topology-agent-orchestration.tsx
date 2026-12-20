@@ -394,7 +394,8 @@ export function useTopologyAgentOrchestration({
       return true;
     };
     const queued = consumeQueuedAgentChatIntent();
-    if (queued) window.queueMicrotask(() => accept(queued.runtimeId, queued.prompt, queued.vaultRoot, queued.mode));
+    // A request sent before this page mounted waited in the queue; it is taken in the same commit.
+    if (queued) accept(queued.runtimeId, queued.prompt, queued.vaultRoot, queued.mode);
     return subscribeAgentChatIntent((runtimeId,prompt,vaultRoot,mode)=>{
       if(runtimeId===null&&!codingAgentReady&&vaultRoot===null)return false;
       return accept(runtimeId,prompt,vaultRoot,mode);
@@ -410,23 +411,16 @@ export function useTopologyAgentOrchestration({
     ) {
       return;
     }
-    let cancelled = false;
-    window.queueMicrotask(() => {
-      if (cancelled) return;
-      agentDockTouchedRef.current = true;
-      requestedAcpRuntimeRef.current = null;
-      openCodingAgent();
-      const delivery = heldChatDelivery(pendingAgentChatPromptRef.current, pendingAgentChatModeRef.current);
-      pendingAgentChatPromptRef.current = null;
-      pendingAgentChatVaultRootRef.current = null;
-      pendingAgentChatModeRef.current = "send";
-      if (delivery?.kind === "composer-draft") setVaultAgentPrefill({ text: delivery.text, nonce: Date.now() });
-      else if (delivery) setAgentOpeningRequest({ text: delivery.text, shown: firstMapShown(delivery.text), nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
-      setPendingAgentChatRuntimeId(undefined);
-    });
-    return () => {
-      cancelled = true;
-    };
+    agentDockTouchedRef.current = true;
+    requestedAcpRuntimeRef.current = null;
+    openCodingAgent();
+    const delivery = heldChatDelivery(pendingAgentChatPromptRef.current, pendingAgentChatModeRef.current);
+    pendingAgentChatPromptRef.current = null;
+    pendingAgentChatVaultRootRef.current = null;
+    pendingAgentChatModeRef.current = "send";
+    if (delivery?.kind === "composer-draft") setVaultAgentPrefill({ text: delivery.text, nonce: Date.now() });
+    else if (delivery) setAgentOpeningRequest({ text: delivery.text, shown: firstMapShown(delivery.text), nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
+    setPendingAgentChatRuntimeId(undefined);
   }, [pendingAgentChatRuntimeId, acpRuntime?.id, codingAgentReady, openCodingAgent, gitVaultPath, firstMapShown, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAgentOpeningRequest, setVaultAgentPrefill, setPendingAgentChatRuntimeId, agentDockTouchedRef]);
 
   // Opens through the same door, since a branch picked here would make two chat panels.

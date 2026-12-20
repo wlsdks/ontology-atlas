@@ -4,11 +4,16 @@ import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { readStoredJson, removeStoredText, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
+import { afterRest, deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 const ROUTE_FOCUS_INTENT_KEY = 'ontology-atlas:route-focus-intent';
 const ROUTE_FOCUS_INTENT_MAX_AGE_MS = 10_000;
 const ROUTE_FOCUS_QUERY_KEY = 'focus';
 const ROUTE_FOCUS_QUERY_VALUE = 'main';
+/** How long the arrived screen's DOM stays unchanged before its heading is taken as the one to focus. */
+const DOM_REST_MS = 120;
+/** The latest an arrival waits for a quiet DOM before it focuses what is there. */
+const ARRIVAL_FOCUS_DEADLINE_MS = 2_000;
 
 interface RouteFocusIntent {
   surfacePath: string;
@@ -159,25 +164,25 @@ export function RouteFocusManager() {
       return true;
     };
 
-    let settleTimer: number | null = null;
-    let deadlineTimer: number | null = null;
+    let settle: CancelDelay | null = null;
+    let giveUp: CancelDelay | null = null;
     const observer = new MutationObserver(() => scheduleFocus());
     const stop = () => {
       observer.disconnect();
       document.removeEventListener('focusin', noteFocusMove, true);
       document.removeEventListener('keydown', notePersonInput, true);
       document.removeEventListener('pointerdown', notePersonInput, true);
-      if (settleTimer !== null) window.clearTimeout(settleTimer);
-      if (deadlineTimer !== null) window.clearTimeout(deadlineTimer);
+      settle?.();
+      giveUp?.();
     };
     const scheduleFocus = () => {
       if (!document.querySelector('#main:not([data-route-loading])')) return;
-      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      settle?.();
       // The static-export destination can swap its surface right after first paint, so focus
-      // waits until the DOM is quiet enough to own a stable h1.
-      settleTimer = window.setTimeout(() => {
+      // waits until the DOM has stopped changing long enough to own a stable h1.
+      settle = afterRest(() => {
         if (focusDestination()) stop();
-      }, 120);
+      }, DOM_REST_MS);
     };
 
     observer.observe(document.body, { childList: true, subtree: true });
@@ -185,10 +190,10 @@ export function RouteFocusManager() {
     document.addEventListener('pointerdown', notePersonInput, true);
     document.addEventListener('focusin', noteFocusMove, true);
     scheduleFocus();
-    deadlineTimer = window.setTimeout(() => {
+    giveUp = deadline(() => {
       focusDestination();
       stop();
-    }, 2_000);
+    }, ARRIVAL_FOCUS_DEADLINE_MS);
     return stop;
   }, [surfacePath, urlIntent.appearances]);
 

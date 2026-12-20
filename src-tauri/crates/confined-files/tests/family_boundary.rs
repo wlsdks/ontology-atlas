@@ -44,7 +44,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 30] = [
+const FAMILY: [(&str, &[&str]); 31] = [
     ("analysis-archive-format", &[]),
     (
         "folder-answers",
@@ -388,6 +388,15 @@ const FAMILY: [(&str, &[&str]); 30] = [
     (
         "worktree-conflicts",
         &["confined-files", "hardened-git", "serde"],
+    ),
+    (
+        "workaround-count",
+        &[
+            "serde",
+            "serde_json",
+            "tree-sitter",
+            "tree-sitter-typescript",
+        ],
     ),
 ];
 

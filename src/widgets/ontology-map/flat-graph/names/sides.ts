@@ -20,7 +20,7 @@ export function chooseSide<T>(tries: readonly T[], free: (t: T) => boolean, cros
   return fallback === null ? null : { side: fallback, backed: true };
 }
 
-export type NameShape = Pick<NameInput, "model" | "tokens" | "measureText" | "fontFamily" | "selected" | "focusId" | "discRadius" | "growth" | "named" | "lit" | "labels" | "reach" | "openStarId"> & {
+export type NameShape = Pick<NameInput, "model" | "tokens" | "measureText" | "fontFamily" | "selected" | "focusId" | "discRadius" | "growth" | "named" | "lit" | "labels" | "reach" | "openStarId" | "tails"> & {
   /** The layout the names stand in, which tells the side a selection's fan took; a camera judging names before the fan opens has none. */
   layout?: FlatGraphLayout;
 };
@@ -68,7 +68,43 @@ const ROW_PLACES = ["right", "left", "below", "above"] as const;
  */
 export const ROW_SIDES = ROW_PLACES.length;
 
+/** The count's font beside a name: the name's size at the census weight, so it reads as a figure about the name. */
+function tailFont(nameFont: string): string {
+  return nameFont.replace(/^\d+ /, `${FONT_WEIGHT.signature} `);
+}
+
+/**
+ * Widens a name for the count a lens draws after it: one space, then a cell per figure. A name on the
+ * left of its mark moves left by that room so the count still ends where the name did, a centred one
+ * by half, so the count always follows the name and the mark keeps its gap. O(1).
+ */
+export function withTail(n: PlacedName, figures: number, measureText: MeasureText): PlacedName {
+  const f = tailFont(n.font);
+  const w = measureText(n.text, n.font);
+  const space = measureText(" ", f);
+  const { width } = tabularPieces("0".repeat(figures), f, measureText);
+  const room = space + width;
+  const shift = n.align === "right" ? room : n.align === "center" ? room / 2 : 0;
+  const start = n.align === "right" ? 0 : n.align === "center" ? w / 2 : w;
+  return {
+    ...n, dx: n.dx - shift,
+    box: { ...n.box, minX: n.box.minX - shift, maxX: n.box.maxX + room - shift },
+    tail: { dx: start + space, width, font: f },
+  };
+}
+
+/** Each try's name line with room for the concept's count, when a lens counts it. O(tries). */
+function tailed(input: NameShape, id: string, tries: PlacedName[][]): PlacedName[][] {
+  const figures = input.tails?.get(id);
+  if (figures === undefined) return tries;
+  return tries.map((group) => group.map((n) => (n.role === "capability" || n.role === "element") && !n.pieces ? withTail(n, figures, input.measureText) : n));
+}
+
 export function sideNames(input: NameShape, id: string, role: "capability" | "element", text: string): PlacedName[][] {
+  return tailed(input, id, untailedSideNames(input, id, role, text));
+}
+
+function untailedSideNames(input: NameShape, id: string, role: "capability" | "element", text: string): PlacedName[][] {
   const { tokens: t, measureText, fontFamily } = input;
   if (input.selected && id === input.focusId) return selectedNames(input, id, role, text);
   const px = role === "capability" ? t.capNamePx : t.elementNamePx;

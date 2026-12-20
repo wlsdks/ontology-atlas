@@ -126,6 +126,43 @@ before: nothing reaches a provider or folder the sheet did not name. While a
 turn runs the other answerers stay listed with "after this turn" and cannot be
 picked; on the coding-agent dock its own tools and models stay as before.
 
+#### Fix sessions (2026-12-20, desktop app only)
+A fix the map's workarounds lens starts ([map](README.md#workarounds)) runs
+in a coding agent conversation opened in that fix's own worktree, in Atlas's
+data folder on a new `atlas/fix-` branch, with Atlas's brief as its first
+message. Under the same setting that lets vault writes apply (Ask before every
+write off, not plan mode, not a read-only turn), an edit whose path the Rust
+check places inside the fix's worktree or its check worktree applies without a
+card, only for this session, leaving the transcript line "Applied without
+review" (decision ba95a928); each conversation edits only the worktree it
+started in, so the check cannot change the fix it judges. Commands run in the
+agent's own sandbox without a card where Atlas can start the adapter that way
+(decision 4b41d75f): Claude with client settings and no settings file of its
+own or the repository's, requiring its sandbox, allowing no unsandboxed
+command and no host, and closing every Git folder of the fix, in the `default`
+mode. A resumed conversation gets the same settings and mode again. Codex,
+whose sandbox held in a run but whose approvals over ACP were not yet tried,
+starts read-only and asks for each command, as any other agent does, and the
+conversation says so; its `workspace-write` start (writing only its worktree,
+network off) is one switch away. Claude refusing its mode does not open. The agent does
+not commit, since its sandbox closes Git's folders. When the check is
+prepared, Atlas ends the fix's conversations, their background jobs with them,
+commits the fix's ordinary files and links on its branch (none over 10 MB,
+50 MB in all), never following a link, and reads the fix only from that
+commit. A change to an agent's or a tool's settings (`.claude/`, `.codex/`,
+`.agents/`, `.mcp.json`, `.cursor/`, `.vscode/`, `.idea/`, `.envrc`,
+`.gitmodules`, `.gitattributes`, `.githooks/`, `.husky/`, in any letter case),
+a repository inside the fix and a name that is not UTF-8 are left out of the
+commit; the lens names them, and they stay only in the fix's worktree until
+removing it deletes them. Every `git` Atlas runs on a fix's or a check's
+worktree is pinned to that worktree's own records (`--git-dir`,
+`--work-tree`), so a link left in its place leads Git nowhere else. An edit outside the
+fix, push and merge still wait for the person. The check of a fix is a second, fresh
+conversation briefed by Atlas in a worktree of the base commit holding the
+fix's added checks; it reports one `ATLAS-CHECK-RESULT` line, and the one
+that made the fix never judges it. Discarding the fix takes the edit
+allowance away at once.
+
 #### Agent Panel — From What to Say First to Next Steps (2026-07-27, Desktop App Only)
 - **The map's dock is the conversation alone** (2026-12-02). The agent tile is
   the map toolbar's one door to it, and a selected concept's panel carries

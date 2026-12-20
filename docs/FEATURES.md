@@ -178,6 +178,15 @@ The map's maintenance list offers actions only where the destination can show th
 named items; it no longer advertises dusty concepts through the retired global
 Analysis repair catalog.
 
+In the installed app, the map's Workarounds lens counts code in the folder's
+Git repository that puts a problem off instead of fixing its cause (timers that
+only refocus or set state, swallowed errors, lint rules turned off), ranks the
+five places with the most, shows 12 weeks of history with a replay, and starts
+a fix in a worktree on a new branch: a coding agent fixes the cause there, a
+second conversation runs the fix's new check on the old code and the new, and
+the count drops only once the fix is merged. Counting sends nothing. See the
+[map workflow](features/map/README.md#workarounds).
+
 The map's bottom corner reports one quiet scope count from graph membership.
 The generic legend, zoom invitation and sample click hint are removed. The optional frame meter remains available in settings.
 

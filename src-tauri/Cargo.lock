@@ -3957,6 +3957,7 @@ dependencies = [
  "candle-transformers",
  "confined-files",
  "dirs",
+ "dunce",
  "folder-answers",
  "futures-util",
  "hardened-git",
@@ -4015,6 +4016,7 @@ dependencies = [
  "vault-validation",
  "wiki-pages",
  "windows-sys 0.61.2",
+ "workaround-count",
  "worktree-conflicts",
  "zip",
 ]
@@ -8098,6 +8100,16 @@ dependencies = [
  "serde_json",
  "unicode-xid",
  "wasmparser",
+]
+
+[[package]]
+name = "workaround-count"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tree-sitter",
+ "tree-sitter-typescript",
 ]
 
 [[package]]

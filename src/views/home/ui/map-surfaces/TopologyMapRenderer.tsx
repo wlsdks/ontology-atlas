@@ -38,6 +38,7 @@ import { useMapLayoutMorph } from "../../model/map-canvas/use-map-layout-morph";
 import { TopologyNeuralLegend, useNeuralLabels } from "../map-readouts/TopologyNeuralLegend";
 import { useSelectionImpact } from "../../model/map-canvas/use-selection-impact";
 import { TopologyFlatKey } from "../map-readouts/TopologyScopeReadout";
+import type { WorkaroundLensMark } from "../../lib/workarounds/lens-marks";
 
 const TopologyHexBoardSurface = lazy(() => import("./TopologyHexBoardSurface").then((module) => ({ default: module.TopologyHexBoardSurface })));
 
@@ -114,6 +115,10 @@ export interface TopologyMapRendererProps {
   selectionReframeToken: number;
   /** Where the flat map's key draws: the legend surface at the map's bottom-left inset. */
   flatKeySlot?: HTMLElement | null;
+  /** The workarounds lens's counts on the flat map; null draws the map as it is. */
+  lensMarks?: WorkaroundLensMark[] | null;
+  /** The lens's selected concept, ringed on the map. */
+  lensSelectedId?: string | null;
 }
 
 export function TopologyMapRenderer({
@@ -123,6 +128,8 @@ export function TopologyMapRenderer({
   topologyNavigationActions, mapRelationCaptions, topologyGraphProjection, topologyPreferences,
   topologyVaultReadModel, topologyAuthoring, topologySceneControls, topologyCanvasFocus, topologyExplorationLenses,
   topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken, flatKeySlot = null,
+  lensMarks = null,
+  lensSelectedId = null,
 }: TopologyMapRendererProps) {
   const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, glyphSet, canvasBackground, neural, footprint, expand, navigationSpeed } = topologyPreferences;
   const { ontologyMapGraph, mapModel, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
@@ -302,6 +309,8 @@ export function TopologyMapRenderer({
             minimal={localGraphRoot !== null}
             agentFocusNodeId={agentFocusNodeId}
             spotlightIds={mapLensIds}
+            lensMarks={neural ? null : lensMarks}
+            lensSelectedId={neural ? null : lensSelectedId}
             mapLensKind={mapLensKind}
             pathEdgeIds={pathLensEdgeIds}
             expandedParents={expandedParents}

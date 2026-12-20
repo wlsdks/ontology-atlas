@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { copyText } from "./copy-text";
 import { holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
+import { createFrameLoop, type FrameLoop } from "@/shared/lib/scheduling/frame-loop";
 
 export type CopyFeedbackState = "idle" | "copied" | "done" | "failed";
 
@@ -31,7 +32,9 @@ export function useCopyFeedback(resetMs = COPY_FEEDBACK_RESET_MS): {
   const [state, setState] = useState<CopyFeedbackState>("idle");
   const current = useRef<CopyFeedbackState>("idle");
   const resetTimer = useRef<CancelDelay | null>(null);
-  const restartFrame = useRef<number | null>(null);
+  /* The idle frame a repeat outcome passes is drawn on purpose: a CSS animation restarts only once
+     the browser has painted the state without it. */
+  const idleFrame = useRef<FrameLoop | null>(null);
 
   const show = useCallback((next: CopyFeedbackState) => {
     current.current = next;
@@ -40,9 +43,9 @@ export function useCopyFeedback(resetMs = COPY_FEEDBACK_RESET_MS): {
 
   const clearPending = useCallback(() => {
     resetTimer.current?.();
-    if (restartFrame.current !== null) window.cancelAnimationFrame(restartFrame.current);
+    idleFrame.current?.stop();
     resetTimer.current = null;
-    restartFrame.current = null;
+    idleFrame.current = null;
   }, []);
 
   useEffect(() => clearPending, [clearPending]);
@@ -63,10 +66,11 @@ export function useCopyFeedback(resetMs = COPY_FEEDBACK_RESET_MS): {
         return;
       }
       show("idle");
-      restartFrame.current = window.requestAnimationFrame(() => {
-        restartFrame.current = null;
+      idleFrame.current = createFrameLoop(() => {
+        idleFrame.current = null;
         land(next);
       });
+      idleFrame.current.request();
     },
     [clearPending, land, show],
   );

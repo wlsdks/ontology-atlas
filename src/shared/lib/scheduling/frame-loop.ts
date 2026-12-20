@@ -50,6 +50,11 @@ export function createFrameLoop(step: FrameStep | { readonly current: FrameStep 
 }
 
 /** Hands a callback to the next animation frame; a loop that takes its frames from outside (tests, a paused clock) takes this shape. */
+/** Whether this environment draws animation frames at all (a server render or a bare test does not). */
+export function drawsFrames(): boolean {
+  return typeof requestAnimationFrame === "function";
+}
+
 export interface FrameScheduler {
   request(callback: (timeMs: number) => void): number;
   cancel(handle: number): void;

@@ -7,17 +7,16 @@ import type { ChatT, SessionState } from '../chat-panel-props';
 
 export function useTurnClock({ clockPhase, t }: { clockPhase: 'awaiting' | 'thinking' | null; t: ChatT }) {
   const [turnClock, setTurnClock] = useState<{ startedAt: number; nowMs: number } | null>(null);
+  // A turn that ends drops its clock in the render that ends it, so the next one starts from zero.
+  if (!clockPhase && turnClock) setTurnClock(null);
   useEffect(() => {
-
-    if (!clockPhase) {
-      const clear = window.setTimeout(() => setTurnClock(null), 0);
-      return () => window.clearTimeout(clear);
-    }
+    if (!clockPhase) return;
     const startedAt = Date.now();
     const tick = () => setTurnClock((current) => ({ startedAt: current?.startedAt ?? startedAt, nowMs: Date.now() }));
-    const first = window.setTimeout(tick, 0);
+    // The wall clock is the outside system here: its first reading is taken as the phase begins.
+    tick();
     const timer = window.setInterval(tick, 1000);
-    return () => { window.clearTimeout(first); window.clearInterval(timer); };
+    return () => window.clearInterval(timer);
   }, [clockPhase]);
   const turnElapsedLabel = (() => {
     if (!clockPhase || !turnClock) return null;

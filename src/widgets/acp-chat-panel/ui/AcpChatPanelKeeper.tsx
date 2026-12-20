@@ -58,6 +58,10 @@ export function AcpChatPanelKeeper() {
   const load = usePanelBody(panels.length > 0);
   const t = useTranslations('topology.widgetError');
   const parkingRef = useRef<HTMLDivElement>(null);
+  // Once the panels as they now stand are committed, a panel left at rest that no seat took back goes.
+  useEffect(() => {
+    keptPanels.dropLeft();
+  }, [panels]);
   useLayoutEffect(() => {
     keptPanels.park(parkingRef.current);
     return () => {

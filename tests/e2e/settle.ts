@@ -22,6 +22,11 @@ import type { Locator, Page } from "@playwright/test";
  * consecutive identical samples is the observable — it is counted in frames the
  * page actually rendered, so it stretches with the machine instead of racing it,
  * and it returns as soon as the motion ends rather than after a budget.
+ *
+ * Playwright polls on the browser's own frames, which a page clock (`page.clock`)
+ * does not drive, while the map draws on the page's. A map wait therefore counts a
+ * sample only after the page has drawn a frame since the last one: a page clock
+ * that falls behind would otherwise hold the map mid-motion through eight polls.
  */
 
 /** Consecutive identical animation frames that make a value "still". */
@@ -56,7 +61,8 @@ export interface MapStillOptions {
 /**
  * Resolve once {@link STILL_FRAMES} consecutive page frames read the same camera /
  * layout / pose from the probe. The predicate runs **in the page** on animation
- * frames, so a settle costs one round trip rather than one per sample.
+ * frames, so a settle costs one round trip rather than one per sample. A frame
+ * counts only when the page's own clock drew it, the clock the map draws on.
  */
 export async function waitForMapStill(page: Page, options: MapStillOptions = {}): Promise<void> {
   const { what = "layout", frames = STILL_FRAMES, timeout = HANG_TIMEOUT_MS } = options;
@@ -78,6 +84,22 @@ export async function waitForMapStill(page: Page, options: MapStillOptions = {})
           settling: boolean;
         } | null;
       };
+      type Seen = { signature: string; count: number; drawn: number; sampled: number; done: boolean };
+      const store = ((window as unknown as { __atlasStill?: Record<string, Seen> }).__atlasStill ??= {});
+      let seen = store[argument.key];
+      if (!seen) {
+        // Counts the frames of the page's own `requestAnimationFrame`, which a page clock drives
+        // and the map draws on; the poll runs on the browser's frames, which no page clock holds.
+        const fresh: Seen = { signature: "", count: 0, drawn: 0, sampled: -1, done: false };
+        const drew = () => {
+          fresh.drawn += 1;
+          if (!fresh.done) requestAnimationFrame(drew);
+        };
+        requestAnimationFrame(drew);
+        seen = store[argument.key] = fresh;
+      }
+      if (seen.drawn === seen.sampled) return false;
+      seen.sampled = seen.drawn;
       const probe = (window as unknown as { __atlasMap?: Probe }).__atlasMap;
       if (!probe) return false;
       /** Tenths of a pixel: below the width of the thinnest thing the map draws. */
@@ -118,15 +140,14 @@ export async function waitForMapStill(page: Page, options: MapStillOptions = {})
         )},${dome.poseTween},${dome.orbiting}`;
         settling = dome.settling;
       }
-      const store = ((window as unknown as { __atlasStill?: Record<string, { signature: string; count: number }> })
-        .__atlasStill ??= {});
-      const seen = store[argument.key];
-      if (settling || !seen || seen.signature !== signature) {
-        store[argument.key] = { signature, count: 1 };
+      if (settling || seen.count === 0 || seen.signature !== signature) {
+        seen.signature = signature;
+        seen.count = 1;
         return false;
       }
       seen.count += 1;
-      return seen.count >= argument.frames;
+      seen.done = seen.count >= argument.frames;
+      return seen.done;
     },
     { what, frames, key },
     { polling: "raf", timeout },
