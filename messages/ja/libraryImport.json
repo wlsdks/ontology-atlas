@@ -87,6 +87,7 @@
     "empty": "{vault}にはコピーするノートがありません。ノートのあるフォルダを選んでください。Obsidianでは、中に.obsidianフォルダがあるフォルダです。",
     "holdsOpenFolder": "{vault}の中にAtlasが開いているフォルダがあるため、何もコピーしませんでした。その外にあるフォルダを選んでください。",
     "chooseAnother": "別のフォルダを選ぶ",
-    "icloud": "{count, plural, other {#件のノートはiCloudにだけあり、まだこのMacにありません。Obsidianで保管庫を開いてダウンロードしてから、もう一度取り込んでください。}}"
+    "icloud": "{count, plural, other {#件のノートはiCloudにだけあり、まだこのMacにありません。Obsidianで保管庫を開いてダウンロードしてから、もう一度取り込んでください。}}",
+    "scanFailed": "Atlasはそのフォルダを読み込めませんでした。もう一度選ぶか、別のフォルダを選んでください。"
   }
 }

@@ -87,6 +87,7 @@
     "empty": "{vault} 中没有可复制的笔记。请选择存放笔记的文件夹：在 Obsidian 中，就是里面有 .obsidian 文件夹的那个。",
     "holdsOpenFolder": "{vault} 中包含 Atlas 打开的文件夹，因此没有复制任何内容。请选择它之外的文件夹。",
     "chooseAnother": "选择其他文件夹",
-    "icloud": "{count, plural, other {# 篇笔记只在 iCloud 中，还不在这台 Mac 上。请在 Obsidian 中打开仓库下载后，再导入一次。}}"
+    "icloud": "{count, plural, other {# 篇笔记只在 iCloud 中，还不在这台 Mac 上。请在 Obsidian 中打开仓库下载后，再导入一次。}}",
+    "scanFailed": "Atlas 无法读取该文件夹。请重新选择，或选择其他文件夹。"
   }
 }

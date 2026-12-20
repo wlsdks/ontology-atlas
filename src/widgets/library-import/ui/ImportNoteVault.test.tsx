@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import messages from '../../../../messages/en.json';
@@ -151,6 +152,22 @@ describe('a vault brought again', () => {
 });
 
 describe('a folder that cannot be brought', () => {
+  it('says the folder could not be read when the walk is refused, and not when it was stopped', async () => {
+    native.scan.mockRejectedValueOnce('vault-root-not-granted');
+    draw();
+    fireEvent.click(screen.getAllByTestId('library-import-service')[0]);
+    expect(await screen.findByTestId('library-import-note-vault-failed')).toHaveTextContent(
+      'Atlas could not read that folder. Choose it again, or choose another folder.',
+    );
+    expect(screen.getAllByTestId('library-import-service')).toHaveLength(4);
+
+    native.scan.mockRejectedValueOnce('note-vault-scan-stopped');
+    fireEvent.click(screen.getAllByTestId('library-import-service')[0]);
+    await waitFor(() => expect(native.scan).toHaveBeenCalledTimes(2));
+    await act(async () => undefined);
+    expect(screen.queryByTestId('library-import-note-vault-failed')).toBeNull();
+  });
+
   it('says why and opens the panel again from Choose another folder', async () => {
     native.scan.mockResolvedValueOnce(scanOf([], { state: 'empty' })).mockResolvedValueOnce(FIRST);
     draw();

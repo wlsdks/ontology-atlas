@@ -333,6 +333,7 @@ function LibraryImportFlow({
         <ImportServicePicker
           testIdPrefix={testIdPrefix}
           services={services}
+          failedLine={noteVault.failed ? t('noteVault.scanFailed') : null}
           onPick={pick}
           registerServiceButton={registerServiceButton}
         />

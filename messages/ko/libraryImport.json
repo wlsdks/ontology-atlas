@@ -87,6 +87,7 @@
     "empty": "{vault}에는 복사할 노트가 없어요. 노트가 있는 폴더를 고르세요. Obsidian에서는 안에 .obsidian 폴더가 있는 폴더예요.",
     "holdsOpenFolder": "{vault} 안에 Atlas가 연 폴더가 있어서 아무것도 복사하지 않았어요. 그 밖의 폴더를 고르세요.",
     "chooseAnother": "다른 폴더 고르기",
-    "icloud": "{count, plural, other {노트 #개는 iCloud에만 있고 아직 이 Mac에 없어요. Obsidian에서 보관함을 열어 내려받은 뒤 다시 가져오세요.}}"
+    "icloud": "{count, plural, other {노트 #개는 iCloud에만 있고 아직 이 Mac에 없어요. Obsidian에서 보관함을 열어 내려받은 뒤 다시 가져오세요.}}",
+    "scanFailed": "Atlas가 그 폴더를 읽지 못했어요. 다시 고르거나 다른 폴더를 고르세요."
   }
 }

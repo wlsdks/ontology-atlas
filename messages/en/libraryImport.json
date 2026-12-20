@@ -87,6 +87,7 @@
     "empty": "{vault} holds no notes to copy. Choose the folder that holds your notes: in Obsidian it is the one with a .obsidian folder inside.",
     "holdsOpenFolder": "{vault} holds the folder Atlas has open, so nothing was copied. Choose a folder outside it.",
     "chooseAnother": "Choose another folder",
-    "icloud": "{count, plural, one {# note is only in iCloud and not on this Mac yet. Open the vault in Obsidian to download it, then bring the vault again.} other {# notes are only in iCloud and not on this Mac yet. Open the vault in Obsidian to download them, then bring the vault again.}}"
+    "icloud": "{count, plural, one {# note is only in iCloud and not on this Mac yet. Open the vault in Obsidian to download it, then bring the vault again.} other {# notes are only in iCloud and not on this Mac yet. Open the vault in Obsidian to download them, then bring the vault again.}}",
+    "scanFailed": "Atlas could not read that folder. Choose it again, or choose another folder."
   }
 }

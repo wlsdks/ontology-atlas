@@ -9,12 +9,15 @@ import type { ImportService, ImportServiceId } from '../model/import-flow';
 export function ImportServicePicker({
   testIdPrefix,
   services,
+  failedLine,
   onPick,
   registerServiceButton,
 }: {
   testIdPrefix: string;
   /** The tiles in draw order. */
   services: readonly ImportService[];
+  /** Why the last folder could not be read, above the tiles that offer it again. */
+  failedLine: string | null;
   onPick: (service: ImportService) => void;
   registerServiceButton: (id: ImportServiceId, button: HTMLButtonElement | null) => void;
 }) {
@@ -24,6 +27,15 @@ export function ImportServicePicker({
       <p className="mt-1 max-w-prose break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
         {t('pickBody')}
       </p>
+      {failedLine ? (
+        <p
+          role="alert"
+          data-testid={`${testIdPrefix}-note-vault-failed`}
+          className="mt-3 break-keep text-label leading-prose text-[color:var(--color-status-danger)]"
+        >
+          {failedLine}
+        </p>
+      ) : null}
       <ul
         data-testid={`${testIdPrefix}-services`}
         className="mt-3 grid auto-rows-fr gap-2 grid-cols-2"
