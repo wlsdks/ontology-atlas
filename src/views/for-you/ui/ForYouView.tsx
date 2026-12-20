@@ -12,12 +12,12 @@ import { controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
-import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouGroups, type ForYouRow } from '../model/for-you-row';
+import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouGroups, type ForYouHead, type ForYouRow } from '../model/for-you-row';
 import type { ForYouHarnessActions, ForYouSourceReads, SourceRead } from '../model/use-for-you-sources';
 import { ForYouCalm } from './ForYouCalm';
-import { GROUP_PAGE, QueueGroupSection, type QueueGroup } from './ForYouQueue';
+import { GROUP_PAGE, QUESTIONS_FIRST, QueueGroupSection, type QueueGroup } from './ForYouQueue';
 import { ForYouStage } from './ForYouStage';
-import { kindTitle } from './harness-text';
+import { kindTitle, type ForYouT } from './harness-text';
 
 export { GROUP_PAGE } from './ForYouQueue';
 
@@ -51,6 +51,26 @@ export interface ForYouViewProps {
   openFolder?: ReactNode;
   /** Improve's Not now and its undo; without them a proposal offers no Not now here. */
   harnessActions?: ForYouHarnessActions;
+}
+
+/**
+ * The head's sentence: stopped agents first, then what else waits by kind, then how old the oldest
+ * decision is. The age goes when agents are stopped, since theirs is the wait that matters.
+ */
+export function headLineOf(t: ForYouT, head: ForYouHead, locale: string): string {
+  const parts = [
+    head.questions ? t('head.part.questions', { count: head.questions }) : null,
+    head.kept ? t('head.part.kept', { count: head.kept }) : null,
+    head.harness ? t('head.part.harness', { count: head.harness }) : null,
+  ].filter((part): part is string => part !== null);
+  const [a = '', b = '', c = ''] = parts;
+  const listed = parts.length === 3 ? t('head.join.three', { a, b, c }) : parts.length === 2 ? t('head.join.two', { a, b }) : parts[0] ?? null;
+  const said = [
+    head.stopped ? t('head.stopped', { count: head.stopped }) : null,
+    listed ? t(head.stopped ? 'head.waitingToo' : 'head.waiting', { parts: listed }) : null,
+    !head.stopped && head.longestMs !== null ? t('head.oldest', { age: waitAge(head.longestMs, locale) }) : null,
+  ];
+  return said.filter(Boolean).join(' · ');
 }
 
 const rowsOf = <T,>(read: SourceRead<T>): readonly T[] => (read.status === 'ready' ? read.rows : []);
@@ -175,7 +195,7 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
     </ul>
   ) : null;
   const privacy = (
-    <p data-testid="for-you-privacy" className="px-3 text-label leading-label text-[color:var(--color-text-quaternary)]">
+    <p data-testid="for-you-privacy" className="px-3 text-body leading-body text-[color:var(--color-text-tertiary)]">
       {t('privacy')}
     </p>
   );
@@ -192,11 +212,10 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
         <PageHeaderBar
           frame="page"
           title={t('title')}
-          meta={working ? (
+          meta={state === 'ready' ? (
             <span data-testid="for-you-head" className="flex items-center gap-2 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
               {groups.stopped.length ? <span aria-hidden data-testid="for-you-head-stopped" className="size-2 flex-none rounded-full bg-[color:var(--workshop-watch)]" /> : null}
-              {/* Document rows carry no start time: with only those waiting the count stands alone. */}
-              {head.longestMs !== null ? t('head', { count: head.count, age: waitAge(head.longestMs, locale) }) : t('headCount', { count: head.count })}
+              {calm ? t('head.none') : headLineOf(t, head, locale)}
             </span>
           ) : null}
         />
@@ -235,7 +254,7 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
             running={reads.working}
             onOpen={onOpen}
             onNotNow={notNow}
-            loadedBytes={reads.ledger?.loadedBytes ?? null}
+            memoryPath={reads.ledger?.memoryPath ?? null}
             initialKey={initialKey}
             onSelect={onSelect}
             notRead={notRead}
@@ -254,7 +273,8 @@ interface WorkProps {
   running: readonly string[] | null;
   onOpen: (row: ForYouRow) => void;
   onNotNow?: (proposal: HarnessImproveProposal) => void;
-  loadedBytes: number | null;
+  /** Claude Code's memory folder, which a proposal's new file would go into; `null` when unknown. */
+  memoryPath: string | null;
   initialKey: { key: string; index: number } | null;
   onSelect?: (selected: { key: string; index: number }) => void;
   notRead: ReactNode;
@@ -277,10 +297,10 @@ function verbOf(event: KeyboardEvent): 'next' | 'previous' | 'open' | 'notNow' |
 }
 
 /** The queue and the selected row's stage, beside the queue or under the row by the page's width. */
-function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, loadedBytes, initialKey, onSelect, notRead, privacy }: WorkProps) {
+function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, memoryPath, initialKey, onSelect, notRead, privacy }: WorkProps) {
   const t = useTranslations('forYou');
   const [measure, wide] = useWiderThan(SIDE_STAGE_MIN_PX);
-  const [shown, setShown] = useState({ stopped: GROUP_PAGE, questions: GROUP_PAGE, harness: GROUP_PAGE });
+  const [shown, setShown] = useState({ stopped: GROUP_PAGE, questions: QUESTIONS_FIRST, harness: GROUP_PAGE });
   const drawn: QueueGroup[] = useMemo(
     () => FOR_YOU_GROUP_ORDER.map((id) => ({ id, rows: groups[id].slice(0, shown[id]), rest: Math.max(0, groups[id].length - shown[id]) })),
     [groups, shown],
@@ -346,7 +366,7 @@ function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, loadedBytes, ini
   }, []);
 
   const select = (key: string) => setSelected({ key, index: keys.indexOf(key) });
-  const stage = selectedRow ? <ForYouStage key={selectedKey} row={selectedRow} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} loadedBytes={loadedBytes} /> : null;
+  const stage = selectedRow ? <ForYouStage key={selectedKey} row={selectedRow} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} memoryPath={memoryPath} /> : null;
   const watch = groups.stopped.length === 0 && running && running.length > 0 ? (
     <p data-testid="for-you-watch" className="flex items-center gap-2 px-3 text-body leading-body text-[color:var(--color-text-tertiary)]">
       <AtlasIcon name="agents" className="size-5 flex-none" />

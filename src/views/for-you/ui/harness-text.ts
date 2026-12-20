@@ -21,9 +21,6 @@ const RULE_KEY: Readonly<Record<HarnessImproveKind, string>> = {
   overlap: 'takeTurns',
 };
 
-/** Claude Code's memory index, the file a Keep appends its one line to. */
-export const MEMORY_INDEX_FILE = 'MEMORY.md';
-
 /** After-sessions a kept change waits for before it is judged. */
 export const WATCH_SESSIONS = 15;
 
@@ -45,13 +42,6 @@ function formatCount(value: number, locale: string): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value);
 }
 
-/** A kind's figure in the unit its name gives, as Improve's kept rows show before and after. */
-export function formatFigure(kind: HarnessImproveKind, value: number, locale: string): string {
-  if (kind === 'longSession') return formatTokens(value, locale);
-  if (kind === 'longCall' || kind === 'overlap') return formatMinutes(value, locale);
-  return formatCount(value, locale);
-}
-
 export function kindTitle(t: ImproveT, kind: HarnessImproveKind): string {
   return t(`kinds.${kind}.title`);
 }
@@ -62,36 +52,61 @@ export function ruleOf(t: ImproveT, kind: HarnessImproveKind): { name: string; d
   return { name: t(`rules.${key}.name`), description: t(`rules.${key}.description`), body: t(`rules.${key}.body`) };
 }
 
-/** The line Keep appends to the memory index, as Improve previews it. */
-export function indexLineOf(file: string, rule: { name: string; description: string }): string {
-  return `- [${rule.name}](${file}) — ${rule.description}`;
+/** For you's own words, where a proposal reads as one plain fact instead of Improve's two. */
+export type ForYouT = ReturnType<typeof useTranslations<'forYou'>>;
+
+/** The row's second line: one number with its noun (`forYou.sub.<kind>`). */
+export function subLineOf(t: ForYouT, proposal: HarnessImproveProposal, locale: string): string {
+  const args = proposal.problem;
+  const count = args.count ?? 0;
+  switch (proposal.kind) {
+    case 'longSession':
+      return t('sub.longSession', { count, total: args.total ?? 0 });
+    case 'waitTurns':
+      return t('sub.waitTurns', { turns: args.turns ?? 0 });
+    case 'overlap':
+      return t('sub.overlap', { peak: formatCount(args.peak ?? 0, locale) });
+    case 'bigOutput':
+      return t('sub.bigOutput', { count });
+    case 'repeatCommand':
+      return t('sub.repeatCommand', { sessions: args.sessions ?? 0 });
+    case 'wideSubagent':
+      return t('sub.wideSubagent', { count });
+    case 'longCall':
+      return t('sub.longCall', { count });
+  }
 }
 
-/** The row's second line: Improve's board sub line, both facts. */
-export function subLineOf(t: ImproveT, proposal: HarnessImproveProposal, locale: string): string {
+/** The evidence line: the finding in one sentence (`forYou.why.line.<kind>`). */
+export function evidenceLineOf(t: ForYouT, proposal: HarnessImproveProposal, locale: string): string {
   const args = proposal.problem;
   const count = args.count ?? 0;
   const sessions = args.sessions ?? 0;
   const minutes = formatMinutes(args.minutes ?? 0, locale);
-  const parts = ((): [string, string] => {
-    switch (proposal.kind) {
-      case 'wideSubagent':
-        return [t('sub.wideSubagent.first', { count }), t('sub.wideSubagent.second', { calls: formatCount(args.calls ?? 0, locale) })];
-      case 'longCall':
-        return [t('sub.longCall.first', { count }), t('sub.longCall.second', { minutes })];
-      case 'overlap':
-        return [t('sub.overlap.first', { sessions }), t('sub.overlap.second', { peak: formatCount(args.peak ?? 0, locale) })];
-      case 'longSession':
-        return [t('sub.longSession.first', { count, total: args.total ?? 0 }), t('sub.longSession.second', { context: formatTokens(args.contextTokens ?? 0, locale) })];
-      case 'bigOutput':
-        return [t('sub.bigOutput.first', { count }), t('sub.bigOutput.second', { sessions })];
-      case 'waitTurns':
-        return [t('sub.waitTurns.first', { turns: args.turns ?? 0 }), t('sub.waitTurns.second', { sessions })];
-      case 'repeatCommand':
-        return [t('sub.repeatCommand.first', { sessions }), t('sub.repeatCommand.second', { minutes })];
-    }
-  })();
-  return parts.join(' · ');
+  switch (proposal.kind) {
+    case 'longSession':
+      return t('why.line.longSession', { count, total: args.total ?? 0 });
+    case 'waitTurns':
+      return t('why.line.waitTurns', { sessions, turns: args.turns ?? 0 });
+    case 'overlap':
+      return t('why.line.overlap', { minutes, peak: formatCount(args.peak ?? 0, locale) });
+    case 'bigOutput':
+      return t('why.line.bigOutput', { count, sessions });
+    case 'repeatCommand':
+      return t('why.line.repeatCommand', { sessions, minutes });
+    case 'wideSubagent':
+      return t('why.line.wideSubagent', { count, calls: formatCount(args.calls ?? 0, locale) });
+    case 'longCall':
+      return t('why.line.longCall', { count, minutes });
+  }
+}
+
+/** A kept change in one sentence: its figure before and after, and which way it went. */
+export function changeLineOf(t: ForYouT, kind: HarnessImproveKind, before: number, after: number, locale: string): string {
+  const plain = (value: number) => (kind === 'longSession' ? formatTokens(value, locale) : formatCount(value, locale));
+  const [from, to] = [plain(before), plain(after)];
+  const direction = from === to ? 'same' : after < before ? 'down' : 'up';
+  return t(`change.${kind}`, { before: from, after: to, direction });
 }
 
 /** `kinds.<kind>.problem` filled from the proposal's raw arguments: the finding, in numbers. */
@@ -135,14 +150,4 @@ export function evidenceFigure(t: ImproveT, kind: HarnessImproveKind, value: num
     case 'waitTurns':
       return formatCount(value, locale);
   }
-}
-
-/** A share as Improve writes it: one decimal under a tenth. */
-export function formatShare(share: number, locale: string): string {
-  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: share < 0.1 ? 1 : 0 }).format(share);
-}
-
-/** What a proposal's share is a fraction of, by Improve's own name for it. */
-export function shareUnitOf(t: ImproveT, proposal: HarnessImproveProposal): string {
-  return proposal.cost.minutes !== null && proposal.cost.tokens === null ? t('unit.turnTime') : t('unit.context');
 }

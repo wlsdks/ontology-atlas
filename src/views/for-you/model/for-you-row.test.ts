@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-import { forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouAskRow, type ForYouSessionRow } from './for-you-row';
+import { forYouGroups, forYouHead, forYouRowKey, sharedSince, waitAge, type ForYouAskRow, type ForYouSessionRow } from './for-you-row';
 import { askRowsOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
 
 const ask = (key: string, since: number): ForYouAskRow => ({
@@ -53,10 +53,19 @@ describe('For you rows', () => {
     expect(groups.questions[0]).toMatchObject({ questions: ['Which owner?', 'Which date?'] });
   });
 
-  it('heads the page with every row and the longest known wait', () => {
+  it('heads the page with every row by kind, and the oldest decision with a start', () => {
     const groups = forYouGroups({ asks: [ask('a', 1_000)], sessions: [], kept: [{ kind: 'kept', slug: 'k', note: null, questions: [], name: null, domain: null }], questions: [], proposals: [] });
-    expect(forYouHead(groups, 61_000)).toEqual({ count: 2, longestMs: 60_000 });
-    expect(forYouHead(forYouGroups({ asks: [], sessions: [], kept: [], questions: [], proposals: [] }), 0)).toEqual({ count: 0, longestMs: null });
+    // A stopped agent says its own wait; a document has no start, so no decision is aged.
+    expect(forYouHead(groups, 61_000)).toEqual({ count: 2, stopped: 1, questions: 0, kept: 1, harness: 0, longestMs: null });
+    expect(forYouHead(forYouGroups({ asks: [], sessions: [], kept: [], questions: [], proposals: [] }), 0)).toMatchObject({ count: 0, longestMs: null });
+  });
+
+  it('gives a group one start only when two or more rows began on one day', () => {
+    const day = (ms: number) => String(Math.floor(ms / 86_400_000));
+    const at = (since: number) => ask(String(since), since);
+    expect(sharedSince([at(1_000), at(5_000)], day)).toBe(1_000);
+    expect(sharedSince([at(1_000), at(90_000_000)], day)).toBeNull();
+    expect(sharedSince([at(1_000)], day)).toBeNull();
   });
 
   it('says a wait in the largest whole unit', () => {

@@ -13,8 +13,7 @@ describe('For you copy', () => {
   });
 
   it('heads the page with a full sentence in both languages', () => {
-    expect(ko.head).toMatch(/요 · .+째$/);
-    expect(ko.headCount).toMatch(/요$/);
-    expect(en.head).toBe('{count} waiting · the oldest for {age}');
+    expect([ko.head.stopped, ko.head.waiting, ko.head.waitingToo].filter((text) => !text.endsWith('요'))).toEqual([]);
+    expect(en.head.waiting).toBe('{parts} waiting');
   });
 });

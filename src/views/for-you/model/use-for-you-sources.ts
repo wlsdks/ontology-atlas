@@ -23,13 +23,14 @@ import type {
 /** One source's read: `pending` before its first answer, `failed` when it could not be read. */
 export type SourceRead<T> = { status: 'pending' } | { status: 'ready'; rows: readonly T[] } | { status: 'failed' };
 
-/** What Improve already decided, for the calm page: its kept changes, its Not now, its last check. */
+/** What Improve already decided, for the calm page: its kept changes, its Not now and never, its last check. */
 export interface ForYouLedger {
   kept: readonly HarnessImproveKeptRow[];
-  /** What Claude Code reads at session start now, so a proposal can say what it adds to it. */
-  loadedBytes: number;
+  /** Proposals put off (Not now) or stopped (never); kept as decided, not as rows. */
   dismissed: readonly HarnessImproveDismissed[];
   checkedAtMs: number | null;
+  /** Claude Code's memory folder, which a Keep writes its new note into; `null` when unknown. */
+  memoryPath: string | null;
 }
 
 export interface ForYouSourceReads {
@@ -206,7 +207,7 @@ export function useHarnessRows(folderStamp: unknown): { read: SourceRead<Harness
   const ledger = useMemo<ForYouLedger | null>(
     () =>
       load.status === 'ready'
-        ? { kept: load.state.kept, loadedBytes: load.state.loadedBytes, dismissed: load.state.read.dismissed.filter((row) => row.mode === 'notNow'), checkedAtMs: load.state.status.checkedAtMs }
+        ? { kept: load.state.kept, dismissed: load.state.read.dismissed, checkedAtMs: load.state.status.checkedAtMs, memoryPath: load.state.read.memoryPath }
         : null,
     [load],
   );

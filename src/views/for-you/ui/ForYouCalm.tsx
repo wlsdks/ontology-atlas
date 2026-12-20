@@ -4,15 +4,18 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import type { HarnessImproveKind, HarnessImproveVerdict } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
-import { RangeMark, rangeScaleMax, StateDot } from '@/shared/ui/measure';
+import { StateDot } from '@/shared/ui/measure';
 
 import type { ForYouLedger } from '../model/use-for-you-sources';
-import { formatFigure, kindTitle, WATCH_SESSIONS } from './harness-text';
+import { changeLineOf, kindTitle, WATCH_SESSIONS } from './harness-text';
 
 /** Decisions the ledger lists, the newest first. */
 const LEDGER_SHOWN = 5;
 
 const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
+const SECONDARY = 'text-[color:var(--color-text-secondary)]';
+/** A figure inside a calm sentence: the sentence's size, the figure's weight and ink. */
+const FIGURE = (chunks: ReactNode) => <b className="font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]">{chunks}</b>;
 
 export interface CalmProps {
   nowMs: number;
@@ -26,35 +29,41 @@ export interface CalmProps {
 }
 
 type LedgerEntry =
-  | { kind: 'kept'; key: string; atMs: number; proposal: HarnessImproveKind; before: number | null; after: number | null; low: number | null; high: number | null; watching: number | null; verdict: HarnessImproveVerdict | null; sessions: number | null }
-  | { kind: 'notNow'; key: string; atMs: number; proposal: HarnessImproveKind };
+  | { kind: 'kept'; key: string; atMs: number; proposal: HarnessImproveKind; before: number | null; after: number | null; watching: number | null; verdict: HarnessImproveVerdict | null; sessions: number | null }
+  | { kind: 'notNow'; key: string; atMs: number; proposal: HarnessImproveKind }
+  | { kind: 'never'; key: string; atMs: number; proposal: HarnessImproveKind };
 
-/** Nothing waits: what is still running, what was read, and what was decided before. */
+/** Nothing waits: what is still running, what was read, and what was decided before, each in a sentence. */
 export function ForYouCalm({ nowMs, working, documents, ledger, notRead }: CalmProps) {
   const t = useTranslations('forYou');
   const format = useFormatter();
   const checked = ledger?.checkedAtMs ?? null;
   const facts = [
     working !== null ? (
-      <Fact key="working" testId="for-you-calm-working" value={String(working.length)} label={t('calmFacts.working')}>
+      <div key="working" data-testid="for-you-calm-working">
+        <Sentence>{t.rich('calmFacts.working', { running: working.length, b: FIGURE })}</Sentence>
         {working.length ? (
           <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
             {working.map((name) => (
               <li key={name}>
-                <StateDot tone="live" className="font-mono text-label leading-label text-[color:var(--color-text-secondary)]">
+                <StateDot tone="live" className={cn('font-mono text-label leading-label', SECONDARY)}>
                   {name}
                 </StateDot>
               </li>
             ))}
           </ul>
         ) : null}
-      </Fact>
+      </div>
     ) : null,
     documents !== null ? (
-      <Fact key="questions" testId="for-you-calm-questions" value={t('calmFacts.questions', { open: 0 })} label={t('calmFacts.documents', { read: documents })} />
+      <Sentence key="questions" testId="for-you-calm-questions">
+        {t.rich('calmFacts.questions', { read: documents, open: 0, b: FIGURE })}
+      </Sentence>
     ) : null,
     checked !== null ? (
-      <Fact key="checked" testId="for-you-calm-checked" value={checkedText(checked, nowMs, format, t)} label={t('calmFacts.checked')} />
+      <Sentence key="checked" testId="for-you-calm-checked">
+        {t.rich('calmFacts.checked', { when: checkedText(checked, nowMs, format, t), b: FIGURE })}
+      </Sentence>
     ) : null,
   ].filter(Boolean);
   const entries = ledgerEntries(ledger);
@@ -70,7 +79,7 @@ export function ForYouCalm({ nowMs, working, documents, ledger, notRead }: CalmP
       )}
       {facts.length || entries.length ? (
         <div className="mt-14 grid gap-14 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-          <div className="flex flex-col gap-6">{facts}</div>
+          <div className="flex flex-col gap-5">{facts}</div>
           {entries.length ? <Ledger entries={entries} /> : null}
         </div>
       ) : null}
@@ -78,13 +87,11 @@ export function ForYouCalm({ nowMs, working, documents, ledger, notRead }: CalmP
   );
 }
 
-function Fact({ value, label, testId, children }: { value: string; label: string; testId: string; children?: ReactNode }) {
+function Sentence({ testId, children }: { testId?: string; children: ReactNode }) {
   return (
-    <div data-testid={testId} className="flex flex-col">
-      <b className="text-display leading-display font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]">{value}</b>
-      <span className={cn('text-body leading-body', TERTIARY)}>{label}</span>
+    <p data-testid={testId} className={cn('break-keep text-body-lg leading-body-lg', SECONDARY)}>
       {children}
-    </div>
+    </p>
   );
 }
 
@@ -105,22 +112,23 @@ function ledgerEntries(ledger: ForYouLedger | null): LedgerEntry[] {
     proposal: row.kind,
     before: row.before,
     after: row.after,
-    low: row.verdict?.low ?? null,
-    high: row.verdict?.high ?? null,
     watching: row.watching,
     verdict: row.verdict?.kind ?? null,
     sessions: row.verdict ? row.verdict.sessions : row.watching,
   }));
-  const set = ledger.dismissed.map((row): LedgerEntry => ({ kind: 'notNow', key: `notNow:${row.kind}`, atMs: row.atMs, proposal: row.kind }));
-  return [...kept, ...set].sort((a, b) => b.atMs - a.atMs).slice(0, LEDGER_SHOWN);
+  const dismissed = ledger.dismissed.map((row): LedgerEntry => ({ kind: row.mode === 'never' ? 'never' : 'notNow', key: `${row.mode}:${row.kind}`, atMs: row.atMs, proposal: row.kind }));
+  return [...kept, ...dismissed].sort((a, b) => b.atMs - a.atMs).slice(0, LEDGER_SHOWN);
 }
 
 function Ledger({ entries }: { entries: readonly LedgerEntry[] }) {
   const t = useTranslations('forYou');
   const tImprove = useTranslations('harnessImprove');
   const format = useFormatter();
-  const locale = useLocale();
   const date = (atMs: number) => format.dateTime(new Date(atMs), { month: 'short', day: 'numeric' });
+  const when = (entry: LedgerEntry) =>
+    entry.kind === 'kept'
+      ? t('recentKept', { date: date(entry.atMs), sessions: entry.sessions ?? 0 })
+      : t(entry.kind === 'notNow' ? 'recentNotNow' : 'recentNever', { date: date(entry.atMs) });
   return (
     <section aria-labelledby="for-you-recent" data-testid="for-you-recent" className="flex min-w-0 flex-col">
       <h3 id="for-you-recent" className={cn('flex items-baseline gap-2 pb-1.5 text-label leading-label font-[var(--font-weight-signature)]', TERTIARY)}>
@@ -129,28 +137,13 @@ function Ledger({ entries }: { entries: readonly LedgerEntry[] }) {
       </h3>
       <ul className="flex flex-col">
         {entries.map((entry) => (
-          <li key={entry.key} data-testid="for-you-recent-row" data-entry={entry.kind} className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(7.5rem,10rem)_6.5rem] items-start gap-3 py-2">
+          <li key={entry.key} data-testid="for-you-recent-row" data-entry={entry.kind} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-3 py-2">
             <AtlasIcon name="harness" className={cn('mt-px size-5', TERTIARY)} />
             <span className="flex min-w-0 flex-col">
-              <span className="break-keep text-body-lg leading-body-lg font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">{kindTitle(tImprove, entry.proposal)}</span>
-              <span className={cn('mt-1 text-label leading-label tabular-nums', TERTIARY)}>
-                {entry.kind === 'kept' ? t('recentKept', { date: date(entry.atMs), sessions: entry.sessions ?? 0 }) : t('recentNotNow', { date: date(entry.atMs) })}
-              </span>
+              <span className={cn('break-keep text-body-lg leading-body-lg font-[var(--font-weight-signature)]', SECONDARY)}>{kindTitle(tImprove, entry.proposal)}</span>
+              <span className={cn('mt-1 text-label leading-label tabular-nums', TERTIARY)}>{when(entry)}</span>
             </span>
-            {entry.kind === 'kept' && entry.verdict ? (
-              <RangeMark
-                low={entry.low}
-                high={entry.high}
-                before={entry.before}
-                after={entry.after}
-                max={rangeScaleMax([entry.low, entry.high, entry.before, entry.after])}
-                verdict={entry.verdict}
-                className="mt-1.5"
-              />
-            ) : (
-              <span />
-            )}
-            {entry.kind === 'kept' ? <KeptOutcome entry={entry} locale={locale} /> : <span />}
+            <Outcome entry={entry} />
           </li>
         ))}
       </ul>
@@ -158,24 +151,35 @@ function Ledger({ entries }: { entries: readonly LedgerEntry[] }) {
   );
 }
 
-/** Before → after with the verdict once judged; while watched, only how many sessions are left. */
-function KeptOutcome({ entry, locale }: { entry: Extract<LedgerEntry, { kind: 'kept' }>; locale: string }) {
+/** The verdict's ink: a change that helped reads as good news; put-off rows recede. */
+const VERDICT_INK = {
+  good: 'font-[var(--font-weight-emphasis)] text-[color:var(--color-status-success)]',
+  plain: cn('font-[var(--font-weight-signature)]', SECONDARY),
+  receded: cn('font-[var(--font-weight-signature)]', TERTIARY),
+} as const;
+
+/**
+ * What came of a decision: a verdict word, then one sentence under it. A judged change says its
+ * figure before and after; a watched one how many sessions are left; a put-off one when it returns.
+ */
+function Outcome({ entry }: { entry: LedgerEntry }) {
   const t = useTranslations('forYou');
-  const tImprove = useTranslations('harnessImprove');
-  const value = 'block text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]';
-  if (entry.verdict) {
-    const figures = entry.before !== null && entry.after !== null ? `${formatFigure(entry.proposal, entry.before, locale)} → ${formatFigure(entry.proposal, entry.after, locale)}` : null;
-    return (
-      <span data-testid="for-you-recent-outcome" className="text-right">
-        {figures ? <b className={value}>{figures}</b> : null}
-        <span className={cn('block text-label leading-label', TERTIARY)}>{tImprove(`verdict.${entry.verdict}`)}</span>
-      </span>
-    );
-  }
-  if (entry.watching === null) return <span />;
+  const locale = useLocale();
+  const said = ((): { word: string; ink: keyof typeof VERDICT_INK; line: string | null } | null => {
+    if (entry.kind === 'notNow') return { word: t('verdict.notNow'), ink: 'receded', line: t('verdict.notNowLine') };
+    if (entry.kind === 'never') return { word: t('verdict.never'), ink: 'receded', line: null };
+    if (entry.verdict) {
+      const line = entry.before !== null && entry.after !== null ? changeLineOf(t, entry.proposal, entry.before, entry.after, locale) : null;
+      return { word: t(`verdict.${entry.verdict}`), ink: entry.verdict === 'helped' ? 'good' : 'plain', line };
+    }
+    if (entry.watching === null) return null;
+    return { word: t('verdict.watching'), ink: 'plain', line: t('verdict.watchingLine', { rest: Math.max(0, WATCH_SESSIONS - entry.watching) }) };
+  })();
+  if (!said) return <span />;
   return (
-    <span data-testid="for-you-recent-outcome" className="text-right">
-      <b className={value}>{t('recentWatching', { rest: Math.max(0, WATCH_SESSIONS - entry.watching) })}</b>
+    <span data-testid="for-you-recent-outcome" data-verdict-ink={said.ink} className="flex flex-col items-end text-right">
+      <b className={cn('text-body-lg leading-body-lg', VERDICT_INK[said.ink])}>{said.word}</b>
+      {said.line ? <span className={cn('mt-1 text-label leading-label tabular-nums', TERTIARY)}>{said.line}</span> : null}
     </span>
   );
 }

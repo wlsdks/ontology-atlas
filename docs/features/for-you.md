@@ -17,9 +17,10 @@ The plan and its acceptance criteria live in
 ## What you can do
 
 - Press the first tile of the rail's work group on a code folder, or `g y`.
-  The page is called Your turn. The title bar says how many rows
-  wait and how long the oldest has waited, when any row's source says when it
-  began.
+  The page is called Your turn. The title bar says in a sentence what waits,
+  by kind: stopped agents first, then questions, documents to decide and
+  habit proposals, and how long ago the oldest decision began when no agent
+  is stopped and a row's source says when it began.
 - Read the queue on the left (27rem), in three groups with their counts:
   **Agents stopped for you**, the longest wait first (an agent in one of
   Atlas's docks stopped on a permission card, and a Claude Code session
@@ -27,28 +28,33 @@ The plan and its acceptance criteria live in
   repository); **Questions to answer** (concepts kept for a person,
   `review_state: human_decides`, then the questions the documents ask, by
   concept); **Claude Code habit proposals** (Harness › Improve's proposals,
-  each titled by its kind with Improve's two facts under it). Rows wrap
-  rather than truncate. A right-aligned age column draws a week-old row
-  strongest and a row under a day faintest; a stopped agent is always the
-  strongest. With no agent stopped and Claude Code sessions working, the
-  queue's top line says how many work.
+  each titled by its kind with one fact under it, a number with its noun).
+  Rows wrap rather than truncate. A right-aligned age column draws a
+  week-old row strongest and a row under a day faintest; a stopped agent is
+  always the strongest, under a "Stopped" label on its group's line. When
+  every proposal came from a check on one day, the group's line says that age
+  once and the rows carry none. Questions carry no age; the group draws three
+  of them, then forty more at each press. With no agent stopped and Claude
+  Code sessions working, the queue's top line says how many work.
 - Move with J and K, Up and Down, or a click. The stage on the right shows one
-  decision: who and how long (a stopped agent's clock ticks each second), the
-  ask in one line, the thing that would change as its one surface (a
-  proposal's note in large type with the index line it adds, a question
-  quoted with its line number, a command or file an agent asked for, a kept
-  concept's note and questions), what yes and no each do with each button
-  under its own consequence (a proposal's also says what Claude Code reads at
-  session start before and after a Keep, from Improve's own figures), and one
-  evidence line (a proposal's sessions as pips against all of them, numbers
-  alone past twelve, with its condition and its share of the week, which
-  opens to the whole finding and up to five sessions; a question's concept;
-  an agent's request). A stopped agent's age is amber in the queue and on the
-  stage. From 1100 px of the page's width the stage stands beside the queue;
-  below, it opens under its row.
+  decision: who and how long (a stopped agent's age in whole minutes, moving
+  each minute; a Claude Code session's says "over", since Atlas only knows
+  when it first saw it waiting), the ask in one line, the thing that would
+  change as its one surface (a proposal's note in large type, named as a new
+  file in Claude Code's memory folder; a question quoted under its document
+  and line; a command or file an agent asked for; a kept concept's note and
+  questions), what yes and no each do with each button under its own
+  consequence, and one evidence line (a proposal's finding in one sentence,
+  which opens to the whole finding, what the note adds to every session
+  start, and up to five sessions; a question's document; the task an agent
+  was given). A stopped agent's stage puts its one button first, with the
+  note that the answer is given on the conversation's card, and the two
+  outcomes under it as description. A stopped agent's age is amber in the
+  queue and on the stage. From 1100 px of the page's width the stage stands
+  beside the queue; below, it opens under its row.
 - Press Enter or the stage's first button to open where the row is decided:
   the conversation on the screen that holds the card, the document, Review's
-  Unverified tab, Improve, or Workshop. A question's second button shows its
+  Unverified tab, Improve (Keep in Improve), or Workshop. A question's second button shows its
   concept on the map. A row settled elsewhere before the press opens nothing,
   says so in a toast and is read again. A document's row is read again before
   it opens; leaving the page or pressing another row meanwhile cancels it.
@@ -60,12 +66,13 @@ The plan and its acceptance criteria live in
   row after it. A row that arrives or leaves while the page is open opens or
   closes once in height and opacity; nothing pulses.
 - When nothing waits the page says so in one sentence and shows what is
-  known: the worktrees with a Claude Code session working, each by a dot and
-  its name, no open question among the folder's concepts, the last habit
-  check, and Improve's recent decisions: a judged change on its usual range
-  with before → after and its verdict, and a watched one by the sessions it
-  still needs. The line under the queue says the page
-  only reads on this Mac.
+  known in three more, each with its figure set stronger: the Claude Code
+  sessions working, with each worktree by a dot and its name; no open
+  question among the folder's documents; the last habit check. Beside them,
+  Improve's recent decisions, each by a verdict word and one sentence: a
+  judged change's figure before and after and which way it went, a watched
+  one's sessions left, a put-off one's return. The line under the queue says
+  the page sends nothing off this Mac and files change only at a button.
 
 ## Where it lives
 
@@ -122,13 +129,16 @@ The plan and its acceptance criteria live in
 ## Verified by
 
 - `src/views/for-you/model/for-you-row.test.ts`: group order, a kept
-  document's questions folded into its row, the head, asks of other folders
+  document's questions folded into its row, the head by kind, a group's
+  shared start, asks of other folders
   left out, the sessions' first-seen age, the working worktrees.
 - `src/views/for-you/ui/ForYouView.test.tsx`: the head and the age weights,
-  three proposals with three titles and facts, a proposal's stage, N with
+  three proposals with three titles and facts and one shared age, a
+  proposal's stage, N with
   Undo, no key in a field or mid-composition, J/K and Enter, the watch line,
   a failed Harness read and its recovery, the selection after a row leaves,
-  forty rows a group, the calm page and its ledger.
+  three questions then forty more, the calm sentences and the ledger's
+  verdict words and sentences.
 - `src/views/for-you/model/for-you-copy.test.ts`: the Korean copy never
   uses the translated second-person pronoun, and the head line is a sentence.
 - `src/views/for-you/model/use-latest-press.test.ts`: a press answered only
@@ -140,4 +150,6 @@ The plan and its acceptance criteria live in
 - `tests/e2e/for-you.spec.ts`: two rows admitted with no write; an agent's ask
   first, opening its conversation, gone after a reject; a proposal's stage at
   1440×900 with both answers in view; N, Undo and Improve's matching state,
-  with no key in a field or mid-composition.
+  with no key in a field or mid-composition; with `FOR_YOU_SHOTS`, captures
+  of the four states (a proposal, a question, stopped agents, nothing
+  waiting) in both languages at 1440 and 2400.

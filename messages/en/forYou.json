@@ -1,13 +1,30 @@
 {
   "title": "Your turn",
-  "head": "{count} waiting · the oldest for {age}",
-  "headCount": "{count} waiting",
+  "head": {
+    "stopped": "{count, plural, one {# agent is stopped} other {# agents are stopped}}",
+    "waiting": "{parts} waiting",
+    "waitingToo": "{parts} also waiting",
+    "part": {
+      "questions": "{count, plural, one {# question} other {# questions}}",
+      "harness": "{count, plural, one {# habit proposal} other {# habit proposals}}",
+      "kept": "{count, plural, one {# document to decide} other {# documents to decide}}"
+    },
+    "join": {
+      "two": "{a} and {b}",
+      "three": "{a}, {b} and {c}"
+    },
+    "oldest": "the oldest from {age} ago",
+    "none": "Nothing waiting"
+  },
   "watch": "{running, plural, one {# Claude Code session working} other {# Claude Code sessions working}} · none stopped",
   "groupStopped": "Agents stopped for you",
   "groupQuestions": "Questions to answer",
   "groupHarness": "Claude Code habit proposals",
-  "waited": "{age}",
-  "stoppedFor": "Stopped for",
+  "groupAgeAll": "All from the habit check {age} ago",
+  "groupAgeStopped": "Stopped",
+  "ago": "{age} ago",
+  "stoppedFor": "Stopped {age}",
+  "stoppedForAtLeast": "Stopped over {age}",
   "ask": {
     "execute": "{agent} wants to run a command",
     "edit": "{agent} wants to change {target}",
@@ -25,9 +42,7 @@
     "note": "The agent's note: {note}",
     "noNote": "No note was left with it."
   },
-  "question": {
-    "noAdvice": "No agent opinion with it."
-  },
+  "questionLine": "Line {line}",
   "decide": {
     "harness": "{title}: add this note to Claude Code's memory?",
     "question": "The {concept} document has not settled this yet. Answer it.",
@@ -40,8 +55,6 @@
   },
   "artifact": {
     "harness": "Claude Code reads this at every session start",
-    "adds": "+{bytes} each session",
-    "indexLine": "One line in the index {file}:",
     "question": "As the agent left it in the document",
     "kept": "The note and questions the agent left in the document",
     "execute": "The command {agent} wants to run",
@@ -49,16 +62,16 @@
     "delete": "What {agent} wants to delete",
     "read": "Where {agent} wants to read",
     "other": "What {agent} asks about",
-    "loaded": "Read at session start"
+    "newFile": "New file in Claude Code's memory folder"
   },
   "consequence": {
     "keep": {
       "when": "Keep it",
-      "then": "Claude Code's memory folder gains one note; each session start reads {bytes} more. You can undo it."
+      "then": "From the next session, Claude Code reads this note when it starts. You can undo it in Improve."
     },
     "notNow": {
       "when": "Not now",
-      "then": "It returns only if it grows by half."
+      "then": "Shown again only if it grows to 1.5 times what it is now."
     },
     "answer": {
       "when": "Answer it",
@@ -77,42 +90,80 @@
       "then": "{agent} looks for another way or asks again."
     }
   },
-  "askInCard": "Allow and reject on the permission card in this conversation",
+  "askInCard": "Allow or reject it on the conversation's permission card",
   "why": {
     "evidence": "Evidence",
-    "concept": "Concept",
-    "request": "Request",
+    "concept": "Document",
+    "request": "The task",
     "open": "Show",
     "close": "Hide",
-    "sessions": "{count}/{total} sessions",
-    "share": "{share} of the last 7 days’ {unit}"
+    "bytes": "Each session start reads {bytes} more with this note",
+    "line": {
+      "longSession": "{count} of {total, plural, one {# session} other {# sessions}} passed 150K tokens of context or 15 messages from you",
+      "waitTurns": "In {sessions, plural, one {# session} other {# sessions}}, {turns, plural, one {# turn} other {# turns}} only waited or checked",
+      "overlap": "Commands over 30 seconds overlapped another session's for {minutes}; at most {peak} ran at once",
+      "bigOutput": "{count, plural, one {# result} other {# results}} over 15,000 characters were read whole in {sessions, plural, one {# session} other {# sessions}}",
+      "repeatCommand": "{sessions, plural, one {# session} other {# sessions}} ran one command three times or more; the reruns took {minutes}",
+      "wideSubagent": "{count, plural, one {# subagent} other {# subagents}} called tools over 80 times; the most made {calls} calls",
+      "longCall": "{count, plural, one {# command} other {# commands}} held a session over 3 minutes, {minutes} in all"
+    }
   },
   "action": {
     "conversation": "Open the conversation",
     "workshop": "Show in Workshop",
     "document": "Open the document",
-    "unknowns": "Go answer it",
-    "improve": "See the note and keep it",
+    "unknowns": "Answer in Review",
+    "improve": "Keep in Improve",
     "notNow": "Not now",
     "map": "Show on the map"
   },
-  "notNowDone": "{title}: set to Not now. It returns only if it grows by half.",
+  "keys": "↵ open in Improve · N not now · J/K move",
+  "notNowDone": "{title}: set to Not now. Shown again only if it grows to 1.5 times what it is now.",
   "undo": "Undo",
   "harnessFailed": "The Harness proposal could not be changed. Try again in Harness.",
   "calm": "Nothing is waiting on you",
   "calmBody": "When an agent leaves something for you to decide, it appears here.",
   "calmFacts": {
-    "working": "Claude Code sessions working",
-    "checked": "Last habit check",
-    "todayAt": "Today {time}",
-    "questions": "{open} open questions",
-    "documents": "in {read} documents"
+    "working": "<b>{running}</b> Claude Code {running, plural, one {session is} other {sessions are}} working, and none is stopped",
+    "questions": "This folder's {read} documents hold <b>{open, plural, one {# open question} other {# open questions}}</b>",
+    "checked": "Claude Code habits were last checked <b>{when}</b>",
+    "todayAt": "today at {time}"
   },
-  "recent": "Recently decided",
+  "recent": "Recently decided habits",
   "recentKept": "Kept {date} · {sessions} sessions since",
-  "recentWatching": "{rest} more sessions to judge",
   "recentNotNow": "Not now on {date}",
-  "privacy": "This page only reads on this Mac. It sends nothing and changes no file in your folder.",
+  "recentNever": "Stopped showing on {date}",
+  "verdict": {
+    "helped": "It helped",
+    "same": "No change",
+    "worse": "It got worse",
+    "noSpread": "Could not judge",
+    "notEnough": "Not enough sessions",
+    "watching": "Watching",
+    "watchingLine": "Judged after {rest} more sessions",
+    "notNow": "Put off",
+    "never": "Stopped showing",
+    "notNowLine": "Shown again if it grows"
+  },
+  "change": {
+    "longSession": "Tokens over the limit per turn {direction, select, down {fell from {before} to {after}} up {rose from {before} to {after}} other {stayed at {after}}}",
+    "bigOutput": "Whole long results {direction, select, down {fell from {before} to {after} per session} up {rose from {before} to {after} per session} other {stayed at {after} per session}}",
+    "repeatCommand": "Repeated runs {direction, select, down {fell from {before} to {after} per session} up {rose from {before} to {after} per session} other {stayed at {after} per session}}",
+    "wideSubagent": "Tools one subagent called {direction, select, down {fell from {before} to {after}} up {rose from {before} to {after}} other {stayed at {after}}}",
+    "longCall": "Minutes over 3 waiting {direction, select, down {fell from {before} to {after} per session} up {rose from {before} to {after} per session} other {stayed at {after} per session}}",
+    "waitTurns": "Check-only turns {direction, select, down {fell from {before} to {after} per session} up {rose from {before} to {after} per session} other {stayed at {after} per session}}",
+    "overlap": "Minutes overlapping another session {direction, select, down {fell from {before} to {after} per session} up {rose from {before} to {after} per session} other {stayed at {after} per session}}"
+  },
+  "sub": {
+    "longSession": "{count} of {total, plural, one {# session} other {# sessions}} grew too long",
+    "waitTurns": "Waited by checking {turns, plural, one {# time} other {# times}}",
+    "overlap": "Up to {peak} heavy commands ran at once",
+    "bigOutput": "Read {count, plural, one {# result} other {# results}} over 15,000 characters whole",
+    "repeatCommand": "{sessions, plural, one {# session} other {# sessions}} ran one command three times or more",
+    "wideSubagent": "{count, plural, one {# subagent} other {# subagents}} called tools over 80 times",
+    "longCall": "{count, plural, one {# command} other {# commands}} held a session over 3 minutes"
+  },
+  "privacy": "This page sends nothing off this Mac. Files change only when you press a button.",
   "noFolder": "Open a folder to see what waits on you",
   "more": "Show {count} more",
   "gone": "This was settled elsewhere, so nothing opened.",

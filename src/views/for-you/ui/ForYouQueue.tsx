@@ -1,17 +1,23 @@
 import type { ReactNode } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { Button, RowButton } from '@/shared/ui';
 import { AgeFigure } from '@/shared/ui/measure';
 
-import { conceptNameOf, forYouRowKey, forYouWaitingSince, waitAge, waitWeight, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
+import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedSince, waitAge, waitWeight, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
 import { kindTitle, subLineOf } from './harness-text';
 import { useRowPresence, type RowPhase } from './row-presence';
 
 /** Each group draws this many rows, and this many more at each press. */
 export const GROUP_PAGE = 40;
+
+/**
+ * The questions group draws only this many at first: a question carries no age yet, so a long
+ * list of them would push the decisions with one out of sight.
+ */
+export const QUESTIONS_FIRST = 3;
 
 /** The glyph each kind of row carries in the queue and on the stage. */
 export const ROW_GLYPH = { ask: 'agents', session: 'agents', kept: 'unknowns', question: 'unknowns', harness: 'harness' } as const;
@@ -60,9 +66,9 @@ export function useRowTitle(): (row: ForYouRow) => string {
   };
 }
 
-/** The row's second line: an ask's target, a document's concept, a proposal's two facts. */
+/** The row's second line: an ask's target, a document's concept, a proposal's one fact. */
 function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null {
-  const tImprove = useTranslations('harnessImprove');
+  const t = useTranslations('forYou');
   const locale = useLocale();
   return (row) => {
     switch (row.kind) {
@@ -76,7 +82,7 @@ function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null
         return line ? { text: line, mono: false } : null;
       }
       case 'harness':
-        return { text: subLineOf(tImprove, row.proposal, locale), mono: false };
+        return { text: subLineOf(t, row.proposal, locale), mono: false };
     }
   };
 }
@@ -104,26 +110,36 @@ export function QueueGroupSection({
   detailUnder: ReactNode;
 }) {
   const t = useTranslations('forYou');
+  const locale = useLocale();
+  const format = useFormatter();
   const label = { stopped: 'groupStopped', questions: 'groupQuestions', harness: 'groupHarness' } as const;
   const present = useRowPresence(group.rows, forYouRowKey);
   const total = group.rows.length + group.rest;
+  // Rows from one day say their age once, on the group's line, over the age column.
+  const shared = group.id === 'harness' ? sharedSince(group.rows, (ms) => format.dateTime(new Date(ms), { year: 'numeric', month: 'numeric', day: 'numeric' })) : null;
+  const tail = group.id === 'stopped' ? t('groupAgeStopped') : shared !== null ? t('groupAgeAll', { age: waitAge(Math.max(0, nowMs - shared), locale) }) : null;
   return (
     <section aria-labelledby={`for-you-group-${group.id}`} data-testid={`for-you-group-${group.id}`} className="flex min-w-0 flex-col">
       <h2 id={`for-you-group-${group.id}`} className="flex items-baseline gap-2 px-3 pb-1.5 text-label leading-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
         {t(label[group.id])}
         <span className="font-normal tabular-nums">{total}</span>
+        {tail ? (
+          <span data-testid="for-you-group-age" className="ml-auto font-normal">
+            {tail}
+          </span>
+        ) : null}
       </h2>
       <ul className="flex min-w-0 flex-col">
         {present.map(({ key, row, phase }) => (
           <PresentRowItem key={key} phase={phase}>
-            <QueueRow row={row} rowKey={key} selected={key === selectedKey && phase !== 'leave'} nowMs={nowMs} onSelect={() => onSelect(key)} />
+            <QueueRow row={row} rowKey={key} selected={key === selectedKey && phase !== 'leave'} nowMs={nowMs} ageOnGroup={shared !== null} onSelect={() => onSelect(key)} />
             {key === selectedKey && phase !== 'leave' && detailUnder ? <div className="px-3 pt-2 pb-6">{detailUnder}</div> : null}
           </PresentRowItem>
         ))}
       </ul>
       {group.rest > 0 ? (
         <div className="px-3 pt-2">
-          <Button variant="outline" size="sm" data-testid={`for-you-more-${group.id}`} onClick={onMore}>
+          <Button variant="outline" size="sm" className="h-[var(--control-h-sm)]" data-testid={`for-you-more-${group.id}`} onClick={onMore}>
             {t('more', { count: Math.min(group.rest, GROUP_PAGE) })}
           </Button>
         </div>
@@ -153,7 +169,8 @@ function PresentRowItem({ phase, children }: { phase: RowPhase; children: ReactN
   );
 }
 
-function QueueRow({ row, rowKey, selected, nowMs, onSelect }: { row: ForYouRow; rowKey: string; selected: boolean; nowMs: number; onSelect: () => void }) {
+function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, onSelect }: { row: ForYouRow; rowKey: string; selected: boolean; nowMs: number; ageOnGroup: boolean; onSelect: () => void }) {
+  const t = useTranslations('forYou');
   const locale = useLocale();
   const title = useRowTitle()(row);
   const sub = useRowSub()(row);
@@ -180,8 +197,9 @@ function QueueRow({ row, rowKey, selected, nowMs, onSelect }: { row: ForYouRow; 
           <span className={cn('mt-1 truncate text-label leading-label text-[color:var(--color-text-tertiary)]', sub.mono ? 'font-mono' : 'tabular-nums')}>{sub.text}</span>
         ) : null}
       </span>
-      {waited !== null && weight ? (
-        <span data-testid="for-you-age" className="text-right whitespace-nowrap">
+      {waited !== null && weight && !ageOnGroup ? (
+        // A session's age counts from when Atlas first saw it waiting, so it stopped at least that long ago.
+        <span data-testid="for-you-age" title={row.kind === 'session' ? t('stoppedForAtLeast', { age: waitAge(waited, locale) }) : undefined} className="text-right whitespace-nowrap">
           <AgeFigure
             minutes={waited / 60_000}
             label={waitAge(waited, locale)}

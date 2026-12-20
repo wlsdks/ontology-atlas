@@ -1,23 +1,22 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
-import { sessionStartBytes } from '@/entities/harness-improve';
 import { topologyProjectAddress } from '@/entities/project';
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { Button, buttonVariants, controlClass } from '@/shared/ui';
-import { AgeFigure, CountPips } from '@/shared/ui/measure';
+import { AgeFigure } from '@/shared/ui/measure';
 import { Link } from '@/shared/ui/routing/link';
 
 import { conceptNameOf, forYouWaitingSince, waitAge, type ForYouAskRow, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
 import { conceptLineOf, ROW_GLYPH, useRowTitle } from './ForYouQueue';
-import { evidenceFigure, formatBytes, formatShare, indexLineOf, kindTitle, MEMORY_INDEX_FILE, problemOf, ruleOf, shareUnitOf, type ImproveT } from './harness-text';
+import { evidenceFigure, evidenceLineOf, formatBytes, kindTitle, problemOf, ruleOf, type ImproveT } from './harness-text';
 
 /** Evidence sessions the open evidence line lists. */
 const EVIDENCE_SHOWN = 5;
-/** Pips stand for sessions only up to this many; past it the figures stand alone (`PIPS_SHOWN`). */
-const PIPS_UP_TO = 12;
+/** Stands in for the age while a sentence is split around it, so the age alone can wear its ink. */
+const AGE_SLOT = '\u0000';
 
 const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 const SECONDARY = 'text-[color:var(--color-text-secondary)]';
@@ -35,8 +34,8 @@ export interface StageProps {
   onOpen: (row: ForYouRow) => void;
   /** Not now, for a Harness proposal; absent where the page cannot set one aside. */
   onNotNow?: (proposal: HarnessImproveProposal) => void;
-  /** What Claude Code reads at session start now; `null` before Improve has read. */
-  loadedBytes?: number | null;
+  /** Claude Code's memory folder, named on the new file; `null` when Improve has not said. */
+  memoryPath?: string | null;
 }
 
 /**
@@ -44,11 +43,11 @@ export interface StageProps {
  * that would change as the stage's one surface, what yes and no each do with each button under its
  * own consequence, and one evidence line.
  */
-export function ForYouStage({ row, nowMs, onOpen, onNotNow, loadedBytes = null }: StageProps) {
+export function ForYouStage({ row, nowMs, onOpen, onNotNow, memoryPath = null }: StageProps) {
   const title = useRowTitle()(row);
   return (
     <section data-testid="for-you-detail" data-row-kind={row.kind} aria-label={title} className="@container/stage flex w-full max-w-[56rem] min-w-0 flex-col">
-      {row.kind === 'harness' ? <HarnessStage proposal={row.proposal} row={row} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} loadedBytes={loadedBytes} /> : null}
+      {row.kind === 'harness' ? <HarnessStage proposal={row.proposal} row={row} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} memoryPath={memoryPath} /> : null}
       {row.kind === 'question' ? <QuestionStage row={row} onOpen={onOpen} /> : null}
       {row.kind === 'kept' ? <KeptStage row={row} onOpen={onOpen} /> : null}
       {row.kind === 'ask' ? <AskStage row={row} onOpen={onOpen} /> : null}
@@ -94,19 +93,19 @@ function KeyMark({ children }: { children: ReactNode }) {
  * One side of the decision: what it does, then the button that does it. The button sits at the
  * column's foot, so both buttons share a line however long either sentence runs.
  */
-function Consequence({ when, then, figure, action, testId }: { when: string; then: string; figure?: ReactNode; action?: ReactNode; testId: string }) {
+function Consequence({ when, then, action, quiet = false, testId }: { when: string; then: string; action?: ReactNode; quiet?: boolean; testId: string }) {
   return (
     <div data-testid={testId} className="flex min-w-0 flex-col items-start">
-      <h4 className={cn('text-body leading-body font-[var(--font-weight-emphasis)]', SECONDARY)}>{when}</h4>
+      <h4 className={cn('text-body leading-body', quiet ? cn('font-normal', TERTIARY) : cn('font-[var(--font-weight-emphasis)]', SECONDARY))}>{when}</h4>
       <p className={cn('mt-1 break-keep text-body-lg leading-body-lg', SECONDARY)}>{then}</p>
-      {figure ? <div className="mt-3">{figure}</div> : null}
       {action ? <div className="mt-auto pt-4">{action}</div> : null}
     </div>
   );
 }
 
-function Pair({ children }: { children: ReactNode }) {
-  return <div className="mt-8 grid gap-8 @min-[36rem]/stage:grid-cols-2 @min-[36rem]/stage:gap-10">{children}</div>;
+/** Yes and no side by side; `after` sets it closer, under the button that already decides it. */
+function Pair({ children, after = false }: { children: ReactNode; after?: boolean }) {
+  return <div className={cn('grid gap-8 @min-[36rem]/stage:grid-cols-2 @min-[36rem]/stage:gap-10', after ? 'mt-5' : 'mt-8')}>{children}</div>;
 }
 
 /** The evidence line: one hairline above it, folded to a line unless it says no more. */
@@ -139,35 +138,33 @@ function Why({ label, children, more }: { label: string; children: ReactNode; mo
   );
 }
 
-function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow, loadedBytes }: { proposal: HarnessImproveProposal; row: ForYouRow; nowMs: number; onOpen: (row: ForYouRow) => void; onNotNow?: (proposal: HarnessImproveProposal) => void; loadedBytes: number | null }) {
+function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow, memoryPath }: { proposal: HarnessImproveProposal; row: ForYouRow; nowMs: number; onOpen: (row: ForYouRow) => void; onNotNow?: (proposal: HarnessImproveProposal) => void; memoryPath: string | null }) {
   const t = useTranslations('forYou');
   const tImprove = useTranslations('harnessImprove');
   const locale = useLocale();
   const rule = ruleOf(tImprove, proposal.kind);
   const title = kindTitle(tImprove, proposal.kind);
   const since = forYouWaitingSince(row);
-  const bytes = formatBytes(proposal.bytesAdded, locale);
   return (
     <>
-      <Who glyph="harness" name={t('groupHarness')} when={since === null ? null : <span className={SECONDARY}>{t('waited', { age: waitAge(Math.max(0, nowMs - since), locale) })}</span>} />
+      <Who glyph="harness" name={t('groupHarness')} when={since === null ? null : <span className={SECONDARY}>{t('ago', { age: waitAge(Math.max(0, nowMs - since), locale) })}</span>} />
       <Ask>{t('decide.harness', { title })}</Ask>
       <ArtifactLabel>{t('artifact.harness')}</ArtifactLabel>
       <div data-testid="for-you-artifact" className={ARTIFACT}>
         <div className={cn('mb-3 flex justify-between gap-4 text-label leading-label', TERTIARY)}>
           <span className="min-w-0 font-mono [overflow-wrap:anywhere]">{proposal.file}</span>
-          <span data-testid="for-you-bytes" className="flex-none tabular-nums">{t('artifact.adds', { bytes })}</span>
+          <span data-testid="for-you-new-file" title={memoryPath ?? undefined} className="flex-none">
+            {t('artifact.newFile')}
+          </span>
         </div>
         <p data-testid="for-you-rule" className={cn('break-keep text-display leading-prose', PRIMARY)}>{rule.body}</p>
-        <p className={cn('mt-4 text-label leading-label [overflow-wrap:anywhere]', TERTIARY)}>
-          {t('artifact.indexLine', { file: MEMORY_INDEX_FILE })} <code className={cn('font-mono', SECONDARY)}>{indexLineOf(proposal.file, rule)}</code>
-        </p>
       </div>
+      <p className="sr-only">{t('keys')}</p>
       <Pair>
         <Consequence
           testId="for-you-yes"
           when={t('consequence.keep.when')}
-          then={t('consequence.keep.then', { bytes })}
-          figure={loadedBytes === null ? null : <LoadPair loadedBytes={loadedBytes} bytesAdded={proposal.bytesAdded} />}
+          then={t('consequence.keep.then')}
           action={
             <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
               {t('action.improve')}
@@ -190,57 +187,29 @@ function HarnessStage({ proposal, row, nowMs, onOpen, onNotNow, loadedBytes }: {
         />
       </Pair>
       <Why label={t('why.evidence')} more={<EvidenceSessions proposal={proposal} t={tImprove} />}>
-        <EvidenceLine proposal={proposal} t={tImprove} />
+        <EvidenceLine proposal={proposal} />
       </Why>
     </>
   );
 }
 
-/** What Claude Code reads at session start now and after a Keep, the after figure stronger. */
-function LoadPair({ loadedBytes, bytesAdded }: { loadedBytes: number; bytesAdded: number }) {
+/** The finding at a glance, in one sentence. */
+function EvidenceLine({ proposal }: { proposal: HarnessImproveProposal }) {
   const t = useTranslations('forYou');
   const locale = useLocale();
-  const { from, to } = sessionStartBytes(loadedBytes, bytesAdded);
-  return (
-    <p data-testid="for-you-load" className={cn('flex flex-wrap items-baseline gap-x-2 text-label leading-label tabular-nums', TERTIARY)}>
-      <span>{t('artifact.loaded')}</span>
-      <span>
-        {formatBytes(from, locale)} → <b className={cn('font-[var(--font-weight-emphasis)]', PRIMARY)}>{formatBytes(to, locale)}</b>
-      </span>
-    </p>
-  );
+  return <>{evidenceLineOf(t, proposal, locale)}</>;
 }
 
-/**
- * The finding at a glance: the sessions it showed in as pips against all of them (numbers alone
- * past twelve), the kind's condition, and its share of the week. A kind that counts no sessions
- * out of a total says its finding in its own sentence.
- */
-function EvidenceLine({ proposal, t }: { proposal: HarnessImproveProposal; t: ImproveT }) {
-  const tForYou = useTranslations('forYou');
-  const locale = useLocale();
-  const { count, total } = proposal.problem;
-  const share = tForYou('why.share', { unit: shareUnitOf(t, proposal), share: formatShare(proposal.cost.share, locale) });
-  if (count === null || total === null || total <= 0) return <>{problemOf(t, proposal, locale)}</>;
-  return (
-    <span className="inline-flex max-w-full items-baseline gap-x-2">
-      {total <= PIPS_UP_TO ? <CountPips count={count} limit={total} className="self-center" /> : null}
-      <span className="flex-none tabular-nums">{tForYou('why.sessions', { count, total })}</span>
-      <span className="min-w-0 truncate">{t(`kinds.${proposal.kind}.trigger`)}</span>
-      <span aria-hidden>·</span>
-      <span className={cn('flex-none tabular-nums', SECONDARY)}>{share}</span>
-    </span>
-  );
-}
-
-/** The whole finding, then up to five sessions it showed in. */
+/** The whole finding, what the note adds to every session start, then up to five sessions it showed in. */
 function EvidenceSessions({ proposal, t }: { proposal: HarnessImproveProposal; t: ImproveT }) {
+  const tForYou = useTranslations('forYou');
   const locale = useLocale();
   const format = useFormatter();
   const shown = proposal.evidence.slice(0, EVIDENCE_SHOWN);
   return (
     <div className="flex flex-col gap-2">
       <p className="break-keep">{problemOf(t, proposal, locale)}</p>
+      <p data-testid="for-you-bytes" className="break-keep tabular-nums">{tForYou('why.bytes', { bytes: formatBytes(proposal.bytesAdded, locale) })}</p>
       {shown.length ? (
         <ul data-testid="for-you-evidence-sessions" className="flex flex-col gap-0.5 tabular-nums">
           {shown.map((session) => (
@@ -275,9 +244,13 @@ function QuestionStage({ row, onOpen }: { row: ForYouQuestionRow; onOpen: (row: 
       <Ask>{t('decide.question', { concept })}</Ask>
       <ArtifactLabel>{t('artifact.question')}</ArtifactLabel>
       <div data-testid="for-you-artifact" className={ARTIFACT}>
-        <p className={cn('mb-3 font-mono text-label leading-label [overflow-wrap:anywhere]', TERTIARY)}>{row.slug}</p>
+        <div className={cn('mb-3 flex justify-between gap-4 text-label leading-label', TERTIARY)}>
+          <span className="min-w-0 font-mono [overflow-wrap:anywhere]">{row.slug}</span>
+          {row.line !== null ? <span data-testid="for-you-line" className="flex-none tabular-nums">{t('questionLine', { line: row.line })}</span> : null}
+        </div>
+        {/* The gutter holds the opening quote mark, hung left of the question. */}
         <div className="grid grid-cols-[2.2rem_minmax(0,1fr)]">
-          <span className="pt-2 font-mono text-caption leading-caption tabular-nums text-[color:var(--color-text-quaternary)]">{row.line ?? ''}</span>
+          <span aria-hidden />
           <blockquote data-testid="for-you-quote" className={cn('relative break-keep text-hero leading-hero', PRIMARY)}>
             <span aria-hidden className="absolute -ml-[0.5em] text-[color:var(--color-text-quaternary)]">“</span>
             {row.statement}
@@ -299,7 +272,7 @@ function QuestionStage({ row, onOpen }: { row: ForYouQuestionRow; onOpen: (row: 
         />
         <Consequence testId="for-you-no" when={t('consequence.leave.when')} then={t('consequence.leave.then')} action={<MapLink slug={row.slug} />} />
       </Pair>
-      <Why label={t('why.concept')}>{[conceptLineOf(row) ?? concept, t('question.noAdvice')].join(' · ')}</Why>
+      <Why label={t('why.concept')}>{conceptLineOf(row) ?? concept}</Why>
     </>
   );
 }
@@ -340,23 +313,29 @@ function KeptStage({ row, onOpen }: { row: ForYouKeptRow; onOpen: (row: ForYouRo
   );
 }
 
-/** Minutes and seconds since the agent stopped, in amber, moving once a second while the stage shows it. */
-function StopClock({ since }: { since: number }) {
+/**
+ * How long the agent has been stopped, in whole minutes, its figure in amber, moving once a minute
+ * while the stage shows it. A Claude Code session's start is when Atlas first saw it waiting, so it
+ * says "over" that.
+ */
+function StopClock({ since, atLeast = false }: { since: number; atLeast?: boolean }) {
   const t = useTranslations('forYou');
+  const locale = useLocale();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const seconds = Math.max(0, Math.floor((now - since) / 1000));
-  const hours = Math.floor(seconds / 3600);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  const clock = hours > 0 ? `${hours}:${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}` : `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
+    const timer = window.setTimeout(() => setNow(Date.now()), 60_000 - (Math.max(0, now - since) % 60_000));
+    return () => window.clearTimeout(timer);
+  }, [now, since]);
+  const waited = Math.max(0, now - since);
+  const [before = '', after = ''] = t(atLeast ? 'stoppedForAtLeast' : 'stoppedFor', { age: AGE_SLOT }).split(AGE_SLOT);
   return (
     <span data-testid="for-you-stop-clock" className="flex items-baseline gap-2">
       <span aria-hidden className="size-2 self-center rounded-full bg-[color:var(--workshop-watch)]" />
-      <span>{t('stoppedFor')}</span>
-      <AgeFigure minutes={seconds / 60} label={clock} tone="watch" className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]" />
+      <span className="whitespace-pre">
+        {before}
+        <AgeFigure minutes={waited / 60_000} label={waitAge(waited, locale)} tone="watch" className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]" />
+        {after}
+      </span>
     </span>
   );
 }
@@ -378,17 +357,18 @@ function AskStage({ row, onOpen }: { row: ForYouAskRow; onOpen: (row: ForYouRow)
           </div>
         </>
       ) : null}
-      <Pair>
-        <Consequence testId="for-you-yes" when={t('consequence.allow.when')} then={t('consequence.allow.then', { agent: row.agent })} />
-        <Consequence testId="for-you-no" when={t('consequence.reject.when')} then={t('consequence.reject.then', { agent: row.agent })} />
-      </Pair>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
+      <div className="mt-7 flex flex-wrap items-center gap-3">
         <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
           {t('action.conversation')}
           <KeyMark>↵</KeyMark>
         </Button>
-        <span className={cn('text-label leading-label', TERTIARY)}>{t('askInCard')}</span>
+        <span className={cn('text-body leading-body', SECONDARY)}>{t('askInCard')}</span>
       </div>
+      {/* What each answer does, as description: the answer itself is given on the conversation's card. */}
+      <Pair after>
+        <Consequence quiet testId="for-you-yes" when={t('consequence.allow.when')} then={t('consequence.allow.then', { agent: row.agent })} />
+        <Consequence quiet testId="for-you-no" when={t('consequence.reject.when')} then={t('consequence.reject.then', { agent: row.agent })} />
+      </Pair>
       {row.request ? (
         <Why label={t('why.request')}>
           “{row.request}”
@@ -402,7 +382,7 @@ function SessionStage({ row, title, onOpen }: { row: ForYouSessionRow; title: st
   const t = useTranslations('forYou');
   return (
     <>
-      <Who glyph="agents" name={row.worktree} when={<StopClock since={row.firstSeenMs} />} />
+      <Who glyph="agents" name={row.worktree} when={<StopClock since={row.firstSeenMs} atLeast />} />
       <Ask>{title}</Ask>
       <p data-testid="for-you-advice" className={cn('mt-7 break-keep text-body-lg leading-body-lg', SECONDARY)}>{t('session.unread')}</p>
       <div className="mt-5 flex flex-wrap items-center gap-3">

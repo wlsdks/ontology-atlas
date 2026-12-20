@@ -131,11 +131,40 @@ export function forYouGroups(sources: ForYouSources): ForYouGroups {
   return { stopped, questions: [...kept, ...questions], harness };
 }
 
-/** How many rows wait, and how long the longest of those with a known start has waited. */
-export function forYouHead(groups: ForYouGroups, nowMs: number): { count: number; longestMs: number | null } {
-  const rows = FOR_YOU_GROUP_ORDER.flatMap((group) => groups[group]);
-  const starts = rows.map(forYouWaitingSince).filter((since): since is number => since !== null);
-  return { count: rows.length, longestMs: starts.length ? Math.max(0, nowMs - Math.min(...starts)) : null };
+/** How many rows wait, of each kind, and how long the oldest decision with a known start has waited. */
+export interface ForYouHead {
+  count: number;
+  stopped: number;
+  questions: number;
+  kept: number;
+  harness: number;
+  /** The oldest wait outside the stopped agents, who say their own; `null` when none has a start. */
+  longestMs: number | null;
+}
+
+export function forYouHead(groups: ForYouGroups, nowMs: number): ForYouHead {
+  const decisions = [...groups.questions, ...groups.harness];
+  const starts = decisions.map(forYouWaitingSince).filter((since): since is number => since !== null);
+  return {
+    count: groups.stopped.length + decisions.length,
+    stopped: groups.stopped.length,
+    questions: groups.questions.filter((row) => row.kind === 'question').length,
+    kept: groups.questions.filter((row) => row.kind === 'kept').length,
+    harness: groups.harness.length,
+    longestMs: starts.length ? Math.max(0, nowMs - Math.min(...starts)) : null,
+  };
+}
+
+/**
+ * The start a group's rows share when two or more began on one calendar day (`dayOf` names the
+ * day in the page's time zone), so the group says the age once; `null` when any row differs.
+ */
+export function sharedSince(rows: readonly ForYouRow[], dayOf: (ms: number) => string): number | null {
+  if (rows.length < 2) return null;
+  const starts = rows.map(forYouWaitingSince);
+  if (starts.some((since) => since === null)) return null;
+  const days = new Set((starts as number[]).map(dayOf));
+  return days.size === 1 ? Math.min(...(starts as number[])) : null;
 }
 
 const MINUTE_MS = 60_000;

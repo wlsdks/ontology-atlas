@@ -1,13 +1,30 @@
 {
   "title": "轮到你",
-  "head": "{count} 项在等待 · 最早的已等 {age}",
-  "headCount": "{count} 项在等待",
+  "head": {
+    "stopped": "{count} 个智能体停下了",
+    "waiting": "{parts} 在等待",
+    "waitingToo": "{parts} 也在等待",
+    "part": {
+      "questions": "{count} 个问题",
+      "harness": "{count} 个习惯提议",
+      "kept": "{count} 篇待决定的文档"
+    },
+    "join": {
+      "two": "{a} 和 {b}",
+      "three": "{a}、{b} 和 {c}"
+    },
+    "oldest": "最早的是 {age} 前",
+    "none": "没有在等待的"
+  },
   "watch": "{running} 个 Claude Code 会话在工作 · 没有停下的",
   "groupStopped": "停下来等你的智能体",
   "groupQuestions": "等你回答的问题",
   "groupHarness": "Claude Code 习惯提议",
-  "waited": "{age}",
-  "stoppedFor": "已停",
+  "groupAgeAll": "都来自 {age} 前的习惯检查",
+  "groupAgeStopped": "已停",
+  "ago": "{age} 前",
+  "stoppedFor": "已停 {age}",
+  "stoppedForAtLeast": "已停超过 {age}",
   "ask": {
     "execute": "{agent} 想运行一条命令",
     "edit": "{agent} 想修改 {target}",
@@ -25,9 +42,7 @@
     "note": "智能体的备注：{note}",
     "noNote": "没有留下备注。"
   },
-  "question": {
-    "noAdvice": "没有智能体的意见。"
-  },
+  "questionLine": "第 {line} 行",
   "decide": {
     "harness": "{title}：把这条备注加入 Claude Code 的记忆吗？",
     "question": "{concept} 文档还没有定下这件事。请回答。",
@@ -40,8 +55,6 @@
   },
   "artifact": {
     "harness": "Claude Code 每次会话都会读到它",
-    "adds": "每次会话 +{bytes}",
-    "indexLine": "目录 {file} 中的一行：",
     "question": "智能体在文档中留下的原文",
     "kept": "智能体在文档中留下的备注和问题",
     "execute": "{agent} 想运行的命令",
@@ -49,16 +62,16 @@
     "delete": "{agent} 想删除的内容",
     "read": "{agent} 想读取的位置",
     "other": "{agent} 在问的事",
-    "loaded": "会话开始时读取的量"
+    "newFile": "Claude Code 记忆文件夹中的新文件"
   },
   "consequence": {
     "keep": {
       "when": "应用后",
-      "then": "Claude Code 的记忆文件夹会多一条备注，每次开始会话时多读 {bytes}。可以撤销。"
+      "then": "从下一个会话起，Claude Code 在开始时会读这条备注。可以在改进中撤销。"
     },
     "notNow": {
       "when": "设为暂不",
-      "then": "只有它增长一半以上时才会再次出现。"
+      "then": "只有增长到现在的 1.5 倍以上时才会再次出现。"
     },
     "answer": {
       "when": "回答后",
@@ -77,42 +90,80 @@
       "then": "{agent} 会另找办法，或再次询问。"
     }
   },
-  "askInCard": "在这段对话的许可卡片上允许或拒绝",
+  "askInCard": "在对话的许可卡片上允许或拒绝",
   "why": {
     "evidence": "依据",
-    "concept": "概念",
-    "request": "请求",
+    "concept": "文档",
+    "request": "交代的工作",
     "open": "展开",
     "close": "收起",
-    "sessions": "{count}/{total} 个会话",
-    "share": "过去 7 天 {unit} 的 {share}"
+    "bytes": "有了这条备注，每次开始会话时多读 {bytes}",
+    "line": {
+      "longSession": "{total} 个会话中有 {count} 个的上下文超过 15 万 token，或你的消息超过 15 条",
+      "waitTurns": "在 {sessions} 个会话中，只等待或检查的轮次有 {turns} 次",
+      "overlap": "超过 30 秒的命令与其他会话重叠了 {minutes}，最多时有 {peak} 个同时运行",
+      "bigOutput": "在 {sessions} 个会话中，完整读取了 {count} 个超过 15,000 字符的结果",
+      "repeatCommand": "在 {sessions} 个会话中同一命令运行了三次以上，第二次之后共用时 {minutes}",
+      "wideSubagent": "{count} 个子智能体调用工具超过 80 次，最多的调用了 {calls} 次",
+      "longCall": "{count} 个命令占住会话超过 3 分钟，合计 {minutes}"
+    }
   },
   "action": {
     "conversation": "打开对话",
     "workshop": "在工作室中查看",
     "document": "打开文档",
-    "unknowns": "去写答案",
-    "improve": "查看备注并应用",
+    "unknowns": "在审阅中回答",
+    "improve": "在改进中应用",
     "notNow": "暂不",
     "map": "在地图上查看"
   },
-  "notNowDone": "{title}：已设为暂不。只有增长一半以上时才会再次出现。",
+  "keys": "↵ 在改进中打开 · N 暂不 · J/K 移动",
+  "notNowDone": "{title}：已设为暂不。只有增长到现在的 1.5 倍以上时才会再次出现。",
   "undo": "撤销",
   "harnessFailed": "无法更改 Harness 提议。请在 Harness 中重试。",
   "calm": "现在没有轮到你的事",
   "calmBody": "智能体留下需要你决定的事时，会立刻出现在这里。",
   "calmFacts": {
-    "working": "正在工作的 Claude Code",
-    "checked": "上次习惯检查",
-    "todayAt": "今天 {time}",
-    "questions": "{open} 个未决问题",
-    "documents": "来自 {read} 篇文档"
+    "working": "<b>{running}</b> 个 Claude Code 会话在工作，没有停下的",
+    "questions": "这个文件夹的 {read} 篇文档中有 <b>{open}</b> 个未决问题",
+    "checked": "上次检查 Claude Code 习惯是在 <b>{when}</b>",
+    "todayAt": "今天 {time}"
   },
-  "recent": "最近的决定",
+  "recent": "最近决定的习惯",
   "recentKept": "{date} 应用 · 之后 {sessions} 个会话",
-  "recentWatching": "还需 {rest} 个会话才能判断",
   "recentNotNow": "{date} 暂不",
-  "privacy": "此页面只在这台 Mac 上读取。不发送任何内容，也不修改文件夹中的文件。",
+  "recentNever": "{date} 不再显示",
+  "verdict": {
+    "helped": "有效果",
+    "same": "没有变化",
+    "worse": "变差了",
+    "noSpread": "无法判断",
+    "notEnough": "记录不足",
+    "watching": "观察中",
+    "watchingLine": "再看 {rest} 个会话后判断",
+    "notNow": "已推迟",
+    "never": "已不再显示",
+    "notNowLine": "问题变大时会再次出现"
+  },
+  "change": {
+    "longSession": "每轮超出的 token 从 {before} 变为 {after}，{direction, select, down {减少了} up {增加了} other {没有变化}}",
+    "bigOutput": "每个会话完整读取的长结果从 {before} 个变为 {after} 个，{direction, select, down {减少了} up {增加了} other {没有变化}}",
+    "repeatCommand": "每个会话重复运行同一命令的次数从 {before} 次变为 {after} 次，{direction, select, down {减少了} up {增加了} other {没有变化}}",
+    "wideSubagent": "一个子智能体调用的工具从 {before} 次变为 {after} 次，{direction, select, down {减少了} up {增加了} other {没有变化}}",
+    "longCall": "每个会话超过 3 分钟的等待时间从 {before} 分钟变为 {after} 分钟，{direction, select, down {减少了} up {增加了} other {没有变化}}",
+    "waitTurns": "每个会话只做检查的轮次从 {before} 次变为 {after} 次，{direction, select, down {减少了} up {增加了} other {没有变化}}",
+    "overlap": "每个会话与其他会话重叠的时间从 {before} 分钟变为 {after} 分钟，{direction, select, down {减少了} up {增加了} other {没有变化}}"
+  },
+  "sub": {
+    "longSession": "{total} 个会话中有 {count} 个变得太长",
+    "waitTurns": "只靠检查来等待了 {turns} 次",
+    "overlap": "重命令一度有 {peak} 个同时运行",
+    "bigOutput": "完整读取了 {count} 次超过 15,000 字符的结果",
+    "repeatCommand": "有 {sessions} 个会话把同一命令运行了三次以上",
+    "wideSubagent": "有 {count} 个子智能体调用工具超过 80 次",
+    "longCall": "有 {count} 个命令占住会话超过 3 分钟"
+  },
+  "privacy": "此页面不会向这台 Mac 之外发送任何内容。文件只在你按下按钮时才会改变。",
   "noFolder": "打开一个文件夹，查看轮到你的事",
   "more": "再显示 {count} 项",
   "gone": "这件事已在别处决定，所以没有打开任何内容。",
