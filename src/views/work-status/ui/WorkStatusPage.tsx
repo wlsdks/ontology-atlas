@@ -220,19 +220,17 @@ export function WorkStatusPage() {
   const branch = (chunks: React.ReactNode) => <code className={BRANCH_CLASS}>{chunks}</code>;
   // The line names how many of them are merged, which the header's Clean up merged would take; it adds no action of its own.
   const withoutRow = working && working.without > 0 ? (
-    <div className="shrink-0 px-10 pb-2 pt-3">
-      <button
-        type="button"
-        data-testid="agents-without-agent"
-        aria-expanded={showWithout}
-        onClick={() => setShowWithout(shown => !shown)}
-        className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'text-body leading-body' })}
-      >
-        <ChevronRight size={ICON_SIZE.sm} aria-hidden className={cn('motion-safe:transition-transform', showWithout && 'rotate-90')} />
-        {t('withoutAgent', { count: working.without })}
-        {working.withoutMerged > 0 ? t('withoutAgentMerged', { merged: working.withoutMerged, branch: baseBranch }) : null}
-      </button>
-    </div>
+    <button
+      type="button"
+      data-testid="agents-without-agent"
+      aria-expanded={showWithout}
+      onClick={() => setShowWithout(shown => !shown)}
+      className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'text-body leading-body' })}
+    >
+      <ChevronRight size={ICON_SIZE.sm} aria-hidden className={cn('motion-safe:transition-transform', showWithout && 'rotate-90')} />
+      {t('withoutAgent', { count: working.without })}
+      {working.withoutMerged > 0 ? t('withoutAgentMerged', { merged: working.withoutMerged, branch: baseBranch }) : null}
+    </button>
   ) : null;
   // Empty is a repository with no worktree beside main; worktrees folded away for want of an agent
   // still keep the board, its header and the line that opens them.

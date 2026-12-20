@@ -227,7 +227,6 @@
     "unread": "Uncommitted files not read"
   },
   "floor": {
-    "below": "Floors below",
     "working": "{count} working",
     "worktrees": "{count, plural, one {# worktree} other {# worktrees}}"
   },
@@ -295,6 +294,7 @@
   },
   "age": {
     "minutes": "{minutes} min",
+    "underMinute": "under a minute",
     "hours": "{hours} h {minutes} min",
     "about": "about {age}",
     "ago": "{age} ago"

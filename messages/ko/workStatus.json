@@ -227,7 +227,6 @@
     "unread": "커밋 안 한 파일을 읽지 못함"
   },
   "floor": {
-    "below": "아래 층",
     "working": "{count}개 작업 중",
     "worktrees": "워크트리 {count}"
   },
@@ -295,6 +294,7 @@
   },
   "age": {
     "minutes": "{minutes}분",
+    "underMinute": "1분 미만",
     "hours": "{hours}시간 {minutes}분",
     "about": "약 {age}",
     "ago": "{age} 전"

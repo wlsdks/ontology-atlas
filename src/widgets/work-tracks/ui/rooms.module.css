@@ -431,12 +431,17 @@
   white-space: nowrap;
 }
 
-/* One line of wall facts: its parts on one baseline, the last one cut short rather than wrapped. */
+/*
+ * One line of wall facts: its parts on one baseline. The time beside the state shows whole or not
+ * at all: one that does not fit wraps to a row the line's height hides, as the second line does.
+ */
 .wallLine {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  column-gap: 6px;
   min-width: 0;
+  height: var(--leading-title);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -1152,13 +1157,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.floorHeadingName {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-text-primary);
 }
 
 /* ---------- floors, the line under the stage, the shelf */

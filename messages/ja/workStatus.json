@@ -227,7 +227,6 @@
     "unread": "未コミットのファイルを読み取れませんでした"
   },
   "floor": {
-    "below": "下の階",
     "working": "{count}個が作業中",
     "worktrees": "ワークツリー{count}"
   },
@@ -295,6 +294,7 @@
   },
   "age": {
     "minutes": "{minutes}分",
+    "underMinute": "1分未満",
     "hours": "{hours}時間{minutes}分",
     "about": "約{age}",
     "ago": "{age}前"

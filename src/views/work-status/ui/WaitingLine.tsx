@@ -12,13 +12,15 @@ const OLDEST_CLASS = 'text-[color:var(--color-text-tertiary)]';
  * The header's waits: how many agents need the person's input, named in the Needs input tile's own
  * words and opening that screen, since Agents keeps no list of waits of its own; then the longest
  * wait's age, amber from its first second and in the act colour from 30 minutes, "about" when the
- * screen did not watch all of it. Nothing while none waits.
+ * screen did not watch all of it, and "under a minute" for less. Nothing while none waits.
  */
 export function WaitingLine({ count, ages }: { count: number; ages: readonly WaitAge[] }) {
   const t = useTranslations('workStatus');
   if (count === 0) return null;
   const oldest = ages[0];
+  // Under a minute reads as Needs input says it, never "0 min" nor "about" it.
   const ageLabel = (wait: WaitAge) => {
+    if (wait.minutes < 1) return t('age.underMinute');
     const { hours, minutes } = ageParts(wait.minutes);
     const age = hours > 0 ? t('age.hours', { hours, minutes }) : t('age.minutes', { minutes });
     return wait.about ? t('age.about', { age }) : age;

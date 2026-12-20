@@ -239,11 +239,11 @@ function WallFacts({ screen, waiting }: { screen: MonitorCopy; waiting: boolean 
     <div className={styles.wallFacts} data-testid="work-room-facts" data-room-part>
       <div className={styles.wallFactsText}>
         <span className={styles.wallLine}>
-          {/* The time beside the state gives way first; the state is cut only when it alone is wider than the wall. */}
+          {/* The time beside the state gives way first, whole; the state is cut only when it alone is wider than the wall. */}
           <span className={cn(STATE_TONE[screen.state.tone], 'flex max-w-full flex-none text-title leading-title font-[var(--font-weight-strong)]')}>
             <WaitWords waiting={waiting} className="flex min-w-0"><SwapText value={screen.state.lead} /></WaitWords>
           </span>
-          {screen.state.rest ? <span className="flex min-w-0 text-body leading-body text-[color:var(--color-text-secondary)]"><SwapText value={screen.state.rest} /></span> : null}
+          {screen.state.rest ? <span className="flex flex-none text-body leading-body text-[color:var(--color-text-secondary)]"><SwapText value={screen.state.rest} /></span> : null}
         </span>
         {details.length > 0 ? (
           <span className={cn(styles.wallDetails, 'text-body leading-body')}>

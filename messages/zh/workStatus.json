@@ -227,7 +227,6 @@
     "unread": "未能读取未提交的文件"
   },
   "floor": {
-    "below": "下面几层",
     "working": "{count} 个工作中",
     "worktrees": "{count} 个工作树"
   },
@@ -295,6 +294,7 @@
   },
   "age": {
     "minutes": "{minutes} 分钟",
+    "underMinute": "不到 1 分钟",
     "hours": "{hours} 小时 {minutes} 分钟",
     "about": "约 {age}",
     "ago": "{age} 前"

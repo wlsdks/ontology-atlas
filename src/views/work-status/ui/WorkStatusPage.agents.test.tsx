@@ -140,6 +140,8 @@ it('points every wait at Needs input: the header names it in that tile\'s words 
   const header = screen.getByTestId('work-status-alert-waiting');
   expect(header).toHaveTextContent('1 needs input');
   expect(header).toHaveAttribute('href', '/for-you/');
+  // A wait younger than a minute reads as Needs input says it, not "0 min".
+  expect(screen.getByTestId('work-status-waiting-oldest')).toHaveTextContent(/longest under a minute$/);
   const room = screen.getAllByTestId('work-room').find((element) => element.dataset.roomKey === 'waits')!;
   const state = within(room).getByTestId('work-room-wait');
   expect(state).toHaveTextContent(en.workStatus.room.waitingApproval);
@@ -159,7 +161,16 @@ it('folds the worktrees without an agent right under the cards, naming the merge
   expect(screen.getAllByRole('button', { name: en.workStatus.cleanup.button })).toHaveLength(1);
   expect(folded.parentElement!.querySelectorAll('button')).toHaveLength(1);
 
+  // The line keeps its place under the cards, and what it opens comes below it, under no heading of its own.
+  const placeOfLine = () => screen.getByTestId('work-building-foot').style.transform;
+  const before = placeOfLine();
   fireEvent.click(folded);
   await act(async () => {});
   expect(within(screen.getByTestId('work-building')).getByText('Merged into main')).toBeInTheDocument();
+  expect(placeOfLine()).toBe(before);
+  const top = (element: HTMLElement) => Number(/translate\([-\d.]+px, ([-\d.]+)px\)/.exec(element.style.transform)?.[1]);
+  const below = [...screen.getAllByTestId('work-room').filter((room) => room.dataset.roomSize === 'mini'), document.getElementById('work-room-shelf')!];
+  expect(below.length).toBeGreaterThan(1);
+  for (const element of below) expect(top(element)).toBeGreaterThan(top(screen.getByTestId('work-building-foot')));
+  expect(screen.queryByTestId('work-floor-heading')).toBeNull();
 });
