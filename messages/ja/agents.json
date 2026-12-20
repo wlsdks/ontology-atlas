@@ -25,8 +25,6 @@
     },
     "chatAction": {
       "chat": "チャットを開く",
-      "signIn": "サインイン",
-      "signingIn": "サインイン中…",
       "signInGuide": "サインイン方法",
       "install": "インストール",
       "installGuide": "インストール方法",
@@ -241,10 +239,6 @@
         "title": "ログイン状態を確認中",
         "body": "まもなく次のステップがここに表示されます。"
       },
-      "signInApp": {
-        "title": "ログインします",
-        "body": "ブラウザでログインすると、アプリが使う{agent}のフォルダーにログインが残ります。"
-      },
       "signInTerminal": {
         "title": "ターミナルでログインします",
         "body": "{agent}はターミナルのログインをそのまま使います。下のコマンドでログインしてから「エージェントを再検出」を押します。"
@@ -286,6 +280,7 @@
     "copyCommand": "コピー",
     "copyCommandName": "コマンドをコピー：{command}",
     "factsTitle": "このエージェント",
+    "details": "詳細",
     "facts": {
       "launch": "実行方式",
       "program": "プログラム",

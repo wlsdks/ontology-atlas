@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HarnessImproveKeptRow, HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { ToastProvider } from '@/shared/ui';
@@ -10,7 +10,8 @@ import enMessages from '../../../../messages/en.json';
 import type { ForYouRow } from '../model/for-you-row';
 import type { ForYouHarnessActions, ForYouSourceReads } from '../model/use-for-you-sources';
 import { QUESTIONS_FIRST } from './ForYouQueue';
-import { ForYouView, GROUP_PAGE } from './ForYouView';
+import { ForYouView } from './ForYouView';
+import { GROUP_PAGE } from './ForYouQueue';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
@@ -87,7 +88,7 @@ describe('For you', () => {
   it('heads the queue with what waits by kind: stopped agents, then questions, then proposals', () => {
     renderView(waiting);
     // With agents stopped, the head names them first and leaves the decisions' age out.
-    expect(screen.getByTestId('for-you-head')).toHaveTextContent('2 agents are stopped · 1 question, 1 document to decide and 1 habit proposal also waiting');
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('2 agents are stopped · 1 question, 1 document to decide and 1 memory proposal also waiting');
     expect(within(screen.getByTestId('for-you-group-stopped')).getByRole('heading', { level: 2 })).toHaveTextContent(`${enMessages.forYou.groupStopped}2${enMessages.forYou.groupAgeStopped}`);
     expect(rowTitles()).toEqual([
       'Claude wants to run a command',
@@ -114,9 +115,9 @@ describe('For you', () => {
     expect(subs).toEqual(['4 of 12 sessions grew too long', 'Waited by checking 38 times', 'Up to 4 heavy commands ran at once']);
     // One check found all three, so the group line carries the age and the rows carry none.
     expect(screen.queryAllByTestId('for-you-age')).toEqual([]);
-    expect(screen.getByTestId('for-you-group-age')).toHaveTextContent('All from the habit check 7 days ago');
+    expect(screen.getByTestId('for-you-group-age')).toHaveTextContent('All from the check 7 days ago');
     expect(within(screen.getByTestId('for-you-group-harness')).getByRole('heading', { level: 2 })).toHaveTextContent(`${enMessages.forYou.groupHarness}3`);
-    expect(screen.getByTestId('for-you-head')).toHaveTextContent('3 habit proposals waiting · the oldest from 7 days ago');
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('3 memory proposals waiting · the oldest from 7 days ago');
   });
 
   it('gives each proposal its own age when they came from checks on different days', () => {
@@ -127,7 +128,7 @@ describe('For you', () => {
 
   it("puts a proposal's ask, its note as a new file, what keeping it does and its finding in a sentence on the stage", () => {
     const memoryPath = '/Users/me/.claude/projects/repo/memory';
-    renderView({ ...calm, harness: { status: 'ready', rows: [longSession] }, ledger: { kept: [], dismissed: [], checkedAtMs: null, memoryPath } });
+    renderView({ ...calm, harness: { status: 'ready', rows: [longSession] }, ledger: { kept: [], dismissed: [], checkedAtMs: null, memoryPath, keepOffered: false } });
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(`${enMessages.harnessImprove.kinds.longSession.title}: add this note to Claude Code's memory?`);
     expect(within(stage()).getByTestId('for-you-rule')).toHaveTextContent(enMessages.harnessImprove.rules.newSession.body);
     expect(within(stage()).getByTestId('for-you-new-file')).toHaveAttribute('title', memoryPath);
@@ -159,7 +160,7 @@ describe('For you', () => {
   it('sets a proposal aside with N, selects the next row, and brings it back with Undo', async () => {
     const notNow = vi.fn(() => Promise.resolve());
     const restore = vi.fn(() => Promise.resolve());
-    const { update } = renderView({ ...calm, harness: { status: 'ready', rows: [longSession, waitTurns] } }, { harnessActions: { notNow, restore } });
+    const { update } = renderView({ ...calm, harness: { status: 'ready', rows: [longSession, waitTurns] } }, { harnessActions: { notNow, restore, keep: vi.fn(), undo: vi.fn() } });
     // Not now wears the same quiet plane as a question's map link.
     expect(within(stage()).getByTestId('for-you-not-now').className).toContain('bg-[color:var(--color-overlay-2)]');
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
@@ -177,7 +178,7 @@ describe('For you', () => {
 
   it('fires no key in a text field or during composition, and N only on a proposal', () => {
     const notNow = vi.fn(() => Promise.resolve());
-    renderView({ ...calm, harness: { status: 'ready', rows: [longSession] } }, { harnessActions: { notNow, restore: vi.fn() } });
+    renderView({ ...calm, harness: { status: 'ready', rows: [longSession] } }, { harnessActions: { notNow, restore: vi.fn(), keep: vi.fn(), undo: vi.fn() } });
     const field = document.createElement('input');
     document.body.append(field);
     fireEvent.keyDown(field, { key: 'n', code: 'KeyN' });
@@ -190,7 +191,7 @@ describe('For you', () => {
     cleanup();
 
     const onQuestion = vi.fn(() => Promise.resolve());
-    renderView({ ...calm, vault: { status: 'ready', rows: [question] }, harness: { status: 'ready', rows: [longSession] } }, { harnessActions: { notNow: onQuestion, restore: vi.fn() } });
+    renderView({ ...calm, vault: { status: 'ready', rows: [question] }, harness: { status: 'ready', rows: [longSession] } }, { harnessActions: { notNow: onQuestion, restore: vi.fn(), keep: vi.fn(), undo: vi.fn() } });
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
     expect(onQuestion).not.toHaveBeenCalled();
   });
@@ -276,14 +277,14 @@ describe('For you with nothing waiting', () => {
   });
 
   it('says so, then what still works, what was read and the last check, each in a sentence', () => {
-    renderView({ ...calm, working: ['main-4'], documents: 214, ledger: { kept: [], dismissed: [], checkedAtMs: NOW - 30 * 60_000, memoryPath: null } });
+    renderView({ ...calm, working: ['main-4'], documents: 214, ledger: { kept: [], dismissed: [], checkedAtMs: NOW - 30 * 60_000, memoryPath: null, keepOffered: true } });
     expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'calm');
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent(enMessages.forYou.calm);
     expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.none);
     expect(screen.getByTestId('for-you-calm-working')).toHaveTextContent('1 Claude Code session is working, and none is stoppedmain-4');
     expect(screen.getByTestId('for-you-calm-working').querySelector('[data-state-dot]')).toHaveAttribute('data-state-dot', 'live');
     expect(screen.getByTestId('for-you-calm-questions')).toHaveTextContent("This folder's 214 documents hold 0 open questions");
-    expect(screen.getByTestId('for-you-calm-checked')).toHaveTextContent('Claude Code habits were last checked today at 11:30');
+    expect(screen.getByTestId('for-you-calm-checked')).toHaveTextContent('Claude Code sessions were last checked today at 11:30');
     // The figure in each sentence is the one word set stronger.
     expect(screen.getByTestId('for-you-calm-checked').querySelector('b')).toHaveTextContent('today at 11:30');
     expect(screen.getByTestId('for-you-privacy')).toHaveTextContent(enMessages.forYou.privacy);
@@ -298,6 +299,7 @@ describe('For you with nothing waiting', () => {
         dismissed: [{ kind: 'bigOutput', mode: 'notNow', atMs: NOW - 12 * DAY, bar: null }],
         checkedAtMs: null,
         memoryPath: null,
+        keepOffered: false,
       },
     });
     const [watched, judged, putOff] = screen.getAllByTestId('for-you-recent-row');
@@ -310,5 +312,165 @@ describe('For you with nothing waiting', () => {
     expect(within(putOff!).getByTestId('for-you-recent-outcome')).toHaveAttribute('data-verdict-ink', 'receded');
     // The sentence carries the change; no range figure is drawn beside it.
     expect(screen.getByTestId('for-you-recent').querySelector('[data-range-verdict]')).toBeNull();
+  });
+});
+
+describe("Keep from Your turn: Improve's own Keep, pressed on the stage", () => {
+  const keptRow = (keepId: string): HarnessImproveKeptRow => ({
+    keepId, atMs: NOW, kind: 'longSession', file: 'atlas-long-session.md', before: null, after: null, watching: 0, verdict: null, edited: false, bytesAdded: 132,
+  });
+  const offered = (rows: HarnessImproveProposal[], keepOffered = true): ForYouSourceReads => ({
+    ...calm,
+    harness: { status: 'ready', rows },
+    ledger: { kept: [], dismissed: [], checkedAtMs: NOW - 3_600_000, memoryPath: null, keepOffered },
+  });
+  const actions = (keep: ForYouHarnessActions['keep'], undo: ForYouHarnessActions['undo'] = vi.fn(() => Promise.resolve())): ForYouHarnessActions => ({
+    notNow: vi.fn(() => Promise.resolve()),
+    restore: vi.fn(() => Promise.resolve()),
+    keep,
+    undo,
+  });
+  const title = enMessages.harnessImprove.kinds.longSession.title;
+
+  it('keeps with Enter by kind and locale once, names the file in a toast, and Undo brings the row back', async () => {
+    const keep = vi.fn(() => Promise.resolve(keptRow('k9')));
+    const undo = vi.fn(() => Promise.resolve());
+    const { update } = renderView(offered([longSession, waitTurns]), { harnessActions: actions(keep, undo) });
+    expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.keep);
+    expect(within(stage()).getByTestId('for-you-yes')).toHaveTextContent('You can undo it here or in Improve.');
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    // A second Enter while the first Keep writes presses nothing.
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    await act(() => Promise.resolve());
+    expect(keep).toHaveBeenCalledTimes(1);
+    expect(keep).toHaveBeenCalledWith('longSession', 'en');
+    expect(rowTitles()).toEqual([enMessages.harnessImprove.kinds.waitTurns.title]);
+    expect(await screen.findByText(`${title}: kept in atlas-long-session.md.`)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: enMessages.forYou.undo }));
+    await act(() => Promise.resolve());
+    expect(undo).toHaveBeenCalledWith('k9');
+    // Improve's read after the Undo holds the proposal again.
+    update(offered([longSession, waitTurns]));
+    expect(rowTitles()).toEqual([title, enMessages.harnessImprove.kinds.waitTurns.title]);
+  });
+
+  it('leaves the row and says why in one line when the file changed since it was read', async () => {
+    const keep = vi.fn(() => Promise.reject('changedSince'));
+    renderView(offered([longSession]), { harnessActions: actions(keep) });
+    fireEvent.click(within(stage()).getByTestId('for-you-action'));
+    await act(() => Promise.resolve());
+    expect(keep).toHaveBeenCalledWith('longSession', 'en');
+    expect(rowTitles()).toEqual([title]);
+    expect(within(stage()).getByTestId('for-you-refused')).toHaveTextContent(
+      enMessages.harnessImprove.error.changedSince.replace('{file}', longSession.file),
+    );
+    expect(screen.queryByRole('button', { name: enMessages.forYou.undo })).toBeNull();
+  });
+
+  it('offers Open in Improve and no Keep where Improve would not offer Keep, and Enter opens Improve', () => {
+    const keep = vi.fn(() => Promise.resolve(keptRow('k1')));
+    const onOpen = vi.fn();
+    renderView(offered([longSession], false), { harnessActions: actions(keep), onOpen });
+    expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.improve);
+    expect(within(stage()).queryByRole('button', { name: new RegExp(`^${enMessages.forYou.action.keep}`) })).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'harness' }));
+    expect(keep).not.toHaveBeenCalled();
+  });
+
+  describe('one press keeps one proposal', () => {
+    let now = NOW;
+    beforeEach(() => {
+      now = NOW;
+      vi.spyOn(Date, 'now').mockImplementation(() => now);
+    });
+    afterEach(() => vi.restoreAllMocks());
+    const keepEach = () => vi.fn((kind: HarnessImproveProposal['kind']) => Promise.resolve({ ...keptRow(`k-${kind}`), kind }));
+    const three = () => offered([longSession, waitTurns, overlap]);
+    const enter = (init: { repeat?: boolean } = {}) => fireEvent.keyDown(document.body, { key: 'Enter', ...init });
+    const enterUp = () => fireEvent.keyUp(document.body, { key: 'Enter' });
+
+    it('keeps once for a held Enter, and the next proposal only on a fresh press', async () => {
+      const keep = keepEach();
+      renderView(three(), { harnessActions: actions(keep) });
+      enter();
+      enterUp();
+      await act(() => Promise.resolve());
+      now += 1_000;
+      enter({ repeat: true });
+      await act(() => Promise.resolve());
+      expect(keep).toHaveBeenCalledTimes(1);
+      enter();
+      await act(() => Promise.resolve());
+      expect(keep.mock.calls.map(([kind]) => kind)).toEqual(['longSession', 'waitTurns']);
+    });
+
+    it('keeps once for a second Enter after the first Keep ends, until Enter comes up and the pause passes', async () => {
+      const keep = keepEach();
+      renderView(three(), { harnessActions: actions(keep) });
+      enter();
+      await act(() => Promise.resolve());
+      now += 1_000;
+      enter();
+      await act(() => Promise.resolve());
+      expect(keep).toHaveBeenCalledTimes(1);
+      enterUp();
+      now += 100;
+      enter();
+      await act(() => Promise.resolve());
+      expect(keep).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps once for a double click, whose second press lands on the next proposal', async () => {
+      const keep = keepEach();
+      renderView(three(), { harnessActions: actions(keep) });
+      fireEvent.click(within(stage()).getByTestId('for-you-action'), { detail: 1 });
+      await act(() => Promise.resolve());
+      expect(within(stage()).getByTestId('for-you-action')).toHaveAttribute('data-kind', 'waitTurns');
+      fireEvent.click(within(stage()).getByTestId('for-you-action'), { detail: 2 });
+      // A single click inside the pause after a Keep keeps nothing either.
+      fireEvent.click(within(stage()).getByTestId('for-you-action'), { detail: 1 });
+      await act(() => Promise.resolve());
+      expect(keep).toHaveBeenCalledTimes(1);
+      now += 500;
+      fireEvent.click(within(stage()).getByTestId('for-you-action'), { detail: 1 });
+      await act(() => Promise.resolve());
+      expect(keep.mock.calls.map(([kind]) => kind)).toEqual(['longSession', 'waitTurns']);
+    });
+  });
+
+  it('sets nothing aside while a Keep writes, by N or by its button', async () => {
+    let finish: (row: HarnessImproveKeptRow) => void = () => undefined;
+    const keep = vi.fn(() => new Promise<HarnessImproveKeptRow>((resolve) => (finish = resolve)));
+    const harnessActions = actions(keep);
+    renderView(offered([longSession, waitTurns]), { harnessActions });
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(within(stage()).getByTestId('for-you-not-now')).toBeDisabled();
+    fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
+    expect(harnessActions.notNow).not.toHaveBeenCalled();
+    await act(async () => finish(keptRow('k1')));
+  });
+
+  it("says an Undo left the edited note in place, in Improve's words, rather than that it was undone", async () => {
+    const undo = vi.fn(() => Promise.reject('noteEdited'));
+    renderView(offered([longSession, waitTurns]), { harnessActions: actions(vi.fn(() => Promise.resolve(keptRow('k3'))), undo) });
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('button', { name: enMessages.forYou.undo }));
+    await act(() => Promise.resolve());
+    expect(undo).toHaveBeenCalledWith('k3');
+    expect(await screen.findByText(enMessages.harnessImprove.error.noteEdited.replace('{note}', 'atlas-long-session.md'))).toBeInTheDocument();
+  });
+
+  it('keeps nothing on Enter in a text field or while an input method composes', () => {
+    const keep = vi.fn(() => Promise.resolve(keptRow('k1')));
+    renderView(offered([longSession]), { harnessActions: actions(keep) });
+    const field = document.createElement('input');
+    document.body.append(field);
+    fireEvent.keyDown(field, { key: 'Enter' });
+    field.remove();
+    fireEvent.keyDown(document.body, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(document.body, { key: 'Process', code: 'Enter', keyCode: 229 });
+    expect(keep).not.toHaveBeenCalled();
   });
 });

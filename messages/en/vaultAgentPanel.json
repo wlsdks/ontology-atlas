@@ -47,8 +47,7 @@
   "degraded": {
     "noVaultTitle": "Open a document folder first",
     "noVaultBody": "The agent works in the folder you have open. Pick a folder and this picks up right here.",
-    "noVaultAction": "Open a document folder",
-    "noKeyConnectAction": "Connect {agent}"
+    "noVaultAction": "Open a document folder"
   },
   "locked": {
     "examplesTitle": "What you can ask for",
@@ -104,9 +103,6 @@
   },
   "choose": {
     "heading": "Choose who answers here",
-    "found": "Found",
-    "agentFound": "Found on this computer. Answers here with no key.",
-    "agentNotFound": "Answers here with no key, on the account you use in your terminal.",
     "key": "Add an API key",
     "keyLine": "Anthropic, OpenAI or Gemini. The key stays in this computer's keychain.",
     "local": "Use a local model",

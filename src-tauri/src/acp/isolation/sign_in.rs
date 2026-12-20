@@ -50,7 +50,13 @@ pub(crate) fn stop_sign_in() {
     }
 }
 
-fn sign_in_command(cli: &Path, config_dir: &Path, path_env: &str) -> Command {
+/// Claude Code's arguments for a subscription sign-in in a browser.
+const SIGN_IN_ARGS: [&str; 3] = ["auth", "login", "--claudeai"];
+/// The variable that points the sign-in at the app's folder.
+pub(crate) const SIGN_IN_FOLDER_ENV: &str = "CLAUDE_CONFIG_DIR";
+
+/// The one sign-in command: the setup sheet shows it and `sign_in_isolated` runs it.
+pub(crate) fn sign_in_command(cli: &Path, config_dir: &Path, path_env: &str) -> Command {
     let mut command = Command::new(cli);
     crate::child_process::no_console::hide_console(&mut command);
     crate::child_process::working_dir::run_from_temp_dir(&mut command);
@@ -61,8 +67,8 @@ fn sign_in_command(cli: &Path, config_dir: &Path, path_env: &str) -> Command {
         path_env,
     );
     command
-        .args(["auth", "login", "--claudeai"])
-        .env("CLAUDE_CONFIG_DIR", config_dir)
+        .args(SIGN_IN_ARGS)
+        .env(SIGN_IN_FOLDER_ENV, config_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

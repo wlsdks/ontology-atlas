@@ -47,8 +47,7 @@
   "degraded": {
     "noVaultTitle": "先に文書フォルダを開いてください",
     "noVaultBody": "エージェントは開いているフォルダで作業します。フォルダを選ぶと、ここからそのまま続けられます。",
-    "noVaultAction": "文書フォルダを開く",
-    "noKeyConnectAction": "{agent}を接続"
+    "noVaultAction": "文書フォルダを開く"
   },
   "locked": {
     "examplesTitle": "頼める内容の例",
@@ -104,9 +103,6 @@
   },
   "choose": {
     "heading": "ここで誰が答えるかを選んでください",
-    "found": "検出",
-    "agentFound": "このコンピュータで見つかりました。キーなしでここで答えます。",
-    "agentNotFound": "ターミナルで使っているアカウントで、キーなしでここで答えます。",
     "key": "API keyを追加",
     "keyLine": "Anthropic、OpenAI、Gemini。キーはこのコンピュータのキーチェーンにだけ保存されます。",
     "local": "ローカルモデルを使う",

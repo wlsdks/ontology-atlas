@@ -194,3 +194,82 @@ test('in Korean the example reads the Korean overlay', async ({ page }) => {
   await navigateInApp(page, '/ko/?p=domains/inventory&guides=off');
   await expect(page.getByTestId('map-detail-panel')).toContainText(/[가-힣]{4,}/);
 });
+
+/** The door's two actions, read as the eye meets them: Browse a bordered button, the example a link. */
+async function doorActions(page: Page) {
+  return page.evaluate(() => {
+    const probe = (value: string) => {
+      const span = document.createElement('span');
+      span.style.color = value;
+      document.body.append(span);
+      const color = getComputedStyle(span).color;
+      span.remove();
+      return color;
+    };
+    const browse = document.querySelector<HTMLElement>('[data-door-action="browse"]')!;
+    const example = document.querySelector<HTMLElement>('[data-door-action="example"]')!;
+    const browseStyle = getComputedStyle(browse);
+    const exampleStyle = getComputedStyle(example);
+    const records = [...document.querySelectorAll<HTMLElement>('[data-testid="recent-vault-open"]')];
+    const actions = document.querySelector<HTMLElement>('[data-testid="recent-vault-actions"], [data-testid="door-actions"]')!;
+    const lastRecord = records.at(-1);
+    return {
+      browseBefore: Boolean(browse.compareDocumentPosition(example) & Node.DOCUMENT_POSITION_FOLLOWING),
+      browse: {
+        border: browseStyle.borderTopWidth,
+        borderColor: browseStyle.borderTopColor === probe('var(--color-overlay-3)'),
+        // The plane is an alpha tint, so compare it against the token resolved the same way.
+        background: browseStyle.backgroundColor === (() => {
+          const span = document.createElement('span');
+          span.style.backgroundColor = 'var(--color-overlay-1)';
+          document.body.append(span);
+          const color = getComputedStyle(span).backgroundColor;
+          span.remove();
+          return color;
+        })(),
+      },
+      example: {
+        accent: exampleStyle.color === probe('var(--color-indigo-accent)'),
+        background: exampleStyle.backgroundColor,
+        border: exampleStyle.borderTopWidth,
+        height: example.getBoundingClientRect().height,
+      },
+      recordBorders: records.map((record) => getComputedStyle(record).borderTopWidth),
+      divider: {
+        width: getComputedStyle(actions).borderTopWidth,
+        belowLastRecord: lastRecord ? actions.getBoundingClientRect().top >= lastRecord.getBoundingClientRect().bottom : null,
+      },
+    };
+  });
+}
+
+test('the door sets its two actions apart from the folder records, Browse before the example', async ({ page }) => {
+  await seedKnownFolders(page);
+  await page.goto('/en/?guides=off');
+  await expect(page.getByTestId('recent-vault-open')).toHaveCount(KNOWN_FOLDERS.length);
+  await expect(page.getByTestId('door-example-open')).toHaveText('Open the example map');
+  await expect(page.getByTestId('door-example-open')).toHaveAccessibleDescription(
+    'An online store · read only, so nothing is created on this computer',
+  );
+
+  const known = await doorActions(page);
+  expect(known.browseBefore).toBe(true);
+  expect(known.browse).toEqual({ border: '1px', borderColor: true, background: true });
+  expect(known.example.accent).toBe(true);
+  expect(known.example.background).toBe('rgba(0, 0, 0, 0)');
+  expect(known.example.border).toBe('0px');
+  expect(known.example.height).toBeGreaterThanOrEqual(24);
+  // Records stay rows with no rest border; only the action is a box.
+  for (const border of known.recordBorders) expect(border).toBe('0px');
+  expect(known.divider).toEqual({ width: '1px', belowLastRecord: true });
+});
+
+test('a first run, with no records, keeps the same two actions in the same order past the same divider', async ({ page }) => {
+  await page.goto('/en/?guides=off');
+  await expect(page.getByTestId('door-recent-slot')).toBeVisible();
+  const first = await doorActions(page);
+  expect(first.browseBefore).toBe(true);
+  expect(first.browse).toEqual({ border: '1px', borderColor: true, background: true });
+  expect(first.example.accent).toBe(true);
+  expect(first.divider.width).toBe('1px');
+});

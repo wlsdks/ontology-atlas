@@ -25,8 +25,6 @@
     },
     "chatAction": {
       "chat": "打开对话",
-      "signIn": "登录",
-      "signingIn": "正在登录…",
       "signInGuide": "登录方法",
       "install": "安装",
       "installGuide": "安装方法",
@@ -241,10 +239,6 @@
         "title": "正在确认登录状态",
         "body": "下一步稍后会显示在这里。"
       },
-      "signInApp": {
-        "title": "登录",
-        "body": "在浏览器中登录后，登录会保留在应用使用的 {agent} 文件夹中。"
-      },
       "signInTerminal": {
         "title": "在终端中登录",
         "body": "{agent} 直接使用终端的登录。用下面的命令登录后，点击“重新查找智能体”。"
@@ -286,6 +280,7 @@
     "copyCommand": "复制",
     "copyCommandName": "复制命令：{command}",
     "factsTitle": "这个智能体",
+    "details": "详细信息",
     "facts": {
       "launch": "运行方式",
       "program": "程序",

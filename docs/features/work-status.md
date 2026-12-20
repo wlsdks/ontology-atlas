@@ -516,6 +516,41 @@ again when a worktree's head or standing changes, since the base branch moves
 only with them, and when a new day starts. A day with no merge shows no count.
 A merge still plays in its room, as Live updates describes.
 
+## Clean up merged
+
+When the repository has a worktree besides the main checkout, the header offers
+**Clean up merged** (macOS app; not on Windows, which reads no process's working
+folder). One press runs `git fetch --prune origin` (the `git-remote` outbound
+row), then Rust lists every worktree and local branch whose head
+`origin/<base>` holds by the merged rule above, and keeps any of them that is
+the main checkout or the base, never moved, has uncommitted or untracked
+changes, a live lock, any of the person's processes working inside (an idle
+terminal shell included), a folder outside the repository folder, an
+`origin/<branch>` with commits it lacks, a nested `.git`, a secret name, or an
+ignored path the main checkout does not also have, ignored, at the same place.
+A failed fetch judges from the last fetched `origin/<base>` and says when that
+was; a repository without `origin` judges from the local base.
+
+The cleanup dialog opens in the centre. Only the first press on this Mac shows
+the plan with **Remove N** and Cancel (Cancel holds the focus); the plan lasts
+ten minutes. Later presses remove at once, one item at a time, oldest last
+commit first, on a thread of their own with each step sent over a channel.
+Before each act Rust writes a line (time, action, branch, head sha, result; no
+path; the last 1,000 in `<app data>/workshop-cleanup.log`), reads the item
+again (a change keeps it as `kept.changed`), unlocks a stale lock, runs
+`git worktree remove` without `--force`, and deletes the branch only while it
+still points at the checked sha; no branch on origin is deleted. Rows read
+Waiting, Removing… and Removed · sha; the removing row wears the run-stage
+pulse, still under Reduce Motion, and the count and the time left (from the
+items that finished) count up. **Hide** closes the dialog and the header reads
+`cleanup.header.running`; pressing it reopens the dialog. At the end the dialog
+shows the disk space this disk gained, the kept items grouped by reason, folded,
+and **Put back**, which recreates each branch at its sha and each worktree at
+its path until **Close**; a name taken meanwhile is skipped and named. Ignored
+build folders are not put back. Removing a worktree with a 5.1 GB `target`
+took 1.6 s on this Mac. Spec:
+[one-press cleanup](../specs/2026-12-20-workshop-one-press-cleanup.md).
+
 ## Branches that collide
 
 While the repository Workshop shows is the one Harness reads and at least one

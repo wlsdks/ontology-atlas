@@ -6,7 +6,7 @@
     "waitingToo": "{parts} 也在等待",
     "part": {
       "questions": "{count} 个问题",
-      "harness": "{count} 个习惯提议",
+      "harness": "{count} 个记忆提议",
       "kept": "{count} 篇待决定的文档"
     },
     "join": {
@@ -19,8 +19,8 @@
   "watch": "{running} 个 Claude Code 会话在工作 · 没有停下的",
   "groupStopped": "停下来等你的智能体",
   "groupQuestions": "等你回答的问题",
-  "groupHarness": "Claude Code 习惯提议",
-  "groupAgeAll": "都来自 {age} 前的习惯检查",
+  "groupHarness": "Claude Code 记忆提议",
+  "groupAgeAll": "都来自 {age} 前的检查",
   "groupAgeStopped": "已停",
   "ago": "{age} 前",
   "stoppedFor": "已停 {age}",
@@ -71,7 +71,7 @@
   "consequence": {
     "keep": {
       "when": "应用后",
-      "then": "从下一个会话起，Claude Code 在开始时会读这条备注。可以在改进中撤销。"
+      "then": "从下一个会话起，Claude Code 在开始时会读这条备注。可以在这里或在改进中撤销。"
     },
     "notNow": {
       "when": "设为暂不",
@@ -130,11 +130,14 @@
     "workshop": "在智能体页面中查看",
     "document": "打开文档",
     "unknowns": "在审阅中回答",
-    "improve": "在改进中应用",
+    "keep": "保留",
+    "improve": "在改进中打开",
     "notNow": "暂不",
     "map": "在地图上查看"
   },
-  "keys": "↵ 在改进中打开 · N 暂不 · J/K 移动",
+  "keys": "↵ 保留 · N 暂不 · J/K 移动",
+  "keysOpen": "↵ 在改进中打开 · N 暂不 · J/K 移动",
+  "keepDone": "{title}：已保留到 {file}。",
   "notNowDone": "{title}：已设为暂不。只有增长到现在的 1.5 倍以上时才会再次出现。",
   "undo": "撤销",
   "harnessFailed": "无法更改 Harness 提议。请在 Harness 中重试。",
@@ -143,10 +146,10 @@
   "calmFacts": {
     "working": "<b>{running}</b> 个 Claude Code 会话在工作，没有停下的",
     "questions": "这个文件夹的 {read} 篇文档中有 <b>{open}</b> 个未决问题",
-    "checked": "上次检查 Claude Code 习惯是在 <b>{when}</b>",
+    "checked": "上次检查 Claude Code 会话是在 <b>{when}</b>",
     "todayAt": "今天 {time}"
   },
-  "recent": "最近决定的习惯",
+  "recent": "最近决定的备注",
   "recentKept": "{date} 应用 · 之后 {sessions} 个会话",
   "recentNotNow": "{date} 暂不",
   "recentNever": "{date} 不再显示",

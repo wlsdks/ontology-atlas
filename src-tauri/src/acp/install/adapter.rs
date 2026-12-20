@@ -263,13 +263,8 @@ pub(crate) struct FetchPlan {
     pub working_dir: PathBuf,
 }
 
-/// Runs the fetch in its own process group, hands its pid to `on_spawn`, and reports the bytes
-/// in the cache entry about once a second.
-pub(crate) fn run_fetch(
-    plan: &FetchPlan,
-    on_spawn: &dyn Fn(u32),
-    report: &dyn Fn(u64),
-) -> FetchOutcome {
+/// The one fetch command: the setup sheet shows its program and arguments, and `run_fetch` runs it.
+pub(crate) fn fetch_command(plan: &FetchPlan) -> Result<Command, String> {
     let args = fetch_args(&plan.launch).ok_or("adapter-fetch-failed:not-npx")?;
     let mut command = Command::new(&plan.launch.program);
     crate::child_process::no_console::hide_console(&mut command);
@@ -289,7 +284,17 @@ pub(crate) fn run_fetch(
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
-    let mut child = command
+    Ok(command)
+}
+
+/// Runs the fetch in its own process group, hands its pid to `on_spawn`, and reports the bytes
+/// in the cache entry about once a second.
+pub(crate) fn run_fetch(
+    plan: &FetchPlan,
+    on_spawn: &dyn Fn(u32),
+    report: &dyn Fn(u64),
+) -> FetchOutcome {
+    let mut child = fetch_command(plan)?
         .spawn()
         .map_err(|err| format!("adapter-fetch-failed:spawn {err}"))?;
     let pid = child.id();

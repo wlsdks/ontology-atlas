@@ -6,7 +6,7 @@
     "waitingToo": "{parts}도 기다려요",
     "part": {
       "questions": "질문 {count}개",
-      "harness": "습관 제안 {count}개",
+      "harness": "메모리 제안 {count}개",
       "kept": "정할 문서 {count}개"
     },
     "join": {
@@ -19,8 +19,8 @@
   "watch": "Claude Code {running}개가 일하는 중 · 멈춘 것은 없어요",
   "groupStopped": "멈춰서 기다리는 에이전트",
   "groupQuestions": "답을 기다리는 질문",
-  "groupHarness": "Claude Code 습관 제안",
-  "groupAgeAll": "모두 {age} 전 습관 점검에서",
+  "groupHarness": "Claude Code 메모리 제안",
+  "groupAgeAll": "모두 {age} 전 점검에서",
   "groupAgeStopped": "멈춘 지",
   "ago": "{age} 전",
   "stoppedFor": "멈춘 지 {age}",
@@ -71,7 +71,7 @@
   "consequence": {
     "keep": {
       "when": "적용하면",
-      "then": "다음 세션부터 Claude Code가 세션을 시작할 때 이 메모를 읽어요. 개선에서 되돌릴 수 있어요."
+      "then": "다음 세션부터 Claude Code가 세션을 시작할 때 이 메모를 읽어요. 여기서나 개선에서 되돌릴 수 있어요."
     },
     "notNow": {
       "when": "지금은 말고",
@@ -130,11 +130,14 @@
     "workshop": "에이전트 화면에서 보기",
     "document": "문서 열기",
     "unknowns": "리뷰에서 답하기",
-    "improve": "개선에서 적용하기",
+    "keep": "적용",
+    "improve": "개선에서 열기",
     "notNow": "지금은 말고",
     "map": "지도에서 보기"
   },
-  "keys": "↵ 개선에서 열기 · N 지금은 말고 · J/K 이동",
+  "keys": "↵ 적용 · N 지금은 말고 · J/K 이동",
+  "keysOpen": "↵ 개선에서 열기 · N 지금은 말고 · J/K 이동",
+  "keepDone": "{title}: {file} 파일에 적용했어요.",
   "notNowDone": "{title}: 지금은 말고로 넘겼어요. 지금보다 1.5배 이상 커질 때만 다시 보여 줘요.",
   "undo": "되돌리기",
   "harnessFailed": "하네스 제안을 바꾸지 못했어요. 하네스에서 다시 해 주세요.",
@@ -143,10 +146,10 @@
   "calmFacts": {
     "working": "Claude Code <b>{running}개</b>가 일하는 중이고, 멈춘 것은 없어요",
     "questions": "이 폴더의 문서 {read}개에 열린 질문은 <b>{open}개</b>예요",
-    "checked": "Claude Code 습관은 <b>{when}</b>에 마지막으로 살폈어요",
+    "checked": "Claude Code 세션은 <b>{when}</b>에 마지막으로 살폈어요",
     "todayAt": "오늘 {time}"
   },
-  "recent": "최근에 정한 습관",
+  "recent": "최근에 정한 메모",
   "recentKept": "{date} 적용 · 그 뒤 세션 {sessions}개",
   "recentNotNow": "{date} 지금은 말고",
   "recentNever": "{date} 그만 보기",

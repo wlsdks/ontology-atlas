@@ -271,7 +271,6 @@
     }
   },
   "eyebrow": "このフォルダ",
-  "lede": "形式を問わず集めた文書と、それを読んで書いたWikiページです。資料は受け取ったままの状態で保持され、Wikiページの主張はどれも資料を引用します。",
   "index": {
     "tab": "索引",
     "aria": "索引に表示する一覧",
@@ -350,8 +349,7 @@
     }
   },
   "usage": {
-    "where": "Wikiの資料はすべて「{folder}」フォルダ内のsourcesフォルダにあるファイルです。{fileManagerName}で追加や削除をすると、Wikiにもそのまま反映されます。",
-    "copy": "「ファイルを追加」、ドラッグ＆ドロップ、「すべてコピー」は、ファイルをsourcesフォルダにコピーします。元のフォルダ構成はそのまま保たれ、元のファイルは移動も削除もしません。",
+    "where": "資料は「{folder}」内のsourcesフォルダにあるファイルです。追加するとそこにコピーが入り、元のファイルはそのままです。{fileManagerName}で追加や削除をしても反映されます。",
     "read": "Atlasは資料をどこにも送りません。Wikiページの作成や質問をエージェントに任せたときだけ、そのエージェントが資料を読み、読んだ内容はそのエージェントのサービスに送られることがあります。"
   },
   "stageTitle": "手元の文書を、出典を引用するWikiに",
@@ -723,7 +721,6 @@
   "kindSourcesTitle": "資料",
   "kindWikiTitle": "Wiki",
   "stage": {
-    "title": "資料 → Wikiページ → 読む",
     "state": {
       "done": "完了",
       "next": "次",
@@ -732,9 +729,9 @@
       "unreadable": "読み込めない"
     },
     "none": "なし",
-    "formatEntry": "{format} {count, number}",
     "gather": {
-      "title": "集める"
+      "title": "集める",
+      "count": "{count, plural, other {資料#件}}"
     },
     "compile": {
       "title": "Wikiページを作成",
@@ -745,7 +742,7 @@
     "read": {
       "title": "読む",
       "startWith": "まず{title}から",
-      "nothingYet": "Wikiページはまだありません。「Wikiページを作成」で最初のページを作ります。",
+      "nothingYet": "最初のWikiページができたら、ここからすぐに開けます。",
       "coveredLine": "資料{total, number}件中{compiled, number}件にWikiページがあります",
       "coveredChecking": "資料{total, number}件中{compiled, number}件にWikiページがあります · {checking, number}件は確認中です",
       "coveredPartial": "資料{total, number}件中{compiled, number}件にWikiページがあります · {partial, number}件は一部だけ読み込みました",

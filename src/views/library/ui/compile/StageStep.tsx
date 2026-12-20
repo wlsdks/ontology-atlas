@@ -21,8 +21,11 @@ export function StageStep({
 }: {
   index: number;
   title: string;
-  /** One line, always present. A row whose caption is optional moves the rows under it. */
-  caption: string;
+  /**
+   * One line. Null only where the action row already is that line (step three with no page), so
+   * the row does not say the same thing twice.
+   */
+  caption: string | null;
   state: LibraryStepState;
   /**
    * Whether this is the **first** step that is next. Two steps can honestly be next at
@@ -82,9 +85,11 @@ export function StageStep({
             {t(`stage.state.${word}`)}
           </span>
         </div>
-        <p className="library-spine-fold-away truncate text-label leading-body text-[color:var(--color-text-tertiary)]">
-          {caption}
-        </p>
+        {caption === null ? null : (
+          <p className="library-spine-fold-away truncate text-label leading-body text-[color:var(--color-text-tertiary)]">
+            {caption}
+          </p>
+        )}
       </div>
       {/*
          `min-h-8` is the chip's height, reserved even when this row has no control (the read step has none

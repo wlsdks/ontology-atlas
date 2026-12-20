@@ -312,12 +312,12 @@
     "read": "What the last check read · {sessions, plural, one {# session} other {# sessions}}, {subagents, plural, one {# subagent run} other {# subagent runs}}, {notes, plural, one {# note} other {# notes}}"
   },
   "lead": {
-    "before": "A check measures what each of these seven habits cost in the last 7 days. Only those past 2% become proposals.",
+    "before": "A check measures what each of these seven patterns cost in the last 7 days. Only those past 2% become proposals.",
     "checking": "When it ends, the bars fill and anything past 2% moves to the top.",
-    "proposals": "Each bar is that habit's share of the last 7 days. Nothing changes until you keep one.",
+    "proposals": "Each bar is that pattern's share of the last 7 days. Nothing changes until you keep one.",
     "nothing": "All seven are below the 2% bar.",
     "kept": "A kept change is judged on the 15 sessions after it, against your usual range.",
-    "notProposed": "Nothing to keep this time. Each bar is that habit's share of the last 7 days."
+    "notProposed": "Nothing to keep this time. Each bar is that pattern's share of the last 7 days."
   },
   "unit": {
     "context": "context",

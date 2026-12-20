@@ -6,7 +6,7 @@
     "waitingToo": "{parts}も待っています",
     "part": {
       "questions": "質問{count}件",
-      "harness": "習慣の提案{count}件",
+      "harness": "メモリの提案{count}件",
       "kept": "決めるドキュメント{count}件"
     },
     "join": {
@@ -19,8 +19,8 @@
   "watch": "Claude Code {running}件が作業中 · 止まっているものはありません",
   "groupStopped": "止まって待っているエージェント",
   "groupQuestions": "答えを待っている質問",
-  "groupHarness": "Claude Codeの習慣の提案",
-  "groupAgeAll": "すべて{age}前の習慣チェックから",
+  "groupHarness": "Claude Codeのメモリの提案",
+  "groupAgeAll": "すべて{age}前のチェックから",
   "groupAgeStopped": "停止から",
   "ago": "{age}前",
   "stoppedFor": "停止から{age}",
@@ -71,7 +71,7 @@
   "consequence": {
     "keep": {
       "when": "適用すると",
-      "then": "次のセッションから、Claude Codeは開始時にこのメモを読みます。改善で元に戻せます。"
+      "then": "次のセッションから、Claude Codeは開始時にこのメモを読みます。ここか改善で元に戻せます。"
     },
     "notNow": {
       "when": "今はやめておくと",
@@ -130,11 +130,14 @@
     "workshop": "エージェント画面で表示",
     "document": "ドキュメントを開く",
     "unknowns": "レビューで答える",
-    "improve": "改善で適用する",
+    "keep": "適用",
+    "improve": "改善で開く",
     "notNow": "今はやめておく",
     "map": "マップで表示"
   },
-  "keys": "↵で改善で開く · Nで今はやめておく · J/Kで移動",
+  "keys": "↵で適用 · Nで今はやめておく · J/Kで移動",
+  "keysOpen": "↵で改善で開く · Nで今はやめておく · J/Kで移動",
+  "keepDone": "{title}：{file}に適用しました。",
   "notNowDone": "{title}：今はやめておきました。今の1.5倍以上に大きくなったときだけ再び表示します。",
   "undo": "元に戻す",
   "harnessFailed": "ハーネスの提案を変更できませんでした。ハーネスでもう一度試してください。",
@@ -143,10 +146,10 @@
   "calmFacts": {
     "working": "Claude Code <b>{running}件</b>が作業中で、止まっているものはありません",
     "questions": "このフォルダーのドキュメント{read}件に、未解決の質問は<b>{open}件</b>です",
-    "checked": "Claude Codeの習慣を最後に確認したのは<b>{when}</b>です",
+    "checked": "Claude Codeのセッションを最後に確認したのは<b>{when}</b>です",
     "todayAt": "今日{time}"
   },
-  "recent": "最近決めた習慣",
+  "recent": "最近決めたメモ",
   "recentKept": "{date}適用 · その後のセッション{sessions}件",
   "recentNotNow": "{date}今はやめておく",
   "recentNever": "{date}表示をやめる",

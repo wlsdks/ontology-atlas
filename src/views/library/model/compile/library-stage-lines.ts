@@ -1,6 +1,5 @@
 import type { useTranslations } from "use-intl";
 
-import { countSourceFormats } from "@/entities/docs-vault";
 import type { LibraryUiModel } from "@/features/library";
 import type { LibraryLocalModel } from "../../lib/agent/use-library-agent";
 import {
@@ -30,7 +29,6 @@ export function libraryStageLines({
   answerSlugs: ReadonlySet<string> | undefined;
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
-  const formats = countSourceFormats(model.sources);
   // Beside the saved answers the newest page is one the wiki was written into, never an answer.
   const newestSlug = answerSlugs && answerSlugs.size > 0 ? model.newestWrittenUp : model.newestPage;
   const newest = newestSlug === null ? null : model.pagesBySlug.get(newestSlug) ?? null;
@@ -44,18 +42,9 @@ export function libraryStageLines({
   const steps = libraryStepStates(model);
   const { checkingCount } = steps;
 
-  /** Step one's line: the formats the folder actually holds, in the index's own words. */
+  /** Step one's line: how many sources there are. A format code such as "MD 13" is not a word a person reads. */
   const gatherCaption =
-    formats.length === 0
-      ? t("stage.none")
-      : formats
-          .map((entry) =>
-            t("stage.formatEntry", {
-              format: entry.format ? entry.format.toUpperCase() : t("sources.noFormat"),
-              count: entry.count,
-            }),
-          )
-          .join(" · ");
+    model.sources.length === 0 ? t("stage.none") : t("stage.gather.count", { count: model.sources.length });
 
   /**
    * Step two's line is the index's own sentence, not a second phrasing of it. While the hashes are

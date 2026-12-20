@@ -1,5 +1,5 @@
 import type { useTranslations } from "use-intl";
-import { FolderOpen, Copy, ShieldCheck } from "lucide-react";
+import { FolderOpen, ShieldCheck } from "lucide-react";
 
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
@@ -7,12 +7,11 @@ import { hostFileManager } from "../../model/sources/file-manager";
 
 type LibraryT = ReturnType<typeof useTranslations<"library">>;
 
-/** Usage's Library rows: where sources live, what adding does, and when an agent reads one. */
+/** Usage's Library rows: where sources live and what adding does, then when an agent reads one. */
 export function LibraryUsageRows({ folderName, t }: { folderName: string; t: LibraryT }) {
   const fileManagerName = t("start.fileManagerName", { fileManager: hostFileManager() });
   const rows = [
     { id: "where", icon: FolderOpen, text: t("usage.where", { folder: folderName, fileManagerName }) },
-    { id: "copy", icon: Copy, text: t("usage.copy") },
     { id: "read", icon: ShieldCheck, text: t("usage.read") },
   ];
   return (

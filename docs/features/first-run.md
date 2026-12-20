@@ -23,9 +23,11 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   ("—" when not counted) and the last opening, or the ↵ hint and remove mark on
   the active row. A folder Atlas could not check carries an amber dot on its
   mark and no warning line, so every row keeps one height. Arrow keys move
-  between rows. Under them one row holds "Open another folder…" (⌘O) and, when
-  some are gone, "{n} not found · Clean up", which opens the same review. After the folders,
-  **Open the example · Online store** opens the bundled online store sample read only
+  between rows. A divider ends the records; under it one row holds the bordered
+  "Open another folder…" button (⌘O) and, when some are gone, "{n} not found · Clean up",
+  which opens the same review. Under that, **Open the example map** — accent link text, its
+  "An online store · read only" hint beside it and announced with it, so it never reads as a
+  fourth folder — opens the bundled online store sample read only
   (`DoorExampleRow`): its data chunks are fetched on the press, never before, and sent to the app,
   which holds them in memory and reads them as any folder; nothing is written to the computer:
   not to disk, IndexedDB or the recent-folder list. While it is open the folder
@@ -70,8 +72,8 @@ the stage is a bare plate, never the first-run example. The picture follows the
 folder while it is open: a rename or move rewrites it when it changes.
 
 **On a true first run**, with no folder known, New comes above Open, with Code
-leading; Open starts with the example row, then one line saying where folders will gather and the
-Browse row,
+leading; Open holds one line saying where folders will gather, then, past a divider, the
+Browse button and the example link, in the same order as with folders,
 with no empty rows standing in for folders. The stage shows a marked example map building itself, one of five with
 shapes of their own (a sales-data pipeline, a client's logistics teams as islands,
 an admin console's deep tree, a match server's hub and satellites, an online shop's

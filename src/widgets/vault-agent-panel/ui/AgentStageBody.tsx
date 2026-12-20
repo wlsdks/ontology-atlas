@@ -29,7 +29,6 @@ export function AgentStageBody({
   headerSubject,
   firstWordsChips,
   build,
-  open,
   onFocusNode,
   onHoverSlug,
   onPrefill,
@@ -53,7 +52,6 @@ export function AgentStageBody({
     onBuild: () => void;
     onConnectSource?: () => void;
   } | null;
-  open: boolean;
   onFocusNode: (slug: string) => void;
   onHoverSlug?: (slug: string | null) => void;
   onPrefill: (text: string) => void;
@@ -77,7 +75,7 @@ export function AgentStageBody({
         </div>
       );
     case 'no-key':
-      return <AgentChooseConnection open={open} chips={firstWordsChips} />;
+      return <AgentChooseConnection chips={firstWordsChips} />;
     case 'scope':
       return (
         <>

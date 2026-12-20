@@ -220,7 +220,8 @@ export function LibraryHomePopover({
         aria-label={title}
         data-testid={testId}
         className={cn(
-          "pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-panel",
+          /* Focus is moved here so Enter cannot dismiss it; a ring around the whole panel is not a cue. */
+          "pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-panel focus-visible:outline-hidden",
           "border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)]",
           "shadow-[var(--shadow-elevation-2)]",
         )}

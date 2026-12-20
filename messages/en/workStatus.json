@@ -406,5 +406,68 @@
     "ungrantedBody": "Choose {name} once on this computer to see which agent works in each worktree and what it changes.",
     "chooseNamed": "Choose {name}",
     "chooseOther": "Choose another repository"
+  },
+  "cleanup": {
+    "button": "Clean up merged",
+    "buttonHint": "Fetches origin, then removes worktrees and branches whose work is already in {base}",
+    "first": {
+      "title": "Remove what is already in {base}?",
+      "body": "Atlas fetched origin and found {count, plural, one {# worktree or branch} other {# worktrees and branches}} whose last commit {base} already holds. It skips anything with uncommitted changes, a program open in its folder, or ignored files your main checkout does not have. Every commit stays in {base}, and Put back restores the branches and folders.",
+      "confirm": "Remove {count}"
+    },
+    "title": {
+      "running": "Cleaning up merged work",
+      "done": "Cleaned up",
+      "nothing": "Nothing to clean up yet"
+    },
+    "fetch": {
+      "running": "Checking origin for what {base} holds…",
+      "done": "{base} as of {time}",
+      "failed": "Atlas could not reach origin, so it used {base} as last fetched at {time}. Work merged since then is kept.",
+      "noRemote": "This repository has no origin, so Atlas used your local {base}."
+    },
+    "progress": "{done} of {total} removed",
+    "remaining": "About {minutes} min left",
+    "meanwhile": "You can hide this and keep working. It finishes in the background.",
+    "hide": "Hide",
+    "close": "Close",
+    "row": {
+      "waiting": "Waiting",
+      "removing": "Removing…",
+      "removed": "Removed · {sha}",
+      "gone": "Already gone",
+      "branchOnly": "Branch only",
+      "puttingBack": "Putting back…",
+      "putBack": "Put back"
+    },
+    "freed": "About {size} of disk space freed",
+    "kept": {
+      "heading": "{count} kept",
+      "notInBase": "Not in {base} yet",
+      "inOther": "In {branch}, which is not in {base} yet",
+      "uncommitted": "Uncommitted changes",
+      "agent": "An agent is working in it",
+      "terminal": "A terminal is open in its folder. Close it, then press Clean up merged again.",
+      "program": "A program is running in its folder",
+      "liveLock": "A running session locked it",
+      "files": "Holds ignored files your main checkout does not have: {paths}",
+      "secret": "Holds {paths}, which Atlas never deletes",
+      "originAhead": "origin has commits this branch lacks",
+      "outside": "Its folder is outside this repository's folder, so the app that made it manages it",
+      "changed": "Changed after Atlas checked it",
+      "gitStopped": "Git stopped before removing it. Running git worktree remove in a terminal shows why.",
+      "morePaths": "{paths} and {more} more"
+    },
+    "putBack": {
+      "button": "Put back",
+      "note": "Put back restores the branches and folders. Build folders such as node_modules and target return with your next install or build.",
+      "done": "Put back {count}",
+      "partly": "Not put back: a branch or folder named {name} exists now."
+    },
+    "header": {
+      "running": "Cleaning up · {done} of {total}"
+    },
+    "cancel": "Cancel",
+    "failed": "Atlas could not read this repository's worktrees. Press Clean up merged again."
   }
 }

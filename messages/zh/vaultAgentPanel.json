@@ -47,8 +47,7 @@
   "degraded": {
     "noVaultTitle": "请先打开文档文件夹",
     "noVaultBody": "智能体在你打开的文件夹中工作。选好文件夹后，会从这里接着来。",
-    "noVaultAction": "打开文档文件夹",
-    "noKeyConnectAction": "连接 {agent}"
+    "noVaultAction": "打开文档文件夹"
   },
   "locked": {
     "examplesTitle": "可以这样问",
@@ -104,9 +103,6 @@
   },
   "choose": {
     "heading": "选择在这里由谁回答",
-    "found": "已找到",
-    "agentFound": "已在这台电脑上找到。无需密钥即可在这里回答。",
-    "agentNotFound": "使用你在终端里的账号，无需密钥即可在这里回答。",
     "key": "添加 API key",
     "keyLine": "Anthropic、OpenAI 或 Gemini。密钥只保存在这台电脑的钥匙串中。",
     "local": "使用本地模型",
