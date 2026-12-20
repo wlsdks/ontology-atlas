@@ -116,7 +116,9 @@ the dock, its identity block and its note at once, even while a coding agent is
 ready, and focus moves to the new dock's picker. The choice is remembered on
 this computer (`ontology-atlas:dock-answerer`, `src/shared/lib/llm-connection/dock-answerer.ts`);
 a remembered answerer that is no longer set up falls back to the usual rule:
-the ready coding agent, else the first direct connection. Requests only a
+the ready coding agent, else the first direct connection. Under that rule a
+dock opened before detection found the coding agent moves to it once it is
+found. Requests only a
 coding agent can take, such as an investigation or a chat opened from
 Settings, make it the answerer. The consent sheet also carries the picker, and
 it asks again for every other folder or connection, including one accepted

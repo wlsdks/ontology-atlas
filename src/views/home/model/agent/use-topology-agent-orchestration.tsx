@@ -25,7 +25,7 @@ import { directProviderOf, type DirectAnswerer } from "@/shared/ui/agent-dock/an
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import { agentChatDoor, type VaultAgentPrefill } from "./agent-chat-door";
+import { agentChatDoor, keyBranchYieldsToRuntime, type VaultAgentPrefill } from "./agent-chat-door";
 import type { AnswererFocusRequest } from "./answerer-focus";
 import { heldChatDelivery, isHeldChatRequestForOpenFolder } from "./held-chat-request";
 import { planRouteAskDockSync, type RouteAskDockRequest } from "./route-ask-dock-sync";
@@ -305,16 +305,21 @@ export function useTopologyAgentOrchestration({
     );
   }, [agentDockTouchedRef, setChatMounted, setAcpDockFrameOpen, setVaultAgentOpen, setAcpChatOpen, setVaultAgentPrefill, setAgentOpeningRequest, setRouteState]);
 
-  const {
-    runtime: runtimeChatOpen,
-    key: keyChatOpen,
-    open: agentChatOpen,
-  } = agentChatDoor({
+  const doorInput = {
     hasRuntime: agentChatUsesRuntime,
     runtimeOpen: acpChatOpen,
     keyOpen: vaultAgentOpen,
     hasAskIntent: Boolean(askPrefill),
-  });
+  };
+  const {
+    runtime: runtimeChatOpen,
+    key: keyChatOpen,
+    open: agentChatOpen,
+  } = agentChatDoor(doorInput);
+  const keyBranchYields = keyBranchYieldsToRuntime(doorInput);
+  useEffect(() => {
+    if (keyBranchYields) openDockOn(true);
+  }, [keyBranchYields, openDockOn]);
   const agentDockOpen = agentChatOpen || acpDockFrameOpen;
   const conversationDoors = useMemo(
     () => ({ acpDockFrameOpen, vaultAgentOpen, acpChatOpen }),
