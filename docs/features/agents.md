@@ -1,20 +1,22 @@
 ---
-title: Agents
+title: Agent setup
 doc_type: feature
 status: current
 area: agents
 routes: [/agents]
 ---
 
-# Agents
+# Agent setup
 
-### `/agents` — Agents
+### `/agents` — Agent setup
 
 On a codebase folder this page has no rail tile since 2026-12-20 (decision "Agent setup moves
 into Harness"): its address, with `?tab=`, `?mcp=` and `?install=`, opens Harness › Setup
-(`/architecture?view=setup`), which renders the same sections. A wiki or organization folder, no
-folder and the example keep this page and its tile; the codebase rail's Agents tile is the
-Agents page of waiting and working sessions ([Work status](./work-status.md)).
+(`/architecture?view=setup`), which renders the same sections. A wiki or organization folder keeps
+this page and its tile, both named Agent setup (the Korean and Japanese tiles keep the shorter
+agents word, which fits the rail). Without a folder the page stays at its address and
+`G A`, and the rail draws no tile for it; the example's rail never had one. The codebase rail's
+Agents tile is the list of agents working now ([Work status](./work-status.md)).
 
 The page's tabs are Chat agents, MCP and Models, in the order of
 `src/views/agents/lib/agents-tab-state.ts`. `?tab=mcp` (or the old `?mcp=connectors` and

@@ -542,8 +542,9 @@ ignore files, context hooks), Guardrails (`guardrails`: in the app first Claude 
 skip asking, resolved in `src-tauri/src/harness_scopes/skip_asking/` and drawn by
 `HarnessSkipAsking.tsx`; then permission rules, blocking hooks) and
 Checks (`checks`: hooks after an action, check scripts, Git hooks, CI workflows). A plain address
-arrives on Improve when it is drawn and its last check read something, on Context otherwise
-(`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes
+arrives on Improve while it holds proposals; otherwise on Setup while this computer has no coding
+agent installed; otherwise on Improve when it is drawn and its last check read something, and on
+Context (`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes
 `?view=` by replace. `?view=overview`, `?view=guides`, `?view=structure`, `?view=coverage`,
 `?view=sensors`, `?view=architecture` and an address with `?role=` or `?stage=` land on Context.
 With no connected repository, an ungranted one or an unsupported platform no tab bar is drawn and
@@ -1196,10 +1197,12 @@ in a test browser that installs the faked app runtime). The bundled
                            "map" or "edit relation" points here, not at / (gate:
                            tests/contract/routes/map-destination-route.contract.test.ts)
 /architecture              the Harness destination (relabelled from Architecture since
-                           2026-09-13; route unchanged). Four tabs on ?view=:
-                           improve (app only, with a connected repository; the
-                           arrival unless its last check read nothing), then
-                           context, guardrails and checks — the connected
+                           2026-09-13; route unchanged). Tabs on ?view=: setup
+                           (the arrival while no coding agent is installed and
+                           Improve holds no proposal), then context, guardrails,
+                           checks and improve (app only, with a connected
+                           repository; otherwise the arrival unless its last
+                           check read nothing): context, guardrails and checks — the connected
                            repository's harness in the order of the agent's loop,
                            each artefact by its real name under a tool chip,
                            problems only for a missing hook script or Codex's
@@ -1251,8 +1254,9 @@ in a test browser that installs the faked app runtime). The bundled
                            a codebase folder's rail has no tile for it: on such a folder
                            the address, with its ?tab=, ?mcp= and ?install=, opens
                            /architecture?view=setup, which renders this page's sections.
-                           A wiki or organization folder, no folder and the example keep
-                           the page and its tile
+                           A wiki or organization folder keeps the page and its tile
+                           (Agent setup); without a folder the page stays, with no
+                           tile; the example's rail never had one
 /mcp                       compatibility redirect → /agents/?tab=mcp (2026-09-17). Its own
                            section rides along as ?mcp=share|connectors, and every other
                            parameter travels unchanged, which is what keeps the installed

@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /*
- * For you and agent setup left the code folder's rail, but a bookmark, a deep link or an older
- * note still names their addresses: each keeps its route and lands somewhere real.
+ * Agent setup left the code folder's rail for Harness › Setup, and Needs input (For you) and
+ * Agents (work status) changed their names; a bookmark, a deep link or an older note still names
+ * these addresses, so each keeps its route and lands somewhere real.
  */
 const read = (file: string) => readFileSync(join(process.cwd(), 'src/app', file), 'utf8');
 
