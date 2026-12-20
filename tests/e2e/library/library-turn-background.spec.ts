@@ -18,7 +18,7 @@ import {
 } from "./library-turn-run-fixture";
 
 /** Every top-level tab but the Library, where the walk starts. */
-const WALK_TABS = ["map", "architecture", "projects", "agents", "changes", "git"] as const;
+const WALK_TABS = ["map", "architecture", "projects", "forYou", "workStatus", "changes", "git"] as const;
 
 const card = (page: Page) => page.getByTestId("work-run-card");
 
@@ -160,6 +160,11 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await startWritingTurn(page, { writeMode: "auto" });
     await goToMap(page);
     await waitForAnimationsDone(card(page));
+    // The walk covers every tile the rail draws, so a tile the rail gains or renames fails here.
+    const tiles = await rail(page).locator('[data-testid^="app-nav-rail-item-"]').evaluateAll((items) =>
+      items.map((item) => item.getAttribute("data-testid")!.replace("app-nav-rail-item-", "")).sort(),
+    );
+    expect(tiles, "the walk misses a rail tile").toEqual([...WALK_TABS, "library"].sort());
     const longest = await longestFrameDuring(page, async () => {
       let written = 0;
       for (const tab of WALK_TABS) {
