@@ -2,6 +2,7 @@ import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import {
+  placeKeysOnly,
   samePlace,
   type LastPlace,
   type LastPlaceCameras,
@@ -77,7 +78,7 @@ export function readLastPlace(root: string): Promise<LastPlaceRecord | null> {
         })
       : null;
     // What this run already set wins over what the last run stored.
-    folder.place ??= record?.place ?? {};
+    folder.place ??= placeKeysOnly(record?.place ?? {});
     const stored = record?.cameras ?? {};
     folder.cameras = {
       flat: folder.touched.has("flat") ? folder.cameras.flat : stored.flat ?? folder.cameras.flat,
@@ -104,7 +105,7 @@ export function arriveAtLastPlace(root: string, applied: LastPlaceRecord | null)
   const folder = folderOf(root);
   folder.arrived = true;
   if (!applied) return;
-  folder.restored = { ...applied.place };
+  folder.restored = placeKeysOnly(applied.place);
   folder.held = { ...applied.cameras };
   announce();
 }

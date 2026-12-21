@@ -29,9 +29,12 @@ const RECORD_MAX_BYTES: usize = 8_000;
 const RECORDS_KEPT: usize = 8;
 /// The address key whose list of slugs grows with what the person opened.
 const EXPANDED_PARENTS: &str = "open";
-/// More address keys than the map reads, or a longer key, is no record the page wrote.
-const PLACE_KEYS_MAX: usize = 16;
-const PLACE_KEY_MAX_BYTES: usize = 32;
+/// The address keys a place may hold, as `LAST_PLACE_KEYS` in `src/shared/lib/navigation/last-place.ts`
+/// lists them (`scope-registry.contract.test.ts` holds the two lists equal). Any other key, such as a
+/// one-time act that opens the agent panel or the editor, is no record the page wrote.
+const PLACE_KEYS: [&str; 10] = [
+    "p", "open", "realm", "c", "pathFrom", "pathTo", "mode", "impact", "recent", "lens",
+];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -118,12 +121,7 @@ impl Cameras {
 impl LastPlace {
     fn valid(&self) -> bool {
         self.v == VERSION
-            && self.place.len() <= PLACE_KEYS_MAX
-            && self.place.keys().all(|key| {
-                !key.is_empty()
-                    && key.len() <= PLACE_KEY_MAX_BYTES
-                    && key.bytes().all(|b| b.is_ascii_alphanumeric())
-            })
+            && self.place.keys().all(|key| PLACE_KEYS.contains(&key.as_str()))
             && self.cameras.valid()
     }
 

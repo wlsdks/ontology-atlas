@@ -107,6 +107,16 @@ export function placeOfSearch(search: AddressSearch): LastPlace {
   return place;
 }
 
+/** Only the place's own keys of a stored place: a key outside the list, such as `ask`, never applies. */
+export function placeKeysOnly(place: Readonly<Record<string, unknown>>): LastPlace {
+  const kept: LastPlace = {};
+  for (const key of LAST_PLACE_KEYS) {
+    const value = place[key];
+    if (typeof value === "string" && value !== "") kept[key] = value;
+  }
+  return kept;
+}
+
 export function samePlace(a: LastPlace, b: LastPlace): boolean {
   return LAST_PLACE_KEYS.every((key) => a[key] === b[key]);
 }

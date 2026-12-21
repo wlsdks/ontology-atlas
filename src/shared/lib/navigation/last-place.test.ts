@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isBareMapAddress, placeOfSearch, withoutFolderKeys } from "./last-place";
+import { isBareMapAddress, placeKeysOnly, placeOfSearch, withoutFolderKeys } from "./last-place";
 
 describe("isBareMapAddress", () => {
   it("is bare with no map key, whatever keys the map does not read", () => {
@@ -74,5 +74,11 @@ describe("withoutFolderKeys", () => {
 
   it("keeps a mode that is not a path and a create panel", () => {
     expect(withoutFolderKeys({ mode: "health", workbench: "create" })).toEqual({ mode: "health", workbench: "create" });
+  });
+});
+
+describe("placeKeysOnly", () => {
+  it("keeps the place's keys and drops a planted one-time act", () => {
+    expect(placeKeysOnly({ p: "domain:a", lens: "workarounds", ask: "do it", edit: "domain:a", workbench: "edit", open: "" })).toEqual({ p: "domain:a", lens: "workarounds" });
   });
 });

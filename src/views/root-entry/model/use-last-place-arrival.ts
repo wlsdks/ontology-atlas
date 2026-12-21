@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { installLinkAskedAtLaunch } from "@/shared/lib/desktop-shell/tauri-install-link";
-import { isBareMapAddress, withoutFolderKeys } from "@/shared/lib/navigation/last-place";
+import { isBareMapAddress, placeKeysOnly, withoutFolderKeys } from "@/shared/lib/navigation/last-place";
 import { arriveAtLastPlace, lastPlaceArrivedBefore, otherLastPlaceArrived, readLastPlace } from "@/shared/lib/navigation/last-place-store";
 import { stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 
@@ -46,7 +46,7 @@ export function useLastPlaceArrival(root: string | null): boolean {
       const applies = record !== null && stripLocalePrefix(location.pathname).replace(/\/+$/, "") === "" && isBareMapAddress(left);
       arriveAtLastPlace(root, applies ? record : null);
       if ((applies && record) || Object.keys(left).length !== Object.keys(location.search).length) {
-        const place = applies && record ? record.place : {};
+        const place = applies && record ? placeKeysOnly(record.place) : {};
         await router.navigate({
           to: "./",
           params: (current) => current,
