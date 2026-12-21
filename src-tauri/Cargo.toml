@@ -317,9 +317,9 @@ windows-native-keyring-store = { version = "1.1", default-features = false }
 # Work status reads one locked pid's creation time with `OpenProcess` and `GetProcessTimes`.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Threading"] }
 
-# The Secret Service (GNOME Keyring, KDE Wallet): no per-app access, which the key box says. zbus
-# runs on async-io, since a key read blocks on it and a tokio runtime panics on that Tauri worker;
-# `crypto-rust` avoids OpenSSL. Another backend would lose every stored key.
+# The Secret Service: no per-app access (the key box says so); an item another program wrote with
+# the same service and username, in any collection, makes the read ambiguous. zbus on async-io, as
+# tokio panics on the Tauri worker; `crypto-rust` avoids OpenSSL. Another backend loses every key.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus-secret-service-keyring-store = { version = "1", features = ["rt-async-io-crypto-rust"] }
 

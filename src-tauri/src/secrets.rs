@@ -60,9 +60,10 @@ impl<'a> StoredKey<'a> {
     }
 }
 
-/// The system's store. Building it touches no key; on Linux it opens the D-Bus session.
-#[cfg(not(test))]
-fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
+/// The system's store. Building it touches no key; on Linux it opens the D-Bus session. A test
+/// build compiles this only on Linux, where CI's runtime-worker probe needs the real store.
+#[cfg(any(not(test), target_os = "linux"))]
+fn system_store() -> keyring_core::Result<Arc<CredentialStore>> {
     #[cfg(target_os = "macos")]
     let store = apple_native_keyring_store::keychain::Store::new()?;
     #[cfg(target_os = "windows")]
@@ -72,8 +73,13 @@ fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
     Ok(store)
 }
 
-/// Unit tests reach only this in-memory store, shared across the test binary: the system
-/// stores above are not compiled into it, so no test can touch this machine's keychain.
+#[cfg(not(test))]
+fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
+    system_store()
+}
+
+/// Every key operation in a test build reaches only this in-memory store; no macOS or Windows
+/// test build compiles `system_store`, so no test there can touch this machine's keychain.
 #[cfg(test)]
 fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
     static MOCK: std::sync::LazyLock<Arc<keyring_core::mock::Store>> =
@@ -95,12 +101,14 @@ pub(crate) const CLEAR_FAILED: &str = if STORE_IS_SECRET_SERVICE {
 };
 
 /// The coded error for a failed keyring call. Only the failures that mean no store answered
-/// become `keyring-unavailable`; every other one keeps the caller's code.
+/// become `keyring-unavailable`; every other one keeps the caller's code. An ambiguous match
+/// carries no detail: it lists the matching items, which on Linux are D-Bus paths.
 pub(crate) fn keyring_failure(code: &'static str, err: &keyring_core::Error) -> String {
-    coded(
-        keyring_failure_code(code, err, STORE_IS_SECRET_SERVICE),
-        err,
-    )
+    let code = keyring_failure_code(code, err, STORE_IS_SECRET_SERVICE);
+    match err {
+        keyring_core::Error::Ambiguous(_) => coded(code, ""),
+        _ => coded(code, err),
+    }
 }
 
 fn keyring_failure_code(
@@ -109,9 +117,7 @@ fn keyring_failure_code(
     secret_service: bool,
 ) -> &'static str {
     match err {
-        keyring_core::Error::NoStorageAccess(_)
-        | keyring_core::Error::PlatformFailure(_)
-        | keyring_core::Error::NoDefaultStore
+        keyring_core::Error::NoStorageAccess(_) | keyring_core::Error::PlatformFailure(_)
             if secret_service =>
         {
             "keyring-unavailable"
@@ -293,15 +299,33 @@ mod tests {
     }
 
     #[test]
-    fn a_store_that_never_answered_reads_as_keyring_unavailable() {
-        let err = keyring_core::Error::NoDefaultStore;
-        assert_eq!(
-            keyring_failure_code("keychain-write-failed", &err, true),
-            "keyring-unavailable"
+    fn an_ambiguous_match_reaches_the_page_as_its_code_alone() {
+        let store = key_store().unwrap();
+        let matches = ["one", "two"]
+            .map(|account| Entry::new_in_store(&store, SERVICE, account).unwrap())
+            .into();
+        let shown = keyring_failure(
+            "keychain-unavailable",
+            &keyring_core::Error::Ambiguous(matches),
         );
-        assert_eq!(
-            keyring_failure_code("keychain-write-failed", &err, false),
-            "keychain-write-failed"
+        assert_eq!(shown, "keychain-unavailable");
+        assert!(!shown.contains("/org/") && !shown.contains("path"));
+    }
+
+    /// The real store on a runtime worker, as Tauri runs a key read: a store that starts its own
+    /// runtime there panics. CI has no Secret Service, so an error or a missing key is fine. The
+    /// account is no person's key, and nothing is written.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_system_store_read_on_a_runtime_worker_never_panics() {
+        let read = tauri::async_runtime::spawn(async {
+            let store = system_store()?;
+            Entry::new_in_store(&store, SERVICE, "runtime-worker-probe")?.get_password()
+        });
+        let joined = tauri::async_runtime::block_on(read);
+        assert!(
+            joined.is_ok(),
+            "a system store read panicked on a runtime worker"
         );
     }
 
