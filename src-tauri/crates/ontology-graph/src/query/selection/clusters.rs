@@ -42,7 +42,6 @@ pub(crate) fn undirected_adjacency(
     for list in &mut adjacency {
         list.sort_unstable();
         list.dedup();
-        list.sort_unstable();
     }
     adjacency
 }
