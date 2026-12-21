@@ -106,6 +106,10 @@ const ALLOWED_FIELDS: [&str; 6] = [
     "symbol",
 ];
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn selector_at(
     index: usize,
     object: &Map<String, Value>,

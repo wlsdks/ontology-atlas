@@ -547,15 +547,12 @@ fn path_reads(roots: &[PathBuf], path: &Path, expands: bool, folder_allowed: boo
     let Some(root) = roots.iter().find(|root| lexical.starts_with(root)) else {
         return false;
     };
-    let names: Vec<String> = lexical
-        .strip_prefix(root)
-        .map(|below| {
-            below
-                .components()
-                .map(|part| part.as_os_str().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
+    let names: Vec<String> = lexical.strip_prefix(root).map_or_default(|below| {
+        below
+            .components()
+            .map(|part| part.as_os_str().to_string_lossy().into_owned())
+            .collect()
+    });
     let glob = |name: &str| name.contains(['*', '?', '[']);
     if names.iter().any(|name| !ordinary_name(name)) {
         return false;
@@ -596,12 +593,11 @@ fn path_reads(roots: &[PathBuf], path: &Path, expands: bool, folder_allowed: boo
     roots
         .iter()
         .find_map(|root| resolved.strip_prefix(root).ok())
-        .map(|below| {
+        .is_some_and(|below| {
             below
                 .components()
                 .all(|part| ordinary_name(&part.as_os_str().to_string_lossy()))
         })
-        .unwrap_or(false)
 }
 
 /// Resolves `.` and `..` by name; None when `..` climbs past the filesystem root.

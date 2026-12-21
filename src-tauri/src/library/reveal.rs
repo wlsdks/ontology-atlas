@@ -1,4 +1,8 @@
 //! Selects a vault file or the `sources/` folder in the system file manager without opening it.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::fs;
 use std::path::Path;

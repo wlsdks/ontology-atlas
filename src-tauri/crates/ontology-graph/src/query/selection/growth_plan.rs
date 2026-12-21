@@ -119,6 +119,10 @@ pub enum BodiesLookedAt {
     No,
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 /// The plan with `limit` rows per group, which `workspace_brief` asks for with its own limit.
 pub fn growth_plan_with_limit<'a>(
     graph: &'a CompiledGraph,

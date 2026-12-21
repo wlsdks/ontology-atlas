@@ -1,4 +1,8 @@
 //! Saves one text a screen holds, such as an exported report, where the person says.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use confined_files::atomic_temporary_name;
 use std::fs;

@@ -11,7 +11,7 @@ pub(super) struct PrepareAsked {
     input: String,
 }
 
-pub(super) fn prepare(asked: PrepareAsked) -> Result<PrepareAnswer, RecordError> {
+pub(super) fn prepare(asked: &PrepareAsked) -> Result<PrepareAnswer, RecordError> {
     meaning_transition_record::prepare_text(&asked.input)
 }
 
@@ -21,7 +21,7 @@ pub(super) struct VerifyAsked {
     record: String,
 }
 
-pub(super) fn verify(asked: VerifyAsked) -> Result<VerifyAnswer, RecordError> {
+pub(super) fn verify(asked: &VerifyAsked) -> Result<VerifyAnswer, RecordError> {
     meaning_transition_record::verify_text(&asked.record)
 }
 
@@ -33,6 +33,6 @@ pub(super) struct ParseAsked {
     next: Option<String>,
 }
 
-pub(super) fn parse(asked: ParseAsked) -> Result<Json, RecordError> {
+pub(super) fn parse(asked: &ParseAsked) -> Result<Json, RecordError> {
     meaning_transition_record::parse_text(&asked.markdown, asked.next.as_deref())
 }

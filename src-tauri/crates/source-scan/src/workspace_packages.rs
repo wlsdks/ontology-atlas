@@ -509,7 +509,7 @@ fn assign_slugs(packages: Vec<Candidate>) -> Vec<WorkspacePackage> {
 }
 
 fn base_slug(package: &Candidate) -> String {
-    let from_name = package.name.as_deref().map(without_scope).unwrap_or("");
+    let from_name = package.name.as_deref().map_or("", without_scope);
     let source = if from_name.is_empty() {
         package.path.rsplit('/').next().unwrap_or("")
     } else {

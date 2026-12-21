@@ -4,11 +4,11 @@
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
-use crate::force_atlas2::{run_force_atlas2, Spring};
+use crate::force_atlas2::{Spring, run_force_atlas2};
 use crate::seed::{by_id, hypot};
-use crate::separate::{separate_unless_stopped, Body};
+use crate::separate::{Body, separate_unless_stopped};
 use crate::stop::Stop;
-use crate::{grow, Bounds, DialModel, LayoutTokens, Pins, Point};
+use crate::{Bounds, DialModel, LayoutTokens, Pins, Point, grow};
 
 pub(crate) const HUB_ID: &str = "\u{0}hub";
 const PUSH_ROUNDS: u32 = 80;
@@ -75,23 +75,22 @@ pub(crate) fn place_domains(
         .iter()
         .map(|&id| {
             let r = radii.get(id).copied().unwrap_or(0.0);
-            match pinned.get(id) {
-                Some(pin) => Body {
+            if let Some(pin) = pinned.get(id) {
+                Body {
                     id: id.to_string(),
                     x: pin.x / aspect,
                     y: pin.y,
                     r,
                     fixed: true,
-                },
-                None => {
-                    let at = seed_of(id);
-                    Body {
-                        id: id.to_string(),
-                        x: at.x,
-                        y: at.y,
-                        r,
-                        fixed: false,
-                    }
+                }
+            } else {
+                let at = seed_of(id);
+                Body {
+                    id: id.to_string(),
+                    x: at.x,
+                    y: at.y,
+                    r,
+                    fixed: false,
                 }
             }
         })
@@ -247,10 +246,8 @@ pub(crate) fn spread_domains(
     }
     separate_unless_stopped(&mut bodies, tokens.cluster_gap, PUSH_ROUNDS, stop);
     let domain_count = ids.len();
-    if !any_pinned {
-        if let Some(domains) = bodies.get_mut(..domain_count) {
-            stretch_to_aspect(domains, spread.aspect);
-        }
+    if !any_pinned && let Some(domains) = bodies.get_mut(..domain_count) {
+        stretch_to_aspect(domains, spread.aspect);
     }
     for b in bodies.iter().take(domain_count) {
         centres.insert(b.id.clone(), Point { x: b.x, y: b.y });

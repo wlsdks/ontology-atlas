@@ -101,7 +101,7 @@ impl<'files> SurveyFiles<'files> {
                 kind = self.source.link_kind(&next);
             }
             match kind {
-                Ok(Some(EntryKind::Symlink)) | Ok(None) | Err(_) => return None,
+                Ok(Some(EntryKind::Symlink) | None) | Err(_) => return None,
                 Ok(Some(_)) => {}
             }
             cursor = next;
@@ -186,14 +186,13 @@ impl<'files> SurveyFiles<'files> {
         let mut names: Vec<String> = self
             .source
             .list_directory(&self.absolute(normal))
-            .map(|listing| {
+            .map_or_default(|listing| {
                 listing
                     .entries
                     .into_iter()
                     .map(|entry| entry.name)
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         answer_format::utf16::sort(&mut names);
         names
     }

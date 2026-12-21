@@ -18,7 +18,7 @@ fn groups<'a>(ids: &[&'a str], links: &[(&str, &str)]) -> BTreeMap<&'a str, &'a 
         .collect();
     let group = coupling_groups(&concepts, &links);
     let first = |of: usize| {
-        let members = ids.iter().zip(&group).filter(|(_, &g)| g == of);
+        let members = ids.iter().zip(&group).filter(|&(_, &g)| g == of);
         members.map(|(&id, _)| id).min().unwrap()
     };
     ids.iter()

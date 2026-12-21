@@ -7,7 +7,7 @@ import { test } from 'node:test';
 
 import { runSuggestFocusedChecks } from '../ci/suggest-focused-checks.mjs';
 import { makeGit } from './bundle-branches.mjs';
-import { add, components, integrationBranch, prBody, prunePlanFor, runIntegration, start } from './integration.mjs';
+import { add, components, installAfterMerge, integrationBranch, prBody, prunePlanFor, runIntegration, start, WORKTREE_SETUP } from './integration.mjs';
 
 const NOW = new Date(2026, 10, 21);
 
@@ -133,9 +133,15 @@ test('add runs none of the slow steps and pr runs every one of them once', () =>
   at(dir)('rm', '-q', deleted);
   at(dir)('commit', '-q', '-m', 'delete it');
   const lines = [];
-  const exec = (command) => { lines.push(command); return lines.length > 1 ? 1 : 0; };
+  let installs = 0;
+  const exec = (command) => {
+    if (command === WORKTREE_SETUP[0]) return (installs += 1, 0);
+    lines.push(command);
+    return lines.length > 1 ? 1 : 0;
+  };
   runIntegration(['add', 'feat/a'], { cwd: path, io: { log() {} }, exec });
   runIntegration(['pr', '--title=chore: topic'], { cwd: path, io: { log() {} }, exec });
+  assert.equal(installs, 1, 'the slice changed package.json, so add installs once before its checks');
   assert.equal(lines.length, 2);
   const [added, opened] = lines.map(stepsOf);
   const slow = {
@@ -231,3 +237,10 @@ test('prune refuses until main holds the integration head, then removes it with 
   assert.match(log.join('\n'), /1 branch\(es\) kept/);
   assert.match(sh('log', '--format=%s', 'main'), /feat\/a: one\nfeat\/a: two|feat\/a: two\n.*feat\/a: one/s, 'every slice commit stays in main');
 }));
+
+test('a merge that changes the lockfile or a manifest installs before its checks, any other merge does not', () => {
+  assert.equal(installAfterMerge(['pnpm-lock.yaml', 'src/a.ts']), 'pnpm install --frozen-lockfile --offline');
+  assert.equal(installAfterMerge(['package.json']), 'pnpm install --frozen-lockfile --offline');
+  assert.equal(installAfterMerge(['pnpm-workspace.yaml']), 'pnpm install --frozen-lockfile --offline');
+  assert.equal(installAfterMerge(['src/a.ts', 'mcp/package.json.md', 'docs/package.json']), null);
+});

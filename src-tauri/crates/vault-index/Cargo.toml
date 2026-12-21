@@ -22,9 +22,9 @@ confined-files = { path = "../confined-files" }
 rusqlite = { version = "=0.44.0", default-features = false, features = ["bundled", "cache"] }
 sha2 = { version = "0.11.1", default-features = false }
 # Row values are DEFLATE-compressed: the JSON a build derives is as large as the vault's text. The
-# app already links 0.8 (png, through tray-icon and the updater); a caret requirement unifies with
-# it, so it adds no crate and patch releases still flow.
-miniz_oxide = "0.8.9"
+# app already links 0.9 (flate2, through png and the updater); a caret requirement unifies with it,
+# so it adds no crate and patch releases still flow.
+miniz_oxide = "0.9.1"
 # NFC for passages, so text typed on macOS (NFD) hashes and embeds as text typed elsewhere. The app
 # already links this exact version with this feature (url, through idna), so it adds no crate.
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
@@ -36,8 +36,8 @@ libc = "0.2.186"
 
 [target.'cfg(windows)'.dependencies]
 # NTFS change time (`FILE_BASIC_INFO.ChangeTime`), which moves when a tool puts back a file's
-# modified time; the app already links 0.61, and a caret requirement unifies with it.
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+# modified time; the same release the app and confined-files name, so it adds no crate.
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
 [lints]
 workspace = true

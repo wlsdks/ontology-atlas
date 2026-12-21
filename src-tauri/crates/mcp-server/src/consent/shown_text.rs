@@ -18,8 +18,7 @@ pub fn shown(value: &str) -> String {
             found
                 .get(0)
                 .and_then(|text| text.as_str().chars().next())
-                .map(|character| format!("\\u{{{:x}}}", u32::from(character)))
-                .unwrap_or_default()
+                .map_or_default(|character| format!("\\u{{{:x}}}", u32::from(character)))
         })
         .into_owned()
 }

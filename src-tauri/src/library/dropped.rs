@@ -123,7 +123,7 @@ pub(crate) fn offer_drop<R>(
     let walk = walk_drop(paths);
     let mut last = last_drop_keys()
         .lock()
-        .unwrap_or_else(|err| err.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if LATEST_DROP.load(Ordering::SeqCst) != drop {
         return None;
     }
@@ -156,7 +156,7 @@ pub(crate) fn answer_drop<R>(
     if let Some(folder) = dropped_note_vault(paths) {
         let mut last = last_drop_keys()
             .lock()
-            .unwrap_or_else(|err| err.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if LATEST_DROP.load(Ordering::SeqCst) != drop {
             return None;
         }

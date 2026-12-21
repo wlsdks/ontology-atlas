@@ -49,15 +49,14 @@ pub(crate) fn decode_xml_text(text: &str) -> String {
             .bytes()
             .position(|byte| !(byte.is_ascii_alphanumeric() || byte == b'#'))
             .filter(|&end| after.as_bytes().get(end) == Some(&b';'));
-        match end.and_then(|end| reference_value(&after[..end]).map(|character| (end, character))) {
-            Some((end, character)) => {
-                decoded.push(character);
-                rest = &after[end + 1..];
-            }
-            None => {
-                decoded.push('&');
-                rest = after;
-            }
+        if let Some((end, character)) =
+            end.and_then(|end| reference_value(&after[..end]).map(|character| (end, character)))
+        {
+            decoded.push(character);
+            rest = &after[end + 1..];
+        } else {
+            decoded.push('&');
+            rest = after;
         }
     }
     decoded.push_str(rest);
@@ -67,13 +66,12 @@ pub(crate) fn decode_xml_text(text: &str) -> String {
 /// The text a reference stands for, `body` being what lies between its `&` and `;`: its character,
 /// or the reference as written when it names none.
 pub(crate) fn reference_text(body: &str, out: &mut String) {
-    match reference_value(body) {
-        Some(character) => out.push(character),
-        None => {
-            out.push('&');
-            out.push_str(body);
-            out.push(';');
-        }
+    if let Some(character) = reference_value(body) {
+        out.push(character);
+    } else {
+        out.push('&');
+        out.push_str(body);
+        out.push(';');
     }
 }
 
@@ -121,15 +119,12 @@ pub(crate) fn without_elements(html: &str, name: &str) -> String {
         let start = find_element_start(&lowered, &open, from);
         let end =
             start.and_then(|start| lowered[start..].find(&close).map(|offset| start + offset));
-        match (start, end) {
-            (Some(start), Some(end)) => {
-                kept.push_str(&html[from..start]);
-                from = end + close.len();
-            }
-            _ => {
-                kept.push_str(&html[from..]);
-                return kept;
-            }
+        if let (Some(start), Some(end)) = (start, end) {
+            kept.push_str(&html[from..start]);
+            from = end + close.len();
+        } else {
+            kept.push_str(&html[from..]);
+            return kept;
         }
     }
 }

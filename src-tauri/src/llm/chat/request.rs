@@ -51,7 +51,7 @@ pub(in crate::llm) enum RequestRefusal {
 }
 
 impl From<RequestRefusal> for String {
-    fn from(refusal: RequestRefusal) -> String {
+    fn from(refusal: RequestRefusal) -> Self {
         match refusal {
             RequestRefusal::ModelEmpty => coded("model-empty", ""),
             RequestRefusal::ModelInvalid(model) => coded("model-invalid", model),

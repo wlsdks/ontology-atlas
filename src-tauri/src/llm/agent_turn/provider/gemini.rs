@@ -221,9 +221,7 @@ pub(super) fn parse_response(body: &str) -> NormalizedResponse {
     };
     let content = content_or_default(candidate);
     let parts_field = content.get("parts");
-    if !content.is_object()
-        || !matches!(parts_field, None | Some(Json::Null) | Some(Json::Array(_)))
-    {
+    if !content.is_object() || !matches!(parts_field, None | Some(Json::Null | Json::Array(_))) {
         return invalid_response("$.candidates[0].content.parts");
     }
     let parts = parts_field.and_then(Json::as_array).unwrap_or_default();
@@ -255,9 +253,7 @@ pub(super) fn parse_response(body: &str) -> NormalizedResponse {
         .collect();
     let finish_reason = candidate.get("finishReason");
     let stop = map_stop(finish_reason, !tool_calls.is_empty());
-    let raw = first_candidate(&answer.raw)
-        .map(content_or_default)
-        .unwrap_or(Json::Null);
+    let raw = first_candidate(&answer.raw).map_or(Json::Null, content_or_default);
     let error_message = if stop == NormalizedStop::Refusal {
         finish_reason.and_then(Json::as_str).map(str::to_string)
     } else {

@@ -422,6 +422,10 @@ fn folder_of_leads(claims: &[&Value], hits: &[&Value]) -> (Vec<Page>, Vec<Source
     (pages, sources)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Replays the recorded calls of `deskWordLeads`, `deskMeaningLeads` and `fuseDeskLeads`.
 fn replay_steps(calls: &Value) -> (usize, usize) {
     let mut compared = 0;
@@ -497,8 +501,7 @@ fn replay_steps(calls: &Value) -> (usize, usize) {
         let listed = |at: usize| {
             args.get(at)
                 .and_then(Value::as_array)
-                .map(Vec::as_slice)
-                .unwrap_or_default()
+                .map_or_default(Vec::as_slice)
         };
         let meaning = listed(2);
         let all_claims: Vec<&Value> = listed(0)
@@ -589,9 +592,10 @@ fn same(a: &Value, b: &Value) -> bool {
 
 /// Compares `found` with `expected` and names the question when they differ.
 fn assert_answer(found: &Value, expected: &Value, what: &str) {
-    if !same(found, expected) {
-        panic!("{what}\nRust:       {found}\nTypeScript: {expected}");
-    }
+    assert!(
+        same(found, expected),
+        "{what}\nRust:       {found}\nTypeScript: {expected}"
+    );
 }
 
 #[test]

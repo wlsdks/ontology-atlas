@@ -34,7 +34,7 @@ impl Scene {
         let fixes = data_folder.join("fix-worktrees");
         fs::create_dir_all(&repo).unwrap();
         fs::create_dir_all(&fixes).unwrap();
-        let scene = Scene {
+        let scene = Self {
             repo,
             fixes,
             elsewhere: elsewhere_folder.to_path_buf(),
@@ -64,6 +64,10 @@ impl Scene {
         self
     }
 
+    #[expect(
+        clippy::unused_self,
+        reason = "a step of the fixture, called on it like the others"
+    )]
     fn git_in(&self, cwd: &Path, args: &[&str]) -> String {
         let out = Command::new("git")
             .args(args)

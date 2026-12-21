@@ -6,8 +6,8 @@
 
 use std::ops::Range;
 
-use super::octree::{add, minus, parting, squared, COINCIDENT_SQUARED};
 use super::Point3;
+use super::octree::{COINCIDENT_SQUARED, add, minus, parting, squared};
 use crate::stop::Stop;
 
 const NO_POINT: u32 = u32::MAX;

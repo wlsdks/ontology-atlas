@@ -17,13 +17,13 @@
 //! `u32` count and its terminals.
 
 use std::collections::HashMap;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
 use super::bytes::{Reader, Writer};
-use super::{begin_reply, refuse_too_many, View, WireError, NONE};
+use super::{NONE, View, WireError, begin_reply, refuse_too_many};
 use crate::concept_graph::{ConceptGraph, ConceptKind};
-use crate::hex::{lay_out_board, BoardRecord, Cell, HexBoard, Lattice, LatticeNodeKind, TileKind};
+use crate::hex::{BoardRecord, Cell, HexBoard, Lattice, LatticeNodeKind, TileKind, lay_out_board};
 use crate::stop::Stopped;
 
 /// How a board is laid out, whatever its graph; the record names ids of the request's table.
@@ -174,26 +174,38 @@ fn write_lattice(out: &mut Writer, lattice: &Lattice) {
     } = lattice;
     out.count(nodes.len());
     out.count(edges.len());
-    nodes.iter().for_each(|node| out.f64(node.at.x));
-    nodes.iter().for_each(|node| out.f64(node.at.y));
-    nodes
-        .iter()
-        .for_each(|node| out.u32(node.tiles[0].unwrap_or(NONE)));
-    nodes
-        .iter()
-        .for_each(|node| out.u32(node.tiles[1].unwrap_or(NONE)));
-    edges.iter().for_each(|edge| out.u32(edge.a));
-    edges.iter().for_each(|edge| out.u32(edge.b));
-    edges.iter().for_each(|edge| out.f64(edge.cost));
-    nodes.iter().for_each(|node| {
+    for node in nodes {
+        out.f64(node.at.x);
+    }
+    for node in nodes {
+        out.f64(node.at.y);
+    }
+    for node in nodes {
+        out.u32(node.tiles[0].unwrap_or(NONE));
+    }
+    for node in nodes {
+        out.u32(node.tiles[1].unwrap_or(NONE));
+    }
+    for edge in edges {
+        out.u32(edge.a);
+    }
+    for edge in edges {
+        out.u32(edge.b);
+    }
+    for edge in edges {
+        out.f64(edge.cost);
+    }
+    for node in nodes {
         out.u8(match node.kind {
             LatticeNodeKind::Corner => 0,
             LatticeNodeKind::Centre => 1,
             LatticeNodeKind::Terminal => 2,
         });
-    });
+    }
     for of_tile in terminals {
         out.count(of_tile.len());
-        of_tile.iter().for_each(|&node| out.u32(node));
+        for &node in of_tile {
+            out.u32(node);
+        }
     }
 }

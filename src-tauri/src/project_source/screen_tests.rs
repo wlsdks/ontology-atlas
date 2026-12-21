@@ -77,7 +77,7 @@ fn a_connected_folder_is_measured_stored_and_read_back_until_its_code_changes() 
 
     fs::write(Path::new(&folders.code).join("src/new.ts"), "export {};\n").unwrap();
     assert_eq!(read(&folders)["view"]["topGap"]["id"], "source_changed");
-    let again = measure_project_source(folders.vault.clone(), "shop".into(), scope(), None);
+    let again = measure_project_source(folders.vault, "shop".into(), scope(), None);
     assert_eq!(json!(again)["reading"]["view"]["currentness"], "current");
 }
 
@@ -101,11 +101,7 @@ fn a_folder_the_person_never_granted_is_not_measured_and_nothing_is_written() {
         "a vault outside a repository has no code to propose"
     );
     assert_eq!(
-        json!(read_project_source(
-            folders.code.clone(),
-            "shop".into(),
-            scope()
-        ))["readStatus"],
+        json!(read_project_source(folders.code, "shop".into(), scope()))["readStatus"],
         "unavailable",
         "a folder that was never granted is not opened as a vault"
     );

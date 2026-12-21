@@ -53,6 +53,10 @@ struct SummaryRow {
     unclassified: usize,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 #[derive(Serialize)]
 struct Head<'a> {
     ok: bool,
@@ -147,6 +151,10 @@ fn head<'a>(
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 fn refusal(error: AbsorbedFileRefusal) -> ToolError {
     match error {
         AbsorbedFileRefusal::NotFound(_) => ToolError::new(ErrorCode::NotFound, error.to_string()),
@@ -163,8 +171,7 @@ fn reserved_source_issue(source: &AbsorbedFile) -> Option<String> {
     let reserved = vault_edit::reservation_in(source.path(), source.text())?;
     let note = reserved
         .note
-        .map(|note| format!(" \u{2014} what they have to decide: {note}"))
-        .unwrap_or_default();
+        .map_or_default(|note| format!(" \u{2014} what they have to decide: {note}"));
     Some(format!(
         "{} carries review_state: human_decides, so it is reserved for a person and absorbing it would rewrite it{note}. Report it and let the person decide.",
         reserved.slug
@@ -183,6 +190,10 @@ fn dry_run_message(plan: &AbsorptionPlan, blocked: &[String]) -> String {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let file_path = required_non_blank_text(arguments, "filePath")?;
     let confirm = optional_boolean(arguments, "confirm")?.unwrap_or(false);
@@ -350,8 +361,7 @@ fn file_stem(source: &AbsorbedFile) -> String {
     let name = source
         .path()
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     match name.len().checked_sub(3).and_then(|cut| name.get(cut..)) {
         Some(tail) if tail.eq_ignore_ascii_case(".md") => {
             name.get(..name.len() - 3).unwrap_or_default().to_string()

@@ -75,8 +75,7 @@ pub(crate) fn callee_is_bare(call: Node) -> bool {
 /// The call's arguments, in order.
 pub(crate) fn arguments(call: Node<'_>) -> Vec<Node<'_>> {
     call.child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|argument| argument.kind() != "comment")
         .collect()

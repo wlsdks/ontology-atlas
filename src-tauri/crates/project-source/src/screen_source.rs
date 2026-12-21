@@ -761,17 +761,16 @@ pub fn measure_project_source(
 ) -> ProjectSourceMeasurement {
     let failed = |failure| ProjectSourceMeasurement::Failed { failure };
     let stored;
-    let folder = match chosen {
-        Some(folder) => folder,
-        None => {
-            stored = read_project_source_bindings(root.path()).bindings;
-            let mut held = stored
-                .iter()
-                .filter(|binding| binding.project_slug == project_slug);
-            match (held.next(), held.next()) {
-                (Some(only), None) => Path::new(&only.root_path),
-                _ => return failed(ProjectSourceFailure::MeasurementFailed),
-            }
+    let folder = if let Some(folder) = chosen {
+        folder
+    } else {
+        stored = read_project_source_bindings(root.path()).bindings;
+        let mut held = stored
+            .iter()
+            .filter(|binding| binding.project_slug == project_slug);
+        match (held.next(), held.next()) {
+            (Some(only), None) => Path::new(&only.root_path),
+            _ => return failed(ProjectSourceFailure::MeasurementFailed),
         }
     };
     let Some(probe) = probe(folder) else {

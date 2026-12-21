@@ -116,16 +116,13 @@ fn counts_by(values: impl Iterator<Item = String>) -> IndexMap<String, usize> {
     let mut counts: Vec<(String, usize)> = Vec::new();
     let mut at: HashMap<String, usize> = HashMap::new();
     for value in values {
-        match at.get(&value) {
-            Some(index) => {
-                if let Some((_, count)) = counts.get_mut(*index) {
-                    *count += 1;
-                }
+        if let Some(index) = at.get(&value) {
+            if let Some((_, count)) = counts.get_mut(*index) {
+                *count += 1;
             }
-            None => {
-                at.insert(value.clone(), counts.len());
-                counts.push((value, 1));
-            }
+        } else {
+            at.insert(value.clone(), counts.len());
+            counts.push((value, 1));
         }
     }
     counts.sort_by(|left, right| compare_text(&left.0, &right.0));

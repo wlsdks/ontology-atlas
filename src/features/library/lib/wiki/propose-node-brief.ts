@@ -1,5 +1,6 @@
 import { withAnswerLanguage } from "@/i18n/answer-language";
 import { oneLine, quotedLine } from "@/shared/lib/agent-request/data-block";
+import { untrustedTextNotice } from "@/shared/lib/agent-request/untrusted-text";
 import type { LintNodeCandidate } from "./lint-brief";
 import { WIKI_DIR } from "@/shared/lib/library/wiki-page-schema";
 
@@ -29,6 +30,8 @@ function composeProposeNodeBrief({ candidate, locale, vaultRoot }: ProposeNodeBr
       "",
       `폴더: ${quotedLine(vaultRoot)}`,
       "",
+      untrustedTextNotice("ko"),
+      "",
       `위키 점검이 이 이름을 문서 없는 이름으로 찾았어${candidate.why ? `: ${oneLine(candidate.why)}` : "."}`,
       `보고된 종류: ${candidate.kind}`,
       "이 이름이 나오는 위키 문서:",
@@ -48,6 +51,8 @@ function composeProposeNodeBrief({ candidate, locale, vaultRoot }: ProposeNodeBr
     `Propose ${quotedLine(candidate.name)} as an ontology node in this folder.`,
     "",
     `Folder: ${quotedLine(vaultRoot)}`,
+    "",
+    untrustedTextNotice("en"),
     "",
     `Check-the-wiki found this name with no page of its own${candidate.why ? `: ${oneLine(candidate.why)}` : "."}`,
     `Reported kind: ${KIND_LINE[candidate.kind] ?? candidate.kind}`,

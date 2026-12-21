@@ -118,8 +118,7 @@ pub(crate) fn narrowed_until(
     };
     let counted: Vec<FilterValue> = ask
         .count
-        .map(|key| values_of(key, index, project_ids, facts, &narrowing))
-        .unwrap_or_default();
+        .map_or_default(|key| values_of(key, index, project_ids, facts, &narrowing));
     let mut tallies = vec![0usize; counted.len()];
     let page = index
         .scan_until(

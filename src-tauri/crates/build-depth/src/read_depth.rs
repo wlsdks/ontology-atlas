@@ -49,10 +49,7 @@ fn row_of(document: &LoadedDocument, body: &str) -> CapabilityRow {
 }
 
 fn body_of(document: &LoadedDocument) -> String {
-    document
-        .body()
-        .map(std::borrow::Cow::into_owned)
-        .unwrap_or_default()
+    document.body().map_or_default(std::borrow::Cow::into_owned)
 }
 
 /// A capability counts as read when its body cites lines this session served that hold a

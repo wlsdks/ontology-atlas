@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { ChatWaitResponse } from '@/features/agent-attention';
@@ -60,6 +60,33 @@ function useAtlasQuestion(ask: AtlasAsk): string {
   return card('unknownTarget');
 }
 
+/**
+ * Whether the line drawn in `ref` hides part of what Allow would approve: a word wrapped onto the
+ * hidden second line, or a path cut by its ellipsis. Measured again when its size or text changes.
+ */
+function useHidesPart<T extends HTMLElement>(shownKey: unknown) {
+  const ref = useRef<T>(null);
+  const [hides, setHides] = useState(false);
+  useLayoutEffect(() => {
+    const shown = ref.current?.firstElementChild;
+    if (!(shown instanceof HTMLElement)) {
+      setHides(false);
+      return;
+    }
+    const measure = () => setHides(shown.scrollHeight > shown.clientHeight + 1 || shown.scrollWidth > shown.clientWidth + 1);
+    measure();
+    const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    resized?.observe(shown);
+    const rewritten = new MutationObserver(measure);
+    rewritten.observe(shown, { childList: true, subtree: true, characterData: true });
+    return () => {
+      resized?.disconnect();
+      rewritten.disconnect();
+    };
+  }, [shownKey]);
+  return [ref, hides] as const;
+}
+
 /** An Atlas conversation's request: answered here with its own two options, or opened there. */
 function AtlasAskBlock({ ask, actions, name }: { ask: AtlasAsk; actions: AskActions; name: ReactNode }) {
   const t = useTranslations('workStatus.ask');
@@ -68,12 +95,16 @@ function AtlasAskBlock({ ask, actions, name }: { ask: AtlasAsk; actions: AskActi
   const deny = useRef<HTMLButtonElement>(null);
   const { claimFocus } = actions;
   const answer = actions.answers.get(ask.waitKey) ?? null;
-  const canAnswer = ask.choices.length > 0 && (answer === null || answer.response === 'failed');
+  // A command shows only as Rust reduced it (masked, cut between whole arguments); never as sent.
+  const what = ask.path ?? (ask.question.kind === 'card' ? ask.question.target : null);
+  const [lineRef, hidesPart] = useHidesPart<HTMLDivElement>(ask.line ?? what);
+  const unanswered = ask.choices.length > 0 && (answer === null || answer.response === 'failed');
+  // Allow approves only what the row shows whole; a line the row cannot fit is answered there.
+  const canAnswer = unanswered && !hidesPart;
+  const openThere = ask.openThere || (unanswered && hidesPart);
   useEffect(() => {
     if (canAnswer && claimFocus(ask.waitKey)) deny.current?.focus({ preventScroll: true });
   }, [ask.waitKey, canAnswer, claimFocus]);
-  // A command shows only as Rust reduced it (masked, cut between whole arguments); never as sent.
-  const what = ask.path ?? (ask.question.kind === 'card' ? ask.question.target : null);
   const said = answer === null
     ? null
     : answer.response === 'answeredThere'
@@ -84,14 +115,14 @@ function AtlasAskBlock({ ask, actions, name }: { ask: AtlasAsk; actions: AskActi
   return (
     <>
       <Head question={question} name={name} />
-      <div className="absolute inset-x-0 flex h-5 min-w-0 items-center" style={{ top: COMMAND_TOP }}>
+      <div ref={lineRef} className="absolute inset-x-0 flex h-5 min-w-0 items-center" style={{ top: COMMAND_TOP }}>
         {ask.line ? (
           <StepWords step={{ step: { tool: '', line: ask.line, startedAtMs: ask.sinceMs, endedAtMs: null, failed: false }, kind: ask.line.kind, running: true }} ink="primary" />
         ) : what ? (
           <code className={`${MONO_CLASS} truncate text-[color:var(--color-text-primary)]`}>{what}</code>
         ) : null}
       </div>
-      {canAnswer || ask.openThere ? (
+      {canAnswer || openThere ? (
         <div className={LINE_CLASS} style={{ top: ANSWER_TOP }}>
           {canAnswer ? (
             <span className="flex flex-none items-center gap-2">
@@ -103,7 +134,7 @@ function AtlasAskBlock({ ask, actions, name }: { ask: AtlasAsk; actions: AskActi
               </Button>
             </span>
           ) : null}
-          {ask.openThere ? (
+          {openThere ? (
             <>
               <Button size="sm" variant="ghost" data-testid="running-ask-open-there" className="h-7 flex-none bg-[color:var(--color-overlay-2)]" onClick={() => actions.onOpenThere(ask.waitKey)}>
                 {t('openThere')}

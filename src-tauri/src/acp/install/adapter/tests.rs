@@ -5,7 +5,7 @@ use std::sync::mpsc;
 fn npx_launch(args: &[&str]) -> AcpLaunch {
     AcpLaunch {
         program: PathBuf::from("/usr/local/bin/npx"),
-        args: args.iter().map(|arg| arg.to_string()).collect(),
+        args: args.iter().map(ToString::to_string).collect(),
         path_env: "/usr/local/bin".to_string(),
     }
 }

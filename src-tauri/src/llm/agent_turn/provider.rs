@@ -30,8 +30,8 @@ pub(crate) struct AgentTool {
 impl AgentTool {
     /// The bridge's catalog entry as the panel held it: its schema serialized by `serde_json`
     /// and read back by `JSON.parse`.
-    pub(crate) fn from_catalog(tool: &crate::vault_agent_tools::VaultAgentTool) -> AgentTool {
-        AgentTool {
+    pub(crate) fn from_catalog(tool: &crate::vault_agent_tools::VaultAgentTool) -> Self {
+        Self {
             name: tool.name.clone(),
             description: tool.description.clone(),
             parameters: ordered_json::js_normalized(&ordered_json::from_serde(&tool.input_schema)),
@@ -107,18 +107,18 @@ impl NormalizedStop {
     #[cfg(test)]
     pub(crate) fn name(&self) -> &'static str {
         match self {
-            NormalizedStop::End => "end",
-            NormalizedStop::Tool => "tool",
-            NormalizedStop::Length => "length",
-            NormalizedStop::Refusal => "refusal",
-            NormalizedStop::Error => "error",
-            NormalizedStop::Other(_) => "other",
+            Self::End => "end",
+            Self::Tool => "tool",
+            Self::Length => "length",
+            Self::Refusal => "refusal",
+            Self::Error => "error",
+            Self::Other(_) => "other",
         }
     }
 
     /// The reason as given, for a stop the turn does not know.
-    fn other(reason: Option<&str>) -> NormalizedStop {
-        NormalizedStop::Other(reason.map(str::to_string))
+    fn other(reason: Option<&str>) -> Self {
+        Self::Other(reason.map(str::to_string))
     }
 }
 
@@ -198,52 +198,48 @@ pub(crate) enum Adapter {
 }
 
 impl Adapter {
-    pub(crate) fn for_turn(provider: ProviderName, construction: bool) -> Adapter {
+    pub(crate) fn for_turn(provider: ProviderName, construction: bool) -> Self {
         match provider {
-            ProviderName::Anthropic => Adapter::Anthropic,
-            ProviderName::Openai => Adapter::Openai,
-            ProviderName::Gemini => Adapter::Gemini,
-            ProviderName::Local if construction => Adapter::LocalConstruction,
-            ProviderName::Local => Adapter::Local,
+            ProviderName::Anthropic => Self::Anthropic,
+            ProviderName::Openai => Self::Openai,
+            ProviderName::Gemini => Self::Gemini,
+            ProviderName::Local if construction => Self::LocalConstruction,
+            ProviderName::Local => Self::Local,
         }
     }
 
     /// A vendor's model is fixed here; only the person's computer knows a local model's name.
     pub(crate) fn model(self, requested: Option<&str>) -> String {
         match self {
-            Adapter::Anthropic => ANTHROPIC_DEFAULT_MODEL.to_string(),
-            Adapter::Openai => OPENAI_DEFAULT_MODEL.to_string(),
-            Adapter::Gemini => GEMINI_DEFAULT_MODEL.to_string(),
-            Adapter::Local | Adapter::LocalConstruction => {
-                requested.unwrap_or_default().to_string()
-            }
+            Self::Anthropic => ANTHROPIC_DEFAULT_MODEL.to_string(),
+            Self::Openai => OPENAI_DEFAULT_MODEL.to_string(),
+            Self::Gemini => GEMINI_DEFAULT_MODEL.to_string(),
+            Self::Local | Self::LocalConstruction => requested.unwrap_or_default().to_string(),
         }
     }
 
     pub(crate) fn build_body(self, turn: &TurnAssembly<'_>) -> String {
         match self {
-            Adapter::Anthropic => anthropic::build_body(turn),
-            Adapter::Openai => ordered_json::to_text(&openai::body(turn)),
-            Adapter::Gemini => gemini::build_body(turn),
-            Adapter::Local => local::build_body(turn),
-            Adapter::LocalConstruction => local::build_construction_body(turn),
+            Self::Anthropic => anthropic::build_body(turn),
+            Self::Openai => ordered_json::to_text(&openai::body(turn)),
+            Self::Gemini => gemini::build_body(turn),
+            Self::Local => local::build_body(turn),
+            Self::LocalConstruction => local::build_construction_body(turn),
         }
     }
 
     pub(crate) fn parse_response(self, body: &str) -> NormalizedResponse {
         match self {
-            Adapter::Anthropic => anthropic::parse_response(body),
-            Adapter::Gemini => gemini::parse_response(body),
-            Adapter::Openai | Adapter::Local | Adapter::LocalConstruction => {
-                openai::parse_response(body)
-            }
+            Self::Anthropic => anthropic::parse_response(body),
+            Self::Gemini => gemini::parse_response(body),
+            Self::Openai | Self::Local | Self::LocalConstruction => openai::parse_response(body),
         }
     }
 
     /// A provider's own enforcement after parsing, before the text is accepted.
     pub(crate) fn review(self, turn: &TurnAssembly<'_>, response: &NormalizedResponse) -> Review {
         match self {
-            Adapter::Local => local::review_response(turn, response),
+            Self::Local => local::review_response(turn, response),
             _ => Review::Accept,
         }
     }

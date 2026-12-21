@@ -3,9 +3,9 @@
 
 use std::io::Read;
 
-use map_layout::wire::{layout_threads, WireError, LAYOUT_REQUEST_BYTES_MAX};
-use map_model::wire::{answer as answer_request, seeded_answer};
+use map_layout::wire::{LAYOUT_REQUEST_BYTES_MAX, WireError, layout_threads};
 use map_model::MapRows;
+use map_model::wire::{answer as answer_request, seeded_answer};
 
 pub(crate) enum Placement {
     Settled,
@@ -42,7 +42,7 @@ fn request_on(input: &mut dyn Read) -> Result<Vec<u8>, String> {
 /// request, refused past [`LAYOUT_REQUEST_BYTES_MAX`] bytes before any of it is read. The end of
 /// `input` is never waited for, because it may never be seen: `askLayoutProgramSync`
 /// (`scripts/design/look/layout-program.mjs`) says why. O(request bytes) to read, then the layout's own cost.
-pub(crate) fn answer(input: &mut dyn Read, placement: Placement) -> Result<Vec<u8>, String> {
+pub(crate) fn answer(input: &mut dyn Read, placement: &Placement) -> Result<Vec<u8>, String> {
     let request = request_on(input)?;
     let reply = match placement {
         Placement::Settled => settled(&request, None),

@@ -89,7 +89,7 @@ fn a_named_pipe_a_config_includes_does_not_hang_a_read() {
     plain_git(&base, &["config", "include.path", "pipe"]);
 
     let (send, receive) = std::sync::mpsc::channel();
-    let repo = base.clone();
+    let repo = base;
     std::thread::spawn(move || {
         let _ = send.send(run_git(&repo, &["diff", "HEAD"]).map(|run| run.success));
     });

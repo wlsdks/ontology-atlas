@@ -58,7 +58,7 @@ fn opened(vaults: &OpenVaults) -> OpenVaultIdentity {
             .iter()
             .map(|path| path.trim_end_matches(".md").to_string())
             .collect(),
-        document_paths: paths.iter().map(|path| path.to_string()).collect(),
+        document_paths: paths.iter().map(ToString::to_string).collect(),
         document_names: vec![
             vec!["Refund".into()],
             vec!["Notes".into()],
@@ -71,7 +71,7 @@ fn opened(vaults: &OpenVaults) -> OpenVaultIdentity {
     vaults
         .accept_snapshot(
             "main",
-            SnapshotMessage {
+            &SnapshotMessage {
                 open_id: 0,
                 snapshot,
             },
@@ -127,7 +127,7 @@ fn answered(
     let (names, cancellation) = vaults.begin_request("main", asked.stamp, asked.request_kind())?;
     let folder = desks.folder("main", &asked.root_path)?;
     answer_desk(&names, asked, &folder, &cancellation, LATER_NS, &|landed| {
-        progress.lock().unwrap().push(landed.read)
+        progress.lock().unwrap().push(landed.read);
     })
 }
 

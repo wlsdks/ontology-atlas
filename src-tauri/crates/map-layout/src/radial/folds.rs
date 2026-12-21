@@ -23,10 +23,10 @@ use std::mem::replace;
 use libm::{ceil, floor, round};
 
 use super::unpile::{GAP, ROUNDS};
-use crate::seed::hypot;
-use crate::separate::{separate_unless_stopped, Body};
-use crate::stop::Stop;
 use crate::Point;
+use crate::seed::hypot;
+use crate::separate::{Body, separate_unless_stopped};
+use crate::stop::Stop;
 
 /// How far a concept looks for a free spot, in widths of its own crowd.
 const REACH: f64 = 1.5;
@@ -153,7 +153,7 @@ struct Cells {
 impl Cells {
     fn new(all: &[Standing<'_>]) -> Self {
         let largest = all.iter().map(|one| one.r).fold(0.0, f64::max);
-        Cells {
+        Self {
             grid: Grid {
                 size: 2.0 * largest + GAP,
             },
@@ -244,7 +244,7 @@ impl Spots {
             .collect();
         radii.sort_by(f64::total_cmp);
         radii.dedup();
-        let spots = radii.into_iter().map(|r| Spots {
+        let spots = radii.into_iter().map(|r| Self {
             r,
             grid: Grid {
                 size: 2.0 * r + GAP,
@@ -326,7 +326,7 @@ struct Ground {
 
 impl Ground {
     fn new(all: &[Standing<'_>]) -> Self {
-        Ground {
+        Self {
             cells: Cells::new(all),
             lattices: Spots::of_each_radius(all),
         }

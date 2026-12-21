@@ -659,6 +659,10 @@ fn spliced(bytes: &[u8], at: usize, cut: usize, insert: &[u8]) -> Vec<u8> {
     [&bytes[..at], insert, &bytes[at + cut..]].concat()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn malformed_requests(table: &Value) -> Vec<Value> {
     let bytes = |request: &Value| written(request).0;
     let empty = bytes(&cases(table)[0]["request"]);

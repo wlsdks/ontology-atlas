@@ -348,7 +348,7 @@ fn a_kind_and_a_fixed_value_are_offered_by_the_names_the_page_handed_over() {
 fn a_narrowed_search_with_nothing_asked_lists_what_the_plain_search_lists() {
     let prepared = shop();
     for query in ["", "pay", "\u{3131}", "domain:payment", "zzz"] {
-        let plain = match crate::wire::answer(
+        let crate::wire::Answer::Search(plain) = crate::wire::answer(
             &prepared,
             &crate::wire::Ask::Search {
                 query: query.into(),
@@ -357,10 +357,8 @@ fn a_narrowed_search_with_nothing_asked_lists_what_the_plain_search_lists() {
             },
             || false,
         )
-        .unwrap()
-        {
-            crate::wire::Answer::Search(page) => page,
-            _ => unreachable!("a search answers a search"),
+        .unwrap() else {
+            unreachable!("a search answers a search")
         };
         assert_eq!(
             prepared

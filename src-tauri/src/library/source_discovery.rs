@@ -1,6 +1,10 @@
 //! Lists documents of the open folder and of its projects' code folders as candidates to import.
 //! The walk reads file metadata alone; the only files opened are the open folder's own notes, to
 //! leave out the ones that already are concepts.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::collections::HashSet;
 use std::fs;

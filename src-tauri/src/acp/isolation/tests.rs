@@ -39,7 +39,7 @@ fn isolated_config_never_inherits_a_permissive_allow_list() {
     );
     for key in ["allow", "ask"] {
         assert_eq!(
-            perms[key].as_array().map(|a| a.len()),
+            perms[key].as_array().map(std::vec::Vec::len),
             Some(0),
             "{key} is not empty; pre-allowed entries pass in every mode"
         );

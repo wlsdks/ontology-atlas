@@ -318,7 +318,7 @@ const isolatedContractFiles = [
   'tests/contract/motion/reduced-motion-equivalent.contract.test.ts',
   'tests/contract/release/release-asset-paths.contract.test.ts',
 ];
-// Vitest 4 does not forward CLI exclude options into inline projects.
+// Vitest (4 and 5) does not forward CLI exclude options into inline projects.
 // Use its own parser and carry the exclusions into both project inventories.
 const cli = parseCLI(['vitest', ...process.argv.slice(2)], { allowUnknownOptions: true });
 const cliExcludes = cli.options.exclude ?? [];

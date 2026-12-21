@@ -467,7 +467,7 @@ fn a_cut_or_overlong_change_is_refused_and_the_old_revision_still_answers() {
             "a change cut at {length} bytes was taken"
         );
     }
-    let mut overlong = change.clone();
+    let mut overlong = change;
     overlong.push(0);
     assert_eq!(base.changed(&overlong).err(), Some(SnapshotMalformed));
     assert_eq!(answers(&base, &asks), before);

@@ -36,8 +36,7 @@ pub fn near_match_slug<'a>(graph: &'a CompiledGraph, reference: &str) -> Option<
         }
     }
     match (exact.as_slice(), by_prefix.as_slice()) {
-        ([only], _) => Some(only),
-        ([], [only]) => Some(only),
+        ([only], _) | ([], [only]) => Some(only),
         _ => None,
     }
 }

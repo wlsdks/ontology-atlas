@@ -13,16 +13,13 @@ pub fn sorted_counts<'a>(keys: impl IntoIterator<Item = &'a str>) -> IndexMap<St
     let mut counts: Vec<(String, usize)> = Vec::new();
     let mut at: HashMap<&str, usize> = HashMap::new();
     for key in keys {
-        match at.get(key) {
-            Some(index) => {
-                if let Some((_, count)) = counts.get_mut(*index) {
-                    *count += 1;
-                }
+        if let Some(index) = at.get(key) {
+            if let Some((_, count)) = counts.get_mut(*index) {
+                *count += 1;
             }
-            None => {
-                at.insert(key, counts.len());
-                counts.push((key.to_string(), 1));
-            }
+        } else {
+            at.insert(key, counts.len());
+            counts.push((key.to_string(), 1));
         }
     }
     counts.sort_by(|left, right| {

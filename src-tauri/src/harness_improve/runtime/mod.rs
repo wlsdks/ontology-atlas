@@ -41,7 +41,7 @@ static PROGRESS: LazyLock<Mutex<HashMap<String, Progress>>> =
 fn progress_map() -> std::sync::MutexGuard<'static, HashMap<String, Progress>> {
     PROGRESS
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 pub(crate) fn progress(key: &str) -> Option<Progress> {
@@ -86,13 +86,13 @@ impl Runtime {
     pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, ()> {
         self.store_lock
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn generation_map(&self) -> std::sync::MutexGuard<'_, HashMap<String, u64>> {
         self.generations
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     pub(crate) fn generation(&self, key: &str) -> u64 {
@@ -107,7 +107,7 @@ impl Runtime {
     fn queue(&self) -> std::sync::MutexGuard<'_, VecDeque<String>> {
         self.requests
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Asks the thread for a check of `key` now.
@@ -133,7 +133,7 @@ impl Runtime {
         let (mut queue, _) = self
             .wake
             .wait_timeout_while(queue, timeout, |queue| queue.is_empty())
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         queue.pop_front()
     }
 
@@ -174,14 +174,13 @@ impl Runtime {
                 }
                 continue;
             }
-            let due_at = match repo.due_at_ms {
-                Some(due_at) => due_at,
-                None => {
-                    if !self.set_due_at(&key, Some(now)) {
-                        continue;
-                    }
-                    now
+            let due_at = if let Some(due_at) = repo.due_at_ms {
+                due_at
+            } else {
+                if !self.set_due_at(&key, Some(now)) {
+                    continue;
                 }
+                now
             };
             let overdue = schedule::overdue(now, due_at);
             if !schedule::busy_holds(&*env.gauge, overdue) {

@@ -120,7 +120,7 @@ pub(super) fn from_workshop(app: &AppHandle, root: &Path, last: Seen) -> Seen {
     let snapshot = serde_json::to_value(work_status_read(sessions, root));
     Seen {
         fingerprint,
-        worktrees: snapshot.as_ref().map(worktrees_in).unwrap_or_default(),
+        worktrees: snapshot.as_ref().map_or_default(worktrees_in),
     }
 }
 

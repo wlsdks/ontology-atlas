@@ -166,7 +166,7 @@ impl Vectors {
             });
             let mut state = lock(&entry.state);
             if state.source != seen {
-                seen = state.source.clone();
+                seen.clone_from(&state.source);
                 continue;
             }
             state.again = None;

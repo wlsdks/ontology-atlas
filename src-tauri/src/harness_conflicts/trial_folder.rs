@@ -8,7 +8,7 @@ use std::time::Duration;
 
 const NAME: &str = "harness-conflicts";
 /// A read is stopped long before this, so an older folder belongs to none.
-const LEFT_BEHIND: Duration = Duration::from_secs(10 * 60);
+const LEFT_BEHIND: Duration = Duration::from_mins(10);
 
 pub(super) struct TrialFolder(PathBuf);
 

@@ -250,7 +250,7 @@ impl Body {
             card.description.as_ref(),
             card.category.as_ref(),
         ] {
-            self.text(text.map(String::as_str).unwrap_or_default());
+            self.text(text.map_or_default(String::as_str));
         }
         for texts in [&card.display_names, &card.tags, &card.stack] {
             self.texts(texts.iter().map(String::as_str));

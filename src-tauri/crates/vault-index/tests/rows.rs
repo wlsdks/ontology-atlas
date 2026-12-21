@@ -153,6 +153,11 @@ fn rows_file(root: &Path) -> std::path::PathBuf {
 
 #[test]
 fn a_child_killed_during_a_row_batch_leaves_the_next_open_equal_to_a_build_from_files() {
+    // Rounds continue until enough kills land inside a batch: a slow runner's batches vary
+    // more than the calibration shows, so a fixed round count made coverage a coin toss.
+    const INTERRUPTED_WANTED: u32 = 10;
+    const MAX_ROUNDS: u64 = 60;
+
     let vault = TempVault::new("rows-kill");
     let files = write_corpus(&vault.root, 4000, 11);
     backdate_all(&vault.root, &files);
@@ -192,10 +197,6 @@ fn a_child_killed_during_a_row_batch_leaves_the_next_open_equal_to_a_build_from_
         .min()
         .unwrap();
 
-    // Rounds continue until enough kills land inside a batch: a slow runner's batches vary
-    // more than the calibration shows, so a fixed round count made coverage a coin toss.
-    const INTERRUPTED_WANTED: u32 = 10;
-    const MAX_ROUNDS: u64 = 60;
     let mut interrupted = 0;
     let mut rounds = 0;
     for round in 0..MAX_ROUNDS {
@@ -443,7 +444,7 @@ fn a_row_for_a_version_that_changed_after_it_was_seen_is_refused() {
     // The file changes between the lookup and the write: the producer's value is for the old one.
     std::fs::write(root.join(&files[0]), "---\ntitle: later\n---\n").unwrap();
     backdate(&root, &files[0], Duration::from_secs(10));
-    let mut late = opened.misses.clone();
+    let mut late = opened.misses;
     late[1].last_modified_ms += 1;
     let report = rows::put(&root, NS, &late, None).unwrap();
     assert_eq!((report.written, report.skipped), (1, 2));
@@ -561,7 +562,7 @@ fn a_pass_over_the_namespace_answers_each_kept_path_as_a_lookup_does() {
             (Found::Hit(a), Found::Hit(b)) => assert_eq!(a, b, "{path}"),
             // A token carries when the version was seen, so only its stamp part must agree.
             (Found::Miss(a), Found::Miss(b)) => {
-                assert_eq!(a.rsplitn(3, ':').nth(2), b.rsplitn(3, ':').nth(2), "{path}")
+                assert_eq!(a.rsplitn(3, ':').nth(2), b.rsplitn(3, ':').nth(2), "{path}");
             }
             _ => panic!("{path}: {answer:?} against {found:?}"),
         }

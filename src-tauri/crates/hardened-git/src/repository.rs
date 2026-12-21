@@ -199,7 +199,7 @@ impl Repository {
         let mut invocation = GitInvocation::new(&self.folder, args);
         invocation.max_output = max_output;
         invocation.timeout = Some(timeout);
-        invocation.environment = self.environment.clone();
+        invocation.environment.clone_from(&self.environment);
         let stop = || self.is_stopped();
         invocation.stop = Some(&stop);
         Ok(run_git(invocation)?)
@@ -423,7 +423,7 @@ impl Repository {
         invocation.max_output = MAX_TOUCH_HISTORY_OUTPUT;
         invocation.timeout = Some(READ_TIMEOUT);
         invocation.stdin = Some(input.as_bytes());
-        invocation.environment = self.environment.clone();
+        invocation.environment.clone_from(&self.environment);
         let stop = || self.is_stopped();
         invocation.stop = Some(&stop);
         let output = run_git(invocation)?;
@@ -559,7 +559,7 @@ impl Repository {
         invocation.max_output = MAX_BATCH_OUTPUT;
         invocation.timeout = Some(READ_TIMEOUT);
         invocation.stdin = Some(input.as_bytes());
-        invocation.environment = self.environment.clone();
+        invocation.environment.clone_from(&self.environment);
         let stop = || self.is_stopped();
         invocation.stop = Some(&stop);
         let output = run_git(invocation)?;

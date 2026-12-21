@@ -110,11 +110,11 @@ impl<'text> ParsedSource<'text> {
 
 /// Parses `text` as `language` within `limits`. A leading byte-order mark is not part of the
 /// source.
-pub fn parse_bounded<'text>(
+pub fn parse_bounded(
     language: SourceLanguage,
-    text: &'text str,
+    text: &str,
     limits: ParseLimits,
-) -> Result<ParsedSource<'text>, ParseRefusal> {
+) -> Result<ParsedSource<'_>, ParseRefusal> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     if text.len() > limits.max_bytes {
         return Err(ParseRefusal::TooLarge);
@@ -194,12 +194,11 @@ fn with_parser<T>(
         let Ok(mut parsers) = parsers.try_borrow_mut() else {
             return parse(&mut new_parser(language)?);
         };
-        let at = match parsers.iter().position(|(held, _)| *held == language) {
-            Some(at) => at,
-            None => {
-                parsers.push((language, new_parser(language)?));
-                parsers.len() - 1
-            }
+        let at = if let Some(at) = parsers.iter().position(|(held, _)| *held == language) {
+            at
+        } else {
+            parsers.push((language, new_parser(language)?));
+            parsers.len() - 1
         };
         match parsers.get_mut(at) {
             Some((_, parser)) => parse(parser),

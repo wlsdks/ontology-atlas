@@ -35,8 +35,7 @@ pub fn text(value: &Value) -> &str {
 pub fn texts(value: &Value) -> Vec<String> {
     value
         .as_array()
-        .map(|items| items.iter().map(|item| text(item).to_string()).collect())
-        .unwrap_or_default()
+        .map_or_default(|items| items.iter().map(|item| text(item).to_string()).collect())
 }
 
 pub fn number(value: &Value) -> usize {

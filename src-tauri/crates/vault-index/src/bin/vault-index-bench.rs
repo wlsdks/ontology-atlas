@@ -14,6 +14,10 @@ use std::time::{Duration, Instant};
 use vault_index::vectors::{self, Model, PrepareProgress};
 use vault_index::{Check, Progress, Searcher, canonical_vault_root, stored_bytes, sync};
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
@@ -149,8 +153,8 @@ struct Options {
 }
 
 impl Options {
-    fn parse(args: &[String]) -> Options {
-        let mut options = Options {
+    fn parse(args: &[String]) -> Self {
+        let mut options = Self {
             model: Model {
                 name: "fake-embedding".into(),
                 dimensions: 1024,
@@ -165,7 +169,7 @@ impl Options {
             match key {
                 "--dims" => options.model.dimensions = value.parse().expect("dimensions"),
                 "--delay-ms" => {
-                    options.delay = Duration::from_millis(value.parse().expect("milliseconds"))
+                    options.delay = Duration::from_millis(value.parse().expect("milliseconds"));
                 }
                 "--log" => options.log = Some(value.to_string()),
                 "--queries" => options.queries = value.parse().expect("query count"),
@@ -191,7 +195,7 @@ fn print_passages(root: &Path, files: &[String]) {
             let heading = passage
                 .heading
                 .as_deref()
-                .map_or("null".into(), json_string);
+                .map_or_else(|| "null".into(), json_string);
             let written = writeln!(
                 out,
                 "{{\"path\":{},\"start\":{},\"end\":{},\"heading\":{heading},\"text\":{}}}",
@@ -251,7 +255,7 @@ fn footprint() -> Option<(u64, u64)> {
         libc::proc_pid_rusage(
             std::process::id() as libc::c_int,
             libc::RUSAGE_INFO_V4,
-            (&mut info as *mut libc::rusage_info_v4).cast(),
+            (&raw mut info).cast(),
         )
     };
     (read == 0).then_some((info.ri_phys_footprint, info.ri_lifetime_max_phys_footprint))
@@ -403,7 +407,7 @@ fn percentile(values: &mut [f64], share: f64) -> f64 {
     let rank = ((values.len() as f64 * share).ceil() as usize).max(1);
     values
         .get(rank - 1)
-        .or(values.last())
+        .or_else(|| values.last())
         .copied()
         .unwrap_or(0.0)
 }

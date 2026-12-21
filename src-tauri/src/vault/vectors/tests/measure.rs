@@ -27,7 +27,7 @@ const CHILD_ENV: &str = "ATLAS_VECTORS_WORKER_CHILD";
 const CHILD_TEST: &str = "vault::vectors::tests::measure::measured_worker_child";
 /// The memory the brief asks about once the app has settled after a job.
 const SETTLE: Duration = Duration::from_secs(60);
-const PREPARE_WITHIN: Duration = Duration::from_secs(4 * 60 * 60);
+const PREPARE_WITHIN: Duration = Duration::from_hours(4);
 
 #[test]
 #[ignore = "the worker the measurement starts"]
@@ -121,7 +121,7 @@ impl Latest {
                     )
                 })
             })
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         status.clone().expect("the job sent no status")
     }
 
@@ -253,7 +253,7 @@ fn a_folder_prepared_and_asked_on_this_computer() {
         done.passages_total as f64 / prepare_s,
         latest
             .rate()
-            .map_or("null".into(), |rate| format!("{rate:.2}")),
+            .map_or_else(|| "null".into(), |rate| format!("{rate:.2}")),
         done.vectors_bytes,
     );
 

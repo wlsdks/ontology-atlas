@@ -377,7 +377,7 @@ impl BuiltinModel {
             let state = self.state.clone();
             let on_end = move || mark_ended(&state, generation);
             let opened = Connection::open(&*self.launch, limits, generation, on_end)
-                .and_then(|connection| self.load(connection, limits));
+                .and_then(|connection| Self::load(connection, limits));
             match opened {
                 Ok((connection, runtime)) => {
                     *slot = Some(connection);
@@ -397,7 +397,6 @@ impl BuiltinModel {
     /// Loads the model in a fresh worker; a worker that does not load in time is
     /// killed, one that refuses is asked to exit.
     fn load(
-        &self,
         mut connection: Connection,
         limits: Limits,
     ) -> Result<(Connection, Runtime), EmbedError> {
@@ -411,7 +410,7 @@ impl BuiltinModel {
             })) => infer::reported_runtime(&device, &dtype, memory_bytes)
                 .ok_or(EmbedError::ResponseInvalid("runtime")),
             Ok(Answer::Reply(Reply::Failed { code, detail, .. })) => {
-                Err(from_worker(&code, detail))
+                Err(from_worker(&code, &detail))
             }
             Ok(_) => Err(EmbedError::ResponseInvalid("answer")),
             Err(error) => Err(error),
@@ -466,7 +465,7 @@ impl BuiltinModel {
         let result = match answer {
             Ok(Answer::Vectors { vectors, .. }) => checked(vectors, texts.len(), self.dimensions),
             Ok(Answer::Reply(Reply::Failed { code, detail, .. })) => {
-                return Err(from_worker(&code, detail));
+                return Err(from_worker(&code, &detail));
             }
             Ok(_) => Err(EmbedError::ResponseInvalid("answer")),
             Err(Wait::Stopped) => return Err(EmbedError::Cancelled),
@@ -505,7 +504,7 @@ impl Drop for BuiltinModel {
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// An open build; while one is open a release waits for it.

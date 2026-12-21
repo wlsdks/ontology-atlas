@@ -207,7 +207,7 @@ pub(super) fn sources_table(
             .any(|group| pick.keys.contains(&group.key.text())),
         waiting: waiting_of(files, rows, pick, asked.waiting_named as usize),
     });
-    let mut writing: Vec<String> = writing.iter().map(|key| key.to_string()).collect();
+    let mut writing: Vec<String> = writing.iter().map(ToString::to_string).collect();
     writing.sort_unstable();
     SourcesTable {
         grouping: match grouping {
@@ -235,8 +235,7 @@ pub(super) fn folders_alike(
     drawn_rows(groups, SourceGrouping::Folder, &writing, asked, today)
         .iter()
         .find(|row| row.key_text() == key)
-        .map(|row| row.groups.iter().map(|group| group.key.text()).collect())
-        .unwrap_or_default()
+        .map_or_default(|row| row.groups.iter().map(|group| group.key.text()).collect())
 }
 
 fn drawn_rows<'a>(

@@ -18,6 +18,11 @@
 //! between units of work (`layout_flat_graph_unless_stopped`); a layout that fails falls back to
 //! the closed-form starting places (`seeded_flat_layout`); `wire` carries one request and its
 //! reply as bytes and answers it.
+#![expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "layout math rounds positions to pixels and counts to f64; counts stay far below 2^52 and `as` saturates"
+)]
 
 mod cluster;
 pub mod concept_graph;
@@ -40,8 +45,8 @@ pub use fit::{layout_flat_graph, layout_flat_graph_unless_stopped};
 pub use seeded::seeded_flat_layout;
 pub use stop::Stopped;
 pub use unit_layout::{
-    layout_by_unit, title_bounds, PlacedDocument, PlacedGroup, TitleSide, TitleSize, UnitLayout,
-    UnitLayoutDocument, UnitLayoutInput, UnitLayoutLink, UnitPlace,
+    PlacedDocument, PlacedGroup, TitleSide, TitleSize, UnitLayout, UnitLayoutDocument,
+    UnitLayoutInput, UnitLayoutLink, UnitPlace, layout_by_unit, title_bounds,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -321,7 +321,7 @@ fn f16_matches_fp32_on_the_fixture() {
     )
     .unwrap();
     let reference = Encoder::from_parts(
-        infer::tokenizer(&store.tokenizer(), infer::MAX_TOKENS).unwrap(),
+        infer::tokenizer(&store.tokenizer()).unwrap(),
         XLMRobertaModel::new(&config, vb).unwrap(),
         device,
         config.pad_token_id,
@@ -445,13 +445,14 @@ fn one_batch_on_the_cpu() {
         .take(32)
         .copied()
         .collect();
-    let tokenizer = infer::tokenizer(&store.tokenizer(), infer::MAX_TOKENS).unwrap();
+    let tokenizer = infer::tokenizer(&store.tokenizer()).unwrap();
+    let options = infer::encode_options(infer::MAX_TOKENS);
     let encode = |texts: &[&str]| -> Vec<Vec<u32>> {
         texts
             .iter()
             .map(|text| {
-                let encoding = tokenizer.encode(infer::nfc(text), true).unwrap();
-                let ids = encoding.get_ids();
+                let encodings = tokenizer.encode(infer::nfc(text), &options).wait().unwrap();
+                let ids = encodings[0].ids();
                 ids.get(..infer::MAX_TOKENS).unwrap_or(ids).to_vec()
             })
             .collect()

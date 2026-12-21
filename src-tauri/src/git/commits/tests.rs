@@ -348,7 +348,7 @@ fn the_merge_read_refuses_an_option_shaped_hash() {
     let marker = marker_temp.path().join("option-hash");
     let _ = fs::remove_file(&marker);
     let output = format!("--output={}", marker.display());
-    let root = scratch.work.clone();
+    let root = scratch.work;
     let mut kinds = HashMap::new();
     let found = merge_files(&root, &root, ".", &[output.as_str()], &mut kinds);
     assert!(found.is_empty());

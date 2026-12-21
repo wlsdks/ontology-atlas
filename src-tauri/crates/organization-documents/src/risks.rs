@@ -379,8 +379,7 @@ impl<'r, 'a> RiskReading<'r, 'a> {
         let wanters = |slug: &str| -> Vec<&'a str> {
             reading
                 .position(slug)
-                .map(|at| reading.standing_answers(at, WANTED_BY))
-                .unwrap_or_default()
+                .map_or_default(|at| reading.standing_answers(at, WANTED_BY))
         };
         let mut paired: HashSet<(&str, &str)> = HashSet::new();
         let mut risks = Vec::new();

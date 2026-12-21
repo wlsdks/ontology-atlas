@@ -65,8 +65,7 @@ pub(super) fn leaf(branch: &str) -> &str {
 pub(super) fn group_name(repo_root: &Path) -> String {
     let name = repo_root
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     let digest = Sha256::digest(repo_root.as_os_str().as_encoded_bytes());
     let hash8 = crate::lower_hex::lower_hex(digest.get(..4).unwrap_or_default());
     format!("{}-{hash8}", slug(&name, REPO_NAME_CHARS, "repository"))

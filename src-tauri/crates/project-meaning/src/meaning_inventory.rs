@@ -142,6 +142,10 @@ fn path_of(document: &LoadedDocument) -> Option<&str> {
         .filter(|path| safe_relative_path(path))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The inventory of `project_slug`, or why there is none.
 pub fn build_meaning_inventory(
     input: &InventoryInput<'_>,

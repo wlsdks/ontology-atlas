@@ -39,30 +39,30 @@ impl Pool {
     /// The pool's size; a layout also passes it to `map_layout` as its cluster thread count.
     pub(crate) fn threads(self) -> usize {
         match self {
-            Pool::Layout => layout_threads(
+            Self::Layout => layout_threads(
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
             ),
-            Pool::Search => SEARCH_THREADS,
-            Pool::Folder | Pool::Read => READ_THREADS,
+            Self::Search => SEARCH_THREADS,
+            Self::Folder | Self::Read => READ_THREADS,
         }
     }
 
     /// Each thread's name is this and its index.
     pub(crate) fn thread_name(self) -> &'static str {
         match self {
-            Pool::Layout => "open-vault-layout",
-            Pool::Search => "open-vault-search",
-            Pool::Folder => "open-vault-folder",
-            Pool::Read => "open-vault-read",
+            Self::Layout => "open-vault-layout",
+            Self::Search => "open-vault-search",
+            Self::Folder => "open-vault-folder",
+            Self::Read => "open-vault-read",
         }
     }
 
     /// The code a request fails with when its job panics or its pool cannot run it.
     fn failure(self) -> OpenVaultError {
         match self {
-            Pool::Layout => OpenVaultError::LayoutFailed,
-            Pool::Search => OpenVaultError::SearchFailed,
-            Pool::Folder | Pool::Read => OpenVaultError::ReadFailed,
+            Self::Layout => OpenVaultError::LayoutFailed,
+            Self::Search => OpenVaultError::SearchFailed,
+            Self::Folder | Self::Read => OpenVaultError::ReadFailed,
         }
     }
 
@@ -72,10 +72,10 @@ impl Pool {
         static FOLDER: OnceLock<Option<ThreadPool>> = OnceLock::new();
         static READ: OnceLock<Option<ThreadPool>> = OnceLock::new();
         let slot = match self {
-            Pool::Layout => &LAYOUT,
-            Pool::Search => &SEARCH,
-            Pool::Folder => &FOLDER,
-            Pool::Read => &READ,
+            Self::Layout => &LAYOUT,
+            Self::Search => &SEARCH,
+            Self::Folder => &FOLDER,
+            Self::Read => &READ,
         };
         slot.get_or_init(|| self.start()).as_ref()
     }
@@ -101,7 +101,7 @@ where
     F: FnOnce() -> Result<T, OpenVaultError> + Send + 'static,
     T: Send + 'static,
 {
-    let threads = pool.started().ok_or(pool.failure())?;
+    let threads = pool.started().ok_or_else(|| pool.failure())?;
     let (sender, receiver) = oneshot::channel();
     threads.spawn(move || {
         let outcome = catch_unwind(AssertUnwindSafe(job)).unwrap_or(Err(pool.failure()));

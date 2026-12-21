@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { classifyCommand, shellCommands, usesCommand } from './shell-commands';
-import { jobCondition, MAX_CONDITION_LENGTH, pathLabel, withoutOuterParens, workflowFacts, type WorkflowFacts } from './workflow-facts';
+import { jobCondition, MAX_CONDITION_LENGTH, withoutOuterParens, workflowFacts, type WorkflowFacts } from './workflow-facts';
 
 const FIXTURES = join(__dirname, '../../../../../tests/fixtures/harness-checks-path/workflows');
 const reader = {
@@ -120,16 +120,5 @@ describe('jobCondition', () => {
 
   it('applies no rule when the job has no condition', () => {
     expect(jobCondition(undefined)).toEqual({ events: { only: null, except: [] }, condition: null });
-  });
-});
-
-describe('pathLabel', () => {
-  it.each([
-    ['src-tauri/**', 'src-tauri/'],
-    ['src/**/*.ts', 'src/**/*.ts'],
-    ['rust-toolchain.toml', 'rust-toolchain.toml'],
-    ['docs/*', 'docs/'],
-  ])('shows %s as %s', (glob, label) => {
-    expect(pathLabel(glob)).toBe(label);
   });
 });

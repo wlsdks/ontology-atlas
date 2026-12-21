@@ -536,7 +536,7 @@ fn an_agents_settings_never_reach_the_fix_branch() {
 
     let prepared = fixture.prepare().unwrap();
 
-    let mut left_out = prepared.left_out.clone();
+    let mut left_out = prepared.left_out;
     left_out.sort();
     assert_eq!(
         left_out,

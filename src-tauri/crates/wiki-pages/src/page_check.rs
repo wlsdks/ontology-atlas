@@ -340,6 +340,10 @@ impl PageFacts {
     }
 }
 
+#[expect(
+    clippy::implicit_hasher,
+    reason = "every caller passes the default hasher; a hasher parameter would add nothing"
+)]
 /// [`PageFacts::read`] and [`PageFacts::problems`] for a page judged once.
 pub fn check_page(
     raw: &str,

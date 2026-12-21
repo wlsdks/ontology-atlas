@@ -367,7 +367,7 @@ impl Census {
                 sha: sha.clone(),
                 worktree: worktree
                     .as_ref()
-                    .map(|(entry, id)| self.target(entry, id.clone())),
+                    .map(|(entry, id)| Self::target(entry, id.clone())),
                 last_commit_at: *at,
                 upstream: None,
             };
@@ -382,7 +382,7 @@ impl Census {
                 key: format!("worktree:{id}"),
                 branch: None,
                 sha: head.clone(),
-                worktree: Some(self.target(entry, id.clone())),
+                worktree: Some(Self::target(entry, id.clone())),
                 last_commit_at: None,
                 upstream: None,
             };
@@ -392,7 +392,7 @@ impl Census {
         out
     }
 
-    fn target(&self, entry: &PorcelainEntry, id: String) -> WorktreeTarget {
+    fn target(entry: &PorcelainEntry, id: String) -> WorktreeTarget {
         let stale_lock = entry.locked.as_ref().is_some_and(|reason| {
             judge_lock(parse_lock_reason(reason).as_ref(), process_start) == LockState::Stale
         });

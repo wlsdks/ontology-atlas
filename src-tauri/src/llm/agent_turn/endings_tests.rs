@@ -127,7 +127,7 @@ fn run(provider: ProviderName, answers: Vec<String>, reply: &str) -> Ran {
     }
 }
 
-fn anthropic(content: serde_json::Value, stop_reason: &str) -> String {
+fn anthropic(content: &serde_json::Value, stop_reason: &str) -> String {
     json!({
         "id": "msg_test", "type": "message", "role": "assistant", "model": "claude-opus-5",
         "content": content, "stop_reason": stop_reason,
@@ -172,7 +172,7 @@ fn an_answer_cut_at_the_output_limit_says_so_under_it() {
     let ran = run(
         ProviderName::Anthropic,
         vec![anthropic(
-            json!([{"type": "text", "text": "The plan ships the Library in"}]),
+            &json!([{"type": "text", "text": "The plan ships the Library in"}]),
             "max_tokens",
         )],
         "",
@@ -188,7 +188,7 @@ fn an_answer_cut_at_the_output_limit_says_so_under_it() {
 fn a_tool_call_cut_at_the_output_limit_never_runs() {
     for provider in [ProviderName::Anthropic, ProviderName::Openai] {
         let answer = match provider {
-            ProviderName::Anthropic => anthropic(json!([read_call("c1")]), "max_tokens"),
+            ProviderName::Anthropic => anthropic(&json!([read_call("c1")]), "max_tokens"),
             _ => json!({"choices": [{
                 "message": {"role": "assistant", "content": null, "tool_calls": [{
                     "id": "c1", "type": "function",
@@ -237,9 +237,9 @@ fn reads_past_the_folder_budget_are_answered_from_once_more_without_tools() {
     let ran = run(
         ProviderName::Anthropic,
         vec![
-            anthropic(json!([read_call("c1")]), "tool_use"),
+            anthropic(&json!([read_call("c1")]), "tool_use"),
             anthropic(
-                json!([{"type": "text", "text": "From what I read: the plan ships in Q3."}]),
+                &json!([{"type": "text", "text": "From what I read: the plan ships in Q3."}]),
                 "end_turn",
             ),
         ],
@@ -263,12 +263,6 @@ fn reads_past_the_folder_budget_are_answered_from_once_more_without_tools() {
 
 #[test]
 fn a_closing_request_that_fails_after_the_folder_budget_shows_its_failure() {
-    let long_note = "a".repeat(AGENT_TURN_VAULT_CHAR_CAP + 1);
-    let mut provider = Provider {
-        answers: vec![anthropic(json!([read_call("c1")]), "tool_use")],
-        bodies: Vec::new(),
-        tool_lists: Vec::new(),
-    };
     struct Failing<'a>(&'a mut Provider);
     impl Outbound for Failing<'_> {
         fn send(&mut self, send: &OutboundSend<'_>) -> Result<Echo, SendFailure> {
@@ -278,6 +272,13 @@ fn a_closing_request_that_fails_after_the_folder_budget_shows_its_failure() {
             self.0.send(send)
         }
     }
+
+    let long_note = "a".repeat(AGENT_TURN_VAULT_CHAR_CAP + 1);
+    let mut provider = Provider {
+        answers: vec![anthropic(&json!([read_call("c1")]), "tool_use")],
+        bodies: Vec::new(),
+        tool_lists: Vec::new(),
+    };
     let request = AgentTurnRequest {
         conversation_id: "conversation-1".into(),
         vault_path: "/vault".into(),
@@ -318,7 +319,7 @@ fn a_finished_answer_asks_nothing_more() {
     let ran = run(
         ProviderName::Anthropic,
         vec![anthropic(
-            json!([{"type": "text", "text": "Nothing to read."}]),
+            &json!([{"type": "text", "text": "Nothing to read."}]),
             "end_turn",
         )],
         "",

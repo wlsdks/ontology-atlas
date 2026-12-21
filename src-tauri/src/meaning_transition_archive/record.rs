@@ -4,6 +4,10 @@
 //!
 //! A record crosses as JSON text, not as an argument object: the IPC layer reads arguments into a
 //! map sorted by key, and a record's Markdown writes its fields in the order the record holds them.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use meaning_transition_record::{Json, PrepareAnswer, VerifyAnswer};
 

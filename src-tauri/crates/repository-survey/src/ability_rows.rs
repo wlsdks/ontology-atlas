@@ -132,6 +132,10 @@ pub fn fair_shares(
     shares
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn abilities_of(
     files: &SurveyFiles<'_>,
     collection: &Collection,

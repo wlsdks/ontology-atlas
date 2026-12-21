@@ -35,17 +35,17 @@ impl ImportRun<'_> {
         offer: Option<&SourceOffer>,
     ) -> SourceImportResult {
         let Some(offer) = offer else {
-            let picked_name = Path::new(source_path)
-                .file_name()
-                .map(|name| name.to_string_lossy().to_string())
-                .unwrap_or_else(|| source_path.to_string());
+            let picked_name = Path::new(source_path).file_name().map_or_else(
+                || source_path.to_string(),
+                |name| name.to_string_lossy().to_string(),
+            );
             return failed_import_result(&picked_name, "source-not-offered");
         };
         let canonical = &offer.canonical;
-        let picked_name = canonical
-            .file_name()
-            .map(|name| name.to_string_lossy().to_string())
-            .unwrap_or_else(|| source_path.to_string());
+        let picked_name = canonical.file_name().map_or_else(
+            || source_path.to_string(),
+            |name| name.to_string_lossy().to_string(),
+        );
         let failure = |reason: &str| failed_import_result(&picked_name, reason);
 
         if let Some(relative) = self.landed.get(canonical) {
@@ -60,9 +60,8 @@ impl ImportRun<'_> {
             Ok(source) => source,
             Err(reason) => return failure(reason),
         };
-        let (hash, length) = match copy_hashing(&mut source, &mut std::io::sink()) {
-            Ok(measured) => measured,
-            Err(_) => return failure("source-unreadable"),
+        let Ok((hash, length)) = copy_hashing(&mut source, &mut std::io::sink()) else {
+            return failure("source-unreadable");
         };
         if offer.landing == Landing::ReplaceSamePath {
             let placed =
@@ -248,18 +247,16 @@ impl ImportRun<'_> {
         self.folder_names
             .entry(directory.to_path_buf())
             .or_insert_with(|| {
-                fs::read_dir(directory)
-                    .map(|entries| {
-                        entries
-                            .flatten()
-                            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-                            .map(|entry| {
-                                let name = entry.file_name().to_string_lossy().into_owned();
-                                (name.to_lowercase(), name)
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default()
+                fs::read_dir(directory).map_or_default(|entries| {
+                    entries
+                        .flatten()
+                        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+                        .map(|entry| {
+                            let name = entry.file_name().to_string_lossy().into_owned();
+                            (name.to_lowercase(), name)
+                        })
+                        .collect()
+                })
             })
     }
 }

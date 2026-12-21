@@ -26,8 +26,8 @@ use name_match::narrowing::{
     Narrowing, OfferWords, ReviewValue,
 };
 use name_match::wire::{
-    answer, change_head, decode_snapshot, encode_name_filter_reply, Answer, Ask, NameList,
-    NodeKind, PreparedSnapshot,
+    Answer, Ask, NameList, NodeKind, PreparedSnapshot, answer, change_head, decode_snapshot,
+    encode_name_filter_reply,
 };
 use name_match::{MatchEvidence, MatchField, SearchFilter, SearchPage};
 use serde::{Deserialize, Serialize};
@@ -189,8 +189,8 @@ enum List {
 impl From<List> for NameList {
     fn from(list: List) -> Self {
         match list {
-            List::Concepts => NameList::Concepts,
-            List::Documents => NameList::Documents,
+            List::Concepts => Self::Concepts,
+            List::Documents => Self::Documents,
         }
     }
 }
@@ -286,19 +286,17 @@ impl HeldSnapshots {
         body: &[u8],
         base: Option<u32>,
     ) -> Result<HeldSnapshot, &'static str> {
-        let (open_id, prepared) = match change_head(body).map_err(|_| SNAPSHOT_MALFORMED)? {
-            Some(head) => {
+        let (open_id, prepared) =
+            if let Some(head) = change_head(body).map_err(|_| SNAPSHOT_MALFORMED)? {
                 let base = self.held_as(base.ok_or(SNAPSHOT_MALFORMED)?)?;
                 (
                     head.open_id,
                     base.changed(body).map_err(|_| SNAPSHOT_MALFORMED)?,
                 )
-            }
-            None => {
+            } else {
                 let message = decode_snapshot(body).map_err(|_| SNAPSHOT_MALFORMED)?;
                 (message.open_id, PreparedSnapshot::new(&message.snapshot))
-            }
-        };
+            };
         Ok(HeldSnapshot {
             snapshot: self.keep(Arc::new(prepared)),
             open_id,

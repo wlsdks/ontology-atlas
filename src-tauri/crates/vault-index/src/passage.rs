@@ -245,11 +245,11 @@ impl Piece {
     }
 
     /// Callers check `fits` first. A preamble joined to a heading section takes its heading.
-    fn join(self, next: Piece) -> Piece {
+    fn join(self, next: Self) -> Self {
         let mut text = self.text;
         text.push_str("\n\n");
         text.push_str(&next.text);
-        Piece {
+        Self {
             line_start: self.line_start,
             line_end: next.line_end,
             heading: self.heading.or(next.heading),
@@ -702,7 +702,7 @@ mod tests {
     #[test]
     fn a_short_last_section_joins_the_last_piece_past_the_cap_or_is_counted() {
         let body = long('b');
-        let fits: String = (0..MAX_PASSAGES_PER_FILE + 1)
+        let fits: String = (0..=MAX_PASSAGES_PER_FILE)
             .map(|i| format!("# H{i}\n{body}\n"))
             .collect();
         assert_eq!(split(&format!("{fits}# Tail\nshort\n")).1, 1);

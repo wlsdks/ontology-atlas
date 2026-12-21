@@ -131,9 +131,13 @@ pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<
         .or_else(|| too_much_before_asking(&call.target_guard, &target, &replaced))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     if arguments.get("newKind").is_some() {
-        return change_kind(permit, read_kind_change(arguments)?);
+        return change_kind(permit, &read_kind_change(arguments)?);
     }
     let Move {
         old_slug,
@@ -175,7 +179,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             ),
             NameClashDetails {
                 subject: "Target slug already exists",
-                slug: new_slug.clone(),
+                slug: new_slug,
                 recovery_tools: vec!["rename_concept"],
                 overwrite_option: Some("overwrite"),
                 ..NameClashDetails::default()
@@ -373,6 +377,10 @@ fn looks_like_generated_starter(body: &str, kind: &str) -> bool {
     markers.iter().any(|marker| lowered.contains(marker))
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
 /// What a call with `newKind` asks for, each argument checked.
 struct KindChange {
     slug: String,
@@ -543,7 +551,11 @@ impl<'a> NextDomain<'a> {
     }
 }
 
-fn change_kind(permit: &Permit<'_>, call: KindChange) -> Result<WriteDone, ToolError> {
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
+fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, ToolError> {
     let slug = call.slug.as_str();
     let new_kind = &call.new_kind;
     let view = VaultView::read(permit)?;
@@ -573,8 +585,8 @@ fn change_kind(permit: &Permit<'_>, call: KindChange) -> Result<WriteDone, ToolE
     }
     let source = SourceDocument::read(source_path.as_confined(), &canonical_old)
         .map_err(|refusal| source_refusal(&view, &canonical_old, refusal))?;
-    let next_body = NextBody::of(&call, &canonical_old, &source)?;
-    let next_domain = NextDomain::of(&call, &source);
+    let next_body = NextBody::of(call, &canonical_old, &source)?;
+    let next_domain = NextDomain::of(call, &source);
     let replaced = next_body.replaced(&next_domain);
     // Refused in the preview too: no guard makes it possible.
     if let Some(refusal) = replaced

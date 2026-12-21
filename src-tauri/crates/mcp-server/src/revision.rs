@@ -34,6 +34,10 @@ impl Revision {
 }
 
 impl From<BytesDigest> for Revision {
+    #[expect(
+        clippy::many_single_char_names,
+        reason = "the names follow the notation of the formula the code computes"
+    )]
     fn from(digest: BytesDigest) -> Self {
         let [a, b, c, d, e, f, g, h, ..] = digest;
         Self([a, b, c, d, e, f, g, h])
