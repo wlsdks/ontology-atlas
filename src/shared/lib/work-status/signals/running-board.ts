@@ -520,7 +520,7 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
   }
   for (const worktree of input.worktrees) {
     if (worktree.missing || worktree.acpPid === null) continue;
-    const key = `atlas:${worktree.acpPid}`;
+    const key = `acp:${worktree.acpPid}`;
     if (!byKey.has(key)) byKey.set(key, { key, tool: 'atlas', pid: worktree.acpPid, startedAtMs: null, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait: null, terminal: null });
   }
   // One request per conversation, the oldest; the first conversation in a folder speaks for its
@@ -535,7 +535,7 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
   for (const [conversation, wait] of waits) {
     const worktree = worktreeHolding(input.worktrees, waitPath(wait));
     if (!worktree || worktree.missing) continue;
-    const atlas = worktree.acpPid === null ? undefined : byKey.get(`atlas:${worktree.acpPid}`);
+    const atlas = worktree.acpPid === null ? undefined : byKey.get(`acp:${worktree.acpPid}`);
     if (atlas && !atlas.wait) {
       atlas.wait = wait;
       continue;

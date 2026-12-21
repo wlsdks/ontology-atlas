@@ -288,7 +288,7 @@ describe('asks', () => {
 
   it('asks the push question with what a yes leaves behind, and offers only Allow once and Deny', () => {
     const agent = only({ worktrees: tree, waits: [wait()], commandReads: new Map([['git push -u origin x', push]]), activity: files });
-    expect(agent).toMatchObject({ key: 'atlas:50', group: 'needsYou', state: 'asks' });
+    expect(agent).toMatchObject({ key: 'acp:50', group: 'needsYou', state: 'asks' });
     expect(agent.ask).toMatchObject({ kind: 'atlas', waitKey: 'session-1:request-1', question: { kind: 'push', count: 2, remote: 'origin' }, notCommitted: 3, openThere: false });
     expect(agent.ask?.kind === 'atlas' && agent.ask.choices).toEqual(['allow_once', 'reject_once']);
   });
