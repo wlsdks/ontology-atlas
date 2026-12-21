@@ -1164,6 +1164,16 @@ describe('focused check suggestions', () => {
     }
   });
 
+  it('recommends the CI impact contract for a path the planner has no namespace for', () => {
+    const planned = (path) => !commandNames(suggestFocusedChecks([path])).includes('pnpm test:ci:impact');
+    for (const path of ['new-root-file.toml', 'new-folder/a.txt', '.cargo/other.toml']) {
+      assert.equal(planned(path), false, `${path} fails CI's planner test, so the selector must name it`);
+    }
+    for (const path of ['.cargo/config.toml', 'README.md', 'glama.json', 'src/shared/lib/cn.ts']) {
+      assert.equal(planned(path), true, `${path} has a namespace and needs no planner test`);
+    }
+  });
+
   it('suggests docs contracts when the shared package contract test changes', () => {
     const result = suggestFocusedChecks([
       'scripts/packaging/check-package-contracts.mjs',

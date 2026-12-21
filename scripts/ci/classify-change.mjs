@@ -18,6 +18,8 @@ import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-gr
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
 import { RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 
+import { PLANNED_PATHS } from '../lib/check-rules/ci.mjs';
+
 import {
   CI_PLANNER_SURFACE_PATTERNS,
   BROWSER_EXECUTION_SURFACE_PATTERNS,
@@ -210,17 +212,7 @@ export function browserBuildFiles(root = '.') {
 let browserBuild;
 const isBrowserBuildFile = (path) => (browserBuild ??= new Set(browserBuildFiles())).has(path);
 
-const KNOWN_PATHS = [
-  /^(?:app|assets|docs|docs-i18n|examples|mcp|messages|patches|public|samples|script|scripts|src|src-tauri|templates|tests)\//,
-  /^\.(?:agents|claude|codex|github|githooks)\//,
-  /^\.(?:env\.example|gitattributes|gitignore|mcp\.json(?:\.example)?|nvmrc)$/,
-  /^(?:AGENTS|CLAUDE|CODE_OF_CONDUCT|CONTRIBUTING|NOTICE|README(?:\.(?:ja|ko|zh))?|SECURITY)\.md$/,
-  /^LICENSE$/,
-  /^(?:eslint\.config\.mjs|index\.html|package\.json|playwright\.config\.ts|pnpm-lock\.yaml|pnpm-workspace\.yaml|rust-toolchain\.toml|tsconfig(?:\.[^/]+)?\.json|vite\.config\.ts|vitest\.config\.ts|vitest\.setup\.ts)$/,
-  // A third-party directory reads this at the repository root and nothing here builds from it,
-  // so it is known and drives no lane. `glama.json` names who may maintain the Glama listing.
-  /^glama\.json$/,
-];
+const KNOWN_PATHS = PLANNED_PATHS;
 
 const ROOT_VITEST_INPUTS = [
   /^(?:app|src)\//,
