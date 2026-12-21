@@ -140,12 +140,6 @@
       "witness": "markCounts"
     },
     {
-      "key": "frontend:runtime:exports:src/widgets/harness-setup/model/checks-path/workflow-facts.ts:pathLabel",
-      "reason": "Harness setup is another slice's work in progress; only its tests call this yet.",
-      "consumer": "src/widgets/harness-setup/model/checks-path/workflow-facts.test.ts",
-      "witness": "pathLabel"
-    },
-    {
       "key": "frontend:runtime:duplicates:src/shared/motion/tokens.ts:OVERLAY_SPRING_REDUCED|SCRIM_FADE_REDUCED",
       "reason": "The two reduced-motion tokens are named separately on purpose: each surface keeps its own reduced-motion equivalent even while their values coincide.",
       "consumer": "src/shared/motion/tokens.ts",
