@@ -396,7 +396,7 @@
     "duplicate": "{count, plural, one {# was already here} other {# were already here}}. Same bytes, so nothing was copied.",
     "failed": "{count, plural, one {# could not be copied} other {# could not be copied}}",
     "failedReason": "Could not add: {reason}",
-    "revealFailed": "Could not show it in {fileManagerName}: {reason}",
+    "revealFailed": "Could not show it in {fileManagerName}.",
     "needsCompileSplit": "{notCompiled, plural, one {# without a wiki page yet} other {# without a wiki page yet}} · {stale, plural, one {# source version needs review} other {# source versions need review}}",
     "staleOnly": "{count, plural, one {# source version needs review} other {# source versions need review}}",
     "partialOnly": "{count, plural, one {# read only in part} other {# read only in part}}",
