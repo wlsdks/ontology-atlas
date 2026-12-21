@@ -207,7 +207,7 @@ fn row_size(cells: &[Cow<'_, str>]) -> usize {
 /// Offers a row that has a cell with text, or refuses one past what a read may unpack.
 fn offer_row(
     sheet: &SheetEntry,
-    row: OpenRow<'_>,
+    row: &OpenRow<'_>,
     collector: &mut impl UnitSink,
 ) -> ControlFlow<UnitsError> {
     let anchor = || format!("s{}r{}", sheet.number, row.number);
@@ -230,6 +230,10 @@ fn offer_row(
     ControlFlow::Continue(())
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub(crate) fn offer_xlsx_units(
     archive: &mut ZipArchive<'_>,
     only_sheet: Option<usize>,
@@ -248,8 +252,7 @@ pub(crate) fn offer_xlsx_units(
     note_stop(stop, "xl/workbook.xml", "the workbook part");
     let relationships = archive
         .unpack("xl/_rels/workbook.xml.rels")?
-        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-        .unwrap_or_default();
+        .map_or_default(|bytes| String::from_utf8_lossy(&bytes).into_owned());
     let (targets, stop) = targets_of(&relationships);
     note_stop(
         stop,
@@ -258,8 +261,7 @@ pub(crate) fn offer_xlsx_units(
     );
     let (shared, stop) = archive
         .unpack("xl/sharedStrings.xml")?
-        .map(|bytes| shared_strings_of(&String::from_utf8_lossy(&bytes)))
-        .unwrap_or_default();
+        .map_or_default(|bytes| shared_strings_of(&String::from_utf8_lossy(&bytes)));
     note_stop(stop, "xl/sharedStrings.xml", "the shared strings part");
     for sheet in sheets {
         if only_sheet.is_some_and(|wanted| wanted != sheet.number) {
@@ -289,7 +291,7 @@ pub(crate) fn offer_xlsx_units(
                 }
                 Node::Close(name) if name.is(Sheet, "row") => {
                     if let Some(row) = row.take() {
-                        return offer_row(&sheet, row, collector);
+                        return offer_row(&sheet, &row, collector);
                     }
                 }
                 Node::Open(tag) if tag.name.is(Sheet, "c") => {

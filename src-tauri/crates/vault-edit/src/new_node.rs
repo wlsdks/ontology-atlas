@@ -212,6 +212,10 @@ mod tests {
         Setting::List(items.iter().map(|item| Setting::text(*item)).collect())
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     /// Each kind's file as `add_concepts` sends it: the lists the kind always carries, given lists
     /// trimmed, without blanks, deduplicated and sorted, and a domain before the lists.
     #[test]

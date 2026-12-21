@@ -655,7 +655,7 @@ fn recording_a_turn_cut_short_anywhere_lists_whole_writes_only() {
             .iter()
             .flat_map(|turn| turn.changed.iter().cloned())
             .collect();
-        if named != unlisted || changes.cut_short.is_some() != !unlisted.is_empty() {
+        if named != unlisted || changes.cut_short.is_some() == unlisted.is_empty() {
             wrong.push(format!("named {named:?} for {unlisted:?}"));
         }
         if changes.groups.is_empty() && !changes.unrecorded {

@@ -1,6 +1,10 @@
 //! The change behind each stale concept: the subject and time of the commit that last moved its
 //! cited code, so Recheck can group concepts by that change and tell a tidy-up from a behaviour
 //! change by the commit's own type (`docs/specs/2026-12-17-recheck-page.md`).
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use serde::Serialize;
 use std::collections::HashSet;

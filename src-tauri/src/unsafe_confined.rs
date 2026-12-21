@@ -16,17 +16,14 @@ fn code_only(source: &str) -> String {
     let mut at = 0;
     while at < text.len() {
         let end = literal_or_comment_end(&text, at);
-        match end {
-            Some(end) => {
-                for &character in &text[at..end] {
-                    code.push(if character == '\n' { '\n' } else { ' ' });
-                }
-                at = end;
+        if let Some(end) = end {
+            for &character in &text[at..end] {
+                code.push(if character == '\n' { '\n' } else { ' ' });
             }
-            None => {
-                code.push(text[at]);
-                at += 1;
-            }
+            at = end;
+        } else {
+            code.push(text[at]);
+            at += 1;
         }
     }
     code

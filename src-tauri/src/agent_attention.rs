@@ -5,6 +5,10 @@
 //! On the desktop, tauri-plugin-notification 2.4 answers every permission question with
 //! "granted" and drops most delivery errors, so these commands claim no permission state: they
 //! say only whether the plugin loaded, and a sent notification is one the system was handed.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, UserAttentionType};

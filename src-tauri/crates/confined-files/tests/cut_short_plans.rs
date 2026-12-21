@@ -79,7 +79,7 @@ fn a_save_by_another_program_during_a_plan_is_kept() {
             }
             assert_eq!(folder.remove(saved).as_deref(), Some(THEIRS), "{case}");
             if let Err(error) = applied {
-                let mut as_it_was = before.clone();
+                let mut as_it_was = before;
                 as_it_was.remove(saved);
                 assert_eq!(folder, as_it_was, "{case}: {error}");
             }

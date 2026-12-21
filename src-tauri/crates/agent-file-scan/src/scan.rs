@@ -235,7 +235,7 @@ impl<S: AgentFileSource> Reader<'_, S> {
             let read = self.read(&format!("{GIT_HOOKS}/{}", entry.name))?;
             hooks.push(GitHook {
                 name: entry.name,
-                text: read.map(|file| file.text).unwrap_or_default(),
+                text: read.map_or_default(|file| file.text),
             });
         }
         Ok(hooks)

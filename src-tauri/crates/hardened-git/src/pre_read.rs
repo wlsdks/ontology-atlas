@@ -222,6 +222,13 @@ pub(crate) fn read_up_to(source: impl Read, limit: u64) -> (Vec<u8>, bool) {
     (text, exceeded)
 }
 
+#[cfg_attr(
+    unix,
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "on Unix every byte string is a path; elsewhere it can fail"
+    )
+)]
 /// A path `git` printed. Bytes that are no text name a file on Unix only; elsewhere the path cannot
 /// be followed, so `None`.
 pub(crate) fn printed_path(bytes: &[u8]) -> Option<PathBuf> {

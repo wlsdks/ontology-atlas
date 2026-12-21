@@ -227,6 +227,10 @@ fn recommendation(
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn relation_check<'a>(
     graph: &'a CompiledGraph,
     request: &QueryRequest,

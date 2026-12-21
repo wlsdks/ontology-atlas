@@ -577,9 +577,10 @@ mod tests {
         let mut watcher =
             recommended_watcher(move |event: notify_debouncer_full::notify::Result<Event>| {
                 let _ = notices.send(event.is_ok());
-                if !panicked.swap(true, Ordering::SeqCst) {
-                    panic!("a handler panic inside the FSEvents callback");
-                }
+                assert!(
+                    panicked.swap(true, Ordering::SeqCst),
+                    "a handler panic inside the FSEvents callback"
+                );
             })
             .unwrap();
         watcher.watch(&root, RecursiveMode::Recursive).unwrap();

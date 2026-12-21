@@ -222,6 +222,10 @@ fn taken_names() -> Vec<Situation> {
     ]
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn argument_mistakes() -> Vec<Situation> {
     const INVALID: &str = "invalid_arguments";
     vec![

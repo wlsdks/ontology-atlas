@@ -12,9 +12,7 @@ use organization_documents::{FolderRead, deliverables, read_folder};
 
 fn fixture_folder() -> FolderRead {
     let folder_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/folder");
-    VaultRoot::open(&folder_path)
-        .map(|root| read_folder(&root))
-        .unwrap_or_default()
+    VaultRoot::open(&folder_path).map_or_default(|root| read_folder(&root))
 }
 
 fn golden(text: &str) -> serde_json::Value {

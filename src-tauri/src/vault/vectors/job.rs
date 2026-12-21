@@ -24,7 +24,7 @@ use vault_index::vectors::{Model, PrepareProgress, Remaining, Status as Summary}
 /// A quiet update starts once the folder's index passes have been quiet this long,
 pub(super) const UPDATE_QUIET: Duration = Duration::from_secs(30);
 /// and no later than this after the first index pass it waited for.
-pub(super) const UPDATE_LATEST: Duration = Duration::from_secs(10 * 60);
+pub(super) const UPDATE_LATEST: Duration = Duration::from_mins(10);
 
 /// What a pass that panicked reports, so the screen can offer Resume.
 fn internal() -> Ended {
@@ -127,6 +127,10 @@ impl Run {
     }
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 #[derive(Default)]
 struct EntryState {
     running: bool,
@@ -233,7 +237,7 @@ impl Entry {
         let (state, _) = self
             .ended
             .wait_timeout_while(state, within, |state| state.running)
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         !state.running
     }
 

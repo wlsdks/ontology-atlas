@@ -101,16 +101,13 @@ mod tests {
         );
         let commits = parse_touch_history(&text);
         assert_eq!(commits.len(), 2);
-        let first: Vec<(&str, &str)> = commits
-            .first()
-            .map(|commit| {
-                commit
-                    .touches
-                    .iter()
-                    .map(|touch| (touch.path.as_str(), touch.blob.as_str()))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let first: Vec<(&str, &str)> = commits.first().map_or_default(|commit| {
+            commit
+                .touches
+                .iter()
+                .map(|touch| (touch.path.as_str(), touch.blob.as_str()))
+                .collect()
+        });
         assert_eq!(
             first,
             [("d/a b\tc.md", BLOB), ("\u{1e}gone.md", ZERO)],
@@ -127,16 +124,13 @@ mod tests {
              :100644 100644 {BLOB} {BLOB} M\0plain.md\0"
         );
         let commits = parse_touch_history(&text);
-        let touched: Vec<&str> = commits
-            .first()
-            .map(|commit| {
-                commit
-                    .touches
-                    .iter()
-                    .map(|touch| touch.path.as_str())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let touched: Vec<&str> = commits.first().map_or_default(|commit| {
+            commit
+                .touches
+                .iter()
+                .map(|touch| touch.path.as_str())
+                .collect()
+        });
         assert_eq!(
             touched,
             ["old name.md", "new\tname.md", "copy.md", "plain.md"],

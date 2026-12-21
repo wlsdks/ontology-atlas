@@ -75,14 +75,13 @@ impl Frontmatter {
             } else {
                 keys.iter().position(|(key, _)| *key == entry.key.as_str())
             };
-            match written.and_then(|at| keys.get_mut(at)) {
-                Some((_, held)) => *held = value,
-                None => {
-                    if by_table {
-                        positions.insert(entry.key.clone(), keys.len());
-                    }
-                    keys.push((Key::new(&entry.key), value));
+            if let Some((_, held)) = written.and_then(|at| keys.get_mut(at)) {
+                *held = value;
+            } else {
+                if by_table {
+                    positions.insert(entry.key.clone(), keys.len());
                 }
+                keys.push((Key::new(&entry.key), value));
             }
         }
         Self(keys.into_boxed_slice())

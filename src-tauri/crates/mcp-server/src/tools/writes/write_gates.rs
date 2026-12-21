@@ -125,12 +125,11 @@ pub fn require_not_reserved(
     }
     let note = frontmatter
         .truthy(REVIEW_NOTE_KEY)
-        .map(|note| note.display_text());
+        .map(vault_document::frontmatter::Value::display_text);
     Err(ToolError::failed(format!(
         "{operation} refused: {} carries {REVIEW_STATE_KEY}: {REVIEW_STATE_HUMAN_DECIDES}, so it is reserved for a person.{} Report it and let the person decide; only they release the reservation.",
         document.slug(),
-        note.map(|note| format!(" What they have to decide: {note}"))
-            .unwrap_or_default(),
+        note.map_or_default(|note| format!(" What they have to decide: {note}")),
     )))
 }
 

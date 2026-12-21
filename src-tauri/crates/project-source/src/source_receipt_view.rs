@@ -136,6 +136,10 @@ fn safe_relative_path(path: &str) -> bool {
         && !normalized.split('/').any(|part| part == "..")
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
 fn sanitize_gap(value: &Value) -> Option<Option<GapRef>> {
     if value.is_null() {
         return Some(None);

@@ -54,7 +54,7 @@ fn scans_the_bound_repository_and_keeps_secrets_on_the_disk() {
 
     let mut stages = Vec::new();
     let scan = scan_bound(&vault.to_string_lossy(), "shop", |step| {
-        stages.push(step.stage)
+        stages.push(step.stage);
     })
     .unwrap();
 

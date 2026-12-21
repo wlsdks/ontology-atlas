@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 pub(crate) mod agent_process;
 pub(crate) mod fix_scope;
 pub(crate) mod permission_verdict;
@@ -61,8 +65,8 @@ fn spawn_stdin_writer<W: Write + Send + 'static>(
             }
             let result = stdin
                 .write_all(line.as_bytes())
-                .and_then(|_| stdin.write_all(b"\n"))
-                .and_then(|_| stdin.flush())
+                .and_then(|()| stdin.write_all(b"\n"))
+                .and_then(|()| stdin.flush())
                 .map_err(|err| format!("write-failed:{err}"));
             let _ = written.send(result);
         }
@@ -215,10 +219,7 @@ impl AcpSessions {
     }
 
     fn contains(&self, session_id: &str) -> bool {
-        self.0
-            .lock()
-            .map(|map| map.contains_key(session_id))
-            .unwrap_or(false)
+        self.0.lock().is_ok_and(|map| map.contains_key(session_id))
     }
 
     /// Ends the session's process group, then forgets it; a stop that fails keeps the handle, so
@@ -266,14 +267,11 @@ impl AcpSessions {
 
     /// Each running session's pid and the folder it works in, for Work status.
     pub(crate) fn session_roots(&self) -> Vec<(u32, PathBuf)> {
-        self.0
-            .lock()
-            .map(|map| {
-                map.values()
-                    .map(|handle| (handle.pid, handle.vault_root.clone()))
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.0.lock().map_or_default(|map| {
+            map.values()
+                .map(|handle| (handle.pid, handle.vault_root.clone()))
+                .collect()
+        })
     }
 
     fn drain_pids(&self) -> Result<Vec<u32>, String> {
@@ -320,6 +318,10 @@ fn adapter_command(
     command
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[tauri::command(async)]
 pub(crate) fn acp_start(
     app: AppHandle,
@@ -492,10 +494,7 @@ pub(crate) fn acp_start(
             std::thread::spawn(move || {
                 let code = child.wait().ok().and_then(|status| status.code());
                 log::info!("acp session {session_id} exited with code {code:?}");
-                let said = early_stderr
-                    .lock()
-                    .map(|held| held.clone())
-                    .unwrap_or_default();
+                let said = early_stderr.lock().map_or_default(|held| held.clone());
                 for (index, line) in said.iter().enumerate() {
                     log::info!("acp session {session_id} said [{index}]: {line}");
                 }
@@ -550,13 +549,12 @@ pub(crate) fn acp_start(
                 loop {
                     std::thread::sleep(std::time::Duration::from_millis(1000));
                     // Do not leave the thread forever.
-                    if started.elapsed() > std::time::Duration::from_secs(20 * 60) {
+                    if started.elapsed() > std::time::Duration::from_mins(20) {
                         break;
                     }
                     let alive = app
                         .try_state::<AcpSessions>()
-                        .map(|sessions| sessions.contains(&session_id))
-                        .unwrap_or(false);
+                        .is_some_and(|sessions| sessions.contains(&session_id));
                     if !alive {
                         break;
                     }
@@ -826,9 +824,8 @@ pub(crate) fn terminate_all_acp_sessions(app: &AppHandle) {
     let Some(state) = app.try_state::<AcpSessions>() else {
         return;
     };
-    let handles = match state.drain_pids() {
-        Ok(handles) => handles,
-        Err(_) => return,
+    let Ok(handles) = state.drain_pids() else {
+        return;
     };
     for pid in handles {
         let _ = acp::session::agent_process::terminate_tree(pid);
@@ -1254,7 +1251,7 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
-                &Default::default(),
+                &crate::workarounds::fix_worktree::FixStarts::default(),
                 "bound-session",
                 vault.join("inside.md").to_str()
             ),
@@ -1263,7 +1260,7 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
-                &Default::default(),
+                &crate::workarounds::fix_worktree::FixStarts::default(),
                 "bound-session",
                 outside.to_str()
             ),
@@ -1272,7 +1269,7 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
-                &Default::default(),
+                &crate::workarounds::fix_worktree::FixStarts::default(),
                 "caller-invented-session",
                 outside.to_str()
             ),
@@ -1336,7 +1333,7 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
-                &Default::default(),
+                &crate::workarounds::fix_worktree::FixStarts::default(),
                 "vault-session",
                 fix.worktree.join("app.ts").to_str()
             ),
@@ -1345,7 +1342,7 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
-                &Default::default(),
+                &crate::workarounds::fix_worktree::FixStarts::default(),
                 "vault-session",
                 fix.elsewhere.join("inside.md").to_str()
             ),
@@ -1428,7 +1425,7 @@ mod tests {
         grant_source_root(&project);
         assert_eq!(
             connected_code_folder(&vault),
-            Some(project.clone()),
+            Some(project),
             "the granted project the vault sits in is the code folder"
         );
         grant_source_root(&base.join("plain"));

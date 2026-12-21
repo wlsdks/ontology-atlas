@@ -305,8 +305,8 @@ impl Rect {
 
     fn centre(self) -> Point {
         Point {
-            x: (self.l + self.r) / 2.0,
-            y: (self.t + self.b) / 2.0,
+            x: f64::midpoint(self.l, self.r),
+            y: f64::midpoint(self.t, self.b),
         }
     }
 
@@ -532,6 +532,10 @@ fn break_cycles(docs: &mut [Doc]) {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn structure(docs: &[Doc], neighbours: &[Vec<usize>]) -> Structure {
     let count = docs.len();
     let mut members = vec![Vec::new(); count];
@@ -595,7 +599,7 @@ fn structure(docs: &[Doc], neighbours: &[Vec<usize>]) -> Structure {
         let mut next = 0;
         while let Some(&at) = component.get(next) {
             next += 1;
-            for &other in neighbours.get(at).map(Vec::as_slice).unwrap_or(&[]) {
+            for &other in neighbours.get(at).map_or(&[][..], Vec::as_slice) {
                 if homeless(other) && !seen.get(other).copied().unwrap_or(true) {
                     if let Some(flag) = seen.get_mut(other) {
                         *flag = true;
@@ -676,6 +680,10 @@ fn column_offset(start: f64, columns: &[Vec<(f64, f64)>]) -> f64 {
     c
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn build_tile(hub: usize, members: &[usize], docs: &[Doc], pull: &[f64]) -> Tile {
     let doc = |at: usize| docs.get(at);
     let pull_of = |at: usize| pull.get(at).copied().unwrap_or(0.0);
@@ -720,8 +728,11 @@ fn build_tile(hub: usize, members: &[usize], docs: &[Doc], pull: &[f64]) -> Tile
             let weakest = full
                 .iter()
                 .enumerate()
-                .min_by(|(i, &a), (j, &b)| {
-                    pull_of(a).abs().total_cmp(&pull_of(b).abs()).then(j.cmp(i))
+                .min_by(|&(i, &a), &(j, &b)| {
+                    pull_of(a)
+                        .abs()
+                        .total_cmp(&pull_of(b).abs())
+                        .then(j.cmp(&i))
                 })
                 .map(|(at, _)| at);
             match weakest {
@@ -808,13 +819,13 @@ fn build_tile(hub: usize, members: &[usize], docs: &[Doc], pull: &[f64]) -> Tile
         let d = doc(spot.doc)?;
         Some(d.mark_rect(spot.at).union(d.title_rect(spot.at, spot.side)))
     }))
-    .unwrap_or(Rect::around(ORIGIN, 0.0));
+    .unwrap_or_else(|| Rect::around(ORIGIN, 0.0));
     let core = union_all(
         spots
             .iter()
             .filter_map(|spot| Some(doc(spot.doc)?.mark_rect(spot.at))),
     )
-    .unwrap_or(Rect::around(ORIGIN, 0.0));
+    .unwrap_or_else(|| Rect::around(ORIGIN, 0.0));
     let mut rects = vec![core];
     rects.extend(
         spots
@@ -848,11 +859,7 @@ impl Row {
             Some((x + t.bbox.l, x + t.bbox.r))
         });
         let (l, r) = edges.fold((f64::MAX, f64::MIN), |(l, r), (a, b)| (l.min(a), r.max(b)));
-        if l > r {
-            0.0
-        } else {
-            r - l
-        }
+        if l > r { 0.0 } else { r - l }
     }
 
     /// Puts `unit` outward on one side: as near as its boxes allow, each keeping `ROW_GAP` across
@@ -922,6 +929,10 @@ impl Row {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Step 2: a top-level unit's family, a row at a time. The top-level unit stands at the origin;
 /// each child goes out on its side with its own children further out (a chain). When that row
 /// would be wider than `limit`, the chains that do not fit go to rows under it, packed left to
@@ -1060,7 +1071,7 @@ fn build_family(
             bbox = Some(bbox.map_or(moved, |b| b.union(moved)));
         }
     }
-    plan.bbox = bbox.unwrap_or(Rect::around(ORIGIN, 0.0));
+    plan.bbox = bbox.unwrap_or_else(|| Rect::around(ORIGIN, 0.0));
     plan
 }
 
@@ -1310,7 +1321,7 @@ fn place_groups(plans: &[GroupPlan], links: &[GroupLink], fit_cost: f64) -> Vec<
             *slot = Some(at);
         }
         order.push(next);
-        for &link in links_of.get(next).map(Vec::as_slice).unwrap_or(&[]) {
+        for &link in links_of.get(next).map_or(&[][..], Vec::as_slice) {
             let Some(l) = links.get(link) else {
                 continue;
             };
@@ -1329,6 +1340,10 @@ fn place_groups(plans: &[GroupPlan], links: &[GroupLink], fit_cost: f64) -> Vec<
     offset.into_iter().map(|at| at.unwrap_or(ORIGIN)).collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn best_spot(
     next: usize,
     plans: &[GroupPlan],
@@ -1363,8 +1378,7 @@ fn best_spot(
     // Each of its links to a placed group: its own end about its origin, the other end in place.
     let mine: Vec<(Point, Point, usize)> = links_of
         .get(next)
-        .map(Vec::as_slice)
-        .unwrap_or(&[])
+        .map_or(&[][..], Vec::as_slice)
         .iter()
         .filter_map(|&link| {
             let l = links.get(link)?;
@@ -1482,7 +1496,7 @@ fn best_spot(
     let mut priced: Vec<(f64, usize, Point)> = spots
         .iter()
         .enumerate()
-        .filter(|(_, &at)| free(at))
+        .filter(|&(_, &at)| free(at))
         .map(|(order, &at)| (base_cost(at), order, at))
         .collect();
     priced.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
@@ -1617,7 +1631,7 @@ struct RightShelf {
 impl RightShelf {
     fn place(&mut self, grid: &Grid, doc: &Doc) -> (Point, TitleSide) {
         let all = union_all(grid.rects.iter().map(|(_, rect)| *rect))
-            .unwrap_or(Rect::around(ORIGIN, 0.0));
+            .unwrap_or_else(|| Rect::around(ORIGIN, 0.0));
         let half = doc.mark.max(doc.title.height / 2.0);
         let y = self.next_y.unwrap_or(all.t + half);
         self.next_y = Some(y + 2.0 * half + LONE_CLEAR);
@@ -1788,22 +1802,21 @@ fn unlinked_column(docs: &[Doc], unlinked: &[usize], grid: &Grid) -> Vec<(usize,
     for column in ids.chunks(per_column) {
         let count = column.len() as f64;
         let top = bottom - half - (count - 1.0) * step;
-        let start = match x0 {
-            Some(x) => x,
-            None => {
-                let (from, to) = (top - half - SHELF_GAP, bottom + SHELF_GAP);
-                let rightmost = grid
-                    .rects
-                    .iter()
-                    .filter(|(_, rect)| rect.b > from && rect.t < to)
-                    .map(|(_, rect)| rect.r)
-                    .fold(f64::MIN, f64::max);
-                (if rightmost == f64::MIN {
-                    left
-                } else {
-                    rightmost
-                }) + SHELF_GAP
-            }
+        let start = if let Some(x) = x0 {
+            x
+        } else {
+            let (from, to) = (top - half - SHELF_GAP, bottom + SHELF_GAP);
+            let rightmost = grid
+                .rects
+                .iter()
+                .filter(|(_, rect)| rect.b > from && rect.t < to)
+                .map(|(_, rect)| rect.r)
+                .fold(f64::MIN, f64::max);
+            (if rightmost == f64::MIN {
+                left
+            } else {
+                rightmost
+            }) + SHELF_GAP
         };
         let centre = start + widest_mark;
         let mut reach = start;
@@ -1822,6 +1835,10 @@ fn unlinked_column(docs: &[Doc], unlinked: &[usize], grid: &Grid) -> Vec<(usize,
     places
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn arrange(
     docs: &[Doc],
     pairs: &[(usize, usize)],
@@ -1834,7 +1851,7 @@ fn arrange(
     let mut tiles: Vec<Option<Tile>> = (0..count).map(|_| None).collect();
     for (at, doc) in docs.iter().enumerate() {
         if doc.hub {
-            let members = structure.members.get(at).map(Vec::as_slice).unwrap_or(&[]);
+            let members = structure.members.get(at).map_or(&[][..], Vec::as_slice);
             if let Some(slot) = tiles.get_mut(at) {
                 *slot = Some(build_tile(at, members, docs, pull));
             }
@@ -1913,8 +1930,7 @@ fn arrange(
         };
         let linked: Vec<Point> = neighbours
             .get(lone)
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
+            .map_or(&[][..], Vec::as_slice)
             .iter()
             .filter_map(|&other| at.get(other).copied())
             .collect();
@@ -1993,11 +2009,7 @@ fn pulls(
     let toward = |from: Point, to: Point| {
         let v = minus(to, from);
         let reach = length(v);
-        if reach > 1e-9 {
-            v.x / reach
-        } else {
-            0.0
-        }
+        if reach > 1e-9 { v.x / reach } else { 0.0 }
     };
     let none: &[usize] = &[];
     let mut pull = vec![0.0; docs.len()];
@@ -2049,7 +2061,7 @@ fn median(mut values: Vec<f64>) -> f64 {
     values.sort_by(f64::total_cmp);
     let half = values.len() / 2;
     match (values.get(half.wrapping_sub(1)), values.get(half)) {
-        (Some(&low), Some(&high)) if values.len().is_multiple_of(2) => (low + high) / 2.0,
+        (Some(&low), Some(&high)) if values.len().is_multiple_of(2) => f64::midpoint(low, high),
         (_, Some(&middle)) => middle,
         _ => 0.0,
     }
@@ -2071,7 +2083,7 @@ fn hold(docs: &[Doc], at: &mut [Point], side: &mut [TitleSide]) -> Point {
         y: median(shifts.iter().map(|s| s.y).collect()),
     };
     for (doc, place) in docs.iter().zip(at.iter_mut()) {
-        *place = doc.held.unwrap_or(plus(*place, shift));
+        *place = doc.held.unwrap_or_else(|| plus(*place, shift));
     }
     let mut grid = Grid::default();
     let place_of = |at: &[Point], doc: usize| at.get(doc).copied().unwrap_or(ORIGIN);
@@ -2120,6 +2132,10 @@ fn hold(docs: &[Doc], at: &mut [Point], side: &mut [TitleSide]) -> Point {
     shift
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The organization map's positions by unit (module docs, steps 1 to 7).
 pub fn layout_by_unit(input: &UnitLayoutInput) -> UnitLayout {
     let mut sorted: Vec<&UnitLayoutDocument> = input.documents.iter().collect();

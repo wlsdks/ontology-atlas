@@ -39,13 +39,13 @@ pub(crate) enum FilterKeyName {
 impl From<FilterKeyName> for FilterKey {
     fn from(key: FilterKeyName) -> Self {
         match key {
-            FilterKeyName::Project => FilterKey::Project,
-            FilterKeyName::Domain => FilterKey::Domain,
-            FilterKeyName::Kind => FilterKey::Kind,
-            FilterKeyName::Review => FilterKey::Review,
-            FilterKeyName::CreatedBy => FilterKey::CreatedBy,
-            FilterKeyName::Changed => FilterKey::Changed,
-            FilterKeyName::Relation => FilterKey::Relation,
+            FilterKeyName::Project => Self::Project,
+            FilterKeyName::Domain => Self::Domain,
+            FilterKeyName::Kind => Self::Kind,
+            FilterKeyName::Review => Self::Review,
+            FilterKeyName::CreatedBy => Self::CreatedBy,
+            FilterKeyName::Changed => Self::Changed,
+            FilterKeyName::Relation => Self::Relation,
         }
     }
 }

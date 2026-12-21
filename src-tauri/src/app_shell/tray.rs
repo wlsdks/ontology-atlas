@@ -97,7 +97,7 @@ mod tests {
             open: "Open Ontology Atlas",
             quit: "Quit Ontology Atlas",
         };
-        let tags = |list: &[&str]| list.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+        let tags = |list: &[&str]| list.iter().map(ToString::to_string).collect::<Vec<_>>();
         assert_eq!(
             super::native_tray_labels(&tags(&["ko-KR", "en-US"]), &crate::APP_LOCALES),
             ko
@@ -131,7 +131,7 @@ mod tests {
     #[test]
     fn native_tray_locale_maps_any_injected_locale_list() {
         let four = ["en", "ko", "ja", "zh"];
-        let tags = |list: &[&str]| list.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+        let tags = |list: &[&str]| list.iter().map(ToString::to_string).collect::<Vec<_>>();
         for (tag, expected) in [
             ("ja-JP", "ja"),
             ("ja", "ja"),

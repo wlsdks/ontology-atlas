@@ -107,7 +107,7 @@ fn a_loopback_chat_goes_ahead_for_a_model_on_this_computer_or_a_runner_that_is_n
         );
     }
     let unanswered = refuse_remote_local_model("http://localhost:11434", "qwen3:8b", |_, _| {
-        Ok::<_, String>((500, "".into()))
+        Ok::<_, String>((500, String::new()))
     });
     assert_eq!(unanswered.unwrap_err(), LocalModelRefusal::Unconfirmed);
 }

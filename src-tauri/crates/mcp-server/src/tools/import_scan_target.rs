@@ -28,6 +28,10 @@ pub struct ScanTarget {
     reads: Reads,
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 /// What a census that cannot be used says, as the script server says it.
 fn census_failure(error: SnapshotError) -> ToolError {
     ToolError::failed(error.to_string())

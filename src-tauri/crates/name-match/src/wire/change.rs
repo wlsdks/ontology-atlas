@@ -124,7 +124,7 @@ impl PreparedSnapshot {
     /// The revision `body` makes of this one, which stays whole whatever the body holds. Reading is
     /// O(body) and only the arriving rows are prepared; every other row is shared, O(rows) pointers.
     /// The caller has checked that `body` names this revision ([`change_head`]).
-    pub fn changed(&self, body: &[u8]) -> Result<PreparedSnapshot, SnapshotMalformed> {
+    pub fn changed(&self, body: &[u8]) -> Result<Self, SnapshotMalformed> {
         if body.len() > SNAPSHOT_BYTES_MAX {
             return Err(SnapshotMalformed);
         }
@@ -191,7 +191,7 @@ impl PreparedSnapshot {
             return Err(SnapshotMalformed);
         }
 
-        Ok(PreparedSnapshot {
+        Ok(Self {
             concepts: self.concepts.spliced(&concepts.splices, concept_rows),
             documents: self.documents.spliced(&documents.splices, document_rows),
             document_kinds: spliced(&self.document_kinds, &documents.splices, document_kinds),

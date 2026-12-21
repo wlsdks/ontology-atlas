@@ -63,8 +63,7 @@ impl Turn {
             state = self
                 .changed
                 .wait_timeout(state, Duration::from_millis(200))
-                .map(|(state, _)| state)
-                .unwrap_or_else(|poisoned| poisoned.into_inner().0);
+                .map_or_else(|poisoned| poisoned.into_inner().0, |(state, _)| state);
         }
     }
 

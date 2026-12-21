@@ -82,7 +82,7 @@ impl Fixture {
         }
     }
     fn first_parent_count(&self, base: Option<&str>, tip: &str) -> usize {
-        let range = base.map_or(tip.to_string(), |base| format!("{base}..{tip}"));
+        let range = base.map_or_else(|| tip.to_string(), |base| format!("{base}..{tip}"));
         git(
             &self.source,
             &["rev-list", "--count", "--first-parent", &range],

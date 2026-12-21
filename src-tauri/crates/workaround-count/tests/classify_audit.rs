@@ -35,6 +35,10 @@ struct TimerFixture {
     files: BTreeMap<String, String>,
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 #[derive(Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct Call {
@@ -215,8 +219,7 @@ fn report(name: &str, judged: &[Judged]) -> Score {
             j.call
                 .judged_from
                 .as_deref()
-                .map(|from| format!(", judged from {from}"))
-                .unwrap_or_default(),
+                .map_or_default(|from| format!(", judged from {from}")),
             j.counted.as_deref().unwrap_or("not counted"),
             j.why
         );

@@ -360,9 +360,10 @@ fn worker_rows(files: &[&JvmFileFacts], types: &mut Types<'_>) -> Vec<AbilityRow
                     .filter(|annotation| MESSAGE_LISTENERS.contains(&annotation.name.as_str()))
                 {
                     let method = annotated_method(member, listener);
-                    let name = method
-                        .map(|method| format!("{}.{method}", class.name))
-                        .unwrap_or_else(|| class.name.clone());
+                    let name = method.map_or_else(
+                        || class.name.clone(),
+                        |method| format!("{}.{method}", class.name),
+                    );
                     push(file, class, method, listener.line, Some(name));
                 }
                 if let Some(scheduled) = member

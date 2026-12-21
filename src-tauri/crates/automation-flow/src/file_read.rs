@@ -220,8 +220,9 @@ fn value_of(node: &MarkedYaml<'_>, source: &RegionText<'_>) -> RawValue {
                 .filter(|text| !text.is_empty())
                 .map_or(RawValue::NotText, |text| RawValue::Text(text.to_string()))
         }
-        YamlData::Value(Scalar::String(text)) => RawValue::Text(text.to_string()),
-        YamlData::Representation(text, _, _) => RawValue::Text(text.to_string()),
+        YamlData::Value(Scalar::String(text)) | YamlData::Representation(text, _, _) => {
+            RawValue::Text(text.to_string())
+        }
         YamlData::Tagged(_, inner) => value_of(inner, source),
         _ => RawValue::NotText,
     }

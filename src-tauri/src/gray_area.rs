@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 mod rpc;
 pub(crate) mod scope;
 
@@ -137,6 +141,10 @@ fn selected_scope(
     Ok((result, contained))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[tauri::command(async)]
 pub fn read_gray_area_evidence(
     vault_path: String,
@@ -256,7 +264,10 @@ pub fn read_gray_area_evidence(
             "query_ontology",
             json!({"operation":"growth_plan","limit":100}),
         )?;
-        let next_reads = growth.get("nextReads").cloned().unwrap_or(json!({}));
+        let next_reads = growth
+            .get("nextReads")
+            .cloned()
+            .unwrap_or_else(|| json!({}));
         let recorded_reads: Vec<_> = rows(&next_reads, "rows")
             .into_iter()
             .filter(|r| scope.iter().any(|s| s == string(r, "slug")))
@@ -332,7 +343,7 @@ fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {
         .filter(|p| !p.is_empty())
         .collect();
     let dates = |root: &str, repo_paths, vault_paths| -> HashMap<String, String> {
-        crate::git::evidence::git_paths_last_change(root.into(), repo_paths, vault_paths)
+        crate::git::evidence::git_paths_last_change(root, repo_paths, vault_paths)
             .ok()
             .and_then(|r| serde_json::to_value(r).ok())
             .and_then(|r| r.as_array().cloned())
@@ -345,8 +356,8 @@ fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {
             })
             .collect()
     };
-    let doc_dates = dates(vault, vec![], doc_paths);
-    let source_dates = dates(source, source_paths, vec![]);
+    let doc_dates = dates(vault, &[], &doc_paths);
+    let source_dates = dates(source, &source_paths, &[]);
     docs.iter().filter_map(|doc| {
         let slug = string(doc,"slug"); let path = string(doc,"path");
         let before = doc_dates.get(&format!("{slug}.md"))?; let after = source_dates.get(path)?;

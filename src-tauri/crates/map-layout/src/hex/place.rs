@@ -5,7 +5,7 @@
 use std::collections::{BTreeSet, HashSet};
 use std::f64::consts::PI;
 
-use super::grid::{spiral, Cell, NEIGHBOURS, SQRT3};
+use super::grid::{Cell, NEIGHBOURS, SQRT3, spiral};
 use crate::stop::Stop;
 
 /// Domains a first board stands on a ring round the project; more take spiral slots.
@@ -194,7 +194,7 @@ impl Region {
             .sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
         let order: Vec<Cell> = candidates.into_iter().map(|(_, _, cell)| cell).collect();
         let side = (2 * reach + 1).unsigned_abs() as usize;
-        let mut region = Region {
+        let mut region = Self {
             seed,
             reach,
             order,

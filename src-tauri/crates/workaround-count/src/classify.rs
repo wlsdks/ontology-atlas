@@ -65,9 +65,7 @@ fn parse(path: &str, source: &str) -> Option<tree_sitter::Tree> {
 /// Every deferring call in one file's text with its verdict, counted or why not. The count reads
 /// [`classify_file`]; this is what it decided per call, for the labelled fixtures.
 pub fn deferrals(path: &str, source: &str) -> Vec<Deferral> {
-    parse(path, source)
-        .map(|tree| timer::deferrals(path, tree.root_node(), source))
-        .unwrap_or_default()
+    parse(path, source).map_or_default(|tree| timer::deferrals(path, tree.root_node(), source))
 }
 
 /// The workarounds in one file's text, in line order. `path` is repository-relative and picks the
@@ -120,8 +118,7 @@ fn line_text(lines: &[&str], line: u32) -> String {
     let index = usize::try_from(line.saturating_sub(1)).unwrap_or(usize::MAX);
     lines
         .get(index)
-        .map(|text| text.trim().chars().take(TEXT_LIMIT).collect())
-        .unwrap_or_default()
+        .map_or_default(|text| text.trim().chars().take(TEXT_LIMIT).collect())
 }
 
 #[cfg(test)]

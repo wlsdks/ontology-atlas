@@ -66,11 +66,11 @@ fn count_at(value: Option<&Json>, key: &str) -> Option<usize> {
 }
 
 impl Script {
-    fn of(case: &Json) -> Script {
+    fn of(case: &Json) -> Self {
         let script = case.get("script").unwrap();
         let gates = script.get("gates");
         let stop = script.get("stop");
-        Script {
+        Self {
             answers: list(script.get("answers")),
             server: list(script.get("server")),
             read: list(gates.and_then(|gates| gates.get("read"))),
@@ -284,12 +284,8 @@ fn screen_context_block(snapshot: &Json) -> String {
     match field("focusedSlug") {
         Some(slug) => lines.push(format!(
             "looking_at: {slug}{}{}",
-            field("focusedTitle")
-                .map(|t| format!(" ({t})"))
-                .unwrap_or_default(),
-            field("focusedKind")
-                .map(|k| format!(" · kind={k}"))
-                .unwrap_or_default()
+            field("focusedTitle").map_or_default(|t| format!(" ({t})")),
+            field("focusedKind").map_or_default(|k| format!(" · kind={k}"))
         )),
         None => lines.push("looking_at: (no concept selected — the whole map is in view)".into()),
     }
@@ -381,6 +377,10 @@ fn outcome_name(outcome: ToolOutcome) -> &'static str {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The panel's turn, folded from the events as the panel draws them, with its progress
 /// snapshots: the start, each tool row, the end.
 fn fold(case: &Json, events: &[AgentTurnEvent]) -> (Json, Json) {

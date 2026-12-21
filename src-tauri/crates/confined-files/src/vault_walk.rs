@@ -612,7 +612,7 @@ mod tests {
         }
         let mut sizes = Vec::new();
         walk_vault_files(held.path(), &mut |file| {
-            sizes.push(file.size_and_modified_ms())
+            sizes.push(file.size_and_modified_ms());
         })
         .expect("walk");
         assert!(

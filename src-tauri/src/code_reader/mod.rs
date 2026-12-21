@@ -2,6 +2,10 @@
 //! checking what a concept's cited lines say. The page sends only a repository-relative path and a
 //! line; every call re-derives the root from the vault's recorded binding and checks the request
 //! and its link target.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 pub(crate) mod refusal;
 #[cfg(test)]

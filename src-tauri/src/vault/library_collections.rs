@@ -36,6 +36,10 @@ fn read_library_collections_file(path: &Path) -> Result<Option<String>, String> 
     Ok(Some(text))
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 #[tauri::command(async)]
 pub(crate) fn read_library_collections(root_path: String) -> Result<Option<String>, String> {
     crate::blocking::in_place(|| {
@@ -77,21 +81,24 @@ pub(crate) async fn write_library_collections(
     expected_content: Option<String>,
     content: String,
 ) -> Result<LibraryCollectionsWriteResult, String> {
-    run_blocking(move || write_library_collections_blocking(root_path, expected_content, content))
-        .await
+    run_blocking(move || {
+        write_library_collections_blocking(root_path, expected_content.as_ref(), content)
+    })
+    .await
 }
 
 fn write_library_collections_blocking(
     root_path: String,
-    expected_content: Option<String>,
+    expected_content: Option<&String>,
     content: String,
 ) -> Result<LibraryCollectionsWriteResult, String> {
+    const RELATIVE_PATH: &str = ".ontology-atlas/library-collections.json";
+
     static WRITE_LOCK: std::sync::OnceLock<Mutex<()>> = std::sync::OnceLock::new();
     let _guard = WRITE_LOCK
         .get_or_init(|| Mutex::new(()))
         .lock()
         .map_err(|_| "library collection write lock is unavailable".to_string())?;
-    const RELATIVE_PATH: &str = ".ontology-atlas/library-collections.json";
     if content.len() > 1024 * 1024 {
         return Err("library collection preferences exceed the 1 MiB limit".into());
     }
@@ -100,9 +107,7 @@ fn write_library_collections_blocking(
     ::confined_files::VaultSidecar::new(root)
         .create_folder()
         .map_err(|error| error.to_string())?;
-    let over = expected_content
-        .as_deref()
-        .map_or(Over::NewFile, |text| Over::Bytes(text.as_bytes()));
+    let over = expected_content.map_or(Over::NewFile, |text| Over::Bytes(text.as_bytes()));
     let written = write_vault_bytes_blocking(
         root_path.clone(),
         RELATIVE_PATH.into(),
@@ -215,11 +220,11 @@ mod library_collections_write_tests {
                 .unwrap_err()
                 .contains("1 MiB")
         );
-        let write_error =
-            match write_library_collections(root_path, None, "x".repeat(1024 * 1024 + 1)) {
-                Err(error) => error,
-                Ok(_) => panic!("oversized collection preferences were accepted"),
-            };
+        let Err(write_error) =
+            write_library_collections(root_path, None, "x".repeat(1024 * 1024 + 1))
+        else {
+            panic!("oversized collection preferences were accepted")
+        };
         assert!(write_error.contains("1 MiB"));
         std::fs::remove_dir_all(root).unwrap();
     }

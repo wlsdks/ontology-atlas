@@ -196,6 +196,10 @@ fn merge_oauth_account(
     Some(document)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Mirrors the terminal's login into the app-scoped keychain item before every
 /// session, because that item shadows the linked file. Failure is silent.
 /// The secret rides one `security` argv, as when Claude Code writes the item itself; only its digest is logged.

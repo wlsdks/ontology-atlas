@@ -130,25 +130,22 @@ async fn write_prepared(root_path: String, prepared: PreparedWrite) -> Result<Ve
         return Ok(Vec::new());
     }
     let changed_on_disk = || coded(FILE_CHANGED, &relative_path);
-    match read {
-        Some(before) => {
-            write_vault_text_file_checked(
-                root_path,
-                relative_path.clone(),
-                text,
-                SaveOver::Text(before),
-            )
-            .await
-            .map_err(|error| match error {
-                CheckedWriteError::Conflict(_) => changed_on_disk(),
-                CheckedWriteError::Other(words) => words,
-            })?;
-        }
-        None => {
-            let created = create_vault_text_file(root_path, relative_path.clone(), text).await?;
-            if !created {
-                return Err(changed_on_disk());
-            }
+    if let Some(before) = read {
+        write_vault_text_file_checked(
+            root_path,
+            relative_path.clone(),
+            text,
+            SaveOver::Text(before),
+        )
+        .await
+        .map_err(|error| match error {
+            CheckedWriteError::Conflict(_) => changed_on_disk(),
+            CheckedWriteError::Other(words) => words,
+        })?;
+    } else {
+        let created = create_vault_text_file(root_path, relative_path.clone(), text).await?;
+        if !created {
+            return Err(changed_on_disk());
         }
     }
     Ok(claims.unwrap_or_default())
@@ -629,7 +626,7 @@ mod tests {
                 ))
                 .map(drop),
                 block_on(hand::organization_set_target(
-                    root.clone(),
+                    root,
                     SLUG.into(),
                     "Cases".into(),
                     "at_most".into(),

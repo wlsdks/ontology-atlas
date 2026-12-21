@@ -6,10 +6,10 @@
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
-use super::grid::{Cell, NEIGHBOURS, SQRT3};
 use super::Tile;
-use crate::seed::hypot;
+use super::grid::{Cell, NEIGHBOURS, SQRT3};
 use crate::Point;
+use crate::seed::hypot;
 
 /// Empty cells kept round the board, so a route can run along its edge.
 const MARGIN: i32 = 2;
@@ -126,17 +126,16 @@ impl Builder {
     /// Opens terminal `node` to `tile`.
     fn open(&mut self, node: Option<u32>, tile: u32) {
         let Some(node) = node else { return };
-        if let Some(terminal) = self.lattice.nodes.get_mut(node as usize) {
-            if !terminal.tiles.contains(&Some(tile)) {
-                if let Some(free) = terminal.tiles.iter_mut().find(|t| t.is_none()) {
-                    *free = Some(tile);
-                }
-            }
+        if let Some(terminal) = self.lattice.nodes.get_mut(node as usize)
+            && !terminal.tiles.contains(&Some(tile))
+            && let Some(free) = terminal.tiles.iter_mut().find(|t| t.is_none())
+        {
+            *free = Some(tile);
         }
-        if let Some(list) = self.lattice.terminals.get_mut(tile as usize) {
-            if !list.contains(&node) {
-                list.push(node);
-            }
+        if let Some(list) = self.lattice.terminals.get_mut(tile as usize)
+            && !list.contains(&node)
+        {
+            list.push(node);
         }
     }
 }
@@ -146,6 +145,10 @@ const fn place_of(cell: Cell, offset: (i32, i32)) -> (i32, i32) {
 }
 
 impl Lattice {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     /// O(cells of the board's window). Empty for an empty board and for one past
     /// [`WINDOW_CELLS_MAX`].
     pub fn of(tiles: &[Tile]) -> Self {
@@ -154,13 +157,13 @@ impl Lattice {
             Some((least - MARGIN, tiles.iter().map(value).max()? + MARGIN))
         };
         let (Some((q0, q1)), Some((r0, r1))) = (over(|t| t.cell.q), over(|t| t.cell.r)) else {
-            return Lattice::default();
+            return Self::default();
         };
         let terminals = vec![Vec::new(); tiles.len()];
         if i64::from(q1 - q0 + 1) * i64::from(r1 - r0 + 1) > WINDOW_CELLS_MAX {
-            return Lattice {
+            return Self {
                 terminals,
-                ..Lattice::default()
+                ..Self::default()
             };
         }
         let origin = (6 * q0 - 4, 4 * r0 + 2 * q0 - 2);
@@ -170,9 +173,9 @@ impl Lattice {
             origin,
             columns,
             ids: vec![NONE; columns * rows],
-            lattice: Lattice {
+            lattice: Self {
                 terminals,
-                ..Lattice::default()
+                ..Self::default()
             },
             newest: Vec::new(),
             half_edges: Vec::new(),

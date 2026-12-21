@@ -235,8 +235,8 @@
 
   /*
    * Reduced motion removes shaking axes (translate, scale) but keeps opacity: keyframes switch to
-   * opacity-only `panelCrossfadeIn` on their own duration token. Intentionally absent: the infinite
-   * heartbeat (`.agent-pending-dot`) and decorative flows stay stopped.
+   * opacity-only `panelCrossfadeIn` on their own duration token. Intentionally absent: decorative
+   * flows stay stopped.
    */
   @media (prefers-reduced-motion: reduce) {
     /* ① Already opacity-only — revert time only. */
@@ -327,9 +327,7 @@
     }
 
     /* ② Entrance/exit with transform — only changes the keyframe name. */
-    .app-settings-panel-in,
-    .settings-view-push-in,
-    .settings-view-pop-in {
+    .app-settings-panel-in {
       animation-name: panelCrossfadeIn !important;
       animation-duration: var(--motion-base) !important;
     }

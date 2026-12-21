@@ -152,10 +152,7 @@ mod tests {
 
     #[test]
     fn exact_budget_output_is_returned_whole() {
-        let script = format!(
-            "process.stdout.write(Buffer.alloc({}, 'x'));",
-            MAX_OUTPUT_BYTES
-        );
+        let script = format!("process.stdout.write(Buffer.alloc({MAX_OUTPUT_BYTES}, 'x'));");
         let (success, stdout) =
             run(node(&script), Duration::from_secs(5)).expect("complete budget-sized output");
         assert!(success);

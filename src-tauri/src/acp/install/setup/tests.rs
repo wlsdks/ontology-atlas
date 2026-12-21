@@ -34,6 +34,10 @@ impl Computer {
         }
     }
 
+    #[expect(
+        clippy::unused_self,
+        reason = "a step of the fixture, called on it like the others"
+    )]
     fn put_program(&self, dir: &Path, name: &str) {
         std::fs::create_dir_all(dir).unwrap();
         std::fs::write(dir.join(exe_name(name)), b"").unwrap();
@@ -48,14 +52,12 @@ impl Computer {
         let root = self.root.clone();
         let is_executable = move |path: &Path| path.starts_with(&root) && path.is_file();
         let list_dir = |path: &Path| {
-            std::fs::read_dir(path)
-                .map(|entries| {
-                    entries
-                        .flatten()
-                        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-                        .collect()
-                })
-                .unwrap_or_default()
+            std::fs::read_dir(path).map_or_default(|entries| {
+                entries
+                    .flatten()
+                    .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
         };
         let read_text = |path: &Path| std::fs::read_to_string(path).ok();
         let login = |_: &str, _: &Path, _: &[&str], _: &str| None;
@@ -342,7 +344,7 @@ fn everything_here_and_signed_in_plans_nothing_to_install() {
     let plan = computer
         .plan("claude-acp", node::MANAGED_NODE, true)
         .unwrap();
-    let (_, entry) = plan.connector.clone().expect("an npx launch");
+    let (_, entry) = plan.connector.expect("an npx launch");
     std::fs::create_dir_all(&entry).unwrap();
     std::fs::write(entry.join("package.json"), b"{}").unwrap();
     let plan = computer

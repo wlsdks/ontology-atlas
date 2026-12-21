@@ -101,7 +101,7 @@ impl Vectors {
                 .ok()
                 .flatten(),
         };
-        let summary = model.as_ref().and_then(|model| self.summary(entry, model));
+        let summary = model.as_ref().and_then(|model| Self::summary(entry, model));
         // Resume cannot work without the model, so its absence comes first: ahead of a failure
         // and of `stopped`, also for a pass stopped during its download. Only the download the
         // person pressed for, still going, says otherwise, and the failure that download ended
@@ -128,7 +128,7 @@ impl Vectors {
         status
     }
 
-    fn summary(&self, entry: &Entry, model: &Model) -> Option<Summary> {
+    fn summary(entry: &Entry, model: &Model) -> Option<Summary> {
         let mut cached = lock(&entry.summary);
         if let Some((of, summary)) = cached.as_ref()
             && of == model

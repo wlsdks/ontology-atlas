@@ -3,6 +3,10 @@
 //! person saw and the note's identity, makes the new text with `vault-edit`'s editor entries and
 //! writes it through the person's writer, which checks the bytes again at its rename and lets
 //! undo see the write. The `human_decides` reservation is an agent's rule and is not read here.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 mod protocol;
 

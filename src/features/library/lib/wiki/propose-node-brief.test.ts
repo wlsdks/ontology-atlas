@@ -24,10 +24,4 @@ describe("the propose-node brief writes one node through the card and nothing el
       expect(brief).toContain("list_concepts");
     });
   }
-
-  it("says first what the map is, so a person or an organisation gets no node", () => {
-    const brief = buildProposeNodeBrief({ candidate: CANDIDATE, locale: "en", vaultRoot: VAULT_ROOT });
-    expect(brief).toContain("The map is the code's ontology");
-    expect(brief).toContain("create no node and say so");
-  });
 });

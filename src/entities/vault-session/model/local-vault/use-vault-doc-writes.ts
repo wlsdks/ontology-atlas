@@ -210,23 +210,12 @@ export function useVaultDocWrites(
     [],
   );
 
-  /**
-   * The folder's path when the app's Rust reads and writes its notes; `null` for a folder the page
-   * holds itself, which keeps the in-page writer.
-   */
-  const nativeRootOf = useCallback((handle: FileSystemDirectoryHandle | null): string | null => {
-    const rootPath = handle ? getTauriVaultRootPath(handle) : undefined;
-    return rootPath && getTauriInvoke() ? rootPath : null;
-  }, []);
   /** The open folder's native path; the editor's key edits, body saves and new notes are made in Rust. */
-  const nativeRootOrRefuse = useCallback(
-    (handle: FileSystemDirectoryHandle | null): string => {
-      const rootPath = nativeRootOf(handle);
-      if (!rootPath) throw new Error('no-runtime: the editor saves only in the installed app');
-      return rootPath;
-    },
-    [nativeRootOf],
-  );
+  const nativeRootOrRefuse = useCallback((handle: FileSystemDirectoryHandle | null): string => {
+    const rootPath = handle ? getTauriVaultRootPath(handle) : undefined;
+    if (!rootPath || !getTauriInvoke()) throw new Error('no-runtime: the editor saves only in the installed app');
+    return rootPath;
+  }, []);
   /** A whole text's identity against the note it replaces and every other note, decided in Rust. */
   const checkIdentity = useCallback(
     async (handle: FileSystemDirectoryHandle | null, slug: string, text: string, before: string | null) => {

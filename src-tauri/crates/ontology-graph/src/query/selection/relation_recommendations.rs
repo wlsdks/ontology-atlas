@@ -119,6 +119,10 @@ impl<'a> RecommendRelationsAnswer<'a> {
     }
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 pub fn recommend_relations<'a>(
     graph: &'a CompiledGraph,
     request: &QueryRequest,

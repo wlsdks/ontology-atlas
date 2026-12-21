@@ -1,3 +1,7 @@
+#![allow(
+    clippy::wildcard_imports,
+    reason = "a file split out of its parent reads the parent names as its own; `expect` here is reported unfulfilled"
+)]
 use super::*;
 use crate::directory_handles::{
     entry_names, open_file_at, open_with_at, remove_file_at, try_lock_exclusive,
@@ -239,8 +243,7 @@ impl Store {
         envelope.entries.sort_by(|a, b| {
             let time = |entry: &Entry| {
                 crate::rfc3339::Timestamp::parse(&entry.description.fetched_at)
-                    .map(|v| v.unix_milliseconds())
-                    .unwrap_or_default()
+                    .map_or_default(|v| v.unix_milliseconds())
             };
             time(b)
                 .cmp(&time(a))

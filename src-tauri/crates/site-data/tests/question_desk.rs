@@ -7,9 +7,9 @@
     reason = "a test file: a bad case should fail the test loudly"
 )]
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use serde_json::{json, Value};
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
 
 const FIXTURE: &str = include_str!("../../../../src/shared/lib/open-vault/snapshot-fixture.json");
 
@@ -84,9 +84,11 @@ fn a_question_answers_claims_and_passages_from_the_files_the_line_carries() {
         "abc"
     );
     assert_eq!(leads[0]["pieces"], json!(["café", "close"]));
-    assert!(leads
-        .iter()
-        .any(|lead| lead["kind"] == "source" && lead["hit"]["path"] == "sources/hours.md"));
+    assert!(
+        leads
+            .iter()
+            .any(|lead| lead["kind"] == "source" && lead["hit"]["path"] == "sources/hours.md")
+    );
 }
 
 #[test]

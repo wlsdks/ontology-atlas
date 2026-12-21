@@ -611,6 +611,10 @@ fn place(
     Place::PaperAndPractice { paper, practice }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The report of the folder on `today` (`YYYY-MM-DD`). Linear in the folder's claims; the claims
 /// of a document are gathered into answers only when one of its relations is a finding.
 pub fn organization_report(folder: &FolderRead, today: &Day) -> OrganizationReport {
@@ -963,7 +967,7 @@ mod tests {
     /// A claim `by` said in the meeting of 2026-11-12.
     fn said(says: &str, answer: &str, by: &str) -> String {
         with(
-            claim(
+            &claim(
                 says,
                 answer,
                 "said",
@@ -989,7 +993,7 @@ mod tests {
     }
 
     /// `claim` with one more key.
-    fn with(claim: String, key: &str, value: &str) -> String {
+    fn with(claim: &str, key: &str, value: &str) -> String {
         format!("{claim}    {key}: {value}\n")
     }
 
@@ -1110,7 +1114,7 @@ mod tests {
             &[
                 written("decided_by", LEAD),
                 with(
-                    claim("decided_by", OFFICE, "said", "2026-11-14", source, quote),
+                    &claim("decided_by", OFFICE, "said", "2026-11-14", source, quote),
                     "by",
                     CLERK,
                 ),
@@ -1218,7 +1222,7 @@ mod tests {
 
     #[test]
     fn a_stance_is_never_a_finding_so_a_spoken_or_secondhand_seat_is_named_nowhere() {
-        let ruled_out_paper = |says: &str| with(written(says, TEAM), "ruled_out", "2026-11-21");
+        let ruled_out_paper = |says: &str| with(&written(says, TEAM), "ruled_out", "2026-11-21");
         let secondhand = report(vec![document(
             "organization/goals/fast",
             "Fast",
@@ -1276,7 +1280,7 @@ mod tests {
                         "Policy 4.2: the lead decides.",
                     ),
                     with(
-                        claim(
+                        &claim(
                             "decided_by",
                             OFFICE,
                             "said",
@@ -1330,7 +1334,7 @@ mod tests {
             .iter()
             .map(|quote| {
                 with(
-                    claim(
+                    &claim(
                         "outcome",
                         value,
                         "said",
@@ -1390,7 +1394,7 @@ mod tests {
         let sentence = "we pay them all and never tell finance";
         let on_paper = |paper: String| outcome_said(sentence, &[sentence], &[paper]);
         let json = on_paper(with(
-            written("outcome", sentence),
+            &written("outcome", sentence),
             "ruled_out",
             "2026-11-21",
         ));
@@ -1409,7 +1413,7 @@ mod tests {
                 "Threshold",
                 &[
                     with(
-                        claim(
+                        &claim(
                             "decided_by",
                             OFFICE,
                             "said",
@@ -1441,12 +1445,16 @@ mod tests {
                 ],
             )])
         };
-        let ruled_out = lead_on_paper(with(written("decided_by", LEAD), "ruled_out", "2026-11-21"));
+        let ruled_out = lead_on_paper(with(
+            &written("decided_by", LEAD),
+            "ruled_out",
+            "2026-11-21",
+        ));
         assert_eq!(ruled_out.paper_and_practice, []);
         let place = finding(&ruled_out.more_than_one_answer, THRESHOLD, "decided_by");
         assert!(place.practice.iter().all(|side| side.written.is_empty()));
 
-        let ended = lead_on_paper(with(written("decided_by", LEAD), "until", "2026-01-01"));
+        let ended = lead_on_paper(with(&written("decided_by", LEAD), "until", "2026-01-01"));
         assert_eq!(
             places(&ended.more_than_one_answer),
             [(THRESHOLD, "decided_by")]
@@ -1461,8 +1469,8 @@ mod tests {
     #[test]
     fn a_stance_whose_only_written_claim_no_longer_stands_is_counted_and_not_named() {
         for paper in [
-            with(written("wanted_by", TEAM), "ruled_out", "2026-11-21"),
-            with(written("wanted_by", TEAM), "until", "2026-01-01"),
+            with(&written("wanted_by", TEAM), "ruled_out", "2026-11-21"),
+            with(&written("wanted_by", TEAM), "until", "2026-01-01"),
         ] {
             let found = report(vec![
                 document(
@@ -1494,7 +1502,7 @@ mod tests {
                 "Threshold",
                 &[
                     written("decided_by", LEAD),
-                    with(said("decided_by", FINANCE, LEAD), "since", "2026-11-01"),
+                    with(&said("decided_by", FINANCE, LEAD), "since", "2026-11-01"),
                     said("threshold", "500", LEAD),
                     said("threshold", "700", CLERK),
                 ],
@@ -1553,7 +1561,7 @@ mod tests {
             &[
                 written("decided_by", LEAD),
                 with(
-                    claim(
+                    &claim(
                         "decided_by",
                         OFFICE,
                         "written",
@@ -1603,7 +1611,7 @@ mod tests {
                 said("owned_by", TEAM, LEAD),
                 said("owned_by", OFFICE, LEAD),
                 with(
-                    claim(
+                    &claim(
                         "owned_by",
                         OFFICE,
                         "said",
@@ -1640,12 +1648,13 @@ mod tests {
     #[test]
     fn ruled_out_paper_keeps_its_written_quote_but_a_ruled_out_spoken_claim_is_not_counted() {
         let quote = "The manual says threshold is 300.";
-        let spoken_and_ruled_out = with(said("threshold", "300", CLERK), "ruled_out", "2026-11-21");
+        let spoken_and_ruled_out =
+            with(&said("threshold", "300", CLERK), "ruled_out", "2026-11-21");
         let found = report(vec![document(
             THRESHOLD,
             "Threshold",
             &[
-                with(written("threshold", "300"), "ruled_out", "2026-11-21"),
+                with(&written("threshold", "300"), "ruled_out", "2026-11-21"),
                 spoken_and_ruled_out,
                 said("threshold", "500", LEAD),
             ],
@@ -1672,7 +1681,7 @@ mod tests {
             "Threshold",
             &[
                 with(
-                    claim(
+                    &claim(
                         "threshold",
                         "100",
                         "written",
@@ -1763,7 +1772,7 @@ mod tests {
                 "organization/goals/c",
                 "Calm",
                 &[with(
-                    written("pulls_against", "organization/goals/a"),
+                    &written("pulls_against", "organization/goals/a"),
                     "ruled_out",
                     "2026-11-21",
                 )],

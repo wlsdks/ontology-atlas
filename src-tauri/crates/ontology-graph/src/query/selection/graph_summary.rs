@@ -184,6 +184,10 @@ pub struct OverviewAnswer<'a> {
     hubs: Vec<DegreeRow<'a>>,
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 pub fn overview<'a>(
     graph: &'a CompiledGraph,
     request: &QueryRequest,
@@ -221,6 +225,10 @@ pub struct SchemaAnswer<'a> {
     patterns: Vec<SchemaPattern<'a>>,
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 pub fn schema<'a>(
     graph: &'a CompiledGraph,
     request: &QueryRequest,
@@ -318,6 +326,10 @@ pub struct FacetsAnswer<'a> {
     edges: FacetEdges<'a>,
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 pub fn facets<'a>(
     graph: &'a CompiledGraph,
     request: &QueryRequest,

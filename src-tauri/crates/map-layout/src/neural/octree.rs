@@ -103,7 +103,7 @@ impl Octree {
             }
         }
         let widest = (0..3).map(|k| high[k] - low[k]).fold(1.0, f64::max);
-        let centre = std::array::from_fn(|k| (low[k] + high[k]) / 2.0);
+        let centre = std::array::from_fn(|k| f64::midpoint(low[k], high[k]));
         self.grow(centre, widest * 0.5 * 1.0001);
         for &m in members {
             self.insert(points, m);

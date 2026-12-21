@@ -81,8 +81,7 @@ impl<'a> Reading<'a> {
             .folder
             .documents
             .get(at)
-            .map(|read| read.judgement.claims.as_slice())
-            .unwrap_or_default();
+            .map_or_default(|read| read.judgement.claims.as_slice());
         let status = self.signals.status.get(at);
         claims
             .iter()
@@ -106,8 +105,7 @@ impl<'a> Reading<'a> {
             .folder
             .documents
             .get(at)
-            .map(|read| read.judgement.claims.as_slice())
-            .unwrap_or_default();
+            .map_or_default(|read| read.judgement.claims.as_slice());
         let status = self.signals.status.get(at);
         let mut answers: Vec<(&'a str, bool)> = Vec::new();
         for (position, claim) in claims.iter().enumerate() {

@@ -188,7 +188,7 @@ pub(super) fn read_fixes(repo_root: &Path, group: &Path) -> Result<Vec<Fix>, Str
             .filter(|path| is_place(&folder, FIX_PLACE, path));
         let worktree = recorded.cloned().unwrap_or_else(|| folder.clone());
         // A branch whose tip is still the commit it was made from has nothing to merge.
-        let base_commit = values.get(BASE_KEY).map(String::as_str).unwrap_or_default();
+        let base_commit = values.get(BASE_KEY).map_or_default(String::as_str);
         let state = if !worktree_in_place(&worktree, recorded) {
             FixState::WorktreeGone
         } else if tip != base_commit
@@ -396,8 +396,7 @@ pub(crate) fn remove_check_worktrees(repo_root: &Path, worktree: &Path) -> Resul
     };
     let common = common_dir(repo_root)?;
     let mut places: Vec<PathBuf> = fs::read_dir(folder)
-        .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
-        .unwrap_or_default();
+        .map_or_default(|entries| entries.flatten().map(|entry| entry.path()).collect());
     // A record whose folder is already gone goes too.
     places.extend(
         recorded_worktrees(repo_root)?

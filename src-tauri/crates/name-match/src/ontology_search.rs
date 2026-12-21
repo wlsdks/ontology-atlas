@@ -97,12 +97,11 @@ struct IndexedNode {
 impl IndexedNode {
     /// `kinds` is the index's table of kinds, which a kind not seen before joins.
     fn new(node: SearchNode, kinds: &mut Vec<String>) -> Self {
-        let kind = match kinds.iter().position(|kind| *kind == node.kind) {
-            Some(position) => position,
-            None => {
-                kinds.push(node.kind);
-                kinds.len() - 1
-            }
+        let kind = if let Some(position) = kinds.iter().position(|kind| *kind == node.kind) {
+            position
+        } else {
+            kinds.push(node.kind);
+            kinds.len() - 1
         };
         let summary = node.summary.filter(|summary| !summary.is_empty());
         Self {
@@ -113,10 +112,7 @@ impl IndexedNode {
             ),
             kind,
             project_ids: node.project_ids,
-            summary_normalized: summary
-                .as_deref()
-                .map(normalize_for_match)
-                .unwrap_or_default(),
+            summary_normalized: summary.as_deref().map_or_default(normalize_for_match),
             summary,
             id_normalized: normalize_for_match(&node.id),
             id_slug: id_search_text(&node.id, "")

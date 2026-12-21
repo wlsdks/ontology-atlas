@@ -30,6 +30,10 @@ use crate::vault::write::{
 /// call wrote them.
 const HALF_WRITTEN: &str = "organization-hand-half-written";
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 /// `organization-hand-<code>`, with the refusal's machine fact behind it.
 fn hand_error(refusal: HandRefusal) -> String {
     coded(
@@ -216,6 +220,10 @@ pub(crate) async fn organization_add_document(
     Ok(AddedDocument { slug, receipt })
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 /// The relations a document of `from_type` may say of a document of `to_type`, in the table's
 /// order: what the hand form offers.
 #[tauri::command]

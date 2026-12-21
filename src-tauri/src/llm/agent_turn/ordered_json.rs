@@ -17,20 +17,20 @@ pub(crate) enum Json {
     /// The number's text, as received or as `JSON.stringify` prints it after [`js_normalized`].
     Number(String),
     String(String),
-    Array(Vec<Json>),
-    Object(Vec<(String, Json)>),
+    Array(Vec<Self>),
+    Object(Vec<(String, Self)>),
 }
 
 /// Deeper nesting than this is refused rather than risking the thread's stack.
 const MAX_DEPTH: usize = 512;
 
 impl Json {
-    pub(crate) fn str(value: &str) -> Json {
-        Json::String(value.to_string())
+    pub(crate) fn str(value: &str) -> Self {
+        Self::String(value.to_string())
     }
 
-    pub(crate) fn object(entries: Vec<(&str, Json)>) -> Json {
-        Json::Object(
+    pub(crate) fn object(entries: Vec<(&str, Self)>) -> Self {
+        Self::Object(
             entries
                 .into_iter()
                 .map(|(key, value)| (key.to_string(), value))
@@ -39,9 +39,9 @@ impl Json {
     }
 
     /// The value under `key`; with a repeated key the last one, as `JSON.parse` keeps it.
-    pub(crate) fn get(&self, key: &str) -> Option<&Json> {
+    pub(crate) fn get(&self, key: &str) -> Option<&Self> {
         match self {
-            Json::Object(entries) => entries
+            Self::Object(entries) => entries
                 .iter()
                 .rev()
                 .find(|(name, _)| name == key)
@@ -52,34 +52,34 @@ impl Json {
 
     pub(crate) fn as_str(&self) -> Option<&str> {
         match self {
-            Json::String(text) => Some(text),
+            Self::String(text) => Some(text),
             _ => None,
         }
     }
 
-    pub(crate) fn as_array(&self) -> Option<&[Json]> {
+    pub(crate) fn as_array(&self) -> Option<&[Self]> {
         match self {
-            Json::Array(items) => Some(items),
+            Self::Array(items) => Some(items),
             _ => None,
         }
     }
 
-    pub(crate) fn entries(&self) -> Option<&[(String, Json)]> {
+    pub(crate) fn entries(&self) -> Option<&[(String, Self)]> {
         match self {
-            Json::Object(entries) => Some(entries),
+            Self::Object(entries) => Some(entries),
             _ => None,
         }
     }
 
     /// A plain object: not null and not an array (`isResponseObject`).
     pub(crate) fn is_object(&self) -> bool {
-        matches!(self, Json::Object(_))
+        matches!(self, Self::Object(_))
     }
 
     /// The number's value; `None` for anything that is not a number.
     pub(crate) fn as_f64(&self) -> Option<f64> {
         match self {
-            Json::Number(text) => text.parse::<f64>().ok(),
+            Self::Number(text) => text.parse::<f64>().ok(),
             _ => None,
         }
     }
@@ -90,13 +90,13 @@ impl Json {
     }
 
     /// `{ ...object, [key]: value }`: an existing key keeps its place, a new one goes last.
-    pub(crate) fn with_key(&self, key: &str, value: Json) -> Json {
-        let mut entries = self.entries().map(<[_]>::to_vec).unwrap_or_default();
+    pub(crate) fn with_key(&self, key: &str, value: Self) -> Self {
+        let mut entries = self.entries().map_or_default(<[_]>::to_vec);
         match entries.iter_mut().find(|(name, _)| name == key) {
             Some(entry) => entry.1 = value,
             None => entries.push((key.to_string(), value)),
         }
-        Json::Object(entries)
+        Self::Object(entries)
     }
 }
 
@@ -522,8 +522,7 @@ pub(crate) fn to_serde(value: &Json) -> serde_json::Value {
         Json::Null => serde_json::Value::Null,
         Json::Bool(flag) => serde_json::Value::Bool(*flag),
         Json::Number(text) => serde_json::from_str::<serde_json::Number>(text)
-            .map(serde_json::Value::Number)
-            .unwrap_or(serde_json::Value::Null),
+            .map_or(serde_json::Value::Null, serde_json::Value::Number),
         Json::String(text) => serde_json::Value::String(text.clone()),
         Json::Array(items) => serde_json::Value::Array(items.iter().map(to_serde).collect()),
         Json::Object(entries) => serde_json::Value::Object(
@@ -540,21 +539,21 @@ impl serde::Serialize for Json {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::{SerializeMap, SerializeSeq};
         match self {
-            Json::Null => serializer.serialize_unit(),
-            Json::Bool(flag) => serializer.serialize_bool(*flag),
-            Json::Number(text) => match serde_json::from_str::<serde_json::Number>(text) {
+            Self::Null => serializer.serialize_unit(),
+            Self::Bool(flag) => serializer.serialize_bool(*flag),
+            Self::Number(text) => match serde_json::from_str::<serde_json::Number>(text) {
                 Ok(number) => number.serialize(serializer),
                 Err(_) => serializer.serialize_unit(),
             },
-            Json::String(text) => serializer.serialize_str(text),
-            Json::Array(items) => {
+            Self::String(text) => serializer.serialize_str(text),
+            Self::Array(items) => {
                 let mut seq = serializer.serialize_seq(Some(items.len()))?;
                 for item in items {
                     seq.serialize_element(item)?;
                 }
                 seq.end()
             }
-            Json::Object(entries) => {
+            Self::Object(entries) => {
                 let mut map = serializer.serialize_map(Some(entries.len()))?;
                 for (key, item) in entries {
                     map.serialize_entry(key, item)?;

@@ -74,7 +74,7 @@ pub fn answer(
             let graph = board_graph(&asked.rows, &asked.ids, &model);
             answer_hex(asked.number, &graph, &settings, &asked.ids, stopped)
         }
-        View::Neural => neural::answer(asked, threads, started, stopped),
+        View::Neural => neural::answer(&asked, threads, started, stopped),
         View::Branch => branch::answer(asked, started, stopped),
         View::Model => {
             asked.read.end()?;

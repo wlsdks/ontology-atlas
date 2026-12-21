@@ -98,7 +98,7 @@ fn a_realm_names_what_leaves_it_and_where_a_click_goes() {
     assert_eq!(
         RealmFacts {
             crossings: Vec::new(),
-            ..pay.clone()
+            ..pay
         },
         RealmFacts {
             elements: 3,

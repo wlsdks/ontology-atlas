@@ -161,6 +161,8 @@ pub(crate) fn process_start(pid: u32) -> ProcessStart {
 fn linux_start(stat: &str) -> Option<i64> {
     /// `starttime` is field 22; the fields after `comm`'s closing parenthesis begin at field 3.
     const START_FIELD_AFTER_COMM: usize = 22 - 3;
+    /// `/proc` reports clock ticks in USER_HZ, which the kernel fixes at 100 for user space.
+    const USER_HZ: i64 = 100;
     let ticks: i64 = stat
         .rsplit_once(')')?
         .1
@@ -175,8 +177,6 @@ fn linux_start(stat: &str) -> Option<i64> {
         .trim()
         .parse()
         .ok()?;
-    /// `/proc` reports clock ticks in USER_HZ, which the kernel fixes at 100 for user space.
-    const USER_HZ: i64 = 100;
     Some(boot + ticks / USER_HZ)
 }
 

@@ -117,14 +117,14 @@ pub fn entry_text(key: &str, setting: &Setting, ending: &str) -> Option<String> 
 mod tests {
     use super::*;
 
-    fn written(key: &str, setting: Setting) -> String {
-        entry_text(key, &setting, "\n").expect("a value")
+    fn written(key: &str, setting: &Setting) -> String {
+        entry_text(key, setting, "\n").expect("a value")
     }
 
     #[test]
     fn a_text_is_quoted_only_when_it_would_read_back_as_something_else() {
         assert_eq!(
-            written("title", Setting::text("Order checkout")),
+            written("title", &Setting::text("Order checkout")),
             "title: Order checkout"
         );
         for (text, line) in [
@@ -135,28 +135,28 @@ mod tests {
             ("say \"hi\"\tnow", "title: \"say \\\"hi\\\"\\tnow\""),
             ("back\\slash:", "title: \"back\\\\slash:\""),
         ] {
-            assert_eq!(written("title", Setting::text(text)), line, "{text}");
+            assert_eq!(written("title", &Setting::text(text)), line, "{text}");
         }
         assert_eq!(
-            written("capabilities", Setting::texts(["a/b", "c: d"])),
+            written("capabilities", &Setting::texts(["a/b", "c: d"])),
             "capabilities: [a/b, \"c: d\"]"
         );
         assert_eq!(
-            written("elements", Setting::List(Vec::new())),
+            written("elements", &Setting::List(Vec::new())),
             "elements: []"
         );
-        assert_eq!(written("my key", Setting::Bool(true)), "my key: true");
-        assert_eq!(written("a:b", Setting::Number(2.5)), "\"a:b\": 2.5");
+        assert_eq!(written("my key", &Setting::Bool(true)), "my key: true");
+        assert_eq!(written("a:b", &Setting::Number(2.5)), "\"a:b\": 2.5");
     }
 
     #[test]
     fn a_multi_line_text_is_a_block_scalar_the_reader_gives_back_unchanged() {
         assert_eq!(
-            written("note", Setting::text("one\n\ntwo")),
+            written("note", &Setting::text("one\n\ntwo")),
             "note: |-\n  one\n\n  two"
         );
         assert_eq!(
-            written("note", Setting::text("\n  indented")),
+            written("note", &Setting::text("\n  indented")),
             "note: |2-\n\n    indented"
         );
     }
@@ -165,7 +165,7 @@ mod tests {
     fn a_map_is_one_flow_line_and_null_is_no_line() {
         let notes = Setting::Map(vec![("a/b".to_string(), Setting::text("why: because"))]);
         assert_eq!(
-            written("relation_notes", notes),
+            written("relation_notes", &notes),
             "relation_notes: { a/b: \"why: because\" }"
         );
         assert_eq!(entry_text("x", &Setting::Null, "\n"), None);

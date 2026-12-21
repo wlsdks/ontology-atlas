@@ -247,8 +247,7 @@ pub(super) fn parse_claude_settings(bytes: &[u8]) -> Option<ParsedSettings> {
         None => (None, None, None),
     };
     let (sandbox_enabled, auto_allow_sandboxed) = known(document.sandbox)
-        .map(|sandbox| (sandbox.enabled, sandbox.auto_allow_sandboxed))
-        .unwrap_or_default();
+        .map_or_default(|sandbox| (sandbox.enabled, sandbox.auto_allow_sandboxed));
     let skip = SkipFields {
         default_mode,
         disable_auto_mode: either_disables(document.disable_auto_mode, nested_disable),
@@ -358,7 +357,7 @@ fn flatten_hooks(events: Option<HookEvents>, documented: &[&'static str]) -> Fla
     let mut out = Vec::new();
     let mut truncated = 0;
     let mut unknown_events = 0;
-    for (key, groups) in events.map(|events| events.0).unwrap_or_default() {
+    for (key, groups) in events.map_or_default(|events| events.0) {
         let Some(event) = documented_event(documented, &key) else {
             unknown_events += 1;
             continue;
@@ -449,7 +448,6 @@ fn string_open_after(line: &[u8], mut open: Option<MultiLine>) -> Option<MultiLi
                 open = None;
                 3
             }
-            Some(_) => 1,
             None if byte == b'#' => return None,
             None if rest.starts_with(b"\"\"\"") => {
                 open = Some(MultiLine::Basic);
@@ -461,7 +459,7 @@ fn string_open_after(line: &[u8], mut open: Option<MultiLine>) -> Option<MultiLi
             }
             None if byte == b'"' => 1 + string_end(after, b'"', true),
             None if byte == b'\'' => 1 + string_end(after, b'\'', false),
-            None => 1,
+            Some(_) | None => 1,
         };
         rest = rest.get(step..).unwrap_or_default();
     }
@@ -491,17 +489,14 @@ fn inline_hook_event(line: &str) -> Option<&str> {
         .find_map(|name| header.strip_prefix(name))?;
     let rest = rest.trim_start().strip_prefix('.')?.trim_start();
     let quote = rest.chars().next().filter(|c| *c == '"' || *c == '\'');
-    let name = match quote {
-        Some(quote) => {
-            let inner = &rest[1..];
-            &inner[..inner.find(quote)?]
-        }
-        None => {
-            let end = rest
-                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
-                .unwrap_or(rest.len());
-            &rest[..end]
-        }
+    let name = if let Some(quote) = quote {
+        let inner = &rest[1..];
+        &inner[..inner.find(quote)?]
+    } else {
+        let end = rest
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+            .unwrap_or(rest.len());
+        &rest[..end]
     };
     (name != "state").then_some(name)
 }

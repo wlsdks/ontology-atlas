@@ -13,6 +13,10 @@ pub enum Answer {
     Other(Conflicts),
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 /// `Conflicts::Read` field for field, its branch names in `compared` turned into rows.
 #[derive(Debug, Serialize)]
 #[serde(tag = "state", rename = "read", rename_all = "camelCase")]

@@ -7,7 +7,7 @@ import { agentUsage } from "@/entities/agent-usage";
 import type { FolderProject } from "@/entities/docs-vault";
 import { VaultSwitchChip } from "@/features/vault-switch";
 import { TaxonomyProvider } from "@/features/taxonomy";
-import { GlobalSearch } from "@/widgets/global-search";
+import { GlobalSearch } from "@/widgets/global-search/ui/GlobalSearch";
 import { AgentUsageTile } from "@/widgets/app-nav-rail/ui/AgentUsageTile";
 import { ProjectDrawer } from "@/widgets/project-drawer";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";

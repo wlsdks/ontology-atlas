@@ -33,7 +33,7 @@ pub enum UndoError {
     },
     /// The undo stopped after some files moved: part of what was asked is back and the rest is not.
     /// The next undo goes on from there.
-    Partway(Box<UndoError>),
+    Partway(Box<Self>),
     Io(io::Error),
 }
 

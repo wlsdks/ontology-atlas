@@ -4,6 +4,10 @@
 //! file is reduced to the fields `parse.rs` names before anything is returned. The same read carries
 //! the repository's push-times record (`push_times.rs`) and Guardrails' settings that skip asking
 //! (`skip_asking/`).
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 mod git;
 mod open;
@@ -310,10 +314,7 @@ fn inline_hooks(location: &Location, opened: Opened) -> InlineHooks {
         Some(Err(_)) => FileStatus::Invalid,
         _ => opened.status,
     };
-    let (events, unknown_events) = text
-        .and_then(Result::ok)
-        .map(inline_hook_events)
-        .unwrap_or_default();
+    let (events, unknown_events) = text.and_then(Result::ok).map_or_default(inline_hook_events);
     InlineHooks {
         id: location.id,
         tool: location.tool,
@@ -493,6 +494,10 @@ pub(crate) fn read_harness_scopes(
     })
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "a Tauri command; the WebView reads every pick as a Result"
+)]
 /// Not `async`: `NSOpenPanel` must run on the macOS main thread.
 #[tauri::command]
 pub(crate) fn pick_harness_scope_file(dialog_title: Option<String>) -> Result<PickOutcome, String> {

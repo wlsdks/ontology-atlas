@@ -260,7 +260,7 @@ impl<'a> Reading<'a> {
         differs: bool,
     ) -> Holding {
         let read = self.folder.documents.get(at);
-        let slug = read.map(|read| read.slug.as_str()).unwrap_or_default();
+        let slug = read.map_or_default(|read| read.slug.as_str());
         let title = self.title_of(slug);
         let mut paper_only: Vec<&str> = Vec::new();
         for claim in read.into_iter().flat_map(|read| &read.judgement.claims) {
@@ -358,7 +358,7 @@ impl<'a> Reading<'a> {
     fn ended(&self, at: usize) -> Option<String> {
         self.standing_answers(at, ENDED)
             .first()
-            .map(|day| day.to_string())
+            .map(ToString::to_string)
     }
 }
 
@@ -491,6 +491,10 @@ fn order_goals(goals: Vec<Goal>, pulls: &[(usize, usize)]) -> Vec<Goal> {
         .collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The org chart of the folder on `today` (`YYYY-MM-DD`). Linear in the folder's claims, plus the
 /// claims of each holding's document once per holder.
 pub fn organization_chart(folder: &FolderRead, today: &Day) -> OrganizationChart {
@@ -607,7 +611,7 @@ pub fn organization_chart(folder: &FolderRead, today: &Day) -> OrganizationChart
                 part_of: reading
                     .standing_answers(at, PART_OF)
                     .first()
-                    .map(|unit| unit.to_string()),
+                    .map(ToString::to_string),
                 part_of_differs: differs.contains(&(slug, PART_OF)),
                 ended: reading.ended(at),
                 holds,
@@ -705,7 +709,7 @@ mod tests {
     }
 
     /// `claim` with one more key.
-    fn with(claim: String, key: &str, value: &str) -> String {
+    fn with(claim: &str, key: &str, value: &str) -> String {
         format!("{claim}    {key}: {value}\n")
     }
 
@@ -814,7 +818,7 @@ mod tests {
             document(
                 "organization/units/desk",
                 "Desk",
-                &[with(written("part_of", OFFICE), "ruled_out", "2026-11-21")],
+                &[with(&written("part_of", OFFICE), "ruled_out", "2026-11-21")],
             ),
         ]);
         let team = unit(&found, TEAM);
@@ -834,7 +838,7 @@ mod tests {
                 TEAM,
                 "Team",
                 &[
-                    with(written("part_of", OFFICE), "until", "2026-01-01"),
+                    with(&written("part_of", OFFICE), "until", "2026-01-01"),
                     written("part_of", "organization/units/east"),
                     said("part_of", OFFICE, LEAD),
                 ],
@@ -899,7 +903,7 @@ mod tests {
                 "Clerk",
                 &[
                     written("in", TEAM),
-                    with(written("ended", "2026-01-01"), "ruled_out", "2026-11-21"),
+                    with(&written("ended", "2026-01-01"), "ruled_out", "2026-11-21"),
                 ],
             ),
         ]);
@@ -975,7 +979,7 @@ mod tests {
                 "Vendor",
                 &[
                     written("decided_by", FINANCE),
-                    with(written("decided_by", LEAD), "ruled_out", "2026-11-21"),
+                    with(&written("decided_by", LEAD), "ruled_out", "2026-11-21"),
                 ],
             ),
         ]);
@@ -1056,16 +1060,16 @@ mod tests {
                 "Threshold",
                 &[
                     written("decided_by", OFFICE),
-                    with(written("decided_by", FINANCE), "ruled_out", "2026-11-21"),
-                    with(said("decided_by", LEAD, LEAD), "since", "2026-11-01"),
+                    with(&written("decided_by", FINANCE), "ruled_out", "2026-11-21"),
+                    with(&said("decided_by", LEAD, LEAD), "since", "2026-11-01"),
                 ],
             ),
             document(
                 "organization/decisions/vendor",
                 "Vendor",
                 &[
-                    with(said("decided_by", FINANCE, LEAD), "until", "2026-11-01"),
-                    with(written("decided_by", LEAD), "until", "2026-11-01"),
+                    with(&said("decided_by", FINANCE, LEAD), "until", "2026-11-01"),
+                    with(&written("decided_by", LEAD), "until", "2026-11-01"),
                 ],
             ),
         ]);
@@ -1280,6 +1284,13 @@ mod tests {
 
     #[test]
     fn a_goals_stances_say_who_wants_and_opposes_it_and_which_are_known_only_secondhand() {
+        fn stances(stances: &[Stance]) -> Vec<(&str, bool)> {
+            stances
+                .iter()
+                .map(|stance| (stance.who.slug.as_str(), stance.secondhand_only))
+                .collect()
+        }
+
         let speed = "organization/goals/speed";
         let found = chart(vec![document(
             speed,
@@ -1288,16 +1299,10 @@ mod tests {
                 said("wanted_by", TEAM, LEAD),
                 said("wanted_by", FINANCE, LEAD),
                 said("opposed_by", OFFICE, LEAD),
-                with(said("opposed_by", CLERK, LEAD), "ruled_out", "2026-11-21"),
+                with(&said("opposed_by", CLERK, LEAD), "ruled_out", "2026-11-21"),
             ],
         )]);
         let speed = goal(&found, speed);
-        fn stances(stances: &[Stance]) -> Vec<(&str, bool)> {
-            stances
-                .iter()
-                .map(|stance| (stance.who.slug.as_str(), stance.secondhand_only))
-                .collect()
-        }
         assert_eq!(stances(&speed.wanted_by), [(TEAM, false), (FINANCE, true)]);
         assert_eq!(stances(&speed.opposed_by), [(OFFICE, true)]);
         assert!(speed.tension);
@@ -1317,7 +1322,11 @@ mod tests {
             goal_named("c-safe", &[written("opposed_by", TEAM)]),
             goal_named(
                 "d-ruled",
-                &[with(written("opposed_by", TEAM), "ruled_out", "2026-11-21")],
+                &[with(
+                    &written("opposed_by", TEAM),
+                    "ruled_out",
+                    "2026-11-21",
+                )],
             ),
             goal_named("y-cheap", &[]),
             goal_named(
@@ -1358,7 +1367,11 @@ mod tests {
             document(
                 THRESHOLD,
                 "Threshold",
-                &[with(written("decided_by", LEAD), "ruled_out", "2026-11-21")],
+                &[with(
+                    &written("decided_by", LEAD),
+                    "ruled_out",
+                    "2026-11-21",
+                )],
             ),
             document(
                 "organization/decisions/held",

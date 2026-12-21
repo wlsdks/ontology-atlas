@@ -1,4 +1,4 @@
-export const KNIP_VERSION = '6.29.0';
+export const KNIP_VERSION = '6.57.0';
 
 export const MANIFEST_ISSUES = ['dependencies', 'devDependencies', 'optionalPeerDependencies'];
 export const RATCHET_TYPES = ['exports', 'types', 'nsExports', 'nsTypes', 'enumMembers', 'namespaceMembers', 'duplicates'];

@@ -212,14 +212,14 @@ pub fn read_class(path: &str) -> ReadClass {
         [name] if ROOT_TEXT_FILES.contains(name) => ReadClass::Text,
         [".mcp.json"] => ReadClass::McpServers,
         ["package.json"] => ReadClass::PackageScripts,
-        [".github", "copilot-instructions.md"] => ReadClass::Text,
         // Which checks each script a hook or workflow calls runs; read, never run.
-        [".github", "check-programs.yml"] => ReadClass::Text,
         [".claude", "settings.json"] => ReadClass::ClaudeSettings,
         [".codex", "hooks.json"] => ReadClass::CodexHooks,
         [".codex", "config.toml"] => ReadClass::TomlMcpHeaders,
         [dir, "AGENTS.md"] if !dir.starts_with('.') => ReadClass::Text,
-        [".githooks", _] => ReadClass::Text,
+        [".github", "copilot-instructions.md" | "check-programs.yml"] | [".githooks", _] => {
+            ReadClass::Text
+        }
         [".github", "workflows", file] if file.ends_with(".yml") || file.ends_with(".yaml") => {
             ReadClass::Text
         }

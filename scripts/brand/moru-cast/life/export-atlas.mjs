@@ -22,7 +22,7 @@ export const TURN = [{ pose: { sq: 1, wd: 1, tx: 4, tail: 1 }, shapes: { eyes: '
 const old = id => { const c = CLIPS.find(c => c.id === id); return { ...c, group: undefined }; };
 // How the head piece travels in a swap: off the head, out in front to the midpoint between the two, where it changes owner.
 const SWAP_OFF = [[0, 0], [0, 0], [0, -2], [2, -6], [8, -12], [18, -16], [28, -18], [38, -16], [28, -18], [18, -16], [8, -12], [2, -6], [0, -2], [0, 0], [0, 0], [0, 0]];
-export const LIFE = [
+const LIFE = [
   C('rest', 2, []),
   C('blink', 6, [b(2, 'rest', 'blink'), b(3, 'rest', 'closed')]),
   C('look-ahead', 12, [b(3, 'lookR', 'rest'), b(7, 'lookR+perk', 'rest', { gx: 2 }), b(9, 'lookR', 'rest'), b(10, 'rest', 'blink')]),

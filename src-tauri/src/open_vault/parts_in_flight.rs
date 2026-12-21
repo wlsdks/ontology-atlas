@@ -1,6 +1,10 @@
 //! How many row parts an open sent that its page has not taken yet. A part waits while
 //! [`PARTS_IN_FLIGHT`] are out, so the serialized parts waiting in the WebView's channel stay
 //! bounded instead of a whole folder queuing at once.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};

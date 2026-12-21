@@ -3,5 +3,5 @@
 # any change to this repository. Bump it deliberately, together with the `toolchain:` lines in
 # `.github/workflows`, which a contract keeps equal to this channel.
 [toolchain]
-channel = "1.100.0"
+channel = "1.100.1"
 components = ["clippy", "rustfmt"]

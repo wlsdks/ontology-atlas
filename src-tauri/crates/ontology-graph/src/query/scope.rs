@@ -104,6 +104,10 @@ impl ScopeEdges {
     }
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 /// The counts a scope's summary writes: its edges by where they end.
 #[derive(Serialize, Clone)]
 pub struct EdgeCounts {
