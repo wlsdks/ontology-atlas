@@ -44,6 +44,7 @@
     "otherConversation": "另一个对话正在改动这个文件夹",
     "turnRunning": "智能体仍在工作，请在这一轮结束后再试",
     "tooLarge": "文件夹中的 Markdown 文件超过了撤销能复制的数量",
+    "folderUnreadable": "无法读取这个文件夹，因此无法判断其中改动了什么",
     "keptChanging": "复制时文件一直在变化",
     "copyDamaged": "保存的副本缺失或已损坏",
     "notGranted": "这个文件夹已不再在 Atlas 中打开",

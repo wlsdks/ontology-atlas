@@ -2,6 +2,7 @@ const KNOWN_REASONS = {
   'turn-open-elsewhere': 'reason.otherConversation',
   'turn-running': 'reason.turnRunning',
   'vault-too-large': 'reason.tooLarge',
+  'folder-unreadable': 'reason.folderUnreadable',
   'file-kept-changing': 'reason.keptChanging',
   'copy-damaged': 'reason.copyDamaged',
   'vault-root-not-granted': 'reason.notGranted',
