@@ -408,12 +408,28 @@ test("a wheel gesture sends one write within 150 ms and a frame of its end, with
   expect(writes[0]!.record.cameras.flat, "it carries the camera target").toEqual(target);
 
   await waitForMapStill(page, { what: "camera" });
+  // The time of the address's last change: a selection can expand its parents a moment later.
+  await page.evaluate(() => {
+    const w = window as unknown as { __addressAt: number };
+    let href = location.href;
+    const watch = () => {
+      if (location.href !== href) {
+        href = location.href;
+        w.__addressAt = performance.now();
+      }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+  });
   const chosen = await clickADomain(page);
-  const selectedAt = await page.evaluate(() => performance.now());
   await expect.poll(async () => (await lastPlaceWrites(page)).length, { timeout: 5_000 }).toBe(before + 2);
-  const selection = (await lastPlaceWrites(page))[before + 1]!;
-  expect(selection.record.place.p).toBe(chosen);
-  expect(selection.at - selectedAt, "a selection is sent within the write rule's rest").toBeLessThanOrEqual(150 + 17);
+  // measurement window: "one write" needs a span after it in which a second could land.
+  await page.waitForTimeout(300);
+  const writes2 = (await lastPlaceWrites(page)).slice(before + 1);
+  expect(writes2, "one write for the selection and what it expands").toHaveLength(1);
+  expect(writes2[0]!.record.place.p).toBe(chosen);
+  const addressAt = await page.evaluate(() => (window as unknown as { __addressAt: number }).__addressAt);
+  expect(writes2[0]!.at - addressAt, "a selection is sent within the write rule's rest of its last change").toBeLessThanOrEqual(150 + 17);
 });
 
 /** A second folder of three concepts none of the sample's ids name. */

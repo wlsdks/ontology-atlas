@@ -168,7 +168,7 @@ lens or mode are a different picture.
   a restored value gets the same quiet drop. A camera showing nothing is rescued to the fit.
 - **Write rule.** The page sends the record to Rust 150 ms after the last input of a gesture
   (pointer up sends at once), with the camera's target, where it is heading, not where it is drawn;
-  and 150 ms after the last change of a place key, so a held arrow key is one write. `pagehide` and `visibilitychange` to hidden send at
+  and 100 ms after the last change of a place key, so a held arrow key is one write. `pagehide` and `visibilitychange` to hidden send at
   once too. Rust writes `last-places.json` in the app's data folder beside the grants, through the
   blocking pool with a temporary file and rename, so `Exit`'s drain finishes a write in flight.
   Only a quit inside those 150 ms loses the last move.
@@ -323,5 +323,5 @@ Later 2 and reverses this choice by adding the destination to the same record.
   150 ms target write, because Cmd+Q runs no page code and WKWebView's localStorage has no
   documented flush bound; criterion 8 quits within one second of the last move.
 - 2026-12-21: review fixes. Records are keyed by a hash of the path, not the path; a change of place
-  key is sent 150 ms after its last change, like a gesture; only the listed place keys are stored or
+  key is sent 100 ms after its last change, so a held arrow key is one write; only the listed place keys are stored or
   applied; a switch drops the last folder's concept keys before the next folder's place applies.

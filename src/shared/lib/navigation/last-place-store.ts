@@ -16,11 +16,16 @@ import {
  * reading context; Rust's file is what outlives the run.
  *
  * Write rule: a camera is sent `CAMERA_REST_MS` after the last input of a gesture, its target, not
- * where it is drawn, and a change of place likewise after its last change; a pointer release and the
+ * where it is drawn, and a change of place `PLACE_REST_MS` after its last change; a pointer release and the
  * page hiding send at once. One write is in flight at a time and the newest record follows it, so
  * the last one wins.
  */
 export const CAMERA_REST_MS = 150;
+/**
+ * A change of place waits less: a held arrow key repeats every 30-83 ms on macOS, so its walk is
+ * still one write, and the render that notes the change still leaves the write inside 150 ms.
+ */
+export const PLACE_REST_MS = 100;
 
 interface FolderPlace {
   read: Promise<LastPlaceRecord | null> | null;
@@ -162,22 +167,22 @@ function send(root: string, folder: FolderPlace): void {
 }
 
 /**
- * The place on the address changed: sent `CAMERA_REST_MS` after the last change, so a held arrow key
+ * The place on the address changed: sent `PLACE_REST_MS` after the last change, so a held arrow key
  * walking the selection is one write, like a gesture.
  */
 export function noteLastPlace(root: string, place: LastPlace): void {
   const folder = folderOf(root);
   if (folder.place !== null && samePlace(folder.place, place)) return;
   folder.place = { ...place };
-  sendAtRest(root, folder);
+  sendAtRest(root, folder, PLACE_REST_MS);
 }
 
-function sendAtRest(root: string, folder: FolderPlace): void {
+function sendAtRest(root: string, folder: FolderPlace, ms: number): void {
   folder.timer?.();
   folder.timer = afterRest(() => {
     folder.timer = null;
     send(root, folder);
-  }, CAMERA_REST_MS);
+  }, ms);
 }
 
 /**
@@ -197,7 +202,7 @@ export function noteLastPlaceCamera(root: string, view: MapCameraView, camera: L
     send(root, folder);
     return;
   }
-  sendAtRest(root, folder);
+  sendAtRest(root, folder, CAMERA_REST_MS);
 }
 
 /** Sends every write still waiting for its rest; the page is going away or out of sight. */
