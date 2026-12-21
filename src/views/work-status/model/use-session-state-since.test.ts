@@ -11,7 +11,7 @@ const tracks = (startedAtS: number) => buildWorkTracks({
   status: 'ready', root: '/repo', repository: 'repo', host: null, baseBranch: 'main',
   worktrees: [{
     id: 'a', path: '/repo/a', branch: 'feat/a', head: 'h', mainCheckout: false, missing: false, standing: 'ahead', ahead: 1,
-    lastCommitAt: null, lastCommitAuthor: null, lock: null, acpPid: null, agentProcesses: [{ pid: 41, tool: 'claudeCode', startedAt: startedAtS }],
+    lastCommitAt: null, lastCommitAuthor: null, lock: null, acpPid: null, agentProcesses: [{ pid: 41, tool: 'claudeCode', startedAt: startedAtS, terminal: null }],
   }],
 });
 const rows = (state: AgentSessionRow['state']): AgentSessionRow[] => [{ worktreeId: 'a', pid: 41, state }];

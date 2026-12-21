@@ -46,7 +46,7 @@ describe('branchTitle', () => {
 
 describe('buildWorkTracks', () => {
   it('shows a worktree Codex works in under a Codex session, with the main checkout it also works in', () => {
-    const codex = { pid: 300, tool: 'codex' as const, startedAt: 3_000 };
+    const codex = { pid: 300, tool: 'codex' as const, startedAt: 3_000, terminal: null };
     const tracks = buildWorkTracks(snapshot([
       row('main', { mainCheckout: true, standing: 'base', branch: 'main', agentProcesses: [codex] }),
       row('codex-wt', { agentProcesses: [codex] }),
@@ -61,7 +61,7 @@ describe('buildWorkTracks', () => {
 
   it('keeps a lock an ended session left stuck while an agent runs a command in it', () => {
     const tracks = buildWorkTracks(snapshot([
-      row('left', { lock: { ...live(100, 1_000, 10), state: 'stale' }, agentProcesses: [{ pid: 300, tool: 'codex', startedAt: 3_000 }] }),
+      row('left', { lock: { ...live(100, 1_000, 10), state: 'stale' }, agentProcesses: [{ pid: 300, tool: 'codex', startedAt: 3_000, terminal: null }] }),
     ]));
     expect(tracks.stuck.map(track => track.key)).toEqual(['left']);
     expect(tracks.sessions).toEqual([]);
@@ -69,7 +69,7 @@ describe('buildWorkTracks', () => {
 
   it('orders a session seen only by its processes after a locking session, whoever started first', () => {
     const tracks = buildWorkTracks(snapshot([
-      row('codex-wt', { agentProcesses: [{ pid: 300, tool: 'codex', startedAt: 1 }] }),
+      row('codex-wt', { agentProcesses: [{ pid: 300, tool: 'codex', startedAt: 1, terminal: null }] }),
       row('locked', { lock: live(100, 1_000, 10) }),
     ]));
     expect(tracks.sessions.map(session => session.tool)).toEqual(['claudeCode', 'codex']);
@@ -79,7 +79,7 @@ describe('buildWorkTracks', () => {
   it('counts a Claude Code session once when it both locks a worktree and runs commands in another', () => {
     const tracks = buildWorkTracks(snapshot([
       row('locked', { lock: live(100, 1_000, 10) }),
-      row('commands', { agentProcesses: [{ pid: 100, tool: 'claudeCode', startedAt: 1_001 }] }),
+      row('commands', { agentProcesses: [{ pid: 100, tool: 'claudeCode', startedAt: 1_001, terminal: null }] }),
     ]));
     expect(tracks.sessions.map(session => session.tracks.map(track => track.key).sort())).toEqual([['commands', 'locked']]);
   });
@@ -149,7 +149,7 @@ describe('buildWorkTracks', () => {
 describe('planRooms', () => {
   const NOW_MS = 1_795_300_000_000;
   const recent = Math.floor(NOW_MS / 1000) - 600;
-  const working = (pid: number) => ({ agentProcesses: [{ pid, tool: 'claudeCode' as const, startedAt: 1_000 }] });
+  const working = (pid: number) => ({ agentProcesses: [{ pid, tool: 'claudeCode' as const, startedAt: 1_000, terminal: null }] });
   const plan = (rows: WorktreeRow[], seen?: Map<string, number>) => planRooms(buildWorkTracks(snapshot(rows)), NOW_MS, seen);
   const keys = (rooms: { key: string }[]) => rooms.map(room => room.key);
 
@@ -158,7 +158,7 @@ describe('planRooms', () => {
       row('idle', { lock: live(100, 1_000, NOW_MS - 60_000), lastCommitAt: recent }),
       row('runs', { lock: live(100, 1_000, NOW_MS - 50_000), ...working(100) }),
       row('other', { lock: live(200, 2_000, NOW_MS - 40_000), ...working(200) }),
-      row('codex', { agentProcesses: [{ pid: 300, tool: 'codex', startedAt: 3_000 }] }),
+      row('codex', { agentProcesses: [{ pid: 300, tool: 'codex', startedAt: 3_000, terminal: null }] }),
       row('ended', { lock: { ...live(9, 9, 9), state: 'stale' } }),
       row('nobody', { lastCommitAt: recent }),
     ]);
@@ -169,14 +169,14 @@ describe('planRooms', () => {
 
   it('gives each session one room before any session gets a second, and two tools in one folder go first', () => {
     const busy = Array.from({ length: 5 }, (_, index) => row(`a${index}`, { lock: live(100, 1_000, index + 1), ...working(100) }));
-    const pair = row('pair', { lock: live(200, 2_000, 1), agentProcesses: [{ pid: 200, tool: 'claudeCode', startedAt: 2_000 }, { pid: 300, tool: 'codex', startedAt: 3_000 }] });
+    const pair = row('pair', { lock: live(200, 2_000, 1), agentProcesses: [{ pid: 200, tool: 'claudeCode', startedAt: 2_000, terminal: null }, { pid: 300, tool: 'codex', startedAt: 3_000, terminal: null }] });
     const rooms = planRooms(buildWorkTracks(snapshot([...busy, pair, row('b0', { lock: live(400, 4_000, 1), ...working(400) })])), NOW_MS, new Map(), 4);
     expect(keys(rooms.stage)).toEqual(['a0', 'a1', 'pair', 'b0']);
     expect(rooms.workingBelow).toBe(3);
   });
 
   it('numbers the second tool in a shared folder as its own session and gives it a floor', () => {
-    const pair = row('pair', { lock: live(100, 1_000, 1), agentProcesses: [{ pid: 100, tool: 'claudeCode', startedAt: 1_000 }, { pid: 300, tool: 'codex', startedAt: 3_000 }] });
+    const pair = row('pair', { lock: live(100, 1_000, 1), agentProcesses: [{ pid: 100, tool: 'claudeCode', startedAt: 1_000, terminal: null }, { pid: 300, tool: 'codex', startedAt: 3_000, terminal: null }] });
     const tracks = buildWorkTracks(snapshot([pair]));
     const codex = tracks.sessions.find(session => session.tool === 'codex');
     expect(codex).toMatchObject({ ordinal: 1, tracks: [] });
@@ -186,7 +186,7 @@ describe('planRooms', () => {
   });
 
   it('counts a two-tool room as its session turn, so another session comes next', () => {
-    const pair = row('pair', { lock: live(100, 1_000, 1), agentProcesses: [{ pid: 100, tool: 'claudeCode', startedAt: 1_000 }, { pid: 300, tool: 'codex', startedAt: 3_000 }] });
+    const pair = row('pair', { lock: live(100, 1_000, 1), agentProcesses: [{ pid: 100, tool: 'claudeCode', startedAt: 1_000, terminal: null }, { pid: 300, tool: 'codex', startedAt: 3_000, terminal: null }] });
     const same = row('same', { lock: live(100, 1_000, 2), ...working(100) });
     const other = row('other', { lock: live(200, 2_000, 1), ...working(200) });
     const rooms = planRooms(buildWorkTracks(snapshot([pair, same, other])), NOW_MS, new Map(), 2);
@@ -212,7 +212,7 @@ describe('planRooms', () => {
   });
 
   it('names both tools when two work in one folder', () => {
-    const rooms = plan([row('both', { lock: live(100, 1_000, 5), agentProcesses: [{ pid: 300, tool: 'codex', startedAt: 2 }] })]);
+    const rooms = plan([row('both', { lock: live(100, 1_000, 5), agentProcesses: [{ pid: 300, tool: 'codex', startedAt: 2, terminal: null }] })]);
     expect(rooms.stage[0].state).toEqual({ kind: 'working', tools: ['claudeCode', 'codex'] });
   });
 
@@ -257,7 +257,7 @@ describe('keepSessionIdentity', () => {
 describe('withActivity', () => {
   it('joins a read onto its worktree without moving any room', () => {
     const tracks = buildWorkTracks(snapshot([row('a', { lock: live(7, 1, 1) }), row('b')]));
-    const read = { stamp: 's', commits: [{ hash: 'abc1234', subject: 'fix: 한국어 🚀', at: 1 }], uncommitted: 0, latestFile: null, onBase: false, files: [] };
+    const read = { stamp: 's', commits: [{ hash: 'abc1234', subject: 'fix: 한국어 🚀', at: 1 }], uncommitted: 0, latestFile: null, onBase: false, files: [], behind: null, unpushed: null, committedFiles: [], committedCount: null };
     const joined = withActivity(tracks, new Map([['b', read]]));
     expect(joined.unheld[0].activity).toBe(read);
     expect(joined.sessions[0].tracks[0]).toBe(tracks.sessions[0].tracks[0]);

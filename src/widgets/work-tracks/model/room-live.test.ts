@@ -17,7 +17,7 @@ function room(): RoomEntry {
   const worktree: WorktreeRow = {
     id: 'a', path: '/repo/a', branch: 'feat/a', head: 'abc', mainCheckout: false, missing: false, standing: 'ahead', ahead: 1,
     lastCommitAt: NOW_MS / 1000 - 60, lastCommitAuthor: 'stark', lock: null, acpPid: null,
-    agentProcesses: [{ pid: 7, tool: 'claudeCode', startedAt: NOW_MS / 1000 - 600 }],
+    agentProcesses: [{ pid: 7, tool: 'claudeCode', startedAt: NOW_MS / 1000 - 600, terminal: null }],
   };
   const snapshot: WorkStatusSnapshot = { status: 'ready', root: '/repo', repository: 'repo', host: 'github.com', baseBranch: 'main', worktrees: [worktree] };
   return planRooms(buildWorkTracks(snapshot), NOW_MS).stage[0];

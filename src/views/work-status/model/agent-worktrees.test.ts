@@ -38,7 +38,7 @@ describe('agentWorktreesOf', () => {
   it('keeps the worktrees a live session holds or an agent works in, and counts the ended, merged and idle ones for the folded line', () => {
     const all = tracksOf([
       row('held', { lock: lock('live') }),
-      row('codex', { agentProcesses: [{ pid: 300, tool: 'codex', startedAt: 3_000 }] }),
+      row('codex', { agentProcesses: [{ pid: 300, tool: 'codex', startedAt: 3_000, terminal: null }] }),
       row('ended', { lock: lock('stale') }),
       row('merged', { standing: 'merged', ahead: 0 }),
       row('idle'),
@@ -51,7 +51,7 @@ describe('agentWorktreesOf', () => {
 
   it('keeps a merged worktree while an agent still works in it', () => {
     const all = tracksOf([
-      row('merged-at-work', { standing: 'merged', ahead: 0, agentProcesses: [{ pid: 301, tool: 'codex', startedAt: 3_000 }] }),
+      row('merged-at-work', { standing: 'merged', ahead: 0, agentProcesses: [{ pid: 301, tool: 'codex', startedAt: 3_000, terminal: null }] }),
       row('merged-left', { standing: 'merged', ahead: 0 }),
     ]);
     const working = agentWorktreesOf(all);
