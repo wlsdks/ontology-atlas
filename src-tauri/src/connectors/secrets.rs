@@ -7,7 +7,10 @@ use serde_json::Value;
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::secrets::{CLEAR_FAILED, Step, StoredKey, is_cleared, keyring_failure};
+use crate::secrets::{
+    CLEAR_FAILED, Step, StoreFailure, StoredKey, is_cleared, keyring_failure, store_failure,
+    store_failure_error,
+};
 
 /// Distinct from the provider service so this group can be deleted alone.
 const SERVICE: &str = "Ontology Atlas Connectors";
@@ -146,14 +149,27 @@ pub async fn connector_secret_delete(secret_ref: String) -> Result<ConnectorSecr
 /// The substring check runs first because `acp_send` passes every line through here.
 pub(crate) fn resolve_secret_refs(line: &str) -> Result<String, String> {
     resolve_secret_refs_with(line, &|reference| {
-        entry(reference).ok()?.get_password().ok()
+        entry(reference)
+            .map_err(|_| None)?
+            .get_password()
+            .map_err(|err| store_failure(&err))
     })
 }
 
-pub(crate) fn resolve_secret_refs_with(
-    line: &str,
-    read: &dyn Fn(&str) -> Option<String>,
-) -> Result<String, String> {
+/// A token, or why there is none: `None` for no item, else the store's failure.
+type TokenRead<'a> = &'a dyn Fn(&str) -> Result<String, Option<StoreFailure>>;
+
+/// The references the line could not resolve, by their variable's name.
+#[derive(Default)]
+struct Unresolved {
+    missing: Vec<String>,
+    /// A saved token the store would not give: told before any missing one, or the person
+    /// re-enters a token that exists.
+    failed: Option<StoreFailure>,
+    failed_names: Vec<String>,
+}
+
+pub(crate) fn resolve_secret_refs_with(line: &str, read: TokenRead<'_>) -> Result<String, String> {
     if !line.contains(SECRET_REF_KEY) {
         return Ok(line.to_string());
     }
@@ -162,20 +178,25 @@ pub(crate) fn resolve_secret_refs_with(
         // Not JSON, so not ours to rewrite; only this bridge writes the marker.
         Err(_) => return Ok(line.to_string()),
     };
-    let mut missing: Vec<String> = Vec::new();
-    substitute_in_servers(&mut root, read, &mut missing);
-    if !missing.is_empty() {
-        // Names the variable, never the reference value or the token.
-        return Err(coded("connector-secret-missing", missing.join(", ")));
+    let mut unresolved = Unresolved::default();
+    substitute_in_servers(&mut root, read, &mut unresolved);
+    // Names the variable, never the reference value or the token.
+    if let Some(failure) = unresolved.failed {
+        return Err(store_failure_error(
+            failure,
+            &unresolved.failed_names.join(", "),
+        ));
+    }
+    if !unresolved.missing.is_empty() {
+        return Err(coded(
+            "connector-secret-missing",
+            unresolved.missing.join(", "),
+        ));
     }
     serde_json::to_string(&root).map_err(|err| coded("acp-line-rewrite-failed", err))
 }
 
-fn substitute_in_servers(
-    root: &mut Value,
-    read: &dyn Fn(&str) -> Option<String>,
-    missing: &mut Vec<String>,
-) {
+fn substitute_in_servers(root: &mut Value, read: TokenRead<'_>, unresolved: &mut Unresolved) {
     let Some(servers) = root
         .get_mut("params")
         .and_then(|params| params.get_mut("mcpServers"))
@@ -190,7 +211,7 @@ fn substitute_in_servers(
             };
             for entry in entries.iter_mut() {
                 if let Some(map) = entry.as_object_mut() {
-                    substitute_entry(map, read, missing);
+                    substitute_entry(map, read, unresolved);
                 }
             }
         }
@@ -199,8 +220,8 @@ fn substitute_in_servers(
 
 fn substitute_entry(
     map: &mut serde_json::Map<String, Value>,
-    read: &dyn Fn(&str) -> Option<String>,
-    missing: &mut Vec<String>,
+    read: TokenRead<'_>,
+    unresolved: &mut Unresolved,
 ) {
     let Some(reference) = map
         .get(SECRET_REF_KEY)
@@ -215,13 +236,18 @@ fn substitute_entry(
         .and_then(Value::as_str)
         .unwrap_or("(unnamed)")
         .to_string();
-    match validate_secret_ref(&reference).ok().and_then(read) {
-        Some(value) => {
+    // The caller refuses the whole line on any failure, so no half-formed entry is sent.
+    match validate_secret_ref(&reference)
+        .map_err(|_| None)
+        .and_then(read)
+    {
+        Ok(value) => {
             map.insert("value".to_string(), Value::String(value));
         }
-        None => {
-            // The caller refuses the whole line, so no half-formed entry is sent.
-            missing.push(label);
+        Err(None) => unresolved.missing.push(label),
+        Err(Some(failure)) => {
+            unresolved.failed.get_or_insert(failure);
+            unresolved.failed_names.push(label);
         }
     }
 }
@@ -230,12 +256,15 @@ fn substitute_entry(
 mod tests {
     use super::*;
 
-    fn reader<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+    fn reader<'a>(
+        pairs: &'a [(&'a str, &'a str)],
+    ) -> impl Fn(&str) -> Result<String, Option<StoreFailure>> + 'a {
         move |reference: &str| {
             pairs
                 .iter()
                 .find(|(key, _)| *key == reference)
                 .map(|(_, value)| (*value).to_string())
+                .ok_or(None)
         }
     }
 
@@ -296,6 +325,29 @@ mod tests {
         assert!(error.starts_with("connector-secret-missing"));
         assert!(error.contains("NOTION_TOKEN"));
         assert!(!error.contains("connector:c1"));
+    }
+
+    /// A token behind a locked store is not missing: the line names the store's outcome and the
+    /// variable, never the reference or the token.
+    #[test]
+    fn a_token_the_store_will_not_give_is_never_told_as_missing() {
+        let reference = "connector:c-locked:NOTION_TOKEN";
+        let stored = entry(reference).unwrap();
+        stored.set_password("secret_live").unwrap();
+        let mock_entry = keyring_core::Entry::new_in_store(
+            &crate::secrets::test_key_store(),
+            SERVICE,
+            reference,
+        )
+        .unwrap();
+        let mock: &keyring_core::mock::Cred = mock_entry.as_any().downcast_ref().unwrap();
+        mock.set_error(keyring_core::Error::NoStorageAccess("locked".into()));
+        let line = r#"{"params":{"mcpServers":[{"name":"notion","env":[{"name":"NOTION_TOKEN","__atlasSecretRef":"connector:c-locked:NOTION_TOKEN"}]}]}}"#;
+        let error = resolve_secret_refs(line).unwrap_err();
+        assert!(error.starts_with("key-store-locked"), "{error}");
+        assert!(error.contains("NOTION_TOKEN") && !error.contains("c-locked"));
+        assert!(!error.contains("secret_live"));
+        stored.delete_credential().unwrap();
     }
 
     #[test]
