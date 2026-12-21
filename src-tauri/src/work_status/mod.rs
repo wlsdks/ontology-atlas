@@ -116,13 +116,15 @@ pub fn work_status_fingerprint(
 /// `claude agents --json` every ten seconds, or a second after a Claude Code process appears or
 /// ends, with no network; `None` while one runs or while the person has the read switched off.
 /// `read_serial` is the serial of the answer the page holds, a plain integer and nothing else: an
-/// answer that has not changed since comes without rows.
+/// answer that has not changed since comes without rows. `steps` is true only from Running: with
+/// the steps read on, its rows carry each agent's steps, read every 5 s; any other ask drops them.
 #[tauri::command(async)]
 pub fn work_status_agent_sessions(
     app: AppHandle,
     sessions: State<'_, AcpSessions>,
     repository_path: String,
     read_serial: Option<u64>,
+    steps: bool,
 ) -> Option<agent_sessions::SessionsRead> {
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
@@ -137,6 +139,7 @@ pub fn work_status_agent_sessions(
             &agent_processes::agent_processes(&acp_pids),
             &working_folder,
             read_serial,
+            steps,
         )
     })
 }

@@ -100,8 +100,10 @@ struct Reader {
     /// The person switched session names off: the list is read without them.
     names_off: bool,
     pace: Pace,
-    /// The session files' own pace.
+    /// The session files' own pace, kept for steps asks.
     records_pace: RecordsPace,
+    /// The person switched the steps read off: no ask reads steps, whatever it says.
+    steps_switched_off: bool,
     status: ReadStatus,
     listed: Vec<ListedSession>,
     #[cfg(target_os = "macos")]
@@ -126,11 +128,14 @@ pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(10);
 /// last one; `None` while another read runs or the read is switched off. A list that cannot be
 /// read leaves no rows, so rooms keep the words they had. An ask holding the current serial gets
 /// no rows.
+/// Steps are read only for an ask that says `steps` (Running's) while the person leaves the steps
+/// read on; any other ask reads without them and drops every step held at once.
 pub(super) fn sessions_read(
     root: &Path,
     processes: &[AgentProcess],
     working_folder: &Path,
     held_serial: Option<u64>,
+    steps_ask: bool,
 ) -> Option<SessionsRead> {
     let mut guard = READER.try_lock().ok()?;
     let reader = guard.get_or_insert_with(Reader::default);
@@ -146,11 +151,20 @@ pub(super) fn sessions_read(
         reader.pace.read_ended(Instant::now());
         reader.take(status, listed);
     }
-    // The files follow the last list's sessions on their own pace, and with each list read.
-    // Rows some home gave are followed even when another home's call failed.
+    // The files follow the last list's sessions with each list read and, for a steps ask, on
+    // their own pace. Rows some home gave are followed even when another home's call failed.
+    #[cfg(target_os = "macos")]
+    let (with_steps, steps_changed) = reader.steps_for_ask(steps_ask);
+    #[cfg(not(target_os = "macos"))]
+    let _ = steps_ask;
     #[cfg(target_os = "macos")]
     if !sessions.is_empty()
-        && (list_read || reader.records_pace.due(Instant::now()))
+        && files_due(
+            list_read,
+            steps_changed,
+            with_steps,
+            reader.records_pace.due(Instant::now()),
+        )
         && (reader.status == ReadStatus::Read || !reader.listed.is_empty())
     {
         reader.records_pace.read_at(Instant::now());
@@ -172,7 +186,27 @@ pub(super) fn sessions_read(
     Some(reader.answer(&sessions, &worktrees, held_serial))
 }
 
+/// Whether an ask reads the session files: with each list read, at once when the steps read
+/// changed, and on the 5 s pace only for an ask that reads steps.
+fn files_due(list_read: bool, steps_changed: bool, with_steps: bool, records_due: bool) -> bool {
+    list_read || steps_changed || (with_steps && records_due)
+}
+
 impl Reader {
+    /// Whether this ask reads steps: it says so and the person leaves the switch on. A change
+    /// forgets every session followed, so no step outlives a stepless ask, and raises the serial.
+    /// Whether it reads steps, and whether that changed.
+    #[cfg(target_os = "macos")]
+    fn steps_for_ask(&mut self, steps_ask: bool) -> (bool, bool) {
+        let with_steps = steps_ask && !self.steps_switched_off;
+        let changed = self.follower.set_steps(with_steps);
+        if changed {
+            self.serial += 1;
+            self.records_pace.forget();
+        }
+        (with_steps, changed)
+    }
+
     /// Holds a read's status and list, raising the serial when either changed.
     fn take(&mut self, status: ReadStatus, listed: Vec<ListedSession>) {
         if status != self.status || listed != self.listed {
@@ -250,19 +284,18 @@ pub(super) fn set_reading(on: bool) {
 
 /// Whether the person leaves the steps read on (on by default). Off forgets every step held at
 /// once, waiting out a read in flight, and the files are then read without tool names, inputs or
-/// results; on reads them again at the next ask. The same choice again changes nothing.
+/// results; on reads them again at the next steps ask. The same choice again changes nothing.
 pub(super) fn set_steps_read(on: bool) {
     let Ok(mut guard) = READER.lock() else {
         return;
     };
     let reader = guard.get_or_insert_with(Reader::default);
+    reader.steps_switched_off = !on;
     #[cfg(target_os = "macos")]
-    if reader.follower.set_steps(on) {
+    if !on && reader.follower.set_steps(false) {
         reader.serial += 1;
         reader.records_pace.forget();
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = (reader, on);
 }
 
 /// Whether the person leaves session names on. Off drops every name held at once, waiting out a

@@ -1145,3 +1145,43 @@ mod each_config_home {
         }
     }
 }
+
+/// Review: steps are read only for Running's ask while the switch is on, and any other ask drops
+/// every step held at once and reads the files only with the list, as before steps.
+#[cfg(target_os = "macos")]
+#[test]
+fn steps_follow_the_ask_and_the_switch() {
+    let mut reader = super::Reader::default();
+    assert_eq!(reader.steps_for_ask(true), (true, false), "on by default");
+    let serial = reader.serial;
+    assert_eq!(reader.steps_for_ask(false), (false, true));
+    assert!(!reader.follower.steps_on(), "a stepless ask drops them");
+    assert_eq!(reader.serial, serial + 1, "rows go out again without steps");
+    assert_eq!(reader.steps_for_ask(false), (false, false));
+    assert_eq!(reader.steps_for_ask(true), (true, true));
+    reader.steps_switched_off = true;
+    assert_eq!(reader.steps_for_ask(true), (false, true), "the switch wins");
+}
+
+#[test]
+fn the_five_second_pace_holds_for_steps_asks_only() {
+    let reads_with = |with_steps: bool| {
+        let start = Instant::now();
+        let mut pace = RecordsPace::default();
+        let mut reads = 0;
+        for second in (0..3600).step_by(2) {
+            let now = start + Duration::from_secs(second);
+            if super::files_due(second % 10 == 0, false, with_steps, pace.due(now)) {
+                pace.read_at(now);
+                reads += 1;
+            }
+        }
+        reads
+    };
+    assert_eq!(reads_with(false), 360, "only with each 10 s list read");
+    assert!(reads_with(true) >= 600, "{}", reads_with(true));
+    assert!(
+        super::files_due(false, true, false, false),
+        "a change reads at once"
+    );
+}

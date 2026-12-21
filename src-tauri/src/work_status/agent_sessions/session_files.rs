@@ -153,6 +153,11 @@ impl Follower {
         true
     }
 
+    #[cfg(test)]
+    pub(crate) fn steps_on(&self) -> bool {
+        !self.steps_off
+    }
+
     pub(crate) fn facts(&self, key: &SessionKey) -> Option<&SessionFacts> {
         self.sessions.get(key)?.facts.as_ref()
     }
