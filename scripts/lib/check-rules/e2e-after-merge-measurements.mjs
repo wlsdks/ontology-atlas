@@ -113,6 +113,9 @@ export const rules = [
     /^src\/app\/providers\/AppShell\.tsx$/,
     under('src/features/vault-switch'),
   ]),
+  spec(5355, 'library/library-turn-background.spec.ts', 'the rail tiles a Library turn is walked across changed', [
+    under('src/widgets/app-nav-rail'),
+  ]),
   // Page widths, contrast and locales
   spec(5360, 'design-audits/responsive-overflow-audit.spec.ts', 'page widths or the shell changed', PAGE_WIDTHS),
   spec(5361, 'design-audits/hover-contrast.spec.ts', 'a stylesheet that sets hover colours changed', STYLESHEETS),
