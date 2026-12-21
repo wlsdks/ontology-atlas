@@ -158,7 +158,8 @@ mod tests {
     }
 
     /// Every worker waits in place for a word that only another task of the same runtime can
-    /// send. Without the hand-over no worker is left to run that task, and nothing ever arrives.
+    /// send, and that task starts once all of them wait. Without the hand-over no worker is left
+    /// to start waiting or to run it.
     #[test]
     fn work_waiting_in_place_leaves_the_runtime_its_workers() {
         const WORKERS: usize = 2;
@@ -166,29 +167,33 @@ mod tests {
             .worker_threads(WORKERS)
             .build()
             .expect("a runtime starts");
-        let (released_to, released) = mpsc::channel();
-        let waiting: Vec<_> = (0..WORKERS)
+        let (waiting_to, waiting) = mpsc::channel();
+        let (words, tasks): (Vec<_>, Vec<_>) = (0..WORKERS)
             .map(|_| {
                 let (word_to, word) = mpsc::channel::<()>();
-                let released_to = released_to.clone();
+                let waiting_to = waiting_to.clone();
                 let task = runtime.spawn(async move {
-                    in_place(|| word.recv_timeout(HANG_DETECTOR).is_ok())
-                        && released_to.send(()).is_ok()
+                    in_place(|| {
+                        waiting_to.send(()).is_ok() && word.recv_timeout(HANG_DETECTOR).is_ok()
+                    })
                 });
                 (word_to, task)
             })
-            .collect();
-        let (words, tasks): (Vec<_>, Vec<_>) = waiting.into_iter().unzip();
+            .unzip();
+        for _ in 0..WORKERS {
+            waiting
+                .recv_timeout(HANG_DETECTOR)
+                .expect("every task reached its wait");
+        }
+        let (sent_to, sent) = mpsc::channel();
         runtime.spawn(async move {
             for word in words {
                 let _ = word.send(());
             }
+            let _ = sent_to.send(());
         });
-        for _ in 0..WORKERS {
-            released
-                .recv_timeout(HANG_DETECTOR)
-                .expect("the task that frees the waiting workers ran");
-        }
+        sent.recv_timeout(HANG_DETECTOR)
+            .expect("the task that frees the waiting workers ran");
         for task in tasks {
             assert!(runtime.block_on(task).expect("the waiting task ended"));
         }

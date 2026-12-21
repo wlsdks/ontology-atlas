@@ -145,7 +145,9 @@ pub fn work_status_agent_sessions(
 /// program, and the last list leaves memory.
 #[tauri::command(async)]
 pub fn work_status_set_agent_sessions_read(on: bool) {
-    agent_sessions::set_reading(on);
+    crate::blocking::in_place(|| {
+        agent_sessions::set_reading(on);
+    })
 }
 
 /// One stamp per worktree from stats of its `HEAD`, `index` and reflog; the page reads a
@@ -190,7 +192,9 @@ pub fn work_status_merged_count(
 /// names and the names held leave memory at once; on, they return with the next list read.
 #[tauri::command(async)]
 pub fn work_status_set_session_names(on: bool) {
-    agent_sessions::set_names(on);
+    crate::blocking::in_place(|| {
+        agent_sessions::set_names(on);
+    })
 }
 
 /// How many files changed in each drawn worktree, per 10 s step for the last hour, and when the
@@ -266,5 +270,7 @@ pub fn work_status_load(
 /// sample held, so the first sample after it has no CPU figure.
 #[tauri::command(async)]
 pub fn work_status_set_load(on: bool) {
-    load::set_reading(on);
+    crate::blocking::in_place(|| {
+        load::set_reading(on);
+    })
 }

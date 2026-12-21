@@ -686,9 +686,11 @@ pub(crate) fn acp_permission_verdict(
     session_id: String,
     file_path: Option<String>,
 ) -> String {
-    let verdict =
-        permission_verdict_for_session(&sessions, &starts, &session_id, file_path.as_deref());
-    verdict_wire_name(verdict).to_string()
+    crate::blocking::in_place(|| {
+        let verdict =
+            permission_verdict_for_session(&sessions, &starts, &session_id, file_path.as_deref());
+        verdict_wire_name(verdict).to_string()
+    })
 }
 
 /// `allow-inside-code-folder` when a shell command only reads inside the session's code folder or

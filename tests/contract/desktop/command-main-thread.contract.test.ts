@@ -241,10 +241,11 @@ const MAIN_THREAD_DEBT_BASELINE = 5;
  * `(async)` commands whose every call stays in the app's memory, so they run on the runtime's
  * worker as they are. Any other hands the worker on with `crate::blocking::in_place` before it
  * waits: once as many commands wait as the runtime has workers, nothing else on it moves.
+ * This file sees a wait only in the command's own file, one call deep. A wait in another file, or
+ * a lock another thread keeps while it waits, is for whoever adds a name here to rule out.
  */
 const NEVER_WAIT_ON_A_WORKER: { file: string; fn: string; because: string }[] = [
-  { file: 'acp/session.rs', fn: 'acp_permission_verdict', because: 'reads the verdict the session map already holds' },
-  { file: 'audit_read.rs', fn: 'audit_read_cancel', because: 'drops one reader from the registry in memory' },
+  { file: 'audit_read.rs', fn: 'audit_read_cancel', because: 'drops one reader from the registry, behind a lock no holder keeps across a wait' },
   { file: 'library/round_texts.rs', fn: 'read_round_texts', because: 'reads the round out of texts the page sent' },
   { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_prepare', because: 'checks and prints one record from its input' },
   { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_verify', because: 'checks one record text' },
@@ -257,13 +258,7 @@ const NEVER_WAIT_ON_A_WORKER: { file: string; fn: string; because: string }[] = 
   { file: 'vault/edit.rs', fn: 'vault_edit_slug', because: 'derives a slug from a title' },
   { file: 'vault/note_texts.rs', fn: 'read_note_texts', because: 'parses texts the page sent' },
   { file: 'vault/recorded_unknowns.rs', fn: 'recorded_unknowns_in_texts', because: 'reads the unknowns out of texts the page sent' },
-  { file: 'work_status/cleanup.rs', fn: 'work_status_cleanup_plan', because: 'where no cleanup exists, only says so; elsewhere it hands on' },
-  { file: 'work_status/cleanup.rs', fn: 'work_status_cleanup_run', because: 'where no cleanup exists, only says so; elsewhere it hands on' },
-  { file: 'work_status/cleanup.rs', fn: 'work_status_cleanup_put_back', because: 'where no cleanup exists, only says so; elsewhere it hands on' },
-  { file: 'work_status/cleanup.rs', fn: 'work_status_cleanup_close', because: 'forgets the offered plan in memory' },
-  { file: 'work_status/mod.rs', fn: 'work_status_set_agent_sessions_read', because: 'sets one switch in memory' },
-  { file: 'work_status/mod.rs', fn: 'work_status_set_session_names', because: 'sets one switch in memory' },
-  { file: 'work_status/mod.rs', fn: 'work_status_set_load', because: 'sets one switch in memory' },
+  { file: 'work_status/cleanup.rs', fn: 'work_status_cleanup_close', because: 'forgets the offered plan, behind a lock no holder keeps across a wait' },
 ];
 
 /** Steps of `setup` in `lib.rs`, which runs on the main thread before the window shows, so a wait there delays every launch. */
@@ -361,11 +356,23 @@ function blockingCallsOf(body: string, fn: string): string[] {
   );
 }
 
-/** Each body of command `fn` that does not hand its worker on, with what it or a helper beside it waits on. */
+const BUILDS_A_VALUE = new Set(['Err', 'Ok', 'Some', 'into', 'to_string']);
+
+/** Whether a body calls nothing: the answer of a platform that lacks the command. */
+function onlyAnswersAConstant(own: string, fn: string): boolean {
+  const block = codeOnly(own).split(/\{\n/).slice(1).join('{\n');
+  const calls = [...block.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:::<[^>]*>)?\(/g)].map((match) => match[1]);
+  return calls.every((name) => name !== fn && BUILDS_A_VALUE.has(name));
+}
+
+/**
+ * Each body of command `fn` that neither hands its worker on nor only answers a constant, with
+ * what it or a helper beside it waits on. A command built per platform has one body for each.
+ */
 function bodiesHoldingAWorker(body: string, fn: string): { waits: string[] }[] {
   const bodies = functionBodies(body, fn);
   return bodies
-    .filter((own) => !/\bin_place\(/.test(codeOnly(own)))
+    .filter((own) => !/\bin_place\(/.test(codeOnly(own)) && !onlyAnswersAConstant(own, fn))
     .map((own) => {
       const withoutItsTwins = bodies.filter((twin) => twin !== own).reduce((text, twin) => text.replace(twin, ''), body);
       return { waits: blockingCallsOf(withoutItsTwins, fn) };
@@ -487,7 +494,12 @@ describe('a command that waits hands its async worker on', () => {
       bodiesHoldingAWorker(source(file), fn).flatMap(({ waits }) => waits.map((call) => `${file}::${fn}: ${call}`)),
     );
 
+    const handsOnElsewhere = NEVER_WAIT_ON_A_WORKER.filter(({ file, fn }) =>
+      functionBodies(source(file), fn).some((own) => /\bin_place\(/.test(codeOnly(own))),
+    ).map(({ file, fn }) => `${file}::${fn}`);
+
     expect(stale, 'these hand the worker on, or are no `(async)` command on a plain fn; drop them from the list').toEqual([]);
+    expect(handsOnElsewhere, 'a listed name covers every body of its command, and one of these hands on: drop the name').toEqual([]);
     expect(contradicted, 'a command that waits hands its worker on').toEqual([]);
   });
 
@@ -500,8 +512,18 @@ describe('a command that waits hands its async worker on', () => {
     ].join('\n');
     const holds = handsOn.replace('crate::blocking::in_place(|| ', '// in_place( only in a comment\n    (').replace('to_string()))', 'to_string())');
 
+    const builtPerPlatform = [
+      holds.replace('#[tauri::command(async)]', '#[cfg(not(windows))]\n#[tauri::command(async)]'),
+      '#[cfg(windows)]',
+      '#[tauri::command(async)]',
+      'pub fn read(_path: String) -> Result<String, String> {',
+      '    Err(UNSUPPORTED.into())',
+      '}',
+    ].join('\n');
+
     expect(bodiesHoldingAWorker(handsOn, 'read')).toEqual([]);
     expect(bodiesHoldingAWorker(holds, 'read')).toEqual([{ waits: ['read waits on the disk'] }]);
+    expect(bodiesHoldingAWorker(builtPerPlatform, 'read')).toEqual([{ waits: ['read waits on the disk'] }]);
   });
 });
 

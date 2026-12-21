@@ -13,15 +13,16 @@ result: "in a stand-alone model with 4 threads and 4 waiting commands: other wor
 
 The app answers the page's requests ("commands") on a small fixed set of threads, one for each
 processor core. The same threads carry everything else that runs in the background: an agent's
-conversation, a download, a timer. 119 commands waited on a disk, on Git or on another program
-while they held one of those threads. As soon as as many of them waited as there are threads,
-nothing else moved until one came back. On a computer with four cores, four are enough.
+conversation, a download, a timer. 123 commands waited on a disk, on Git, on another program or on
+a lock that such work holds, while they held one of those threads. As soon as as many of them
+waited as there are threads, nothing else moved until one came back. On a computer with four
+cores, four are enough.
 
 ## What we did
 
 Each of those commands now tells the runtime, before it waits, that its thread is about to stand
 still. The runtime then moves the other work to a spare thread. The call is one line around the
-command's body, `in_place` in `src-tauri/src/blocking.rs`. 21 commands that only work on values
+command's body, `in_place` in `src-tauri/src/blocking.rs`. 14 commands that only work on values
 in memory stay as they were, each listed with its reason in
 `tests/contract/desktop/command-main-thread.contract.test.ts`, which refuses a new command that
 waits without the call.
@@ -41,7 +42,8 @@ that calls one.
 
 ## What it can miss, and when to go back
 
-A command whose wait hides in another file than its own is not seen by the contract. The call
+The contract sees a wait only in the command's own file. A wait in another file, or a lock that
+other work keeps while it waits, is not seen: four such commands were found by review. The call
 fails on a runtime with a single thread; the app's runtime has several.
 
 ## Where the idea came from
