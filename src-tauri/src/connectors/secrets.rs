@@ -2,13 +2,12 @@
 //! in `crate::secrets`. The WebView writes a `__atlasSecretRef` reference, never a value, and
 //! an unresolvable reference stops the session rather than attaching an empty token.
 
-use keyring::Entry;
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::secrets::{CLEAR_FAILED, Step, is_cleared, keyring_failure};
+use crate::secrets::{CLEAR_FAILED, Step, StoredKey, is_cleared, keyring_failure};
 
 /// Distinct from the provider service so this group can be deleted alone.
 const SERVICE: &str = "Ontology Atlas Connectors";
@@ -42,9 +41,8 @@ fn is_name_char(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' || ch == '.'
 }
 
-fn entry(reference: &str) -> Result<Entry, String> {
-    let account = validate_secret_ref(reference)?;
-    Entry::new(SERVICE, account).map_err(|err| keyring_failure("keychain-unavailable", &err))
+fn entry(reference: &str) -> Result<StoredKey<'_>, String> {
+    Ok(StoredKey::new(SERVICE, validate_secret_ref(reference)?))
 }
 
 /// Duplicated from `crate::secrets` so neither module can silently widen the other.
@@ -118,13 +116,13 @@ pub async fn connector_secret_delete(secret_ref: String) -> Result<ConnectorSecr
         let handle = entry(&secret_ref)?;
         let deleted = match handle.delete_credential() {
             Ok(()) => Step::Done,
-            Err(keyring::Error::NoEntry) => Step::Missing,
+            Err(keyring_core::Error::NoEntry) => Step::Missing,
             Err(_) => Step::Failed,
         };
         let readback = if deleted == Step::Done {
             match handle.get_password() {
                 Ok(_) => Step::Done,
-                Err(keyring::Error::NoEntry) => Step::Missing,
+                Err(keyring_core::Error::NoEntry) => Step::Missing,
                 Err(_) => Step::Failed,
             }
         } else {
@@ -392,7 +390,7 @@ mod tests {
             .split("#[cfg(test)]")
             .next()
             .unwrap();
-        assert!(body.contains("Err(keyring::Error::NoEntry) => Step::Missing"));
+        assert!(body.contains("Err(keyring_core::Error::NoEntry) => Step::Missing"));
         assert!(body.contains("if is_cleared(deleted, readback)"));
     }
 
