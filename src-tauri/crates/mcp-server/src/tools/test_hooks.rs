@@ -215,16 +215,15 @@ pub fn write_through_checkpoint(
         Some(before) => change.expecting_text(before),
         None => change.expecting_absent(),
     };
-    permit.apply(vec![entry], Reservations::Refuse(&reserved))?;
-    let output = ToolOutput::json(&Written { written: true })?;
+    let landed = permit.apply(vec![entry], Reservations::Refuse(&reserved))?;
     let share = if measure_panics {
         ShareMeasure::Measure(Box::new(measure_that_panics))
     } else {
         ShareMeasure::Unchanged
     };
-    Ok(WriteDone {
-        output,
-        record: WriteRecord::Wrote {
+    Ok(landed.done_as(
+        &Written { written: true },
+        WriteRecord::Wrote {
             activity: ActivityContent {
                 target: slug.clone(),
                 summary: format!("test write {slug}"),
@@ -234,5 +233,5 @@ pub fn write_through_checkpoint(
             concepts: ConceptEffect::new(vec![slug], vec![], vec![]),
             share,
         },
-    })
+    ))
 }

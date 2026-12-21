@@ -17,11 +17,11 @@ use super::removed_file::{too_much_before_asking, unread_notice};
 use super::sent_setting;
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
-use super::write_aftermath::{counts_after, post_write_maintenance};
+use super::write_aftermath::post_write_maintenance;
 use super::write_gates::{PreviewState, require_not_reserved};
 use super::write_guard::{NODE, Replaced, SentGuard, joined, revision_of};
 use crate::arguments::Arguments;
-use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
+use crate::audit::{ActivityContent, WriteDone, WriteRecord};
 use crate::error::ToolError;
 use crate::tools::argument_checks::{optional_boolean, required_non_blank_text};
 use crate::write_checkpoint::{Permit, UnaskedVault};
@@ -181,7 +181,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     // Built before the delete: once the file is gone, a failure here would lose the body it gives
     // back.
     let captured = captured_document(&fields, &source.body())?;
-    permit.apply(
+    let landed = permit.apply(
         vec![entered(
             PlanEntry::delete(path.clone()),
             &source.raw,
@@ -190,7 +190,6 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
     let after = post_write_maintenance(permit.context(), &[]);
-    let counts = counts_after(permit)?;
     let answer = head(true, false, &PreviewState::of(false, false, Vec::new()))
         .with_some("forced", (count > 0).then_some(Setting::Bool(true)))
         .with_some("backlinksAtDelete", (count > 0).then_some(rows))
@@ -198,9 +197,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .with("captured", captured)
         .with_some("notice", joined([guard.notice(), unread]))
         .with("postWriteMaintenance", after);
-    Ok(WriteDone {
-        output: output(answer)?,
-        record: WriteRecord::Wrote {
+    let share = landed.share();
+    Ok(landed.done(
+        answer,
+        WriteRecord::Wrote {
             activity: ActivityContent {
                 target: slug.clone(),
                 summary: format!("delete {slug}"),
@@ -208,7 +208,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 logged_as: None,
             },
             concepts: effect(&[], &[], &[&slug]),
-            share: ShareMeasure::Measure(Box::new(move || counts)),
+            share,
         },
-    })
+    ))
 }

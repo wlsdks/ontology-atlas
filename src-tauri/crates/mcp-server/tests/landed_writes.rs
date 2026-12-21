@@ -1,0 +1,255 @@
+//! A write is done when its files are written. What a tool does after that (reading the vault again
+//! for the counts of the share, the findings, the answer) cannot turn it into a failure or lose its
+//! audit line: here, every write path that reads the vault again after its last file meets a note an
+//! editor is saving at that moment (`planted_edits`, the `vault-read` order, left by `after-commit`).
+
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::indexing_slicing,
+    reason = "these tests start the program, plant the files a write meets and read answers by key"
+)]
+
+mod support;
+
+use serde_json::{Value, json};
+use support::vault::Vault;
+
+const NOTES: &str = "---\nuid: 11111111-1111-4111-8111-111111111111\nslug: notes\nkind: document\ntitle: Notes\nrelates: [other]\n---\n\nBody.\n";
+const OTHER: &str = "---\nuid: 22222222-2222-4222-8222-222222222222\nslug: other\nkind: document\ntitle: Other\n---\n\nLinks to [[notes]].\n";
+const THIRD: &str = "---\nuid: 33333333-3333-4333-8333-333333333333\nslug: third\nkind: document\ntitle: Third\n---\n\nThird.\n";
+const PLAN: &str = "# Plan\n\n## Rules\n\nAlways name the decision owner.\n";
+
+/// One write path: the tool, its arguments once the vault is planted, and what its answer holds
+/// where the write says it landed.
+struct Landing {
+    name: &'static str,
+    tool: &'static str,
+    arguments: fn(&mut Vault) -> Value,
+    landed: &'static str,
+    /// The tool the activity line names: a change of kind is logged as the tool it stands for.
+    logged: &'static str,
+    /// Whether the files say the write landed.
+    on_disk: fn(&Vault) -> bool,
+}
+
+fn revision(vault: &mut Vault, slug: &str) -> Value {
+    let read = vault.call("get_concepts", &json!({"slugs": [slug], "body": "full"}));
+    read.body["concepts"][0]["revision"].clone()
+}
+
+const LANDINGS: [Landing; 9] = [
+    Landing {
+        name: "a patch",
+        tool: "patch_concept",
+        arguments: |_| json!({"slug": "notes", "frontmatter": {"description": "x"}}),
+        landed: "/ok",
+        logged: "patch_concept",
+        on_disk: |vault| {
+            vault
+                .file("vault/notes.md")
+                .is_some_and(|text| text.contains("description: x"))
+        },
+    },
+    Landing {
+        name: "a batch of patches",
+        tool: "patch_concept",
+        arguments: |_| json!({"patches": [{"slug": "notes", "frontmatter": {"description": "x"}}]}),
+        landed: "/patches/0/ok",
+        logged: "patch_concept",
+        on_disk: |vault| {
+            vault
+                .file("vault/notes.md")
+                .is_some_and(|text| text.contains("description: x"))
+        },
+    },
+    Landing {
+        name: "a batch of new nodes",
+        tool: "add_concepts",
+        arguments: |_| json!({"concepts": [{"slug": "fresh", "kind": "document", "title": "Fresh"}]}),
+        landed: "/concepts/0/ok",
+        logged: "add_concepts",
+        on_disk: |vault| vault.file("vault/fresh.md").is_some(),
+    },
+    Landing {
+        name: "the retired single add",
+        tool: "add_concept",
+        arguments: |_| json!({"slug": "fresh", "kind": "document", "title": "Fresh"}),
+        landed: "/ok",
+        logged: "add_concept",
+        on_disk: |vault| vault.file("vault/fresh.md").is_some(),
+    },
+    Landing {
+        name: "a rename",
+        tool: "rename_concept",
+        arguments: |_| json!({"oldSlug": "third", "newSlug": "moved", "confirm": true}),
+        landed: "/ok",
+        logged: "rename_concept",
+        on_disk: |vault| {
+            vault.file("vault/moved.md").is_some() && vault.file("vault/third.md").is_none()
+        },
+    },
+    Landing {
+        name: "a change of kind",
+        tool: "rename_concept",
+        arguments: |vault| {
+            json!({"oldSlug": "third", "newKind": "project", "confirm": true,
+                "expected_revision": revision(vault, "third")})
+        },
+        landed: "/ok",
+        logged: "reclassify_concept",
+        on_disk: |vault| {
+            vault
+                .file("vault/third.md")
+                .is_none_or(|text| text.contains("kind: project"))
+        },
+    },
+    Landing {
+        name: "a merge",
+        tool: "merge_concepts",
+        arguments: |vault| {
+            json!({"fromSlug": "third", "intoSlug": "notes", "confirm": true,
+                "expected_revision": revision(vault, "third")})
+        },
+        landed: "/ok",
+        logged: "merge_concepts",
+        on_disk: |vault| vault.file("vault/third.md").is_none(),
+    },
+    Landing {
+        name: "a delete",
+        tool: "delete_concept",
+        arguments: |vault| json!({"slug": "third", "confirm": true, "expected_revision": revision(vault, "third")}),
+        landed: "/ok",
+        logged: "delete_concept",
+        on_disk: |vault| vault.file("vault/third.md").is_none(),
+    },
+    Landing {
+        name: "an absorb",
+        tool: "absorb_document",
+        arguments: |vault| {
+            vault.plant("outside/plan.md", PLAN);
+            json!({"filePath": vault.path("outside/plan.md").to_string_lossy(),
+                "allowOutsideRepo": true, "confirm": true})
+        },
+        landed: "/ok",
+        logged: "absorb_document",
+        on_disk: |vault| {
+            vault
+                .file("outside/plan.md")
+                .is_some_and(|text| text != PLAN)
+        },
+    },
+];
+
+/// Has the first whole-vault read after the next write's last file meet `other` being saved.
+fn plant_a_save_after_the_write(vault: &Vault) {
+    let order = vault.path("orders/vault-read");
+    vault.plant(
+        "orders/after-commit",
+        &format!("{}\nother", order.display()),
+    );
+}
+
+fn orders_left(vault: &Vault) -> Vec<String> {
+    std::fs::read_dir(vault.path("orders"))
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn activity_lines(vault: &Vault) -> Vec<Value> {
+    vault
+        .file("vault/.ontology-atlas/activity.jsonl")
+        .unwrap_or_default()
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("a whole line"))
+        .collect()
+}
+
+/// What a landed write got wrong when the vault could not be read again after it.
+fn judged(landing: &Landing, vault: &mut Vault) -> Vec<String> {
+    let arguments = (landing.arguments)(vault);
+    plant_a_save_after_the_write(vault);
+    let answer = vault.call(landing.tool, &arguments);
+    let name = landing.name;
+    let mut wrong = Vec::new();
+    let left = orders_left(vault);
+    if !left.is_empty() {
+        wrong.push(format!(
+            "{name}: the read never met the save: {left:?} left"
+        ));
+    }
+    if answer.is_error || answer.body.pointer(landing.landed) != Some(&Value::Bool(true)) {
+        wrong.push(format!("{name}: a landed write answered {}", answer.body));
+    }
+    if !(landing.on_disk)(vault) {
+        wrong.push(format!("{name}: the write did not land"));
+    }
+    let lines = activity_lines(vault);
+    let logged = lines.iter().any(|line| line["tool"] == landing.logged);
+    if !logged {
+        wrong.push(format!("{name}: no activity line: {lines:?}"));
+    }
+    wrong
+}
+
+#[test]
+fn a_landed_write_answers_success_and_leaves_its_line_when_the_vault_cannot_be_read_after_it() {
+    let mut wrong = Vec::new();
+    for landing in &LANDINGS {
+        let mut vault = Vault::start(
+            &[
+                ("notes.md", NOTES),
+                ("other.md", OTHER),
+                ("third.md", THIRD),
+            ],
+            &[],
+        );
+        wrong.extend(judged(landing, &mut vault));
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+const SHOP: &str = "---\nuid: 44444444-4444-4444-8444-444444444444\nslug: shop\nkind: project\ntitle: Shop\ndomains: [domains/sales]\n---\n\nA shop.\n";
+const SALES: &str = "---\nuid: 55555555-5555-4555-8555-555555555555\nslug: domains/sales\nkind: domain\ntitle: Sales\n---\n\nSelling.\n";
+
+fn open_answers() -> Value {
+    ["scope", "domains", "abilities", "evidence", "impact"]
+        .map(|id| json!({"id": id, "status": "visible-gap", "answer": "Not answered yet.", "gap": "not read"}))
+        .into()
+}
+
+/// The tenth path: the answers are written into the project's body, then the vault is read again for
+/// the body as stored and the counts of its line.
+#[test]
+fn finalize_answers_success_and_leaves_its_line_when_the_vault_cannot_be_read_after_the_body() {
+    let code = tempfile::tempdir().expect("code");
+    std::fs::write(code.path().join("README.md"), "# Shop\n").expect("plant");
+    let mut vault = Vault::start(&[("shop.md", SHOP), ("domains/sales.md", SALES)], &[]);
+    let bound = vault.call(
+        "connect_project_source",
+        &json!({"projectSlug": "shop", "rootPath": code.path().to_string_lossy(), "confirm": true}),
+    );
+    assert_eq!(bound.body["ok"], true, "{:?}", bound.body);
+    let before = activity_lines(&vault).len();
+    plant_a_save_after_the_write(&vault);
+    let answer = vault.call(
+        "finalize_project_meaning",
+        &json!({"projectSlug": "shop", "answers": open_answers()}),
+    );
+    assert!(orders_left(&vault).is_empty(), "{:?}", orders_left(&vault));
+    let text = vault.file("vault/shop.md").expect("the project");
+    assert!(text.contains("## Competency answers"), "{text}");
+    assert!(!answer.is_error, "{:?}", answer.body);
+    assert_eq!(answer.body["ok"], true, "{:?}", answer.body);
+    let lines = activity_lines(&vault);
+    assert_eq!(lines.len(), before + 1, "{lines:?}");
+    assert_eq!(
+        lines[before]["tool"], "finalize_project_meaning",
+        "{lines:?}"
+    );
+}

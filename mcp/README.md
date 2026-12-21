@@ -1132,6 +1132,12 @@ Each `errorCode` has one meaning, so the code names the repair.
 | `not_found` | No file has that slug | Look the slug up |
 | `tool_error` | Anything else, such as a file that cannot be read | Follow the message |
 
+A write is done once its files are written. What it reads after that (the
+vault again, for the share of the code and the `coverage` line) never turns it
+into a failure: a count it cannot measure at that moment, because an editor is
+saving a note, is left out. A call that fails after some of its files were
+written still leaves a line in the local activity log naming them.
+
 ### Bounded defaults
 
 Every answer is sent twice, as compact JSON text and as the same object in

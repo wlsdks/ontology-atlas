@@ -18,11 +18,11 @@ use super::removed_file::{replaced_body_notice, too_much_before_asking, unread_n
 use super::size_caps::{Refused, require_body_fits};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
-use super::write_aftermath::{counts_after, post_write_maintenance};
+use super::write_aftermath::post_write_maintenance;
 use super::write_gates::{PreviewState, require_not_reserved};
 use super::write_guard::{NODE, OVERWRITTEN, Replaced, SentGuard, joined};
 use crate::arguments::Arguments;
-use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
+use crate::audit::{ActivityContent, WriteDone, WriteRecord};
 use crate::error::{NameClashDetails, ToolError};
 use crate::revision::Revision;
 use crate::tools::argument_checks::{
@@ -308,20 +308,18 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         &source.raw,
         source.modified,
     ));
-    permit.apply(
+    let landed = permit.apply(
         entries,
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&new_slug));
-    let counts = counts_after(permit)?;
     let mut answer = head(false);
-    let Setting::Map(preview) =
+    if let Setting::Map(preview) =
         preview_fields(&PreviewState::of(false, false, Vec::new())).into_setting()
-    else {
-        return Err(ToolError::failed("an answer could not be built"));
-    };
-    for (key, value) in preview {
-        answer = answer.with(&key, value);
+    {
+        for (key, value) in preview {
+            answer = answer.with(&key, value);
+        }
     }
     let answer = body_fields(answer)
         .with_bool("moved", true)
@@ -331,9 +329,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .with_some("targetRevision", left)
         .with_some("notice", notice)
         .with("postWriteMaintenance", after);
-    Ok(WriteDone {
-        output: output(answer)?,
-        record: WriteRecord::Wrote {
+    let share = landed.share();
+    Ok(landed.done(
+        answer,
+        WriteRecord::Wrote {
             activity: ActivityContent {
                 target: new_slug.clone(),
                 summary: format!("rename {disk_old} → {new_slug}"),
@@ -341,9 +340,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 logged_as: None,
             },
             concepts: effect(&[], &[&new_slug], &[]),
-            share: ShareMeasure::Measure(Box::new(move || counts)),
+            share,
         },
-    })
+    ))
 }
 
 fn looks_like_generated_starter(body: &str, kind: &str) -> bool {
@@ -675,15 +674,15 @@ fn change_kind(permit: &Permit<'_>, call: KindChange) -> Result<WriteDone, ToolE
             source.modified,
         ));
     }
-    permit.apply(
+    let landed = permit.apply(
         entries,
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_new));
-    let counts = counts_after(permit)?;
-    Ok(WriteDone {
-        output: output(build(true, false, true, left, Some(after)))?,
-        record: WriteRecord::Wrote {
+    let share = landed.share();
+    Ok(landed.done(
+        build(true, false, true, left, Some(after)),
+        WriteRecord::Wrote {
             activity: ActivityContent {
                 target: canonical_new.clone(),
                 summary: format!("reclassify {canonical_old} → {new_kind}"),
@@ -691,7 +690,7 @@ fn change_kind(permit: &Permit<'_>, call: KindChange) -> Result<WriteDone, ToolE
                 logged_as: Some("reclassify_concept"),
             },
             concepts: effect(&[], &[&canonical_new], &[]),
-            share: ShareMeasure::Measure(Box::new(move || counts)),
+            share,
         },
-    })
+    ))
 }

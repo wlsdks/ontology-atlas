@@ -45,6 +45,7 @@ pub use patch_concept::call as patch_concept;
 pub use project_source_selection::connect_consent_root;
 pub use remove_relation::call as remove_relation;
 pub use rename_concept::call as rename_concept;
+pub use write_aftermath::share_counts_now;
 
 use crate::arguments::Arguments;
 use crate::error::ToolError;

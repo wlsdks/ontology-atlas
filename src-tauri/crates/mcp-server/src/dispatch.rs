@@ -234,7 +234,21 @@ fn run_checked(
     };
     let handler = tools::write_handler(tool).ok_or_else(|| unported_or_unknown(surface, name))?;
     let permit = Permit::pass(context, tool, &arguments)?;
-    let done = handler(&permit, &arguments)?;
+    // Caught here as well as around the whole call, so a handler that stops after a plan landed
+    // still leaves the line below.
+    let handled = catch_unwind(AssertUnwindSafe(|| handler(&permit, &arguments)))
+        .unwrap_or_else(|payload| Err(unexpected_stop(name, payload.as_ref())));
+    let done = match handled {
+        Ok(done) => done,
+        Err(error) => {
+            // A call that fails after a plan of it landed changed the vault all the same, so the
+            // line of what it wrote is left before the failure is answered.
+            if let Some(record) = permit.landed_record(|| tools::share_counts_now(&permit)) {
+                record_audit(context, &permit, tool, name, record);
+            }
+            return Err(error);
+        }
+    };
     // The write is done and the answer is the tool's. The audit lines are written while the permit
     // still holds the write lock; one that cannot be written, or a panic while writing it, is said
     // on standard error and changes nothing the agent reads.

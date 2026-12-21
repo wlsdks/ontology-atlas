@@ -291,7 +291,7 @@ fn add_relation(
         }
         (text, notice)
     };
-    let patched = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
+    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
     known.left_by(&patched);
     let left = known.tokens_of(&guard);
     let findings = if batch_row.is_some() {
@@ -324,7 +324,7 @@ fn failed_relation(
     members: Option<&[(String, Setting)]>,
     label: &str,
     error: ToolError,
-) -> Result<Setting, ToolError> {
+) -> Setting {
     let text = |key: &str| {
         members
             .and_then(|members| member(members, key))
@@ -382,7 +382,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                     Setting::Map(members) => Some(members.as_slice()),
                     _ => None,
                 };
-                results.push(failed_relation(members, &label, error)?);
+                results.push(failed_relation(members, &label, error));
                 done.push(None);
             }
         }

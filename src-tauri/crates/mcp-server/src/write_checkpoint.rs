@@ -22,10 +22,10 @@
     reason = "this file is the one place a write path and a plan are made from the vault"
 )]
 
-use std::sync::MutexGuard;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use confined_files::{
-    AbsorbedFile, AbsorbedPlace, Applied, ApplyOptions, ConfinedPath, PlanEntry, PlannedOperation,
+    AbsorbedFile, AbsorbedPlace, ApplyOptions, ConfinedPath, PlanEntry, PlannedOperation,
     Reservations, SlugError, VaultRoot, WritablePath, WriteError, WriteErrorClass,
     apply_all_or_nothing,
 };
@@ -34,6 +34,7 @@ use vault_document::{LoadedVault, ReferenceIndex};
 use vault_edit::{SourceDocument, reservation_in};
 
 use crate::arguments::Arguments;
+use crate::audit::{ActivityContent, ConceptEffect, ShareCounts, ShareMeasure, WriteRecord};
 use crate::consent;
 use crate::dispatch::CallContext;
 use crate::error::{ErrorCode, ToolError};
@@ -113,8 +114,26 @@ pub struct Permit<'a> {
     vault: VaultRoot,
     /// What a person said yes to on the card for this call; `None` when none was asked.
     approval: Option<consent::Approval>,
+    /// Every file a plan of this call left changed, in the order they landed: what the audit line of
+    /// a call that fails after one of them names (`dispatch`).
+    landed: Mutex<Vec<ConfinedPath>>,
     /// Held until the permit is dropped, which `dispatch` does after the audit lines are written.
     _write_lock: MutexGuard<'a, ()>,
+}
+
+/// A plan the vault now holds: from here the call is done. What a write does after its last plan
+/// (reading the vault again, measuring the share, writing the answer) takes this value and gives back
+/// the answer, not a `Result` (`write_aftermath`), so none of it can turn a landed write into a
+/// failure or cost it its audit line.
+#[must_use = "a write that landed answers through its aftermath"]
+pub struct Landed<'p> {
+    permit: &'p Permit<'p>,
+}
+
+impl<'p> Landed<'p> {
+    pub fn permit(&self) -> &'p Permit<'p> {
+        self.permit
+    }
 }
 
 impl<'a> Permit<'a> {
@@ -140,6 +159,7 @@ impl<'a> Permit<'a> {
             tool,
             vault: open_vault(context)?,
             approval,
+            landed: Mutex::new(Vec::new()),
             _write_lock: write_lock,
         })
     }
@@ -210,7 +230,7 @@ impl<'a> Permit<'a> {
         &self,
         plan: Vec<PlanEntry>,
         reservations: Reservations<'_>,
-    ) -> Result<Applied, ToolError> {
+    ) -> Result<Landed<'_>, ToolError> {
         let options = ApplyOptions::new(reservations);
         let outcomes: Vec<(ConfinedPath, Option<BytesDigest>)> = plan
             .iter()
@@ -228,7 +248,8 @@ impl<'a> Permit<'a> {
             after_check: Some(&crate::planted_edits::after_check),
             ..options
         };
-        let applied = apply_all_or_nothing(plan, &options).map_err(failure_answer)?;
+        apply_all_or_nothing(plan, &options).map_err(failure_answer)?;
+        self.note_landed(outcomes.iter().map(|(file, _)| file.clone()));
         #[cfg(feature = "test-hooks")]
         crate::planted_edits::after_commit(outcomes.first().map(|(file, _)| file.as_path()));
         let served = self.context.served();
@@ -241,7 +262,67 @@ impl<'a> Permit<'a> {
                 _ => served.forget(&slug),
             }
         }
-        Ok(applied)
+        Ok(Landed { permit: self })
+    }
+
+    fn note_landed(&self, files: impl IntoIterator<Item = ConfinedPath>) {
+        self.landed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend(files);
+    }
+
+    /// The line a call leaves when it fails after a plan of it landed: the files are changed whatever
+    /// the answer says. `None` while nothing landed, and only then is the share measured. A file
+    /// still there is one the call changed, a file gone one it removed; one outside the vault (an
+    /// absorbed document) is named by its path.
+    pub(crate) fn landed_record(
+        &self,
+        measure: impl FnOnce() -> ShareCounts,
+    ) -> Option<WriteRecord> {
+        let landed = self
+            .landed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if landed.is_empty() {
+            return None;
+        }
+        let mut names: Vec<String> = Vec::new();
+        let (mut changed, mut removed) = (Vec::new(), Vec::new());
+        for file in &landed {
+            let slug = self.vault.slug_of(file);
+            let name = slug
+                .clone()
+                .unwrap_or_else(|| file.as_path().display().to_string());
+            if names.contains(&name) {
+                continue;
+            }
+            names.push(name);
+            match slug {
+                Some(slug) if file.exists() => changed.push(slug),
+                Some(slug) => removed.push(slug),
+                None => {}
+            }
+        }
+        let counts = measure();
+        Some(WriteRecord::Wrote {
+            activity: ActivityContent {
+                target: match names.as_slice() {
+                    [only] => only.clone(),
+                    _ => "(batch)".to_string(),
+                },
+                summary: format!(
+                    "{} failed after it wrote {}",
+                    self.tool.name(),
+                    names.join(", ")
+                ),
+                why: None,
+                logged_as: None,
+            },
+            concepts: ConceptEffect::new(Vec::new(), changed, removed),
+            share: ShareMeasure::Measure(Box::new(move || counts)),
+        })
     }
 }
 

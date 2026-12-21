@@ -38,10 +38,9 @@ use super::connect_project_source::{Measured, binding_failure, measure_source};
 use super::patch_document::{OpenedNode, plan_patch, write_patch};
 use super::project_source_selection::{existing_slug, missing_project};
 use super::vault_view::VaultView;
-use super::write_aftermath::{measure_coverage, share_counts, source_state};
+use super::write_aftermath::landed_output;
 use super::write_gates::require_not_reserved;
 use super::write_guard::{NODE, Replaced, SentGuard, revision_of};
-use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
@@ -52,7 +51,6 @@ use crate::tools::kept_survey::kept_survey;
 use crate::tools::project_meaning_context::{meaning_inventory, project_meaning_context};
 use crate::tools::vault_validation_report::build_report;
 use crate::write_checkpoint::{Permit, UnaskedVault};
-use crate::write_tool::WriteTool;
 
 const RECEIPT_CONTRACT: &str = "projectMeaningReceipt:v1";
 const TOOL: &str = "finalize_project_meaning";
@@ -360,13 +358,10 @@ fn body_of(document: &LoadedDocument) -> Result<String, ToolError> {
         .map_err(|error| ToolError::failed(error.to_string()))
 }
 
-/// The audit line the written body earns, left the moment the body is on disk.
-fn leave_audit_line(permit: &Permit<'_>, slug: &str) -> Result<(), ToolError> {
-    let context = permit.context();
-    let documents = VaultView::read(permit)?;
-    let coverage = measure_coverage(context, documents.documents());
-    let counts = share_counts(coverage.as_ref(), source_state(context));
-    let record = WriteRecord::Wrote {
+/// The audit line the written body earns. A call that fails after the body landed leaves the line
+/// of what it wrote all the same (`dispatch`).
+fn body_record(slug: &str, share: ShareMeasure) -> WriteRecord {
+    WriteRecord::Wrote {
         activity: ActivityContent {
             target: slug.to_string(),
             summary: format!("finalize_project_meaning {slug} competency answers"),
@@ -374,17 +369,8 @@ fn leave_audit_line(permit: &Permit<'_>, slug: &str) -> Result<(), ToolError> {
             logged_as: None,
         },
         concepts: effect(&[], &[slug], &[]),
-        share: ShareMeasure::Measure(Box::new(move || counts)),
-    };
-    if let Err(error) = context.audit().record(
-        permit,
-        WriteTool::FinalizeProjectMeaning,
-        &context.client_name(),
-        record,
-    ) {
-        eprintln!("[ontology-atlas-mcp] audit line not written after {TOOL}: {error}");
+        share,
     }
-    Ok(())
 }
 
 fn replaced_body_documents(
@@ -645,24 +631,27 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
 
     let vault = &call.config().vault_root;
     let mut stored_body = project_body.clone();
+    let mut body_landed = None;
     if answers_given && project_body != disk_body {
         // Planned from the text the answers were judged with, so an edit made since is refused at
         // the commit and not written over.
-        let patched = write_patch(
+        let (patched, landed) = write_patch(
             permit,
             plan_patch(&view, &slug, opened, &Vec::new(), Some(&project_body))?,
         )?;
         left_revision = left_revision.map(|_| patched.revision);
-        let after = VaultView::read(permit)?;
-        stored_body = after
-            .document(&slug)
-            .map(body_of)
-            .transpose()?
-            .unwrap_or_else(|| project_body.clone());
-        // The body is on disk whatever the receipt write does, so it is logged here; a body that
-        // writes back as the same bytes was not written and earns no line.
-        if patched.changed {
-            leave_audit_line(permit, &slug)?;
+        // The body as stored, read back; the body written when the vault cannot be read now. A body
+        // that writes back as the same bytes was not written, and earns no line.
+        if let Some(landed) = landed {
+            stored_body = landed
+                .view()
+                .and_then(|after| {
+                    after
+                        .document(&slug)
+                        .and_then(|stored| body_of(stored).ok())
+                })
+                .unwrap_or_else(|| project_body.clone());
+            body_landed = Some(landed);
         }
     }
     if let Some(measured) = &remeasured {
@@ -697,9 +686,13 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     .map_err(|failure| ToolError::failed(failure.0))?;
 
     let assessment = if remeasured.is_some() {
-        let after = VaultView::read(permit)?;
-        let fresh =
-            project_meaning_context(call, &graph, after.documents(), &slug, Some(&stored_body));
+        // The vault as the writes left it; the documents the answers were judged with, which hold
+        // the same body, when it cannot be read now.
+        let after = VaultView::read(permit).ok();
+        let after = after
+            .as_ref()
+            .map_or(documents.as_slice(), VaultView::documents);
+        let fresh = project_meaning_context(call, &graph, after, &slug, Some(&stored_body));
         let source = SourceFacts::of_view(&fresh.view);
         let inventory = fresh.inventory.as_ref().ok();
         read_meaning_assessment(
@@ -740,8 +733,12 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         revision: left_revision,
         notice,
     };
+    let record = match &body_landed {
+        Some(landed) => body_record(&slug, landed.share()),
+        None => WriteRecord::Nothing,
+    };
     Ok(WriteDone {
-        output: ToolOutput::json(&answer)?,
-        record: WriteRecord::Nothing,
+        output: landed_output(&answer),
+        record,
     })
 }
