@@ -1,6 +1,5 @@
 {
   "title": "Running",
-  "repoLine": "{repo} · {count, plural, one {# worktree} other {# worktrees}} on this computer",
   "ruler": {
     "main": "main"
   },
@@ -73,9 +72,6 @@
     "needsList": "Session names come from the session list, which is off."
   },
   "sessionLine": {
-    "workingHere": "Running a command here",
-    "forMinutes": "for {count} min",
-    "forHours": "for {count} h",
     "more": "{count, plural, one {and # more session} other {and # more sessions}}"
   },
   "arrange": {
@@ -87,18 +83,10 @@
     "label": "Sessions at work",
     "about": "Each agent session is shown once, with what it says of itself and the folders it works in. Commits and uncommitted files belong to a folder, not to a session: where sessions share a folder, Atlas cannot tell which one changed a file, so that folder's changes are shown once, when you press it. Only sessions working in this repository's folders are shown. Memory and CPU on a session are its own program's and the commands it started, wherever they run, so they hold even in a shared folder.",
     "shared": "Shared with {who}",
-    "sharedMany": "Shared with {count, plural, one {# other session} other {# other sessions}}",
-    "moreFolders": "{count, plural, one {and # more folder} other {and # more folders}}",
-    "showInFolders": "Show this session's folders by folder",
-    "withoutSession": "{count, plural, one {# folder without a session} other {# folders without a session}}",
-    "showByFolder": "Show them by folder",
     "none": {
       "title": "No agent session is working in {repo}",
       "body": "A session shows here when Claude Code, Codex or Claude Agent in Atlas works in one of this repository's folders. By folder shows every worktree."
-    },
-    "loadTool": "{tool} ×{count}",
-    "loadMemory": "Memory {memory}",
-    "loadCpu": "CPU {cores} cores"
+    }
   },
   "stage": {
     "label": "Worktrees at work"
@@ -107,55 +95,24 @@
     "waitingApproval": "Waiting for your approval",
     "waitingAnswer": "Waiting for your answer",
     "replied": "Finished replying",
-    "sessionFailed": "Session failed",
     "working": "Working",
-    "twoTools": "Two tools at work",
     "resting": "Resting",
-    "quietMinutes": "{count, plural, one {Quiet for # minute} other {Quiet for # minutes}}",
-    "quietHours": "{count, plural, one {Quiet for # hour} other {Quiet for # hours}}",
-    "quietDays": "{count, plural, one {Quiet for # day} other {Quiet for # days}}",
     "merged": "Merged into {branch}",
-    "locked": "Locked",
-    "lockLeft": "Only the lock is left",
     "missing": "Folder missing",
-    "untouched": "{count, plural, one {Untouched for # day} other {Untouched for # days}}",
-    "lastCommit": "Last commit {ago}",
     "commits": "{count, plural, one {# commit} other {# commits}}",
     "noCommits": "No commits yet",
-    "onlyInGit": "Only in Git now",
     "notInBase": "{count, plural, one {# commit not in {branch}} other {# commits not in {branch}}}",
     "sessions": "{count, plural, one {# session} other {# sessions}}"
   },
   "monitor": {
-    "lockedAt": "Locked at {time}",
-    "noCommitsNote": "No commits beyond {branch}",
-    "notMeasured": "Not measured against {branch}",
     "prune": "<code>git worktree prune</code> removes its record",
-    "unreadableLock": "The lock names no session Atlas can read",
-    "workedMinutes": "working {count} min",
-    "workedWholeHours": "working {count} h",
-    "workedHours": "working {hours} h {minutes} min",
-    "recentCommits": "Recent commits",
-    "lastChange": "changed {ago}",
-    "justNow": "just now",
-    "lastChangeNow": "changed just now",
-    "lastHour": "Last hour",
-    "lastHourChanges": "{count, plural, one {# change} other {# changes}} in the last hour",
-    "areasTitle": "Where the changes are",
-    "areasOfNewest": "{count, plural, one {Where the newest change is} other {Where the newest # changes are}}",
-    "rootFolder": "repository root",
-    "areaFiles": "{count, plural, one {# file} other {# files}}",
-    "areasMore": "{count, plural, one {and # more folder} other {and # more folders}}"
+    "justNow": "just now"
   },
   "pulse": {
     "status": "While Running is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
     "off": "Atlas does not watch for file changes. A worktree shows a change the next time Atlas reads Git.",
-    "lastMinute": "{count, plural, one {# file change} other {# file changes}} in the last minute",
-    "lastHour": "{count, plural, one {# file change} other {# file changes}} in the last hour",
-    "onlyOpen": "Atlas counts only while Running is open.",
     "none": "No file change was counted here in the last hour.",
     "noAgent": "Files are changing here, and Atlas sees no agent in this folder.",
-    "unwatched": "macOS could not watch this folder, so this room shows a change only when Atlas reads Git.",
     "failed": "Atlas could not read file changes just now and tries again in 2 seconds. Everything else in this room is unaffected."
   },
   "load": {
@@ -163,7 +120,6 @@
     "off": "Atlas does not read memory, CPU or GPU use, so This computer shows none.",
     "room": "Memory {memory} · CPU {cores} of {total} cores",
     "fact": "{memory} · CPU {cores} cores",
-    "groupLine": "{tool} ×{count} · {memory} · CPU {cores}",
     "tool": {
       "agent": "Agent programs",
       "node": "Node.js",
@@ -175,22 +131,13 @@
       "git": "Git",
       "other": "Other programs"
     },
-    "moreGroups": "{count, plural, one {and # more kind} other {and # more kinds}}",
-    "agentElsewhere": "{who} itself is counted in {branch}, the folder it was started in. This room counts only the commands it runs here.",
     "none": "No agent program is running in this room, so there is no load to show.",
     "outside": "Running outside every room: {list}",
     "mac": "This Mac: memory {used} of {total} · CPU {cores} of {coreCount, plural, one {# core} other {# cores}} · GPU {gpu}%",
-    "macNoGpu": "This Mac: memory {used} of {total} · CPU {cores} of {coreCount, plural, one {# core} other {# cores}}",
-    "gpuWhy": "macOS reports GPU use for the whole Mac. Naming the program that uses it needs administrator rights, which Atlas does not ask for.",
-    "gpuMissing": "This Mac did not report GPU use.",
     "failed": "Atlas could not read load from macOS just now and tries again in 5 seconds. Everything else in this room is unaffected."
   },
   "shelf": {
     "merged": "Merged into {branch}",
-    "untouched": "Untouched 7+ days",
-    "mergedList": "{count, plural, one {# worktree merged into {branch}} other {# worktrees merged into {branch}}}",
-    "untouchedList": "{count, plural, one {# worktree untouched for 7+ days} other {# worktrees untouched for 7+ days}}",
-    "lastCommit": "last commit {ago}",
     "close": "Close"
   },
   "unreadable": "{repo} was not read",
@@ -214,11 +161,6 @@
   "readAgain": "Read again",
   "header": {
     "waiting": "{count, plural, one {# needs input} other {# need input}}",
-    "sameFolder": "{count} in one folder",
-    "cleanup": "{count} to clean up",
-    "pointTo": "Show which worktrees",
-    "mergedToday": "{count} merged today",
-    "mergedTodayOpen": "See them in Review",
     "conflicts": "{count, plural, one {# conflict} other {# conflicts}}"
   },
   "git": {
@@ -235,38 +177,22 @@
     "close": "Close",
     "now": {
       "waiting": "{who} has stopped and is waiting for you. Answer it in the terminal or app where that session runs.",
-      "sessionFailed": "{who} ended with an error. Its work so far is still in this folder.",
       "replied": "{who} has finished its reply and is waiting for your next message.",
       "working": "{who} is working in this folder now.",
-      "twoTools": "{who} are working in this one folder at the same time, so their changes can collide.",
       "resting": "{who} holds this folder but has not changed anything for a few minutes.",
-      "dozing": "{who} holds this folder, but nothing has changed for more than {minutes, plural, one {# minute} other {# minutes}}.",
       "merged": "Everything here is already in {branch}. The folder can be removed.",
-      "locked": "The folder is locked, but Atlas cannot tell which session locked it.",
-      "lockLeft": "The session that locked this folder has ended, and its lock is still here.",
-      "missing": "Git still lists this worktree, but its folder is gone.",
-      "unheld": "No session is working in this folder."
+      "missing": "Git still lists this worktree, but its folder is gone."
     },
     "commitsTitle": "Commits",
-    "commitsMore": "{count, plural, one {and # more} other {and # more}}",
-    "uncommittedTitle": "Not committed yet",
-    "filesMore": "{count, plural, one {and # more file} other {and # more files}}",
-    "folderTitle": "Folder",
     "copyPath": "Copy folder path",
     "copied": "Copied",
     "reading": "Reading…",
-    "cleanupTitle": "To clear it, run this in a terminal",
     "copyCommand": "Copy command",
     "stat": {
       "commits": "Commits since {branch}",
       "uncommitted": "Uncommitted files"
     },
-    "quiet": "No commits since {branch} and no uncommitted files.",
-    "sessionsTitle": "Sessions in this folder",
-    "pulseTitle": "File changes",
-    "loadTitle": "Load",
-    "commitsUnread": "Commits not read",
-    "unreadHint": "Atlas reads this folder again by itself. If this stays, run git status in the folder to see what Git reports."
+    "quiet": "No commits since {branch} and no uncommitted files."
   },
   "about": {
     "label": "What this screen shows",
@@ -289,7 +215,6 @@
     }
   },
   "waits": {
-    "oldest": "longest <figure>{age}</figure>",
     "none": "No agent is waiting for you."
   },
   "age": {
@@ -341,9 +266,7 @@
       "high": "Pressure high",
       "critical": "Pressure critical"
     },
-    "capacity": "{cores} cores",
     "gap": "While Running was closed",
-    "gapShort": "Closed",
     "title": "This computer",
     "cores": "<figure>{used}</figure> / {total} cores",
     "memory": "<figure>{used}</figure> / {total} GB",
@@ -371,8 +294,6 @@
     "finished": "Finished, not looked at",
     "idle": "Idle"
   },
-  "withoutAgent": "Worktrees without an agent ({count, number})",
-  "withoutAgentMerged": " · {merged, number} merged into {branch}",
   "row": {
     "commits": "{count, plural, one {# commit} other {# commits}}",
     "live": {

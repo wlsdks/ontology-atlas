@@ -1,6 +1,5 @@
 {
   "title": "실행 중",
-  "repoLine": "{repo} · 이 컴퓨터의 워크트리 {count}개",
   "ruler": {
     "main": "main"
   },
@@ -73,9 +72,6 @@
     "needsList": "세션 이름은 세션 목록에서 읽는데, 세션 목록이 꺼져 있어요."
   },
   "sessionLine": {
-    "workingHere": "여기서 명령 실행 중",
-    "forMinutes": "{count}분째",
-    "forHours": "{count}시간째",
     "more": "외 세션 {count}개"
   },
   "arrange": {
@@ -87,18 +83,10 @@
     "label": "작업 중인 세션",
     "about": "에이전트 세션마다 한 번씩 보여 줘요. 세션이 스스로 알린 상태와 작업 중인 폴더가 나와요. 커밋과 커밋하지 않은 파일은 세션이 아니라 폴더에 속해요. 여러 세션이 한 폴더를 함께 쓰면 어느 세션이 파일을 바꿨는지 Atlas가 알 수 없어요. 그래서 그 폴더의 변경은 폴더를 눌렀을 때 한 번만 보여 줘요. 이 저장소의 폴더에서 작업하는 세션만 나와요. 세션에 나오는 메모리와 CPU는 그 세션의 프로그램과 그 프로그램이 시작한 명령이 쓰는 양이에요. 어디서 실행되든 그 세션 몫만 세서, 함께 쓰는 폴더에서도 맞아요.",
     "shared": "함께 쓰는 세션: {who}",
-    "sharedMany": "다른 세션 {count}개와 함께 씀",
-    "moreFolders": "그 외 폴더 {count}개",
-    "showInFolders": "이 세션의 폴더를 폴더별로 보기",
-    "withoutSession": "세션 없는 폴더 {count}개",
-    "showByFolder": "폴더별로 보기",
     "none": {
       "title": "{repo}에서 작업 중인 에이전트 세션이 없어요",
       "body": "Claude Code, Codex, Atlas 안의 Claude Agent가 이 저장소의 폴더에서 작업하면 여기에 나와요. 폴더별 보기에는 모든 워크트리가 나와요."
-    },
-    "loadTool": "{tool} {count}개",
-    "loadMemory": "메모리 {memory}",
-    "loadCpu": "CPU {cores}코어"
+    }
   },
   "stage": {
     "label": "작업 중인 워크트리"
@@ -107,55 +95,24 @@
     "waitingApproval": "승인을 기다리는 중",
     "waitingAnswer": "답을 기다리는 중",
     "replied": "답변을 마침",
-    "sessionFailed": "세션이 실패함",
     "working": "작업 중",
-    "twoTools": "두 도구가 작업 중",
     "resting": "쉬는 중",
-    "quietMinutes": "{count}분째 조용해요",
-    "quietHours": "{count}시간째 조용해요",
-    "quietDays": "{count}일째 조용해요",
     "merged": "{branch}에 머지됨",
-    "locked": "잠김",
-    "lockLeft": "잠금만 남음",
     "missing": "폴더 없음",
-    "untouched": "{count}일째 그대로",
-    "lastCommit": "마지막 커밋 {ago}",
     "commits": "커밋 {count}개",
     "noCommits": "아직 커밋 없음",
-    "onlyInGit": "Git에만 남음",
     "notInBase": "{branch}에 없는 커밋 {count}개",
     "sessions": "세션 {count}개"
   },
   "monitor": {
-    "lockedAt": "{time}에 잠금",
-    "noCommitsNote": "{branch} 이후 커밋이 없어요",
-    "notMeasured": "{branch} 기준으로 비교하지 못했어요",
     "prune": "<code>git worktree prune</code>을 실행하면 기록이 지워져요",
-    "unreadableLock": "Atlas가 읽을 수 있는 세션 이름이 잠금에 없어요",
-    "workedMinutes": "{count}분째",
-    "workedWholeHours": "{count}시간째",
-    "workedHours": "{hours}시간 {minutes}분째",
-    "recentCommits": "최근 커밋",
-    "lastChange": "{ago} 변경",
-    "justNow": "방금",
-    "lastChangeNow": "방금 변경",
-    "lastHour": "지난 1시간",
-    "lastHourChanges": "지난 1시간 변경 {count}건",
-    "areasTitle": "바뀐 곳",
-    "areasOfNewest": "바뀐 곳 · 최근 파일 {count}개 기준",
-    "rootFolder": "저장소 최상위",
-    "areaFiles": "{count}개",
-    "areasMore": "그 외 {count}곳"
+    "justNow": "방금"
   },
   "pulse": {
     "status": "실행 중 화면이 열려 있는 동안 이 저장소의 워크트리에서 파일이 바뀔 때마다 macOS가 Atlas에 알려 주고, Atlas는 바뀐 횟수를 세요. 파일을 열지 않고 파일 이름도 남기지 않아요. .git 안의 변경과 Git이 무시하는 파일의 변경은 세지 않아요. 센 횟수는 1시간 동안 메모리에만 있어요.",
     "off": "Atlas가 파일 변경을 지켜보지 않아요. 워크트리의 변경은 Atlas가 다음에 Git을 읽을 때 보여요.",
-    "lastMinute": "지난 1분 파일 변경 {count}건",
-    "lastHour": "지난 1시간 파일 변경 {count}건",
-    "onlyOpen": "Atlas는 실행 중 화면이 열려 있는 동안만 세요.",
     "none": "지난 1시간 동안 여기서 센 파일 변경이 없어요.",
     "noAgent": "여기서 파일이 바뀌고 있는데, 이 폴더에서 에이전트가 보이지 않아요.",
-    "unwatched": "macOS가 이 폴더를 지켜보지 못해서, 이 방은 Atlas가 Git을 읽을 때만 변경을 보여 줘요.",
     "failed": "지금 파일 변경을 읽지 못했어요. 2초 뒤에 다시 읽어요. 이 방의 다른 내용에는 영향이 없어요."
   },
   "load": {
@@ -163,7 +120,6 @@
     "off": "Atlas가 메모리, CPU, GPU 사용량을 읽지 않아서 이 컴퓨터 칸에 나오지 않아요.",
     "room": "메모리 {memory} · CPU {total}코어 중 {cores}코어",
     "fact": "{memory} · CPU {cores}코어",
-    "groupLine": "{tool} {count}개 · {memory} · CPU {cores}코어",
     "tool": {
       "agent": "에이전트 프로그램",
       "node": "Node.js",
@@ -175,22 +131,13 @@
       "git": "Git",
       "other": "그 밖의 프로그램"
     },
-    "moreGroups": "외 {count}종류",
-    "agentElsewhere": "{who} 자체는 처음 시작한 폴더인 {branch}에서 세요. 이 방은 그 에이전트가 여기서 실행하는 명령만 세요.",
     "none": "이 방에서 실행 중인 에이전트 프로그램이 없어서 보여 줄 부하가 없어요.",
     "outside": "어느 방에도 속하지 않고 실행 중: {list}",
     "mac": "이 Mac: 메모리 {total} 중 {used} · CPU {coreCount}코어 중 {cores}코어 · GPU {gpu}%",
-    "macNoGpu": "이 Mac: 메모리 {total} 중 {used} · CPU {coreCount}코어 중 {cores}코어",
-    "gpuWhy": "macOS는 GPU 사용량을 Mac 전체로만 알려 줘요. 어느 프로그램이 쓰는지 알려면 관리자 권한이 필요한데, Atlas는 그 권한을 요청하지 않아요.",
-    "gpuMissing": "이 Mac이 GPU 사용량을 알려 주지 않았어요.",
     "failed": "지금 macOS에서 부하를 읽지 못했어요. 5초 뒤에 다시 읽어요. 이 방의 다른 내용에는 영향이 없어요."
   },
   "shelf": {
     "merged": "{branch}에 머지됨",
-    "untouched": "7일 넘게 그대로",
-    "mergedList": "{branch}에 머지된 워크트리 {count}개",
-    "untouchedList": "7일 넘게 그대로인 워크트리 {count}개",
-    "lastCommit": "마지막 커밋 {ago}",
     "close": "닫기"
   },
   "unreadable": "{repo}를 읽지 못했어요",
@@ -214,11 +161,6 @@
   "readAgain": "다시 읽기",
   "header": {
     "waiting": "입력 필요 {count}",
-    "sameFolder": "같은 폴더 {count}",
-    "cleanup": "정리 {count}",
-    "pointTo": "어느 워크트리인지 보기",
-    "mergedToday": "오늘 머지 {count}개",
-    "mergedTodayOpen": "리뷰에서 보기",
     "conflicts": "충돌 {count}건"
   },
   "git": {
@@ -235,38 +177,22 @@
     "close": "닫기",
     "now": {
       "waiting": "{who} 세션이 멈춰서 내 답을 기다리고 있어요. 그 세션이 열려 있는 터미널이나 앱에서 답해 주세요.",
-      "sessionFailed": "{who} 세션이 오류로 끝났어요. 그때까지 한 작업은 이 폴더에 그대로 있어요.",
       "replied": "{who} 세션이 답변을 마치고 다음 지시를 기다리고 있어요.",
       "working": "지금 {who} 세션이 이 폴더에서 작업하고 있어요.",
-      "twoTools": "{who} 세션이 한 폴더에서 동시에 작업하고 있어서 서로의 변경이 부딪칠 수 있어요.",
       "resting": "{who} 세션이 이 폴더를 잡고 있지만 몇 분째 바뀐 것이 없어요.",
-      "dozing": "{who} 세션이 이 폴더를 잡고 있지만 {minutes}분 넘게 바뀐 것이 없어요.",
       "merged": "여기 있던 내용은 모두 {branch}에 들어갔어요. 폴더를 지워도 돼요.",
-      "locked": "폴더가 잠겨 있는데, 어느 세션이 잠갔는지 Atlas가 읽을 수 없어요.",
-      "lockLeft": "이 폴더를 잠근 세션은 끝났고 잠금만 남아 있어요.",
-      "missing": "Git에는 이 워크트리가 남아 있지만 폴더가 없어요.",
-      "unheld": "이 폴더에서 작업 중인 세션이 없어요."
+      "missing": "Git에는 이 워크트리가 남아 있지만 폴더가 없어요."
     },
     "commitsTitle": "커밋",
-    "commitsMore": "외 {count}개",
-    "uncommittedTitle": "아직 커밋 안 한 것",
-    "filesMore": "외 파일 {count}개",
-    "folderTitle": "폴더",
     "copyPath": "폴더 경로 복사",
     "copied": "복사했어요",
     "reading": "읽는 중…",
-    "cleanupTitle": "정리하려면 터미널에서 실행하세요",
     "copyCommand": "명령 복사",
     "stat": {
       "commits": "{branch} 이후 커밋",
       "uncommitted": "커밋 안 한 파일"
     },
-    "quiet": "{branch} 이후 커밋도, 커밋 안 한 파일도 없어요.",
-    "sessionsTitle": "이 폴더의 세션",
-    "pulseTitle": "파일 변경",
-    "loadTitle": "부하",
-    "commitsUnread": "커밋을 읽지 못함",
-    "unreadHint": "Atlas가 이 폴더를 알아서 다시 읽어요. 계속 이렇다면 이 폴더에서 git status를 실행해 Git이 무엇을 알려 주는지 확인하세요."
+    "quiet": "{branch} 이후 커밋도, 커밋 안 한 파일도 없어요."
   },
   "about": {
     "label": "이 화면이 보여 주는 것",
@@ -289,7 +215,6 @@
     }
   },
   "waits": {
-    "oldest": "가장 오래 <figure>{age}</figure>",
     "none": "내 답을 기다리는 에이전트가 없어요."
   },
   "age": {
@@ -341,9 +266,7 @@
       "high": "압박 높음",
       "critical": "압박 위험"
     },
-    "capacity": "{cores}코어",
     "gap": "실행 중 화면을 닫아 둔 동안",
-    "gapShort": "닫아 둠",
     "title": "이 컴퓨터",
     "cores": "<figure>{used}</figure> / {total}코어",
     "memory": "<figure>{used}</figure> / {total} GB",
@@ -371,8 +294,6 @@
     "finished": "끝남, 아직 안 봄",
     "idle": "쉬는 중"
   },
-  "withoutAgent": "에이전트 없는 워크트리 ({count, number})",
-  "withoutAgentMerged": " · {branch}에 머지됨 {merged, number}",
   "row": {
     "commits": "커밋 {count}",
     "live": {

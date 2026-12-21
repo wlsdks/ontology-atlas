@@ -1,6 +1,5 @@
 {
   "title": "実行中",
-  "repoLine": "{repo} · このコンピュータのワークツリー{count}個",
   "ruler": {
     "main": "main"
   },
@@ -73,9 +72,6 @@
     "needsList": "セッション名はセッション一覧から読みますが、セッション一覧がオフです。"
   },
   "sessionLine": {
-    "workingHere": "ここでコマンドを実行中",
-    "forMinutes": "{count}分間",
-    "forHours": "{count}時間",
     "more": "ほかにセッション{count}個"
   },
   "arrange": {
@@ -87,18 +83,10 @@
     "label": "作業中のセッション",
     "about": "エージェントのセッションごとに1回ずつ表示します。セッションが自分で伝えた状態と、作業中のフォルダが出ます。コミットと未コミットのファイルは、セッションではなくフォルダのものです。複数のセッションが1つのフォルダを共有していると、どのセッションがファイルを変更したのかAtlasにはわかりません。そのため、そのフォルダの変更はフォルダを押したときに1回だけ表示します。このリポジトリのフォルダで作業しているセッションだけが表示されます。セッションに出るメモリとCPUは、そのセッションのプログラムと、それが起動したコマンドが使う量です。どこで動いていてもそのセッションの分だけを数えるので、共有フォルダでも正しく出ます。",
     "shared": "{who}と共有",
-    "sharedMany": "ほかのセッション{count}個と共有",
-    "moreFolders": "ほかにフォルダ{count}個",
-    "showInFolders": "このセッションのフォルダをフォルダ別で表示",
-    "withoutSession": "セッションのないフォルダ{count}個",
-    "showByFolder": "フォルダ別で表示",
     "none": {
       "title": "{repo}で作業中のエージェントセッションはありません",
       "body": "Claude Code、Codex、Atlas内のClaude Agentがこのリポジトリのフォルダで作業すると、ここに表示されます。フォルダ別では、すべてのワークツリーが表示されます。"
-    },
-    "loadTool": "{tool} {count}個",
-    "loadMemory": "メモリ{memory}",
-    "loadCpu": "CPU {cores}コア"
+    }
   },
   "stage": {
     "label": "作業中のワークツリー"
@@ -107,55 +95,24 @@
     "waitingApproval": "承認待ち",
     "waitingAnswer": "返答待ち",
     "replied": "返答済み",
-    "sessionFailed": "セッション失敗",
     "working": "作業中",
-    "twoTools": "2つのツールが作業中",
     "resting": "休止中",
-    "quietMinutes": "{count}分間静かです",
-    "quietHours": "{count}時間静かです",
-    "quietDays": "{count}日間静かです",
     "merged": "{branch}にマージ済み",
-    "locked": "ロック中",
-    "lockLeft": "ロックだけが残っています",
     "missing": "フォルダなし",
-    "untouched": "{count}日間そのまま",
-    "lastCommit": "最後のコミットは{ago}",
     "commits": "コミット{count}個",
     "noCommits": "まだコミットなし",
-    "onlyInGit": "Gitにだけ残っています",
     "notInBase": "{branch}にないコミット{count}個",
     "sessions": "セッション{count}個"
   },
   "monitor": {
-    "lockedAt": "{time}にロック",
-    "noCommitsNote": "{branch}以降のコミットはありません",
-    "notMeasured": "{branch}と比較できませんでした",
     "prune": "<code>git worktree prune</code>を実行すると記録が消えます",
-    "unreadableLock": "Atlasが読めるセッション名がロックにありません",
-    "workedMinutes": "{count}分経過",
-    "workedWholeHours": "{count}時間経過",
-    "workedHours": "{hours}時間{minutes}分経過",
-    "recentCommits": "最近のコミット",
-    "lastChange": "{ago}に変更",
-    "justNow": "たった今",
-    "lastChangeNow": "たった今変更",
-    "lastHour": "直近1時間",
-    "lastHourChanges": "直近1時間の変更{count}件",
-    "areasTitle": "変更のある場所",
-    "areasOfNewest": "変更のある場所 · 新しい{count}件から",
-    "rootFolder": "リポジトリ直下",
-    "areaFiles": "{count}件",
-    "areasMore": "ほか{count}か所"
+    "justNow": "たった今"
   },
   "pulse": {
     "status": "実行中画面を開いている間、このリポジトリのワークツリーでファイルが変わるたびにmacOSがAtlasに知らせ、Atlasは変更の回数を数えます。ファイルは開かず、ファイル名も残しません。.gitの中の変更と、Gitが無視するファイルの変更は数えません。数えた回数は1時間だけメモリに残ります。",
     "off": "Atlasはファイルの変更を見守りません。ワークツリーの変更は、Atlasが次にGitを読んだときに表示されます。",
-    "lastMinute": "直近1分のファイル変更{count}件",
-    "lastHour": "直近1時間のファイル変更{count}件",
-    "onlyOpen": "Atlasは実行中画面を開いている間だけ数えます。",
     "none": "直近1時間、ここで数えたファイル変更はありません。",
     "noAgent": "ここでファイルが変わっていますが、このフォルダにエージェントは見えません。",
-    "unwatched": "macOSがこのフォルダを見守れなかったため、この部屋はAtlasがGitを読んだときだけ変更を表示します。",
     "failed": "いまファイルの変更を読み取れませんでした。2秒後にもう一度読みます。この部屋のほかの内容には影響しません。"
   },
   "load": {
@@ -163,7 +120,6 @@
     "off": "Atlasはメモリ、CPU、GPUの使用量を読み取らないので、「このコンピュータ」には表示されません。",
     "room": "メモリ{memory} · CPU {total}コア中{cores}コア",
     "fact": "{memory} · CPU {cores}コア",
-    "groupLine": "{tool} {count}個 · {memory} · CPU {cores}コア",
     "tool": {
       "agent": "エージェントプログラム",
       "node": "Node.js",
@@ -175,22 +131,13 @@
       "git": "Git",
       "other": "その他のプログラム"
     },
-    "moreGroups": "ほか{count}種類",
-    "agentElsewhere": "{who}自体は、起動したフォルダである{branch}で数えます。この部屋では、ここで実行するコマンドだけを数えます。",
     "none": "この部屋で動いているエージェントプログラムがないので、表示する負荷はありません。",
     "outside": "どの部屋にも属さずに実行中：{list}",
     "mac": "このMac：メモリ{total}中{used} · CPU {coreCount}コア中{cores}コア · GPU {gpu}%",
-    "macNoGpu": "このMac：メモリ{total}中{used} · CPU {coreCount}コア中{cores}コア",
-    "gpuWhy": "macOSはGPUの使用量をMac全体でしか報告しません。どのプログラムが使っているかを知るには管理者権限が必要ですが、Atlasはその権限を求めません。",
-    "gpuMissing": "このMacはGPUの使用量を報告しませんでした。",
     "failed": "いまmacOSから負荷を読み取れませんでした。5秒後にもう一度読みます。この部屋のほかの内容には影響しません。"
   },
   "shelf": {
     "merged": "{branch}にマージ済み",
-    "untouched": "7日以上そのまま",
-    "mergedList": "{branch}にマージ済みのワークツリー{count}個",
-    "untouchedList": "7日以上そのままのワークツリー{count}個",
-    "lastCommit": "最後のコミットは{ago}",
     "close": "閉じる"
   },
   "unreadable": "{repo}を読めませんでした",
@@ -214,11 +161,6 @@
   "readAgain": "もう一度読み込む",
   "header": {
     "waiting": "入力待ち{count}件",
-    "sameFolder": "同じフォルダ{count}",
-    "cleanup": "整理{count}",
-    "pointTo": "どのワークツリーか表示",
-    "mergedToday": "今日のマージ{count}件",
-    "mergedTodayOpen": "レビューで見る",
     "conflicts": "コンフリクト{count}件"
   },
   "git": {
@@ -235,38 +177,22 @@
     "close": "閉じる",
     "now": {
       "waiting": "{who}が止まって、あなたの返答を待っています。そのセッションを開いているターミナルかアプリで答えてください。",
-      "sessionFailed": "{who}はエラーで終わりました。それまでの作業はこのフォルダに残っています。",
       "replied": "{who}は返答を終え、次の指示を待っています。",
       "working": "{who}が今このフォルダで作業しています。",
-      "twoTools": "{who}が同じフォルダで同時に作業しているため、変更がぶつかることがあります。",
       "resting": "{who}がこのフォルダを使っていますが、数分間変更がありません。",
-      "dozing": "{who}がこのフォルダを使っていますが、{minutes}分以上変更がありません。",
       "merged": "ここの内容はすべて{branch}に入っています。フォルダは削除できます。",
-      "locked": "フォルダはロックされていますが、どのセッションがロックしたのかAtlasには読み取れません。",
-      "lockLeft": "このフォルダをロックしたセッションは終了し、ロックだけが残っています。",
-      "missing": "Gitにはこのワークツリーが残っていますが、フォルダがありません。",
-      "unheld": "このフォルダで作業中のセッションはありません。"
+      "missing": "Gitにはこのワークツリーが残っていますが、フォルダがありません。"
     },
     "commitsTitle": "コミット",
-    "commitsMore": "ほか{count}件",
-    "uncommittedTitle": "まだコミットしていないもの",
-    "filesMore": "ほか{count}ファイル",
-    "folderTitle": "フォルダ",
     "copyPath": "フォルダのパスをコピー",
     "copied": "コピーしました",
     "reading": "読み込み中…",
-    "cleanupTitle": "片付けるにはターミナルで実行してください",
     "copyCommand": "コマンドをコピー",
     "stat": {
       "commits": "{branch}以降のコミット",
       "uncommitted": "未コミットのファイル"
     },
-    "quiet": "{branch}以降のコミットも、未コミットのファイルもありません。",
-    "sessionsTitle": "フォルダのセッション",
-    "pulseTitle": "ファイル変更",
-    "loadTitle": "負荷",
-    "commitsUnread": "コミットを読み取れませんでした",
-    "unreadHint": "Atlasはこのフォルダを自動でもう一度読みます。続く場合は、このフォルダでgit statusを実行して、Gitが何を報告するか確認してください。"
+    "quiet": "{branch}以降のコミットも、未コミットのファイルもありません。"
   },
   "about": {
     "label": "この画面が示すもの",
@@ -289,7 +215,6 @@
     }
   },
   "waits": {
-    "oldest": "最長<figure>{age}</figure>",
     "none": "返答を待っているエージェントはいません。"
   },
   "age": {
@@ -341,9 +266,7 @@
       "high": "プレッシャー：高い",
       "critical": "プレッシャー：危険"
     },
-    "capacity": "{cores}コア",
     "gap": "実行中画面を閉じていた間",
-    "gapShort": "閉じていた",
     "title": "このコンピュータ",
     "cores": "<figure>{used}</figure> / {total}コア",
     "memory": "<figure>{used}</figure> / {total} GB",
@@ -371,8 +294,6 @@
     "finished": "完了、未確認",
     "idle": "待機中"
   },
-  "withoutAgent": "エージェントのいないワークツリー（{count, number}）",
-  "withoutAgentMerged": " · {branch}にマージ済み{merged, number}",
   "row": {
     "commits": "コミット{count}",
     "live": {

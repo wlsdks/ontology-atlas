@@ -1,6 +1,5 @@
 {
   "title": "运行中",
-  "repoLine": "{repo} · 这台电脑上的 {count} 个工作树",
   "ruler": {
     "main": "main"
   },
@@ -73,9 +72,6 @@
     "needsList": "会话名称来自会话列表，而会话列表已关闭。"
   },
   "sessionLine": {
-    "workingHere": "正在这里运行命令",
-    "forMinutes": "已 {count} 分钟",
-    "forHours": "已 {count} 小时",
     "more": "另有 {count} 个会话"
   },
   "arrange": {
@@ -87,18 +83,10 @@
     "label": "工作中的会话",
     "about": "每个代理会话只显示一次，包括它自己报告的状态和它正在工作的文件夹。提交和未提交的文件属于文件夹，而不属于会话。多个会话共用一个文件夹时，Atlas 无法分辨是哪个会话改了文件，所以该文件夹的更改只在你按下它时显示一次。这里只显示在这个仓库的文件夹中工作的会话。会话上显示的内存和 CPU 是该会话的程序及其启动的命令所用的量。无论在哪里运行都只算这个会话的部分，所以共用文件夹时也准确。",
     "shared": "与 {who} 共用",
-    "sharedMany": "与另外 {count} 个会话共用",
-    "moreFolders": "另有 {count} 个文件夹",
-    "showInFolders": "按文件夹显示这个会话的文件夹",
-    "withoutSession": "{count} 个文件夹没有会话",
-    "showByFolder": "按文件夹显示",
     "none": {
       "title": "{repo} 中没有正在工作的代理会话",
       "body": "Claude Code、Codex 或 Atlas 中的 Claude Agent 在这个仓库的文件夹中工作时，会显示在这里。按文件夹排列时会显示所有工作树。"
-    },
-    "loadTool": "{tool} {count} 个",
-    "loadMemory": "内存 {memory}",
-    "loadCpu": "CPU {cores} 核"
+    }
   },
   "stage": {
     "label": "工作中的工作树"
@@ -107,55 +95,24 @@
     "waitingApproval": "等待批准",
     "waitingAnswer": "等待回答",
     "replied": "已回复",
-    "sessionFailed": "会话失败",
     "working": "工作中",
-    "twoTools": "两个工具在工作",
     "resting": "空闲",
-    "quietMinutes": "已安静 {count} 分钟",
-    "quietHours": "已安静 {count} 小时",
-    "quietDays": "已安静 {count} 天",
     "merged": "已合并到 {branch}",
-    "locked": "已锁定",
-    "lockLeft": "只剩下锁",
     "missing": "文件夹不存在",
-    "untouched": "{count} 天未动",
-    "lastCommit": "最后一次提交 {ago}",
     "commits": "{count} 个提交",
     "noCommits": "还没有提交",
-    "onlyInGit": "只留在 Git 中",
     "notInBase": "{count} 个提交不在 {branch} 中",
     "sessions": "{count} 个会话"
   },
   "monitor": {
-    "lockedAt": "{time} 锁定",
-    "noCommitsNote": "{branch} 之后没有提交",
-    "notMeasured": "无法与 {branch} 比较",
     "prune": "运行 <code>git worktree prune</code> 会删除它的记录",
-    "unreadableLock": "锁中没有 Atlas 能读取的会话名",
-    "workedMinutes": "已 {count} 分钟",
-    "workedWholeHours": "已 {count} 小时",
-    "workedHours": "已 {hours} 小时 {minutes} 分钟",
-    "recentCommits": "最近的提交",
-    "lastChange": "{ago} 有改动",
-    "justNow": "刚刚",
-    "lastChangeNow": "刚刚有改动",
-    "lastHour": "最近 1 小时",
-    "lastHourChanges": "最近 1 小时有 {count} 处改动",
-    "areasTitle": "改动所在",
-    "areasOfNewest": "改动所在 · 按最近 {count} 个文件",
-    "rootFolder": "仓库根目录",
-    "areaFiles": "{count} 个",
-    "areasMore": "另有 {count} 处"
+    "justNow": "刚刚"
   },
   "pulse": {
     "status": "运行中页面打开期间，每当这个仓库的工作树中有文件改动，macOS 都会通知 Atlas，Atlas 会统计改动次数。它不打开文件，也不保留文件名。.git 内的改动和 Git 忽略的文件的改动不计入。统计结果只在内存中保留一小时。",
     "off": "Atlas 不监视文件改动。工作树的改动会在 Atlas 下次读取 Git 时显示。",
-    "lastMinute": "最近 1 分钟有 {count} 处文件改动",
-    "lastHour": "最近 1 小时有 {count} 处文件改动",
-    "onlyOpen": "Atlas 只在运行中页面打开期间统计。",
     "none": "最近 1 小时这里没有统计到文件改动。",
     "noAgent": "这里有文件在改动，但 Atlas 在此文件夹中没有看到代理。",
-    "unwatched": "macOS 无法监视此文件夹，所以这个房间只在 Atlas 读取 Git 时显示改动。",
     "failed": "Atlas 刚才无法读取文件改动，将在 2 秒后重试。这个房间的其他内容不受影响。"
   },
   "load": {
@@ -163,7 +120,6 @@
     "off": "Atlas 不读取内存、CPU 和 GPU 使用情况，所以“这台电脑”中不会显示。",
     "room": "内存 {memory} · CPU {cores} / {total} 核",
     "fact": "{memory} · CPU {cores} 核",
-    "groupLine": "{tool} {count} 个 · {memory} · CPU {cores} 核",
     "tool": {
       "agent": "代理程序",
       "node": "Node.js",
@@ -175,22 +131,13 @@
       "git": "Git",
       "other": "其他程序"
     },
-    "moreGroups": "另有 {count} 类",
-    "agentElsewhere": "{who} 本身计入它启动时所在的文件夹 {branch}。这个房间只统计它在这里运行的命令。",
     "none": "这个房间没有正在运行的代理程序，所以没有负载可显示。",
     "outside": "在所有房间之外运行：{list}",
     "mac": "这台 Mac：内存 {used} / {total} · CPU {cores} / {coreCount} 核 · GPU {gpu}%",
-    "macNoGpu": "这台 Mac：内存 {used} / {total} · CPU {cores} / {coreCount} 核",
-    "gpuWhy": "macOS 只报告整台 Mac 的 GPU 使用情况。要知道是哪个程序在用，需要管理员权限，而 Atlas 不会请求这一权限。",
-    "gpuMissing": "这台 Mac 没有报告 GPU 使用情况。",
     "failed": "Atlas 刚才无法从 macOS 读取负载，将在 5 秒后重试。这个房间的其他内容不受影响。"
   },
   "shelf": {
     "merged": "已合并到 {branch}",
-    "untouched": "7 天以上未动",
-    "mergedList": "{count} 个工作树已合并到 {branch}",
-    "untouchedList": "{count} 个工作树 7 天以上未动",
-    "lastCommit": "最后一次提交 {ago}",
     "close": "关闭"
   },
   "unreadable": "未能读取 {repo}",
@@ -214,11 +161,6 @@
   "readAgain": "重新读取",
   "header": {
     "waiting": "{count} 项需要输入",
-    "sameFolder": "同一文件夹 {count}",
-    "cleanup": "待清理 {count}",
-    "pointTo": "显示是哪些工作树",
-    "mergedToday": "今天合并 {count} 个",
-    "mergedTodayOpen": "在审阅中查看",
     "conflicts": "{count} 处冲突"
   },
   "git": {
@@ -235,38 +177,22 @@
     "close": "关闭",
     "now": {
       "waiting": "{who} 已停下，正在等你回答。请在运行该会话的终端或应用中回复。",
-      "sessionFailed": "{who} 因错误结束。此前的工作仍在这个文件夹里。",
       "replied": "{who} 已回复完毕，正在等你的下一条指示。",
       "working": "{who} 正在这个文件夹里工作。",
-      "twoTools": "{who} 正在同一个文件夹里同时工作，改动可能互相冲突。",
       "resting": "{who} 占用着这个文件夹，但已有几分钟没有改动。",
-      "dozing": "{who} 占用着这个文件夹，但已超过 {minutes} 分钟没有改动。",
       "merged": "这里的内容已全部进入 {branch}，可以删除这个文件夹。",
-      "locked": "文件夹已被锁定，但 Atlas 读不出是哪个会话锁定的。",
-      "lockLeft": "锁定这个文件夹的会话已结束，只剩下锁。",
-      "missing": "Git 里还保留着这个工作树，但文件夹已不存在。",
-      "unheld": "没有会话在这个文件夹里工作。"
+      "missing": "Git 里还保留着这个工作树，但文件夹已不存在。"
     },
     "commitsTitle": "提交",
-    "commitsMore": "另有 {count} 个",
-    "uncommittedTitle": "尚未提交的内容",
-    "filesMore": "另有 {count} 个文件",
-    "folderTitle": "文件夹",
     "copyPath": "复制文件夹路径",
     "copied": "已复制",
     "reading": "读取中…",
-    "cleanupTitle": "要清理，请在终端中运行",
     "copyCommand": "复制命令",
     "stat": {
       "commits": "{branch} 之后的提交",
       "uncommitted": "未提交的文件"
     },
-    "quiet": "{branch} 之后没有提交，也没有未提交的文件。",
-    "sessionsTitle": "此文件夹中的会话",
-    "pulseTitle": "文件改动",
-    "loadTitle": "负载",
-    "commitsUnread": "未能读取提交",
-    "unreadHint": "Atlas 会自动重新读取此文件夹。如果一直如此，请在该文件夹中运行 git status，查看 Git 报告了什么。"
+    "quiet": "{branch} 之后没有提交，也没有未提交的文件。"
   },
   "about": {
     "label": "这个页面显示什么",
@@ -289,7 +215,6 @@
     }
   },
   "waits": {
-    "oldest": "最久 <figure>{age}</figure>",
     "none": "没有等你回复的代理。"
   },
   "age": {
@@ -341,13 +266,11 @@
       "high": "压力偏高",
       "critical": "压力危急"
     },
-    "capacity": "{cores} 核",
     "gap": "运行中页面关闭期间",
-    "gapShort": "已关闭",
     "title": "这台电脑",
     "cores": "<figure>{used}</figure> / {total} 核",
     "memory": "<figure>{used}</figure> / {total} GB",
-    "rowCores": "<value>{cores}</value> <unit>核</unit>",
+    "rowCores": "<value>{cores}</value><unit> 核 </unit>",
     "recorded": "已记录 {age}",
     "holder": {
       "none": "没有智能体",
@@ -371,8 +294,6 @@
     "finished": "已完成，未查看",
     "idle": "空闲"
   },
-  "withoutAgent": "没有智能体的工作树（{count, number}）",
-  "withoutAgentMerged": " · 已合并到 {branch} {merged, number}",
   "row": {
     "commits": "{count} 个提交",
     "live": {
