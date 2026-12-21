@@ -4,6 +4,7 @@
 //! Every other byte of the file stays: key order, quoting, comments, line endings, the body.
 
 use crate::folder_read::FolderRead;
+use crate::frontmatter_lines::{RegionLines, only_claims_differ};
 use crate::organization_document::{OrganizationDocument, RawClaim};
 use crate::overview::folder_signals;
 use crate::shape::{Day, RULED_OUT, type_of_document_slug};
@@ -121,18 +122,14 @@ pub fn rule_claims_out(
         if claim.has(RULED_OUT) {
             continue;
         }
-        let span = lines.claim_lines(claim, *index)?;
-        let last = span
-            .clone()
-            .rev()
-            .find(|line| lines.is_content(*line))
-            .unwrap_or(span.start);
+        let last = lines.last_content(claim_lines(&lines, claim, *index)?);
         let line = format!(
             "{}{RULED_OUT}: {date}{}",
             " ".repeat(claim.column),
             document.line_ending
         );
-        insertions.push((lines.end_of(last), line));
+        let at = lines.end_of(last).ok_or(RulingRefusal::EditNotExact)?;
+        insertions.push((at, line));
         ruled.push(*index);
     }
     ruled.sort_unstable();
@@ -175,17 +172,18 @@ pub fn restore_ruled_out(
         if !claim_indexes.contains(&index) || claim.text(RULED_OUT) != Some(on) {
             continue;
         }
-        let span = lines.claim_lines(claim, index)?;
+        let span = claim_lines(&lines, claim, index)?;
         let key = format!("{RULED_OUT}:");
         let found = span.skip(1).find(|line| {
-            let content = lines.text(*line);
-            content.len() - content.trim_start_matches(' ').len() == claim.column
-                && content.trim_start().starts_with(&key)
+            lines.indent(*line) == Some(claim.column)
+                && lines
+                    .text(*line)
+                    .is_some_and(|content| content.trim_start().starts_with(&key))
         });
         let Some(line) = found else {
             return Err(RulingRefusal::InlineClaim(index));
         };
-        removals.push(lines.start_of(line)..lines.end_of(line));
+        removals.push(lines.range(line).ok_or(RulingRefusal::EditNotExact)?);
         restored.push(index);
     }
     let mut edited = text.to_string();
@@ -212,7 +210,7 @@ fn read(text: &str) -> Result<OrganizationDocument, RulingRefusal> {
 }
 
 /// The edit reads back with the same claims, the chosen ones carrying `ruled` (or nothing), and
-/// the same body.
+/// every other key and byte outside the frontmatter as they were ([`only_claims_differ`]).
 fn check_only_rulings_changed(
     before: &OrganizationDocument,
     edited: &str,
@@ -243,89 +241,25 @@ fn check_only_rulings_changed(
                 };
                 without_ruling(old) == without_ruling(new) && new.text(RULED_OUT) == expected
             });
-    let outside_unchanged = before.raw.get(..before.region.start)
-        == after.raw.get(..after.region.start)
-        && before.raw.get(before.region.end..) == after.raw.get(after.region.end..);
-    if same_claims && outside_unchanged && before.keys.len() == after.keys.len() {
+    if same_claims && only_claims_differ(before, &after) {
         Ok(())
     } else {
         Err(RulingRefusal::EditNotExact)
     }
 }
 
-/// The frontmatter's lines with their byte places in the file.
-struct RegionLines<'a> {
-    raw: &'a str,
-    /// The byte range of each line, line ending included; line 1 is the first.
-    lines: Vec<std::ops::Range<usize>>,
-}
-
-impl<'a> RegionLines<'a> {
-    fn of(document: &'a OrganizationDocument) -> Self {
-        let mut lines = Vec::new();
-        let mut start = document.region.start;
-        for line in document.region_text().split_inclusive('\n') {
-            lines.push(start..start + line.len());
-            start += line.len();
-        }
-        Self {
-            raw: &document.raw,
-            lines,
-        }
+/// The lines a block claim occupies ([`RegionLines::item_lines`]). A claim written as one
+/// inline map (`- {says: ...}`) is refused: a ruling puts a key line inside it.
+fn claim_lines(
+    lines: &RegionLines<'_>,
+    claim: &RawClaim,
+    index: usize,
+) -> Result<std::ops::Range<usize>, RulingRefusal> {
+    let first = lines.text(claim.line).ok_or(RulingRefusal::EditNotExact)?;
+    if first.chars().nth(claim.column) == Some('{') {
+        return Err(RulingRefusal::InlineClaim(index));
     }
-
-    fn range(&self, line: usize) -> std::ops::Range<usize> {
-        line.checked_sub(1)
-            .and_then(|at| self.lines.get(at))
-            .cloned()
-            .unwrap_or(0..0)
-    }
-
-    fn start_of(&self, line: usize) -> usize {
-        self.range(line).start
-    }
-
-    fn end_of(&self, line: usize) -> usize {
-        self.range(line).end
-    }
-
-    /// The line without its ending.
-    fn text(&self, line: usize) -> &'a str {
-        self.raw
-            .get(self.range(line))
-            .unwrap_or_default()
-            .trim_end_matches(['\n', '\r'])
-    }
-
-    fn indent(&self, line: usize) -> usize {
-        let text = self.text(line);
-        text.len() - text.trim_start_matches(' ').len()
-    }
-
-    /// Neither blank nor a comment.
-    fn is_content(&self, line: usize) -> bool {
-        let trimmed = self.text(line).trim();
-        !trimmed.is_empty() && !trimmed.starts_with('#')
-    }
-
-    /// The lines a block claim occupies: its first key's line, then every line indented at least
-    /// as far as its keys, or blank, or a comment.
-    fn claim_lines(
-        &self,
-        claim: &RawClaim,
-        index: usize,
-    ) -> Result<std::ops::Range<usize>, RulingRefusal> {
-        let first = self.text(claim.line);
-        if first.chars().nth(claim.column) == Some('{') {
-            return Err(RulingRefusal::InlineClaim(index));
-        }
-        let mut end = claim.line + 1;
-        while end <= self.lines.len() && (!self.is_content(end) || self.indent(end) >= claim.column)
-        {
-            end += 1;
-        }
-        Ok(claim.line..end)
-    }
+    Ok(lines.item_lines(claim.line, claim.column))
 }
 
 #[cfg(test)]
@@ -394,6 +328,25 @@ mod tests {
         assert_eq!(undone.text, day_one.text);
         let wrong_day = restore_ruled_out(SLUG, &day_five.text, &[0, 1], "2026-11-24").unwrap();
         assert_eq!(wrong_day.text, day_five.text);
+    }
+
+    /// The read-back compares every key but `claims` with its value, as a hand-written claim's
+    /// does: an edit that keeps the number of keys but changes one is not only a ruling.
+    #[test]
+    fn a_ruling_edit_that_changes_another_key_is_not_exact() {
+        let before = read(HAND_EDITED).unwrap();
+        let ruled = rule_claims_out(HAND_EDITED, &[0], &day("2026-11-25"))
+            .unwrap()
+            .text;
+        assert_eq!(
+            check_only_rulings_changed(&before, &ruled, |index| index == 0, Some("2026-11-25")),
+            Ok(())
+        );
+        let retitled = ruled.replace("title: 'Refund threshold'", "title: 'Refund limit'");
+        assert_eq!(
+            check_only_rulings_changed(&before, &retitled, |index| index == 0, Some("2026-11-25")),
+            Err(RulingRefusal::EditNotExact)
+        );
     }
 
     #[test]
