@@ -190,7 +190,7 @@ export const AgentRow = memo(function AgentRow({ agent, nowMs, figure, open, act
   const backgroundFrom = agent.subagents.length + (agent.fold ? 1 : 0);
   agent.background.forEach((step, index) => {
     const top = extra[backgroundFrom + index];
-    if (top !== undefined) lines.push(<BackgroundLine key={`bg-${step.step.startedAtMs}`} step={step} nowMs={nowMs} top={top} />);
+    if (top !== undefined) lines.push(<BackgroundLine key={`bg-${index}`} step={step} nowMs={nowMs} top={top} />);
   });
   const label = agent.name ?? agent.branch ?? agent.folder ?? agent.key;
   const waitTime = waitStartOf(agent);

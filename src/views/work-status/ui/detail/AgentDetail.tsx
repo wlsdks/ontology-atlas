@@ -54,8 +54,8 @@ export function AgentDetail({ agent, activity, nowMs, sharedWith, map }: {
       </p>
       {agent.recent.length > 0 ? (
         <Part title={t('side.steps')}>
-          {agent.recent.toReversed().map(step => (
-            <div key={`${step.startedAtMs}:${step.tool}`} className={ROW_CLASS}>
+          {agent.recent.toReversed().map((step, index) => (
+            <div key={index} className={ROW_CLASS}>
               {step.endedAtMs !== null
                 ? <StepTime sinceMs={0} tookMs={step.endedAtMs - step.startedAtMs} activity="active" nowMs={nowMs} tone="still" />
                 : <StepTime sinceMs={step.startedAtMs} activity={agent.activity} nowMs={nowMs} tone="live" />}
@@ -80,8 +80,8 @@ export function AgentDetail({ agent, activity, nowMs, sharedWith, map }: {
       ) : null}
       {agent.background.length > 0 ? (
         <Part title={t('side.jobs')}>
-          {agent.background.map(step => (
-            <div key={step.step.startedAtMs} className={ROW_CLASS}>
+          {agent.background.map((step, index) => (
+            <div key={index} className={ROW_CLASS}>
               <StepTime sinceMs={step.step.startedAtMs} activity="noSign" nowMs={nowMs} tone="still" />
               <StepWords step={step} ink="secondary" withKind />
             </div>
