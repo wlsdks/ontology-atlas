@@ -8,9 +8,9 @@ import { evaluateDeadCode, runDeadCodeCheck, writeBaselineAtomically } from './c
 import { collectReport, stableIssueKey } from './knip-reporter.mjs';
 import { SCOPE_CONFIGS, parseArguments } from './scope-configs.mjs';
 
-const empty = () => ({ version: 1, knipVersion: '6.29.0', findings: [] });
+const empty = () => ({ version: 1, knipVersion: '6.57.0', findings: [] });
 const lane = (scope = 'frontend', laneName = 'runtime', findings = [], entries = 1, processed = 1) => ({ scope, lane: laneName, findings, entries, processed });
-const report = lanes => ({ knipVersion: '6.29.0', errors: [], exitCode: 0, lanes });
+const report = lanes => ({ knipVersion: '6.57.0', errors: [], exitCode: 0, lanes });
 const finding = (type, key) => ({ type, key, scope: 'frontend', lane: 'runtime', file: 'src/a.ts', symbol: 'a' });
 
 test('parses scopes and refuses a scoped baseline update', () => {
