@@ -326,12 +326,6 @@
       "witness": "openSurfaces"
     },
     {
-      "key": "scripts:runtime:files:scripts/perf/perf-vault.mjs:scripts/perf/perf-vault.mjs",
-      "reason": "Manual vault-performance probe is an explicit focused-check recommendation.",
-      "consumer": "scripts/lib/check-rules/dogfood.mjs",
-      "witness": "scripts/perf/perf-vault.mjs"
-    },
-    {
       "key": "scripts:runtime:unresolved:scripts/lib/verify-macos/process-lock.mjs:/usr/libexec/PlistBuddy",
       "reason": "The macOS property-list reader uses an absolute system executable that is absent on non-macOS CI hosts.",
       "consumer": "scripts/lib/verify-macos/process-lock.mjs",
