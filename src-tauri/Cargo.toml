@@ -96,6 +96,8 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 # Writes the TypeScript copy of the open-folder messages from their Rust types
 # (`open_vault/bindings_tests.rs`); MIT. A test dependency only, so the app ships without it.
 ts-rs = "12.0.1"
+# The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
+tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
@@ -243,13 +245,16 @@ wiki-pages = { path = "crates/wiki-pages" }
 vault-edit = { path = "crates/vault-edit" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
-# The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; tokenizers and
-# safetensors are the copies candle already resolves (`fancy-regex` keeps them pure Rust); url is
-# already in the graph through tauri and parses the download's redirect targets.
+# The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; safetensors is
+# the copy candle already resolves; url is already in the graph through tauri and parses the
+# download's redirect targets. tokenizers 1 is a second copy beside the 0.23 candle-core 0.11 still
+# names; it keeps what bge-m3's `tokenizer.json` needs: the Unigram model, the Precompiled
+# normalizer, `regex` (pure-Rust fancy-regex) for its `Replace`, and `convert`, which reads the
+# file's legacy 1.0 layout. `parallelism` keeps batches encoding across threads as 0.23 did.
 candle-core = "=0.11.1"
 candle-nn = "=0.11.1"
 candle-transformers = "=0.11.1"
-tokenizers = { version = "=0.23.2", default-features = false, features = ["fancy-regex"] }
+tokenizers = { version = "=1.0.0", default-features = false, features = ["convert", "normalizers", "parallelism", "regex", "unigram"] }
 safetensors = "=0.8.0"
 url = "2"
 # The model worker finds the model where the app keeps it, by the rule Tauri's

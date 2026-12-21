@@ -237,7 +237,7 @@ pub(super) fn encoder_from(vb: VarBuilder, tokenizer: &Path, max_tokens: usize) 
     let config = config();
     let model = XLMRobertaModel::new(&config, vb).unwrap();
     Encoder::from_parts(
-        infer::tokenizer(tokenizer, max_tokens).unwrap(),
+        infer::tokenizer(tokenizer).unwrap(),
         model,
         Device::Cpu,
         config.pad_token_id,
