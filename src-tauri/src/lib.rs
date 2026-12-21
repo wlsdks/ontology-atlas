@@ -658,6 +658,8 @@ pub fn run() {
             work_status::work_status_agent_sessions,
             work_status::work_status_set_agent_sessions_read,
             work_status::work_status_set_session_names,
+            work_status::work_status_set_steps_read,
+            work_status::work_status_command_line,
             work_status::work_status_file_pulse,
             work_status::work_status_pause_file_pulse,
             work_status::work_status_set_file_pulse,

@@ -4,7 +4,8 @@
 //! network; no argument or environment of any process is read, and nothing is written. Only the
 //! last list and the facts read with it are held, in memory, until the person switches the read
 //! off; a session's id never leaves Rust, and its name is held only while the person leaves names
-//! on.
+//! on. The session files are read on their own 5 s pace from the last list's sessions, and their
+//! steps only while the person leaves the steps read on (`a4745bcf`).
 
 #![cfg_attr(
     not(target_os = "macos"),
@@ -18,7 +19,7 @@
 mod call;
 mod pace;
 mod parse;
-mod plain_text;
+pub(crate) mod plain_text;
 #[cfg(target_os = "macos")]
 mod session_files;
 #[cfg(test)]
@@ -34,7 +35,7 @@ use serde::Serialize;
 use super::agent_processes::{AgentProcess, AgentTool};
 use super::fingerprint::common_dir;
 use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
-use pace::{Pace, SeenSession};
+use pace::{Pace, RecordsPace, SeenSession};
 use parse::{ListedSession, SessionState};
 use plain_text::SessionName;
 #[cfg(target_os = "macos")]
@@ -99,6 +100,8 @@ struct Reader {
     /// The person switched session names off: the list is read without them.
     names_off: bool,
     pace: Pace,
+    /// The session files' own pace.
+    records_pace: RecordsPace,
     status: ReadStatus,
     listed: Vec<ListedSession>,
     #[cfg(target_os = "macos")]
@@ -136,22 +139,28 @@ pub(super) fn sessions_read(
     }
     let sessions = claude_sessions(processes);
     let worktrees = worktree_folders(root);
-    if reader.pace.take_turn(Instant::now(), &sessions) {
+    let list_read = reader.pace.take_turn(Instant::now(), &sessions);
+    if list_read {
         let (status, listed) = read_list(working_folder, !reader.names_off);
         // A long read counts from its end, so the next one never follows it at once.
         reader.pace.read_ended(Instant::now());
         reader.take(status, listed);
-        // Rows some home gave are followed even when another home's call failed.
-        #[cfg(target_os = "macos")]
-        if reader.status == ReadStatus::Read || !reader.listed.is_empty() {
-            let joined = joined(&reader.listed, &sessions, &worktrees);
-            let homes = config_homes();
-            if reader
-                .follower
-                .read(&targets(&joined), &homes, &worktrees, now_ms())
-            {
-                reader.serial += 1;
-            }
+    }
+    // The files follow the last list's sessions on their own pace, and with each list read.
+    // Rows some home gave are followed even when another home's call failed.
+    #[cfg(target_os = "macos")]
+    if !sessions.is_empty()
+        && (list_read || reader.records_pace.due(Instant::now()))
+        && (reader.status == ReadStatus::Read || !reader.listed.is_empty())
+    {
+        reader.records_pace.read_at(Instant::now());
+        let joined = joined(&reader.listed, &sessions, &worktrees);
+        let homes = config_homes();
+        if reader
+            .follower
+            .read(&targets(&joined), &homes, &worktrees, now_ms())
+        {
+            reader.serial += 1;
         }
     }
     if sessions.is_empty() {
@@ -237,6 +246,23 @@ pub(super) fn set_reading(on: bool) {
     reader.status = ReadStatus::default();
     reader.serial += 1;
     reader.pace.expect_change();
+}
+
+/// Whether the person leaves the steps read on (on by default). Off forgets every step held at
+/// once, waiting out a read in flight, and the files are then read without tool names, inputs or
+/// results; on reads them again at the next ask. The same choice again changes nothing.
+pub(super) fn set_steps_read(on: bool) {
+    let Ok(mut guard) = READER.lock() else {
+        return;
+    };
+    let reader = guard.get_or_insert_with(Reader::default);
+    #[cfg(target_os = "macos")]
+    if reader.follower.set_steps(on) {
+        reader.serial += 1;
+        reader.records_pace.forget();
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (reader, on);
 }
 
 /// Whether the person leaves session names on. Off drops every name held at once, waiting out a

@@ -1,8 +1,8 @@
 //! A session's subagents from Claude Code's own files: each `agent-<id>.meta.json` gives a type,
 //! a model, a worktree and whether it finished, each `agent-<id>.jsonl` its tool uses and record
-//! times. Neither file is
-//! documented, so a meta key outside the measured list, a meta over 64 KiB or a link makes that
-//! subagent unknown, never a guess.
+//! times. Neither file is documented, so a meta key outside the measured list, a meta over 64 KiB
+//! or a link makes that subagent unknown, never a guess. With the steps read on, a meta's
+//! `description` is its task and its file gives its last steps (`a4745bcf`).
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -12,23 +12,28 @@ use serde::{Deserialize, Serialize};
 
 use super::super::parse::is_id;
 use super::super::plain_text::PlainText;
+use super::Reading;
 use super::records::read_record;
 use super::steps::{ToolUseStep, ToolUseSteps};
 use super::tail::{Appended, Cursor, read_small, read_within};
+use super::trail::{AgentSteps, Trail};
 use super::worktree_of;
 
 const META_MAX_BYTES: u64 = 64 * 1024;
 /// A subagent type is cut to this many characters.
 const TYPE_MAX_CHARS: usize = 40;
+/// A subagent's task, its `description`, is cut to this many characters.
+const TASK_MAX_CHARS: usize = 80;
 const META_SUFFIX: &str = ".meta.json";
 const FILE_PREFIX: &str = "agent-";
 
 /// The 21 keys a subagent's meta file was seen with on 2026-12-10 (747 files). Only the values of
-/// `agentType`, `model`, `worktreePath` and the boolean `finished` are read; every other value is
-/// skipped unread, and another key makes the subagent unknown.
+/// `agentType`, `model`, `worktreePath` and the boolean `finished` are read, and `description`
+/// only as `Option<String>` with the steps read on (`IgnoredAny` with it off); every other value
+/// is skipped unread, and another key makes the subagent unknown.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Meta {
+struct Meta<Task> {
     #[serde(rename = "agentType")]
     agent_type: Option<String>,
     model: Option<String>,
@@ -37,7 +42,7 @@ struct Meta {
     /// A foreground subagent gets no task notification; this is how its end is known.
     finished: Option<bool>,
     #[serde(rename = "description", default)]
-    _description: IgnoredAny,
+    description: Task,
     #[serde(rename = "isBuiltIn", default)]
     _is_built_in: IgnoredAny,
     #[serde(rename = "pickedEffortModel", default)]
@@ -75,6 +80,8 @@ struct Meta {
 /// What a meta file says, as far as the page shows it.
 struct Known {
     kind: PlainText,
+    /// With steps: its `description`, at most 80 characters.
+    task: Option<PlainText>,
     model: Option<PlainText>,
     worktree_id: Option<String>,
 }
@@ -105,6 +112,8 @@ pub(crate) struct Subagent {
     /// `newest_sign_ms` as of the last read.
     last_seen_ms: Option<i64>,
     tool_uses: ToolUseSteps,
+    /// With steps: its last steps.
+    trail: Trail,
     /// The first read that found it no longer among those followed.
     pub(crate) left_at_ms: Option<i64>,
 }
@@ -122,6 +131,14 @@ pub(crate) struct SubagentRun {
     /// Milliseconds since the epoch: its last record, else when its file was last written.
     last_record_at_ms: Option<i64>,
     tool_uses: Vec<ToolUseStep>,
+    /// Its start order among all of the session's subagents, from 1: "sub N".
+    number: u32,
+    /// Its `description`; absent while the steps read is off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    task: Option<Option<PlainText>>,
+    /// Absent while the steps read is off; `question` always `None`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    steps: Option<AgentSteps>,
 }
 
 /// The ids of `agent-<id>.meta.json` files in `folder`, at most `cap`; empty when it is missing.
@@ -154,6 +171,12 @@ pub(crate) fn modified_ms(path: &Path) -> Option<i64> {
     Some(epoch_ms(modified))
 }
 
+/// When a file was made, in milliseconds, without following a link.
+pub(crate) fn created_ms(path: &Path) -> Option<i64> {
+    let created = std::fs::symlink_metadata(path).ok()?.created().ok()?;
+    Some(epoch_ms(created))
+}
+
 fn epoch_ms(time: SystemTime) -> i64 {
     time.duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |since| since.as_millis() as i64)
@@ -175,17 +198,17 @@ impl Subagent {
         folder: &Path,
         id: &str,
         worktrees: &[(PathBuf, String)],
-        now_ms: i64,
+        reading: &Reading,
         budget: &mut u64,
     ) -> MetaSays {
-        let says = self.read_meta(folder, id, worktrees);
+        let says = self.read_meta(folder, id, worktrees, reading.steps);
         if says != MetaSays::Running {
             return says;
         }
         if let Some(appended) =
             read_within(&transcript_path(folder, id), &mut self.transcript, budget)
         {
-            self.take(&appended, now_ms);
+            self.take(&appended, reading);
         }
         self.last_seen_ms = self.newest_sign_ms(folder, id);
         MetaSays::Running
@@ -197,6 +220,7 @@ impl Subagent {
         folder: &Path,
         id: &str,
         worktrees: &[(PathBuf, String)],
+        steps: bool,
     ) -> MetaSays {
         let meta = meta_path(folder, id);
         let stamp = std::fs::symlink_metadata(&meta)
@@ -208,12 +232,17 @@ impl Subagent {
                 .ok()
                 .and_then(|found| found.created().ok())
                 .map(epoch_ms);
-            let meta = read_small(&meta, META_MAX_BYTES)
-                .and_then(|bytes| serde_json::from_slice::<Meta>(&bytes).ok());
-            self.finished = meta
-                .as_ref()
-                .is_some_and(|meta| meta.finished == Some(true));
-            self.known = meta.and_then(|meta| known(meta, worktrees));
+            let bytes = read_small(&meta, META_MAX_BYTES);
+            let (finished, known) = match bytes {
+                None => (false, None),
+                Some(bytes) if steps => meta_says::<Option<String>>(&bytes, worktrees, |task| {
+                    task.as_deref()
+                        .and_then(|task| PlainText::line(task, TASK_MAX_CHARS))
+                }),
+                Some(bytes) => meta_says::<IgnoredAny>(&bytes, worktrees, |_| None),
+            };
+            self.finished = finished;
+            self.known = known;
         }
         if self.known.is_none() {
             return MetaSays::Unknown;
@@ -224,11 +253,13 @@ impl Subagent {
         MetaSays::Running
     }
 
-    fn take(&mut self, appended: &Appended, now_ms: i64) {
+    fn take(&mut self, appended: &Appended, reading: &Reading) {
+        let now_ms = reading.now_ms;
         for line in appended.lines.split(|byte| *byte == b'\n') {
-            let Some(record) = read_record(line) else {
+            let Some(record) = read_record(line, reading.steps) else {
                 continue;
             };
+            self.trail.take(&record);
             let Some(at_ms) = record.at_ms else {
                 continue;
             };
@@ -243,9 +274,13 @@ impl Subagent {
     }
 
     /// What the page shows of a known subagent.
-    pub(crate) fn run(&self, now_ms: i64) -> Option<SubagentRun> {
+    pub(crate) fn run(&self, number: u32, reading: &Reading) -> Option<SubagentRun> {
+        let now_ms = reading.now_ms;
         let known = self.known.as_ref()?;
         Some(SubagentRun {
+            number,
+            task: reading.steps.then(|| known.task.clone()),
+            steps: reading.steps.then(|| self.trail.steps(false)),
             kind: known.kind.clone(),
             model: known.model.clone(),
             worktree_id: known.worktree_id.clone(),
@@ -256,8 +291,25 @@ impl Subagent {
     }
 }
 
-fn known(meta: Meta, worktrees: &[(PathBuf, String)]) -> Option<Known> {
+/// Whether a meta file says its subagent finished, and what it says of it when known.
+fn meta_says<Task: for<'de> Deserialize<'de> + Default>(
+    bytes: &[u8],
+    worktrees: &[(PathBuf, String)],
+    task: impl Fn(Task) -> Option<PlainText>,
+) -> (bool, Option<Known>) {
+    let Ok(meta) = serde_json::from_slice::<Meta<Task>>(bytes) else {
+        return (false, None);
+    };
+    (meta.finished == Some(true), known(meta, worktrees, task))
+}
+
+fn known<Task>(
+    meta: Meta<Task>,
+    worktrees: &[(PathBuf, String)],
+    task: impl Fn(Task) -> Option<PlainText>,
+) -> Option<Known> {
     Some(Known {
+        task: task(meta.description),
         kind: PlainText::line(&meta.agent_type?, TYPE_MAX_CHARS)?,
         model: meta.model.as_deref().and_then(PlainText::model),
         worktree_id: meta

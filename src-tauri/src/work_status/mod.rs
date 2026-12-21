@@ -8,6 +8,7 @@ mod activity;
 mod agent_processes;
 mod agent_sessions;
 pub(crate) mod cleanup;
+mod command_line;
 mod file_pulse;
 mod fingerprint;
 mod git_read;
@@ -186,6 +187,23 @@ pub fn work_status_merged_count(
             since_epoch_s,
         )
     })
+}
+
+/// The person switched the steps read on or off (on by default). Off holds in Rust: the session
+/// files are read without tool names, inputs or results, and every step held leaves memory.
+#[tauri::command(async)]
+pub fn work_status_set_steps_read(on: bool) {
+    crate::blocking::in_place(|| {
+        agent_sessions::set_steps_read(on);
+    })
+}
+
+/// A command reduced by the one rule the session files' steps use: the lead-in dropped, whole
+/// arguments, secret-named values masked, at most 160 characters shown and 4,096 kept, its kind
+/// when certain, and the target of an explicit `git push`. Pure: nothing is run or kept.
+#[tauri::command]
+pub fn work_status_command_line(command: String) -> command_line::CommandLineRead {
+    command_line::read_command(&command, None)
 }
 
 /// The person switched session names on or off. Off holds in Rust: the list is read without
