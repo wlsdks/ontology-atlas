@@ -226,7 +226,7 @@ describe("local and ACP keep one meaning rule set", () => {
       const acp = buildCompileBrief({ ...input, execution: "acp" });
       const local = buildCompileBrief({ ...input, execution: "local" });
       const semanticRules = (brief: string) =>
-        brief.split("\n").filter((line) => /^[g-k]\. /u.test(line));
+        brief.split("\n").filter((line) => /^[f-j]\. /u.test(line));
 
       expect(semanticRules(local)).toEqual(semanticRules(acp));
       expect(local).toContain("## Open questions");
@@ -432,14 +432,14 @@ describe("the brief lists at most 200 existing pages", () => {
   });
 });
 
-describe("rule g cites a source that adds nothing new instead of skipping it", () => {
+describe("rule f cites a source that adds nothing new instead of skipping it", () => {
   for (const locale of ["en", "ko"]) {
     it(`${locale}: names both keys a cited source must reach`, () => {
       const brief = buildCompileBrief({ sources: SOURCES, locale, writerId: "agent:claude", vaultRoot: VAULT_ROOT });
-      const ruleG = brief.split("\n").find((line) => line.startsWith("g. "))!;
+      const ruleF = brief.split("\n").find((line) => line.startsWith("f. "))!;
       // Both keys, or the source stays "needs review" instead of counting (spec: What is sent).
-      expect(ruleG).toContain("`sources:`");
-      expect(ruleG).toContain("`source_hash:`");
+      expect(ruleF).toContain("`sources:`");
+      expect(ruleF).toContain("`source_hash:`");
     });
   }
 });

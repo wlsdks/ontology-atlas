@@ -1,6 +1,7 @@
 import { withAnswerLanguage } from "@/i18n/answer-language";
 import type { LibrarySourceRow, LibraryWikiPage } from "@/entities/docs-vault";
 import { oneLine, quotedLine } from "@/shared/lib/agent-request/data-block";
+import { untrustedTextNotice } from "@/shared/lib/agent-request/untrusted-text";
 import { WIKI_DIR, WIKI_PAGE_TEMPLATE, WIKI_SECTION_ORDER } from "@/shared/lib/library/wiki-page-schema";
 
 import { selectCompileTargets } from "./compile-batch";
@@ -49,8 +50,8 @@ function omittedPagesLine(omitted: number, locale: string, execution: "acp" | "l
   if (omitted === 0) return [];
   if (locale === "ko") {
     return [execution === "local"
-      ? `\`${WIKI_DIR}/\` 에는 목록에 없는 문서가 ${omitted}개 더 있어. 도구 결과가 이름을 알려 준 문서만 정확한 주소로 읽어 (규칙 g, i).`
-      : `\`${WIKI_DIR}/\` 에는 목록에 없는 문서가 ${omitted}개 더 있어. 필요하면 폴더에서 찾아 읽어 (규칙 g, i).`];
+      ? `\`${WIKI_DIR}/\` 에는 목록에 없는 문서가 ${omitted}개 더 있어. 도구 결과가 이름을 알려 준 문서만 정확한 주소로 읽어 (규칙 f, h).`
+      : `\`${WIKI_DIR}/\` 에는 목록에 없는 문서가 ${omitted}개 더 있어. 필요하면 폴더에서 찾아 읽어 (규칙 f, h).`];
   }
   return [execution === "local"
     ? `${omitted} more pages under \`${WIKI_DIR}/\` are not listed here; open one only by the exact address a tool result names (rules g, i).`
@@ -62,7 +63,7 @@ function existingPageLines(pages: readonly BriefPage[], locale: string, omitted 
   if (pages.length === 0) {
     return [locale === "ko" ? `\`${WIKI_DIR}/\` 에 아직 문서가 없어. 전부 새로 쓰는 거야.` : `Nothing is under \`${WIKI_DIR}/\` yet; every page is new.`];
   }
-  const head = locale === "ko" ? `\`${WIKI_DIR}/\` 에 이미 있는 문서 (규칙 g):` : `Pages already under \`${WIKI_DIR}/\` (rule g):`;
+  const head = locale === "ko" ? `\`${WIKI_DIR}/\` 에 이미 있는 문서 (규칙 f):` : `Pages already under \`${WIKI_DIR}/\` (rule f):`;
   return [head, ...pages.map((entry) => entry.line)];
 }
 
@@ -82,8 +83,8 @@ function localExistingPageLines(pages: readonly BriefPage[], locale: string, omi
         ];
   if (reachablePages.length > 0) {
     lines[0] = locale === "ko"
-      ? `로컬 도구로 읽을 수 있는 위키 문서 (규칙 g):`
-      : "Reachable Wiki pages (rule g):";
+      ? `로컬 도구로 읽을 수 있는 위키 문서 (규칙 f):`
+      : "Reachable Wiki pages (rule f):";
   }
   if (outOfReach.length === 0) return lines;
 
@@ -126,6 +127,8 @@ function buildLocalBrief({
       "",
       `폴더: ${vaultRoot}`,
       "",
+      untrustedTextNotice("ko"),
+      "",
       "이 실행에서 읽을 파일 (이 폴더 기준 경로):",
       paths,
       ...noteVault,
@@ -135,7 +138,7 @@ function buildLocalBrief({
       "2. `read_wiki_page` — 목록에서 읽을 수 있는 정확한 `wiki/...` 경로의 문서 하나를 열어. `nextCursor` 를 정확히 따라 `complete: true` 가 될 때까지 계속 읽고, 마지막 결과의 예측할 수 없는 `receipt` 를 보관해.",
       "3. `propose_wiki_page` — 도구 스키마에 선언된 typed 필드로 페이지 하나를 제안해. 이 도구는 쓰지 않고 사람에게 검토 카드를 보여 줘.",
       "`propose_wiki_page` 스키마가 선언한 필드만 사용해. 기존 페이지를 갱신할 때만 마지막 읽기의 final `receipt` 를 그대로 넣어. 없는 페이지는 새로 만드는 제안만 해.",
-      "Atlas 는 이번 실행에서 읽고 인용한 자료만 `sources` 에 넣어. 기존 페이지를 고칠 때는 그 페이지가 인용하는 자료도 먼저 읽어 (규칙 g).",
+      "Atlas 는 이번 실행에서 읽고 인용한 자료만 `sources` 에 넣어. 기존 페이지를 고칠 때는 그 페이지가 인용하는 자료도 먼저 읽어 (규칙 f).",
       `본문의 다섯 절은 항상 이 순서로 유지해: ${sections}. 빈 절도 남겨.`,
       "위 목록에서 읽을 수 있는 문서만 `read_wiki_page` 로 읽을 수 있어. 읽을 수 없는 참조는 내용을 읽지 않은 상태로 두고 사람에게 보고해.",
       "",
@@ -153,6 +156,8 @@ function buildLocalBrief({
     "",
     `Folder: ${vaultRoot}`,
     "",
+    untrustedTextNotice("en"),
+    "",
     "Files to read in this folder (relative paths):",
     paths,
     ...noteVault,
@@ -162,7 +167,7 @@ function buildLocalBrief({
     "2. `read_wiki_page` — open one reachable exact `wiki/...` page from the list. Follow its exact `nextCursor` until `complete: true`, and retain the unpredictable `receipt` from that final result.",
     "3. `propose_wiki_page` — propose one page through the typed fields declared by its tool schema. It writes nothing and shows the person a review card.",
     "Use only the fields declared by the `propose_wiki_page` tool schema. When revising an existing page, echo the final `receipt` from the complete read; a missing page is create-only.",
-    "Atlas lists in `sources` only the originals you read and cite in this run; before revising an existing page, read the originals it cites too (rule g).",
+    "Atlas lists in `sources` only the originals you read and cite in this run; before revising an existing page, read the originals it cites too (rule f).",
     `Keep all five body sections in this order: ${sections}. Keep an empty section.`,
     "Only the reachable Wiki entries above may be opened with `read_wiki_page`. Leave out-of-reach references uninspected and report a possible impact to the person.",
     "",
@@ -272,6 +277,8 @@ function assembleCompileBrief({
       "",
       `폴더: ${vaultRoot}`,
       "",
+      untrustedTextNotice("ko"),
+      "",
       "읽을 파일 (이 폴더 기준 경로):",
       paths,
       ...noteVault,
@@ -299,6 +306,8 @@ function assembleCompileBrief({
     "Read the raw sources in this folder and write them up as wiki pages. The shape is the template below, exactly.",
     "",
     `Folder: ${vaultRoot}`,
+    "",
+    untrustedTextNotice("en"),
     "",
     "Files to read (paths relative to this folder):",
     paths,
