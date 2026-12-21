@@ -873,8 +873,9 @@ window's page starts loading, `AcpSessions::end_window`
 (`src-tauri/src/acp/session.rs`) marks that window's sessions, a fix's
 included, orphaned and ends by process key each one with an unanswered
 request. An orphaned agent still working runs on until it next asks, and that
-request ends it. Request ids compare as written: a number never matches a
-string.
+request ends it. A closed window has no page to return, so
+`AcpSessions::close_window` ends every session it started, waiting or working.
+Request ids compare as written: a number never matches a string.
 
 The internal `task-meaning-review` model binds the exact proposal and keeps
 historical comparison evidence separate from current decision reuse. Complete

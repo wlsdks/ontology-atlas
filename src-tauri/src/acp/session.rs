@@ -291,6 +291,28 @@ impl AcpSessions {
         self.end_each(waiting, terminate)
     }
 
+    /// The window `window` closed: no page returns under its label, so every session it started
+    /// ends now, waiting or working.
+    pub(crate) fn close_window(&self, window: &str) -> Result<(), String> {
+        self.close_window_with(window, acp::session::agent_process::terminate_tree)
+    }
+
+    fn close_window_with(
+        &self,
+        window: &str,
+        terminate: impl Fn(ProcessKey) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let closing = self
+            .0
+            .lock()
+            .map_err(|_| "session-registry-poisoned".to_string())?
+            .iter()
+            .filter(|(_, handle)| handle.window == window)
+            .map(|(id, handle)| (id.clone(), handle.key))
+            .collect();
+        self.end_each(closing, terminate)
+    }
+
     /// Notes a request in a line the agent wrote, before the page can see and answer it; a request
     /// from an orphaned session ends that session instead, since no screen will answer it.
     fn agent_said(
@@ -1479,6 +1501,52 @@ mod tests {
 
         ask("working", "2").unwrap();
         assert_eq!(*ended.lock().unwrap(), vec![81, 82]);
+        assert!(!sessions.contains("working"));
+        assert!(
+            sessions.contains("elsewhere"),
+            "another window's agent ended"
+        );
+    }
+
+    /// A closed window has no page to come back, so each of its agents ends at once, waiting or
+    /// working; another window's agent is untouched.
+    #[test]
+    fn closing_a_window_ends_its_waiting_and_working_agents_and_no_other() {
+        let sessions = AcpSessions::default();
+        for (id, pid, window) in [
+            ("waiting", 91, "second"),
+            ("working", 92, "second"),
+            ("elsewhere", 93, "main"),
+        ] {
+            sessions
+                .insert_with_fix(
+                    id.to_string(),
+                    ProcessKey::fixture(pid),
+                    window.to_string(),
+                    PathBuf::from("/vault"),
+                    None,
+                    ControlledWriter::recording(),
+                )
+                .unwrap();
+        }
+        let ended = Mutex::new(Vec::new());
+        let record = |key: ProcessKey| {
+            ended.lock().unwrap().push(key.pid());
+            Ok(())
+        };
+        sessions
+            .agent_said(
+                "waiting",
+                r#"{"jsonrpc":"2.0","id":0,"method":"fs/read_text_file","params":{}}"#,
+                record,
+            )
+            .unwrap();
+
+        assert_eq!(sessions.close_window_with("second", record), Ok(()));
+        let mut pids = ended.lock().unwrap().clone();
+        pids.sort_unstable();
+        assert_eq!(pids, vec![91, 92]);
+        assert!(!sessions.contains("waiting"));
         assert!(!sessions.contains("working"));
         assert!(
             sessions.contains("elsewhere"),

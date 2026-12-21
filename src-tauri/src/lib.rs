@@ -796,6 +796,13 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             app_handle
                 .state::<open_vault::search::desk::QuestionDesks>()
                 .forget_window(&label);
+            // No page returns under this label, so every coding agent it started ends.
+            let app = app_handle.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Err(err) = app.state::<AcpSessions>().close_window(&label) {
+                    log::warn!("acp sessions of closed window {label} kept running: {err}");
+                }
+            });
         }
         RunEvent::WindowEvent {
             event: tauri::WindowEvent::DragDrop(drop),
