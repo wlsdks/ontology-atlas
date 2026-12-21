@@ -80,7 +80,8 @@ pub use process_flow::{
     FlowMeasure, FlowStep, FlowTarget, FlowValue, OrganizationFlow, ProcessFlow, organization_flow,
 };
 pub use read_log::{
-    READ_LOG_PATH, READ_LOG_SLUG, append_read_entry, read_log_days, read_log_sources,
+    READ_LOG_PATH, READ_LOG_SLUG, append_read_entry, is_read_time, read_log_days, read_log_sources,
+    reads_back_as_written,
 };
 pub use risks::{
     DUE_SOON_DAYS, LOAD_BEARING_LINKS, LOAD_BEARING_RELATIONS, ONE_SEAT_DECISIONS, Risk, RiskKind,
