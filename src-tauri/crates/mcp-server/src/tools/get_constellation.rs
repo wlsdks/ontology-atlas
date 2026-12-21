@@ -133,8 +133,7 @@ fn one(
     request: &ContextRequest,
 ) -> Result<ToolOutput, ToolError> {
     let root = open_root(context)?;
-    let vault = LoadedVault::load(&root, context.documents())
-        .map_err(|error| ToolError::failed(error.to_string()))?;
+    let vault = LoadedVault::load(&root, context.documents())?;
     let source = &saved.source;
     let Some(collections) = &saved.collections else {
         return ToolOutput::json(&UnavailableContext {

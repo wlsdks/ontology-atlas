@@ -8,16 +8,18 @@ use ontology_graph::{Operation, QueryRequest, SelectionOperation, run_query};
 use vault_document::LoadedDocument;
 use vault_edit::Setting;
 
-use super::answer_fields::Fields;
+use serde::Serialize;
+
+use super::answer_fields::{Answer, Fields};
 use super::sent_setting::parse;
 use super::vault_view::VaultView;
-use crate::audit::{AbilityShare, AreaShare, ShareCounts};
+use crate::answer::ToolOutput;
+use crate::audit::{AbilityShare, AreaShare, ShareCounts, ShareMeasure, WriteDone, WriteRecord};
 use crate::dispatch::CallContext;
-use crate::error::ToolError;
 use crate::tools::import_scan_target::ScanTarget;
 use crate::tools::kept_survey::kept_survey;
 use crate::tools::query_ontology::read_ignore_patterns;
-use crate::write_checkpoint::Permit;
+use crate::write_checkpoint::{Landed, Permit};
 
 /// Steps about the written nodes that a build write turns into finding lines.
 const FINDING_STEPS_MAX: usize = 100;
@@ -408,11 +410,65 @@ pub fn share_counts(coverage: Option<&Coverage>, source: SourceState) -> ShareCo
 }
 
 /// The share counts of the vault as it stands now: what a write that ends in a share line reports.
-pub fn counts_after(permit: &Permit<'_>) -> Result<ShareCounts, ToolError> {
+/// A vault that cannot be read now (an editor saving a note) leaves the share not known; the write
+/// stands.
+pub fn share_counts_now(permit: &Permit<'_>) -> ShareCounts {
     let context = permit.context();
-    let view = VaultView::read(permit)?;
-    let coverage = measure_coverage(context, view.documents());
-    Ok(share_counts(coverage.as_ref(), source_state(context)))
+    let coverage = VaultView::read(permit)
+        .ok()
+        .and_then(|view| measure_coverage(context, view.documents()));
+    share_counts(coverage.as_ref(), source_state(context))
+}
+
+/// What a write does once its files are on disk. Nothing here returns a `Result`: the vault read
+/// again is `None` when it cannot be read now, what is measured from it is then not known, and the
+/// answer is written whatever happens, so a landed write is answered as one and its line is left.
+impl<'p> Landed<'p> {
+    /// The vault as it stands after the write; `None` when a note cannot be read now.
+    pub fn view(&self) -> Option<VaultView<'p>> {
+        VaultView::read(self.permit()).ok()
+    }
+
+    /// The code's coverage after the write; `None` when it is not known.
+    pub fn coverage(&self) -> Option<Coverage> {
+        let view = self.view()?;
+        measure_coverage(self.permit().context(), view.documents())
+    }
+
+    /// The share counts after the write, for its lines.
+    pub fn share_counts(&self) -> ShareCounts {
+        share_counts_now(self.permit())
+    }
+
+    /// The share counts after the write, for its line.
+    pub fn share(&self) -> ShareMeasure {
+        let counts = self.share_counts();
+        ShareMeasure::Measure(Box::new(move || counts))
+    }
+
+    /// The answer of the landed write, and its record.
+    pub fn done(self, answer: Fields, record: WriteRecord) -> WriteDone {
+        self.done_as(&Answer(&answer.into_setting()), record)
+    }
+
+    /// [`Self::done`] for an answer of its own type.
+    pub fn done_as<T: Serialize + ?Sized>(self, answer: &T, record: WriteRecord) -> WriteDone {
+        WriteDone {
+            output: landed_output(answer),
+            record,
+        }
+    }
+}
+
+/// A landed write's answer as JSON. Its values are text, numbers and flags, which always write; if
+/// one ever did not, the answer says the write landed in words rather than fail it.
+pub fn landed_output<T: Serialize + ?Sized>(answer: &T) -> ToolOutput {
+    ToolOutput::json(answer).unwrap_or_else(|error| {
+        ToolOutput::text(format!(
+            "The write landed; its answer could not be written: {}",
+            error.message()
+        ))
+    })
 }
 
 /// The code's `HEAD` and whether it holds uncommitted changes outside the vault; neither is known

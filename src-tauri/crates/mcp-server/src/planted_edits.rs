@@ -3,6 +3,10 @@
 //! plan applies its entry `n`, `after-check-<n>` between that entry's check and its write, and
 //! `after-commit` when the plan is applied and the answer is not made yet. An order says where to
 //! write (its first line) and what (the rest), once. The shipped program has no such feature, so no environment variable reaches its writes.
+//!
+//! One order is read rather than followed: `vault-read` names a note, and the next whole-vault read
+//! of a call meets that note as an editor saving it while it is read. An `after-commit` order that
+//! writes this one makes the first read after a landed write the one that meets it.
 
 #![expect(
     clippy::disallowed_methods,
@@ -30,6 +34,15 @@ pub fn after_commit(written: Option<&Path>) {
     if let Some(written) = written {
         let _ = perform(Operation::Answer, written, || Ok(()));
     }
+}
+
+/// The note the next whole-vault read meets while another program saves it, once.
+pub fn note_saved_while_read() -> Option<String> {
+    let folder = std::env::var_os(FOLDER_VARIABLE)?;
+    let order = Path::new(&folder).join("vault-read");
+    let slug = std::fs::read_to_string(&order).ok()?;
+    std::fs::remove_file(&order).ok()?;
+    Some(slug.trim().to_string())
 }
 
 fn follow(name: &str) {

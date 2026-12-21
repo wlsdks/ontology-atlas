@@ -18,11 +18,11 @@ use super::concept_effect::effect;
 use super::node_identity::{SessionUids, created_by, identity_refusal};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
-use super::write_aftermath::{counts_after, post_write_maintenance};
+use super::write_aftermath::post_write_maintenance;
 use super::write_gates::PreviewState;
 use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
-use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
+use crate::audit::{ActivityContent, WriteDone, WriteRecord};
 use crate::error::{ErrorCode, ToolError};
 use crate::tools::argument_checks::{optional_boolean, required_non_blank_text};
 use crate::write_checkpoint::Permit;
@@ -304,13 +304,12 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .expecting_modified(source.modified_time())
             .expecting_identity(source.identity()),
     );
-    permit.apply(
+    let landed = permit.apply(
         entries,
         Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
 
     let after = post_write_maintenance(context, &[]);
-    let counts = counts_after(permit)?;
     let state = PreviewState::of(false, false, Vec::new());
     let slugs: Vec<&str> = written.iter().map(|(slug, _)| slug.as_str()).collect();
     let answer = Absorbed {
@@ -330,9 +329,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         ),
         post_write_maintenance: Answer(&after),
     };
-    Ok(WriteDone {
-        output: ToolOutput::json(&answer)?,
-        record: WriteRecord::Wrote {
+    let share = landed.share();
+    Ok(landed.done_as(
+        &answer,
+        WriteRecord::Wrote {
             activity: ActivityContent {
                 target: file_path.clone(),
                 summary: format!("absorb {file_path}"),
@@ -340,9 +340,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 logged_as: None,
             },
             concepts: effect(&slugs, &[], &[]),
-            share: ShareMeasure::Measure(Box::new(move || counts)),
+            share,
         },
-    })
+    ))
 }
 
 /// The file's name without a final `.md`, in any letter case.

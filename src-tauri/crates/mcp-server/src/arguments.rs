@@ -2,15 +2,12 @@
 //!
 //! Each argument stays unread text until a handler asks for it as a type, so the server never builds
 //! a tree of what an agent nested: a request nested a million deep costs the same to hold as a
-//! shallow one. A handler reads the arguments it knows with [`Arguments::read`] or all of them into
-//! one `#[derive(Deserialize)]` struct with [`Arguments::read_all`]. `serde_json` reads nesting no
-//! deeper than 128 levels, and a deeper argument is refused there as an invalid argument that names
-//! it, like any other value of the wrong shape.
+//! shallow one. A handler reads the arguments it knows with [`Arguments::read`]. `serde_json` reads
+//! nesting no deeper than 128 levels, and a deeper argument is refused there as an invalid argument
+//! that names it, like any other value of the wrong shape.
 
 use indexmap::IndexMap;
-use indexmap::map::Iter;
-use serde::de::value::{Error as ValueError, MapAccessDeserializer};
-use serde::de::{DeserializeOwned, DeserializeSeed, Error as _, IntoDeserializer, MapAccess};
+use serde::de::DeserializeOwned;
 use serde::{Serialize, Serializer};
 use serde_json::value::RawValue;
 
@@ -108,17 +105,6 @@ impl Arguments {
             ))
         })
     }
-
-    /// Every argument as one struct; an invalid-argument failure names the argument that is not
-    /// the type its field expects, or the field that is missing.
-    pub fn read_all<T: DeserializeOwned>(&self) -> Result<T, ToolError> {
-        let members = Members {
-            entries: self.fields.iter(),
-            current: None,
-        };
-        T::deserialize(MapAccessDeserializer::new(members))
-            .map_err(|error| ToolError::invalid(format!("Invalid arguments: {error}.")))
-    }
 }
 
 impl Serialize for Arguments {
@@ -136,45 +122,6 @@ fn without_position(error: &serde_json::Error) -> String {
     }
 }
 
-/// The arguments as the map a struct is read from, each value read on its own so a failure can say
-/// which argument it was.
-struct Members<'a> {
-    entries: Iter<'a, String, Box<RawValue>>,
-    current: Option<(&'a str, &'a RawValue)>,
-}
-
-impl<'a> MapAccess<'a> for Members<'a> {
-    type Error = ValueError;
-
-    fn next_key_seed<K: DeserializeSeed<'a>>(
-        &mut self,
-        seed: K,
-    ) -> Result<Option<K::Value>, Self::Error> {
-        let Some((key, raw)) = self.entries.next() else {
-            return Ok(None);
-        };
-        self.current = Some((key.as_str(), &**raw));
-        seed.deserialize(key.as_str().into_deserializer()).map(Some)
-    }
-
-    fn next_value_seed<V: DeserializeSeed<'a>>(
-        &mut self,
-        seed: V,
-    ) -> Result<V::Value, Self::Error> {
-        let (key, raw) = self
-            .current
-            .take()
-            .ok_or_else(|| ValueError::custom("a value with no argument name"))?;
-        seed.deserialize(&mut serde_json::Deserializer::from_str(raw.get()))
-            .map_err(|error| {
-                ValueError::custom(format!(
-                    "argument \"{key}\" is not valid: {}",
-                    without_position(&error)
-                ))
-            })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,45 +131,27 @@ mod tests {
     }
 
     #[test]
-    fn a_handler_reads_one_argument_or_all_of_them_as_a_type() {
-        #[derive(serde::Deserialize)]
-        struct Wanted {
-            limit: u32,
-            domain: Option<String>,
-        }
+    fn a_handler_reads_one_argument_as_a_type() {
         let arguments = arguments(r#"{"limit":3,"domain":"pay"}"#);
         assert_eq!(arguments.read::<u32>("limit").expect("reads"), Some(3));
         assert_eq!(arguments.read::<u32>("offset").expect("reads"), None);
-        let wanted: Wanted = arguments.read_all().expect("reads");
-        assert_eq!((wanted.limit, wanted.domain.as_deref()), (3, Some("pay")));
+        assert_eq!(
+            arguments
+                .read::<String>("domain")
+                .expect("reads")
+                .as_deref(),
+            Some("pay")
+        );
     }
 
     #[test]
     fn an_argument_of_the_wrong_type_is_refused_by_name() {
-        #[derive(Debug, serde::Deserialize)]
-        struct Wanted {
-            #[expect(dead_code, reason = "read only through its failure")]
-            limit: u32,
-        }
         let arguments = arguments(r#"{"limit":"3"}"#);
         let error = arguments.read::<u32>("limit").expect_err("refused");
         assert_eq!(error.code(), crate::error::ErrorCode::InvalidArguments);
         assert_eq!(
             error.message(),
             "Argument \"limit\" is not valid: invalid type: string \"3\", expected u32."
-        );
-        let error = arguments.read_all::<Wanted>().expect_err("refused");
-        assert_eq!(error.code(), crate::error::ErrorCode::InvalidArguments);
-        assert_eq!(
-            error.message(),
-            "Invalid arguments: argument \"limit\" is not valid: invalid type: string \"3\", expected u32."
-        );
-        let missing = self::arguments("{}")
-            .read_all::<Wanted>()
-            .expect_err("refused");
-        assert_eq!(
-            missing.message(),
-            "Invalid arguments: missing field `limit`."
         );
     }
 
@@ -238,17 +167,5 @@ mod tests {
             error.message(),
             "Argument \"tree\" is not valid: recursion limit exceeded."
         );
-        #[derive(Debug, serde::Deserialize)]
-        struct Tree {
-            #[expect(dead_code, reason = "read only through its failure")]
-            tree: serde_json::Value,
-        }
-        let error = arguments.read_all::<Tree>().expect_err("refused");
-        assert!(
-            error.message().contains("argument \"tree\""),
-            "{}",
-            error.message()
-        );
-        assert!(error.message().contains("recursion limit exceeded"));
     }
 }

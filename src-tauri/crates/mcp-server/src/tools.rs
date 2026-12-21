@@ -58,7 +58,7 @@ pub use kept_checks::KeptChecks;
 pub use kept_for_reads::KeptForReads;
 pub use list_concepts::VaultCounts;
 pub use validate_wiki::KeptWikiChecks;
-pub use writes::{connect_consent_root, missing_guard};
+pub use writes::{connect_consent_root, missing_guard, share_counts_now};
 
 /// A write tool's handler. It receives the proof that the checkpoint passed, and answers with what
 /// the audit lines record, so it cannot finish without saying.

@@ -141,6 +141,20 @@ fn changed_files() -> Vec<Situation> {
         )
         .planted(|vault| vault.plant_before_entry(1, "vault/notes.md", ELSEWHERE)),
         refused(
+            "a file changed while a read was reading it",
+            "list_concepts",
+            |_| json!({}),
+            "vault_conflict",
+        )
+        .planted(|vault| vault.plant("orders/vault-read", "other")),
+        refused(
+            "a file changed while a write was reading it",
+            "patch_concept",
+            |_| json!({"slug": "notes", "frontmatter": {"description": "x"}}),
+            "vault_conflict",
+        )
+        .planted(|vault| vault.plant("orders/vault-read", "other")),
+        refused(
             "an absorbed file changed while the call was writing",
             "absorb_document",
             absorb,
@@ -317,7 +331,118 @@ fn argument_mistakes() -> Vec<Situation> {
             |_| json!({"projectSlug": "notes", "rootPath": "code"}),
             INVALID,
         ),
+        refused(
+            "project domains on a node that is no project",
+            "add_concepts",
+            |_| json!({"concepts": [{"slug": "fresh", "kind": "document", "title": "F", "domains": ["d"]}]}),
+            INVALID,
+        )
+        .at("/concepts/0"),
+        refused(
+            "a new slug that nests a path under its kind's folder",
+            "add_concepts",
+            |_| json!({"concepts": [{"slug": "capabilities/a/b", "kind": "capability", "title": "B", "domain": "domains/core"}]}),
+            INVALID,
+        )
+        .at("/concepts/0"),
+        refused(
+            "a rename to a slug that nests a path",
+            "rename_concept",
+            |_| json!({"oldSlug": "capabilities/cap", "newSlug": "capabilities/a/b", "confirm": true}),
+            INVALID,
+        )
+        .planted(plant_a_capability),
+        refused(
+            "a change of kind to a slug that nests a path",
+            "rename_concept",
+            |_| json!({"oldSlug": "third", "newKind": "capability", "newSlug": "capabilities/a/b", "domain": "domains/core", "confirm": true}),
+            INVALID,
+        )
+        .planted(plant_a_capability),
+        refused(
+            "a change of kind to a capability with no domain",
+            "rename_concept",
+            |_| json!({"oldSlug": "third", "newKind": "capability"}),
+            INVALID,
+        ),
+        refused(
+            "sourceOnly without sourceReads",
+            "analyze_repo_structure",
+            |_| json!({"sourceOnly": true}),
+            INVALID,
+        ),
+        refused(
+            "a source root that is a file",
+            "infer_imports",
+            |vault| json!({"rootPath": vault.path("vault/notes.md").to_string_lossy()}),
+            INVALID,
+        ),
+        refused(
+            "a wiki cursor that is no page path",
+            "validate_wiki",
+            |_| json!({"afterPath": 5}),
+            INVALID,
+        ),
+        refused(
+            "a wiki cursor beside an offset",
+            "validate_wiki",
+            |_| json!({"afterPath": "wiki/a", "offset": 1}),
+            INVALID,
+        ),
+        refused(
+            "named wiki pages beside a page limit",
+            "validate_wiki",
+            |_| json!({"paths": ["wiki/a"], "limit": 1}),
+            INVALID,
+        ),
+        refused(
+            "a finalize of a node that is no project",
+            "finalize_project_meaning",
+            |_| json!({"projectSlug": "notes"}),
+            INVALID,
+        ),
+        refused(
+            "a source connected to a node that is no project",
+            "connect_project_source",
+            |_| json!({"projectSlug": "notes"}),
+            INVALID,
+        ),
+        refused(
+            "more wiki pages than one call names",
+            "validate_wiki",
+            |_| json!({"paths": (0..51).map(|page| format!("wiki/p{page}.md")).collect::<Vec<_>>()}),
+            INVALID,
+        ),
+        refused(
+            "more source reads than one call holds",
+            "analyze_repo_structure",
+            |_| json!({"sourceReads": vec![json!({"path": "a.ts"}); 17]}),
+            INVALID,
+        ),
+        refused(
+            "a source read by symbol that also names a start line",
+            "analyze_repo_structure",
+            |_| json!({"sourceReads": [{"path": "a.ts", "symbol": "a", "startLine": 1}]}),
+            INVALID,
+        ),
+        refused(
+            "a filter that cannot be read",
+            "list_concepts",
+            |_| json!({"filter": "((("}),
+            INVALID,
+        ),
     ]
+}
+
+fn plant_a_capability(vault: &Vault) {
+    vault.plant(
+        "vault/domains/core.md",
+        "---\nuid: 66666666-6666-4666-8666-666666666666\nslug: domains/core\nkind: domain\ntitle: Core\n---\n\nCore.\n",
+    );
+    vault.plant(
+        "vault/capabilities/cap.md",
+        "---\nuid: 77777777-7777-4777-8777-777777777777\nslug: capabilities/cap\nkind: capability\ntitle: Cap\ndomain: domains/core\n---\n\nCap.\n",
+    );
 }
 
 fn plant_two_tails(vault: &Vault) {

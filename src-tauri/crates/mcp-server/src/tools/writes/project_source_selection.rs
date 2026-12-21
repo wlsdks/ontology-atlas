@@ -101,7 +101,7 @@ pub fn select_source_folder<'a>(
         .find(|document| document.slug() == project_slug)
         .is_some_and(|document| document.frontmatter().text("kind") == Some("project"));
     if !is_project {
-        return Err(ToolError::failed(format!(
+        return Err(ToolError::invalid(format!(
             "connect_project_source requires a kind: project node; received \"{project_slug}\"."
         )));
     }

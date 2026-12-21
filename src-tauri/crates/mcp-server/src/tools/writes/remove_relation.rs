@@ -200,7 +200,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let text = edited
         .map_err(|refusal| entry_refusal(&canonical_from, &refusal))?
         .text;
-    let patched = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
+    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_from));
     let answer = build(
         true,
@@ -544,7 +544,7 @@ fn replace_relation(
     let text = edited
         .map_err(|refusal| entry_refusal(&canonical_from, &refusal))?
         .text;
-    let patched = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
+    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
     let left = guard.answered(patched.revision);
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_from));
     Ok(WriteDone {

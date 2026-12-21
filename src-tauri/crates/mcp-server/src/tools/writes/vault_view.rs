@@ -8,6 +8,7 @@ use vault_edit::NameResolver;
 
 use crate::error::{MissingNodeDetails, ToolError};
 use crate::tools::get_concepts::raw_source_issue;
+use crate::tools::read_vault::load_vault;
 use crate::write_checkpoint::{Permit, UnaskedVault};
 
 const SIMILAR_SLUGS_SHOWN: usize = 3;
@@ -19,8 +20,7 @@ pub struct VaultView<'p> {
 
 impl<'p> VaultView<'p> {
     pub fn read(permit: &'p Permit<'_>) -> Result<Self, ToolError> {
-        let loaded = LoadedVault::load(permit.vault(), permit.context().documents())
-            .map_err(|error| ToolError::failed(error.to_string()))?;
+        let loaded = load_vault(permit.vault(), permit.context().documents())?;
         Ok(Self {
             root: permit.vault(),
             loaded,

@@ -108,13 +108,14 @@ impl ScanTarget {
             Reads::Disk(source) => source.kind(&self.root),
             Reads::Census => self.census_run()?.kind(&self.root),
         };
-        if kind != Ok(Some(EntryKind::Directory)) {
-            return Err(ToolError::failed(format!(
-                "rootPath not a directory: {}",
-                self.label
-            )));
-        }
-        Ok(self)
+        // A root that names a file or nothing is the call's to fix; one whose kind cannot be told
+        // is not.
+        let refusal = match kind {
+            Ok(Some(EntryKind::Directory)) => return Ok(self),
+            Ok(_) => ToolError::invalid,
+            Err(_) => ToolError::failed,
+        };
+        Err(refusal(format!("rootPath not a directory: {}", self.label)))
     }
 
     /// The real folder the scan reads.
