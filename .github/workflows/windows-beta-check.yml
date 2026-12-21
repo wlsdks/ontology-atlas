@@ -68,6 +68,7 @@ on:
       - "scripts/lib/web/website-only-files.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
+      - ".cargo/**"
       # What a crate's Rust reads outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
       - "app/styles/tokens.css"
       - "docs/ARCHITECTURE.md"
@@ -120,6 +121,7 @@ on:
       - "scripts/lib/web/website-only-files.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
+      - ".cargo/**"
       # What a crate's Rust reads outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
       - "app/styles/tokens.css"
       - "docs/ARCHITECTURE.md"

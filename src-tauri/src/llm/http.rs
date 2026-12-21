@@ -418,6 +418,10 @@ fn redirect_policy(redirects: Redirects) -> reqwest::redirect::Policy {
 
 /// rustls is linked with `ring` only (the updater's choice); without a process default reqwest
 /// would panic on the first https call.
+#[expect(
+    deprecated,
+    reason = "rustls 0.23.48 deprecates `ring` for lacking post-quantum key exchange; `ring` is the only provider linked"
+)]
 fn install_crypto_provider() {
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         // Losing a race to another installer leaves an equal provider in place.
