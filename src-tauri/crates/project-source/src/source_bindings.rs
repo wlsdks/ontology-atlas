@@ -8,7 +8,7 @@
 
 use std::path::Path;
 
-use confined_files::{Replaces, SidecarError, VaultSidecar};
+use confined_files::{FormatStanding, Replaces, SidecarError, VaultSidecar, format_standing};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -109,12 +109,14 @@ fn parse_state(text: &str) -> Parsed {
     let Ok(value) = serde_json::from_str::<Value>(text) else {
         return Parsed::Malformed;
     };
-    match value.get("contractVersion").and_then(Value::as_u64) {
-        Some(version) if version > u64::from(SOURCE_RECEIPT_VERSION) => Parsed::Newer,
-        Some(version) if version == u64::from(SOURCE_RECEIPT_VERSION) => {
+    match format_standing(&value, "contractVersion", SOURCE_RECEIPT_VERSION.into()) {
+        FormatStanding::Newer => Parsed::Newer,
+        FormatStanding::Own => {
             current_bindings(&value, text).map_or(Parsed::Malformed, Parsed::Current)
         }
-        _ => Parsed::Malformed,
+        FormatStanding::Absent | FormatStanding::Older | FormatStanding::NotANumber => {
+            Parsed::Malformed
+        }
     }
 }
 

@@ -142,12 +142,7 @@ fn strict_state(text: &str) -> Option<Vec<MeaningReceipt>> {
 }
 
 fn is_newer(text: &str) -> bool {
-    serde_json::from_str::<Value>(text).is_ok_and(|value| {
-        value
-            .get("version")
-            .and_then(Value::as_f64)
-            .is_some_and(|version| version > f64::from(RECEIPT_VERSION))
-    })
+    confined_files::written_by_newer_atlas(text, "version", RECEIPT_VERSION.into())
 }
 
 fn snapshot(vault: &Path) -> Snapshot {

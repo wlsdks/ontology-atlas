@@ -330,12 +330,7 @@ fn trusted_bindings(text: &str) -> Option<Vec<ProjectSourceBinding>> {
 }
 
 fn written_by_newer_atlas(text: &str) -> bool {
-    serde_json::from_str::<Value>(text).is_ok_and(|state| {
-        state
-            .get("contractVersion")
-            .and_then(Value::as_f64)
-            .is_some_and(|version| version > f64::from(SOURCE_RECEIPT_VERSION))
-    })
+    confined_files::written_by_newer_atlas(text, "contractVersion", SOURCE_RECEIPT_VERSION.into())
 }
 
 /// Every project's binding. One that cannot be trusted makes the file `malformed` with none listed,
