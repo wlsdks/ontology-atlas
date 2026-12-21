@@ -1,5 +1,5 @@
 ---
-title: "Search narrowing: answer \"which of these still needs me?\" in the box people already open"
+title: "Search filters: answer \"which of these still needs me?\" in the box people already open"
 doc_type: spec
 status: draft
 area: design-system
@@ -7,353 +7,414 @@ date: 2026-12-21
 decisions: []
 ---
 
-# Search narrowing: answer "which of these still needs me?" in the box people already open
+# Search filters: answer "which of these still needs me?" in the box people already open
 
-**In one minute.** This is the problem definition the designer draws against,
-not a build order. Atlas's `⌘K` finds a concept by its words well, in Korean
-too. It cannot narrow by what the folder knows about a concept: its domain,
-whether a person confirmed it, whether its code moved since, who wrote it,
-when it changed, what leans on it. Those facts exist, but each lives on its
-own screen, so "what in Payments did my agent change that no one confirmed?"
-takes three screens and a mental join, or cannot be asked at all.
+**In one minute.** The map's `⌘K` gets six filter pills under its field:
+Domain, Kind, Review, Created by, Changed, Relations. An active pill shows
+its value and its ×. A typed word that names a filter value ("payments",
+"7d", "not checked") is offered as the first row with the count it would
+leave, and Enter turns it into a pill. The count of what is left and Clear
+filters head the results. Rust decides what each filter keeps and counts
+it; the page draws. Every choice below is decided against the criteria that
+follow, and none waits for the owner (owner, 2026-12-21: the planner
+decides from the side of the person who will use it, with the criteria
+stated). The designer's direction A2 is the picture this spec builds.
 
-Evidence marks: **owner** (their words, 2026-12-21), **counted** (measured
-here on `samples/storefront` or this repository's `docs/ontology`), **code**
-(`path:line`), **record** (a decision id), **assumption** (not verified).
-No policy brief was read: the repo-inspector was not named in the brief, so
-`pnpm decisions:find` was run here and its binding records are cited inline.
+Evidence marks: **owner**; **counted** (`samples/storefront`, 125 concepts;
+this repository's `docs/ontology`, 87); **code** (`path:line`); **record**
+(a decision id); **S1-S24**
+(`docs/research/2026-12-21-narrowing-search-results.md`, citation-checked
+2026-12-21); **picture** (the designer's A2 frames, attached to the pull
+request, not committed); **assumption**.
 
-## Person and moment
+## The criteria every decision is scored on
 
-The core person (record `1c8b10e1`): a developer who hands changes to Claude
-Code or Codex and wants to see the project's structure fast. The moment: an
-agent just finished, or a teammate asked something, and the person presses
-`⌘K` on the map wanting an answer in the next ten seconds, without leaving
-the map. The second reader is a non-developer (a planner, an FDE's client
-lead) on the same map, who knows the business words but not the kinds.
-Owner: "the function is powerful but it must be easy to use"; things "must
-be grasped at once".
+1. **Fewest presses, same place.** The person reaches the answer in the
+   fewest presses without leaving the screen where they asked.
+2. **No surprise.** An ordinary control does what it does elsewhere: a
+   filter narrows; it does not navigate.
+3. **The map stays readable.** The dialog covers no more of the map than
+   the answer needs.
+4. **Every number is true and says what it counts.**
+5. **One fact, one word**, on every screen and in both languages.
+6. **It holds in Korean at 1024 px wide.**
+7. **A plain typed search stays exactly as fast** as today, in presses and
+   in reply time.
 
-Nothing observed exists for this moment: no capture, no walk. The first
-acceptance criterion is the measured walk below.
+A choice that fails 4 loses whatever it wins elsewhere; otherwise the
+lower number wins a tie (1 outranks 3).
 
-The questions, in the person's words. "Today" counts presses from an open
-map (open, type, pick, press a tab); **no** means no screen answers it.
+## Decided
 
-| # | Reader, map | Question | Today | Facts it needs |
-|---|---|---|---|---|
-| Q1 | dev, code | "Where is payment authorization?" | yes, 3: `⌘K`, type, Enter | name |
-| Q2 | dev, code | "What breaks if I change Payment Authorization?" | yes, 3 + read: select, panel's Used by (6) | `dependencies` |
-| Q3 | dev, code | "Show me everything in Payments." | partly, 4-5: select the domain, Show only what is inside, then Search here; `⌘K` "payment" finds 7 of its 15 by name (counted) | `domain:` |
-| Q4 | dev, code | "Which capabilities in Orders depend on stock?" | no: kind chip yes, domain and relation no | kind, domain, relation |
-| Q5 | dev, code | "What did my agent write that no person confirmed?" | no screen; agents can (`created_by=` in MCP) | `created_by`, `review_state` |
-| Q6 | dev, code | "Which payment concepts' code changed after their document?" | partly, 2: Review lists all of them, not narrowable by a word or domain | Git walk, `domain:` |
-| Q7 | dev, code | "What changed in Payments this week?" | partly, 3-5: INDEX Last 7d, then expand Payments; not in `⌘K` | modified time, domain |
-| Q8 | dev, code | "Which elements have no domain yet?" | no list: a gap count and an agent prompt (`ask=missing-domain`) | meaning gaps |
-| Q9 | non-dev, code | "Is there anything about refunds?" (also typed in Korean, or as initials) | yes, 2 | name, text |
-| Q10 | non-dev, code | "What have I not checked yet that touches payments?" | no: Review lists due items only, without a word | review state, domain |
-| Q11 | non-dev, code | "What needs my decision?" | yes, 2: Review, Needs a decision | `human_decides` |
-| Q12 | non-dev, code | "What changed since yesterday?" | yes, 2-3: INDEX Last 1d, or View › Keep recent changes bright | modified time |
-| Q13 | dev, org | "Who decides refunds above 500?" | yes, 3: Find, type, read the panel | title, claims |
-| Q14 | dev, org | "What did the claims team lead say?" | no: no screen narrows claims by speaker | claim `by` |
-| Q15 | dev, org | "Which answers rest only on what someone said?" | no list: line style only (seen solid, said dotted) | claim `basis` |
-| Q16 | non-dev, org | "What does nobody own?" | yes, 2: the tray, Held by no one | standing claims |
-| Q17 | non-dev, org | "Where do people disagree?" | yes as marks (≠), no as a narrowed list | differing claims |
-| Q18 | both, either | "Where was I yesterday?" | no | not search: the reopen spec |
+**D1. Review with nothing else active narrows in place.** Open Review on
+that group (the draft's rule): 2 presses, but the person leaves the place
+(fails 1) and a filter value that navigates is a surprise (fails 2).
+Narrow in place: 2 presses, stays (1 and 2 pass); Account Closure, 1 of
+125, listed in the box (picture S1c). Choice: in place. While any Review
+value is active, the results' head carries one quiet **Open in Review**
+link, so acting on the list (confirm, see the commit that changed it) is
+one press away. This overturns record `11505f44` in part (Record to file,
+below). Dissent: two places list what is due again, the duplication
+`11505f44` removed. Falsifier: in the walk, a person who filtered by Review
+cannot say where to confirm a concept within one minute, or the owner sees
+triage move out of Review into `⌘K`.
 
-Seven of 18 are answered in three presses or fewer; six have no screen.
-Every "no" needs a fact the folder already holds; none needs a new one.
+**D2. The dialog is 40rem (640 px), and active pills may wrap to a second
+row.** Today's sheet is 36rem for every `⌘K`
+(`app/styles/base-root-alpha.css:277`,
+`--topology-search-sheet-floating-width`).
 
-## Today
+| Option | 1 | 2 | 3 | 6 | 7 |
+|---|---|---|---|---|---|
+| Widen to 880 px (picture B) | pass | pass | fails: covers the map's middle | pass | pass |
+| Fold the filters into one menu | fails: one more press per filter; S19 never puts several categories in a menu | pass | pass | pass | pass |
+| Drop the filter name from active pills | pass | fails: the Korean "An agent" alone does not say it wrote the concept (S1, S4: a label stands alone) | pass | pass | pass |
+| Two rows always | pass | pass | fails: 36 px of list lost on every search | pass | fails |
+| **40rem, one idle row, wrap only on the person's own press** | pass | pass | pass: +64 px | pass idle; three active Korean pills wrap (picture A2-S3-ko) | pass |
 
-**What the concept search narrows by.** The request carries a query, kinds
-and project ids, nothing else (`src-tauri/src/open_vault/search.rs:36-48`).
-The dialog shows Kind and Project chips and Clear filters
-(`messages/en/searchWidgets.json:10-13`). An id matches by its slug, and a
-query holding a colon matches the whole `kind:slug` id
-(`src-tauri/crates/name-match/src/node_name.rs:313-324`), because typing
-"element" once returned twenty rows that were only the kind
-(`docs/features/cross-cutting/search-palettes.md:79-83`).
+Why 640: it is the narrowest width at which the six idle pills, Relations
+reading its Korean `relationsNone`, fit one row in Korean and English at 1024
+(pictures A2-S1-ko-1024, A2-S1-en-1024); at 576 Relations wraps alone.
+Every other `⌘K` user gets a sheet 64 px wider and nothing else. An active
+pill's value is cut at 16 characters with an ellipsis and gives the whole
+value to a screen reader and on hover (picture A2-X2). The list moving down
+36 px when a third pill wraps follows the person's own press, the one
+moment a shift is expected (assumption: browsers' layout-shift measure
+excludes shifts within 0.5 s of input). Dissent: the second row appears
+exactly when there is most to read. Falsifier: in the walk, a person loses
+their place in the list after a wrap.
 
-**Facts the folder holds that a narrowing could use** (code and counted):
+**D3. "Not checked" is a Review value, and Q10 stays.** The vault answers
+it truthfully: `review_currentness` returns not-confirmed whenever
+`review_state` is not `confirmed`
+(`src-tauri/crates/vault-document/src/schema.rs:298-313`). Each value is a
+fact the schema or the map's Git walk decides:
 
-| Fact | Where it is | Storefront (125) | This repo (87) |
-|---|---|---|---|
-| kind | `vault-document/src/schema.rs:11-21` | 125 | 87 |
-| domain | `domain:` (`schema.rs:104-110`) | 115 | (not counted) |
-| relations | `dependencies`, `relates`, ... (`schema.rs:61-71`) | 42, 19 | 23, 5 |
-| review state | `review_state`, `reviewed_digest` (`schema.rs:198-254`); currentness (`schema.rs:257-313`) | 2 confirmed, 1 needs a decision | 0 |
-| due for recheck | `ReviewQueueReason`: raised, changed-since-review, unverifiable (`src/shared/lib/open-vault/validation-protocol.ts:105-109`) | 1 | 0 |
-| code changed after its document | the map's Git walk over `path:` (`src/views/home/ui/map-readouts/recheck-line-counts.ts:21-37`) | 0 `path:`, so never | 80 `path:` |
-| who wrote it | `createdBy`, "absence is unknown, never human" (`src/entities/knowledge-graph/model/knowledge-graph.ts:49-50`) | 1 | 88 (87 `agent:<name>`, 3 of them `agent:unknown`; 1 `human`) |
-| modified time | index `files.mtime_ns` (`vault-index/src/lib.rs:467`) | every file the install date | real |
-| tags | `tags:` | 0 | 0 |
-| meaning gaps | definition, domain (`validation-protocol.ts:92-100`) | (not counted) | (not counted) |
+| Value (`filters.*` key) | What it counts |
+|---|---|
+| Needs a decision (`reviewNeedsDecision`) | `review_state: human_decides` (`schema.rs:253`) |
+| Changed after review (`reviewChangedAfter`) | confirmed, and the recorded digest differs (`schema.rs:310-311`) |
+| Checked (`reviewChecked`) | confirmed, and the digest matches or none was recorded |
+| Not checked (`reviewNotChecked`) | neither confirmed nor reserved for a person |
+| Code changed (`reviewCodeChanged`) | the Git walk marks its code changed after its document |
 
-Organization folders hold `type`, and per claim `basis` (written, said,
-seen), `by`, `when`, `source` (`templates/organization/_template.md:15-77`).
+"Not checked" is the planner's name, built from the content-designer's
+"Checked"; the content-designer confirms it before the build. Values of one
+filter combine with OR, filters with AND (S1, S8). Counted on Storefront:
+122 Not checked, 1 Checked (Shopping Cart), 1 Changed after review (Refund
+Processing; the designer recomputed its digest), 1 Needs a decision
+(Account Closure). This repository: 87 Not checked.
 
-**A shared filter language already exists, for agents only.** MCP
-`list_concepts` takes `key=value`, `key!=value`, `has(relation)` with
-AND/OR/NOT over `kind, domain, slug, title, created_by`
-(`src-tauri/crates/vault-document/src/query_filter.rs:1-25`). No screen
-writes or reads it.
+**D4. Every value is always listed, in a fixed order, with its true count;
+a value that would leave nothing is disabled; no value says "all".**
+Hiding values moves the list whenever the words change (fails 2) and hides
+that the filter exists. "All" read as odd to the designer's readers and is
+not a number (fails 4). Choice: the number ("An agent 86"); beside a head
+reading "86", it shows the value keeps everything, which in this
+repository is the answer to Q5. A value at 0 is drawn disabled with "0",
+so no press ends in an empty list (S12, S16, S20). A value whose fact is
+unknown says why, never 0: Code changed reads **Not compared yet** with
+**Connect code folder**; Changed reads **No Git history** in a folder
+without one (Storefront).
 
-**Where narrowing lives instead.** Each is its own screen or menu:
+**D5. Keeping a filter is a Concept set with a rule, in Later 2.** Later 1
+(with the reopen spec) brings the last filters back per folder, which
+covers the second visit with no new object. A named filter kept for later
+then reuses Concept sets (one name, one place, agents already read them;
+record `6ae6141b`): a set holds a `rule` beside its members in the same
+`library-collections/v1` file, and what is sent to an agent is frozen at
+sending, as that record requires. Next when the owner's walk shows the
+same filters rebuilt a third time; nothing is counted or collected.
+Falsifier: no walk ever shows a repeat.
 
-- INDEX: a name filter and All / Last Nd with Auto, 1, 7, 30 days
-  (`messages/en/topology.json:256`, `:271-278`).
-- The map's query keys `impact` (upstream, downstream, network), `pulse`,
-  `recent`, `lens` (`src/shared/lib/navigation/screen-searches.ts:14-49`).
-- Review › To review: Needs a decision, Changed after review, Could not be
-  checked, code changed (`messages/en/changeBriefing.json:12-19`); no word
-  or domain narrowing (read, none found).
-- A selected concept's panel: Depends on, Used by
-  (`messages/en/conceptReach.json:2-3`).
-- Concept sets: saved member lists, not rules (record `6ae6141b`;
-  `messages/en/searchWidgets.json:226`).
+**D6. Typed `key:value` conditions: never in the field.** The offered row
+already turns plain words into filters (S3: typed text becomes a filter
+only when it names a valid value). A `domain:payments` is a pasted domain
+id (`src-tauri/crates/name-match/src/node_name.rs:313-324`), so text
+holding `:` or `/` is matched as an id, as today, and never offered. A
+developer who wants syntax has it where agents work: MCP `list_concepts`
+`filter` (`src-tauri/crates/vault-document/src/query_filter.rs:1-25`).
+Falsifier: the walk shows daily users typing `key:value` into `⌘K`.
 
-**Places that find a concept or document by typing: at least eleven, not
-seven.** Map and shell `⌘K`; a project page's palette (Layer All / Hub /
-Other, `searchWidgets.json:54-56`); the documents palette with `>` command
-and `#` tag modes (`src/widgets/docs-vault/ui/DocsVaultUnifiedPalette.tsx:175`,
-`:208-210`); the documents tree filter (`messages/en/vaultWidgets.json:9`,
-`:234`); INDEX (`topology.json:256`); the "Showing only" ledger's Search
-here (`topology.json:334`); the concept set editor
-(`messages/en/constellations.json:35`); the relation picker
-(`messages/en/meaningEditor.json:45`); the Library's one search over
-sources and pages (`messages/en/library.json:871`); the Wiki question desk
-(records `9385eee9`, `e4505512`); the organization map's Find on `/` and the
-Before a meeting seat find (`docs/features/organization.md:320-331`,
-`:711-716`). All name matching already comes from one Rust matcher
-(`search-palettes.md:92-100`).
+**D7. Counts show before a filter is applied, and only then.** The count a
+filter would leave shows in the offered row when typed, and beside every
+value when its pill is opened; idle pills show no numbers; once anything is
+active the head shows "{shown} of {total}" (nine of nine readers read "3 of
+87" as 3 results of 87; designer's persona panel).
 
-**Separate by design.** The feature document says so
-(`search-palettes.md:11`) but `pnpm decisions:find` returns no record that
-made the palettes separate. Binding records found: `11505f44` (Review is the
-one place that lists what to recheck), `6ae6141b` (concept sets: UID
-members, never an edge, frozen when sent to an agent), `183a2c12` (the
-derived index is rebuildable, never canonical), `e4505512` (meaning vectors
-stay on this computer), `18ea6278` (narrow map selections fold the index).
+**D8. Project is a pill only in a folder with two or more projects**,
+standing first. Today's row offers Storefront's single project, a press
+that changes nothing.
 
-**Restart.** Nothing about a search survives a restart; that is the reopen
-spec's (not yet written, worktree `feat/reopen-where-left`).
+### Record to file
 
-## Patterns that already worked
+The lead runs `pnpm record:new -- --kind=decision --date=2026-12-21
+--slug=review-filter-narrows-in-search --input=<file>` with:
 
-1. **Filter versus search, one structured control for several qualifiers**
-   ([Primer, Filter](https://primer.style/product/scenario-patterns/filter);
-   [Primer, Search](https://primer.style/product/scenario-patterns/search)).
-   Mechanism: filtering narrows what is already on screen; search finds what
-   is not; when a search combines qualifiers (author, status, label) one
-   filter control writes them, with suggestions, instead of a bespoke bar.
-   Fails: Primer's own filter input is still a draft and unreviewed for
-   accessibility, so the typed form has no proven accessible shape. Atlas
-   borrows the split (INDEX, tree, ledger and seat find narrow what is shown
-   and stay; `⌘K` is the search that takes qualifiers).
-2. **Saved views from filters** ([Linear, Custom
-   views](https://linear.app/docs/custom-views); [GitLab, Saved
-   views](https://docs.gitlab.com/ee/user/work_items/saved_views.html)).
-   Mechanism: apply filters first, then one press turns them into a named
-   view that can become the default page. Fails: views multiply until no one
-   knows which is current (assumption). Atlas borrows "save after narrowing",
-   kept as a file in the folder an agent can read, which neither offers.
-3. **Values in the person's words, counts beside them**
-   ([NN/g, Filter categories vs. filter
-   values](https://www.nngroup.com/articles/filter-categories-values/)).
-   Mechanism: categories and values predictable and free of jargon; counts
-   show what a press yields before it is made (the count claims are second
-   hand, assumption). Fails: a value that keeps every row teaches nothing
-   (counted: "not reviewed" would keep 87 of 87 in this repository).
+> **Why**: Search filters (`docs/specs/2026-12-21-search-narrowing.md`) let
+> a person narrow `⌘K` by Review. Sending them to Review when nothing else
+> was active made a filter navigate and took them out of the place they
+> asked in.
+> **Prior**: Overturns in part `11505f44` ("Changes is the one place that
+> lists what to recheck"). Review keeps its route, its To review groups,
+> confirming and the grouping by commit.
+> **Decision**: `⌘K`'s Review filter narrows in place, alone or combined.
+> Review stays the one place that acts on what is due; while a Review
+> filter is active the results link to it (Open in Review).
+> **Dissent**: Two places list due concepts again.
+> **Falsifier**: A person who filtered by Review cannot say where to
+> confirm within one minute, or triage moves out of Review.
 
-New in Atlas's combination: the narrowing a person presses is the same
-filter an agent runs through MCP, so a person's view and an agent's
-question can be the same text.
+## First slice: six filters on the map's `⌘K`, code map only
 
-## Problem and alternatives
+**What the person gets.**
+1. Six pills under the field, idle without numbers: Domain, Kind, Review,
+   Created by, Changed (Last 1d, 7d, 30d, the INDEX's windows), Relations
+   (Depends on and Used by of the concept selected on the map: one hop, the
+   same counts as the concept panel's).
+2. Opening a pill lists every value with the count it would leave (D4).
+3. Typed words that name values are offered as one first row holding every
+   value they name, with its count (picture S2c); Enter makes them pills
+   and takes those words out of the query.
+4. The head: "{shown} of {total}" and Clear filters. Delete or Backspace on
+   a focused pill removes it; its × does the same by pointer.
+5. Nothing changes on the organization map, the project page's palette or
+   any other search field.
 
-**The problem.** A person who opens `⌘K` asks about a part of their project
-("payments", "what my agent did") and about its state ("not checked",
-"changed", "depends on"), in one breath. Atlas answers the first part in the
-box and the second part on other screens, each with its own control and
-words, so the join happens in the person's head; and in one case (agent
-wrote, no one confirmed) on no screen at all, though the facts are on disk
-and an agent can ask for them in one call. A word is also a poor stand-in
-for a place: typing "payment" finds 7 of the 15 concepts of Payments
-(counted). The fix is not more boxes but letting the box people already open
-narrow by the facts the folder already holds, in words they already know,
-without turning it into a second review queue.
+**Rust answers that must exist.** None does today: `open_vault_search`
+takes kinds and projects only (`src-tauri/src/open_vault/search.rs:36-48`).
 
-**A solution must make these true:**
+- `SearchRequest.filters`: domains, kinds, projects, Review values,
+  Created by (agent, person, unknown), Changed days, relation (concept,
+  direction). The page names values; Rust decides membership.
+- Per-node facts in the search snapshot: domain, review currentness
+  (`schema.rs:298`), the `created_by` class (`agent:` prefix, `human`,
+  absent), one-hop relations. Code changed and Changed come from the Git
+  answers the map already asks for (`recentConceptsOfOpenVault`, read by
+  `src/features/vault-ontology/model/use-recent-changes.ts`; the recheck
+  walk counted in
+  `src/views/home/ui/map-readouts/recheck-line-counts.ts:21-37`), each with
+  its unknown states (reading, no history, not compared).
+- `SearchReply.counts` for one requested key (the opened pill): per value,
+  the rows left with every other filter applied. Computed only when asked,
+  so a plain search costs what it costs today (criterion 7).
+- `SearchReply.offered`: the values the typed words name (domain and kind
+  names through the same Hangul-aware matcher; the fixed values by their
+  shown names, which the page hands Rust once per language from
+  `messages/`), the count, and the query left after them; nothing when the
+  query holds `:` or `/`.
+- One Rust predicate per key, shared with `query_filter.rs` for the keys
+  both know (`kind`, `domain`, `created_by`), so "An agent" means the same
+  in `⌘K` and in an agent's filter.
 
-1. Q3-Q7 and Q10 answer from the map's `⌘K` in at most four presses each,
-   without leaving it (today: six of them need another screen or none).
-2. Without typing, the open dialog shows which narrowings exist and how
-   many concepts each keeps for the current words; a narrowing that keeps
-   nothing, or everything, says so instead of hiding.
-3. Every active narrowing is visible as one plain line, removable one at a
-   time, and the same line can be handed to an agent as its filter.
-4. A first-time reader never has to type syntax; an everyday reader can
-   repeat a narrowing in one press (saved, or recalled).
+**Files a build touches.** `src/widgets/global-search/ui/GlobalSearch.tsx`
+(pills, offered row, head); `src/widgets/global-search/model/use-ontology-search-page.ts`;
+`src/widgets/global-search/lib/project-chips.ts` (becomes the Project
+pill); `src-tauri/src/open_vault/search.rs` and `snapshot.rs`;
+`src-tauri/crates/name-match/` (filters, counts, offered values);
+`src-tauri/crates/vault-document/src/query_filter.rs` (shared predicates);
+`app/styles/base-root-alpha.css:277` (36rem to 40rem, with
+`docs/DESIGN-SYSTEM.md`); `messages/{en,ko}/searchWidgets.json`.
 
-**Options.** Each answers the "no" rows above unless noted.
+**Strings.** The new keys are written in `messages/en/searchWidgets.json`
+and `messages/ko/searchWidgets.json` under `globalSearch.filters` (Copy).
+The build removes `globalSearch.emptyNoMatchFiltered` and
+`globalSearch.filterAriaLabel`, which the filters replace, and makes one
+fact one word: `topology.legendNeeds`, `topology.tooltipFacts` and
+`topology.focusFacts` use a shorter Korean form of "depends on" than the
+concept panel's `conceptReach.needs`
+(`messages/ko/conceptReach.json:2`); they take the panel's form, together with
+the other forms the content-designer's brief lists.
 
-| | Shape | Answers | Costs | Verdict |
-|---|---|---|---|---|
-| A | Status quo: keep the facts on their screens, add a link from `⌘K` to each | Q6, Q7, Q11, Q12 only | the join stays in the head; nothing for Q4, Q5, Q10 | no |
-| B | Chips with counts under the field: Domain, Kind, State, Written by, Changed within, Relation to the selected concept; one condition line shows what is active | Q3-Q7, Q10 | the request grows (`search.rs:36-48`); counts per key in Rust; the dialog needs a second row at tablet width | **recommend** |
-| C | Typed conditions the chips write (GitHub style), typed by hand too | B's, faster for daily use | `domain:payments` equals a pasted id (`node_name.rs:313-324`); syntax to teach; Primer's control unproven for accessibility | not first; the condition line borrows its text, typing waits |
-| D | Saved narrowings as files: a concept set whose members are a rule | repeats, not first answers | widens record `6ae6141b`: a rule's members change with the folder | second slice |
-| E | One search with scopes replacing the eleven places | none new | reverses a working split (pattern 1); fields that narrow what is on screen lose their place | no |
+**Out of this slice.** The organization map (Unit, Type, Said by);
+filters in INDEX, the documents tree or the Library; bringing filters back
+or keeping them; handing filters to an agent; the text-match caps of 15
+files and 8 concepts (`docs/features/cross-cutting/search-palettes.md:17-31`).
 
-**Recommendation: B first, its condition line in the MCP filter's terms, D
-second.** B answers the most "no" rows for the reader who types least; the
-condition line makes C's benefit (repeatable, agent-readable text) free
-without asking anyone to type it. What I would not do: merge the places (E);
-add a tag narrowing (0 tags in either vault, counted; tags stay in the
-documents palette's `#` mode); offer "Not reviewed" as a value where it keeps
-everything; raise the 15-file and 8-concept text caps
-(`search-palettes.md:17-31`) as part of this, since narrowing, not more rows,
-is what makes an answer graspable.
+## Later, in order
 
-**Fitting record `11505f44`.** The State narrowing must not become a second
-list of what to recheck. Rule: with no words and no other narrowing, a State
-value shows its count and opens Review on that group; combined with words or
-another narrowing it narrows the results. The falsifier: if the walk shows
-people miss the in-box list, this rule is wrong.
-
-**Where the places stay separate and where they share.** Stay separate:
-INDEX, the documents tree, the ledger's Search here, the seat find, the
-relation picker and the set editor narrow a list already on screen (pattern
-1). The Library search and the Wiki desk search another corpus (sources,
-pages, meaning) under records `9385eee9` and `e4505512`. Share: the words of
-each narrowing (one State, one Changed within with the INDEX's 1, 7, 30
-days, one Written by) wherever a list offers it, and the matcher, which is
-already one. The project page's palette and the map's `⌘K` are the one pair
-whose separation no record explains; merging them is Later.
-
-**Where I depart from the lead's reading.** (1) Not seven places but at
-least eleven, and their number is not the cause; the cause is that state
-facts live on destinations, not in the search. (2) Tag filtering is not
-worth a control: no concept carries tags. (3) "Unreviewed" is the weakest
-state value (0 marks in this repository); "changed after review", "needs a
-decision", "code changed" and "written by an agent" carry the signal. (4)
-Typed conditions collide with ids and are not the first slice. Falsifier:
-the before walk shows people do type `kind:`-style text into `⌘K`.
+1. **Bring the last filters back** per folder with the reopen spec, kept
+   as a preference on this computer; next as soon as both exist.
+2. **Kept filters as Concept sets with a rule** (D5).
+3. **`review=` in MCP `list_concepts`**, so an agent asks what a person
+   filters: a public MCP contract change with its own record.
+4. **The organization map's Find gets Unit, Type and Said by** (Q14, Q15);
+   next once slice 1's walk passes.
+5. **One palette for the project page and the map**; next when a record
+   decides the pair.
 
 ## Flow
 
-1. When the person presses `⌘K` on the map, Atlas shows the field, then one
-   row of narrowings, each with its count over the whole map.
-2. When they type "payment", each count updates to what the words keep, and
-   Domain offers Payments first because most matches sit in it.
-3. When they press Domain › Payments, the rows become the 15 concepts of
-   Payments ranked by the words, and the condition line reads, for example,
-   `Payments · "payment"`, with a remove mark on each part.
-4. When they press State › Changed after review with nothing else active,
-   Atlas opens Review on that group (record `11505f44`).
-5. When a concept is selected and they press Relation › Used by, the rows
-   are the concepts that depend on it (Payment Authorization: 6).
-6. When Code changed is pressed and no code folder is connected, the value
-   says code has not been compared yet and offers to connect, never 0.
-7. When a narrowing keeps nothing, the empty line names the narrowing to
-   remove that would bring rows back, and keeps the typed words.
+1. When the person presses `⌘K` on the map, the field has focus and six
+   idle pills sit under it, Relations reading "no concept selected".
+2. When they type "payments", the first row offers "Domain: Payments 15";
+   the rows under it rank as today.
+3. When they press Enter on the offered row, the pill reads "Domain:
+   Payments ×", "payments" leaves the field, and the head reads "15 of 125".
+4. When they open Review, each value counts within Payments: Not checked
+   14, Changed after review 1, Needs a decision 0 and disabled.
+5. When they press Not checked, the list narrows in place and the head
+   adds Open in Review.
+6. When they open Relations with no concept selected, the list says to
+   select a concept on the map first, and Esc returns to the results.
+7. When the filters leave nothing (reached by removing a word), the empty
+   line names the value whose removal brings rows back, with its count, and
+   one press removes it; the typed words stay.
+8. When Code changed is opened and no code folder is connected, it reads
+   Not compared yet with Connect code folder, never 0.
 
 ## States
 
 | State | Web | macOS app |
 |---|---|---|
-| Empty folder | Out of scope: the website opens no folder | today's `globalSearch.emptyNoCorpus`; no narrowing row |
-| Loading (index building) | Out of scope: no index | counts that need the index read "counting…"; name narrowing works |
-| Error (search failed) | Out of scope | today's `globalSearch.searchFailed` with Search again; narrowings kept |
-| Partial (code not compared) | Out of scope | Code changed shows "not compared" and Connect, never a count |
-| Keeps nothing | Out of scope | names the narrowing to remove; words kept |
-| Largest measured vault | Out of scope | not measured; to measure: counts for 5,000 concepts in under 50 ms |
+| No concepts | Out of scope: the website opens no folder | today's `emptyNoCorpus`; no pills |
+| Git still answering | Out of scope: no Git on the website | Changed and Code changed read `filters.reading`; the rest count |
+| No Git history | Out of scope: no Git on the website | Changed reads `filters.changedNoHistory`, disabled |
+| Code not compared | Out of scope: no code folder on the website | Code changed reads `filters.codeNotCompared` beside `filters.connectCode` |
+| Search failed | Out of scope: no folder | today's `searchFailed` and Search again; pills kept |
+| Filters leave nothing | Out of scope: no folder | `filters.emptyFiltered` and `filters.removeValue` |
+| Largest measured folder | Out of scope: no folder | 125 concepts measured; a Rust bench measures 5,000 |
 
 ## Copy
 
-None yet: the content-designer was not reachable on 2026-12-21, so no
-string is written to `messages/`. Candidates from words already shipped,
-for the designer's pictures only, each with its Korean twin in the same
-key of `messages/ko/`: Kind (`searchWidgets.json:11`), Project, Clear
-filters, Needs a decision and Changed after review
-(`changeBriefing.json:17-18`), Last {days}d (`topology.json:272`),
-Depends on / Used by (`conceptReach.json:2-3`), Concept sets
-(`searchWidgets.json:226`). Unnamed: the row's
-label, Domain on an organization map (unit), Written by, and whether a saved
-narrowing is a Concept set.
+Names: the content-designer's brief of 2026-12-21, through the lead; "Not
+checked" is the planner's, to confirm. Keys under
+`searchWidgets.globalSearch.filters`, written in en and ko:
+
+| Key | Where | English |
+|---|---|---|
+| `ariaLabel` | the pill row's accessible name | Search filters |
+| `domain` | pill | Domain |
+| `review` | pill | Review |
+| `reviewNeedsDecision` | value | Needs a decision |
+| `reviewChangedAfter` | value | Changed after review |
+| `reviewChecked` | value | Checked |
+| `reviewNotChecked` | value | Not checked |
+| `reviewCodeChanged` | value | Code changed |
+| `createdBy` | pill | Created by |
+| `createdByAgent`, `createdByPerson`, `createdByUnknown` | values | An agent; A person; Unknown |
+| `changed` | pill | Changed |
+| `changedDays` | value | Last {days}d |
+| `relations` | pill | Relations |
+| `relationsNone` | idle Relations value | no concept selected |
+| `relationsSelectFirst` | Relations opened, nothing selected | Select a concept on the map first. |
+| `dependsOn`, `usedBy` | values | Depends on; Used by |
+| `pill` | active pill, offered row | {filter}: {value} |
+| `remove` | × accessible name | Remove {filter}: {value} |
+| `shownOfTotal` | head | {shown} of {total} |
+| `openInReview` | head, Review active | Open in Review |
+| `reading` | value, Git answering | Checking… |
+| `changedNoHistory` | Changed value | No Git history |
+| `codeNotCompared` | Code changed value | Not compared yet |
+| `connectCode` | beside it | Connect code folder |
+| `emptyFiltered` | filters leave nothing | Nothing is left with these filters. Without {value}, {count, plural, one {# concept shows} other {# concepts show}}. |
+| `removeValue` | button beside it | Remove {value} |
+| `shortcutFilters` | footer | Tab filters |
+
+Kind keeps `kindLabel`; Clear filters keeps `clearFilter`.
 
 ## Edge cases
 
-- Zero concepts: no row. One concept: the row shows, each count 0 or 1.
-- Hangul: counts follow the same matcher, consonant initials included.
-- The bundled sample: every file has the install date, so Changed within
-  says nothing changed; the sample must not claim a recent change.
-- A folder moved or unreadable mid-search: today's failure line; kept
-  narrowings re-apply when it opens again.
-- An agent writes while the dialog is open: counts follow the next snapshot
-  revision (`search-palettes.md:102-119`).
-- Organization map: kinds are types, domain is unit, State is basis.
-
-## Out of scope
-
-- Restoring the last search after a restart: the reopen spec's; it meets
-  this one only by keeping the active narrowing per folder as a preference.
-- Changing the text-match caps: a ranking question with its own measure.
-- Narrowing in Library and the Wiki desk: another corpus, other records.
-- Typed conditions in the field: Later, after the collision is designed.
+- Zero concepts: no pills. One concept: counts are 0 or 1; a value at 0 is
+  disabled.
+- Hangul: the domain's Korean name and its initials offer Domain › Payments
+  through the same matcher; Not checked typed in Korean offers its value.
+- A 40-character domain name: the pill cuts at 16 characters (D2).
+- A pasted `domain:payment` id: matched as an id, never offered (D6).
+- The selected concept is deleted while Relations is active: the pill goes
+  back to "no concept selected" and the results widen.
+- An agent writes while the dialog is open: counts follow the next
+  snapshot revision (`search-palettes.md:102-119`).
+- Changing folders clears the filters (until Later 1 restores them).
 
 ## Acceptance criteria
 
-1. Given Storefront and this repository's vault, when the before walk runs
-   Q3, Q4, Q5, Q6, Q7 and Q10 on the installed app, then presses and seconds
-   per question are recorded (capture: walk log in the pull request).
-2. Given the build, when the same walk runs, then each of those questions
-   answers inside `⌘K` in at most four presses (same walk).
-3. Given `⌘K` open with no words, then every narrowing and its count is
-   visible without scrolling at 1024 px wide (capture, `pnpm ui:look`).
-4. Given State › Changed after review with nothing else active, then Review
-   opens on that group (e2e spec).
-5. Given no code folder, then Code changed shows "not compared" and never
-   0 (component test).
-6. Given active narrowings, then the condition line parses as an MCP
-   `list_concepts` filter returning the same concepts (Rust test).
+1. **Before and after walk on Storefront, installed app.** Given the
+   Storefront sample, when one person runs these five on today's build and
+   on the slice, then presses and seconds are logged in the pull request:
+   W1 open Payment Authorization (Q1, the control); W2 everything in
+   Payments (Q3); W3 what uses Payment Authorization (Q2); W4 what in
+   Payments is not checked (Q10); W5 what changed after someone confirmed
+   it (Refund Processing). Pass: W2 to W5 in at most 3 presses each without
+   leaving `⌘K`, each under 10 seconds; W1 in the same presses as before.
+2. **A plain search is no slower.** Given 125 and 5,000 concepts, a query
+   with no filters replies at p95 within 2 ms of today's (a new
+   `cargo bench` in `name-match`, run on both heads).
+3. **Counts before applying, never idle.** Given "payments" typed, the
+   offered row shows the count it would leave; given a pill opened, every
+   value shows its count, 0 included and disabled; given idle pills, no
+   number shows (component test and capture).
+4. **Every count is true.** Given Storefront, Review counts 122 Not
+   checked, 1 Checked, 1 Changed after review, 1 Needs a decision; given
+   this repository, Created by › An agent equals the total (Rust test over
+   both vaults).
+5. **Review narrows in place.** Given Review › Needs a decision alone, the
+   dialog stays open, lists Account Closure and shows Open in Review (e2e).
+6. **Korean at 1024.** Given ko at 1024 px, the six idle pills fit one row,
+   and three active pills fit at most two rows with no value cut under 16
+   characters (capture, `pnpm ui:look`).
+7. **Five-second test, Relations.** Shown the idle row for five seconds, at
+   least 2 of 3 people say a concept must be selected first.
+8. **Five-second test, the head.** Shown three active filters for five
+   seconds, at least 2 of 3 people say how many results are left and remove
+   one filter when asked. People, not agent personas; the owner may be one.
 
 ## Risks
 
-1. **The row crowds the dialog** and a first-time reader sees controls
-   before answers. Action in slice 1: values fold behind each chip; counts
-   only on open.
-2. **State words read as blame or as work owed** ("not reviewed" on 87 of
-   87). Action in slice 1: offer only values that keep fewer than all.
-3. **A second review queue grows** against `11505f44`. Probe: the walk
-   counts whether people start in Review or `⌘K` for Q11.
-
-## Later
-
-1. Save a narrowing as a concept set with a rule (option D); next once the
-   walk shows the same narrowing repeated three times.
-2. Typed conditions with keys that cannot be a pasted id; next if the walk
-   shows daily users typing.
-3. One palette for the project page and the map; next once a record decides
-   the pair.
-4. Organization claims by speaker and basis (Q14, Q15); next after the code
-   map slice proves the row.
+1. **The row goes unnoticed** (S10: people tried the column headings).
+   Action: the offered row teaches it from the field, where the eye is.
+2. **A Review value reads as work owed** ("Not checked 87"). Action: no
+   colour or warning on Review values; counts only.
+3. **Git answers arrive late and counts change under the eye.** Action:
+   Changed and Code changed say Checking… until answered, never a
+   provisional number.
 
 ## Owner question
 
-None for the build: the choices below are made from the designer's pictures.
+None: the owner asked the planner to decide (2026-12-21).
 
-## Open for the owner
+## Appendix: the questions, and the answer today and after slice 1
 
-1. **Where the narrowings sit**: a row under the field (recommended: it
-   keeps the dialog's width at tablet size) or a column beside the results.
-2. **State with nothing else active opens Review** (recommended: it keeps
-   `11505f44`) or lists in the box, overturning it.
-3. **A saved narrowing is a Concept set with a rule** (recommended: one
-   name, one place, agents already read sets) or a new "saved search".
-4. **Typing conditions**: later and collision-free (recommended) or never.
+Presses from an open map. **no**: no screen answers it.
+
+| # | Reader, map | Question | Today | Slice 1 |
+|---|---|---|---|---|
+| Q1 | dev, code | "Where is payment authorization?" | 3 | 3 |
+| Q2 | dev, code | "What breaks if I change Payment Authorization?" | 3, read in the panel | 3, listed |
+| Q3 | dev, code | "Show me everything in Payments." | 4-5 (`⌘K` "payment" finds 7 of its 15 by name) | 3 |
+| Q4 | dev, code | "Which capabilities in Orders use stock tracking?" | no | 5, concept selected |
+| Q5 | dev, code | "What did my agent write that no person confirmed?" | no | 3 |
+| Q6 | dev, code | "Which payment concepts' code changed?" | 2 in Review, not narrowable | 3 |
+| Q7 | dev, code | "What changed in Payments this week?" | 3-5 in INDEX | 3 |
+| Q8 | dev, code | "Which elements have no domain yet?" | no list | no |
+| Q9 | non-dev, code | "Anything about refunds?" (Korean too) | 2 | 2 |
+| Q10 | non-dev, code | "What have I not checked that touches payments?" | no | 3 |
+| Q11 | non-dev, code | "What needs my decision?" | 2 in Review | 2 |
+| Q12 | non-dev, code | "What changed since yesterday?" | 2-3 in INDEX | 3 |
+| Q13 | dev, org | "Who decides refunds above 500?" | 3 | 3 |
+| Q14 | dev, org | "What did the claims team lead say?" | no | Later 4 |
+| Q15 | dev, org | "Which answers rest only on what was said?" | no | Later 4 |
+| Q16 | non-dev, org | "What does nobody own?" | 2 | 2 |
+| Q17 | non-dev, org | "Where do people disagree?" | marks only | marks only |
+| Q18 | both | "Where was I yesterday?" | no | the reopen spec |
+
+**Why these facts and not others.** Counted: no concept carries `tags:` in
+either vault, so there is no tag filter. This repository holds 0 review
+marks, 88 `created_by` (87 `agent:<name>`) and 80 `path:`; Storefront holds
+115 `domain:`, 42 `dependencies`, 3 review marks, no `path:` and no Git
+history. At least eleven fields search today; they stay separate where they
+narrow a list already on screen (INDEX, the documents tree, Search here,
+the seat find; S2) and share each filter's words and the one Rust matcher
+(`search-palettes.md:92-100`); S13 found fourteen services whose own
+filters differed in behaviour.
 
 ## Revisions
 
 - 2026-12-21: first draft.
+- 2026-12-21: the owner gave the open choices to the planner. D1 to D8 are
+  decided against stated criteria, from the content-designer's names, the
+  research file and the designer's A2 pictures: Review narrows in place,
+  overturning `11505f44` in part; the dialog becomes 40rem; Not checked
+  joins Review; the first slice, its Rust answers and its criteria are
+  written. Status stays `draft` until built, as specs here become `current`
+  when built.
