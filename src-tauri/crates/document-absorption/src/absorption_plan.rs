@@ -33,6 +33,8 @@ impl Action {
 pub struct PlannedSection {
     pub heading: String,
     pub body: String,
+    /// The section as the source wrote it ([`crate::sections::RawSection::raw`]).
+    pub raw: String,
     pub class: SectionClass,
     pub injection: InjectionScan,
     pub action: Action,
@@ -105,6 +107,7 @@ pub fn plan_absorption(
             PlannedSection {
                 heading: section.heading,
                 body: section.body,
+                raw: section.raw,
                 class,
                 injection,
                 action,
