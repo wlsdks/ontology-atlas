@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import type { NativeErrorLookup } from "@/shared/lib/desktop-shell/native-error";
+import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { gitErrorMessage, gitRestoreFile, type GitRestoreOver } from "@/shared/lib/git/tauri-git";
 import type { Translator } from "../lib/translator";
 import type { FollowedStep, WorkbenchSelection } from "./use-workbench-selection";
@@ -8,7 +8,7 @@ export function useGitRestore({
   vaultPath,
   t,
   refresh,
-  nativeErrors,
+  failureLookup,
   setSelectionChoice,
   setSelectedPath,
   setJumpHash,
@@ -17,7 +17,7 @@ export function useGitRestore({
   vaultPath: string | null;
   t: Translator;
   refresh: () => Promise<void>;
-  nativeErrors: NativeErrorLookup;
+  failureLookup: FailureLookup;
   setSelectionChoice: (next: WorkbenchSelection | null) => void;
   setSelectedPath: (path: string | null) => void;
   setJumpHash: (hash: string | null) => void;
@@ -59,7 +59,7 @@ export function useGitRestore({
         await refresh();
         return true;
       } catch (error) {
-        setRestoreError(`${gitErrorMessage(error, nativeErrors)} ${t("restoreFailedSafe")}`);
+        setRestoreError(`${gitErrorMessage(error, failureLookup)} ${t("restoreFailedSafe")}`);
         // The refusal may be a document that changed: the page shows what it is now.
         await refresh();
         return false;
@@ -67,7 +67,7 @@ export function useGitRestore({
         setRestoreBusy(false);
       }
     },
-    [vaultPath, t, refresh, nativeErrors, setSelectionChoice, setSelectedPath, setJumpHash, setFollowed],
+    [vaultPath, t, refresh, failureLookup, setSelectionChoice, setSelectedPath, setJumpHash, setFollowed],
   );
 
   return { restoreBusy, restoreNotice, restoreError, restoreDocument };

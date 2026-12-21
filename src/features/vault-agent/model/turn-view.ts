@@ -98,8 +98,11 @@ export interface AgentToolApproval {
   calls: WaitingToolCall[];
   /** Why it waits: the person asked to be asked, or this conversation has no undo. */
   reason: 'ask-every-write' | 'undo-not-ready' | 'policy';
-  /** After Apply: the calls whose reply was an error, with that reply. */
-  failures?: { id: string; text: string }[];
+  /**
+   * After Apply: the calls that were not applied. `tool` is the server's own error reply, written
+   * for the agent; `app` is the app's coded rejection, which the card reads as a failure.
+   */
+  failures?: { id: string; text: string; from: 'tool' | 'app' }[];
 }
 
 export interface ScreenContextSnapshot {

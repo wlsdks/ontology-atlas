@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useTranslations } from "use-intl";
 import { buildWikiShapeFixBrief, isWikiFolderCode, type LibraryUiModel } from "@/features/library";
+import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
 import { revealTauriVaultFile } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { useToast } from "@/shared/ui";
 import { useLibraryAgent } from "../../lib/agent/use-library-agent";
@@ -25,6 +26,7 @@ export function useWikiTemplateProblems({
 }) {
   const { selectedWikiDoc, outlineHeadings, handleHeadingNavigate } = reader;
   const { writeMode, pendingFixRef } = turns;
+  const revealFailure = useRevealFailure();
   const wikiProblems = useMemo(
     () => (selectedWikiDoc ? (model.verdicts.get(selectedWikiDoc.slug)?.problems ?? []) : []),
     [model.verdicts, selectedWikiDoc],
@@ -78,17 +80,12 @@ export function useWikiTemplateProblems({
     return {
       mode: "self" as const,
       onPress: () => {
-        void revealTauriVaultFile(nativeVaultRootPath, `${selectedWikiDoc.slug}.md`).catch((error) => {
-          toast.show(
-            t("sources.revealFailed", {
-              reason: error instanceof Error ? error.message : String(error),
-            }),
-            "error",
-          );
+        void revealTauriVaultFile(nativeVaultRootPath, `${selectedWikiDoc.slug}.md`).catch((error: unknown) => {
+          toast.show(revealFailure(error), "error");
         });
       },
     };
-  }, [agent, busy, locale, nativeVaultRootPath, pendingFixRef, selectedWikiDoc, t, toast, turnRunning, wikiProblems, writeMode]);
+  }, [agent, busy, locale, nativeVaultRootPath, pendingFixRef, revealFailure, selectedWikiDoc, t, toast, turnRunning, wikiProblems, writeMode]);
 
   return { wikiProblems, wikiPageTitle, wikiProblemDoors, wikiProblemFix };
 }

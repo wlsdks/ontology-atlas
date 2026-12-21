@@ -59,7 +59,7 @@ vi.mock('@/entities/vault-session', async (importOriginal) => ({
 }));
 vi.mock('use-intl', () => ({
   useLocale: () => 'en',
-  useTranslations: () => Object.assign((key: string) => key, { has: () => true }),
+  useTranslations: () => Object.assign((key: string) => key, { has: () => true, raw: (key: string) => key }),
 }));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");

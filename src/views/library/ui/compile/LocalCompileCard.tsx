@@ -11,6 +11,8 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
+import { compileFailureReason } from "./compile-failure-reason";
+
 /**
  * The card the local Compile turn ends at, under step two: per page the path, sections, citations
  * and sources. A page that failed validation has no button and says each fault in words. Both
@@ -117,13 +119,7 @@ export function LocalCompileCard({
 function FailedCard({ session, t }: { session: LocalCompileSession; t: ReturnType<typeof useTranslations<"library">> }) {
   const failureSentence = useFailureSentence();
   const { failure } = session;
-  const reason = failure === null || (failure.kind === "thrown" && failure.during === "turn")
-    ? failureSentence(failure?.error, t("localCompile.failure.failed")).sentence
-    : failure.kind === "thrown"
-      ? failureSentence(failure.error, t("localCompile.failure.write")).sentence
-      : failure.kind === "page-changed"
-        ? t("localCompile.failure.page-changed", { paths: failure.paths.join(", ") })
-        : t(`localCompile.failure.${failure.code}`);
+  const reason = compileFailureReason(failure, failureSentence, t);
   return (
     <div
       data-testid="library-local-compile-failed"

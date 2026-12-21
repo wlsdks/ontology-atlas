@@ -20,7 +20,7 @@ import {
 import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-protocol';
 import { refuseGate, runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
-import { llmChatErrorMessage } from '@/shared/lib/llm-connection/tauri-llm';
+import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import { applyHeldWrite, closeVaultAgentTools } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 
@@ -220,12 +220,17 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       } catch (error) {
         const cancelled = controller.signal.aborted || resourceRef.current !== capturedResource || generationRef.current !== generation;
         if (!cancelled) console.error('[vault-agent] turn failed', error);
+        // The rejection rides behind the sentence as a runner error's detail does (`foldTurnEvent`),
+        // so the card reads its code and folds the rest under Details.
+        const rejection = parseNativeError(error).raw;
         publish({
           ...folded,
           status: cancelled ? 'aborted' : 'failed',
           events: [
             ...folded.events,
-            { kind: 'notice', code: cancelled ? 'aborted' : 'failed', text: cancelled ? args.notices.aborted : args.notices.failed },
+            cancelled
+              ? { kind: 'notice', code: 'aborted', text: args.notices.aborted }
+              : { kind: 'notice', code: 'failed', text: rejection ? `${args.notices.failed} (${rejection})` : args.notices.failed },
           ],
         });
       } finally {
@@ -255,7 +260,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     const current = approval;
     setApproval({ ...current, status: 'applying' });
     let undoTaken = false;
-    const failures: { id: string; text: string }[] = [];
+    const failures: NonNullable<AgentToolApproval['failures']> = [];
     try {
       if (isAgentUndoAvailable()) {
         // The person chose to apply, so a snapshot that cannot be taken still applies and says why.
@@ -266,9 +271,14 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       for (const call of current.calls) {
         noteUndoToolStarted(conversationId);
         const reply = await applyHeldWrite({ vaultPath, conversationId, heldId: call.id, agent: provider })
-          .catch((error: unknown) => ({ text: llmChatErrorMessage(error), isError: true }));
+          .catch((error: unknown) => {
+            console.error('[vault-agent] apply failed', error);
+            return { rejected: parseNativeError(error).raw };
+          });
         closeUndoGroup(conversationId);
-        if (!reply || reply.isError) failures.push({ id: call.id, text: reply?.text ?? 'desktop_bridge_unavailable' });
+        if (!reply) failures.push({ id: call.id, text: 'desktop_bridge_unavailable', from: 'app' });
+        else if ('rejected' in reply) failures.push({ id: call.id, text: reply.rejected, from: 'app' });
+        else if (reply.isError) failures.push({ id: call.id, text: reply.text, from: 'tool' });
         else addToSummary(countWrite(call.name, call.args));
       }
     } finally {
@@ -310,6 +320,5 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     reset,
     apply,
     cancelApproval,
-    errorMessage: llmChatErrorMessage,
   };
 }

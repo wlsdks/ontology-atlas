@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { secretErrorMessage } from '@/shared/lib/llm-connection/tauri-secrets';
-import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-error-lookup';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { fieldClass } from '@/shared/ui/control-class';
 import { Chip } from '@/shared/ui/controls/controls';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -27,7 +27,7 @@ export function KeyDraftForm({
   onError: (message: string | null) => void;
 }) {
   const t = useTranslations('agents.models');
-  const nativeErrors = useNativeErrorLookup();
+  const failureLookup = useFailureLookup();
   const [draftKey, setDraftKey] = useState('');
   const [saving, setSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -48,7 +48,7 @@ export function KeyDraftForm({
       // Cleared the instant the save succeeds — the only moment a full key exists on screen ends.
       setDraftKey('');
     } catch (error) {
-      onError(secretErrorMessage(error, nativeErrors));
+      onError(secretErrorMessage(error, failureLookup));
       // The save button was disabled while it worked; the field is where the fix happens.
       refocusIfLost(inputRef);
     } finally {

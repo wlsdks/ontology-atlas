@@ -10,7 +10,7 @@ use crate::units_error::UnitsError;
 
 /// The largest file a source's text is read from, in bytes: by a screen, by the MCP server's
 /// `read_source` and by the organization folder's quote check. The sentence a screen shows for
-/// [`SourceRefusal::FileTooLarge`] names it (`messages/*/nativeErrors.json`).
+/// [`SourceRefusal::FileTooLarge`] names it (`messages/*/failures.json`).
 pub const SOURCE_MAX_BYTES: u64 = 100 * 1024 * 1024;
 
 /// The file is over [`SOURCE_MAX_BYTES`]; the detail is its size and the limit, in bytes.

@@ -40,11 +40,13 @@ const bridge = vi.hoisted(() => ({
   applied: [] as { heldId: string; conversationId: string; agent: string }[],
   closed: [] as string[],
   reply: { isError: false, text: '' },
+  rejection: null as string | null,
 }));
 vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({
   applyHeldWrite: async (call: { heldId: string; conversationId: string; agent: string }) => {
     undo.calls.push(`apply:${call.heldId}`);
     bridge.applied.push({ heldId: call.heldId, conversationId: call.conversationId, agent: call.agent });
+    if (bridge.rejection) throw bridge.rejection;
     return bridge.reply;
   },
   closeVaultAgentTools: async (conversationId: string) => { bridge.closed.push(conversationId); },
@@ -132,6 +134,7 @@ beforeEach(() => {
   bridge.applied = [];
   bridge.closed = [];
   bridge.reply = { isError: false, text: '' };
+  bridge.rejection = null;
   undo.ready = true;
   undo.tracked = true;
   undo.open.clear();
@@ -161,7 +164,7 @@ describe('useVaultAgent: a turn that ends badly still ends', () => {
     expect(result.current.running).toBe(false);
     expect(result.current.elapsedSeconds).toBeNull();
     expect(result.current.turns.at(-1)?.status).toBe('failed');
-    expect(result.current.turns.at(-1)?.events.at(-1)).toMatchObject({ kind: 'notice', code: 'failed', text: 'The request could not be completed.' });
+    expect(result.current.turns.at(-1)?.events.at(-1)).toMatchObject({ kind: 'notice', code: 'failed', text: 'The request could not be completed. (runner bridge died)' });
     expect(console.error).toHaveBeenCalledWith('[vault-agent] turn failed', thrown);
     // The snapshot taken for the turn is closed even so.
     expect(undo.calls).toEqual(['begin', 'end']);
@@ -178,6 +181,14 @@ describe('useVaultAgent: a turn that ends badly still ends', () => {
     await act(async () => { await result.current.send('Try again'); });
     expect(result.current.running).toBe(false);
     expect(result.current.turns.map((turn) => turn.status)).toEqual(['failed', 'done']);
+  });
+
+  it.each(['agent-turn-running', 'request-too-large: 262144'])('carries the app\'s refusal %s behind the sentence, for the card to read', async (refusal) => {
+    runner.play = () => Promise.reject(refusal);
+    const { result } = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await result.current.send('what changed?'); });
+    expect(result.current.turns.at(-1)?.status).toBe('failed');
+    expect(result.current.turns.at(-1)?.events.at(-1)).toEqual({ kind: 'notice', code: 'failed', text: `The request could not be completed. (${refusal})` });
   });
 
   it('marks a turn failed when there is no app to run it', async () => {
@@ -390,7 +401,19 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
     bridge.reply = { text: 'concept-not-found: capabilities/payment', isError: true };
     await act(async () => { await hook.result.current.apply(); });
     expect(hook.result.current.approval?.status).toBe('failed');
-    expect(hook.result.current.approval?.failures).toEqual([{ id: 'toolu_0-1', text: 'concept-not-found: capabilities/payment' }]);
+    expect(hook.result.current.approval?.failures).toEqual([{ id: 'toolu_0-1', text: 'concept-not-found: capabilities/payment', from: 'tool' }]);
+  });
+
+  it('keeps the app\'s refusal of an applied write apart from a server\'s reply', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    undo.ready = false;
+    runner.streams = [writeTurn('patch_concept', PATCH_ARGS, 'held')];
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
+    bridge.rejection = 'tools-ended: the server ended';
+    await act(async () => { await hook.result.current.apply(); });
+    expect(hook.result.current.approval?.status).toBe('failed');
+    expect(hook.result.current.approval?.failures).toEqual([{ id: 'toolu_0-1', text: 'tools-ended: the server ended', from: 'app' }]);
   });
 
   it('refuses a read of a folder outside the opened ones', async () => {

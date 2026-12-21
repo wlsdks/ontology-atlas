@@ -396,7 +396,7 @@
     "duplicate": "{count, number}개는 이미 있어요. 내용이 같아서 복사하지 않았어요.",
     "failed": "{count, number}개는 복사하지 못했어요",
     "failedReason": "넣지 못했어요: {reason}",
-    "revealFailed": "{fileManagerName}에서 보여 주지 못했어요: {reason}",
+    "revealFailed": "{fileManagerName}에서 보여 주지 못했어요.",
     "needsCompileSplit": "{notCompiled, number}개는 아직 위키 문서가 없고, {stale, number}개는 자료 버전 확인이 필요해요",
     "staleOnly": "자료 {count, number}개의 버전을 확인해야 해요",
     "partialOnly": "{count, number}개는 앞부분만 읽었어요",

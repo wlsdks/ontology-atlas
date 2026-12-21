@@ -396,7 +396,7 @@
     "duplicate": "{count} 份已存在。字节相同，因此未复制。",
     "failed": "{count} 份无法复制",
     "failedReason": "无法添加：{reason}",
-    "revealFailed": "无法在 {fileManagerName} 中显示：{reason}",
+    "revealFailed": "无法在 {fileManagerName} 中显示。",
     "needsCompileSplit": "{notCompiled} 份还没有 Wiki 页面 · {stale} 份需要核对来源版本",
     "staleOnly": "{count} 个来源版本待复核",
     "partialOnly": "{count} 个仅读取了部分内容",
