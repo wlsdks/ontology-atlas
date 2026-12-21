@@ -112,7 +112,12 @@ version, and every CI job activates that version through Corepack.
 
 Cargo has no such wait. `cargo update` takes the newest official release of
 each crate in `src-tauri/Cargo.lock` (never a pre-release or a yanked version)
-on the day it runs, and a build with `--locked` resolves nothing.
+on the day it runs, and a build with `--locked` resolves nothing. Every build
+of something a person installs passes `--locked`: the app on each system
+(`tauri build -- --locked`), the MCP program and the site data program. A build
+that would change the lock file stops instead. A contract test
+(`github-action-pins.contract.test.ts`) refuses a `tauri build` or
+`cargo build` in `package.json` or a workflow without it.
 
 pnpm checks a locked version again whenever it resolves, for example on
 `pnpm add`, so the root file carries exact excludes for versions that were
