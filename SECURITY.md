@@ -127,7 +127,9 @@ something a person installs passes `--locked`: the app on each system
 (`tauri build -- --locked`), the MCP program and the site data program. A build
 that would change the lock file stops instead. A contract test
 (`github-action-pins.contract.test.ts`) refuses a `tauri build` or
-`cargo build` in `package.json` or a workflow without it.
+`cargo build` without it in `package.json`, the workflows and the MCP and
+site-data build scripts; a build added in another script, or through
+`cargo install`, `cargo rustc` or `cross`, is not seen.
 
 pnpm checks a locked version again whenever it resolves, for example on
 `pnpm add`. No version is excluded from the trust policy today. If one must
