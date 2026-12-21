@@ -50,31 +50,31 @@ const VOCABULARIES: [Vocabulary; 4] = [
 
 impl Vocabulary {
     /// The transitional URI Office writes, then the strict one.
-    fn uris(self) -> &'static [&'static [u8]] {
+    fn uris(self) -> &'static [&'static str] {
         match self {
             Self::Word => &[
-                b"http://schemas.openxmlformats.org/wordprocessingml/2006/main",
-                b"http://purl.oclc.org/ooxml/wordprocessingml/main",
+                "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                "http://purl.oclc.org/ooxml/wordprocessingml/main",
             ],
             Self::Sheet => &[
-                b"http://schemas.openxmlformats.org/spreadsheetml/2006/main",
-                b"http://purl.oclc.org/ooxml/spreadsheetml/main",
+                "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+                "http://purl.oclc.org/ooxml/spreadsheetml/main",
             ],
             Self::OfficeRelationships => &[
-                b"http://schemas.openxmlformats.org/officeDocument/2006/relationships",
-                b"http://purl.oclc.org/ooxml/officeDocument/relationships",
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+                "http://purl.oclc.org/ooxml/officeDocument/relationships",
             ],
             Self::PackageRelationships => {
-                &[b"http://schemas.openxmlformats.org/package/2006/relationships"]
+                &["http://schemas.openxmlformats.org/package/2006/relationships"]
             }
         }
     }
 
     /// The prefix a part that declares no namespace spells this one with.
-    fn undeclared_prefix(self) -> Option<&'static [u8]> {
+    fn undeclared_prefix(self) -> Option<&'static str> {
         match self {
-            Self::Word => Some(b"w"),
-            Self::OfficeRelationships => Some(b"r"),
+            Self::Word => Some("w"),
+            Self::OfficeRelationships => Some("r"),
             Self::Sheet | Self::PackageRelationships => None,
         }
     }
@@ -93,8 +93,8 @@ enum Space {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Name<'e> {
     space: Space,
-    prefix: Option<&'e [u8]>,
-    local: &'e [u8],
+    prefix: Option<&'e str>,
+    local: &'e str,
 }
 
 impl<'e> Name<'e> {
@@ -116,7 +116,7 @@ impl<'e> Name<'e> {
 
     /// Whether this is `local` of `vocabulary`.
     pub(crate) fn is(&self, vocabulary: Vocabulary, local: &str) -> bool {
-        self.local == local.as_bytes()
+        self.local == local
             && match self.space {
                 Space::In(found) => found == vocabulary,
                 Space::Other => false,
@@ -143,13 +143,13 @@ impl Tag<'_> {
             .find(|attribute| match vocabulary {
                 None => {
                     attribute.key.prefix().is_none()
-                        && attribute.key.local_name().into_inner() == local.as_bytes()
+                        && attribute.key.local_name().into_inner() == local
                 }
                 Some(vocabulary) => {
                     Name::resolved(attribute.key, self.resolver, false).is(vocabulary, local)
                 }
             })
-            .map(|attribute| decode_xml_text(std::str::from_utf8(&attribute.value).unwrap_or("")))
+            .map(|attribute| decode_xml_text(&attribute.value))
     }
 }
 
@@ -255,7 +255,7 @@ impl PartStop {
 /// after the parser's own error position was last set, so it is placed after that tag.
 fn stop_at<R>(reader: &NsReader<R>, error: &quick_xml::Error) -> ReadStop {
     match error {
-        quick_xml::Error::Namespace(NamespaceError::TooManyDeclarations(_)) => ReadStop {
+        quick_xml::Error::Namespace(NamespaceError::TooManyBindings(_)) => ReadStop {
             at_byte: reader.buffer_position(),
             reason: StopReason::TooManyDeclarations,
         },
@@ -299,7 +299,7 @@ pub(crate) fn walk<B>(xml: &str, mut visit: impl FnMut(Node<'_>) -> ControlFlow<
     config.allow_dangling_amp = true;
     reader
         .resolver_mut()
-        .set_max_declarations_per_element(MAX_DECLARATIONS_IN_SCOPE);
+        .set_max_namespace_bindings(MAX_DECLARATIONS_IN_SCOPE);
     // The declarations each open element made, innermost last.
     let mut open: Vec<usize> = Vec::new();
     let mut in_scope = 0_usize;
@@ -351,17 +351,11 @@ pub(crate) fn walk<B>(xml: &str, mut visit: impl FnMut(Node<'_>) -> ControlFlow<
                 in_scope -= open.pop().unwrap_or(0);
                 visit(Node::Close(Name::resolved(end.name(), resolver, true)))
             }
-            Event::Text(text) => match text.decode() {
-                Ok(text) => visit(Node::Text(&text)),
-                Err(_) => ControlFlow::Continue(()),
-            },
-            Event::CData(data) => match data.decode() {
-                Ok(data) => visit(Node::Text(&data)),
-                Err(_) => ControlFlow::Continue(()),
-            },
+            Event::Text(text) => visit(Node::Text(text)),
+            Event::CData(data) => visit(Node::Text(data)),
             Event::GeneralRef(name) => {
                 reference.clear();
-                reference_text(std::str::from_utf8(name).unwrap_or(""), &mut reference);
+                reference_text(name, &mut reference);
                 visit(Node::Text(&reference))
             }
             Event::Eof => return Walked::Whole,

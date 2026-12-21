@@ -20,11 +20,11 @@ answer-format = { path = "../answer-format" }
 # caret requirement unifies with it, so it adds no crate. MIT or Zlib or Apache-2.0.
 miniz_oxide = "0.9.1"
 # The XML parts of a DOCX or XLSX, read with namespaces resolved, so `<x:row>` is a row whatever the
-# prefix. Its one dependency is memchr. MIT. It stays on 0.41 beside the 0.42 that plist (through
-# tauri) links: measured 2026-12-21, 0.42 reads an ordinary 60 MiB part in 161 ms against 128 and
-# the hostile one in 1.23 s against 0.90 (it checks UTF-8 on every event and name), and one copy
-# fewer makes the program 4 KiB smaller. Move when a release reads as fast.
-quick-xml = "0.41.0"
+# prefix. Its one dependency is memchr. MIT. A second copy beside the 0.42 plist (through tauri)
+# links. Measured 2026-12-21 against 0.41 in a fat-LTO release build: an ordinary 60 MiB sheet reads
+# in 147 ms against 140, and 60 MiB of undeclared prefixes under 127 declarations in 0.61 s against
+# 0.42 (names are checked UTF-8 now); 0.42 had cost 26% on the ordinary part.
+quick-xml = "0.43.0"
 # The search over a source's kept text. Already linked, under quick-xml. Unlicense or MIT.
 memchr = "2"
 # `NFKD` for the heading names an anchor is made of; the same pin as `vault-document`.
