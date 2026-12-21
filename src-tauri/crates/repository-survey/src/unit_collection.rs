@@ -28,7 +28,7 @@ use crate::folder_tree::{FolderTree, ROOT, TreeFile};
 use crate::git_ignored_paths::nfc;
 use crate::jvm_file_facts::{JvmFileFacts, read_jvm_file};
 use crate::operator_rows::{OperatorRows, operator_rows};
-use crate::source_class::{SourceClass, class_of};
+use crate::source_class::{SourceClass, UnreadReason, class_of};
 use crate::survey_files::SurveyFiles;
 use crate::tooling_path::is_tooling;
 
@@ -36,8 +36,9 @@ use crate::tooling_path::is_tooling;
 pub const MAX_FILES: usize = 8000;
 /// How much of a product file the entry and dispatch readers look at, in UTF-16 units.
 const SCAN_UNITS: usize = 256 * 1024;
-/// A file larger than this has no declarations in the index.
-const MAX_INDEXED_BYTES: usize = 256 * 1024;
+/// A file larger than this has no declarations in the index. It is never smaller than
+/// [`SCAN_UNITS`] in bytes, so a file the readers cut is always one past it.
+pub const MAX_INDEXED_BYTES: usize = 256 * 1024;
 /// A unit holding more product files than this is split into its subfolders.
 const UNIT_SPLIT_FILES: usize = 25;
 /// A file this long in a split folder is a module of its own (not Go: a Go folder is one package).
@@ -65,6 +66,9 @@ pub struct ProductReading {
     pub operator: Option<OperatorRows>,
     /// A Java or Kotlin file's classes, for the rows that need other files.
     pub jvm: Option<JvmFileFacts>,
+    /// The file is over [`MAX_INDEXED_BYTES`]: it has no declarations, and the readers above
+    /// looked only at its first [`SCAN_UNITS`] units.
+    pub read_in_part: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -251,22 +255,27 @@ fn read_product(path: &str, text: &str) -> ProductReading {
             && (path.ends_with(".java") || path.ends_with(".kt"))
             && !scanned.is_empty())
         .then(|| read_jvm_file(path, scanned)),
+        read_in_part: text.len() > MAX_INDEXED_BYTES,
     }
 }
 
-/// One file's class, lines and (for a product file) readings, from one read of it.
+/// One file's class, lines and (for a product file) readings, from one read of it. A file the read
+/// refuses is not read, never an empty or a generated one: nothing is known of what it holds.
 fn survey_file(source: &(dyn SourceFiles + Sync), path: String, absolute: &Path) -> SurveyedFile {
     let text = match source.read_text(absolute) {
         Ok(text) => text.into_owned(),
-        Err(SourceReadError::Refused(Refusal::FileOverSizeLimit)) => {
+        Err(error) => {
+            let reason = match error {
+                SourceReadError::Refused(Refusal::FileOverSizeLimit) => UnreadReason::OverSizeLimit,
+                _ => UnreadReason::Failed,
+            };
             return SurveyedFile {
                 path,
-                class: SourceClass::Generated,
+                class: SourceClass::Unread(reason),
                 lines: 0,
                 reading: None,
             };
         }
-        Err(_) => String::new(),
     };
     let class = class_of(&path, &text);
     let lines = count_lines(&text);
@@ -287,8 +296,9 @@ pub fn collect_source_units(files: &SurveyFiles<'_>, options: &CollectOptions<'_
         .into_par_iter()
         .map(
             |(path, absolute)| match options.kept_files.get(path.as_str()) {
-                Some(kept) => (*kept).clone(),
-                None => survey_file(source, path, &absolute),
+                // A file not read last time may be readable now.
+                Some(kept) if !matches!(kept.class, SourceClass::Unread(_)) => (*kept).clone(),
+                _ => survey_file(source, path, &absolute),
             },
         )
         .collect();
@@ -336,7 +346,7 @@ fn excluded_of(files: &[SurveyedFile]) -> Vec<Excluded> {
     let mut rows: Vec<Excluded> = Vec::new();
     for file in files
         .iter()
-        .filter(|file| file.class != SourceClass::Product)
+        .filter(|file| !matches!(file.class, SourceClass::Product | SourceClass::Unread(_)))
     {
         let top = file
             .path
