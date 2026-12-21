@@ -26,14 +26,17 @@ A separate reader with no part in this work checked fifteen of the measured or
 quoted claims against their links on 2026-12-21: thirteen held, and two were
 worded too strongly and are corrected here (S6, S9).
 
+Source ids have gaps. Six sources were removed on 2026-12-21, with every
+sentence that rested on them alone: five whose site terms forbid an agent to
+read them, and one whose server refused our reader. The other ids were kept as
+they were.
+
 ## Fourteen principles
 
-**1. New in one place, familiar in the rest.** Measured, on products and web
-pages. Three studies of consumer products found liking highest when a design was
-novel without ceasing to be a good example of its kind (S1). Web pages that were
-simple and typical were rated best (S2). A vendor's own large study found that a
-playlist which no longer looked like one seemed modern but was harder to use
-(S3).
+**1. New in one place, familiar in the rest.** Measured, on web pages and one
+product. Web pages that were simple and typical were rated best (S2). A
+vendor's own large study found that a playlist which no longer looked like one
+seemed modern but was harder to use (S3).
 - *Do:* keep the list, the detail and the known controls. Choose one signature
   from the work itself. Our step: a shared time axis, the shape of a change, or
   the map of touched concepts.
@@ -105,14 +108,12 @@ plausible plans misled trust (S11, abstract only). In S6 plan steps lowered the
 odds of a problematic action by 76 %, but people were no better at stopping
 those that still happened.
 - *Do:* show the plan beside what was really done, and mark the departure. Place
-  stop, correct and undo next to the work. Apple asks for permission before acts
-  that cannot be undone, and for correction near the result (S12).
+  stop, correct and undo next to the work.
 - *When ignored:* a handsome plan that lulls the reader.
 - *Look:* take a run that left its plan. Is the departure the first thing seen?
 
-**9. Let life come from the work.** Practice. Apple advises messages that say
-what is really happening over a vague "processing" (S12). Microsoft asks for
-status that is always visible and background acts that can be controlled (S13).
+**9. Let life come from the work.** Practice. Microsoft asks for status that is
+always visible and background acts that can be controlled (S13).
 - *Do:* the changing command, the growing time and a new file are the life of the
   screen. Bind every movement to an event.
 - *When ignored:* a looping glow over a dead process, or a still page where nine
@@ -121,9 +122,8 @@ status that is always visible and background acts that can be controlled (S13).
 
 **10. Move once to explain, then stop.** Measured on charts, with 24 people.
 Animated change cut errors in most cases and was preferred. Many small stages
-raised errors, and people laughed at them (S14). Apple avoids movement on
-frequent actions (S15). Two makers report that motion on repeated actions soon
-wears thin (S16, S17).
+raised errors, and people laughed at them (S14). Two makers report that motion
+on repeated actions soon wears thin (S16, S17).
 - *Do:* move a row when its state changes, so the eye can follow it. No movement
   on hover, keys or each new line of output.
 - *When ignored:* everything fades up, and nothing is explained.
@@ -141,8 +141,7 @@ figure seen).
 - *Look:* compare two rows by eye, then check the numbers.
 
 **12. Build a dark surface from steps, not from black.** Practice, with tests
-that favour light. Apple makes nearer surfaces brighter and asks 7:1 for small
-custom text (S19). One team moved its greys from cool blue to warmer and less
+that favour light. One team moved its greys from cool blue to warmer and less
 saturated, and warns that too warm turns muddy (S5). In 173 people scores were
 higher on light than on dark (S20). No source showed dark to be kinder in long
 sessions.
@@ -237,13 +236,9 @@ as text only. Study them for reasons, never to imitate.
    small grey text above bright buttons: a good test case for principle 4.
 4. **cmux, split panes** (S34, seen, a picture from February 2026). A ring marks
    panes that need attention. Note how much every other pane still competes.
-5. **Raycast** (S35, seen). One list, one selected surface, colour only in the
-   icons, light at the edge of the window. Character from material, not from
-   added parts.
-6. **Linear, 2026 refresh** (S5, text). Compare old and new: dimmer sidebar,
+5. **Linear, 2026 refresh** (S5, text). Compare old and new: dimmer sidebar,
    fewer separators, warmer greys.
-7. **Cursor 3** (S36, text). A view above the agents, with a way down to files.
-8. **Claude Code agent view** (S37, text). Groups by need, and how little a row
+6. **Claude Code agent view** (S37, text). Groups by need, and how little a row
    can hold.
 
 ## Looked for and not found
@@ -268,41 +263,35 @@ and a day later ask them to sketch what they remember.
 
 | Id | Source | Author, published | Read | Licence or terms | What we took | Words | Strength |
 |---|---|---|---|---|---|---|---|
-| S1 | [Most advanced, yet acceptable](https://research.tue.nl/p/en/research-outputs/most-advanced-yet-acceptable-typicality-and-novelty-as-joint-pred) | Paul Hekkert and others, 2003 | 2026-12-21, part | university record page; ideas only | Novelty and typicality together; abstract only | ours | measured |
 | S2 | [Complexity and prototypicality in first impressions](https://research.google/pubs/the-role-of-visual-complexity-and-prototypicality-regarding-first-impression-of-websites-working-towards-understanding-aesthetic-judgments/) | Alexandre Tuch and others, 2012 | 2026-12-21, part | no licence seen; ideas only | What is judged in the first moments; abstract only | ours | measured |
 | S3 | [Expressive design research](https://design.google/library/expressive-material-design-google-research) | Google, a vendor, undated | 2026-12-21, part | no licence seen; ideas only | Faster spotting, and where it failed | ours | measured |
 | S4 | [Predicting first impressions](https://kgajos.seas.harvard.edu/papers/reinecke13aesthetics.pdf) | Katharina Reinecke and others, 2013 | 2026-12-21, part | copyright ACM, author copy; ideas only | Weight of complexity and colourfulness | ours | measured |
 | S5 | [A calmer interface](https://linear.app/now/behind-the-latest-design-refresh) | Charlie Aufmann and Maxime Heckel, 2026-03-12 | 2026-12-21, part | no licence seen; ideas only | What recedes, borders, greys, old/new switch | ours | asserted |
 | S6 | [Comparing human oversight strategies](https://arxiv.org/abs/2604.04918) | Chaoran Chen and others, 2026-09-12 | 2026-12-21, part | CC BY-NC-ND 4.0; figures in our words | Problematic actions stopped; show consequences | ours | measured |
-| S7 | [Structured observability for coding agents](https://arxiv.org/abs/2610.39468) | two authors, 2026-10-29 | 2026-12-21, part, api | licence not checked; figures in our words | Tasks marked done without proof; abstract only | ours | measured |
+| S7 | [Structured observability for coding agents](https://arxiv.org/abs/2610.39468) | two authors, 2026-10-29 | 2026-12-21, part, api | CC BY 4.0; figures in our words | Tasks marked done without proof; abstract only | ours | measured |
 | S8 | [Sidekick](https://arxiv.org/abs/2607.17527) | five authors, 2026-07-20 | 2026-12-21, part | CC BY 4.0 | Three stages of telling a person | ours | measured |
 | S9 | [AgentGUI](https://arxiv.org/abs/2607.26300) | four authors, ETH Zurich, 2026-07-28 | 2026-12-21, part | CC BY 4.0 | Feed and timeline against an older view | ours | measured |
 | S10 | [What did it actually do?](https://arxiv.org/abs/2603.28551) | Zifan Peng, 2026-03-30 | 2026-12-21, part | CC BY-NC-SA 4.0; figures in our words | Five parts of a trail; more authors possible | ours | measured |
-| S11 | [Plan-then-execute](https://arxiv.org/abs/2502.01390) | three authors, 2025-02-03 | 2026-12-21, part, api | licence not checked; figures in our words | Plausible plans mislead; abstract only | ours | measured |
-| S12 | [Generative AI, interface guidelines](https://developer.apple.com/design/human-interface-guidelines/generative-ai) | Apple, 2026-06-08 | 2026-12-21, full | copyright Apple; ideas only | Specific messages, permission, correction | ours | asserted |
+| S11 | [Plan-then-execute](https://arxiv.org/abs/2502.01390) | three authors, 2025-02-03 | 2026-12-21, part, api | CC BY 4.0; figures in our words | Plausible plans mislead; abstract only | ours | measured |
 | S13 | [UX design for agents](https://microsoft.design/articles/ux-design-for-agents/) | Ruokan He and others, Microsoft, 2025-04-11 | 2026-12-21, part | no licence seen; ideas only | Visible status and control | ours | asserted |
 | S14 | [Animated transitions in data graphics](https://homes.cs.washington.edu/~jheer/files/2007-AnimatedTrans-InfoVis.pdf) | Jeffrey Heer and George Robertson, 2007 | 2026-12-21, part | copyright IEEE, author copy; ideas only | When movement helps; steady scales | ours | measured |
-| S15 | [Motion, interface guidelines](https://developer.apple.com/design/human-interface-guidelines/motion) | Apple, 2025-09-09 | 2026-12-21, full | copyright Apple; ideas only | No movement on frequent acts | ours | asserted |
 | S16 | [You don't need animations](https://emilkowal.ski/ui/you-dont-need-animations) | Emil Kowalski, undated | 2026-12-21, part | no licence seen; ideas only | Purpose and frequency of motion | ours | asserted |
 | S17 | [Invisible details of interaction design](https://rauno.me/craft/interaction-design) | Rauno Freiberg, 2023-07 | 2026-12-21, part | no licence seen; ideas only | Motion that wore thin; slow replays | ours | asserted |
 | S18 | [Sizing the horizon](https://idl.uw.edu/papers/horizon) | Jeffrey Heer and others, 2009 | 2026-12-21, part | no licence seen; ideas only | Chart height and accuracy; abstract only | ours | measured |
-| S19 | [Dark mode, interface guidelines](https://developer.apple.com/design/human-interface-guidelines/dark-mode) | Apple, 2024-08-06 | 2026-12-21, full | copyright Apple; ideas only | Raised surfaces brighter, stated for iOS; contrast | ours | asserted |
 | S20 | [The dark side of the interface](https://eprints.whiterose.ac.uk/id/eprint/231852/) | T. Gazit and others, 2025-03-25 | 2026-12-21, part | CC BY-NC-ND 4.0; figures in our words | Scores on light and dark; abstract only | ours | measured |
 | S21 | [Frontend design guide](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md) | Anthropic, a vendor, 2026-09-03 | 2026-12-21, full, api | Apache-2.0; ideas only | Signs of a generated page; boldness in one place | ours | asserted |
 | S22 | [Web interface guidelines](https://github.com/vercel-labs/web-interface-guidelines) | Vercel, a vendor, 2026-10-05 | 2026-12-21, full, api | MIT; ideas only | Equal-width figures; design every state | ours | asserted |
 | S23 | [Parallel prototyping](https://hci.stanford.edu/publications/2010/parallel-prototyping/ParallelPrototyping2010-submitted.pdf) | Steven Dow and others, 2010 | 2026-12-21, part | author manuscript; ideas only | Several drafts beat one refined | ours | measured |
-| S24 | [Design theater](https://arxiv.org/abs/2607.22928) | Kashif Imteyaz and others, 2026-07-24 | 2026-12-21, part, api | licence not checked; figures in our words | Reasons missing from results; abstract only | ours | measured |
-| S25 | [Usable but conventional](https://arxiv.org/abs/2605.15124) | Karoline Romero and others, 2026-05-14 | 2026-12-21, part, api | licence not checked; figures in our words | Originality of generated prototypes; abstract only | ours | measured |
+| S24 | [Design theater](https://arxiv.org/abs/2607.22928) | Kashif Imteyaz and others, 2026-07-24 | 2026-12-21, part, api | CC BY 4.0; figures in our words | Reasons missing from results; abstract only | ours | measured |
+| S25 | [Usable but conventional](https://arxiv.org/abs/2605.15124) | Karoline Romero and others, 2026-05-14 | 2026-12-21, part, api | CC BY 4.0; figures in our words | Originality of generated prototypes; abstract only | ours | measured |
 | S26 | [Squint test](https://www.nngroup.com/videos/squint-test/) | Huei-Hsin Wang, 2023-12-11 | 2026-12-21, part | copyright NN/g; ideas only | The practice; page text only | ours | asserted |
 | S27 | [Comfortable with being uncomfortable](https://langfuse.com/blog/2026-11-19-comfortable-with-being-uncomfortable) | Trang Nguyen, 2026-11-19 | 2026-12-21, part | no licence seen; ideas only | Can it go, or appear on interest | ours | asserted |
 | S28 | [How we redesigned the Linear UI](https://linear.app/now/how-we-redesigned-the-linear-ui) | Karri Saarinen and others, 2024-03-28 | 2026-12-21, part | no licence seen; ideas only | Stress tests across every view | ours | asserted |
 | S29 | [What is AI slop](https://uxskill.laithjunaidy.com/what-is-ai-slop.html) | Laith Aljunaidy, a vendor, undated | 2026-12-21, part | copyright notice; ideas only | Signs in product screens | ours | asserted |
-| S30 | [Carbon for AI](https://carbondesignsystem.com/guidelines/carbon-for-ai/) | IBM, 2026-08-12 | 2026-12-21, part | copyright IBM; ideas only | AI styling marks AI content only | ours | asserted |
+| S30 | [Carbon for AI](https://carbondesignsystem.com/guidelines/carbon-for-ai/) | IBM, 2026-08-12 | 2026-12-21, part | copyright IBM; site source Apache-2.0; robots.txt allows AI input; ideas only | AI styling marks AI content only | ours | asserted |
 | S31 | [Parallel Code](https://github.com/johannesjo/parallel-code) | Johannes Millan, 2026-12-20 | 2026-12-21, part, api | MIT; ideas only | Published picture of the board | ours | asserted |
 | S32 | [Parallel agents in Zed](https://zed.dev/blog/parallel-agents) | Mikayla Maki and Richard Feldman, 2026-04-22 | 2026-12-21, part | no licence seen; ideas only | Published picture of the threads list | ours | asserted |
 | S33 | [T3 Code](https://github.com/pingdotgg/t3code) | pingdotgg, a vendor, 2026-12 | 2026-12-21, part, api | MIT; ideas only | Published picture of the list and approval | ours | asserted |
 | S34 | [cmux](https://github.com/manaflow-ai/cmux) | manaflow-ai, a vendor, 2026-12-21 | 2026-12-21, part, api | no standard licence recognised; ideas only | Published picture of rings | ours | asserted |
-| S35 | [The new Raycast](https://www.raycast.com/blog/the-new-raycast) | Thomas Paul Mann, 2026-05-14 | 2026-12-21, part | no licence seen; ideas only | Published picture; familiar but fresh | ours | asserted |
-| S36 | [Cursor 3](https://cursor.com/blog/cursor-3) | Michael Truell and Sualeh Asif, 2026-04-02 | 2026-12-21, part | no licence seen; ideas only | Higher view with a way down | ours | asserted |
 | S37 | [Agent view](https://code.claude.com/docs/en/agent-view) | Anthropic, a vendor, undated | 2026-12-21, part | no licence seen; ideas only | Groups and rows | ours | asserted |
 | S38 | [The labor illusion](https://www.hbs.edu/faculty/Pages/item.aspx?num=40158) | Ryan Buell and Michael Norton, 2011 | 2026-12-21, refused | copyright, publisher | Nothing | none | none |

@@ -1510,6 +1510,13 @@ describe('screen count coverage', () => {
       assert.ok(commands.includes('pnpm exec playwright test tests/e2e/design-audits/ui-count.spec.ts'), path);
     }
   });
+
+  it('runs the value view unit test when it changes', () => {
+    for (const path of ['scripts/design/ui-values.mjs', 'scripts/design/ui-values.test.mjs']) {
+      assert.ok(existsSync(path), path);
+      assert.ok(commandNames(suggestFocusedChecks([path])).includes('pnpm test:ui:audit'), path);
+    }
+  });
 });
 
 describe('files moved into a subfolder keep their rules', () => {

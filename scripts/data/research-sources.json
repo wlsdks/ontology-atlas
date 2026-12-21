@@ -411,6 +411,67 @@
       "confirm": "The terms were never looked up."
     },
     {
+      "host": "apple.com",
+      "verdict": "person-only",
+      "reason": "The website terms cover apple.com and every associated Apple site, the developer site included on our reading, and bar robots, spiders and other automatic devices from any part of them.",
+      "terms": "https://www.apple.com/legal/internet-services/terms/site.html",
+      "checked": "2026-12-21",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "Whether the developer site's own footer points to these terms."
+    },
+    {
+      "host": "raycast.com",
+      "verdict": "person-only",
+      "reason": "The terms count the website as part of the service and bar data mining, robots and scraping in connection with it.",
+      "terms": "https://www.raycast.com/terms-of-service",
+      "checked": "2026-12-21",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "cursor.com",
+      "verdict": "person-only",
+      "reason": "The terms count the website as part of the service and bar harvesting, scraping or extracting data from it.",
+      "terms": "https://cursor.com/terms-of-service",
+      "checked": "2026-12-21",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words."
+    },
+    {
+      "host": "tessl.io",
+      "verdict": "person-only",
+      "reason": "The terms bar reaching, scraping, crawling, indexing or extracting the platform by automated means.",
+      "terms": "https://tessl.io/policies/terms",
+      "checked": "2026-12-21",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "The terms were read only through a fetching tool's summary."
+    },
+    {
+      "host": "openai.com",
+      "verdict": "person-only",
+      "reason": "The terms of use count associated websites as part of the services and bar extracting data from them automatically or by program.",
+      "terms": "https://openai.com/policies/row-terms-of-use/",
+      "checked": "2026-12-21",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "The terms were read only through a fetching tool's summary."
+    },
+    {
+      "host": "atlassian.design",
+      "verdict": "person-only",
+      "reason": "Atlassian's acceptable use policy bars reaching its services other than through supported interfaces, naming scraping.",
+      "terms": "https://www.atlassian.com/legal/acceptable-use-policy",
+      "checked": "2026-12-21",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "The policy was seen only as a search result, and whether the design site counts as a service."
+    },
+    {
+      "host": "ons.gov.uk",
+      "verdict": "person-only",
+      "reason": "The fair use policy requires a bot, crawler or scraper to send a user agent that names it and gives a contact, and our fetcher may not.",
+      "terms": "https://www.ons.gov.uk/help/fair-use-policy",
+      "checked": "2026-12-21",
+      "instead": "Look for the author's own write-up, slides or paper on another site, or ask the person to open the page and paste the link with a note in their own words.",
+      "confirm": "The policy was seen only as a search result."
+    },
+    {
       "host": "web.archive.org",
       "verdict": "never",
       "kind": "cache or archive",
