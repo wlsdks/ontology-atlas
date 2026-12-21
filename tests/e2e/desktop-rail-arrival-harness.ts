@@ -1587,12 +1587,6 @@ function documentsTheWalkProposes(files: Record<string, string>): ProposedDocume
 /** Where a window drop's files sit: outside every served folder, so the copy reads them from there. */
 const DROP_ROOT = "/Users/probe/Desktop";
 
-/**
- * Reports files, and optionally one folder, dropped on the window as the native side does: the pointer
- * over the window, the walk, then the offer (what would be copied, and what the walk skipped by reason).
- * A file dropped by itself is always offered; a folder is walked with the name rules of discovery.
- * The offered files are placed outside the folder; the copy keeps each under the folders it was found in.
- */
 /** Every `last_place_write` the page sent since this document loaded, oldest first. */
 export async function lastPlaceWrites(page: Page): Promise<{ at: number; rootPath: string; record: LastPlaceRecordShape }[]> {
   return page.evaluate(() => (window as unknown as { __lastPlaceWrites?: [] }).__lastPlaceWrites ?? []);
@@ -1609,6 +1603,12 @@ export interface LastPlaceRecordShape {
   };
 }
 
+/**
+ * Reports files, and optionally one folder, dropped on the window as the native side does: the pointer
+ * over the window, the walk, then the offer (what would be copied, and what the walk skipped by reason).
+ * A file dropped by itself is always offered; a folder is walked with the name rules of discovery.
+ * The offered files are placed outside the folder; the copy keeps each under the folders it was found in.
+ */
 export async function dropOnApp(
   page: Page,
   { files = [], folder }: { files?: { name: string; body: string }[]; folder?: { name: string; files: Record<string, string> } },

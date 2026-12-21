@@ -451,11 +451,6 @@ describe("scope registry: URL query keys", () => {
     expect(dead, "a key that disappeared from HOME_QUERY_KEYS is removed from the registry too").toEqual([]);
   });
 
-  /**
-   * The tag must match the actual cleanup list. A mismatch leaves the registry saying
-   * "protected" while the code clears nothing — precisely where a gate certifies a
-   * defect.
-   */
   it("the keys tagged place are the ones a reopened folder puts back", () => {
     const tagged = Object.entries(URL_KEY_REGISTRY)
       .filter(([, meta]) => meta.place)
@@ -472,6 +467,11 @@ describe("scope registry: URL query keys", () => {
     expect(rust, "`PLACE_KEYS` in last_place.rs and `LAST_PLACE_KEYS` in last-place.ts change together").toEqual([...LAST_PLACE_KEYS].sort());
   });
 
+  /**
+   * The tag must match the actual cleanup list. A mismatch leaves the registry saying
+   * "protected" while the code clears nothing — precisely where a gate certifies a
+   * defect.
+   */
   it("the keys tagged vault-scoped are the cleanup list", () => {
     const tagged = Object.entries(URL_KEY_REGISTRY)
       .filter(([, meta]) => meta.scope === "vault-scoped")
