@@ -36,7 +36,15 @@ pub(crate) struct KeychainStandIn {
 impl KeychainStandIn {
     /// Each answer is a call's exact arguments and what it prints; that call then succeeds. Any
     /// other call prints nothing and exits 44, `security`'s code for an item it cannot find.
+    /// A thread holds one stand-in at a time: a second install while one is live panics, since
+    /// dropping the first would clear the slot and send the second's calls to `/usr/bin/false`.
     pub(crate) fn install(answers: &[(&[&str], &str)]) -> Self {
+        INSTALLED.with(|slot| {
+            assert!(
+                slot.borrow().is_none(),
+                "a keychain stand-in is already installed on this thread; drop it first"
+            );
+        });
         let folder = TestFolder::new("keychain-stand-in");
         let log = quoted(&folder.join("calls").to_string_lossy());
         let mut body = format!(
@@ -55,7 +63,7 @@ impl KeychainStandIn {
             );
         }
         body += "esac\nexit 44";
-        let program = folder.join("security");
+        let program = folder.join("keychain-stand-in");
         crate::test_program::write_stand_in(&program, &body);
         INSTALLED.with(|slot| *slot.borrow_mut() = Some(program));
         Self { folder }
