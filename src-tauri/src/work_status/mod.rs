@@ -16,6 +16,7 @@ mod command_line;
 mod file_pulse;
 mod fingerprint;
 mod git_read;
+mod known;
 mod load;
 mod worktrees;
 
@@ -26,6 +27,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::acp::session::AcpSessions;
+use known::Reading;
 use worktrees::WorktreeRow;
 
 #[derive(Debug, Serialize)]
@@ -42,6 +44,9 @@ pub struct WorkStatusSnapshot {
     host: Option<String>,
     /// The branch merged rows are measured against.
     base_branch: Option<String>,
+    /// Whether each worktree's `agentProcesses` is a read or this system has no way to read them,
+    /// in which case an empty list does not mean no agent works there.
+    agent_processes_read: Reading,
     worktrees: Vec<WorktreeRow>,
 }
 
@@ -53,6 +58,7 @@ impl WorkStatusSnapshot {
             repository: String::new(),
             host: None,
             base_branch: None,
+            agent_processes_read: agent_processes::source_reading(),
             worktrees: vec![],
         }
     }
@@ -91,13 +97,14 @@ pub fn work_status_read(
         let acp_roots = sessions.session_roots();
         let acp_pids: Vec<u32> = acp_roots.iter().map(|(key, _)| key.pid()).collect();
         let processes = agent_processes::agent_processes(&acp_pids);
-        match worktrees::read_repository(&root, &acp_roots, &processes) {
+        match worktrees::read_repository(&root, &acp_roots, processes.rows()) {
             Ok(read) => WorkStatusSnapshot {
                 status: "ready".into(),
                 root: read.root.to_string_lossy().into_owned(),
                 repository: read.repository,
                 host: read.host,
                 base_branch: read.base_branch,
+                agent_processes_read: processes.reading(),
                 worktrees: read.rows,
             },
             Err(status) => WorkStatusSnapshot::unavailable(status),
@@ -116,7 +123,7 @@ pub fn work_status_fingerprint(
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
         let acp_pids = acp_pids(&sessions);
-        fingerprint::admin_fingerprint(&root, &agent_processes::agent_processes(&acp_pids))
+        fingerprint::admin_fingerprint(&root, agent_processes::agent_processes(&acp_pids).rows())
     })
 }
 
@@ -141,7 +148,7 @@ pub fn work_status_agent_sessions(
         let acp_pids = acp_pids(&sessions);
         agent_sessions::sessions_read(
             &root,
-            &agent_processes::agent_processes(&acp_pids),
+            agent_processes::agent_processes(&acp_pids).rows(),
             &working_folder,
             read_serial,
             steps,
@@ -254,14 +261,16 @@ pub fn work_status_set_file_pulse(on: bool) {
 
 /// Memory and CPU per worktree and per session the page sends, by tool, and this Mac's memory, CPU
 /// and GPU, sampled at most once in 4 s. For a session whose step start the page sends
-/// (`step_starts_ms`, by pid), also the cores of the programs that step started. `None` while switched off, while a sample runs, and on every platform but macOS.
+/// (`step_starts_ms`, by pid), also the cores of the programs that step started. `None` while
+/// switched off and while a sample runs; where this system has no load source, an unknown answer
+/// with its reason.
 #[tauri::command(async)]
 pub fn work_status_load(
     sessions: State<'_, AcpSessions>,
     repository_path: String,
     session_pids: Option<Vec<u32>>,
     step_starts_ms: Option<HashMap<u32, i64>>,
-) -> Option<load::LoadRead> {
+) -> Option<load::LoadAnswer> {
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
         let acp_pids = acp_pids(&sessions);
@@ -284,4 +293,25 @@ pub fn work_status_set_load(on: bool) {
     crate::blocking::in_place(|| {
         load::set_reading(on);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unavailable_snapshot_says_what_this_system_can_read() {
+        let sent =
+            serde_json::to_value(WorkStatusSnapshot::unavailable("ungranted")).expect("serializes");
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        assert_eq!(
+            sent["agentProcessesRead"],
+            serde_json::json!({ "kind": "known" })
+        );
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        assert_eq!(
+            sent["agentProcessesRead"],
+            serde_json::json!({ "kind": "unknown", "why": "no-source" })
+        );
+    }
 }

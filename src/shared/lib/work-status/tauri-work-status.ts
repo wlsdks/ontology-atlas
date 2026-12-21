@@ -215,12 +215,23 @@ export interface AgentSessionsRead {
   rows?: AgentSessionRow[];
 }
 
+/** A fact Rust cannot answer, with why; `no-source`: this system has nothing to read it from. */
+export interface UnknownReading {
+  kind: 'unknown';
+  why: 'no-source';
+}
+
 export interface WorkStatusSnapshot {
   status: 'ready' | 'ungranted' | 'unreadable' | 'git-refused' | 'not-repository' | 'git-missing';
   root: string;
   repository: string;
   host: string | null;
   baseBranch: string | null;
+  /**
+   * `unknown`: this system has no way to read running programs, so an empty `agentProcesses` does
+   * not mean no agent works there.
+   */
+  agentProcessesRead: { kind: 'known' } | UnknownReading;
   worktrees: WorktreeRow[];
 }
 
@@ -425,7 +436,8 @@ export const MAX_SESSION_PIDS = 64;
 /**
  * One load sample: one process listing, one usage read per process under an agent, three reads for
  * the Mac; `sessionPids` are sessions the page shows, summed by their own command trees. `null`
- * while Rust holds load off, while another sample runs, and where this system has none.
+ * while Rust holds load off or while another sample runs; where this system has no load read, the
+ * answer is unknown with its reason.
  * `stepStartsMs` gives, by session pid, when that session's step now started, for `stepCpuCores`;
  * sent only when given, and only for the pids sent.
  */
@@ -433,16 +445,16 @@ export async function readLoad(
   repositoryPath: string,
   sessionPids: readonly number[] = [],
   stepStartsMs?: Record<number, number>,
-): Promise<LoadRead | null> {
+): Promise<LoadRead | UnknownReading | null> {
   if (!isWorkStatusAvailable()) return null;
   const pids = sessionPids.slice(0, MAX_SESSION_PIDS);
-  if (stepStartsMs === undefined) return invoke<LoadRead | null>('work_status_load', { repositoryPath, sessionPids: pids });
+  if (stepStartsMs === undefined) return invoke<LoadRead | UnknownReading | null>('work_status_load', { repositoryPath, sessionPids: pids });
   const starts: Record<number, number> = {};
   for (const pid of pids) {
     const at = stepStartsMs[pid];
     if (at !== undefined && Number.isSafeInteger(at)) starts[pid] = at;
   }
-  return invoke<LoadRead | null>('work_status_load', { repositoryPath, sessionPids: pids, stepStartsMs: starts });
+  return invoke<LoadRead | UnknownReading | null>('work_status_load', { repositoryPath, sessionPids: pids, stepStartsMs: starts });
 }
 
 /**

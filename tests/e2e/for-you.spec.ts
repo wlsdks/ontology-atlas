@@ -169,7 +169,7 @@ async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG
     internals.invoke = (command, args = {}) => {
       if (command === 'for_you_rows') return Promise.resolve({ kept: [], questions });
       if (command === 'for_you_row_count') return Promise.resolve(questions!.length);
-      if (sessions && command === 'work_status_read') return Promise.resolve({ status: 'ready', root: '/Users/probe/storefront', repository: 'storefront', host: 'github.com', baseBranch: 'main', worktrees });
+      if (sessions && command === 'work_status_read') return Promise.resolve({ status: 'ready', root: '/Users/probe/storefront', repository: 'storefront', host: 'github.com', baseBranch: 'main', agentProcessesRead: { kind: 'known' }, worktrees });
       if (sessions && command === 'work_status_agent_sessions') {
         return Promise.resolve({ status: 'read', readSerial: 1, rows: sessions.map((session, at) => ({ worktreeId: session.worktree, pid: 100 + at, state: session.state })) });
       }

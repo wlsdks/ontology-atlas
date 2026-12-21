@@ -4,7 +4,9 @@ use std::time::{Duration, Instant};
 
 use super::attribute::ToolGroup;
 use super::source::{CpuTicks, LoadAverages, LoadSource, MacMemory, Pressure, Usage};
-use super::{Asked, LoadRead, LoadStatus, MAX_SESSION_PIDS, SAMPLE_GAP, Sample, Sampler, sample};
+use super::{
+    Asked, LoadAnswer, LoadRead, LoadStatus, MAX_SESSION_PIDS, SAMPLE_GAP, Sample, Sampler, sample,
+};
 use crate::work_status::agent_processes::{AgentTool, ProcessFacts};
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
@@ -995,4 +997,21 @@ mod step_cpu {
                 .contains_key("stepCpuCores")
         );
     }
+}
+
+#[test]
+fn load_on_a_system_without_a_source_answers_unknown_no_source() {
+    assert_eq!(
+        serde_json::to_value(LoadAnswer::NoSource).expect("serializes"),
+        serde_json::json!({ "kind": "unknown", "why": "no-source" })
+    );
+    assert_eq!(
+        serde_json::to_value(LoadAnswer::Read(LoadRead::failed())).expect("serializes")["status"],
+        serde_json::json!("failed")
+    );
+    #[cfg(not(target_os = "macos"))]
+    assert_eq!(
+        super::load_read(&worktrees(), Asked::new(&[], &[])),
+        Some(LoadAnswer::NoSource)
+    );
 }

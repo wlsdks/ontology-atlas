@@ -84,7 +84,9 @@ stalls or panics holds no place against the worktree reads that follow:
   while the screen is visible, so a command shorter than that may be missed.
   Only an agent's own command tree has its working folder read. A command
   under an Atlas agent session counts for that session. A process of the same agent that
-  locked worktrees joins that lock's session. Windows reads no processes;
+  locked worktrees joins that lock's session. Windows reads no processes: the
+  snapshot's `agentProcessesRead` is `{ "kind": "unknown", "why": "no-source" }`
+  there, never an empty list taken for "no agent";
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
 - A worktree that an Atlas agent session (ACP) works in sits under
@@ -253,7 +255,10 @@ program, the memory, CPU time and working folder of a `java` process outside
 every agent's tree, and for the whole Mac memory in use, macOS's pressure level, CPU
 in use and the GPU's busy percentage. It never reads a command line, the
 environment or open files, spawns no program and needs no administrator
-rights. Why:
+rights. Where the system has no load source (Windows, Linux) the load answer is
+`{ "kind": "unknown", "why": "no-source" }`, which the page takes at once as
+unsupported (the This computer panel says `workStatus.tower.noLoadSource`) and does not ask again while the screen stays visible (hiding and showing it asks once more); `null` still means Rust holds load off or
+another sample runs, and the page asks again. Why:
 [the decision](../records/decisions/2026-11-25-work-status-load-read-43842310-f121-42ab-973d-4b72806a0f94.md).
 
 A process counts once: for the worktree its working folder lies in, else for
@@ -381,12 +386,13 @@ Work status draws no Moru.
 | Git missing | `atlasGit.install.*` |
 | Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose repository folder; no native error text |
 | No agent at work | `workStatus.start.none.title` and `workStatus.empty.body`, the panel under it |
+| No agent listed, on a system that reads no running programs (Windows) | `workStatus.noProcessSource` in place of `workStatus.start.none.title`, once, with no body |
 | Reading | the page title; the list follows |
 | First load samples not in yet | `computer.recording` on the CPU baseline |
 | A load sample failed | `workStatus.tower.failed` in the This computer title row; no header warning |
 | No GPU figure | no GPU figure counts toward the cause |
 | Names, steps, file changes or load switched off | that part leaves every row; the reads panel says `workStatus.names.off`, `.live.off`, `.pulse.off` or `.load.off` |
-| Windows or Linux app | no names, file changes or load, and nothing says so |
+| Windows or Linux app | no names or file changes, and nothing says so; no load, which `workStatus.tower.noLoadSource` says in the This computer panel; on Windows, no outside agent either, which `workStatus.noProcessSource` says when the list is empty |
 
 ## Not yet
 
