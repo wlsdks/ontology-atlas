@@ -53,6 +53,7 @@ function conceptReply(request: SearchRequest): SearchReply {
     })),
     total: kept.length,
     totalByKind,
+    conceptCount: nodes.length,
   };
 }
 
