@@ -676,6 +676,7 @@ fn set_mode(path: &Path, mode: u32) {
     fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
 }
 
+#[cfg(unix)]
 fn recorded(changes: &ConversationChanges) -> Vec<(String, FileChange)> {
     changes
         .groups
@@ -685,6 +686,7 @@ fn recorded(changes: &ConversationChanges) -> Vec<(String, FileChange)> {
         .collect()
 }
 
+#[cfg(unix)]
 fn not_seen(changes: &ConversationChanges) -> Vec<(u32, Vec<String>)> {
     changes
         .not_seen
