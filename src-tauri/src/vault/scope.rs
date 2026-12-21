@@ -45,22 +45,23 @@ pub(crate) fn canonical_source_root(root_path: &str) -> Result<PathBuf, String> 
 
 /// The real path of `root_path` once `is_granted` holds it, refused with `refusal` before the disk
 /// says anything about a path outside every grant: whether it exists, or is a file. A path spelled
-/// inside a granted folder, with no `..` to climb out, keeps its own failure (the folder was
-/// deleted since); any other spelling (a link, `/tmp` for `/private/tmp`) is judged where it leads.
+/// inside a folder the person chose, with no `..` to climb out, keeps its own failure: a granted
+/// folder deleted since, or a recorded one missing at launch (`grants::is_recorded_missing`). Any
+/// other spelling (a link, `/tmp` for `/private/tmp`) is judged where it leads.
 fn granted_folder(
     root_path: &str,
     is_granted: fn(&Path) -> bool,
     refusal: &str,
 ) -> Result<PathBuf, String> {
     let named = Path::new(root_path);
-    let spelled_inside_a_grant = named.is_absolute()
+    let spelled_inside_a_choice = named.is_absolute()
         && !named
             .components()
             .any(|part| matches!(part, Component::ParentDir))
-        && is_granted(named);
+        && (is_granted(named) || grants::is_recorded_missing(named));
     let root = match crate::verbatim::canonicalize(named) {
         Ok(root) => root,
-        Err(error) if spelled_inside_a_grant => return Err(error.to_string()),
+        Err(error) if spelled_inside_a_choice => return Err(error.to_string()),
         Err(_) => return Err(refusal.into()),
     };
     if !is_granted(&root) {
