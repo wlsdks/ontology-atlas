@@ -1,8 +1,5 @@
 {
   "title": "运行中",
-  "ruler": {
-    "main": "main"
-  },
   "tool": {
     "acp": "Atlas 中的 Claude Agent",
     "claudeCode": "Claude Code",
@@ -71,18 +68,7 @@
     "off": "Atlas 不读取会话名称。房间用工具和编号来称呼会话，例如 {example}。",
     "needsList": "会话名称来自会话列表，而会话列表已关闭。"
   },
-  "sessionLine": {
-    "more": "另有 {count} 个会话"
-  },
-  "arrange": {
-    "label": "排列方式",
-    "folder": "按文件夹",
-    "session": "按会话"
-  },
   "bySession": {
-    "label": "工作中的会话",
-    "about": "每个代理会话只显示一次，包括它自己报告的状态和它正在工作的文件夹。提交和未提交的文件属于文件夹，而不属于会话。多个会话共用一个文件夹时，Atlas 无法分辨是哪个会话改了文件，所以该文件夹的更改只在你按下它时显示一次。这里只显示在这个仓库的文件夹中工作的会话。会话上显示的内存和 CPU 是该会话的程序及其启动的命令所用的量。无论在哪里运行都只算这个会话的部分，所以共用文件夹时也准确。",
-    "shared": "与 {who} 共用",
     "none": {
       "title": "{repo} 中没有正在工作的代理会话",
       "body": "Claude Code、Codex 或 Atlas 中的 Claude Agent 在这个仓库的文件夹中工作时，会显示在这里。按文件夹排列时会显示所有工作树。"
@@ -91,35 +77,13 @@
   "stage": {
     "label": "工作中的工作树"
   },
-  "room": {
-    "waitingApproval": "等待批准",
-    "waitingAnswer": "等待回答",
-    "replied": "已回复",
-    "working": "工作中",
-    "resting": "空闲",
-    "merged": "已合并到 {branch}",
-    "missing": "文件夹不存在",
-    "commits": "{count} 个提交",
-    "noCommits": "还没有提交",
-    "notInBase": "{count} 个提交不在 {branch} 中",
-    "sessions": "{count} 个会话"
-  },
-  "monitor": {
-    "prune": "运行 <code>git worktree prune</code> 会删除它的记录",
-    "justNow": "刚刚"
-  },
   "pulse": {
     "status": "运行中页面打开期间，每当这个仓库的工作树中有文件改动，macOS 都会通知 Atlas，Atlas 会统计改动次数。它不打开文件，也不保留文件名。.git 内的改动和 Git 忽略的文件的改动不计入。统计结果只在内存中保留一小时。",
-    "off": "Atlas 不监视文件改动。工作树的改动会在 Atlas 下次读取 Git 时显示。",
-    "none": "最近 1 小时这里没有统计到文件改动。",
-    "noAgent": "这里有文件在改动，但 Atlas 在此文件夹中没有看到代理。",
-    "failed": "Atlas 刚才无法读取文件改动，将在 2 秒后重试。这个房间的其他内容不受影响。"
+    "off": "Atlas 不监视文件改动。工作树的改动会在 Atlas 下次读取 Git 时显示。"
   },
   "load": {
     "status": "运行中页面打开期间，Atlas 每 5 秒读取一次每个代理及其启动的命令使用了多少内存和 CPU，在它们之外运行的 Java 程序（如 Gradle 守护进程）的内存和 CPU，以及这台 Mac 的内存、CPU 和 GPU 有多忙。它读取每个程序的名称，从不读取其命令行。不写入任何内容，也没有任何内容离开这台 Mac。",
     "off": "Atlas 不读取内存、CPU 和 GPU 使用情况，所以“这台电脑”中不会显示。",
-    "room": "内存 {memory} · CPU {cores} / {total} 核",
-    "fact": "{memory} · CPU {cores} 核",
     "tool": {
       "agent": "代理程序",
       "node": "Node.js",
@@ -130,15 +94,7 @@
       "python": "Python 程序",
       "git": "Git",
       "other": "其他程序"
-    },
-    "none": "这个房间没有正在运行的代理程序，所以没有负载可显示。",
-    "outside": "在所有房间之外运行：{list}",
-    "mac": "这台 Mac：内存 {used} / {total} · CPU {cores} / {coreCount} 核 · GPU {gpu}%",
-    "failed": "Atlas 刚才无法从 macOS 读取负载，将在 5 秒后重试。这个房间的其他内容不受影响。"
-  },
-  "shelf": {
-    "merged": "已合并到 {branch}",
-    "close": "关闭"
+    }
   },
   "unreadable": "未能读取 {repo}",
   "unreadableBody": "请重新选择仓库文件夹，让 Atlas 可以在这台 Mac 上读取它。",
@@ -160,42 +116,12 @@
   "gitRefusedBody": "在该文件夹中运行 git status 可以看到原因。解决后请重新读取。",
   "readAgain": "重新读取",
   "header": {
-    "waiting": "{count} 项需要输入",
     "conflicts": "{count} 处冲突"
   },
-  "git": {
-    "uncommitted": "{count} 个文件未提交",
-    "clean": "全部已提交",
-    "unread": "未能读取未提交的文件"
-  },
-  "floor": {
-    "working": "{count} 个工作中",
-    "worktrees": "{count} 个工作树"
-  },
   "panel": {
-    "open": "查看 {branch} 正在做什么",
-    "close": "关闭",
-    "now": {
-      "waiting": "{who} 已停下，正在等你回答。请在运行该会话的终端或应用中回复。",
-      "replied": "{who} 已回复完毕，正在等你的下一条指示。",
-      "working": "{who} 正在这个文件夹里工作。",
-      "resting": "{who} 占用着这个文件夹，但已有几分钟没有改动。",
-      "merged": "这里的内容已全部进入 {branch}，可以删除这个文件夹。",
-      "missing": "Git 里还保留着这个工作树，但文件夹已不存在。"
-    },
-    "commitsTitle": "提交",
-    "copyPath": "复制文件夹路径",
-    "copied": "已复制",
-    "reading": "读取中…",
-    "copyCommand": "复制命令",
-    "stat": {
-      "commits": "{branch} 之后的提交",
-      "uncommitted": "未提交的文件"
-    },
-    "quiet": "{branch} 之后没有提交，也没有未提交的文件。"
+    "commitsTitle": "提交"
   },
   "about": {
-    "label": "这个页面显示什么",
     "body": "一个房间就是一个工作树。工作树是这个仓库里用来处理一个分支的独立文件夹。房间的屏幕上显示分支、最近的提交，以及已修改但尚未提交的文件。有代理会话正在工作的房间会亮灯。按下房间可以查看其余内容。"
   },
   "tower": {
@@ -236,9 +162,7 @@
   },
   "axis": {
     "agents": "代理 {running} / {limit}",
-    "now": "现在",
-    "cores": "核心",
-    "memory": "GB"
+    "now": "现在"
   },
   "computer": {
     "name": "这台电脑",
@@ -256,16 +180,7 @@
       "pressureCritical": "内存压力处于危急级别",
       "gpu": "GPU 已连续 30 秒超过 90%"
     },
-    "fit": {
-      "label": "占用 CPU 的工作树",
-      "count": "{working, number} 个中 {running, number} 个",
-      "room": "同时约可容纳 {fits, number} 个"
-    },
     "queue": "排队 ×{times}",
-    "pressure": {
-      "high": "压力偏高",
-      "critical": "压力危急"
-    },
     "gap": "运行中页面关闭期间",
     "title": "这台电脑",
     "cores": "<figure>{used}</figure> / {total} 核",

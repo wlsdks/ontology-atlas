@@ -1,8 +1,5 @@
 {
   "title": "Running",
-  "ruler": {
-    "main": "main"
-  },
   "tool": {
     "acp": "Claude Agent in Atlas",
     "claudeCode": "Claude Code",
@@ -71,18 +68,7 @@
     "off": "Atlas does not read session names. Rooms call a session by its tool and number, such as {example}.",
     "needsList": "Session names come from the session list, which is off."
   },
-  "sessionLine": {
-    "more": "{count, plural, one {and # more session} other {and # more sessions}}"
-  },
-  "arrange": {
-    "label": "Arrange by",
-    "folder": "By folder",
-    "session": "By session"
-  },
   "bySession": {
-    "label": "Sessions at work",
-    "about": "Each agent session is shown once, with what it says of itself and the folders it works in. Commits and uncommitted files belong to a folder, not to a session: where sessions share a folder, Atlas cannot tell which one changed a file, so that folder's changes are shown once, when you press it. Only sessions working in this repository's folders are shown. Memory and CPU on a session are its own program's and the commands it started, wherever they run, so they hold even in a shared folder.",
-    "shared": "Shared with {who}",
     "none": {
       "title": "No agent session is working in {repo}",
       "body": "A session shows here when Claude Code, Codex or Claude Agent in Atlas works in one of this repository's folders. By folder shows every worktree."
@@ -91,35 +77,13 @@
   "stage": {
     "label": "Worktrees at work"
   },
-  "room": {
-    "waitingApproval": "Waiting for your approval",
-    "waitingAnswer": "Waiting for your answer",
-    "replied": "Finished replying",
-    "working": "Working",
-    "resting": "Resting",
-    "merged": "Merged into {branch}",
-    "missing": "Folder missing",
-    "commits": "{count, plural, one {# commit} other {# commits}}",
-    "noCommits": "No commits yet",
-    "notInBase": "{count, plural, one {# commit not in {branch}} other {# commits not in {branch}}}",
-    "sessions": "{count, plural, one {# session} other {# sessions}}"
-  },
-  "monitor": {
-    "prune": "<code>git worktree prune</code> removes its record",
-    "justNow": "just now"
-  },
   "pulse": {
     "status": "While Running is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
-    "off": "Atlas does not watch for file changes. A worktree shows a change the next time Atlas reads Git.",
-    "none": "No file change was counted here in the last hour.",
-    "noAgent": "Files are changing here, and Atlas sees no agent in this folder.",
-    "failed": "Atlas could not read file changes just now and tries again in 2 seconds. Everything else in this room is unaffected."
+    "off": "Atlas does not watch for file changes. A worktree shows a change the next time Atlas reads Git."
   },
   "load": {
     "status": "Every 5 seconds while Running is open, Atlas reads how much memory and CPU each agent and the commands it started are using, the memory and CPU of a Java program outside them, such as a Gradle daemon, and how busy this Mac's memory, CPU and GPU are. It reads each program's name, never its command line. Nothing is written and nothing leaves this Mac.",
     "off": "Atlas does not read memory, CPU or GPU use, so This computer shows none.",
-    "room": "Memory {memory} · CPU {cores} of {total} cores",
-    "fact": "{memory} · CPU {cores} cores",
     "tool": {
       "agent": "Agent programs",
       "node": "Node.js",
@@ -130,15 +94,7 @@
       "python": "Python",
       "git": "Git",
       "other": "Other programs"
-    },
-    "none": "No agent program is running in this room, so there is no load to show.",
-    "outside": "Running outside every room: {list}",
-    "mac": "This Mac: memory {used} of {total} · CPU {cores} of {coreCount, plural, one {# core} other {# cores}} · GPU {gpu}%",
-    "failed": "Atlas could not read load from macOS just now and tries again in 5 seconds. Everything else in this room is unaffected."
-  },
-  "shelf": {
-    "merged": "Merged into {branch}",
-    "close": "Close"
+    }
   },
   "unreadable": "{repo} was not read",
   "unreadableBody": "Choose the repository folder again so Atlas may read it on this Mac.",
@@ -160,42 +116,12 @@
   "gitRefusedBody": "Run git status in that folder to see why. Once that is settled, read it again.",
   "readAgain": "Read again",
   "header": {
-    "waiting": "{count, plural, one {# needs input} other {# need input}}",
     "conflicts": "{count, plural, one {# conflict} other {# conflicts}}"
   },
-  "git": {
-    "uncommitted": "{count, plural, one {# file changed, not committed} other {# files changed, not committed}}",
-    "clean": "Everything committed",
-    "unread": "Uncommitted files not read"
-  },
-  "floor": {
-    "working": "{count} working",
-    "worktrees": "{count, plural, one {# worktree} other {# worktrees}}"
-  },
   "panel": {
-    "open": "Show what {branch} is doing",
-    "close": "Close",
-    "now": {
-      "waiting": "{who} has stopped and is waiting for you. Answer it in the terminal or app where that session runs.",
-      "replied": "{who} has finished its reply and is waiting for your next message.",
-      "working": "{who} is working in this folder now.",
-      "resting": "{who} holds this folder but has not changed anything for a few minutes.",
-      "merged": "Everything here is already in {branch}. The folder can be removed.",
-      "missing": "Git still lists this worktree, but its folder is gone."
-    },
-    "commitsTitle": "Commits",
-    "copyPath": "Copy folder path",
-    "copied": "Copied",
-    "reading": "Reading…",
-    "copyCommand": "Copy command",
-    "stat": {
-      "commits": "Commits since {branch}",
-      "uncommitted": "Uncommitted files"
-    },
-    "quiet": "No commits since {branch} and no uncommitted files."
+    "commitsTitle": "Commits"
   },
   "about": {
-    "label": "What this screen shows",
     "body": "One room is one worktree: a separate folder of this repository where a branch is being worked on. Each screen shows the branch, its newest commits and the files changed but not committed yet. A room is lit while an agent session is working in it. Press a room to see the rest."
   },
   "tower": {
@@ -236,9 +162,7 @@
   },
   "axis": {
     "agents": "Agents {running} / {limit}",
-    "now": "now",
-    "cores": "Cores",
-    "memory": "GB"
+    "now": "now"
   },
   "computer": {
     "name": "This computer",
@@ -256,16 +180,7 @@
       "pressureCritical": "Memory pressure is critical",
       "gpu": "GPU above 90% for 30 seconds"
     },
-    "fit": {
-      "label": "Worktrees using CPU",
-      "count": "{running, number} of {working, number}",
-      "room": "fits about {fits, number} at once"
-    },
     "queue": "Queue ×{times}",
-    "pressure": {
-      "high": "Pressure high",
-      "critical": "Pressure critical"
-    },
     "gap": "While Running was closed",
     "title": "This computer",
     "cores": "<figure>{used}</figure> / {total} cores",
