@@ -90,11 +90,13 @@ describe('failureCopy — one reading for every failure', () => {
     ['an unknown code', 'made-up: x'],
     ['an English sentence', 'The bundled helper could not be reached.'],
     ['an Error with an unknown code', new Error('made-up: x')],
+    ['nothing at all', null],
+    ['an undefined failure', undefined],
   ])('shows the screen\'s own sentence for %s, never the input', (_, error) => {
     const read = failureCopy(error, FALLBACK, lookup);
     expect(read.sentence).toBe(FALLBACK);
     expect(read.code).toBeNull();
-    expect(read.detail).toBe(error instanceof Error ? error.message : error);
+    expect(read.detail).toBe(error instanceof Error ? error.message : (error ?? null));
   });
 
   it('reads a code minted in TypeScript through the same catalogue', () => {

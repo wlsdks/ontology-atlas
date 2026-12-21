@@ -116,7 +116,8 @@ export function failureCodeOf(error: unknown): string | null {
  * input never becomes the sentence.
  */
 export function failureCopy(error: unknown, fallback: string, lookup: FailureLookup): FailureReading {
-  const parsed = parseNativeError(error);
+  // `String(null)` would read as the code `null`.
+  const parsed = error === null || error === undefined ? { code: null, detail: '' } : parseNativeError(error);
   const known = parsed.code === null ? undefined : lookup(parsed.code);
   if (parsed.code !== null && known !== undefined) {
     return { sentence: known, code: parsed.code, detail: parsed.detail || null };
