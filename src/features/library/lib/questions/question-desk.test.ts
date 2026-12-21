@@ -63,7 +63,7 @@ describe('question desk evidence', () => {
     expect(jevClaimEligibility(claim, citation, { state: 'resolved', cited: [unit] }, 'f'.repeat(64), false)).toBe('ready');
   });
 
-  it('hands off a question with coverage and original addresses', () => {
+  it('hands off a read-only question with coverage and original addresses', () => {
     const claim = refundClaim;
     const brief = buildQuestionDeskBrief({
       question: 'When does stock return?', vaultRoot: '/folder', locale: 'en', claims: [claim],
@@ -72,6 +72,7 @@ describe('question desk evidence', () => {
     });
     expect(brief).toContain('[[src:sources/refund.md#l2]]');
     expect(brief).toContain('1/2 Wiki pages; 1/3 originals');
+    expect(brief).toContain('Write nothing in this turn.');
   });
 
   it('clips a very long source lead while retaining its exact address and re-read direction', () => {
@@ -107,7 +108,7 @@ describe('question desk evidence', () => {
     expect(brief).toContain('[question clipped; ask for the full question before answering]');
   });
 
-  it('requests a bounded report draft with four evidence categories', () => {
+  it('requests a bounded report draft with four evidence categories and no write authority', () => {
     const claim = refundClaim;
     const report = buildQuestionDeskReportBrief({
       question: 'When does stock return?', vaultRoot: '/folder', locale: 'en', claims: [claim],
@@ -120,6 +121,7 @@ describe('question desk evidence', () => {
     expect(report).toContain('## Unknowns and search limits');
     expect(report).toContain('[[src:sources/refund.md#l2]]');
     expect(report.length).toBeLessThanOrEqual(QUESTION_DESK_BRIEF_MAX_CHARS);
+    expect(report).toContain('Write no files.');
     const korean = buildQuestionDeskReportBrief({
       question: '재고는 언제 돌아오나요?', vaultRoot: '/folder', locale: 'ko', claims: [claim],
       sourceHits: [{ path: 'sources/refund.md', anchor: 'l2', text: '작업은 나중에 실행됩니다.', score: 2 }],

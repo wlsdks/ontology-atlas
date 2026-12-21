@@ -17,8 +17,11 @@ const build = (locale: "ko" | "en", findings: readonly WikiShapeFinding[] = [UNC
   });
 
 describe("buildWikiShapeFixBrief — a citation is found, never minted", () => {
-  it.each(["ko", "en"] as const)("%s names the section an unsupported claim moves to", (locale) => {
-    expect(build(locale)).toContain("`## Not in sources`");
+  /* The page check never resolves anchors, so this clause is the only guard against invented citations. */
+  it.each(["ko", "en"] as const)("%s forbids inventing a citation and names the section the claim moves to", (locale) => {
+    const brief = build(locale);
+    expect(brief).toContain("`## Not in sources`");
+    expect(brief).toContain(locale === "ko" ? "근거를 만들지 마라" : "do not invent one");
   });
 
   it.each(["ko", "en"] as const)("%s reads originals through the citing reader, not a shell", (locale) => {
@@ -28,8 +31,12 @@ describe("buildWikiShapeFixBrief — a citation is found, never minted", () => {
 });
 
 describe("buildWikiShapeFixBrief — one page, and the page it names", () => {
-  it.each(["ko", "en"] as const)("%s names this page", (locale) => {
-    expect(build(locale)).toContain("wiki/merchant-onboarding.md");
+  it.each(["ko", "en"] as const)("%s names this page and forbids every other file", (locale) => {
+    expect(build(locale)).toContain(
+      locale === "ko"
+        ? "이 문서 하나만 고쳐. `wiki/merchant-onboarding.md` 밖의 파일은 건드리지 마."
+        : "Fix this one page. Touch no file outside `wiki/merchant-onboarding.md`.",
+    );
   });
 
   it("carries the folder the turn runs in", () => {

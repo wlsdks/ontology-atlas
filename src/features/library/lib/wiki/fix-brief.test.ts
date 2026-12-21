@@ -8,6 +8,7 @@ describe("buildFixBrief", () => {
   it("names the pages and carries the finding's summary", () => {
     const brief = buildFixBrief({ finding, locale: "en", vaultRoot: "/v/atlas" });
     expect(brief).toContain("`wiki/charter.md`, `wiki/risk-register.md`");
+    expect(brief).toContain("Touch no file outside those pages.");
     expect(brief).toContain("Budget 240,000 vs 210,000.");
   });
 

@@ -35,4 +35,8 @@ describe('buildConstellationAgentPrompt', () => {
   it('keeps an absent purpose explicitly unknown', () => {
     expect(buildConstellationAgentPrompt(saved())).toContain('User-stated purpose: unknown');
   });
+
+  it('writes nothing without explicit approval', () => {
+    expect(buildConstellationAgentPrompt(saved())).toContain('Do not write without explicit approval');
+  });
 });

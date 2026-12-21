@@ -64,8 +64,12 @@ describe('service round brief', () => {
     expect(brief).toContain('wiki/releases');
   });
 
-  it('names the folder the standing scope keeps out', () => {
-    expect(buildServiceRoundBrief(base)).toContain('wiki/answers/');
+  it('states the boundary the standing scope enforces', () => {
+    const brief = buildServiceRoundBrief(base);
+    expect(brief).toContain('outside sources/ and wiki/');
+    expect(brief).toContain('Do not modify the ontology');
+    expect(brief).toContain('wiki/answers/');
+    expect(brief).toContain('Do not call a connector this round did not name');
   });
 
   it('says so when nothing has been brought in yet', () => {

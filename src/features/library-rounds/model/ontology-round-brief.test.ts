@@ -33,4 +33,8 @@ describe('ontology round brief', () => {
       expect(brief).toContain(finding);
     }
   });
+
+  it('stays read-only', () => {
+    expect(buildOntologyRoundBrief({ vaultRoot: '/Users/probe/project', locale: 'en' })).toContain('Do not call add_concept, add_concepts');
+  });
 });
