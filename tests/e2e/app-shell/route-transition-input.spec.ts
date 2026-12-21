@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { AN_AGENT_INSTALLED, installDesktopRailRuntime, NATIVE_LATENCY_MS } from "../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, NATIVE_LATENCY_MS } from "../desktop-rail-arrival-harness";
 import { waitForAnimationsDone, waitFrames } from "../settle";
 
 /**
@@ -61,8 +61,7 @@ const WATCH = `(() => {
 
 test("after crossing from the rail to the library, the arriving door accepts a press within one crossfade", async ({ page }) => {
   // The folder dialog is cancelled: the door has to stay on screen for the second press to be aimed at it.
-  // With an agent installed the Agents tile opens the board this walk goes to; without one it opens Agent setup.
-  await installDesktopRailRuntime(page, {}, AN_AGENT_INSTALLED, { latency: NATIVE_LATENCY_MS, vaultPick: null });
+  await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS, vaultPick: null });
 
   // Every press is logged with its own timestamp, so the assertion reads the element the
   // click actually reached rather than trusting a locator's own retry.
@@ -95,7 +94,7 @@ test("after crossing from the rail to the library, the arriving door accepts a p
   const aim = { x: Math.round(box!.x + box!.width / 2), y: Math.round(box!.y + box!.height / 2) };
 
   // Leave the Library and come back, pressing without waiting for anything to be actionable.
-  await rail.getByRole("link", { name: "Agents" }).click();
+  await rail.getByRole("link", { name: "Running" }).click();
   await expect(page.getByTestId("agents-working")).toBeVisible({ timeout: 25_000 });
   // The crossfade out of the Library is over before the watcher is armed for the way back.
   await waitForAnimationsDone(page.locator("html"));
@@ -185,8 +184,7 @@ test("after crossing from the rail to the library, the arriving door accepts a p
  * so no clock decides this and nothing here jitters with the machine.
  */
 test("the two fades of a route change together take the declared crossfade", async ({ page }) => {
-  // With an agent installed the Agents tile opens the board this walk goes to; without one it opens Agent setup.
-  await installDesktopRailRuntime(page, {}, AN_AGENT_INSTALLED);
+  await installDesktopRailRuntime(page);
   await page.addInitScript(() => {
     const seen: { name: string; duration: number }[] = [];
     (window as unknown as { __fades: typeof seen }).__fades = seen;
@@ -203,7 +201,7 @@ test("the two fades of a route change together take the declared crossfade", asy
   const rail = page.getByTestId("app-nav-rail");
   await rail.waitFor({ timeout: 30_000 });
 
-  await rail.getByRole("link", { name: "Agents" }).click({ noWaitAfter: true });
+  await rail.getByRole("link", { name: "Running" }).click({ noWaitAfter: true });
   await expect(page).toHaveURL(/\/work-status\//);
   await expect(page.locator("html.route-crossfade")).toHaveCount(0);
 

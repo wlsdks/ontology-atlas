@@ -120,7 +120,7 @@ test.describe("rail destinations", () => {
     }
   });
 
-  test("a codebase folder's rail draws Workshop but no Automations tile, and Automations opens by address with no tile active", async ({
+  test("a codebase folder's rail draws Running but no Automations tile, and Automations opens by address with no tile active", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

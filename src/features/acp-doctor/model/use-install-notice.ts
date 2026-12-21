@@ -4,7 +4,7 @@ import { isTerminalInstallStage, listenInstallProgress } from './acp-doctor';
 
 /**
  * Terminal states only: a per-second number in a rail badge flickers. Reaching the destination
- * marks every finished install seen, so the badge, and the tile's way to Agent setup, stay gone.
+ * marks every finished install seen, so the badge stays gone.
  */
 export function useInstallNotice(atDestination: boolean): {
   count: number;

@@ -169,10 +169,8 @@ test.describe("agent destination chat", () => {
     });
     await page.goto('/ko/?guides=off&e2e=1');
     await page.getByTestId('first-run-open').click();
-    // With an agent installed the Agents tile opens the board, whose header opens Agent setup.
-    const agentsTile = page.getByTestId('app-nav-rail-item-workStatus');
+    const agentsTile = page.getByTestId('app-nav-rail-item-agents');
     await agentsTile.click();
-    await page.getByTestId('work-status-agent-setup').click();
     await expect(page).toHaveURL(/\/ko\/agents\//);
     await expect(agentsTile).toHaveAttribute('aria-current', 'page');
     // A folder no agent reads yet lands on MCP; the runner is chosen on the chat tab.
@@ -223,10 +221,7 @@ test.describe("agent connect panel census", () => {
     await page.setViewportSize({ width: 1512, height: 900 });
     await installDesktopRailRuntime(page);
     await mountDesktopVault(page, "ko");
-    // With no agent installed one press of the Agents tile opens Agent setup.
-    const agentsTile = page.getByTestId("app-nav-rail-item-workStatus");
-    await expect(agentsTile).toHaveAttribute("href", /\/agents\//);
-    await agentsTile.click();
+    await page.getByTestId("app-nav-rail-item-agents").click();
     await page.getByTestId("agents-tab-mcp").click();
 
     const mcp = page.getByTestId("agents-mcp");
@@ -271,10 +266,7 @@ test.describe("agent connect panel census", () => {
       await installDesktopRailRuntime(page, { [path]: body }, undefined, { writable: true });
       await page.goto('/ko/?guides=off');
       await page.getByTestId('first-run-open').click();
-      // With no agent installed one press of the Agents tile opens Agent setup.
-      const agentsTile = page.getByTestId('app-nav-rail-item-workStatus');
-      await expect(agentsTile).toHaveAttribute('href', /\/agents\//);
-      await agentsTile.click();
+      await page.getByTestId('app-nav-rail-item-agents').click();
       await page.getByTestId('agents-tab-mcp').click();
       const opener = page.getByTestId('agent-setup-verify-open');
       // Reproduce WebKit pointer activation: clicking need not move DOM focus onto a button.

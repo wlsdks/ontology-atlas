@@ -14,12 +14,10 @@ routes: []
   Map (`/`, `/topology`, and its Documents view `/docs`) · Harness (`/architecture`) · Domains
   (`/projects` or `/project/*`) · Wiki (`/library`); after a gap the loop of one piece of work,
   For you (`/for-you`, the rail's one count of what waits; [`for-you.md`](../for-you.md)) ·
-  Agents (`/work-status`) · Review (`/changes`) · Git (`/git`); Automations after another gap
-  while a run is going or unread. Agent setup (`/agents`) has no tile here: the Agents tile stands
-  for it (decision "Agent setup returns to Agents", 2026-12-21). It shows as selected while
-  `/agents` is open, the board's header has an Agent setup action, and the tile opens `/agents`
-  instead of the board while this computer has no coding agent installed or a finished install has
-  not been seen, carrying that install's count; otherwise it opens the board. Since 2026-12-19
+  Running (`/work-status`) · Review (`/changes`) · Git (`/git`); after another gap Agents
+  (`/agents`, agent setup only, with the count of finished installs not seen yet) and Automations
+  while a run is going or unread. Running and Agents are two tiles
+  (decision "Running is its own tile, and Agents is agent setup", 2026-12-21). Since 2026-12-19
   (`docs/specs/2026-12-19-nav-names-ade.md`) Unknowns has no tile: it is Review's Unverified tab,
   and `/unknowns` and `g q` open it; a running Unverified check rings the Review tile. `RAIL_GROUP` names the groups and `railGroupStarts` places the gaps:
   a tool group of one tile joins the next, so no tile stands alone between two gaps. Each of these
@@ -43,8 +41,7 @@ routes: []
   override the slot for a surface-specific control.
 - Active-item detection: shared `resolveActiveNavDestination`
   (`src/shared/lib/navigation/nav-destination.ts`), so a route has one
-  destination; the rail's `resolveActiveNavRailItem` marks the Agents tile for `/agents` on a rail
-  that draws no Agent setup tile.
+  destination.
 
 The rail draws only the destinations the folder earns (`railDestinationsForVaultShape`):
 a wiki without a map shows Library, then after a gap Git, Agents and Automations (the Library holds
@@ -53,7 +50,7 @@ a wiki without a map shows Library, then after a gap Git, Agents and Automations
 Deliverables, then after a gap Git, Agents and Automations, with no Library, since its files are added on
 Organization; a map, an empty folder, or no folder shows the codebase rail above.
 The `G` keys and the shortcut sheet read `destinationsForVaultShape`, which keeps Automations
-for a codebase folder; the phone tabs read it too and never held it or Workshop.
-In the installed app with no folder open, a page that opens without one (Library, Agent setup,
-Review, Agents) keeps a rail of Library, then Agents and Review
-(`FOLDER_OPTIONAL_RAIL_DESTINATIONS`); Agent setup there is reached as on the codebase rail.
+for a codebase folder; the phone tabs read it too and never held it or Running.
+In the installed app with no folder open, a page that opens without one (Library, Running,
+Review, Agents) keeps a rail of Library, then Running and Review, then Agents
+(`FOLDER_OPTIONAL_RAIL_DESTINATIONS`).

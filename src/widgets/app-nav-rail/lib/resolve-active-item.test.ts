@@ -46,12 +46,8 @@ describe("resolveActiveNavRailItem", () => {
     expect(resolveActiveNavRailItem("")).toBe("map");
   });
 
-  it("marks the Agents tile on Agent setup where the rail draws no setup tile, and the setup tile where it does", () => {
-    const codebase = new Set(["map", "architecture", "forYou", "workStatus", "changes", "git"] as const);
-    const wiki = new Set(["library", "automations", "agents", "git"] as const);
-    expect(resolveActiveNavRailItem("/agents/", codebase)).toBe("workStatus");
-    expect(resolveActiveNavRailItem("/work-status/", codebase)).toBe("workStatus");
-    expect(resolveActiveNavRailItem("/agents/", wiki)).toBe("agents");
+  it("marks Agent setup and the board of running sessions apart", () => {
     expect(resolveActiveNavRailItem("/agents/")).toBe("agents");
+    expect(resolveActiveNavRailItem("/work-status/")).toBe("workStatus");
   });
 });

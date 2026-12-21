@@ -35,42 +35,21 @@ afterEach(() => {
   mocks.pathname = "/work-status/";
 });
 
-describe("Agent setup on a codebase rail", () => {
-  it("keeps the Agents tile selected on Agent setup", () => {
+describe.each([["codebase", codebaseRail], ["wiki", wikiRail]] as const)("Agent setup on a %s rail", (_, rail) => {
+  it("has its own tile, selected on its page, that counts a finished install", () => {
     mocks.pathname = "/agents/";
-    renderRail({ agentInstalled: true });
-    expect(screen.queryByTestId("app-nav-rail-item-agents")).toBeNull();
-    expect(tile("workStatus")).toHaveAttribute("aria-current", "page");
-  });
-
-  it("opens the board while an agent is installed or before detection answers", () => {
-    for (const agentInstalled of [true, null]) {
-      renderRail({ agentInstalled });
-      expect(tile("workStatus").getAttribute("href")).toBe("/work-status/?focus=main");
-      cleanup();
-    }
-  });
-
-  it("opens Agent setup in one press while no agent is installed, or while a finished install is unseen, which it counts", () => {
-    renderRail({ agentInstalled: false });
-    expect(tile("workStatus").getAttribute("href")).toBe("/agents/?focus=main");
-    expect(screen.queryByTestId("app-nav-rail-badge-workStatus")).toBeNull();
-    cleanup();
-    renderRail({ agentInstalled: true, agentsNoticeCount: 1 });
-    expect(tile("workStatus").getAttribute("href")).toBe("/agents/?focus=main");
-    expect(screen.getByTestId("app-nav-rail-badge-workStatus")).toHaveTextContent(/^1$/);
-    expect(screen.queryByTestId("app-nav-rail-badge-architecture")).toBeNull();
-    expect(tile("architecture").getAttribute("href")).toBe("/architecture/?focus=main");
+    renderRail({ visibleDestinations: rail, agentsNoticeCount: 1 });
+    expect(tile("agents")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("app-nav-rail-badge-agents")).toHaveTextContent(/^1$/);
   });
 });
 
-describe("Agent setup on a wiki rail", () => {
-  it("keeps its own tile, selected and badged, and leaves no Agents board tile", () => {
-    mocks.pathname = "/agents/";
-    renderRail({ visibleDestinations: wikiRail, agentInstalled: false, agentsNoticeCount: 1 });
-    expect(tile("agents")).toHaveAttribute("aria-current", "page");
-    expect(tile("agents").getAttribute("href")).toBe("/agents/?focus=main");
-    expect(screen.getByTestId("app-nav-rail-badge-agents")).toHaveTextContent(/^1$/);
-    expect(screen.queryByTestId("app-nav-rail-item-workStatus")).toBeNull();
+describe("the board of running sessions on a codebase rail", () => {
+  it("opens the board and counts no install, whatever agent setup has to say", () => {
+    renderRail({ agentsNoticeCount: 1 });
+    expect(tile("workStatus")).toHaveAttribute("aria-current", "page");
+    expect(tile("agents")).not.toHaveAttribute("aria-current");
+    expect(tile("workStatus").getAttribute("href")).toBe("/work-status/?focus=main");
+    expect(screen.queryByTestId("app-nav-rail-badge-workStatus")).toBeNull();
   });
 });
