@@ -1,9 +1,9 @@
 use super::save_over::{Over, SIDECAR_FOLDER, SaveOver};
+#[cfg(not(unix))]
+use super::scope::resolve_write_target_inside;
 use super::scope::{
     canonical_root, normalize_relative_path, resolve_directory_target_inside, resolve_inside,
 };
-#[cfg(not(unix))]
-use super::scope::{ensure_inside_canonical, resolve_write_target_inside};
 use crate::blocking::run_blocking;
 #[cfg(unix)]
 use crate::confined_files;
@@ -647,13 +647,11 @@ fn ensure_vault_directory_after_validation(
         parent.sync_all().map_err(|error| error.to_string())
     }
 
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
         let path = resolve_directory_target_inside(root_path, relative_path)?;
         after_validation();
-        fs::create_dir_all(&path).map_err(|err| err.to_string())?;
-        ensure_inside_canonical(root_path, &path)?;
-        Ok(())
+        super::scope::create_directory_inside(root_path, &path)
     }
 }
 

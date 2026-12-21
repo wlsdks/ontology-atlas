@@ -4,8 +4,10 @@
 //! a link or another folder moved in before the open is refused there. Every later step names the
 //! handle, never the path: the temporary is created relative to it (`NtCreateFile` with the folder
 //! as `RootDirectory`), filled and flushed through its own handle, and renamed over the file
-//! relative to the folder (`NtSetInformationFile`, `FileRenameInformation`). The folder is held
-//! without `FILE_SHARE_DELETE`, so it cannot be renamed away while the write runs.
+//! relative to the folder (`NtSetInformationFile`, `FileRenameInformationEx`). The temporary's
+//! name is unguessable and its create refuses whatever holds the name, a link included
+//! (`FILE_OPEN_REPARSE_POINT`), so nothing planted there is followed. The folder is held without
+//! `FILE_SHARE_DELETE`, so it cannot be renamed away while the write runs.
 //!
 //! Unix gets the same from `openat` and `renameat` on an `O_NOFOLLOW` folder descriptor.
 
@@ -19,20 +21,31 @@ use std::path::{Path, PathBuf};
 
 use windows_sys::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows_sys::Wdk::Storage::FileSystem::{
-    FILE_CREATE, FILE_NON_DIRECTORY_FILE, FILE_RENAME_INFORMATION, FILE_SYNCHRONOUS_IO_NONALERT,
-    FileRenameInformation, NtCreateFile, NtSetInformationFile,
+    FILE_CREATE, FILE_DIRECTORY_FILE, FILE_INFORMATION_CLASS, FILE_NON_DIRECTORY_FILE,
+    FILE_OPEN_IF, FILE_OPEN_REPARSE_POINT, FILE_RENAME_INFORMATION, FILE_RENAME_POSIX_SEMANTICS,
+    FILE_RENAME_REPLACE_IF_EXISTS, FILE_SYNCHRONOUS_IO_NONALERT, FileRenameInformation,
+    FileRenameInformationEx, NTCREATEFILE_CREATE_DISPOSITION, NTCREATEFILE_CREATE_OPTIONS,
+    NtCreateFile, NtSetInformationFile,
 };
-use windows_sys::Win32::Foundation::{OBJ_CASE_INSENSITIVE, RtlNtStatusToDosError, UNICODE_STRING};
+use windows_sys::Win32::Foundation::{
+    OBJ_CASE_INSENSITIVE, RtlNtStatusToDosError, STATUS_INVALID_INFO_CLASS,
+    STATUS_INVALID_PARAMETER, STATUS_NOT_SUPPORTED, UNICODE_STRING,
+};
 use windows_sys::Win32::Storage::FileSystem::{
-    DELETE, FILE_ADD_FILE, FILE_ATTRIBUTE_NORMAL, FILE_DISPOSITION_INFO,
-    FILE_FLAG_BACKUP_SEMANTICS, FILE_GENERIC_WRITE, FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, FILE_TRAVERSE, FileDispositionInfo, SYNCHRONIZE, SetFileInformationByHandle,
+    DELETE, FILE_ACCESS_RIGHTS, FILE_ADD_FILE, FILE_ADD_SUBDIRECTORY, FILE_ATTRIBUTE_NORMAL,
+    FILE_ATTRIBUTE_REPARSE_POINT, FILE_DISPOSITION_INFO, FILE_FLAG_BACKUP_SEMANTICS,
+    FILE_GENERIC_WRITE, FILE_READ_ATTRIBUTES, FILE_SHARE_MODE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    FILE_TRAVERSE, FileDispositionInfo, SYNCHRONIZE, SetFileInformationByHandle,
 };
 use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
 
 use crate::fault_points::{Operation, flush, perform};
 use crate::literal_path::{literal_path, plain_path};
-use crate::temporary_name::next_atomic_temporary_name;
+use crate::temporary_name::next_unguessable_temporary_name;
+
+/// What a held folder may do: look up, add a file or a folder, and read its own attributes.
+const FOLDER_ACCESS: FILE_ACCESS_RIGHTS =
+    FILE_TRAVERSE | FILE_ADD_FILE | FILE_ADD_SUBDIRECTORY | FILE_READ_ATTRIBUTES;
 
 /// Why a folder could not be held for a write.
 #[derive(Debug, thiserror::Error)]
@@ -57,12 +70,12 @@ impl HeldFolder {
     /// open handle leads to that same path.
     pub fn open(folder: &Path) -> Result<Self, HeldFolderError> {
         let handle = OpenOptions::new()
-            .access_mode(FILE_TRAVERSE | FILE_ADD_FILE | FILE_READ_ATTRIBUTES | SYNCHRONIZE)
+            .access_mode(FOLDER_ACCESS | SYNCHRONIZE)
             .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
             .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
             .open(literal_path(folder))?;
         let found = crate::plain_file::path_of(&handle)?;
-        if found.as_path() != plain_path(folder).as_ref() {
+        if plain_path(&found) != plain_path(folder) {
             return Err(HeldFolderError::Elsewhere {
                 checked: folder.to_path_buf(),
                 found,
@@ -72,6 +85,23 @@ impl HeldFolder {
             handle,
             path: folder.to_path_buf(),
         })
+    }
+
+    /// The folder `name` in this one, created when nothing holds the name, and held as this one
+    /// is. A link or a junction at the name is refused, never followed, so no folder is made
+    /// where it leads.
+    pub fn open_or_create_child(&self, name: &OsStr) -> Result<Self, HeldFolderError> {
+        use std::os::windows::fs::MetadataExt;
+        let path = self.path.join(name);
+        let handle = open_or_create_folder_in(&self.handle, name)?;
+        if handle.metadata()?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            let found = crate::plain_file::path_of(&handle)?;
+            return Err(HeldFolderError::Elsewhere {
+                checked: path,
+                found,
+            });
+        }
+        Ok(Self { handle, path })
     }
 
     /// Writes the whole of `name` in this folder as [`crate::write_file_durably_with`] writes a
@@ -104,7 +134,7 @@ impl HeldFolder {
     fn create_temporary(&self, file_name: &str) -> io::Result<(PathBuf, File)> {
         let mut last = None;
         for _ in 0..64 {
-            let candidate = next_atomic_temporary_name(file_name);
+            let candidate = next_unguessable_temporary_name(file_name);
             let shown = self.path.join(&candidate);
             match perform(Operation::Create, &shown, || {
                 create_new_in(&self.handle, OsStr::new(&candidate))
@@ -118,16 +148,11 @@ impl HeldFolder {
     }
 }
 
-/// The error an `NTSTATUS` stands for, or `Ok` for a success.
-fn status_result(status: i32) -> io::Result<()> {
-    if status >= 0 {
-        return Ok(());
-    }
+/// The error a failing `NTSTATUS` stands for.
+fn status_error(status: i32) -> io::Error {
     // SAFETY: a pure translation of a status value.
     let code = unsafe { RtlNtStatusToDosError(status) };
-    Err(io::Error::from_raw_os_error(
-        i32::try_from(code).unwrap_or(i32::MAX),
-    ))
+    io::Error::from_raw_os_error(i32::try_from(code).unwrap_or(i32::MAX))
 }
 
 /// The UTF-16 units of `name`, which holds no separator: a name inside the folder, never a path.
@@ -146,9 +171,49 @@ fn name_units(name: &OsStr) -> io::Result<Vec<u16>> {
     Ok(units)
 }
 
-/// Creates `name` in `folder` for writing, refused when anything holds the name already. Nobody
-/// else may open it while it is written, and the handle may rename and delete it.
+/// Creates `name` in `folder` for writing, refused when anything holds the name already, a link
+/// or a junction included, which is never followed. Nobody else may open it while it is written,
+/// and the handle may rename and delete it.
 fn create_new_in(folder: &File, name: &OsStr) -> io::Result<File> {
+    open_relative(
+        folder,
+        name,
+        Relative {
+            access: FILE_GENERIC_WRITE | DELETE,
+            share: 0,
+            disposition: FILE_CREATE,
+            options: FILE_NON_DIRECTORY_FILE,
+        },
+    )
+}
+
+/// Opens the folder `name` in `folder`, creating it when nothing holds the name. A link or a
+/// junction there is opened as itself, never followed, so its facts can refuse it.
+fn open_or_create_folder_in(folder: &File, name: &OsStr) -> io::Result<File> {
+    open_relative(
+        folder,
+        name,
+        Relative {
+            access: FOLDER_ACCESS,
+            share: FILE_SHARE_READ | FILE_SHARE_WRITE,
+            disposition: FILE_OPEN_IF,
+            options: FILE_DIRECTORY_FILE,
+        },
+    )
+}
+
+/// How [`open_relative`] opens a name.
+#[derive(Clone, Copy)]
+struct Relative {
+    access: FILE_ACCESS_RIGHTS,
+    share: FILE_SHARE_MODE,
+    disposition: NTCREATEFILE_CREATE_DISPOSITION,
+    options: NTCREATEFILE_CREATE_OPTIONS,
+}
+
+/// `NtCreateFile` of `name` relative to `folder`, synchronous, with a reparse point at the name
+/// opened as itself (`FILE_OPEN_REPARSE_POINT`).
+fn open_relative(folder: &File, name: &OsStr, how: Relative) -> io::Result<File> {
     let units = name_units(name)?;
     let length = u16::try_from(units.len() * 2)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "the name is too long"))?;
@@ -174,33 +239,73 @@ fn create_new_in(folder: &File, name: &OsStr) -> io::Result<File> {
     let status = unsafe {
         NtCreateFile(
             &raw mut handle,
-            FILE_GENERIC_WRITE | DELETE,
+            how.access | SYNCHRONIZE,
             &raw const attributes,
             &raw mut status_block,
             std::ptr::null(),
             FILE_ATTRIBUTE_NORMAL,
-            0,
-            FILE_CREATE,
-            FILE_NON_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT,
+            how.share,
+            how.disposition,
+            how.options | FILE_SYNCHRONOUS_IO_NONALERT | FILE_OPEN_REPARSE_POINT,
             std::ptr::null(),
             0,
         )
     };
-    status_result(status)?;
-    // SAFETY: `NtCreateFile` succeeded, so `handle` is an open, synchronous file handle that
-    // nothing else owns.
+    if status < 0 {
+        return Err(status_error(status));
+    }
+    // SAFETY: `NtCreateFile` succeeded, so `handle` is an open, synchronous handle that nothing
+    // else owns.
     Ok(File::from(unsafe { OwnedHandle::from_raw_handle(handle) }))
 }
 
-/// Gives `file` the name `name` in `folder`, replacing what holds it.
+/// Gives `file` the name `name` in `folder`, replacing what holds it. POSIX semantics first
+/// (`FileRenameInformationEx`), so a reader holding the note open does not fail the save: the name
+/// moves to the new file and the reader keeps the old one. A file system without that class (FAT,
+/// exFAT, some network shares) answers `STATUS_INVALID_INFO_CLASS`, `STATUS_NOT_SUPPORTED` or
+/// `STATUS_INVALID_PARAMETER`, and only those fall back to the classic class, which replaces a
+/// name nobody holds open.
 fn rename_within(file: &File, folder: &File, name: &OsStr) -> io::Result<()> {
     let units = name_units(name)?;
+    let posix = set_rename(
+        file,
+        folder,
+        &units,
+        FileRenameInformationEx,
+        FILE_RENAME_REPLACE_IF_EXISTS | FILE_RENAME_POSIX_SEMANTICS,
+    );
+    match posix {
+        Err(status)
+            if [
+                STATUS_INVALID_INFO_CLASS,
+                STATUS_NOT_SUPPORTED,
+                STATUS_INVALID_PARAMETER,
+            ]
+            .contains(&status) =>
+        {
+            // `ReplaceIfExists`, the first byte of the classic class's union, is the low byte of
+            // the flags word on this little-endian target.
+            set_rename(file, folder, &units, FileRenameInformation, 1).map_err(status_error)
+        }
+        other => other.map_err(status_error),
+    }
+}
+
+/// One `NtSetInformationFile` rename of `file` to `units` relative to `folder`, with `flags` in
+/// the structure's union; the failing `NTSTATUS` as the error.
+fn set_rename(
+    file: &File,
+    folder: &File,
+    units: &[u16],
+    class: FILE_INFORMATION_CLASS,
+    flags: u32,
+) -> Result<(), i32> {
     let name_bytes = units.len() * 2;
     let header = std::mem::offset_of!(FILE_RENAME_INFORMATION, FileName);
     let size = (header + name_bytes).max(std::mem::size_of::<FILE_RENAME_INFORMATION>());
-    let length = u32::try_from(size)
-        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "the name is too long"))?;
-    let name_length = u32::try_from(name_bytes).unwrap_or(u32::MAX);
+    let (Ok(length), Ok(name_length)) = (u32::try_from(size), u32::try_from(name_bytes)) else {
+        return Err(STATUS_INVALID_PARAMETER);
+    };
     let mut buffer = vec![0u64; size.div_ceil(8)];
     let info = buffer.as_mut_ptr().cast::<FILE_RENAME_INFORMATION>();
     // SAFETY: `buffer` is zeroed, aligned for the structure (whose fields align to at most 8) and
@@ -208,7 +313,7 @@ fn rename_within(file: &File, folder: &File, name: &OsStr) -> io::Result<()> {
     // `FileName`, at `header`, on: the pointer comes from the whole buffer's, not from the
     // one-unit array the structure declares.
     unsafe {
-        (&raw mut (*info).Anonymous.ReplaceIfExists).write(1);
+        (&raw mut (*info).Anonymous.Flags).write(flags);
         (&raw mut (*info).RootDirectory).write(folder.as_raw_handle());
         (&raw mut (*info).FileNameLength).write(name_length);
         (&raw mut (*info).FileName)
@@ -217,17 +322,18 @@ fn rename_within(file: &File, folder: &File, name: &OsStr) -> io::Result<()> {
     }
     let mut status_block = IO_STATUS_BLOCK::default();
     // SAFETY: the file handle is open with `DELETE`, the buffer holds one rename structure of
-    // `length` bytes for the class named, and the status block is live for the call.
+    // `length` bytes, the same layout for both rename classes, and the status block is live for
+    // the call.
     let status = unsafe {
         NtSetInformationFile(
             file.as_raw_handle(),
             &raw mut status_block,
             buffer.as_ptr().cast(),
             length,
-            FileRenameInformation,
+            class,
         )
     };
-    status_result(status)
+    if status >= 0 { Ok(()) } else { Err(status) }
 }
 
 /// Marks `file` to be deleted when its handle closes, by the handle, whatever its name now leads to.
@@ -307,6 +413,170 @@ mod tests {
         assert_eq!(names_in(&folder), ["note.md"]);
     }
 
+    fn junction(at: &Path, to: &Path) {
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(at)
+            .arg(to)
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+    }
+
+    /// `folder` spelled as the app hands it over, `std::fs::canonicalize`'s `\\?\` form, held
+    /// and written into.
+    fn writes_into(folder: &Path) {
+        let checked = std::fs::canonicalize(literal_path(folder)).unwrap();
+        let held =
+            HeldFolder::open(&checked).unwrap_or_else(|error| panic!("{checked:?}: {error}"));
+        held.write_file_with(
+            OsStr::new("note.md"),
+            |file| file.write_all(b"new"),
+            || Ok(()),
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read(literal_path(&folder.join("note.md"))).unwrap(),
+            b"new"
+        );
+    }
+
+    /// `dunce` keeps `\\?\` on a long path and on a part named like a device or ending in a
+    /// dot; the check compares both sides unprefixed, so such a folder is still the one checked.
+    #[test]
+    fn a_long_path_and_a_device_named_folder_are_held() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut long = temp.path().to_path_buf();
+        for _ in 0..3 {
+            long.push("a".repeat(100));
+        }
+        std::fs::create_dir_all(&long).unwrap();
+        assert!(long.as_os_str().len() > 260);
+        writes_into(&long);
+        for odd in ["aux", "notes."] {
+            let folder = temp.path().join(odd);
+            std::fs::create_dir(literal_path(&folder)).unwrap();
+            writes_into(&folder);
+        }
+    }
+
+    /// A vault on a share, reached here through the loopback administrative share.
+    #[test]
+    fn a_folder_on_a_unc_share_is_held() {
+        let temp = tempfile::tempdir().unwrap();
+        let local = crate::real_path(temp.path()).unwrap();
+        let text = local.to_string_lossy();
+        let (drive, rest) = text.split_once(":\\").expect("a drive-letter path");
+        let shared = PathBuf::from(format!("\\\\localhost\\{drive}$\\{rest}"));
+        assert!(
+            shared.is_dir(),
+            "the loopback share {shared:?} is not reachable"
+        );
+        writes_into(&shared);
+    }
+
+    /// A drive letter mapped onto a folder (`subst`): both sides resolve to the folder it names.
+    #[test]
+    fn a_folder_on_a_mapped_drive_is_held() {
+        struct Unmapped(String);
+        impl Drop for Unmapped {
+            fn drop(&mut self) {
+                let _ = std::process::Command::new("subst")
+                    .args([self.0.as_str(), "/D"])
+                    .output();
+            }
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let letter = ('M'..='Z')
+            .rev()
+            .map(|letter| format!("{letter}:"))
+            .find(|drive| !Path::new(&format!("{drive}\\")).exists())
+            .expect("a free drive letter");
+        let mapped = std::process::Command::new("subst")
+            .arg(&letter)
+            .arg(temp.path())
+            .output()
+            .unwrap();
+        assert!(mapped.status.success(), "{mapped:?}");
+        let _unmapped = Unmapped(letter.clone());
+        writes_into(&PathBuf::from(format!("{letter}\\")));
+        assert!(temp.path().join("note.md").exists());
+    }
+
+    /// A junction planted at the temporary's name, leading to a folder that does not exist yet,
+    /// is a name already taken: the create is refused and nothing appears where it leads.
+    #[test]
+    fn a_link_at_the_temporary_name_is_refused_never_followed() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = crate::real_path(temp.path()).unwrap();
+        let folder = base.join("notes");
+        std::fs::create_dir(&folder).unwrap();
+        let elsewhere = base.join("elsewhere");
+        junction(&folder.join("planted"), &elsewhere);
+
+        let held = HeldFolder::open(&folder).unwrap();
+        let refused = create_new_in(&held.handle, OsStr::new("planted"));
+
+        assert_eq!(
+            refused.map(|_| ()).map_err(|error| error.kind()),
+            Err(io::ErrorKind::AlreadyExists)
+        );
+        assert!(!elsewhere.exists(), "the create followed the planted link");
+    }
+
+    /// Folders are made relative to the held one: a junction at a missing folder's name is
+    /// refused, and no folder appears where it leads.
+    #[test]
+    fn a_child_folder_is_made_by_handle_and_a_junction_there_is_refused() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = crate::real_path(temp.path()).unwrap();
+        let held = HeldFolder::open(&base).unwrap();
+        let made = held.open_or_create_child(OsStr::new("new")).unwrap();
+        made.open_or_create_child(OsStr::new("deeper")).unwrap();
+        assert!(base.join("new").join("deeper").is_dir());
+
+        let elsewhere = base.join("elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap();
+        junction(&base.join("linked"), &elsewhere);
+        let refused = held
+            .open_or_create_child(OsStr::new("linked"))
+            .and_then(|linked| linked.open_or_create_child(OsStr::new("planted")));
+
+        assert!(
+            matches!(refused, Err(HeldFolderError::Elsewhere { .. })),
+            "{:?}",
+            refused.err()
+        );
+        assert!(names_in(&elsewhere).is_empty());
+    }
+
+    /// A reader holding the note open, as the app's own index does, does not fail the save: the
+    /// name moves to the new file and the reader keeps reading the old one.
+    #[test]
+    fn a_reader_holding_the_note_open_does_not_fail_the_save() {
+        use std::io::Read;
+        let temp = tempfile::tempdir().unwrap();
+        let folder = crate::real_path(temp.path()).unwrap();
+        std::fs::write(folder.join("note.md"), "old").unwrap();
+        let mut reader = File::open(folder.join("note.md")).unwrap();
+
+        let held = HeldFolder::open(&folder).unwrap();
+        held.write_file_with(
+            OsStr::new("note.md"),
+            |file| file.write_all(b"new"),
+            || Ok(()),
+        )
+        .unwrap();
+
+        let mut read = String::new();
+        reader.read_to_string(&mut read).unwrap();
+        assert_eq!(read, "old");
+        assert_eq!(
+            std::fs::read_to_string(folder.join("note.md")).unwrap(),
+            "new"
+        );
+    }
+
     #[test]
     fn a_junction_at_the_checked_path_is_refused_before_anything_is_written() {
         let temp = tempfile::tempdir().unwrap();
@@ -314,13 +584,7 @@ mod tests {
         let outside = base.join("outside");
         std::fs::create_dir(&outside).unwrap();
         let checked = base.join("notes");
-        let made = std::process::Command::new("cmd")
-            .args(["/C", "mklink", "/J"])
-            .arg(&checked)
-            .arg(&outside)
-            .output()
-            .unwrap();
-        assert!(made.status.success(), "{made:?}");
+        junction(&checked, &outside);
 
         let refused = HeldFolder::open(&checked).err();
 

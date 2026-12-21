@@ -106,7 +106,7 @@ pub use source_snapshot::{
 pub use stable_read::{FileHash, FileSnapshot, FileStamp, MAX_ATTEMPTS, StableReadError};
 pub use temporary_name::{
     atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,
-    next_create_temporary_name,
+    next_create_temporary_name, next_unguessable_temporary_name,
 };
 pub use vault_root::{
     ConfinedPath, MarkdownListing, SlugError, TOP_FILE_MAX_BYTES, VaultRoot, WritablePath,
