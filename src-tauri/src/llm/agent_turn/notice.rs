@@ -117,3 +117,19 @@ pub(crate) fn failure_code(message: &str) -> Option<&str> {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with(':'));
     (length <= 49 && ends_well).then(|| message.get(..length).unwrap_or_default())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{SendFailure, TurnErrorCode, send_failure_error};
+
+    /// A ledger line that could not be reserved is said as such, never as a network failure:
+    /// `send_failure_error` matches every `SendFailure` with no catch-all arm, so a new cause
+    /// cannot fall into another's sentence unnoticed.
+    #[test]
+    fn a_line_that_could_not_be_reserved_reads_as_audit_blocked() {
+        let (code, detail) = send_failure_error(&SendFailure::AuditBlocked).unwrap();
+        assert_eq!(code, TurnErrorCode::AuditBlocked);
+        assert_eq!(serde_json::to_value(code).unwrap(), "audit-blocked");
+        assert_eq!(detail, None);
+    }
+}

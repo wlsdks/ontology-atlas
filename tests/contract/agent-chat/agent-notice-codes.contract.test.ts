@@ -1,55 +1,60 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The runner (`src-tauri/src/llm/agent_turn/notice.rs`) turns a failed send into the code a screen
- * chooses its sentence by; it knows the failure by the prefix the send put on it, never by prose.
+ * A send that cannot write its ledger line reaches the screen as the audit code, never as a
+ * network failure. The agent turn (`src-tauri/src/llm/agent_turn/`) names that failure as the
+ * typed `SendFailure::AuditBlocked`; every other send in `src-tauri/src/llm` still tags its
+ * error string with `AUDIT_BLOCKED_PREFIX`, which its screen reads.
+ *
+ * What this reads: the production Rust text right after each `llm_audit::reserve(` call. What it
+ * cannot see: whether the typed failure then becomes `audit-blocked`. That is proved in Rust, by
+ * `a_line_that_could_not_be_reserved_reads_as_audit_blocked` in `agent_turn/notice.rs` (an
+ * exhaustive match with no catch-all arm) and by `an_audit_file_that_cannot_be_written_sends_nothing`
+ * in `agent_turn/tests.rs`, which fails the reserve at both of the turn's sites.
  */
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
+const TURN_DIR = 'src-tauri/src/llm/agent_turn/';
 
-function productionSource(dir: string): string {
-  const parts: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+function productionFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name !== 'tests') parts.push(productionSource(path));
-    } else if (entry.name.endsWith('.rs') && !/(^|_)tests\.rs$/.test(entry.name)) {
-      parts.push(readFileSync(path, 'utf8'));
-    }
-  }
-  return parts.join('\n');
+    if (entry.isDirectory()) return entry.name === 'tests' ? [] : productionFiles(path);
+    return entry.name.endsWith('.rs') && !/(^|_)tests\.rs$/.test(entry.name) ? [path] : [];
+  });
 }
 
-const llmSource = [
-  readFileSync(join(repoRoot, 'src-tauri/src/llm.rs'), 'utf8'),
-  productionSource(join(repoRoot, 'src-tauri/src/llm')),
-].join('\n');
+const llmFiles = [join(repoRoot, 'src-tauri/src/llm.rs'), ...productionFiles(join(repoRoot, 'src-tauri/src/llm'))];
+
+/** Every `llm_audit::reserve(` call as `file:line` with the text that follows it. */
+const reserveSites = llmFiles.flatMap((path) => {
+  const source = readFileSync(path, 'utf8');
+  const file = relative(repoRoot, path);
+  const sites: { site: string; turn: boolean; tail: string }[] = [];
+  for (let at = source.indexOf('llm_audit::reserve('); at !== -1; at = source.indexOf('llm_audit::reserve(', at + 1)) {
+    const line = source.slice(0, at).split('\n').length;
+    sites.push({ site: `${file}:${line}`, turn: file.startsWith(TURN_DIR), tail: source.slice(at, at + 200) });
+  }
+  return sites;
+});
 
 describe('every failed send carries the code its notice is chosen by', () => {
   it('puts the audit code on every path that can refuse to write the ledger', () => {
-    // `reserve` is the log-before-send gate: if it fails, nothing is sent. Both call sites must
-    // carry the code, or one of them silently becomes a "check your network" again.
-    const reserveCalls = llmSource.match(/llm_audit::reserve\(/g) ?? [];
-    expect(reserveCalls.length).toBeGreaterThan(0);
-
-    // Split at each call and look at what immediately follows, rather than a dot-all regex: the
-    // question is "does this call tag its own failure", and reading it per call site says so.
-    const coded = llmSource
-      .split('llm_audit::reserve(')
-      .slice(1)
-      .filter((tail) => tail.slice(0, 200).includes('format!("{AUDIT_BLOCKED_PREFIX}'));
-
-    expect(
-      coded.length,
-      `every llm_audit::reserve call must tag its failure with AUDIT_BLOCKED_PREFIX — ` +
-        `found ${reserveCalls.length} call(s) but ${coded.length} tagged`,
-    ).toBe(reserveCalls.length);
+    expect(reserveSites.length).toBeGreaterThan(0);
+    expect(reserveSites.some((site) => site.turn), 'the agent turn reserves its lines').toBe(true);
+    const untagged = reserveSites
+      .filter(({ turn, tail }) =>
+        turn ? !tail.includes('SendFailure::AuditBlocked') : !tail.includes('format!("{AUDIT_BLOCKED_PREFIX}'),
+      )
+      .map(({ site, turn }) => `${site} maps its failure to no ${turn ? 'SendFailure::AuditBlocked' : 'AUDIT_BLOCKED_PREFIX'}`);
+    expect(untagged).toEqual([]);
   });
 
   it('tags both timeout answers of the HTTP client with its code', () => {
     // The client's own limit and the caller's deadline both carry the code.
+    const llmSource = llmFiles.map((path) => readFileSync(path, 'utf8')).join('\n');
     expect(llmSource).toMatch(/Failure::TimedOut => format!\("\{TIMED_OUT_PREFIX\}/);
     expect(llmSource).toMatch(/Failure::Deadline => format!\("\{TIMED_OUT_PREFIX\}/);
   });
