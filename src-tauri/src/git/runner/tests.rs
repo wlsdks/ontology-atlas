@@ -5,7 +5,11 @@ use std::collections::HashMap;
 #[test]
 fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
     let scratch = crate::git::test_support::Scratch::new("drains-large-output");
-    scratch.commit("big.md", &"o".repeat(200_000));
+    // Written and committed apart: the helper's commit message is the body, past Windows's
+    // command-line limit at this size.
+    std::fs::write(scratch.work.join("big.md"), "o".repeat(200_000)).unwrap();
+    scratch.git(&["add", "big.md"]);
+    scratch.git(&["commit", "-qm", "big"]);
     let run = run_git_with_deadline(
         &scratch.work,
         &["show", "HEAD:big.md"],

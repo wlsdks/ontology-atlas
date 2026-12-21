@@ -282,7 +282,13 @@ fn a_staged_name_with_a_space_inside_the_vault_is_not_warned_about() {
     let scratch = Scratch::new("staged-space-inside");
     fs::create_dir_all(scratch.work.join("docs")).unwrap();
     scratch.commit("docs/base.md", "base");
-    for name in ["docs/a b.md", "docs/tab\there.md"] {
+    // Windows refuses a tab in a file name.
+    let names: &[&str] = if cfg!(windows) {
+        &["docs/a b.md", "docs/c d.md"]
+    } else {
+        &["docs/a b.md", "docs/tab\there.md"]
+    };
+    for name in names {
         fs::write(scratch.work.join(name), "x").unwrap();
         scratch.git(&["add", name]);
     }
