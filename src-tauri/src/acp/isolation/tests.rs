@@ -22,8 +22,8 @@ fn keychain_holding_the_app_item(config_dir: &Path) -> KeychainStandIn {
         "keychain: \"/Users/probe/Library/Keychains/login.keychain-db\"\n    \"svce\"<blob>=\"{service}\"\n"
     );
     KeychainStandIn::install(&[
-        (&["find-generic-password", "-s", &service], &attributes),
-        (&["delete-generic-password", "-s", &service], ""),
+        (&[FIND_ITEM, "-s", &service], &attributes),
+        (&[DELETE_ITEM, "-s", &service], ""),
     ])
 }
 
@@ -282,7 +282,7 @@ fn prepare_isolated_config_writes_our_settings_and_links_credentials() {
     // Each preparation looks for an app item that would shadow the link, and deletes none.
     #[cfg(target_os = "macos")]
     {
-        let find = app_item_call("find-generic-password", &dir);
+        let find = app_item_call(FIND_ITEM, &dir);
         assert_eq!(keychain.calls(), [find.clone(), find]);
     }
 }
@@ -405,8 +405,8 @@ fn clearing_the_app_item_returns_a_signed_in_folder_to_the_terminal() {
     assert_eq!(
         keychain.calls(),
         [
-            app_item_call("find-generic-password", &dir),
-            app_item_call("delete-generic-password", &dir),
+            app_item_call(FIND_ITEM, &dir),
+            app_item_call(DELETE_ITEM, &dir),
         ],
         "the app's own item is looked up, then deleted"
     );
@@ -419,10 +419,7 @@ fn reconnect_leaves_a_missing_app_item_alone() {
     let dir = crate::test_folder::TestFolder::new("acp-forget-none");
     let keychain = KeychainStandIn::install(&[]);
     remove_shadow_credentials(&dir);
-    assert_eq!(
-        keychain.calls(),
-        [app_item_call("find-generic-password", &dir)]
-    );
+    assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
 }
 
 /// The doctor's shadow check reads the item's presence from the lookup alone.
@@ -433,17 +430,11 @@ fn the_doctor_learns_whether_the_app_item_exists() {
     {
         let keychain = keychain_holding_the_app_item(&dir);
         assert_eq!(shadow_credentials_present(&dir), Some(true));
-        assert_eq!(
-            keychain.calls(),
-            [app_item_call("find-generic-password", &dir)]
-        );
+        assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
     }
     let keychain = KeychainStandIn::install(&[]);
     assert_eq!(shadow_credentials_present(&dir), Some(false));
-    assert_eq!(
-        keychain.calls(),
-        [app_item_call("find-generic-password", &dir)]
-    );
+    assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
 }
 
 /// An app item shadowing the linked terminal login is deleted only when the folder's own status
@@ -474,9 +465,9 @@ fn a_shadowing_item_is_deleted_only_once_the_folder_says_it_is_signed_out() {
                 .expect("prepared");
 
         assert_eq!(dir, config_dir);
-        let mut expected = vec![app_item_call("find-generic-password", &dir)];
+        let mut expected = vec![app_item_call(FIND_ITEM, &dir)];
         if deleted {
-            expected.push(app_item_call("delete-generic-password", &dir));
+            expected.push(app_item_call(DELETE_ITEM, &dir));
         }
         assert_eq!(keychain.calls(), expected, "status {status:?}");
     }
