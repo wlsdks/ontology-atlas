@@ -297,3 +297,39 @@ fn nothing_odd_makes_the_rule_fail() {
         assert!(read.line.words.join(" ").chars().count() <= WORDS_MAX_CHARS);
     }
 }
+
+/// Review: Running may offer a step's command as written only when the line is the whole command.
+#[test]
+fn whole_is_set_only_for_one_simple_command_shown_in_full() {
+    let whole = |command: &str| read_command(command, None).whole;
+    assert!(whole("git push -u origin x"));
+    assert!(whole("cargo test -p x > out.txt"));
+    assert!(whole("echo   'a  b'"), "spacing alone changes nothing");
+    assert!(!whole("API_TOKEN=secret-value-1234 ls"), "a lead-in assignment is dropped");
+    for command in [
+        "git status && git push --force origin HEAD:main",
+        "sleep 200 && gh run view",
+        "cat > pr.md <<'EOF'\nbody\nEOF",
+        "git log | head",
+        "ls; pwd",
+        "ls\npwd",
+        "pnpm dev &",
+        "for f in a b; do echo $f; done",
+        "python3 -c 'print(1)'",
+        "sh -c 'git push origin main'",
+        "env FOO=1 cargo build",
+        "cargo test 2>&1",
+        "cargo test > /dev/null",
+        "cat > /tmp/deep/pr.md",
+        "git push origin main # to main",
+        "",
+    ] {
+        assert!(!whole(command), "{command:?}");
+    }
+    assert!(!whole(&format!("echo {}", "x".repeat(400))), "a cut word");
+    let long: Vec<String> = (0..60).map(|n| format!("arg{n}")).collect();
+    assert!(!whole(&format!("echo {}", long.join(" "))), "words beyond 160 characters");
+    let sent = serde_json::to_value(read_command("git push -u origin x", None)).expect("serializes");
+    assert_eq!(sent["whole"], true);
+}
+

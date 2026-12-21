@@ -76,6 +76,10 @@ pub(crate) struct PushTarget {
 pub(crate) struct CommandLineRead {
     pub(crate) line: StepLine,
     pub(crate) push: Option<PushTarget>,
+    /// The line shows the whole command: one simple command on one line, no chain, script,
+    /// heredoc or loop, nothing dropped (a lead-in, a wrapper, a duplicate or `/dev/null`
+    /// redirection, a comment), no file name shortened and no word cut. Masking keeps it whole.
+    pub(crate) whole: bool,
 }
 
 /// A command reduced by the rule, with the agent's own `description` when it gave one.
@@ -88,9 +92,19 @@ pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandL
     let commands = split_commands(&tokens);
     let shown = reduce(&commands, &masked);
     let push = push_target(&shown.values);
+    let words = cut_words(&shown.words);
+    let whole = shown.script_lines.is_none()
+        && commands.len() == 1
+        && !masked.trim().contains('\n')
+        && !tokens
+            .iter()
+            .any(|token| matches!(token, Token::Operator | Token::Newline))
+        && !words.is_empty()
+        && single_spaced(&words.join(" ")) == single_spaced(&masked);
     CommandLineRead {
+        whole,
         line: StepLine {
-            words: cut_words(&shown.words),
+            words,
             full: Some(full_text(&masked)),
             description,
             script_lines: shown.script_lines,
@@ -102,6 +116,12 @@ pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandL
         },
         push,
     }
+}
+
+/// `text` with each run of white space one space: how the shown words are held against what was
+/// written.
+fn single_spaced(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The line of a step that is not a command: its one target (a file, pattern, address or query),
