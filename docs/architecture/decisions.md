@@ -1,0 +1,289 @@
+---
+title: "Decisions: the records this architecture needs"
+doc_type: architecture
+status: draft
+area: architecture
+date: 2026-12-21
+---
+
+# Decisions: the records this architecture needs
+
+**In one minute.** Nine records are needed. Each is drafted here in the shape of a decision
+fragment: what is decided, what it replaces, the dissent, and the falsifier. A record is made with
+`pnpm record:new` in the pull request of the slice that first needs it, never before. Three of the
+nine change what Atlas may do without a press, so only the owner could make them: D3, D5 and D7. The
+owner decided all three on 2026-12-21, and section 2 gives each as decided. This
+file also holds the clean-room statement, the names to check, and the outside sources.
+
+The reasons are not repeated here. Each record points at the Why block that argues it.
+
+## 1. The nine records
+
+| # | Record | Replaces or amends | Argued in | Made with slice | The owner's own decision |
+|---|---|---|---|---|---|
+| **D1** | One dispatcher for every caller; acts pass one door | amends `4ad7e639` (overturns core spec 5.11) | [acts.md](acts.md) 8, [ai-extension.md](ai-extension.md) 2.2 | S04, S10 | no |
+| **D2** | Conversations run in Rust and survive a page reload | completes core spec 3.8 | [turn-engine.md](turn-engine.md) 4, [processes.md](processes.md) 8.1 | S15 | no |
+| **D3** | A run of an allowed bot may read agent status while no screen shows, for that run's life only | amends `236a2b21`, `a4745bcf`, `37ad7ca2` | [facts.md](facts.md) 2.3 | S22 | **decided 2026-12-21: yes, bounded** |
+| **D4** | One keeper per hosted agent, for conversations as well as terminals | amends core spec 7.9 (one keeper per channel, terminals only) and `d3de3e43` | [processes.md](processes.md) 8.2, 8.3 | S21 | no, unless the walk fails |
+| **D5** | What a run and an agent may do without a press: today's scope stays | new; keeps `0b5b52b6` and the "never" list of `ed30a160` | [acts.md](acts.md) 5, [bot.md](bot.md) 4 | S17 (people), S22 (runs) | **decided 2026-12-21: today's scope stays**; widening is decided again when the bot slices are built |
+| **D6** | One act log in app data | amends the written exception that names `workshop-cleanup.log`; adds a line to what `local-first.md` lets Atlas keep | [acts.md](acts.md) 7, [events.md](events.md) 8 | S10 | no |
+| **D7** | A stop may run when the act log cannot be written; nothing else may | amends `ed30a160` ("logged first") | [acts.md](acts.md) 7 | S10 | **decided 2026-12-21: stop only** |
+| **D8** | The turn socket: a local socket through which an agent in a turn reaches Atlas's operations | new transport; amends core spec 5.8 ("no agent can start a session") | [acts.md](acts.md) 6 | S17 | no |
+| **D9** | This package supersedes the core architecture spec | supersedes `b6aa98bb`; keeps `4ad7e639` except as D1 amends it | [README.md](README.md) 6 | the pull request that lands the package | no |
+
+## 2. Draft text
+
+### D1. One dispatcher for every caller; acts pass one door
+
+**Decided.** Every query, fetch and act is declared once in the catalogue and reached through one
+dispatcher by every caller: the page, a run, an agent in a turn. The page keeps calling commands by
+their names. An act passes seven steps written once: admit, offer, verify, log, do, settle, record.
+A command that needs the window, the tray or the app itself stays an ordinary command and is never
+an operation.
+
+**Replaces.** Core spec 5.11, "no dispatcher in front of commands until a second caller exists".
+The record's own falsifier has come true: a run and an agent in a turn are callers.
+
+**Dissent.** A door for acts only, with queries left as plain commands, is less to build. It lost
+because every fact an agent may read would then be written twice.
+
+**Falsifier.** The opening probe of S04 fails and generated wrappers also prove unworkable; or after
+three act families the proofs make an act's code longer than the code they replace.
+
+### D2. Conversations run in Rust and survive a page reload
+
+**Decided.** One turn engine in Rust runs every conversation. A page reload no longer ends a turn or
+loses a card. Permission is decided by one judge in Rust; the page's permission code is deleted
+once the Rust runner has matched the recorded behaviour for two releases.
+
+**Replaces.** Today's behaviour, in which a reload ends the built-in agent's turn and loses an agent
+program's conversation.
+
+**Dissent.** Ending a turn on reload is simple and a person can predict it. It lost because a card
+that vanishes leaves an agent waiting for an answer nobody can give.
+
+**Falsifier.** An agent program whose recorded behaviour the Rust runner cannot match after the
+walk; then that program keeps the page client and the record is narrowed to the rest.
+
+### D3. A run of an allowed bot may read agent status while no screen shows
+
+**Decided by the owner on 2026-12-21: yes, bounded.** A run of a bot that the person started and
+allowed may keep reading the status of its own task agents and their worktrees while no screen
+shows it, for that run's life only. The reading stops when the run ends, is paused or is stopped.
+Nothing else reads while hidden: every other read stays as records `236a2b21`, `a4745bcf` and
+`37ad7ca2` say, only while its screen is visible. A switch in Settings turns the run's reading off;
+with it off a run sees unknown and waits.
+
+One case the decision's words do not settle: a run that a time trigger of an allowed bot starts
+while no screen is open. The person allowed the bot but did not press start for that run. Until the
+owner says which it is, such a run holds no lease and sees unknown, which is the narrower reading.
+
+**Why it needed the owner.** It is the first read Atlas makes with nobody looking.
+
+**Dissent.** A run could be made to work with no reads at all, from its agents' reports alone. It
+lost because an agent that dies without a word would then never be noticed.
+
+**Falsifier.** The reads of one run with four task agents measured above 1 % of one core over ten
+minutes (the falsifier `a4745bcf` already uses).
+
+### D4. One keeper per hosted agent
+
+**Decided.** A hosted agent may be held by a small separate program, its keeper, so it outlives a
+quit, a crash and an update. One keeper holds one agent, is started with it and ends with it. It
+holds the agent's pipes or terminal, its wait status, lines the engine has not acknowledged, and a
+few bytes it cannot read. It holds no rule, reads no file of the person's, opens no network
+connection and starts nothing. A development build's keepers end with it.
+
+**Replaces.** Core spec 7.9's single keeper per channel for terminals only, and its hand-over at
+upgrade.
+
+**Dissent.** One keeper for all agents is one process instead of forty. It lost to the count of
+defects another product recorded on exactly the question of who owns a shared endpoint (SOURCE runtime S2).
+
+**Falsifier.** The walk on two release-signed betas shows an agent losing its privacy access after
+an update; or a keeper measured well above the memory budgeted for it.
+
+### D5. What a run and an agent may do without a press: today's scope stays
+
+**Decided by the owner on 2026-12-21: today's scope stays.** A Markdown write in the vault applies
+without a press while undo is ready, as it does today (`AGENTS.md`). Every other act that a run or
+an agent in a turn asks for waits for the person. Whether to widen this is decided again when the
+bot slices are built (S22), not now.
+
+So the authority table of [acts.md](acts.md), section 5, has two readings, and the file says which
+is which: the cells in force, which are this decision, and the wider cells for a run, which are a
+proposal with no effect until a later record. What a person may do is not narrowed: a person starts,
+prompts and ends agents and stops programs from Running, each after seeing exactly what will be
+touched. Nobody but a person changes consent, sends anything off the computer, removes unmerged
+work, closes a breaker or raises a ceiling. Atlas never answers an agent started elsewhere and never
+chooses a lasting allow. A run's ledger is a vault file and holds the session ids of the run's own
+task agents; an outside agent's session id still never leaves Rust
+(`work_status/agent_sessions.rs:5-6`).
+
+**Why it needed the owner.** It is the list of what Atlas does without a press.
+
+**Dissent.** Letting a run start and end its own task agents without a press would make runs
+useful with nobody at the screen. It was not taken now: no bot of that kind exists to judge it by,
+and a scope is easier to widen with evidence than to narrow after harm.
+
+**Falsifier.** When the bot slices are built: a run that cannot finish ordinary work because each
+step waits for a press. Then each cell is argued again by itself, with its own record.
+
+### D6. One act log in app data
+
+**Decided.** Every act of the app process writes one line before and one after into one file in
+app data. The file holds names, ids and codes, never what anyone said, never a command's output. It
+is trimmed to a fixed size. It replaces `workshop-cleanup.log`. It is read by the person, and once
+at start to find acts whose result is not known.
+
+**Dissent.** Logs in the vault are visible in Git. It lost because acts on processes and worktrees
+are not about one vault, and a vault may not be open.
+
+**Falsifier.** A fact about the world is found to be answered from the log.
+
+### D7. A stop may run when the act log cannot be written; nothing else may
+
+**Decided by the owner on 2026-12-21: stop only.** When the act log cannot be written, for example
+on a full disk, four acts may still run: end an agent, cancel a turn, pause a run, refuse a request.
+Every other act is refused with `cannot-record`. This is the one exception to "logged before done",
+and it has a name: an *unrecorded stop*.
+
+- The person sees it at once: the receipt and the row say "Stopped. Not recorded."
+- Atlas keeps a note of each unrecorded stop in memory (Q28). When the log can be written again, it
+  writes one **note line** per stop before any other line: which stop ran, on what, for which
+  caller, and when, marked as written after the fact.
+- If the app exits before the log returns, the notes are lost. The person was told at the press.
+
+**Why it needed the owner.** It amends "logged first" of record `ed30a160`.
+
+**Dissent.** "No line, no act" with no exception is simpler to state. It lost because a full disk is
+when a person most needs to stop the agent that is filling it.
+
+**Falsifier.** An unrecorded stop found to have done harm that its log line would have prevented.
+
+### D8. The turn socket
+
+**Decided.** The tool server that an agent in an Atlas conversation starts may connect to a local
+socket of the app process and call the operations its mandate names. The app identifies the caller
+by the socket's peer process, which must be under that conversation's agent. The socket is a file
+with owner-only access; it is not a network port. Outside agents do not get it.
+
+**Replaces.** Core spec 5.8's "no agent can start a session", narrowed to: only inside a mandate a
+person allowed (D5).
+
+**Dissent.** Giving agents no way in keeps the surface smallest. It lost because a bot's planner
+must be able to ask for a task agent, and a prompt-only channel cannot be checked.
+
+**Falsifier.** A program that is not under the agent passes the peer check.
+
+### D9. This package supersedes the core architecture spec
+
+**Decided.** `docs/architecture/` is the authority for the backend's structure. The spec of
+2026-12-01 is marked superseded; [README.md](README.md), section 6, says where each part went. Its
+experiments remain evidence. Record `4ad7e639` (crate kinds, service crates never depend on each
+other) stays in force except as D1 amends it.
+
+**Falsifier.** A part of the core spec is found that the mapping lost.
+
+## 3. What the lead must also change when the package lands
+
+| File | Change | Why |
+|---|---|---|
+| `scripts/lib/docs/doc-types.mjs` | register `doc_type: architecture` | the frontmatter of every file here uses it |
+| `docs/ARCHITECTURE.md` | point to this package for the backend; receive the core spec's page section (with S08) | `git.md`: restructuring changes this file |
+| `AGENTS.md` | the authority table's row for architecture names this package. The always-loaded set has 3 bytes left (M11), so a sentence must be shortened to make room | `git.md` |
+| `docs/specs/2026-12-01-atlas-core-architecture.md` | `status: superseded`, one line pointing here, a line in its Revisions log | D9 |
+| `.claude/rules/surface-exceptions*.md` | the act log's file name (D6); a section for the turn socket (D8); a slug marker for each exception an operation names | the exceptions are the authority for what Atlas reads and writes outside the vault |
+| `.claude/rules/local-first.md` | the act log added to what Atlas keeps beside the user's files (D6) | promise 3 lists them |
+| `docs/research/` | nothing to file: the three research files of 2026-12-21 are already there (section 5). Run the citation check on the `styles` and `systems` files before any of their figures is published | `docs/research/README.md` |
+
+## 4. Clean room
+
+One outside product was studied, from its public repository under the MIT licence, by a research
+agent that wrote its findings in its own words. A separate check compared each claim with its
+source. This package uses only claims that check marked supported, and treats them as evidence that
+a problem is real or that an idea has worked somewhere. No code, name, file layout, message format
+or screen was taken. Where that product and this package differ on purpose, the text says so: it
+applies agents' full-autonomy settings and treats the worktree as the boundary; Atlas keeps its
+permission rules (SOURCE runtime S6, not adopted).
+
+**Names to check before any lands in code.** The core spec's section 15 checked its names with a
+count-only search of the studied repository, so that no name was copied by accident. These new names
+need the same check:
+
+`actor-kit`, `act-door`, `atlas-contract`, `machine-calls`, `machine-facts`, `repository-state`,
+`agent-facts`, `agent-status`, `turn-engine`, `turn-judge`, `run-plan`, `standing-work`,
+`agent-programs`, `model-providers`, `agent-keeper`, `AgentLink`, and the words dispatcher, act
+door, offer, receipt, lane, lease, gap, resolver, restart guard, keeper, checkpoint, mandate,
+judge, supervisor, planner, task agent, report queue, breaker, ledger.
+
+"Planner", "task agent" and "report queue" were chosen in place of the words the research note uses
+for the studied product's parts.
+
+## 5. Outside sources
+
+Three research files of 2026-12-21 in `docs/research/` hold the links, authors, dates and terms, as
+`docs/research/README.md` requires. This package cites by file key and id only: `SOURCE styles S19`.
+An id means nothing without its key, because each file numbers its own table.
+
+| Key | File | What it answers |
+|---|---|---|
+| `runtime` | `2026-12-21-orca-agent-runtime-architecture.md` | how one open-source agent workspace is built inside |
+| `styles` | `2026-12-21-architecture-styles.md` | which kinds of architecture exist and which fit this app |
+| `systems` | `2026-12-21-open-source-system-architectures.md` | how well-known developer tools and agent runtimes are built inside |
+
+Every sentence below is in our words. No code, name or layout was taken from any source.
+
+### 5.1 `runtime`
+
+Only ids its citation check marked supported are cited.
+
+| Id | What this package took from it | Used in |
+|---|---|---|
+| S2 | a state that cannot be established is kept open; a count of defects found on who owns a shared endpoint | events.md, failure-modes.md, processes.md, state-and-recovery.md |
+| S4, S7 | a separate holder of agent processes lets a window quit, crash or update and attach again; reads stop under pressure; an exit is never dropped | processes.md, events.md |
+| S9 | a runtime that runs with no window, with screens as its clients | turn-engine.md, processes.md |
+| S10, S24, S25, S26 | guardrails for many agents: a depth limit, one report per task agent, a coordinator that ends its turn and is woken, a breaker after failed starts; outcome, attempt and liveness kept apart | bot.md, events.md, processes.md, acts.md, failure-modes.md, state-and-recovery.md |
+| S12 | what the app enforces is told apart from what a model is only told | bot.md, ai-extension.md |
+| S13 | a sleeping session resumes through the agent program's own resume | processes.md |
+| S14 | a window subscribes to the smallest part it needs; writers mark what changed; a ratchet holds it | facts.md, events.md |
+| S15 | two producers of one status disagree unless one place decides | state-and-recovery.md |
+| S22 | a short stub of instructions, with the full guide coming from the installed version | ai-extension.md |
+| S23 | an interface whose methods each name an operation, refuse unknown fields and log changes; its reference generated from schemas | acts.md, ai-extension.md |
+| S28 | a fleet-scale gate in which an incomplete run is not a pass | quality-and-budgets.md, failure-modes.md |
+| S34 | a send that cannot be confirmed is not repeated | acts.md, events.md, failure-modes.md, state-and-recovery.md |
+
+Supported and named only to say it is not adopted: S6 (section 4). Supported but not used: S3. Not cited, because the check marked them partly supported or
+unsupported, or did not cover them: every other id of that file.
+
+### 5.2 `styles`
+
+| Id | What this package took from it | Used in |
+|---|---|---|
+| S2, S26, S28 | "event-driven" is four patterns; notification hides the flow; a broadcast queue drops the oldest for a slow receiver and says so; the framework's events are one-way | events.md |
+| S4, S30 | what a log that state is rebuilt from costs: fenced side effects, snapshots, schema upgrades | events.md, README.md |
+| S6, S19, S29 | an actor is a task with a bounded handle; two hazards of actors; a supervisor caps restarts and gives up upward; panics set to abort bypass a supervisor | concurrency.md, README.md, glossary.md |
+| S11, S23, S24 | one program with enforced module boundaries; what a boundary checker did and did not achieve | layers.md, assumptions-and-risks.md |
+| S16, S36 | a central part that keeps the state of a multi-step job and chooses the next step | bot.md |
+| S17, S18, S31, S34 | what replaying workflow code demands; an embedded step log repeats a step unless effects carry a key; one young Rust library of that kind, not adopted | bot.md |
+| S25 | a command goes to one handler, with shared rules in middleware | acts.md |
+| S3, S7, S12 | when two models for reading and writing, merge-by-CRDT sync and separate services do not pay | README.md |
+| S27 | a host that keeps consent and starts the servers | ai-extension.md |
+
+### 5.3 `systems`
+
+| Id | What this package took from it | Used in |
+|---|---|---|
+| S2, S4, S26 | moving work into separate processes was a long move for one editor; terminals reattach after a reload but not after a restart; a server that outlives its clients | processes.md |
+| S3, S9 | extensions declare before they run; the host starts the process; both sides of an interface generated from one definition | ai-extension.md |
+| S7, S12, S15 | an interface that only grows, with machine-readable metadata; tolerance of unknown fields; a version on each request; stop and interrupt on a channel of their own | ai-extension.md, acts.md, processes.md |
+| S8 | the host starts the agent and answers its permission requests | turn-engine.md |
+| S13, S19 | a certain signal per child process; declared restart rules with a cap | state-and-recovery.md, concurrency.md |
+| S17 | app commands are open to every window unless restricted at build time | acts.md |
+| S20 | a neutral layer that drifted without a guard | layers.md |
+| S22 | one conversation state over an append-only log, measured; two processes for one conversation diverged | events.md, bot.md, turn-engine.md |
+| S23 | an approval waits for a client that can answer and is refused when none is connected | acts.md |
+| S25 | a failure goes back to the model as a reply it can act on | ai-extension.md |
+
+The figures quoted from these files are their authors' own, and several pages were read through a
+summary ([assumptions-and-risks.md](assumptions-and-risks.md), A15).
