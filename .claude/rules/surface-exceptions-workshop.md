@@ -3,7 +3,7 @@ paths:
   - "src-tauri/**"
   - "src/views/work-status/**"
   - "src/shared/lib/work-status/**"
-  - "src/widgets/work-tracks/**"
+  - "src/widgets/workshop-tower/**"
   - "src/shared/lib/preferences/work-status-preferences.ts"
   - "src/widgets/app-settings-menu/model/catalog/workshop.ts"
   - "src/widgets/app-settings-menu/ui/panes/WorkshopPane.tsx"
@@ -28,7 +28,7 @@ The third, for Work status only:
 | Never read | arguments or environment (`KERN_PROCARGS2`, `/proc/<pid>/environ`), open files (listening ports aside), another user's processes, a per-program GPU figure |
 | Platforms | macOS and Linux for the agent processes; the load read on macOS only; Windows reads none |
 | Kept by the page | an hour of the returned load figures in memory (720 samples a series), gone on reload, a repository change or an hour after its row left, never written |
-| Gate | `src-tauri/src/work_status/worktrees/tests.rs`; for load, the tests under `src-tauri/src/work_status/load/`; for the hour, `src/shared/lib/work-status/signals/load-history.test.ts` |
+| Gate | `src-tauri/src/work_status/worktrees/tests.rs`; for load, the tests under `src-tauri/src/work_status/load/`; for the CPU history, `src/shared/lib/work-status/signals/cpu-history.test.ts` |
 | Specified, not built | each listening TCP port under the tree of a pid the page sent that Rust's own listing names as Claude Code or Codex, nothing else of its sockets, not only under a hosted one, returned the same way (`docs/specs/2026-12-09-workshop-tower.md`) |
 | Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43`; ports: `01b5d13d`; any listed session, the hour: `80f8a6cb` |
 
@@ -50,7 +50,7 @@ The fifth, for Work status and For you:
 | Subagents | in the same homes, `projects/<cwd>/<sessionId>/subagents/`: from `agent-*.meta.json` (64 KiB at most, no link), only the 21 key names measured on 2026-12-10 (another key: unknown) and only the values of `agentType`, `model`, `worktreePath` and the boolean `finished` (`true`: finished, whatever the notifications say); file times; from a running subagent's `agent-<id>.jsonl`, read as the session's, its tool-use times as the same counts and its first and last record times; one quiet since before the first read's tail of the session's file, whose meta does not say `finished`, counts as unknown; the page gets type, model, worktree id or none, start and last record times, counts, or unknown. Never `description` or other text (`67a26c36`, `845f421c`). A session whose root is a hosted session's root (thirteenth exception) is skipped: its `.jsonl`, `agent-*.meta.json` and `agent-*.jsonl` are never opened (`d3de3e43`) |
 | Never read | a session's `id`; `sessionId` stays in Rust; any field outside the documented ones makes its entry unknown |
 | Platforms | macOS; no other platform runs it |
-| Gate | `src-tauri/src/work_status/agent_sessions/tests.rs` (`the_program_cannot_open_a_connection`, `no_ask_runs_no_program` and the planted-name tests); the tests under `src-tauri/src/work_status/agent_sessions/session_files/` (the planted cases A to G, no planted string, session id or path in a payload); `src/shared/lib/work-status/signals/sessions.test.ts` |
+| Gate | `src-tauri/src/work_status/agent_sessions/tests.rs` (`the_program_cannot_open_a_connection`, `no_ask_runs_no_program` and the planted-name tests); the tests under `src-tauri/src/work_status/agent_sessions/session_files/` (the planted cases A to G, no planted string, session id or path in a payload); `src/shared/lib/work-status/signals/running-board.test.ts` |
 | Specified, not built | with the What each agent is doing switch (on by default) and its drawing (TW-18): while that switch and the session-list switch are both on, the newest tool-use record's tool name and one field from a closed list: Bash `command`; Read, Edit, Write, MultiEdit `file_path`; NotebookEdit `notebook_path`; Grep, Glob `pattern`; WebFetch `url`; WebSearch `query`; Task, Agent `subagent_type`; any other tool, MCP tools included, its name alone. That line is cleaned and cut as a name is, to one line of at most 160 characters, and held, dropped and kept from everything a name never reaches (`docs/specs/2026-12-09-workshop-tower.md`) |
 | Record | `929c2179`; names: `3c8614d6`; model, tool use: `80f8a6cb`; meta keys, `finished`: `845f421c`; For you: `37ad7ca2` |
 
