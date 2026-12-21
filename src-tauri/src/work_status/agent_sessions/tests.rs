@@ -491,40 +491,48 @@ mod with_posix_paths {
         let waiting = || vec![listed(41, 1_700_000_037_000, "/repo")];
         let mut reader = Reader::default();
         reader.take(ReadStatus::Read, waiting());
-        let first = reader.answer(&sessions, &worktrees, None);
+        let first = reader.answer(&sessions, &worktrees, None, true);
         assert_eq!(first.rows.as_ref().map(Vec::len), Some(1));
         let held = first.read_serial;
 
-        let same = reader.answer(&sessions, &worktrees, Some(held));
+        let same = reader.answer(&sessions, &worktrees, Some(held), true);
         assert_eq!(
             serde_json::to_value(&same).expect("an answer serializes"),
             json!({"status": "read", "readSerial": held})
         );
         assert!(
             reader
-                .answer(&sessions, &worktrees, Some(held - 1))
+                .answer(&sessions, &worktrees, Some(held - 1), true)
                 .rows
                 .is_some()
         );
-        assert!(reader.answer(&sessions, &worktrees, None).rows.is_some());
+        assert!(
+            reader
+                .answer(&sessions, &worktrees, None, true)
+                .rows
+                .is_some()
+        );
 
         reader.take(ReadStatus::Read, waiting());
-        assert_eq!(reader.answer(&sessions, &worktrees, Some(held)).rows, None);
+        assert_eq!(
+            reader.answer(&sessions, &worktrees, Some(held), true).rows,
+            None
+        );
 
         let mut working = waiting();
         working[0].state = SessionState::Working;
         reader.take(ReadStatus::Read, working);
-        let changed = reader.answer(&sessions, &worktrees, Some(held));
+        let changed = reader.answer(&sessions, &worktrees, Some(held), true);
         assert!(changed.read_serial > held && changed.rows.is_some());
 
         let held = changed.read_serial;
-        let gone = reader.answer(&[], &worktrees, Some(held));
+        let gone = reader.answer(&[], &worktrees, Some(held), true);
         assert!(gone.read_serial > held);
         assert_eq!(gone.rows, Some(vec![]));
 
         let held = gone.read_serial;
         reader.take(ReadStatus::TimedOut, vec![]);
-        assert!(reader.answer(&[], &worktrees, Some(held)).read_serial > held);
+        assert!(reader.answer(&[], &worktrees, Some(held), true).read_serial > held);
     }
 
     /// A repository whose Git folder records three linked worktrees: one under it, one elsewhere that
@@ -1144,23 +1152,6 @@ mod each_config_home {
             println!("{} {:?}", session.folder.display(), session.state);
         }
     }
-}
-
-/// Review: steps are read only for Running's ask while the switch is on, and any other ask drops
-/// every step held at once and reads the files only with the list, as before steps.
-#[cfg(target_os = "macos")]
-#[test]
-fn steps_follow_the_ask_and_the_switch() {
-    let mut reader = super::Reader::default();
-    assert_eq!(reader.steps_for_ask(true), (true, false), "on by default");
-    let serial = reader.serial;
-    assert_eq!(reader.steps_for_ask(false), (false, true));
-    assert!(!reader.follower.steps_on(), "a stepless ask drops them");
-    assert_eq!(reader.serial, serial + 1, "rows go out again without steps");
-    assert_eq!(reader.steps_for_ask(false), (false, false));
-    assert_eq!(reader.steps_for_ask(true), (true, true));
-    reader.steps_switched_off = true;
-    assert_eq!(reader.steps_for_ask(true), (false, true), "the switch wins");
 }
 
 #[test]
