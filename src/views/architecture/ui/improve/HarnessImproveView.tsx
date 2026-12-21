@@ -104,6 +104,7 @@ function StatusStrip({ state, inBar = false, t }: { state: HarnessImproveState; 
     if (kind === 'unsupported') return t('windows.body');
     if (kind === 'never') return t('status.before');
     if (kind === 'off' && state.status.offReason === 'newerSettings') return t('status.offNewerSettings');
+    if (kind === 'off' && state.status.offReason === 'consentNotSaved') return t('status.offConsentNotSaved');
     return t(`status.${kind}`);
   })();
   const after = finished

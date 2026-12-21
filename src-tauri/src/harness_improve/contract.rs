@@ -235,6 +235,9 @@ pub struct CheckStatus {
 pub enum OffReason {
     /// `settings.json` was written by a newer Atlas, which this build keeps as it is.
     NewerSettings,
+    /// A first-check notice rendered and the consent it gives could not be written; the next
+    /// notice tries again.
+    ConsentNotSaved,
 }
 
 /// A kind's cost over the last 7 days: tokens or minutes, never both; both `None` reads

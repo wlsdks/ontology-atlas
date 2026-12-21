@@ -38,6 +38,7 @@
     "due": "A check is due and waits until your Mac is less busy.",
     "off": "Background checks are off.",
     "offNewerSettings": "Background checks are off: a newer Atlas wrote these settings, so this Atlas keeps them as they are.",
+    "offConsentNotSaved": "Background checks are off: Atlas could not save that they are on. It tries again the next time you open Improve.",
     "checkedJustNow": "Checked just now",
     "read": "read {count, plural, one {# session} other {# sessions}}",
     "waitingSessions": "{count, plural, one {# session still running is read 30 minutes after it ends} other {# sessions still running are read 30 minutes after they end}}",

@@ -270,6 +270,11 @@ describe('states', () => {
     expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(en.harnessImprove.status.offNewerSettings);
   });
 
+  it('says checks are off because their consent could not be saved', () => {
+    mount(improveStateFixture({ status: { kind: 'off', done: 0, total: 0, checkedAtMs: null, offReason: 'consentNotSaved' } }));
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(en.harnessImprove.status.offConsentNotSaved);
+  });
+
   it('says Windows is not checked and offers nothing to press', () => {
     mount(improveStateFixture({ status: { kind: 'unsupported', done: 0, total: 0, checkedAtMs: null } }));
     expect(screen.getByTestId('harness-improve-status')).toHaveAttribute('data-status', 'unsupported');

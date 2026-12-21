@@ -459,15 +459,14 @@ fn nothing_starts_before_the_notice_and_the_notice_is_the_consent() {
     let runtime = world.runtime();
     let path = world.data.join(FOLDER).join("settings.json");
     assert!(
-        !world.store().settings().enabled,
+        !world.store().settings().checks_run(),
         "[R-CFG-3] off by default"
     );
     actions::set_interval(&runtime, CheckInterval::H3).expect("a setting before the notice");
     let before: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).expect("settings")).expect("json");
     assert_eq!(
-        before.get("enabled"),
-        None,
+        before["notAsked"], true,
         "no choice is written for the person"
     );
     assert!(
@@ -493,7 +492,93 @@ fn a_switch_turned_off_stays_off_when_another_notice_renders() {
     let runtime = world.runtime();
     actions::set_enabled(&runtime, false).expect("off before any notice");
     actions::notice_shown(&runtime, &world.repo).expect("notice");
-    assert!(!world.store().settings().enabled);
+    assert!(!world.store().settings().checks_run());
     assert_eq!(world.state().status.kind, Status::Off);
     assert_eq!(world.state().status.off_reason, None);
+}
+
+/// `settings.json` as the build before the choice was kept parses it: every key required but
+/// `interval`, unknown keys passed over.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EarlierBuildSettings {
+    schema: u32,
+    enabled: bool,
+    retention: Retention,
+    #[serde(default)]
+    interval: CheckInterval,
+    salt: String,
+}
+
+#[test]
+fn settings_written_before_anyone_chose_read_whole_in_the_build_before() {
+    let world = World::new("settings-earlier-build");
+    let runtime = world.runtime();
+    let path = world.data.join(FOLDER).join("settings.json");
+    let earlier = || -> EarlierBuildSettings {
+        serde_json::from_slice(&std::fs::read(&path).expect("settings")).expect("it parses whole")
+    };
+    actions::set_interval(&runtime, CheckInterval::H3).expect("a setting before the notice");
+    let read = earlier();
+    assert_eq!(read.schema, 1);
+    assert!(
+        read.enabled,
+        "its own default, so it writes nothing over the file"
+    );
+    assert_eq!(read.interval, CheckInterval::H3);
+    assert_eq!(read.retention, Retention::default());
+    assert_eq!(read.salt.len(), 64);
+
+    actions::set_enabled(&runtime, false).expect("off");
+    assert!(!earlier().enabled);
+    assert!(!world.store().settings().checks_run());
+}
+
+#[test]
+fn a_notice_an_earlier_build_showed_is_the_consent() {
+    let world = World::new("consent-earlier-notice");
+    world.session(&id(1), T0 - 2 * HOUR_MS);
+    let runtime = world.runtime();
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    std::fs::remove_file(world.data.join(FOLDER).join("settings.json"))
+        .expect("the build before wrote no settings at the notice");
+
+    assert!(actions::settings(&runtime).enabled);
+    assert_ne!(world.state().status.kind, Status::Off);
+    assert!(
+        actions::check_now(&runtime, &world.repo),
+        "what shows on runs"
+    );
+    runtime.run_pending();
+    assert_eq!(world.rows(), 1);
+    let written: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(world.data.join(FOLDER).join("settings.json")).expect("settings"),
+    )
+    .expect("json");
+    assert_eq!(written["enabled"], true);
+    assert_eq!(written.get("notAsked"), None);
+}
+
+#[test]
+fn a_consent_that_could_not_be_written_shows_off_and_the_next_notice_writes_it() {
+    let world = World::new("consent-not-saved");
+    world.session(&id(1), T0 - 2 * HOUR_MS);
+    let runtime = world.runtime();
+    let path = world.data.join(FOLDER).join("settings.json");
+    std::fs::create_dir_all(&path).expect("a folder where the settings go");
+    let shown = || view::build(&runtime.store, &world.repo, true);
+
+    assert!(actions::notice_shown(&runtime, &world.repo).is_err());
+    assert_eq!(shown().status.kind, Status::Off);
+    assert_eq!(shown().status.off_reason, Some(OffReason::ConsentNotSaved));
+    assert!(!shown().notice_shown, "the notice shows again");
+    assert!(!actions::settings(&runtime).enabled);
+    assert!(!actions::check_now(&runtime, &world.repo));
+
+    std::fs::remove_dir(&path).expect("the settings can be written again");
+    actions::notice_shown(&runtime, &world.repo).expect("the next notice");
+    assert_eq!(shown().status.off_reason, None);
+    assert!(actions::check_now(&runtime, &world.repo));
+    runtime.run_pending();
+    assert_eq!(world.rows(), 1);
 }

@@ -38,6 +38,7 @@
     "due": "점검할 때가 됐지만 Mac이 덜 바빠질 때까지 기다리고 있어요.",
     "off": "백그라운드 점검이 꺼져 있어요.",
     "offNewerSettings": "백그라운드 확인이 꺼져 있어요. 더 새 Atlas가 이 설정을 써서 이 Atlas는 그대로 두었어요.",
+    "offConsentNotSaved": "백그라운드 확인이 꺼져 있어요. Atlas가 켜짐 설정을 저장하지 못했어요. 다음에 개선을 열 때 다시 시도해요.",
     "checkedJustNow": "방금 점검",
     "read": "세션 {count}개 읽음",
     "waitingSessions": "아직 진행 중인 세션 {count}개는 끝나고 30분 뒤에 읽어요",

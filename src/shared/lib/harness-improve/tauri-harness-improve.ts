@@ -57,7 +57,7 @@ export type HarnessImproveStatus =
 export type HarnessImproveDismissMode = 'notNow' | 'never';
 
 /** Why checks are off when the person did not turn them off, one to one with `status.off*`. */
-export type HarnessImproveOffReason = 'newerSettings';
+export type HarnessImproveOffReason = 'newerSettings' | 'consentNotSaved';
 
 export interface HarnessImproveCheckStatus {
   kind: HarnessImproveStatus;
