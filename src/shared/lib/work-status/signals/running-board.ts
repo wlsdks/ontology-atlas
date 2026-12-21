@@ -1,0 +1,858 @@
+import type { ChatWaitAnswer } from '../../agent-chat/chat-wait-answer';
+import type {
+  AgentSessionRow,
+  AgentStep,
+  AgentTool,
+  CommandLineRead,
+  LoadRead,
+  LoadTool,
+  StepKind,
+  StepLine,
+  SubagentRun,
+  TerminalProgram,
+  WorktreePulse,
+  WorktreeActivity,
+  WorktreeRow,
+} from '../tauri-work-status';
+import { compareText } from '../../locale-text/text-order';
+import { RUN_CLOCK_SPAN_S, type LaneInput, type LaneStep, type SilhouetteHand } from './clock-lanes';
+import { creditedFilesOf, type CreditedFiles } from './computer-table';
+import { sessionNameOf } from './session-name';
+
+/**
+ * Running's list, decided with no screen: which agents there are, which group each stands in, what
+ * each line names and since when, and what a waiting row may answer. Every fact comes from a read;
+ * nothing is guessed, and what Atlas does not know stays unsaid.
+ */
+
+/** A sign of work this recent keeps a row active; its time counts seconds. */
+export const ACTIVE_WITHIN_MS = 60_000;
+/** No sign for this long is quiet: Failed or quiet, in words, with no alarm. */
+export const QUIET_AFTER_MS = 10 * 60_000;
+/** A running command whose programs have all been gone this long is quiet too. */
+export const PROGRAMS_GONE_QUIET_MS = 2 * 60_000;
+/** A step's programs using at least this many cores is a sign of work. */
+export const CPU_SIGN_CORES = 0.1;
+/** The Rust compiler using this many cores turns a build or test step into compiling. */
+export const COMPILING_CORES = 0.5;
+/** Subagent lines a row shows before the rest fold into one line. */
+export const SUBAGENT_LINES_SHOWN = 5;
+
+const SPAN_MS = RUN_CLOCK_SPAN_S * 1000;
+/** The tools a lead starts its subagents with: while one runs, the lead only waits for them. */
+const SUBAGENT_TOOLS: ReadonlySet<string> = new Set(['Agent', 'Task']);
+
+export type AgentActivity = 'active' | 'noSign' | 'quiet';
+
+/** The groups in the order the list draws them; an empty group is not drawn. */
+export type RunningGroupKey = 'needsYou' | 'trouble' | 'working' | 'finished' | 'idle';
+export const RUNNING_GROUP_ORDER: readonly RunningGroupKey[] = ['needsYou', 'trouble', 'working', 'finished', 'idle'];
+
+export type RunningTool = AgentTool | 'atlas';
+
+/**
+ * What an agent's row says it is: `asks` an Atlas conversation's open request; `waitingApproval`
+ * and `waitingAnswer` an outside agent's own list, or one of its subagents; `endedWithWork` a session
+ * that ended by itself with files not committed.
+ */
+export type RunningAgentState = 'asks' | 'waitingApproval' | 'waitingAnswer' | 'failed' | 'quiet' | 'endedWithWork' | 'working' | 'finished' | 'idle';
+
+/** One step on a line, with the kind the board settles (`compiling` from the Rust compiler's load). */
+export interface RunningStep {
+  step: AgentStep;
+  kind: StepKind | null;
+  running: boolean;
+}
+
+/**
+ * What a lead's line names, each with `sinceMs`, the start of the one time the line shows (`null`
+ * shows none):
+ * - `step`: the step now, or the last while none runs; a finished step's time is how long it took
+ *   (`tookMs`). `noCpuSinceMs` is set beside a running step with no new sign: `row.noCpu`.
+ * - `waitsForSubagents`: its own step only starts subagents: `row.waitsForSubagents`.
+ * - `noStep`: no step runs and no new sign: `row.noStep`.
+ * - `programs`: no record to read (steps off, Codex, an Atlas conversation at work): `row.programs`.
+ * - `quiet`: no sign for ten minutes, or its programs gone: `row.quiet` with the last step.
+ * - `finished` and `ended`: the time moves into the words, with the files it changed.
+ */
+export type RunningLeadLine =
+  | { kind: 'step'; step: RunningStep; sinceMs: number; tookMs: number | null; noCpuSinceMs: number | null }
+  | { kind: 'waitsForSubagents'; count: number; sinceMs: number }
+  | { kind: 'noStep'; sinceMs: number | null }
+  | { kind: 'programs'; programs: LoadTool[]; sinceMs: number | null }
+  | { kind: 'quiet'; last: RunningStep | null; sinceMs: number | null }
+  | { kind: 'finished'; endedAtMs: number | null; files: CreditedFiles | null; sinceMs: null }
+  | { kind: 'ended'; endedAtMs: number; files: CreditedFiles | null; sinceMs: null };
+
+export type RunningSubagentState = 'working' | 'waiting' | 'failed' | 'quiet';
+
+export interface RunningSubagent {
+  /** Start order among the session's subagents, from 1: "sub N" everywhere. */
+  number: number;
+  type: string;
+  task: string | null;
+  state: RunningSubagentState;
+  activity: AgentActivity;
+  /** The step now, or the last; `null` with no record read. */
+  step: RunningStep | null;
+  /** The start of the one time its line shows. */
+  sinceMs: number | null;
+  /** It waits, failed or is quiet, so it has its own line whatever the fold. */
+  lifted: boolean;
+  lane: LaneInput;
+}
+
+/** The one line that stands for subagents past five: the longest running step of `count`. */
+export interface RunningFold {
+  count: number;
+  longest: RunningSubagent | null;
+  open: boolean;
+  lane: LaneInput;
+}
+
+/** The question a waiting row asks. */
+export type RunningAskQuestion =
+  /** `ask.push`: a plain `git push` to `remote` of `count` commits no remote holds. */
+  | { kind: 'push'; count: number; remote: string }
+  /** `acpChat.permission.commandTitle`: any other command, in the card's own words. */
+  | { kind: 'command' }
+  /** `acpChat.permission.title`: an access outside the folder. */
+  | { kind: 'outsideAccess' }
+  /** The card's own title for a write or a change to review, with what it names. */
+  | { kind: 'card'; action: string | null; target: string | null };
+
+export type RunningChoice = 'allow_once' | 'reject_once';
+const ANSWERS: readonly RunningChoice[] = ['allow_once', 'reject_once'];
+
+/**
+ * A waiting row's request. `atlas`: an Atlas conversation's, answered in place with exactly
+ * `choices`, or opened there when `choices` is empty. `outside`: an agent started elsewhere, which
+ * Running never answers; it says where to: the terminal program and the folder.
+ */
+export type RunningAsk =
+  | {
+      kind: 'atlas';
+      /** The `chatWaits` key the answer goes to. */
+      waitKey: string;
+      question: RunningAskQuestion;
+      /** The command as Rust reduced it; `null` before that read lands or for a request with none. */
+      line: StepLine | null;
+      command: string | null;
+      /** The path an outside access asks for. */
+      path: string | null;
+      /** `ask.notPushed`: files not committed, which the push leaves behind. */
+      notCommitted: number | null;
+      choices: readonly RunningChoice[];
+      openThere: boolean;
+      sinceMs: number;
+    }
+  | {
+      kind: 'outside';
+      tool: AgentTool;
+      waitsFor: 'approval' | 'answer';
+      terminal: TerminalProgram | null;
+      folder: string;
+      question: string | null;
+      step: RunningStep | null;
+      sinceMs: number | null;
+    };
+
+export interface RunningAgent {
+  key: string;
+  tool: RunningTool;
+  pid: number | null;
+  /** The session's own name; `null` shows its branch. */
+  name: string | null;
+  branch: string | null;
+  /** The folder it works from, and every folder it is seen at work in. */
+  worktreeId: string | null;
+  folder: string | null;
+  worktreeIds: string[];
+  group: RunningGroupKey;
+  state: RunningAgentState;
+  /** A subagent that waits, failed or is quiet lifted it into its group: `row.subagentWaits`. */
+  liftedBy: RunningSubagent | null;
+  activity: AgentActivity;
+  /** The last sign of work by it or a subagent, for `row.trail`. */
+  lastSignAtMs: number | null;
+  line: RunningLeadLine;
+  ask: RunningAsk | null;
+  /** Shown subagent lines: all up to five, else the lifted ones (all when the fold is open). */
+  subagents: RunningSubagent[];
+  fold: RunningFold | null;
+  /** Every running subagent, by number, for the opened agent. */
+  allSubagents: RunningSubagent[];
+  background: RunningStep[];
+  /** Its folder is another agent's too: its files are credited to neither. */
+  sharesWith: string[];
+  /** Lines the row names: the lead, subagent lines or the fold, and background jobs. */
+  lines: number;
+  lane: LaneInput;
+  hands: SilhouetteHand[];
+  /** Model, context and recent steps for the opened agent. */
+  model: string | null;
+  recent: AgentStep[];
+  contextTokens: number | null;
+  /** The key the seen set holds once this finish was looked at. */
+  seenKey: string | null;
+}
+
+export interface RunningGroup {
+  key: RunningGroupKey;
+  agents: RunningAgent[];
+}
+
+export interface RunningBoard {
+  /** Only groups with an agent, in `RUNNING_GROUP_ORDER`. */
+  groups: RunningGroup[];
+  counts: { agents: number; subagents: number; worktrees: number };
+  /** One agent: the word beside its name says its state; else the group headings do. */
+  stateSaidBy: 'heading' | 'word';
+}
+
+/** An Atlas conversation's open request, as `chatWaits` holds it, with its key. */
+export interface RunningWait {
+  key: string;
+  agent: string | null;
+  since: number;
+  folderRoot?: string | null;
+  ask?: { action: string; target: string | null } | null;
+  answer?: ChatWaitAnswer | null;
+}
+
+/** What a session's programs said at the last load samples, kept in page memory. */
+export interface HandSigns {
+  /** Samples at which its step's programs used at least `CPU_SIGN_CORES`, inside the clock. */
+  cpuAtMs: readonly number[];
+  /** Its tree held a program besides the agent's own at the last sample; `null` when unread. */
+  programsNow: boolean | null;
+  /** The first sample that found no such program, since the last that found one; `null` while one runs. */
+  programsGoneAtMs: number | null;
+  /** The programs it runs, heaviest first, the agent program left out. */
+  programs: readonly LoadTool[];
+  rustCores: number;
+}
+
+interface KnownAgent {
+  key: string;
+  tool: RunningTool;
+  name: string | null;
+  branch: string | null;
+  worktreeId: string | null;
+  folder: string | null;
+  lastSignAtMs: number | null;
+}
+
+/** What Running remembers between reads, in page memory only. */
+export interface RunningMemory {
+  readonly hands: ReadonlyMap<number, HandSigns>;
+  /** The order agents first arrived in, which a group keeps. */
+  readonly arrival: ReadonlyMap<string, number>;
+  readonly nextArrival: number;
+  readonly known: ReadonlyMap<string, KnownAgent>;
+  /** Agents that ended by themselves, by key, with when they were last seen. */
+  readonly departed: ReadonlyMap<string, { agent: KnownAgent; endedAtMs: number }>;
+}
+
+export const EMPTY_RUNNING_MEMORY: RunningMemory = { hands: new Map(), arrival: new Map(), nextArrival: 0, known: new Map(), departed: new Map() };
+
+export interface RunningLoadSample {
+  read: LoadRead | null;
+  /** The session pids the page asked for. */
+  pids: readonly number[];
+  atMs: number;
+}
+
+/**
+ * Running's memory with one load sample: per session, whether its step's programs used CPU and
+ * whether any program but the agent's own is left in its tree. A failed sample leaves programs
+ * unknown, so it never makes a step quiet. O(pids + groups).
+ */
+export function rememberLoad(memory: RunningMemory, sample: RunningLoadSample): RunningMemory {
+  const read = sample.read?.status === 'read' ? sample.read : null;
+  const hands = new Map<number, HandSigns>();
+  for (const pid of sample.pids) {
+    const before = memory.hands.get(pid);
+    const cpuAtMs = (before?.cpuAtMs ?? []).filter(atMs => atMs >= sample.atMs - SPAN_MS);
+    if (!read) {
+      hands.set(pid, { cpuAtMs, programsNow: null, programsGoneAtMs: before?.programsGoneAtMs ?? null, programs: before?.programs ?? [], rustCores: 0 });
+      continue;
+    }
+    const load = read.sessions[String(pid)];
+    const groups = (load?.groups ?? []).filter(group => group.tool !== 'agent' && group.count > 0);
+    const programsNow = groups.length > 0;
+    const stepCores = load?.stepCpuCores ?? null;
+    if (stepCores !== null && stepCores >= CPU_SIGN_CORES) cpuAtMs.push(sample.atMs);
+    hands.set(pid, {
+      cpuAtMs,
+      programsNow,
+      programsGoneAtMs: programsNow ? null : (before?.programsGoneAtMs ?? sample.atMs),
+      programs: groups.toSorted((a, b) => (b.cpuCores ?? 0) - (a.cpuCores ?? 0) || b.memoryBytes - a.memoryBytes).map(group => group.tool),
+      rustCores: groups.find(group => group.tool === 'rust')?.cpuCores ?? 0,
+    });
+  }
+  return { ...memory, hands };
+}
+
+/** By session pid: when its step now started, for `readLoad`'s `stepStartsMs`. */
+export function stepStartsOf(sessions: readonly AgentSessionRow[]): Record<number, number> {
+  const starts: Record<number, number> = {};
+  for (const session of sessions) {
+    const open = openStepOf(session.steps?.recent);
+    if (open) starts[session.pid] = open.startedAtMs;
+  }
+  return starts;
+}
+
+export interface RunningBoardInput {
+  nowMs: number;
+  worktrees: readonly WorktreeRow[];
+  /** What the session list says of each Claude Code session. */
+  sessions: readonly AgentSessionRow[];
+  activity: ReadonlyMap<string, WorktreeActivity>;
+  pulse: Readonly<Record<string, WorktreePulse>> | null;
+  waits: readonly RunningWait[];
+  /** Rust's reading of each waiting command, by the command as sent. */
+  commandReads: ReadonlyMap<string, CommandLineRead>;
+  /** Finishes already looked at (`seenKey`). */
+  seen: ReadonlySet<string>;
+  /** Agents whose subagent fold is open. */
+  openFolds?: ReadonlySet<string>;
+}
+
+// ---------------------------------------------------------------- matching
+
+const trimSlash = (path: string) => (path.length > 1 ? path.replace(/[\\/]+$/, '') : path);
+
+/**
+ * The worktree that holds `path`: the one whose folder is the deepest prefix of it, so a worktree
+ * inside the main checkout wins over the checkout. `null` when none holds it. O(worktrees).
+ */
+export function worktreeHolding(worktrees: readonly WorktreeRow[], path: string | null | undefined): WorktreeRow | null {
+  if (!path) return null;
+  const target = trimSlash(path);
+  let best: WorktreeRow | null = null;
+  for (const worktree of worktrees) {
+    const root = trimSlash(worktree.path);
+    const inside = target === root || target.startsWith(`${root}/`) || target.startsWith(`${root}\\`);
+    if (inside && (!best || root.length > trimSlash(best.path).length)) best = worktree;
+  }
+  return best;
+}
+
+/** The folder a wait stands in: its command's own folder, else its conversation's. */
+const waitPath = (wait: RunningWait) => (wait.answer?.kind === 'command' ? wait.answer.cwd : null) ?? wait.folderRoot ?? null;
+
+/** A wait's conversation: its key is the session and the request id, joined by the last colon. */
+const conversationOf = (key: string) => {
+  const cut = key.lastIndexOf(':');
+  return cut > 0 ? key.slice(0, cut) : key;
+};
+
+/**
+ * Whether a reduced `git push` may be asked as "Push N commits to {remote}?": an explicit remote,
+ * and no refspec but `HEAD` or the worktree's own branch, so the commits are the worktree's own.
+ */
+export function plainPushRemote(read: CommandLineRead | undefined, branch: string | null): string | null {
+  const push = read?.push;
+  if (!push || !push.remote) return null;
+  const own = (refspec: string) => refspec === 'HEAD' || (branch !== null && refspec === branch);
+  return push.refspecs.length === 0 || (push.refspecs.length === 1 && own(push.refspecs[0])) ? push.remote : null;
+}
+
+function askOfWait(wait: RunningWait, worktree: WorktreeRow, input: RunningBoardInput): RunningAsk {
+  const answer = wait.answer ?? null;
+  const activity = input.activity.get(worktree.id);
+  const base = { kind: 'atlas' as const, waitKey: wait.key, sinceMs: wait.since, line: null, command: null, path: null, notCommitted: null };
+  if (answer?.kind === 'command') {
+    const read = input.commandReads.get(answer.command);
+    const remote = plainPushRemote(read, worktree.branch);
+    const unpushed = activity?.unpushed ?? null;
+    const push = remote !== null && unpushed !== null && unpushed > 0;
+    const notCommitted = activity?.uncommitted ?? null;
+    return {
+      ...base,
+      question: push ? { kind: 'push', count: unpushed, remote } : { kind: 'command' },
+      line: read?.line ?? null,
+      command: answer.command,
+      notCommitted: push && notCommitted !== null && notCommitted > 0 ? notCommitted : null,
+      choices: ANSWERS,
+      openThere: false,
+    };
+  }
+  if (answer?.kind === 'outsideAccess') return { ...base, question: { kind: 'outsideAccess' }, path: answer.path, choices: ANSWERS, openThere: false };
+  return { ...base, question: { kind: 'card', action: wait.ask?.action ?? null, target: wait.ask?.target ?? null }, choices: [], openThere: true };
+}
+
+// ---------------------------------------------------------------- signs
+
+function openStepOf(steps: readonly AgentStep[] | undefined): AgentStep | null {
+  const last = steps?.at(-1);
+  return last && last.endedAtMs === null ? last : null;
+}
+
+const newest = (...times: Array<number | null | undefined>) =>
+  times.reduce<number | null>((best, time) => (time != null && (best === null || time > best) ? time : best), null);
+
+function recordSignOf(steps: readonly AgentStep[] | undefined): number | null {
+  return newest(...(steps ?? []).flatMap(step => [step.startedAtMs, step.endedAtMs]));
+}
+
+function activityOfAge(lastSignAtMs: number | null, nowMs: number): AgentActivity {
+  if (lastSignAtMs === null) return 'noSign';
+  const age = nowMs - lastSignAtMs;
+  if (age < ACTIVE_WITHIN_MS) return 'active';
+  return age < QUIET_AFTER_MS ? 'noSign' : 'quiet';
+}
+
+const atMost = (activity: AgentActivity, cap: AgentActivity): AgentActivity => (activity === 'quiet' && cap === 'noSign' ? 'noSign' : activity);
+
+function runningStep(step: AgentStep, hand: HandSigns | undefined): RunningStep {
+  const kind = step.line.kind;
+  const compiling = (kind === 'build' || kind === 'test') && step.endedAtMs === null && (hand?.rustCores ?? 0) >= COMPILING_CORES;
+  return { step, kind: compiling ? 'compiling' : kind, running: step.endedAtMs === null };
+}
+
+const laneSteps = (steps: readonly AgentStep[] | undefined): LaneStep[] =>
+  (steps ?? []).map(step => ({ startedAtMs: step.startedAtMs, endedAtMs: step.endedAtMs, failed: step.failed }));
+
+function subagentOf(run: SubagentRun, nowMs: number, leadBusy: boolean, waiting: boolean): RunningSubagent {
+  const recent = run.steps?.recent ?? [];
+  const open = openStepOf(recent);
+  const last = recent.at(-1) ?? null;
+  const lastSignAtMs = newest(recordSignOf(recent), run.lastRecordAtMs, run.startedAtMs);
+  // A subagent has no program of its own to match yet: only its records count, and an open step
+  // while its lead's programs are busy is never called quiet.
+  const activity = atMost(activityOfAge(lastSignAtMs, nowMs), open && leadBusy ? 'noSign' : 'quiet');
+  const failed = last !== null && last.endedAtMs !== null && last.failed;
+  const state: RunningSubagentState = waiting ? 'waiting' : activity === 'quiet' ? 'quiet' : failed ? 'failed' : 'working';
+  const sinceMs = open ? open.startedAtMs : state === 'quiet' ? lastSignAtMs : (last?.startedAtMs ?? null);
+  return {
+    number: run.number,
+    type: run.type,
+    task: run.task ?? null,
+    state,
+    activity,
+    step: last ? runningStep(last, undefined) : null,
+    sinceMs,
+    lifted: state !== 'working',
+    lane: { steps: laneSteps(recent), startedAtMs: run.startedAtMs, stoppedAtMs: state === 'quiet' ? lastSignAtMs : null },
+  };
+}
+
+/**
+ * Which subagent waits for its person, when the session list says the session waits: the lead's
+ * own step only starts subagents, so the request is a subagent's; the one whose open step began
+ * last is the one stopped on it. `null` when the lead asks itself.
+ */
+function waitingSubagent(session: AgentSessionRow): number | null {
+  if (session.state !== 'waitingApproval') return null;
+  const lead = openStepOf(session.steps?.recent);
+  if (!lead || !SUBAGENT_TOOLS.has(lead.tool)) return null;
+  let found: { number: number; at: number } | null = null;
+  for (const run of session.subagents?.running ?? []) {
+    const open = openStepOf(run.steps?.recent);
+    if (open && (!found || open.startedAtMs > found.at)) found = { number: run.number, at: open.startedAtMs };
+  }
+  return found?.number ?? null;
+}
+
+// ---------------------------------------------------------------- board
+
+interface Candidate {
+  key: string;
+  tool: RunningTool;
+  pid: number | null;
+  startedAtMs: number | null;
+  home: WorktreeRow;
+  worktreeIds: Set<string>;
+  session: AgentSessionRow | null;
+  wait: RunningWait | null;
+  terminal: TerminalProgram | null;
+}
+
+const GROUP_OF_STATE: Record<RunningAgentState, RunningGroupKey> = {
+  asks: 'needsYou',
+  waitingApproval: 'needsYou',
+  waitingAnswer: 'needsYou',
+  failed: 'trouble',
+  quiet: 'trouble',
+  endedWithWork: 'trouble',
+  working: 'working',
+  finished: 'finished',
+  idle: 'idle',
+};
+
+function candidatesOf(input: RunningBoardInput): Candidate[] {
+  const byKey = new Map<string, Candidate>();
+  const sessionsByPid = new Map(input.sessions.map(session => [session.pid, session]));
+  const worktreeById = new Map(input.worktrees.map(worktree => [worktree.id, worktree]));
+  for (const worktree of input.worktrees) {
+    if (worktree.missing) continue;
+    for (const process of worktree.agentProcesses) {
+      const key = `agent:${process.pid}`;
+      const held = byKey.get(key);
+      if (held) {
+        held.worktreeIds.add(worktree.id);
+        continue;
+      }
+      const session = process.tool === 'claudeCode' ? (sessionsByPid.get(process.pid) ?? null) : null;
+      const home = (session && worktreeById.get(session.worktreeId)) || worktree;
+      byKey.set(key, {
+        key,
+        tool: process.tool,
+        pid: process.pid,
+        startedAtMs: process.startedAt === null ? null : process.startedAt * 1000,
+        home,
+        worktreeIds: new Set([home.id, worktree.id]),
+        session,
+        wait: null,
+        terminal: process.terminal,
+      });
+    }
+  }
+  // A session the list names whose program no worktree lists still is an agent at work.
+  for (const session of input.sessions) {
+    const key = `agent:${session.pid}`;
+    const home = worktreeById.get(session.worktreeId);
+    if (byKey.has(key) || !home || home.missing) continue;
+    byKey.set(key, { key, tool: 'claudeCode', pid: session.pid, startedAtMs: null, home, worktreeIds: new Set([home.id]), session, wait: null, terminal: null });
+  }
+  for (const worktree of input.worktrees) {
+    if (worktree.missing || worktree.acpPid === null) continue;
+    const key = `acp:${worktree.acpPid}`;
+    if (!byKey.has(key)) byKey.set(key, { key, tool: 'atlas', pid: worktree.acpPid, startedAtMs: null, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait: null, terminal: null });
+  }
+  // One request per conversation, the oldest; the first conversation in a folder speaks for its
+  // Atlas agent, any other is an agent of its own.
+  const oldest = new Map<string, RunningWait>();
+  for (const wait of input.waits) {
+    const conversation = conversationOf(wait.key);
+    const held = oldest.get(conversation);
+    if (!held || wait.since < held.since || (wait.since === held.since && compareText(wait.key, held.key) < 0)) oldest.set(conversation, wait);
+  }
+  const waits = [...oldest.entries()].sort(([a, left], [b, right]) => left.since - right.since || compareText(a, b));
+  for (const [conversation, wait] of waits) {
+    const worktree = worktreeHolding(input.worktrees, waitPath(wait));
+    if (!worktree || worktree.missing) continue;
+    const atlas = worktree.acpPid === null ? undefined : byKey.get(`acp:${worktree.acpPid}`);
+    if (atlas && !atlas.wait) {
+      atlas.wait = wait;
+      continue;
+    }
+    const key = `chat:${conversation}`;
+    byKey.set(key, { key, tool: 'atlas', pid: null, startedAtMs: wait.since, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait, terminal: null });
+  }
+  return [...byKey.values()];
+}
+
+interface Built {
+  agent: RunningAgent;
+  known: KnownAgent;
+  startedAtMs: number | null;
+}
+
+function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: RunningMemory, holders: ReadonlyMap<string, readonly string[]>): Built {
+  const { nowMs } = input;
+  const { session, home } = candidate;
+  const hand = candidate.pid === null ? undefined : memory.hands.get(candidate.pid);
+  const steps = session?.steps;
+  const recent = steps?.recent ?? [];
+  const open = openStepOf(recent);
+  const last = recent.at(-1) ?? null;
+  const sharesWith = (holders.get(home.id) ?? []).filter(key => key !== candidate.key);
+  const alone = sharesWith.length === 0;
+  const pulse = input.pulse?.[home.id];
+  const fileAtMs = alone && pulse ? pulse.steps.map(step => step.atMs).filter(atMs => atMs >= nowMs - SPAN_MS) : [];
+  const fileSign = alone ? (pulse?.lastChangeAtMs ?? null) : null;
+  const cpuAtMs = hand?.cpuAtMs ?? [];
+  const leadBusy = (cpuAtMs.at(-1) ?? -Infinity) >= nowMs - ACTIVE_WITHIN_MS;
+
+  const waitingNumber = session ? waitingSubagent(session) : null;
+  const runs = (session?.subagents?.status === 'read' ? session.subagents.running : []).toSorted((a, b) => a.number - b.number);
+  const allSubagents = runs.map(run => subagentOf(run, nowMs, leadBusy, run.number === waitingNumber));
+
+  const ownSign = newest(recordSignOf(recent), cpuAtMs.at(-1), fileSign, candidate.startedAtMs, candidate.wait?.since);
+  const lastSignAtMs = newest(ownSign, ...runs.map(run => newest(recordSignOf(run.steps?.recent), run.lastRecordAtMs)));
+  let activity = activityOfAge(lastSignAtMs, nowMs);
+  // A running command whose every program is gone is quiet after two minutes, however recent its record.
+  const programsGone =
+    open !== null &&
+    open.line.full !== null &&
+    hand?.programsNow === false &&
+    hand.programsGoneAtMs !== null &&
+    nowMs - Math.max(open.startedAtMs, hand.programsGoneAtMs) >= PROGRAMS_GONE_QUIET_MS;
+  if (programsGone) activity = 'quiet';
+  // A background job keeps its agent at work while its programs live.
+  if ((steps?.background.length ?? 0) > 0 && hand?.programsNow !== false && !programsGone) activity = atMost(activity, 'noSign');
+
+  const lifted = allSubagents.filter(subagent => subagent.lifted);
+  const liftedWait = lifted.find(subagent => subagent.state === 'waiting') ?? null;
+  const liftedTrouble = lifted.find(subagent => subagent.state === 'quiet' || subagent.state === 'failed') ?? null;
+  const background = (steps?.background ?? []).map(step => runningStep(step, hand));
+
+  let state: RunningAgentState;
+  let liftedBy: RunningSubagent | null = null;
+  if (candidate.wait) state = 'asks';
+  else if (session?.state === 'waitingApproval' || session?.state === 'waitingAnswer') {
+    state = session.state;
+    liftedBy = liftedWait;
+  } else if (session?.state === 'failed') state = 'failed';
+  else if (session?.state === 'replied' && background.length === 0) {
+    if (liftedTrouble) {
+      state = liftedTrouble.state === 'quiet' ? 'quiet' : 'failed';
+      liftedBy = liftedTrouble;
+    } else {
+      const endedAtMs = last?.endedAtMs ?? null;
+      state = input.seen.has(finishSeenKey(candidate.key, endedAtMs)) ? 'idle' : 'finished';
+    }
+  } else if (activity === 'quiet') state = 'quiet';
+  else if (liftedTrouble) {
+    state = liftedTrouble.state === 'quiet' ? 'quiet' : 'failed';
+    liftedBy = liftedTrouble;
+  } else state = 'working';
+
+  const activityFiles = input.activity.get(home.id);
+  const files = creditedFilesOf(activityFiles, sharesWith.length + 1);
+  const line = leadLineOf({ state, activity, open, last, hand, runs: allSubagents.length, lastSignAtMs, cpuAtMs, files, session });
+
+  const openFold = input.openFolds?.has(candidate.key) ?? false;
+  let shown: RunningSubagent[];
+  let fold: RunningFold | null = null;
+  if (allSubagents.length <= SUBAGENT_LINES_SHOWN) shown = allSubagents;
+  else {
+    const rest = allSubagents.filter(subagent => !subagent.lifted);
+    if (rest.length <= 1) shown = allSubagents;
+    else {
+      shown = openFold ? allSubagents : lifted;
+      fold = { count: rest.length, longest: longestOf(rest), open: openFold, lane: { steps: rest.flatMap(subagent => subagent.lane.steps), startedAtMs: null } };
+    }
+  }
+
+  const ask = candidate.wait ? askOfWait(candidate.wait, home, input) : outsideAskOf(candidate, state, liftedBy?.state === 'waiting' ? liftedBy.step : open ? runningStep(open, hand) : null);
+  const stoppedAtMs = state === 'asks' ? (candidate.wait?.since ?? null) : state === 'waitingApproval' || state === 'waitingAnswer' ? (open?.startedAtMs ?? null) : state === 'quiet' ? lastSignAtMs : null;
+  const leadLane: LaneInput = { steps: laneSteps(recent), startedAtMs: candidate.startedAtMs, stoppedAtMs, cpuAtMs, fileAtMs };
+  const hands: SilhouetteHand[] = [
+    { steps: leadLane.steps, aliveFromMs: candidate.startedAtMs, aliveToMs: stoppedAtMs },
+    ...allSubagents.map(subagent => ({ steps: subagent.lane.steps, aliveFromMs: subagent.lane.startedAtMs, aliveToMs: subagent.lane.stoppedAtMs ?? null })),
+  ];
+  const name = session ? sessionNameOf(session.name) : candidate.tool === 'atlas' ? sessionNameOf(candidate.wait?.agent) : null;
+  const agent: RunningAgent = {
+    key: candidate.key,
+    tool: candidate.tool,
+    pid: candidate.pid,
+    name,
+    branch: home.branch,
+    worktreeId: home.id,
+    folder: home.path,
+    worktreeIds: [...candidate.worktreeIds],
+    group: GROUP_OF_STATE[state],
+    state,
+    liftedBy,
+    activity,
+    lastSignAtMs,
+    line,
+    ask,
+    subagents: shown,
+    fold,
+    allSubagents,
+    background,
+    sharesWith,
+    lines: 1 + shown.length + (fold ? 1 : 0) + background.length,
+    lane: leadLane,
+    hands,
+    model: session?.model ?? null,
+    recent: [...recent],
+    contextTokens: steps?.contextTokens ?? null,
+    seenKey: state === 'finished' || state === 'idle' ? finishSeenKey(candidate.key, last?.endedAtMs ?? null) : null,
+  };
+  return {
+    agent,
+    known: { key: agent.key, tool: agent.tool, name, branch: home.branch, worktreeId: home.id, folder: home.path, lastSignAtMs },
+    startedAtMs: candidate.startedAtMs,
+  };
+}
+
+function longestOf(subagents: readonly RunningSubagent[]): RunningSubagent | null {
+  let found: RunningSubagent | null = null;
+  for (const subagent of subagents) {
+    if (!subagent.step?.running) continue;
+    if (!found || subagent.step.step.startedAtMs < (found.step?.step.startedAtMs ?? Infinity)) found = subagent;
+  }
+  return found;
+}
+
+function leadLineOf(facts: {
+  state: RunningAgentState;
+  activity: AgentActivity;
+  open: AgentStep | null;
+  last: AgentStep | null;
+  hand: HandSigns | undefined;
+  runs: number;
+  lastSignAtMs: number | null;
+  cpuAtMs: readonly number[];
+  files: CreditedFiles | null;
+  session: AgentSessionRow | null;
+}): RunningLeadLine {
+  const { state, activity, open, last, hand } = facts;
+  if (state === 'finished' || state === 'idle') return { kind: 'finished', endedAtMs: last?.endedAtMs ?? null, files: facts.files, sinceMs: null };
+  if (state === 'quiet' && facts.lastSignAtMs !== null) return { kind: 'quiet', last: last ? runningStep(last, hand) : null, sinceMs: facts.lastSignAtMs };
+  if (!facts.session?.steps) return { kind: 'programs', programs: [...(hand?.programs ?? [])], sinceMs: null };
+  if (open && SUBAGENT_TOOLS.has(open.tool) && facts.runs > 0) return { kind: 'waitsForSubagents', count: facts.runs, sinceMs: open.startedAtMs };
+  if (open) {
+    const noCpuSinceMs = activity === 'active' ? null : Math.max(open.startedAtMs, facts.cpuAtMs.at(-1) ?? -Infinity);
+    return { kind: 'step', step: runningStep(open, hand), sinceMs: open.startedAtMs, tookMs: null, noCpuSinceMs };
+  }
+  if (last && activity === 'active') {
+    return { kind: 'step', step: runningStep(last, hand), sinceMs: last.startedAtMs, tookMs: (last.endedAtMs ?? last.startedAtMs) - last.startedAtMs, noCpuSinceMs: null };
+  }
+  return { kind: 'noStep', sinceMs: last?.endedAtMs ?? null };
+}
+
+function outsideAskOf(candidate: Candidate, state: RunningAgentState, step: RunningStep | null): RunningAsk | null {
+  if (state !== 'waitingApproval' && state !== 'waitingAnswer') return null;
+  if (candidate.tool === 'atlas') return null;
+  return {
+    kind: 'outside',
+    tool: candidate.tool,
+    waitsFor: state === 'waitingApproval' ? 'approval' : 'answer',
+    terminal: candidate.terminal,
+    folder: candidate.home.path,
+    question: candidate.session?.steps?.question ?? null,
+    step,
+    sinceMs: step?.running ? step.step.startedAtMs : null,
+  };
+}
+
+/** The seen set's key for one finish: a later finish of the same agent shows again. */
+const finishSeenKey = (key: string, endedAtMs: number | null) => `${key}@${endedAtMs ?? 'unknown'}`;
+
+function departedAgent(entry: { agent: KnownAgent; endedAtMs: number }, files: CreditedFiles | null): RunningAgent {
+  const { agent } = entry;
+  return {
+    key: agent.key,
+    tool: agent.tool,
+    pid: null,
+    name: agent.name,
+    branch: agent.branch,
+    worktreeId: agent.worktreeId,
+    folder: agent.folder,
+    worktreeIds: agent.worktreeId ? [agent.worktreeId] : [],
+    group: 'trouble',
+    state: 'endedWithWork',
+    liftedBy: null,
+    activity: 'quiet',
+    lastSignAtMs: agent.lastSignAtMs,
+    line: { kind: 'ended', endedAtMs: entry.endedAtMs, files, sinceMs: null },
+    ask: null,
+    subagents: [],
+    fold: null,
+    allSubagents: [],
+    background: [],
+    sharesWith: [],
+    lines: 1,
+    lane: { steps: [], startedAtMs: null, stoppedAtMs: entry.endedAtMs },
+    hands: [],
+    model: null,
+    recent: [],
+    contextTokens: null,
+    seenKey: `${agent.key}@ended:${entry.endedAtMs}`,
+  };
+}
+
+/**
+ * Running's list from one set of reads and what it remembers: every agent once, in its group, with
+ * the lines it names; and the memory for the next read (arrival order, agents that ended). Groups
+ * run Needs you, Failed or quiet, Working, Finished, Idle; inside a group, agents keep the order
+ * they arrived in. O(agents * (steps + subagents) + worktrees * waits).
+ */
+export function runningBoardOf(input: RunningBoardInput, memory: RunningMemory): { board: RunningBoard; memory: RunningMemory } {
+  const candidates = candidatesOf(input);
+  const holders = new Map<string, string[]>();
+  for (const candidate of candidates) {
+    for (const id of candidate.worktreeIds) holders.set(id, [...(holders.get(id) ?? []), candidate.key]);
+  }
+  const built = candidates.map(candidate => buildAgent(candidate, input, memory, holders));
+  const live = new Set(built.map(entry => entry.agent.key));
+  const worktreeIds = new Set(input.worktrees.filter(worktree => !worktree.missing).map(worktree => worktree.id));
+
+  const departed = new Map<string, { agent: KnownAgent; endedAtMs: number }>();
+  const ended = [...memory.departed.entries(), ...[...memory.known.entries()].map(([key, agent]) => [key, { agent, endedAtMs: input.nowMs }] as const)];
+  for (const [key, entry] of ended) {
+    // Only an agent program ends by itself; an Atlas conversation's row goes once its request does.
+    if (entry.agent.tool === 'atlas' || live.has(key) || departed.has(key) || !entry.agent.worktreeId || !worktreeIds.has(entry.agent.worktreeId)) continue;
+    // Only a session that read files left behind stays; one that left none just goes.
+    const uncommitted = input.activity.get(entry.agent.worktreeId)?.uncommitted ?? null;
+    if (uncommitted === 0 || (uncommitted === null && !memory.departed.has(key))) continue;
+    departed.set(key, memory.departed.get(key) ?? entry);
+  }
+  const departedAgents = [...departed.values()]
+    .map(entry => departedAgent(entry, creditedFilesOf(input.activity.get(entry.agent.worktreeId ?? ''), (holders.get(entry.agent.worktreeId ?? '')?.length ?? 0) + 1)))
+    .filter(agent => agent.seenKey === null || !input.seen.has(agent.seenKey));
+
+  const arrival = new Map<string, number>();
+  let nextArrival = memory.nextArrival;
+  const newcomers = built
+    .filter(entry => !memory.arrival.has(entry.agent.key))
+    .sort((a, b) => (a.startedAtMs ?? Number.MAX_SAFE_INTEGER) - (b.startedAtMs ?? Number.MAX_SAFE_INTEGER) || compareText(a.agent.key, b.agent.key));
+  for (const entry of built) {
+    const kept = memory.arrival.get(entry.agent.key);
+    if (kept !== undefined) arrival.set(entry.agent.key, kept);
+  }
+  for (const entry of newcomers) arrival.set(entry.agent.key, nextArrival++);
+  for (const agent of departedAgents) arrival.set(agent.key, memory.arrival.get(agent.key) ?? nextArrival++);
+
+  const agents = [...built.map(entry => entry.agent), ...departedAgents];
+  const order = (agent: RunningAgent) => arrival.get(agent.key) ?? Number.MAX_SAFE_INTEGER;
+  const groups = RUNNING_GROUP_ORDER.map(key => ({ key, agents: agents.filter(agent => agent.group === key).sort((a, b) => order(a) - order(b)) })).filter(
+    group => group.agents.length > 0,
+  );
+  const board: RunningBoard = {
+    groups,
+    counts: {
+      agents: built.length,
+      subagents: built.reduce((sum, entry) => sum + entry.agent.allSubagents.length, 0),
+      worktrees: new Set(input.worktrees.map(worktree => worktree.id)).size,
+    },
+    stateSaidBy: agents.length === 1 ? 'word' : 'heading',
+  };
+  return {
+    board,
+    memory: {
+      hands: memory.hands,
+      arrival,
+      nextArrival,
+      known: new Map(built.map(entry => [entry.known.key, entry.known])),
+      departed,
+    },
+  };
+}
+
+/** Every agent of the board in list order. */
+export const boardAgents = (board: RunningBoard): RunningAgent[] => board.groups.flatMap(group => group.agents);
+
+const seenListeners = new Set<() => void>();
+let seenKeys: ReadonlySet<string> = new Set();
+
+/**
+ * The finishes the person has looked at, in page memory only: a reload forgets them, so a finished
+ * agent may show once more.
+ */
+export const runningSeen = {
+  read: (): ReadonlySet<string> => seenKeys,
+  subscribe(listener: () => void) {
+    seenListeners.add(listener);
+    return () => {
+      seenListeners.delete(listener);
+    };
+  },
+  mark(key: string) {
+    if (seenKeys.has(key)) return;
+    seenKeys = new Set([...seenKeys, key]);
+    seenListeners.forEach(listener => listener());
+  },
+  reset() {
+    seenKeys = new Set();
+    seenListeners.forEach(listener => listener());
+  },
+};
