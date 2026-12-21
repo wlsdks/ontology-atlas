@@ -93,7 +93,7 @@ pub fn slim_pointer(plan: &AbsorptionPlan) -> String {
     } else {
         "\n"
     };
-    let mut pointer = trim(&lines.join("\n")).replace('\n', line_break);
+    let mut pointer = trim(&collapse_blank_runs(&lines.join("\n"))).replace('\n', line_break);
     for section in &kept {
         pointer.push_str(line_break);
         pointer.push_str(line_break);
@@ -101,6 +101,25 @@ pub fn slim_pointer(plan: &AbsorptionPlan) -> String {
     }
     pointer.push_str(line_break);
     pointer
+}
+
+/// Three or more line breaks in a row become two, in the lines Atlas writes; a kept section is
+/// appended after this, byte for byte.
+fn collapse_blank_runs(text: &str) -> String {
+    let mut collapsed = String::with_capacity(text.len());
+    let mut run = 0usize;
+    for character in text.chars() {
+        if character == '\n' {
+            run += 1;
+            if run > 2 {
+                continue;
+            }
+        } else {
+            run = 0;
+        }
+        collapsed.push(character);
+    }
+    collapsed
 }
 
 #[cfg(test)]
