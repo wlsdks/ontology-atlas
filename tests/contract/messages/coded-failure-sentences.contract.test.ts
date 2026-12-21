@@ -124,12 +124,12 @@ function codedArguments(code: string): string[] {
  */
 const BUILT_AT_RUN_TIME: { where: string; argument: string; codes: (files: ShippedFile[]) => string[] }[] = [
   {
-    // `wait_with_deadline` is handed its timeout code by its callers in the same file.
+    // `run_in_own_group` is handed its timeout code by its callers in the same file.
     where: 'src-tauri/src/git/runner.rs',
     argument: 'timeout_code',
     codes: (files) => {
       const runner = files.find(({ where }) => where === 'src-tauri/src/git/runner.rs')!.code;
-      return [...runner.matchAll(/wait_with_deadline\([^;]*?"([a-z-]+)"/g)].map(([, code]) => code!);
+      return [...runner.matchAll(/run_in_own_group\([^;]*?"([a-z-]+)"/g)].map(([, code]) => code!);
     },
   },
   {
