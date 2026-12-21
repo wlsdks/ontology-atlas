@@ -16,7 +16,7 @@ mod load;
 mod merged_count;
 mod worktrees;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -262,12 +262,14 @@ pub fn work_status_set_file_pulse(on: bool) {
 }
 
 /// Memory and CPU per worktree and per session the page sends, by tool, and this Mac's memory, CPU
-/// and GPU, sampled at most once in 4 s. `None` while switched off, while a sample runs, and on every platform but macOS.
+/// and GPU, sampled at most once in 4 s. For a session whose step start the page sends
+/// (`step_starts_ms`, by pid), also the cores of the programs that step started. `None` while switched off, while a sample runs, and on every platform but macOS.
 #[tauri::command(async)]
 pub fn work_status_load(
     sessions: State<'_, AcpSessions>,
     repository_path: String,
     session_pids: Option<Vec<u32>>,
+    step_starts_ms: Option<HashMap<u32, i64>>,
 ) -> Option<load::LoadRead> {
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
@@ -276,10 +278,14 @@ pub fn work_status_load(
             .iter()
             .map(|(pid, _)| *pid)
             .collect();
+        let session_pids = session_pids.unwrap_or_default();
         load::load_read(
             &agent_sessions::worktree_folders(&root),
-            &acp_pids,
-            &session_pids.unwrap_or_default(),
+            load::Asked {
+                acp_pids: &acp_pids,
+                session_pids: &session_pids,
+                step_starts_ms: step_starts_ms.as_ref(),
+            },
         )
     })
 }
