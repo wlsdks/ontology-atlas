@@ -51,7 +51,7 @@ function recentKey(record: LocalFsHandleRecord): string {
 }
 
 /** A damaged or refused file answers with an empty list beside its status; only these two mean the list is the folder's. */
-const wasRead = (status: 'ok' | 'missing' | 'malformed' | 'unavailable') => status === 'ok' || status === 'missing';
+const wasRead = (status: 'ok' | 'missing' | 'malformed' | 'unavailable' | 'newer') => status === 'ok' || status === 'missing';
 
 const NOTHING_READ: Kept = { rounds: null, projectSources: null, git: null };
 
