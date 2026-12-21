@@ -28,22 +28,24 @@ pub struct GitInitResult {
 /// user setup, and an existing repository is left alone (`reason: "already"`).
 #[tauri::command(async)]
 pub fn git_init(vault_path: String) -> Result<GitInitResult, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
 
-    // Inside a repo already: never create a nested one.
-    if let Some(root) = find_repo_root(&vault_dir)? {
-        let pathspec = vault_pathspec(&root, &vault_dir);
-        let changed = get_porcelain_status(&root, &pathspec)?.len();
-        return Ok(GitInitResult {
-            initialized: false,
-            reason: Some("already".into()),
-            repo_root: root.to_string_lossy().into_owned(),
-            branch: get_current_branch(&root),
-            changed_count: changed,
-        });
-    }
+        // Inside a repo already: never create a nested one.
+        if let Some(root) = find_repo_root(&vault_dir)? {
+            let pathspec = vault_pathspec(&root, &vault_dir);
+            let changed = get_porcelain_status(&root, &pathspec)?.len();
+            return Ok(GitInitResult {
+                initialized: false,
+                reason: Some("already".into()),
+                repo_root: root.to_string_lossy().into_owned(),
+                branch: get_current_branch(&root),
+                changed_count: changed,
+            });
+        }
 
-    init_repository(&vault_dir, &vault_dir)
+        init_repository(&vault_dir, &vault_dir)
+    })
 }
 
 /// Runs `git init` in `folder` and nothing else, then reads the new repository as the vault sees
@@ -93,30 +95,32 @@ fn host_platform() -> &'static str {
 /// nothing.
 #[tauri::command(async)]
 pub fn git_probe() -> GitProbe {
-    let platform = host_platform().to_string();
-    match git_version_command().output() {
-        Ok(out) if out.status.success() => {
-            let version = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            GitProbe {
-                installed: true,
-                version: if version.is_empty() {
-                    None
-                } else {
-                    Some(version)
-                },
-                platform,
+    crate::blocking::in_place(|| {
+        let platform = host_platform().to_string();
+        match git_version_command().output() {
+            Ok(out) if out.status.success() => {
+                let version = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                GitProbe {
+                    installed: true,
+                    version: if version.is_empty() {
+                        None
+                    } else {
+                        Some(version)
+                    },
+                    platform,
+                }
             }
+            // A non-zero exit still ran, so git is installed.
+            Ok(_) => GitProbe {
+                installed: true,
+                version: None,
+                platform,
+            },
+            Err(_) => GitProbe {
+                installed: false,
+                version: None,
+                platform,
+            },
         }
-        // A non-zero exit still ran, so git is installed.
-        Ok(_) => GitProbe {
-            installed: true,
-            version: None,
-            platform,
-        },
-        Err(_) => GitProbe {
-            installed: false,
-            version: None,
-            platform,
-        },
-    }
+    })
 }

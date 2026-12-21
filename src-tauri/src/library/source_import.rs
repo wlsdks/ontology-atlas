@@ -43,7 +43,9 @@ pub fn import_source_files(
     root_path: String,
     source_paths: Vec<String>,
 ) -> Result<Vec<SourceImportResult>, String> {
-    import_sources(&root_path, source_paths, &ImportControl::default())
+    crate::blocking::in_place(|| {
+        import_sources(&root_path, source_paths, &ImportControl::default())
+    })
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -65,39 +67,41 @@ pub fn import_offered_sources(
     import_id: String,
     progress: tauri::ipc::Channel<SourceImportProgress>,
 ) -> Result<Vec<SourceImportResult>, String> {
-    let Some(_folder) = ImportingFolder::claim(canonical_root(&root_path)?) else {
-        return Err("import-already-running".into());
-    };
-    let stop = Arc::new(AtomicBool::new(false));
-    running_imports()
-        .lock()
-        .unwrap_or_else(|err| err.into_inner())
-        .insert(import_id.clone(), stop.clone());
-    let last_sent = std::cell::Cell::new(None::<std::time::Instant>);
-    let report = |done: usize, total: usize| {
-        let now = std::time::Instant::now();
-        let recent = last_sent
-            .get()
-            .is_some_and(|at| now.duration_since(at) < PROGRESS_INTERVAL);
-        if done < total && recent {
-            return;
-        }
-        last_sent.set(Some(now));
-        let _ = progress.send(SourceImportProgress { done, total });
-    };
-    let outcome = import_sources(
-        &root_path,
-        source_paths,
-        &ImportControl {
-            stop: Some(&stop),
-            progress: Some(&report),
-        },
-    );
-    running_imports()
-        .lock()
-        .unwrap_or_else(|err| err.into_inner())
-        .remove(&import_id);
-    outcome
+    crate::blocking::in_place(|| {
+        let Some(_folder) = ImportingFolder::claim(canonical_root(&root_path)?) else {
+            return Err("import-already-running".into());
+        };
+        let stop = Arc::new(AtomicBool::new(false));
+        running_imports()
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .insert(import_id.clone(), stop.clone());
+        let last_sent = std::cell::Cell::new(None::<std::time::Instant>);
+        let report = |done: usize, total: usize| {
+            let now = std::time::Instant::now();
+            let recent = last_sent
+                .get()
+                .is_some_and(|at| now.duration_since(at) < PROGRESS_INTERVAL);
+            if done < total && recent {
+                return;
+            }
+            last_sent.set(Some(now));
+            let _ = progress.send(SourceImportProgress { done, total });
+        };
+        let outcome = import_sources(
+            &root_path,
+            source_paths,
+            &ImportControl {
+                stop: Some(&stop),
+                progress: Some(&report),
+            },
+        );
+        running_imports()
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .remove(&import_id);
+        outcome
+    })
 }
 
 pub(crate) fn import_sources(

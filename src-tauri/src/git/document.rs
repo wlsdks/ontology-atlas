@@ -52,93 +52,95 @@ pub fn git_document_diff(
     source: Option<String>,
     previous_path: Option<String>,
 ) -> Result<GitDocumentDiffResult, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let repo_root = require_repo_root(&vault_dir)?;
-    let vault_spec = vault_pathspec(&repo_root, &vault_dir);
-    let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
-    // Both names go into the pathspec so git pairs a rename; with only the new name
-    // every line reads as added.
-    let previous_rel = match previous_path
-        .as_deref()
-        .map(str::trim)
-        .filter(|p| !p.is_empty())
-    {
-        Some(previous) => Some(vault_document_path(previous, &vault_spec)?),
-        None => None,
-    };
-    const WHOLE: &str = "-U1000000";
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let repo_root = require_repo_root(&vault_dir)?;
+        let vault_spec = vault_pathspec(&repo_root, &vault_dir);
+        let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
+        // Both names go into the pathspec so git pairs a rename; with only the new name
+        // every line reads as added.
+        let previous_rel = match previous_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+        {
+            Some(previous) => Some(vault_document_path(previous, &vault_spec)?),
+            None => None,
+        };
+        const WHOLE: &str = "-U1000000";
 
-    if let Some(hash) = source.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        let src = validate_restore_source(hash)?;
-        let out = run_git(
-            &repo_root,
-            &[
-                "show",
-                WHOLE,
-                "--no-color",
-                "--format=",
-                // As `git_commit_diff`: a clean merge's combined diff is empty.
-                "--diff-merges=first-parent",
-                &src,
-                "--",
-                &repo_rel,
-            ],
-        )?;
-        if !out.success {
-            return Err(coded("restore-source-missing", ""));
+        if let Some(hash) = source.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let src = validate_restore_source(hash)?;
+            let out = run_git(
+                &repo_root,
+                &[
+                    "show",
+                    WHOLE,
+                    "--no-color",
+                    "--format=",
+                    // As `git_commit_diff`: a clean merge's combined diff is empty.
+                    "--diff-merges=first-parent",
+                    &src,
+                    "--",
+                    &repo_rel,
+                ],
+            )?;
+            if !out.success {
+                return Err(coded("restore-source-missing", ""));
+            }
+            return Ok(cap_document_diff(repo_rel, out.stdout, false));
         }
-        return Ok(cap_document_diff(repo_rel, out.stdout, false));
-    }
 
-    let rows = get_porcelain_status(&repo_root, &repo_rel)?;
-    let untracked = rows
-        .iter()
-        .any(|r| r.path == repo_rel && r.index == '?' && r.worktree == '?');
-    if untracked {
-        let raw = fs::read_to_string(repo_root.join(&repo_rel)).unwrap_or_default();
-        let mut diff = format!(
-            "diff --git a/{repo_rel} b/{repo_rel}\n--- /dev/null\n+++ b/{repo_rel}\n@@ -0,0 +1 @@\n"
-        );
-        for line in raw.lines() {
-            diff.push('+');
-            diff.push_str(line);
-            diff.push('\n');
+        let rows = get_porcelain_status(&repo_root, &repo_rel)?;
+        let untracked = rows
+            .iter()
+            .any(|r| r.path == repo_rel && r.index == '?' && r.worktree == '?');
+        if untracked {
+            let raw = fs::read_to_string(repo_root.join(&repo_rel)).unwrap_or_default();
+            let mut diff = format!(
+                "diff --git a/{repo_rel} b/{repo_rel}\n--- /dev/null\n+++ b/{repo_rel}\n@@ -0,0 +1 @@\n"
+            );
+            for line in raw.lines() {
+                diff.push('+');
+                diff.push_str(line);
+                diff.push('\n');
+            }
+            return Ok(cap_document_diff(repo_rel, diff, true));
         }
-        return Ok(cap_document_diff(repo_rel, diff, true));
-    }
-    let mut args: Vec<&str> = vec!["diff", WHOLE, "--no-color", "HEAD", "--", &repo_rel];
-    if let Some(previous) = previous_rel.as_deref() {
-        args.push(previous);
-    }
-    let out = run_git(&repo_root, &args)?;
-    let diff = if out.success {
-        out.stdout
-    } else {
-        let mut staged: Vec<&str> = vec!["diff", WHOLE, "--no-color", "--", &repo_rel];
+        let mut args: Vec<&str> = vec!["diff", WHOLE, "--no-color", "HEAD", "--", &repo_rel];
         if let Some(previous) = previous_rel.as_deref() {
-            staged.push(previous);
+            args.push(previous);
         }
-        run_git(&repo_root, &staged)
-            .map(|o| o.stdout)
-            .unwrap_or_default()
-    };
-    // A pure rename has no content lines, so the document itself is returned under a
-    // header that already says the name changed.
-    if previous_rel.is_some()
-        && !diff
-            .lines()
-            .any(|line| line.starts_with('+') || line.starts_with('-'))
-    {
-        let raw = fs::read_to_string(repo_root.join(&repo_rel)).unwrap_or_default();
-        let mut context = format!("diff --git a/{repo_rel} b/{repo_rel}\n@@ -1,1 +1,1 @@\n");
-        for line in raw.lines() {
-            context.push(' ');
-            context.push_str(line);
-            context.push('\n');
+        let out = run_git(&repo_root, &args)?;
+        let diff = if out.success {
+            out.stdout
+        } else {
+            let mut staged: Vec<&str> = vec!["diff", WHOLE, "--no-color", "--", &repo_rel];
+            if let Some(previous) = previous_rel.as_deref() {
+                staged.push(previous);
+            }
+            run_git(&repo_root, &staged)
+                .map(|o| o.stdout)
+                .unwrap_or_default()
+        };
+        // A pure rename has no content lines, so the document itself is returned under a
+        // header that already says the name changed.
+        if previous_rel.is_some()
+            && !diff
+                .lines()
+                .any(|line| line.starts_with('+') || line.starts_with('-'))
+        {
+            let raw = fs::read_to_string(repo_root.join(&repo_rel)).unwrap_or_default();
+            let mut context = format!("diff --git a/{repo_rel} b/{repo_rel}\n@@ -1,1 +1,1 @@\n");
+            for line in raw.lines() {
+                context.push(' ');
+                context.push_str(line);
+                context.push('\n');
+            }
+            return Ok(cap_document_diff(repo_rel, context, false));
         }
-        return Ok(cap_document_diff(repo_rel, context, false));
-    }
-    Ok(cap_document_diff(repo_rel, diff, false))
+        Ok(cap_document_diff(repo_rel, diff, false))
+    })
 }
 
 #[derive(Debug, Serialize)]
@@ -273,73 +275,75 @@ pub fn git_restore_file(
     source: String,
     over: RestoreOver,
 ) -> Result<GitRestoreResult, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let repo_root = require_repo_root(&vault_dir)?;
-    let vault_spec = vault_pathspec(&repo_root, &vault_dir);
-    let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
-    let src = validate_restore_source(&source)?;
-    let file = repo_root.join(&repo_rel);
-    let read_at = file_time(&file);
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let repo_root = require_repo_root(&vault_dir)?;
+        let vault_spec = vault_pathspec(&repo_root, &vault_dir);
+        let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
+        let src = validate_restore_source(&source)?;
+        let file = repo_root.join(&repo_rel);
+        let read_at = file_time(&file);
 
-    let rows = get_porcelain_status(&repo_root, &repo_rel)?;
-    let row = rows.iter().find(|r| r.path == repo_rel);
-    let previous_status = row.map(|r| classify_change(r).to_string());
-    if src == "HEAD"
-        && let Some(r) = row
-        && ((r.index == '?' && r.worktree == '?') || r.index == 'A')
-    {
-        return Err(coded("restore-untracked", ""));
-    }
-
-    let show = run_git(&repo_root, &["show", &format!("{src}:{repo_rel}")])?;
-    if !show.success {
-        return Err(coded("restore-source-missing", ""));
-    }
-    match fs::read_to_string(&file) {
-        Ok(current) => {
-            if let Some(difference) =
-                identity_difference(&read_identity(&current), &read_identity(&show.stdout))
-            {
-                return Err(coded("restore-identity-mismatch", difference));
-            }
+        let rows = get_porcelain_status(&repo_root, &repo_rel)?;
+        let row = rows.iter().find(|r| r.path == repo_rel);
+        let previous_status = row.map(|r| classify_change(r).to_string());
+        if src == "HEAD"
+            && let Some(r) = row
+            && ((r.index == '?' && r.worktree == '?') || r.index == 'A')
+        {
+            return Err(coded("restore-untracked", ""));
         }
-        // A deleted document has no identity to disagree with.
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-        // Any other read failure means the identity guard did not run, so the write stops.
-        Err(err) => return Err(coded("restore-identity-check-failed", err)),
-    }
 
-    let as_shown = match over {
-        RestoreOver::ReadAt(shown) => read_at == Some(shown),
-        RestoreOver::Deleted => read_at.is_none(),
-        RestoreOver::Unchanged => row.is_none(),
-    };
-    if !as_shown || file_time(&file) != read_at {
-        return Err(coded("restore-changed-since", ""));
-    }
+        let show = run_git(&repo_root, &["show", &format!("{src}:{repo_rel}")])?;
+        if !show.success {
+            return Err(coded("restore-source-missing", ""));
+        }
+        match fs::read_to_string(&file) {
+            Ok(current) => {
+                if let Some(difference) =
+                    identity_difference(&read_identity(&current), &read_identity(&show.stdout))
+                {
+                    return Err(coded("restore-identity-mismatch", difference));
+                }
+            }
+            // A deleted document has no identity to disagree with.
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            // Any other read failure means the identity guard did not run, so the write stops.
+            Err(err) => return Err(coded("restore-identity-check-failed", err)),
+        }
 
-    let run = run_git(
-        &repo_root,
-        &[
-            "restore",
-            &format!("--source={src}"),
-            "--worktree",
-            "--staged",
-            "--",
-            &repo_rel,
-        ],
-    )?;
-    if !run.success {
-        return Err(coded(
-            "git-restore-failed",
-            first_nonempty_line(&run.stderr).unwrap_or_default(),
-        ));
-    }
+        let as_shown = match over {
+            RestoreOver::ReadAt(shown) => read_at == Some(shown),
+            RestoreOver::Deleted => read_at.is_none(),
+            RestoreOver::Unchanged => row.is_none(),
+        };
+        if !as_shown || file_time(&file) != read_at {
+            return Err(coded("restore-changed-since", ""));
+        }
 
-    Ok(GitRestoreResult {
-        restored: true,
-        path: repo_rel,
-        source: src,
-        previous_status,
+        let run = run_git(
+            &repo_root,
+            &[
+                "restore",
+                &format!("--source={src}"),
+                "--worktree",
+                "--staged",
+                "--",
+                &repo_rel,
+            ],
+        )?;
+        if !run.success {
+            return Err(coded(
+                "git-restore-failed",
+                first_nonempty_line(&run.stderr).unwrap_or_default(),
+            ));
+        }
+
+        Ok(GitRestoreResult {
+            restored: true,
+            path: repo_rel,
+            source: src,
+            previous_status,
+        })
     })
 }

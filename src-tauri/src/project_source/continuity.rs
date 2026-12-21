@@ -204,83 +204,85 @@ pub(crate) fn inspect_project_source_continuity(
     vault_root: String,
     target_slug: String,
 ) -> Result<ProjectSourceContinuityInspection, String> {
-    let selected_source = canonical_source_root(&source_root)?;
-    let vault = canonical_root(&vault_root)?;
-    let slug = normalize_relative_path(&target_slug)?;
-    if slug.extension().is_some() || slug.as_os_str().is_empty() {
-        return Err("continuity target must be a vault slug without an extension".into());
-    }
-    let target_path = vault.join(&slug).with_extension("md");
-    let target_metadata = fs::symlink_metadata(&target_path).map_err(|err| err.to_string())?;
-    if !target_metadata.file_type().is_file() || target_metadata.file_type().is_symlink() {
-        return Err("continuity target must be an existing regular vault file".into());
-    }
-    let canonical_target =
-        crate::verbatim::canonicalize(&target_path).map_err(|err| err.to_string())?;
-    if !canonical_target.starts_with(&vault) {
-        return Err("continuity target must stay inside the selected vault".into());
-    }
-    let repo_root = git::find_repo_root(&selected_source)?
-        .ok_or_else(|| "meaning transition continuity requires a Git source".to_string())?;
-    let relative_target = canonical_target
-        .strip_prefix(&repo_root)
-        .ok()
-        .map(|path| path.to_string_lossy().replace('\\', "/"));
-    let archive = vault.join(".ontology-atlas/meaning-transitions");
-    let relative_archive = archive.strip_prefix(&repo_root).ok().map(|path| {
-        let mut value = path.to_string_lossy().replace('\\', "/");
-        if !value.ends_with('/') {
-            value.push('/');
+    crate::blocking::in_place(|| {
+        let selected_source = canonical_source_root(&source_root)?;
+        let vault = canonical_root(&vault_root)?;
+        let slug = normalize_relative_path(&target_slug)?;
+        if slug.extension().is_some() || slug.as_os_str().is_empty() {
+            return Err("continuity target must be a vault slug without an extension".into());
         }
-        value
-    });
-    let (fingerprint, truncated, files) = git_continuity_observation(
-        &repo_root,
-        relative_target.as_deref(),
-        relative_archive.as_deref(),
-    )?;
-    if truncated {
-        return Err("meaning transition continuity inventory is truncated".into());
-    }
-    let head = run_source_git(&repo_root, &["rev-parse", "HEAD"])?;
-    let revision = String::from_utf8_lossy(&head).trim().to_string();
-    let status = run_source_git(
-        &repo_root,
-        &[
-            "status",
-            "--porcelain=v1",
-            "--no-renames",
-            "-z",
-            "--untracked-files=all",
-        ],
-    )?;
-    let visible_dirty = status
-        .split(|byte| *byte == 0)
-        .filter(|row| !row.is_empty())
-        .any(|row| {
-            let relative = status_path(row).unwrap_or_default();
-            !continuity_excluded(
-                &relative,
-                relative_target.as_deref(),
-                relative_archive.as_deref(),
-            )
+        let target_path = vault.join(&slug).with_extension("md");
+        let target_metadata = fs::symlink_metadata(&target_path).map_err(|err| err.to_string())?;
+        if !target_metadata.file_type().is_file() || target_metadata.file_type().is_symlink() {
+            return Err("continuity target must be an existing regular vault file".into());
+        }
+        let canonical_target =
+            crate::verbatim::canonicalize(&target_path).map_err(|err| err.to_string())?;
+        if !canonical_target.starts_with(&vault) {
+            return Err("continuity target must stay inside the selected vault".into());
+        }
+        let repo_root = git::find_repo_root(&selected_source)?
+            .ok_or_else(|| "meaning transition continuity requires a Git source".to_string())?;
+        let relative_target = canonical_target
+            .strip_prefix(&repo_root)
+            .ok()
+            .map(|path| path.to_string_lossy().replace('\\', "/"));
+        let archive = vault.join(".ontology-atlas/meaning-transitions");
+        let relative_archive = archive.strip_prefix(&repo_root).ok().map(|path| {
+            let mut value = path.to_string_lossy().replace('\\', "/");
+            if !value.ends_with('/') {
+                value.push('/');
+            }
+            value
         });
-    let canonical = repo_root.to_string_lossy().to_string();
-    Ok(ProjectSourceContinuityInspection {
-        source: ProjectSourceInspection {
-            root_path: canonical.clone(),
-            source_id: source_digest(&[b"git", canonical.as_bytes()]),
-            kind: "git".into(),
-            revision,
-            fingerprint,
-            dirty: Some(visible_dirty),
-            truncated: false,
-            files,
-        },
-        scope: "meaning-transition-continuity-v1".into(),
-        exclusions: ProjectSourceContinuityExclusions {
-            target: relative_target,
-            archive_prefix: relative_archive,
-        },
+        let (fingerprint, truncated, files) = git_continuity_observation(
+            &repo_root,
+            relative_target.as_deref(),
+            relative_archive.as_deref(),
+        )?;
+        if truncated {
+            return Err("meaning transition continuity inventory is truncated".into());
+        }
+        let head = run_source_git(&repo_root, &["rev-parse", "HEAD"])?;
+        let revision = String::from_utf8_lossy(&head).trim().to_string();
+        let status = run_source_git(
+            &repo_root,
+            &[
+                "status",
+                "--porcelain=v1",
+                "--no-renames",
+                "-z",
+                "--untracked-files=all",
+            ],
+        )?;
+        let visible_dirty = status
+            .split(|byte| *byte == 0)
+            .filter(|row| !row.is_empty())
+            .any(|row| {
+                let relative = status_path(row).unwrap_or_default();
+                !continuity_excluded(
+                    &relative,
+                    relative_target.as_deref(),
+                    relative_archive.as_deref(),
+                )
+            });
+        let canonical = repo_root.to_string_lossy().to_string();
+        Ok(ProjectSourceContinuityInspection {
+            source: ProjectSourceInspection {
+                root_path: canonical.clone(),
+                source_id: source_digest(&[b"git", canonical.as_bytes()]),
+                kind: "git".into(),
+                revision,
+                fingerprint,
+                dirty: Some(visible_dirty),
+                truncated: false,
+                files,
+            },
+            scope: "meaning-transition-continuity-v1".into(),
+            exclusions: ProjectSourceContinuityExclusions {
+                target: relative_target,
+                archive_prefix: relative_archive,
+            },
+        })
     })
 }

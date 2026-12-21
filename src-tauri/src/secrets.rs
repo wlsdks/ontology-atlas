@@ -102,20 +102,22 @@ fn secret_set_blocking(provider: String, secret: String) -> Result<SecretStatus,
 
 #[tauri::command(async)]
 pub fn secret_status(provider: String) -> Result<SecretStatus, String> {
-    let known = validate_provider(&provider)?;
-    match entry(&provider)?.get_password() {
-        Ok(secret) => Ok(SecretStatus {
-            provider: known.to_string(),
-            stored: true,
-            last4: Some(tail4(&secret)),
-        }),
-        // Every keychain error reads as absent: a locked keychain must not block the screen.
-        Err(_) => Ok(SecretStatus {
-            provider: known.to_string(),
-            stored: false,
-            last4: None,
-        }),
-    }
+    crate::blocking::in_place(|| {
+        let known = validate_provider(&provider)?;
+        match entry(&provider)?.get_password() {
+            Ok(secret) => Ok(SecretStatus {
+                provider: known.to_string(),
+                stored: true,
+                last4: Some(tail4(&secret)),
+            }),
+            // Every keychain error reads as absent: a locked keychain must not block the screen.
+            Err(_) => Ok(SecretStatus {
+                provider: known.to_string(),
+                stored: false,
+                last4: None,
+            }),
+        }
+    })
 }
 
 /// Not a tauri command, so the key never crosses the IPC boundary.

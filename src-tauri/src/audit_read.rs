@@ -428,17 +428,19 @@ pub struct Begin {
 }
 #[tauri::command(async)]
 pub fn audit_read_prepare(window: tauri::WebviewWindow) -> Result<Option<String>, String> {
-    #[cfg(not(any(unix, windows)))]
-    {
-        let _ = window;
-        Ok(None)
-    }
-    #[cfg(any(unix, windows))]
-    {
-        let id = registry().prepare(window.label(), Instant::now())?;
-        start_sweeper(registry().clone());
-        Ok(Some(id))
-    }
+    crate::blocking::in_place(|| {
+        #[cfg(not(any(unix, windows)))]
+        {
+            let _ = window;
+            Ok(None)
+        }
+        #[cfg(any(unix, windows))]
+        {
+            let id = registry().prepare(window.label(), Instant::now())?;
+            start_sweeper(registry().clone());
+            Ok(Some(id))
+        }
+    })
 }
 #[tauri::command(async)]
 pub fn audit_read_begin(
@@ -446,23 +448,25 @@ pub fn audit_read_begin(
     reader_id: String,
     root_path: String,
 ) -> Result<Begin, String> {
-    let mut op = registry().take(window.label(), &reader_id, Instant::now())?;
-    if op.session.is_some() {
-        return Err(FAILED.into());
-    }
-    op.session = Session::open(&root_path)?;
-    op.valid(Instant::now())?;
-    let Some(session) = &op.session else {
-        return Ok(Begin {
-            missing: true,
-            size: 0,
-        });
-    };
-    let size = session.initial.len;
-    op.restore(Instant::now())?;
-    Ok(Begin {
-        missing: false,
-        size,
+    crate::blocking::in_place(|| {
+        let mut op = registry().take(window.label(), &reader_id, Instant::now())?;
+        if op.session.is_some() {
+            return Err(FAILED.into());
+        }
+        op.session = Session::open(&root_path)?;
+        op.valid(Instant::now())?;
+        let Some(session) = &op.session else {
+            return Ok(Begin {
+                missing: true,
+                size: 0,
+            });
+        };
+        let size = session.initial.len;
+        op.restore(Instant::now())?;
+        Ok(Begin {
+            missing: false,
+            size,
+        })
     })
 }
 #[tauri::command(async)]
@@ -471,21 +475,25 @@ pub fn audit_read_pull(
     reader_id: String,
     cursor: u64,
 ) -> Result<tauri::ipc::Response, String> {
-    let mut op = registry().take(window.label(), &reader_id, Instant::now())?;
-    let bytes = op.session.as_mut().ok_or(FAILED)?.pull(cursor)?;
-    op.valid(Instant::now())?;
-    op.restore(Instant::now())?;
-    Ok(tauri::ipc::Response::new(bytes))
+    crate::blocking::in_place(|| {
+        let mut op = registry().take(window.label(), &reader_id, Instant::now())?;
+        let bytes = op.session.as_mut().ok_or(FAILED)?.pull(cursor)?;
+        op.valid(Instant::now())?;
+        op.restore(Instant::now())?;
+        Ok(tauri::ipc::Response::new(bytes))
+    })
 }
 #[tauri::command(async)]
 pub fn audit_read_finish(window: tauri::WebviewWindow, reader_id: String) -> Result<(), String> {
-    let op = registry().take(window.label(), &reader_id, Instant::now())?;
-    let session = op.session.as_ref().ok_or(FAILED)?;
-    if session.cursor != session.initial.len {
-        return Err(FAILED.into());
-    }
-    session.validate()?;
-    op.valid(Instant::now())
+    crate::blocking::in_place(|| {
+        let op = registry().take(window.label(), &reader_id, Instant::now())?;
+        let session = op.session.as_ref().ok_or(FAILED)?;
+        if session.cursor != session.initial.len {
+            return Err(FAILED.into());
+        }
+        session.validate()?;
+        op.valid(Instant::now())
+    })
 }
 #[tauri::command(async)]
 pub fn audit_read_cancel(window: tauri::WebviewWindow, reader_id: String) {

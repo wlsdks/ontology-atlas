@@ -60,20 +60,22 @@ pub fn hash_vault_files(
     root_path: String,
     relative_paths: Vec<String>,
 ) -> Result<Vec<VaultFileHash>, String> {
-    if relative_paths.len() > FILES_PER_HASH_CALL_MAX {
-        return Err(TOO_MANY_FILES.into());
-    }
-    let mut hashes = Vec::with_capacity(relative_paths.len());
-    for relative_path in relative_paths {
-        let sha256 = resolve_existing_inside(&root_path, &relative_path)
-            .and_then(|path| hash_path(&path))
-            .ok();
-        hashes.push(VaultFileHash {
-            relative_path,
-            sha256,
-        });
-    }
-    Ok(hashes)
+    crate::blocking::in_place(|| {
+        if relative_paths.len() > FILES_PER_HASH_CALL_MAX {
+            return Err(TOO_MANY_FILES.into());
+        }
+        let mut hashes = Vec::with_capacity(relative_paths.len());
+        for relative_path in relative_paths {
+            let sha256 = resolve_existing_inside(&root_path, &relative_path)
+                .and_then(|path| hash_path(&path))
+                .ok();
+            hashes.push(VaultFileHash {
+                relative_path,
+                sha256,
+            });
+        }
+        Ok(hashes)
+    })
 }
 
 #[cfg(test)]

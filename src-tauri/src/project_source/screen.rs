@@ -28,8 +28,10 @@ fn probe_granted(vault: &VaultRoot, folder: &Path) -> Option<SourceProbe> {
 /// Every project's bound code folder. O(the binding file).
 #[tauri::command(async)]
 pub(crate) fn read_project_source_bindings(vault_path: String) -> ProjectSourceBindings {
-    open_vault(&vault_path).map_or_else(ProjectSourceBindings::unavailable, |vault| {
-        project_source::read_project_source_bindings(vault.path())
+    crate::blocking::in_place(|| {
+        open_vault(&vault_path).map_or_else(ProjectSourceBindings::unavailable, |vault| {
+            project_source::read_project_source_bindings(vault.path())
+        })
     })
 }
 
@@ -41,11 +43,13 @@ pub(crate) fn read_project_source(
     project_slug: String,
     scope: ProjectSourceScope,
 ) -> ProjectSourceReading {
-    let Some(vault) = open_vault(&vault_path) else {
-        return ProjectSourceReading::unavailable(&project_slug);
-    };
-    project_source::read_project_source(&vault, &project_slug, &scope, |folder| {
-        probe_granted(&vault, folder)
+    crate::blocking::in_place(|| {
+        let Some(vault) = open_vault(&vault_path) else {
+            return ProjectSourceReading::unavailable(&project_slug);
+        };
+        project_source::read_project_source(&vault, &project_slug, &scope, |folder| {
+            probe_granted(&vault, folder)
+        })
     })
 }
 
@@ -57,10 +61,12 @@ pub(crate) fn propose_project_source(
     project_slug: String,
     scope: ProjectSourceScope,
 ) -> Option<ProposedProjectSource> {
-    let vault = open_vault(&vault_path)?;
-    let probe = probe_granted(&vault, vault.path())?;
-    let declared = project_source::declared_source(&vault, &project_slug, &scope);
-    project_source::propose_project_source(&declared, &project_slug, &probe)
+    crate::blocking::in_place(|| {
+        let vault = open_vault(&vault_path)?;
+        let probe = probe_granted(&vault, vault.path())?;
+        let declared = project_source::declared_source(&vault, &project_slug, &scope);
+        project_source::propose_project_source(&declared, &project_slug, &probe)
+    })
 }
 
 /// Measures `root_path`, or the folder the project is bound to, and stores the receipt. One walk of
@@ -72,24 +78,26 @@ pub(crate) fn measure_project_source(
     scope: ProjectSourceScope,
     root_path: Option<String>,
 ) -> ProjectSourceMeasurement {
-    let Some(vault) = open_vault(&vault_path) else {
-        return ProjectSourceMeasurement::Failed {
-            failure: ProjectSourceFailure::SidecarUnavailable,
+    crate::blocking::in_place(|| {
+        let Some(vault) = open_vault(&vault_path) else {
+            return ProjectSourceMeasurement::Failed {
+                failure: ProjectSourceFailure::SidecarUnavailable,
+            };
         };
-    };
-    let now_ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| {
-            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
-        });
-    project_source::measure_project_source(
-        &vault,
-        &project_slug,
-        &scope,
-        root_path.as_deref().map(Path::new),
-        &to_iso_string(now_ms),
-        |folder| probe_granted(&vault, folder),
-    )
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |elapsed| {
+                i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+            });
+        project_source::measure_project_source(
+            &vault,
+            &project_slug,
+            &scope,
+            root_path.as_deref().map(Path::new),
+            &to_iso_string(now_ms),
+            |folder| probe_granted(&vault, folder),
+        )
+    })
 }
 
 #[cfg(test)]

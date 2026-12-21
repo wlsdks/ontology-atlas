@@ -75,7 +75,7 @@ fn runs_as_appimage(
 /// Async: an AppImage's first Connect copies the program, which must not hold the window.
 #[tauri::command(async)]
 pub fn mcp_bundled_server(app: tauri::AppHandle) -> BundledServer {
-    match resolve_bundled_binary() {
+    crate::blocking::in_place(|| match resolve_bundled_binary() {
         Ok(path) if path.is_file() => match path_for_agents(&app, path) {
             Ok(path) => BundledServer {
                 path: Some(path.to_string_lossy().into_owned()),
@@ -101,7 +101,7 @@ pub fn mcp_bundled_server(app: tauri::AppHandle) -> BundledServer {
             available: false,
             reason: Some(reason),
         },
-    }
+    })
 }
 
 /// The copy Connect installed in this run: both screens that ask on mount share one install, and

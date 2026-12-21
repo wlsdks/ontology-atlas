@@ -28,7 +28,7 @@ pub(crate) fn read_vault_text_file(
     root_path: String,
     relative_path: String,
 ) -> Result<TauriTextFile, String> {
-    read_vault_text_file_pausing(&root_path, &relative_path, &|_| {})
+    crate::blocking::in_place(|| read_vault_text_file_pausing(&root_path, &relative_path, &|_| {}))
 }
 
 /// [`read_vault_text_file`], with `after_read` called between the read and the second look at
@@ -114,8 +114,10 @@ pub(crate) fn read_vault_text_tail(
     relative_path: String,
     max_lines: usize,
 ) -> Result<String, String> {
-    let path = resolve_existing_inside(&root_path, &relative_path)?;
-    read_text_tail(&path, max_lines, MAX_TEXT_TAIL_BYTES).map_err(|err| err.to_string())
+    crate::blocking::in_place(|| {
+        let path = resolve_existing_inside(&root_path, &relative_path)?;
+        read_text_tail(&path, max_lines, MAX_TEXT_TAIL_BYTES).map_err(|err| err.to_string())
+    })
 }
 
 const MAX_TEXT_TAIL_BYTES: u64 = 1024 * 1024;
@@ -156,8 +158,10 @@ pub(crate) fn read_vault_binary_file(
     root_path: String,
     relative_path: String,
 ) -> Result<tauri::ipc::Response, String> {
-    let path = resolve_existing_inside(&root_path, &relative_path)?;
-    read_stamped_bytes(&path).map(tauri::ipc::Response::new)
+    crate::blocking::in_place(|| {
+        let path = resolve_existing_inside(&root_path, &relative_path)?;
+        read_stamped_bytes(&path).map(tauri::ipc::Response::new)
+    })
 }
 
 /// Whole milliseconds since 1970, rounded down, negative before it: the integer the WebView gets as

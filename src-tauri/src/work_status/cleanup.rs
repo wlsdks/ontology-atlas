@@ -174,41 +174,43 @@ pub fn work_status_cleanup_plan(
     sessions: State<'_, AcpSessions>,
     repository_path: String,
 ) -> Result<PlanView, String> {
-    let chosen = super::granted_root(&repository_path).map_err(str::to_string)?;
-    if held().running {
-        return Err("cleanup-running".into());
-    }
-    let toplevel = super::git_read::git_read(&chosen, &["rev-parse", "--show-toplevel"])
-        .map_err(|_| "unreadable".to_string())?;
-    let root =
-        crate::canonical_source_root(toplevel.trim()).map_err(|_| "ungranted".to_string())?;
-    let acp_pids: Vec<u32> = sessions
-        .session_roots()
-        .iter()
-        .map(|(pid, _)| *pid)
-        .collect();
-    let plan = fetch_and_plan(&root, holders(&acp_pids)).map_err(str::to_string)?;
-    let id = uuid::Uuid::new_v4().to_string();
-    let shown = PlanView {
-        plan_id: id.clone(),
-        base_branch: plan.base_branch.clone(),
-        fetch: plan.fetch,
-        remove: plan.remove.iter().map(view).collect(),
-        kept: plan
-            .kept
+    crate::blocking::in_place(|| {
+        let chosen = super::granted_root(&repository_path).map_err(str::to_string)?;
+        if held().running {
+            return Err("cleanup-running".into());
+        }
+        let toplevel = super::git_read::git_read(&chosen, &["rev-parse", "--show-toplevel"])
+            .map_err(|_| "unreadable".to_string())?;
+        let root =
+            crate::canonical_source_root(toplevel.trim()).map_err(|_| "ungranted".to_string())?;
+        let acp_pids: Vec<u32> = sessions
+            .session_roots()
             .iter()
-            .map(|(item, reason)| KeptView {
-                item: view(item),
-                reason: reason.clone(),
-            })
-            .collect(),
-    };
-    held().offered = Some(Offered {
-        id,
-        at: Instant::now(),
-        plan,
-    });
-    Ok(shown)
+            .map(|(pid, _)| *pid)
+            .collect();
+        let plan = fetch_and_plan(&root, holders(&acp_pids)).map_err(str::to_string)?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let shown = PlanView {
+            plan_id: id.clone(),
+            base_branch: plan.base_branch.clone(),
+            fetch: plan.fetch,
+            remove: plan.remove.iter().map(view).collect(),
+            kept: plan
+                .kept
+                .iter()
+                .map(|(item, reason)| KeptView {
+                    item: view(item),
+                    reason: reason.clone(),
+                })
+                .collect(),
+        };
+        held().offered = Some(Offered {
+            id,
+            at: Instant::now(),
+            plan,
+        });
+        Ok(shown)
+    })
 }
 
 /// Takes the offered plan when `plan_id` names it and it is still fresh.
@@ -236,28 +238,30 @@ pub fn work_status_cleanup_run(
     plan_id: String,
     on_event: Channel<CleanupEvent>,
 ) -> Result<(), String> {
-    let log = log_at(&app)?;
-    let plan = take_plan(&plan_id).map_err(str::to_string)?;
-    let acp_pids: Vec<u32> = sessions
-        .session_roots()
-        .iter()
-        .map(|(pid, _)| *pid)
-        .collect();
-    std::thread::spawn(move || {
-        let fresh = || holders(&acp_pids);
-        let inputs = RunInputs {
-            holders: &fresh,
-            log: &log,
-            recheck: true,
-        };
-        let removals = act::run(&plan, &inputs, &mut |event| {
-            let _ = on_event.send(event);
+    crate::blocking::in_place(|| {
+        let log = log_at(&app)?;
+        let plan = take_plan(&plan_id).map_err(str::to_string)?;
+        let acp_pids: Vec<u32> = sessions
+            .session_roots()
+            .iter()
+            .map(|(pid, _)| *pid)
+            .collect();
+        std::thread::spawn(move || {
+            let fresh = || holders(&acp_pids);
+            let inputs = RunInputs {
+                holders: &fresh,
+                log: &log,
+                recheck: true,
+            };
+            let removals = act::run(&plan, &inputs, &mut |event| {
+                let _ = on_event.send(event);
+            });
+            let mut held = held();
+            held.running = false;
+            held.ran = Some((plan_id, plan.root.clone(), removals));
         });
-        let mut held = held();
-        held.running = false;
-        held.ran = Some((plan_id, plan.root.clone(), removals));
-    });
-    Ok(())
+        Ok(())
+    })
 }
 
 /// Put back what the run `run_id` removed, until the dialog closes.
@@ -268,27 +272,29 @@ pub fn work_status_cleanup_put_back(
     run_id: String,
     on_event: Channel<CleanupEvent>,
 ) -> Result<(), String> {
-    let log = log_at(&app)?;
-    let (root, removals) = {
-        let mut held = held();
-        match held.ran.take() {
-            Some((id, root, removals)) if id == run_id && !held.running => {
-                held.running = true;
-                (root, removals)
+    crate::blocking::in_place(|| {
+        let log = log_at(&app)?;
+        let (root, removals) = {
+            let mut held = held();
+            match held.ran.take() {
+                Some((id, root, removals)) if id == run_id && !held.running => {
+                    held.running = true;
+                    (root, removals)
+                }
+                other => {
+                    held.ran = other;
+                    return Err("cleanup-nothing-to-put-back".into());
+                }
             }
-            other => {
-                held.ran = other;
-                return Err("cleanup-nothing-to-put-back".into());
-            }
-        }
-    };
-    std::thread::spawn(move || {
-        act::put_back(&root, &removals, &log, &mut |event| {
-            let _ = on_event.send(event);
+        };
+        std::thread::spawn(move || {
+            act::put_back(&root, &removals, &log, &mut |event| {
+                let _ = on_event.send(event);
+            });
+            held().running = false;
         });
-        held().running = false;
-    });
-    Ok(())
+        Ok(())
+    })
 }
 
 /// The dialog closed: Put back ends, and the log keeps each branch and sha.
