@@ -335,14 +335,7 @@
     },
     "//": "Security floors for transitive dependencies whose parents still accept vulnerable versions, including source-map-js (GHSA-68fv-2mgg-jv7q). Remove each floor when every parent range excludes the vulnerable versions.",
     "overrides": {
-      "brace-expansion@<1.1.21": "1.1.21",
-      "brace-expansion@>=4.0.0 <5.0.12": "5.0.12",
-      "nanoid@<3.3.17": "3.3.18",
-      "postcss@<8.5.23": "8.5.23",
-      "undici@>=7.0.0 <7.30.1": "7.30.1",
-      "js-yaml@>=4.0.0 <4.3.2": "4.3.2",
       "source-map-js@<1.2.2": "1.2.2",
-      "handlebars@>=4.0.0 <4.7.10": "4.7.10",
       "minimatch@>=7.0.0 <11.0.10": "11.0.10",
       "cross-spawn@>=7.0.0 <7.1.2": "7.1.2"
     }
