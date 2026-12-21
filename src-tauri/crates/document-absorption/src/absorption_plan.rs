@@ -166,6 +166,24 @@ mod tests {
     }
 
     #[test]
+    fn a_slug_never_joins_the_source_and_heading_with_a_doubled_or_trailing_hyphen() {
+        let plan = plan_absorption(
+            "## Commit rules -\na\n## - Testing\nb\n## Rules\nc",
+            "AGENTS-",
+            &|_| false,
+        );
+        let slugs: Vec<_> = plan
+            .sections
+            .iter()
+            .filter_map(|section| section.target_slug.as_deref())
+            .collect();
+        assert_eq!(
+            slugs,
+            ["agents-commit-rules", "agents-testing", "agents-rules"]
+        );
+    }
+
+    #[test]
     fn two_sections_with_one_heading_get_different_slugs() {
         let plan = plan_absorption("## Rules\na\n## Rules\nb", "x", &|_| false);
         let slugs: Vec<_> = plan
