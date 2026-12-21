@@ -95,9 +95,7 @@ pub(crate) use vault::scope::{
     canonical_root, canonical_source_root, resolve_existing_inside, vault_root_rejection,
 };
 #[cfg(not(unix))]
-pub(crate) use vault::scope::{
-    ensure_inside_canonical, resolve_directory_target_inside, resolve_write_target_inside,
-};
+pub(crate) use vault::scope::{resolve_directory_target_inside, resolve_write_target_inside};
 use vault::watch::VaultWatcherState;
 #[cfg(target_os = "macos")]
 use webview_verify::stays_out_of_sight;

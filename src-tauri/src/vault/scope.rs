@@ -265,24 +265,44 @@ fn create_folders_below(
     ancestor: &Path,
     folder: &Path,
 ) -> Result<(), String> {
-    use ::confined_files::{HeldFolder, HeldFolderError};
-    let refused = |error: HeldFolderError| match error {
-        HeldFolderError::Elsewhere { .. } => {
-            "resolved path must stay inside the selected vault".to_string()
-        }
-        HeldFolderError::Io(error) => error.to_string(),
-    };
+    use ::confined_files::HeldFolder;
     let missing = folder
         .strip_prefix(ancestor)
         .map_err(|_| "write target must stay inside the selected vault".to_string())?;
-    let mut held = HeldFolder::open(real_ancestor).map_err(refused)?;
+    let mut held = HeldFolder::open(real_ancestor).map_err(held_refusal)?;
     for part in missing.components() {
         let Component::Normal(name) = part else {
             return Err("write target must stay inside the selected vault".into());
         };
-        held = held.open_or_create_child(name).map_err(refused)?;
+        held = held.open_or_create_child(name).map_err(held_refusal)?;
     }
     Ok(())
+}
+
+/// A held folder's refusal as the words every vault write answers with.
+#[cfg(windows)]
+pub(crate) fn held_refusal(error: ::confined_files::HeldFolderError) -> String {
+    match error {
+        ::confined_files::HeldFolderError::Elsewhere { .. } => {
+            "resolved path must stay inside the selected vault".to_string()
+        }
+        ::confined_files::HeldFolderError::Io(error) => error.to_string(),
+    }
+}
+
+/// The folder of `target`, a real path from [`resolve_write_target_inside`], held open and checked
+/// on its handle, with the name to write in it. Every Windows write of a vault or library file
+/// goes through it, so a junction swapped in after the path was resolved is refused and no file
+/// is created by its path.
+#[cfg(windows)]
+pub(crate) fn held_parent(
+    target: &Path,
+) -> Result<(::confined_files::HeldFolder, &std::ffi::OsStr), String> {
+    let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {
+        return Err("write target must include a file name".into());
+    };
+    let held = ::confined_files::HeldFolder::open(folder).map_err(held_refusal)?;
+    Ok((held, name))
 }
 
 #[cfg(not(any(unix, windows)))]

@@ -451,15 +451,7 @@ fn write_noting_conflict(
         let _ = mode;
         let path = resolve_write_target_inside(root_path, relative_path)?;
         after_validation();
-        let (Some(folder), Some(file_name)) = (path.parent(), path.file_name()) else {
-            return Err("write target must include a file name".into());
-        };
-        let folder = ::confined_files::HeldFolder::open(folder).map_err(|error| match error {
-            ::confined_files::HeldFolderError::Elsewhere { .. } => {
-                "resolved path must stay inside the selected vault".to_string()
-            }
-            ::confined_files::HeldFolderError::Io(error) => error.to_string(),
-        })?;
+        let (folder, file_name) = super::scope::held_parent(&path)?;
         windows_checks::check_writable(&path)
             .map_err(|error| read_only_refusal(relative_path, &error))?;
         folder

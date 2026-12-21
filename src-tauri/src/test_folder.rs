@@ -108,6 +108,33 @@ pub(crate) fn rewrite_keeping_its_time(path: &Path, bytes: &[u8]) {
     assert_eq!(now.ok(), Some(modified), "the time did not stay");
 }
 
+/// What a write that checked `folder` by its path finds after the check: the folder moved aside to
+/// `parked` and a junction at its name that leads to `outside`. Everything in `outside` afterwards
+/// is what a write carried out of the vault; the junction itself is removed first.
+#[cfg(windows)]
+pub(crate) fn swap_in_junction(folder: &Path, parked: &Path, outside: &Path) {
+    std::fs::rename(folder, parked).expect("the folder moved aside");
+    let mut mklink = std::process::Command::new("cmd");
+    crate::child_process::no_console::hide_console(&mut mklink);
+    let made = mklink
+        .args(["/C", "mklink", "/J"])
+        .arg(folder)
+        .arg(outside)
+        .output()
+        .expect("mklink ran");
+    assert!(made.status.success(), "{made:?}");
+}
+
+/// The names in `outside` once the junction at `folder` is gone: what a write carried there.
+#[cfg(windows)]
+pub(crate) fn carried_out(folder: &Path, outside: &Path) -> Vec<std::ffi::OsString> {
+    std::fs::remove_dir(folder).ok();
+    std::fs::read_dir(outside)
+        .expect("the outside folder")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect()
+}
+
 /// Where the search index of the app's tests lives: one folder per test process, named once and
 /// set in `vault_index::INDEX_DIR_OVERRIDE_ENV` before any test reads it. The folder is made with
 /// the first holder and removed with the last, so a run leaves none behind whether each test has
