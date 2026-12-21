@@ -1,6 +1,7 @@
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
-import { type NativeErrorLookup, nativeErrorMessage } from '../desktop-shell/native-error';
+import { nativeErrorMessage } from '../desktop-shell/native-error';
+import type { FailureLookup } from '../failures/failure-code';
 
 /**
  * Typed wrappers over the Tauri commands in `src-tauri/src/git/`, which owns the contract. The
@@ -441,6 +442,6 @@ export async function gitFetch(vaultPath: string): Promise<GitFetchResult | null
  * Rust answers `<code>: <git's own words>` (`src-tauri/src/coded_error.rs`): the sentence is chosen
  * here in the reader's locale, with git's stderr in parentheses. No lookup returns it untouched.
  */
-export function gitErrorMessage(error: unknown, lookup?: NativeErrorLookup): string {
+export function gitErrorMessage(error: unknown, lookup?: FailureLookup): string {
   return nativeErrorMessage(error, lookup);
 }

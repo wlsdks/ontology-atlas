@@ -36,7 +36,8 @@ export type ChatWaitChoice = 'allow_once' | 'reject_once';
  * or an earlier press already answered it. `failed`: the answer did not go, and the request stays.
  */
 export type ChatWaitResponse = 'sent' | 'answeredThere' | 'failed';
-export type ChatWaitResponder = (choice: ChatWaitChoice) => void;
+/** Returns `answeredThere` when the request was answered in its own conversation first; throws when the answer did not go. */
+export type ChatWaitResponder = (choice: ChatWaitChoice) => void | 'answeredThere';
 
 const CHOICES: ReadonlySet<string> = new Set<ChatWaitChoice>(['allow_once', 'reject_once']);
 
@@ -97,8 +98,7 @@ export const chatWaits = {
     if (!responder) return 'answeredThere';
     responders.delete(key);
     try {
-      responder(choice);
-      return 'sent';
+      return responder(choice) === 'answeredThere' ? 'answeredThere' : 'sent';
     } catch {
       if (waits.has(key) && !responders.has(key)) responders.set(key, responder);
       return 'failed';
@@ -141,7 +141,7 @@ export function usePublishChatWait(wait: PublishedChatWait | null, responder?: C
     return chatWaits.answerBy(key, (choice) => {
       const current = latest.current;
       if (!current) throw new Error('This request has no answer here.');
-      current(choice);
+      return current(choice);
     });
   }, [key, answers]);
   // Every render: a door is written afresh each time, and `hold` keeps a wait that did not change.

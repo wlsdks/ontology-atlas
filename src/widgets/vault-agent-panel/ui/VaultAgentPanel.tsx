@@ -112,7 +112,8 @@ export function VaultAgentPanel({
   const listRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [transcriptScrolled, setTranscriptScrolled] = useState(false);
-  const focusAfterStopRef = useRef(false);
+  // Stop, Apply and Cancel each remove the control that had focus; the box takes it back.
+  const focusInputWhenSettledRef = useRef(false);
 
   const conceptGaps = useVaultConceptGaps(open);
   const panelRef = usePanelDismissal({ open, onClose });
@@ -168,12 +169,13 @@ export function VaultAgentPanel({
     if (open && takesFocusOnOpenRef.current) inputRef.current?.focus();
   }, [open, takesFocusOnOpenRef]);
 
-  // Stop returns the person to an empty box once the turn has let go of it.
+  // Stop returns the person to an empty box once the turn has let go of it; Apply and Cancel once the card settles.
+  const approvalStatus = agent.approval?.status ?? null;
   useEffect(() => {
-    if (!focusAfterStopRef.current || agent.running) return;
-    focusAfterStopRef.current = false;
+    if (!focusInputWhenSettledRef.current || agent.running || approvalStatus === 'pending' || approvalStatus === 'applying') return;
+    focusInputWhenSettledRef.current = false;
     inputRef.current?.focus();
-  }, [agent.running]);
+  }, [agent.running, approvalStatus]);
 
   const appliedTally = agent.sessionSummary.concepts + agent.sessionSummary.relations;
   useRecentChanges({ open, vaultPath: readableVaultPath, appliedTally, setRecentChanges });
@@ -353,6 +355,9 @@ export function VaultAgentPanel({
               onHoverSlug={onHoverSlug}
               onPrefill={prefill}
               onOpenModels={() => void navigate(AGENTS_MODELS_ADDRESS)}
+              onDecide={() => {
+                focusInputWhenSettledRef.current = true;
+              }}
               answererSelect={answererSelect}
               onAcceptScope={() => {
                 if (consentKey) acceptScope(consentKey);
@@ -378,7 +383,7 @@ export function VaultAgentPanel({
               canSend={canSend}
               onSubmit={submit}
               onStop={() => {
-                focusAfterStopRef.current = true;
+                focusInputWhenSettledRef.current = true;
                 agent.stop();
               }}
             />

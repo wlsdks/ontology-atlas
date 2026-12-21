@@ -8,7 +8,7 @@ import {
   jevSecretSet,
   type JevSecretStatus,
 } from '@/shared/lib/llm-connection/tauri-jev';
-import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-error-lookup';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
 import { ArmedChip } from '../settings-primitives';
 import { DraftFoot, KeyDraftForm } from './KeyDraftForm';
@@ -37,7 +37,7 @@ export function JevRow({
 }) {
   const t = useTranslations('agents.models');
   const tJev = useTranslations('agents.models.jev');
-  const nativeErrors = useNativeErrorLookup();
+  const failureLookup = useFailureLookup();
   const [error, setError] = useState<string | null>(null);
   const stored = status?.stored === true;
 
@@ -132,7 +132,7 @@ export function JevRow({
                         if (next) onStatus(next);
                         announce(`${tJev('name')} · ${t('cleared')}`);
                       } catch (caughtError) {
-                        setError(secretErrorMessage(caughtError, nativeErrors));
+                        setError(secretErrorMessage(caughtError, failureLookup));
                       }
                     }}
                   />

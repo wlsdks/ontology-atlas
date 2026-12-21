@@ -504,8 +504,8 @@ and strings only the rooms read.
 ## Acceptance criteria (slice 1)
 
 New checks go in `src-tauri/src/work_status/agent_sessions/session_files/`, the unit test
-`src/shared/lib/work-status/signals/session-board.test.ts`, the answer's unit test beside
-`src/features/acp-session/model/permissions/permission-answer.ts`, and a new `tests/e2e/running-list.spec.ts`,
+`src/shared/lib/work-status/signals/running-board.test.ts`, the answer's unit test
+`src/features/acp-session/model/permissions/running-answer.test.ts`, and a new `tests/e2e/running-list.spec.ts`,
 "the list spec".
 
 1. **The step is on the row.** Given steps `cd /long && cargo test -p x`, `cat > $S/pr.md <<'E'` and a 42-line
@@ -686,3 +686,8 @@ answer to an outside agent.
   keeps Failed or quiet second, because quiet is trouble the person must see at a glance. Open there for an outside
   terminal moved to Later. Criteria 4 and 5 merged; a criterion for answering was added; Risk 1 is now the glance
   yes, and the old Risks 1 and 3 merged into Risk 3. No owner question was answered by this change.
+- 2026-12-21: built as slice 1. The board model is `running-board.ts`, not `session-board.ts`, since it holds
+  programs and worktrees as well as sessions, and the answer's test is `running-answer.test.ts`. A readability
+  round put the question first at title size, not display size, and dropped the state word on a waiting row: the
+  question and its buttons say it (`docs/research/2026-12-21-readability-beyond-type-size.md`). Seconds show only
+  within an active first minute.

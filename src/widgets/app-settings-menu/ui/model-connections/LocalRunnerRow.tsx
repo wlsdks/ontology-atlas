@@ -6,7 +6,7 @@ import {
   sourceModelVerify,
   LOCAL_PROVIDER,
 } from '@/shared/lib/llm-connection/tauri-secrets';
-import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-error-lookup';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import {
   clearLocalEndpoint,
   hostOfBaseUrl,
@@ -70,7 +70,7 @@ export function LocalRunnerRow({
   announce: Announce;
 }) {
   const t = useTranslations('agents.models');
-  const nativeErrors = useNativeErrorLookup();
+  const failureLookup = useFailureLookup();
   const active = activeRunner === runner.id;
   const savedHere = runnerForBaseUrl(local.baseUrl) === runner.id;
   const address = runner.id === 'custom' ? (savedHere ? local.baseUrl : '') : runner.defaultBaseUrl;
@@ -147,7 +147,7 @@ export function LocalRunnerRow({
       }
       announce(`${label} · ${statusWord(done)}`);
     } catch (error) {
-      setVerify({ kind: 'done', url: target, reason: 'failed', models: [], detail: secretErrorMessage(error, nativeErrors) });
+      setVerify({ kind: 'done', url: target, reason: 'failed', models: [], detail: secretErrorMessage(error, failureLookup) });
       announce(`${label} · ${t('statusFailed')}`);
     } finally {
       // Success or failure, this call was logged — so the count moves immediately.

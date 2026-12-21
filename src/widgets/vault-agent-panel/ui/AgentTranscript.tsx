@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 
 import { AGENT_ROUND_CAP, CONSTRUCTION_ROUND_CAP } from '@/features/vault-agent';
 import type { AgentEvent, AgentTurn } from '@/features/vault-agent';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { LLM_AUDIT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/llm-audit-log';
 import { workingShimmer } from '@/shared/lib/agent-chat/working-ink';
 import { cn } from '@/shared/lib/cn';
@@ -23,7 +24,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { answerMarkdown, CITATION_HREF_PREFIX, citedSlugOf, citedSlugsOf } from '../model/citation-markdown';
 import { conceptTitle, type ConceptName } from '../model/concept-names';
-import { ERROR_COPY_KEY, errorRepair, isTurnErrorCode, providerDetailOf } from '../model/turn-error';
+import { ERROR_COPY_KEY, errorRepair, isTurnErrorCode, knownTurnFailure, providerDetailOf } from '../model/turn-error';
 import { piecesOf, readCharsOf, subjectEchoes } from '../model/transcript-view';
 import { AgentToolRows } from './AgentToolRows';
 
@@ -198,6 +199,7 @@ function TranscriptEvent({
 }) {
   const t = useTranslations('vaultAgentPanel');
   const tChat = useTranslations('acpChat');
+  const failureLookup = useFailureLookup();
   switch (event.kind) {
     case 'user': {
       const { focusedSlug, focusedTitle } = event.screenContext;
@@ -282,13 +284,14 @@ function TranscriptEvent({
         const key = ERROR_COPY_KEY[event.code];
         const values = { destination: destination.name, host: destination.host, path: LLM_AUDIT_LOG_RELATIVE_PATH };
         const detail = providerDetailOf(event.text, t(`notice.${key}`));
+        const known = knownTurnFailure(event.code, detail, failureLookup);
         const repair = errorRepair(event.code);
         return (
           <ChatErrorCard
             testId="agent-error"
-            data-error-code={event.code}
+            data-error-code={known?.code ?? event.code}
             title={t(`error.${key}.title`, values)}
-            hint={t(`error.${key}.hint`, values)}
+            hint={known?.sentence ?? t(`error.${key}.hint`, values)}
           >
             <div className={CHAT_ERROR_ACTIONS_CLASS}>
               {repair === 'openModels' ? (

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import type { NativeErrorLookup } from "@/shared/lib/desktop-shell/native-error";
+import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { gitErrorMessage, gitFetch, gitPull, gitPushOnly, gitSetRemote } from "@/shared/lib/git/tauri-git";
 import type { GitRemoteState, RemoteAction } from "../lib/remote-state";
 import type { Translator } from "../lib/translator";
@@ -8,7 +8,7 @@ export function useGitRemote({
   vaultPath,
   t,
   refresh,
-  nativeErrors,
+  failureLookup,
   hasChanges,
   setConfirming,
   setPushOptIn,
@@ -21,7 +21,7 @@ export function useGitRemote({
   vaultPath: string | null;
   t: Translator;
   refresh: () => Promise<void>;
-  nativeErrors: NativeErrorLookup;
+  failureLookup: FailureLookup;
   hasChanges: boolean;
   setConfirming: (open: boolean) => void;
   setPushOptIn: (optIn: boolean) => void;
@@ -87,20 +87,20 @@ export function useGitRemote({
           const firstSend = remoteState === "never-sent";
           if (!currentBranch || !headHash) throw "push-state-changed";
           const r = await gitPushOnly(vaultPath, currentBranch, headHash, upstream, firstSend);
-          if (r?.pushed && !r.upstreamSet && r.message) failure = gitErrorMessage(r.message, nativeErrors);
+          if (r?.pushed && !r.upstreamSet && r.message) failure = gitErrorMessage(r.message, failureLookup);
           else if (r?.pushed)
             notice = firstSend
               ? t("remoteDoneFirstSend", { branch: currentBranch })
               : t("remoteDonePush");
           // The reason first, in the reader's language; the bare git command is the
           // fallback for a push failure Rust had no code for.
-          else if (r?.message) failure = gitErrorMessage(r.message, nativeErrors);
+          else if (r?.message) failure = gitErrorMessage(r.message, failureLookup);
           else if (r?.guidance) failure = r.guidance;
         }
         /* Announced after the re-read, so the notice never stands beside stale counts. */
         await refresh();
       } catch (error) {
-        failure = gitErrorMessage(error, nativeErrors);
+        failure = gitErrorMessage(error, failureLookup);
         // A stale branch or folder is actionable only after its status is read again.
         await refresh();
       } finally {
@@ -109,7 +109,7 @@ export function useGitRemote({
         setRemoteBusy(null);
       }
     },
-    [vaultPath, refresh, t, nativeErrors, remoteSummary, hasChanges, setConfirming, setPushOptIn, remoteState, currentBranch, headHash, upstream],
+    [vaultPath, refresh, t, failureLookup, remoteSummary, hasChanges, setConfirming, setPushOptIn, remoteState, currentBranch, headHash, upstream],
   );
 
   /** Register a remote: stores the address and never sends; sending is its own press. */
@@ -137,7 +137,7 @@ export function useGitRemote({
         saved = true;
       }
     } catch (error) {
-      setRemoteError(gitErrorMessage(error, nativeErrors));
+      setRemoteError(gitErrorMessage(error, failureLookup));
     } finally {
       // The press ends when git answers, not after the re-read below.
       setRemoteRunning(false);
@@ -145,7 +145,7 @@ export function useGitRemote({
     if (!saved) return;
     await refresh();
     setOriginJustSaved(false);
-  }, [vaultPath, remoteUrl, refresh, t, nativeErrors, setOriginJustSaved]);
+  }, [vaultPath, remoteUrl, refresh, t, failureLookup, setOriginJustSaved]);
 
   return {
     remoteOpen,

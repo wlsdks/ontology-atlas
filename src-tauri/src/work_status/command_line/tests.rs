@@ -1,0 +1,299 @@
+use super::{
+    FULL_MAX_CHARS, MASK, PushTarget, StepKind, WORDS_MAX_CHARS, is_secret_name, mask_secrets,
+    read_command, target_line,
+};
+
+fn words(command: &str) -> Vec<String> {
+    read_command(command, None).line.words
+}
+
+fn shown(command: &str) -> String {
+    words(command).join(" ")
+}
+
+fn kind(command: &str) -> Option<StepKind> {
+    read_command(command, None).line.kind
+}
+
+/// Acceptance criterion 1: the three planted steps read as the rows must show them.
+#[test]
+fn the_lead_in_goes_a_heredoc_names_its_file_and_a_script_its_program() {
+    assert_eq!(
+        words("cd /long && cargo test -p x"),
+        ["cargo", "test", "-p", "x"]
+    );
+
+    let heredoc = "cat > $S/pr.md <<'E'\n## Summary\nA body line\nE\n";
+    assert_eq!(shown(heredoc), "cat > pr.md");
+    assert_eq!(read_command(heredoc, None).line.script_lines, None);
+
+    let body: String = (0..42).map(|line| format!("print({line})\n")).collect();
+    let script = format!("python3 - <<'PY'\n{body}PY\n");
+    let read = read_command(&script, Some("Count session lengths"));
+    assert_eq!(read.line.words, ["python3"]);
+    assert_eq!(read.line.script_lines, Some(42));
+    assert_eq!(
+        read.line.description.as_ref().map(|text| text.text()),
+        Some("Count session lengths")
+    );
+    assert_eq!(read_command(&script, None).line.description, None);
+    assert_eq!(read_command(&script, None).line.script_lines, Some(42));
+
+    let inline = "python3 -c \"import json\nprint(1)\nprint(2)\"";
+    let read = read_command(inline, None);
+    assert_eq!(read.line.words, ["python3"]);
+    assert_eq!(read.line.script_lines, Some(3));
+}
+
+#[test]
+fn every_kind_of_lead_in_is_dropped_and_a_leading_sleep_stays() {
+    for (command, expected) in [
+        ("export A=1; cd x && pnpm test", "pnpm test"),
+        (
+            "FOO=1 BAR=\"a b\" cargo build --release",
+            "cargo build --release",
+        ),
+        ("env -u X FOO=1 timeout 600 cargo test", "cargo test"),
+        ("timeout -s KILL 30s nice -n 10 make", "make"),
+        ("# comment\ncd a\nnohup node server.js", "node server.js"),
+        ("source ~/.zshrc && caffeinate -i pnpm build", "pnpm build"),
+        ("sleep 200 && gh run view", "sleep 200"),
+        ("cd /x", "cd /x"),
+        ("set -euo pipefail\nuv run pytest -q", "uv run pytest -q"),
+        ("{ cargo test; } 2>&1 | tail -20", "cargo test"),
+        ("(cd sub && make test)", "make test"),
+        ("cargo test 2>&1 >/dev/null | tail", "cargo test"),
+        ("bash -lc 'cd x && pnpm lint'", "pnpm lint"),
+    ] {
+        assert_eq!(shown(command), expected, "{command}");
+    }
+}
+
+#[test]
+fn a_loop_or_block_shows_its_program_and_a_line_count() {
+    let read = read_command("for f in a b; do wc -l \"$f\"; done", Some("Count lines"));
+    assert_eq!(read.line.words, ["wc"]);
+    assert_eq!(read.line.script_lines, Some(1));
+    let read = read_command("while true\ndo\n  curl -s x\n  sleep 5\ndone", None);
+    assert_eq!(read.line.words, ["curl"]);
+    assert_eq!(read.line.script_lines, Some(5));
+    assert_eq!(read.line.kind, None);
+}
+
+#[test]
+fn a_tee_from_a_heredoc_names_its_file_and_an_output_file_its_name() {
+    assert_eq!(shown("tee /tmp/a/notes.md <<EOF\nx\nEOF"), "tee notes.md");
+    assert_eq!(
+        shown("pnpm test > /tmp/x/run.log 2>&1"),
+        "pnpm test > run.log"
+    );
+    assert_eq!(
+        shown("git commit -F - <<'MSG'\nfix: x\nMSG"),
+        "git commit -F -"
+    );
+}
+
+#[test]
+fn secret_named_values_are_masked_in_the_words_the_full_text_and_the_push() {
+    let command = "API_TOKEN=marker1 GH_TOKEN='marker2' DB_PASSWORD=\"marker3 x\" \
+                   curl -H 'Authorization: Bearer marker4' -H \"X-Api-Key: marker5\" \
+                   --token marker6 --client-secret=marker7 \
+                   https://user:marker8@example.com/?access_token=marker9&page=2 \
+                   ghp_0123456789abcdefghij0123 && git push https://u:marker10@host/r.git main";
+    let read = read_command(command, None);
+    let payload = serde_json::to_string(&read).expect("serializes");
+    assert!(!payload.contains("marker"), "{payload}");
+    assert!(!payload.contains("ghp_0123"));
+    assert!(payload.contains(MASK));
+    assert!(payload.contains("page=2"), "a plain value stays");
+
+    let full = read.line.full.expect("a command has its whole text");
+    assert!(full.contains("API_TOKEN=••••"));
+    assert!(full.contains("Authorization: ••••'"));
+
+    let heredoc = "cat > .env <<EOF\nOPENAI_API_KEY=sk-abc\nSTRIPE_SECRET: xyz\nEOF";
+    let full = read_command(heredoc, None).line.full.expect("full");
+    assert!(!full.contains("sk-abc") && !full.contains("xyz"), "{full}");
+}
+
+#[test]
+fn a_planted_marker_survives_nowhere_in_a_payload() {
+    let read = read_command("API_TOKEN=marker && echo $API_TOKEN", None);
+    let payload = serde_json::to_string(&read).expect("serializes");
+    assert!(!payload.contains("=marker"), "{payload}");
+    assert!(
+        !format!("{:?}", read.line).contains("echo"),
+        "Debug names no word"
+    );
+}
+
+#[test]
+fn secret_names_follow_the_rule() {
+    for name in [
+        "API_TOKEN",
+        "gh_token",
+        "OPENAI_API_KEY",
+        "client-secret",
+        "DB_PASSWORD",
+        "Authorization",
+        "x-api-key",
+        "AWS_SECRET_ACCESS_KEY",
+        "--token",
+        "NPM_AUTH",
+        "cookie",
+    ] {
+        assert!(is_secret_name(name), "{name}");
+    }
+    for name in [
+        "PATH",
+        "HOME",
+        "KEYBOARD",
+        "monkey",
+        "sort",
+        "PWD",
+        "max_tokens",
+        "name",
+    ] {
+        assert!(!is_secret_name(name), "{name}");
+    }
+    assert_eq!(mask_secrets("feat/token-auth"), "feat/token-auth");
+    assert_eq!(
+        mask_secrets("gh auth login --with-token < t"),
+        "gh auth login --with-token < t"
+    );
+}
+
+#[test]
+fn words_are_cut_only_between_arguments_and_never_inside_a_hangul_syllable() {
+    let long_argument = "가".repeat(30);
+    let command = format!("echo {}", [long_argument.as_str(); 8].join(" "));
+    let kept = words(&command);
+    let joined = kept.join(" ");
+    assert!(joined.chars().count() <= WORDS_MAX_CHARS);
+    assert!(
+        kept.iter().skip(1).all(|word| *word == long_argument),
+        "whole arguments only"
+    );
+    assert_eq!(kept.len(), 1 + 5, "4 + 5 × 31 = 159 characters");
+
+    // A first argument longer than the line keeps its first characters, never half a syllable.
+    let decomposed = "\u{1100}\u{1161}\u{11A8}".repeat(200);
+    let kept = words(&decomposed);
+    assert_eq!(kept.len(), 1);
+    let first = &kept[0];
+    assert!(first.ends_with('…'));
+    let body = first.trim_end_matches('…');
+    assert_eq!(body.chars().count() % 3, 0, "whole syllables only");
+
+    let full = read_command(&format!("echo {}", "x".repeat(10_000)), None)
+        .line
+        .full
+        .expect("full");
+    assert_eq!(full.chars().count(), FULL_MAX_CHARS);
+}
+
+#[test]
+fn control_and_direction_characters_never_reach_a_word() {
+    let kept = words("echo \"a\u{202E}b\u{1b}c\" 'line\nnext'");
+    assert_eq!(kept, ["echo", "\"abc\"", "'line next'"]);
+}
+
+#[test]
+fn a_kind_is_set_only_when_the_words_make_it_certain() {
+    for (command, expected) in [
+        ("cargo test -p x", Some(StepKind::Test)),
+        ("cargo +nightly nextest run", Some(StepKind::Test)),
+        ("cargo clippy --all-targets", Some(StepKind::Lint)),
+        ("cargo check", Some(StepKind::Typecheck)),
+        ("cargo build --release", Some(StepKind::Build)),
+        ("pnpm test", Some(StepKind::Test)),
+        ("pnpm test:contracts", Some(StepKind::Test)),
+        ("pnpm --filter web build", Some(StepKind::Build)),
+        ("npm run lint", Some(StepKind::Lint)),
+        ("pnpm exec vitest run x", Some(StepKind::Test)),
+        ("pnpm exec tsc --noEmit", Some(StepKind::Typecheck)),
+        ("npx playwright test", Some(StepKind::Test)),
+        ("pnpm install", Some(StepKind::Install)),
+        ("pip install -r r.txt", Some(StepKind::Install)),
+        ("python3 -m pytest -q", Some(StepKind::Test)),
+        ("./gradlew :app:test", Some(StepKind::Test)),
+        ("./gradlew assembleDebug", Some(StepKind::Build)),
+        ("xcodebuild test -scheme A", Some(StepKind::Test)),
+        ("xcodebuild -list", None),
+        ("go test ./...", Some(StepKind::Test)),
+        ("make", Some(StepKind::Build)),
+        ("pnpm checks:changed -- --run", None),
+        ("git status", None),
+        ("node scripts/x.mjs", None),
+        ("ls -la", None),
+    ] {
+        assert_eq!(kind(command), expected, "{command}");
+    }
+}
+
+#[test]
+fn an_explicit_git_push_names_its_remote_and_refspecs() {
+    let push = |command: &str| read_command(command, None).push;
+    assert_eq!(
+        push("git push -u origin fix/notes"),
+        Some(PushTarget {
+            remote: "origin".into(),
+            refspecs: vec!["fix/notes".into()]
+        })
+    );
+    assert_eq!(
+        push("cd x && git -C . push --force-with-lease origin HEAD:main"),
+        Some(PushTarget {
+            remote: "origin".into(),
+            refspecs: vec!["HEAD:main".into()]
+        })
+    );
+    assert_eq!(
+        push("git push origin"),
+        Some(PushTarget {
+            remote: "origin".into(),
+            refspecs: vec![]
+        })
+    );
+    assert_eq!(push("git push"), None, "no explicit remote");
+    assert_eq!(push("git push -u"), None);
+    assert_eq!(
+        push("git status && git push origin x"),
+        None,
+        "not the shown command"
+    );
+    assert_eq!(push("gitx push origin"), None);
+}
+
+#[test]
+fn a_target_is_one_masked_word_and_no_command() {
+    let line = target_line("https://h/?api_key=marker", None);
+    assert_eq!(line.words, [format!("https://h/?api_key={MASK}")]);
+    assert_eq!(line.full, None);
+    assert_eq!(line.kind, None);
+}
+
+#[test]
+fn nothing_odd_makes_the_rule_fail() {
+    for command in [
+        "",
+        " ",
+        "\"unclosed",
+        "'unclosed",
+        "$(unclosed",
+        "cat <<EOF",
+        "<<",
+        ">",
+        "2>&1",
+        "&&",
+        "a | | b",
+        "\\",
+        "for",
+        "echo `x",
+        "$'x",
+        "#only a comment",
+    ] {
+        let read = read_command(command, None);
+        assert!(read.line.words.join(" ").chars().count() <= WORDS_MAX_CHARS);
+    }
+}

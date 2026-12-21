@@ -23,6 +23,7 @@ const CODES: Array<[string, string, string]> = [
   ['organization-hand-no-free-name: organization/roles/role-2026-12-05', 'noFreeName', 'title'],
   ['organization-hand-changed-since: organization/roles/lead.md', 'changedSince', 'general'],
   ['organization-hand-undo-linked: organization/decisions/vendor-choice', 'undoLinked', 'general'],
+  ['organization-hand-half-written: organization/roles/lead.md', 'halfWritten', 'general'],
 ];
 
 describe('a hand write refused', () => {
@@ -48,7 +49,7 @@ describe('a hand write refused', () => {
     expect(readHandRefusal(judged)).toEqual({ sentence: 'general', field: 'general', code: judged, taken: null });
     expect(readHandRefusal('organization-hand-receipt: notes/x.md')).toMatchObject({ sentence: 'general', code: 'organization-hand-receipt: notes/x.md' });
     expect(readHandRefusal(new Error('io: denied'))).toMatchObject({ sentence: 'general', code: 'io: denied' });
-    expect(readHandRefusal('organization-hand-half-written', { undo: true })).toMatchObject({ sentence: 'undoGeneral', code: 'organization-hand-half-written' });
+    expect(readHandRefusal('organization-hand-half-written', { undo: true })).toMatchObject({ sentence: 'halfWritten', code: null });
   });
 
   it('has every sentence it can show in all four languages', () => {

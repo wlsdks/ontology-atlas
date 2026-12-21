@@ -3,8 +3,10 @@ import {
   LLM_AUDIT_LOG_RELATIVE_PATH,
   type LlmAuditEntry,
 } from '@/shared/lib/llm-connection/llm-audit-log';
+import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { Chip } from '@/shared/ui/controls/controls';
+import { useToast } from '@/shared/ui/toast/toast';
 import { cn } from '@/shared/lib/cn';
 import { SettingsGroupHeading } from '../settings-primitives';
 import { auditPurposeLabel, auditScopeLabel, formatAuditTime } from './audit-labels';
@@ -26,6 +28,8 @@ export function AuditSection({
 }) {
   const t = useTranslations('agents.models');
   const tBriefing = useTranslations('gitBriefing');
+  const toast = useToast();
+  const revealFailure = useRevealFailure();
   const hasLog = !error && Boolean(vaultRootPath) && total !== null && total > 0;
   return (
     <section aria-labelledby="ai-audit-title" className="min-w-0" data-testid="ai-audit-tail">
@@ -63,7 +67,7 @@ export function AuditSection({
             hoverInk="strong"
             hoverBorder="strong"
             data-testid="ai-audit-open"
-            onClick={() => void revealTauriVaultFile(vaultRootPath, LLM_AUDIT_LOG_RELATIVE_PATH)}
+            onClick={() => void revealTauriVaultFile(vaultRootPath, LLM_AUDIT_LOG_RELATIVE_PATH).catch((error: unknown) => toast.show(revealFailure(error), 'error'))}
             className={ROW_CHIP}
           >
             {t('auditOpen')}

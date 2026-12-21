@@ -80,7 +80,7 @@ impl PlainText {
     }
 }
 
-fn is_line_break(c: char) -> bool {
+pub(crate) fn is_line_break(c: char) -> bool {
     matches!(
         c,
         '\n' | '\r' | '\u{0B}' | '\u{0C}' | '\u{85}' | '\u{2028}' | '\u{2029}'
@@ -89,7 +89,7 @@ fn is_line_break(c: char) -> bool {
 
 /// Control characters, and the marks that reorder or embed right-to-left text, which could make a
 /// line look like other words on the screen.
-fn is_removed(c: char) -> bool {
+pub(crate) fn is_removed(c: char) -> bool {
     c.is_control()
         || matches!(
             c,

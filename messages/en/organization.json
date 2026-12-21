@@ -606,6 +606,7 @@
         "fileChanged": "The folder changed while saving. Try again.",
         "changedSince": "The file was changed since, so nothing was undone.",
         "undoLinked": "Another document links to this one, so nothing was undone. Undo that relation first.",
+        "halfWritten": "Only part of this was saved, and that part could not be undone. Check the documents on the map before you try again.",
         "general": "This could not be saved, and nothing was written.",
         "undoGeneral": "This could not be undone, and nothing was changed.",
         "partOfRing": "This would make a piece of work part of itself, through the steps already inside it.",

@@ -36,6 +36,10 @@ pub(crate) async fn open_vault_in_finder(root_path: String) -> Result<(), String
 }
 
 pub(crate) fn open_vault_in_finder_blocking(root_path: String) -> Result<(), String> {
+    vault_in_finder(root_path).map_err(crate::app_shell::reveal_failure)
+}
+
+fn vault_in_finder(root_path: String) -> Result<(), String> {
     // Only reveal a folder the user granted; an XSS must not open Finder anywhere.
     let root = canonical_root(&root_path)?;
     // A `.app` passes `is_dir()` and `open` would launch it; the same gate as the vault
@@ -91,7 +95,7 @@ mod tests {
     #[test]
     fn open_vault_in_finder_rejects_non_directory_root() {
         let error = open_vault_in_finder_blocking("/path/that/does/not/exist".into()).unwrap_err();
-        assert!(!error.is_empty());
+        assert!(error.starts_with("reveal-failed: "), "{error}");
     }
 
     #[test]

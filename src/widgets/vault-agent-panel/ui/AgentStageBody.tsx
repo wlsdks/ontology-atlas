@@ -3,9 +3,11 @@ import { useTranslations } from 'use-intl';
 
 import { ChangedThisConversation, UndoUnavailableNotice } from '@/features/agent-undo';
 import type { FirstWordsChip } from '@/features/vault-agent';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { LLM_AUDIT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/llm-audit-log';
 import { Button } from '@/shared/ui';
 
+import { approvalOutcome } from '../model/approval-outcome';
 import type { ConceptName } from '../model/concept-names';
 import type { AgentPanelStage } from '../model/panel-stage';
 import type { ConnectedCode } from '../model/use-connected-code';
@@ -33,6 +35,7 @@ export function AgentStageBody({
   onHoverSlug,
   onPrefill,
   onOpenModels,
+  onDecide,
   answererSelect,
   onAcceptScope,
   onOpenFolder,
@@ -56,6 +59,8 @@ export function AgentStageBody({
   onHoverSlug?: (slug: string | null) => void;
   onPrefill: (text: string) => void;
   onOpenModels: () => void;
+  /** Apply or Cancel was pressed: the card's buttons are about to go. */
+  onDecide: () => void;
   /** The picker of who answers, offered on the consent sheet too. */
   answererSelect: ReactNode;
   onAcceptScope: () => void;
@@ -63,6 +68,7 @@ export function AgentStageBody({
   onClose: () => void;
 }) {
   const t = useTranslations('vaultAgentPanel');
+  const failureLookup = useFailureLookup();
   switch (stage.kind) {
     case 'no-folder':
       return (
@@ -120,8 +126,15 @@ export function AgentStageBody({
           {agent.approval ? (
             <AgentToolApprovalCard
               approval={agent.approval}
-              onApply={() => void agent.apply()}
-              onCancel={agent.cancelApproval}
+              outcome={approvalOutcome(agent.approval.failures, { lookup: failureLookup, callFailed: t('approval.callFailed') })}
+              onApply={() => {
+                onDecide();
+                void agent.apply();
+              }}
+              onCancel={() => {
+                onDecide();
+                agent.cancelApproval();
+              }}
               labels={{
                 title: (count) => t('approval.title', { count }),
                 reason: {
@@ -137,6 +150,9 @@ export function AgentStageBody({
                 applied: t('approval.applied'),
                 cancelled: t('approval.cancelled'),
                 failed: (count) => t('approval.failed', { count }),
+                unconfirmed: (count) => t('approval.unconfirmed', { count }),
+                rowNotWritten: t('approval.rowNotWritten'),
+                rowUnconfirmed: t('approval.rowUnconfirmed'),
               }}
             />
           ) : null}

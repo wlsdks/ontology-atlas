@@ -177,7 +177,7 @@ pub(crate) enum Failure {
 }
 
 impl Failure {
-    /// The codes the screen already branches on (`messages/<locale>.json` `nativeErrors`).
+    /// The codes the screen already branches on (`messages/<locale>/failures.json`).
     pub(crate) fn coded(&self) -> String {
         use crate::coded_error::coded;
         match self {

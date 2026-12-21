@@ -1,6 +1,7 @@
-//! The kernel's per-process records through `libproc`: the pid listing, a process's BSD record,
-//! its working folder, its executable and its resource usage. Each answer is copied out of a
-//! buffer exactly the size the call is told, so nothing here reads past what the kernel wrote.
+//! The kernel's per-process records through `libproc`: the pid listing, a process's BSD record
+//! and its short form, its working folder, its executable and its resource usage. Each answer is
+//! copied out of a buffer exactly the size the call is told, so nothing here reads past what the
+//! kernel wrote.
 
 use std::mem::{MaybeUninit, size_of};
 
@@ -35,6 +36,31 @@ fn process_record<T: Copy>(pid: libc::pid_t, flavor: libc::c_int) -> Option<T> {
 /// `PROC_PIDTBSDINFO`: owner, parent, name and start time.
 pub(crate) fn bsd_info(pid: libc::pid_t) -> Option<libc::proc_bsdinfo> {
     process_record(pid, libc::PROC_PIDTBSDINFO)
+}
+
+/// What `PROC_PIDT_SHORTBSDINFO` says of a process that is kept: its parent, its real user and its
+/// kernel name (at most 16 bytes); its other fields are dropped here.
+pub(crate) struct ShortRecord {
+    pub(crate) parent: u32,
+    pub(crate) real_uid: libc::uid_t,
+    pub(crate) name: String,
+}
+
+/// `PROC_PIDT_SHORTBSDINFO`: answers also for a process running with another effective user, such
+/// as the setuid `login` a terminal starts a shell through, where `PROC_PIDTBSDINFO` is refused.
+pub(crate) fn short_record(pid: libc::pid_t) -> Option<ShortRecord> {
+    let info: libc::proc_bsdshortinfo = process_record(pid, libc::PROC_PIDT_SHORTBSDINFO)?;
+    let name: Vec<u8> = info
+        .pbsi_comm
+        .iter()
+        .take_while(|byte| **byte != 0)
+        .map(|byte| *byte as u8)
+        .collect();
+    Some(ShortRecord {
+        parent: info.pbsi_ppid,
+        real_uid: info.pbsi_ruid,
+        name: String::from_utf8_lossy(&name).into_owned(),
+    })
 }
 
 /// `PROC_PIDVNODEPATHINFO`: the working folder and root folder.
@@ -88,4 +114,23 @@ pub(crate) fn footprint_mib(pid: u32) -> (f64, f64) {
                 mib(info.ri_lifetime_max_phys_footprint),
             )
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::short_record;
+
+    /// The short record names this test's own process: its parent and its real user.
+    #[test]
+    fn the_short_record_names_the_parent_and_the_real_user() {
+        let own = libc::pid_t::try_from(std::process::id()).expect("a pid");
+        let record = short_record(own).expect("its own record");
+        assert_eq!(
+            record.parent,
+            rustix::process::getppid().map_or(0, |pid| pid.as_raw_nonzero().get() as u32)
+        );
+        assert_eq!(record.real_uid, rustix::process::getuid().as_raw());
+        assert!(!record.name.is_empty() && record.name.len() <= 16);
+        assert!(short_record(-1).is_none());
+    }
 }
