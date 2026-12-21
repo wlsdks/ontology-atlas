@@ -135,7 +135,7 @@ should only point to it.
 | no real clock in a service crate | the package's invariant I17 | testing.md R-TEST-6; conventions.md R-LINT-5 | I17 speaks of product code, R-TEST-6 of tests; one lint line holds both |
 | every file Atlas writes is on one list | persistence.md R-PERS-1 | the package's invariant I11; validation-and-config.md R-SER-11 | R-SER-11 adds the file's kind (derived, record, log) as a column of the same list |
 | the reply and the `Known` value | errors.md 3 | validation-and-config.md R-SER-5 | **spelling differs**: errors.md writes the tag `asOf` and the fields `since` and `card`; the wire rules give `as-of` (R-SER-3: tag values are kebab-case), `sinceAt` and `cardId` (R-SER-1). One of the two must change before the first generated type |
-| an act's example name | the package (`dev_server_stop`) | conventions.md R-NAME-5 (`dev_server_end`) | the closed verb list has `end`, not `stop` |
+| an act's example name | the package (`dev_server_end`) | conventions.md R-NAME-5 (`dev_server_end`) | the closed verb list has `end`, not `stop` |
 
 ---
 
@@ -148,10 +148,10 @@ should only point to it.
 | R-NAME-1 | A crate is kebab-case and named for what it owns | conventions.md 1.2 | architecture test | "[R-NAME-1] crate `x-utils` is named for a kind: name it for what it owns" | planned, S04; 0 offenders today | all |
 | R-NAME-2 | A file is named for what it owns, never a kind or a label | conventions.md 1.2 | architecture test | "[R-NAME-2] `vault/vectors/types.rs` is named for a kind: name it for what its types describe" | planned, S04; ratchet from 1 | all |
 | R-NAME-3 | No new `mod.rs` | conventions.md 1.2 | architecture test | "[R-NAME-3] new `mod.rs`: write `name.rs` beside the folder" | planned, S04; ratchet from 65 | new |
-| R-NAME-4 | An operation is subject first; a query is a noun phrase | conventions.md 1.2 | generator test (T4) | "[R-NAME-4] `get_agent_ports` starts with a verb: a query is named for what it returns, `agent_ports`" | planned, S04 | new |
+| R-NAME-4 | An operation is subject first; a query is a noun phrase | conventions.md 1.2 | generator test (T4) | "[R-NAME-4] `get_listening_ports` starts with a verb: a query is named for what it returns, `listening_ports`" | planned, S04 | new |
 | R-NAME-5 | An act ends in a verb from the closed list | conventions.md 1.2 | generator test (T4) | "[R-NAME-5] `dev_server_kill` ends in `kill`, which is not an act verb: use `end`, or add the verb to `ACT_VERBS` in `atlas-contract` with its one meaning" | planned, S10 | new |
-| R-NAME-6 | An operation's types are named from its name | conventions.md 1.2 | generator test (T4) | "[R-NAME-6] `AgentPorts::NAME` is `agent_port_list`: the name is the type in snake_case, `agent_ports`" | planned, S04 | new |
-| R-NAME-7 | A failure code is `<thing>-<state>` in kebab-case | conventions.md 1.2 | suite | "[R-NAME-7] `AgentPortsFailure::Failed` has the code `failed`: say what is wrong, as `<thing>-<state>`" | enforced for 15 files (`coded_error.rs`); the catalogue suite from S04 | new |
+| R-NAME-6 | An operation's types are named from its name | conventions.md 1.2 | generator test (T4) | "[R-NAME-6] `ListeningPorts::NAME` is `agent_port_list`: the name is the type in snake_case, `listening_ports`" | planned, S04 | new |
+| R-NAME-7 | A failure code is `<thing>-<state>` in kebab-case | conventions.md 1.2 | suite | "[R-NAME-7] `ListeningPortsFailure::Failed` has the code `failed`: say what is wrong, as `<thing>-<state>`" | enforced for 15 files (`coded_error.rs`); the catalogue suite from S04 | new |
 | R-NAME-8 | No named event; topics only | conventions.md 1.2 | architecture test | "[R-NAME-8] `emit(\"x-changed\")` outside the signal hub: declare a topic in `topics!`" | planned, S04; ratchet from 7 | new |
 | R-NAME-9 | An id is a newtype ending in `Id` | conventions.md 1.2 | generator test | "[R-NAME-9] field `agentId: String` in a wire type: use `AgentId`" | planned, S04 | new |
 | R-NAME-10 | A port is a noun; its fake is `Scripted<Port>` | conventions.md 1.2 | architecture test | "[R-NAME-10] trait `ClockPort`: name the need, `Clock`" | planned, S05 | new |
@@ -160,7 +160,7 @@ should only point to it.
 | R-NAME-13 | A function's first word has one meaning | conventions.md 1.2 | review | none: held by review (section 4) | planned: no check can hold it | new |
 | R-NAME-14 | A test's name is a sentence, without `test_` | conventions.md 1.2 | architecture test | "[R-NAME-14] test `test_remove`: name the behaviour and its condition as a sentence" | planned, S04; ratchet from 1 | all |
 | R-NAME-15 | Another product's name only in its adapter or row | conventions.md 1.2 | T13 | that of T13: "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero | planned, S14; ratchet | touched |
-| R-NAME-16 | One operation, wholly in one file | conventions.md 2 | T1, T3 | that of T1: "`agent_ports.rs` is not registered: add `catalogue.query::<AgentPorts>(facts.present());` to `operations.rs`" | planned, S04 | new |
+| R-NAME-16 | One operation, wholly in one file | conventions.md 2 | T1, T3 | that of T1: "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | planned, S04 | new |
 | R-NAME-17 | `operations.rs`, a service `lib.rs` and `ports.rs` hold one kind of line | conventions.md 2 | architecture test | "[R-NAME-17] `operations.rs` holds a function body: it lists operations, put the logic in `operations/<name>.rs`" | planned, S04 | new |
 | R-NAME-18 | A limit is a named constant in `limits.rs` and cites its budget | conventions.md 2 | architecture test | "[R-NAME-18] limit `OFFER_LIFE_MS` cites no budget: add `// Q<n>`, or say `// not a budget: <reason>`" | planned, S04 | new |
 | R-NAME-19 | `pub` only on what `lib.rs` exports | conventions.md 2 | T19 | that of T19: "make it private, or export it from lib.rs" | planned, S05 | new |
@@ -169,7 +169,7 @@ should only point to it.
 | R-SIZE-3 | At most seven arguments | conventions.md 3 | clippy | the existing check's own message | enforced | all |
 | R-SIZE-4 | A definition stays under its byte budget | conventions.md 3 | generator test | not yet worded: written with the check, in the slice named | planned, S16 | new |
 | R-DOC-1 | Every Rust file starts with `//!` | conventions.md 4 | architecture test | "[R-DOC-1] `x.rs` has no `//!` line: say in one sentence what this file owns" | planned, S04; ratchet from 107 in the app crate | new, then touched |
-| R-DOC-2 | Every wire field and failure variant has a doc line | conventions.md 4 | generator test | "[R-DOC-2] field `agent` of `AgentPortsInput` has no doc line: an agent reads it to fill the field in" | planned, S04 | new |
+| R-DOC-2 | Every wire field and failure variant has a doc line | conventions.md 4 | generator test | "[R-DOC-2] field `agent` of `ListeningPortsInput` has no doc line: an agent reads it to fill the field in" | planned, S04 | new |
 | R-DOC-3 | A comment gives a reason, in three lines at most | conventions.md 4 | review | none: held by review (section 4) | enforced in part (`docs:comment-refs`, `source:language`) | all |
 | R-DOC-4 | `unsafe` is explained and confined | conventions.md 4 | lint, `unsafe_confined.rs`; `forbid` in new crates | "[R-DOC-4] crate `x` does not forbid unsafe code: add `#![forbid(unsafe_code)]`, or add it to the list of crates that touch the OS, with a record" | enforced; the `forbid` check planned, S04 | all |
 | R-DOC-5 | No sentence for a person is written in Rust | conventions.md 4 | suite | not yet worded: written with the check, in the slice named | planned, S04 | new |
@@ -181,7 +181,7 @@ should only point to it.
 | R-FLAG-1 | No product behaviour behind a feature or a variable | conventions.md 6 | architecture test | "[R-FLAG-1] feature `fast-path` in crate `x` is not on the list: wire the code at the root, or remove it" | planned, S04; 0 offenders today | all |
 | R-FLAG-2 | Every environment variable read is on one list | conventions.md 6 | architecture test | "[R-FLAG-2] `std::env::var(\"X\")` in `y.rs` is not on the list: add it with its purpose, or pass the value in" | planned, S04 | all |
 | R-FLAG-3 | A migration switch is one enum variant that names its end | conventions.md 6 | architecture test | "[R-FLAG-3] switch `RustProtocolRunner` names no slice: say which slice removes it" | planned, S14 | new |
-| R-FLAG-4 | Unfinished code is not registered | conventions.md 6 | T1 | that of T1: "`agent_ports.rs` is not registered: add `catalogue.query::<AgentPorts>(facts.present());` to `operations.rs`" | planned, S04 | new |
+| R-FLAG-4 | Unfinished code is not registered | conventions.md 6 | T1 | that of T1: "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | planned, S04 | new |
 | R-CHECK-1 | A check prints its rule's id | conventions.md 7 | the rulebook's test | "[R-CHECK-1] check prints `[R-NAME-40]`, which the rulebook does not hold" | planned, S04 | new |
 | R-CHECK-2 | An addition starts from its scaffold | conventions.md 7 | T15 | that of T15: the extra file | planned, S04 | new |
 | R-CHECK-3 | A check is proven by a planted case and an idle guard | conventions.md 7 | the rulebook's test | the existing check's own message | enforced as a method (`/gate-probe`); as a test planned, S04 | new |
@@ -285,11 +285,11 @@ should only point to it.
 
 | Id | Rule | Why | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|---|
-| R-STATE-1 | A run claims a step in its counters, under the keyed hash, before the step; a counter only rises | crash-table.md 1, 2 | type (the supervisor can build a request id only from a `Claim` the counters returned), suite (I15: a ledger with its failed-attempt lines removed still refuses the attempt past Q20) | "this step has no claim: call counters.claim(step) and use the id it returns" | planned: S22 | new |
+| R-STATE-1 | A run reserves a step in its counters, under the keyed hash, before the step; a counter only rises | crash-table.md 1, 2 | type (the supervisor can build a request id only from a `Reservation` the counters returned), suite (I15: a ledger with its failed-attempt lines removed still refuses the attempt past Q20) | "this step has no reservation: call counters.reserve(step) and use the id it returns" | planned: S22 | new |
 | R-STATE-2 | At start the door makes a receipt for every request id in its kept log; a run's receipt stays until acknowledged | crash-table.md 3 | suite T21: a crash after each step, then the same id is asked about, and the effect port reads at most one | "T21: the effect ran twice for one request id after a crash at step N" | planned: S10 | new |
-| R-STATE-3 | After a restart a supervisor reads receipts; it never sends a claimed id again | crash-table.md 3, 4 | type (`Claim` is not rebuilt from a ledger line; only `counters.claim` makes one, and it returns only a new id), suite (the scripted run) | "a claimed id is asked about, never sent again: read its receipt" | planned: S19 | new |
+| R-STATE-3 | After a restart a supervisor reads receipts; it never sends a reserved id again | crash-table.md 3, 4 | type (`Reservation` is not rebuilt from a ledger line; only `counters.reserve` makes one, and it returns only a new id), suite (the scripted run) | "a reserved id is asked about, never sent again: read its receipt" | planned: S19 | new |
 | R-STATE-4 | Every ledger line carries the installation's id; a fold uses only its own installation's lines for state | crash-table.md 4 | type (the line constructor takes the id), suite (a ledger with another id's "started" line resumes nothing) | "this ledger line has no installation id: build it with Line::new" | planned: S22 | new |
-| R-STATE-5 | Where the counters and the ledger disagree beyond the newest claim, the counters win and the run pauses with one sentence | crash-table.md 4 | suite (one case per row of section 4) | "the fold shows less than the counters: pause the run, do not continue" | planned: S22 | new |
+| R-STATE-5 | Where the counters and the ledger disagree beyond the newest reservation, the counters win and the run pauses with one sentence | crash-table.md 4 | suite (one case per row of section 4) | "the fold shows less than the counters: pause the run, do not continue" | planned: S22 | new |
 
 ### The page joint ([page-joint.md](page-joint.md), 22 rows)
 
@@ -371,14 +371,14 @@ rows above name.
 
 | Id | Holds | Fails when | Failure message |
 |---|---|---|---|
-| T1 | every operation file is listed | a file under a `operations/` folder is not in that domain's `operations.rs` | "`agent_ports.rs` is not registered: add `catalogue.query::<AgentPorts>(facts.present());` to `operations.rs`" |
-| T2 | a name is typed in one place | an operation's name appears as a string in hand-written Rust outside its own file, or in the page outside the generated names | "`\"agent_ports\"` is typed by hand in `x.rs`: use `AgentPorts::NAME`" |
+| T1 | every operation file is listed | a file under a `operations/` folder is not in that domain's `operations.rs` | "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" |
+| T2 | a name is typed in one place | an operation's name appears as a string in hand-written Rust outside its own file, or in the page outside the generated names | "`\"listening_ports\"` is typed by hand in `x.rs`: use `ListeningPorts::NAME`" |
 | T3 | one operation per file | a file under `operations/` implements two operation traits, or none | "split it: one operation, one file" |
 | T4 | names are well formed | a name is not unique, is not lower snake case, or its summary is over 160 bytes | the two files that share the name, or the length |
 | T5 | generated files are current | a declaration and its generated files differ | the command that rewrites them |
-| T6 | an input refuses unknown fields | an input schema allows extra properties | "add `deny_unknown_fields` to `AgentPortsInput`" |
+| T6 | an input refuses unknown fields | an input schema allows extra properties | "add `deny_unknown_fields` to `ListeningPortsInput`" |
 | T7 | the authority table is complete | an act has no row, or a row names no act, or a generated row is wider than its class cell for any caller kind | the row to add, ready to paste |
-| T8 | a query cannot wait | a query's file names a port, an adapter, the file system or a program | "`agent_ports` reads a port, so it can wait: make it a `Fetch`, which has a deadline" |
+| T8 | a query cannot wait | a query's file names a port, an adapter, the file system or a program | "`listening_ports` reads a port, so it can wait: make it a `Fetch`, which has a deadline" |
 | T9 | a one-call act names its targets | an act marked `OneCall` whose `offer` returns a target its input did not name | "make it two calls: the caller must see the offer" |
 | T10 | every exception slug exists | an operation names a slug with no marker in the exception files, or a marker is named by nothing | the slug and the file to add it to |
 | T11 | every adapter passes one suite | an agent program's adapter fails any case of the shared suite | the part and the case |
@@ -391,7 +391,7 @@ rows above name.
 | T18 | a composition has no window | a file under `compositions/` names `tauri` | "pass what you need in as a port" |
 | T19 | a service crate is closed | a service crate has a public item its `lib.rs` does not export by name | "make it private, or export it from lib.rs" |
 | T20 | a new domain is a crate | a new top-level module appears in the app crate outside the named places | "a new domain starts as a crate: `pnpm operation:new --domain=<new>`" |
-| T21 | every act can say whether it happened | an act's test file does not give the door suite its three scripted worlds, or `settled` answers wrongly in one of them, or a crash after one of the door's steps leaves a receipt that is not true, or, after that crash, the second program asks about the same request id and the effect port has been called more than once across both | "fill in `after()` in `dev_server_stop_tests.rs`: the world once the act has happened" |
+| T21 | every act can say whether it happened | an act's test file does not give the door suite its three scripted worlds, or `settled` answers wrongly in one of them, or a crash after one of the door's steps leaves a receipt that is not true, or, after that crash, the second program asks about the same request id and the effect port has been called more than once across both | "fill in `after()` in `dev_server_end_tests.rs`: the world once the act has happened" |
 
 ### Ratchets (16)
 

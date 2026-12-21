@@ -239,7 +239,7 @@ type, default and home". A page key not on the page's list fails the existing ke
 to all keys (about 55 today, 26 listed).
 
 **R-CFG-2. A Rust-held setting is read by a query and changed by one act, `setting_set` or
-`setting_clear`, of class Own; a change raises the topic `Settings`.** No operation reads the
+`setting_clear`, of class Consent; a change raises the topic `Settings`.** Every Rust-held setting changes what Rust reads, starts or sends (R-CFG-1), so a run or an agent can never change one, its own allowance included (invariant I15); a preference only the page draws is the page's own. No operation reads the
 file, and no page code writes a Rust-held setting into its own storage. *Why:* one way to read and
 one to write is what lets a run, a test and the page see the same value. *Held by.* The
 architecture test for file reads (only the settings owner names the file) and the lint that

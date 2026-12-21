@@ -76,7 +76,7 @@ resolver has.
 | Runner | Speaks to | Through | Today |
 |---|---|---|---|
 | protocol runner | an agent program, in the agent protocol (JSON-RPC lines) | the `AgentLink` port: send a line, receive lines, the agent's process key. Implemented first by the holder in the app process, later by a keeper ([processes.md](processes.md)) | the page's `acp-client.ts` and its folders |
-| API runner | a model provider | the `Outbound` port, the one logged send | `llm/agent_turn/rounds.rs`, already Rust |
+| API runner | a model provider | the `Outbound` port, the one logged send. There is no agent process, so the runner makes the model's tool calls itself, through the in-process turn transport ([acts.md](acts.md), section 6): the same dispatcher, caller and mandate as a tool server's call on the turn socket | `llm/agent_turn/rounds.rs`, already Rust |
 
 A new kind of agent is a new runner or, far more often, a new adapter for the protocol runner
 ([ai-extension.md](ai-extension.md), section 2.5). The runner knows the wire; it knows no rule and
@@ -114,12 +114,26 @@ answers the file-path part in Rust. It has no I/O: `JudgeFacts` carries what it 
 actor before the call. So every rule is a table test, and the same function answers for the
 protocol runner, the API runner and a run's task agents (invariant I8).
 
+It is the only reader of a mandate. It answers two kinds of request with one rule: an agent
+program's own permission question, which its adapter turns into a `Request`, and an act or a read
+that an agent in a turn calls as a turn tool, whose cell in the authority table is `Judge`
+([acts.md](acts.md), section 5, where the door's admit step calls it with the act's offer). So the
+answer to "may this agent write here without the person" cannot depend on which road the agent
+took. A cell that is `Never` is refused before the judge is asked.
+
+A fact the judge needs and cannot know never allows. Each field of `JudgeFacts` is known or unknown
+with a reason ([state-and-recovery.md](state-and-recovery.md), section 4); a rule that would allow
+on a known value answers `AskPerson` on an unknown one, and `Refuse` when no person can be asked
+(a run's task agent whose run has no open card slot). Undo not yet ready is unknown, so a write
+waits for the person rather than applying without undo.
+
 Two rules are fixed in the judge and cannot be set by a mandate: no lasting allow is ever chosen
 for the person, and an agent started elsewhere is never answered (record `0b5b52b6`).
 
 ### 2.4 A request that needs the person
 
-`AskPerson` creates a card. The card is a level: it stays in the conversation until answered,
+`AskPerson` creates a card, owned by whoever asked: the conversation, or the run for a run's task
+agent. The card is a level: it stays in the conversation until answered,
 whatever the page does (invariant I16). The conversation screen and Running's *Needs you* both draw it from the
 same state, and both answer through the same act, `request_answer`, whose verify step checks that
 the request is still open and that the hash of what was shown matches ([acts.md](acts.md),

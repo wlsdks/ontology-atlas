@@ -46,7 +46,7 @@ architecture test that fails on a joint with no row, are on the open list of
 
 | The question | Decided by | State |
 |---|---|---|
-| Did this act already run? | the door's receipts and the run's ledger | settled: [crash-table.md](crash-table.md); a supervisor asks about a claimed id and never sends it again |
+| Did this act already run? | the door's receipts and the run's ledger | settled: [crash-table.md](crash-table.md); a supervisor asks about a reserved id and never sends it again |
 | May this run do more? | the ledger's fold and the counters | settled: the counters, beside the allowance; the ledger is the record ([bot.md](../bot.md) 2.3) |
 | Does this agent need the person for this write? | the judge, and the authority table with its scopes | decided, not written: one decider, the judge (open list, I1) |
 | Did the effect happen? | the door's settle step, and the fact owner | decided, not written: the owner (open list, I7) |

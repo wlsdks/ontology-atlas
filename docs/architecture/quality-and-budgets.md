@@ -76,6 +76,8 @@ At commit `7cfd84fb46`. The audit read `cd01eb2bc9`; where it differs, both are 
 | **N29** | time work in flight gets when the person quits | 3 s | `blocking.rs:12`, `lib.rs:731` |
 | **N30** | page files of the conversation code that name an agent program | 21 outside tests: 5 in `permissions/`, 3 in `tool-calls/`, 3 in `trouble/`, 3 in `runtime-wiring/`, 2 in `session-updates/`, the rest at the folder's top | `src/features/acp-session/model/` |
 | **N31** | deadline of one line sent to an agent | 45 s | `acp/session.rs:20` |
+| **N32** | the deadline of the session-list read today | 10 s for all config homes, 5 s for one (VERIFIED `work_status/agent_sessions.rs:111-119`) | |
+| **N33** | how long exit waits for work in flight today | 3 s (VERIFIED `blocking.rs:12`) | |
 | **N23** | separate lists that name agent programs | about 29: 15 in Rust, 14 in TypeScript; one product has 6 spellings; 6 lists have no test that catches drift | traced; sample `acp/registry.rs:74`, `acp/isolation.rs:30-45`, `work_status/agent_processes.rs:29-32`, `harness_scopes/paths.rs:35-38` |
 | **N24** | separate lists that name model providers | 12; nothing ties the keychain's list to the provider enum | sample `secrets.rs:17`, `llm/agent_turn/protocol.rs:15-20`, `tauri-secrets.ts:15,22` |
 | **N25** | places that state whether one tool is a query or an act; places that pin the tool count | 5; at least 4 | `registry.json:4`, `tools.json`, `write_tool.rs:31`, `atlas-tool-policy.ts:2-21`, `inventory.mjs:1,17`; `surface.rs:240`, `mcp/package.json:4`, `mcp/README.md:329`, `vault_agent_tools/tests.rs:172` |
@@ -101,7 +103,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q8** | a signal | at most 100 bytes; ids and a revision only | S08 |
 | **Q9** | the agents fact sheet | at most 256 KiB on the fixture (*proposed*) | S08 |
 | **Q10** | an actor's inbox | 64 messages; the act log's writer 256. *Proposed*: no number exists to keep (today a bounded channel holds 1 and about 30 are unbounded); S05 measures the highest depth in the fleet fixture | S05, S10 |
-| **Q11** | the restart guard | at most 3 restarts of one actor in 60 s; then the actor is failed and its topics are unknown. A conversation's actor is never restarted: it ends as failed. *Proposed*: more than one, so one bad reading does not fail an actor; few enough that a loop stops within a minute | S05 |
+| **Q11** | the restart guard | at most 3 restarts of one actor in 60 s; then the actor is failed and its topics are unknown. A conversation's actor is never restarted: it ends as failed, and the guard's failure path sends that conversation's `agent_end` by process key, so its agent program is not left running unowned ([detail/lifecycle.md](detail/lifecycle.md) 7). *Proposed*: more than one, so one bad reading does not fail an actor; few enough that a loop stops within a minute | S05 |
 | **Q12** | receipts | a person's and an agent's: at most 1,024, each for 10 minutes (the life of an offer, Q14), in memory. A run's: kept until its supervisor acknowledges it, with no time or count limit. At start every request id in the kept act log becomes a receipt: the recorded result for a finished pair, unsettled for an open one | S10 |
 | **Q13** | the act log | one file; trimmed to its newest 1 MiB. *Proposed*: four times today's one trimmed log (256 KiB, `work_status/cleanup.rs:49`) | S10 |
 | **Q14** | an offer | valid for 10 minutes, and only while its targets still verify (today's rule, `cleanup.rs:47`) | S10 |
@@ -119,9 +121,9 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q27** | a stream to the page | at most 256 KiB not yet acknowledged per attachment; then it stops (core spec budget 5, widened from terminals to every stream). An item over the cap is sent as a marker (its id, kind and size), and the page reads its body by a fetch, in parts. After a stop the stream resumes from the last acknowledged position while the owner still holds it, and from a snapshot only when it does not | S15 |
 | **Q28** | notes of unrecorded stops held in memory while the log cannot be written | at most 64 (record D7). *Proposed*: the inbox size, so one burst fits | S10 |
 | **Q29** | the checkpoint the engine leaves in a keeper | at most 4 KiB, which the keeper cannot read. *Proposed; only with a keeper*: it holds ids and a revision, never content | S20 |
-| **Q30** | keepers | one per hosted agent; resident memory of each at most 4 MiB (*proposed*, from M10), so at most 160 MiB at Q16 | S20 |
+| **Q30** | keepers | one per hosted agent. An idle keeper's resident memory at most 4 MiB (*proposed*, from M10's figure for a program of the same size); a holding keeper adds what it holds, at most Q18 or one line of at most N21. So at most 160 MiB idle at Q16. Measured in S20 with a scripted agent that sends one N21 line while the app is stopped | S20 |
 | **Q31** | a keeper whose agent has ended | waits at most 1 hour of awake time for the app to collect the result, then exits (*proposed*) | S20 |
-| **Q32** | the door's claim on a target | a second act on the same target waits at most 2 s, then is refused with `busy`. *Proposed*: long enough for one signal and one listing many times over, short enough that a person sees an answer | S10 |
+| **Q32** | the door's claim on a target | a second act on the same target waits at most 2 s, then is refused with `busy`, its detail naming the request id that holds the claim. *Proposed*: long enough for one signal and one listing many times over, short enough that a person sees an answer | S10 |
 | **Q33** | how a sleep is noticed | the wall clock ran more than 5 s ahead of the awake clock within one round of the clock port's grid. *Proposed*: larger than any pause of a loaded machine within one round, smaller than any real sleep; measured in S05 on the test clock and in the walk on a real sleep | S05 |
 | **Q34** | when a source counts as speaking | its last good read is younger than twice its pace (Q7), on the awake clock, and it is in no gap | S09 |
 | **Q35** | bytes the architecture adds to the instructions every agent always loads | 0 (M11 leaves 3) | S04 |
@@ -133,6 +135,15 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q41** | a line or a tail parsed off the async tasks | larger than 256 KiB (*proposed*; the same size as one tail read, N16) | S05, S15 |
 | **Q42** | resumes of one interrupted attempt | at most 3, counted by the counter beside the allowance, never by the ledger's fold; then the attempt counts as failed (*proposed*) | S19 |
 | **Q43** | app processes that may write one act log | 1, held by an exclusive lock on the file; another process refuses every act (*proposed*) | S10 |
+| **Q44** | a query's answer, from an owner's present | no wait on any source; at most 5 ms at the 99th percentile on the fixture. *Proposed*: a query is a memory read, and anything slower is a fetch in disguise (test T8) | S04 |
+| **Q45** | a verify or settle fresh read | the deadline of the target's source: a Git read Q5; a process-key probe 1 s; a vault file's version 2 s. *Proposed*: one system call or one program each, so a dead mount is answered `deadline-passed` rather than waited on | S10 |
+| **Q46** | an act's settle bound | every act names one Q id for it: ending a program Q22; removing a worktree Q5; answering a request, until the agent's next line and at most 10 s (*proposed*) | S10, S16 |
+| **Q47** | `turn_cancel` | the protocol's cancel, then the turn ends within 5 s; otherwise `Unsettled(TimedOut)` and End is offered. *Proposed*: Atlas does not wait out a model round trip | S17 |
+| **Q48** | a keeper's proof and greeting | 2 s from connect. *Proposed*: a local socket and one keyed hash | S20 |
+| **Q49** | the turn socket's peer check and greeting | 1 s. *Proposed*: two system calls (M5) | S17 |
+| **Q50** | a session-file or vault read on the blocking pool | 5 s, then `deadline-passed` to a fetch or the gap `TimedOut` from a lane; the pool's slot stays held until the read returns ([concurrency.md](concurrency.md), section 2.3). *Proposed*: the size cap (N16) bounds bytes, not time | S05 |
+| **Q51** | a due-time sleep of standing work | at most 60 s of awake time; then the clock port reads the wall clock again, so a missed start is seen within this after a wake. *Proposed*: one clock read a minute costs nothing | S22 |
+| **Q52** | flushed writes per reserved step of a run | 3: the reservation, the act log's "will do", the ledger's "started" ([detail/crash-table.md](detail/crash-table.md), section 2) | S19 |
 | **Q25** | turn tools offered under one mandate | at most 24, chosen by the mandate, never the whole catalogue (today's largest set is 24; the API runner is given 16) | S17 |
 
 ## 4. Counts that may only fall

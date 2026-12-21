@@ -84,7 +84,7 @@ entry in the app process: the kernel's exit-notice queue.
 | Class | Bound at once | Deadline |
 |---|---|---|
 | Git | Q4 | Q5 |
-| a session-file or vault read | a small fixed number, set by S05 from its first measurement | per read, by size cap (N16) |
+| a session-file or vault read | Q50 | per read, by size cap (N16) |
 | starting a program and waiting for it | per caller | each call names one; there is no default |
 
 A bound per class means a burst of one kind cannot starve another: fifty dirty worktrees do not
@@ -98,7 +98,7 @@ counted and shown as an age ([events.md](events.md), section 7; [failure-modes.m
 **A slot is free when the work returns, not when its deadline passes.** A program can be ended at
 its deadline, so its slot comes back. A file read cannot: a vault in a network or cloud folder can
 hold a thread as long as it likes, and opening without blocking (`session_files/tail.rs:41-51`) does
-not bound a read of a regular file. So the caller gets `timed-out` at the deadline, and the slot
+not bound a read of a regular file. So the caller gets `deadline-passed` (class `not-now`) at the deadline, and the slot
 stays taken until the work returns. If slots were handed back at the deadline the bound would be
 untrue and threads would pile up. A class with every slot held answers `busy`, is counted, and
 Settings shows it. A dead mount then costs one class its reads and nothing else.

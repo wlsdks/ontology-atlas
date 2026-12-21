@@ -69,7 +69,7 @@ when it has failed the snapshot says *unknown* (a query never blocks).
 | Actor | Owns | Inbox and overflow rule | Lives | If it fails |
 |---|---|---|---|---|
 | **Lane**, one per source (processes, session list, session files, file notices), and one per repository for Git | at most one read in flight (Q26), its deadline, its back-off | 1, `Coalesce`: "read now" twice is once | while a lease needs its source | restarted; it sends the gap `Restarted` |
-| **`machine-facts`**, **`repository-state`**, **`agent-facts`** | the present of their topics and the revisions | Q10; observations `Coalesce` or `Gap` by kind ([events.md](events.md) 3) | the app's life | restarted with an empty present; its topics are unknown until each source was read once |
+| **`machine-facts`**, **`repository-state`**, **`agent-facts`** | the present of their topics and the revisions | Q10; observations `Coalesce` or `Gap` by kind ([events.md](events.md) 3) | the app's life | restarted with an empty present; its topics are `Unknown(Restarted)` until each source was read once |
 | **Act log writer** | the log file | Q10 (256), `Refuse` | the app's life | restarted; the door refuses acts with `cannot-record` while it is down (stop acts: [failure-modes.md](failure-modes.md), "Disk full") |
 | **Door** | receipts; one act at a time per target | not an actor: admit, offer and verify run on the caller's task; from the log step on the act runs on a task the door owns (section 4). It takes a *claim* on each target (an entry in a table, never a lock held across a wait). A second act on a claimed target waits at most Q32 | | a panic inside one act fails that act as `Unsettled` and releases its claim |
 | **Conversation**, one per conversation | the connection, the turn, the open cards, the mandate being enforced | Q10; a prompt or an answer is `Refuse`; the agent's lines are read only as fast as they are folded | from start to end of the conversation | **not restarted** (Q11): it ends as failed, its agent is ended by process key, and the row says "Atlas's conversation code failed" (core spec 14, decision 5) |
@@ -102,13 +102,13 @@ of I10 refuses `output()`, `wait()` and a blocking receive with no deadline in s
 | Wait | Deadline | When it passes |
 |---|---|---|
 | a local Git read | Q5 | the process group is ended; the lane sends `TimedOut`; the fact is unknown; the lane backs off |
-| the session list | 10 s for all config homes, 5 s for one (kept: `agent_sessions.rs:111-119`) | "no list", never "an empty list" |
-| a fetch | declared by the fetch | the caller gets `timed-out`; newer asks had already cancelled it |
+| the session list | N32, kept | "no list", never "an empty list" |
+| a fetch | declared by the fetch | the caller gets `deadline-passed` (class `not-now`); newer asks had already cancelled it |
 | an act's *do* step | declared by the act | the step is cancelled where that is safe; the act goes to *settle* |
 | an act's *settle* step | declared by the act; ending a process: Q22 | the receipt is `Unsettled` |
 | a line to an agent | 45 s today (N31) | not yet started: `Failed (not sent)`. Being written: `Unsettled` |
 | the door's claim on a target | Q32 | the act is refused with `busy` |
-| exit | 3 s for work in flight (`blocking.rs:12`) | acts in flight are found `Unsettled` at the next start |
+| exit | N33 for work in flight, kept | acts in flight are found `Unsettled` at the next start |
 
 Who cancels what:
 
@@ -305,7 +305,7 @@ keeper's lock file (core spec 7.9, "End all agents", kept per keeper).
 |---|---|
 | Page and app process | one bundle; no negotiation (core spec 5.10) |
 | App and a keeper | section 6.3; the app reads every released number |
-| App and the tool server it starts | same bundle; the turn tools travel over the turn socket at start |
+| App and the tool server it starts | same bundle until hosted agents outlive the app (S21). From then the turn socket's greeting carries the bundle's version; a tool server of another version is answered `tool-changed` (class `changed`) for every call, which the agent reads as an ordinary result, and the conversation says its tools need the agent to be started again. A committed greeting of build n is refused this way by build n+1 |
 | Outside agents and the tool server | the public contract in `surface/`; an old server may outlive an update, and the two meet only in vault files |
 | Files Atlas writes (act log, the line file, the ledger) | a format number from the first day; fields are added; a reader keeps what it does not know; a file from a newer Atlas is shown as that and never rewritten |
 

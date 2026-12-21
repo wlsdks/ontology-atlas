@@ -61,22 +61,23 @@ run** drives a supervisor with a planner that follows a script and no model.
 
 | | |
 |---|---|
-| **The system** | Nothing is saved at the moment of a crash, because nothing needs to be: facts are read again and acts are in the log. At the next start the door reads the act log once; each act with a "will do" line and no result line becomes a receipt `Unsettled`, and its target is read once. Owners start empty and read their sources ([state-and-recovery.md](state-and-recovery.md) 7.1). A run's supervisor is rebuilt from the plan and the ledger; a due time already claimed is not claimed again |
+| **The system** | Nothing is saved at the moment of a crash, because nothing needs to be: facts are read again, and an act's "will do" and a run's reservation were flushed before their step. At the next start the door reads the act log once and makes a receipt for every request id in it: the recorded outcome for a finished pair, and for a "will do" with no outcome `Unsettled(Restarted)`, which the door then closes by asking the target's owner, as [acts.md](acts.md) 4 says. Owners start empty and read their sources ([state-and-recovery.md](state-and-recovery.md) 7.1). A run's supervisor is rebuilt from its counters, the plan and the ledger, and asks about every reserved id its ledger does not explain; it never sends one again ([detail/crash-table.md](detail/crash-table.md)). A due time already reserved is not reserved again |
 | **The person** | One group in "Needs you": "Atlas stopped unexpectedly", with a line for each unsettled act that says what is true now ("…while removing worktree X. It is still there") and a line for each conversation that ended or was interrupted, with Resume where an attempt can resume |
-| **Held by** | I6 (the line was on disk before the effect), I4 (`Unsettled` is a value), I11 (nothing else needed saving) |
-| **Proved by** | *crash at every step* (test T21): a child test program runs one act and is aborted at an injected point after each of the seven steps; a second program starts on the same app data. Asserted: the effect port was called at most once across both; the receipt is `Unsettled` exactly when a "will do" has no result; no step is run again |
+| **Held by** | I6 (the line was on disk before the effect), I4 (`Unsettled` is a value), R-STATE-2 (a receipt for every id in the kept log), R-STATE-3 (a reserved id is asked about, never sent), I11 (app data holds records and consent only: the act log and the counters) |
+| **Proved by** | *crash at every step* (test T21): a child test program runs one act and is aborted at an injected point after each of the door's seven steps, and for a run after each of the eleven steps of [detail/crash-table.md](detail/crash-table.md) 2; a second program starts on the same app data. Asserted: the second program asks about the same request id; the effect port was called at most once across both; a "will do" with no outcome opens as `Unsettled(Restarted)` and closes to the answer of its crash point; no step is run again |
 
 Where the crash falls inside one act:
 
 | The app died | The log holds | At the next start | The world |
 |---|---|---|---|
 | before the log line | nothing | nothing to do | unchanged |
-| after the log line, before the effect | "will do" | the target is read: still there, and nothing can still be doing it. Closed as "not done" | unchanged |
-| during an effect that a program carries (a Git removal) | "will do", and a step line with that program's process key | the program outlives the app (it runs in its own process group, VERIFIED `git/runner.rs:175-196`). While it lives: `Unsettled`, "still being removed". Once it has an exit proof, the target is read | whatever the read shows; the line says exactly that |
+| after the log line, before the effect | "will do" | the target's owner is asked: still there, and nothing can still be doing it. Closed as "not done" | unchanged |
+| during an effect that a program carries (a Git removal) | "will do", and a step line with that program's process key | the program outlives the app (it runs in its own process group, VERIFIED `git/runner.rs:175-196`). While it lives: `Unsettled(TimedOut)` (its settle bound passed with the app), shown as "still being removed"; its exit proof and the owner's next read close it. Once it has an exit proof, the target is read | whatever the read shows; the line says exactly that |
 | after a program was started, before its step line | "will do", for an act whose effect port starts a program | the door cannot name the program, so it cannot prove it gone: `Unsettled` unless the target reads "gone as intended" | cannot tell yet |
-| after the effect, before the result line | "will do" | the target is read: gone as intended. Closed as "done, seen after the restart" | changed |
-| after a signal, the target still alive | "will do" | `Unsettled`: "signalled; still running" | cannot tell yet |
+| after the effect, before the result line | "will do" | the target's owner is asked: gone as intended. Closed as "done, seen after the restart" | changed |
+| after a signal, the target still alive | "will do" | `Unsettled(TimedOut)`: "signalled; still running", until an exit proof | cannot tell yet |
 | after the result line | both | a receipt with the recorded result, so a supervisor that asks about that request id is answered, and nothing is sent a second time | changed |
+| while the door trims the act log | the old file, whole: the trim writes a new file and renames it over the old ([acts.md](acts.md) 7) | as for the old file | unchanged |
 
 The door closes an open line through the act's own observe function, the one its settle step uses.
 It answers *happened*, *did not* or *cannot tell*. "Did not" is allowed only when whatever carried
@@ -175,8 +176,8 @@ writer holds an exclusive lock on the file, and a process that cannot take it re
 
 | | |
 |---|---|
-| **The system** | Ages, deadlines and back-offs are on the awake clock, so they did not move. The clock port sees the wall clock ahead of the awake clock; every source is due at once and what it feeds is "known as of" until it speaks, for at most one pace ([state-and-recovery.md](state-and-recovery.md) 7.2). Standing work records the gap and catches a missed start up once (record `0e82da66`) |
-| **The person** | Rows as they were, refreshed within one pace. No "quiet for 8 hours", no burst of timeouts, no notification for something that was already true |
+| **The system** | Ages, deadlines and back-offs are on the awake clock, so they did not move. The clock port sees the wall clock ahead of the awake clock; every source is due at once and what it feeds is "known as of" until it speaks, for at most one pace ([state-and-recovery.md](state-and-recovery.md) 7.2). Standing work records the starts it missed and catches one up (record `0e82da66`) |
+| **The person** | Rows keep their last values, each with "as of" and the time it was read, until its source reads again, within one pace of that source; then the value, or "Atlas cannot tell" with its reason. No "quiet for 8 hours", no burst of timeouts, no notification for something that was already true |
 | **Held by** | I17 |
 | **Proved by** | *eight hours of wall clock*: the test advances only the wall clock; no age grows, no headline changes, no notification is raised, every lane reads once |
 
@@ -221,8 +222,7 @@ effect happens before its line is on disk.
 ### 4.4 A clock is changed
 
 A person or the network sets the wall clock forward or back. Ages and deadlines do not move (awake
-clock). A jump forward looks like a sleep and costs one early read of every source; a jump back
-changes only the times a person reads. **Held by** I17. **Proved by** the test of 4.1 with a
+clock). A jump forward looks like a sleep and costs one early read of every source; a jump back changes the times a person reads, and never starts a standing job twice for one due time: the counters hold the last due time reserved for each playbook ([detail/crash-table.md](detail/crash-table.md), section 5). **Held by** I17. **Proved by** the test of 4.1 with a
 negative step.
 
 ## 5. Sources

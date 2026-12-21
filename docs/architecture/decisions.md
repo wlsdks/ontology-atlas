@@ -110,9 +110,15 @@ without a press while undo is ready, as it does today (`AGENTS.md`). Every other
 an agent in a turn asks for waits for the person. Whether to widen this is decided again when the
 bot slices are built (S22), not now.
 
-So the authority table of [acts.md](acts.md), section 5, has two readings, and the file says which
-is which: the cells in force, which are this decision, and the wider cells for a run, which are a
-proposal with no effect until a later record. What a person may do is not narrowed: a person starts,
+In the authority table of [acts.md](acts.md), section 5, this is the cell `Judge` for the class
+Vault, with today's answer rule in the mandate, and `Asks` for every other class a run or an agent
+in a turn could reach; the judge is the one function that answers both an agent program's own
+permission question and a turn tool's act, so the scope is the same by either road. The eighth
+authority class, **Run record** (a run's own ledger lines, a task agent's `report` and its `ask`),
+is in force as written: a run cannot exist without its own record, and a ledger line is never a
+card. The table has two readings, and acts.md says which is which: the cells in force, which are
+this decision, and the wider cells for a run, which are a proposal with no effect until a later
+record. What a person may do is not narrowed: a person starts,
 prompts and ends agents and stops programs from Running, each after seeing exactly what will be
 touched. Nobody but a person changes consent, sends anything off the computer, removes unmerged
 work, closes a breaker or raises a ceiling. Atlas never answers an agent started elsewhere and never
@@ -166,7 +172,11 @@ when a person most needs to stop the agent that is filling it.
 **Decided.** The tool server that an agent in an Atlas conversation starts may connect to a local
 socket of the app process and call the operations its mandate names. The app identifies the caller
 by the socket's peer process, which must be under that conversation's agent. The socket is a file
-with owner-only access; it is not a network port. Outside agents do not get it.
+with owner-only access; it is not a network port. Outside agents do not get it. A conversation
+whose runner is the API runner has no agent process and no tool server: the engine makes the
+model's tool calls itself through the in-process turn transport, which is the same module, mint
+and mandate as the socket's and so admits exactly what the socket would ([acts.md](acts.md),
+section 6).
 
 **Replaces.** Core spec 5.8's "no agent can start a session", narrowed to: only inside a mandate a
 person allowed (D5).

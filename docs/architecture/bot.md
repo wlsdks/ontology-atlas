@@ -74,9 +74,20 @@ line in its own product's security page, between what the app enforces and what 
 1. **Start.** A trigger the definition names fires. A trigger is one of a closed list in `run-plan`
    (a press, a time while the app is open, a change of a topic), decided by one pure function,
    `fires(trigger, signal, now)`. It is a topic and a condition, so it adds no timer of its own kind (standing work
-   sleeps on the clock port until its next due time) and no watcher (the fact owners hold them). The supervisor then checks the allowance
+   sleeps on the clock port until its next due time, at most Q51 of awake time, then reads the wall
+   clock again, so a missed start is seen within Q51 of a wake and catches up once) and no watcher (the fact owners hold them). The supervisor then checks the allowance
    against the current bytes of the definition and of every playbook it names: a changed definition or
    a changed playbook has no allowance (core spec 8).
+
+   **A trigger is never a reason to read.** A topic trigger fires only from topics something else
+   already holds a lease on: a visible screen, or another allowed run of that repository; the bot's
+   definition says so where the person allows it ("starts when this changes while Atlas is reading
+   this repository"). A run a time trigger starts with no press holds no lease (record D3), so it
+   starts no task agent, which it could not watch: its history records the due start and why it
+   waits, one card in *Needs you* says so, and when a screen next holds a lease the start catches
+   up once, by the rule for a missed start after a sleep (record `0e82da66`). Tested by a scripted
+   job due with no lease: zero source reads, zero task agents, one history line, one card; after a
+   lease opens, one start.
 2. **Plan.** The planner proposes a plan as Markdown: tasks, their order, the worktree each needs.
    A new plan waits for the person unless the definition says plans of this bot need no approval
    and the person allowed exactly that.
@@ -117,7 +128,7 @@ line in its own product's security page, between what the app enforces and what 
 
 The supervisor acknowledges a receipt to the door only after its own ledger line for that step is
 on disk; until then the door keeps the receipt, across a restart too. After a restart a supervisor
-asks about a claimed step and never sends it again ([detail/crash-table.md](detail/crash-table.md)).
+asks about a reserved step and never sends it again ([detail/crash-table.md](detail/crash-table.md)).
 
 The supervisor's memory holds nothing that is not a fold of these and of the counters.
 
@@ -131,11 +142,11 @@ So after a quit, a crash or an update, the supervisor reads the counters and the
 rebuilds every run:
 
 - A task with "ended: done" is done.
-- A step the counters show as claimed and the ledger does not explain is **asked about, never sent
+- A step the counters show as reserved and the ledger does not explain is **asked about, never sent
   again**. The supervisor reads its receipt ([acts.md](acts.md), section 4). Done: it writes the
   missing ledger line from the receipt. Failed: the step failed, and counts where its limit counts.
-  Unsettled: the task pauses and the person is asked. None: the claim is spent ("lost before its
-  start"), and the work is claimed anew under the next id if the limit allows.
+  Unsettled: the task pauses and the person is asked. None: the reservation is spent ("lost before its
+  start"), and the work is reserved anew under the next id if the limit allows.
 - An attempt with "started" and no "ended" is *interrupted* unless a keeper still holds its agent.
   An interrupted attempt is resumed, not counted as failed: a new task agent is started in the same
   worktree, on the same branch, and asked to load the same session id. If the agent program cannot
@@ -147,7 +158,7 @@ A resume has four conditions, each checked in Rust before the new agent starts:
 |---|---|
 | an exit proof of the old agent, by the process key in this installation's "started" line of the ledger; no key, no resume: the person is asked | otherwise two agents write one worktree |
 | no program left running in that worktree; the resume waits and lists them, or ends them if the allowance covers programs in worktrees the run made | a cut agent can leave a build or a server there |
-| resumes of one attempt are counted in the ledger and bounded (Q42); past the bound the attempt counts as failed | the app restarts often (M9), and an attempt cut every time would loop for ever (invariant I15) |
+| resumes of one attempt are counted by the counters beside the allowance and bounded (Q42), never by the ledger's fold; past the bound the attempt counts as failed | the app restarts often (M9), and an attempt cut every time would loop for ever (invariant I15) |
 | the resume prompt is fixed text from Rust, not the planner's: the agent was interrupted, its last step may or may not have finished, so it checks the worktree before going on | a model must not decide what an interrupted agent is told about its own state |
 
 This is why the keeper is not needed for correctness. A keeper makes the common case cheap (an

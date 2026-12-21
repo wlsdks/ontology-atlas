@@ -239,13 +239,14 @@ an operation. `@typescript-eslint/switch-exhaustiveness-check` on unions from
 ### R-PAGE-5. A failure the page makes itself has the same shape and comes from one closed list
 
 **Rule.** The page may build a failure only with `pageFailure(code)`, for a code of the closed list
-in `src/shared/lib/atlas-client/page-failures.ts`. The list starts with three:
+in `src/shared/lib/atlas-client/page-failures.ts`. The list starts with four:
 
 | Code | Failure class | When |
 |---|---|---|
 | `no-runtime` | `outside` | there is no app runtime: a plain browser or a test without the fake (`surfaces.md`, "One build, thin bridges") |
-| `no-answer` | `outside` | no reply within the give-up bound (pj-7); today's `NO_ANSWER_CODE`, `use-held-answer.ts:14` |
+| `no-answer` | `defect` | no reply within the give-up bound (pj-7): the app not answering its own page is none of the things `outside` names, and a person cannot fix it, so "Try again" is followed by "Report"; today's `NO_ANSWER_CODE`, `use-held-answer.ts:14` |
 | `bridge-broken` | `defect` | `invoke` itself rejected: the command is not registered, or a reply did not serialize |
+| `legacy-failure` | `outside` | during migration only: a command that has not moved behind the dispatcher rejected with today's `code: detail` string; the detail `code` is the text before its first colon (for example `write-timeout`, VERIFIED `acp/session.rs:22`). So a screen sees one failure form for the whole migration. It leaves the list with the last fall-through command (ratchet R1) |
 
 A rule the page used to check itself (a name already taken, a path outside the vault) is not a page
 failure: it is Rust's, because a rule the app and agents share lives in Rust (`AGENTS.md`). A wrong
@@ -476,7 +477,7 @@ headline and verdict on screen with the sheet's field.
 ```ts
 export type Held<Value, Code extends string> =
   | { status: 'first-ask'; waitNamed: boolean }                               // nothing to draw yet
-  | { status: 'shown'; value: Value; behind: boolean; waitNamed: boolean }    // drawn; maybe being confirmed
+  | { status: 'shown'; value: Value; unconfirmed: boolean; waitNamed: boolean }    // drawn; maybe being confirmed
   | { status: 'failed'; failure: Failure<Code>; askAgain: () => void };       // nothing drawn but the failure
 ```
 
@@ -529,7 +530,7 @@ order, and no screen can change them:
 
 A new stream (the page reloaded, or the app process restarted) carries a new stream id. Revisions
 restart with the app process ([events.md](../events.md), section 6), so on a new stream id every
-held fact is marked `behind` and asked again, and no old revision is compared with a new one.
+held fact is marked `unconfirmed` and asked again, and no old revision is compared with a new one.
 
 **Example.** An agent ends. `agent-facts` raises `Agents{repository}` to 41 and the hub fills the
 page's slot. The frame `[(Agents{r}, 41)]` arrives; `useFact('agent_sessions')` holds `from`
@@ -586,11 +587,11 @@ changes as the table says. This is what "the page shows nothing stale" means.
 | # | Condition | When it fails |
 |---|---|---|
 | 1 | it answers the question now asked: same repository, folder and input | **at once**, nothing of the old scope stays drawn; the fact is `first-ask` |
-| 2 | the page knows of no newer revision of its topics | `behind` is true; the old value stays, so the screen does not blink |
-| 3 | `behind` has lasted less than the naming bound (pj-10) | `waitNamed` is true and the screen says it is updating |
+| 2 | the page knows of no newer revision of its topics | `unconfirmed` is true; the old value stays, so the screen does not blink |
+| 3 | `unconfirmed` has lasted less than the naming bound (pj-10) | `waitNamed` is true and the screen says it is updating |
 | 4 | an ask has been answered within the give-up bound (pj-7) | the value is **removed**; the fact is `failed` with `no-answer` and "Try again" |
 
-A hidden window holds no lease, so on becoming visible every held fact is `behind` until its first
+A hidden window holds no lease, so on becoming visible every held fact is `unconfirmed` until its first
 reply. An unknown is not stale: a value Rust cannot tell arrives as unknown with its reason
 (R-PAGE-9), and that is current. A value Rust knows only as of an earlier time arrives marked so,
 with that time, and the page draws the mark; the page never decides that by its own clock.
@@ -815,7 +816,7 @@ six things that reach the page.
 | a reply | `Reply` with `kind` | ok, failed, unsettled | `call` resolves; nothing rejects | `Failure` | the examples compile | the same value is the fake's answer, the tool server's golden and the run's typed result |
 | a failure | `Failure` | failure, failure class, detail, request id | `treatmentOf`, `FailureLine` | itself | every code has a sentence in every locale | a person, an agent and the log see one code and one request id |
 | an unknown | `Known<T>` | unknown, with its reason | `whenKnown`, `KnownValue` | not a failure | every reason renders | "cannot tell" reads the same in a row, a card and a tool's answer |
-| a signal | `(topic, revision)` | topic, revision, signal | the one stream; `useFact` asks | a lost stream is `behind`, then `no-answer` | the ordering property, and committed frames | the page, a run and a waiting fetch all re-read the same query |
+| a signal | `(topic, revision)` | topic, revision, signal | the one stream; `useFact` asks | a lost stream is `unconfirmed`, then `no-answer` | the ordering property, and committed frames | the page, a run and a waiting fetch all re-read the same query |
 | a receipt | the `ok` arm's receipt, or `Unsettled` | receipt, request id, unsettled | `useAct` | `Failure`, or the unsettled arm | T21's suite and the hook's tests | the control stays "doing" until the fact shows the change |
 
 ---
@@ -835,7 +836,7 @@ Their home is [quality-and-budgets.md](../quality-and-budgets.md), section 8.
 | pj-7 | budget | give-up bound: a held fact with no answered ask | 10 s for search (`SEARCH_GIVE_UP_MS`) | 10 s for every fact | the client's test |
 | pj-8 | budget | repeats of one call by the client on `not-now` | none | at most 5, and never past pj-7 (*proposed*) | the client's test |
 | pj-9 | budget | hand-written lines of the client, tests excluded | 0 | at most 800 (*proposed*) | line count in the slice |
-| pj-10 | budget | naming bound: `behind` or first ask before the screen says so | 400 ms for search (`SEARCH_WAIT_NAMED_AFTER_MS`) | 400 ms for every fact | the client's test |
+| pj-10 | budget | naming bound: `unconfirmed` or first ask before the screen says so | 400 ms for search (`SEARCH_WAIT_NAMED_AFTER_MS`) | 400 ms for every fact | the client's test |
 | pj-11 | ratchet | imports of the generic spinner outside `fact-state/` | not counted | falls | counted when its slice starts |
 
 **What this file needs from the package's files**, each written there in the fix round:
@@ -873,7 +874,7 @@ to the old handler list: part of the probe of assumption A2.
 | R-PAGE-12 | A fact on screen is held by `useFact`, one copy per question. | page-joint.md 7 | architecture test | "`useEffect` in `<file>` calls `call(` for a query: use `useFact`, which also listens for the signal" | planned: S08 |
 | R-PAGE-13 | A signal says when to ask; the page never polls. | page-joint.md 7 | suite; ratchet | "a page timer asks for a fact: hold it with `useFact`; the signal says when" | ratcheted: 18 timers, R3 |
 | R-PAGE-14 | The page has one timer that asks and one ticker that draws; no threshold is crossed on the page. | page-joint.md 7 | lint; ratchet | "a screen keeps no timer: ask with `useFact`, word an age with `useNow`" | ratcheted: 27 files, pj-4 |
-| R-PAGE-15 | A value is drawn as current only while it is confirmed; it is named behind, then removed. | page-joint.md 7 | suite | "row `<n>` of the four conditions does not hold: `<what was still drawn>`" | planned: S08 |
+| R-PAGE-15 | A value is drawn as current only while it is confirmed; it is named unconfirmed, then removed. | page-joint.md 7 | suite | "row `<n>` of the four conditions does not hold: `<what was still drawn>`" | planned: S08 |
 | R-PAGE-16 | A press sends one act with one request id, and the control's state is the request's. | page-joint.md 9 | suite | "two presses sent two calls: read `state` from `useAct`" | planned: S10 |
 | R-PAGE-17 | An offer and a card are drawn by `OfferCard` from the one offer shape. | page-joint.md 9 | suite | "`<act>`'s example offer does not render: an offer has one shape (acts.md 4)" | planned: S10 |
 | R-PAGE-18 | An act's result is drawn from the fact it changed. | page-joint.md 9 | type; suite | "the control went idle before the fact reached revision `<n>`: `useAct` waits for the receipt's revisions" | planned: S10 |

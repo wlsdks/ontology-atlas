@@ -139,7 +139,7 @@ log.append(&line, Durable::Yes)?;                 // one write of the whole line
 |---|---|---|
 | the act log's "will do" | full flush to the disk before the effect | invariant I6; costs 4 ms at the median here, once per act |
 | the act log's outcome | none | if it is lost, the next start finds "will do" with no outcome and answers `unsettled`, which is safe |
-| a run's counters (replaced whole, not appended) | full flush | a claim must be on disk before its step (`crash-table.md`) |
+| a run's counters (replaced whole, not appended) | full flush | a reservation must be on disk before its step (`crash-table.md`) |
 | the ledger's lines; `llm-audit.jsonl`; `activity.jsonl` | none | a record. A lost ledger line is written again from a receipt; a lost log line costs only the line |
 | the app log; a keeper's counts | none | evidence, not state |
 

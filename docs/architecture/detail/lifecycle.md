@@ -34,7 +34,7 @@ Words: `glossary.md`. Failure shape: `errors.md`. Files: `persistence.md`. Budge
 | A helper program runs in its own process group, with stdin and stderr closed, a deadline and a byte cap; the group is killed at the deadline | VERIFIED `src-tauri/src/child_process/command_output.rs:12-60`; `git/runner.rs:170-196` |
 | Git runs with a hardened, rebuilt environment | VERIFIED `crates/hardened-git/src/environment.rs:9-49,85-107` |
 | An agent program and the tool server start from a cleared environment | VERIFIED `acp/launch/runtime_environment.rs:127-142`; `vault_agent_tools.rs:216-224` |
-| A hosted agent is ended by TERM to its group, a wait of 1 s, then KILL | VERIFIED `acp/session/agent_process.rs:59,114-127`. The core spec (7.7) and Q22 say: TERM, wait 2 s, report, **no automatic KILL**. The code is to follow the spec |
+| A hosted agent is ended by TERM to its group, a wait of 1 s, then KILL, at every caller: the person's stop, quit and a failed start | VERIFIED `acp/session/agent_process.rs:59,114-127`; callers `acp/session.rs:482`, `:819`, `:833-835`. Section 7 keeps the KILL only where no person can act |
 | On Windows a tree is ended with `taskkill /T /F`, with no job object | `agent_process.rs:130-141` |
 
 Not held today (MEASURED at `7cfd84fb46`, lower bounds): `Command::new` at 30 sites in the app crate
@@ -88,7 +88,7 @@ the table.
 | # | Stage | Bound | What is left for the next start |
 |---|---|---|---|
 | 1 | admission closes; an ask is answered `app-closing`; the page is told once | | |
-| 2 | supervisors stop starting steps and write their ledger lines | N29's time | a claimed step with no line: `crash-table.md` |
+| 2 | supervisors stop starting steps and write their ledger lines | N29's time | a reserved step with no line: `crash-table.md` |
 | 3 | turns. Before keepers: agents are ended after the person is asked. With keepers: checkpoints are written and links detach | Q22 per agent | an agent still alive is a leftover, offered at start |
 | 4 | acts in flight are drained | N29 (3 s) | an act still open is `Unsettled(Restarted)` |
 | 5 | lanes are cancelled by the root token; Atlas's own helper programs are ended by group | lc-2 | none: helpers are killed |
@@ -190,7 +190,7 @@ programs through the process port: see lifecycle.md R-LIFE-5"). A ratchet counts
 |---|---|---|
 | **Atlas's own read-only helper** (a Git read, a probe, a list call) | KILL to its group, at once. It holds nothing worth saving | |
 | **Atlas's own program with an effect** (a Git write) | TERM to its group, wait lc-3 (2 s), then KILL. The act is `Unsettled` until its observe function has read the result | a silent retry |
-| **A hosted agent Atlas started** | TERM to the agent, wait Q22 (2 s), then report how many of its programs ended and how many still run. Ending the rest is a second act the person presses | an automatic KILL (core spec 7.7) |
+| **A hosted agent Atlas started** | TERM to its group, wait Q22. Then, for the person's End (`agent_end`) or a failed conversation actor: the receipt is `Unsettled(TimedOut)` with how many programs ended and how many still run, and a second act, `agent_kill` (class Process), is offered, whose offer names them and says unsaved work in them is lost. At quit with no keeper, or after a start that failed before anyone saw the conversation: KILL to the group, logged as a step line first, and at the next start one card says which agent was ended at once. With a keeper (S21) quit ends nothing | a KILL the person did not press while a person can still press one |
 | **A program Atlas did not start** | TERM to that one process, by process key, after the act's verify step | a signal to a group; a KILL; a bare process id |
 
 - A signal is sent only to a process key (process id and start time), checked immediately before
@@ -227,6 +227,7 @@ a `ProcessKey`, never an integer. Clippy `disallowed-methods` for `libc::kill`, 
 | R-LIFE-5 | Every program starts through the process port: no shell, an absolute path, a stated environment and folder, its own group, a cap on every pipe, a deadline | lifecycle.md 6 | lint (`disallowed-types`), type (`Start` has no defaults) | "start programs through the process port: see lifecycle.md R-LIFE-5" | ratcheted: lc-1 |
 | R-LIFE-6 | A program is ended by whose it is; a signal goes only to a process key | lifecycle.md 7 | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "signal a ProcessKey through the port: a bare process id may be another program" | planned: S03, S05 |
 | R-LIFE-7 | Before admission opens an ask is `starting`; after it closes, `app-closing`; nothing is queued in Rust | lifecycle.md 2, 3 | suite (the dispatcher's suite) | "answer starting or app-closing: do not hold the ask" | planned: S04 |
+| R-LIFE-8 | A hosted agent is never force-ended while a person can still act | lifecycle.md 7 | the engine suite's TERM-ignoring child at each of the five moments of section 7 | "[R-LIFE-8] `agent_end` sent KILL after Q22 with a person present: answer `Unsettled` and offer `agent_kill`" | planned: S16 |
 
 ## 10. Numbers this file needs
 

@@ -136,7 +136,9 @@ pub enum Outcome<F> {
 }
 ```
 
-- An act's observe function (`settled`) returns it, as a pure function of an owner's present.
+- An act's `settled` answers happened, did not, or cannot tell with a reason, as a pure function of
+  the owner's fresh read; the door makes the outcome from that answer and attaches the fresh read's
+  revision ([acts.md](../acts.md), section 3).
 - A receipt holds it. "Seen after the restart" and "it was already so" are values of `Seen`, not
   extra results.
 - A send to an agent ends in it: answered is `Done`, never left the queue is `Failed`, and a write
@@ -447,6 +449,11 @@ of kind `unsettled` is never drawn as a failure.
 | Turn tools (Atlas's operations offered in a turn) | `isError: true`; the text is the code's agent line; the structure is the failure object without `outsideText`. A reply of kind `unsettled` is rendered with the reserved code `unsettled` and its fixed line | the same three numbers |
 | A request an agent makes of Atlas over the agent protocol | a refused permission is that request's own outcome ("rejected", "cancelled"), not an error. Another failure is a JSON-RPC error: `invalid` is `-32602`, an unknown method `-32601` (`acp-client.ts:59`), every other failure class `-32603`, each with `data: { code, class }` and the agent line as the message | `-32700`, `-32600`, as JSON-RPC defines |
 | An agent's error answer to Atlas | becomes a failure of class `outside`, code `agent-refused`, details `what: agent-program` and the number; the agent's words are outside text | the conversation ends as failed |
+
+For turn tools the tool server is the agent's only road to Atlas, so, like the page (R-PAGE-5), it
+makes failures of its own from one closed list, carried as a readable result: `app-unreachable`
+(class `not-now`: the turn socket is gone or refused the greeting; retry later) and `no-answer`
+(class `defect`: no reply within the call's deadline). Every other failure comes from the app.
 
 ASSUMED: that the agent protocol reserves a number for "sign-in needed". The engine's first slice
 reads the protocol's schema and maps it to a code of the failure class `outside`.

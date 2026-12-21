@@ -99,7 +99,7 @@ and is never lost while both ends live.
 | Stream item | owner → attachment | exactly once while the attachment lives, by position | stream order | positions | past Q27 unacknowledged the stream stops; on catch-up it resumes from the last acknowledged position, or from a snapshot when the owner no longer holds it |
 | Keeper line | keeper → engine | at least once, by sequence number | sequence order | the engine ignores a number it has acknowledged | the keeper stops reading the agent at Q18; nothing is dropped ([processes.md](processes.md) 6) |
 | Act-log line | door → the log's writer | exactly once per step, flushed before the effect (I6) | file order | "will do" and "did" share the request id | the writer's inbox is full: the door answers `busy`. The file cannot be written: [failure-modes.md](failure-modes.md), "Disk full" |
-| Ledger line | supervisor → the vault | exactly once per claim | file order | a claim names the job and its due time (core spec 8.2), so one due time cannot run twice | a failed write stops the run before anything is sent |
+| Ledger line | supervisor → the vault | exactly once per reservation | file order | a reservation names the job and its due time (core spec 8.2), so one due time cannot run twice | a failed write stops the run before anything is sent |
 
 ## 4. Observations and gaps
 
@@ -115,8 +115,7 @@ folds it into its present. Three rules make the fold safe:
    the test of I16: every script of the fleet fixture is run again with each single observation
    removed.
 
-A **gap** is the observation a lane sends when it cannot vouch for a stretch. Its kinds are the
-reasons of the one list in [state-and-recovery.md](state-and-recovery.md), section 4. A wake is not
+A **gap** is the observation a lane sends when it cannot vouch for a stretch. Its kinds are the five reasons of the one list in [state-and-recovery.md](state-and-recovery.md), section 4, that a lane can raise; the others are set by an owner or the door, never sent. A wake is not
 a gap: it makes facts "known as of" for at most one pace of their source (section 7.2 there):
 
 | Gap | Raised by | What becomes unknown, and until when |
@@ -188,7 +187,7 @@ Nothing in Atlas waits without a bound for a slower party.
 | File | Where | What it is | Read when | Why it is not a second truth |
 |---|---|---|---|---|
 | **Act log** | app data, one file (Q13, R10) | a record: one line before each act, one after | by the person, in the record view; and once at start, to find acts with no result | no fact about the world is ever answered from it. A test reads the code's structure: only the record reader and the door's start step may open it |
-| **Ledger** | the vault, `.ontology-atlas/` | a file of the vault: what standing jobs claimed and did | by the supervisor, to know what is due and what was claimed | it is a vault file, so it is the truth by Atlas's own rule (`surfaces.md`, "Only the vault is shared") |
+| **Ledger** | the vault, `.ontology-atlas/` | a file of the vault: what standing jobs reserved and did | by the supervisor, to know what is due and what was claimed | it is a vault file, so it is the truth by Atlas's own rule (`surfaces.md`, "Only the vault is shared") |
 | **A line per live hosted agent** | app data | which worktrees have a hosted agent now | at start, to find keepers and to say what stopped | already one of the things `local-first.md` lets Atlas keep; a cache, for display only: keepers are found from their sockets |
 | Consent and settings | app data, keychain | the person's choices | always | choices are not facts about the world |
 
@@ -197,9 +196,7 @@ Nothing in Atlas waits without a bound for a slower party.
 - *Privacy.* What Atlas reads of a session's steps "stays in memory, never on disk" (record
   `a4745bcf`).
 - *It would not be needed.* Every source can be read again: the process table, Git, the session
-  files (which the agent tool keeps), the keeper. After a restart Atlas reads them. What cannot be
-  read again (a hook word that already passed) leaves a gap, and the status says unknown until a
-  level source speaks.
+  files (which the agent tool keeps), the keeper. After a restart Atlas reads them. What cannot be read again (a hook word that already passed) is lost; the status is `Unknown(Restarted)` until a level source speaks.
 - *It would be a second store.* A log that state is rebuilt from needs replay, trimming and format
   upgrades, and can disagree with the files. I11's test starts the app with empty app data and gets
   the same facts.

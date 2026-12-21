@@ -12,7 +12,7 @@ date: 2026-12-21
 by one *lane*: one read at a time, with its own deadline. A lane paces itself from the lease table, on the clock port's one grid (a *beat*),
 and no part waits for another's read. A source is read only while a *lease* is alive: a visible screen holds
 one, and later an allowed run may. Owners keep the present, number it and publish signals; a
-consumer asks the owner with a query. The page keeps no timer but the lease renewal.
+consumer asks the owner with a query. The page keeps two timers, both [detail/page-joint.md](detail/page-joint.md) R-PAGE-14's: the lease renewal, and the ticker that redraws ages.
 Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and-budgets.md).
 
 ## 1. What is wrong today
@@ -84,9 +84,7 @@ slept" (invariant I17; [state-and-recovery.md](state-and-recovery.md) owns what 
 
 **A lane** is one worker for one source. It runs one read at a time, on the blocking pool, with its
 own deadline. A due time that finds the lane busy is skipped and counted (Q26): reads never queue
-behind a slow one. When a read ends, the lane hands the result to every owner that uses it. A read
-that fails or passes its deadline hands a gap instead (invariant I16), and the owner says unknown for
-what that source would have told.
+behind a slow one. When a read ends, the lane hands the result to every owner that uses it. A read that passes its deadline hands the gap `TimedOut` (invariant I16), and the owner says unknown with that reason for what the source would have told. A read that fails hands nothing: the lane backs off, what the source fed is "known as of" with the basis `Behind`, and past the source's bound it is `Unknown(Silent)`.
 
 Why lanes and not "one reader reads each source in turn": the deadlines differ a thousandfold. A listing takes
 2.4 ms (M1); the session list may take 10 s (`agent_sessions.rs:119`); Git may take its whole
@@ -106,8 +104,18 @@ A lease names its holder, the topics it wants and how fresh.
 | Holder | When it holds | Freshness | Record |
 |---|---|---|---|
 | a screen | while its route is mounted and the page is visible; renewed on a timer, dropped at once when the page hides (Q6) | live (Q7) | none new: this is "only while visible" (`236a2b21`, `a4745bcf`, `37ad7ca2`), stated as a mechanism |
-| an act | for one fresh read just before the door verifies its targets. The door calls the owner's read function directly, with this lease and its own deadline, inside the class bound of `run_blocking`; it does not send "read now", because a lane skips a read while it is busy (Q26) and verify may not be skipped. Invariant I1 holds: the function is the owner's | once | none: the act is the person's press |
 | a run | for the life of a run the person started and allowed: from its start until it ends, is paused or is stopped. Only the status of its own task agents and their worktrees | slow | **record D3**, decided by the owner on 2026-12-21: it reads while no screen shows |
+
+**A fresh read is not a lease.** The act door needs the world as it is now, twice: to verify a
+target just before the effect, and to settle it after ([acts.md](acts.md), section 4). It asks the
+target's owner for a *fresh read*: the owner's own read function for that one target, called
+directly with the act's deadline, inside the class bound of `run_blocking`. It is not a "read now"
+message, because a lane skips a read while it is busy (Q26) and verify may not be skipped. It holds
+no lease and leaves nothing behind that reads again. The owner folds what the fresh read found into
+its present, exactly as a lane's read is folded, and raises the topic's revision if anything
+changed; the door gets that revision back. So the door, the page and an agent never hold two
+answers to one fact: the fresh read is one more reading by the one owner (invariant I1), and the
+receipt names the revision every consumer will see.
 
 **How this fits "read only while visible".** While only screens hold leases, the behaviour those
 three records promise is kept exactly, and it gains the test it lacked: counting sources see no read
