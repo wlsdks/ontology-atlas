@@ -481,8 +481,7 @@ impl<'a> FlowReading<'a> {
         self.folder
             .documents
             .get(at)
-            .map(|read| read.slug.as_str())
-            .unwrap_or_default()
+            .map_or_default(|read| read.slug.as_str())
     }
 
     fn reference(&self, at: usize) -> DocumentReference {
@@ -658,8 +657,7 @@ impl<'a> FlowReading<'a> {
                 takes_differ: self.differs(self.slug(at), TAKES),
                 bases: node_bases
                     .get(node)
-                    .map(|bases| bases.iter().copied().collect())
-                    .unwrap_or_default(),
+                    .map_or_default(|bases| bases.iter().copied().collect()),
                 only_written: only_written_at(node),
             })
         };

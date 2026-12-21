@@ -110,7 +110,7 @@ fn append_bundle_after_artifacts(
         );
     }
     let root = checked_root(&root_path, &expected)?;
-    ::confined_files::VaultSidecar::new(root.to_path_buf())
+    ::confined_files::VaultSidecar::new(root.clone())
         .create_folder()
         .map_err(|error| error.to_string())?;
     #[cfg(unix)]

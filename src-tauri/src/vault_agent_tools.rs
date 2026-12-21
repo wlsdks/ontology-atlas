@@ -83,14 +83,13 @@ fn load_tools() -> Vec<VaultAgentTool> {
     let mut names: Vec<String> = registry
         .get("constructionTools")
         .and_then(Value::as_array)
-        .map(|names| {
+        .map_or_default(|names| {
             names
                 .iter()
                 .filter_map(Value::as_str)
                 .map(str::to_string)
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     names.push(EXTRA_TOOL.to_string());
     let Some(rows) = surface.as_array() else {
         return Vec::new();
@@ -456,7 +455,7 @@ pub(crate) struct Conversations {
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn conversation_key(window: &str, conversation: &str) -> String {
@@ -467,14 +466,13 @@ fn reply_text(result: &Value) -> String {
     result
         .get("content")
         .and_then(Value::as_array)
-        .map(|parts| {
+        .map_or_default(|parts| {
             parts
                 .iter()
                 .filter_map(|part| part.get("text").and_then(Value::as_str))
                 .collect::<Vec<_>>()
                 .join("\n")
         })
-        .unwrap_or_default()
 }
 
 /// Every revision the reply's JSON gives under a key such as `revision` or `currentRevision`. A quote

@@ -260,7 +260,7 @@ where
         Err(_) => (None, ""),
     };
     let parsed = if status.is_some_and(|s| (200..300).contains(&s)) {
-        Some(parse_answer(body, logged_at.clone()))
+        Some(parse_answer(body, logged_at))
     } else {
         None
     };

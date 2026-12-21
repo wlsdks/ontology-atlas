@@ -153,7 +153,7 @@ struct Cells {
 impl Cells {
     fn new(all: &[Standing<'_>]) -> Self {
         let largest = all.iter().map(|one| one.r).fold(0.0, f64::max);
-        Cells {
+        Self {
             grid: Grid {
                 size: 2.0 * largest + GAP,
             },
@@ -244,7 +244,7 @@ impl Spots {
             .collect();
         radii.sort_by(f64::total_cmp);
         radii.dedup();
-        let spots = radii.into_iter().map(|r| Spots {
+        let spots = radii.into_iter().map(|r| Self {
             r,
             grid: Grid {
                 size: 2.0 * r + GAP,
@@ -326,7 +326,7 @@ struct Ground {
 
 impl Ground {
     fn new(all: &[Standing<'_>]) -> Self {
-        Ground {
+        Self {
             cells: Cells::new(all),
             lattices: Spots::of_each_radius(all),
         }

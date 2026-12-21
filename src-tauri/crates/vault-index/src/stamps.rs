@@ -17,9 +17,9 @@ pub struct Stamp {
 }
 
 impl Stamp {
-    fn with_change_time(metadata: &Metadata, ctime_ns: i64) -> Stamp {
-        Stamp {
-            mtime_ns: metadata.modified().map(time_ns).unwrap_or(0),
+    fn with_change_time(metadata: &Metadata, ctime_ns: i64) -> Self {
+        Self {
+            mtime_ns: metadata.modified().map_or(0, time_ns),
             size: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
             ctime_ns,
         }
@@ -27,7 +27,7 @@ impl Stamp {
 
     /// The stamp of the regular file at `path`, never through a link: `None` for anything else.
     /// As the file system reports it, whether or not any volume would vouch for it.
-    pub fn of_regular_file(path: &Path) -> Option<Stamp> {
+    pub fn of_regular_file(path: &Path) -> Option<Self> {
         regular_file_stamp(path).map(|(stamp, _)| stamp)
     }
 
@@ -46,9 +46,9 @@ pub struct Volume {
 }
 
 impl Volume {
-    pub fn of(root: &Path) -> Volume {
+    pub fn of(root: &Path) -> Self {
         let device = device_of_path(root);
-        Volume {
+        Self {
             trusted: device.is_some() && stamps_are_trusted(root),
             device,
         }
@@ -82,8 +82,8 @@ impl Volume {
     }
 
     #[cfg(test)]
-    pub(crate) fn untrusted() -> Volume {
-        Volume {
+    pub(crate) fn untrusted() -> Self {
+        Self {
             trusted: false,
             device: None,
         }
@@ -222,7 +222,7 @@ mod volume {
         let mut info: libc::statfs = unsafe { std::mem::zeroed() };
         // SAFETY: `path` is NUL-terminated and outlives the call, and `info` is the statfs buffer
         // the call fills.
-        if unsafe { libc::statfs(path.as_ptr(), &mut info) } != 0 {
+        if unsafe { libc::statfs(path.as_ptr(), &raw mut info) } != 0 {
             return false;
         }
         let name: Vec<u8> = info

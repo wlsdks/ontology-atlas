@@ -92,12 +92,11 @@ fn inspect_payload(payload: &str, state: &mut CollectorState) -> PayloadOutcome 
     if payload.len() > REPORT_BYTE_CAP {
         return PayloadOutcome::OverBudget(payload.len());
     }
-    let value: Value = match serde_json::from_str(payload) {
-        Ok(value) => value,
-        Err(_) => {
-            state.parse_errors += 1;
-            return PayloadOutcome::Continue;
-        }
+    let value: Value = if let Ok(value) = serde_json::from_str(payload) {
+        value
+    } else {
+        state.parse_errors += 1;
+        return PayloadOutcome::Continue;
     };
     match value.get("collectorStatus").and_then(Value::as_str) {
         Some("observer_absent") => {
@@ -195,10 +194,7 @@ fn collect<R: Runtime>(webview: Webview<R>) {
     let mut trusted_origin_seen = false;
 
     while started.elapsed() < COLLECTOR_DEADLINE {
-        let trusted = webview
-            .url()
-            .map(|url| trusted_local_url(&url))
-            .unwrap_or(false);
+        let trusted = webview.url().is_ok_and(|url| trusted_local_url(&url));
         if !trusted {
             std::thread::sleep(POLL_INTERVAL);
             continue;
@@ -214,53 +210,50 @@ fn collect<R: Runtime>(webview: Webview<R>) {
         {
             state.callback_failures += 1;
             state.callbacks += 1;
-        } else {
-            match receiver.recv_timeout(CALLBACK_DEADLINE) {
-                Ok(payload) => match inspect_payload(&payload, &mut state) {
-                    PayloadOutcome::Continue => {
-                        if state.observer_seen && !ready {
-                            super::write_verify_line(format!(
-                                "{PREFIX} {}",
-                                json!({
-                                    "collectorStatus": "ready",
-                                    "webview": MAIN_WEBVIEW_LABEL,
-                                    "origin": "tauri://localhost",
-                                    "documentId": state.document_id,
-                                    "installedAt": state.installed_at,
-                                })
-                            ));
-                            ready = true;
-                        }
-                    }
-                    PayloadOutcome::Complete(payload) => {
-                        if !ready {
-                            super::write_verify_line(format!(
-                                "{PREFIX} {}",
-                                json!({
-                                    "collectorStatus": "ready",
-                                    "webview": MAIN_WEBVIEW_LABEL,
-                                    "origin": "tauri://localhost",
-                                    "documentId": state.document_id,
-                                    "installedAt": state.installed_at,
-                                })
-                            ));
-                        }
-                        super::write_verify_line(format!("{PREFIX} {payload}"));
-                        return;
-                    }
-                    PayloadOutcome::OverBudget(bytes) => {
+        } else if let Ok(payload) = receiver.recv_timeout(CALLBACK_DEADLINE) {
+            match inspect_payload(&payload, &mut state) {
+                PayloadOutcome::Continue => {
+                    if state.observer_seen && !ready {
                         super::write_verify_line(format!(
                             "{PREFIX} {}",
-                            json!({ "collectorStatus": "over_budget_report", "encodedBytes": bytes, "cap": REPORT_BYTE_CAP })
+                            json!({
+                                "collectorStatus": "ready",
+                                "webview": MAIN_WEBVIEW_LABEL,
+                                "origin": "tauri://localhost",
+                                "documentId": state.document_id,
+                                "installedAt": state.installed_at,
+                            })
                         ));
-                        return;
+                        ready = true;
                     }
-                },
-                Err(_) => {
-                    state.callback_failures += 1;
-                    state.callbacks += 1;
+                }
+                PayloadOutcome::Complete(payload) => {
+                    if !ready {
+                        super::write_verify_line(format!(
+                            "{PREFIX} {}",
+                            json!({
+                                "collectorStatus": "ready",
+                                "webview": MAIN_WEBVIEW_LABEL,
+                                "origin": "tauri://localhost",
+                                "documentId": state.document_id,
+                                "installedAt": state.installed_at,
+                            })
+                        ));
+                    }
+                    super::write_verify_line(format!("{PREFIX} {payload}"));
+                    return;
+                }
+                PayloadOutcome::OverBudget(bytes) => {
+                    super::write_verify_line(format!(
+                        "{PREFIX} {}",
+                        json!({ "collectorStatus": "over_budget_report", "encodedBytes": bytes, "cap": REPORT_BYTE_CAP })
+                    ));
+                    return;
                 }
             }
+        } else {
+            state.callback_failures += 1;
+            state.callbacks += 1;
         }
         if let Some(remaining) = POLL_INTERVAL.checked_sub(poll_started.elapsed()) {
             std::thread::sleep(remaining);

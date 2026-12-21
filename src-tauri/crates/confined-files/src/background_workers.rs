@@ -4,8 +4,7 @@
 /// the machine is doing, and never more than six are taken, however many cores there are.
 pub fn background_worker_count() -> usize {
     std::thread::available_parallelism()
-        .map(|cores| cores.get().saturating_sub(2))
-        .unwrap_or(1)
+        .map_or(1, |cores| cores.get().saturating_sub(2))
         .clamp(1, 6)
 }
 

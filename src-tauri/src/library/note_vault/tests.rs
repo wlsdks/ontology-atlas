@@ -217,7 +217,7 @@ fn a_dropped_folder_holding_obsidian_settings_is_offered_as_a_vault() {
     // Every other drop is offered as today: two folders, a folder without settings, a link.
     let plain = temp.join("notes");
     fs::create_dir_all(&plain).unwrap();
-    for paths in [vec![vault.clone(), plain.clone()], vec![plain.clone()]] {
+    for paths in [vec![vault.clone(), plain.clone()], vec![plain]] {
         assert!(matches!(
             answer_dropped_paths(&paths),
             Some(SourceDropEvent::Offered { .. })

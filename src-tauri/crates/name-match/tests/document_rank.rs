@@ -202,13 +202,12 @@ fn every_ranking_the_unit_tests_asked_for_answers_as_the_typescript_did() {
         let by_slug: BTreeMap<&str, &str> = call["args"]
             .get(3)
             .and_then(|index| index["map"].as_array())
-            .map(|entries| {
+            .map_or_default(|entries| {
                 entries
                     .iter()
                     .map(|entry| (text(&entry[0]), text(&entry[1]["raw"])))
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         let bodies: BTreeMap<usize, DocumentBody> = docs
             .iter()
             .enumerate()

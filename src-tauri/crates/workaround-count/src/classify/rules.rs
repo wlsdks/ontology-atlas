@@ -145,8 +145,7 @@ pub fn fold_rules(shape: &str) -> Vec<String> {
     rows()
         .into_iter()
         .find(|row| row.id == shape)
-        .map(|row| row.fold_rules)
-        .unwrap_or_default()
+        .map_or_default(|row| row.fold_rules)
 }
 
 /// The timer rows in the order their tests run ([`TimerTest::precedence`]), then file order.

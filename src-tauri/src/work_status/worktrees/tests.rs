@@ -33,7 +33,7 @@ impl Repo {
         let dir = crate::test_folder::TestFolder::canonical(&format!("work-status-{name}"));
         let main = dir.join("main");
         fs::create_dir_all(&main).unwrap();
-        let repo = Repo { dir, main };
+        let repo = Self { dir, main };
         repo.git(&repo.main, &["init", "-q", "-b", "main"]);
         repo.git(
             &repo.main,
@@ -530,7 +530,7 @@ fn only_an_agents_command_tree_needs_its_working_folder_read() {
         fact(40, 1, Some(AgentTool::ClaudeCode), Some("/repo/wt/d")),
     ];
     let mut wanted: Vec<u32> = under_agents(&facts).into_iter().collect();
-    wanted.sort();
+    wanted.sort_unstable();
     assert_eq!(wanted, vec![10, 11, 12, 40]);
     // Reading folders only there credits exactly what reading every folder does.
     let trimmed: Vec<ProcessFacts> = facts

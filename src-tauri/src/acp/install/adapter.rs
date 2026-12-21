@@ -152,22 +152,21 @@ impl AdapterFetches {
                 .in_flight
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            match in_flight.get(runtime_id) {
-                Some(job) => Arc::clone(job),
-                None => {
-                    match check() {
-                        CacheCheck::NotApplicable => return Ok(AdapterReadiness::NotApplicable),
-                        CacheCheck::Ready => return Ok(AdapterReadiness::Ready),
-                        CacheCheck::Fetch => {}
-                    }
-                    if self.closing.load(Ordering::SeqCst) {
-                        return Err(APP_CLOSING.to_string());
-                    }
-                    let job = Arc::new(FetchJob::default());
-                    self.spawn_owner(runtime_id.to_string(), Arc::clone(&job), run)?;
-                    in_flight.insert(runtime_id.to_string(), Arc::clone(&job));
-                    job
+            if let Some(job) = in_flight.get(runtime_id) {
+                Arc::clone(job)
+            } else {
+                match check() {
+                    CacheCheck::NotApplicable => return Ok(AdapterReadiness::NotApplicable),
+                    CacheCheck::Ready => return Ok(AdapterReadiness::Ready),
+                    CacheCheck::Fetch => {}
                 }
+                if self.closing.load(Ordering::SeqCst) {
+                    return Err(APP_CLOSING.to_string());
+                }
+                let job = Arc::new(FetchJob::default());
+                self.spawn_owner(runtime_id.to_string(), Arc::clone(&job), run)?;
+                in_flight.insert(runtime_id.to_string(), Arc::clone(&job));
+                job
             }
         };
         job.waiters.fetch_add(1, Ordering::SeqCst);
@@ -222,9 +221,7 @@ pub(crate) fn path_without_package_bins(path_env: &str) -> String {
                 .is_some_and(|name| name == "node_modules");
         !dir.as_os_str().is_empty() && !package_bin
     });
-    std::env::join_paths(kept)
-        .map(|joined| joined.to_string_lossy().to_string())
-        .unwrap_or_default()
+    std::env::join_paths(kept).map_or_default(|joined| joined.to_string_lossy().to_string())
 }
 
 /// npm prints its error code first and a log path last; the first two error lines are the guidance.
@@ -248,7 +245,7 @@ pub(crate) fn failure_line(lines: &[String]) -> String {
 }
 
 /// The session's own download used the same bound before this fetch existed.
-const FETCH_DEADLINE: Duration = Duration::from_secs(20 * 60);
+const FETCH_DEADLINE: Duration = Duration::from_mins(20);
 const PROGRESS_INTERVAL: Duration = Duration::from_secs(1);
 const KEPT_STDERR_LINES: usize = 50;
 /// npm's lines are short; a longer one is dropped rather than held.

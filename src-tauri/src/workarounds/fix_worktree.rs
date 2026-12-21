@@ -213,8 +213,7 @@ fn free_name(
         .map(|name| name.to_ascii_lowercase())
         .collect();
     let groups: Vec<PathBuf> = fs::read_dir(fixes_root)
-        .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
-        .unwrap_or_default();
+        .map_or_default(|entries| entries.flatten().map(|entry| entry.path()).collect());
     (1..=MAX_NAME_TRIES)
         .map(|n| names::numbered(wanted, n))
         .find(|candidate| {

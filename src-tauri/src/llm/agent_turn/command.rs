@@ -38,7 +38,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     // Nothing guarded here can be left half-written by a panic.
     mutex
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The call a gate waits on and the answer it got.
@@ -63,8 +63,8 @@ pub(super) struct TurnControl {
 }
 
 impl TurnControl {
-    pub(super) fn new(window: &str, request_id: &str, conversation: &str) -> TurnControl {
-        TurnControl {
+    pub(super) fn new(window: &str, request_id: &str, conversation: &str) -> Self {
+        Self {
             window: window.to_string(),
             request_id: request_id.to_string(),
             conversation: conversation.to_string(),
@@ -142,7 +142,7 @@ impl TurnControl {
             slot = self
                 .gate_changed
                 .wait(slot)
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
         }
     }
 }
@@ -177,9 +177,9 @@ fn forget(list: &mut Vec<Arc<TurnControl>>, control: &Arc<TurnControl>) {
 pub(super) struct Starting(Arc<TurnControl>);
 
 impl Starting {
-    pub(super) fn track(control: &Arc<TurnControl>) -> Starting {
+    pub(super) fn track(control: &Arc<TurnControl>) -> Self {
         lock(&TURNS.lists).starting.push(Arc::clone(control));
-        Starting(Arc::clone(control))
+        Self(Arc::clone(control))
     }
 }
 
@@ -216,7 +216,7 @@ fn begin(control: &Arc<TurnControl>) -> Result<Running, String> {
                 lists = TURNS
                     .ended
                     .wait(lists)
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
             }
             Some(_) => return Err(coded("agent-turn-running", "")),
         }
@@ -285,8 +285,8 @@ pub(super) struct Deps {
 }
 
 impl Deps {
-    fn installed(provider: ProviderName) -> Deps {
-        Deps {
+    fn installed(provider: ProviderName) -> Self {
+        Self {
             transport: Arc::new(Network),
             keys: Arc::new(Keychain),
             program: Arc::new(move || vault_agent_tools::bundled_program(Some(provider.word()))),
@@ -482,28 +482,27 @@ pub(super) async fn drive(
         }
     };
     drop(ticket);
-    match finished {
-        Ok(result) => result,
-        Err(_) => {
-            // A panic in the runner: the panel still gets a last event, and nothing more is sent.
-            // Its message stays here; it may quote anything the runner held.
-            control.halt();
-            let progress = lock(&progress);
-            if progress.ended {
-                return Ok(());
-            }
-            if progress.last_seq == 0 {
-                return Err(coded("request-failed", ""));
-            }
-            let _ = events.send(AgentTurnEvent {
-                seq: progress.last_seq + 1,
-                body: AgentTurnEventBody::Error {
-                    code: TurnErrorCode::Failed,
-                    detail: None,
-                },
-            });
-            Ok(())
+    if let Ok(result) = finished {
+        result
+    } else {
+        // A panic in the runner: the panel still gets a last event, and nothing more is sent.
+        // Its message stays here; it may quote anything the runner held.
+        control.halt();
+        let progress = lock(&progress);
+        if progress.ended {
+            return Ok(());
         }
+        if progress.last_seq == 0 {
+            return Err(coded("request-failed", ""));
+        }
+        let _ = events.send(AgentTurnEvent {
+            seq: progress.last_seq + 1,
+            body: AgentTurnEventBody::Error {
+                code: TurnErrorCode::Failed,
+                detail: None,
+            },
+        });
+        Ok(())
     }
 }
 

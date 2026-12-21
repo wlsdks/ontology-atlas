@@ -278,10 +278,10 @@ fn depth_message(
     answers_given: bool,
 ) -> Result<Option<String>, ToolError> {
     let config = call.config();
-    let target = if !config.repo_grounded {
-        None
-    } else {
+    let target = if config.repo_grounded {
         Some(ScanTarget::allow_named(call, None, "repoRoot")?)
+    } else {
+        None
     };
     let disk = target
         .as_ref()

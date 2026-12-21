@@ -70,21 +70,21 @@ pub fn project_holdings(
     graph: &CompiledGraph,
     named: Option<&str>,
 ) -> Result<Option<ProjectHoldings>, QueryError> {
-    let project = match named.filter(|name| !answer_format::whitespace::trim(name).is_empty()) {
-        Some(name) => project_named_or_only(graph, Some(name), "project_scope")?,
-        None => {
-            let roots = project_roots(graph);
-            match roots.as_slice() {
-                [] => return Ok(None),
-                [only] => *only,
-                many => {
-                    let names: Vec<&str> =
-                        many.iter().map(|&root| graph.node(root).slug()).collect();
-                    return Err(QueryError::Invalid(format!(
-                        "project is required when the vault contains multiple project nodes. Choose one of: {}.",
-                        names.join(", ")
-                    )));
-                }
+    let project = if let Some(name) =
+        named.filter(|name| !answer_format::whitespace::trim(name).is_empty())
+    {
+        project_named_or_only(graph, Some(name), "project_scope")?
+    } else {
+        let roots = project_roots(graph);
+        match roots.as_slice() {
+            [] => return Ok(None),
+            [only] => *only,
+            many => {
+                let names: Vec<&str> = many.iter().map(|&root| graph.node(root).slug()).collect();
+                return Err(QueryError::Invalid(format!(
+                    "project is required when the vault contains multiple project nodes. Choose one of: {}.",
+                    names.join(", ")
+                )));
             }
         }
     };

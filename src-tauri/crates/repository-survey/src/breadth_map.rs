@@ -634,9 +634,8 @@ fn area_map(map: &BreadthMap, collection: &Collection, found: &[AbilityRow]) -> 
                     })
                     .collect()
             };
-            let ability_files: Vec<AbilityFile> = held_abilities
-                .get(index)
-                .map(|files| {
+            let ability_files: Vec<AbilityFile> =
+                held_abilities.get(index).map_or_default(|files| {
                     files
                         .iter()
                         .map(|(path, abilities)| AbilityFile {
@@ -644,8 +643,7 @@ fn area_map(map: &BreadthMap, collection: &Collection, found: &[AbilityRow]) -> 
                             abilities: *abilities,
                         })
                         .collect()
-                })
-                .unwrap_or_default();
+                });
             AreaRow {
                 path: area.path.clone(),
                 files: area.files,
@@ -740,8 +738,7 @@ pub fn build_breadth_map(files: &SurveyFiles<'_>, request: &SurveyRequest<'_>) -
             let (main_files, exports) = unit_main_files(files, &unit.path, unit.scope, &unit.files);
             let mut sorted: Vec<String> = imports
                 .get(index)
-                .map(|listed: &BTreeSet<String>| listed.iter().cloned().collect())
-                .unwrap_or_default();
+                .map_or_default(|listed: &BTreeSet<String>| listed.iter().cloned().collect());
             answer_format::utf16::sort(&mut sorted);
             let omitted = sorted.len().saturating_sub(IMPORTS_PER_UNIT);
             sorted.truncate(IMPORTS_PER_UNIT);

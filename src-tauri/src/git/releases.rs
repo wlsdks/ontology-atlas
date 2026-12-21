@@ -112,7 +112,7 @@ fn receipts() -> std::sync::MutexGuard<'static, Vec<ReleaseReceipt>> {
     RECEIPTS
         .get_or_init(Default::default)
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 struct Listing {
@@ -248,9 +248,8 @@ pub(super) fn list_releases(resolve: impl Fn() -> Result<Identity, String>) -> R
         Ok(value) => value,
         Err(status) => return ReleaseList::unavailable(&status),
     };
-    let listing = match read_listing(&before) {
-        Ok(value) => value,
-        Err(_) => return ReleaseList::unavailable("unreadable"),
+    let Ok(listing) = read_listing(&before) else {
+        return ReleaseList::unavailable("unreadable");
     };
     let shallow = is_shallow(&before);
     if resolve().ok().as_ref() != Some(&before) {
@@ -464,7 +463,7 @@ pub(super) fn walk(
     let step = WALK_STEP.min(WALK_LIMIT - skip);
     let skip_arg = format!("--skip={skip}");
     let max = format!("--max-count={step}");
-    let out = match read_bounded_git(
+    let Ok(out) = read_bounded_git(
         &before.root,
         &[
             "log",
@@ -478,9 +477,8 @@ pub(super) fn walk(
             "--",
         ],
         WALK_BYTES,
-    ) {
-        Ok(value) => value,
-        Err(_) => return ReleaseWalk::unavailable("unreadable", skip),
+    ) else {
+        return ReleaseWalk::unavailable("unreadable", skip);
     };
     let tokens: Vec<&[u8]> = out.bytes.split(|b| *b == 0).collect();
     let mut pairs = Vec::new();
@@ -508,13 +506,14 @@ pub(super) fn walk(
     let mut marks = Vec::new();
     for (offset, (hash, message)) in pairs.iter().enumerate() {
         kinds.push(match commit_type(message) {
-            Some(kind) => match types.iter().position(|known| known == kind) {
-                Some(at) => at as i32,
-                None => {
+            Some(kind) => {
+                if let Some(at) = types.iter().position(|known| known == kind) {
+                    at as i32
+                } else {
                     types.push(kind.to_string());
                     (types.len() - 1) as i32
                 }
-            },
+            }
             None => -1,
         });
         if receipt.commits.contains(hash) {

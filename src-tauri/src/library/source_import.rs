@@ -74,7 +74,7 @@ pub fn import_offered_sources(
         let stop = Arc::new(AtomicBool::new(false));
         running_imports()
             .lock()
-            .unwrap_or_else(|err| err.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(import_id.clone(), stop.clone());
         let last_sent = std::cell::Cell::new(None::<std::time::Instant>);
         let report = |done: usize, total: usize| {
@@ -98,7 +98,7 @@ pub fn import_offered_sources(
         );
         running_imports()
             .lock()
-            .unwrap_or_else(|err| err.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&import_id);
         outcome
     })
@@ -127,7 +127,7 @@ pub(crate) fn import_sources(
         root_path,
         folder,
         existing: None,
-        root: root.clone(),
+        root,
         target,
         landed: HashMap::new(),
         folder_names: HashMap::new(),

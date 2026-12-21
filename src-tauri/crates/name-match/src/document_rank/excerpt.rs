@@ -284,16 +284,13 @@ fn drop_inline_marks(text: Vec<char>) -> Vec<char> {
                     .filter(|&position| text.get(position) == Some(&'`'))
             })
             .flatten();
-        match span {
-            Some(close) => {
-                flush(&mut plain, &mut out);
-                out.extend_from_slice(text.get(at + 1..close).unwrap_or_default());
-                at = close + 1;
-            }
-            None => {
-                plain.extend(text.get(at).copied());
-                at += 1;
-            }
+        if let Some(close) = span {
+            flush(&mut plain, &mut out);
+            out.extend_from_slice(text.get(at + 1..close).unwrap_or_default());
+            at = close + 1;
+        } else {
+            plain.extend(text.get(at).copied());
+            at += 1;
         }
     }
     flush(&mut plain, &mut out);

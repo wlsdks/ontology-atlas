@@ -32,12 +32,12 @@ pub enum ReviewValue {
 }
 
 impl ReviewValue {
-    pub const ALL: [ReviewValue; 5] = [
-        ReviewValue::NeedsDecision,
-        ReviewValue::ChangedAfter,
-        ReviewValue::Checked,
-        ReviewValue::NotChecked,
-        ReviewValue::CodeChanged,
+    pub const ALL: [Self; 5] = [
+        Self::NeedsDecision,
+        Self::ChangedAfter,
+        Self::Checked,
+        Self::NotChecked,
+        Self::CodeChanged,
     ];
 }
 
@@ -50,11 +50,7 @@ pub enum ChangedWindow {
 }
 
 impl ChangedWindow {
-    pub const ALL: [ChangedWindow; 3] = [
-        ChangedWindow::Day,
-        ChangedWindow::Week,
-        ChangedWindow::Month,
-    ];
+    pub const ALL: [Self; 3] = [Self::Day, Self::Week, Self::Month];
 
     pub fn days(self) -> u32 {
         match self {
@@ -85,7 +81,7 @@ pub enum Direction {
 }
 
 impl Direction {
-    pub const ALL: [Direction; 2] = [Direction::DependsOn, Direction::UsedBy];
+    pub const ALL: [Self; 2] = [Self::DependsOn, Self::UsedBy];
 }
 
 /// One value of one filter. A domain is named by its concept's position.

@@ -204,7 +204,7 @@ fn dangling_references(frontmatter: &Frontmatter, index: &ReferenceIndex<'_>) ->
     REFERENCE_KEYS
         .iter()
         .flat_map(|key| references(frontmatter, key).map(move |name| (*key, name)))
-        .filter(|(key, name)| !index.resolves(name) && !(*key == "elements" && is_evidence(name)))
+        .filter(|(key, name)| !(index.resolves(name) || *key == "elements" && is_evidence(name)))
         .filter(|(_, name)| named.insert(*name))
         .map(|(_, name)| name.to_string())
         .collect()
@@ -225,7 +225,7 @@ fn is_evidence(entry: &str) -> bool {
 struct JudgedFrontmatter<'f>(&'f Frontmatter);
 
 impl VaultNote for JudgedFrontmatter<'_> {
-    fn slug(&self) -> &str {
+    fn slug(&self) -> &'static str {
         ""
     }
 
@@ -273,7 +273,7 @@ fn documents_named<'n>(
     let mut found: HashMap<&str, (u8, &DocumentRow)> = HashMap::with_capacity(named.len());
     for note in notes {
         let slug = &*note.slug;
-        let declared = note.frontmatter.text("slug").map(trim).unwrap_or_default();
+        let declared = note.frontmatter.text("slug").map_or_default(trim);
         let tail = slug.rsplit('/').next().unwrap_or(slug);
         for (rank, name) in [(0, slug), (1, declared), (2, tail)] {
             if named.contains(name) && found.get(name).is_none_or(|(best, _)| rank < *best) {

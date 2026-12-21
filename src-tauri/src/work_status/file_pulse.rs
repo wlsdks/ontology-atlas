@@ -306,7 +306,7 @@ fn drop_watcher() {
 
 #[cfg(test)]
 pub(crate) fn watcher_is_alive() -> bool {
-    WATCHER.lock().map(|live| live.is_some()).unwrap_or(false)
+    WATCHER.lock().is_ok_and(|live| live.is_some())
 }
 
 #[cfg(test)]
@@ -318,8 +318,7 @@ pub(crate) fn set_ask_lapse(lapse: Duration) {
 pub(crate) fn waiting_paths() -> usize {
     state()
         .lock()
-        .map(|state| state.pulse.waiting_paths())
-        .unwrap_or(0)
+        .map_or(0, |state| state.pulse.waiting_paths())
 }
 
 /// A notice placed as the watcher would place it, for tests that cannot wait for macOS.

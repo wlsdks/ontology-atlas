@@ -274,7 +274,7 @@ fn unit_facts(graph: &OrganizationGraph, parent: &HashMap<&str, &str>) -> HashMa
             (
                 node.slug.clone(),
                 MapUnit {
-                    parent: parent.get(node.slug.as_str()).map(|p| p.to_string()),
+                    parent: parent.get(node.slug.as_str()).map(ToString::to_string),
                     subtree: TypeCounts::default(),
                     differs: 0,
                     not_known: 0,
@@ -402,13 +402,13 @@ pub fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<Organiza
                     id: node.slug.clone(),
                     place: if node.kind == DocumentType::Unit {
                         UnitPlace::Hub {
-                            parent: parent.get(node.slug.as_str()).map(|p| p.to_string()),
+                            parent: parent.get(node.slug.as_str()).map(ToString::to_string),
                         }
                     } else {
                         UnitPlace::Member {
                             home: node.home.clone(),
                             rank: rank(node.kind),
-                            stands_with: seat.get(node.slug.as_str()).map(|s| s.to_string()),
+                            stands_with: seat.get(node.slug.as_str()).map(ToString::to_string),
                         }
                     },
                     mark: mark_reach(node.kind, degree_of(&node.slug), top_level, node.past_due),

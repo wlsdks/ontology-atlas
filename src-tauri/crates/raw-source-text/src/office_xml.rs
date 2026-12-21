@@ -109,7 +109,7 @@ impl<'e> Name<'e> {
         };
         Self {
             space,
-            prefix: name.prefix().map(|prefix| prefix.into_inner()),
+            prefix: name.prefix().map(quick_xml::name::Prefix::into_inner),
             local: local.into_inner(),
         }
     }

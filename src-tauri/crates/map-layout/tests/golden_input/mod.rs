@@ -97,7 +97,7 @@ pub struct GoldenFitted {
 
 impl From<GoldenFitted> for FittedScales {
     fn from(f: GoldenFitted) -> Self {
-        FittedScales {
+        Self {
             world_per_px: f.world_per_px,
             member_world_per_px: f.member_world_per_px,
             area_width_px: f.area_width_px,

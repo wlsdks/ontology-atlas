@@ -260,7 +260,7 @@ impl<'a> Reading<'a> {
         differs: bool,
     ) -> Holding {
         let read = self.folder.documents.get(at);
-        let slug = read.map(|read| read.slug.as_str()).unwrap_or_default();
+        let slug = read.map_or_default(|read| read.slug.as_str());
         let title = self.title_of(slug);
         let mut paper_only: Vec<&str> = Vec::new();
         for claim in read.into_iter().flat_map(|read| &read.judgement.claims) {
@@ -358,7 +358,7 @@ impl<'a> Reading<'a> {
     fn ended(&self, at: usize) -> Option<String> {
         self.standing_answers(at, ENDED)
             .first()
-            .map(|day| day.to_string())
+            .map(ToString::to_string)
     }
 }
 
@@ -607,7 +607,7 @@ pub fn organization_chart(folder: &FolderRead, today: &Day) -> OrganizationChart
                 part_of: reading
                     .standing_answers(at, PART_OF)
                     .first()
-                    .map(|unit| unit.to_string()),
+                    .map(ToString::to_string),
                 part_of_differs: differs.contains(&(slug, PART_OF)),
                 ended: reading.ended(at),
                 holds,

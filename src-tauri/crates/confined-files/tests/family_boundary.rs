@@ -1320,7 +1320,7 @@ fn the_register_in_the_architecture_document_is_generated() {
         register_span(&document).expect("docs/ARCHITECTURE.md has the register's two markers");
     let expected = register(&workspace_metadata(), &root);
     if std::env::var_os("ATLAS_WRITE_REGISTER").is_some() {
-        let mut written = document.clone();
+        let mut written = document;
         written.replace_range(span, &expected);
         fs::write(&path, written).expect("write docs/ARCHITECTURE.md");
         return;

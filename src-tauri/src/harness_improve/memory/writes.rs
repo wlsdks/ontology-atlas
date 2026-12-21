@@ -91,7 +91,7 @@ fn save_version(versions: &File, name: &str, bytes: &[u8]) -> Result<String, Wri
         |file| file.write_all(bytes),
     )
     .map_err(failed)?;
-    let (_, version) = created.ok_or(WriteError::WriteFailed)?;
+    let ((), version) = created.ok_or(WriteError::WriteFailed)?;
     Ok(version.to_string_lossy().into_owned())
 }
 

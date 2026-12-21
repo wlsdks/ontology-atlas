@@ -67,9 +67,9 @@ pub(crate) enum SearchField {
 impl From<MatchField> for SearchField {
     fn from(field: MatchField) -> Self {
         match field {
-            MatchField::Name => SearchField::Name,
-            MatchField::Summary => SearchField::Summary,
-            MatchField::Id => SearchField::Id,
+            MatchField::Name => Self::Name,
+            MatchField::Summary => Self::Summary,
+            MatchField::Id => Self::Id,
         }
     }
 }
@@ -136,8 +136,8 @@ pub(crate) enum NameFilterList {
 impl From<NameFilterList> for NameList {
     fn from(list: NameFilterList) -> Self {
         match list {
-            NameFilterList::Concepts => NameList::Concepts,
-            NameFilterList::Documents => NameList::Documents,
+            NameFilterList::Concepts => Self::Concepts,
+            NameFilterList::Documents => Self::Documents,
         }
     }
 }
@@ -146,8 +146,8 @@ impl NameFilterList {
     /// Each list's filter has its own kind, numbered on its own (`nextRequestNumber`).
     pub(crate) fn request_kind(self) -> RequestKind {
         match self {
-            NameFilterList::Concepts => RequestKind::IndexFilter,
-            NameFilterList::Documents => RequestKind::DocumentsFilter,
+            Self::Concepts => RequestKind::IndexFilter,
+            Self::Documents => RequestKind::DocumentsFilter,
         }
     }
 }
@@ -231,13 +231,13 @@ pub(crate) enum ProjectSource {
 impl From<ProjectMatchSource> for ProjectSource {
     fn from(source: ProjectMatchSource) -> Self {
         match source {
-            ProjectMatchSource::Name => ProjectSource::Name,
-            ProjectMatchSource::NameEn => ProjectSource::NameEn,
-            ProjectMatchSource::Description => ProjectSource::Description,
-            ProjectMatchSource::Tags => ProjectSource::Tags,
-            ProjectMatchSource::Stack => ProjectSource::Stack,
-            ProjectMatchSource::Category => ProjectSource::Category,
-            ProjectMatchSource::Slug => ProjectSource::Slug,
+            ProjectMatchSource::Name => Self::Name,
+            ProjectMatchSource::NameEn => Self::NameEn,
+            ProjectMatchSource::Description => Self::Description,
+            ProjectMatchSource::Tags => Self::Tags,
+            ProjectMatchSource::Stack => Self::Stack,
+            ProjectMatchSource::Category => Self::Category,
+            ProjectMatchSource::Slug => Self::Slug,
         }
     }
 }
@@ -350,9 +350,8 @@ pub(crate) fn filtered_search(
         .filters
         .as_ref()
         .map(|filters| resolve(names, filters));
-    let (narrowing, missing) = resolved
-        .map(|resolved| (resolved.narrowing, resolved.missing))
-        .unwrap_or_default();
+    let (narrowing, missing) =
+        resolved.map_or_default(|resolved| (resolved.narrowing, resolved.missing));
     let ask = NarrowedAsk {
         query: request.search.query.clone(),
         limit: request.search.limit.min(SEARCH_LIMIT_MAX) as usize,

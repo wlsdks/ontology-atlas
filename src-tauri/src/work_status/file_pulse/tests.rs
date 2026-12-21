@@ -578,7 +578,7 @@ mod with_the_watcher {
     fn a_watcher_nobody_asks_for_ends_after_the_lapse() {
         let _turn = super::ONE_WATCHER_AT_A_TIME
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let folder_temp = tempfile::tempdir().expect("a temporary folder");
         let folder = folder_temp.path().join("atlas-pulse-lapse");
         std::fs::create_dir_all(&folder).expect("folder");
@@ -606,7 +606,7 @@ mod with_the_watcher {
     fn a_room_past_half_the_open_file_limit_is_not_watched() {
         let _turn = super::ONE_WATCHER_AT_A_TIME
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-pulse-budget");
         let [first, second] = ["first", "second"].map(|name| {
@@ -639,7 +639,7 @@ mod with_the_watcher {
     fn a_pause_during_an_ask_leaves_no_watcher() {
         let _turn = super::ONE_WATCHER_AT_A_TIME
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let folder_temp = tempfile::tempdir().expect("a temporary folder");
         let folder = folder_temp.path().join("atlas-pulse-pause");
         std::fs::create_dir_all(&folder).expect("folder");
@@ -686,7 +686,7 @@ mod with_the_watcher {
     fn a_save_in_one_of_forty_worktrees_counts_there_and_the_switches_end_the_watcher() {
         let _turn = super::ONE_WATCHER_AT_A_TIME
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-file-pulse");
         let repo = base.join("repo");

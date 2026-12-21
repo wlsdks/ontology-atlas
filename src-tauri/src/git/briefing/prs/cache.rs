@@ -254,7 +254,7 @@ pub fn git_briefing_saved_pull_descriptions(
         {
             return Err("stale".into());
         }
-        Ok(result.unwrap_or(SavedPulls {
+        Ok(result.unwrap_or_else(|_| SavedPulls {
             status: if cfg!(unix) {
                 "unavailable"
             } else {

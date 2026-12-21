@@ -330,7 +330,7 @@ impl Groups {
         for k in 0..count {
             starts[k + 1] += starts[k];
         }
-        Groups {
+        Self {
             of,
             members,
             starts,

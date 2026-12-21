@@ -693,8 +693,9 @@ mod tests {
 
     #[test]
     fn remove_vault_entry_rejects_root_removal() {
-        let error = remove_vault_entry_blocking("/tmp/vault".into(), "".into(), Over::Bytes(b""))
-            .unwrap_err();
+        let error =
+            remove_vault_entry_blocking("/tmp/vault".into(), String::new(), Over::Bytes(b""))
+                .unwrap_err();
         assert_eq!(error, "refusing to remove the selected vault root");
     }
 
@@ -1001,7 +1002,7 @@ mod atomic_write_tests {
             ));
             assert_ne!(a.is_ok(), b.is_ok(), "both were told the same");
             let landed = std::fs::read_to_string(dir.join("note.md")).unwrap();
-            assert!(landed == if a.is_ok() { &*first } else { &*second });
+            assert_eq!(landed, if a.is_ok() { &*first } else { &*second });
             before = String::from("as read");
             std::fs::write(dir.join("note.md"), &before).unwrap();
         }

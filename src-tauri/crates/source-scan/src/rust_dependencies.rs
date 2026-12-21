@@ -165,13 +165,14 @@ impl<'tree> ScopedVisitor<'tree> for DependencyReader<'_, '_, 'tree> {
                     return Visit::Stop;
                 }
                 let paths = match node.child_by_field_name("argument") {
-                    Some(argument) => match use_paths(parsed, argument) {
-                        Ok(paths) => paths,
-                        Err(_) => {
+                    Some(argument) => {
+                        if let Ok(paths) = use_paths(parsed, argument) {
+                            paths
+                        } else {
                             self.out_of_time = true;
                             return Visit::Stop;
                         }
-                    },
+                    }
                     None => Vec::new(),
                 };
                 self.found.push(RustDependency::Use {
@@ -347,12 +348,11 @@ fn use_paths(parsed: &ParsedSource<'_>, argument: Node<'_>) -> Result<Vec<UsePat
             "scoped_use_list" => {
                 let mut next = prefix;
                 if let Some(path) = node.child_by_field_name("path") {
-                    match segments_of(parsed, path) {
-                        Some(segments) => next.extend(segments),
-                        None => {
-                            push(UsePath::Unsupported(parsed.text_of(node).to_string()));
-                            continue;
-                        }
+                    if let Some(segments) = segments_of(parsed, path) {
+                        next.extend(segments);
+                    } else {
+                        push(UsePath::Unsupported(parsed.text_of(node).to_string()));
+                        continue;
                     }
                 }
                 if let Some(list) = node.child_by_field_name("list") {

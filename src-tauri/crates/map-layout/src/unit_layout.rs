@@ -305,8 +305,8 @@ impl Rect {
 
     fn centre(self) -> Point {
         Point {
-            x: (self.l + self.r) / 2.0,
-            y: (self.t + self.b) / 2.0,
+            x: f64::midpoint(self.l, self.r),
+            y: f64::midpoint(self.t, self.b),
         }
     }
 
@@ -811,13 +811,13 @@ fn build_tile(hub: usize, members: &[usize], docs: &[Doc], pull: &[f64]) -> Tile
         let d = doc(spot.doc)?;
         Some(d.mark_rect(spot.at).union(d.title_rect(spot.at, spot.side)))
     }))
-    .unwrap_or(Rect::around(ORIGIN, 0.0));
+    .unwrap_or_else(|| Rect::around(ORIGIN, 0.0));
     let core = union_all(
         spots
             .iter()
             .filter_map(|spot| Some(doc(spot.doc)?.mark_rect(spot.at))),
     )
-    .unwrap_or(Rect::around(ORIGIN, 0.0));
+    .unwrap_or_else(|| Rect::around(ORIGIN, 0.0));
     let mut rects = vec![core];
     rects.extend(
         spots
@@ -1059,7 +1059,7 @@ fn build_family(
             bbox = Some(bbox.map_or(moved, |b| b.union(moved)));
         }
     }
-    plan.bbox = bbox.unwrap_or(Rect::around(ORIGIN, 0.0));
+    plan.bbox = bbox.unwrap_or_else(|| Rect::around(ORIGIN, 0.0));
     plan
 }
 
@@ -1616,7 +1616,7 @@ struct RightShelf {
 impl RightShelf {
     fn place(&mut self, grid: &Grid, doc: &Doc) -> (Point, TitleSide) {
         let all = union_all(grid.rects.iter().map(|(_, rect)| *rect))
-            .unwrap_or(Rect::around(ORIGIN, 0.0));
+            .unwrap_or_else(|| Rect::around(ORIGIN, 0.0));
         let half = doc.mark.max(doc.title.height / 2.0);
         let y = self.next_y.unwrap_or(all.t + half);
         self.next_y = Some(y + 2.0 * half + LONE_CLEAR);
@@ -1787,22 +1787,21 @@ fn unlinked_column(docs: &[Doc], unlinked: &[usize], grid: &Grid) -> Vec<(usize,
     for column in ids.chunks(per_column) {
         let count = column.len() as f64;
         let top = bottom - half - (count - 1.0) * step;
-        let start = match x0 {
-            Some(x) => x,
-            None => {
-                let (from, to) = (top - half - SHELF_GAP, bottom + SHELF_GAP);
-                let rightmost = grid
-                    .rects
-                    .iter()
-                    .filter(|(_, rect)| rect.b > from && rect.t < to)
-                    .map(|(_, rect)| rect.r)
-                    .fold(f64::MIN, f64::max);
-                (if rightmost == f64::MIN {
-                    left
-                } else {
-                    rightmost
-                }) + SHELF_GAP
-            }
+        let start = if let Some(x) = x0 {
+            x
+        } else {
+            let (from, to) = (top - half - SHELF_GAP, bottom + SHELF_GAP);
+            let rightmost = grid
+                .rects
+                .iter()
+                .filter(|(_, rect)| rect.b > from && rect.t < to)
+                .map(|(_, rect)| rect.r)
+                .fold(f64::MIN, f64::max);
+            (if rightmost == f64::MIN {
+                left
+            } else {
+                rightmost
+            }) + SHELF_GAP
         };
         let centre = start + widest_mark;
         let mut reach = start;
@@ -2044,7 +2043,7 @@ fn median(mut values: Vec<f64>) -> f64 {
     values.sort_by(f64::total_cmp);
     let half = values.len() / 2;
     match (values.get(half.wrapping_sub(1)), values.get(half)) {
-        (Some(&low), Some(&high)) if values.len().is_multiple_of(2) => (low + high) / 2.0,
+        (Some(&low), Some(&high)) if values.len().is_multiple_of(2) => f64::midpoint(low, high),
         (_, Some(&middle)) => middle,
         _ => 0.0,
     }
@@ -2066,7 +2065,7 @@ fn hold(docs: &[Doc], at: &mut [Point], side: &mut [TitleSide]) -> Point {
         y: median(shifts.iter().map(|s| s.y).collect()),
     };
     for (doc, place) in docs.iter().zip(at.iter_mut()) {
-        *place = doc.held.unwrap_or(plus(*place, shift));
+        *place = doc.held.unwrap_or_else(|| plus(*place, shift));
     }
     let mut grid = Grid::default();
     let place_of = |at: &[Point], doc: usize| at.get(doc).copied().unwrap_or(ORIGIN);

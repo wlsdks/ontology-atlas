@@ -33,7 +33,10 @@ fn the_lead_in_goes_a_heredoc_names_its_file_and_a_script_its_program() {
     assert_eq!(read.line.words, ["python3"]);
     assert_eq!(read.line.script_lines, Some(42));
     assert_eq!(
-        read.line.description.as_ref().map(|text| text.text()),
+        read.line
+            .description
+            .as_ref()
+            .map(super::super::agent_sessions::plain_text::PlainText::text),
         Some("Count session lengths")
     );
     assert_eq!(read_command(&script, None).line.description, None);

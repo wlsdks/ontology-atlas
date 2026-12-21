@@ -458,15 +458,12 @@ impl<'text> Scan<'text> {
             let rest = self.rest(at);
             let close = rest.find("*/")?;
             let nested = rest.get(..=close).filter(|_| is_nested);
-            match nested.and_then(|before| before.find("/*")) {
-                Some(open) => {
-                    depth += 1;
-                    at += open + 2;
-                }
-                None => {
-                    depth -= 1;
-                    at += close + 2;
-                }
+            if let Some(open) = nested.and_then(|before| before.find("/*")) {
+                depth += 1;
+                at += open + 2;
+            } else {
+                depth -= 1;
+                at += close + 2;
             }
             if depth == 0 {
                 return Some(at);

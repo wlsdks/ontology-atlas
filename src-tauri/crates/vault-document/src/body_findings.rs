@@ -269,8 +269,7 @@ impl Starter {
         let sections = starter_body(kind, title).map(|text| parse_sections(&text));
         let lead = sections
             .as_ref()
-            .map(|starter| starter.lead.join(" "))
-            .unwrap_or_default();
+            .map_or_default(|starter| starter.lead.join(" "));
         Self {
             folded_lead: (!lead.is_empty()).then(|| fold(&lead)),
             placeholders: placeholders_of(sections.as_ref()),
@@ -555,8 +554,7 @@ mod tests {
         let lead_text = parsed.lead.join(" ");
         let starter_lead = starter
             .as_ref()
-            .map(|starter| starter.lead.join(" "))
-            .unwrap_or_default();
+            .map_or_default(|starter| starter.lead.join(" "));
         let lead_is_starter =
             !starter_lead.is_empty() && fold(&lead_text).contains(&fold(&starter_lead));
         let stated = content_lines(definition_section(&parsed.sections), &placeholders)
@@ -678,8 +676,7 @@ mod tests {
         let message = body_findings("project", "shop", "Shop", body)
             .into_iter()
             .find(|finding| finding.code == "epistemic-exclusion")
-            .map(|finding| finding.message)
-            .unwrap_or_default();
+            .map_or_default(|finding| finding.message);
         let first = message.find("billing folder");
         let second = message.find("Webhooks");
         assert!(

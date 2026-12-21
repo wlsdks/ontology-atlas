@@ -29,7 +29,7 @@ fn a_dropped_folder_copies_only_documents_and_counts_what_it_skipped() {
         .iter()
         .map(|f| f.relative_path.as_str())
         .collect();
-    landing.sort();
+    landing.sort_unstable();
     assert_eq!(
         landing,
         vec!["contracts/lease.pdf", "contracts/notes/renewal.md"]

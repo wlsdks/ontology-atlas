@@ -149,7 +149,7 @@ pub(crate) fn keep_install_link<R: Runtime>(
     *app.state::<WaitingInstallLink>()
         .0
         .lock()
-        .unwrap_or_else(|error| error.into_inner()) =
+        .unwrap_or_else(std::sync::PoisonError::into_inner) =
         Some(format!("/mcp/?tab=connectors&{INSTALL_KEY}={payload}"));
     app.emit_to(MAIN_WINDOW_LABEL, INSTALL_LINK_EVENT, ())
 }
@@ -160,7 +160,7 @@ pub(crate) fn take_install_link(waiting: State<'_, WaitingInstallLink>) -> Optio
     waiting
         .0
         .lock()
-        .unwrap_or_else(|error| error.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .take()
 }
 
@@ -331,7 +331,7 @@ mod tests {
         for key in keys {
             assert_eq!(
                 parse_install_deep_link(&format!("ontology-atlas://mcp?install=e30&{key}=e30")),
-                Err(DeepLinkRefusal::ExtraQueryKey(key.to_string())),
+                Err(DeepLinkRefusal::ExtraQueryKey(key.clone())),
                 "{key} must refuse the URL"
             );
         }

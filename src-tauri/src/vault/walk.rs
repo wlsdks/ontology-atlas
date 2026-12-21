@@ -448,9 +448,7 @@ mod tests {
             vec!["plan.md:file", "team:directory"]
         );
         assert_eq!(
-            named(
-                list_vault_directory(root_path.clone(), "wiki".into(), Some(true), None).unwrap()
-            ),
+            named(list_vault_directory(root_path, "wiki".into(), Some(true), None).unwrap()),
             vec![
                 "elsewhere:symlink",
                 "escape.md:symlink",

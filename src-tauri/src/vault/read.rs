@@ -258,7 +258,7 @@ mod tests {
             .write(true)
             .open(&note)
             .unwrap()
-            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(978_307_200))
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_hours(271_752))
             .unwrap();
         let writes = std::cell::Cell::new(0);
 

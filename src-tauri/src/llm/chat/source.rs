@@ -120,20 +120,19 @@ fn capacity(audit: &Path, base_url: &str, model: &str) -> Result<SourceModelCapa
                 parts.next()?.parse::<u64>().ok()
             })
         });
-    let configured = match configured {
-        Some(value) => value,
-        None => {
-            let ps = metadata(audit, &base, "ps", None)?;
-            ps.get("models")
-                .and_then(Value::as_array)
-                .and_then(|models| {
-                    models
-                        .iter()
-                        .find(|value| value["model"].as_str() == Some(model))
-                        .and_then(|value| value["context_length"].as_u64())
-                })
-                .ok_or("model-limit")?
-        }
+    let configured = if let Some(value) = configured {
+        value
+    } else {
+        let ps = metadata(audit, &base, "ps", None)?;
+        ps.get("models")
+            .and_then(Value::as_array)
+            .and_then(|models| {
+                models
+                    .iter()
+                    .find(|value| value["model"].as_str() == Some(model))
+                    .and_then(|value| value["context_length"].as_u64())
+            })
+            .ok_or("model-limit")?
     };
     capacity_for(supported.min(configured))
 }
@@ -203,7 +202,7 @@ fn request_body(packet: &str, model: &str, locale: &str, limit: usize) -> Result
             || !matches!(source["kind"].as_str(), Some("commit" | "pr"))
             || source["passages"]
                 .as_array()
-                .is_none_or(|passages| passages.is_empty())
+                .is_none_or(std::vec::Vec::is_empty)
         {
             return Err("invalid-packet".into());
         }

@@ -27,12 +27,11 @@ pub fn recompile(
     let patching = patchable(&previous, &previous_documents, documents);
     // The old reads and graph go before the new graph is made, so the two are not held at once.
     drop(previous_documents);
-    match patching {
-        Some((changed, places)) => Ok(patch(previous, documents, &changed, &places)),
-        None => {
-            drop(previous);
-            compile(documents)
-        }
+    if let Some((changed, places)) = patching {
+        Ok(patch(previous, documents, &changed, &places))
+    } else {
+        drop(previous);
+        compile(documents)
     }
 }
 
@@ -96,7 +95,7 @@ fn keeps_identity(old: &LoadedDocument, new: &LoadedDocument) -> bool {
 /// The text a full compile orders an edge by: `from:via:to:ref`, `to` the slug it reaches or the
 /// reference as written.
 fn order_key(edge: &Edge, nodes: &[Node]) -> String {
-    let slug = |node: NodeId| nodes.get(node.index()).map(Node::slug).unwrap_or_default();
+    let slug = |node: NodeId| nodes.get(node.index()).map_or_default(Node::slug);
     let to = match edge.target {
         Target::Node(node) => slug(node),
         Target::External | Target::Unresolved => &edge.reference,
@@ -212,10 +211,7 @@ fn patch(
         Ordering::Less => true,
         Ordering::Greater => false,
         Ordering::Equal => {
-            let slug = nodes
-                .get(edge.from.index())
-                .map(Node::slug)
-                .unwrap_or_default();
+            let slug = nodes.get(edge.from.index()).map_or_default(Node::slug);
             place_of(slug) < read_edge.at
         }
     };

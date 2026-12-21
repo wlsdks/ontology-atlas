@@ -44,7 +44,7 @@ use plan::{Census, FetchOutcome, FetchState, Holder, KeptReason, Plan};
 
 /// A plan offered to the page lasts this long; after it, a press reads again.
 #[cfg(not(windows))]
-const PLAN_LIFETIME: Duration = Duration::from_secs(10 * 60);
+const PLAN_LIFETIME: Duration = Duration::from_mins(10);
 #[cfg(not(windows))]
 const LOG_FILE: &str = "workshop-cleanup.log";
 
@@ -90,8 +90,7 @@ fn view(item: &plan::Item) -> ItemView {
             target
                 .path
                 .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default()
+                .map_or_default(|name| name.to_string_lossy().into_owned())
         }),
         last_commit_at: item.last_commit_at,
     }
@@ -122,7 +121,8 @@ static HELD: Mutex<Held> = Mutex::new(Held {
 
 #[cfg(not(windows))]
 fn held() -> std::sync::MutexGuard<'static, Held> {
-    HELD.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    HELD.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 #[cfg(not(windows))]

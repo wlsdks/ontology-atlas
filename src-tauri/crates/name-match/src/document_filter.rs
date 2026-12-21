@@ -156,7 +156,7 @@ mod tests {
         SearchDocument {
             slug: slug.into(),
             path: format!("{slug}.md"),
-            names: names.iter().map(|name| name.to_string()).collect(),
+            names: names.iter().map(ToString::to_string).collect(),
             ..SearchDocument::default()
         }
     }

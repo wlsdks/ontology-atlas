@@ -144,13 +144,10 @@ pub(super) fn read_bounded_git(
         let _ = send.send(result.map(|_| bytes));
     });
     let received = receive.recv_timeout(Duration::from_secs(30));
-    let mut bytes = match received {
-        Ok(Ok(bytes)) => bytes,
-        _ => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err("unreadable".into());
-        }
+    let Ok(Ok(mut bytes)) = received else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("unreadable".into());
     };
     let truncated = bytes.len() > limit;
     if truncated {
@@ -296,7 +293,7 @@ fn snapshot_for_identity(
     let receipts = RECEIPTS
         .get_or_init(Default::default)
         .lock()
-        .unwrap_or_else(|e| e.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let receipt = receipts
         .iter()
         .rev()
@@ -364,7 +361,7 @@ fn remember(identity: Identity, result: &ChangeBriefing, start: i64, end: i64) {
     let mut receipts = RECEIPTS
         .get_or_init(Default::default)
         .lock()
-        .unwrap_or_else(|e| e.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     while !receipts.is_empty()
         && (receipts.len() >= RECEIPT_LIMIT
             || receipts.iter().map(|r| r.bytes).sum::<usize>() + receipt.bytes > RECEIPT_BYTES)
@@ -433,13 +430,10 @@ fn parse_nul_git_history(
                 incomplete = true;
                 break;
             }
-            let path = match std::str::from_utf8(token(index + 1)?) {
-                Ok(value) => value,
-                Err(_) => {
-                    reasons.push("non-utf8-path".into());
-                    index += 2;
-                    continue;
-                }
+            let Ok(path) = std::str::from_utf8(token(index + 1)?) else {
+                reasons.push("non-utf8-path".into());
+                index += 2;
+                continue;
             };
             if path_count < PATH_LIMIT {
                 paths.push(path.to_string());
@@ -566,7 +560,7 @@ fn measure_identity(
     let since = format!("--since-as-filter=@{}", start.saturating_sub(1));
     let until = format!("--until=@{}", end - 1);
     let max = format!("--max-count={}", COMMIT_LIMIT + 1);
-    let out = match read_bounded_git(
+    let Ok(out) = read_bounded_git(
         &before.root,
         &[
             "log",
@@ -584,13 +578,11 @@ fn measure_identity(
             "--",
         ],
         HISTORY_BYTES,
-    ) {
-        Ok(value) => value,
-        Err(_) => return ChangeBriefing::unavailable("unreadable"),
+    ) else {
+        return ChangeBriefing::unavailable("unreadable");
     };
-    let (parsed, reasons) = match parse_nul_git_history(&out.bytes, out.truncated, start, end) {
-        Ok(value) => value,
-        Err(_) => return ChangeBriefing::unavailable("unreadable"),
+    let Ok((parsed, reasons)) = parse_nul_git_history(&out.bytes, out.truncated, start, end) else {
+        return ChangeBriefing::unavailable("unreadable");
     };
     let base = parsed.last().and_then(|c| c.parent.clone());
     let tip = parsed.first().map(|c| c.commit.hash.clone());
@@ -688,7 +680,7 @@ pub(super) fn measure_span(
     }
     let range = base.map(|base| format!("{base}..{tip}"));
     let max = format!("--max-count={}", COMMIT_LIMIT + 1);
-    let out = match read_bounded_git(
+    let Ok(out) = read_bounded_git(
         &before.root,
         &[
             "log",
@@ -704,15 +696,14 @@ pub(super) fn measure_span(
             "--",
         ],
         HISTORY_BYTES,
-    ) {
-        Ok(value) => value,
-        Err(_) => return ChangeBriefing::unavailable("unreadable"),
+    ) else {
+        return ChangeBriefing::unavailable("unreadable");
     };
-    let (parsed, reasons) =
-        match parse_nul_git_history(&out.bytes, out.truncated, i64::MIN, i64::MAX) {
-            Ok(value) => value,
-            Err(_) => return ChangeBriefing::unavailable("unreadable"),
-        };
+    let Ok((parsed, reasons)) =
+        parse_nul_git_history(&out.bytes, out.truncated, i64::MIN, i64::MAX)
+    else {
+        return ChangeBriefing::unavailable("unreadable");
+    };
     let span_base = match parsed.last() {
         Some(oldest) => oldest.parent.clone(),
         None => base.map(str::to_owned),
@@ -839,9 +830,8 @@ fn read_patch_identity(
     {
         return ChangeBriefingPatch::unavailable("unavailable");
     }
-    let before = match resolve() {
-        Ok(value) => value,
-        Err(_) => return ChangeBriefingPatch::unavailable("unavailable"),
+    let Ok(before) = resolve() else {
+        return ChangeBriefingPatch::unavailable("unavailable");
     };
     if before.head != head {
         return ChangeBriefingPatch::unavailable("stale");
@@ -850,7 +840,7 @@ fn read_patch_identity(
     let issued = RECEIPTS
         .get_or_init(Default::default)
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .iter()
         .any(|r| {
             r.identity == before
@@ -870,7 +860,7 @@ fn read_patch_identity(
         String::new()
     };
     let from = base.unwrap_or(&empty);
-    let out = match read_bounded_git(
+    let Ok(out) = read_bounded_git(
         &before.root,
         &[
             "diff",
@@ -884,9 +874,8 @@ fn read_patch_identity(
             path,
         ],
         PATCH_BYTES,
-    ) {
-        Ok(value) => value,
-        Err(_) => return ChangeBriefingPatch::unavailable("unavailable"),
+    ) else {
+        return ChangeBriefingPatch::unavailable("unavailable");
     };
     after_read();
     if resolve().ok().as_ref() != Some(&before) {

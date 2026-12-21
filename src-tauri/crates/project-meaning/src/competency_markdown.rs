@@ -393,7 +393,7 @@ fn parse_row(
                     backtick_values(value, label, is_persistable_evidence_reference)?;
             }
             "Paths" => {
-                witnesses.paths = backtick_values(value, label, is_persistable_path_witness)?
+                witnesses.paths = backtick_values(value, label, is_persistable_path_witness)?;
             }
             _ => {
                 if trim(value).is_empty() || trim(value) != value {

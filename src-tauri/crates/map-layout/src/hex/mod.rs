@@ -149,7 +149,7 @@ pub fn lay_out_board<'a>(
         aspect,
         stop: &stop,
     };
-    let mut reg = i32::try_from(kept.map_or(rings_for(widest), |record| record.reg))
+    let mut reg = i32::try_from(kept.map_or_else(|| rings_for(widest), |record| record.reg))
         .ok()?
         .max(1);
     let mut placed = placer.place(reg, places.as_ref())?;
@@ -202,8 +202,7 @@ pub fn lay_out_board<'a>(
             let elements = containment
                 .own_elements
                 .get_mut(capability)
-                .map(std::mem::take)
-                .unwrap_or_default();
+                .map_or_default(std::mem::take);
             element_count += elements.len();
             add(
                 capability,

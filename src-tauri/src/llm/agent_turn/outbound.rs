@@ -146,7 +146,7 @@ fn sending() -> MutexGuard<'static, HashSet<PathBuf>> {
     SENDING
         .0
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// One agent send at a time on a vault: a turn started right after Stop, or one in another
@@ -154,19 +154,19 @@ fn sending() -> MutexGuard<'static, HashSet<PathBuf>> {
 struct VaultSend(PathBuf);
 
 impl VaultSend {
-    fn wait(vault: &Path, control: &TurnControl) -> Option<VaultSend> {
+    fn wait(vault: &Path, control: &TurnControl) -> Option<Self> {
         let mut busy = sending();
         loop {
             if control.is_halted() {
                 return None;
             }
             if busy.insert(vault.to_path_buf()) {
-                return Some(VaultSend(vault.to_path_buf()));
+                return Some(Self(vault.to_path_buf()));
             }
             busy = SENDING
                 .1
                 .wait_timeout(busy, WAIT_POLL)
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .0;
         }
     }
@@ -231,7 +231,7 @@ impl<'a> LoggedOutbound<'a> {
         control: &'a TurnControl,
         transport: &'a dyn Transport,
         keys: &'a dyn Keys,
-    ) -> LoggedOutbound<'a> {
+    ) -> Self {
         LoggedOutbound {
             vault,
             provider,

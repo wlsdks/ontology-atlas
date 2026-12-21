@@ -376,7 +376,7 @@ fn a_relation_passes_the_judge_its_quote_is_in_its_note_and_the_note_is_read() {
         .unwrap();
     assert_eq!(document.replaced, "");
     let lead_after = folder.text(&format!("{LEAD}.md")).unwrap();
-    let mut without = lead_after.clone();
+    let mut without = lead_after;
     without.replace_range(document.at..document.at + document.written.len(), "");
     assert_eq!(without, lead_before, "only the claim was added");
     assert_eq!(

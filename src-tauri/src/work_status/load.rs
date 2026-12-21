@@ -56,8 +56,8 @@ pub(crate) struct Asked<'a> {
     pub(crate) step_starts_ms: Option<&'a HashMap<u32, i64>>,
 }
 
+#[cfg(test)]
 impl<'a> Asked<'a> {
-    #[cfg(test)]
     pub(crate) fn new(acp_pids: &'a [u32], session_pids: &'a [u32]) -> Self {
         Self {
             acp_pids,
@@ -416,12 +416,9 @@ pub(crate) fn set_reading(on: bool) {
 
 #[cfg(test)]
 pub(crate) fn holds_a_sample() -> bool {
-    SAMPLER
-        .lock()
-        .map(|guard| {
-            guard
-                .as_ref()
-                .is_some_and(|sampler| sampler.previous.is_some() || sampler.last.is_some())
-        })
-        .unwrap_or(false)
+    SAMPLER.lock().is_ok_and(|guard| {
+        guard
+            .as_ref()
+            .is_some_and(|sampler| sampler.previous.is_some() || sampler.last.is_some())
+    })
 }

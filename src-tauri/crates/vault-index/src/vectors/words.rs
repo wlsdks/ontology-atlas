@@ -9,8 +9,8 @@ pub(super) struct Words {
 }
 
 impl Words {
-    pub(super) fn with_capacity(words: usize) -> io::Result<Words> {
-        Ok(Words {
+    pub(super) fn with_capacity(words: usize) -> io::Result<Self> {
+        Ok(Self {
             inner: imp::Inner::with_capacity(words)?,
         })
     }
@@ -49,8 +49,8 @@ mod imp {
     unsafe impl Sync for Inner {}
 
     impl Inner {
-        pub(super) fn with_capacity(words: usize) -> io::Result<Inner> {
-            let mut inner = Inner {
+        pub(super) fn with_capacity(words: usize) -> io::Result<Self> {
+            let mut inner = Self {
                 start: NonNull::dangling(),
                 len: 0,
                 capacity: 0,

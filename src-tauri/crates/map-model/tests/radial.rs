@@ -116,7 +116,7 @@ struct Case {
 impl Case {
     fn all(gzipped: &[u8]) -> Vec<Self> {
         let recorded: Vec<Recorded> = recorded(gzipped);
-        let case = |recorded: Recorded| Case {
+        let case = |recorded: Recorded| Self {
             rows: MapRows {
                 concepts: concepts(&recorded.concepts),
                 relations: relations(&recorded.relations),

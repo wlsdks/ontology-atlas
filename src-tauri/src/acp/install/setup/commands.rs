@@ -298,7 +298,7 @@ struct AppEffects {
 }
 
 /// npm's install was measured at 30-90 s; past this it is stuck.
-const COMMAND_DEADLINE: Duration = Duration::from_secs(20 * 60);
+const COMMAND_DEADLINE: Duration = Duration::from_mins(20);
 const POLL: Duration = Duration::from_millis(200);
 /// A longer error line is skipped whole rather than held in memory.
 const MAX_ERROR_LINE_BYTES: usize = 4096;
@@ -344,7 +344,7 @@ impl Effects for AppEffects {
             url,
             to,
             total,
-            Duration::from_secs(660),
+            Duration::from_mins(11),
             stop,
             &report,
         )

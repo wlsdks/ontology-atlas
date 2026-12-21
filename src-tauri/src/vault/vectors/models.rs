@@ -71,15 +71,15 @@ pub(super) enum SourceModel {
 impl SourceModel {
     pub(super) fn embedder(&self) -> &dyn Embedder {
         match self {
-            SourceModel::Builtin(builtin) => builtin.as_ref(),
-            SourceModel::Runner(runner) => runner.as_ref(),
+            Self::Builtin(builtin) => builtin.as_ref(),
+            Self::Runner(runner) => runner.as_ref(),
         }
     }
 
     /// Where an error embedding with this source happens, for the failure it shows.
     pub(super) fn during(&self) -> During {
         During::Embedding {
-            runner: matches!(self, SourceModel::Runner(_)),
+            runner: matches!(self, Self::Runner(_)),
         }
     }
 }

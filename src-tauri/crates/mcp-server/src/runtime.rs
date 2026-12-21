@@ -28,7 +28,7 @@ pub struct Modes {
 
 #[cfg(test)]
 impl Modes {
-    pub const FULL: Modes = Modes {
+    pub const FULL: Self = Self {
         read_only: false,
         profile: ToolProfile::Full,
         write_consent: false,

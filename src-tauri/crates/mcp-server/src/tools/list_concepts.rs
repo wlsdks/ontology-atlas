@@ -177,15 +177,14 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         })
         .collect();
     // The best mention first; without `mentions`, the slug order alone.
-    let ranked: Vec<(&LoadedDocument, Option<Found>)> = match &mentions {
-        Some(text) => mentions_ranking::rank(documents, &selected, text)?
+    let ranked: Vec<(&LoadedDocument, Option<Found>)> = if let Some(text) = &mentions {
+        mentions_ranking::rank(documents, &selected, text)?
             .into_iter()
             .map(|(document, found)| (document, Some(found)))
-            .collect(),
-        None => {
-            selected.sort_by(|left, right| compare_text(left.slug(), right.slug()));
-            selected.iter().map(|document| (*document, None)).collect()
-        }
+            .collect()
+    } else {
+        selected.sort_by(|left, right| compare_text(left.slug(), right.slug()));
+        selected.iter().map(|document| (*document, None)).collect()
     };
     if offset > ranked.len() {
         return Err(ToolError::invalid(format!(

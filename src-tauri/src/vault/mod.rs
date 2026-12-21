@@ -79,10 +79,8 @@ mod vault_scope_tests {
         refused(super::location::open_vault_in_finder_blocking(
             home_path.clone(),
         ));
-        let report = crate::library::source_discovery::discover_source_candidates(
-            home_path.clone(),
-            "home".into(),
-        );
+        let report =
+            crate::library::source_discovery::discover_source_candidates(home_path, "home".into());
         assert!(
             report.candidates.is_empty(),
             "an ungranted root yields no candidates"

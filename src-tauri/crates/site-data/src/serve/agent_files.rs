@@ -37,7 +37,7 @@ pub(super) fn answer_scan(asked: ScanAsked) -> Result<ScanAnswer, String> {
     };
     let mut progress = Vec::new();
     let scan = scan_agent_files(&tree, asked.excluded_folder.as_deref(), |step| {
-        progress.push(step)
+        progress.push(step);
     })
     .map_err(|refusal| refusal.0)?;
     Ok(ScanAnswer { scan, progress })

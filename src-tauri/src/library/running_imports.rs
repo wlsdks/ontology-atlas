@@ -18,7 +18,7 @@ impl ImportingFolder {
     pub(super) fn claim(root: PathBuf) -> Option<Self> {
         let claimed = importing_folders()
             .lock()
-            .unwrap_or_else(|err| err.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(root.clone());
         claimed.then(|| Self(root))
     }
@@ -28,7 +28,7 @@ impl Drop for ImportingFolder {
     fn drop(&mut self) {
         importing_folders()
             .lock()
-            .unwrap_or_else(|err| err.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&self.0);
     }
 }
@@ -43,7 +43,7 @@ fn importing_folders() -> &'static Mutex<std::collections::HashSet<PathBuf>> {
 pub fn stop_source_import(import_id: String) -> bool {
     let running = running_imports()
         .lock()
-        .unwrap_or_else(|err| err.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     match running.get(&import_id) {
         Some(stop) => {
             stop.store(true, Ordering::Relaxed);

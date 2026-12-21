@@ -137,7 +137,7 @@ pub(crate) fn real_probe() -> RealProbe {
             return Vec::new();
         };
         entries
-            .filter_map(|e| e.ok())
+            .filter_map(std::result::Result::ok)
             .map(|e| e.file_name().to_string_lossy().to_string())
             .collect()
     };

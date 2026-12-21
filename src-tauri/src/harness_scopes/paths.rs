@@ -117,10 +117,10 @@ pub(super) fn scope_locations(platform: Platform) -> [Location; 9] {
                 &["OpenAI", "Codex", "hooks.json"],
             ),
         };
-    use Base::*;
-    use Format::*;
-    use Scope::*;
-    use Tool::*;
+    use Base::{ClaudeManaged, CodexSystem, Home, LocalCheckout, Repository};
+    use Format::{ClaudeSettings, CodexConfig, CodexHooks};
+    use Scope::{Local, Managed, Project, System, User};
+    use Tool::{ClaudeCode, Codex};
     [
         location(
             "claude-project",

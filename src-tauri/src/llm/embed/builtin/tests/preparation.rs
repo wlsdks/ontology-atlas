@@ -480,7 +480,7 @@ fn a_store_is_not_ready_until_its_download_has_a_close_line() {
     };
     let bodies = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let mut fake = served.fake();
-    let (counter, path) = (bodies.clone(), log.clone());
+    let (counter, path) = (bodies, log.clone());
     fake.after_each = Some(Box::new(move || {
         if counter.fetch_add(1, Ordering::SeqCst) == 1 {
             fs::set_permissions(&path, fs::Permissions::from_mode(0o444)).unwrap();

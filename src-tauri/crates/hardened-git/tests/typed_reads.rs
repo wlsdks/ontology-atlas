@@ -130,14 +130,14 @@ fn every_read_answers_what_git_says_about_a_repository() {
         path: path("note.md"),
     };
     let absent = BlobAt {
-        commit: first.clone(),
+        commit: first,
         path: path("docs/guide.md"),
     };
     let asked = [
-        old.clone(),
-        absent.clone(),
+        old,
+        absent,
         BlobAt {
-            commit: second.clone(),
+            commit: second,
             path: path("docs/guide.md"),
         },
     ];
@@ -285,16 +285,13 @@ fn a_rename_is_two_rows_and_odd_names_are_read_whole() {
     let dated = reader
         .touch_history(None, &[path("new name.md"), path("old name.md")], 5)
         .expect("touch history");
-    let first_commit: Vec<&str> = dated
-        .first()
-        .map(|commit| {
-            commit
-                .touches
-                .iter()
-                .map(|touch| touch.path.as_str())
-                .collect()
-        })
-        .unwrap_or_default();
+    let first_commit: Vec<&str> = dated.first().map_or_default(|commit| {
+        commit
+            .touches
+            .iter()
+            .map(|touch| touch.path.as_str())
+            .collect()
+    });
     assert_eq!(
         first_commit.len(),
         2,
@@ -447,7 +444,7 @@ mod hostile_config {
         let reader = repository(&repo);
         let head = head_of(&repo);
         let blob = BlobAt {
-            commit: head.clone(),
+            commit: head,
             path: path("note.md"),
         };
         reader.top_level().expect("top");

@@ -247,8 +247,7 @@ impl<'a> DeliverableReading<'a> {
             .folder()
             .documents
             .get(at)
-            .map(|read| read.judgement.claims.as_slice())
-            .unwrap_or_default();
+            .map_or_default(|read| read.judgement.claims.as_slice());
         let fact_key = fact_name(says).map(fact_name_key);
         claims
             .iter()
@@ -268,9 +267,7 @@ impl<'a> DeliverableReading<'a> {
                 .get(*at)
                 .is_some_and(|read| read.judgement.kind.is_some())
         });
-        let claims = at
-            .map(|at| self.claims_cited(at, &citation.says))
-            .unwrap_or_default();
+        let claims = at.map_or_default(|at| self.claims_cited(at, &citation.says));
         let says = claims
             .first()
             .map_or(citation.says.as_str(), |claim| claim.says.as_str());
@@ -397,8 +394,7 @@ impl<'a> DeliverableReading<'a> {
         let claims = self
             .reading
             .position(role)
-            .map(|at| self.claims_cited(at, HELD_BY))
-            .unwrap_or_default();
+            .map_or_default(|at| self.claims_cited(at, HELD_BY));
         for claim in claims {
             if !holders.contains(&claim.answer.as_str()) {
                 holders.push(claim.answer.as_str());
@@ -431,7 +427,7 @@ impl<'a> DeliverableReading<'a> {
             .iter()
             .map(|cite| cite.cite.state)
             .min()
-            .or(states.then_some(Mark::Unsupported));
+            .or_else(|| states.then_some(Mark::Unsupported));
         let mut numbers_not_found: Vec<String> = Vec::new();
         if states || !judged.is_empty() {
             for (written, compared) in numbers_in(&line.own_text) {
@@ -619,7 +615,7 @@ mod tests {
         } else {
             "value"
         };
-        let by = by.map(|by| format!("    by: {by}\n")).unwrap_or_default();
+        let by = by.map_or_default(|by| format!("    by: {by}\n"));
         format!(
             "  - says: {says}\n    {key}: \"{answer}\"\n    basis: {basis}\n{by}    when: 2026-11-12\n    source: sources/notes.md\n    quote: \"{quote}\"\n"
         )
@@ -973,10 +969,7 @@ mod tests {
         ];
         assert_eq!(
             found,
-            expected.map(|named| named
-                .iter()
-                .map(|text| text.to_string())
-                .collect::<Vec<_>>())
+            expected.map(|named| named.iter().map(ToString::to_string).collect::<Vec<_>>())
         );
     }
 

@@ -365,9 +365,7 @@ mod tests {
         .unwrap();
         std::fs::write(vault.join("b.md"), "the agent's\n").unwrap();
         store.end_turn("saving", &turn, false).unwrap();
-        let writer = PersonWriter {
-            root_path: root_path.clone(),
-        };
+        let writer = PersonWriter { root_path };
         store.undo("saving", None, &writer).unwrap();
         assert_eq!(
             std::fs::read_to_string(vault.join("a.md")).unwrap(),

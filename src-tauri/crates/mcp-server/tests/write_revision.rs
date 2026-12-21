@@ -1380,7 +1380,7 @@ fn a_why_over_another_note_needs_the_guard_and_the_answer_gives_the_old_note_bac
         ),
         (
             "a why for a node that has a note",
-            replacing("third", why.clone()),
+            replacing("third", why),
             format!("{said}\n{said}"),
         ),
     ] {
@@ -1664,7 +1664,7 @@ fn a_relation_row_is_compared_with_its_source_as_the_call_found_it() {
     assert_eq!(rows[1]["errorCode"], "vault_conflict", "{answer}");
     let error = rows[1]["error"].as_str().unwrap_or_default();
     assert!(
-        error.contains(r#"relations[1] (third) changed after the revision it sent"#)
+        error.contains(r"relations[1] (third) changed after the revision it sent")
             && error.contains(r#"get_concepts({slugs:["third"], body:"full"})"#),
         "{error}"
     );

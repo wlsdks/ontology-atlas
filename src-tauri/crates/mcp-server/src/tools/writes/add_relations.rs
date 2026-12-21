@@ -227,7 +227,7 @@ fn add_relation(
                 from: canonical_from,
                 to: canonical_to,
                 changed: false,
-                why: why.clone(),
+                why,
             });
         }
         if let Some(existing) = fields.text("domain").filter(|text| !trim(text).is_empty()) {
@@ -248,7 +248,7 @@ fn add_relation(
                 from: canonical_from,
                 to: canonical_to,
                 changed: false,
-                why: why.clone(),
+                why,
             });
         }
         if relation == "depends_on" && why.is_none() {

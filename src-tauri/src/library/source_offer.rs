@@ -141,14 +141,14 @@ fn offers_by_key() -> &'static Mutex<HashMap<String, SourceOffer>> {
 pub(crate) fn remember_source_offer(offer_key: String, offer: SourceOffer) {
     offers_by_key()
         .lock()
-        .unwrap_or_else(|err| err.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .insert(offer_key, offer);
 }
 
 pub(crate) fn forget_source_offers(offer_keys: &[String]) {
     let mut offers = offers_by_key()
         .lock()
-        .unwrap_or_else(|err| err.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for key in offer_keys {
         offers.remove(key);
     }
@@ -157,7 +157,7 @@ pub(crate) fn forget_source_offers(offer_keys: &[String]) {
 pub(super) fn take_source_offer(offer_key: &str) -> Option<SourceOffer> {
     offers_by_key()
         .lock()
-        .unwrap_or_else(|err| err.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .remove(offer_key)
 }
 

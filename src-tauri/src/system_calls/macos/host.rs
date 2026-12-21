@@ -30,7 +30,7 @@ pub(crate) fn timebase() -> (u64, u64) {
     *TIMEBASE.get_or_init(|| {
         let mut info = Timebase { numer: 0, denom: 0 };
         // SAFETY: the struct is the one the call fills, live for the call.
-        let status = unsafe { mach_timebase_info(&mut info) };
+        let status = unsafe { mach_timebase_info(&raw mut info) };
         if status != libc::KERN_SUCCESS || info.denom == 0 {
             return (1, 1);
         }
@@ -48,7 +48,7 @@ pub(crate) fn vm_statistics() -> Option<libc::vm_statistics64> {
             host(),
             libc::HOST_VM_INFO64,
             stats.as_mut_ptr().cast(),
-            &mut count,
+            &raw mut count,
         )
     };
     // SAFETY: the call succeeded and filled the struct, which holds only integers.
@@ -65,7 +65,7 @@ pub(crate) fn cpu_load_ticks() -> Option<[libc::natural_t; libc::CPU_STATE_MAX a
             host(),
             libc::HOST_CPU_LOAD_INFO,
             load.as_mut_ptr().cast(),
-            &mut count,
+            &raw mut count,
         )
     };
     // SAFETY: the call succeeded and filled the struct, which holds only integers.
@@ -91,8 +91,8 @@ pub(crate) fn sysctl_number<T: SysctlNumber>(name: &std::ffi::CStr) -> Option<T>
     let status = unsafe {
         libc::sysctlbyname(
             name.as_ptr(),
-            (&mut value as *mut T).cast(),
-            &mut size,
+            (&raw mut value).cast(),
+            &raw mut size,
             std::ptr::null_mut(),
             0,
         )

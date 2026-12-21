@@ -321,7 +321,7 @@ pub(super) fn set_reading(on: bool) {
         return;
     };
     let reader = guard.get_or_insert_with(Reader::default);
-    if reader.off == !on {
+    if reader.off != on {
         return;
     }
     reader.off = !on;

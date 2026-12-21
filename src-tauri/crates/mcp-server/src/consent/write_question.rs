@@ -292,7 +292,7 @@ mod tests {
                 r#"{"relations":[{"from":"a"},{"from":"b"}]}"#,
                 "Add 2 relation(s)",
             ),
-            (AddRelations, r#"{}"#, "Add relations"),
+            (AddRelations, r"{}", "Add relations"),
             (AddRelation, r#"{"from":"a","to":"b"}"#, "Link a \u{2192} b"),
             (AddRelation, r#"{"from":"a"}"#, "Add one relation"),
             (
@@ -382,7 +382,7 @@ mod tests {
                 r#"{"fromSlug":"a","intoSlug":"b"}"#,
                 "Merge a into b",
             ),
-            (DeleteConcept, r#"{}"#, "Delete one concept"),
+            (DeleteConcept, r"{}", "Delete one concept"),
             (
                 AbsorbDocument,
                 r#"{"filePath":"/tmp/a b.md"}"#,
@@ -390,7 +390,7 @@ mod tests {
             ),
             (
                 ConnectProjectSource,
-                r#"{}"#,
+                r"{}",
                 "Connect a source folder to this vault",
             ),
             (
@@ -405,7 +405,7 @@ mod tests {
             ),
             (
                 DisconnectProjectSource,
-                r#"{}"#,
+                r"{}",
                 "Disconnect a source folder from this vault",
             ),
             (

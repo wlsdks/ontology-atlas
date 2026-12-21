@@ -29,7 +29,7 @@ impl Transport for Recorded {
             let body = call.body.unwrap_or_default();
             self.0.lock().unwrap().push(json!({
                 "request": serde_json::from_slice::<Value>(body).unwrap_or_default(),
-                "response": answer.as_ref().map(Answer::text).unwrap_or_default(),
+                "response": answer.as_ref().map_or_default(Answer::text),
                 "seconds": started.elapsed().as_secs_f64(),
             }));
         }

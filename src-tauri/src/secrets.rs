@@ -216,9 +216,9 @@ fn platform_answer(platform: &keyring_core::error::PlatformError) -> Option<Stor
 impl StoreFailure {
     fn code(self) -> &'static str {
         match self {
-            StoreFailure::Refused => "key-refused",
-            StoreFailure::Locked => "key-store-locked",
-            StoreFailure::Unreadable => "key-unreadable",
+            Self::Refused => "key-refused",
+            Self::Locked => "key-store-locked",
+            Self::Unreadable => "key-unreadable",
         }
     }
 }

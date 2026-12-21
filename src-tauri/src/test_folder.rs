@@ -131,7 +131,7 @@ impl TestIndexRoot {
         let root = index_root();
         let mut holders = INDEX_HOLDERS
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         std::fs::create_dir_all(root).expect("the index folder");
         *holders += 1;
         Self(())
@@ -142,7 +142,7 @@ impl Drop for TestIndexRoot {
     fn drop(&mut self) {
         let mut holders = INDEX_HOLDERS
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         *holders -= 1;
         if *holders == 0 {
             let _ = std::fs::remove_dir_all(index_root());

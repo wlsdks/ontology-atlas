@@ -408,8 +408,7 @@ pub(crate) fn settings(runtime: &Runtime) -> ImproveSettings {
             .store
             .repos()
             .into_iter()
-            .filter_map(|(_, state)| state.cleanup_days)
-            .next(),
+            .find_map(|(_, state)| state.cleanup_days),
     }
 }
 

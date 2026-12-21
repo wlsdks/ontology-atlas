@@ -218,8 +218,7 @@ fn export_statements(text: &str, python: bool) -> Vec<Statement> {
                 spec: None,
                 names: found
                     .get(1)
-                    .map(|name| vec![name.as_str().to_string()])
-                    .unwrap_or_default(),
+                    .map_or_default(|name| vec![name.as_str().to_string()]),
             });
             continue;
         }
@@ -505,14 +504,11 @@ pub fn library_abilities(
             if declared_in.contains_key(&name) {
                 continue;
             }
-            let rows: Vec<_> = index
-                .get(&name)
-                .map(|held| {
-                    held.iter()
-                        .filter(|row| is_operation(row.kind) && !is_tooling(&row.path))
-                        .collect()
-                })
-                .unwrap_or_default();
+            let rows: Vec<_> = index.get(&name).map_or_default(|held| {
+                held.iter()
+                    .filter(|row| is_operation(row.kind) && !is_tooling(&row.path))
+                    .collect()
+            });
             let declared = from
                 .as_deref()
                 .and_then(|from| rows.iter().find(|row| row.path == from))

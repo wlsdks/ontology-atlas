@@ -26,7 +26,7 @@ impl<'a> BridgeServer<'a> {
         window: &'a str,
         conversation: &'a str,
         vault_path: &'a str,
-    ) -> BridgeServer<'a> {
+    ) -> Self {
         BridgeServer {
             conversations,
             program,

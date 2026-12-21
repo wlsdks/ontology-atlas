@@ -100,21 +100,19 @@ impl CompileSourceRefusal {
     /// What the model is told to do about it.
     fn hint(self) -> &'static str {
         match self {
-            CompileSourceRefusal::NeedsAParser => {
+            Self::NeedsAParser => {
                 "Atlas cannot open this format without a parser it does not ship. Name the file in plain words under Not in sources and do not guess what it contains. Do not write a [[src:...]] citation for it \u{2014} a citation points at text you were given."
             }
-            CompileSourceRefusal::UnknownFormat => {
+            Self::UnknownFormat => {
                 "Atlas does not know how to read this format as text. Name the file in plain words under Not in sources and do not guess what it contains. Do not write a [[src:...]] citation for it."
             }
-            CompileSourceRefusal::NotInThisFolder => {
+            Self::NotInThisFolder => {
                 "This folder holds no such file under sources/. Use one of the paths you were given; do not invent one."
             }
-            CompileSourceRefusal::PathRefused => {
+            Self::PathRefused => {
                 "Only a plain path under sources/ that this folder holds can be read. No parent segments, no absolute paths."
             }
-            CompileSourceRefusal::Unreadable => {
-                "The file is in the folder but could not be opened just now."
-            }
+            Self::Unreadable => "The file is in the folder but could not be opened just now.",
         }
     }
 }
@@ -160,7 +158,7 @@ impl<'a, W: Surroundings> Tools<'a, W> {
         model: &'a str,
         page_cap: usize,
         world: &'a mut W,
-    ) -> Tools<'a, W> {
+    ) -> Self {
         Tools {
             sources,
             model,

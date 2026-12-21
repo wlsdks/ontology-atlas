@@ -203,22 +203,20 @@ fn metrics_of(document: &Document) -> Vec<super::Metric> {
     let written = written_metric_values(document);
     if written.is_empty() {
         // An inline map, `metrics: {runs: 3}`, has no lines of its own to quote.
-        return map
-            .map(|members| {
-                members
-                    .iter()
-                    .map(|(name, scalar)| super::Metric {
-                        name: name.clone(),
-                        written: match scalar {
-                            Scalar::Number(number) => answer_format::number::text(*number),
-                            Scalar::Text(text) => text.clone(),
-                            Scalar::Bool(flag) => flag.to_string(),
-                        },
-                        number: matches!(scalar, Scalar::Number(_)),
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        return map.map_or_default(|members| {
+            members
+                .iter()
+                .map(|(name, scalar)| super::Metric {
+                    name: name.clone(),
+                    written: match scalar {
+                        Scalar::Number(number) => answer_format::number::text(*number),
+                        Scalar::Text(text) => text.clone(),
+                        Scalar::Bool(flag) => flag.to_string(),
+                    },
+                    number: matches!(scalar, Scalar::Number(_)),
+                })
+                .collect()
+        });
     }
     written
         .into_iter()

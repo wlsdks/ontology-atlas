@@ -345,8 +345,7 @@ pub fn parse_architecture_profile(
             paths: role_paths
                 .iter()
                 .find(|(known, _)| known == id)
-                .map(|(_, paths)| paths.clone())
-                .unwrap_or_default(),
+                .map_or_default(|(_, paths)| paths.clone()),
         })
         .collect();
     Ok(ArchitectureProfile {

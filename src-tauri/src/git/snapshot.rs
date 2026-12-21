@@ -151,8 +151,7 @@ pub fn git_push_only(
                 &repo_root,
                 &["branch", "--set-upstream-to", &tracking, &expected_branch],
             )
-            .map(|result| result.success)
-            .unwrap_or(false)
+            .is_ok_and(|result| result.success)
         } else {
             true
         };

@@ -54,20 +54,20 @@ pub enum Error {
 impl Error {
     /// The file is damaged; `set_aside_damaged` and a new `sync` rebuild it.
     pub fn is_damage(&self) -> bool {
-        matches!(self, Error::Sql(error) if is_damage(error))
+        matches!(self, Self::Sql(error) if is_damage(error))
     }
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Error::Io(error) => write!(f, "vault index: {error}"),
-            Error::Sql(error) => write!(f, "vault index: {error}"),
-            Error::Cancelled => f.write_str("vault index: build cancelled"),
-            Error::Deleted => {
+            Self::Io(error) => write!(f, "vault index: {error}"),
+            Self::Sql(error) => write!(f, "vault index: {error}"),
+            Self::Cancelled => f.write_str("vault index: build cancelled"),
+            Self::Deleted => {
                 f.write_str("vault index: search by meaning was deleted while it was prepared")
             }
-            Error::NeedsFullPass => f.write_str("vault index: a new index needs a full pass"),
+            Self::NeedsFullPass => f.write_str("vault index: a new index needs a full pass"),
         }
     }
 }
@@ -76,13 +76,13 @@ impl std::error::Error for Error {}
 
 impl From<std::io::Error> for Error {
     fn from(error: std::io::Error) -> Self {
-        Error::Io(error)
+        Self::Io(error)
     }
 }
 
 impl From<rusqlite::Error> for Error {
     fn from(error: rusqlite::Error) -> Self {
-        Error::Sql(error)
+        Self::Sql(error)
     }
 }
 
@@ -344,8 +344,7 @@ fn settle_merges(conn: &Connection) -> rusqlite::Result<()> {
 
 fn unix_ms(time: SystemTime) -> u128 {
     time.duration_since(SystemTime::UNIX_EPOCH)
-        .map(|after| after.as_millis())
-        .unwrap_or(0)
+        .map_or(0, |after| after.as_millis())
 }
 
 struct Row {
@@ -404,7 +403,7 @@ impl<'a> Plan<'a> {
                     && row.stamp == stamp
                     && !is_racy(stamp.mtime_ns, row.read_at_ns) =>
             {
-                self.unchanged += 1
+                self.unchanged += 1;
             }
             Some(row) if row.stamp == stamp => self.work.push(Work {
                 path,
@@ -815,30 +814,27 @@ fn write_prepared(
                         name,
                     } => {
                         let item = work_item(work, slot)?;
-                        let id = match item.row_id {
-                            Some(id) => {
-                                delete_terms.execute([id])?;
-                                update_file.execute(params![
-                                    id,
-                                    stamp.mtime_ns,
-                                    stamp.size,
-                                    stamp.ctime_ns,
-                                    read_at_ns,
-                                    sha.as_slice()
-                                ])?;
-                                id
-                            }
-                            None => {
-                                insert_file.execute(params![
-                                    item.path,
-                                    stamp.mtime_ns,
-                                    stamp.size,
-                                    stamp.ctime_ns,
-                                    read_at_ns,
-                                    sha.as_slice()
-                                ])?;
-                                tx.last_insert_rowid()
-                            }
+                        let id = if let Some(id) = item.row_id {
+                            delete_terms.execute([id])?;
+                            update_file.execute(params![
+                                id,
+                                stamp.mtime_ns,
+                                stamp.size,
+                                stamp.ctime_ns,
+                                read_at_ns,
+                                sha.as_slice()
+                            ])?;
+                            id
+                        } else {
+                            insert_file.execute(params![
+                                item.path,
+                                stamp.mtime_ns,
+                                stamp.size,
+                                stamp.ctime_ns,
+                                read_at_ns,
+                                sha.as_slice()
+                            ])?;
+                            tx.last_insert_rowid()
                         };
                         insert_terms.execute(params![id, body, name])?;
                         counts.indexed += 1;
@@ -879,10 +875,10 @@ pub struct Searcher {
 }
 
 impl Searcher {
-    pub fn open(root: &Path) -> Result<Option<Searcher>> {
+    pub fn open(root: &Path) -> Result<Option<Self>> {
         let root = canonical_vault_root(root)?;
         let dir = index_dir(&root)?;
-        Ok(open_reader(&dir)?.map(|conn| Searcher { conn, root }))
+        Ok(open_reader(&dir)?.map(|conn| Self { conn, root }))
     }
 
     /// Best `limit` files for `query`, each verified against the disk before it is returned.
@@ -953,16 +949,15 @@ pub fn delete(root: Option<&Path>) -> Result<()> {
         Some(root) => lifecycle::count_deletion(Some(&dir_for(root)?)),
         None => lifecycle::count_deletion(None),
     }
-    let folders = match root {
-        Some(root) => vec![dir_for(root)?],
-        None => {
-            let indexes = indexes_root()?;
-            let mut folders = lifecycle::index_folders(&indexes);
-            folders.extend(lifecycle::key_folders(&indexes));
-            folders.sort();
-            folders.dedup();
-            folders
-        }
+    let folders = if let Some(root) = root {
+        vec![dir_for(root)?]
+    } else {
+        let indexes = indexes_root()?;
+        let mut folders = lifecycle::index_folders(&indexes);
+        folders.extend(lifecycle::key_folders(&indexes));
+        folders.sort();
+        folders.dedup();
+        folders
     };
     let mut kept = Vec::new();
     for folder in &folders {

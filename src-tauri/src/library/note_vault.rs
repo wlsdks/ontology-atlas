@@ -158,7 +158,7 @@ pub(crate) fn remember_note_vault(folder: &Path) -> Option<NoteVaultPick> {
     };
     *remembered_vault()
         .lock()
-        .unwrap_or_else(|err| err.into_inner()) = Some(RememberedVault {
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(RememberedVault {
         key,
         canonical,
         name,
@@ -226,7 +226,7 @@ pub fn scan_note_vault(
 pub fn stop_note_vault_scan(scan_id: String) -> bool {
     running_scans()
         .lock()
-        .unwrap_or_else(|err| err.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .get(&scan_id)
         .map(|stop| stop.store(true, Ordering::Relaxed))
         .is_some()
@@ -240,7 +240,7 @@ pub(crate) fn scan_remembered_vault(
 ) -> Result<NoteVaultScan, String> {
     let vault = remembered_vault()
         .lock()
-        .unwrap_or_else(|err| err.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone()
         .filter(|vault| vault.key == vault_key)
         .ok_or_else(|| String::from("note-vault-not-offered"))?;
@@ -249,18 +249,18 @@ pub(crate) fn scan_remembered_vault(
     let stop = Arc::new(AtomicBool::new(false));
     running_scans()
         .lock()
-        .unwrap_or_else(|err| err.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .insert(scan_id.clone(), stop.clone());
     let key_prefix = format!("note-vault:{scan_id}:");
     let outcome = scan_vault(&root, &vault, &key_prefix, &stop, progress);
     running_scans()
         .lock()
-        .unwrap_or_else(|err| err.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .remove(&scan_id);
     let (report, offers) = outcome.ok_or_else(|| String::from("note-vault-scan-stopped"))?;
     let mut last = last_scan_keys()
         .lock()
-        .unwrap_or_else(|err| err.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if LATEST_SCAN.load(Ordering::SeqCst) != scan {
         return Err("note-vault-scan-stopped".into());
     }

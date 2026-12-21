@@ -38,7 +38,8 @@ pub(super) fn fixture_with_vault(label: &str) -> (crate::test_folder::TestFolder
 /// Drops share one "last drop" slot, so tests that drop take turns.
 pub(super) fn take_drop_turn() -> std::sync::MutexGuard<'static, ()> {
     static TURN: Mutex<()> = Mutex::new(());
-    TURN.lock().unwrap_or_else(|err| err.into_inner())
+    TURN.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 pub(super) fn plant_file(path: &Path, bytes: usize) {

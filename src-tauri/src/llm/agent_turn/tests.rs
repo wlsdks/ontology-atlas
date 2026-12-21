@@ -271,7 +271,7 @@ fn the_request_cannot_declare_a_scope() {
         .unwrap();
     let parameters: Vec<&str> = signature
         .split(',')
-        .map(|parameter| parameter.trim())
+        .map(str::trim)
         .filter(|parameter| !parameter.is_empty())
         .collect();
     assert_eq!(
@@ -980,10 +980,7 @@ fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
             provider.add(Reply::ok(&answer));
         }
         let (request, deps) = if local {
-            (
-                recorded.request(&ran, "c1", Some(base_url.clone())),
-                local_deps(),
-            )
+            (recorded.request(&ran, "c1", Some(base_url)), local_deps())
         } else {
             (
                 recorded.request(&ran, "c1", None),

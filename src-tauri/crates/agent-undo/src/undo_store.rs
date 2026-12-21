@@ -267,7 +267,7 @@ fn states() -> &'static Mutex<HashMap<PathBuf, Arc<StateCell>>> {
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn now_ms() -> i64 {
@@ -466,17 +466,14 @@ impl UndoStore {
         let mut unseen = state
             .scan
             .as_ref()
-            .map(|scan| scan.unseen.clone())
-            .unwrap_or_default();
+            .map_or_default(|scan| scan.unseen.clone());
         let turn = state.open.clone().or_else(|| state.unclosed.clone());
         drop(state);
         if let Some(turn) = turn {
             match self.read_record(&turn.conversation_id) {
-                Ok(record) => unseen.extend(
-                    record
-                        .map(|record| record.not_seen_in(turn.turn))
-                        .unwrap_or_default(),
-                ),
+                Ok(record) => {
+                    unseen.extend(record.map_or_default(|record| record.not_seen_in(turn.turn)));
+                }
                 Err(_) => return false,
             }
         }
@@ -787,8 +784,7 @@ impl UndoStore {
             let record = self.read_record(&open.conversation_id)?;
             let earlier = record
                 .as_ref()
-                .map(|record| record.not_seen_in(open.turn))
-                .unwrap_or_default();
+                .map_or_default(|record| record.not_seen_in(open.turn));
             let mut changed =
                 without_person_writes(rescanned.changed.clone(), &state.person_writes);
             changed.retain(|file| !below_any(&file.path, &earlier));
@@ -831,7 +827,10 @@ impl UndoStore {
         }
         let saved = self.save_scan(&state);
         let unmarked = OpenTurnMark::remove(&self.dir);
-        (state, saved.and(unmarked.map_err(UndoError::from)))
+        (
+            state,
+            saved.and_then(|()| unmarked.map_err(UndoError::from)),
+        )
     }
 
     /// Once per launch, before anything else is read or scanned: a turn an earlier launch left open

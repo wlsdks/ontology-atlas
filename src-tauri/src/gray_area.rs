@@ -256,7 +256,10 @@ pub fn read_gray_area_evidence(
             "query_ontology",
             json!({"operation":"growth_plan","limit":100}),
         )?;
-        let next_reads = growth.get("nextReads").cloned().unwrap_or(json!({}));
+        let next_reads = growth
+            .get("nextReads")
+            .cloned()
+            .unwrap_or_else(|| json!({}));
         let recorded_reads: Vec<_> = rows(&next_reads, "rows")
             .into_iter()
             .filter(|r| scope.iter().any(|s| s == string(r, "slug")))

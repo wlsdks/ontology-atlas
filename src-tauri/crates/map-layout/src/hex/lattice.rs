@@ -153,13 +153,13 @@ impl Lattice {
             Some((least - MARGIN, tiles.iter().map(value).max()? + MARGIN))
         };
         let (Some((q0, q1)), Some((r0, r1))) = (over(|t| t.cell.q), over(|t| t.cell.r)) else {
-            return Lattice::default();
+            return Self::default();
         };
         let terminals = vec![Vec::new(); tiles.len()];
         if i64::from(q1 - q0 + 1) * i64::from(r1 - r0 + 1) > WINDOW_CELLS_MAX {
-            return Lattice {
+            return Self {
                 terminals,
-                ..Lattice::default()
+                ..Self::default()
             };
         }
         let origin = (6 * q0 - 4, 4 * r0 + 2 * q0 - 2);
@@ -169,9 +169,9 @@ impl Lattice {
             origin,
             columns,
             ids: vec![NONE; columns * rows],
-            lattice: Lattice {
+            lattice: Self {
                 terminals,
-                ..Lattice::default()
+                ..Self::default()
             },
             newest: Vec::new(),
             half_edges: Vec::new(),

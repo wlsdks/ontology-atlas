@@ -33,7 +33,9 @@ impl Drop for Request {
 impl Registry {
     /// A holder that panicked leaves bookkeeping that is still valid, so a poisoned lock is taken over.
     fn entries(&self) -> MutexGuard<'_, Entries> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
     pub(crate) fn prepare(&self, owner: &str, now: Instant) -> Result<String, String> {
         let mut entries = self.entries();

@@ -140,7 +140,7 @@ pub(crate) fn text_digest(text: &str) -> String {
     let digest = Sha256::digest(text.as_bytes());
     let mut hex = String::with_capacity(7 + 64);
     hex.push_str("sha256:");
-    for byte in digest.iter() {
+    for byte in &digest {
         // Writing into a `String` cannot fail.
         let _ = write!(hex, "{byte:02x}");
     }
@@ -426,7 +426,7 @@ fn validate(record: &Object) -> Result<(), &'static str> {
             return Err("Decision snapshot must precede execution.");
         }
     } else {
-        if !previous.is_some_and(|previous| previous.as_object().is_some())
+        if previous.is_none_or(|previous| previous.as_object().is_none())
             || !uuid(at(previous, "eventId"))
             || !exact_time(at(previous, "createdAt"))
             || !sha(at(previous, "recordDigest"))

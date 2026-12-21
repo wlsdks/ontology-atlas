@@ -78,7 +78,7 @@ pub(super) struct Week {
 
 impl Week {
     pub fn of(rows: &[&SessionRow]) -> Self {
-        Week {
+        Self {
             context_tokens: rows
                 .iter()
                 .map(|row| row.context_tokens)

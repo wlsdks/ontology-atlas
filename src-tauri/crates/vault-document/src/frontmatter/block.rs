@@ -318,18 +318,15 @@ fn read_block_list(lines: &[Line<'_>], start: usize, end: usize) -> (Vec<String>
             continue;
         }
         let nested = first_indent.is_some_and(|first| indentation(text) > first);
-        match list_item(text).filter(|_| !(continuing && nested)) {
-            Some(item) => {
-                first_indent.get_or_insert_with(|| indentation(text));
-                items.push(unquote(trim(item)));
-                continuing = false;
+        if let Some(item) = list_item(text).filter(|_| !(continuing && nested)) {
+            first_indent.get_or_insert_with(|| indentation(text));
+            items.push(unquote(trim(item)));
+            continuing = false;
+        } else {
+            if !nested {
+                unread.push(at);
             }
-            None => {
-                if !nested {
-                    unread.push(at);
-                }
-                continuing = true;
-            }
+            continuing = true;
         }
     }
     (items, unread)

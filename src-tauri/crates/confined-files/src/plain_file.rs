@@ -61,7 +61,7 @@ mod platform {
 
     use rustix::fs::{Mode, OFlags};
 
-    use super::*;
+    use super::{File, FileFacts, Metadata, Path, PathBuf, io};
 
     fn open(path: &Path, flags: OFlags, mode: Mode) -> io::Result<File> {
         let descriptor: OwnedFd =

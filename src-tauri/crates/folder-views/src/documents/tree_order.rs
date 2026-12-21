@@ -255,17 +255,14 @@ impl Entries {
             position: 0,
             is_moving: true,
         };
-        let id = match self.free.pop() {
-            Some(id) => {
-                if let Some(place) = self.held.get_mut(id as usize) {
-                    *place = entry;
-                }
-                id
+        let id = if let Some(id) = self.free.pop() {
+            if let Some(place) = self.held.get_mut(id as usize) {
+                *place = entry;
             }
-            None => {
-                self.held.push(entry);
-                EntryId::try_from(self.held.len() - 1).unwrap_or(EntryId::MAX)
-            }
+            id
+        } else {
+            self.held.push(entry);
+            EntryId::try_from(self.held.len() - 1).unwrap_or(EntryId::MAX)
         };
         self.at_path.insert(path, id);
         (id, replaced)

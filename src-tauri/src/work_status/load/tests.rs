@@ -371,7 +371,7 @@ fn an_ask_past_the_session_cap_answers_only_the_first_pids() {
     let mut mac = FakeMac::with_cpu();
     let first = 1000;
     let mut sent = Vec::new();
-    for pid in first..first + MAX_SESSION_PIDS as u32 + 1 {
+    for pid in first..=(first + MAX_SESSION_PIDS as u32) {
         mac.add(pid, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 1);
         sent.push(pid);
     }
@@ -752,7 +752,7 @@ mod on_this_mac {
             .expect("its pid");
         let _guard = Killed(vec![spawned], unrelated);
 
-        let worktrees = vec![(worktree.clone(), "a".to_string())];
+        let worktrees = vec![(worktree, "a".to_string())];
         let deadline = Instant::now() + Duration::from_secs(30);
         let read = loop {
             let (read, _) = sample(

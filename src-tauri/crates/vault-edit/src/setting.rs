@@ -10,9 +10,9 @@ pub enum Setting {
     Text(String),
     Number(f64),
     Bool(bool),
-    List(Vec<Setting>),
+    List(Vec<Self>),
     /// Members in the order they are written.
-    Map(Vec<(String, Setting)>),
+    Map(Vec<(String, Self)>),
 }
 
 impl Setting {
@@ -37,7 +37,7 @@ impl Setting {
     }
 
     /// The member `key` of a map.
-    pub fn member(&self, key: &str) -> Option<&Setting> {
+    pub fn member(&self, key: &str) -> Option<&Self> {
         match self {
             Self::Map(members) => members
                 .iter()
@@ -63,7 +63,7 @@ impl Setting {
     /// holds a list of texts and a map of scalars, nothing deeper, and reads a written `null` as
     /// the text `"null"`.
     pub fn unreadable_shape(&self) -> Option<&'static str> {
-        let (members, nested, null): (Vec<&Setting>, _, _) = match self {
+        let (members, nested, null): (Vec<&Self>, _, _) = match self {
             Self::List(items) => (
                 items.iter().collect(),
                 "holds an array or object inside an array",

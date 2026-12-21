@@ -119,9 +119,7 @@ pub fn git_document_diff(
             if let Some(previous) = previous_rel.as_deref() {
                 staged.push(previous);
             }
-            run_git(&repo_root, &staged)
-                .map(|o| o.stdout)
-                .unwrap_or_default()
+            run_git(&repo_root, &staged).map_or_default(|o| o.stdout)
         };
         // A pure rename has no content lines, so the document itself is returned under a
         // header that already says the name changed.

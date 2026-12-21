@@ -68,7 +68,7 @@ fn locale_labels(labels: Option<&Setting>) -> Vec<(String, String)> {
 fn locale_codes_of_vault(view: &VaultView<'_>) -> BTreeSet<String> {
     let mut codes = BTreeSet::new();
     for document in view.documents() {
-        for (key, _) in document.frontmatter().iter() {
+        for (key, _) in document.frontmatter() {
             let name = key.as_str();
             if let Some(code) = name.strip_prefix("display_")
                 && code.len() == 2
@@ -104,7 +104,10 @@ impl KnownTitle {
             held_title: frontmatter
                 .truthy("title")
                 .or_else(|| frontmatter.truthy("name"))
-                .map_or_else(|| document.slug().to_string(), |value| value.display_text()),
+                .map_or_else(
+                    || document.slug().to_string(),
+                    vault_document::frontmatter::Value::display_text,
+                ),
             kind: frontmatter.text("kind").unwrap_or("unknown").to_string(),
         }
     }
@@ -266,7 +269,7 @@ fn add_one<'p>(
             ),
             NameClashDetails {
                 subject: "Doc already exists",
-                slug: node.slug.clone(),
+                slug: node.slug,
                 recovery_tools: vec!["patch_concept", "rename_concept"],
                 avoid_tools: vec!["delete_concept"],
                 ..NameClashDetails::default()

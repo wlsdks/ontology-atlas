@@ -51,7 +51,7 @@ fn js_string_literal(value: &str) -> String {
         .replace('"', "\\\"")
         .replace('\n', "\\n")
         .replace('\r', "\\r");
-    format!("\"{}\"", escaped)
+    format!("\"{escaped}\"")
 }
 
 fn is_safe_webview_verify_route(route: &str) -> bool {
@@ -303,7 +303,9 @@ async fn report_agent_turn_verify(window: &tauri::WebviewWindow) {
         let _ = window.eval_with_callback(
             "JSON.stringify(window.__ontologyAtlasAgentTurnVerify || {})",
             move |result| {
-                let mut seen = last.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                let mut seen = last
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 if *seen != result {
                     write_verify_line(format!("[ontology-atlas-agent-turn-verify] {result}"));
                     if agent_turn_verify_finished(&result) {
@@ -354,7 +356,7 @@ fn build_webview_verify_route_script(route: &str) -> String {
         window.clearInterval(window.__ontologyAtlasVerifyRouteInterval);
         window.__ontologyAtlasVerifyRouteInterval = null;
       }}
-    }}, {interval_ms});
+    }}, {WEBVIEW_VERIFY_ROUTE_INTERVAL_MS});
   }}
   if (current !== next) {{
     const targetPath = targetUrl.pathname.replace(/\/$/, "");
@@ -388,7 +390,6 @@ fn build_webview_verify_route_script(route: &str) -> String {
   }}
   return arrived();
 }})()"#,
-        interval_ms = WEBVIEW_VERIFY_ROUTE_INTERVAL_MS,
     )
 }
 
@@ -411,10 +412,10 @@ pub(crate) fn apply_verify_window_size(app: &AppHandle) {
         if !stays_out_of_sight() {
             let _ = window.center();
         }
-        let inner_size = window
-            .inner_size()
-            .map(|size| format!("{}x{}", size.width, size.height))
-            .unwrap_or_else(|err| format!("unavailable:{err}"));
+        let inner_size = window.inner_size().map_or_else(
+            |err| format!("unavailable:{err}"),
+            |size| format!("{}x{}", size.width, size.height),
+        );
         write_verify_line(format!(
             "[ontology-atlas-window-verify] requested={}x{} resize_ok={} inner_size={}",
             width,
@@ -480,19 +481,19 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow) {
         if verify_acp_install {
             let _ = verify_window.eval(ACP_INSTALL_VERIFY_SCRIPT);
             // Ample time for a 52MB download; the accumulated steps are the answer even if cut off.
-            std::thread::sleep(Duration::from_millis(90000));
+            std::thread::sleep(Duration::from_secs(90));
         }
         if verify_app_update {
             let _ = verify_window.eval(APP_UPDATE_VERIFY_SCRIPT);
             // Two clicks and one network round trip must finish before marker collection.
-            std::thread::sleep(Duration::from_millis(12000));
+            std::thread::sleep(Duration::from_secs(12));
         }
         if verify_ai_settings {
             match verify_ai_base_url.as_deref() {
                 Some(base_url) => {
                     let _ = verify_window.eval(build_webview_verify_ai_settings_script(base_url));
                     // Five clicks and one HTTP round trip must finish before marker collection.
-                    std::thread::sleep(Duration::from_millis(12000));
+                    std::thread::sleep(Duration::from_secs(12));
                 }
                 None => {
                     // A missing or unsafe address is left as a marker so the verifier turns red.
@@ -543,7 +544,7 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow) {
         }
         for _ in 0..WEBVIEW_VERIFY_MARKER_ATTEMPTS {
             let _ = verify_window.eval_with_callback(DOM_MARKER_PROBE_SCRIPT, |result| {
-                write_verify_line(format!("[ontology-atlas-webview-verify] {result}"))
+                write_verify_line(format!("[ontology-atlas-webview-verify] {result}"));
             });
             std::thread::sleep(Duration::from_millis(WEBVIEW_VERIFY_MARKER_INTERVAL_MS));
         }

@@ -175,7 +175,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             ),
             NameClashDetails {
                 subject: "Target slug already exists",
-                slug: new_slug.clone(),
+                slug: new_slug,
                 recovery_tools: vec!["rename_concept"],
                 overwrite_option: Some("overwrite"),
                 ..NameClashDetails::default()

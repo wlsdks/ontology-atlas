@@ -336,7 +336,9 @@ impl Operation {
 impl Registry {
     /// A reader that panicked leaves slot bookkeeping that is still valid, so a poisoned lock is taken over.
     fn slots(&self) -> MutexGuard<'_, Slots> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
     fn expire(&self, now: Instant) {
         self.slots().entries.retain(|_, slot| {

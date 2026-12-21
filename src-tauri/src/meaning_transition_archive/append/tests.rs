@@ -86,14 +86,8 @@ fn a_temporary_left_after_publication_leaves_the_bundle_published_and_retryable(
         digest: digest.clone(),
         content: "proposal bytes".into(),
     };
-    let retry = append_meaning_transition_bundle(
-        path.clone(),
-        id.clone(),
-        name.clone(),
-        body.clone(),
-        vec![again],
-    )
-    .unwrap();
+    let retry = append_meaning_transition_bundle(path.clone(), id.clone(), name, body, vec![again])
+        .unwrap();
     assert!(!retry.record_created && !retry.artifacts[0].created);
     let read = || read_meaning_transition_artifact_text(path.clone(), id.clone(), digest.clone());
     assert_eq!(read().unwrap(), "proposal bytes");

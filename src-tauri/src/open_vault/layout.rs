@@ -174,16 +174,13 @@ pub(crate) async fn answer_layout(
     arrived: Instant,
 ) -> Result<Vec<u8>, OpenVaultError> {
     let deadline = arrived + LAYOUT_DEADLINE;
-    match request_head(body)? {
-        (Some(kind), number) => {
-            let cancellation = state.begin_layout(window, kind, number)?;
-            let held = held_map(folders, window, body).await?;
-            lay_out(body.to_vec(), held, stop_when(cancellation, deadline)).await
-        }
-        (None, _) => {
-            let held = held_map(folders, window, body).await?;
-            lay_out(body.to_vec(), held, move || Instant::now() >= deadline).await
-        }
+    if let (Some(kind), number) = request_head(body)? {
+        let cancellation = state.begin_layout(window, kind, number)?;
+        let held = held_map(folders, window, body).await?;
+        lay_out(body.to_vec(), held, stop_when(cancellation, deadline)).await
+    } else {
+        let held = held_map(folders, window, body).await?;
+        lay_out(body.to_vec(), held, move || Instant::now() >= deadline).await
     }
 }
 

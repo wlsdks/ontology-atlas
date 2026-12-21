@@ -445,9 +445,9 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &Day) -> Signals {
             }
         }
         let Some(kind) = document.kind else { continue };
-        if !ended
+        if ended
             .get(document.slug)
-            .is_some_and(|day| *day <= today.as_str())
+            .is_none_or(|day| *day > today.as_str())
         {
             for says in kind.expected() {
                 if standing_named(at, says).is_empty() {

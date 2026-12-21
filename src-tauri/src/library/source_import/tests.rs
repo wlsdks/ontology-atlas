@@ -18,7 +18,7 @@ fn an_import_streams_the_copy_and_refuses_the_same_bytes_twice() {
     fs::write(&picked, &body).unwrap();
 
     let vended = offer_as_picked(&picked);
-    let first = import_source_files(root_path.clone(), vec![vended.clone()]).unwrap();
+    let first = import_source_files(root_path.clone(), vec![vended]).unwrap();
     assert_eq!(first[0].status, "added");
     assert_eq!(first[0].size, Some(body.len() as u64));
     assert_eq!(fs::read(root.join("sources/scan.pdf")).unwrap(), body);
@@ -79,8 +79,7 @@ fn a_home_ssh_key_the_page_sends_fails_source_not_offered() {
     let (fixture, vault) = fixture_with_vault("ssh-key");
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
+        .map_or_else(std::env::temp_dir, PathBuf::from);
     let key = home
         .join(".ssh")
         .join("id_ed25519")

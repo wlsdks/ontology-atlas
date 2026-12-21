@@ -103,11 +103,10 @@ pub fn judge_write(
     };
     let mut refused = Vec::new();
     let written = OrganizationDocument::read(text);
-    let written_rulings = written.as_ref().map(rulings).unwrap_or_default();
+    let written_rulings = written.as_ref().map_or_default(rulings);
     let disk_rulings = on_disk
         .as_ref()
-        .map(|(_, document)| rulings(document))
-        .unwrap_or_default();
+        .map_or_default(|(_, document)| rulings(document));
     if written_rulings != disk_rulings {
         refused.push(Problem::new(
             slug,
@@ -117,8 +116,7 @@ pub fn judge_write(
     }
     let disk_reading = on_disk
         .as_ref()
-        .map(|(text, _)| my_reading_of(text))
-        .unwrap_or_default();
+        .map_or_default(|(text, _)| my_reading_of(text));
     if my_reading_of(text) != disk_reading {
         refused.push(Problem::new(
             slug,
@@ -155,16 +153,14 @@ pub fn judge_write(
             sources.insert(source.to_string(), text.clone());
         }
     }
-    let already: Vec<(Vec<(String, String)>, String)> = on_disk
-        .as_ref()
-        .map(|(_, disk)| {
+    let already: Vec<(Vec<(String, String)>, String)> =
+        on_disk.as_ref().map_or_default(|(_, disk)| {
             judge_document(slug, disk, &types, &sources)
                 .problems
                 .into_iter()
                 .filter_map(|problem| measure_shape_problem(disk, problem))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     let judgement = judge_document(slug, &document, &types, &sources);
     let order = if judgement.kind == Some(DocumentType::Work) {
         order_problems_of_write(slug, &judgement.claims, folder)
@@ -298,9 +294,7 @@ mod tests {
     const SOURCE: &str = "sources/notes.md";
 
     fn document(ruled_out: Option<&str>, reading: &str, quote: &str) -> String {
-        let ruling = ruled_out
-            .map(|day| format!("    ruled_out: {day}\n"))
-            .unwrap_or_default();
+        let ruling = ruled_out.map_or_default(|day| format!("    ruled_out: {day}\n"));
         format!(
             "---\ntype: decision\ntitle: Refunds\nsummary: Who approves.\nclaims:\n  - says: threshold\n    value: \"500\"\n    basis: seen\n    when: 2026-11-20\n{ruling}    source: {SOURCE}\n    quote: \"{quote}\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n{reading}"
         )

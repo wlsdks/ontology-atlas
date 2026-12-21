@@ -125,7 +125,7 @@ pub fn hold(
     }) {
         return Err(Reason::NotRegular);
     }
-    let facts = index_facts(fs, memory_folder)?.unwrap_or(IndexFacts {
+    let facts = index_facts(fs, memory_folder)?.unwrap_or_else(|| IndexFacts {
         ends_with_newline: true,
         ..IndexFacts::default()
     });

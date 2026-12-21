@@ -42,8 +42,8 @@ struct Progress {
 
 impl Progress {
     /// O(tool results): each one is parsed once.
-    fn of(exchanges: &[WireExchange]) -> Progress {
-        let mut progress = Progress::default();
+    fn of(exchanges: &[WireExchange]) -> Self {
+        let mut progress = Self::default();
         for result in exchanges.iter().flat_map(|one| &one.tool_results) {
             progress.note(result);
         }

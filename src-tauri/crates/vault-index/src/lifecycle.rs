@@ -173,28 +173,24 @@ pub(crate) fn holds_index(dir: &Path) -> bool {
 }
 
 pub(crate) fn key_folders(root: &Path) -> Vec<PathBuf> {
-    fs::read_dir(root)
-        .map(|entries| {
-            entries
-                .flatten()
-                .map(|entry| entry.path())
-                .filter(|path| holds_index(path))
-                .collect()
-        })
-        .unwrap_or_default()
+    fs::read_dir(root).map_or_default(|entries| {
+        entries
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| holds_index(path))
+            .collect()
+    })
 }
 
 /// The index folders directly under `root`; anything else there is left alone.
 pub(crate) fn index_folders(root: &Path) -> Vec<PathBuf> {
-    fs::read_dir(root)
-        .map(|entries| {
-            entries
-                .flatten()
-                .map(|entry| entry.path())
-                .filter(|path| is_index_folder(path))
-                .collect()
-        })
-        .unwrap_or_default()
+    fs::read_dir(root).map_or_default(|entries| {
+        entries
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| is_index_folder(path))
+            .collect()
+    })
 }
 
 pub(crate) fn create_private_file(path: &Path) -> io::Result<File> {
@@ -300,10 +296,7 @@ pub(crate) fn open_store_reader(dir: &Path, store: &Store) -> rusqlite::Result<O
     let path = store_path(dir, store);
     // Counted from before the file is looked at until SQLite has opened its `-wal` and `-shm`.
     let attaching = Attaching::begin(&path);
-    if fs::metadata(&path)
-        .map(|meta| meta.len() == 0)
-        .unwrap_or(true)
-    {
+    if fs::metadata(&path).map_or(true, |meta| meta.len() == 0) {
         return Ok(None);
     }
     let conn = Connection::open_with_flags(&path, open_flags())?;
@@ -333,20 +326,20 @@ static ATTACHED: Condvar = Condvar::new();
 fn attaching_readers() -> MutexGuard<'static, Vec<(PathBuf, usize)>> {
     ATTACHING
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// One reader of a file between its open and its first read, counted until it is dropped.
 struct Attaching(PathBuf);
 
 impl Attaching {
-    fn begin(path: &Path) -> Attaching {
+    fn begin(path: &Path) -> Self {
         let mut readers = attaching_readers();
         match readers.iter_mut().find(|(file, _)| file == path) {
             Some((_, count)) => *count += 1,
             None => readers.push((path.to_path_buf(), 1)),
         }
-        Attaching(path.to_path_buf())
+        Self(path.to_path_buf())
     }
 }
 
@@ -385,7 +378,7 @@ fn retire_unattached(path: &Path, to: Option<&Path>) -> io::Result<()> {
         }
         readers = ATTACHED
             .wait(readers)
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
     }
     match to {
         Some(to) if path.exists() => fs::rename(path, to)?,
@@ -579,7 +572,7 @@ pub(crate) fn folder_bytes(dir: &Path) -> u64 {
         .flatten()
         .map(|entry| match entry.file_type() {
             Ok(kind) if kind.is_dir() => folder_bytes(&entry.path()),
-            Ok(_) => entry.metadata().map(|meta| meta.len()).unwrap_or(0),
+            Ok(_) => entry.metadata().map_or(0, |meta| meta.len()),
             Err(_) => 0,
         })
         .sum()
@@ -595,7 +588,7 @@ static DELETIONS: std::sync::Mutex<Vec<(PathBuf, i64)>> = std::sync::Mutex::new(
 pub(crate) fn deletions(dir: &Path) -> i64 {
     let deleted = DELETIONS
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     deleted
         .iter()
         .filter(|(folder, _)| folder == dir || folder.as_os_str().is_empty())
@@ -604,10 +597,10 @@ pub(crate) fn deletions(dir: &Path) -> i64 {
 }
 
 pub(crate) fn count_deletion(dir: Option<&Path>) {
-    let dir = dir.unwrap_or(Path::new(""));
+    let dir = dir.unwrap_or_else(|| Path::new(""));
     let mut deleted = DELETIONS
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     match deleted.iter_mut().find(|(folder, _)| folder == dir) {
         Some((_, count)) => *count += 1,
         None => deleted.push((dir.to_path_buf(), 1)),
@@ -737,7 +730,7 @@ pub(crate) fn delete_vectors_locked(dir: &Path, lock: WriterLock) -> io::Result<
 /// The index holds each document's words, so it should not outlive its use: a folder opened at
 /// least every two weeks keeps its index, and one left longer pays one rebuild (seconds, even at
 /// 50,000 files) when it is opened again.
-pub(crate) const UNUSED_AFTER: Duration = Duration::from_secs(14 * 24 * 60 * 60);
+pub(crate) const UNUSED_AFTER: Duration = Duration::from_hours(336);
 
 /// Deletes the index of every vault whose folder is confirmed gone or that was not opened for
 /// `UNUSED_AFTER`. A folder whose lock is held (a build or delete is running) is skipped, and an

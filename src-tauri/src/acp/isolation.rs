@@ -240,10 +240,7 @@ pub(crate) fn prepare_isolated_config(
         if mirrored {
             // Once the keychain carries the login, the symlink comes down, or Claude Code
             // migrates the linked file over the mirror. Only a symlink is removed, never a real file.
-            if std::fs::symlink_metadata(&link)
-                .map(|meta| meta.file_type().is_symlink())
-                .unwrap_or(false)
-            {
+            if std::fs::symlink_metadata(&link).is_ok_and(|meta| meta.file_type().is_symlink()) {
                 let _ = std::fs::remove_file(&link);
             }
         } else if source.exists() {
@@ -268,7 +265,7 @@ fn clear_shadowing_credentials(config_dir: &Path, cli: Option<&Path>, path_env: 
         find.args([FIND_ITEM, "-s", &service]);
         // An `svce` line means the item exists.
         let found = bounded_output(find, KEYCHAIN_PROBE_TIMEOUT);
-        if !found.map(|out| out.contains(&service)).unwrap_or(false) {
+        if !found.is_some_and(|out| out.contains(&service)) {
             return;
         }
 
@@ -305,10 +302,7 @@ pub(crate) fn remove_shadow_credentials(config_dir: &Path) {
         let service = claude_credentials_service(config_dir);
         let mut find = keychain_command();
         find.args([FIND_ITEM, "-s", &service]);
-        if !bounded_output(find, KEYCHAIN_PROBE_TIMEOUT)
-            .map(|out| out.contains(&service))
-            .unwrap_or(false)
-        {
+        if !bounded_output(find, KEYCHAIN_PROBE_TIMEOUT).is_some_and(|out| out.contains(&service)) {
             return;
         }
         let mut del = keychain_command();

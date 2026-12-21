@@ -30,9 +30,9 @@ pub enum Exit {
 impl Exit {
     pub fn code(self) -> i32 {
         match self {
-            Exit::Answered => 0,
-            Exit::Refused => 1,
-            Exit::Usage => 2,
+            Self::Answered => 0,
+            Self::Refused => 1,
+            Self::Usage => 2,
         }
     }
 }

@@ -231,14 +231,14 @@ impl Gate {
         *self
             .trigger
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn promote_to_now(&self) {
         *self
             .trigger
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Trigger::Now;
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Trigger::Now;
     }
 
     fn enabled(&self) -> bool {
@@ -672,7 +672,7 @@ fn read(
             }
             match result {
                 Ok(mut row) => {
-                    row.id_hash = id.clone();
+                    row.id_hash.clone_from(id);
                     row.subagent = file.subagent;
                     row.teammate = file.teammate;
                     row.size = file.size;

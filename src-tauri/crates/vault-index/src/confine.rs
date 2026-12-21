@@ -34,7 +34,7 @@ pub(crate) struct Folders<'a> {
 }
 
 impl<'a> Folders<'a> {
-    pub(crate) fn new(root: &'a Path) -> Folders<'a> {
+    pub(crate) fn new(root: &'a Path) -> Self {
         Folders {
             root,
             checked: HashMap::new(),
@@ -52,14 +52,13 @@ impl<'a> Folders<'a> {
         while let Some(slash) = relative[end..].find('/') {
             end += slash;
             let folder = &relative[..end];
-            let real = match self.checked.get(folder) {
-                Some(&real) => real,
-                None => {
-                    self.stats += 1;
-                    let real = is_real_folder(&self.root.join(folder));
-                    self.checked.insert(folder.to_string(), real);
-                    real
-                }
+            let real = if let Some(&real) = self.checked.get(folder) {
+                real
+            } else {
+                self.stats += 1;
+                let real = is_real_folder(&self.root.join(folder));
+                self.checked.insert(folder.to_string(), real);
+                real
             };
             if !real {
                 return false;

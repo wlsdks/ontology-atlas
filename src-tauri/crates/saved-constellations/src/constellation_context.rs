@@ -395,7 +395,7 @@ fn graph_resolver<'a>(
             .slug()
             .rsplit('/')
             .next()
-            .unwrap_or(document.slug());
+            .unwrap_or_else(|| document.slug());
         if tail != document.slug() {
             add(tail, document);
         }

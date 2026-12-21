@@ -39,11 +39,7 @@ pub fn write_automation(automation: &Automation) -> String {
     } else {
         out.push_str(&format!("{LINES_KEY}:\n"));
         for line in automation.lines() {
-            let exit = line
-                .exit
-                .word()
-                .map(|word| format!(".{word}"))
-                .unwrap_or_default();
+            let exit = line.exit.word().map_or_default(|word| format!(".{word}"));
             out.push_str(&format!("  - {}{exit} -> {}\n", line.from, line.to));
         }
     }
@@ -102,7 +98,7 @@ fn step_fields(step: &Step) -> Vec<(Field, String)> {
                 StartWhen::PromiseNearsDue { days } => fields.push((Field::Days, days.to_string())),
                 StartWhen::CommitLands { branch } => fields.push((Field::Branch, scalar(branch))),
                 StartWhen::PathChanges { path } => {
-                    fields.push((Field::Path, scalar(path.as_str())))
+                    fields.push((Field::Path, scalar(path.as_str())));
                 }
                 StartWhen::AutomationFinished { automation }
                 | StartWhen::FetchFoundNew { automation } => {
@@ -119,10 +115,10 @@ fn step_fields(step: &Step) -> Vec<(Field, String)> {
             fields.push((Field::What, word(choice_word(&READ_CHOICES, what.choice()))));
             match what {
                 ReadWhat::Process { process } => {
-                    fields.push((Field::Process, scalar(process.as_str())))
+                    fields.push((Field::Process, scalar(process.as_str())));
                 }
                 ReadWhat::GoalMeasures { goal } => {
-                    fields.push((Field::Goal, scalar(goal.as_str())))
+                    fields.push((Field::Goal, scalar(goal.as_str())));
                 }
                 ReadWhat::ConceptAndNeighbours { concept } => {
                     fields.push((Field::Concept, scalar(concept.as_str())));
@@ -144,10 +140,10 @@ fn step_fields(step: &Step) -> Vec<(Field, String)> {
             fields.push((Field::Subject, pick(test.subject())));
             match test {
                 BranchTest::ListLongerThan { count, .. } => {
-                    fields.push((Field::Count, count.to_string()))
+                    fields.push((Field::Count, count.to_string()));
                 }
                 BranchTest::TextHolds { word: held, .. } => {
-                    fields.push((Field::Word, scalar(held)))
+                    fields.push((Field::Word, scalar(held)));
                 }
                 _ => {}
             }

@@ -285,8 +285,7 @@ pub fn evaluate_architecture_conformance(
         .map(|role| {
             let mut matched: Vec<&String> = files_by_role
                 .get(role.id.as_str())
-                .map(|files| files.iter().collect())
-                .unwrap_or_default();
+                .map_or_default(|files| files.iter().collect());
             matched.sort_by(|left, right| answer_format::utf16::compare(left, right));
             RoleReport {
                 id: role.id.clone(),

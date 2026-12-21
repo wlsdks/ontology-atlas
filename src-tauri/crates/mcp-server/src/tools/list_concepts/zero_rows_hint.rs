@@ -58,12 +58,7 @@ pub fn for_filter(
             continue;
         }
         *nodes_by_kind
-            .entry(
-                frontmatter
-                    .get("kind")
-                    .map(Value::display_text)
-                    .unwrap_or_default(),
-            )
+            .entry(frontmatter.get("kind").map_or_default(Value::display_text))
             .or_default() += 1;
         if let Some(Value::Text(domain)) = frontmatter
             .get("domain")

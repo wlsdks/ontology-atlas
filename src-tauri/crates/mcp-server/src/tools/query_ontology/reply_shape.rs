@@ -21,8 +21,8 @@ use crate::error::ToolError;
 /// JSON with its keys in the order they were written and its scalars as written.
 #[derive(Clone)]
 enum Json {
-    Object(Vec<(String, Json)>),
-    List(Vec<Json>),
+    Object(Vec<(String, Self)>),
+    List(Vec<Self>),
     Leaf(Box<RawValue>),
 }
 

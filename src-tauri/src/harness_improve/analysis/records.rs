@@ -176,7 +176,7 @@ pub(super) const MAX_NUMBER: f64 = 9_007_199_254_740_992.0;
 
 impl Number {
     /// The number clamped to `[0, 2^53]`, so no file can overflow a sum; `None` when not finite.
-    pub fn value(number: &Option<Number>) -> Option<f64> {
+    pub fn value(number: &Option<Self>) -> Option<f64> {
         number
             .as_ref()
             .map(|n| n.0)
@@ -242,7 +242,7 @@ impl<'de> Deserialize<'de> for Word {
 impl<'de> Deserialize<'de> for Name {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let word = Word::deserialize(deserializer)?;
-        Ok(Name(plain_name(word.0.as_deref().unwrap_or(""))))
+        Ok(Self(plain_name(word.0.as_deref().unwrap_or(""))))
     }
 }
 
@@ -332,21 +332,21 @@ impl<'de> Deserialize<'de> for Scalar {
 impl<'de> Deserialize<'de> for Number {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let scalar = Scalar::deserialize(deserializer)?;
-        Ok(Number(scalar.number.unwrap_or(f64::NAN)))
+        Ok(Self(scalar.number.unwrap_or(f64::NAN)))
     }
 }
 
 impl<'de> Deserialize<'de> for Flag {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let scalar = Scalar::deserialize(deserializer)?;
-        Ok(Flag(scalar.flag.unwrap_or(scalar.true_text)))
+        Ok(Self(scalar.flag.unwrap_or(scalar.true_text)))
     }
 }
 
 impl<'de> Deserialize<'de> for TextHead {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let scalar = Scalar::deserialize(deserializer)?;
-        Ok(scalar.head.unwrap_or(TextHead {
+        Ok(scalar.head.unwrap_or(Self {
             tagged: false,
             empty: true,
         }))
@@ -364,7 +364,7 @@ struct Measured(u64);
 
 impl<'de> Deserialize<'de> for Measured {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(Measured(Scalar::deserialize(deserializer)?.length))
+        Ok(Self(Scalar::deserialize(deserializer)?.length))
     }
 }
 
@@ -544,7 +544,7 @@ impl<'de> Deserialize<'de> for Input {
         let keys = Lenient::<InputKeys>::deserialize(deserializer)?
             .0
             .unwrap_or_default();
-        Ok(Input {
+        Ok(Self {
             command: keys.command.and_then(|word| word.0),
             background: keys.run_in_background.is_some_and(|flag| flag.0),
         })
@@ -562,7 +562,7 @@ impl<'de> Deserialize<'de> for Origin {
         let keys = Lenient::<OriginKeys>::deserialize(deserializer)?
             .0
             .unwrap_or_default();
-        Ok(Origin {
+        Ok(Self {
             kind: keys.kind.and_then(|word| word.0),
         })
     }

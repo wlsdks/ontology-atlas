@@ -103,7 +103,7 @@ pub(super) fn parse(
             .filter(|v| *v > now && *v <= now.saturating_add(86_400))
             .max()
             .and_then(crate::rfc3339::Timestamp::from_unix_seconds)
-            .map(|v| v.to_text());
+            .map(crate::rfc3339::Timestamp::to_text);
         return Err(FetchError::RateLimited(retry_at));
     }
     if !success || !(200..300).contains(&status) {

@@ -86,7 +86,7 @@ fn open(
 ) -> Result<OpenFolder, Box<dyn Error>> {
     let mut folder = OpenFolder::new(VaultRoot::open(root)?, 1);
     folder.open(&Cancellation::default(), &mut |message: FolderMessage| {
-        each(&message)
+        each(&message);
     });
     Ok(folder)
 }

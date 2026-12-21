@@ -1018,7 +1018,7 @@ fn append_claim(
             match value_only {
                 "" => edited.insert_str(range.end, &claim_text("  - ", 4)),
                 "[]" => {
-                    let rest = value.split_once("[]").map(|(_, rest)| rest).unwrap_or("");
+                    let rest = value.split_once("[]").map_or("", |(_, rest)| rest);
                     let new_line = format!("claims:{rest}{ending}");
                     edited.replace_range(range.clone(), &new_line);
                     edited.insert_str(range.start + new_line.len(), &claim_text("  - ", 4));

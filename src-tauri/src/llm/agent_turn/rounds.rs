@@ -218,8 +218,8 @@ enum RoundEnd {
 impl RoundEnd {
     fn event(self) -> AgentTurnEventBody {
         match self {
-            RoundEnd::Cancelled => AgentTurnEventBody::Cancelled,
-            RoundEnd::Failed { code, detail } => AgentTurnEventBody::Error { code, detail },
+            Self::Cancelled => AgentTurnEventBody::Cancelled,
+            Self::Failed { code, detail } => AgentTurnEventBody::Error { code, detail },
         }
     }
 }

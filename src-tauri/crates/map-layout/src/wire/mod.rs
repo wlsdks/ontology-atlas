@@ -59,21 +59,21 @@ pub enum View {
 }
 
 impl View {
-    pub const ALL: [View; 5] = [
-        View::Flat,
-        View::Hex,
-        View::Model,
-        View::Neural,
-        View::Branch,
+    pub const ALL: [Self; 5] = [
+        Self::Flat,
+        Self::Hex,
+        Self::Model,
+        Self::Neural,
+        Self::Branch,
     ];
 
     pub const fn tag(self) -> u8 {
         match self {
-            View::Flat => 4,
-            View::Hex => 5,
-            View::Model => 6,
-            View::Neural => 7,
-            View::Branch => 8,
+            Self::Flat => 4,
+            Self::Hex => 5,
+            Self::Model => 6,
+            Self::Neural => 7,
+            Self::Branch => 8,
         }
     }
 
@@ -126,9 +126,9 @@ pub enum WireError {
 impl fmt::Display for WireError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            WireError::Malformed { at, reason } => write!(f, "malformed at byte {at}: {reason}"),
-            WireError::Stopped => f.write_str("stopped"),
-            WireError::Failed => f.write_str("no finite picture"),
+            Self::Malformed { at, reason } => write!(f, "malformed at byte {at}: {reason}"),
+            Self::Stopped => f.write_str("stopped"),
+            Self::Failed => f.write_str("no finite picture"),
         }
     }
 }

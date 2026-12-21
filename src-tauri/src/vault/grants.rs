@@ -170,7 +170,9 @@ fn registry() -> &'static Mutex<Registry> {
 }
 
 fn lock() -> std::sync::MutexGuard<'static, Registry> {
-    registry().lock().unwrap_or_else(|e| e.into_inner())
+    registry()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The repo root a granted vault lives in, for the source allowlist. Runs a hardened
@@ -466,7 +468,7 @@ impl EnforcedScope {
             reg.grant(vault.clone(), None);
         }
         THREAD_REGISTRY.with(|slot| *slot.borrow_mut() = Some(reg));
-        EnforcedScope
+        Self
     }
 }
 
@@ -479,7 +481,7 @@ impl EnforcedScope {
         let restored = read_restorable(store, source_store, None);
         reg.restore(store.to_path_buf(), source_store.to_path_buf(), restored);
         THREAD_REGISTRY.with(|slot| *slot.borrow_mut() = Some(reg));
-        EnforcedScope
+        Self
     }
 }
 
@@ -533,7 +535,7 @@ mod tests {
         let repo = base.join("repo");
         std::fs::create_dir_all(&vault).unwrap();
         let mut reg = Registry::default();
-        reg.grant(vault.clone(), Some(repo.clone()));
+        reg.grant(vault, Some(repo.clone()));
 
         assert!(
             reg.is_source_granted(&repo),
@@ -656,7 +658,7 @@ mod tests {
             "the fixture is not kept"
         );
 
-        reg.grant_for_launch(chosen.clone(), None);
+        reg.grant_for_launch(chosen, None);
         reg.persist();
         assert_eq!(
             read_persisted(&store),
@@ -664,7 +666,7 @@ mod tests {
             "a run naming a folder the person chose does not drop it"
         );
 
-        reg.grant(fixture.clone(), None);
+        reg.grant(fixture, None);
         reg.persist();
         assert_eq!(
             read_persisted(&store).len(),
@@ -905,8 +907,8 @@ mod tests {
             source_store: Some(source_store.clone()),
             ..Registry::default()
         };
-        reg.grant(vault.clone(), Some(repo.clone()));
-        reg.grant_for_launch(fixture.clone(), Some(base.clone()));
+        reg.grant(vault, Some(repo));
+        reg.grant_for_launch(fixture, Some(base.clone()));
         reg.persist();
         reg.persist_sources();
 

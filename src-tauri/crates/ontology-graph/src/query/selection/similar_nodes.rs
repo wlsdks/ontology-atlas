@@ -167,28 +167,26 @@ pub fn similar_nodes<'a>(
         .as_deref()
         .map(|name| resolve(graph, Some(name), "slug"))
         .transpose()?;
-    let subject = match source {
-        Some(id) => Subject::of_node(graph, id),
-        None => {
-            let slug = non_empty(arguments.candidate_slug.as_ref())
-                .or_else(|| non_empty(arguments.title.as_ref()))
-                .unwrap_or_default();
-            let title = non_empty(arguments.title.as_ref())
-                .or_else(|| non_empty(arguments.candidate_slug.as_ref()))
-                .unwrap_or_default();
-            Subject {
-                slug,
-                title,
-                kind: non_empty(arguments.kind.as_ref()),
-                domain: non_empty(arguments.domain.as_ref()),
-            }
+    let subject = if let Some(id) = source {
+        Subject::of_node(graph, id)
+    } else {
+        let slug = non_empty(arguments.candidate_slug.as_ref())
+            .or_else(|| non_empty(arguments.title.as_ref()))
+            .unwrap_or_default();
+        let title = non_empty(arguments.title.as_ref())
+            .or_else(|| non_empty(arguments.candidate_slug.as_ref()))
+            .unwrap_or_default();
+        Subject {
+            slug,
+            title,
+            kind: non_empty(arguments.kind.as_ref()),
+            domain: non_empty(arguments.domain.as_ref()),
         }
     };
     let adjacency = undirected_adjacency(graph, types.as_ref());
     let neighbours_of = |id: NodeId| adjacency.get(id.index()).map_or(&[][..], Vec::as_slice);
-    let source_neighbours: HashSet<NodeId> = source
-        .map(|id| neighbours_of(id).iter().copied().collect())
-        .unwrap_or_default();
+    let source_neighbours: HashSet<NodeId> =
+        source.map_or_default(|id| neighbours_of(id).iter().copied().collect());
     let subject_slug_words = title_terms(&subject.slug);
     let subject_title_words = title_terms(&subject.title);
 

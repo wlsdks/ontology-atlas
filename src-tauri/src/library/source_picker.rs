@@ -8,8 +8,7 @@ use super::source_offer::{SourceOffer, remember_source_offer};
 pub(super) fn remember_source_path(offer_key: String, canonical: PathBuf) {
     let relative = canonical
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     if let Some(offer) = SourceOffer::of_file(canonical, relative) {
         remember_source_offer(offer_key, offer);
     }

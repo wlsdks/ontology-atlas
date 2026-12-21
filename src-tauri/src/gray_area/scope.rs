@@ -20,7 +20,7 @@ pub(crate) fn read_text(root: &Path, relative: &Path) -> Result<String, String> 
         let handle = crate::confined_files::open_absolute_directory_no_follow(root)?;
         let parent = crate::confined_files::open_relative_directory(
             &handle,
-            relative.parent().unwrap_or(Path::new("")),
+            relative.parent().unwrap_or_else(|| Path::new("")),
         )?
         .ok_or("source_unavailable")?;
         let name = std::ffi::CString::new(

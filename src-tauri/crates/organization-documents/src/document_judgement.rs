@@ -187,14 +187,17 @@ pub fn judge_document(
         problems.push(Problem::new(slug, "unknown-key", extra.join(", ")));
     }
     for key in ["title", "summary"] {
-        if !document.get(key).is_some_and(|value| value.is_filled()) {
+        if !document
+            .get(key)
+            .is_some_and(super::organization_document::FieldValue::is_filled)
+        {
             problems.push(Problem::new(slug, format!("missing-field:{key}"), ""));
         }
     }
     match document.claims {
         ClaimsField::Absent => problems.push(Problem::new(slug, "missing-field:claims", "")),
         ClaimsField::NotAList => {
-            problems.push(Problem::new(slug, "claim-shape", "claims is not a list"))
+            problems.push(Problem::new(slug, "claim-shape", "claims is not a list"));
         }
         ClaimsField::List(_) => {}
     }
@@ -328,12 +331,11 @@ fn name_facts(claims: &mut [Claim]) {
     let mut names: Vec<(String, String)> = Vec::new();
     for claim in claims.iter_mut().filter(|claim| claim.is_fact()) {
         let key = fact_name_key(fact_name(&claim.says).unwrap_or_default());
-        let at = match names.iter().position(|(held, _)| *held == key) {
-            Some(at) => at,
-            None => {
-                names.push((key, claim.says.clone()));
-                names.len() - 1
-            }
+        let at = if let Some(at) = names.iter().position(|(held, _)| *held == key) {
+            at
+        } else {
+            names.push((key, claim.says.clone()));
+            names.len() - 1
         };
         claim.relation = RELATIONS.len() + at;
         if let Some((_, says)) = names.get(at) {

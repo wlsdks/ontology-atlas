@@ -248,8 +248,7 @@ pub(crate) fn offer_xlsx_units(
     note_stop(stop, "xl/workbook.xml", "the workbook part");
     let relationships = archive
         .unpack("xl/_rels/workbook.xml.rels")?
-        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-        .unwrap_or_default();
+        .map_or_default(|bytes| String::from_utf8_lossy(&bytes).into_owned());
     let (targets, stop) = targets_of(&relationships);
     note_stop(
         stop,
@@ -258,8 +257,7 @@ pub(crate) fn offer_xlsx_units(
     );
     let (shared, stop) = archive
         .unpack("xl/sharedStrings.xml")?
-        .map(|bytes| shared_strings_of(&String::from_utf8_lossy(&bytes)))
-        .unwrap_or_default();
+        .map_or_default(|bytes| shared_strings_of(&String::from_utf8_lossy(&bytes)));
     note_stop(stop, "xl/sharedStrings.xml", "the shared strings part");
     for sheet in sheets {
         if only_sheet.is_some_and(|wanted| wanted != sheet.number) {

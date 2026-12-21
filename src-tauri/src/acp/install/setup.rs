@@ -33,10 +33,10 @@ pub(crate) enum StepKind {
 impl StepKind {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
-            StepKind::Node => "node",
-            StepKind::Cli => "cli",
-            StepKind::Connector => "connector",
-            StepKind::SignIn => "sign-in",
+            Self::Node => "node",
+            Self::Cli => "cli",
+            Self::Connector => "connector",
+            Self::SignIn => "sign-in",
         }
     }
 }
@@ -59,7 +59,7 @@ pub(crate) enum Action {
 impl Action {
     /// The program and arguments of an existing command builder, so the plan cannot restate them.
     fn of_command(command: &std::process::Command, env: Vec<(String, PathBuf)>) -> Self {
-        Action::Run {
+        Self::Run {
             program: PathBuf::from(command.get_program()),
             args: command
                 .get_args()
@@ -331,8 +331,7 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
         managed_node_bin.as_deref(),
     );
     let path_env = std::env::join_paths(dirs_after.iter())
-        .map(|joined| joined.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|joined| joined.to_string_lossy().into_owned());
 
     if cli_now.is_none() {
         let npm = resolve_command("npm", &dirs_after, &after).ok_or_else(unsupported)?;
@@ -466,8 +465,7 @@ pub(crate) fn rendered_command(command: &std::process::Command, named_env: &[&st
             .get_envs()
             .find(|(key, _)| *key == OsStr::new(name))
             .and_then(|(_, value)| value)
-            .map(|value| quote(&value.to_string_lossy()))
-            .unwrap_or_default();
+            .map_or_default(|value| quote(&value.to_string_lossy()));
         format!("{name}={value}")
     });
     env.chain(std::iter::once(quote(

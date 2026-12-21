@@ -25,14 +25,14 @@ mod json {
         Bool(bool),
         Number(f64),
         Text(String),
-        List(Vec<Json>),
-        Object(Vec<(String, Json)>),
+        List(Vec<Self>),
+        Object(Vec<(String, Self)>),
     }
 
     impl Json {
-        pub fn get(&self, key: &str) -> Option<&Json> {
+        pub fn get(&self, key: &str) -> Option<&Self> {
             match self {
-                Json::Object(members) => members
+                Self::Object(members) => members
                     .iter()
                     .find(|(held, _)| held == key)
                     .map(|(_, value)| value),
@@ -42,7 +42,7 @@ mod json {
 
         pub fn text(&self, key: &str) -> Option<&str> {
             match self.get(key) {
-                Some(Json::Text(text)) => Some(text),
+                Some(Self::Text(text)) => Some(text),
                 _ => None,
             }
         }

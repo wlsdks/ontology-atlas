@@ -77,10 +77,10 @@ const PENDING_MAX_NOTES: usize = 2_000;
 impl Pending {
     fn add(&mut self, root: &Path, batch: &VaultChangeBatch) {
         if batch.rescan {
-            *self = Pending::Everything;
+            *self = Self::Everything;
         }
         for change in &batch.changes {
-            if matches!(self, Pending::Everything) {
+            if matches!(self, Self::Everything) {
                 return;
             }
             let path = change.path.as_str();
@@ -98,19 +98,19 @@ impl Pending {
                 // An image or a raw source that is not Markdown changes nothing the index reads,
                 // unless it is the tag that prunes its folder.
                 VaultPathKind::File if !path.ends_with(confined_files::VAULT_CACHE_DIR_TAG) => {}
-                _ => *self = Pending::Everything,
+                _ => *self = Self::Everything,
             }
         }
     }
 
     fn note(&mut self, path: &str) {
-        if matches!(self, Pending::Nothing) {
-            *self = Pending::Notes(BTreeSet::new());
+        if matches!(self, Self::Nothing) {
+            *self = Self::Notes(BTreeSet::new());
         }
-        if let Pending::Notes(notes) = self {
+        if let Self::Notes(notes) = self {
             notes.insert(path.to_string());
             if notes.len() > PENDING_MAX_NOTES {
-                *self = Pending::Everything;
+                *self = Self::Everything;
             }
         }
     }
@@ -187,21 +187,21 @@ fn entries() -> &'static Mutex<HashMap<PathBuf, Arc<VaultEntry>>> {
 fn entry(root: &Path) -> Arc<VaultEntry> {
     let mut entries = entries()
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     entries.entry(root.to_path_buf()).or_default().clone()
 }
 
 fn all_entries() -> Vec<Arc<VaultEntry>> {
     let entries = entries()
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     entries.values().cloned().collect()
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Once per launch: indexes of folders that are gone or not opened for two weeks are deleted.
@@ -663,20 +663,20 @@ pub(crate) async fn vault_index_search(
         let hits = match found {
             Ok(Some(found)) => {
                 if found.stale > 0 && !entry.paused.load(Ordering::Acquire) {
-                    request_pass(app.clone(), root.clone(), entry.clone());
+                    request_pass(app, root.clone(), entry);
                 }
                 found.hits
             }
             Ok(None) => {
                 if !entry.paused.load(Ordering::Acquire) {
-                    request_pass(app.clone(), root.clone(), entry.clone());
+                    request_pass(app, root.clone(), entry);
                 }
                 Vec::new()
             }
             Err(error) if error.is_damage() => {
                 *lock(&entry.searcher) = None;
                 if vault_index::set_aside_damaged(&root).is_ok() {
-                    request_pass(app.clone(), root.clone(), entry.clone());
+                    request_pass(app, root.clone(), entry);
                 }
                 Vec::new()
             }

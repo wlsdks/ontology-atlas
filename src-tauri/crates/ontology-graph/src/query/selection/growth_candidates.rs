@@ -257,7 +257,7 @@ fn concept_kind(kind: &str) -> &'static str {
 }
 
 /// Capabilities and elements with no domain of their own and nothing containing them.
-pub fn unassigned_nodes<'a>(graph: &'a CompiledGraph, limit: usize) -> RowPage<NodeCandidate<'a>> {
+pub fn unassigned_nodes(graph: &CompiledGraph, limit: usize) -> RowPage<NodeCandidate<'_>> {
     let unassigned: Vec<NodeId> = graph
         .node_ids()
         .filter(|id| matches!(graph.node(*id).kind(), "capability" | "element"))
@@ -283,7 +283,7 @@ pub fn unassigned_nodes<'a>(graph: &'a CompiledGraph, limit: usize) -> RowPage<N
 }
 
 /// Domains that contain no capability and no element.
-pub fn empty_domains<'a>(graph: &'a CompiledGraph, limit: usize) -> RowPage<NodeCandidate<'a>> {
+pub fn empty_domains(graph: &CompiledGraph, limit: usize) -> RowPage<NodeCandidate<'_>> {
     let empty: Vec<NodeId> = graph
         .node_ids()
         .filter(|id| graph.node(*id).kind() == "domain")
@@ -314,10 +314,10 @@ pub fn empty_domains<'a>(graph: &'a CompiledGraph, limit: usize) -> RowPage<Node
 
 /// Capabilities that never reach code: no canonical `path:` entry point and no `elements:` link
 /// to a node. Reported, never refused, so a behaviour can be named before its file is attached.
-pub fn capabilities_without_evidence<'a>(
-    graph: &'a CompiledGraph,
+pub fn capabilities_without_evidence(
+    graph: &CompiledGraph,
     limit: usize,
-) -> RowPage<NodeCandidate<'a>> {
+) -> RowPage<NodeCandidate<'_>> {
     let with_elements: HashSet<NodeId> = graph
         .edge_ids()
         .map(|id| graph.edge(id))

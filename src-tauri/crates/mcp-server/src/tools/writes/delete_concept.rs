@@ -182,7 +182,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let captured = captured_document(&fields, &source.body())?;
     let landed = permit.apply(
         vec![entered(
-            PlanEntry::delete(path.clone()),
+            PlanEntry::delete(path),
             &source.raw,
             source.modified,
         )],

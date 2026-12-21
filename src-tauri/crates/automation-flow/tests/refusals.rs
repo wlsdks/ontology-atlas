@@ -386,7 +386,7 @@ fn a_make_writes_one_safe_file_name_under_deliverables_only() {
         ("deliverables", "\"a: b\"", name(Field::Name)),
         ("automations", "x", not_writable.clone()),
         ("organization/roles", "x", not_writable.clone()),
-        ("sources", "x", not_writable.clone()),
+        ("sources", "x", not_writable),
         ("deliverables/../organization", "x", name(Field::Folder)),
         ("deliverables/.git", "x", name(Field::Folder)),
         (

@@ -456,6 +456,6 @@ mod tests {
         );
         let lost = build_next_relation_review(&found, Some("import-review:x:y"), "/repo")
             .expect_err("unknown cursor");
-        assert!(lost.code() == ScanErrorCode::NotFound);
+        assert_eq!(lost.code(), ScanErrorCode::NotFound);
     }
 }

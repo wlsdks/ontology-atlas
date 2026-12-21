@@ -38,9 +38,8 @@ pub(super) fn existing_file_hashes(
     let mut existing = Vec::new();
     let mut stack = vec![(destination, String::from(folder))];
     while let Some((directory, prefix)) = stack.pop() {
-        let entries = match fs::read_dir(&directory) {
-            Ok(entries) => entries,
-            Err(_) => continue,
+        let Ok(entries) = fs::read_dir(&directory) else {
+            continue;
         };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();

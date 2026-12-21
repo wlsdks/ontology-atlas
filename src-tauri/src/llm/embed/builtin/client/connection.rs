@@ -19,7 +19,7 @@ const POLL: Duration = Duration::from_millis(20);
 /// conversion's progress reports are the only answers nobody asked for one by one.
 const ANSWERS_QUEUED: usize = 16;
 /// A conversion may report progress for this long in all before it is given up.
-const CONVERT_LIMIT: Duration = Duration::from_secs(30 * 60);
+const CONVERT_LIMIT: Duration = Duration::from_mins(30);
 /// A vector whose length strays further from 1 was not normalised by the worker.
 const UNIT_TOLERANCE: f32 = 1e-3;
 

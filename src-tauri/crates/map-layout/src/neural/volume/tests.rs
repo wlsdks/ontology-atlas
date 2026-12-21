@@ -30,7 +30,7 @@ impl Span {
             .iter()
             .map(|d| at(d) + d.r)
             .fold(f64::NEG_INFINITY, f64::max);
-        Span { low, high }
+        Self { low, high }
     }
 
     fn size(&self) -> f64 {
@@ -38,7 +38,7 @@ impl Span {
     }
 
     fn middle(&self) -> f64 {
-        (self.low + self.high) / 2.0
+        f64::midpoint(self.low, self.high)
     }
 }
 

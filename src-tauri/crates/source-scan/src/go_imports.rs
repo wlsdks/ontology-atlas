@@ -466,7 +466,7 @@ pub fn scan_go_packages(
     });
     evidence
         .package_imports
-        .sort_by(|left, right| left.compare(right));
+        .sort_by(super::import_rollup::EvidenceRow::compare);
     evidence.module_edges = collapse(&evidence.package_imports);
     Some(GoScan {
         evidence,

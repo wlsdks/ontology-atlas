@@ -85,8 +85,7 @@ pub(crate) fn source(relative: &str, bytes: u64, mtime: i64) -> SourceFileRow {
     let format = path
         .rsplit_once('.')
         .filter(|(before, _)| !before.is_empty())
-        .map(|(_, extension)| extension.to_lowercase())
-        .unwrap_or_default();
+        .map_or_default(|(_, extension)| extension.to_lowercase());
     SourceFileRow {
         name: name.into(),
         format: format.into(),

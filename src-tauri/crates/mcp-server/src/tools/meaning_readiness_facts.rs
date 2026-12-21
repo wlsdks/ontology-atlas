@@ -89,7 +89,7 @@ pub fn meaning_readiness_facts(
         .nodes()
         .iter()
         .filter(|node| node.kind() == "project")
-        .map(|node| node.slug())
+        .map(ontology_graph::Node::slug)
         .collect();
     if slugs.is_empty() {
         return Ok(Vec::new());

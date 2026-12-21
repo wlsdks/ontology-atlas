@@ -22,7 +22,7 @@ fn snapshot(nodes: &[PlannedNode<'_>]) -> GraphSnapshot {
         node_kinds: nodes.iter().map(|node| node.1).collect(),
         node_names: nodes
             .iter()
-            .map(|node| node.2.iter().map(|name| name.to_string()).collect())
+            .map(|node| node.2.iter().map(ToString::to_string).collect())
             .collect(),
         node_summaries: nodes.iter().map(|node| node.3.to_string()).collect(),
         node_projects: nodes.iter().map(|node| node.4.to_vec()).collect(),
@@ -84,8 +84,8 @@ fn request_of(query: &str, kinds: &[&str], project_ids: &[&str], request: u32) -
             request,
         },
         query: query.into(),
-        kinds: kinds.iter().map(|kind| kind.to_string()).collect(),
-        project_ids: project_ids.iter().map(|id| id.to_string()).collect(),
+        kinds: kinds.iter().map(ToString::to_string).collect(),
+        project_ids: project_ids.iter().map(ToString::to_string).collect(),
         limit: 20,
     }
 }
@@ -182,7 +182,7 @@ fn a_reply_holds_at_most_two_hundred_rows_and_counts_every_match() {
         node_kinds: nodes.iter().map(|node| node.1).collect(),
         node_names: nodes
             .iter()
-            .map(|node| node.2.iter().map(|name| name.to_string()).collect())
+            .map(|node| node.2.iter().map(ToString::to_string).collect())
             .collect(),
         node_summaries: vec![String::new(); nodes.len()],
         node_projects: vec![Vec::new(); nodes.len()],

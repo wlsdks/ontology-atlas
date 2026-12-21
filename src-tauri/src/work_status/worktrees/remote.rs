@@ -8,8 +8,7 @@ const SLUG_PART_MAX_LEN: usize = 100;
 pub(super) fn origin(root: &Path) -> (Option<String>, Option<String>) {
     git_read(root, &["config", "--get", "remote.origin.url"])
         .ok()
-        .map(|url| host_and_slug(url.trim()))
-        .unwrap_or((None, None))
+        .map_or((None, None), |url| host_and_slug(url.trim()))
 }
 
 /// Reads `https://[user@]host[:port]/owner/name(.git)`, `ssh://…` and scp-like `[user@]host:owner/name`.

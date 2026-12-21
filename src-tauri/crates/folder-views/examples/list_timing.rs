@@ -154,7 +154,7 @@ fn documents(input: &HeldFolder, names: folder_views::NameOrder) {
     });
     let mut related = RelatedDocuments::new(&asked, names, rows());
     timed("  one note saved", |round| {
-        related.update([], [saved(round).1])
+        related.update([], [saved(round).1]);
     });
     let lists = |folder: &FolderDocuments| {
         let guides: Vec<u32> = folder.listed(Some(Collection::Guides)).collect();

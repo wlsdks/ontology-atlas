@@ -45,7 +45,7 @@ fn hold_index_root() {
     let root = index_root();
     let mut live = LIVE_VAULTS
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     std::fs::create_dir_all(root).unwrap();
     *live += 1;
 }
@@ -53,7 +53,7 @@ fn hold_index_root() {
 fn release_index_root() {
     let mut live = LIVE_VAULTS
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     *live -= 1;
     if *live == 0 {
         let _ = std::fs::remove_dir_all(index_root());
@@ -67,23 +67,23 @@ pub struct TempVault {
 }
 
 impl TempVault {
-    pub fn new(name: &str) -> TempVault {
+    pub fn new(name: &str) -> Self {
         hold_index_root();
         let folder = tempfile::Builder::new()
             .prefix(&format!("vault-index-{name}-"))
             .tempdir()
             .unwrap();
-        TempVault {
+        Self {
             root: canonical_vault_root(folder.path()).unwrap(),
             _folder: Some(folder),
         }
     }
 
-    pub fn at(dir: PathBuf) -> TempVault {
+    pub fn at(dir: PathBuf) -> Self {
         hold_index_root();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        TempVault {
+        Self {
             root: canonical_vault_root(&dir).unwrap(),
             _folder: None,
         }
@@ -169,14 +169,14 @@ const MIX: &[&str] = &[
 pub struct Lcg(u64);
 
 impl Lcg {
-    pub fn new(seed: u64) -> Lcg {
-        Lcg(seed)
+    pub fn new(seed: u64) -> Self {
+        Self(seed)
     }
     pub fn next(&mut self) -> u64 {
         self.0 = self
             .0
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
         self.0 >> 33
     }
     pub fn pick<'a>(&mut self, list: &[&'a str]) -> &'a str {

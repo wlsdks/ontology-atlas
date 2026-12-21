@@ -6,14 +6,14 @@ use std::time::Duration;
 
 /// The worker leaves this long after the last question, or when a job ends and no question came
 /// in this long. The one source of the two minutes the spec states.
-pub(super) const RELEASE_AFTER: Duration = Duration::from_secs(2 * 60);
+pub(super) const RELEASE_AFTER: Duration = Duration::from_mins(2);
 const _: () = assert!(
     RELEASE_AFTER.as_secs() < WORKER_IDLE.as_secs(),
     "the app releases the worker before the worker's own idle limit ends it"
 );
 
 /// A folder's search copy is dropped after this long without a search (the spec's memory budget).
-pub(super) const SEARCHER_IDLE: Duration = Duration::from_secs(10 * 60);
+pub(super) const SEARCHER_IDLE: Duration = Duration::from_mins(10);
 
 /// The release rule for the built-in model's worker, on the job's clock.
 #[derive(Default, Debug)]

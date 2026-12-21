@@ -184,7 +184,7 @@ fn proposal_wire() -> serde_json::Value {
     json!({
         "kind": "bigOutput",
         "netShare": 0.04,
-        "cost": { "tokens": 120000, "minutes": null, "share": 0.05 },
+        "cost": { "tokens": 120_000, "minutes": null, "share": 0.05 },
         "problem": {
             "count": 4, "total": null, "sessions": 2, "messages": null, "calls": null,
             "contextTokens": null, "sizeChars": 41000, "tool": "Read", "minutes": null,

@@ -257,13 +257,12 @@ impl KeptDates {
         let same = repositories
             .iter()
             .position(|kept| kept.root == root && kept.state == *state);
-        let mut current = match same {
-            Some(at) => repositories.remove(at),
-            None => {
-                repositories.retain(|kept| kept.root != root);
-                let id = self.last_id.fetch_add(1, Ordering::Relaxed) + 1;
-                KeptRepository::new(root, state.clone(), id)
-            }
+        let mut current = if let Some(at) = same {
+            repositories.remove(at)
+        } else {
+            repositories.retain(|kept| kept.root != root);
+            let id = self.last_id.fetch_add(1, Ordering::Relaxed) + 1;
+            KeptRepository::new(root, state.clone(), id)
         };
         if repositories.len() >= MAX_KEPT_REPOSITORIES {
             repositories.remove(0);

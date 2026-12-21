@@ -32,21 +32,21 @@ const RING_STEPS: [Cell; 6] = [
 ];
 
 impl Cell {
-    pub const CENTRE: Cell = Cell::new(0, 0);
+    pub const CENTRE: Self = Self::new(0, 0);
 
     pub const fn new(q: i32, r: i32) -> Self {
-        Cell { q, r }
+        Self { q, r }
     }
 
-    pub(crate) const fn plus(self, step: Cell) -> Self {
-        Cell::new(self.q + step.q, self.r + step.r)
+    pub(crate) const fn plus(self, step: Self) -> Self {
+        Self::new(self.q + step.q, self.r + step.r)
     }
 
     const fn times(self, k: i32) -> Self {
-        Cell::new(self.q * k, self.r * k)
+        Self::new(self.q * k, self.r * k)
     }
 
-    pub fn distance(self, other: Cell) -> i32 {
+    pub fn distance(self, other: Self) -> i32 {
         let (dq, dr) = (self.q - other.q, self.r - other.r);
         dq.abs().max(dr.abs()).max((dq + dr).abs())
     }
@@ -70,7 +70,7 @@ impl Cell {
         } else if dr >= dy {
             rr = -rq - ry;
         }
-        Cell::new(rq as i32, rr as i32)
+        Self::new(rq as i32, rr as i32)
     }
 }
 

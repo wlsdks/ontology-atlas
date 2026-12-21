@@ -45,7 +45,7 @@ pub fn patch_frontmatter(
 ) -> Result<PatchedFrontmatter, EditRefusal> {
     let original = framed(raw)?;
     let before = Document::from_text(&original);
-    let mut text = original.clone();
+    let mut text = original;
     for change in changes {
         let (key, setting) = match change {
             KeyChange::Set { key, value } => (key.as_str(), value),

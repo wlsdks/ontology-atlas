@@ -232,8 +232,7 @@ pub(crate) fn question_desk(
             Some(file) => {
                 let units = STANDARD
                     .decode(&file.bytes)
-                    .map(|bytes| units_of(&source.path, &bytes))
-                    .unwrap_or_default();
+                    .map_or_default(|bytes| units_of(&source.path, &bytes));
                 if units.is_empty() {
                     unreadable += 1;
                 } else {

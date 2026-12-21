@@ -132,13 +132,11 @@ fn date_every(
     let mut by_folder: HashMap<&str, Vec<(usize, WantedPath)>> = HashMap::new();
     let mut by_name: Vec<(usize, WantedPath)> = Vec::new();
     for (place, path) in wanted.iter().enumerate() {
-        match path.resolved.as_str().rsplit_once('/') {
-            Some((folder, _)) => by_folder.entry(folder),
-            // At the top of the repository a folder walk would read everything.
-            None => {
-                by_name.push((place, path.clone()));
-                continue;
-            }
+        if let Some((folder, _)) = path.resolved.as_str().rsplit_once('/') {
+            by_folder.entry(folder)
+        } else {
+            by_name.push((place, path.clone()));
+            continue;
         }
         .or_default()
         .push((place, path.clone()));

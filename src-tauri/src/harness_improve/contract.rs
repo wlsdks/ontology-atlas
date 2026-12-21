@@ -41,48 +41,48 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 7] = [
-        Kind::LongSession,
-        Kind::BigOutput,
-        Kind::RepeatCommand,
-        Kind::WideSubagent,
-        Kind::LongCall,
-        Kind::WaitTurns,
-        Kind::Overlap,
+    pub const ALL: [Self; 7] = [
+        Self::LongSession,
+        Self::BigOutput,
+        Self::RepeatCommand,
+        Self::WideSubagent,
+        Self::LongCall,
+        Self::WaitTurns,
+        Self::Overlap,
     ];
 
     /// The `rules.<key>` entry of `harnessImprove.json` the kept note is built from.
     pub fn rule_key(self) -> &'static str {
         match self {
-            Kind::LongSession => "newSession",
-            Kind::BigOutput => "readParts",
-            Kind::RepeatCommand => "reuseOutput",
-            Kind::WideSubagent => "briefSubagents",
-            Kind::LongCall => "backgroundCalls",
-            Kind::WaitTurns => "waitForNotice",
-            Kind::Overlap => "takeTurns",
+            Self::LongSession => "newSession",
+            Self::BigOutput => "readParts",
+            Self::RepeatCommand => "reuseOutput",
+            Self::WideSubagent => "briefSubagents",
+            Self::LongCall => "backgroundCalls",
+            Self::WaitTurns => "waitForNotice",
+            Self::Overlap => "takeTurns",
         }
     }
 
     /// The note Keep creates in the memory folder, `atlas-` and the kind in kebab case.
     pub fn note_file(self) -> &'static str {
         match self {
-            Kind::LongSession => "atlas-long-session.md",
-            Kind::BigOutput => "atlas-big-output.md",
-            Kind::RepeatCommand => "atlas-repeat-command.md",
-            Kind::WideSubagent => "atlas-wide-subagent.md",
-            Kind::LongCall => "atlas-long-call.md",
-            Kind::WaitTurns => "atlas-wait-turns.md",
-            Kind::Overlap => "atlas-overlap.md",
+            Self::LongSession => "atlas-long-session.md",
+            Self::BigOutput => "atlas-big-output.md",
+            Self::RepeatCommand => "atlas-repeat-command.md",
+            Self::WideSubagent => "atlas-wide-subagent.md",
+            Self::LongCall => "atlas-long-call.md",
+            Self::WaitTurns => "atlas-wait-turns.md",
+            Self::Overlap => "atlas-overlap.md",
         }
     }
 
     /// The kind that shares this one's cause, if any: checking again and rerunning a command are
     /// one habit, so only the higher of the two shows and either's note holds both.
-    pub fn same_cause(self) -> Option<Kind> {
+    pub fn same_cause(self) -> Option<Self> {
         match self {
-            Kind::RepeatCommand => Some(Kind::WaitTurns),
-            Kind::WaitTurns => Some(Kind::RepeatCommand),
+            Self::RepeatCommand => Some(Self::WaitTurns),
+            Self::WaitTurns => Some(Self::RepeatCommand),
             _ => None,
         }
     }
@@ -101,10 +101,10 @@ pub enum Reason {
 impl Reason {
     pub fn from_io(error: &io::Error) -> Self {
         match error.kind() {
-            io::ErrorKind::NotFound => Reason::NotFound,
-            io::ErrorKind::PermissionDenied => Reason::Denied,
-            _ if is_link_refusal(error) => Reason::NotRegular,
-            _ => Reason::Unreadable,
+            io::ErrorKind::NotFound => Self::NotFound,
+            io::ErrorKind::PermissionDenied => Self::Denied,
+            _ if is_link_refusal(error) => Self::NotRegular,
+            _ => Self::Unreadable,
         }
     }
 }
@@ -147,23 +147,16 @@ pub enum CheckInterval {
 
 impl CheckInterval {
     #[cfg(test)]
-    pub const ALL: [CheckInterval; 6] = [
-        CheckInterval::H1,
-        CheckInterval::H3,
-        CheckInterval::H6,
-        CheckInterval::H9,
-        CheckInterval::H12,
-        CheckInterval::H24,
-    ];
+    pub const ALL: [Self; 6] = [Self::H1, Self::H3, Self::H6, Self::H9, Self::H12, Self::H24];
 
     pub fn hours(self) -> u32 {
         match self {
-            CheckInterval::H1 => 1,
-            CheckInterval::H3 => 3,
-            CheckInterval::H6 => 6,
-            CheckInterval::H9 => 9,
-            CheckInterval::H12 => 12,
-            CheckInterval::H24 => 24,
+            Self::H1 => 1,
+            Self::H3 => 3,
+            Self::H6 => 6,
+            Self::H9 => 9,
+            Self::H12 => 12,
+            Self::H24 => 24,
         }
     }
 }
@@ -183,10 +176,10 @@ impl Retention {
     /// `None` under Off: a row goes with its session file.
     pub fn days(self) -> Option<u32> {
         match self {
-            Retention::D30 => Some(30),
-            Retention::D120 => Some(120),
-            Retention::D365 => Some(365),
-            Retention::Off => None,
+            Self::D30 => Some(30),
+            Self::D120 => Some(120),
+            Self::D365 => Some(365),
+            Self::Off => None,
         }
     }
 }
@@ -912,7 +905,7 @@ mod recording {
         pub fn calls(&self) -> Vec<FsCall> {
             self.calls
                 .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .clone()
         }
 
@@ -934,7 +927,7 @@ mod recording {
         fn record(&self, op: FsOp, path: &Path) {
             self.calls
                 .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .push(FsCall {
                     op,
                     path: path.to_path_buf(),

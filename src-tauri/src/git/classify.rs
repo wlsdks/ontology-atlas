@@ -175,7 +175,7 @@ pub(super) fn git_error_text(run: &GitRun) -> String {
 
 pub(super) fn first_nonempty_line(text: &str) -> Option<String> {
     text.lines()
-        .map(|l| l.trim())
+        .map(str::trim)
         .find(|l| !l.is_empty())
-        .map(|l| l.to_string())
+        .map(ToString::to_string)
 }

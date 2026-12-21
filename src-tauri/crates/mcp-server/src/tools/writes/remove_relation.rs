@@ -555,7 +555,7 @@ fn replace_relation(
                 "replace {canonical_from} --{}--> {old} with --{}--> {new}",
                 call.old_type_text, call.new_type_text
             ),
-            call.why.clone(),
+            call.why,
             patched.changed,
             Some("replace_relation"),
         ),
@@ -570,9 +570,9 @@ impl Prefixed for Fields {
     /// The three fields every answer of this tool opens with, ahead of the rest.
     fn prefixed(self, ok: bool, dry_run: bool, changed: bool) -> Fields {
         let Setting::Map(rest) = self.into_setting() else {
-            return Fields::new();
+            return Self::new();
         };
-        let mut head = Fields::new()
+        let mut head = Self::new()
             .with_bool("ok", ok)
             .with_bool("dryRun", dry_run)
             .with_bool("changed", changed);

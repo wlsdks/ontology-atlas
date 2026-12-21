@@ -388,8 +388,7 @@ pub fn reaches(
             let place = source.root().join(provider);
             source
                 .read_text(&place)
-                .map(|text| public_names(&text))
-                .unwrap_or_default()
+                .map_or_default(|text| public_names(&text))
         });
     names_into_crate
         .iter()
@@ -423,7 +422,7 @@ mod tests {
     }
 
     fn strings(parts: &[&str]) -> Vec<String> {
-        parts.iter().map(|part| part.to_string()).collect()
+        parts.iter().map(ToString::to_string).collect()
     }
 
     #[test]

@@ -443,7 +443,7 @@ fn a_row_for_a_version_that_changed_after_it_was_seen_is_refused() {
     // The file changes between the lookup and the write: the producer's value is for the old one.
     std::fs::write(root.join(&files[0]), "---\ntitle: later\n---\n").unwrap();
     backdate(&root, &files[0], Duration::from_secs(10));
-    let mut late = opened.misses.clone();
+    let mut late = opened.misses;
     late[1].last_modified_ms += 1;
     let report = rows::put(&root, NS, &late, None).unwrap();
     assert_eq!((report.written, report.skipped), (1, 2));
@@ -561,7 +561,7 @@ fn a_pass_over_the_namespace_answers_each_kept_path_as_a_lookup_does() {
             (Found::Hit(a), Found::Hit(b)) => assert_eq!(a, b, "{path}"),
             // A token carries when the version was seen, so only its stamp part must agree.
             (Found::Miss(a), Found::Miss(b)) => {
-                assert_eq!(a.rsplitn(3, ':').nth(2), b.rsplitn(3, ':').nth(2), "{path}")
+                assert_eq!(a.rsplitn(3, ':').nth(2), b.rsplitn(3, ':').nth(2), "{path}");
             }
             _ => panic!("{path}: {answer:?} against {found:?}"),
         }

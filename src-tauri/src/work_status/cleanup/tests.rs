@@ -82,7 +82,7 @@ impl Repo {
         let main = dir.join("main");
         fs::create_dir_all(&main).unwrap();
         git_in(&dir, &["init", "-q", "--bare", "-b", "main", &arg(&origin)]);
-        let repo = Repo { dir, main, origin };
+        let repo = Self { dir, main, origin };
         repo.git(&["init", "-q", "-b", "main"]);
         repo.git(&["config", "user.email", "test@example.invalid"]);
         repo.git(&["config", "user.name", "atlas test"]);
@@ -295,9 +295,10 @@ fn plant_rule_three() -> Planted {
     let shell = repo.merged_worktree("feat/shell");
     running.push(Running::shell_in(&shell));
     let live = repo.merged_worktree("feat/live-lock");
-    let start = match crate::work_status::worktrees::lock::process_start(std::process::id()) {
-        crate::work_status::worktrees::lock::ProcessStart::StartedAt(at) => at,
-        _ => panic!("the test reads its own start"),
+    let crate::work_status::worktrees::lock::ProcessStart::StartedAt(start) =
+        crate::work_status::worktrees::lock::process_start(std::process::id())
+    else {
+        panic!("the test reads its own start")
     };
     let at = time::OffsetDateTime::from_unix_timestamp(start).unwrap();
     let ctime = format!(

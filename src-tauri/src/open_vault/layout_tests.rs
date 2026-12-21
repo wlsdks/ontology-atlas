@@ -205,7 +205,7 @@ fn the_synth_2000_golden_answers_with_the_digest_stored_beside_it() {
         .and_then(|frame| frame.compact_titles.as_ref());
     assert_eq!(
         compact.map(|titles| titles["domain:dom-0"].half_width_px.to_bits()),
-        Some(44.800000000000004_f64.to_bits())
+        Some(44.800_000_000_000_004_f64.to_bits())
     );
     let request = golden_input::flat_request(&case, 3);
     let ids = request.ids.clone();
@@ -242,9 +242,10 @@ fn a_job_runs_on_a_layout_pool_thread() {
 fn a_job_that_panics_answers_seeded_not_a_rejection() {
     let asked = AtomicUsize::new(0);
     let stop = move || {
-        if asked.fetch_add(1, Ordering::SeqCst) >= 1 {
-            panic!("a layout made to fail");
-        }
+        assert!(
+            asked.fetch_add(1, Ordering::SeqCst) < 1,
+            "a layout made to fail"
+        );
         false
     };
     let reply = reply_of(&block_on(lay_out(body(1), None, stop)).unwrap());

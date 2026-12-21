@@ -105,7 +105,7 @@ fn text_at(texts: &[String], at: usize) -> &str {
 }
 
 fn list_at(lists: &[Vec<String>], at: usize) -> &[String] {
-    lists.get(at).map(Vec::as_slice).unwrap_or_default()
+    lists.get(at).map_or_default(Vec::as_slice)
 }
 
 /// One document's size, as `encode-snapshot.ts` writes its row.

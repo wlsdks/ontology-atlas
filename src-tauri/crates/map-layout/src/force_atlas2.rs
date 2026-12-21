@@ -68,7 +68,7 @@ struct Region {
 
 impl Region {
     fn empty(centre_x: f64, centre_y: f64, size: f64, next: isize) -> Self {
-        Region {
+        Self {
             node: -1,
             centre_x,
             centre_y,
@@ -228,8 +228,8 @@ fn build_quadtree(rows: &[f32], regions: &mut Vec<Region>) {
     }
     regions.clear();
     regions.push(Region::empty(
-        (min_x + max_x) / 2.0,
-        (min_y + max_y) / 2.0,
+        f64::midpoint(min_x, max_x),
+        f64::midpoint(min_y, max_y),
         (max_x - min_x).max(max_y - min_y),
         -1,
     ));

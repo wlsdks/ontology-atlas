@@ -215,8 +215,7 @@ fn report(name: &str, judged: &[Judged]) -> Score {
             j.call
                 .judged_from
                 .as_deref()
-                .map(|from| format!(", judged from {from}"))
-                .unwrap_or_default(),
+                .map_or_default(|from| format!(", judged from {from}")),
             j.counted.as_deref().unwrap_or("not counted"),
             j.why
         );

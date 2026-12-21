@@ -30,8 +30,8 @@ pub(in super::super) enum Reply {
 }
 
 impl Reply {
-    pub(in super::super) fn ok(body: &str) -> Reply {
-        Reply::Answer {
+    pub(in super::super) fn ok(body: &str) -> Self {
+        Self::Answer {
             status: 200,
             body: body.to_string(),
         }
@@ -79,7 +79,7 @@ pub(in super::super) struct FakeProvider {
 fn lock(state: &Mutex<State>) -> std::sync::MutexGuard<'_, State> {
     state
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn last_line(path: &Path) -> Option<String> {
@@ -155,7 +155,7 @@ fn serve(mut stream: TcpStream, state: Arc<Mutex<State>>) {
         if check {
             Reply::ok(LOCAL_MODEL_SHOWN)
         } else {
-            state.replies.pop_front().unwrap_or(Reply::Answer {
+            state.replies.pop_front().unwrap_or_else(|| Reply::Answer {
                 status: 500,
                 body: r#"{"error":"no scripted answer"}"#.into(),
             })
@@ -172,7 +172,7 @@ fn serve(mut stream: TcpStream, state: Arc<Mutex<State>>) {
 }
 
 impl FakeProvider {
-    pub(in super::super) fn start(replies: Vec<Reply>) -> FakeProvider {
+    pub(in super::super) fn start(replies: Vec<Reply>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let address = listener.local_addr().unwrap();
@@ -200,7 +200,7 @@ impl FakeProvider {
                 }
             }
         });
-        FakeProvider {
+        Self {
             address,
             state,
             closing,

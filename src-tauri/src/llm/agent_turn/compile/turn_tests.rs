@@ -720,7 +720,7 @@ fn a_request_past_its_bounds_is_refused_before_anything_is_read() {
         (
             CompileTurnRequest {
                 vault_path: folder.join("missing").to_string_lossy().into_owned(),
-                ..base.clone()
+                ..base
             },
             "vault-path-missing",
         ),

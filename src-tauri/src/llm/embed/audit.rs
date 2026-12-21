@@ -54,11 +54,11 @@ impl Source for LocalRunner {
     }
 
     fn host(&self) -> &str {
-        LocalRunner::host(self)
+        Self::host(self)
     }
 
     fn model(&self) -> &str {
-        LocalRunner::model(self)
+        Self::model(self)
     }
 
     fn line_wait(&self) -> Duration {

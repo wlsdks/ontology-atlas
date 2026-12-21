@@ -209,7 +209,7 @@ fn git_continuity_observation(
             let relative = status_path(row).unwrap_or_default();
             !continuity_excluded(&relative, target, archive_prefix)
         })
-        .map(|row| row.to_vec())
+        .map(<[u8]>::to_vec)
         .collect();
     visible_status.sort();
 

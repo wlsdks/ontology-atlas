@@ -365,7 +365,7 @@ fn the_four_week_ledger_reaches_helped_and_no_change() {
     let found: Findings = findings(&FindingsInput {
         now_ms: last + DAY_MS,
         sessions: ledger.sessions.clone(),
-        keeps: ledger.keeps.clone(),
+        keeps: ledger.keeps,
         ..FindingsInput::default()
     });
     let verdicts: Vec<(&str, Verdict)> = found

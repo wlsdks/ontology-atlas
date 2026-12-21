@@ -20,7 +20,7 @@ use crate::llm::http::{self, Call, Flow, Receive, Stop};
 
 /// Larger than any package a release ships, so a runaway answer stops instead of filling the disk.
 const MAX_PACKAGE_BYTES: u64 = 1024 * 1024 * 1024;
-const DOWNLOAD_LIMIT: Duration = Duration::from_secs(30 * 60);
+const DOWNLOAD_LIMIT: Duration = Duration::from_mins(30);
 const DOWNLOAD_IDLE: Duration = Duration::from_secs(60);
 /// GitHub answers a release download with a redirect to its file host.
 const DOWNLOAD_REDIRECTS: usize = 5;
@@ -46,15 +46,15 @@ pub(crate) enum PackageFormat {
 impl PackageFormat {
     fn extension(self) -> &'static str {
         match self {
-            PackageFormat::Deb => "deb",
-            PackageFormat::Rpm => "rpm",
+            Self::Deb => "deb",
+            Self::Rpm => "rpm",
         }
     }
 
     fn package_manager(self) -> &'static str {
         match self {
-            PackageFormat::Deb => "apt",
-            PackageFormat::Rpm => "dnf",
+            Self::Deb => "apt",
+            Self::Rpm => "dnf",
         }
     }
 
@@ -62,8 +62,8 @@ impl PackageFormat {
     /// the RPM lead's magic number.
     fn opens_as_package(self, bytes: &[u8]) -> bool {
         match self {
-            PackageFormat::Deb => bytes.starts_with(b"!<arch>\ndebian-binary"),
-            PackageFormat::Rpm => bytes.starts_with(&[0xED, 0xAB, 0xEE, 0xDB]),
+            Self::Deb => bytes.starts_with(b"!<arch>\ndebian-binary"),
+            Self::Rpm => bytes.starts_with(&[0xED, 0xAB, 0xEE, 0xDB]),
         }
     }
 
@@ -295,7 +295,7 @@ fn place_package(
     file_name: &str,
     link: impl Fn(&Path, &Path) -> io::Result<()>,
 ) -> Result<PathBuf, String> {
-    let folder = staged.path.parent().unwrap_or(Path::new("."));
+    let folder = staged.path.parent().unwrap_or_else(|| Path::new("."));
     let mut linking = true;
     for number in 0..MAX_NUMBERED_NAMES {
         let candidate = folder.join(numbered_name(file_name, number));

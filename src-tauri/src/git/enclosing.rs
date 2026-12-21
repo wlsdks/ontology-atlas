@@ -122,9 +122,7 @@ fn plainly_untracked(folder: &Path) -> bool {
         )
     });
     no_git_entry
-        && run_git(folder, &["rev-parse", "--is-inside-work-tree"])
-            .map(|out| !out.success)
-            .unwrap_or(false)
+        && run_git(folder, &["rev-parse", "--is-inside-work-tree"]).is_ok_and(|out| !out.success)
 }
 /// Whether the binding file keeps its own answer for the project: it records the project, or it
 /// cannot be read or parsed, or one of its entries names no project. Atlas never reads another

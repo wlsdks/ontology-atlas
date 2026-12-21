@@ -239,9 +239,7 @@ fn by_tree(source: &str, language: SourceLanguage) -> Option<String> {
 /// `text` of the file named `file_name`, reduced as the module comment says.
 pub fn comparable_code(text: &str, file_name: &str) -> String {
     let source = text.replace("\r\n", "\n").replace('\r', "\n");
-    let extension = extension_of(file_name)
-        .map(str::to_ascii_lowercase)
-        .unwrap_or_default();
+    let extension = extension_of(file_name).map_or_default(str::to_ascii_lowercase);
     let reduced = match extension.as_str() {
         ".yml" | ".yaml" => yaml::reduced(&source),
         // A Kotlin script has Kotlin's grammar, though its imports are not scanned.

@@ -237,7 +237,10 @@ impl Clusters {
                 high[axis] = high[axis].max(at[i][axis] + radius * scale[i]);
             }
         }
-        let mid = [(low[0] + high[0]) / 2.0, (low[1] + high[1]) / 2.0];
+        let mid = [
+            f64::midpoint(low[0], high[0]),
+            f64::midpoint(low[1], high[1]),
+        ];
         let (cy, sy) = (libm::cos(REST_YAW), libm::sin(REST_YAW));
         let (cp, sp) = (libm::cos(REST_PITCH), libm::sin(REST_PITCH));
         let mut farthest = 0.0_f64;

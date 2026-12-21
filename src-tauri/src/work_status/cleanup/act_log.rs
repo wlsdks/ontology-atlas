@@ -39,8 +39,7 @@ impl ActLog {
     ) -> std::io::Result<()> {
         let at = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|elapsed| elapsed.as_secs())
-            .unwrap_or(0);
+            .map_or(0, |elapsed| elapsed.as_secs());
         let mut text = serde_json::to_string(&Line {
             at,
             action,

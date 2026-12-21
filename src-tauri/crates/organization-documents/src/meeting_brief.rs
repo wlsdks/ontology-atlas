@@ -434,12 +434,12 @@ impl<'a> Reading<'a> {
                 claim.quote.as_str(),
                 claim.when.as_str(),
             );
-            match seen.get(&key).and_then(|at| utterances.get_mut(*at)) {
-                Some((_, _, also_backs)) => *also_backs += 1,
-                None => {
-                    seen.insert(key, utterances.len());
-                    utterances.push((slug, claim, 0));
-                }
+            if let Some((_, _, also_backs)) = seen.get(&key).and_then(|at| utterances.get_mut(*at))
+            {
+                *also_backs += 1;
+            } else {
+                seen.insert(key, utterances.len());
+                utterances.push((slug, claim, 0));
             }
         }
         utterances
@@ -449,7 +449,7 @@ impl<'a> Reading<'a> {
         Word {
             slug: slug.to_string(),
             title: self.title_of(slug).to_string(),
-            says: claim.says.to_string(),
+            says: claim.says.clone(),
             answer: self.answer_text(&claim.answer, claim.is_link),
             to: claim.is_link.then(|| claim.answer.clone()),
             claim: OverviewClaim::from(claim),
@@ -738,7 +738,7 @@ mod tests {
     }
 
     fn brief(folder: &FolderRead, room: &[&str]) -> MeetingBrief {
-        let room: Vec<String> = room.iter().map(|slug| slug.to_string()).collect();
+        let room: Vec<String> = room.iter().map(ToString::to_string).collect();
         meeting_brief(folder, &room, &day(TODAY))
     }
 

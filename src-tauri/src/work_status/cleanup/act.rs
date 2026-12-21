@@ -298,8 +298,7 @@ pub(super) fn put_back(
             let folder = target
                 .path
                 .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|name| name.to_string_lossy().into_owned());
             if std::fs::symlink_metadata(&target.path).is_ok() {
                 emit(taken(folder));
                 continue;

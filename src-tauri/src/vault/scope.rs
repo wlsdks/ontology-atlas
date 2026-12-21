@@ -95,7 +95,7 @@ fn is_bundle_directory(root: &Path) -> bool {
     ];
     root.extension()
         .and_then(|e| e.to_str())
-        .map(|e| e.to_ascii_lowercase())
+        .map(str::to_ascii_lowercase)
         .is_some_and(|e| BUNDLE_EXTENSIONS.contains(&e.as_str()))
 }
 
@@ -343,7 +343,7 @@ mod tests {
         let _scope = grants::EnforcedScope::granting(std::slice::from_ref(&vault));
 
         for ungranted in [
-            elsewhere.clone(),
+            elsewhere,
             base.join("missing"),
             base.join("secret.txt"),
             vault.join("..").join("missing"),

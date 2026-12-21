@@ -242,10 +242,7 @@ fn pointed_at(
         }
         let path =
             node_path(document).map(|path| normalize_path(&path).trim_end_matches('/').to_string());
-        let body = document
-            .body()
-            .map(std::borrow::Cow::into_owned)
-            .unwrap_or_default();
+        let body = document.body().map_or_default(std::borrow::Cow::into_owned);
         let cited: Vec<String> = line_cites(&body, Some(source))
             .into_iter()
             .map(|mut cite| {
@@ -299,12 +296,7 @@ pub(crate) fn measure_areas<'a>(
     let domains: String = documents
         .iter()
         .filter(|document| kind_of(document) == "domain")
-        .map(|document| {
-            document
-                .body()
-                .map(std::borrow::Cow::into_owned)
-                .unwrap_or_default()
-        })
+        .map(|document| document.body().map_or_default(std::borrow::Cow::into_owned))
         .collect::<Vec<_>>()
         .join("\n");
     let excludes = exclusion_text(documents);

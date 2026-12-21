@@ -132,7 +132,7 @@ fn overrides_for(
         // Empty the process filter only when one is defined, so `git` falls back to the clean and
         // smudge above; an empty `process=` on a clean-only filter breaks a required one.
         let key = format!("filter.{name}.process");
-        if let Some(value) = own.get(&key).or(has_process.then_some("")) {
+        if let Some(value) = own.get(&key).or_else(|| has_process.then_some("")) {
             push_pair(every_verb, format!("{key}={value}"));
         }
     }

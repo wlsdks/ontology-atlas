@@ -239,8 +239,7 @@ impl Store {
         envelope.entries.sort_by(|a, b| {
             let time = |entry: &Entry| {
                 crate::rfc3339::Timestamp::parse(&entry.description.fetched_at)
-                    .map(|v| v.unix_milliseconds())
-                    .unwrap_or_default()
+                    .map_or_default(|v| v.unix_milliseconds())
             };
             time(b)
                 .cmp(&time(a))

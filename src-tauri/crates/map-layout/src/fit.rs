@@ -440,8 +440,7 @@ fn graph_basis<'a>(
             let outward = outward_of(model, id, c);
             let mut partners: Vec<(&str, f64)> = weights
                 .get(id)
-                .map(|w| w.iter().map(|(&k, &v)| (k, v)).collect())
-                .unwrap_or_default();
+                .map_or_default(|w| w.iter().map(|(&k, &v)| (k, v)).collect());
             partners.sort_by(|a, b| by_id(a.0, b.0));
             let partners = partners
                 .into_iter()

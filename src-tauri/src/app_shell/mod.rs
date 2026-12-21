@@ -62,7 +62,7 @@ pub(crate) fn open_external_url(url: String) -> Result<(), String> {
 pub(crate) fn is_openable_url(url: &str) -> bool {
     let lowered = url.trim().to_ascii_lowercase();
     (lowered.starts_with("https://") || lowered.starts_with("http://"))
-        && !url.chars().any(|c| c.is_whitespace())
+        && !url.chars().any(char::is_whitespace)
 }
 
 /// Every Show in Finder fails as `reveal-failed`, whatever stopped it: the screen says the reveal

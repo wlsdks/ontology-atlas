@@ -27,7 +27,7 @@ pub enum Json {
     /// Every JSON number is a double, as in JavaScript.
     Number(f64),
     String(String),
-    Array(Vec<Json>),
+    Array(Vec<Self>),
     Object(Object),
 }
 
@@ -117,7 +117,7 @@ impl Json {
         }
     }
 
-    pub(crate) fn as_array(&self) -> Option<&[Json]> {
+    pub(crate) fn as_array(&self) -> Option<&[Self]> {
         match self {
             Self::Array(items) => Some(items),
             _ => None,
@@ -132,7 +132,7 @@ impl Json {
     }
 
     /// `value[key]` of an object; `None` is `undefined`.
-    pub(crate) fn get(&self, key: &str) -> Option<&Json> {
+    pub(crate) fn get(&self, key: &str) -> Option<&Self> {
         self.as_object().and_then(|object| object.get(key))
     }
 

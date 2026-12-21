@@ -310,10 +310,7 @@ fn inline_hooks(location: &Location, opened: Opened) -> InlineHooks {
         Some(Err(_)) => FileStatus::Invalid,
         _ => opened.status,
     };
-    let (events, unknown_events) = text
-        .and_then(Result::ok)
-        .map(inline_hook_events)
-        .unwrap_or_default();
+    let (events, unknown_events) = text.and_then(Result::ok).map_or_default(inline_hook_events);
     InlineHooks {
         id: location.id,
         tool: location.tool,

@@ -176,7 +176,7 @@ fn follow_up_marks_only_the_record_holding_the_line() {
             target: Some("2026-02-02-b.md".into()),
         }]
     );
-    let missing = record_text("2026-02-05-e.md", e.clone(), 0).unwrap();
+    let missing = record_text("2026-02-05-e.md", e, 0).unwrap();
     assert_eq!(
         missing.follow_ups[0].target.as_deref(),
         Some("2026-01-01-gone.md")
@@ -333,7 +333,7 @@ fn removing_duplicates_stays_linear() {
     assert_eq!(kept.len(), 400_000);
     assert!(took.as_secs() < 20, "400,000 items took {took:?}");
     assert_eq!(
-        record::keep_distinct(vec![" a ".into(), "a".into(), "".into(), "b".into()]),
+        record::keep_distinct(vec![" a ".into(), "a".into(), String::new(), "b".into()]),
         vec!["a".to_string(), "b".to_string()]
     );
 }

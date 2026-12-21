@@ -53,7 +53,7 @@ fn github_repository(raw: &str) -> Option<String> {
     let path = path
         .trim_end_matches('/')
         .strip_suffix(".git")
-        .unwrap_or(path.trim_end_matches('/'));
+        .unwrap_or_else(|| path.trim_end_matches('/'));
     let parts: Vec<_> = path.split('/').collect();
     if parts.len() != 2
         || parts.iter().any(|part| {
@@ -83,7 +83,7 @@ fn source_receipt(
     let receipts = RECEIPTS
         .get_or_init(Default::default)
         .lock()
-        .unwrap_or_else(|e| e.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let receipt = receipts
         .iter()
         .rev()
@@ -162,9 +162,8 @@ fn introduced(root: &Path, merge: &str, integration: &str) -> bool {
     if text_git(root, &["merge-base", "--is-ancestor", merge, integration]).is_err() {
         return false;
     }
-    let parents = match text_git(root, &["rev-list", "--parents", "-n", "1", integration]) {
-        Ok(value) => value,
-        Err(_) => return false,
+    let Ok(parents) = text_git(root, &["rev-list", "--parents", "-n", "1", integration]) else {
+        return false;
     };
     match parents.split_whitespace().nth(1) {
         Some(parent) => text_git(root, &["merge-base", "--is-ancestor", merge, parent]).is_err(),

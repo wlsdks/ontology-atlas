@@ -142,10 +142,10 @@ fn folder(units: usize, members: usize) -> UnitLayoutInput {
         let rank = next(6) as u8;
         let id = format!("documents/d{at:04}-{}", "x".repeat(next(14)));
         documents.push(member(&id, home.as_deref(), rank));
-        let to = if next(5) == 0 || home.is_none() {
-            documents[next(documents.len())].id.clone()
-        } else {
-            home.clone().unwrap()
+        let any_document = next(5) == 0;
+        let to = match home {
+            Some(home) if !any_document => home,
+            _ => documents[next(documents.len())].id.clone(),
         };
         links.push(link(&id, &to));
         if next(3) == 0 {
@@ -605,7 +605,7 @@ fn the_same_folder_gives_the_same_picture_twice_and_in_reversed_order() {
     for input in [small(), folder(10, 5)] {
         let once = layout_by_unit(&input);
         assert_eq!(layout_by_unit(&input), once);
-        let mut reversed = input.clone();
+        let mut reversed = input;
         reversed.documents.reverse();
         reversed.links.reverse();
         assert_eq!(layout_by_unit(&reversed), once);

@@ -122,8 +122,8 @@ impl ConfinedPath {
     /// The stamp of each file now, in the order given, as [`ConfinedPath::stamp`] says it for one.
     /// Files listed together in one folder are asked about together, which costs a fraction of one
     /// look per file.
-    pub fn stamps(files: &[ConfinedPath]) -> Vec<Result<Option<FileStamp>, StableReadError>> {
-        let paths: Vec<&Path> = files.iter().map(ConfinedPath::as_path).collect();
+    pub fn stamps(files: &[Self]) -> Vec<Result<Option<FileStamp>, StableReadError>> {
+        let paths: Vec<&Path> = files.iter().map(Self::as_path).collect();
         crate::stable_read::stamps_of(&paths)
     }
 
@@ -460,17 +460,13 @@ impl VaultRoot {
         let mut missing: Vec<std::ffi::OsString> = Vec::new();
         let mut probe = candidate.to_path_buf();
         loop {
-            match real_path(&probe) {
-                Ok(mut real) => {
-                    real.extend(missing.iter().rev());
-                    return segments_below(&real_root, &real);
-                }
-                Err(_) => {
-                    let name = probe.file_name()?.to_os_string();
-                    missing.push(name);
-                    probe = probe.parent()?.to_path_buf();
-                }
+            if let Ok(mut real) = real_path(&probe) {
+                real.extend(missing.iter().rev());
+                return segments_below(&real_root, &real);
             }
+            let name = probe.file_name()?.to_os_string();
+            missing.push(name);
+            probe = probe.parent()?.to_path_buf();
         }
     }
 

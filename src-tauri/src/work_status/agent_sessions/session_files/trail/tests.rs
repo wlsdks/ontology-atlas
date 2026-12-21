@@ -130,7 +130,13 @@ fn an_open_question_is_the_leads_until_answered() {
         ),
     );
     let steps = trail.steps(true);
-    assert_eq!(steps.question.as_ref().map(|q| q.text()), Some("Ship it?"));
+    assert_eq!(
+        steps
+            .question
+            .as_ref()
+            .map(crate::work_status::agent_sessions::plain_text::PlainText::text),
+        Some("Ship it?")
+    );
     assert_eq!(trail.steps(false).question, None, "never a subagent's");
     take(&mut trail, result(AT + 5000, "toolu_q", false));
     assert_eq!(trail.steps(true).question, None);
@@ -238,7 +244,10 @@ fn a_secret_in_a_question_or_a_task_description_is_masked() {
     let sent = serde_json::to_string(&steps).expect("serializes");
     assert!(!sent.contains("marker"), "{sent}");
     assert_eq!(
-        steps.question.as_ref().map(|question| question.text()),
+        steps
+            .question
+            .as_ref()
+            .map(crate::work_status::agent_sessions::plain_text::PlainText::text),
         Some("Keep API_TOKEN=••••"),
         "the value runs to the next space"
     );

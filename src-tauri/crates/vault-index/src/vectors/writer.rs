@@ -16,14 +16,14 @@ pub(super) enum WriteError {
 
 impl From<rusqlite::Error> for WriteError {
     fn from(error: rusqlite::Error) -> Self {
-        WriteError::Index(Error::Sql(error))
+        Self::Index(Error::Sql(error))
     }
 }
 
 impl From<WriteError> for Error {
     fn from(error: WriteError) -> Self {
         match error {
-            WriteError::Deleted => Error::Deleted,
+            WriteError::Deleted => Self::Deleted,
             WriteError::Index(error) => error,
         }
     }

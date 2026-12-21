@@ -75,23 +75,22 @@ pub(crate) fn place_domains(
         .iter()
         .map(|&id| {
             let r = radii.get(id).copied().unwrap_or(0.0);
-            match pinned.get(id) {
-                Some(pin) => Body {
+            if let Some(pin) = pinned.get(id) {
+                Body {
                     id: id.to_string(),
                     x: pin.x / aspect,
                     y: pin.y,
                     r,
                     fixed: true,
-                },
-                None => {
-                    let at = seed_of(id);
-                    Body {
-                        id: id.to_string(),
-                        x: at.x,
-                        y: at.y,
-                        r,
-                        fixed: false,
-                    }
+                }
+            } else {
+                let at = seed_of(id);
+                Body {
+                    id: id.to_string(),
+                    x: at.x,
+                    y: at.y,
+                    r,
+                    fixed: false,
                 }
             }
         })

@@ -142,9 +142,9 @@ fn a_folder_written_every_five_seconds_for_three_minutes_starts_the_worker_once(
     let before = harness.model().loads.load(Ordering::SeqCst);
     let step = Duration::from_secs(5);
     let (mut at, mut loaded_ticks, mut first_update) = (Duration::ZERO, 0u32, None);
-    while at <= Duration::from_secs(4 * 60) {
+    while at <= Duration::from_mins(4) {
         harness.clock.set(at);
-        if at <= Duration::from_secs(3 * 60) {
+        if at <= Duration::from_mins(3) {
             std::fs::write(
                 root.join("wiki/note-000.md"),
                 format!(
@@ -171,10 +171,7 @@ fn a_folder_written_every_five_seconds_for_three_minutes_starts_the_worker_once(
         "worker starts {starts}, first update at {first_update:?}, loaded after {loaded_ticks} ticks"
     );
     assert_eq!(starts, 1);
-    assert_eq!(
-        first_update,
-        Some(Duration::from_secs(3 * 60) + UPDATE_QUIET)
-    );
+    assert_eq!(first_update, Some(Duration::from_mins(3) + UPDATE_QUIET));
     assert_eq!(loaded_ticks, 0, "released as the update ended");
     let last = harness.model().sent();
     assert!(last.last().is_some_and(|text| text.contains("second 180")));

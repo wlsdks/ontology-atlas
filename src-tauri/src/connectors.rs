@@ -100,7 +100,7 @@ pub(crate) fn discover_with(
     if let Some(vault) = vault {
         match vault_mcp_json {
             Some(mcp_json) => {
-                read_json_file(mcp_json, VAULT_MCP_JSON, fs, &mut connectors, &mut sources)
+                read_json_file(mcp_json, VAULT_MCP_JSON, fs, &mut connectors, &mut sources);
             }
             None => sources.push(missing(VAULT_MCP_JSON, &vault.join(".mcp.json"))),
         }
@@ -219,7 +219,7 @@ fn collect_json_servers(node: Option<&Value>, source_id: &str) -> Found {
         let transport = match (declared, command, url) {
             // A declared `sse` stays `sse` so the screen can say why it cannot attach.
             (Some("sse"), _, _) => "sse",
-            (Some("http"), _, _) | (Some("streamable-http"), _, _) => "http",
+            (Some("http" | "streamable-http"), _, _) => "http",
             (Some("stdio"), _, _) => "stdio",
             (_, Some(_), _) => "stdio",
             (_, None, Some(_)) => "http",
@@ -236,14 +236,13 @@ fn collect_json_servers(node: Option<&Value>, source_id: &str) -> Found {
             args: entry
                 .get("args")
                 .and_then(Value::as_array)
-                .map(|items| {
+                .map_or_default(|items| {
                     items
                         .iter()
                         .filter_map(Value::as_str)
                         .map(str::to_string)
                         .collect()
-                })
-                .unwrap_or_default(),
+                }),
             url: url.map(str::to_string),
             env_keys: object_keys(entry.get("env")),
             header_keys: object_keys(entry.get("headers")),
@@ -261,8 +260,7 @@ fn collect_json_servers(node: Option<&Value>, source_id: &str) -> Found {
 fn object_keys(node: Option<&Value>) -> Vec<String> {
     node.and_then(Value::as_object)
         .map(|map| map.keys().cloned().collect::<BTreeSet<_>>())
-        .map(|set| set.into_iter().collect())
-        .unwrap_or_default()
+        .map_or_default(|set| set.into_iter().collect())
 }
 
 fn discovery_vault_root(

@@ -126,12 +126,12 @@ mod tests {
     );
 
     impl Vault {
-        fn new(name: &str) -> Vault {
+        fn new(name: &str) -> Self {
             let dir = tempfile::Builder::new()
                 .prefix(&format!("vault-index-{name}-"))
                 .tempdir()
                 .unwrap();
-            Vault(std::fs::canonicalize(dir.path()).unwrap(), dir)
+            Self(std::fs::canonicalize(dir.path()).unwrap(), dir)
         }
     }
 

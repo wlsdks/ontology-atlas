@@ -215,11 +215,11 @@ mod library_collections_write_tests {
                 .unwrap_err()
                 .contains("1 MiB")
         );
-        let write_error =
-            match write_library_collections(root_path, None, "x".repeat(1024 * 1024 + 1)) {
-                Err(error) => error,
-                Ok(_) => panic!("oversized collection preferences were accepted"),
-            };
+        let Err(write_error) =
+            write_library_collections(root_path, None, "x".repeat(1024 * 1024 + 1))
+        else {
+            panic!("oversized collection preferences were accepted")
+        };
         assert!(write_error.contains("1 MiB"));
         std::fs::remove_dir_all(root).unwrap();
     }

@@ -239,7 +239,7 @@ mod tests {
         };
         for (from, in_git) in [
             (
-                root.clone(),
+                root,
                 // Whether the bound folder has a `.git` at all, then the resolver's own look.
                 expected(&[
                     (FsOp::Metadata, git.clone()),

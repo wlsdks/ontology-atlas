@@ -252,8 +252,7 @@ fn bases_of(file: &OpenedFile, owner: &OutlineDeclaration) -> Vec<String> {
     JS_EXTENDS
         .captures(line)
         .and_then(|found| found.get(1))
-        .map(|found| vec![found.as_str().rsplit('.').next().unwrap_or("").to_string()])
-        .unwrap_or_default()
+        .map_or_default(|found| vec![found.as_str().rsplit('.').next().unwrap_or("").to_string()])
 }
 
 /// What a body's calls are resolved against: the repository's declarations and the files a call

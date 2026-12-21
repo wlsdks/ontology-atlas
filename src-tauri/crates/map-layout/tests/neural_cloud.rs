@@ -152,7 +152,7 @@ impl Folder {
                 });
             }
         }
-        Folder {
+        Self {
             ids: (0..size).map(|at| format!("concept-{at:05}")).collect(),
             links,
             domains,

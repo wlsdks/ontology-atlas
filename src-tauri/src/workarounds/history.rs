@@ -119,19 +119,18 @@ pub(super) fn weeks(
     let mut counted_commits: HashMap<String, (u32, BTreeMap<PlaceId, u32>)> = HashMap::new();
     let mut newest_first = Vec::with_capacity(snapshots.len());
     for (index, snapshot) in snapshots.iter().enumerate() {
-        let (total, by_place) = match counted_commits.get(&snapshot.commit) {
-            Some(known) => known.clone(),
-            None => {
-                let counted = count_commit(repo_root, &snapshot.commit, cache, classify)?;
-                let per_file = counted.per_file();
-                let by_place = attribute::count_by_place(
-                    per_file.iter().map(|(file, count)| (*file, *count)),
-                    attribution,
-                );
-                let total = u32::try_from(counted.findings.len()).unwrap_or(u32::MAX);
-                counted_commits.insert(snapshot.commit.clone(), (total, by_place.clone()));
-                (total, by_place)
-            }
+        let (total, by_place) = if let Some(known) = counted_commits.get(&snapshot.commit) {
+            known.clone()
+        } else {
+            let counted = count_commit(repo_root, &snapshot.commit, cache, classify)?;
+            let per_file = counted.per_file();
+            let by_place = attribute::count_by_place(
+                per_file.iter().map(|(file, count)| (*file, *count)),
+                attribution,
+            );
+            let total = u32::try_from(counted.findings.len()).unwrap_or(u32::MAX);
+            counted_commits.insert(snapshot.commit.clone(), (total, by_place.clone()));
+            (total, by_place)
         };
         let week = WorkaroundWeek {
             week_start: day_text(snapshot.start),

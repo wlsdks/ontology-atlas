@@ -25,7 +25,7 @@ struct Image {
 }
 
 impl Image {
-    fn attach(name: &str, format: &str, mount: Option<PathBuf>) -> Image {
+    fn attach(name: &str, format: &str, mount: Option<PathBuf>) -> Self {
         let base = tempfile::Builder::new()
             .prefix(&format!("vault-index-image-{name}-"))
             .tempdir()
@@ -52,7 +52,7 @@ impl Image {
             .status()
             .unwrap();
         assert!(attached.success(), "hdiutil attach {format}");
-        Image { _base: base, mount }
+        Self { _base: base, mount }
     }
 }
 

@@ -18,9 +18,6 @@ impl Hop {
 }
 
 /// The rows of `hops`, in their order.
-pub fn path_edges<'a>(
-    graph: &'a CompiledGraph,
-    hops: impl IntoIterator<Item = Hop>,
-) -> Vec<PathEdge<'a>> {
+pub fn path_edges(graph: &CompiledGraph, hops: impl IntoIterator<Item = Hop>) -> Vec<PathEdge<'_>> {
     hops.into_iter().map(|hop| hop.row(graph)).collect()
 }
