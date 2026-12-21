@@ -8,8 +8,26 @@ import { failureCopy, type FailureLookup } from '@/shared/lib/failures/failure-c
  * English. A server's own error reply is written for the agent and stays on its row as it came.
  */
 
-/** The call went out and no answer confirmed it: the write may or may not be on disk. */
-const UNCONFIRMED = new Set(['tools-timed-out', 'tools-ended']);
+/**
+ * The codes that prove a held write never reached the tool: the app refused it, or could not start
+ * or reach the server, before the line went out (`vault_agent_tools.rs`), or the server refused
+ * the call before running it (`tools-refused`, a JSON-RPC error). Any other rejection, a new code
+ * or an uncoded one included, leaves the write unconfirmed: calling a write that may be on disk
+ * "not written" is the one false sentence this card must not say. `approval-not-written.contract`
+ * holds the list to `unanswered()`'s arms.
+ */
+export const NOT_WRITTEN_CODES: ReadonlySet<string> = new Set([
+  'held-write-unknown',
+  'tool-not-allowed',
+  'tool-arguments-invalid',
+  'tools-unavailable',
+  'tools-refused',
+  'vault-root-not-granted',
+  'vault-path-unresolvable',
+]);
+
+/** The sentence an unconfirmed write shows when its code has none of its own. */
+const UNCONFIRMED_SENTENCE = 'tools-ended';
 
 export interface ApprovalRowOutcome {
   unconfirmed: boolean;
@@ -42,13 +60,20 @@ export function approvalOutcome(
   sentences: { lookup: FailureLookup; callFailed: string },
 ): ApprovalOutcome {
   const failed = (failures ?? []).map((failure) => {
+    // The server's own error reply: its writes apply all or nothing, so a refused call wrote none.
     if (failure.from === 'tool') return { id: failure.id, code: null, unconfirmed: false, sentence: messageOf(failure.text), shareable: false };
     const raw = parseNativeError(failure.text).code;
+    const unconfirmed = raw === null || !NOT_WRITTEN_CODES.has(raw);
+    // An unconfirmed write never borrows a sentence that says nothing was written.
+    const known = raw !== null && sentences.lookup(raw) !== undefined;
     return {
       id: failure.id,
       code: raw,
-      unconfirmed: raw !== null && UNCONFIRMED.has(raw),
-      sentence: failureCopy(failure.text, sentences.callFailed, sentences.lookup).sentence,
+      unconfirmed,
+      sentence:
+        unconfirmed && !known
+          ? (sentences.lookup(UNCONFIRMED_SENTENCE) ?? sentences.callFailed)
+          : failureCopy(failure.text, sentences.callFailed, sentences.lookup).sentence,
       shareable: true,
     };
   });

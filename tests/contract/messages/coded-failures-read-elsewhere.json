@@ -149,7 +149,7 @@
         "sentence": "vaultAgentPanel.approval.callFailed"
       }
     ],
-    "why": "A JSON-RPC error means the tool did not run, and the held id was spent before the send: the row counts as not written, and callFailed (no longer waiting, ask again) is true."
+    "why": "The host mints it only for a JSON-RPC error the server raises before any handler runs (a malformed line, an unknown method, params that are not a call), and the held id was spent before the send: the row counts as not written, and callFailed (no longer waiting, ask again) is true."
   },
   "vault-unreadable": {
     "reader": "background",

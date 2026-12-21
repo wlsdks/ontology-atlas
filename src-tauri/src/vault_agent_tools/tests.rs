@@ -94,13 +94,17 @@ fn fake_mcp_server() {
                 stdout.flush().unwrap();
                 continue;
             }
-            Some("tools/call")
-                if request.pointer("/params/arguments/refuse") == Some(&json!(true)) =>
-            {
+            // `refuse: true` answers -32602, as the server does for params that are not a call;
+            // `refuse: <code>` answers that code.
+            Some("tools/call") if request.pointer("/params/arguments/refuse").is_some() => {
+                let code = request
+                    .pointer("/params/arguments/refuse")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(-32602);
                 writeln!(
                     stdout,
                     "\n{}",
-                    json!({"jsonrpc":"2.0","id":id,"error":{"code":-32602,"message":"refused"}})
+                    json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":"refused"}})
                 )
                 .unwrap();
                 stdout.flush().unwrap();
@@ -666,6 +670,73 @@ fn a_server_that_ends_before_it_starts_wrote_nothing() {
 }
 
 #[test]
+fn an_internal_error_after_a_call_went_out_leaves_the_write_unconfirmed() {
+    let vault = temp_dir("internal");
+    let conversations = Conversations::default();
+    let failed = conversations
+        .call(
+            fake_program,
+            "main",
+            "c1",
+            &vault.to_string_lossy(),
+            "list_concepts",
+            json!({"refuse": -32603}),
+        )
+        .unwrap_err();
+    assert!(failed.starts_with("tools-ended: "), "{failed}");
+}
+
+#[test]
+fn a_handler_that_stopped_unexpectedly_on_apply_is_unconfirmed_and_a_refusal_is_not() {
+    let vault = temp_dir("stopped");
+    std::fs::write(
+        vault.join(SCRIPTED_REPLIES),
+        json!([
+            {"text": "Error: Tool \"patch_concept\" stopped unexpectedly: boom", "isError": true},
+            {"text": "Error: Tool \"patch_concept\" stopped unexpectedly: boom", "isError": false},
+            {"text": "Error: read it first.", "isError": true},
+        ])
+        .to_string(),
+    )
+    .unwrap();
+    let conversations = Conversations::default();
+    let vault_path = vault.to_string_lossy().into_owned();
+    let apply = |id: &str| {
+        conversations.hold("main", "c1", &vault, id, "patch_concept", "{}".into());
+        conversations.apply_held(fake_program, "main", "c1", &vault_path, id)
+    };
+    assert_eq!(
+        apply("h1").unwrap_err(),
+        "tools-ended: the tool stopped unexpectedly"
+    );
+    assert!(
+        !apply("h2").unwrap().is_error,
+        "only an error reply is read"
+    );
+    let refused = apply("h3").unwrap();
+    assert!(refused.is_error);
+    assert_eq!(refused.text, "Error: read it first.");
+}
+
+#[test]
+fn a_vault_path_that_does_not_resolve_is_coded_before_a_child_starts() {
+    let vault = temp_dir("unresolvable");
+    let missing = vault.join("gone");
+    let conversations = Conversations::default();
+    let failed = conversations
+        .call(
+            never_started(),
+            "main",
+            "c1",
+            &missing.to_string_lossy(),
+            "list_concepts",
+            json!({}),
+        )
+        .unwrap_err();
+    assert!(failed.starts_with("vault-path-unresolvable: "), "{failed}");
+}
+
+#[test]
 fn a_lost_answer_is_unconfirmed_only_once_a_change_went_out() {
     // Deadlines of 30 and 120 s are too long to wait for here; each pair is read from the rule.
     for lost in [Lost::Late, Lost::Ended, Lost::NoResult] {
@@ -676,10 +747,13 @@ fn a_lost_answer_is_unconfirmed_only_once_a_change_went_out() {
         unanswered(Asked::Change, "tools/call", Lost::Late),
         "tools-timed-out: tools/call"
     );
-    for lost in [Lost::Ended, Lost::NoResult] {
+    let internal = json!({"code": -32603, "message": "Internal error"});
+    for lost in [Lost::Ended, Lost::NoResult, Lost::Failed(&internal)] {
         let change = unanswered(Asked::Change, "tools/call", lost);
         assert!(change.starts_with("tools-ended: "), "{change}");
     }
+    let start = unanswered(Asked::Start, "initialize", Lost::Failed(&internal));
+    assert!(start.starts_with("tools-refused: "), "{start}");
 }
 
 #[test]
