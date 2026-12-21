@@ -121,7 +121,11 @@ program's own permission question, which its adapter turns into a `Request`, and
 that an agent in a turn calls as a turn tool, whose cell in the authority table is `Judge`
 ([acts.md](acts.md), section 5, where the door's admit step calls it with the act's offer). So the
 answer to "may this agent write here without the person" cannot depend on which road the agent
-took.
+took. An `Allow` on the first road is sent to the program by the act `request_answer` under the
+conversation's caller, as a person's press is, so every answer Atlas gives an agent passes the door
+and has its line in the act log (invariant I2, [acts.md](acts.md), section 5). A vault write of the
+tool server in a hosted conversation reaches the judge on this first road. S16's suite sends the
+same write down both roads and asserts one verdict and one judge call.
 
 **R-TURN-7. A fact the judge needs and cannot know never allows.** Each field of `JudgeFacts` is known or unknown
 with a reason ([state-and-recovery.md](state-and-recovery.md), section 4); a rule that would allow

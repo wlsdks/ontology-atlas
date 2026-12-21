@@ -127,7 +127,7 @@ checks.** *Held by.* The authority table.
 | Thing | Where | Truth or record |
 |---|---|---|
 | the definition | `<vault>/bots/<name>.md` | truth; the person's |
-| the allowance | the keychain: a keyed hash of the definition and a generation number (core spec 8) | consent |
+| the allowance | the keychain: a keyed hash of the definition and a generation number (core spec 8), which every write of the run's counters raises first ([detail/crash-table.md](detail/crash-table.md), 2) | consent |
 | the plan | `<vault>/bots/<name>/plan-<run>.md` | truth; a diff the person can read |
 | the ledger | `<vault>/.ontology-atlas/ledger.jsonl`, appended; every line carries this installation's id | the record of what this run did, and the place a run resumes from. It is not the counter |
 | the counters | beside the allowance, in app data, under the allowance's keyed hash | what every limit reads: attempts, resumes, the breaker, runs today. They only rise (core spec, lines 1918 and 1924 to 1931, kept) |
@@ -153,7 +153,9 @@ rebuilds every run:
 - A step the counters show as reserved and the ledger does not explain is **asked about, never sent
   again**. The supervisor reads its receipt ([acts.md](acts.md), section 4). Done: it writes the
   missing ledger line from the receipt. Failed: the step failed, and counts where its limit counts.
-  Unsettled: the task pauses and the person is asked. None: the reservation is spent ("lost before its
+  Unsettled: the task pauses and the person is asked. `InFlight` or `Waiting`, when only the
+  supervisor was restarted and the app lived on: it waits for the receipt, because the act and its
+  card outlived it ([detail/crash-table.md](detail/crash-table.md), 3.1). None: the reservation is spent ("lost before its
   start"), and the work is reserved anew under the next id if the limit allows.
 - An attempt with "started" and no "ended" is *interrupted* unless a keeper still holds its agent.
   An interrupted attempt is resumed, not counted as failed: a new task agent is started in the same

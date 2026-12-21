@@ -650,7 +650,8 @@ outside `fact-state/` (pj-11; counted when the slice starts).
 
 ### R-PAGE-16. A press sends one act with one request id, and the control's state is the request's
 
-**Rule.** `useAct(name)` mints the request id at the press. Until the act settles, the hook's
+**Rule.** `useAct(name)` mints the request id at the press that sends the act (for a confirmed act,
+the confirmation). Until the act settles, the hook's
 `state` is `doing`, and that state, not a local flag, disables the control. A second press while
 `doing` sends nothing. If the same id is asked again (a repeat by `retry`, or after a reload), the
 door joins it or answers its receipt.
@@ -681,7 +682,8 @@ other half (the same id twice gives one effect).
 ### R-PAGE-17. An offer and a card are drawn by one component from the one offer shape
 
 **Rule.** An act a person confirms goes `press` → `offered` → the person's confirmation →
-`doing`. `OfferCard` draws any offer: its targets, each with kind, name, one line of detail and
+`doing`. The first press asks for the offer, a query with no request id; `useAct` mints the request
+id at the confirmation, which sends it with the offer's id ([acts.md](../acts.md), section 4). `OfferCard` draws any offer: its targets, each with kind, name, one line of detail and
 whether the act can be undone ([acts.md](../acts.md), section 4). The same component draws a card
 in *Needs you* for an act a run or an agent asked for. A new act brings no page code for its
 confirmation.
@@ -726,8 +728,11 @@ the fake prove the order.
 ### R-PAGE-19. "Cannot tell" is its own state, with its own words and its own action
 
 **Rule.** An `unsettled` reply is drawn as "Atlas cannot tell whether this happened", with the step
-it reached and since when. It offers **Check again**, which asks with the same request id and can
-only answer what the door has since observed. It never offers "Try again", and the client never
+it reached and since when. It offers **Check again**, which is the receipt query for that request id
+by name: it never sends the act, and can only answer what the door has since observed (the
+receipt, `InFlight`, `Waiting`, or none, which the page draws as "Atlas has no record of this
+request"). An unsettled receipt is kept until it is closed, so the query keeps an answer however
+late it is asked ([acts.md](../acts.md), section 4). It never offers "Try again", and the client never
 repeats it ([failure-modes.md](../failure-modes.md): an unknown result is never repeated). An
 unrecorded stop (record D7) is drawn from its own receipt value: "Stopped. Not recorded.", then
 "Recorded afterwards".

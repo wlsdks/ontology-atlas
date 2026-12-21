@@ -356,7 +356,7 @@ finding them all.
 
 | Part | It says | Replaces today |
 |---|---|---|
-| conversation | the protocol registry id, how to launch, what to isolate, how sign-in is probed, which session mode is gated | `CHAT_ELIGIBLE`, `ISOLATION`, `SESSION_MODE_GATE`, `LOGIN_PROBE`, `SANITIZED_ENV` and their page copies |
+| conversation | the protocol registry id, how to launch, what to isolate, how sign-in is probed, which session mode is gated | `CHAT_ELIGIBLE`, `ISOLATION`, `SESSION_MODE_GATE`, `LOGIN_PROBE`, `SANITIZED_ENV_RUNTIMES` and their page copies |
 | requests | how this program's tool calls and questions are read into the one `Request` the judge sees: where the tool's name and arguments are, which argument holds a path, how a question from a tool server arrives; and how its sign-in is repaired | the per-program branches in the page's `tool-calls/`, `permissions/` and `trouble/` (21 files outside tests under `src/features/acp-session/model/` name a program: 5 in `permissions/`, 3 in `tool-calls/`, 3 in `trouble/`) |
 | terminal session | the start plan and the word table | (specified, not built) |
 | outside agent | the kernel names that mark its process, and which fields of its session files may be read | `AgentTool` in `work_status`, the session-file readers |

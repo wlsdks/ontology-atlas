@@ -111,13 +111,13 @@ prose. The slice that adds each mechanism is in [migration.md](migration.md).
 | **I6** | **Logged before done.** The line that says what will happen is on disk before it happens. One exception (record D7): when the log cannot be written, an act that only stops something may still run as an *unrecorded stop*; it is marked so on screen, and a note line is written when the log returns | effect functions also take `Logged`, which the act log's writer returns after the line is flushed; only the stop acts' code accepts the unrecorded form |
 | **I7** | **A signal carries no content.** | the `topics!` macro accepts only id types; a compile-fail test holds a text field |
 | **I8** | **Permission rules live once, in Rust.** | one judge function; ratchet R6 to zero; the engine's suite refuses a request outside the mandate with no page running |
-| **I9** | **Nothing is read without a lease.** | a lane reads only what the lease table says is wanted, and an architecture test holds that only a lane calls a source; a test with counting sources sees no read after the lease is gone (budget Q2) |
+| **I9** | **Nothing is read without a lease.** One exception: the door's fresh read of one target, by that target's owner, within an act's deadline ([facts.md](facts.md), 2.3) | a lane reads only what the lease table says is wanted, and an architecture test holds that only a lane, or the owner's one fresh-read function, calls a source; a test with counting sources sees no read after the lease is gone (budget Q2) |
 | **I10** | **Every wait has a deadline and every queue a bound.** | the service lint file refuses unbounded channels, thread spawns, blocking in place and waiting on a program without a deadline; ratchet R8 |
 | **I11** | **Files are the truth.** App data holds only what can be rebuilt, records of what Atlas did, and consent | an inventory test lists every file the app process can write under app data, each marked rebuildable, record or consent; a test starts with empty app data and gets the same facts, run twice: with nothing alive, and with a live keeper |
 | **I12** | **The keeper holds handles, never rules.** | a dependency check on the keeper's closure; its message list is a committed file with no domain word in it |
 | **I13** | **Domains meet through a fact, then a composition, then a port.** No service crate depends on another | `family_boundary.rs`, which already fails this edge by name |
 | **I14** | **An agent gets no authority the person did not give.** | the authority table: authority class by caller kind, each cell one of a closed set, committed; the table of every act by caller kind is generated from it, and a new act fails the test until its generated row is committed |
-| **I15** | **A run's limits are code.** Depth, attempts, ceilings and the breaker are checked by the supervisor and the door, never left to a prompt | a scripted planner that asks for one attempt too many is refused, with no model in the test; a ledger with its failed-attempt lines removed still refuses the fourth attempt, because the counters are kept beside the allowance and not in the ledger |
+| **I15** | **A run's limits are code.** Depth, attempts, ceilings and the breaker are checked by the supervisor and the door, never left to a prompt | a scripted planner that asks for one attempt too many is refused, with no model in the test; a ledger with its failed-attempt lines removed still refuses the fourth attempt, because the counters are kept beside the allowance and not in the ledger; a counters file put back from an older copy is refused, because its generation is not the one in the keychain |
 | **I16** | **An edge is kept as a level, or its loss is declared.** What happened once (a report, a request, an exit) is held by its owner until consumed; a source that may have missed something says so with a gap | the only inbox constructor takes an overflow rule (coalesce, gap or refuse); a property test drops each single observation from each script and checks the status stays equal or becomes unknown, never another definite value |
 | **I17** | **Time comes from one clock port, and every age uses the awake clock.** | a lint refuses reading the time outside one module; resolver tests own both clocks |
 
@@ -296,4 +296,12 @@ decided and written in the file that owns it. Nothing is open.
 | today's stop timing | one second then a kill, against the design's two seconds and no kill | measured (DC2) and decided in [detail/lifecycle.md](detail/lifecycle.md) 7 and [processes.md](processes.md) 4 |
 | worked examples, full joint rows, failure messages, the rulebook's second half | not written at the review | [worked-examples.md](worked-examples.md); [detail/joints.md](detail/joints.md); [detail/rulebook.md](detail/rulebook.md), which now holds every rule as a row, the package's own ids among them |
 
-A second, independent review of the closed package follows before its files become `current`.
+A second, independent review of the closed package on 2026-12-22 (a code reviewer, and a check of
+every cited line) found twelve more, none needing a redesign. Each is closed in its owner: receipts
+of unsettled acts kept until closed and a receipt query that answers `InFlight` and `Waiting`
+([acts.md](acts.md) 4, [detail/crash-table.md](detail/crash-table.md) 3.1); the judge's Allow sent
+as `request_answer` ([turn-engine.md](turn-engine.md) 2.3); one road for a hosted vault write
+([acts.md](acts.md) 5); I9's exception; a reboot never "did not start"; the counters' keychain
+generation (Q54); the offer as a query and the press as the admit; the migration's order and rows;
+and the rulebook, which now links each rule's owner instead of copying its sentence. The J8 model
+was extended to the three new cases, in [its own post](../experiments/2026-12-22-architecture-crash-table-second-model.md).

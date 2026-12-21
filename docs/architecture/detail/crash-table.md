@@ -15,11 +15,15 @@ date: 2026-12-21
 - Three rules make the join safe at every crash point:
   1. **Reserve, then act.** Before a step, the supervisor raises the run's high-water mark to that
      step's request id. The mark is kept beside the allowance, under its keyed hash, and only rises.
-  2. **The door remembers every id in its kept log.** At start it makes a receipt for each: the
-     recorded outcome for a finished pair, `Unsettled` for an open one. A run's receipt stays until
+     Each write of the counters first raises a generation number in the keychain and then writes
+     the file carrying it, so a file put back from an older copy is refused.
+  2. **The door remembers every open id, and every recent one.** At start it makes a receipt for
+     each open line, however old, and for each finished pair that Q12 would still hold: `Unsettled`
+     for an open one, the recorded outcome for a finished pair. A run's receipt stays until
      the supervisor acknowledges it, after its ledger line is on disk.
   3. **After a restart a supervisor asks; it never sends a reserved id again.** It reads the receipt
-     of each reserved id its ledger does not explain. No receipt means that id is spent.
+     of each reserved id its ledger does not explain. `InFlight` or `Waiting` makes it wait for the
+     receipt; only "none" means that id is spent.
 - With these, a finished act is never done twice, and removing lines from either file buys nothing.
 
 This file answers attack findings B1 and B2 and shows joint 8 of the review ("the supervisor, the
@@ -50,7 +54,7 @@ counter only rises.** *Held by.* The type: the supervisor can build a request id
 
 | # | Who | Step | Durable? |
 |---|---|---|---|
-| 1 | supervisor | C: raise the mark to (n, start, try 1). Refused in code if n is past Q20 or the breaker is open | full flush |
+| 1 | supervisor | the keychain: raise the run's generation; then C: raise the mark to (n, start, try 1), carrying that generation. Refused in code if n is past Q20 or the breaker is open | the keychain write returns, then full flush |
 | 2 | supervisor | L: "will start", with the request id | written, not flushed |
 | 3 | door | admit, offer if any, verify. Verify asks the owners: no hosted agent of this run lives in that worktree, and no program runs in it | |
 | 4 | door | A: "will do", with this boot's id | full flush, before the effect |
@@ -76,9 +80,10 @@ makes one; the scripted run.
 | Crash after | C | L | A | W | The door holds | The supervisor does | Agents started in total |
 |---|---|---|---|---|---|---|---|
 | 0 | n−1 | nothing for n | nothing | nothing | no receipt | reserves n when the plan next says so | 0, then 1 |
+| inside 1 | the keychain's generation raised; the file still n−1 | nothing for n | nothing | nothing | no receipt | the file's generation is behind the keychain's: the file is refused and the run pauses as section 4 says. Nothing was sent | 0 |
 | 1 | n | nothing for n | nothing | nothing | no receipt | the newest reservation has no line and no receipt: writes "attempt n: lost before its start". n is spent. Reserves n+1 if the limit allows | 0, then 1 as n+1 |
 | 2, 3 | n | will start | nothing | nothing | no receipt | the same: "lost before its start"; n is spent | 0, then 1 as n+1 |
-| 4 | n | will start | will do | nothing, or the program was being started | `Unsettled(Restarted)`; then the door asks the agents' owner for that worktree. An agent of this run alive there gives `Done(SeenAfterRestart)`. The machine booted since the "will do" line (the line carries the boot's id) gives `Failed(did-not-start)`: no process of an earlier boot lives. Anything else stays `Unsettled(Unnamed)`: a program may have been started and could not be named. An agent program runs in its own process group and can outlive the app (VERIFIED `acp/session.rs:446-450`), so "no agent seen" alone is never "did not" | reads the receipt. `Failed`: attempt n failed, counted. `Done`: writes "started" from the receipt. `Unsettled(Unnamed)`: pauses the task and asks the person, who sees the worktree and any program in it | at most 1 |
+| 4 | n | will start | will do | nothing, or the program was being started | `Unsettled(Restarted)`; then the door asks the agents' owner for that worktree. An agent of this run alive there gives `Done(SeenAfterRestart)`. The machine booted since the "will do" line (the line carries the boot's id) gives `Unsettled(Unnamed)`, closed at once as "ended with the machine; whether it started is not known": no process of an earlier boot lives, but the agent may have run and changed the worktree before the machine stopped, so this is never `did-not-start`. Anything else stays `Unsettled(Unnamed)`: a program may have been started and could not be named. An agent program runs in its own process group and can outlive the app (VERIFIED `acp/session.rs:446-450`), so "no agent seen" alone is never "did not" | reads the receipt. Closed by the reboot: attempt n is spent and counted, and n+1 may start. `Done`: writes "started" from the receipt. `Unsettled(Unnamed)`: pauses the task and asks the person, who sees the worktree and any program in it | at most 1 |
 | 5, 6, 7 | n | will start | will do, carrier | the agent runs (under a keeper), or died with the app (before keepers) | the door asks the agents' owner by the carrier's process key: alive gives `Done(SeenAfterRestart)` at the owner's revision; an exit proof gives `Done`, and the conversation is ended or interrupted, which the engine's own rules decide | writes "started" from the receipt; then the attempt is live, or interrupted and resumed by `bot.md` 2.3 | 1 |
 | 8, 9 | n | will start | will do, carrier, done | the same | `Done`, as recorded. **This is the case B1 found: the pair is finished, and a receipt is still made** | writes "started" from the receipt; acknowledges | 1 |
 | 10 | n | will start, started | all but acknowledged | the same | `Done`, not acknowledged | the ledger explains the id: acknowledges it again | 1 |
@@ -91,7 +96,7 @@ most once for one request id, **and the second program asks about that id** (the
 
 | Lost | Then | Result |
 |---|---|---|
-| L "will start" (step 2), with A "will do" on disk | row 1's files, but the door holds a receipt | the supervisor reads the receipt of its newest reservation before calling it lost, and adopts what it says. The boot's id on the "will do" line differs from this boot's, which proves every earlier process is gone, so `settled` says `Failed(did-not-start)` or `Done` |
+| L "will start" (step 2), with A "will do" on disk | row 1's files, but the door holds a receipt | the supervisor reads the receipt of its newest reservation before calling it lost, and adopts what it says. The boot's id on the "will do" line differs from this boot's, which proves every earlier process is gone, so `settled` says `Done`, or the closed `Unsettled(Unnamed)` of row 4 |
 | A outcome or carrier (steps 6, 8) | row 4's files | as row 4, with one difference: an agent may have started at step 5 and died with the machine. The boot's id says nothing of an earlier boot runs, so attempt n is spent as "ended with the machine; whether it started is not known", never `did-not-start`, and n+1 may start |
 | L "started" (step 10) | rows 8, 9 | as rows 8, 9 |
 | L "started" (step 10) with A "acknowledged" on disk | cannot happen: step 10 is flushed before step 11 | |
@@ -102,8 +107,27 @@ So the last column of section 3 holds for a process crash. After a power cut bet
 it is **at most one agent alive, two started in total**, under two attempt ids, never both alive;
 the second counts against the limit (Q20) like any attempt. Making it one would need a flush of the
 carrier before the agent can do anything, which the agent's own start does not wait for. The model
-of [joints.md](joints.md), J8, enumerates 864 crash and power-cut scenarios: none runs an id twice,
-loses a finished act or passes the limit; 104 power cuts start two agents in total.
+of [joints.md](joints.md), J8, enumerates 2,704 scenarios (two crash points, four kinds of stop,
+the ledger kept or deleted, the counters kept or put back): none runs an id twice, runs a spent id,
+loses a finished act, says "did not start" of an agent that ran, or passes the limit; 104 power cuts
+start two agents in total.
+
+### 3.1 The supervisor restarted while the app stays up
+
+The restart guard restarts a supervisor that panicked (processes.md 3.1). The app, the door and its
+in-flight table live on, and an act the supervisor sent goes on without it: a waiting act belongs to
+its card, and from the log step on the door's own task carries it.
+
+| The supervisor stopped | The query answers | The supervisor does |
+|---|---|---|
+| after step 1 or 2, before it sent the act | none | "lost before its start"; n is spent, n+1 if the limit allows |
+| at step 3, the act waiting on a card | `Waiting(card)` | waits; when the person answers, the receipt says what happened. Under record D5 this is the usual case, not an edge |
+| at steps 4 to 8, the act on the door's task | `InFlight`, then the receipt | waits; then as rows 4 to 9 |
+| at step 9 or later | the receipt | as rows 8 to 11 |
+
+Without the two middle answers the restarted supervisor spends an id whose card the person can still
+press, reserves n+1, and the first card then starts an agent under a spent id beside the second (J8:
+56 scenarios, every one a supervisor restart).
 
 ## 4. When the files disagree for another reason
 
@@ -120,6 +144,7 @@ win and the run pauses with one sentence.** *Held by.* One suite case per row of
 | a hosted agent of this run is alive and no ledger line explains it | lines removed while it ran | the same pause; the person can end the agent. The door's verify step already refuses a second agent in that worktree, whatever the files say |
 | lines with another installation's id | a vault shared by two computers | ignored for state, shown as that computer's record. Nothing is resumed from them |
 | the ledger changed while the supervisor ran | Git wrote the file under it | every append names the size and identity the supervisor last saw (`persistence.md` R-PERS-3); a mismatch makes it fold again, and the rows above apply |
+| the counters' generation is not the keychain's | an older copy put back (a task agent's shell running `cp`, a backup, a sync), or a crash between the two writes of step 1 | the run pauses: "The counters of this run do not match this computer's record." The file is never read for limits; the person can end the run or allow it again, which writes a new generation |
 | the counters fail their keyed hash | another program wrote them | as the core spec says for an allowance: the playbook shows as "new on this computer", and nothing runs unattended until the person allows it again |
 
 ## 5. The other steps of a run
@@ -138,7 +163,7 @@ Each follows section 2: reservation in C, line in L, act through the door, line 
 ## 6. What this costs, and what it does not cover
 
 - **Cost.** Two more flushed writes per reserved step, the reservation and the ledger's "started",
-  each one flush (M14). A step of a run takes seconds to minutes.
+  each one flush (M14), and one keychain write (Q54). A step of a run takes seconds to minutes.
 - **A spent reservation.** A crash in the window between step 1 and step 4 costs one attempt of Q20
   without running it. The window is one flush and the door's admit and verify. This is the price of
   never sending a reserved id twice, and it is the safe direction.

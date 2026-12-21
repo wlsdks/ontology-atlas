@@ -55,7 +55,7 @@ process the same thing.
   call site and no browser fake changes when a family moves behind the dispatcher. Tauri accepts any
   function of an invoke as its handler (VERIFIED `Builder::invoke_handler`,
   `tauri-2.13.1/src/app.rs:1852-1858`); the handler reads the name and the body
-  (`src/ipc/mod.rs:543`, `:561`) and answers through the resolver (`:392`). The fakes of the browser
+  (`src/ipc/mod.rs:554`, `:572`) and answers through the resolver (`:408`). The fakes of the browser
   tests answer by name in JavaScript before Rust is reached (VERIFIED at
   `abd83933b4`, `tests/e2e/work-status-bridge.ts:233-321`).
 - **A shell command is not an operation.** A command that needs the window, the tray or the app
@@ -142,22 +142,34 @@ names a revision no owner raised and fails.
   judge and the person decide about the exact targets the offer names. "Ask the person" is
   not a failure: it puts a card in *Needs you* and the reply is of kind `waiting`, not a failure ([detail/errors.md](detail/errors.md), section 3; there `already-so` is an outcome and `timed-out` a reason for unsettled, so neither is a failure code). Every act carries a
   request id from its caller, and the door alone handles it. The id is entered as "in flight" at
-  admit, before the offer, with a hash of the input. A second call with the same id has three cases:
+  admit, with a hash of the input; for an act a person confirms, admit is the press, and the offer's
+  id is part of that input (see Offer). A second call with the same id has three cases:
   the first is done, and its receipt is answered; the first is still running, and the second joins
   it and gets the same receipt; the input differs, and it is refused with `request-id-reused`. Without the
   second case a retry after a timeout would run the act twice, which is what the id exists to stop.
   A run derives the id from run, task, attempt, step and **try**. Two calls exist, and they differ.
   *Sending* an act with an id the door holds returns the held receipt and does nothing. *Reading* a
-  receipt is a query: it answers the receipt or "none", and never admits anything. A supervisor
-  that restarts uses only the query: it asks about a reserved id and never sends it again
-  ([bot.md](bot.md), section 2.3). A failure before the log step leaves no receipt, so the door would
+  receipt is a query that never admits anything. It answers one of four things: the receipt;
+  `InFlight`, while the act is between admit and record; `Waiting(card)`, while it waits on a card;
+  or none. The page's *Check again* is this query by name, never a resend. A waiting act belongs to
+  its card, not to its caller's task: if the caller goes away, the card stays and its answer still
+  runs the act. A supervisor that restarts uses only the query: `InFlight` and `Waiting` make it wait
+  for the receipt, only none spends the id, and it never sends a reserved id again
+  ([bot.md](bot.md), section 2.3). Without the two middle answers a supervisor the restart guard
+  restarts inside a living app would spend an id whose card the person can still press, and the act
+  would then run under a spent id ([detail/joints.md](detail/joints.md), J8: 56 scenarios break). A failure before the log step leaves no receipt, so the door would
   admit the id again; a supervisor never resends it after a restart and spends it instead
   ([detail/crash-table.md](detail/crash-table.md), section 3). A failure after the log step is the
   recorded outcome.
 - **Offer.** The offer names the targets; then the cell is applied to them: `Yes` and
   `Within(scope)` go on, `AfterOffer` waits for the offer's id, `Judge` asks the judge with the
   offer, and `Asks` or the judge's `AskPerson` makes a card. For an act a person confirms, the page asks for the offer, shows exactly what it
-  names, and the press sends the offer's id. This is Cleanup's plan id, made general. An offer has
+  names, and the press sends the offer's id. This is Cleanup's plan id, made general. The offer call
+  is a query: it runs admit's first half, so a `Never` cell is refused before it reads, but it carries
+  no request id, takes no claim, enters nothing in flight and writes no line. The press is the act's
+  admit, with its own request id and the offer's id; verify then checks that the targets are still
+  what the offer named. So a person thinking over a dialog holds nothing, and Stop on a process the
+  dialog names is answered at once. An offer has
   **one shape for every act**: a list of targets, each with its id, kind, name, one line of detail
   and whether the act can be undone. So one dialog and one *Needs you* card draw any act, and a new
   act brings no page code. An act may
@@ -165,7 +177,7 @@ names a revision no owner raised and fails.
   request, end the agent with this process key); the door still runs all seven steps. A test
   refuses `OneCall` for an act whose offer can return a target its input did not name.
 - **One act at a time per target.** The door takes a *claim* on each target: an entry in a table,
-  never a lock held across a wait. A claim lasts from admit to record; when the receipt is
+  never a lock held across a wait. A claim lasts from admit (the press, for a confirmed act) to record; when the receipt is
   `Unsettled` and a step line names a program that still carries the effect, it lasts until that
   program's exit proof, which its own deadline bounds (Q5 for Git). That program is a target of its
   own, so ending it is allowed while the claim holds. A second act on a claimed target waits a short bounded time and is
@@ -205,7 +217,12 @@ names a revision no owner raised and fails.
   `Unsettled` means the effect was sent and Atlas cannot tell. It is shown as that, and only an
   observation or the person closes it. Atlas never repeats an unsettled act (invariant I4; SOURCE runtime
   S34 states the same rule for a message whose delivery is not known).
-- **Record.** The outcome line, and the receipt. A receipt whose caller is a run has no time limit
+- **Record.** The outcome line, and the receipt. A receipt that is `Unsettled`, of any caller, has no
+  time limit and no count limit: it is kept until an observation or the person closes it, and
+  counts toward Q13, not Q12. So an unsettled act's id, sent again however late, is answered from
+  its receipt and never admitted. A closed receipt of a person or an agent lives as Q12 says; an id
+  sent after that is new, and the page sends an id again only on `retry`, after a reply that never
+  came. A receipt whose caller is a run has no time limit
   and no count limit: it is kept until the supervisor acknowledges it, which the supervisor does
   only after its own ledger line is on disk, or until the run is ended or removed, which
   acknowledges all of its receipts. The trim of the log carries such lines over, as it carries open
@@ -213,7 +230,7 @@ names a revision no owner raised and fails.
   so, and never drops an unacknowledged line.
 
 **After a crash.** At start the act log is read once, for one purpose: to make a receipt for every
-request id in the kept log. A finished pair of lines gives its recorded result, so a caller that
+open line however old, and for every closed line that Q12 would still hold. A finished pair of lines gives its recorded result, so a caller that
 asks again with that id is answered and nothing runs a second time. A "will do" line with no
 outcome line becomes an unsettled receipt. The joined walk of the ledger and the act log, crash
 point by crash point, is [detail/crash-table.md](detail/crash-table.md). The door then closes it as
@@ -258,7 +275,14 @@ callers.
 **One decider for "does this agent need the person".** An agent in a turn reaches a write two ways:
 it asks its program's permission question before the program writes, or it calls a turn tool that
 is an act. Both are answered by the judge, from the same mandate, so the answer cannot differ by
-the road taken. No scope reads a mandate; the judge alone does. A card that `Asks` or `AskPerson`
+the road taken. Whoever answers the program's permission question, the judge or the person, answers
+it with the act `request_answer` under the conversation's caller, so an automatic Allow passes the
+door and leaves its line in the act log as a press does (one flushed line, M14). "What did Atlas
+allow without me?" is then a read of one log. A vault write in a hosted conversation is the first
+road, never an act: the agent calls the tool server's own write tool, its program asks the
+permission question first because Atlas turns the write consent on for every hosted program
+(`acp/isolation.rs:208-209`), and the written change is recorded in `activity.jsonl` by the tool
+server's contract ([layers.md](layers.md), 7). No scope reads a mandate; the judge alone does. A card that `Asks` or `AskPerson`
 makes belongs to whoever asked: the conversation for an agent in a turn, the run for a run's task
 agent. It is answered by `request_answer` either way.
 
@@ -267,7 +291,7 @@ agent. It is answered by `request_answer` either way.
 | **Read, shared**: a query or a fetch whose file says an agent may read it | `Yes` | `Within(named_by_definition)` | `Judge`: the turn tools its mandate offers (Q25) | the tool server's own, unchanged |
 | **Read, person only**: every other query and fetch, among them consent, grants, settings and the act log | `Yes` | `Never` | `Never` | `Never` |
 | **Own**: Atlas's own records in app data: what the person marked seen or dismissed. A setting is never Own (validation-and-config.md R-CFG-2) | `Yes` | `Yes` | `Never` | `Never` |
-| **Vault**: the person's vault files | `Yes` | `Judge` | `Judge` | the tool server's own rules, unchanged |
+| **Vault**: the person's vault files | `Yes` | `Judge` | `Judge`, on the permission road: the write is the tool server's own tool | the tool server's own rules, unchanged |
 | **Repository**: add or remove a worktree or a branch | `AfterOffer` | `Within(made_by_this_run)` | `Asks` | `Never` |
 | **Process**: signal a program | `AfterOffer` | `Within(own_task_agents)` | `Never` | `Never` |
 | **Agent**: start, prompt, end, answer a request | `Yes` | `Within(own_task_agents)` | `Never` | `Never` |
@@ -337,9 +361,12 @@ catalogue, filtered by the mandate (Q25). So the tool server holds no list of ap
 links none of the app's crates. In the tool server a turn tool is a second branch beside its
 compiled vault tools (`mcp-server/src/dispatch.rs:173`): a name learned from the socket is forwarded
 as conversation, tool and input after the server's own argument checks, and the reply comes back as
-the tool's result. The peer is taken as a handle the kernel pins to one process, the audit token on
-macOS and a process descriptor on Linux, so a process id reused between the connect and the check
-cannot pass. Shown on macOS with three processes: the agent's own tool server is answered; a request
+the tool's result. The tool server mints the request id of each forwarded call and reads the receipt
+by it when a reply is lost; an agent's own retry is a new call, which the act's verify answers (a
+request already answered is `already-so`). The peer is to be taken as a handle the kernel pins to
+one process, the audit token on macOS and a process descriptor on Linux, so a process id reused
+between the connect and the check cannot pass; S17 builds that. Shown on macOS with three
+processes, reading the peer by its process id: the agent's own tool server is answered; a request
 naming another conversation, one that carries a `caller` field, and the same request from a program
 not under the agent are each refused ([detail/joints.md](detail/joints.md), J12).
 
@@ -351,8 +378,10 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
   `workshop-cleanup.log` (Q13, ratchet R10).
 - The two logs in the vault, `llm-audit.jsonl` and `activity.jsonl`, are public vault contracts and
   stay. They gain one optional key naming the act, so one act can be followed across all three.
-- **A line is synced as a vault write is** (`confined-files/src/atomic_write.rs:334`). A power cut
-  may still lose the last lines; that is an accepted risk
+- **A "will do" line is synced before its effect**, as a vault write is
+  (`confined-files/src/atomic_write.rs:334`). Step and outcome lines are written without a sync, so a
+  power cut may lose the last of them; [detail/crash-table.md](detail/crash-table.md) walks each case,
+  and it is an accepted risk
   ([assumptions-and-risks.md](assumptions-and-risks.md)).
 - **Trimming never loses an open act.** The file is trimmed to its newest part (Q13) by writing a
   new file and renaming it. Every "will do" with no outcome is carried over, however old.

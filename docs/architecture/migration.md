@@ -1,5 +1,5 @@
 ---
-title: "Migration: the planned order, twenty-four slices, each shippable alone"
+title: "Migration: the planned order, twenty-eight slices, each shippable alone"
 doc_type: architecture
 status: draft
 area: architecture
@@ -75,7 +75,8 @@ and is already split as far as it can ship.
      ▼                    ▼                       ▼
  S05 S06 S07 S08 S09   S10 S11 S12 S13        S14 S15 S16 S17 S18
  facts, in this order  the door and acts      the turn engine
-     │                    │ (S11 needs S05)       │ (S16 needs S10)
+     │                    │ (S11 needs S05,       │ (S16 and S17
+     │                    │  S12 needs S07)       │  need S10)
      └────────────┬───────┴───────────────────────┘
                   ▼
                  S19                  runs in Rust; attempts resume from files
@@ -86,8 +87,8 @@ and is already split as far as it can ship.
        the keeper       bots for people; the fleet gate
 ```
 
-The three middle tracks can run in parallel after S04, by different people or agents, with the two
-cross-edges shown. Inside the facts track the order is fixed: S05 makes the first owner and its
+The three middle tracks can run in parallel after S04, by different people or agents, with the
+cross-edges shown; every slice's own Needs row is the full list. Inside the facts track the order is fixed: S05 makes the first owner and its
 lanes, S06 adds leases to those lanes, S07 and S09 add owners, S08 brings their signals to the page.
 A fact is declared a query only in the slice that makes its owner; before that it is a fetch over
 today's reader, so no query ever answers from an owner that does not exist yet (T8). The keeper is not on the path to bots: a run is correct from S19, and S20 and S21
@@ -108,14 +109,14 @@ make the common case cheap.
 | On Linux, Windows | the same test on all three. On Windows the deadline ends Git only once S27's job object exists; until then a stuck Git holds one slot of Q4, and the worktree reads "Atlas cannot tell the state of this worktree" |
 | Size | S |
 
-| | **S02. A page reload ends that window's conversations** |
+| | **S02. An agent no screen can answer is ended, not left waiting** |
 |---|---|
-| Does | the page-load hook that already ends the API runner's turns also ends that window's agent programs, by process key |
+| Does | the page-load hook that already ends the API runner's turns also ends, by process key, that window's agent programs that wait on a request: at the reload when one is open, and later when such an agent asks and no window holds its conversation. An agent still working runs on, as today |
 | Owns | `src-tauri/src/lib.rs` (the page-load hook), `acp/session.rs` (a window label per session) |
-| Keeps | everything; today the page loses the conversation on reload and its agent runs on, unanswered, until quit |
-| Fails today | a test that starts a scripted agent for a window and reloads: no agent of that window is left. Today one is (`lib.rs:276-297`) |
+| Keeps | everything, an agent's work in progress included; today the page loses the conversation on reload and an agent that asks runs on, unanswered, until quit |
+| Fails today | a test that starts two scripted agents for a window, one waiting on a request and one working, and reloads: the waiting one is ended, the working one runs on and is ended when it next asks. Today both are left (`lib.rs:276-297`) |
 | Rollback | revert |
-| Later | S16 replaces "ends" with "survives" for the protocol runner |
+| Later | S16 makes the conversation survive the reload for the protocol runner, so its card can be answered again |
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
 | Size | S |
@@ -133,10 +134,10 @@ make the common case cheap.
 
 | | **S25. A newer file is never overwritten or deleted, and two builds keep their own derived files** |
 |---|---|
-| Does | each file of [detail/persistence.md](detail/persistence.md) 2.1's "Today" table gets its kind's behaviour: a record of a larger format number is read as "written by a newer Atlas" and left as it is; a derived file lives under a folder named by its format number, pruned after Q53; a log line of a larger number is kept and counted, and the page shows the count. The harness settings' default for the feature becomes off (R-CFG-3). `llm-audit.jsonl` appends a closing line instead of rewriting its last one. Adds the older-build suite T22 |
-| Owns | `src-tauri/src/harness_improve/runtime/store.rs`; `src-tauri/src/git/recheck.rs`; `src-tauri/crates/agent-undo/src/undo_store.rs`; `src-tauri/src/vault/last_place.rs`; `src-tauri/crates/project-meaning/src/meaning_receipt.rs`; `src-tauri/crates/project-source/src/source_bindings.rs`; `src-tauri/crates/vault-index/src/lifecycle.rs`, `location.rs`; `src-tauri/src/llm_audit.rs`; `src/shared/lib/llm-connection/llm-audit-log.ts`; `src/shared/lib/agent-activity/agent-activity-log.ts` |
+| Does | each file of [detail/persistence.md](detail/persistence.md) 2.1's "Today" table gets its kind's behaviour: a record of a larger format number is read as "written by a newer Atlas" and left as it is; a derived file lives under a folder named by its format number, pruned after Q53; a log line of a larger number is kept and counted by its Rust reader, and the page shows the count; the two vault logs the page still parses itself get this in S28, which moves their readers behind Rust, so no TypeScript is added here. The harness settings' default for the feature becomes off (R-CFG-3). `llm-audit.jsonl` appends a closing line instead of rewriting its last one. Adds the older-build suite T22 |
+| Owns | `src-tauri/src/harness_improve/runtime/store.rs`; `src-tauri/src/git/recheck.rs`; `src-tauri/crates/agent-undo/src/undo_store.rs`; `src-tauri/src/vault/last_place.rs`; `src-tauri/crates/project-meaning/src/meaning_receipt.rs`; `src-tauri/crates/project-source/src/source_bindings.rs`; `src-tauri/crates/vault-index/src/lifecycle.rs`, `location.rs`; `src-tauri/src/llm_audit.rs` |
 | Keeps | every file's current format; a file this build wrote reads as before |
-| Fails today | T22 over the committed files of format +1: (1) the harness settings file is rewritten with a new salt (`harness_improve/runtime/store.rs:186-203`); (2) a recheck journal that does not parse is deleted (`git/recheck.rs:802-807`); (3) a newer undo record's copies are swept (`agent-undo/src/undo_store.rs:926-941,996-1004`); (4) a newer `last-places.json` is replaced from an empty read (`vault/last_place.rs:183-206`); (5) `repair` of a newer `project-sources.json` drops every binding (`source_bindings.rs:253-258`); (6) a second build's index discards the first's (`vault-index/src/lifecycle.rs:419-421`); (7) a `v:2` line of `llm-audit.jsonl` disappears from the page with no count. Each fails today and passes after |
+| Fails today | T22 over the committed files of format +1: (1) the harness settings file is rewritten with a new salt (`harness_improve/runtime/store.rs:186-203`); (2) a recheck journal that does not parse is deleted (`git/recheck.rs:802-807`); (3) a newer undo record's copies are swept (`agent-undo/src/undo_store.rs:926-941,996-1004`); (4) a newer `last-places.json` is replaced from an empty read (`vault/last_place.rs:183-206`); (5) `repair` of a newer `project-sources.json` drops every binding (`source_bindings.rs:253-258`); (6) a second build's index discards the first's (`vault-index/src/lifecycle.rs:419-421`). Each fails today and passes after |
 | Rollback | revert; no file changes format |
 | Deletes | the code paths that delete or overwrite a file they could not read |
 | On Linux, Windows | the same on all three; the suite runs on each runner |
@@ -181,13 +182,13 @@ make the common case cheap.
 
 | | **S28. The page's own vault files move behind Rust** |
 |---|---|
-| Does | `connectors.json`, `rounds.json`, `map-check-schedule.json`, `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read, written and checked for their format by Rust operations; the page keeps their shapes as generated types and asks. Each gets its line in `app-files.toml` with its kind |
-| Owns | `src/shared/lib/connectors/`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts`; `src-tauri/src/vault/save_over.rs` |
-| Needs | S04 |
+| Does | `connectors.json`, `rounds.json`, `map-check-schedule.json`, `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read, written and checked for their format by Rust operations, and so are the two vault logs the page reads, `llm-audit.jsonl` and `activity.jsonl`, whose Rust reader keeps and counts a line of a newer format (the log kind of [detail/persistence.md](detail/persistence.md) 2.1); the page keeps their shapes as generated types and asks. Each gets its line in `app-files.toml` with its kind |
+| Owns | `src/shared/lib/connectors/`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts`; `src/shared/lib/llm-connection/llm-audit-log.ts`; `src/shared/lib/agent-activity/agent-activity-log.ts`; `src-tauri/src/vault/save_over.rs` |
+| Needs | S04, S25 (its suite T22) |
 | Keeps | each file's bytes and format; every screen that shows them |
-| Fails today | the architecture test "the page parses no vault file": six page parsers each with their own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`, `src/entities/library-round/model/round-store.ts:110`) fail it. After, the page holds none |
+| Fails today | the architecture test "the page parses no vault file": eight page parsers each with their own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`, `src/entities/library-round/model/round-store.ts:110`, the two log readers) fail it; and a `v:2` line of `llm-audit.jsonl` disappears from the page with no count (T22). After, the page holds none |
 | Rollback | revert |
-| Deletes | the six page parsers and their version rules |
+| Deletes | the eight page parsers and their version rules |
 | On Linux, Windows | the same on all three |
 | Size | M |
 
@@ -256,14 +257,14 @@ make the common case cheap.
 
 | | **S10. The act door and the act log; Cleanup moves onto it** |
 |---|---|
-| Does | the door half of `act-door`: the seven steps, the proofs, the claim table, receipts, the log writer with its exclusive file lock (Q43), a task of the door's own for every act from its log step on, request ids entered at admit (a second call joins the first), the start-up read of unfinished lines, the authority table and tests T7, T9, T10, T21. Cleanup becomes its first act family; `workshop-cleanup.log` is read once into the act log as settled lines and then deleted |
+| Does | the door half of `act-door`: the seven steps, the proofs, the claim table, receipts, the log writer with its exclusive file lock (Q43), a task of the door's own for every act from its log step on, request ids entered at admit (a second call joins the first), the start-up read of unfinished lines, the authority table and tests T7, T9, T10, T21. Cleanup becomes its first act family; `workshop-cleanup.log` is read once into the act log as settled lines and left in place |
 | Owns | `act-door`; `work_status/cleanup/` |
 | Keeps | Cleanup exactly: the same dialog, the same Put back, the same ten-minute offer (Q14) |
 | Fails today | (1) calling `perform` without the two proofs does not compile; (2) a test stops the process between the log line and the effect, starts again, and finds an unsettled receipt and no second effect; today nothing reads the log back; (3) a planted effect outside the door is refused by lint; (4) the caller's task is dropped after the log line, and the act still reaches its record step; (5) two calls with one request id while the first runs reach the effect port once; (6) the log is trimmed with one open "will do" as its oldest line, and the next start still finds it; (7) test T21 over Cleanup's acts: a crash after each step leaves a receipt that is true, and "did not" is never answered while the program that carries the effect is alive |
 | Record | D1, D6 |
 | Rollback | revert; the old log file is left in place and is on the app-data inventory until the slice after |
-| Deletes | `workshop-cleanup.log` after its one read; Cleanup's own log writer (`work_status/cleanup/act_log.rs`) |
-| On Linux, Windows | Linux: `fsync`, whose reach into the disk cache is [detail/joints.md](detail/joints.md), DC3. Windows: `FlushFileBuffers`, no folder flush. The crash test runs on all three |
+| Deletes | Cleanup's own log writer (`work_status/cleanup/act_log.rs`). The old log file itself is deleted by S11, so a rollback of this slice still finds it |
+| On Linux, Windows | Linux: `fsync`, whose reach into the disk cache is [detail/joints.md](detail/joints.md), DC3. Windows: `FlushFileBuffers`, no folder flush. The crash test runs on all three; Cleanup is not built on Windows (`work_status/cleanup.rs:12-16`), so there it runs with the door suite's probe act, a test-only act whose effect is inside the app |
 | Size | M |
 
 | | **S11. Process acts** |
@@ -274,19 +275,19 @@ make the common case cheap.
 | Fails today | the reuse fixture: the offer names key K, the process is replaced by another with the same number, the act is refused and nothing is signalled. A process that ignores the signal gives `Unsettled`, not "stopped". Ratchet R5 falls |
 | Rides on it | Running's slice 3 (jobs and the computer: ports, Stop) |
 | Rollback | revert |
-| Deletes | the stop paths that signal without an offer |
+| Deletes | the stop paths that signal without an offer; `workshop-cleanup.log`, which S10 read and left in place |
 | On Linux, Windows | Linux: `pidfd`, no window. Windows: the end goes through the job object of S27 and has no graceful step, so End says "Ends it at once" before the press |
 | Size | S |
 
 | | **S12. Worktree acts** |
 |---|---|
-| Does | add, remove and move-to-Trash of a worktree as acts with a worktree target; the fix worktree's own remover (no offer, no act log line, force only when the person chose Discard) goes through the door; both Git removals run through `git/runner.rs` with a deadline (Q5) and their own process group, where today `git worktree remove` runs with neither (`work_status/cleanup/act.rs:66-79,213`, `workarounds/fix_worktree/repository.rs:106-117`) |
+| Does | add, remove and move-to-Trash of a worktree as acts with a worktree target; the fix worktree's own remover (no offer, no act log line, force only when the person chose Discard) goes through the door. Cleanup's `git worktree remove` (`work_status/cleanup/act.rs:66-79,213`) and the fix worktree's removal, which deletes its folder itself and then runs `git branch -d` or `-D` (`workarounds/fix_worktree.rs:336-352`), both run Git through `git/runner.rs` with a deadline (Q5) and their own process group; today neither has a deadline (`workarounds/fix_worktree/repository.rs:106-117`) |
 | Owns | `repository-state/src/operations/`; `src-tauri/src/workarounds/fix_worktree/`; `work_status/cleanup/act.rs` |
 | Needs | S07, S10 |
 | Fails today | a worktree with unmerged work: the offer says so, and a caller of kind "run" is refused. Today the fix worktree is removed with `--force` and no log line |
 | Rides on it | Running's slice 4 (worktrees managed) and slice 6 (review one unmerged branch, as a fetch) |
 | Rollback | revert |
-| Deletes | the fix worktree's own remover; both unbounded `git worktree remove` calls |
+| Deletes | the fix worktree's own remover; Cleanup's unbounded `git worktree remove` and the fix worktree's Git calls with no deadline |
 | On Linux, Windows | Windows: a removal can fail on a file another program holds open: `outside` with `git-failed`, and a part-done removal is `Unsettled` showing what is there |
 | Size | S |
 
@@ -331,7 +332,7 @@ make the common case cheap.
 | Owns | `turn-engine/src/protocol/`; `turn-judge`; `acp/session.rs` becomes the holder |
 | Needs | S10, S14, S15 |
 | Keeps | every feature: the goldens of S14 must pass on the Rust runner |
-| Fails today | the engine's suite, with no page running: a request outside the mandate is refused; a card stays open across a page reload and is answered once from either screen. Thread count per conversation is 0 (Q17) |
+| Fails today | the engine's suite, with no page running: a request outside the mandate is refused; a card stays open across a page reload and is answered once from either screen; the judge's automatic Allow leaves a `request_answer` line in the act log, as a press does; one vault write sent down both roads (the program's permission question and a turn tool) gets one verdict from one judge call. Thread count per conversation is 0 (Q17) |
 | Walk | each supported agent program, switch on, a full conversation with a permission card |
 | Rollback | the switch, per agent program |
 | Deletes | nothing until S18; `acp/session.rs` keeps only the holder |
@@ -342,7 +343,8 @@ make the common case cheap.
 |---|---|
 | Does | `agent_start`, `agent_prompt`, `turn_cancel`, `agent_end` as acts; the turn socket with its peer check; turn tools offered from the catalogue by the mandate (Q25); `acp_send(line)` is deleted; `agent-programs` gets its first adapters and the page's lists of agent programs become generated. Adds T11 and T13 |
 | Owns | `turn-engine/src/operations/`; `src-tauri/src/transports/turn_socket.rs`; new crate `agent-programs` |
-| Fails today | (1) a peer that is not under the conversation's agent is refused, with the right token or without; (2) the 41st hosted agent is refused by name (Q16); (3) ending an agent whose program ignores the signal answers `Unsettled` after Q22; (4) a send whose write passed its deadline mid-line is `Unsettled`, where today it is reported "not sent" (`acp/session.rs:196-204`) |
+| Needs | S10, S16 |
+| Fails today | (1) a peer that is not under the conversation's agent is refused, with the right token or without; (2) the 41st hosted agent is refused by name (Q16); (3) ending an agent whose program ignores the signal answers `Unsettled` after Q22; (4) a send whose write passed its deadline mid-line is `Unsettled`, where today it is reported "not sent" (`acp/session.rs:196-204`); (5) the tool server mints the request id of each forwarded call, and a reply lost on the socket is answered from the receipt by that id |
 | Record | D5 (the part about a person starting and ending agents from Running), D8 |
 | Rides on it | Running's slice 5 (end one; start one here) |
 | Rollback | revert; S16's switch still chooses the client |
@@ -367,8 +369,9 @@ make the common case cheap.
 |---|---|
 | Does | creates `standing-work` and `run-plan`; built-in rounds leave the page timer and run from the supervisor's clock while the app is open; the ledger's fold is the run's state, the report queue included (`report` is an act whose effect is a ledger line); request ids carry a try; a resume is checked against its four conditions (Q42); a scripted planner and scripted agents drive the supervisor in tests |
 | Owns | two new crates; `src/views/library/lib/rounds/use-rounds-runner.ts` loses its runner |
+| Needs | S10, S12, S17 |
 | Keeps | every built-in round and its ceilings; record `0e82da66` (only while the app is open) |
-| Fails today | (1) a scripted run of one task, aborted after each of the eleven steps of [detail/crash-table.md](detail/crash-table.md) 2 in turn, then a second app program on the same app data and vault: for every crash point the scripted agent-program port starts at most one agent for attempt n across both programs; after a crash at steps 4 to 9 the second program calls the receipt query for that id and never sends it; after a crash at steps 8 or 9 the ledger gains "started" from the receipt. Today a pass records nothing before it ends: its reservation lives in memory only (VERIFIED `src/features/work-run/model/work-run-store.ts:153`; `src/views/library/lib/rounds/use-rounds-runner.ts:474-483`), the due time moves on only after the pass (`:799`) and its ledger line is written last (`:800`), so after a stop mid-pass the round is due again and its pass runs a second time; (2) stop it mid-attempt: the attempt is interrupted and resumed on the same branch, and is not counted as failed; (3) a scripted planner that asks for one attempt beyond Q20 is refused (I15); (4) stop the app after a task agent's report was answered "received": after restart the report is in the queue; (5) an attempt is not resumed while its old agent has no exit proof, and one resume past Q42 counts the attempt as failed; (6) a power cut simulated by dropping every unflushed line after step 11: the run does not pause with "changed outside Atlas"; (7) a power cut between steps 5 and 8: at most one agent alive and two started in total, under two attempt ids ([detail/crash-table.md](detail/crash-table.md) 3). Today a reload stops the round |
+| Fails today | (1) a scripted run of one task, aborted after each of the eleven steps of [detail/crash-table.md](detail/crash-table.md) 2 in turn, then a second app program on the same app data and vault: for every crash point the scripted agent-program port starts at most one agent for attempt n across both programs; after a crash at steps 4 to 9 the second program calls the receipt query for that id and never sends it; after a crash at steps 8 or 9 the ledger gains "started" from the receipt. Today a pass records nothing before it ends: its reservation lives in memory only (VERIFIED `src/features/work-run/model/work-run-store.ts:153`; `src/views/library/lib/rounds/use-rounds-runner.ts:474-483`), the due time moves on only after the pass (`:799`) and its ledger line is written last (`:800`), so after a stop mid-pass the round is due again and its pass runs a second time; (2) stop it mid-attempt: the attempt is interrupted and resumed on the same branch, and is not counted as failed; (3) a scripted planner that asks for one attempt beyond Q20 is refused (I15); (4) stop the app after a task agent's report was answered "received": after restart the report is in the queue; (5) an attempt is not resumed while its old agent has no exit proof, and one resume past Q42 counts the attempt as failed; (6) a power cut simulated by dropping every unflushed line after step 11: the run does not pause with "changed outside Atlas"; (7) a power cut between steps 5 and 8: at most one agent alive and two started in total, under two attempt ids, and the first is shown as "ended with the machine; whether it started is not known", never "did not start" ([detail/crash-table.md](detail/crash-table.md) 3); (8) the restart guard restarts the supervisor while its `agent_start` waits on a card: the query answers `Waiting`, no second card is made, and the person's press starts the agent under the reserved id (crash-table 3.1); (9) the counters file is put back from a copy taken before the run: the run pauses and reserves nothing; a crash between the keychain write and the file does the same. Today a reload stops the round |
 | Rollback | revert; the page runner returns with it |
 | Deletes | the page runner in `use-rounds-runner.ts` |
 | On Linux, Windows | the same on all three; Windows has no in-app update, so an update never cuts a run there |

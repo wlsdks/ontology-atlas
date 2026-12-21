@@ -102,7 +102,7 @@ the table.
 |---|---|---|
 | a query, a fetch | answered if it returns before stage 5; else `app-closing` | cancelled; it changed nothing |
 | an act before its log step | refused `app-closing`; nothing happened; no receipt | |
-| an act after its log step | runs on; the door's task is not cancelled | found `Unsettled(Restarted)` at start, then settled by its observe function |
+| an act after its log step | runs on; the door's task is not cancelled | found `Unsettled(Restarted)` at start, then settled by its `settled` |
 | a turn | stage 3 | interrupted; resumed or shown by the engine's rules |
 | a run | stage 2 | resumed from the counters and the ledger |
 | a lane's read | finishes or is cancelled | its helper program is killed with its group |
@@ -122,7 +122,7 @@ code having run.**
 |---|---|---|
 | scratch files | 2 | the folders of earlier starts are removed |
 | temporaries beside a vault file | when the vault opens | the sweep by exact name shapes (`persistence.md` R-PERS-5) |
-| an open act | 5 | a receipt `Unsettled(Restarted)`, then the observe function |
+| an open act | 5 | a receipt `Unsettled(Restarted)`, then its `settled` |
 | a socket file with no listener | 7 | a connect is refused, then the file is removed |
 | a hosted agent or a keeper still alive | 7 | found from the kernel and proved; offered to the person, never signalled without an act |
 | a helper program of Atlas still alive | 6 | none should be: they die with their group. One found by process key and start time is ended as Atlas's own |
@@ -190,7 +190,7 @@ programs through the process port: see lifecycle.md R-LIFE-5"). A ratchet counts
 | Whose | At its deadline or when asked | Never |
 |---|---|---|
 | **Atlas's own read-only helper** (a Git read, a probe, a list call) | KILL to its group, at once. It holds nothing worth saving | |
-| **Atlas's own program with an effect** (a Git write) | TERM to its group, wait lc-3 (2 s), then KILL. The act is `Unsettled` until its observe function has read the result | a silent retry |
+| **Atlas's own program with an effect** (a Git write) | TERM to its group, wait lc-3 (2 s), then KILL. The act is `Unsettled` until its `settled` has read the result | a silent retry |
 | **A hosted agent Atlas started** | TERM to its group, wait Q22. Then, for the person's End (`agent_end`) or a failed conversation actor: the receipt is `Unsettled(TimedOut)` with how many programs ended and how many still run, and `agent_end` is offered again: its second offer, made because the first settled `Unsettled(TimedOut)`, ends the group at once, names the programs still running and says unsaved work in them is lost. One verb, `end`, with two offers, keeps R-NAME-5's closed verb list. At quit with no keeper, or after a start that failed before anyone saw the conversation: KILL to the group, logged as a step line first, and at the next start one card says which agent was ended at once. With a keeper (S21) quit ends nothing | a KILL the person did not press while a person can still press one |
 | **A program Atlas did not start** | TERM to that one process, by process key, after the act's verify step | a signal to a group; a KILL; a bare process id |
 

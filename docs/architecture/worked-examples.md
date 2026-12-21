@@ -95,7 +95,7 @@ one window does.
 | 2 | The request names an act the tool call would do. The door's admit step reads that act's cell for the caller kind "agent in a conversation": `Never` is refused at once, before any read and before the judge | R-TURN-6, I14 |
 | 3 | For a `Judge` cell, the judge answers from the mandate fixed when the turn began and the facts handed to it (`JudgeFacts`: the target inside the vault, undo ready, the removal budget). It has no I/O | R-TURN-4, R-TURN-5, I8 |
 | 4 | A fact the judge needs and cannot know never allows: the answer is `AskPerson` | R-TURN-7 |
-| 5 | Allowed: the engine composes the answer line and writes it through `AgentLink`. A write past its deadline mid-line is `Unsettled`, never "failed" | R-TURN-3, R-EVT-9 |
+| 5 | Allowed: the judge's answer is the act `request_answer` under the conversation's caller, through the door's seven steps as in step 7, so an automatic Allow is logged as a press is. Its do step writes the line through `AgentLink`; a write past its deadline mid-line is `Unsettled`, never "failed" | I2, I6, R-TURN-3, R-EVT-9 |
 | 6 | Ask the person: the card is a level the conversation owns. Its topic's revision rises; every window draws it from the one offer shape | R-TURN-9, R-PAGE-17, I16 |
 | 7 | The person presses Allow once: one act `request_answer` with one request id passes the door's seven steps: admit, offer, verify the request is still open, log, do (write the line), settle (the agent's next line, Q46), record | R-PAGE-16, I2, I6, I5 |
 | 8 | A second window's answer gets `already-so`; no mandate can choose a lasting allow for the person | R-TURN-9, R-TURN-8 |
@@ -142,11 +142,11 @@ will meet.
 | 5 | `activity.jsonl` is a log with a format: a line from a newer build is kept and counted by any reader | [detail/persistence.md](detail/persistence.md) 2.1, T22 |
 | 6 | The app learns of the change by a file notice to the owner of the vault's derived index, which re-reads the file and raises the revision of the vault's topic (today's `vault-changed` becomes that topic, [events.md](events.md) 9) | I1, R-EVT-7 |
 | 7 | The signal carries no content; the page asks the index for what it shows | I7, R-PAGE-13, R-PAGE-11 |
-| 8 | Inside a hosted conversation the same change is a turn tool instead: it reaches the app's door over the turn socket, as an act of class Vault with the `Judge` cell for an agent, and is logged before it is done | [acts.md](acts.md) 5 and 6, I2, I6 |
+| 8 | Inside a hosted conversation the same tool writes in the same way. Atlas turns the program's write consent on (`acp/isolation.rs:208-209`), so before the write the program asks its permission question, which the judge answers on the road of the second example; the write itself stays the tool server's and is recorded in `activity.jsonl`, not the act log | [acts.md](acts.md) 5, R-TURN-6 |
 
 **What leaves the code.** The batch that `vault-changed` carries to the page, when the vault's
 domain joins the hub ([events.md](events.md) 9); the page's own parsers of vault files (S28); the page's silent skip of a newer
-activity line (S25). **Slices.** S25, S27, S28; the vault's topic follows the hub of S08.
+activity line (S28). **Slices.** S25, S27, S28; the vault's topic follows the hub of S08.
 
 ---
 

@@ -83,7 +83,7 @@ One word per thing. Every file of this package uses only these words. A word the
 | **Read class** | whether an agent may read a query (`Shared`) or only the person (`PersonOnly`, the default) | visibility |
 | **Mint** | one of three values that alone can make a caller, each handed to one transport module | capability token |
 | **Scope** | a named pure function that says which targets a caller may touch, from facts alone: its own task agents, its own attempt, what this run made, a branch merged or clean, a target named by the bot's definition. It never reads a mandate; that is the judge's | policy predicate |
-| **Receipt** | the recorded result of one act, kept under its request id | idempotency record |
+| **Receipt** | the recorded result of one act, kept under its request id. The receipt query answers it, `InFlight` while the act runs, `Waiting` while it waits on a card, or none | idempotency record |
 | **Unrecorded stop** | the one exception to "logged before done": a stop that ran while the act log could not be written. It is marked so on screen, and a note line is written when the log returns (record D7) | emergency stop |
 | **Unsettled** | a receipt's value when Atlas cannot tell whether the effect happened. Only an observation or the person closes it | in doubt |
 | **Act log** | the append-only local file of every act: one line before it and one after | audit log |

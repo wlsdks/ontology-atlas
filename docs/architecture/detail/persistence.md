@@ -127,7 +127,7 @@ are written; these break the kind they belong to and change in the slice named:
 | `last-places.json` | derived | another `v` reads as none, then the next save writes the whole file from that empty read (`vault/last_place.rs:183-206`) | S25 |
 | `project-meaning.json`, `project-sources.json` | record | an added key is malformed, and `repair` of the bindings drops every project's binding (`project-source/src/source_bindings.rs:253-258`) | S25 |
 | the derived index | derived | another `user_version` discards and rebuilds, so two builds rebuild on every switch (`vault-index/src/lifecycle.rs:419-421`) | S25 |
-| `llm-audit.jsonl`, `activity.jsonl` | log | the page skips a line of another `v` with no count, so what left the computer reads shorter (`src/shared/lib/llm-connection/llm-audit-log.ts:172`, `agent-activity-log.ts:37-57`); `llm-audit` also rewrites its last line in place (`llm_audit.rs:293-307`), against R-PERS-2 | S25 |
+| `llm-audit.jsonl`, `activity.jsonl` | log | the page skips a line of another `v` with no count, so what left the computer reads shorter (`src/shared/lib/llm-connection/llm-audit-log.ts:172`, `agent-activity-log.ts:37-57`); `llm-audit` also rewrites its last line in place (`llm_audit.rs:293-307`), against R-PERS-2 | S25 for the writer, S28 for the page's readers |
 | `workshop-cleanup.log` | log | today's act log has no format and no reader; the act log replaces it, and the first build with the act log reads the old file once into it as settled lines | S10 |
 | `connectors.json`, `rounds.json`, `map-check-schedule.json`, `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | record, log | written and parsed by the page, each with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), against "the page reads no note" | S28 |
 
@@ -210,7 +210,7 @@ their own last line, and a flush only where a lost line would let something run 
 | Left behind | By | What the next reader does |
 |---|---|---|
 | a temporary beside a target | a crash between steps 1 and 5 of a replace | nothing reads it: its name starts with a dot and has a fixed shape. The vault-open sweep removes names of exactly those shapes (`temporary_name.rs:1-14`), never a file that merely mentions the marker |
-| the old file | a crash before the rename | reads the old file. The act that was writing is `unsettled` or "did not", by its own observe function |
+| the old file | a crash before the rename | reads the old file. The act that was writing is `unsettled` or "did not", by its own `settled` |
 | a last line with no line feed, or one that does not parse | a crash or a full disk inside an append | skips it and counts it. The next append first writes a line feed if the file does not end with one. The file is never rewritten to repair it |
 | a log over its size | normal growth | trimmed by writing the kept lines to a new file and renaming it; an open "will do" is always kept (`failure-modes.md` 7.2) |
 | some files of a change that touches several | a crash in the middle of an act on several files | there is no transaction across files. Each file is whole. The act writes in an order in which every prefix is valid (the new file before the link to it; the link removed before the file), and its receipt lists what was done per file. The agent undo store restores a turn's files |

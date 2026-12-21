@@ -79,7 +79,7 @@ Where the crash falls inside one act:
 | after the result line | both | a receipt with the recorded result, so a supervisor that asks about that request id is answered, and nothing is sent a second time | changed |
 | while the door trims the act log | the old file, whole: the trim writes a new file and renames it over the old ([acts.md](acts.md) 7) | as for the old file | unchanged |
 
-The door closes an open line through the act's own observe function, the one its settle step uses.
+The door closes an open line through the act's own `settled`, the one its settle step uses.
 It answers *happened*, *did not* or *cannot tell*. "Did not" is allowed only when whatever carried
 the effect is proven gone: an effect inside the app died with it; an effect run by a program needs
 that program's exit proof. Everything else stays `Unsettled` for an observation or the person.
