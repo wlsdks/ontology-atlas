@@ -121,8 +121,13 @@ is the following.
 The two pnpm settings need pnpm 10.26 or later; `packageManager` in the root
 `package.json` pins the version, and every CI job activates that version
 through Corepack. `cargo update` takes the newest official release of each
-crate in `src-tauri/Cargo.lock` on the day it runs, and a build with `--locked`
-resolves nothing.
+crate in `src-tauri/Cargo.lock` (never a pre-release or a yanked version) on
+the day it runs, and a build with `--locked` resolves nothing. Every build of
+something a person installs passes `--locked`: the app on each system
+(`tauri build -- --locked`), the MCP program and the site data program. A build
+that would change the lock file stops instead. A contract test
+(`github-action-pins.contract.test.ts`) refuses a `tauri build` or
+`cargo build` in `package.json` or a workflow without it.
 
 pnpm checks a locked version again whenever it resolves, for example on
 `pnpm add`. No version is excluded from the trust policy today. If one must

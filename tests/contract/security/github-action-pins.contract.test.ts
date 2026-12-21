@@ -72,6 +72,34 @@ describe("GitHub Actions supply chain pinning", () => {
     expect(bunSteps, "a workflow installs Bun for a server that no longer needs it").toEqual([]);
   });
 
+  it("builds what ships from the committed Cargo.lock, never a fresh resolve", () => {
+    // Cargo has no setting that makes `--locked` the default, so each build names it. Tauri passes
+    // what follows `--` to Cargo and adds no `--locked` of its own.
+    const unlocked = (command: string) =>
+      command
+        .split(/\n|&&|;/)
+        .map((part) => part.trim())
+        .filter((part) => !part.startsWith("#") && /\b(?:tauri|cargo) build\b/.test(part))
+        .filter((part) => !(part.includes("tauri build") ? /\s--\s(?:\S+\s)*--locked\b/ : /\s--locked\b/).test(part));
+    expect(unlocked("pnpm mcp:build-binary && pnpm tauri build --bundles nsis")).toHaveLength(1);
+    expect(unlocked("pnpm tauri build --locked --bundles app")).toHaveLength(1);
+    expect(unlocked("cargo build --release -p mcp-server")).toHaveLength(1);
+    expect(unlocked("pnpm tauri build --bundles app --config '{}' -- --locked")).toEqual([]);
+    expect(unlocked("cargo build --release --locked -p mcp-server")).toEqual([]);
+
+    const scripts: Record<string, string> = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).scripts;
+    const sources = [
+      ...Object.entries(scripts).map(([name, command]) => ({ path: `package.json ${name}`, source: command })),
+      ...ACTION_ROOTS.flatMap(yamlFiles).map((path) => ({ path, source: readFileSync(join(ROOT, path), "utf8") })),
+    ];
+    const builds = sources.flatMap(({ path, source }) =>
+      source.split("\n").filter((line) => /\b(?:tauri|cargo) build\b/.test(line)).map(() => path),
+    );
+    expect(builds.length, "if no build is found this gate guards nothing").toBeGreaterThan(4);
+    const found = sources.flatMap(({ path, source }) => unlocked(source).map((part) => `${path}: ${part}`));
+    expect(found, "a build without `--locked` may take crate versions nobody reviewed").toEqual([]);
+  });
+
   it("verifies the registry publisher's bytes before it receives the OIDC assertion", () => {
     const publish = readFileSync(join(ROOT, ".github/workflows/publish-mcp-registry.yml"), "utf8");
     expect(publish).toMatch(/MCP_PUBLISHER_VERSION: v\d+\.\d+\.\d+\n/);
