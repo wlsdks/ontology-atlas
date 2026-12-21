@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use name_match::narrowing::{FilterKey, GitMarks, NarrowedAsk};
 use name_match::wire::{self, Answer, Ask, NameList};
 use name_match::{MatchField, ProjectMatchSource, ProjectPage, SearchFilter, SearchPage, Stopped};
 use serde::{Deserialize, Serialize};
@@ -18,9 +19,14 @@ use super::pool::{Pool, run_on};
 use super::protocol::{OpenVaultError, RequestKind, RequestStamp};
 use super::requests::Cancellation;
 use super::snapshot::{KindByName, PreparedSnapshot};
+use filters::{
+    FilteredSearchRequest, OfferedRow, SetAsideRow, ValueCountRow, offer_words, reply_parts,
+    resolve,
+};
 
 pub(crate) mod desk;
 pub(crate) mod documents;
+pub(crate) mod filters;
 
 #[cfg(test)]
 pub(crate) use documents::{
@@ -100,6 +106,21 @@ pub(crate) struct SearchReply {
     /// `total` per node kind.
     #[cfg_attr(test, ts(type = "Partial<Record<NodeKind, number>>"))]
     pub total_by_kind: BTreeMap<String, u32>,
+    /// Every concept of the revision, before any filter or query: the head reads "{total} of
+    /// {conceptCount}".
+    pub concept_count: u32,
+    /// Per value of the counted filter, in its pill's order; present when a request names one.
+    #[cfg_attr(test, ts(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub counts: Option<Vec<ValueCountRow>>,
+    /// The one offered row; present when the typed words name a value.
+    #[cfg_attr(test, ts(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offered: Option<OfferedRow>,
+    /// Active values that narrowed nothing, and why.
+    #[cfg_attr(test, ts(optional, as = "Option<Vec<SetAsideRow>>"))]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub set_aside: Vec<SetAsideRow>,
 }
 
 /// Which list a tree filter or a near-title check reads: the concepts of the snapshot or its
@@ -249,7 +270,7 @@ fn as_count(count: usize) -> u32 {
     u32::try_from(count).unwrap_or(u32::MAX)
 }
 
-fn reply_of(stamp: RequestStamp, page: SearchPage) -> SearchReply {
+fn reply_of(stamp: RequestStamp, page: SearchPage, concept_count: usize) -> SearchReply {
     SearchReply {
         stamp,
         rows: page
@@ -270,6 +291,10 @@ fn reply_of(stamp: RequestStamp, page: SearchPage) -> SearchReply {
             .into_iter()
             .map(|(kind, count)| (kind, as_count(count)))
             .collect(),
+        concept_count: as_count(concept_count),
+        counts: None,
+        offered: None,
+        set_aside: Vec::new(),
     }
 }
 
@@ -285,6 +310,13 @@ fn answer_on(
         .map_err(|Stopped| OpenVaultError::Cancelled)
 }
 
+fn plain_filter(request: &SearchRequest) -> SearchFilter {
+    SearchFilter {
+        kinds: request.kinds.iter().cloned().collect(),
+        project_ids: request.project_ids.iter().cloned().collect(),
+    }
+}
+
 /// The search job: O(names * |query|) over the revision's prepared names.
 pub(crate) fn search_snapshot(
     names: &PreparedSnapshot,
@@ -293,16 +325,57 @@ pub(crate) fn search_snapshot(
 ) -> Result<SearchReply, OpenVaultError> {
     let ask = Ask::Search {
         query: request.query.clone(),
-        filter: SearchFilter {
-            kinds: request.kinds.iter().cloned().collect(),
-            project_ids: request.project_ids.iter().cloned().collect(),
-        },
+        filter: plain_filter(request),
         limit: request.limit.min(SEARCH_LIMIT_MAX) as usize,
     };
     match answer_on(names, &ask, cancellation)? {
-        Answer::Search(page) => Ok(reply_of(request.stamp, page)),
+        Answer::Search(page) => Ok(reply_of(request.stamp, page, names.concept_count())),
         _ => Err(OpenVaultError::SearchFailed),
     }
+}
+
+/// The map palette's job: today's search when the request adds nothing, else one pass that also
+/// narrows and counts (`name_match::narrowing`), and one more to count an offered row. `git` is
+/// what Git said of the revision, read before the job.
+pub(crate) fn filtered_search(
+    names: &PreparedSnapshot,
+    request: &FilteredSearchRequest,
+    git: GitMarks,
+    cancellation: &Cancellation,
+) -> Result<SearchReply, OpenVaultError> {
+    if request.is_plain() {
+        return search_snapshot(names, &request.search, cancellation);
+    }
+    let resolved = request
+        .filters
+        .as_ref()
+        .map(|filters| resolve(names, filters));
+    let (narrowing, missing) = resolved
+        .map(|resolved| (resolved.narrowing, resolved.missing))
+        .unwrap_or_default();
+    let ask = NarrowedAsk {
+        query: request.search.query.clone(),
+        limit: request.search.limit.min(SEARCH_LIMIT_MAX) as usize,
+        filter: plain_filter(&request.search),
+        narrowing,
+        count: request.count.map(FilterKey::from),
+        offer: request
+            .offer
+            .as_deref()
+            .map(|shown| offer_words(names, shown)),
+        git,
+    };
+    cancellation.check()?;
+    let page = names
+        .narrowed(&ask, || cancellation.is_cancelled())
+        .map_err(|Stopped| OpenVaultError::Cancelled)?;
+    let parts = reply_parts(names, &page, missing);
+    Ok(SearchReply {
+        counts: parts.counts,
+        offered: parts.offered,
+        set_aside: parts.set_aside,
+        ..reply_of(request.search.stamp, page.page, page.concept_count)
+    })
 }
 
 /// A query or title over [`NAME_QUERY_BYTES_MAX`] is refused before any work.
@@ -399,18 +472,31 @@ pub(crate) fn rank_projects(
     }
 }
 
-/// Answers one keystroke of the palette with ranked rows of the revision it was asked on. Fails
-/// with a code: `stale-open`, `stale-revision`, `cancelled` or `search-failed`.
+/// Answers one keystroke of the palette with ranked rows of the revision it was asked on, and, on
+/// the map, its filters' counts and offered row. A request with an active Changed or Code changed
+/// value waits for Git's read of the revision; counts and the offered row never wait. Fails with a
+/// code: `search-malformed`, `stale-open`, `stale-revision`, `cancelled` or `search-failed`.
 #[tauri::command]
-pub(crate) async fn open_vault_search<R: tauri::Runtime>(
-    webview: tauri::Webview<R>,
+pub(crate) async fn open_vault_search(
+    webview: tauri::Webview,
     state: tauri::State<'_, OpenVaults>,
-    request: SearchRequest,
+    request: FilteredSearchRequest,
 ) -> Result<SearchReply, String> {
+    request.bounded()?;
     let (names, cancellation) =
-        state.begin_request(webview.label(), request.stamp, RequestKind::Search)?;
+        state.begin_request(webview.label(), request.search.stamp, RequestKind::Search)?;
+    let git = match request.git.filter(|_| request.reads_git()) {
+        Some(look) => {
+            let at = super::protocol::OpenVaultIdentity {
+                open_id: request.search.stamp.open_id,
+                revision: request.search.stamp.revision,
+            };
+            super::evidence::search_marks(&webview, at, look, request.waits_for_git()).await?
+        }
+        None => GitMarks::reading(),
+    };
     Ok(run_on(Pool::Search, move || {
-        search_snapshot(&names, &request, &cancellation)
+        filtered_search(&names, &request, git, &cancellation)
     })
     .await?)
 }

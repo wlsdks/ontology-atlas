@@ -7,7 +7,7 @@
 pub(crate) use name_match::wire::{GraphSnapshot, SnapshotMessage};
 pub(crate) use name_match::wire::{NodeKind, PreparedSnapshot};
 
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// A kind in a request's JSON, by the name the app gives it (`NodeKind::as_str`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +19,12 @@ impl<'de> Deserialize<'de> for KindByName {
         NodeKind::from_name(&name)
             .map(KindByName)
             .ok_or_else(|| serde::de::Error::custom(format!("unknown node kind {name:?}")))
+    }
+}
+
+impl Serialize for KindByName {
+    fn serialize<S: Serializer>(&self, json: S) -> Result<S::Ok, S::Error> {
+        json.serialize_str(self.0.as_str())
     }
 }
 
