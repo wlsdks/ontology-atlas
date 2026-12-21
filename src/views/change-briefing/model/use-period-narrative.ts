@@ -34,14 +34,16 @@ export function usePeriodNarrative({ data, period, sources, lookup, identity, co
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState<'preparing' | 'analyzing' | 'cancelling' | null>(null);
   const [preparationFailure, setPreparationFailure] = useState<{ key: string; value: PeriodFailure } | null>(null);
-  const controller = useRef<AbortController | null>(null);
+  const inFlight = useRef<{ controller: AbortController; identity: string } | null>(null);
   const previewOpener = useRef<HTMLButtonElement | null>(null);
   const intent = useFocusIntent();
-  useEffect(() => () => controller.current?.abort(), [identity]);
+  // A press can start the next identity's work before React runs this cleanup, so leaving an
+  // identity stops only the work started for it.
+  useEffect(() => () => { if (inFlight.current?.identity === identity) inFlight.current.controller.abort(); }, [identity]);
   const stale = Boolean(run && (run.key !== identity || run.execution.status === 'stale'));
   async function prepare(opener?: HTMLButtonElement) {
-    if (controller.current) return;
-    const owned = new AbortController(); controller.current = owned;
+    if (inFlight.current) return;
+    const owned = new AbortController(); inFlight.current = { controller: owned, identity };
     previewOpener.current = opener ?? (document.activeElement instanceof HTMLButtonElement ? document.activeElement : null);
     setBusy('preparing'); setPreparationFailure(null);
     try {
@@ -50,11 +52,11 @@ export function usePeriodNarrative({ data, period, sources, lookup, identity, co
       if (!capacity) throw new Error('model-unavailable');
       setPreview({ key: identity, connection, capacity, plan: planPeriod(sources, period, capacity.inputByteLimit, lookup) });
     } catch (error) { setPreparationFailure({ key: identity, value: failureFrom(error) }); }
-    finally { setBusy(null); if (controller.current === owned) controller.current = null; }
+    finally { setBusy(null); if (inFlight.current?.controller === owned) inFlight.current = null; }
   }
   async function resume(target: StoredPeriodRun) {
-    if (controller.current || target.key !== identity || target.execution.status === 'stale') return;
-    const owned = new AbortController(); controller.current = owned;
+    if (inFlight.current || target.key !== identity || target.execution.status === 'stale') return;
+    const owned = new AbortController(); inFlight.current = { controller: owned, identity };
     target = { ...target, epoch: crypto.randomUUID() };
     remember(target);
     setBusy('analyzing'); setPreparationFailure(null);
@@ -82,15 +84,15 @@ export function usePeriodNarrative({ data, period, sources, lookup, identity, co
     } finally {
       settle();
       if (activeJobs.get(jobKey) === job) { activeJobs.delete(jobKey); notify(); }
-      setBusy(null); if (controller.current === owned) controller.current = null;
+      setBusy(null); if (inFlight.current?.controller === owned) inFlight.current = null;
     }
   }
   function start() {
-    if (!preview || preview.key !== identity || !preview.plan.parts.length || controller.current) return;
+    if (!preview || preview.key !== identity || !preview.plan.parts.length || inFlight.current) return;
     const target: StoredPeriodRun = { id: crypto.randomUUID(), epoch: '', key: identity, period, head: data.head, connection, collectionPartial: data.status === 'partial', locale, capacity: preview.capacity, plan: preview.plan, execution: freshExecution(preview.plan), selection: 'overview' };
     remember(target); setPreview(null); void resume(target);
   }
-  function stop() { if (controller.current) { setBusy('cancelling'); controller.current.abort(); } }
+  function stop() { if (inFlight.current) { setBusy('cancelling'); inFlight.current.controller.abort(); } }
   const selected = run?.selection === 'overview' && run.execution.overview ? { packet: run.plan.parts.length === 1 ? run.plan.parts[0] : run.execution.overviewSelection!.packet!, narrative: run.execution.overview, overview: true, index: -1 }
     : run && run.execution.accepted.length ? (() => { const index = typeof run.selection === 'number' ? Math.min(run.selection, run.execution.accepted.length - 1) : 0; return { packet: run.plan.parts[index], narrative: run.execution.accepted[index], overview: false, index }; })() : null;
   const failure = preparationFailure?.key === identity ? preparationFailure.value : run?.execution.failure;
