@@ -234,12 +234,21 @@ pub(crate) fn create_first_free_entry_with<T>(
         Ok(None)
     })();
     // The destination is never cleanup collateral, including after publication.
-    if let Err(error) = remove_file_at(parent, &name) {
-        return Err(format!(
-            "could not clean the private creation temporary: {error}"
-        ));
-    }
+    let cleaned = remove_file_at(parent, &name);
     let published = result.map_err(|error| error.to_string())?;
+    match (cleaned, published.is_some()) {
+        // The new name already holds the file, so the create landed: reporting the leftover
+        // temporary would tell the person a file failed that exists.
+        (Err(error), true) => {
+            log::warn!("created a file but could not remove its private temporary: {error}");
+        }
+        (Err(error), false) => {
+            return Err(format!(
+                "could not clean the private creation temporary: {error}"
+            ));
+        }
+        (Ok(()), _) => {}
+    }
     if published.is_some() {
         flush_folder_after_publish(parent, "a created file");
     }
@@ -364,6 +373,50 @@ mod tests {
             fs::read_to_string(original_parent.join("config.toml")).unwrap(),
             "inside"
         );
+    }
+
+    /// Once the new name is linked the file exists: a temporary that cannot be removed after that
+    /// is left and logged, and the create still answers that it published.
+    #[test]
+    fn a_published_create_succeeds_when_its_temporary_cannot_be_removed() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let folder = crate::verbatim::canonicalize(base_temp.path())
+            .unwrap()
+            .join("folder");
+        fs::create_dir_all(folder.join("notes")).unwrap();
+        let parent = open_absolute_directory_no_follow(&folder).unwrap();
+        // Asked for its first name right before the link: the folder holding the temporary turns
+        // read-only, so the link into `notes/` lands and the temporary's unlink then fails.
+        let locked = folder.clone();
+        let mut asked = false;
+        let names = std::iter::from_fn(move || {
+            if std::mem::replace(&mut asked, true) {
+                return None;
+            }
+            fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+            Some(std::ffi::CString::new("notes/new.md").unwrap())
+        });
+
+        let published =
+            create_first_free_entry_with(&parent, names, 0o600, |file| file.write_all(b"made"));
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let (_, name) = published
+            .expect("the create answers success")
+            .expect("the file was published");
+        assert_eq!(name.to_str().unwrap(), "notes/new.md");
+        assert_eq!(
+            fs::read_to_string(folder.join("notes/new.md")).unwrap(),
+            "made"
+        );
+        let left: Vec<_> = fs::read_dir(&folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .filter(|name| name != "notes")
+            .collect();
+        assert_eq!(left.len(), 1, "the temporary stays, as logged: {left:?}");
     }
 
     #[test]

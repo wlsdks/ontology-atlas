@@ -32,6 +32,10 @@ pub(crate) struct Registry {
     /// The subset of `vaults` granted for this launch only. `persist` leaves them out,
     /// so a verification run leaves the person's grant list as it found it.
     launch_only: HashSet<PathBuf>,
+    /// Recorded vault roots a launch could not restore because they did not resolve: deleted, or
+    /// on a drive not attached. Still the person's choices: one named again reads as missing, not
+    /// as a folder never granted, and it stays in the record until it is taken off the list.
+    missing: HashSet<PathBuf>,
     /// Where granted vault roots persist across launches; `None` in tests.
     store: Option<PathBuf>,
     /// Where picked code folders persist across launches; `None` in tests.
@@ -83,6 +87,7 @@ impl Registry {
         }
         // A genuine choice outlives the launch even when a verification run named it first.
         self.launch_only.remove(&root);
+        self.missing.remove(&root);
         self.vaults.insert(root);
     }
 
@@ -109,7 +114,8 @@ impl Registry {
             let chosen = self
                 .vaults
                 .iter()
-                .filter(|root| !self.launch_only.contains(*root));
+                .filter(|root| !self.launch_only.contains(*root))
+                .chain(self.missing.iter());
             write_record(store, chosen, "vault");
         }
     }
@@ -124,6 +130,7 @@ impl Registry {
     fn restore(&mut self, store: PathBuf, source_store: PathBuf, restored: Restored) {
         self.store = Some(store);
         self.source_store = Some(source_store);
+        self.missing.extend(restored.missing);
         for (root, repo) in restored.vaults {
             self.grant(root, repo);
         }
@@ -236,6 +243,7 @@ fn set_aside_damaged(store: &Path, error: &serde_json::Error) {
 /// picked code folder.
 struct Restored {
     vaults: Vec<(PathBuf, Option<PathBuf>)>,
+    missing: Vec<PathBuf>,
     sources: Vec<PathBuf>,
 }
 
@@ -250,16 +258,15 @@ fn read_restorable(
     if let Some(container) = app_vault_container.and_then(|c| confined_files::real_path(&c).ok()) {
         vaults.push((container.clone(), repo_root_of(&container)));
     }
-    vaults.extend(
-        restorable_roots(read_persisted(store))
-            .into_iter()
-            .map(|root| {
-                let repo = repo_root_of(&root);
-                (root, repo)
-            }),
-    );
+    let recorded = read_persisted(store);
+    let missing = missing_roots(&recorded);
+    vaults.extend(restorable_roots(recorded).into_iter().map(|root| {
+        let repo = repo_root_of(&root);
+        (root, repo)
+    }));
     Restored {
         vaults,
+        missing,
         sources: restorable_roots(read_persisted(source_store)),
     }
 }
@@ -291,6 +298,42 @@ fn restorable_roots(persisted: Vec<String>) -> Vec<PathBuf> {
         })
         .filter(|root| root.is_dir() && crate::vault_root_rejection(root).is_none())
         .collect()
+}
+
+/// The recorded roots that no longer resolve (`Registry::missing`). Only an absolute path below
+/// `/` with no `..` counts, so a damaged entry cannot stand for every path.
+fn missing_roots(persisted: &[String]) -> Vec<PathBuf> {
+    persisted
+        .iter()
+        .map(Path::new)
+        .filter(|root| {
+            root.is_absolute()
+                && root.parent().is_some()
+                && !root
+                    .components()
+                    .any(|part| matches!(part, std::path::Component::ParentDir))
+                && confined_files::real_path(root).is_err()
+        })
+        .map(|root| comparable(root).to_path_buf())
+        .collect()
+}
+
+/// Whether `path`, as spelled, is a recorded root missing at launch or below one. Reads no disk.
+pub(crate) fn is_recorded_missing(path: &Path) -> bool {
+    let check = |reg: &Registry| within(&reg.missing, path);
+    if let Some(answer) = thread_override(check) {
+        return answer;
+    }
+    check(&lock())
+}
+
+/// A folder taken off the app's list: a recorded root missing at launch leaves the record.
+pub(crate) fn forget_missing_root(root: &Path) {
+    with_registry(|registry| {
+        if registry.missing.remove(comparable(root)) {
+            registry.persist();
+        }
+    });
 }
 
 /// Grants a root the user chose through a Rust-validated path (the native picker or
@@ -422,6 +465,19 @@ impl EnforcedScope {
         for vault in vaults {
             reg.grant(vault.clone(), None);
         }
+        THREAD_REGISTRY.with(|slot| *slot.borrow_mut() = Some(reg));
+        EnforcedScope
+    }
+}
+
+#[cfg(test)]
+impl EnforcedScope {
+    /// As a launch restores from `store`: the recorded roots still there granted, the missing
+    /// ones remembered.
+    pub(crate) fn restoring(store: &Path, source_store: &Path) -> Self {
+        let mut reg = Registry::default();
+        let restored = read_restorable(store, source_store, None);
+        reg.restore(store.to_path_buf(), source_store.to_path_buf(), restored);
         THREAD_REGISTRY.with(|slot| *slot.borrow_mut() = Some(reg));
         EnforcedScope
     }
@@ -782,6 +838,41 @@ mod tests {
             "a link made after the pick must not grant its target"
         );
         assert!(!reg.is_source_granted(&picked));
+    }
+
+    /// A recorded folder missing at launch (deleted, or its drive not attached) still reads as
+    /// missing and stays in the record until it is taken off the list; a path never recorded reads
+    /// only as not granted.
+    #[test]
+    fn a_recorded_folder_missing_at_launch_reads_as_missing() {
+        use crate::vault::scope::canonical_root;
+        let base = tmp("missing-at-launch");
+        let store = base.join("granted-vault-roots.json");
+        let source_store = base.join("granted-source-roots.json");
+        let gone = base.join("gone");
+        let recorded = vec![gone.to_string_lossy().to_string()];
+        std::fs::write(&store, serde_json::to_vec(&recorded).unwrap()).unwrap();
+        let _scope = EnforcedScope::restoring(&store, &source_store);
+
+        let not_found = crate::verbatim::canonicalize(&gone)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            canonical_root(&gone.to_string_lossy()).unwrap_err(),
+            not_found
+        );
+        for never in [base.join("never"), gone.join("..").join("never")] {
+            assert_eq!(
+                canonical_root(&never.to_string_lossy()).unwrap_err(),
+                "vault-root-not-granted"
+            );
+        }
+
+        with_registry(|registry| registry.persist());
+        assert_eq!(read_persisted(&store), recorded);
+        forget_missing_root(&gone);
+        assert!(read_persisted(&store).is_empty());
+        assert!(!is_recorded_missing(&gone));
     }
 
     #[test]

@@ -55,6 +55,8 @@ pub(crate) fn read_library_collections(root_path: String) -> Result<Option<Strin
         }
         #[cfg(not(unix))]
         {
+            // The grant first: a path outside every grant learns nothing of what is there.
+            canonical_root(&root_path)?;
             // A read must not create the sidecar folder via the write-target resolver.
             let path = resolve_inside(&root_path, &format!("{DIRECTORY}/{FILE_NAME}"))?;
             if !path.exists() {
