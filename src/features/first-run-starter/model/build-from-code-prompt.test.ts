@@ -11,6 +11,10 @@ describe('build-from-code prompt', () => {
     }
   });
 
+  it('forbids writing both directions between one pair', () => {
+    expect(prompt.replace(/\s+/g, ' ')).toContain('Never write both directions between one pair');
+  });
+
   it('does not send the agent to the bulk evaluator route', () => {
     expect(prompt).not.toMatch(/canWrite|writePlan|qualification/);
   });

@@ -48,6 +48,7 @@ describe('the shape fix request', () => {
     expect(text).toContain('`type: weekly`');
     expect(text).not.toContain('`type: scope`');
     expect(text).toContain('`## Mine`');
+    expect(text).toContain('Never write `kind:`.');
   });
 
   it('offers the three kinds when the file names none', () => {
