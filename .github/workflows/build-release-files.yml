@@ -604,7 +604,7 @@ jobs:
       # No updater key and `createUpdaterArtifacts` off (tauri.conf.json): `sign-linux` signs the
       # packages after they pass the smoke. The release requires a green Checks run of this tree.
       - name: Build the Linux packages
-        run: pnpm tauri build --bundles appimage,deb,rpm
+        run: pnpm tauri build --bundles appimage,deb,rpm -- --locked
         env:
           ATLAS_BUILD_SKIP_TYPECHECK: "1"
           ATLAS_BUILD_TREE: ${{ steps.tree.outputs.tree }}

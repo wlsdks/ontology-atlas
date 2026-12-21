@@ -28,7 +28,7 @@ import {
 } from '../lib/ci/focused-check-suggestions.mjs';
 
 /** Rule 135 of `scripts/lib/check-rules/mcp.mjs`: the release MCP program within its size ceiling. */
-export const PROGRAM_SIZE_COMMAND = 'cargo build --release -p mcp-server --manifest-path src-tauri/Cargo.toml && pnpm mcp:program-size:check';
+export const PROGRAM_SIZE_COMMAND = 'cargo build --release --locked -p mcp-server --manifest-path src-tauri/Cargo.toml && pnpm mcp:program-size:check';
 
 /**
  * Whether one of a lane's commands compiles Rust itself (the program-size check, the differential

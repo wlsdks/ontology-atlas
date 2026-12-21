@@ -1168,7 +1168,7 @@ if (pkg.scripts?.["desktop:dev"] === "pnpm tauri dev") {
 // after installing.
 if (
   pkg.scripts?.["desktop:build:app"] ===
-    "node scripts/desktop/clean-tauri-macos-apps.mjs && pnpm mcp:build-binary && pnpm tauri build --bundles app" &&
+    "node scripts/desktop/clean-tauri-macos-apps.mjs && pnpm mcp:build-binary && pnpm tauri build --bundles app -- --locked" &&
   pkg.scripts?.["mcp:build-binary"] === "node scripts/packaging/build-mcp-binary.mjs" &&
   tauriConfig.bundle?.externalBin?.includes("binaries/ontology-atlas-mcp") &&
   cleanTauriMacosAppsScript.includes('"bundle"') &&
@@ -1181,14 +1181,14 @@ if (
   );
 } else {
   fail(
-    "package.json must expose desktop:build:app as node scripts/desktop/clean-tauri-macos-apps.mjs && pnpm mcp:build-binary && pnpm tauri build --bundles app, mcp:build-binary as node scripts/packaging/build-mcp-binary.mjs, tauri.conf.json bundle.externalBin must carry binaries/ontology-atlas-mcp, and the cleaner must remove stale macOS .app bundles before Tauri rebuilds",
+    "package.json must expose desktop:build:app as node scripts/desktop/clean-tauri-macos-apps.mjs && pnpm mcp:build-binary && pnpm tauri build --bundles app -- --locked, mcp:build-binary as node scripts/packaging/build-mcp-binary.mjs, tauri.conf.json bundle.externalBin must carry binaries/ontology-atlas-mcp, and the cleaner must remove stale macOS .app bundles before Tauri rebuilds",
   );
 }
 
 if (
   pkg.scripts?.["desktop:deploy:app"] === "node scripts/desktop/deploy-macos-app-local.mjs" &&
   pkg.scripts?.["desktop:build:app:local"] ===
-    "node scripts/desktop/clean-tauri-macos-apps.mjs && pnpm mcp:build-binary && pnpm tauri build --bundles app --config '{\"bundle\":{\"createUpdaterArtifacts\":false}}'" &&
+    "node scripts/desktop/clean-tauri-macos-apps.mjs && pnpm mcp:build-binary && pnpm tauri build --bundles app --config '{\"bundle\":{\"createUpdaterArtifacts\":false}}' -- --locked" &&
   deployMacosAppLocalScript.includes("desktop:build:app:local") &&
   deployMacosAppLocalScript.includes('path.join("/Applications", names.appBundleName)') &&
   deployMacosAppLocalScript.includes("ditto") &&

@@ -210,8 +210,9 @@ pnpm checks:changed -- --run
 검사 고르기, 푸시 전 검사와 CI, 머지, 레인 예산, 저장소 명령 전체는
 [개발 검사](docs/DEVELOPMENT-CHECKS.md)에 있어요.
 
-설치할 때 나온 지 7일이 안 된 의존성 버전은 거부해요. 설치 설정과 급한 보안 수정이 이
-기다림을 건너뛰는 방법은 [SECURITY.md](SECURITY.md#dependency-installs)에 있어요.
+설치할 때 같은 패키지의 이전 버전보다 신뢰 근거가 적게 배포된 버전과, Git이나 URL에서
+받아 오는 의존성은 거부해요. 설치 설정과 급한 보안 수정을 받는 방법은
+[SECURITY.md](SECURITY.md#dependency-installs)에 있어요.
 
 ## Moru
 

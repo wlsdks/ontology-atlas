@@ -129,7 +129,10 @@ test("the app bundle step packages the app folder the smoke checked instead of b
   assert.equal(conf.build.beforeBuildCommand, "pnpm build:app", "a bare tauri build still builds its own app folder");
   // The prebuilt step skips the second build but still checks the folder it embeds holds only what the app uses.
   const override = ` --config '${JSON.stringify({ build: { beforeBuildCommand: check } })}'`;
-  assert.equal(pkg.scripts["desktop:build:app:prebuilt"], `${pkg.scripts["desktop:build:app"]}${override}`);
+  // Cargo's `--locked` goes last, after `--`, where Tauri hands the rest to Cargo.
+  const locked = " -- --locked";
+  assert.ok(pkg.scripts["desktop:build:app"].endsWith(locked), "the app build resolves anew instead of using Cargo.lock");
+  assert.equal(pkg.scripts["desktop:build:app:prebuilt"], `${pkg.scripts["desktop:build:app"].slice(0, -locked.length)}${override}${locked}`);
 
   const rehearsed = pkg.scripts["desktop:release-artifact:unsigned"].split(" && ");
   assert.deepEqual(rehearsed.slice(0, 3), ["pnpm build", "pnpm desktop:smoke", "pnpm desktop:build:app:prebuilt"]);

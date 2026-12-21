@@ -31,7 +31,7 @@ export const rules = [
     // The gate measures the release program, so the build comes first in the same command. Any
     // crate the program links can grow it, so every crate selects it, as rule 460 does, with the
     // workspace manifest and lockfile that fix what it links and with which features.
-    command: 'cargo build --release -p mcp-server --manifest-path src-tauri/Cargo.toml && pnpm mcp:program-size:check',
+    command: 'cargo build --release --locked -p mcp-server --manifest-path src-tauri/Cargo.toml && pnpm mcp:program-size:check',
     reason: 'the Rust MCP program or its program-size gate changed; the release program must stay within its ceiling',
     matches: [
       /^scripts\/mcp\/program-size\//,
