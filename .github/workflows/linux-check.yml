@@ -223,7 +223,7 @@ jobs:
             cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas --lib \
               the_system_store_read_on_a_runtime_worker_never_panics
           ' "$log"
-          ran="$(grep -c '^real key store: ran ' "$log" || true)"
+          ran="$(grep -c 'real key store: ran ' "$log" || true)"
           if [ "$ran" -lt 2 ]; then
             echo "::error::$ran of the 2 key-store tests ran against the Secret Service"
             exit 1
