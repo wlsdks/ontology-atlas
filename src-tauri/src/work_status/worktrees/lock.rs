@@ -4,6 +4,8 @@
 
 use serde::Serialize;
 
+use crate::child_process::process_key::{KeyError, ProcessKey};
+
 /// The reason's time has whole seconds and the kernel's start time may round the other way;
 /// Linux derives the start from boot time plus clock ticks, so it may round twice.
 #[cfg(not(target_os = "linux"))]
@@ -39,13 +41,6 @@ pub(crate) enum LockState {
     Unparsed,
 }
 
-#[cfg_attr(
-    not(any(target_os = "macos", windows, target_os = "linux")),
-    allow(
-        dead_code,
-        reason = "only these systems tell when a lock holder started"
-    )
-)]
 #[derive(Hash)]
 pub(crate) enum ProcessStart {
     StartedAt(i64),
@@ -110,77 +105,13 @@ pub(crate) fn judge_lock(
 }
 
 /// Reads only the start time of the one pid a lock names; no arguments, environment or files.
-#[cfg(target_os = "macos")]
 pub(crate) fn process_start(pid: u32) -> ProcessStart {
-    let Ok(pid) = libc::c_int::try_from(pid) else {
-        return ProcessStart::Gone;
-    };
-    if let Some(info) = crate::system_calls::macos::processes::bsd_info(pid) {
-        return ProcessStart::StartedAt(info.pbi_start_tvsec as i64);
+    match ProcessKey::read(pid) {
+        Ok(key) => key
+            .started()
+            .unix_seconds()
+            .map_or(ProcessStart::Unknown, ProcessStart::StartedAt),
+        Err(KeyError::Gone) => ProcessStart::Gone,
+        Err(KeyError::Unreadable) => ProcessStart::Unknown,
     }
-    // Signal 0 only asks whether the pid exists and may be signalled.
-    let exists = match crate::child_process::signal::probe_process(pid as u32) {
-        Ok(()) => true,
-        Err(error) => error.raw_os_error() == Some(libc::EPERM),
-    };
-    if exists {
-        ProcessStart::Unknown
-    } else {
-        ProcessStart::Gone
-    }
-}
-
-/// `GetProcessTimes` on a handle that may only query: the creation time, nothing else.
-#[cfg(windows)]
-pub(crate) fn process_start(pid: u32) -> ProcessStart {
-    use crate::system_calls::windows::{ProcessCreation, process_creation};
-    /// Seconds from 1601-01-01, where FILETIME counts from, to 1970-01-01.
-    const FILETIME_TO_UNIX_SECS: i64 = 11_644_473_600;
-    const FILETIME_TICKS_PER_SEC: u64 = 10_000_000;
-
-    match process_creation(pid) {
-        ProcessCreation::At(ticks) => {
-            let seconds = (ticks / FILETIME_TICKS_PER_SEC) as i64;
-            ProcessStart::StartedAt(seconds - FILETIME_TO_UNIX_SECS)
-        }
-        ProcessCreation::Denied | ProcessCreation::Unknown => ProcessStart::Unknown,
-        ProcessCreation::Gone => ProcessStart::Gone,
-    }
-}
-
-/// `/proc/<pid>/stat` counts the start in clock ticks after boot; `/proc/stat` says when boot was.
-#[cfg(target_os = "linux")]
-pub(crate) fn process_start(pid: u32) -> ProcessStart {
-    let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
-        return ProcessStart::Gone;
-    };
-    linux_start(&stat).map_or(ProcessStart::Unknown, ProcessStart::StartedAt)
-}
-
-#[cfg(target_os = "linux")]
-fn linux_start(stat: &str) -> Option<i64> {
-    /// `starttime` is field 22; the fields after `comm`'s closing parenthesis begin at field 3.
-    const START_FIELD_AFTER_COMM: usize = 22 - 3;
-    /// `/proc` reports clock ticks in USER_HZ, which the kernel fixes at 100 for user space.
-    const USER_HZ: i64 = 100;
-    let ticks: i64 = stat
-        .rsplit_once(')')?
-        .1
-        .split_whitespace()
-        .nth(START_FIELD_AFTER_COMM)?
-        .parse()
-        .ok()?;
-    let boot: i64 = std::fs::read_to_string("/proc/stat")
-        .ok()?
-        .lines()
-        .find_map(|line| line.strip_prefix("btime "))?
-        .trim()
-        .parse()
-        .ok()?;
-    Some(boot + ticks / USER_HZ)
-}
-
-#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
-pub(crate) fn process_start(_pid: u32) -> ProcessStart {
-    ProcessStart::Unknown
 }

@@ -8,6 +8,7 @@ pub(crate) mod permission_verdict;
 pub(crate) mod shell_lookup;
 
 use crate::acp;
+use crate::child_process::process_key::ProcessKey;
 use crate::vault::scope::{canonical_root, vault_root_rejection};
 use crate::{connectors, git};
 use serde::Serialize;
@@ -36,7 +37,7 @@ const WRITER_NOT_STARTED: &str = "stdin-writer-failed";
 pub(crate) struct AcpSessions(Mutex<std::collections::HashMap<String, Arc<AcpSessionHandle>>>);
 
 struct AcpSessionHandle {
-    pid: u32,
+    key: ProcessKey,
     /// Normalized by `acp_start`; the screen cannot reselect it.
     vault_root: PathBuf,
     /// Set only for a session `acp_start` began for one fix; its folders are found again per question.
@@ -87,26 +88,32 @@ impl AcpSessions {
         vault_root: PathBuf,
         stdin: W,
     ) -> Result<(), String> {
-        self.insert_with_fix(session_id, pid, vault_root, None, stdin)
+        self.insert_with_fix(
+            session_id,
+            ProcessKey::fixture(pid),
+            vault_root,
+            None,
+            stdin,
+        )
     }
 
     pub(crate) fn insert_with_fix<W: Write + Send + 'static>(
         &self,
         session_id: String,
-        pid: u32,
+        key: ProcessKey,
         vault_root: PathBuf,
         fix: Option<fix_scope::FixSession>,
         stdin: W,
     ) -> Result<(), String> {
         let (lines, queued) = mpsc::channel(QUEUED_LINES);
-        spawn_stdin_writer(pid, stdin, queued)?;
+        spawn_stdin_writer(key.pid(), stdin, queued)?;
         self.0
             .lock()
             .map_err(|_| "session-registry-poisoned".to_string())?
             .insert(
                 session_id,
                 Arc::new(AcpSessionHandle {
-                    pid,
+                    key,
                     vault_root,
                     fix,
                     lines,
@@ -140,9 +147,9 @@ impl AcpSessions {
     }
 
     /// Marks every session started for `fix_id` ended, so none keeps a folder even if a new fix is
-    /// started later under the same name, and answers each one's id and pid. The sessions stay
-    /// registered until they are proven stopped.
-    fn mark_fix_ended(&self, fix_id: &str) -> Result<Vec<(String, u32)>, String> {
+    /// started later under the same name, and answers each one's id and process. The sessions
+    /// stay registered until they are proven stopped.
+    fn mark_fix_ended(&self, fix_id: &str) -> Result<Vec<(String, ProcessKey)>, String> {
         let map = self
             .0
             .lock()
@@ -152,7 +159,7 @@ impl AcpSessions {
             .filter_map(|(id, handle)| {
                 let fix = handle.fix.as_ref().filter(|fix| fix.fix_id == fix_id)?;
                 fix.ended.store(true, std::sync::atomic::Ordering::Relaxed);
-                Some((id.clone(), handle.pid))
+                Some((id.clone(), handle.key))
             })
             .collect())
     }
@@ -171,12 +178,12 @@ impl AcpSessions {
     fn end_fix_with(
         &self,
         fix_id: &str,
-        terminate: impl Fn(u32) -> Result<(), String>,
+        terminate: impl Fn(ProcessKey) -> Result<(), String>,
     ) -> Result<(), String> {
         let mut first_failure = None;
-        for (session_id, pid) in self.mark_fix_ended(fix_id)? {
-            match terminate(pid) {
-                Ok(()) => self.forget_stopped(&session_id, pid)?,
+        for (session_id, key) in self.mark_fix_ended(fix_id)? {
+            match terminate(key) {
+                Ok(()) => self.forget_stopped(&session_id, key)?,
                 Err(err) => {
                     first_failure.get_or_insert(err);
                 }
@@ -227,31 +234,31 @@ impl AcpSessions {
     fn stop(
         &self,
         session_id: &str,
-        terminate: impl Fn(u32) -> Result<(), String>,
+        terminate: impl Fn(ProcessKey) -> Result<(), String>,
     ) -> Result<(), String> {
-        let Some(pid) = self.pid(session_id)? else {
+        let Some(key) = self.key(session_id)? else {
             return Ok(());
         };
-        terminate(pid)?;
-        self.forget_stopped(session_id, pid)
+        terminate(key)?;
+        self.forget_stopped(session_id, key)
     }
 
-    fn pid(&self, session_id: &str) -> Result<Option<u32>, String> {
+    fn key(&self, session_id: &str) -> Result<Option<ProcessKey>, String> {
         Ok(self
             .0
             .lock()
             .map_err(|_| "session-registry-poisoned".to_string())?
             .get(session_id)
-            .map(|handle| handle.pid))
+            .map(|handle| handle.key))
     }
 
     /// Removes the session if it is still the process that stopped.
-    fn forget_stopped(&self, session_id: &str, pid: u32) -> Result<(), String> {
+    fn forget_stopped(&self, session_id: &str, key: ProcessKey) -> Result<(), String> {
         let mut map = self
             .0
             .lock()
             .map_err(|_| "session-registry-poisoned".to_string())?;
-        if map.get(session_id).is_some_and(|handle| handle.pid == pid) {
+        if map.get(session_id).is_some_and(|handle| handle.key == key) {
             map.remove(session_id);
         }
         Ok(())
@@ -265,22 +272,22 @@ impl AcpSessions {
         Ok(())
     }
 
-    /// Each running session's pid and the folder it works in, for Work status.
-    pub(crate) fn session_roots(&self) -> Vec<(u32, PathBuf)> {
+    /// Each running session's process and the folder it works in, for Work status.
+    pub(crate) fn session_roots(&self) -> Vec<(ProcessKey, PathBuf)> {
         self.0.lock().map_or_default(|map| {
             map.values()
-                .map(|handle| (handle.pid, handle.vault_root.clone()))
+                .map(|handle| (handle.key, handle.vault_root.clone()))
                 .collect()
         })
     }
 
-    fn drain_pids(&self) -> Result<Vec<u32>, String> {
+    fn drain_keys(&self) -> Result<Vec<ProcessKey>, String> {
         Ok(self
             .0
             .lock()
             .map_err(|_| "session-registry-poisoned".to_string())?
             .drain()
-            .map(|(_, handle)| handle.pid)
+            .map(|(_, handle)| handle.key)
             .collect())
     }
 }
@@ -453,9 +460,16 @@ pub(crate) fn acp_start(
         let mut child = command
             .spawn()
             .map_err(|err| format!("spawn-failed:{err}"))?;
-        let pid = child.id();
+        let key = match ProcessKey::of_child(&child) {
+            Ok(key) => key,
+            Err(err) => {
+                let _ = acp::session::agent_process::terminate_child_tree(&child);
+                let _ = child.wait();
+                return Err(format!("spawn-failed:{err}"));
+            }
+        };
         let seq = ACP_SESSION_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let session_id = format!("acp-{seq}-{pid}");
+        let session_id = format!("acp-{seq}-{}", key.pid());
 
         let stdin = child.stdin.take().ok_or("stdin-unavailable")?;
         let stdout = child.stdout.take().ok_or("stdout-unavailable")?;
@@ -479,9 +493,9 @@ pub(crate) fn acp_start(
 
         // Register before the exit thread starts, or a child that dies at once is removed
         // first and its reused pid could be killed at shutdown.
-        if let Err(err) = sessions.insert_with_fix(session_id.clone(), pid, root, fix, stdin) {
+        if let Err(err) = sessions.insert_with_fix(session_id.clone(), key, root, fix, stdin) {
             // Unregistered, nothing would ever end it.
-            let _ = acp::session::agent_process::terminate_tree(pid);
+            let _ = acp::session::agent_process::terminate_child_tree(&child);
             let _ = child.wait();
             return Err(err);
         }
@@ -824,11 +838,11 @@ pub(crate) fn terminate_all_acp_sessions(app: &AppHandle) {
     let Some(state) = app.try_state::<AcpSessions>() else {
         return;
     };
-    let Ok(handles) = state.drain_pids() else {
+    let Ok(keys) = state.drain_keys() else {
         return;
     };
-    for pid in handles {
-        let _ = acp::session::agent_process::terminate_tree(pid);
+    for key in keys {
+        let _ = acp::session::agent_process::terminate_tree(key);
     }
 }
 
@@ -1129,9 +1143,9 @@ mod tests {
 
     #[test]
     fn blocked_send_does_not_block_stop_take() {
-        let result = while_one_session_write_is_blocked(|sessions| sessions.pid("blocked"))
-            .expect("stop must be able to read the pid and break the blocked pipe");
-        assert_eq!(result, Ok(Some(11)));
+        let result = while_one_session_write_is_blocked(|sessions| sessions.key("blocked"))
+            .expect("stop must be able to read the process and break the blocked pipe");
+        assert_eq!(result, Ok(Some(ProcessKey::fixture(11))));
     }
 
     /// A stop that fails leaves the agent running, so its handle stays: Stop pressed again tries
@@ -1147,7 +1161,7 @@ mod tests {
                 ControlledWriter::recording(),
             )
             .unwrap();
-        let refused = |_: u32| Err("failed to signal process group 61".to_string());
+        let refused = |_: ProcessKey| Err("failed to signal process group 61".to_string());
         assert!(sessions.stop("live", refused).is_err());
         assert!(
             sessions.stop("live", refused).is_err(),
@@ -1169,7 +1183,7 @@ mod tests {
             sessions
                 .insert_with_fix(
                     id.to_string(),
-                    pid,
+                    ProcessKey::fixture(pid),
                     fix.worktree.clone(),
                     Some(fix.session()),
                     ControlledWriter::recording(),
@@ -1178,9 +1192,9 @@ mod tests {
         }
         let fix_id = sessions.fix_session("fix-a").unwrap().unwrap().fix_id;
         let signalled = std::sync::Mutex::new(Vec::new());
-        let one_refuses = |pid: u32| {
-            signalled.lock().unwrap().push(pid);
-            if pid == 71 {
+        let one_refuses = |key: ProcessKey| {
+            signalled.lock().unwrap().push(key.pid());
+            if key.pid() == 71 {
                 Err("failed to signal process group 71".to_string())
             } else {
                 Ok(())
@@ -1205,9 +1219,9 @@ mod tests {
 
     #[test]
     fn blocked_send_does_not_delay_shutdown_drain() {
-        let result = while_one_session_write_is_blocked(|sessions| sessions.drain_pids())
-            .expect("shutdown must collect pids without waiting for stdin");
-        let mut pids = result.unwrap();
+        let result = while_one_session_write_is_blocked(|sessions| sessions.drain_keys())
+            .expect("shutdown must collect processes without waiting for stdin");
+        let mut pids: Vec<u32> = result.unwrap().into_iter().map(ProcessKey::pid).collect();
         pids.sort_unstable();
         assert_eq!(pids, vec![11, 22]);
     }
@@ -1287,7 +1301,7 @@ mod tests {
         sessions
             .insert_with_fix(
                 "fix-session".to_string(),
-                34,
+                ProcessKey::fixture(34),
                 fix.worktree.clone(),
                 Some(fix.session()),
                 ControlledWriter::recording(),

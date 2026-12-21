@@ -1,3 +1,5 @@
+use crate::child_process::process_key::{ActError, ProcessTarget, UnwaitedChild};
+
 /// Bounded so an adapter that never writes a newline cannot grow the buffer until the
 /// app dies; an oversized line is dropped and reported, never truncated into bad JSON.
 pub(crate) fn read_bounded_line<R: std::io::BufRead>(
@@ -58,12 +60,6 @@ pub(crate) const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 #[cfg(unix)]
 const GRACEFUL_EXIT_WAIT: std::time::Duration = std::time::Duration::from_millis(1_000);
 
-#[cfg(unix)]
-fn process_is_running(pid: u32) -> bool {
-    // Signal 0 only checks deliverability.
-    crate::child_process::signal::process_is_signallable(pid)
-}
-
 /// The whole group is probed, so a TERM-ignoring grandchild is seen.
 #[cfg(unix)]
 fn process_group_is_running(pgid: u32) -> Result<bool, String> {
@@ -79,31 +75,29 @@ fn process_group_is_running(pgid: u32) -> Result<bool, String> {
 }
 
 /// Group first: the adapter spawns CLIs, MCP servers and subagents that would outlive
-/// the app. EPERM is not hidden as success, since the leader alone is not the tree.
+/// the app. EPERM is not hidden as success, since the leader alone is not the tree. A leader
+/// whose number another process now holds had its group end with it.
 #[cfg(unix)]
 fn signal_group_or_leader(
-    pid: u32,
+    target: impl ProcessTarget,
     signal: crate::child_process::signal::Signal,
 ) -> Result<(), String> {
-    use crate::child_process::signal::{signal_group, signal_process};
-    let Err(group_err) = signal_group(pid, signal) else {
-        return Ok(());
+    let pid = target.pid();
+    let group_err = match target.signal_group(signal) {
+        Ok(()) | Err(ActError::Reused) => return Ok(()),
+        Err(err) => err,
     };
-    match group_err.raw_os_error() {
-        Some(libc::ESRCH) if !process_is_running(pid) => Ok(()),
-        Some(libc::ESRCH) => {
-            let Err(leader_err) = signal_process(pid, signal) else {
-                return Ok(());
-            };
-            if leader_err.raw_os_error() == Some(libc::ESRCH) || !process_is_running(pid) {
-                return Ok(());
-            }
-            Err(format!("failed to signal {pid}: {leader_err}"))
-        }
-        Some(libc::EPERM) => {
+    match group_err {
+        ActError::Gone if !target.is_running() => Ok(()),
+        ActError::Gone => match target.signal(signal) {
+            Ok(()) | Err(ActError::Gone | ActError::Reused) => Ok(()),
+            Err(_) if !target.is_running() => Ok(()),
+            Err(leader_err) => Err(format!("failed to signal {pid}: {leader_err}")),
+        },
+        ActError::Refused(ref err) if err.raw_os_error() == Some(libc::EPERM) => {
             // Keep the error: nothing proves the grandchildren ended.
-            if process_is_running(pid) {
-                let _ = signal_process(pid, signal);
+            if target.is_running() {
+                let _ = target.signal(signal);
             }
             Err(format!("failed to signal process group {pid}: {group_err}"))
         }
@@ -111,27 +105,38 @@ fn signal_group_or_leader(
     }
 }
 
+/// Ends the tree of a child the caller spawned and has not waited for.
+pub(crate) fn terminate_child_tree(child: &std::process::Child) -> Result<(), String> {
+    terminate_tree(UnwaitedChild::new(child))
+}
+
 /// SIGTERM, up to one second, then SIGKILL. Windows uses `taskkill /T` without a
 /// Job Object, so a grandchild may remain there.
-pub(crate) fn terminate_tree(pid: u32) -> Result<(), String> {
+pub(crate) fn terminate_tree<T: ProcessTarget>(target: T) -> Result<(), String> {
     #[cfg(unix)]
     {
-        signal_group_or_leader(pid, crate::child_process::signal::Signal::TERM)?;
+        signal_group_or_leader(target, crate::child_process::signal::Signal::TERM)?;
         let deadline = std::time::Instant::now() + GRACEFUL_EXIT_WAIT;
         while std::time::Instant::now() < deadline {
-            if !process_group_is_running(pid)? {
+            if !process_group_is_running(target.pid())? {
                 return Ok(());
             }
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
-        signal_group_or_leader(pid, crate::child_process::signal::Signal::KILL)
+        signal_group_or_leader(target, crate::child_process::signal::Signal::KILL)
     }
     #[cfg(windows)]
     {
         use crate::child_process::no_console::hide_console;
 
+        // Held open across `taskkill`, so the number it is given cannot pass to another process.
+        let _held = match target.hold() {
+            Ok(held) => held,
+            Err(ActError::Gone | ActError::Reused) => return Ok(()),
+            Err(err) => return Err(format!("failed to open process {}: {err}", target.pid())),
+        };
         let status = hide_console(&mut std::process::Command::new("taskkill"))
-            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .args(["/PID", &target.pid().to_string(), "/T", "/F"])
             .status()
             .map_err(|err| format!("taskkill failed: {err}"))?;
         if status.success() {
@@ -142,7 +147,7 @@ pub(crate) fn terminate_tree(pid: u32) -> Result<(), String> {
     }
     #[cfg(not(any(unix, windows)))]
     {
-        let _ = pid;
+        let _ = target;
         Err("terminate_tree is unsupported on this platform".into())
     }
 }

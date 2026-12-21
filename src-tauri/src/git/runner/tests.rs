@@ -635,10 +635,9 @@ fn a_job_a_hook_leaves_running_does_not_hold_the_answer() {
     );
     let waited = started.elapsed();
     let job = scratch.written_pid("job-pid");
-    let _ = crate::child_process::signal::signal_process(
-        job,
-        crate::child_process::signal::Signal::KILL,
-    );
+    if let Ok(key) = crate::child_process::process_key::ProcessKey::read(job) {
+        let _ = key.signal(crate::child_process::signal::Signal::KILL);
+    }
 
     assert!(run.unwrap().success);
     assert!(

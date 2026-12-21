@@ -643,10 +643,9 @@ mod on_this_mac {
                 let _ = child.wait();
             }
             // A pid this test started and printed; SIGKILL needs no cleanup.
-            let _ = crate::child_process::signal::signal_process(
-                self.1 as u32,
-                crate::child_process::signal::Signal::KILL,
-            );
+            if let Ok(key) = crate::child_process::process_key::ProcessKey::read(self.1 as u32) {
+                let _ = key.signal(crate::child_process::signal::Signal::KILL);
+            }
         }
     }
 

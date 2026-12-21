@@ -1,6 +1,8 @@
-//! Signals to a process or a process group, through `rustix`'s safe `kill`. A pid that is zero
-//! or does not fit a `pid_t` names no process: it is refused with `ESRCH` instead of turning
-//! into `kill(0, ..)` (this process's own group) or a negative group number.
+//! Signals to a process group, and signal 0 to ask whether a process or group exists, through
+//! `rustix`'s safe `kill`. One process is signalled only through its
+//! [`ProcessKey`](super::process_key::ProcessKey), never by its number. A pid that is zero or
+//! does not fit a `pid_t` names no process: it is refused with `ESRCH` instead of turning into
+//! `kill(0, ..)` (this process's own group) or a negative group number.
 
 use rustix::io::Errno;
 use rustix::process::Pid;
@@ -8,16 +10,11 @@ use std::io;
 
 pub(crate) use rustix::process::Signal;
 
-fn pid(raw: u32) -> io::Result<Pid> {
+pub(super) fn pid(raw: u32) -> io::Result<Pid> {
     i32::try_from(raw)
         .ok()
         .and_then(Pid::from_raw)
         .ok_or_else(|| Errno::SRCH.into())
-}
-
-/// Sends `signal` to the one process `pid`.
-pub(crate) fn signal_process(raw: u32, signal: Signal) -> io::Result<()> {
-    rustix::process::kill_process(pid(raw)?, signal).map_err(io::Error::from)
 }
 
 /// Sends `signal` to every process in the group `group`.
@@ -37,6 +34,7 @@ pub(crate) fn probe_group(group: u32) -> io::Result<()> {
 }
 
 /// True when `pid` exists and this process may signal it.
+#[cfg(test)]
 pub(crate) fn process_is_signallable(raw: u32) -> bool {
     probe_process(raw).is_ok()
 }

@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(unix)]
+use crate::child_process::process_key::ProcessKey;
 
 #[test]
 fn bounded_line_reader_splits_lines_and_tolerates_crlf() {
@@ -52,15 +54,22 @@ fn bounded_line_reader_drops_the_whole_oversized_line_across_buffer_refills() {
 
 /// Reaping is asynchronous.
 #[cfg(unix)]
-fn wait_until_gone(pid: u32, within: std::time::Duration) -> bool {
+fn wait_until_gone(key: ProcessKey, within: std::time::Duration) -> bool {
     let deadline = std::time::Instant::now() + within;
     while std::time::Instant::now() < deadline {
-        if !process_is_running(pid) {
+        if !key.is_running() {
             return true;
         }
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
-    !process_is_running(pid)
+    !key.is_running()
+}
+
+/// The key of a pid a test's own process printed while it runs.
+#[cfg(unix)]
+fn printed(line: &str) -> ProcessKey {
+    let pid: u32 = line.trim().parse().expect("failed to read the printed pid");
+    ProcessKey::read(pid).expect("the printed process runs")
 }
 
 #[cfg(unix)]
@@ -82,20 +91,16 @@ fn terminate_tree_reaps_grandchildren_that_a_naive_kill_would_orphan() {
         let mut out = BufReader::new(child.stdout.take().unwrap());
         let mut line = String::new();
         out.read_line(&mut line).unwrap();
-        let grandchild: u32 = line
-            .trim()
-            .parse()
-            .expect("failed to read the grandchild pid");
-        (child, grandchild)
+        (child, printed(&line))
     };
 
     {
         let (mut child, grandchild) = spawn_tree();
-        assert!(process_is_running(grandchild));
+        assert!(grandchild.is_running());
         child.kill().unwrap();
         let _ = child.wait();
         assert!(
-            process_is_running(grandchild),
+            grandchild.is_running(),
             "precondition broken: a plain kill also killed the grandchild, \
              so this platform needs no tree cleanup"
         );
@@ -103,16 +108,17 @@ fn terminate_tree_reaps_grandchildren_that_a_naive_kill_would_orphan() {
     }
 
     let (mut child, grandchild) = spawn_tree();
-    assert!(process_is_running(grandchild));
-    let leader_pid = child.id();
+    assert!(grandchild.is_running());
+    let leader = ProcessKey::of_child(&child).unwrap();
     // A separate thread reaps the leader as in the app; reaping afterwards tests an
     // EPERM state the app never has.
     let reaper = std::thread::spawn(move || child.wait());
-    terminate_tree(leader_pid).expect("failed to terminate the tree");
+    terminate_tree(leader).expect("failed to terminate the tree");
     let _ = reaper.join();
     assert!(
         wait_until_gone(grandchild, std::time::Duration::from_secs(3)),
-        "grandchild {grandchild} survived and would outlive the app"
+        "grandchild {} survived and would outlive the app",
+        grandchild.pid()
     );
 }
 
@@ -134,15 +140,13 @@ fn terminate_tree_escalates_after_the_group_leader_is_reaped() {
         .spawn()
         .expect("failed to spawn the test process group");
     let leader_pid = leader.id();
+    let leader_key = ProcessKey::of_child(&leader).unwrap();
     let mut out = BufReader::new(leader.stdout.take().unwrap());
     let mut line = String::new();
     out.read_line(&mut line).unwrap();
-    let grandchild: u32 = line
-        .trim()
-        .parse()
-        .expect("failed to read the TERM-ignoring grandchild pid");
+    let grandchild = printed(&line);
     assert_eq!(
-        rustix::process::getpgid(rustix::process::Pid::from_raw(grandchild as i32))
+        rustix::process::getpgid(rustix::process::Pid::from_raw(grandchild.pid() as i32))
             .ok()
             .map(|pid| pid.as_raw_nonzero().get()),
         Some(leader_pid as i32),
@@ -156,11 +160,11 @@ fn terminate_tree_escalates_after_the_group_leader_is_reaped() {
     .unwrap();
     let _ = leader.wait();
     assert!(
-        process_is_running(grandchild),
+        grandchild.is_running(),
         "the grandchild did not ignore TERM, so the early-return case was not set up"
     );
 
-    let result = terminate_tree(leader_pid);
+    let result = terminate_tree(leader_key);
     let gone_before_cleanup = wait_until_gone(grandchild, std::time::Duration::from_millis(250));
     // Clean up the whole group before failing, so a red run leaves no processes.
     if !gone_before_cleanup {
@@ -174,7 +178,8 @@ fn terminate_tree_escalates_after_the_group_leader_is_reaped() {
     result.expect("failed to terminate the remaining process group");
     assert!(
         gone_before_cleanup,
-        "returned when the leader exited and left TERM-ignoring grandchild {grandchild}"
+        "returned when the leader exited and left TERM-ignoring grandchild {}",
+        grandchild.pid()
     );
 }
 
@@ -185,11 +190,13 @@ fn terminating_an_already_dead_process_is_not_an_error() {
     use std::process::{Command, Stdio};
     let mut child = Command::new("/bin/sh")
         .arg("-c")
-        .arg("exit 0")
+        .arg("read line")
+        .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .spawn()
         .unwrap();
-    let pid = child.id();
+    let key = ProcessKey::of_child(&child).expect("a running child's start is readable");
+    drop(child.stdin.take());
     let _ = child.wait();
-    assert!(terminate_tree(pid).is_ok());
+    assert!(terminate_tree(key).is_ok());
 }

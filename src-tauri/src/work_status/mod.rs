@@ -69,6 +69,15 @@ fn granted_root(repository_path: &str) -> Result<PathBuf, &'static str> {
     })
 }
 
+/// The pid of each running Atlas agent session, which the process reads credit to that session.
+fn acp_pids(sessions: &AcpSessions) -> Vec<u32> {
+    sessions
+        .session_roots()
+        .iter()
+        .map(|(key, _)| key.pid())
+        .collect()
+}
+
 #[tauri::command(async)]
 pub fn work_status_read(
     sessions: State<'_, AcpSessions>,
@@ -80,7 +89,7 @@ pub fn work_status_read(
             Err(status) => return WorkStatusSnapshot::unavailable(status),
         };
         let acp_roots = sessions.session_roots();
-        let acp_pids: Vec<u32> = acp_roots.iter().map(|(pid, _)| *pid).collect();
+        let acp_pids: Vec<u32> = acp_roots.iter().map(|(key, _)| key.pid()).collect();
         let processes = agent_processes::agent_processes(&acp_pids);
         match worktrees::read_repository(&root, &acp_roots, &processes) {
             Ok(read) => WorkStatusSnapshot {
@@ -106,11 +115,7 @@ pub fn work_status_fingerprint(
 ) -> Option<String> {
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
-        let acp_pids: Vec<u32> = sessions
-            .session_roots()
-            .iter()
-            .map(|(pid, _)| *pid)
-            .collect();
+        let acp_pids = acp_pids(&sessions);
         fingerprint::admin_fingerprint(&root, &agent_processes::agent_processes(&acp_pids))
     })
 }
@@ -133,11 +138,7 @@ pub fn work_status_agent_sessions(
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
         let working_folder = app.path().app_data_dir().ok()?;
-        let acp_pids: Vec<u32> = sessions
-            .session_roots()
-            .iter()
-            .map(|(pid, _)| *pid)
-            .collect();
+        let acp_pids = acp_pids(&sessions);
         agent_sessions::sessions_read(
             &root,
             &agent_processes::agent_processes(&acp_pids),
@@ -263,11 +264,7 @@ pub fn work_status_load(
 ) -> Option<load::LoadRead> {
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
-        let acp_pids: Vec<u32> = sessions
-            .session_roots()
-            .iter()
-            .map(|(pid, _)| *pid)
-            .collect();
+        let acp_pids = acp_pids(&sessions);
         let session_pids = session_pids.unwrap_or_default();
         load::load_read(
             &agent_sessions::worktree_folders(&root),

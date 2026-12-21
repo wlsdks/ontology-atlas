@@ -42,7 +42,8 @@ export interface WorktreeRow {
   lastCommitAt: number | null;
   lastCommitAuthor: string | null;
   lock: WorktreeLock | null;
-  acpPid: number | null;
+  /** Each Atlas agent session whose folder lies in this worktree, by pid, ascending. */
+  acpPids: number[];
   agentProcesses: WorktreeProcess[];
 }
 

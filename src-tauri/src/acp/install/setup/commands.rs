@@ -20,6 +20,7 @@ use super::{Facts, Plan, StepKind, StepSize};
 use crate::acp;
 use crate::acp::install::adapter::{self, AdapterFetches, CacheCheck, FetchPlan};
 use crate::acp::session::agent_process::read_bounded_line;
+use crate::child_process::process_key::ProcessKey;
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -73,7 +74,7 @@ pub(crate) struct SetupJobs {
 pub(crate) struct SetupJob {
     stop: AtomicBool,
     /// The process running now, so Stop can end it.
-    pid: Mutex<Option<u32>>,
+    process: Mutex<Option<ProcessKey>>,
     outcome: Mutex<Option<Result<(), String>>>,
     finished: Condvar,
 }
@@ -94,8 +95,8 @@ impl SetupJob {
 
     fn stop(&self) {
         self.stop.store(true, Ordering::SeqCst);
-        if let Some(pid) = *self.pid.lock().unwrap_or_else(PoisonError::into_inner) {
-            let _ = acp::session::agent_process::terminate_tree(pid);
+        if let Some(key) = *self.process.lock().unwrap_or_else(PoisonError::into_inner) {
+            let _ = acp::session::agent_process::terminate_tree(key);
         }
     }
 }
@@ -380,9 +381,9 @@ impl Effects for AppEffects {
             },
             move || {
                 let id = plan.runtime_id.clone();
-                let on_spawn = |pid| {
-                    recorder.record_pid(&id, pid);
-                    *job.pid.lock().unwrap_or_else(PoisonError::into_inner) = Some(pid);
+                let on_spawn = |key| {
+                    recorder.record_process(&id, key);
+                    *job.process.lock().unwrap_or_else(PoisonError::into_inner) = Some(key);
                 };
                 adapter::run_fetch(&plan, &on_spawn, &|_| {})
             },
@@ -416,7 +417,7 @@ fn run_install_command(
     let mut child = command
         .spawn()
         .map_err(|err| format!("install-failed:{err}"))?;
-    *job.pid.lock().unwrap_or_else(PoisonError::into_inner) = Some(child.id());
+    *job.process.lock().unwrap_or_else(PoisonError::into_inner) = ProcessKey::of_child(&child).ok();
     let lines = Arc::new(Mutex::new(Vec::<String>::new()));
     let (sender, receiver) = std::sync::mpsc::channel::<String>();
     let pump = child.stderr.take().map(|pipe| {
@@ -454,7 +455,7 @@ fn run_install_command(
             Err(err) => break Err(format!("install-failed:{err}")),
         }
         if stop.load(Ordering::SeqCst) || started.elapsed() > deadline {
-            let _ = acp::session::agent_process::terminate_tree(child.id());
+            let _ = acp::session::agent_process::terminate_child_tree(&child);
             let _ = child.wait();
             break Err(if stop.load(Ordering::SeqCst) {
                 "stopped".to_string()
@@ -464,7 +465,7 @@ fn run_install_command(
         }
         std::thread::sleep(POLL);
     };
-    *job.pid.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    *job.process.lock().unwrap_or_else(PoisonError::into_inner) = None;
     if let Some(handle) = pump {
         let _ = handle.join();
     }

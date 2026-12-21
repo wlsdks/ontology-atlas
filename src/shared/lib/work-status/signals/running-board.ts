@@ -542,12 +542,14 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
     byKey.set(key, { key, tool: 'claudeCode', pid: session.pid, startedAtMs: null, home, worktreeIds: new Set([home.id]), session, wait: null, terminal: null });
   }
   for (const worktree of input.worktrees) {
-    if (worktree.missing || worktree.acpPid === null) continue;
-    const key = `acp:${worktree.acpPid}`;
-    if (!byKey.has(key)) byKey.set(key, { key, tool: 'atlas', pid: worktree.acpPid, startedAtMs: null, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait: null, terminal: null });
+    if (worktree.missing) continue;
+    for (const pid of worktree.acpPids) {
+      const key = `acp:${pid}`;
+      if (!byKey.has(key)) byKey.set(key, { key, tool: 'atlas', pid, startedAtMs: null, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait: null, terminal: null });
+    }
   }
-  // One request per conversation, the oldest; the first conversation in a folder speaks for its
-  // Atlas agent, any other is an agent of its own.
+  // One request per conversation, the oldest; in a folder the conversations speak, oldest first,
+  // for its Atlas agents that hold no request yet, and any beyond them is an agent of its own.
   const oldest = new Map<string, RunningWait>();
   for (const wait of input.waits) {
     const conversation = conversationOf(wait.key);
@@ -558,8 +560,8 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
   for (const [conversation, wait] of waits) {
     const worktree = worktreeHolding(input.worktrees, waitPath(wait));
     if (!worktree || worktree.missing) continue;
-    const atlas = worktree.acpPid === null ? undefined : byKey.get(`acp:${worktree.acpPid}`);
-    if (atlas && !atlas.wait) {
+    const atlas = worktree.acpPids.map(pid => byKey.get(`acp:${pid}`)).find(agent => agent !== undefined && !agent.wait);
+    if (atlas) {
       atlas.wait = wait;
       continue;
     }

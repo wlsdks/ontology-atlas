@@ -143,7 +143,7 @@ export function WorkStatusPage() {
     [pulse.worktrees],
   );
   const heldWorktrees = useMemo(
-    () => new Set(worktrees.filter(worktree => worktree.agentProcesses.length > 0 || worktree.acpPid !== null).map(worktree => worktree.id)),
+    () => new Set(worktrees.filter(worktree => worktree.agentProcesses.length > 0 || worktree.acpPids.length > 0).map(worktree => worktree.id)),
     [worktrees],
   );
   const activity = useWorktreeActivity(readyRoot, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, changedAt);

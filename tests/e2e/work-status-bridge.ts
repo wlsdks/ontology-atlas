@@ -28,7 +28,7 @@ export function row(branch: string, patch: Row = {}, root = REPO_ROOT): Row {
   const id = branch.replace(/[^a-z0-9]+/gi, "-");
   return {
     id, path: `${root}/.claude/worktrees/${id}`, branch, head: "abc1234", mainCheckout: false, missing: false,
-    standing: "ahead", ahead: 2, lastCommitAt: NOW_S - 600, lastCommitAuthor: "stark", lock: null, acpPid: null, agentProcesses: [],
+    standing: "ahead", ahead: 2, lastCommitAt: NOW_S - 600, lastCommitAuthor: "stark", lock: null, acpPids: [], agentProcesses: [],
     ...patch,
   };
 }
@@ -582,7 +582,7 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
     row(branch, { lastCommitAt: nowS - 900, agentProcesses: [at(pid, agoS, terminal)] }, root);
 
   const asksRow = options.asks === "atlas"
-    ? row(PUSH_BRANCH, { lastCommitAt: nowS - 300, acpPid: pids.atlas }, root)
+    ? row(PUSH_BRANCH, { lastCommitAt: nowS - 300, acpPids: [pids.atlas] }, root)
     : agentRow(PUSH_BRANCH, pids.asks, 41_828, "iterm");
   const rows: Row[] = [
     mainRow(root),
