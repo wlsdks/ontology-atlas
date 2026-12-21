@@ -623,7 +623,14 @@ fn a_commit_hook_finds_a_program_installed_only_in_a_known_directory() {
 #[test]
 fn a_job_a_hook_leaves_running_does_not_hold_the_answer() {
     let scratch = crate::git::test_support::Scratch::new("hook-job-holds-pipe");
-    scratch.hook("post-commit", "sleep 40 &\necho $! > .git/job-pid");
+    // The job runs for up to 40 s while `.git/hold` exists, so removing the file ends it and the
+    // test signals nothing.
+    scratch.hook(
+        "post-commit",
+        "(i=0; while [ -e .git/hold ] && [ $i -lt 200 ]; do sleep 0.2; i=$((i+1)); done) &",
+    );
+    let hold = scratch.work.join(".git").join("hold");
+    std::fs::write(&hold, "").unwrap();
     std::fs::write(scratch.work.join("two.md"), "two").unwrap();
     scratch.git(&["add", "two.md"]);
 
@@ -634,10 +641,7 @@ fn a_job_a_hook_leaves_running_does_not_hold_the_answer() {
         std::time::Duration::from_secs(60),
     );
     let waited = started.elapsed();
-    let job = scratch.written_pid("job-pid");
-    if let Ok(key) = crate::child_process::process_key::ProcessKey::read(job) {
-        let _ = key.signal(crate::child_process::signal::Signal::KILL);
-    }
+    std::fs::remove_file(&hold).unwrap();
 
     assert!(run.unwrap().success);
     assert!(

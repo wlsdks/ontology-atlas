@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -32,7 +35,7 @@ vi.mock('@tauri-apps/api/event', () => ({
   },
 }));
 
-import { acpPermissionVerdict, listenToAcpSession, prepareAcpAdapter, sendAcpLine, startAcpSession, stopAcpSession } from './tauri-acp';
+import { acpPermissionVerdict, acpSessionPid, listenToAcpSession, prepareAcpAdapter, sendAcpLine, startAcpSession, stopAcpSession } from './tauri-acp';
 
 type SessionChannel = { onmessage: (event: unknown) => void };
 
@@ -395,5 +398,14 @@ describe('adapter fetch bridge', () => {
   it('on the web fetches nothing', async () => {
     await expect(prepareAcpAdapter('claude-acp', () => undefined)).resolves.toBeNull();
     expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('acpSessionPid', () => {
+  it('reads the pid from the id acp_start mints, and from no other id', () => {
+    const minted = readFileSync(join(process.cwd(), 'src-tauri/src/acp/session.rs'), 'utf8');
+    expect(minted).toContain('format!("acp-{seq}-{}", key.pid())');
+    expect(acpSessionPid('acp-12-4242')).toBe(4242);
+    for (const id of ['acp-12-', 'acp--4242', 'acp-12-42x', 'session-4242']) expect(acpSessionPid(id)).toBeNull();
   });
 });

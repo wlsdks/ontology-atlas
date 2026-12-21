@@ -72,7 +72,7 @@ const NO_WAIT_KEYS: readonly string[] = [];
 const waitsOf = (waits: ReadonlyMap<string, ChatWait>): readonly RunningWait[] =>
   waits.size === 0
     ? NO_WAITS
-    : [...waits].map(([key, wait]) => ({ key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null }));
+    : [...waits].map(([key, wait]) => ({ key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null, agentPid: wait.agentPid ?? null }));
 
 const trimSlash = (path: string) => path.replace(/[\\/]+$/, '');
 /** Whether the open map is of this repository: the folder it reads lies in one of its worktrees. */

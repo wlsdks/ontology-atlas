@@ -101,29 +101,28 @@ impl From<rustix::io::Errno> for ActError {
     }
 }
 
+impl StartTime {
+    /// When the process with this number now started. Only for observing, such as a lock's
+    /// holder: an act takes a [`ProcessKey`], which is read only from a child at its spawn.
+    pub(crate) fn of(pid: u32) -> Result<Self, KeyError> {
+        kernel::start_of(pid)
+    }
+}
+
 impl ProcessKey {
-    /// The key the process with this number has now. Only for observing: an act takes a key
-    /// read when the process was first seen, so a reuse in between is refused.
-    pub(crate) fn read(pid: u32) -> Result<Self, KeyError> {
+    /// The key of a child this process spawned and has not waited for. Until that wait the
+    /// system keeps the child's number, even once the child has exited, so the start read here
+    /// is the child's own.
+    pub(crate) fn of_child(child: &Child) -> Result<Self, KeyError> {
+        let pid = child.id();
         Ok(Self {
             pid,
             started: kernel::start_of(pid)?,
         })
     }
 
-    /// The key of a child this process spawned and has not waited for: until that wait the
-    /// system keeps the child's number, so the start read here is the child's own. On macOS a
-    /// child that has already exited answers `Unreadable`; [`UnwaitedChild`] still reaches it.
-    pub(crate) fn of_child(child: &Child) -> Result<Self, KeyError> {
-        Self::read(child.id())
-    }
-
     pub(crate) const fn pid(self) -> u32 {
         self.pid
-    }
-
-    pub(crate) const fn started(self) -> StartTime {
-        self.started
     }
 
     /// Whether the number still names this process.
@@ -142,23 +141,45 @@ impl ProcessKey {
     }
 
     /// Sends `signal` to this one process. Linux signals through a `pidfd` opened before the
-    /// start time is compared, so the signal reaches the compared process or none. Elsewhere a
-    /// reuse in the instructions between the compare and the signal is not preventable for a
-    /// process that is not this one's child.
+    /// start time is compared, so the signal reaches the compared process or none. macOS, and a
+    /// Linux whose kernel or sandbox refuses `pidfd_open`, compare and signal in two calls: a
+    /// reuse of the number in the instructions between them is not preventable there.
     #[cfg(unix)]
     pub(crate) fn signal(self, signal: Signal) -> Result<(), ActError> {
         kernel::signal_verified(self, signal)
     }
 
-    /// Sends `signal` to the process group this process leads. The group may outlive its leader;
-    /// while one member lives the system gives the group's number to no new process, so a
-    /// leader that is gone still lets the group be signalled, and a leader whose number another
-    /// process holds means the group is gone too.
+    /// Sends `signal` to the process group this process leads: the key is compared, then the
+    /// group is signalled by its number, on Linux as on macOS, since no `pidfd` call signals a
+    /// group before Linux 6.9 and `rustix` offers none. A group's number passes to no new
+    /// process while the group has a member, its leader included until that leader is waited
+    /// for. So a leader that is gone still lets its group be signalled, and a leader whose number
+    /// another process holds means the group is gone too. The one window left lies between the
+    /// compare and the signal: if in it the leader exits and is waited for, every other member
+    /// ends, and a new process takes the number and makes itself a group leader, the signal
+    /// reaches that new group.
     #[cfg(unix)]
     pub(crate) fn signal_group(self, signal: Signal) -> Result<(), ActError> {
         match self.verify() {
             Ok(()) | Err(ActError::Gone) => Ok(signal::signal_group(self.pid, signal)?),
             Err(other) => Err(other),
+        }
+    }
+
+    /// Opens the process and compares its creation time on the open handle, which the answer
+    /// keeps: while it is open Windows gives the number to no other process.
+    #[cfg(windows)]
+    pub(crate) fn pin(self) -> Result<Pinned, ActError> {
+        use crate::system_calls::windows::{OpenRefusal, ProcessHandle};
+        let handle = ProcessHandle::open_query(self.pid).map_err(|refusal| match refusal {
+            OpenRefusal::Gone => ActError::Gone,
+            OpenRefusal::Denied => ActError::Unreadable,
+        })?;
+        let created = handle.creation_time().map_err(|_| ActError::Unreadable)?;
+        if StartTime(created) == self.started {
+            Ok(Pinned { _handle: handle })
+        } else {
+            Err(ActError::Reused)
         }
     }
 
@@ -171,110 +192,10 @@ impl ProcessKey {
     }
 }
 
-/// A child this process spawned and has not waited for. Until that wait the system keeps the
-/// child's number for it, even once it has exited, so the number names the child alone.
-#[derive(Clone, Copy)]
-pub(crate) struct UnwaitedChild<'a>(&'a Child);
-
-impl<'a> UnwaitedChild<'a> {
-    /// `child` must not have been waited for: the wait gives its number back to the system.
-    pub(crate) const fn new(child: &'a Child) -> Self {
-        Self(child)
-    }
-}
-
-/// A process an act may reach knowing its number has passed to no other process.
-pub(crate) trait ProcessTarget: Copy {
-    fn pid(self) -> u32;
-
-    #[cfg(unix)]
-    fn signal(self, signal: Signal) -> Result<(), ActError>;
-
-    #[cfg(unix)]
-    fn signal_group(self, signal: Signal) -> Result<(), ActError>;
-
-    #[cfg(unix)]
-    fn is_running(self) -> bool;
-
-    /// Holds the process until the answer is dropped, so its number passes to no other process
-    /// while it is acted on.
-    #[cfg(windows)]
-    fn hold(self) -> Result<Held, ActError>;
-}
-
-/// A verified process kept open until this is dropped; `None` for a child, which the standard
-/// library's own handle keeps open.
+/// A verified process kept open until this is dropped.
 #[cfg(windows)]
-pub(crate) struct Held {
-    _handle: Option<crate::system_calls::windows::ProcessHandle>,
-}
-
-impl ProcessTarget for ProcessKey {
-    fn pid(self) -> u32 {
-        self.pid
-    }
-
-    #[cfg(unix)]
-    fn signal(self, signal: Signal) -> Result<(), ActError> {
-        Self::signal(self, signal)
-    }
-
-    #[cfg(unix)]
-    fn signal_group(self, signal: Signal) -> Result<(), ActError> {
-        Self::signal_group(self, signal)
-    }
-
-    #[cfg(unix)]
-    fn is_running(self) -> bool {
-        Self::is_running(self)
-    }
-
-    /// Opens the process and compares its creation time on the open handle.
-    #[cfg(windows)]
-    fn hold(self) -> Result<Held, ActError> {
-        use crate::system_calls::windows::{OpenRefusal, ProcessHandle};
-        let handle = ProcessHandle::open_query(self.pid).map_err(|refusal| match refusal {
-            OpenRefusal::Gone => ActError::Gone,
-            OpenRefusal::Denied => ActError::Unreadable,
-        })?;
-        let created = handle.creation_time().map_err(|_| ActError::Unreadable)?;
-        if StartTime(created) == self.started {
-            Ok(Held {
-                _handle: Some(handle),
-            })
-        } else {
-            Err(ActError::Reused)
-        }
-    }
-}
-
-impl ProcessTarget for UnwaitedChild<'_> {
-    fn pid(self) -> u32 {
-        self.0.id()
-    }
-
-    #[cfg(unix)]
-    fn signal(self, signal: Signal) -> Result<(), ActError> {
-        Ok(rustix::process::kill_process(
-            signal::pid(self.0.id())?,
-            signal,
-        )?)
-    }
-
-    #[cfg(unix)]
-    fn signal_group(self, signal: Signal) -> Result<(), ActError> {
-        Ok(signal::signal_group(self.0.id(), signal)?)
-    }
-
-    #[cfg(unix)]
-    fn is_running(self) -> bool {
-        signal::probe_process(self.0.id()).is_ok()
-    }
-
-    #[cfg(windows)]
-    fn hold(self) -> Result<Held, ActError> {
-        Ok(Held { _handle: None })
-    }
+pub(crate) struct Pinned {
+    _handle: crate::system_calls::windows::ProcessHandle,
 }
 
 #[cfg(target_os = "macos")]
@@ -288,7 +209,7 @@ mod kernel {
             .ok()
             .filter(|raw| *raw > 0)
             .ok_or(KeyError::Gone)?;
-        if let Some(info) = crate::system_calls::macos::processes::bsd_info(raw) {
+        if let Some(info) = crate::system_calls::macos::processes::bsd_info_including_exited(raw) {
             return Ok(StartTime(
                 info.pbi_start_tvsec * MICROS_PER_SEC + info.pbi_start_tvusec,
             ));
@@ -356,13 +277,14 @@ mod kernel {
         boot.checked_add(seconds)
     }
 
-    /// A kernel before 5.3 has no `pidfd_open`; there the compare and the signal are two calls,
-    /// as on macOS.
+    /// A kernel before 5.3 has no `pidfd_open` (`ENOSYS`), and a seccomp filter that blocks it
+    /// answers `EPERM`, which the call never gives otherwise; there the compare and the signal
+    /// are two calls, as on macOS.
     pub(super) fn signal_verified(key: ProcessKey, signal: Signal) -> Result<(), ActError> {
         let pid = signal::pid(key.pid)?;
         let pinned = match pidfd_open(pid, PidfdFlags::empty()) {
             Ok(fd) => Some(fd),
-            Err(Errno::NOSYS) => None,
+            Err(Errno::NOSYS | Errno::PERM) => None,
             Err(errno) => return Err(errno.into()),
         };
         key.verify()?;
@@ -469,10 +391,7 @@ mod tests {
             ));
         }
         #[cfg(windows)]
-        assert!(matches!(
-            super::ProcessTarget::hold(earlier),
-            Err(ActError::Reused)
-        ));
+        assert!(matches!(earlier.pin(), Err(ActError::Reused)));
         std::thread::sleep(Duration::from_millis(200));
         let survived = child.try_wait().expect("the child can be asked").is_none();
 
@@ -481,7 +400,7 @@ mod tests {
             .expect("the true key reaches the child");
         #[cfg(windows)]
         {
-            let _held = super::ProcessTarget::hold(key).expect("the true key opens the child");
+            let _pinned = key.pin().expect("the true key opens the child");
             let _ = child.kill();
         }
         let _ = child.wait();

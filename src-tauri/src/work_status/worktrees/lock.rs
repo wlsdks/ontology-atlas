@@ -4,7 +4,7 @@
 
 use serde::Serialize;
 
-use crate::child_process::process_key::{KeyError, ProcessKey};
+use crate::child_process::process_key::{KeyError, StartTime};
 
 /// The reason's time has whole seconds and the kernel's start time may round the other way;
 /// Linux derives the start from boot time plus clock ticks, so it may round twice.
@@ -106,9 +106,8 @@ pub(crate) fn judge_lock(
 
 /// Reads only the start time of the one pid a lock names; no arguments, environment or files.
 pub(crate) fn process_start(pid: u32) -> ProcessStart {
-    match ProcessKey::read(pid) {
-        Ok(key) => key
-            .started()
+    match StartTime::of(pid) {
+        Ok(started) => started
             .unix_seconds()
             .map_or(ProcessStart::Unknown, ProcessStart::StartedAt),
         Err(KeyError::Gone) => ProcessStart::Gone,

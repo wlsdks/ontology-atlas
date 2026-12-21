@@ -5,8 +5,9 @@
 //! `kill(0, ..)` (this process's own group) or a negative group number.
 
 use rustix::io::Errno;
-use rustix::process::Pid;
+use rustix::process::{Pid, WaitId, WaitIdOptions};
 use std::io;
+use std::process::Child;
 
 pub(crate) use rustix::process::Signal;
 
@@ -15,6 +16,27 @@ pub(super) fn pid(raw: u32) -> io::Result<Pid> {
         .ok()
         .and_then(Pid::from_raw)
         .ok_or_else(|| Errno::SRCH.into())
+}
+
+/// How a child ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Exit {
+    /// It returned this code.
+    Code(i32),
+    /// A signal ended it.
+    Signalled,
+}
+
+/// How `child` ended, read without collecting it, or `None` while it runs. Until
+/// `Child::wait` the exited child keeps its number, and the group it leads keeps that number
+/// too, so a signal to its group after this reaches no process that took the number since;
+/// `Child::try_wait` would collect it and let the number go.
+pub(crate) fn exit_uncollected(child: &Child) -> io::Result<Option<Exit>> {
+    let status = rustix::process::waitid(
+        WaitId::Pid(pid(child.id())?),
+        WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+    )?;
+    Ok(status.map(|status| status.exit_status().map_or(Exit::Signalled, Exit::Code)))
 }
 
 /// Sends `signal` to every process in the group `group`.
@@ -58,5 +80,30 @@ mod tests {
             );
         }
         assert!(process_is_signallable(std::process::id()));
+    }
+
+    #[test]
+    fn an_exit_read_without_collecting_leaves_the_child_and_its_number_held() {
+        let mut child = std::process::Command::new("/bin/sh")
+            .args(["-c", "exit 3"])
+            .spawn()
+            .expect("the shell starts");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let exit = loop {
+            if let Some(exit) = exit_uncollected(&child).expect("the child can be asked") {
+                break exit;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the shell never exited"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        assert_eq!(exit, Exit::Code(3));
+        assert!(
+            process_is_signallable(child.id()),
+            "the read collected the child and let its number go"
+        );
+        assert_eq!(child.wait().expect("still to be collected").code(), Some(3));
     }
 }

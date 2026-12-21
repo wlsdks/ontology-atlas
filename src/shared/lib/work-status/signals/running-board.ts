@@ -218,6 +218,8 @@ export interface RunningWait {
   folderRoot?: string | null;
   ask?: { action: string; target: string | null } | null;
   answer?: ChatWaitAnswer | null;
+  /** The pid of the Atlas agent program that asks; without one the request is its own agent. */
+  agentPid?: number | null;
 }
 
 /** What a session's programs said at the last load samples, kept in page memory. */
@@ -548,8 +550,8 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
       if (!byKey.has(key)) byKey.set(key, { key, tool: 'atlas', pid, startedAtMs: null, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait: null, terminal: null });
     }
   }
-  // One request per conversation, the oldest; in a folder the conversations speak, oldest first,
-  // for its Atlas agents that hold no request yet, and any beyond them is an agent of its own.
+  // One request per conversation, the oldest. It shows on the card of the Atlas agent program
+  // that asks; a request that names no listed program is an agent of its own.
   const oldest = new Map<string, RunningWait>();
   for (const wait of input.waits) {
     const conversation = conversationOf(wait.key);
@@ -560,8 +562,8 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
   for (const [conversation, wait] of waits) {
     const worktree = worktreeHolding(input.worktrees, waitPath(wait));
     if (!worktree || worktree.missing) continue;
-    const atlas = worktree.acpPids.map(pid => byKey.get(`acp:${pid}`)).find(agent => agent !== undefined && !agent.wait);
-    if (atlas) {
+    const atlas = wait.agentPid == null ? undefined : byKey.get(`acp:${wait.agentPid}`);
+    if (atlas && !atlas.wait) {
       atlas.wait = wait;
       continue;
     }

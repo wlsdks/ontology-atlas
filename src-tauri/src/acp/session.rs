@@ -463,7 +463,7 @@ pub(crate) fn acp_start(
         let key = match ProcessKey::of_child(&child) {
             Ok(key) => key,
             Err(err) => {
-                let _ = acp::session::agent_process::terminate_child_tree(&child);
+                let _ = child.kill();
                 let _ = child.wait();
                 return Err(format!("spawn-failed:{err}"));
             }
@@ -495,7 +495,7 @@ pub(crate) fn acp_start(
         // first and its reused pid could be killed at shutdown.
         if let Err(err) = sessions.insert_with_fix(session_id.clone(), key, root, fix, stdin) {
             // Unregistered, nothing would ever end it.
-            let _ = acp::session::agent_process::terminate_child_tree(&child);
+            let _ = acp::session::agent_process::terminate_tree(key);
             let _ = child.wait();
             return Err(err);
         }

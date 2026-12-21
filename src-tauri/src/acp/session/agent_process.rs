@@ -1,4 +1,4 @@
-use crate::child_process::process_key::{ActError, ProcessTarget, UnwaitedChild};
+use crate::child_process::process_key::{ActError, ProcessKey};
 
 /// Bounded so an adapter that never writes a newline cannot grow the buffer until the
 /// app dies; an oversized line is dropped and reported, never truncated into bad JSON.
@@ -79,7 +79,7 @@ fn process_group_is_running(pgid: u32) -> Result<bool, String> {
 /// whose number another process now holds had its group end with it.
 #[cfg(unix)]
 fn signal_group_or_leader(
-    target: impl ProcessTarget,
+    target: ProcessKey,
     signal: crate::child_process::signal::Signal,
 ) -> Result<(), String> {
     let pid = target.pid();
@@ -105,14 +105,9 @@ fn signal_group_or_leader(
     }
 }
 
-/// Ends the tree of a child the caller spawned and has not waited for.
-pub(crate) fn terminate_child_tree(child: &std::process::Child) -> Result<(), String> {
-    terminate_tree(UnwaitedChild::new(child))
-}
-
 /// SIGTERM, up to one second, then SIGKILL. Windows uses `taskkill /T` without a
 /// Job Object, so a grandchild may remain there.
-pub(crate) fn terminate_tree<T: ProcessTarget>(target: T) -> Result<(), String> {
+pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     #[cfg(unix)]
     {
         signal_group_or_leader(target, crate::child_process::signal::Signal::TERM)?;
@@ -130,8 +125,8 @@ pub(crate) fn terminate_tree<T: ProcessTarget>(target: T) -> Result<(), String> 
         use crate::child_process::no_console::hide_console;
 
         // Held open across `taskkill`, so the number it is given cannot pass to another process.
-        let _held = match target.hold() {
-            Ok(held) => held,
+        let _pinned = match target.pin() {
+            Ok(pinned) => pinned,
             Err(ActError::Gone | ActError::Reused) => return Ok(()),
             Err(err) => return Err(format!("failed to open process {}: {err}", target.pid())),
         };

@@ -417,7 +417,15 @@ fn run_install_command(
     let mut child = command
         .spawn()
         .map_err(|err| format!("install-failed:{err}"))?;
-    *job.process.lock().unwrap_or_else(PoisonError::into_inner) = ProcessKey::of_child(&child).ok();
+    let key = match ProcessKey::of_child(&child) {
+        Ok(key) => key,
+        Err(err) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("install-failed:{err}"));
+        }
+    };
+    *job.process.lock().unwrap_or_else(PoisonError::into_inner) = Some(key);
     let lines = Arc::new(Mutex::new(Vec::<String>::new()));
     let (sender, receiver) = std::sync::mpsc::channel::<String>();
     let pump = child.stderr.take().map(|pipe| {
@@ -455,7 +463,7 @@ fn run_install_command(
             Err(err) => break Err(format!("install-failed:{err}")),
         }
         if stop.load(Ordering::SeqCst) || started.elapsed() > deadline {
-            let _ = acp::session::agent_process::terminate_child_tree(&child);
+            let _ = acp::session::agent_process::terminate_tree(key);
             let _ = child.wait();
             break Err(if stop.load(Ordering::SeqCst) {
                 "stopped".to_string()

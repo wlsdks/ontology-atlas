@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use crate::acp::launch::AcpLaunch;
 use crate::acp::launch::npx_cache::{self, NpxCachePreflight};
-use crate::acp::session::agent_process::{read_bounded_line, terminate_child_tree, terminate_tree};
+use crate::acp::session::agent_process::{read_bounded_line, terminate_tree};
 use crate::child_process::process_key::ProcessKey;
 
 /// What a request found; the screen needs only whether to go on to the session start.
@@ -298,7 +298,7 @@ pub(crate) fn run_fetch(
     let key = match ProcessKey::of_child(&child) {
         Ok(key) => key,
         Err(err) => {
-            let _ = terminate_child_tree(&child);
+            let _ = child.kill();
             let _ = child.wait();
             return Err(format!("adapter-fetch-failed:spawn {err}"));
         }

@@ -134,6 +134,15 @@ export async function prepareAcpAdapter(
 }
 
 /**
+ * The agent program's pid in the id `acp_start` answers, `acp-<counter>-<pid>`
+ * (`src-tauri/src/acp/session.rs`): the pid Work status lists the session under.
+ */
+export function acpSessionPid(acpSessionId: string): number | null {
+  const match = /^acp-\d+-(\d+)$/.exec(acpSessionId);
+  return match ? Number(match[1]) : null;
+}
+
+/**
  * `fixId` starts a conversation for one workarounds fix: `cwd` must be that fix's worktree or its
  * base, its edits inside them answer `allow-inside-fix-worktree`, and its agent starts as
  * `acpFixAgentStart` says. Without it the session is an ordinary vault conversation.

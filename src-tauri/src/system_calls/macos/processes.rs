@@ -22,13 +22,17 @@ pub(crate) fn all_process_ids() -> Option<Vec<libc::pid_t>> {
     Some(pids)
 }
 
+/// `proc_pidinfo`'s argument that lets `PROC_PIDTBSDINFO` answer for a process that has exited
+/// and that its parent has not yet waited for.
+const INCLUDING_EXITED: u64 = 1;
+
 /// One `proc_pidinfo` record of type `T` for `flavor`, when the kernel wrote all of it.
-fn process_record<T: Copy>(pid: libc::pid_t, flavor: libc::c_int) -> Option<T> {
+fn process_record<T: Copy>(pid: libc::pid_t, flavor: libc::c_int, arg: u64) -> Option<T> {
     let mut info = MaybeUninit::<T>::zeroed();
     let size = libc::c_int::try_from(size_of::<T>()).ok()?;
     // SAFETY: the buffer is exactly one `T`, the size the call is told; each caller pairs `T`
     // with the flavor whose record it is.
-    let written = unsafe { libc::proc_pidinfo(pid, flavor, 0, info.as_mut_ptr().cast(), size) };
+    let written = unsafe { libc::proc_pidinfo(pid, flavor, arg, info.as_mut_ptr().cast(), size) };
     // SAFETY: the buffer was zeroed, and the kernel filled all `size` bytes; both records are
     // plain integers and byte arrays, valid for any bit pattern.
     (written == size).then(|| unsafe { info.assume_init() })
@@ -36,7 +40,13 @@ fn process_record<T: Copy>(pid: libc::pid_t, flavor: libc::c_int) -> Option<T> {
 
 /// `PROC_PIDTBSDINFO`: owner, parent, name and start time.
 pub(crate) fn bsd_info(pid: libc::pid_t) -> Option<libc::proc_bsdinfo> {
-    process_record(pid, libc::PROC_PIDTBSDINFO)
+    process_record(pid, libc::PROC_PIDTBSDINFO, 0)
+}
+
+/// `PROC_PIDTBSDINFO` that also answers for an exited child not yet waited for, whose number
+/// is still its own: the record a process key's start time is read from.
+pub(crate) fn bsd_info_including_exited(pid: libc::pid_t) -> Option<libc::proc_bsdinfo> {
+    process_record(pid, libc::PROC_PIDTBSDINFO, INCLUDING_EXITED)
 }
 
 /// What `PROC_PIDT_SHORTBSDINFO` says of a process that is kept: its parent, its real user and its
@@ -50,7 +60,7 @@ pub(crate) struct ShortRecord {
 /// `PROC_PIDT_SHORTBSDINFO`: answers also for a process running with another effective user, such
 /// as the setuid `login` a terminal starts a shell through, where `PROC_PIDTBSDINFO` is refused.
 pub(crate) fn short_record(pid: libc::pid_t) -> Option<ShortRecord> {
-    let info: libc::proc_bsdshortinfo = process_record(pid, libc::PROC_PIDT_SHORTBSDINFO)?;
+    let info: libc::proc_bsdshortinfo = process_record(pid, libc::PROC_PIDT_SHORTBSDINFO, 0)?;
     let name: Vec<u8> = info
         .pbsi_comm
         .iter()
@@ -66,7 +76,7 @@ pub(crate) fn short_record(pid: libc::pid_t) -> Option<ShortRecord> {
 
 /// `PROC_PIDVNODEPATHINFO`: the working folder and root folder.
 pub(crate) fn vnode_path_info(pid: libc::pid_t) -> Option<libc::proc_vnodepathinfo> {
-    process_record(pid, libc::PROC_PIDVNODEPATHINFO)
+    process_record(pid, libc::PROC_PIDVNODEPATHINFO, 0)
 }
 
 /// The executable's path as the kernel stores it.
