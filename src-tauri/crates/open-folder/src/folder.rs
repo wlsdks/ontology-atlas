@@ -101,10 +101,8 @@ impl Folder {
     ) -> Result<(Self, KeptRows, Box<RowChanges>), FolderError> {
         let started = Instant::now();
         // The store's rows are read and parsed while the folder is listed: neither needs the other.
-        let (listing, kept) = rayon::join(
-            || list(&root),
-            || store.map(KeptRows::of_store).unwrap_or_default(),
-        );
+        let (listing, kept) =
+            rayon::join(|| list(&root), || store.map_or_default(KeptRows::of_store));
         let mut listing = listing.map_err(|_| FolderError::Failed(failure_of(&root)))?;
         listing.notes.sort_by_key(|note| read_tier(&note.path));
         let total = listing.notes.len();
@@ -194,7 +192,7 @@ impl Folder {
             Scope::Whole,
             sent,
         );
-        let folder = Self { root, stamps, rows };
+        let folder = Self { root, rows, stamps };
         Ok((folder, kept, Box::new(last)))
     }
 

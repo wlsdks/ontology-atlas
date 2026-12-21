@@ -11,13 +11,13 @@ mod rings;
 mod unpile;
 
 pub use dial::{
-    lay_out_dial, Dial, DialCapability, DialCluster, DialDomain, DialGraph, DialItem, DialOrphans,
-    DialPitches, Side,
+    Dial, DialCapability, DialCluster, DialDomain, DialGraph, DialItem, DialOrphans, DialPitches,
+    Side, lay_out_dial,
 };
 pub use expand::ExpandStructure;
 pub use rings::{
-    lay_out_branch_rings, lay_out_rings, BranchConcept, Radii, RingConcept, RingSettings, Rings,
-    Tier,
+    BranchConcept, Radii, RingConcept, RingSettings, Rings, Tier, lay_out_branch_rings,
+    lay_out_rings,
 };
 
 #[expect(

@@ -117,7 +117,7 @@ mod unix {
         // A blocking open of a pipe with no writer never returns, so the read runs on a thread the
         // test gives five seconds.
         let (sender, receiver) = std::sync::mpsc::channel();
-        let root = planted.root.clone();
+        let root = planted.root;
         std::thread::spawn(move || {
             let path = RawSourcePath::parse("sources/pipe.md").expect("a name");
             let _ = sender.send(root.read_raw_source(&path, CAP));

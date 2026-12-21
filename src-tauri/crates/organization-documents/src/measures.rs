@@ -222,18 +222,17 @@ fn measure_claims(claims: &[MeasureClaim]) -> Vec<MeasureClaims<'_>> {
     let mut measures: Vec<(String, MeasureClaims<'_>)> = Vec::new();
     for claim in claims {
         let key = fact_name_key(&claim.name);
-        let at = match measures.iter().position(|(held, _)| *held == key) {
-            Some(at) => at,
-            None => {
-                measures.push((
-                    key,
-                    MeasureClaims {
-                        name: &claim.name,
-                        ..MeasureClaims::default()
-                    },
-                ));
-                measures.len() - 1
-            }
+        let at = if let Some(at) = measures.iter().position(|(held, _)| *held == key) {
+            at
+        } else {
+            measures.push((
+                key,
+                MeasureClaims {
+                    name: &claim.name,
+                    ..MeasureClaims::default()
+                },
+            ));
+            measures.len() - 1
         };
         let Some((_, measure)) = measures.get_mut(at) else {
             continue;
@@ -332,6 +331,10 @@ fn by_day(claims: &mut [&MeasureClaim]) {
     });
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The measure of `claims` on a goal; `unbalanced` holds the titles of the goals that pull
 /// against it and have no measure.
 fn measure(
@@ -744,7 +747,7 @@ mod tests {
     fn measure_with(claims: &[String], more: &[(&str, String)]) -> OrganizationMeasure {
         let measures = organization_measures(&folder_of(claims, more), &day(TODAY));
         let goal = measures.goals.into_iter().find(|goal| goal.slug == GOAL);
-        let mut measures = goal.map(|goal| goal.measures).unwrap_or_default();
+        let mut measures = goal.map_or_default(|goal| goal.measures);
         assert_eq!(measures.len(), 1);
         measures.remove(0)
     }

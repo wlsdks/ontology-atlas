@@ -205,7 +205,7 @@ fn the_synth_2000_golden_answers_with_the_digest_stored_beside_it() {
         .and_then(|frame| frame.compact_titles.as_ref());
     assert_eq!(
         compact.map(|titles| titles["domain:dom-0"].half_width_px.to_bits()),
-        Some(44.800000000000004_f64.to_bits())
+        Some(44.800_000_000_000_004_f64.to_bits())
     );
     let request = golden_input::flat_request(&case, 3);
     let ids = request.ids.clone();
@@ -242,9 +242,10 @@ fn a_job_runs_on_a_layout_pool_thread() {
 fn a_job_that_panics_answers_seeded_not_a_rejection() {
     let asked = AtomicUsize::new(0);
     let stop = move || {
-        if asked.fetch_add(1, Ordering::SeqCst) >= 1 {
-            panic!("a layout made to fail");
-        }
+        assert!(
+            asked.fetch_add(1, Ordering::SeqCst) < 1,
+            "a layout made to fail"
+        );
         false
     };
     let reply = reply_of(&block_on(lay_out(body(1), None, stop)).unwrap());
@@ -471,7 +472,7 @@ fn a_new_open_does_not_cancel_a_layout() {
         vaults
             .accept_snapshot(
                 "main",
-                SnapshotMessage {
+                &SnapshotMessage {
                     open_id: 0,
                     snapshot: GraphSnapshot::default(),
                 },
@@ -533,7 +534,7 @@ fn opened_for_search(vaults: &OpenVaults) -> OpenVaultIdentity {
     vaults
         .accept_snapshot(
             "main",
-            SnapshotMessage {
+            &SnapshotMessage {
                 open_id: 0,
                 snapshot: GraphSnapshot {
                     node_ids: vec!["capability:order".into()],
@@ -615,7 +616,7 @@ fn mock_window() -> tauri::WebviewWindow<tauri::test::MockRuntime> {
         .invoke_handler(tauri::generate_handler![super::open_vault_layout])
         .build(tauri::test::mock_context(tauri::test::noop_assets()))
         .unwrap();
-    tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+    tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
         .build()
         .unwrap()
 }
@@ -639,7 +640,7 @@ fn invoke_layout(
             .parse()
             .unwrap(),
             body: tauri::ipc::InvokeBody::Raw(body),
-            headers: Default::default(),
+            headers: reqwest::header::HeaderMap::default(),
             invoke_key: tauri::test::INVOKE_KEY.to_string(),
         },
     )

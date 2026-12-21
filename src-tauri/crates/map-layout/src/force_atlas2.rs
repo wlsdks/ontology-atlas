@@ -10,10 +10,10 @@
 
 use std::collections::HashMap;
 
+use crate::Point;
 use crate::seed::by_id;
 use crate::separate::Body;
 use crate::stop::Stop;
-use crate::Point;
 
 /// From this many bodies Barnes-Hut is faster than exact repulsion (measured in Node 24: 0.9x at
 /// 512 bodies, 1.4x at 1,000, 15x at 20,000).
@@ -52,29 +52,28 @@ struct Edge {
     weight: f32,
 }
 
-/// One quadtree cell; `node`, `next` and `first_child` are -1 when absent.
 #[derive(Clone, Copy)]
 struct Region {
-    node: isize,
+    node: Option<usize>,
     centre_x: f64,
     centre_y: f64,
     size: f64,
-    next: isize,
-    first_child: isize,
+    next: Option<usize>,
+    first_child: Option<usize>,
     mass: f64,
     mass_x: f64,
     mass_y: f64,
 }
 
 impl Region {
-    fn empty(centre_x: f64, centre_y: f64, size: f64, next: isize) -> Self {
-        Region {
-            node: -1,
+    fn empty(centre_x: f64, centre_y: f64, size: f64, next: Option<usize>) -> Self {
+        Self {
+            node: None,
             centre_x,
             centre_y,
             size,
             next,
-            first_child: -1,
+            first_child: None,
             mass: 0.0,
             mass_x: 0.0,
             mass_y: 0.0,
@@ -203,6 +202,10 @@ fn quadrant(first_child: usize, x: f64, y: f64, region: &Region) -> usize {
     }
 }
 
+#[expect(
+    clippy::many_single_char_names,
+    reason = "the names follow the notation of the formula the code computes"
+)]
 fn build_quadtree(rows: &[f32], regions: &mut Vec<Region>) {
     let order = rows.len();
     let (mut min_x, mut max_x, mut min_y, mut max_y) = (
@@ -228,10 +231,10 @@ fn build_quadtree(rows: &[f32], regions: &mut Vec<Region>) {
     }
     regions.clear();
     regions.push(Region::empty(
-        (min_x + max_x) / 2.0,
-        (min_y + max_y) / 2.0,
+        f64::midpoint(min_x, max_x),
+        f64::midpoint(min_y, max_y),
         (max_x - min_x).max(max_y - min_y),
-        -1,
+        None,
     ));
     for n in (0..order).step_by(PPN) {
         let (x, y, mass) = (
@@ -243,8 +246,8 @@ fn build_quadtree(rows: &[f32], regions: &mut Vec<Region>) {
         let mut attempts = SUBDIVISION_ATTEMPTS;
         loop {
             let region = regions[r];
-            if region.first_child >= 0 {
-                let q = quadrant(region.first_child as usize, x, y, &region);
+            if let Some(first_child) = region.first_child {
+                let q = quadrant(first_child, x, y, &region);
                 let cell = &mut regions[r];
                 cell.mass_x = (cell.mass_x * cell.mass + x * mass) / (cell.mass + mass);
                 cell.mass_y = (cell.mass_y * cell.mass + y * mass) / (cell.mass + mass);
@@ -252,27 +255,26 @@ fn build_quadtree(rows: &[f32], regions: &mut Vec<Region>) {
                 r = q;
                 continue;
             }
-            if region.node < 0 {
-                regions[r].node = n as isize;
+            let Some(old) = region.node else {
+                regions[r].node = Some(n);
                 break;
-            }
+            };
             let first = regions.len();
             let w = region.size / 2.0;
             let (cx, cy) = (region.centre_x, region.centre_y);
-            regions.push(Region::empty(cx - w, cy - w, w, (first + 1) as isize));
-            regions.push(Region::empty(cx - w, cy + w, w, (first + 2) as isize));
-            regions.push(Region::empty(cx + w, cy - w, w, (first + 3) as isize));
+            regions.push(Region::empty(cx - w, cy - w, w, Some(first + 1)));
+            regions.push(Region::empty(cx - w, cy + w, w, Some(first + 2)));
+            regions.push(Region::empty(cx + w, cy - w, w, Some(first + 3)));
             regions.push(Region::empty(cx + w, cy + w, w, region.next));
-            regions[r].first_child = first as isize;
-            let old = region.node as usize;
+            regions[r].first_child = Some(first);
             let (old_x, old_y) = (read(rows, old + NODE_X), read(rows, old + NODE_Y));
             let q = quadrant(first, old_x, old_y, &region);
             let cell = &mut regions[r];
             cell.mass = read(rows, old + NODE_MASS);
             cell.mass_x = old_x;
             cell.mass_y = old_y;
-            cell.node = -1;
-            regions[q].node = old as isize;
+            cell.node = None;
+            regions[q].node = Some(old);
             let q2 = quadrant(first, x, y, &region);
             if q == q2 {
                 if attempts > 0 {
@@ -282,7 +284,7 @@ fn build_quadtree(rows: &[f32], regions: &mut Vec<Region>) {
                 }
                 break;
             }
-            regions[q2].node = n as isize;
+            regions[q2].node = Some(n);
             break;
         }
     }
@@ -299,7 +301,7 @@ fn repulse_barnes_hut(rows: &mut [f32], regions: &[Region]) {
         let mut r = 0_usize;
         loop {
             let region = &regions[r];
-            let next = if region.first_child >= 0 {
+            let next = if region.first_child.is_some() {
                 let (xd, yd) = (x - region.mass_x, y - region.mass_y);
                 let distance = xd * xd + yd * yd;
                 let s = region.size;
@@ -314,9 +316,7 @@ fn repulse_barnes_hut(rows: &mut [f32], regions: &[Region]) {
                     region.first_child
                 }
             } else {
-                let other = region.node;
-                if other >= 0 && other as usize != n {
-                    let rn = other as usize;
+                if let Some(rn) = region.node.filter(|&other| other != n) {
                     let xd = x - read(rows, rn + NODE_X);
                     let yd = y - read(rows, rn + NODE_Y);
                     let distance = xd * xd + yd * yd;
@@ -328,10 +328,10 @@ fn repulse_barnes_hut(rows: &mut [f32], regions: &[Region]) {
                 }
                 region.next
             };
-            if next < 0 {
+            let Some(next) = next else {
                 break;
-            }
-            r = next as usize;
+            };
+            r = next;
         }
     }
 }

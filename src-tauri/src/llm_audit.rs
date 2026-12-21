@@ -191,7 +191,7 @@ fn reserved_audit_paths() -> MutexGuard<'static, HashSet<PathBuf>> {
     // Nothing guarded can panic, so a poisoned set is still correct.
     RESERVED_AUDIT_PATHS
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Released by `Drop`, so every exit path hands the path back.

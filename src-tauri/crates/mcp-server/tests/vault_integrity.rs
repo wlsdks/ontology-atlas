@@ -64,15 +64,14 @@ impl Session {
             .pointer("/result/isError")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        let value = match answer.pointer("/result/structuredContent") {
-            Some(structured) => structured.clone(),
-            None => {
-                let text = answer
-                    .pointer("/result/content/0/text")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                serde_json::from_str(text).unwrap_or_else(|_| Value::String(text.to_string()))
-            }
+        let value = if let Some(structured) = answer.pointer("/result/structuredContent") {
+            structured.clone()
+        } else {
+            let text = answer
+                .pointer("/result/content/0/text")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            serde_json::from_str(text).unwrap_or_else(|_| Value::String(text.to_string()))
         };
         Answer { is_error, value }
     }
@@ -295,10 +294,9 @@ fn only_a_document_with_a_kind_is_a_node_and_the_rest_are_counted_as_skipped() {
     );
     let summary = Session::over(vault.path()).compile_summary();
     assert_eq!(summary["nodeCount"], 1, "{summary}");
-    let by_kind_total: u64 = summary["byKind"]
-        .as_object()
-        .map(|by_kind| by_kind.values().filter_map(Value::as_u64).sum())
-        .unwrap_or(0);
+    let by_kind_total: u64 = summary["byKind"].as_object().map_or(0, |by_kind| {
+        by_kind.values().filter_map(Value::as_u64).sum()
+    });
     assert_eq!(
         Some(by_kind_total),
         summary["nodeCount"].as_u64(),

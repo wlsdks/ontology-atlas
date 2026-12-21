@@ -12,7 +12,7 @@ use confined_files::VaultRoot;
 use vault_document::{DocumentCache, EvidenceQuery, LoadedVault, MatchedIn, search_evidence};
 
 struct Vault {
-    _directory: tempfile::TempDir,
+    directory: tempfile::TempDir,
     loaded: LoadedVault,
 }
 
@@ -23,10 +23,7 @@ fn vault(files: &[(&str, &str)]) -> Vault {
         fs::write(root.path().join(name), text).expect("file");
     }
     let loaded = LoadedVault::load(&root, &DocumentCache::new()).expect("load");
-    Vault {
-        _directory: directory,
-        loaded,
-    }
+    Vault { directory, loaded }
 }
 
 fn node(title: &str, body: &str) -> String {
@@ -101,7 +98,7 @@ fn a_body_is_not_searched_again_for_text_a_first_search_showed_absent() {
     let vault = vault(&[("a.md", &node("A", &"word ".repeat(10_000)))]);
     assert_eq!(search_result(&vault, "needle in a haystack"), Ok(vec![]));
     // The file is gone: a search that opened it again would fail, so one that answers did not.
-    fs::remove_file(vault._directory.path().join("a.md")).expect("remove");
+    fs::remove_file(vault.directory.path().join("a.md")).expect("remove");
     assert_eq!(search_result(&vault, "needle in a haystack"), Ok(vec![]));
     // Another text the fingerprint of the body rules out is answered without the file as well.
     assert_eq!(search_result(&vault, "zzzqqq xxyyzz"), Ok(vec![]));
@@ -121,7 +118,7 @@ fn a_matching_search_repeated_after_the_file_was_replaced_answers_as_the_first_d
         Ok(vec!["a".to_string()])
     );
     fs::write(
-        vault._directory.path().join("a.md"),
+        vault.directory.path().join("a.md"),
         node("A", "nothing of the first version is left"),
     )
     .expect("replace");

@@ -284,7 +284,10 @@ pub fn numbered(count: usize, changed: &[(usize, &str)]) -> String {
     (1..=count)
         .map(|number| {
             let line = changed.iter().find(|(line, _)| *line == number);
-            line.map_or(format!("line {number}\n"), |(_, text)| format!("{text}\n"))
+            line.map_or_else(
+                || format!("line {number}\n"),
+                |(_, text)| format!("{text}\n"),
+            )
         })
         .collect()
 }

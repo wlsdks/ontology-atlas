@@ -250,7 +250,7 @@ pub(super) fn vault(label: &str) -> crate::test_folder::TestFolder {
 }
 
 /// The fake MCP child of `vault` answers its calls with these replies, in order.
-pub(super) fn script_server(vault: &Path, replies: Value) {
+pub(super) fn script_server(vault: &Path, replies: &Value) {
     std::fs::write(vault.join(SCRIPTED_REPLIES), replies.to_string()).unwrap();
 }
 
@@ -328,14 +328,14 @@ pub(super) struct Recorded {
 }
 
 impl Recorded {
-    pub(super) fn named(provider: &str, name: &str) -> Recorded {
+    pub(super) fn named(provider: &str, name: &str) -> Self {
         let file = golden("turns.json");
         let case = cases(&file)
             .into_iter()
             .find(|case| text(case, "provider") == provider && text(case, "name") == name)
             .unwrap_or_else(|| panic!("no recorded {provider} / {name}"));
         let case = apply_departures(&departures(), "turns.json", &case_key(&case), &case).unwrap();
-        Recorded { case }
+        Self { case }
     }
 
     pub(super) fn system() -> String {
@@ -413,7 +413,7 @@ impl Recorded {
             provider,
             base_url,
             model: Some(self.text("model")),
-            system: Recorded::system(),
+            system: Self::system(),
             question: self.text("question"),
             screen_context_block: screen_context_block(self.case.get("screenContext").unwrap()),
             construction: false,
@@ -433,12 +433,8 @@ fn screen_context_block(snapshot: &Json) -> String {
     match field("focusedSlug") {
         Some(slug) => lines.push(format!(
             "looking_at: {slug}{}{}",
-            field("focusedTitle")
-                .map(|title| format!(" ({title})"))
-                .unwrap_or_default(),
-            field("focusedKind")
-                .map(|kind| format!(" · kind={kind}"))
-                .unwrap_or_default()
+            field("focusedTitle").map_or_default(|title| format!(" ({title})")),
+            field("focusedKind").map_or_default(|kind| format!(" · kind={kind}"))
         )),
         None => lines.push("looking_at: (no concept selected — the whole map is in view)".into()),
     }

@@ -576,7 +576,7 @@ mod tests {
         assert_eq!(hex_digest(&sha256_digest(b"abc")), sha256_hex(b"abc"));
     }
 
-    fn census(entries: Vec<Value>) -> Value {
+    fn census(entries: &[Value]) -> Value {
         json!({
             "contract": SNAPSHOT_CONTRACT,
             "rootPath": "/repo",
@@ -593,22 +593,22 @@ mod tests {
         json!({ "path": path, "kind": "directory", "children": children })
     }
 
-    fn snapshot(entries: Vec<Value>) -> SourceSnapshot {
+    fn snapshot(entries: &[Value]) -> SourceSnapshot {
         SourceSnapshot::from_json(&census(entries).to_string()).expect("a valid census")
     }
 
     #[test]
     fn a_census_with_a_wrong_contract_a_truncation_or_too_many_entries_is_incomplete() {
-        let mut wrong = census(vec![]);
+        let mut wrong = census(&[]);
         wrong["contract"] = json!("confinedSourceSnapshot:v2");
-        let mut truncated = census(vec![]);
+        let mut truncated = census(&[]);
         truncated["truncated"] = json!(true);
-        let mut relative_root = census(vec![]);
+        let mut relative_root = census(&[]);
         relative_root["rootPath"] = json!("repo");
         let many: Vec<Value> = (0..=MAX_ENTRIES)
             .map(|index| file(&format!("f{index}.ts"), ""))
             .collect();
-        for bad in [wrong, truncated, relative_root, census(many)] {
+        for bad in [wrong, truncated, relative_root, census(&many)] {
             assert_eq!(
                 SourceSnapshot::from_json(&bad.to_string()).expect_err("incomplete"),
                 SnapshotError::Incomplete
@@ -635,7 +635,7 @@ mod tests {
             (json!("yes"), false),
             (json!([]), false),
         ] {
-            let mut value = census(vec![]);
+            let mut value = census(&[]);
             value["truncated"] = flag.clone();
             assert_eq!(
                 SourceSnapshot::from_json(&value.to_string()).is_ok(),
@@ -650,25 +650,22 @@ mod tests {
         let at_cap: Vec<Value> = (0..MAX_ENTRIES)
             .map(|index| file(&format!("f{index}.ts"), ""))
             .collect();
-        assert!(SourceSnapshot::from_json(&census(at_cap).to_string()).is_ok());
+        assert!(SourceSnapshot::from_json(&census(&at_cap).to_string()).is_ok());
     }
 
     #[test]
     fn the_text_caps_refuse_one_big_file_and_a_big_total() {
         let one_over = "a".repeat(MAX_FILE_TEXT_BYTES + 1);
-        let refused =
-            SourceSnapshot::from_json(&census(vec![file("big.ts", &one_over)]).to_string())
-                .expect_err("byte limit");
+        let refused = SourceSnapshot::from_json(&census(&[file("big.ts", &one_over)]).to_string())
+            .expect_err("byte limit");
         assert_eq!(refused, SnapshotError::Refused(Refusal::SnapshotByteLimit));
         let at_cap = "a".repeat(MAX_FILE_TEXT_BYTES);
-        assert!(
-            SourceSnapshot::from_json(&census(vec![file("ok.ts", &at_cap)]).to_string()).is_ok()
-        );
+        assert!(SourceSnapshot::from_json(&census(&[file("ok.ts", &at_cap)]).to_string()).is_ok());
         let many: Vec<Value> = (0..65)
             .map(|index| file(&format!("f{index}.ts"), &at_cap))
             .collect();
         assert_eq!(
-            SourceSnapshot::from_json(&census(many).to_string()).expect_err("total"),
+            SourceSnapshot::from_json(&census(&many).to_string()).expect_err("total"),
             SnapshotError::Refused(Refusal::SnapshotByteLimit)
         );
     }
@@ -685,9 +682,9 @@ mod tests {
             (vec!["src//a.ts"], Refusal::AmbiguousSnapshotEntry),
             (vec!["src/./a.ts"], Refusal::AmbiguousSnapshotEntry),
         ] {
-            let entries = entry_paths.iter().map(|path| file(path, "x")).collect();
+            let entries: Vec<Value> = entry_paths.iter().map(|path| file(path, "x")).collect();
             assert_eq!(
-                SourceSnapshot::from_json(&census(entries).to_string()).expect_err("refused"),
+                SourceSnapshot::from_json(&census(&entries).to_string()).expect_err("refused"),
                 SnapshotError::Refused(reason),
                 "{entry_paths:?}"
             );
@@ -698,7 +695,7 @@ mod tests {
             json!({ "kind": "file" }),
         ] {
             assert_eq!(
-                SourceSnapshot::from_json(&census(vec![bad]).to_string()).expect_err("kind"),
+                SourceSnapshot::from_json(&census(&[bad]).to_string()).expect_err("kind"),
                 SnapshotError::Refused(Refusal::InvalidSnapshotEntry)
             );
         }
@@ -706,7 +703,7 @@ mod tests {
 
     #[test]
     fn a_census_of_another_folder_is_a_root_mismatch() {
-        let census = snapshot(vec![directory(".", &[])]);
+        let census = snapshot(&[directory(".", &[])]);
         assert!(census.source_for(Path::new("/repo")).is_ok());
         for other in ["/elsewhere", "repo", ""] {
             assert_eq!(
@@ -739,7 +736,7 @@ mod tests {
 
     #[test]
     fn reads_come_from_the_census_and_leave_a_boundary_of_what_they_stood_on() {
-        let census = snapshot(vec![
+        let census = snapshot(&[
             directory(".", &["src", "tsconfig.json"]),
             directory("src", &["a.ts"]),
             file("src/a.ts", "import './b';"),
@@ -806,7 +803,7 @@ mod tests {
 
     #[test]
     fn a_refused_read_fails_the_run_even_when_the_caller_swallows_it() {
-        let census = snapshot(vec![directory(".", &["link"]), {
+        let census = snapshot(&[directory(".", &["link"]), {
             json!({ "path": "link", "kind": "symlink" })
         }]);
         let source = census.source_for(Path::new("/repo")).expect("source");
@@ -821,7 +818,7 @@ mod tests {
 
     #[test]
     fn asking_about_a_link_itself_fails_the_run_as_reading_it_does() {
-        let census = snapshot(vec![directory(".", &["link"]), {
+        let census = snapshot(&[directory(".", &["link"]), {
             json!({ "path": "link", "kind": "symlink" })
         }]);
         let source = census.source_for(Path::new("/repo")).expect("source");
@@ -838,7 +835,7 @@ mod tests {
 
     #[test]
     fn a_file_without_bytes_and_a_directory_without_children_are_refused_not_empty() {
-        let census = snapshot(vec![
+        let census = snapshot(&[
             directory(".", &["a.ts", "d"]),
             json!({ "path": "a.ts", "kind": "file" }),
             json!({ "path": "d", "kind": "directory" }),
@@ -857,7 +854,7 @@ mod tests {
 
     #[test]
     fn a_hidden_relative_or_outside_read_is_refused_without_looking_at_the_disk() {
-        let census = snapshot(vec![directory(".", &[])]);
+        let census = snapshot(&[directory(".", &[])]);
         let source = census.source_for(Path::new("/repo")).expect("source");
         for (path, reason) in [
             ("/repo/.env", Refusal::PrivateOrHiddenPath),

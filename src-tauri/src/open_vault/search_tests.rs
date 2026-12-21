@@ -22,7 +22,7 @@ fn snapshot(nodes: &[PlannedNode<'_>]) -> GraphSnapshot {
         node_kinds: nodes.iter().map(|node| node.1).collect(),
         node_names: nodes
             .iter()
-            .map(|node| node.2.iter().map(|name| name.to_string()).collect())
+            .map(|node| node.2.iter().map(ToString::to_string).collect())
             .collect(),
         node_summaries: nodes.iter().map(|node| node.3.to_string()).collect(),
         node_projects: nodes.iter().map(|node| node.4.to_vec()).collect(),
@@ -84,8 +84,8 @@ fn request_of(query: &str, kinds: &[&str], project_ids: &[&str], request: u32) -
             request,
         },
         query: query.into(),
-        kinds: kinds.iter().map(|kind| kind.to_string()).collect(),
-        project_ids: project_ids.iter().map(|id| id.to_string()).collect(),
+        kinds: kinds.iter().map(ToString::to_string).collect(),
+        project_ids: project_ids.iter().map(ToString::to_string).collect(),
         limit: 20,
     }
 }
@@ -94,7 +94,7 @@ fn opened(vaults: &OpenVaults, graph: GraphSnapshot) -> OpenVaultIdentity {
     vaults
         .accept_snapshot(
             "main",
-            SnapshotMessage {
+            &SnapshotMessage {
                 open_id: 0,
                 snapshot: graph,
             },
@@ -182,7 +182,7 @@ fn a_reply_holds_at_most_two_hundred_rows_and_counts_every_match() {
         node_kinds: nodes.iter().map(|node| node.1).collect(),
         node_names: nodes
             .iter()
-            .map(|node| node.2.iter().map(|name| name.to_string()).collect())
+            .map(|node| node.2.iter().map(ToString::to_string).collect())
             .collect(),
         node_summaries: vec![String::new(); nodes.len()],
         node_projects: vec![Vec::new(); nodes.len()],
@@ -424,7 +424,7 @@ fn a_project_ranking_asked_late_or_on_an_older_revision_is_refused() {
     vaults
         .accept_snapshot(
             "main",
-            SnapshotMessage {
+            &SnapshotMessage {
                 open_id: identity.open_id,
                 snapshot: ledgers(2),
             },
@@ -526,6 +526,10 @@ fn snapshot_totals(totals: &[(String, u32)]) -> BTreeMap<String, u32> {
     by_kind
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The path the app runs, end to end: the WebView's snapshot bytes, decoded, prepared and asked
 /// what each kind-chip set, tree filter and near-title check asks. The `unknown` chip lists the
 /// concepts of that kind only since snapshot format 2.
@@ -731,7 +735,7 @@ fn mock_window() -> tauri::WebviewWindow<tauri::test::MockRuntime> {
         ])
         .build(tauri::test::mock_context(tauri::test::noop_assets()))
         .unwrap();
-    tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+    tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
         .build()
         .unwrap()
 }
@@ -756,7 +760,7 @@ fn invoke(
             .parse()
             .unwrap(),
             body,
-            headers: Default::default(),
+            headers: reqwest::header::HeaderMap::default(),
             invoke_key: tauri::test::INVOKE_KEY.to_string(),
         },
     )

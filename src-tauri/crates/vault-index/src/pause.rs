@@ -25,7 +25,7 @@ static HOOKS: Mutex<Vec<Hook>> = Mutex::new(Vec::new());
 pub fn at(point: Point, dir: &Path, run: impl FnOnce() + Send + 'static) {
     let mut hooks = HOOKS
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     hooks.push((point, dir.to_path_buf(), Box::new(run)));
 }
 
@@ -33,7 +33,7 @@ pub(crate) fn reached(point: Point, dir: &Path) {
     let hook = {
         let mut hooks = HOOKS
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         hooks
             .iter()
             .position(|(at, for_dir, _)| *at == point && for_dir == dir)

@@ -387,6 +387,29 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
     expect(bridge.applied).toEqual([]);
   });
 
+  it('takes Ask before every write switched on mid-turn at the next write, and never widens a turn', async () => {
+    const [sent, first] = writeTurn('patch_concept', PATCH_ARGS, 'applied');
+    const second = { ...first!, seq: 3, callId: 'toolu_1' } as AgentTurnEvent;
+    const third = { ...first!, seq: 4, callId: 'toolu_2' } as AgentTurnEvent;
+    runner.play = async (played) => {
+      await played.onEvent(sent!);
+      runner.answers.push((await played.onEvent(first!))!);
+      writeAskBeforeEveryWrite(true);
+      runner.answers.push((await played.onEvent(second))!);
+      writeAskBeforeEveryWrite(false);
+      runner.answers.push((await played.onEvent(third))!);
+      await played.onEvent({ seq: 5, kind: 'done' });
+      return 'ended';
+    };
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
+    expect(runner.answers).toEqual([
+      { kind: 'write', apply: true, mayPreview: false },
+      { kind: 'write', apply: false, mayPreview: false },
+      { kind: 'write', apply: false, mayPreview: false },
+    ]);
+  });
+
   it('shows the server\'s own preview for a binding of the opened folder, and lets it run before the card', async () => {
     writeAskBeforeEveryWrite(true);
     const input = { projectSlug: 'projects/app', rootPath: '/vault' };

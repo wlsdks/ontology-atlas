@@ -162,16 +162,17 @@ fn read_blocks(raw: &[RawBlock], kind: FolderKind, refusals: &mut Vec<Refusal>) 
                 refusals.push(Refusal::MissingId { index });
                 continue;
             }
-            Some(text) => match BlockId::parse(text) {
-                Some(id) => id,
-                None => {
+            Some(text) => {
+                if let Some(id) = BlockId::parse(text) {
+                    id
+                } else {
                     refusals.push(Refusal::MalformedId {
                         index,
                         id: text.to_string(),
                     });
                     continue;
                 }
-            },
+            }
         };
         if !seen.insert(id.clone()) {
             refusals.push(Refusal::RepeatedId { block: id });
@@ -238,6 +239,10 @@ fn is_name(text: &str) -> bool {
     !text.is_empty() && text.trim() == text && !text.chars().any(char::is_control)
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 /// Reads one block's fields, noting each refusal and every pick.
 struct Fields<'a> {
     block: &'a BlockId,
@@ -345,34 +350,30 @@ impl<'a> Fields<'a> {
 
     fn text(&mut self, field: Field) -> Option<Text> {
         let written = self.required(field)?;
-        match Text::parse(&written) {
-            Ok(text) => {
-                self.picks
-                    .extend(text.picks().map(|pick| (field, pick.clone())));
-                Some(text)
-            }
-            Err(_) => {
-                self.refuse(Refusal::MalformedPick {
-                    block: self.block.clone(),
-                    field,
-                });
-                None
-            }
+        if let Ok(text) = Text::parse(&written) {
+            self.picks
+                .extend(text.picks().map(|pick| (field, pick.clone())));
+            Some(text)
+        } else {
+            self.refuse(Refusal::MalformedPick {
+                block: self.block.clone(),
+                field,
+            });
+            None
         }
     }
 
     /// A field that holds exactly one earlier block's result.
     fn one_pick(&mut self, field: Field) -> Option<BlockId> {
         let text = self.text(field)?;
-        match text.parts() {
-            [TextPart::Pick(id)] => Some(id.clone()),
-            _ => {
-                self.refuse(Refusal::NotOnePick {
-                    block: self.block.clone(),
-                    field,
-                });
-                None
-            }
+        if let [TextPart::Pick(id)] = text.parts() {
+            Some(id.clone())
+        } else {
+            self.refuse(Refusal::NotOnePick {
+                block: self.block.clone(),
+                field,
+            });
+            None
         }
     }
 
@@ -394,7 +395,7 @@ impl<'a> Fields<'a> {
             });
             return None;
         }
-        self.checked(field, written, |text| {
+        self.checked(field, &written, |text| {
             is_name(text).then(|| text.to_string())
         })
     }
@@ -410,7 +411,7 @@ impl<'a> Fields<'a> {
         if !self.no_pick(field, &written) {
             return None;
         }
-        self.checked(field, written, parse)
+        self.checked(field, &written, parse)
     }
 
     fn no_pick(&mut self, field: Field, written: &str) -> bool {
@@ -427,10 +428,10 @@ impl<'a> Fields<'a> {
     fn checked<T>(
         &mut self,
         field: Field,
-        written: String,
+        written: &str,
         parse: impl Fn(&str) -> Option<T>,
     ) -> Option<T> {
-        let value = parse(&written);
+        let value = parse(written);
         if value.is_none() {
             self.refuse(Refusal::InvalidValue {
                 block: self.block.clone(),
@@ -455,7 +456,7 @@ impl<'a> Fields<'a> {
         match self.optional(field) {
             None if self.refusals.len() > refused_before => None,
             None => Some(default),
-            Some(written) => self.checked(field, written, |text| in_range(text, 0, most)),
+            Some(written) => self.checked(field, &written, |text| in_range(text, 0, most)),
         }
     }
 
@@ -721,7 +722,7 @@ fn read_fetch_source(fields: &mut Fields<'_>) -> Option<String> {
         });
         return None;
     }
-    fields.checked(Field::From, written, |text| {
+    fields.checked(Field::From, &written, |text| {
         is_name(text).then(|| text.to_string())
     })
 }

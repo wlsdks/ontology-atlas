@@ -134,6 +134,10 @@ fn required_system_version(
     (running < minimum).then(|| minimum.to_string())
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 /// The macOS version an offered update needs when this Mac runs an older one, or `None` when the
 /// update opens here. `release` is the feed's JSON exactly as the updater fetched it.
 #[tauri::command]
@@ -204,7 +208,7 @@ mod tests {
         assert!(offered("2.5.0", "2.6.0+fedcba987654", None));
     }
 
-    fn feed(entry: Value) -> Value {
+    fn feed(entry: &Value) -> Value {
         json!({
             "version": "2.6.0+0123456789ab",
             "notes": "",
@@ -228,7 +232,7 @@ mod tests {
     #[test]
     fn a_mac_below_the_floor_skips_the_update_and_names_the_floor() {
         let release = feed(
-            json!({ "url": ARCHIVE_URL, "signature": SIGNATURE, "minimum_system_version": "14.0" }),
+            &json!({ "url": ARCHIVE_URL, "signature": SIGNATURE, "minimum_system_version": "14.0" }),
         );
         assert_eq!(required(&release, "13.6"), Some("14".to_owned()));
         assert_eq!(required(&release, "13.7.8"), Some("14".to_owned()));
@@ -237,7 +241,7 @@ mod tests {
     #[test]
     fn a_mac_at_or_above_the_floor_updates() {
         let release = feed(
-            json!({ "url": ARCHIVE_URL, "signature": SIGNATURE, "minimum_system_version": "14.0" }),
+            &json!({ "url": ARCHIVE_URL, "signature": SIGNATURE, "minimum_system_version": "14.0" }),
         );
         assert_eq!(required(&release, "14.0"), None);
         assert_eq!(required(&release, "14"), None);
@@ -248,7 +252,7 @@ mod tests {
     fn a_feed_without_the_field_sets_no_floor() {
         assert_eq!(
             required(
-                &feed(json!({ "url": ARCHIVE_URL, "signature": SIGNATURE })),
+                &feed(&json!({ "url": ARCHIVE_URL, "signature": SIGNATURE })),
                 "12.0"
             ),
             None
@@ -261,7 +265,7 @@ mod tests {
             None
         );
         let unreadable = feed(
-            json!({ "url": ARCHIVE_URL, "signature": SIGNATURE, "minimum_system_version": "fourteen" }),
+            &json!({ "url": ARCHIVE_URL, "signature": SIGNATURE, "minimum_system_version": "fourteen" }),
         );
         assert_eq!(required(&unreadable, "12.0"), None);
         for text in ["", "14..0", "14.0.0.1", "v14", "-14"] {
@@ -285,7 +289,7 @@ mod tests {
     #[test]
     fn a_minor_or_patch_floor_is_named_as_written() {
         let release = feed(
-            json!({ "url": ARCHIVE_URL, "signature": SIGNATURE, "minimum_system_version": "14.4.1" }),
+            &json!({ "url": ARCHIVE_URL, "signature": SIGNATURE, "minimum_system_version": "14.4.1" }),
         );
         assert_eq!(required(&release, "14.4"), Some("14.4.1".to_owned()));
         assert_eq!(required(&release, "14.4.1"), None);
@@ -301,7 +305,7 @@ mod tests {
     #[test]
     fn the_pinned_updater_still_reads_a_feed_that_carries_the_field() {
         let release = feed(
-            json!({ "url": ARCHIVE_URL, "signature": SIGNATURE, "minimum_system_version": "14.0" }),
+            &json!({ "url": ARCHIVE_URL, "signature": SIGNATURE, "minimum_system_version": "14.0" }),
         );
         let parsed: tauri_plugin_updater::RemoteRelease = serde_json::from_value(release).unwrap();
         assert_eq!(

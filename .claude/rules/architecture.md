@@ -6,6 +6,7 @@ paths:
   - "eslint.config.mjs"
   - "scripts/**"
   - "mcp/src/**"
+  - "src-tauri/**"
   - "src-tauri/src/**"
   - "src-tauri/crates/**"
 ---
@@ -101,9 +102,15 @@ current need requires, so the source alone carries the meaning.
   extract so the code says it, then delete the comment.
 - Add no wrapper layer, option object, parameter or defensive branch that no
   current caller needs, and no helper that duplicates one that exists.
-- A comment states only a current constraint or reason the code cannot show,
-  in at most three lines. Do not restate code, narrate history (dates,
-  "used to", incidents, measurements), draw section banners or keep
+- Write no comment by default: names, types and tests carry the meaning. A
+  comment stays only when the code cannot hold it and losing it would do harm:
+  a safety argument (`// SAFETY:`), a license marker (`// Adapted from`), a
+  marker a gate reads (`// measurement window:`, `dont:`), or a constraint or
+  reason no name or type can express, in at most three lines. A doc comment
+  (`///`, `//!`, `/** */`) follows the same rule: it stays only when the name
+  and signature leave a caller guessing. Delete comments that restate code,
+  say what a block does (rename or extract instead), narrate history (dates,
+  "used to", incidents, measurements), draw section banners, or keep
   commented-out code. History that still matters is a `pnpm record:new`
   record cited by its `.md` path in one line (`pnpm docs:comment-refs`
   resolves it). A numeric bound may keep one line naming its measurement.

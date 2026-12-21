@@ -7,7 +7,9 @@ use candle_core::{DType, Device, Tensor};
 use candle_transformers::models::xlm_roberta::{Config, XLMRobertaModel};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tokenizers::{NormalizedString, Tokenizer, TruncationParams};
+use tokenizers::normalizers::NFC;
+use tokenizers::pipeline::Normalize;
+use tokenizers::{EncodeOptions, Tokenizer, TruncationParams};
 
 /// Tokens kept per passage, `<s>` and `</s>` included: a guard, not a cut, since a
 /// 2,000-character passage measured at most 1,211. Position ids are counted in the
@@ -64,6 +66,7 @@ const CPU_RUNTIME: Runtime = Runtime {
 
 pub(crate) struct Encoder {
     tokenizer: Tokenizer,
+    options: EncodeOptions,
     model: XLMRobertaModel,
     device: Device,
     pad_id: u32,
@@ -120,16 +123,16 @@ pub(crate) fn config(json: &str) -> Result<Config, EmbedError> {
     serde_json::from_str(json).map_err(model_error)
 }
 
-pub(crate) fn tokenizer(path: &Path, max_tokens: usize) -> Result<Tokenizer, EmbedError> {
-    let mut tokenizer = Tokenizer::from_file(path).map_err(model_error)?;
-    tokenizer.with_padding(None);
-    tokenizer
-        .with_truncation(Some(TruncationParams {
-            max_length: max_tokens,
-            ..TruncationParams::default()
-        }))
-        .map_err(model_error)?;
-    Ok(tokenizer)
+pub(crate) fn tokenizer(path: &Path) -> Result<Tokenizer, EmbedError> {
+    tokenizers::from_file(path).map_err(model_error)
+}
+
+/// No padding, and at most `max_tokens` per passage: a loaded tokenizer is read-only, so each
+/// call carries these.
+pub(crate) fn encode_options(max_tokens: usize) -> EncodeOptions {
+    EncodeOptions::default()
+        .without_padding()
+        .with_truncation(TruncationParams::new(max_tokens))
 }
 
 /// Metal hands back autoreleased objects for every command buffer. A thread
@@ -152,7 +155,7 @@ impl Encoder {
         device: Device,
         dtype: DType,
     ) -> Result<Self, EmbedError> {
-        let tokenizer = tokenizer(tokenizer_path, MAX_TOKENS)?;
+        let tokenizer = tokenizer(tokenizer_path)?;
         let model = in_pool(|| {
             let vb =
                 crate::system_calls::model_weights::mapped_safetensors(weights, dtype, &device)
@@ -182,6 +185,7 @@ impl Encoder {
         };
         Self {
             tokenizer,
+            options: encode_options(max_tokens),
             model,
             device,
             pad_id,
@@ -204,12 +208,13 @@ impl Encoder {
         let normalized: Vec<String> = texts.iter().map(|text| nfc(text)).collect();
         let encodings = self
             .tokenizer
-            .encode_batch(normalized, true)
+            .encode(normalized, &self.options)
+            .wait()
             .map_err(inference_error)?;
         Ok(encodings
             .iter()
             .map(|encoding| {
-                let ids = encoding.get_ids();
+                let ids = encoding.ids();
                 ids.get(..self.max_tokens).unwrap_or(ids).to_vec()
             })
             .collect())
@@ -310,9 +315,8 @@ pub(crate) fn groups(order: &[usize], ids: &[Vec<u32>], budget: Budget) -> Vec<V
 }
 
 pub(crate) fn nfc(text: &str) -> String {
-    let mut normalized = NormalizedString::from(text);
-    normalized.nfc();
-    normalized.get().to_string()
+    NFC.normalize(text)
+        .map_or_else(|_| text.to_owned(), std::borrow::Cow::into_owned)
 }
 
 /// Scales to length 1; a zero or non-finite vector is refused, not stored.

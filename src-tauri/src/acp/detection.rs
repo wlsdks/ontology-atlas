@@ -142,6 +142,10 @@ pub(crate) fn detect_runtimes(
         .collect()
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 fn to_string_lossy(path: PathBuf) -> String {
     path.to_string_lossy().to_string()
 }

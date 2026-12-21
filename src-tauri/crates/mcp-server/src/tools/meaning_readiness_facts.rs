@@ -79,6 +79,10 @@ fn project_facts(
     }
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 /// The assessment of every project of the vault, ordered by slug; empty for a vault with none.
 pub fn meaning_readiness_facts(
     call: &CallContext<'_>,
@@ -89,7 +93,7 @@ pub fn meaning_readiness_facts(
         .nodes()
         .iter()
         .filter(|node| node.kind() == "project")
-        .map(|node| node.slug())
+        .map(ontology_graph::Node::slug)
         .collect();
     if slugs.is_empty() {
         return Ok(Vec::new());

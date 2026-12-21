@@ -57,7 +57,6 @@ pub(super) fn local_endpoint(raw: &str, resolve: &Resolve) -> Result<Endpoint, E
     let (host, port) = split_authority(authority, scheme)?;
     let pin = match host.parse::<IpAddr>() {
         Ok(address) if address.is_loopback() => None,
-        Ok(_) => return Err(EmbedError::NotLocal),
         Err(_) if host.eq_ignore_ascii_case("localhost") => {
             let addresses = resolve(host, port).map_err(|_| EmbedError::ResolvesElsewhere)?;
             if addresses.is_empty() || addresses.iter().any(|a| !a.is_loopback()) {
@@ -68,7 +67,7 @@ pub(super) fn local_endpoint(raw: &str, resolve: &Resolve) -> Result<Endpoint, E
                 addresses: distinct(addresses),
             })
         }
-        Err(_) => return Err(EmbedError::NotLocal),
+        Ok(_) | Err(_) => return Err(EmbedError::NotLocal),
     };
     Ok(Endpoint {
         host: authority.to_string(),

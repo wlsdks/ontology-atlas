@@ -625,7 +625,7 @@ fn a_record_past_its_days_or_the_byte_budget_goes_and_the_newest_stays() {
         budget.end_turn(&id, &turn, false).unwrap();
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert!(budget.changes("large-2").unwrap().groups.len() == 1);
+    assert_eq!(budget.changes("large-2").unwrap().groups.len(), 1);
     assert!(matches!(
         budget.undo("large-0", None, &fixture.writer()),
         Err(UndoError::UnknownConversation)

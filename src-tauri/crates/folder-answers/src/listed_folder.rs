@@ -56,7 +56,7 @@ fn is_small_enough(root: &VaultRoot) -> Result<bool, &'static str> {
         return Ok(false);
     }
     let sizes = notes.iter().filter_map(|note| note.stamp().ok().flatten());
-    Ok(sizes.map(|stamp| stamp.size()).sum::<u64>() <= MAX_BYTES)
+    Ok(sizes.map(confined_files::FileStamp::size).sum::<u64>() <= MAX_BYTES)
 }
 
 #[cfg(test)]

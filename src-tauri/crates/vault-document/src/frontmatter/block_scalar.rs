@@ -137,7 +137,7 @@ fn fold(lines: &[&str]) -> String {
 mod tests {
     use super::*;
 
-    fn lines<'a>(text: &'a str) -> Vec<Line<'a>> {
+    fn lines(text: &str) -> Vec<Line<'_>> {
         Line::all(text)
     }
 

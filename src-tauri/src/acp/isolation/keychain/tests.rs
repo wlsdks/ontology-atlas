@@ -16,6 +16,10 @@ const NOT_IN_A_TEST_BUILD: &str = r#"#[cfg(all(target_os = "macos", not(test)))]
 /// The program's name, in two pieces so that this file holds no literal the scan would flag.
 const PROGRAM: &str = concat!("secu", "rity");
 
+#[expect(
+    clippy::maybe_infinite_iter,
+    reason = "take_while stops at the first character that is not a hash"
+)]
 /// Each string literal in `source`: the 1-based line it starts on and its text between the
 /// quotes, escapes decoded. Comments are skipped and a char literal is read whole, so neither
 /// `// "x"` nor `'"'` opens a string.

@@ -730,7 +730,7 @@ fn class_at(classes: &[RawClass], offset: usize) -> Option<usize> {
 fn member_at(members: &[RawMember], offset: usize) -> Option<usize> {
     let (mut low, mut high) = (0_i64, i64::try_from(members.len()).ok()? - 1);
     while low <= high {
-        let middle = (low + high) / 2;
+        let middle = i64::midpoint(low, high);
         let member = members.get(usize::try_from(middle).ok()?)?;
         if offset < member.head_start {
             high = middle - 1;
@@ -813,6 +813,10 @@ fn is_package(spec: &str, packages: &[&str]) -> bool {
     })
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Every class a file declares, read once.
 pub fn read_jvm_file(path: &str, text: &str) -> JvmFileFacts {
     let kotlin = path.ends_with(".kt");
@@ -909,8 +913,7 @@ pub fn read_jvm_file(path: &str, text: &str) -> JvmFileFacts {
     for class in &classes {
         let raw_members = class
             .body
-            .map(|(opening, close)| members_of(&masked, opening, close, &close_of))
-            .unwrap_or_default();
+            .map_or_default(|(opening, close)| members_of(&masked, opening, close, &close_of));
         let members: Vec<JvmMember> = raw_members
             .iter()
             .map(|member| {
@@ -1036,7 +1039,7 @@ fn executables_of(
         return rows;
     }
     for (index, class) in declared.iter().enumerate() {
-        let raw_members = members.get(index).map(Vec::as_slice).unwrap_or_default();
+        let raw_members = members.get(index).map_or_default(Vec::as_slice);
         let main = class
             .members
             .iter()

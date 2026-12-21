@@ -18,7 +18,7 @@ fn an_import_streams_the_copy_and_refuses_the_same_bytes_twice() {
     fs::write(&picked, &body).unwrap();
 
     let vended = offer_as_picked(&picked);
-    let first = import_source_files(root_path.clone(), vec![vended.clone()]).unwrap();
+    let first = import_source_files(root_path.clone(), vec![vended]).unwrap();
     assert_eq!(first[0].status, "added");
     assert_eq!(first[0].size, Some(body.len() as u64));
     assert_eq!(fs::read(root.join("sources/scan.pdf")).unwrap(), body);
@@ -79,14 +79,13 @@ fn a_home_ssh_key_the_page_sends_fails_source_not_offered() {
     let (fixture, vault) = fixture_with_vault("ssh-key");
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
+        .map_or_else(std::env::temp_dir, PathBuf::from);
     let key = home
         .join(".ssh")
         .join("id_ed25519")
         .to_string_lossy()
         .into_owned();
-    let results = import_sources(&vault, vec![key], &ImportControl::default()).unwrap();
+    let results = import_sources(&vault, &[key], &ImportControl::default()).unwrap();
     assert_eq!(results[0].status, "failed");
     assert_eq!(results[0].reason.as_deref(), Some("source-not-offered"));
     assert_eq!(results[0].sha256, None);
@@ -118,7 +117,7 @@ fn stop_ends_an_import_between_files_and_keeps_what_landed() {
     };
     let results = import_sources(
         &vault,
-        keys,
+        &keys,
         &ImportControl {
             stop: Some(&stop),
             progress: Some(&progress),

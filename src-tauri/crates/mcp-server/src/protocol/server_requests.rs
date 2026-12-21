@@ -189,7 +189,7 @@ mod tests {
 
     impl Written {
         fn text(&self) -> String {
-            String::from_utf8_lossy(&self.0.lock().map(|bytes| bytes.clone()).unwrap_or_default())
+            String::from_utf8_lossy(&self.0.lock().map_or_default(|bytes| bytes.clone()))
                 .into_owned()
         }
     }
@@ -211,7 +211,7 @@ mod tests {
         session.wakeup.notify_all();
     }
 
-    fn wait<'a>(limit: Duration, cancelled: &'a AtomicBool) -> ServerRequestWait<'a> {
+    fn wait(limit: Duration, cancelled: &AtomicBool) -> ServerRequestWait<'_> {
         ServerRequestWait { limit, cancelled }
     }
 

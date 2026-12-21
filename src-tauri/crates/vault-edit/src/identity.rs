@@ -154,8 +154,7 @@ pub fn check_node_identity(
         let held_merged: Vec<String> = document
             .frontmatter()
             .list("merged_uids")
-            .map(<[String]>::to_vec)
-            .unwrap_or_default();
+            .map_or_default(<[String]>::to_vec);
         for claimed in identity_claims(document.frontmatter().text("uid"), &held_merged) {
             if claims.contains(&claimed) {
                 return Err(IdentityRefusal::Collision {

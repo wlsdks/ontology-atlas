@@ -402,7 +402,7 @@ pub(super) fn first_difference(expected: &Json, actual: &Json, path: &str) -> Op
                 .char_indices()
                 .zip(right.chars())
                 .find(|((_, a), b)| a != b)
-                .map_or(left.len().min(right.len()), |((index, _), _)| index);
+                .map_or_else(|| left.len().min(right.len()), |((index, _), _)| index);
             let excerpt = |text: &str| {
                 let start = text.floor_char_boundary(at.saturating_sub(80));
                 let end = text.ceil_char_boundary((at + 80).min(text.len()));

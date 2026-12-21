@@ -1,3 +1,11 @@
+#![allow(
+    clippy::wildcard_imports,
+    reason = "a file split out of its parent reads the parent names as its own; `expect` here is reported unfulfilled"
+)]
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::AtomicU64;
@@ -51,6 +59,10 @@ pub struct PublicPullOmission {
     pub reason: &'static str,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PublicPullInventory {
@@ -114,7 +126,7 @@ fn save_scan(scan: Scan) -> Result<String, String> {
     let mut scans = SCANS
         .get_or_init(Default::default)
         .lock()
-        .unwrap_or_else(|e| e.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if scans.len() >= SCAN_LIMIT
         && let Some(oldest) = scans.keys().filter_map(|key| key.parse::<u64>().ok()).min()
     {
@@ -141,7 +153,7 @@ fn take_scan(
     let mut scans = SCANS
         .get_or_init(Default::default)
         .lock()
-        .unwrap_or_else(|e| e.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let scan = scans
         .get(id)
         .filter(|scan| {
@@ -267,6 +279,10 @@ fn pull(
     ))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn collect_until(
     scan: &mut Scan,
     mut get: impl FnMut(&str, usize, Instant) -> Result<Page, PageError>,
@@ -413,30 +429,24 @@ fn collect_until(
             out.reason = Some("invalid-response");
             break;
         };
-        let link = match next_page(
+        let Ok(link) = next_page(
             &response.link,
             &scan.repository,
             repository_id,
             scan.page,
             size,
-        ) {
-            Ok(link) => link,
-            Err(()) => {
-                out.reason = Some("invalid-link");
-                break;
-            }
+        ) else {
+            out.reason = Some("invalid-link");
+            break;
         };
         let mut next = scan.clone();
         let mut versions = Vec::new();
         let mut older = false;
         let mut malformed = false;
         for item in items {
-            let (version, bytes, epoch) = match pull(item, &scan.repository, repository_id) {
-                Ok(value) => value,
-                Err(()) => {
-                    malformed = true;
-                    break;
-                }
+            let Ok((version, bytes, epoch)) = pull(item, &scan.repository, repository_id) else {
+                malformed = true;
+                break;
             };
             next.scanned += 1;
             if next
@@ -588,7 +598,9 @@ pub async fn git_briefing_public_inventory(
     cursor: Option<String>,
 ) -> Result<PublicPullInventory, String> {
     let deadline = Instant::now() + Duration::from_secs(ACTION_SECONDS);
-    let transfer_deadline = deadline - Duration::from_secs(5);
+    let transfer_deadline = deadline
+        .checked_sub(Duration::from_secs(5))
+        .unwrap_or(deadline);
     let mut owned = crate::llm::requests::registry().claim(window.label(), &request_id)?;
     let owner = window.label().to_string();
     let cancelled = Arc::new(AtomicBool::new(false));

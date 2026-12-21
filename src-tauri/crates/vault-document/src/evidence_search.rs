@@ -86,14 +86,17 @@ fn title_text(document: &LoadedDocument) -> String {
     frontmatter
         .truthy("title")
         .or_else(|| frontmatter.truthy("name"))
-        .map(|value| value.display_text())
-        .unwrap_or_default()
+        .map_or_default(crate::frontmatter::Value::display_text)
 }
 
 /// The names of the capabilities and elements a document lists, as text with a line between.
 fn references_text(document: &LoadedDocument) -> String {
     let frontmatter = document.frontmatter();
-    let held = |key: &str| frontmatter.get(key).map(|value| value.display_text());
+    let held = |key: &str| {
+        frontmatter
+            .get(key)
+            .map(crate::frontmatter::Value::display_text)
+    };
     format!(
         "{}\n{}",
         held("capabilities").unwrap_or_default(),

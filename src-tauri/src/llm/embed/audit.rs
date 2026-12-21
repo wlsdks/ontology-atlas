@@ -54,11 +54,11 @@ impl Source for LocalRunner {
     }
 
     fn host(&self) -> &str {
-        LocalRunner::host(self)
+        Self::host(self)
     }
 
     fn model(&self) -> &str {
-        LocalRunner::model(self)
+        Self::model(self)
     }
 
     fn line_wait(&self) -> Duration {
@@ -120,6 +120,10 @@ fn draft(source: &dyn Source, line: &Line<'_>) -> AuditDraft {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 fn blocked(error: String) -> EmbedError {
     EmbedError::AuditBlocked(format!("{AUDIT_BLOCKED_PREFIX}{error}"))
 }

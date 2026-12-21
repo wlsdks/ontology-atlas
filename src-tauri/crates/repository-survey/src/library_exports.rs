@@ -218,8 +218,7 @@ fn export_statements(text: &str, python: bool) -> Vec<Statement> {
                 spec: None,
                 names: found
                     .get(1)
-                    .map(|name| vec![name.as_str().to_string()])
-                    .unwrap_or_default(),
+                    .map_or_default(|name| vec![name.as_str().to_string()]),
             });
             continue;
         }
@@ -329,6 +328,10 @@ struct ExportedName {
     from: Option<String>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Names a library entry file exports, each with the module the file imports it from when it
 /// says: `__all__` and `from .x import A`, or `export { A } from`, `export class` and
 /// `export * from` (followed up to three files deep).
@@ -505,14 +508,11 @@ pub fn library_abilities(
             if declared_in.contains_key(&name) {
                 continue;
             }
-            let rows: Vec<_> = index
-                .get(&name)
-                .map(|held| {
-                    held.iter()
-                        .filter(|row| is_operation(row.kind) && !is_tooling(&row.path))
-                        .collect()
-                })
-                .unwrap_or_default();
+            let rows: Vec<_> = index.get(&name).map_or_default(|held| {
+                held.iter()
+                    .filter(|row| is_operation(row.kind) && !is_tooling(&row.path))
+                    .collect()
+            });
             let declared = from
                 .as_deref()
                 .and_then(|from| rows.iter().find(|row| row.path == from))

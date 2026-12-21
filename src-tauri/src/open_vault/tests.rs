@@ -24,7 +24,7 @@ fn send(
 ) -> Result<OpenVaultIdentity, OpenVaultError> {
     vaults.accept_snapshot(
         window,
-        SnapshotMessage {
+        &SnapshotMessage {
             open_id,
             snapshot: snapshot_of(nodes),
         },

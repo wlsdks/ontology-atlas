@@ -286,6 +286,10 @@ fn the_scope_file_table_matches_the_fixture() {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[test]
 fn no_planted_value_leaves_any_reader_result() {
     let scratch = Scratch::new();
@@ -728,7 +732,7 @@ fn the_parser_keeps_positions_and_skips_values_of_the_wrong_type() {
     )
     .unwrap();
     assert_eq!(parsed.disable_all_hooks, None);
-    assert_eq!(parsed.permission_counts, Some(Default::default()));
+    assert_eq!(parsed.permission_counts, Some(PermissionCounts::default()));
     assert_eq!(
         parsed.hooks,
         vec![parse::ScopeHook {

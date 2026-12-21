@@ -3,6 +3,10 @@
 //! Claude Code's own session list; while visible, from macOS's file-change notices and from the
 //! memory and CPU agents' commands use. Nothing here writes or leaves the machine, and the only
 //! process it signals is one it started.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 mod activity;
 mod agent_processes;
@@ -150,7 +154,7 @@ pub fn work_status_agent_sessions(
 pub fn work_status_set_agent_sessions_read(on: bool) {
     crate::blocking::in_place(|| {
         agent_sessions::set_reading(on);
-    })
+    });
 }
 
 /// One stamp per worktree from stats of its `HEAD`, `index` and reflog; the page reads a
@@ -180,7 +184,7 @@ pub fn work_status_activity(
 pub fn work_status_set_steps_read(on: bool) {
     crate::blocking::in_place(|| {
         agent_sessions::set_steps_read(on);
-    })
+    });
 }
 
 /// A command reduced by the one rule the session files' steps use: the lead-in dropped, whole
@@ -198,7 +202,7 @@ pub fn work_status_command_line(command: String) -> command_line::CommandLineRea
 pub fn work_status_set_session_names(on: bool) {
     crate::blocking::in_place(|| {
         agent_sessions::set_names(on);
-    })
+    });
 }
 
 /// How many files changed in each drawn worktree, per 10 s step for the last hour, and when the
@@ -235,7 +239,7 @@ pub fn work_status_file_pulse(
 pub fn work_status_pause_file_pulse() {
     crate::blocking::in_place(|| {
         file_pulse::stop_watching();
-    })
+    });
 }
 
 /// The person switched the file-change pulse on or off. Off stops the watcher, drops every count,
@@ -244,7 +248,7 @@ pub fn work_status_pause_file_pulse() {
 pub fn work_status_set_file_pulse(on: bool) {
     crate::blocking::in_place(|| {
         file_pulse::set_watching(on);
-    })
+    });
 }
 
 /// Memory and CPU per worktree and per session the page sends, by tool, and this Mac's memory, CPU
@@ -282,5 +286,5 @@ pub fn work_status_load(
 pub fn work_status_set_load(on: bool) {
     crate::blocking::in_place(|| {
         load::set_reading(on);
-    })
+    });
 }

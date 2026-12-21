@@ -1,6 +1,10 @@
 //! The setup's native commands: the plan the card and sheet draw, Install, Stop and Remove. Install
 //! runs only on the person's press, and only the plan whose lines the sheet showed: a request whose
 //! lines differ from the plan built now is refused with `plan-changed`, and the sheet draws again.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -298,7 +302,7 @@ struct AppEffects {
 }
 
 /// npm's install was measured at 30-90 s; past this it is stuck.
-const COMMAND_DEADLINE: Duration = Duration::from_secs(20 * 60);
+const COMMAND_DEADLINE: Duration = Duration::from_mins(20);
 const POLL: Duration = Duration::from_millis(200);
 /// A longer error line is skipped whole rather than held in memory.
 const MAX_ERROR_LINE_BYTES: usize = 4096;
@@ -344,7 +348,7 @@ impl Effects for AppEffects {
             url,
             to,
             total,
-            Duration::from_secs(660),
+            Duration::from_mins(11),
             stop,
             &report,
         )
@@ -424,9 +428,8 @@ fn run_install_command(
             loop {
                 let text = match read_bounded_line(&mut reader, MAX_ERROR_LINE_BYTES) {
                     Ok(Some(bytes)) => String::from_utf8_lossy(&bytes).trim().to_string(),
-                    Ok(None) => break,
                     Err(err) if err.kind() == std::io::ErrorKind::InvalidData => continue,
-                    Err(_) => break,
+                    Ok(None) | Err(_) => break,
                 };
                 if text.is_empty() {
                     continue;

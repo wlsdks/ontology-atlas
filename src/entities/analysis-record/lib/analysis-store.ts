@@ -3,7 +3,6 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { createNamePage } from './name-page.mts';
 
 import {
-  MAX_ANALYSIS_RECORD_BYTES,
   analysisRecordFileName,
   isAnalysisRecordFileName,
   parseAnalysisRecord,
@@ -42,8 +41,10 @@ export async function readAnalysisHistory(
 ): Promise<AnalysisHistoryPage> {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('History page limit must be between 1 and 100.');
   if (cursor !== null && !isAnalysisRecordFileName(cursor)) throw new Error('Invalid analysis history cursor.');
-  const directory = await archiveDirectory(handle);
-  if (!directory) return { records: [], problems: [], totalFiles: 0, scanned: 0, nextCursor: null };
+  // Every folder the app opens has a root path; a handle without one holds no history.
+  const nativeRoot = getTauriVaultRootPath(handle);
+  const directory = nativeRoot ? await archiveDirectory(handle) : null;
+  if (!nativeRoot || !directory) return { records: [], problems: [], totalFiles: 0, scanned: 0, nextCursor: null };
   const selection = createNamePage(limit, cursor);
   for await (const [name, entry] of (directory as DirectoryEntries).entries()) {
     if (entry.kind === 'file' && isAnalysisRecordFileName(name)) selection.add(name);
@@ -51,17 +52,9 @@ export async function readAnalysisHistory(
   const { names: page, totalFiles, nextCursor } = selection.page();
   const records: AnalysisRecord[] = [];
   const problems: AnalysisHistoryPage['problems'] = [];
-  const nativeRoot = getTauriVaultRootPath(handle);
   for (const fileName of page) {
     try {
-      let markdown: string;
-      if (nativeRoot) {
-        markdown = await readTauriAnalysisRecord(nativeRoot, fileName);
-      } else {
-        const file = await (await directory.getFileHandle(fileName)).getFile();
-        if (file.size > MAX_ANALYSIS_RECORD_BYTES) throw new Error('Analysis record exceeds the supported byte budget.');
-        markdown = await file.text();
-      }
+      const markdown = await readTauriAnalysisRecord(nativeRoot, fileName);
       const record = parseAnalysisRecord(markdown);
       if (analysisRecordFileName(record) !== fileName) throw new Error('Analysis file identity does not match its metadata.');
       if (record.recordType === 'run') {

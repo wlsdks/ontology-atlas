@@ -147,20 +147,17 @@ fn components(edges: &[Vec<usize>]) -> Vec<usize> {
         }
         let mut stack: Vec<(usize, usize)> = vec![(start, 0)];
         while let Some(&(node, next)) = stack.last() {
-            match edges.get(node).and_then(|out| out.get(next)).copied() {
-                Some(to) => {
-                    if let Some(top) = stack.last_mut() {
-                        top.1 += 1;
-                    }
-                    if let Some(seen) = visited.get_mut(to).filter(|seen| !**seen) {
-                        *seen = true;
-                        stack.push((to, 0));
-                    }
+            if let Some(to) = edges.get(node).and_then(|out| out.get(next)).copied() {
+                if let Some(top) = stack.last_mut() {
+                    top.1 += 1;
                 }
-                None => {
-                    finished.push(node);
-                    stack.pop();
+                if let Some(seen) = visited.get_mut(to).filter(|seen| !**seen) {
+                    *seen = true;
+                    stack.push((to, 0));
                 }
+            } else {
+                finished.push(node);
+                stack.pop();
             }
         }
     }

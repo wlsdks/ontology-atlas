@@ -21,9 +21,7 @@ const ENGINEER: &str = "organization/roles/engineer";
 
 fn fixture_folder() -> FolderRead {
     let folder_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/today-folder");
-    VaultRoot::open(&folder_path)
-        .map(|root| read_folder(&root))
-        .unwrap_or_default()
+    VaultRoot::open(&folder_path).map_or_default(|root| read_folder(&root))
 }
 
 fn today_of(since: Option<&str>, seat: Option<&str>) -> OrganizationToday {

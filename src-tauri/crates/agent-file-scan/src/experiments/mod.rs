@@ -197,8 +197,7 @@ pub fn project_records(
     }
     let listed = |of: &BTreeMap<&str, BTreeSet<&str>>, name: &str| -> Vec<String> {
         of.get(name)
-            .map(|set| set.iter().map(|other| (*other).to_string()).collect())
-            .unwrap_or_default()
+            .map_or_default(|set| set.iter().map(|other| (*other).to_string()).collect())
     };
     let mut records: Vec<ExperimentRecord> = parsed
         .iter()

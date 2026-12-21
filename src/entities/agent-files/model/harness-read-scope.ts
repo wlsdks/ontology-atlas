@@ -10,8 +10,6 @@ export type HarnessReadClass =
   | 'denied'
   | 'invalid';
 
-export type HarnessListClass = 'listable' | 'not-allowed' | 'denied' | 'invalid';
-
 const MAX_COMPONENTS = 12;
 
 const TEXT_FILES = new Set([
@@ -49,19 +47,6 @@ const PROJECTED_FILES: Readonly<Record<string, HarnessReadClass>> = {
   '.codex/config.toml': 'toml-mcp-headers',
   'package.json': 'package-scripts',
 };
-
-const LIST_TREES = [
-  '.claude/rules',
-  '.claude/hooks',
-  '.claude/skills',
-  '.claude/agents',
-  '.agents/skills',
-  '.agents/agents',
-  '.cursor/rules',
-  '.codex',
-  '.githooks',
-  '.github',
-];
 
 const DENIED_NAMES = new Set([
   '.git', '.ssh', '.aws', '.gnupg', '.env', '.npmrc', '.netrc', '.pypirc', '.git-credentials',
@@ -118,13 +103,4 @@ export function harnessReadClass(path: string): HarnessReadClass {
   if (parts.length === 3 && clean.startsWith('.github/workflows/') && /\.ya?ml$/.test(clean)) return 'text';
   if (isExperimentCandidate(parts)) return 'experiment-record';
   return 'not-allowed';
-}
-
-export function harnessListClass(path: string): HarnessListClass {
-  const parts = components(path);
-  if (!parts) return 'invalid';
-  if (parts.some(isDeniedName)) return 'denied';
-  const clean = parts.join('/');
-  if (!parts.some((part) => part.startsWith('.'))) return 'listable';
-  return LIST_TREES.some((tree) => clean === tree || under(clean, tree)) ? 'listable' : 'not-allowed';
 }

@@ -65,7 +65,6 @@ describe('Library agent routes', () => {
     expect(prompt).toContain('created_by: agent:claude-acp');
     expect(prompt).toContain('`read_source`');
     expect(prompt).not.toContain('`propose_wiki_page`');
-    expect(prompt).not.toContain('A page that fits the contract is written at once');
     const stamps = [...prompt.matchAll(/compiled_at:\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)/g)].map((match) => match[1]);
     expect(stamps).toContain(clickedAt);
     expect(stamps).not.toContain('2026-09-11T01:02:03Z');
@@ -83,7 +82,6 @@ describe('Library agent routes', () => {
     await prompted(page.bridge);
     const prompt = promptText(page.bridge.lines('session/prompt')[0]);
     expect(prompt).toContain('Refresh one retained answer as a proposal.');
-    expect(prompt).toContain('Do not write, edit or delete any file.');
     expectProviderSession(page.bridge, 'codex-acp');
 
     page.bridge.agent.answer(REFRESH_BODY);

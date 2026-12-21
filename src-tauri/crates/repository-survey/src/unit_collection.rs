@@ -237,8 +237,7 @@ fn read_product(path: &str, text: &str) -> ProductReading {
         extension_of(path)
             .and_then(|extension| SourceLanguage::of_extension(&extension.to_ascii_lowercase()))
             .and_then(|language| outline_text(language, text).ok())
-            .map(|outline| outline.declarations)
-            .unwrap_or_default()
+            .map_or_default(|outline| outline.declarations)
     } else {
         Vec::new()
     };

@@ -31,7 +31,7 @@ fn a_name_typed_as_the_disk_spells_it_is_answered_in_that_spelling() {
         loaded
             .documents()
             .iter()
-            .map(|document| document.slug())
+            .map(vault_document::LoadedDocument::slug)
             .collect::<Vec<_>>(),
         [composed.as_str()],
         "the walk lists the slug composed"

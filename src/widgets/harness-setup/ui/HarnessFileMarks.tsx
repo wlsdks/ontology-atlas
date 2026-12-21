@@ -11,7 +11,6 @@ const MARK_CLASS: Readonly<Record<FileMarkKind, string>> = Object.freeze({
   over: PROBLEM_MARK,
   split:
     'size-2 rounded-full border-[1.5px] border-[color:var(--color-text-tertiary)] bg-[linear-gradient(90deg,var(--color-text-tertiary)_50%,transparent_50%)]',
-  slot: 'size-2 rounded-full border border-dashed border-[color:var(--color-text-quaternary)]',
 });
 
 /** One mark, as a table row draws it; `strong` is the selected row's brighter ink. */

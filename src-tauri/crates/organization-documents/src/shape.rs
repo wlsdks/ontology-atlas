@@ -42,7 +42,7 @@ pub enum DocumentType {
 }
 
 impl DocumentType {
-    pub const ALL: [DocumentType; 7] = [
+    pub const ALL: [Self; 7] = [
         Self::Unit,
         Self::Role,
         Self::System,
@@ -282,7 +282,7 @@ pub enum MeasureWord {
 }
 
 impl MeasureWord {
-    pub const ALL: [MeasureWord; 4] = [Self::Measure, Self::Reading, Self::AtMost, Self::AtLeast];
+    pub const ALL: [Self; 4] = [Self::Measure, Self::Reading, Self::AtMost, Self::AtLeast];
 
     pub fn parse(says: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|word| word.name() == says)

@@ -252,8 +252,7 @@ fn bases_of(file: &OpenedFile, owner: &OutlineDeclaration) -> Vec<String> {
     JS_EXTENDS
         .captures(line)
         .and_then(|found| found.get(1))
-        .map(|found| vec![found.as_str().rsplit('.').next().unwrap_or("").to_string()])
-        .unwrap_or_default()
+        .map_or_default(|found| vec![found.as_str().rsplit('.').next().unwrap_or("").to_string()])
 }
 
 /// What a body's calls are resolved against: the repository's declarations and the files a call
@@ -376,6 +375,10 @@ fn unique(rows: Vec<DeclarationRow>) -> Vec<DeclarationRow> {
         .collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Functions `text` (the body of `declaration` in `file`) calls that the repository declares.
 pub fn callees_of(
     context: &CalleeContext<'_>,

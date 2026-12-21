@@ -165,7 +165,9 @@ fn ring_reply(number: u32, started: Instant, places: &[Point]) -> Result<Vec<u8>
     }
     let mut out = begin_reply(View::Branch, number, started);
     out.count(places.len());
-    places.iter().for_each(|&at| point(&mut out, at));
+    for &at in places {
+        point(&mut out, at);
+    }
     Ok(out.bytes)
 }
 

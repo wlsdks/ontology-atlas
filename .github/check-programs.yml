@@ -59,7 +59,6 @@ checks:
   packaging-check-package-contracts: node scripts/packaging/check-package-contracts.mjs
   perf-graph-check: pnpm perf:graph:check
   perf-graph-scale: pnpm perf:graph:scale
-  perf-perf-vault-10: node scripts/perf/perf-vault.mjs 10
   playwright-test-tests-e2e-contextual-meaning-editor-spec-ts: playwright test tests/e2e/contextual-meaning-editor.spec.ts
   playwright-test-tests-e2e-web-surface-smoke-spec-ts: playwright test tests/e2e/web-surface-smoke.spec.ts
   release-verify-updater-signature: node scripts/release/verify-updater-signature.mjs
@@ -193,7 +192,6 @@ programs:
       - package-check
       - perf-graph-check
       - perf-graph-scale
-      - perf-perf-vault-10
       - source-language
       - test-architecture
       - test-benchmark

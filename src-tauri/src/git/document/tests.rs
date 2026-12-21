@@ -46,7 +46,7 @@ fn a_document_past_the_ceiling_sends_no_diff_at_all() {
     assert!(!short.too_large);
     assert_eq!(short.diff, "+one\n+two\n");
 
-    let long: String = (0..MAX_DOCUMENT_DIFF_LINES + 1)
+    let long: String = (0..=MAX_DOCUMENT_DIFF_LINES)
         .map(|i| format!(" line {i}\n"))
         .collect();
     let capped = cap_document_diff("a.md".into(), long, false);

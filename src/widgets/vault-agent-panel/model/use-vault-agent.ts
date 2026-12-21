@@ -175,7 +175,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           setUndoUnavailable(begun.ready ? null : begun.reason);
         }
         if (!active()) throw new DOMException('The turn was stopped.', 'AbortError');
-        const askEveryWrite = readAskBeforeEveryWrite();
+        // Switched on mid-turn, the next write asks; switched off, it waits for the next turn.
+        let askEveryWrite = readAskBeforeEveryWrite();
         folded = { ...folded, status: 'running' };
         publish(folded);
         const ran = await runAgentTurn({
@@ -203,6 +204,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
             if (redrawsAfter(event) && (endsTurn(event) || active())) publish(folded);
             if (event.kind !== 'toolCall' || event.gate === null) return;
             if (!active()) return refuseGate(event);
+            askEveryWrite ||= readAskBeforeEveryWrite();
             const decision = await decideGate(event, { vaultPath, conversationId, askEveryWrite });
             if (decision.heldBecause) reason = decision.heldBecause;
             if (decision.answer.kind === 'write' && decision.answer.apply) {

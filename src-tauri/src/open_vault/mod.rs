@@ -65,7 +65,7 @@ impl OpenVaults {
     fn accept_snapshot(
         &self,
         window: &str,
-        message: snapshot::SnapshotMessage,
+        message: &snapshot::SnapshotMessage,
     ) -> Result<OpenVaultIdentity, OpenVaultError> {
         let names = Arc::new(PreparedSnapshot::new(&message.snapshot));
         let identity = if message.open_id == 0 {

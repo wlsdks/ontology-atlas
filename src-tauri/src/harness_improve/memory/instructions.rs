@@ -78,16 +78,13 @@ fn without_spans(text: &str, open: &str, close: &str, inner: impl Fn(char) -> bo
                 break;
             }
         }
-        match end {
-            Some(offset) => {
-                out.push_str(&rest[..start]);
-                rest = &after[offset + close.len()..];
-            }
-            None => {
-                let step = start + open.chars().next().map_or(1, char::len_utf8);
-                out.push_str(&rest[..step]);
-                rest = &rest[step..];
-            }
+        if let Some(offset) = end {
+            out.push_str(&rest[..start]);
+            rest = &after[offset + close.len()..];
+        } else {
+            let step = start + open.chars().next().map_or(1, char::len_utf8);
+            out.push_str(&rest[..step]);
+            rest = &rest[step..];
         }
     }
     out.push_str(rest);
@@ -238,9 +235,7 @@ fn resolve(fs: &dyn ConfigFs, root: &Path, path: &Path) -> Option<(PathBuf, Entr
         return Some((path.to_path_buf(), meta.kind));
     }
     let target = confined_files::real_path(path).ok()?;
-    let inside = confined_files::real_path(root)
-        .ok()
-        .is_some_and(|root| target.starts_with(root));
+    let inside = confined_files::real_path(root).is_ok_and(|root| target.starts_with(root));
     let kind = fs.metadata(&target).ok()?.kind;
     (inside && kind != EntryKind::Link).then_some((target, kind))
 }

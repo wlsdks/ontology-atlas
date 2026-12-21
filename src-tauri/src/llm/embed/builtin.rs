@@ -199,7 +199,9 @@ struct Busy(PathBuf);
 
 impl Busy {
     fn claim(dir: &Path) -> Result<Self, EmbedError> {
-        let mut busy = BUSY.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut busy = BUSY
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if !busy.insert(dir.to_path_buf()) {
             return Err(EmbedError::ModelBusy);
         }
@@ -210,7 +212,7 @@ impl Busy {
 impl Drop for Busy {
     fn drop(&mut self) {
         BUSY.lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&self.0);
     }
 }
@@ -499,7 +501,7 @@ impl ModelStore {
                 stage: Stage::Convert,
                 done,
                 total,
-            })
+            });
         });
         if let Err(error) = converted {
             // A worker that was killed mid-write leaves its file behind.

@@ -1,5 +1,9 @@
 //! The page's Tauri commands and the runtime's start. Every command naming a repository takes its
 //! path, resolves the real path and refuses one the person has not granted.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use super::super::contract::{
     CHANGED_EVENT, ChangedEvent, CheckInterval, ConfigFs, DismissMode, ImproveSettings,

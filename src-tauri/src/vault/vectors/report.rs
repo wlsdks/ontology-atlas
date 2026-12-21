@@ -84,7 +84,7 @@ impl Rate {
         if now.saturating_sub(start) < RATE_WINDOW || end <= start {
             return None;
         }
-        let seconds = (end - start).as_secs_f64();
+        let seconds = end.checked_sub(start)?.as_secs_f64();
         Some(done_now.saturating_sub(done_then) as f64 / seconds)
     }
 }

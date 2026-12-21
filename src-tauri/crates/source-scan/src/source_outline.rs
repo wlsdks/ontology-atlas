@@ -153,15 +153,14 @@ pub fn outline_signature(line: &str) -> String {
     answer_format::utf16::prefix(line.trim_matches(is_js_space), SIGNATURE_UNITS).to_string()
 }
 
-fn children<'tree>(node: Node<'tree>) -> Vec<Node<'tree>> {
+fn children(node: Node<'_>) -> Vec<Node<'_>> {
     let mut cursor = node.walk();
     node.children(&mut cursor).collect()
 }
 
 fn field_text(parsed: &ParsedSource<'_>, node: Node<'_>, field: &str) -> String {
     node.child_by_field_name(field)
-        .map(|name| parsed.text_of(name).to_string())
-        .unwrap_or_default()
+        .map_or_default(|name| parsed.text_of(name).to_string())
 }
 
 type Found<'tree> = Vec<(Node<'tree>, DeclarationKind, String)>;
@@ -193,6 +192,10 @@ fn function_kind(place: Place) -> DeclarationKind {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn script<'tree>(
     parsed: &ParsedSource<'_>,
     node: Node<'tree>,
@@ -206,21 +209,20 @@ fn script<'tree>(
         }
         "export_statement" => {
             let exported = node.child_by_field_name("declaration");
-            match exported {
-                Some(declaration) => next.push((declaration, place)),
-                None => {
-                    let line = parsed.text_of(node).lines().next().unwrap_or("");
-                    let name = node
-                        .child_by_field_name("source")
-                        .map(|source| {
-                            parsed
-                                .text_of(source)
-                                .trim_matches(|c| c == '"' || c == '\'')
-                                .to_string()
-                        })
-                        .unwrap_or_else(|| line.chars().take(40).collect());
-                    found.push((node, DeclarationKind::Export, name));
-                }
+            if let Some(declaration) = exported {
+                next.push((declaration, place));
+            } else {
+                let line = parsed.text_of(node).lines().next().unwrap_or("");
+                let name = node.child_by_field_name("source").map_or_else(
+                    || line.chars().take(40).collect(),
+                    |source| {
+                        parsed
+                            .text_of(source)
+                            .trim_matches(|c| c == '"' || c == '\'')
+                            .to_string()
+                    },
+                );
+                found.push((node, DeclarationKind::Export, name));
             }
         }
         "class_declaration" | "abstract_class_declaration" | "class" => {

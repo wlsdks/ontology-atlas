@@ -370,14 +370,14 @@ impl KeptSources {
         turn.check().ok()?;
         // The old version's room is free before the new one asks for its own.
         *kept = None;
-        let (stamp, text) = if !SourceFormat::of_file(planned.path).has_reader() {
-            (planned.stamp, SourceText::Unreadable)
-        } else {
+        let (stamp, text) = if SourceFormat::of_file(planned.path).has_reader() {
             match folder.snapshot(planned.path) {
                 Ok(read) => (read.stamp, SourceText::read(planned.path, &read.bytes)),
                 // Not kept: the next keystroke asks the disk again.
                 Err(_) => return Some(FileAnswer::Unread),
             }
+        } else {
+            (planned.stamp, SourceText::Unreadable)
         };
         let answer = text.find(needle);
         *kept = stamp

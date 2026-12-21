@@ -70,11 +70,11 @@ impl Box2 {
 
     /// Where a ray leaves the box widened by `r` on every side with rounded corners.
     fn rounded_exit(&self, r: f64, u: [f64; 2]) -> f64 {
-        let wide = Box2 {
+        let wide = Self {
             x: [self.x[0] - r, self.x[1] + r],
             y: self.y,
         };
-        let tall = Box2 {
+        let tall = Self {
             x: self.x,
             y: [self.y[0] - r, self.y[1] + r],
         };
@@ -110,7 +110,7 @@ struct Room {
 impl Room {
     /// Whether cluster `c`, `(dx, dy)` from cluster `q`, leaves that room.
     fn clears(self, dx: f64, dy: f64, c: Footprint, q: Footprint) -> bool {
-        let Room { gap, band } = self;
+        let Self { gap, band } = self;
         let squared = |v: f64| v * v;
         if dx * dx + dy * dy < squared(c.reach + q.reach + gap) {
             return false;
@@ -144,7 +144,7 @@ impl Room {
     /// How far from `q` along unit `u` cluster `c` first clears it: the farthest exit of the
     /// regions [`Self::clears`] forbids, each convex, so a ray leaves each once. O(1).
     fn touching_distance(self, u: [f64; 2], c: Footprint, q: Footprint) -> f64 {
-        let Room { gap, band } = self;
+        let Self { gap, band } = self;
         let mut t = c.reach + q.reach + gap;
         if let Some(half) = c.half_title {
             let title = Box2 {

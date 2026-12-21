@@ -11,6 +11,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 const HASH_CHUNK: usize = 1024 * 1024;
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 pub(super) fn store_error(error: std::io::Error) -> EmbedError {
     EmbedError::Store(crate::coded_error::squeeze(&error.to_string()))
 }
@@ -36,6 +40,13 @@ pub(super) fn file_len(path: &Path) -> u64 {
 
 /// Makes the renames in `dir` survive a power loss; Windows has no directory handle
 /// to sync and journals the rename itself.
+#[cfg_attr(
+    not(unix),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "the Unix sync can fail; one signature for both"
+    )
+)]
 pub(super) fn sync_dir(dir: &Path) -> Result<(), EmbedError> {
     #[cfg(unix)]
     fs::File::open(dir)

@@ -9,5 +9,5 @@ fn main() {
     if ontology_atlas_lib::embed_worker_requested(&args) {
         std::process::exit(ontology_atlas_lib::run_embed_worker());
     }
-    ontology_atlas_lib::run()
+    ontology_atlas_lib::run();
 }

@@ -89,6 +89,10 @@ pub(crate) fn shown_lines(
             ))
             .collect(),
         Written::FlowMap(members) => {
+            #[expect(
+                clippy::redundant_closure_for_method_calls,
+                reason = "the map's crate is no dependency here, so its `len` has no path"
+            )]
             let read = value.and_then(Value::as_map).map_or(0, |read| read.len());
             if members.len() <= read {
                 vec![key_line]

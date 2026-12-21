@@ -71,7 +71,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.0
+          toolchain: 1.100.1
           targets: ${{ matrix.target }}
 
       # No build cache, like the app builds: any job on main can write a main-scope entry, and it
@@ -134,7 +134,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.0
+          toolchain: 1.100.1
           targets: x86_64-apple-darwin
 
       - name: Build the MCP program
@@ -200,7 +200,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.0
+          toolchain: 1.100.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -345,7 +345,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.0
+          toolchain: 1.100.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -535,7 +535,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.0
+          toolchain: 1.100.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

@@ -105,7 +105,7 @@ impl ContentStore {
     fn packs(&self) -> MutexGuard<'_, Packs> {
         self.packs
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn last_pack(&self) -> u32 {

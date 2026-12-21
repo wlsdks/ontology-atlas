@@ -153,7 +153,7 @@ impl PlanEntry {
     "Refused: {slug} carries review_state: human_decides, so it is reserved for a person \
 and this change would rewrite it.{} Report it and let the person decide; only they release the \
 reservation.",
-    note.as_ref().map(|text| format!(" What they have to decide: {text}")).unwrap_or_default()
+    note.as_ref().map_or_default(|text| format!(" What they have to decide: {text}"))
 )]
 pub struct ReservedForPerson {
     /// The file's own `slug`, or its path when it has none.
@@ -339,7 +339,7 @@ fn refuse_unwritable(plan: &[PlanEntry]) -> Result<(), WriteError> {
 /// The nearest existing parent of a target that does not exist yet. The pre-check never creates
 /// anything.
 fn nearest_existing_parent(path: &Path) -> PathBuf {
-    let mut probe = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let mut probe = path.parent().map_or_default(Path::to_path_buf);
     loop {
         if literal_path(&probe).exists() {
             return probe;
@@ -376,7 +376,7 @@ fn check_writable(path: &Path) -> io::Result<()> {
 /// ours.
 fn create_missing_parents(path: &Path, created: &mut Vec<PathBuf>) -> Result<(), WriteError> {
     let mut missing: Vec<PathBuf> = Vec::new();
-    let mut probe = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let mut probe = path.parent().map_or_default(Path::to_path_buf);
     while !probe.as_os_str().is_empty() && !literal_path(&probe).exists() {
         missing.push(probe.clone());
         match probe.parent() {

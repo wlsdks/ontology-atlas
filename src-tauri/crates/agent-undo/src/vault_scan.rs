@@ -311,6 +311,10 @@ fn read_version(
     Err(UndoError::FileKeptChanging(relative.to_string()))
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the version for the other platforms can fail, and callers share one signature"
+)]
 #[cfg(unix)]
 fn mode_of(metadata: &fs::Metadata) -> Option<u32> {
     use std::os::unix::fs::PermissionsExt;

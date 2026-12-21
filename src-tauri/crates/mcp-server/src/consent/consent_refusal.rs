@@ -48,6 +48,6 @@ pub enum QuestionProblem {
 
 impl From<ConsentRefusal> for ToolError {
     fn from(refusal: ConsentRefusal) -> Self {
-        ToolError::failed(refusal.to_string())
+        Self::failed(refusal.to_string())
     }
 }

@@ -10,9 +10,9 @@ use std::sync::Mutex;
 
 use super::grid::{CollisionGrid, Held};
 use super::groups::coupling_groups;
-use super::octree::{add, minus, squared, Octree, COINCIDENT_SQUARED};
+use super::octree::{COINCIDENT_SQUARED, Octree, add, minus, squared};
 use super::volume::{cluster_anchors, cluster_radius};
-use super::{length, At, Link, Point3, FIT_RADIUS};
+use super::{At, FIT_RADIUS, Link, Point3, length};
 use crate::concept_graph::ConceptKind;
 use crate::seed::{hypot, round_half_up};
 use crate::stop::Stop;
@@ -330,7 +330,7 @@ impl Groups {
         for k in 0..count {
             starts[k + 1] += starts[k];
         }
-        Groups {
+        Self {
             of,
             members,
             starts,
@@ -516,7 +516,7 @@ impl<'g> Crowd<'g> {
                 continue;
             }
             let after = members.iter().enumerate().skip(k + 1);
-            for (l, &other) in after.take_while(|(_, &other)| group(other) == group(m)) {
+            for (l, &other) in after.take_while(|&(_, &other)| group(other) == group(m)) {
                 let (away, d2) = between(places, i, other as usize);
                 let back = given_back / (d2 * d2.sqrt());
                 add(&mut pushed[k], away, -back);

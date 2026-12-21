@@ -25,7 +25,7 @@ struct Image {
 }
 
 impl Image {
-    fn attach(name: &str, format: &str, mount: Option<PathBuf>) -> Image {
+    fn attach(name: &str, format: &str, mount: Option<PathBuf>) -> Self {
         let base = tempfile::Builder::new()
             .prefix(&format!("vault-index-image-{name}-"))
             .tempdir()
@@ -52,7 +52,7 @@ impl Image {
             .status()
             .unwrap();
         assert!(attached.success(), "hdiutil attach {format}");
-        Image { _base: base, mount }
+        Self { _base: base, mount }
     }
 }
 
@@ -171,7 +171,7 @@ fn check_vault(vault: &TempVault, files: &[String], target: &str, unvouched: &[S
 fn a_vault_on_fat_or_exfat_never_answers_from_a_stamp() {
     for (name, format) in [("exfat", "ExFAT"), ("fat32", "MS-DOS FAT32")] {
         let image = Image::attach(name, format, None);
-        let vault = TempVault::at(image.mount.join("vault"));
+        let vault = TempVault::at(&image.mount.join("vault"));
         let files = write_corpus(&vault.root, 200, 11);
         check_vault(&vault, &files, "wiki/page-0.md", &files);
     }

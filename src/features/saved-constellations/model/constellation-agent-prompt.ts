@@ -1,4 +1,5 @@
 import { quotedLine } from '@/shared/lib/agent-request/data-block';
+import { untrustedTextNotice } from '@/shared/lib/agent-request/untrusted-text';
 
 import type { SavedConstellation } from './use-saved-constellations';
 
@@ -14,6 +15,7 @@ export function buildConstellationAgentPrompt(
   const memberUids = saved.items.flatMap((item) => item.target.kind === 'ontology' ? [item.target.uid] : []);
   return [
     `Review saved constellation ${quotedLine(saved.folder.name)} (id: ${saved.folder.id}).`,
+    untrustedTextNotice('en'),
     ...(options.vaultPath ? [`Vault path: ${quotedLine(options.vaultPath)}.`] : []),
     `Prepared snapshot updatedAt: ${saved.folder.updatedAt ?? 'unknown'}.`,
     `Prepared snapshot member UIDs: ${memberUids.length > 0 ? memberUids.join(', ') : '(none)'}.`,

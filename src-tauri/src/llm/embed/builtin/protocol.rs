@@ -192,7 +192,9 @@ pub(crate) fn decode_answer(payload: &[u8]) -> Result<Answer, EmbedError> {
             if count > MAX_BATCH_PASSAGES || dimensions > MAX_DIMENSIONS {
                 return Err(invalid);
             }
-            let body = payload.get(VECTORS_HEADER..).ok_or(invalid.clone())?;
+            let body = payload
+                .get(VECTORS_HEADER..)
+                .ok_or_else(|| invalid.clone())?;
             if body.len() != count * dimensions * 4 {
                 return Err(invalid);
             }

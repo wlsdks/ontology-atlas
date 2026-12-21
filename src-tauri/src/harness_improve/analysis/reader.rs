@@ -256,35 +256,38 @@ impl<'k> Tally<'k> {
         let Some(message) = message else {
             return;
         };
-        let context = message.usage.as_ref().and_then(|usage| usage.context());
-        let output = message.usage.as_ref().map_or(0, |usage| usage.output());
+        let context = message
+            .usage
+            .as_ref()
+            .and_then(super::records::Usage::context);
+        let output = message
+            .usage
+            .as_ref()
+            .map_or(0, super::records::Usage::output);
         let id = message.id.and_then(|word| word.0).map(|id| id_key(&id));
         let existing = id.and_then(|id| self.turn_index.get(&id).copied());
-        let index = match existing.filter(|index| *index < self.turns.len()) {
-            Some(index) => {
-                if let Some(turn) = self.turns.get_mut(index)
-                    && (output >= turn.output || turn.context.is_none())
-                {
-                    turn.context = context.or(turn.context);
-                    turn.output = turn.output.max(output);
-                }
-                index
+        let index = if let Some(index) = existing.filter(|index| *index < self.turns.len()) {
+            if let Some(turn) = self.turns.get_mut(index)
+                && (output >= turn.output || turn.context.is_none())
+            {
+                turn.context = context.or(turn.context);
+                turn.output = turn.output.max(output);
             }
-            None => {
-                if let Some(id) = id {
-                    self.turn_index.insert(id, self.turns.len());
-                }
-                self.turns.push(Turn {
-                    context,
-                    output,
-                    at_ms,
-                    calls_before: self.tool_calls,
-                    typed_before: self.typed,
-                    calls: 0,
-                    checks: 0,
-                });
-                self.turns.len() - 1
+            index
+        } else {
+            if let Some(id) = id {
+                self.turn_index.insert(id, self.turns.len());
             }
+            self.turns.push(Turn {
+                context,
+                output,
+                at_ms,
+                calls_before: self.tool_calls,
+                typed_before: self.typed,
+                calls: 0,
+                checks: 0,
+            });
+            self.turns.len() - 1
         };
         let Some(Content::Blocks(blocks)) = message.content else {
             return;
@@ -378,7 +381,7 @@ impl<'k> Tally<'k> {
                         results = true;
                         self.tool_result(block, at_ms);
                     } else if kind.is_some_and(|word| word.is("text")) {
-                        typed |= block.text.is_some_and(|head| head.typed());
+                        typed |= block.text.is_some_and(super::records::TextHead::typed);
                     }
                 }
                 if person && typed && !results {
@@ -428,15 +431,14 @@ impl<'k> Tally<'k> {
         }
         let timed = matches!(call.name.as_str(), "Bash" | "Agent");
         let bash = call.name == "Bash";
-        let duration = match (call.at_ms, at_ms) {
-            (Some(start), Some(end)) => Some(end.saturating_sub(start)),
-            _ => {
-                if timed || call.repeat {
-                    self.time_unknown = true;
-                }
-                self.bash_time_unknown |= bash;
-                None
+        let duration = if let (Some(start), Some(end)) = (call.at_ms, at_ms) {
+            Some(end.saturating_sub(start))
+        } else {
+            if timed || call.repeat {
+                self.time_unknown = true;
             }
+            self.bash_time_unknown |= bash;
+            None
         };
         let Some(ms) = duration else {
             return;
@@ -473,7 +475,7 @@ impl<'k> Tally<'k> {
             return;
         };
         if subtype.is("turn_duration") {
-            if let Some(ms) = Number::value(&record.duration_ms) {
+            if let Some(ms) = Number::value(record.duration_ms.as_ref()) {
                 self.turn_ms = self.turn_ms.saturating_add(ms as u64);
             }
         } else if subtype.is("compact_boundary") {
@@ -495,7 +497,7 @@ impl<'k> Tally<'k> {
         {
             return;
         }
-        let Some(ms) = Number::value(&attachment.duration_ms) else {
+        let Some(ms) = Number::value(attachment.duration_ms.as_ref()) else {
             return;
         };
         let name = attachment
@@ -539,6 +541,10 @@ impl<'k> Tally<'k> {
         tokens
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     fn finish(
         self,
         file: &SessionFile,
@@ -779,8 +785,7 @@ fn identify(file: &SessionFile, salt: &[u8], session_id: Option<&str>) -> (Strin
     let file_name = file
         .path
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     let stem = file_name.trim_end_matches(".jsonl").to_owned();
     let id = session_id.map_or(stem, str::to_owned);
     let mut hasher = Sha256::new();

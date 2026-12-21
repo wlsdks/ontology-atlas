@@ -44,8 +44,7 @@ impl Store {
 
     fn stamp(&self, path: &str) -> String {
         fs::metadata(self.root.join(path))
-            .map(|meta| format!("{}:{:?}", meta.len(), meta.modified().unwrap()))
-            .unwrap_or_default()
+            .map_or_default(|meta| format!("{}:{:?}", meta.len(), meta.modified().unwrap()))
     }
 
     fn retitle(&self, path: &str, title: &str) {

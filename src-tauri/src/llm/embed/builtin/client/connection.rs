@@ -19,7 +19,7 @@ const POLL: Duration = Duration::from_millis(20);
 /// conversion's progress reports are the only answers nobody asked for one by one.
 const ANSWERS_QUEUED: usize = 16;
 /// A conversion may report progress for this long in all before it is given up.
-const CONVERT_LIMIT: Duration = Duration::from_secs(30 * 60);
+const CONVERT_LIMIT: Duration = Duration::from_mins(30);
 /// A vector whose length strays further from 1 was not normalised by the worker.
 const UNIT_TOLERANCE: f32 = 1e-3;
 
@@ -196,7 +196,7 @@ impl Connection {
                     id: of,
                     code,
                     detail,
-                })) if of == id => return Err(Wait::Failed(from_worker(&code, detail))),
+                })) if of == id => return Err(Wait::Failed(from_worker(&code, &detail))),
                 Some(_) => return Err(Wait::Failed(EmbedError::ResponseInvalid("id"))),
                 None => {}
             }
@@ -253,7 +253,7 @@ impl Connection {
 }
 
 /// Maps a worker's refusal back to the error it reported.
-pub(super) fn from_worker(code: &str, detail: String) -> EmbedError {
+pub(super) fn from_worker(code: &str, detail: &str) -> EmbedError {
     let detail: String = detail.chars().take(200).collect();
     match code {
         "embed-model-not-ready" => EmbedError::ModelNotReady,
@@ -319,7 +319,7 @@ pub(crate) fn check_in_worker(
     connection.end(limits);
     match answer {
         Answer::Reply(Reply::Checked { .. }) => Ok(()),
-        Answer::Reply(Reply::Failed { code, detail, .. }) => Err(from_worker(&code, detail)),
+        Answer::Reply(Reply::Failed { code, detail, .. }) => Err(from_worker(&code, &detail)),
         _ => Err(EmbedError::ResponseInvalid("answer")),
     }
 }

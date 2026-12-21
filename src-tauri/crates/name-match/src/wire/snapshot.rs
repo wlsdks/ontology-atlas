@@ -50,34 +50,34 @@ pub enum NodeKind {
 }
 
 impl NodeKind {
-    pub const ALL: [NodeKind; 8] = [
-        NodeKind::Project,
-        NodeKind::Domain,
-        NodeKind::Capability,
-        NodeKind::Element,
-        NodeKind::Document,
-        NodeKind::VaultReadme,
-        NodeKind::Other,
-        NodeKind::Unknown,
+    pub const ALL: [Self; 8] = [
+        Self::Project,
+        Self::Domain,
+        Self::Capability,
+        Self::Element,
+        Self::Document,
+        Self::VaultReadme,
+        Self::Other,
+        Self::Unknown,
     ];
 
     /// The name the app gives the kind, which a search's kind filter names.
     pub fn as_str(self) -> &'static str {
         match self {
-            NodeKind::Project => "project",
-            NodeKind::Domain => "domain",
-            NodeKind::Capability => "capability",
-            NodeKind::Element => "element",
-            NodeKind::Document => "document",
-            NodeKind::VaultReadme => "vault-readme",
-            NodeKind::Other => "other",
-            NodeKind::Unknown => "unknown",
+            Self::Project => "project",
+            Self::Domain => "domain",
+            Self::Capability => "capability",
+            Self::Element => "element",
+            Self::Document => "document",
+            Self::VaultReadme => "vault-readme",
+            Self::Other => "other",
+            Self::Unknown => "unknown",
         }
     }
 
     /// The kind [`NodeKind::as_str`] names `name`, if any.
-    pub fn from_name(name: &str) -> Option<NodeKind> {
-        NodeKind::ALL.into_iter().find(|kind| kind.as_str() == name)
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.as_str() == name)
     }
 }
 
@@ -458,7 +458,7 @@ mod tests {
         version[0] = 1;
         let mut kind = body.clone();
         kind[21] = NodeKind::ALL.len() as u8;
-        let mut hub = body.clone();
+        let mut hub = body;
         *hub.last_mut().unwrap() = 2;
         for malformed in [trailing, version, kind, hub] {
             assert_eq!(decode_snapshot(&malformed).err(), Some(SnapshotMalformed));
