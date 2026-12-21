@@ -3,7 +3,9 @@
 //! leaves no worktree lock, such as Codex, still shows where it works, including the Codex app,
 //! whose one background server runs each command in that command's folder.
 //! Only the person's own processes are read, and of those only the parent, start time, kernel
-//! program name, executable path and working folder; never arguments or environment.
+//! program name, executable path and working folder; never arguments or environment. Each agent
+//! is also told by the terminal program it runs in: its nearest ancestor whose kernel name is in a
+//! closed list, crossing at most one `login` the person started, which runs as root.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -31,6 +33,52 @@ pub(crate) enum AgentTool {
     Codex,
 }
 
+/// The program an agent runs in, from the kernel names of its ancestors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum TerminalProgram {
+    Terminal,
+    Iterm,
+    Ghostty,
+    Vscode,
+    Cursor,
+    Warp,
+    Wezterm,
+    Kitty,
+    Alacritty,
+}
+
+/// The terminal program a kernel name (at most 16 bytes) is, from a closed list. Measured on
+/// 2026-12-21 with `ps -c` on real ancestors: Terminal (`Terminal`, the shell under a root
+/// `login`). From the app bundle's executable name: VS Code (`Code`; its pty host and helpers
+/// `Code Helper…`). From each vendor's bundle, not run here: iTerm2 (`iTerm2`, its server
+/// `iTermServer-…`), Ghostty (`ghostty`), Cursor (`Cursor`, `Cursor Helper…`), Warp (`stable`,
+/// `Warp`), WezTerm (`wezterm-gui`), kitty (`kitty`), Alacritty (`alacritty`).
+pub(crate) fn terminal_for_name(name: &str) -> Option<TerminalProgram> {
+    Some(match name {
+        "Terminal" => TerminalProgram::Terminal,
+        "iTerm2" => TerminalProgram::Iterm,
+        name if name.starts_with("iTermServer") => TerminalProgram::Iterm,
+        "ghostty" | "Ghostty" => TerminalProgram::Ghostty,
+        "Code" => TerminalProgram::Vscode,
+        name if name.starts_with("Code Helper") => TerminalProgram::Vscode,
+        "Cursor" => TerminalProgram::Cursor,
+        name if name.starts_with("Cursor Helper") => TerminalProgram::Cursor,
+        "stable" | "Warp" => TerminalProgram::Warp,
+        "wezterm-gui" | "wezterm" => TerminalProgram::Wezterm,
+        "kitty" => TerminalProgram::Kitty,
+        "alacritty" | "Alacritty" => TerminalProgram::Alacritty,
+        _ => return None,
+    })
+}
+
+/// The kernel name of the one program the terminal walk may cross outside the listing.
+const LOGIN: &str = "login";
+
+/// A parent outside the person's listing, as the walk may read it: its own parent and name, when
+/// the person is its real user. `None` for any other.
+pub(crate) type HopRead<'a> = &'a dyn Fn(u32) -> Option<(u32, String)>;
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct AgentProcess {
     /// The agent program's pid, not the command's.
@@ -40,6 +88,8 @@ pub(crate) struct AgentProcess {
     pub(crate) started_at: Option<i64>,
     /// The working folder of the agent or of a command it runs.
     pub(crate) folder: PathBuf,
+    /// The terminal program it runs in; `None` for tmux, a launchd job or a name outside the list.
+    pub(crate) terminal: Option<TerminalProgram>,
 }
 
 /// What the kernel says about one of the person's processes.
@@ -73,9 +123,19 @@ pub(crate) fn tool_for_executable(path: &Path) -> Option<AgentTool> {
 }
 
 /// Each process with a working folder, credited to its agent among itself and its ancestors; one
-/// entry per agent and folder. A background server's own folder is not work. A chain through an Atlas agent session (`acp_pids`) is that
-/// session's, which the page shows by its own pid. O(processes × chain length).
+/// entry per agent and folder. A background server's own folder is not work. A chain through an
+/// Atlas agent session (`acp_pids`) is that session's, which the page shows by its own pid. The
+/// terminal walk reads nothing outside `facts`. O(processes × chain length).
 pub(crate) fn credit_to_agents(facts: &[ProcessFacts], acp_pids: &[u32]) -> Vec<AgentProcess> {
+    credit_with_hop(facts, acp_pids, &|_| None)
+}
+
+/// `credit_to_agents`, the terminal walk crossing one parent outside `facts` through `hop`.
+pub(crate) fn credit_with_hop(
+    facts: &[ProcessFacts],
+    acp_pids: &[u32],
+    hop: HopRead<'_>,
+) -> Vec<AgentProcess> {
     let by_pid: HashMap<u32, &ProcessFacts> = facts.iter().map(|fact| (fact.pid, fact)).collect();
     let mut credited: Vec<AgentProcess> = facts
         .iter()
@@ -90,6 +150,7 @@ pub(crate) fn credit_to_agents(facts: &[ProcessFacts], acp_pids: &[u32]) -> Vec<
                 tool: agent.tool?,
                 started_at: agent.started_at,
                 folder,
+                terminal: terminal_of(agent, &by_pid, hop),
             })
         })
         .collect();
@@ -125,6 +186,43 @@ fn session_agent<'a>(
         current = parent;
     }
     found
+}
+
+/// The nearest ancestor of `agent` whose kernel name is in the terminal list, through the listing
+/// and across at most one parent outside it, which only `hop` reads and only a `login` passes.
+/// Stops at launchd, at a loop, or after `MAX_ANCESTORS`. O(chain length).
+pub(crate) fn terminal_of(
+    agent: &ProcessFacts,
+    by_pid: &HashMap<u32, &ProcessFacts>,
+    hop: HopRead<'_>,
+) -> Option<TerminalProgram> {
+    let mut parent = agent.parent;
+    let mut hopped = false;
+    for _ in 0..MAX_ANCESTORS {
+        if parent <= SYSTEM_LAUNCHER_PID {
+            return None;
+        }
+        let (name, next) = match by_pid.get(&parent) {
+            Some(fact) => (fact.name.clone(), fact.parent),
+            None if !hopped => {
+                hopped = true;
+                let (next, name) = hop(parent)?;
+                if name != LOGIN {
+                    return None;
+                }
+                (name, next)
+            }
+            None => return None,
+        };
+        if let Some(terminal) = terminal_for_name(&name) {
+            return Some(terminal);
+        }
+        if next == parent {
+            return None;
+        }
+        parent = next;
+    }
+    None
 }
 
 /// An agent the system launched rather than a terminal, such as the Codex app's server, sits in
@@ -172,10 +270,15 @@ pub(crate) fn under_agents(facts: &[ProcessFacts]) -> std::collections::HashSet<
 
 static RECENT: Mutex<Vec<(AgentProcess, Instant)>> = Mutex::new(Vec::new());
 
+/// What a hop read for a parent outside the listing, kept per agent pid and start, so one agent
+/// costs one read however often it is listed. Pruned to the agents alive at each read.
+type HopCache = HashMap<(u32, Option<i64>), Option<(u32, String)>>;
+static HOPS: Mutex<Option<HopCache>> = Mutex::new(None);
+
 /// Agents at work now, plus folders an agent that still runs worked in within `RECENT_GRACE`.
 pub(crate) fn agent_processes(acp_pids: &[u32]) -> Vec<AgentProcess> {
     let facts = own_processes();
-    let live = credit_to_agents(&facts, acp_pids);
+    let live = credited_with_terminals(&facts, acp_pids);
     let alive: HashMap<u32, Option<i64>> = facts
         .iter()
         .filter(|fact| fact.tool.is_some())
@@ -187,6 +290,69 @@ pub(crate) fn agent_processes(acp_pids: &[u32]) -> Vec<AgentProcess> {
     remember(&mut recent, live, &alive, Instant::now(), |folder| {
         folder.exists()
     })
+}
+
+/// `credit_with_hop` with the kernel's short record as the hop, read once per agent pid and start.
+#[cfg(target_os = "macos")]
+fn credited_with_terminals(facts: &[ProcessFacts], acp_pids: &[u32]) -> Vec<AgentProcess> {
+    let Ok(mut guard) = HOPS.lock() else {
+        return credit_to_agents(facts, acp_pids);
+    };
+    let cache = guard.get_or_insert_with(HashMap::new);
+    let agents: std::collections::HashSet<(u32, Option<i64>)> = facts
+        .iter()
+        .filter(|fact| fact.tool.is_some())
+        .map(|fact| (fact.pid, fact.started_at))
+        .collect();
+    cache.retain(|key, _| agents.contains(key));
+    let by_pid: HashMap<u32, &ProcessFacts> = facts.iter().map(|fact| (fact.pid, fact)).collect();
+    let cache = std::cell::RefCell::new(cache);
+    // The agent a hop is made for: the one whose chain left the listing at that parent.
+    let hop = |parent: u32| {
+        let agent = facts
+            .iter()
+            .filter(|fact| fact.tool.is_some())
+            .find(|fact| leaves_listing_at(fact, &by_pid) == Some(parent))?;
+        let key = (agent.pid, agent.started_at);
+        if let Some(kept) = cache.borrow().get(&key) {
+            return kept.clone();
+        }
+        let read = login_parent(parent);
+        cache.borrow_mut().insert(key, read.clone());
+        read
+    };
+    credit_with_hop(facts, acp_pids, &hop)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn credited_with_terminals(facts: &[ProcessFacts], acp_pids: &[u32]) -> Vec<AgentProcess> {
+    credit_to_agents(facts, acp_pids)
+}
+
+/// The first parent above `agent` that the listing lacks. O(chain length).
+fn leaves_listing_at(agent: &ProcessFacts, by_pid: &HashMap<u32, &ProcessFacts>) -> Option<u32> {
+    let mut parent = agent.parent;
+    for _ in 0..MAX_ANCESTORS {
+        if parent <= SYSTEM_LAUNCHER_PID {
+            return None;
+        }
+        match by_pid.get(&parent) {
+            Some(fact) if fact.parent != parent => parent = fact.parent,
+            Some(_) => return None,
+            None => return Some(parent),
+        }
+    }
+    None
+}
+
+/// A parent outside the listing, read by its short record: its parent and kernel name, only when
+/// the person is its real user and it is named `login`. One kernel call; nothing else of it.
+#[cfg(target_os = "macos")]
+fn login_parent(pid: u32) -> Option<(u32, String)> {
+    let record =
+        crate::system_calls::macos::processes::short_record(libc::pid_t::try_from(pid).ok()?)?;
+    let own_uid = rustix::process::getuid().as_raw();
+    (record.real_uid == own_uid && record.name == LOGIN).then_some((record.parent, record.name))
 }
 
 /// Keeps a remembered folder while it exists, its agent runs with the same start, and it was seen

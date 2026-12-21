@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::claude_sessions;
-use super::pace::{CHANGE_GAP, Pace, STEADY_GAP};
+use super::pace::{CHANGE_GAP, Pace, RECORDS_GAP, RecordsPace, STEADY_GAP};
 use super::parse::{SessionState, parse_sessions, session_state};
 use super::plain_text::{CODE_POINTS_PER_CHAR, NAME_MAX_CHARS, SessionName};
 use crate::work_status::agent_processes::{AgentProcess, AgentTool};
@@ -107,6 +107,7 @@ fn only_claude_code_programs_are_sessions() {
         tool,
         started_at: Some(5),
         folder: PathBuf::from(folder),
+        terminal: None,
     };
     let sessions = claude_sessions(&[
         process(9, AgentTool::ClaudeCode, "/repo/b"),
@@ -228,6 +229,41 @@ fn a_steady_hour_reads_at_most_once_in_ten_seconds() {
         reads
             .windows(2)
             .all(|pair| pair[1] - pair[0] >= STEADY_GAP.as_secs())
+    );
+}
+
+/// The page asks every 2 s; the files are read on their own 5 s pace, apart from the list's 10 s,
+/// so a step's record reaches the page within 6 s of being written.
+#[test]
+fn the_session_files_are_read_every_five_seconds_apart_from_the_list() {
+    let start = Instant::now();
+    let mut pace = RecordsPace::default();
+    let mut reads = vec![];
+    for second in (0..3600).step_by(2) {
+        let now = start + Duration::from_secs(second);
+        if pace.due(now) {
+            pace.read_at(now);
+            reads.push(second);
+        }
+    }
+    assert_eq!(
+        reads.len(),
+        600,
+        "one read in six seconds of two-second asks"
+    );
+    assert!(
+        reads
+            .windows(2)
+            .all(|pair| pair[1] - pair[0] >= RECORDS_GAP.as_secs())
+    );
+    assert!(
+        reads.windows(2).all(|pair| pair[1] - pair[0] <= 6),
+        "lags at most 6 s"
+    );
+    pace.forget();
+    assert!(
+        pace.due(start + Duration::from_secs(3600)),
+        "switched on: read at the next ask"
     );
 }
 

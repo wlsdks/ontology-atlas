@@ -1,4 +1,6 @@
 //! When the session list may be read again: each read starts a 140 MB program, so it is paced.
+//! The session files are read on their own, quicker pace (`a4745bcf`): a read of them starts no
+//! program and takes only what was appended.
 
 use std::time::{Duration, Instant};
 
@@ -6,6 +8,9 @@ use std::time::{Duration, Instant};
 pub(crate) const STEADY_GAP: Duration = Duration::from_secs(10);
 /// After a session appears or ends, the next read comes this soon.
 pub(crate) const CHANGE_GAP: Duration = Duration::from_secs(1);
+
+/// The session files of the last list's sessions are read at most once in this long.
+pub(crate) const RECORDS_GAP: Duration = Duration::from_secs(5);
 
 /// A Claude Code session as the process read shows it: its pid and start, in seconds.
 pub(crate) type SeenSession = (u32, Option<i64>);
@@ -48,5 +53,28 @@ impl Pace {
     /// once. For a read the person switched off and on again.
     pub(crate) fn expect_change(&mut self) {
         self.sessions_at_last_read.clear();
+    }
+}
+
+/// When the session files may be read again, apart from the list.
+#[derive(Default)]
+pub(crate) struct RecordsPace {
+    last_read: Option<Instant>,
+}
+
+impl RecordsPace {
+    /// Whether `RECORDS_GAP` has passed since the last read, or none was taken.
+    pub(crate) fn due(&self, now: Instant) -> bool {
+        self.last_read
+            .is_none_or(|last| now.saturating_duration_since(last) >= RECORDS_GAP)
+    }
+
+    pub(crate) fn read_at(&mut self, now: Instant) {
+        self.last_read = Some(now);
+    }
+
+    /// The next ask reads the files at once: after the steps read was switched.
+    pub(crate) fn forget(&mut self) {
+        self.last_read = None;
     }
 }
