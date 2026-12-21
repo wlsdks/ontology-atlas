@@ -125,12 +125,9 @@ crate in `src-tauri/Cargo.lock` on the day it runs, and a build with `--locked`
 resolves nothing.
 
 pnpm checks a locked version again whenever it resolves, for example on
-`pnpm add`, so the root file carries an exact exclude for a version that was
-already locked when the trust policy arrived.
-
-| Exclude | Setting | Why | Remove |
-|---|---|---|---|
-| `semver@6.3.1` | `trustPolicyExclude` | A 6.x maintenance release published from an npm CLI maintainer's own account, after 7.x releases came with provenance from the npm CLI team's release automation; `@babel/core`, `eslint-plugin-react` and `node-exports-info` require 6.x | When nothing locked requires 6.x |
+`pnpm add`. No version is excluded from the trust policy today. If one must
+be, `trustPolicyExclude` in the root file names it, and this section gets a row
+saying why it was accepted and when the exclude goes.
 
 A trust exclude says this exact version was checked and is accepted; it never
 names a whole package.
@@ -145,7 +142,8 @@ and name the advisory in the same pull request.
 When the trust policy refuses the fix because it was published with less trust
 evidence than an earlier version, check who published it before going on. Only
 then name that exact version, `name@version` with a scoped name in quotes, in
-`trustPolicyExclude` and add its row to the table above.
+`trustPolicyExclude` and add a row to that section saying why it was accepted and
+when the exclude goes.
 
 ## Supported versions
 
