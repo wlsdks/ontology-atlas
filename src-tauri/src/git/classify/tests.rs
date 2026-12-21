@@ -31,3 +31,27 @@ fn classify_git_error_names_a_pull_that_cannot_reconcile() {
         assert_eq!(info.guidance.as_deref(), Some("git pull --no-rebase"));
     }
 }
+
+/// The class each text gets, in the order the tests run. A commit's text is its hooks' output,
+/// so the pull and push classes never apply to it: the pre-commit framework prints "Check for
+/// merge conflicts....Passed" on every run.
+#[test]
+fn the_class_order_is_pinned_and_a_commit_never_reads_as_a_pull() {
+    let cases: [(&str, &str, &str); 12] = [
+        ("Check for merge conflicts....Passed\nflake8....Failed\n- hook id: flake8", "commit", "pre-commit-hook"),
+        ("error: gpg failed to sign the data", "commit", "gpg-sign-failed"),
+        ("fatal: cannot do a partial commit during a merge.", "commit", "merge-in-progress"),
+        ("updates were rejected; conflict", "commit", "commit-rejected"),
+        ("! [rejected] main -> main (non-fast-forward)", "push", "push-non-fast-forward"),
+        ("hint: updates were rejected because a hook declined", "push", "push-non-fast-forward"),
+        ("fatal: Not possible to fast-forward, aborting.", "pull", "pull-diverged"),
+        ("CONFLICT (content): Merge conflict in a.md", "pull", "pull-conflict"),
+        ("error: Your local changes would be overwritten by merge", "pull", "local-changes"),
+        ("There is no tracking information for the current branch.", "pull", "no-upstream"),
+        ("fatal: repository not found", "fetch", "remote-unreachable"),
+        ("fatal: Authentication failed", "push", "remote-auth"),
+    ];
+    for (text, operation, code) in cases {
+        assert_eq!(classify_git_error(text, operation).code, code, "{text}");
+    }
+}

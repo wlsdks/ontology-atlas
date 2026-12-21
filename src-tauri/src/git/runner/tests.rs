@@ -642,3 +642,29 @@ fn a_job_a_hook_leaves_running_does_not_hold_the_answer() {
         "the run waited {waited:?} for the hook's job"
     );
 }
+
+/// `classify_git_error` reads Git's English words; a translated Git would hide every class.
+#[test]
+fn every_app_git_reads_in_the_c_locale() {
+    let command = git_command(&std::env::temp_dir(), &["status"]).unwrap();
+    assert_eq!(
+        envs_of(&command).get(OsStr::new("LC_ALL")),
+        Some(&Some(OsString::from("C")))
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_deadline_run_reads_in_the_c_locale() {
+    let scratch = crate::git::test_support::Scratch::new("deadline-locale");
+    scratch.hook("pre-commit", "echo \"locale=$LC_ALL\" >&2\nexit 1");
+    std::fs::write(scratch.work.join("two.md"), "two").unwrap();
+    scratch.git(&["add", "two.md"]);
+    let run = run_git_with_deadline(
+        &scratch.work,
+        &["commit", "-q", "-m", "two"],
+        std::time::Duration::from_secs(60),
+    )
+    .unwrap();
+    assert!(run.stderr.contains("locale=C\n"), "{}", run.stderr);
+}

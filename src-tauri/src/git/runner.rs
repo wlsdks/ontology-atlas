@@ -102,9 +102,13 @@ fn refused(error: hardened_git::HardeningError) -> String {
 /// Every app `git` starts here: `hardened-git`'s one table of arguments, environment and config
 /// pre-read, from the app's search path. Hooks stay off for every verb but the snapshot `commit`,
 /// which runs the user's pre-commit hook (see `classify_git_error`); a local read cannot fetch.
-/// The caller adds streams, a deadline and any narrowing setting such as `LC_ALL`.
+/// Git speaks English (`LC_ALL=C`), the only words `classify_git_error` reads. The caller adds
+/// streams, a deadline and any other narrowing setting.
 pub(crate) fn git_command(cwd: &Path, args: &[&str]) -> Result<Command, String> {
-    hardened_git::hardened_command(cwd, args, false, app_environment()).map_err(refused)
+    let mut command =
+        hardened_git::hardened_command(cwd, args, false, app_environment()).map_err(refused)?;
+    command.env("LC_ALL", "C");
+    Ok(command)
 }
 
 /// `git --version`, the one run that reads no repository and so has no config to guard.
@@ -195,7 +199,10 @@ fn run_in_own_group(
     invocation.max_output = DEADLINE_RUN_MAX_OUTPUT;
     invocation.timeout = Some(deadline);
     invocation.kill_group = Some(&kill_group);
-    invocation.environment = app_environment();
+    let mut environment = app_environment().unwrap_or_else(|| std::env::vars_os().collect());
+    environment.retain(|(name, _)| name != "LC_ALL");
+    environment.push(("LC_ALL".into(), "C".into()));
+    invocation.environment = Some(environment);
     let label = hardened_git::subcommand_of(args).unwrap_or("command");
     match hardened_git::run_git(invocation) {
         Ok(output) => Ok(GitRun {

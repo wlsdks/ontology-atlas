@@ -15,9 +15,16 @@ pub(super) struct GitErrorInfo {
     pub(super) guidance: Option<String>,
 }
 
+/// Git's own words are English: every app `git` runs with `LC_ALL=C` (`runner.rs`).
 pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     let text = raw.to_lowercase();
     let first_line = first_nonempty_line(raw);
+
+    // A commit's text is mostly its hooks' output, where the words of a pull or a push mean
+    // nothing: the pre-commit framework prints "Check for merge conflicts....Passed" every run.
+    if operation == "commit" {
+        return classify_commit_error(&text, first_line);
+    }
 
     if text.contains("non-fast-forward")
         || text.contains("updates were rejected")
@@ -118,13 +125,6 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
         };
     }
 
-    if operation == "commit" {
-        return GitErrorInfo {
-            code: "commit-rejected",
-            note: first_line,
-            guidance: None,
-        };
-    }
     GitErrorInfo {
         code: "git-command-failed",
         // Which command failed rides with the note instead of eleven translated sentences.
@@ -133,6 +133,26 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
             None => format!("git {operation}"),
         }),
         guidance: None,
+    }
+}
+
+fn classify_commit_error(text: &str, first_line: Option<String>) -> GitErrorInfo {
+    let (code, guidance) = if text.contains("cannot do a partial commit") {
+        ("merge-in-progress", Some("git status"))
+    } else if text.contains("gpg failed to sign")
+        || text.contains("signing failed")
+        || (text.contains("gpg") && text.contains("sign"))
+    {
+        ("gpg-sign-failed", Some("git config commit.gpgsign false"))
+    } else if text.contains("pre-commit") || text.contains("commit-msg") || text.contains("hook") {
+        ("pre-commit-hook", None)
+    } else {
+        ("commit-rejected", None)
+    };
+    GitErrorInfo {
+        code,
+        note: first_line,
+        guidance: guidance.map(String::from),
     }
 }
 
