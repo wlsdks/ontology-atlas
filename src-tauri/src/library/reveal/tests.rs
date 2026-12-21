@@ -21,7 +21,7 @@ fn reveal_refuses_windows_path_escapes_before_the_shell() {
     ] {
         assert_eq!(
             reveal_vault_file_blocking(vault.clone(), escape.into()).unwrap_err(),
-            "relative path must stay inside the selected vault",
+            "reveal-failed: relative path must stay inside the selected vault",
             "{escape}"
         );
     }
@@ -76,6 +76,21 @@ fn reveal_refuses_an_absolute_path_and_a_folder_before_the_shell() {
     assert!(reveal_vault_file_blocking(vault.clone(), outside).is_err());
     assert_eq!(
         reveal_vault_file_blocking(vault, "docs".into()).unwrap_err(),
-        "reveal target must be a file"
+        "reveal-failed: reveal target must be a file"
     );
+}
+
+/// Every refusal before the file manager is `reveal-failed`, the old words as its detail, so the
+/// screen says the reveal sentence and never guesses from the words.
+#[test]
+fn every_refusal_before_the_shell_is_reveal_failed() {
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join("atlas-reveal-coded");
+    fs::create_dir_all(&root).unwrap();
+    let vault = root.to_string_lossy().to_string();
+    let moved = reveal_vault_file_blocking(vault.clone(), "gone.md".into()).unwrap_err();
+    assert!(moved.starts_with("reveal-failed: "), "{moved}");
+    let missing_root = root.join("moved-away").to_string_lossy().to_string();
+    let folder = reveal_sources_folder_blocking(&missing_root).unwrap_err();
+    assert!(folder.starts_with("reveal-failed: "), "{folder}");
 }

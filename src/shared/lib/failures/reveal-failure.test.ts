@@ -20,6 +20,13 @@ describe.each(Object.entries(CATALOGS))('a Show in Finder that failed, in %s', (
     expect(sentence).not.toMatch(/reveal-failed|panicked|file manager call/);
   });
 
+  it('never guesses from the OS\'s words: a moved file is the reveal that failed', () => {
+    const sentence = revealFailureSentence('reveal-failed: No such file or directory (os error 2)', lookup, t);
+    expect(sentence).toBe(catalogue['reveal-failed']);
+    const uncoded = revealFailureSentence('No such file or directory (os error 2)', lookup, t);
+    expect(uncoded).toBe(t('sources.revealFailed', { fileManagerName: t('start.fileManagerName', { fileManager: 'other' }) }));
+  });
+
   it('falls back to the file manager\'s own line for a failure with no sentence, never the path', () => {
     const sentence = revealFailureSentence('opener-broke: /Users/someone/vault/wiki/a.md', lookup, t);
     expect(sentence).toBe(t('sources.revealFailed', { fileManagerName: t('start.fileManagerName', { fileManager: 'other' }) }));
