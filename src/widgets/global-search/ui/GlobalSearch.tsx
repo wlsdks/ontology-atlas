@@ -320,7 +320,8 @@ export function GlobalSearch({
     kinds: selectedKinds,
     projectIds: selectedProjectIds,
   });
-  const listsProjects = Boolean(projects && projectResults.length > 0 && onSelectProject);
+  // The filters narrow concepts; a project card passes none of them, so it leaves the list while one is on.
+  const listsProjects = Boolean(projects && projectResults.length > 0 && onSelectProject) && !(filtering && applied.length > 0);
   const listsNames = ontologyResults.length > 0 || listsProjects;
   // While the next query settles, the last "nothing matches" stays, as the lists do: taken away and
   // put back on every letter, the sentence blinks.
@@ -1029,7 +1030,7 @@ export function GlobalSearch({
             </Command.Group>
           ) : null}
 
-          {projects && projectResults.length > 0 && onSelectProject ? (
+          {listsProjects ? (
             <Command.Group
               heading={
                 <span className="px-2 pb-1 pt-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">

@@ -41,6 +41,9 @@ const NODES: KnowledgeGraphNode[] = Object.keys(FACTS).map((id) => ({
   lastApprovedBy: "test",
 }));
 
+/** One project card, which the ranker lists for an empty query; a filter takes it out. */
+const PROJECTS = [{ slug: "online-store", name: "Online Store", updatedAt: new Date("2026-04-20T00:00:00Z") }] as unknown as import("@/entities/project").Project[];
+
 const REVIEW_ORDER: ReviewName[] = ["needs-decision", "changed-after", "checked", "not-checked", "code-changed"];
 
 const asked = vi.hoisted(() => ({ requests: [] as FilteredSearchRequest[] }));
@@ -83,7 +86,7 @@ vi.mock("@/shared/lib/open-vault/tauri-open-vault", () => ({
     asked.requests.push(request);
     return reply(request);
   },
-  rankOpenVaultProjects: async () => ({ stamp: { openId: 1, revision: 1, request: 1 }, rows: [], total: 0 }),
+  rankOpenVaultProjects: async (request: { stamp: { openId: number; revision: number; request: number } }) => ({ stamp: request.stamp, rows: [], total: 0 }),
 }));
 
 vi.mock("@/shared/lib/vault-folder/vault-index/use-vault-index-hits", () => ({
@@ -116,7 +119,7 @@ beforeEach(() => {
 function renderSearch(props: Partial<Parameters<typeof GlobalSearch>[0]> = {}) {
   return rtlRender(
     <IntlProvider locale="en" messages={enMessages}>
-      <GlobalSearch open onMap onOpenChange={() => {}} nodes={NODES} onSelectNode={() => {}} revisionState={REVISION} folderScope="folder" {...props} />
+      <GlobalSearch open onMap onOpenChange={() => {}} nodes={NODES} onSelectNode={() => {}} revisionState={REVISION} folderScope="folder" projects={PROJECTS} onSelectProject={() => {}} {...props} />
     </IntlProvider>,
   );
 }
@@ -189,6 +192,7 @@ describe("GlobalSearch filters on the map", () => {
     expect(asked.requests.at(-1)?.filters?.review).toEqual(["needs-decision"]);
     expect(document.querySelector('[cmdk-item][data-value="ontology:capability:account-closure"]')).not.toBeNull();
     expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(document.querySelector('[cmdk-item][data-value^="project:"]')).toBeNull();
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(pill(`${filters.review}: ${filters.reviewNeedsDecision}`)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("global-search-open-review"));
