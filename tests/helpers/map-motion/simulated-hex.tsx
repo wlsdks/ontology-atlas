@@ -75,7 +75,6 @@ export async function openSimulatedHexBoard({ graph, relief = false, reducedMoti
     reducedMotion,
     context: () => context,
   });
-  HTMLCanvasElement.prototype.setPointerCapture ??= () => {};
 
   const folder = `hex-folder-${(opened += 1)}`;
   // The page hands the board the same maps and callbacks on every render.
