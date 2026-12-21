@@ -26,13 +26,14 @@ const NOT_PRODUCT_DOCS = new Set(['analyses', 'ideas', 'records']);
 
 // Top-level docs/ folders that stay in the repository but leave the app: dated
 // evidence (`archive`, `audits`, `benchmark`, `research`), superseded drafts (`prototypes`),
-// plans and marketing copy (`plans`, `launch`), and what we learned while
+// plans and marketing copy (`plans`, `launch`), the backend design not yet
+// built (`architecture`, written for contributors), and what we learned while
 // building (`improvements`, `experiments`: the Harness reads those from the
 // folder on disk, not from the bundle). A reader of the in-app Library
 // wants the current product documents; these cost about a fifth of the bundled
 // manifest. A link to one of them still works in the app, because an unknown
 // slug resolves to its GitHub page (`src/widgets/docs-vault/lib/resolve-doc-link.ts`).
-const NOT_SHIPPED_TOP_DIRS = new Set(['archive', 'audits', 'benchmark', 'experiments', 'improvements', 'plans', 'prototypes', 'launch', 'research']);
+const NOT_SHIPPED_TOP_DIRS = new Set(['archive', 'audits', 'benchmark', 'experiments', 'improvements', 'plans', 'prototypes', 'launch', 'research', 'architecture']);
 
 // `product: false` lists every Markdown file under `dir` with no exclusion; the
 // staleness check uses it on the public output so a leftover file is reported.
