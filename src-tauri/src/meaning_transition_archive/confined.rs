@@ -110,11 +110,58 @@ pub(super) fn publish_in_open_parent(
             Err(error) => Err(error.to_string()),
         }
     })();
-    let removed = remove_file_at(parent, &temporary_name);
-    if removed.is_err() && result.is_ok() {
-        return Err("meaning transition temporary cleanup failed; retry the same bundle".into());
+    #[cfg(test)]
+    after_the_link();
+    // A member once linked is published, so a temporary that cannot be removed now fails nothing:
+    // it is left to the vault-open sweep, and the readers do not count its link.
+    if let Err(error) = remove_file_at(parent, &temporary_name) {
+        log::warn!("could not remove a meaning transition temporary: {error}");
     }
     result
+}
+
+/// The links of the file `metadata` describes, opened in `parent`, besides any Atlas temporary in
+/// `parent` itself: a publication whose temporary could not be removed leaves that name for the
+/// vault-open sweep. Every other link counts, so a member also named elsewhere stays refused.
+#[cfg(unix)]
+fn links_besides_leftovers(parent: &fs::File, metadata: &fs::Metadata) -> Result<u64, String> {
+    use crate::directory_handles::{entry_facts_at, entry_names};
+    use std::os::unix::fs::MetadataExt;
+    let links = metadata.nlink();
+    if links <= 1 {
+        return Ok(links);
+    }
+    let mut leftovers = 0;
+    for name in entry_names(parent).map_err(|error| error.to_string())? {
+        let name = name.map_err(|error| error.to_string())?;
+        let is_leftover = name
+            .to_str()
+            .is_ok_and(::confined_files::is_atlas_temporary)
+            && entry_facts_at(parent, name.as_c_str())
+                .is_ok_and(|facts| facts.device == metadata.dev() && facts.inode == metadata.ino());
+        leftovers += u64::from(is_leftover);
+    }
+    Ok(links.saturating_sub(leftovers))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's change made once a member is linked and before its temporary is removed.
+    static AFTER_THE_LINK: std::cell::Cell<Option<Box<dyn FnOnce()>>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Makes `change` once, on this thread, between the next link and its temporary's removal.
+#[cfg(test)]
+pub(super) fn on_the_next_link(change: impl FnOnce() + 'static) {
+    AFTER_THE_LINK.set(Some(Box::new(change)));
+}
+
+#[cfg(test)]
+fn after_the_link() {
+    if let Some(change) = AFTER_THE_LINK.take() {
+        change();
+    }
 }
 
 #[cfg(unix)]
@@ -127,10 +174,8 @@ fn existing_matches(
     let mut file = crate::directory_handles::open_file_at(parent, name)
         .map_err(|_| "existing meaning transition member cannot be read safely".to_string())?;
     let metadata = file.metadata().map_err(|error| error.to_string())?;
-    #[cfg(unix)]
-    use std::os::unix::fs::MetadataExt;
     if !metadata.is_file()
-        || metadata.nlink() != 1
+        || links_besides_leftovers(parent, &metadata)? != 1
         || metadata.len() as usize != expected.len()
         || metadata.len() as usize > limit
     {
@@ -184,8 +229,10 @@ pub(super) fn read_confined(
     let mut file = crate::directory_handles::open_file_at(&parent, name.as_c_str())
         .map_err(|(_, error)| error.to_string())?;
     let before = file.metadata().map_err(|error| error.to_string())?;
-    use std::os::unix::fs::MetadataExt;
-    if !before.is_file() || before.nlink() != 1 || before.len() > limit as u64 {
+    if !before.is_file()
+        || links_besides_leftovers(&parent, &before)? != 1
+        || before.len() > limit as u64
+    {
         return Err("meaning transition member is not a bounded regular file".into());
     }
     let mut bytes = Vec::new();
@@ -282,7 +329,10 @@ pub(super) fn publish_confined(
         }
         Err(error) => Err(error.to_string()),
     };
-    fs::remove_file(temporary).map_err(|e| e.to_string())?;
+    // As on Unix: once linked, the member is published and a leftover is the sweep's.
+    if let Err(error) = fs::remove_file(&temporary) {
+        log::warn!("could not remove a meaning transition temporary: {error}");
+    }
     result
 }
 
