@@ -36,8 +36,15 @@ pub(crate) fn run_source_git(root: &Path, args: &[&str]) -> Result<Vec<u8>, Stri
 /// A connected project source is untrusted repo content; the hardened runner refuses an embedded
 /// bare repo, disables fsmonitor and hooks, and neutralises the source's own filters before git
 /// reads it. It starts from the process environment, as the receipt probe of the same folder does.
-fn run_source_git_within(root: &Path, args: &[&str], deadline: Duration) -> Result<Vec<u8>, String> {
-    let owned: Vec<String> = args.iter().map(|argument| (*argument).to_string()).collect();
+fn run_source_git_within(
+    root: &Path,
+    args: &[&str],
+    deadline: Duration,
+) -> Result<Vec<u8>, String> {
+    let owned: Vec<String> = args
+        .iter()
+        .map(|argument| (*argument).to_string())
+        .collect();
     let mut invocation = hardened_git::GitInvocation::new(root, &owned);
     invocation.max_output = SOURCE_GIT_MAX_OUTPUT;
     invocation.timeout = Some(deadline);
