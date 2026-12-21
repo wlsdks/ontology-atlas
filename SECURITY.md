@@ -94,10 +94,9 @@ Releases published before attestations began have only their `.sha256` files.
 
 ## Dependency installs
 
-The root and `mcp/` each have their own `pnpm-workspace.yaml`, so each
-folder carries the same three install settings. They need pnpm 10.26 or later;
-`packageManager` in each folder's `package.json` pins the same version, and
-every CI job activates that version through Corepack.
+The root `pnpm-workspace.yaml` carries three install settings. They need
+pnpm 10.26 or later; `packageManager` in the root `package.json` pins the
+version, and every CI job activates that version through Corepack.
 
 - **`minimumReleaseAge: 10080`.** pnpm will not resolve a version published
   less than seven days ago, so a compromised release has a week to be found and
@@ -117,7 +116,7 @@ on the day it runs, and a build with `--locked` resolves nothing.
 
 pnpm checks a locked version again whenever it resolves, for example on
 `pnpm add`, so the root file carries exact excludes for versions that were
-already locked when these settings arrived. `mcp/` needs none.
+already locked when these settings arrived.
 
 | Exclude | Setting | Why | Remove |
 |---|---|---|---|
@@ -132,10 +131,9 @@ names a whole package.
 ### An urgent security bump
 
 When the fix for a published advisory is younger than seven days, name that
-exact version in `minimumReleaseAgeExclude` in the `pnpm-workspace.yaml` of the
-folder whose lockfile takes it. Install, commit the lockfile, and name the
-advisory in the same pull request. Remove the entries once the version is seven
-days old. Naming the version rather than the package keeps every later release
+exact version in `minimumReleaseAgeExclude` in the root `pnpm-workspace.yaml`.
+Install, commit the lockfile, and name the advisory in the same pull request.
+Remove the entries once the version is seven days old. Naming the version rather than the package keeps every later release
 of that package under the cool-down.
 
 For a crate, take that exact version with
