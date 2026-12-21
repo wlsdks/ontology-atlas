@@ -69,8 +69,10 @@ worst real case (many items, long text), not the pleasant one.
 Simple does not mean plain either. What removal frees goes to the hero: one
 thing drawn superbly from real data, live where the data is live. Write the
 sentence a person would tell a colleague after seeing the screen once; if it
-fits any dashboard, the design is tidy and not finished. Before a revision,
-read what the owner rejected on this same screen and do not return to it.
+fits any dashboard, the design is tidy and not finished. Read what the owner
+said of this screen before, and take the worry behind each reaction, not its
+answer: no old picture is binding and no old shape is banned. Then ask what the
+screen would be if it were invented today, for what is new since.
 
 Judge every draft and every build by `docs/design/screen-judgement.md`, the
 owner's rejected screens turned into questions, before anyone else sees it.
