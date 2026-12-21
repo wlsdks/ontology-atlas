@@ -135,28 +135,22 @@ impl AcpSessions {
             .ok_or_else(|| "session-not-found".to_string())
     }
 
-    /// Takes every session started for `fix_id` out of the registry, marking each ended so it keeps
-    /// no folder even if a new fix is started later under the same name, and answers their pids.
-    fn take_fix(&self, fix_id: &str) -> Result<Vec<u32>, String> {
-        let mut map = self
+    /// Marks every session started for `fix_id` ended, so none keeps a folder even if a new fix is
+    /// started later under the same name, and answers each one's id and pid. The sessions stay
+    /// registered until they are proven stopped.
+    fn mark_fix_ended(&self, fix_id: &str) -> Result<Vec<(String, u32)>, String> {
+        let map = self
             .0
             .lock()
             .map_err(|_| "session-registry-poisoned".to_string())?;
-        let ids: Vec<String> = map
+        Ok(map
             .iter()
-            .filter(|(_, handle)| handle.fix.as_ref().is_some_and(|fix| fix.fix_id == fix_id))
-            .map(|(id, _)| id.clone())
-            .collect();
-        let mut pids = Vec::new();
-        for id in ids {
-            if let Some(handle) = map.remove(&id) {
-                if let Some(fix) = &handle.fix {
-                    fix.ended.store(true, std::sync::atomic::Ordering::Relaxed);
-                }
-                pids.push(handle.pid);
-            }
-        }
-        Ok(pids)
+            .filter_map(|(id, handle)| {
+                let fix = handle.fix.as_ref().filter(|fix| fix.fix_id == fix_id)?;
+                fix.ended.store(true, std::sync::atomic::Ordering::Relaxed);
+                Some((id.clone(), handle.pid))
+            })
+            .collect())
     }
 
     /// Ends every conversation started for `fix_id`, its agent's whole process group with it, and
@@ -164,10 +158,27 @@ impl AcpSessions {
     /// the fix's files while Atlas commits, reads or deletes them. A conversation the person goes
     /// on with starts again.
     pub(crate) fn end_fix(&self, fix_id: &str) -> Result<(), String> {
-        for pid in self.take_fix(fix_id)? {
-            acp::session::agent_process::terminate_tree(pid)?;
+        self.end_fix_with(fix_id, acp::session::agent_process::terminate_tree)
+    }
+
+    /// Stops every session of the fix, whether or not one fails, and forgets only those that
+    /// stopped: a failed one stays, so a retry and the quit drain still reach it. Answers the
+    /// first failure.
+    fn end_fix_with(
+        &self,
+        fix_id: &str,
+        terminate: impl Fn(u32) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let mut first_failure = None;
+        for (session_id, pid) in self.mark_fix_ended(fix_id)? {
+            match terminate(pid) {
+                Ok(()) => self.forget_stopped(&session_id, pid)?,
+                Err(err) => {
+                    first_failure.get_or_insert(err);
+                }
+            }
         }
-        Ok(())
+        first_failure.map_or(Ok(()), Err)
     }
 
     /// Queues the line behind the session's earlier ones and waits until it is written, or
@@ -210,13 +221,39 @@ impl AcpSessions {
             .unwrap_or(false)
     }
 
-    fn take_pid(&self, session_id: &str) -> Result<Option<u32>, String> {
+    /// Ends the session's process group, then forgets it; a stop that fails keeps the handle, so
+    /// Stop pressed again tries again and the quit drain still reaches the agent.
+    fn stop(
+        &self,
+        session_id: &str,
+        terminate: impl Fn(u32) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let Some(pid) = self.pid(session_id)? else {
+            return Ok(());
+        };
+        terminate(pid)?;
+        self.forget_stopped(session_id, pid)
+    }
+
+    fn pid(&self, session_id: &str) -> Result<Option<u32>, String> {
         Ok(self
             .0
             .lock()
             .map_err(|_| "session-registry-poisoned".to_string())?
-            .remove(session_id)
+            .get(session_id)
             .map(|handle| handle.pid))
+    }
+
+    /// Removes the session if it is still the process that stopped.
+    fn forget_stopped(&self, session_id: &str, pid: u32) -> Result<(), String> {
+        let mut map = self
+            .0
+            .lock()
+            .map_err(|_| "session-registry-poisoned".to_string())?;
+        if map.get(session_id).is_some_and(|handle| handle.pid == pid) {
+            map.remove(session_id);
+        }
+        Ok(())
     }
 
     fn remove(&self, session_id: &str) -> Result<(), String> {
@@ -779,11 +816,7 @@ pub(crate) fn acp_stop(sessions: State<'_, AcpSessions>, session_id: String) -> 
     crate::blocking::in_place(|| {
         // Distinguishes a stop the screen asked for from the child exiting on its own after stdin closes.
         log::info!("acp session {session_id} stop requested by the screen");
-        let pid = sessions.take_pid(&session_id)?;
-        match pid {
-            Some(pid) => acp::session::agent_process::terminate_tree(pid),
-            None => Ok(()),
-        }
+        sessions.stop(&session_id, acp::session::agent_process::terminate_tree)
     })
 }
 
@@ -1099,9 +1132,71 @@ mod tests {
 
     #[test]
     fn blocked_send_does_not_block_stop_take() {
-        let result = while_one_session_write_is_blocked(|sessions| sessions.take_pid("blocked"))
-            .expect("stop must be able to take the pid and break the blocked pipe");
+        let result = while_one_session_write_is_blocked(|sessions| sessions.pid("blocked"))
+            .expect("stop must be able to read the pid and break the blocked pipe");
         assert_eq!(result, Ok(Some(11)));
+    }
+
+    /// A stop that fails leaves the agent running, so its handle stays: Stop pressed again tries
+    /// again instead of answering "stopped", and the quit drain still reaches it.
+    #[test]
+    fn a_failed_stop_keeps_the_running_agent_registered() {
+        let sessions = AcpSessions::default();
+        sessions
+            .insert(
+                "live".to_string(),
+                61,
+                PathBuf::from("/vault-live"),
+                ControlledWriter::recording(),
+            )
+            .unwrap();
+        let refused = |_: u32| Err("failed to signal process group 61".to_string());
+        assert!(sessions.stop("live", refused).is_err());
+        assert!(
+            sessions.stop("live", refused).is_err(),
+            "a second Stop said stopped"
+        );
+        assert!(sessions.contains("live"));
+        assert_eq!(sessions.stop("live", |_| Ok(())), Ok(()));
+        assert!(!sessions.contains("live"));
+    }
+
+    /// Discard or Commit stops every agent of the fix, one failure or not, and keeps each it could
+    /// not stop, so a retry finds it and the worktree is never removed under it.
+    #[test]
+    fn ending_a_fix_signals_every_agent_and_keeps_the_ones_that_did_not_stop() {
+        use acp::session::fix_scope::fixture::FixFixture;
+        let fix = FixFixture::new();
+        let sessions = AcpSessions::default();
+        for (id, pid) in [("fix-a", 71), ("fix-b", 72)] {
+            sessions
+                .insert_with_fix(
+                    id.to_string(),
+                    pid,
+                    fix.worktree.clone(),
+                    Some(fix.session()),
+                    ControlledWriter::recording(),
+                )
+                .unwrap();
+        }
+        let fix_id = sessions.fix_session("fix-a").unwrap().unwrap().fix_id;
+        let signalled = std::sync::Mutex::new(Vec::new());
+        let one_refuses = |pid: u32| {
+            signalled.lock().unwrap().push(pid);
+            if pid == 71 {
+                Err("failed to signal process group 71".to_string())
+            } else {
+                Ok(())
+            }
+        };
+        assert!(sessions.end_fix_with(&fix_id, one_refuses).is_err());
+        let mut signalled_pids = signalled.lock().unwrap().clone();
+        signalled_pids.sort_unstable();
+        assert_eq!(signalled_pids, vec![71, 72], "a failure skipped the others");
+        assert!(sessions.contains("fix-a"), "the live agent was forgotten");
+        assert!(!sessions.contains("fix-b"));
+        assert_eq!(sessions.end_fix_with(&fix_id, |_| Ok(())), Ok(()));
+        assert!(!sessions.contains("fix-a"));
     }
 
     #[test]

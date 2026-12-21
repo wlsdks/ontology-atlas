@@ -495,7 +495,7 @@ mod tests {
     enum SecretService {
         Prompt,
         Locked,
-        Zbus(String),
+        Bus,
     }
     impl std::fmt::Display for Error {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -538,7 +538,7 @@ mod tests {
                 Some(Locked),
             ),
             (
-                keyring_core::Error::PlatformFailure(Box::new(SecretService::Zbus("x".into()))),
+                keyring_core::Error::PlatformFailure(Box::new(SecretService::Bus)),
                 Some(other),
             ),
             (
