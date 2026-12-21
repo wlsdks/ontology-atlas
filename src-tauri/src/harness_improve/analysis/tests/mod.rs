@@ -33,7 +33,7 @@ pub(super) fn key(byte: u8) -> CommandKey {
 pub(super) fn read(name: &str) -> SessionRow {
     let path = fixture("harness-improve-sessions").join(name);
     let file = SessionFile {
-        size: std::fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0),
+        size: std::fs::metadata(&path).map_or(0, |meta| meta.len()),
         path,
         changed_at_ms: T0 + DAY_MS,
         subagent: name.contains("/subagents/"),

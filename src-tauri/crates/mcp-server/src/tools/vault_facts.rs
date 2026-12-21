@@ -32,7 +32,7 @@ pub fn vault_facts_of(graph: &CompiledGraph) -> VaultFacts {
     let node_slugs: HashSet<String> = graph
         .nodes()
         .iter()
-        .map(|node| node.slug())
+        .map(ontology_graph::Node::slug)
         .filter(|slug| !slug.is_empty())
         .map(str::to_string)
         .collect();

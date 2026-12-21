@@ -79,17 +79,16 @@ fn identity_faults(nodes: &[&LoadedDocument]) -> Vec<IdentityFault> {
                 None => faults.push(IdentityFault::InvalidUid {
                     slug: slug.to_string(),
                 }),
-                Some(uid) => match primary_index.get(uid) {
-                    Some(&at) => {
+                Some(uid) => {
+                    if let Some(&at) = primary_index.get(uid) {
                         if let Some((_, slugs)) = primary.get_mut(at) {
                             slugs.push(slug);
                         }
-                    }
-                    None => {
+                    } else {
                         primary_index.insert(uid, primary.len());
                         primary.push((uid, SlugList::One(slug)));
                     }
-                },
+                }
             },
         }
     }

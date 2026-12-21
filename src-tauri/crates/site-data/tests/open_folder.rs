@@ -11,13 +11,13 @@
 use std::fs;
 use std::time::{Duration, UNIX_EPOCH};
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use confined_files::VaultRoot;
 use map_layout::wire::View;
-use map_model::wire::{write_held, HeldGraph};
+use map_model::wire::{HeldGraph, write_held};
 use open_folder::{Cancellation, FolderMessage, OpenFolder};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const SAVED_AT_MS: i64 = 1_765_000_000_123;
 
@@ -34,14 +34,19 @@ const NOTES: [(&str, &str); 3] = [
 ];
 
 fn serve(questions: &[Value]) -> Vec<Value> {
-    let lines = serve_lines(questions.iter().map(|line| format!("{line}\n")).collect());
+    let lines = serve_lines(
+        &questions
+            .iter()
+            .map(|line| format!("{line}\n"))
+            .collect::<String>(),
+    );
     let answers = lines.lines();
     answers
         .map(|line| serde_json::from_str(line).unwrap())
         .collect()
 }
 
-fn serve_lines(input: String) -> String {
+fn serve_lines(input: &str) -> String {
     let (mut output, mut errors) = (Vec::new(), Vec::new());
     let exit = site_data::run(
         &["serve".to_string()],
@@ -268,7 +273,7 @@ fn a_numbered_line_takes_its_turn_and_is_answered_under_its_number() {
         .iter()
         .zip(1..)
         .map(|(line, number)| format!("{number} {line}\n"));
-    let output = serve_lines(input.collect());
+    let output = serve_lines(&input.collect::<String>());
     let mut answers: Vec<(u32, Value)> = output
         .lines()
         .map(|line| {

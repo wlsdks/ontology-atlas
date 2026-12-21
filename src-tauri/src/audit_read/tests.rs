@@ -31,7 +31,9 @@ fn idle_and_total_expiry_reclaim_capacity_without_sleep() {
         .entries
         .get_mut(&id)
         .unwrap()
-        .touched = now + LIFETIME - Duration::from_secs(1);
+        .touched = (now + LIFETIME)
+        .checked_sub(Duration::from_secs(1))
+        .unwrap();
     registry.expire(now + LIFETIME);
     assert!(registry.0.lock().unwrap().entries.is_empty());
 }
@@ -333,7 +335,7 @@ fn staged_responses_outlive_reader_slots_without_an_aggregate_transport_claim() 
     let registry = Arc::new(Registry::default());
     let now = Instant::now();
     let mut responses = Vec::new();
-    for _ in 0..MAX_READERS + 1 {
+    for _ in 0..=MAX_READERS {
         let id = registry.prepare("same-owner", now).unwrap();
         let mut op = registry.take("same-owner", &id, now).unwrap();
         op.session = Session::open(vault.root()).unwrap();
@@ -350,7 +352,7 @@ fn staged_responses_outlive_reader_slots_without_an_aggregate_transport_claim() 
                 assert!(bytes.len() <= MAX_CHUNK);
                 bytes.len()
             }
-            _ => panic!("expected raw IPC body"),
+            InvokeResponseBody::Json(_) => panic!("expected raw IPC body"),
         })
         .sum();
     assert_eq!(delivered, (MAX_READERS + 1) * MAX_CHUNK);

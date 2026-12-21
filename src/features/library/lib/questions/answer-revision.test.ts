@@ -3,6 +3,7 @@ import { pageProblemsThroughRust } from '@/tests/helpers/page-write-judge-throug
 import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import {
   answerObservation,
+  answerRefreshBrief,
   buildAnswerRevision,
   answerHistoryUnreadable,
   retainedAnswerHeads,
@@ -140,5 +141,12 @@ describe('retained answer evidence', () => {
     // The other two facts `prepareAnswerRefresh` refuses on, named before the press as well.
     expect(answerHistoryUnreadable(previous, { title: '   ' })).toBe(true);
     expect(answerHistoryUnreadable(previous, { title: 'When?', kind: 'capability' })).toBe(true);
+  });
+});
+
+describe('answerRefreshBrief', () => {
+  it('asks for a proposal and writes no file', () => {
+    const brief = answerRefreshBrief({ question: 'q', previousSlug: previous, previousText: body, vaultRoot: '/v', sources: [source] });
+    expect(brief).toContain('Do not write, edit or delete any file');
   });
 });

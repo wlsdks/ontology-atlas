@@ -269,10 +269,10 @@ fn the_terminal_account_is_carried_into_the_app_folder_without_losing_its_other_
 fn a_staler_terminal_account_does_not_overwrite_a_fresher_app_one() {
     // The staler terminal name must not overwrite the fresher app copy.
     let terminal = serde_json::json!({
-        "oauthAccount": { "emailAddress": "old@example.com", "profileFetchedAt": 1785310202478i64 }
+        "oauthAccount": { "emailAddress": "old@example.com", "profileFetchedAt": 1_785_310_202_478_i64 }
     });
     let app = serde_json::json!({
-        "oauthAccount": { "emailAddress": "current@example.com", "profileFetchedAt": 1788821746365i64 }
+        "oauthAccount": { "emailAddress": "current@example.com", "profileFetchedAt": 1_788_821_746_365_i64 }
     });
     assert!(
         merge_oauth_account(Some(app), &terminal).is_none(),
@@ -280,10 +280,10 @@ fn a_staler_terminal_account_does_not_overwrite_a_fresher_app_one() {
     );
 
     let terminal = serde_json::json!({
-        "oauthAccount": { "emailAddress": "switched@example.com", "profileFetchedAt": 1788821746365i64 }
+        "oauthAccount": { "emailAddress": "switched@example.com", "profileFetchedAt": 1_788_821_746_365_i64 }
     });
     let app = serde_json::json!({
-        "oauthAccount": { "emailAddress": "left@example.com", "profileFetchedAt": 1785310202478i64 }
+        "oauthAccount": { "emailAddress": "left@example.com", "profileFetchedAt": 1_785_310_202_478_i64 }
     });
     let merged = merge_oauth_account(Some(app), &terminal).expect("an account to carry");
     assert_eq!(
@@ -292,10 +292,10 @@ fn a_staler_terminal_account_does_not_overwrite_a_fresher_app_one() {
     );
 
     let terminal = serde_json::json!({
-        "oauthAccount": { "emailAddress": "same@example.com", "profileFetchedAt": 1788821746365i64 }
+        "oauthAccount": { "emailAddress": "same@example.com", "profileFetchedAt": 1_788_821_746_365_i64 }
     });
     let app = serde_json::json!({
-        "oauthAccount": { "emailAddress": "other@example.com", "profileFetchedAt": 1788821746365i64 }
+        "oauthAccount": { "emailAddress": "other@example.com", "profileFetchedAt": 1_788_821_746_365_i64 }
     });
     let merged = merge_oauth_account(Some(app), &terminal).expect("an account to carry");
     assert_eq!(merged["oauthAccount"]["emailAddress"], "same@example.com");

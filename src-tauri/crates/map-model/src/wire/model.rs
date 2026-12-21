@@ -22,7 +22,9 @@ impl Places<'_> {
 
     fn list(&mut self, ids: &[&str]) {
         self.out.count(ids.len());
-        ids.iter().for_each(|id| self.one(id));
+        for id in ids {
+            self.one(id);
+        }
     }
 }
 

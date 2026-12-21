@@ -1,3 +1,7 @@
+#![allow(
+    clippy::wildcard_imports,
+    reason = "a file split out of its parent reads the parent names as its own; `expect` here is reported unfulfilled"
+)]
 use super::*;
 
 pub(super) struct Page {
@@ -118,7 +122,7 @@ pub(super) fn local_git(
         }
         match receive.recv_timeout(Duration::from_millis(50)) {
             Ok(Ok(bytes)) if bytes.len() <= 4096 => break bytes,
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -218,7 +222,7 @@ pub(super) fn repositories_until(
                 }
             }
             Err(error) if error == "deadline" || error == "cancelled" => return Err(error),
-            Err(_) => continue,
+            Err(_) => {}
         }
     }
     Ok(result)

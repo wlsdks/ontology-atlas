@@ -723,8 +723,7 @@ mod tests {
         let path =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/today-folder");
         let folder = confined_files::VaultRoot::open(&path)
-            .map(|root| crate::folder_read::read_folder(&root))
-            .unwrap_or_default();
+            .map_or_default(|root| crate::folder_read::read_folder(&root));
         let reading = Reading::new(&folder, &day(TODAY));
         let certainty = certainty_of(&reading, &day(TODAY));
         let all = arrivals(&reading, &certainty, Some("2026-12-01"), &day(TODAY));

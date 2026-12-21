@@ -35,7 +35,7 @@ pub struct FolderHealth<'a> {
 }
 
 /// O(nodes and edges) beside the cycle search, which its budget bounds.
-pub fn folder_health<'a, N: VaultNote>(notes: &'a [N]) -> FolderHealth<'a> {
+pub fn folder_health<N: VaultNote>(notes: &[N]) -> FolderHealth<'_> {
     let graph = NoteGraph::of(notes);
     let groups: Vec<_> = connected_components(&graph, None)
         .into_iter()

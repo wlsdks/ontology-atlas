@@ -4,6 +4,10 @@
 //!
 //! Rust never moves the page itself, since loading a page closes the open folder and ends every
 //! conversation: it keeps the form's address until the page takes it and its own router goes there.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::sync::Mutex;
 
@@ -149,7 +153,7 @@ pub(crate) fn keep_install_link<R: Runtime>(
     *app.state::<WaitingInstallLink>()
         .0
         .lock()
-        .unwrap_or_else(|error| error.into_inner()) =
+        .unwrap_or_else(std::sync::PoisonError::into_inner) =
         Some(format!("/mcp/?tab=connectors&{INSTALL_KEY}={payload}"));
     app.emit_to(MAIN_WINDOW_LABEL, INSTALL_LINK_EVENT, ())
 }
@@ -160,7 +164,7 @@ pub(crate) fn take_install_link(waiting: State<'_, WaitingInstallLink>) -> Optio
     waiting
         .0
         .lock()
-        .unwrap_or_else(|error| error.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .take()
 }
 
@@ -249,8 +253,9 @@ mod tests {
     /// whether it joins the constant or gets a branch of its own.
     #[test]
     fn mcp_is_the_only_destination_the_door_answers() {
-        assert_eq!(INSTALL_DESTINATIONS, ["mcp", "mcp/"]);
         const ALPHABET: [char; 6] = ['m', 'c', 'p', '/', 'M', '.'];
+
+        assert_eq!(INSTALL_DESTINATIONS, ["mcp", "mcp/"]);
         let mut destinations = vec![String::new()];
         let mut shorter = vec![String::new()];
         for _ in 0..5 {
@@ -331,7 +336,7 @@ mod tests {
         for key in keys {
             assert_eq!(
                 parse_install_deep_link(&format!("ontology-atlas://mcp?install=e30&{key}=e30")),
-                Err(DeepLinkRefusal::ExtraQueryKey(key.to_string())),
+                Err(DeepLinkRefusal::ExtraQueryKey(key.clone())),
                 "{key} must refuse the URL"
             );
         }
@@ -405,7 +410,7 @@ mod tests {
             Self {
                 app,
                 plugin,
-                answered: Default::default(),
+                answered: std::sync::Arc::default(),
             }
         }
 
@@ -466,7 +471,7 @@ mod tests {
             .invoke_handler(tauri::generate_handler![take_install_link])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
-        tauri::WebviewWindowBuilder::new(&app, MAIN_WINDOW_LABEL, Default::default())
+        tauri::WebviewWindowBuilder::new(&app, MAIN_WINDOW_LABEL, tauri::WebviewUrl::default())
             .build()
             .unwrap()
     }
@@ -489,7 +494,7 @@ mod tests {
                 .parse()
                 .unwrap(),
                 body: tauri::ipc::InvokeBody::default(),
-                headers: Default::default(),
+                headers: reqwest::header::HeaderMap::default(),
                 invoke_key: tauri::test::INVOKE_KEY.to_string(),
             },
         )

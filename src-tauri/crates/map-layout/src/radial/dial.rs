@@ -93,8 +93,8 @@ pub enum Side {
 impl Side {
     const fn sign(self) -> f64 {
         match self {
-            Side::Left => -1.0,
-            Side::Right => 1.0,
+            Self::Left => -1.0,
+            Self::Right => 1.0,
         }
     }
 }

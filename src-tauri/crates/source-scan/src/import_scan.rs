@@ -80,6 +80,10 @@ pub struct ImportScan {
     pub read_boundary: Option<ReadBoundary>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Reads the repository `files` shows. `root_label` is the root as the caller wrote it, echoed in
 /// the answer. The scan is bounded by `max_files`, the byte caps and the parse budget; it never
 /// fails on a file it cannot read, it says what it could not.
@@ -110,7 +114,7 @@ pub fn scan_imports(
     let scan_folders = folders_to_scan(&source_folders, explicit_folders, &discovery);
     let (roots, configured_root_exists) = scan_roots(&facts, &ignore, &scan_folders, &discovery);
 
-    let mut scan_roots_list = prune_nested_roots(&facts, roots);
+    let mut scan_roots_list = prune_nested_roots(&facts, &roots);
     if scan_roots_list.is_empty() && !configured_root_exists {
         let python_roots = discover_root_packages(&facts, &ignore);
         if python_roots.is_empty() {
@@ -266,9 +270,9 @@ fn scan_roots(
 }
 
 /// The roots with those inside another dropped, shortest path first.
-fn prune_nested_roots(facts: &PathFacts<'_>, roots: Vec<PathBuf>) -> Vec<PathBuf> {
+fn prune_nested_roots(facts: &PathFacts<'_>, roots: &[PathBuf]) -> Vec<PathBuf> {
     let mut relative: Vec<String> = Vec::new();
-    for root in &roots {
+    for root in roots {
         let name = facts.relative(root).unwrap_or_else(|| ".".to_string());
         if !relative.contains(&name) {
             relative.push(name);

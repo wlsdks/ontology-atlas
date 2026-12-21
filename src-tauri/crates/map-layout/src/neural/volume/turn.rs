@@ -42,7 +42,7 @@ impl Axis {
     /// Each limit is one edge of the rest pose or the turn against an edge it must not cross while
     /// another holds.
     fn scale(&self, rest: Span, turn: Span) -> f64 {
-        let Axis {
+        let Self {
             centre,
             half,
             canvas_half,

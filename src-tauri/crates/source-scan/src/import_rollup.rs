@@ -111,7 +111,7 @@ impl<Row: EvidenceRow + Serialize> EdgeStats<Row> {
             self.product_value_count += 1;
         }
         self.evidence.push(row);
-        self.evidence.sort_by(|left, right| left.compare(right));
+        self.evidence.sort_by(EvidenceRow::compare);
         self.evidence.truncate(EVIDENCE_LIMIT);
         self.evidence_limited = self.count > self.evidence.len();
     }

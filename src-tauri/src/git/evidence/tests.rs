@@ -184,9 +184,9 @@ fn a_vault_git_cannot_name_dates_no_document_rather_than_the_repository_tops() {
     let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault));
 
     let rows = git_paths_last_change(
-        vault.to_string_lossy().into_owned(),
-        vec!["one.md".into()],
-        vec!["domains/sample.md".into()],
+        &vault.to_string_lossy(),
+        &["one.md".into()],
+        &["domains/sample.md".into()],
     )
     .unwrap();
     let dated: Vec<(&str, bool)> = rows

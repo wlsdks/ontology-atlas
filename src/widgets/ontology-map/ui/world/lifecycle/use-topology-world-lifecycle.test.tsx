@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DialLabels } from "../../../dial/dial-shapes";
 import { dialPlacementOf } from "../../../dial/placement";
 import type { RunningLayout } from "../../../flat-graph/running-layout";
@@ -124,10 +124,6 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
   };
 }
 
-beforeAll(() => {
-  window.matchMedia ??= (() => ({ matches: false })) as unknown as typeof window.matchMedia;
-});
-
 describe("useTopologyWorldLifecycle with a build spanning several slices", () => {
   it("lays the first world out for the map's layout size while the entry fade still scales it", () => {
     const nodes = ownConcept();
@@ -136,6 +132,8 @@ describe("useTopologyWorldLifecycle with a build spanning several slices", () =>
     const container = document.createElement("div");
     container.style.width = "1216px";
     container.style.height = "800px";
+    // A detached element has no computed size, as in a browser.
+    document.body.append(container);
     // The entry fade paints the map at 0.995 of its size while the first build reads it.
     container.getBoundingClientRect = () => new DOMRect(3.04, 2, 1216 * 0.995, 800 * 0.995);
     const worldRef = ref<TopologyWorld | null>(null);
@@ -146,6 +144,7 @@ describe("useTopologyWorldLifecycle with a build spanning several slices", () =>
     const area = (builds.dialInputs[0] as { graphAreaPx: { width: number; height: number } | null } | undefined)?.graphAreaPx;
     expect(area).toEqual(overviewEntryArea(1216, 800, MAP_TOKENS, { padPx: { left: 12, right: 12, top: 12, bottom: 12 } }));
     hook.unmount();
+    container.remove();
   });
 
   it("names the new folder's world, not the one still drawn, when concepts and key arrive together", () => {

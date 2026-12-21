@@ -69,7 +69,7 @@ pub(crate) const TIMEOUTS: Timeouts = Timeouts {
     pull: StreamLimits {
         max_bytes: 32 * 1024 * 1024,
         idle: Duration::from_secs(120),
-        total: Duration::from_secs(3 * 60 * 60),
+        total: Duration::from_hours(3),
     },
 };
 
@@ -228,7 +228,7 @@ fn batch_turn(stop: Option<&AtomicBool>) -> Result<BatchTurn, EmbedError> {
     let held = match stop {
         None => BATCH_IN_FLIGHT
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()),
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
         Some(stop) => turn_wait::wait_until(|| {
             if stop.load(Ordering::SeqCst) {
                 return Some(Err(EmbedError::Cancelled));
@@ -605,7 +605,7 @@ pub(crate) trait EmbedSession {
 
 impl Embedder for LocalRunner {
     fn model(&self) -> &str {
-        LocalRunner::model(self)
+        Self::model(self)
     }
 
     fn start_build<'a>(
@@ -613,11 +613,11 @@ impl Embedder for LocalRunner {
         vault_dir: &Path,
         plan: BuildPlan,
     ) -> Result<Box<dyn EmbedSession + 'a>, EmbedError> {
-        Ok(Box::new(LocalRunner::start_build(self, vault_dir, plan)?))
+        Ok(Box::new(Self::start_build(self, vault_dir, plan)?))
     }
 
     fn embed_query(&self, vault_dir: &Path, question: &str) -> Result<Vec<f32>, EmbedError> {
-        LocalRunner::embed_query(self, vault_dir, question)
+        Self::embed_query(self, vault_dir, question)
     }
 }
 

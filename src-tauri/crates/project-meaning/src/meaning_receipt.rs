@@ -305,7 +305,8 @@ pub fn read_meaning_assessment(vault: &Path, project: &AssessedProject<'_>) -> A
     let inventory = project.inventory.map(|held| {
         let mut held = held.clone();
         if safe_opaque(&held.source_fingerprint) {
-            held.source_fingerprint = receipt.source_fingerprint.clone();
+            held.source_fingerprint
+                .clone_from(&receipt.source_fingerprint);
         }
         held
     });

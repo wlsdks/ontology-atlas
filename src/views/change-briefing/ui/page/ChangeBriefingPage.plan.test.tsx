@@ -22,7 +22,7 @@ describe('Changes page summary plan', () => {
     press(details);
     expect(sources).toHaveAttribute('aria-expanded', 'false');
     expect(details).toHaveAttribute('aria-expanded', 'true');
-    expect(plan().querySelector('#briefing-preview-sources')).not.toBeVisible();
+    expect(plan().querySelector('#briefing-preview-sources')).toHaveAttribute('data-state', 'closed');
     expect(plan().querySelector('#briefing-preview-details')).toHaveTextContent('bytes');
     expect(page.bridge.calls('source_briefing_chat')).toHaveLength(0);
     press(within(plan()).getByRole('button', { name: 'Cancel' }));

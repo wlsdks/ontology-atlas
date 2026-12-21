@@ -144,26 +144,23 @@ fn list_entries(under: &[Line<'_>]) -> Vec<BlockEntry> {
             extend_over_comment(&mut entries, line, deeper && !is_cut);
             continue;
         }
-        match list_item(line.text).filter(|_| !(continuing && deeper)) {
-            Some(item) => {
-                first_indent.get_or_insert_with(|| indentation(line.text));
-                entries.push(BlockEntry {
-                    name: unquote(answer_format::whitespace::trim(item)),
-                    value: String::new(),
-                    line: line.start..line.end,
-                    end: line.end,
-                    has_lines_under: false,
-                });
-                (continuing, is_cut) = (false, false);
+        if let Some(item) = list_item(line.text).filter(|_| !(continuing && deeper)) {
+            first_indent.get_or_insert_with(|| indentation(line.text));
+            entries.push(BlockEntry {
+                name: unquote(answer_format::whitespace::trim(item)),
+                value: String::new(),
+                line: line.start..line.end,
+                end: line.end,
+                has_lines_under: false,
+            });
+            (continuing, is_cut) = (false, false);
+        } else {
+            is_cut |= !deeper;
+            if deeper && let Some(last) = entries.last_mut() {
+                last.end = line.end;
+                last.has_lines_under |= !is_empty_bullet(line.text);
             }
-            None => {
-                is_cut |= !deeper;
-                if deeper && let Some(last) = entries.last_mut() {
-                    last.end = line.end;
-                    last.has_lines_under |= !is_empty_bullet(line.text);
-                }
-                continuing = true;
-            }
+            continuing = true;
         }
     }
     entries

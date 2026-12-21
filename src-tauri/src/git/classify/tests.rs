@@ -4,7 +4,7 @@ use super::*;
 fn classify_git_error_detects_non_fast_forward() {
     let info = classify_git_error("! [rejected] main -> main (non-fast-forward)", "push");
     assert_eq!(info.code, "push-non-fast-forward");
-    assert!(info.guidance.as_deref() == Some("git pull"));
+    assert_eq!(info.guidance.as_deref(), Some("git pull"));
 }
 
 #[test]

@@ -9,7 +9,7 @@ use ::confined_files::is_atlas_temporary;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-pub(crate) const STALE_AFTER: Duration = Duration::from_secs(60 * 60);
+pub(crate) const STALE_AFTER: Duration = Duration::from_hours(1);
 const MAX_ENTRIES: usize = 50_000;
 const SIDECAR_DIRECTORY: &str = ".ontology-atlas";
 

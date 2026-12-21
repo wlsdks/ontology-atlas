@@ -196,7 +196,7 @@ mod tests {
                 stable.push(character);
             }
         }
-        assert!(nfc.normalize(&stable) == stable.as_str());
+        assert_eq!(nfc.normalize(&stable), stable.as_str());
     }
 
     #[test]

@@ -1,7 +1,7 @@
 import { defineConfig, globalIgnores } from 'eslint/config';
+import eslintReact from '@eslint-react/eslint-plugin';
 import boundaries from 'eslint-plugin-boundaries';
-import jsxA11y from 'eslint-plugin-jsx-a11y';
-import react from 'eslint-plugin-react';
+import jsxA11y from 'eslint-plugin-jsx-a11y-x';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
@@ -677,34 +677,69 @@ const sliceEdgePolicies = sliceEdges.map(({ layer, from, to }) => ({
   allow: { to: { element: { type: layer, captured: { slice: to } } } },
 }));
 
+/*
+ * `react/no-unescaped-entities` has no counterpart in a plugin that runs on ESLint 10. TypeScript
+ * already refuses a bare `>` or `}` in JSX text; this keeps the quotes, which it accepts, out too.
+ */
+const jsxTextEntities = { '"': '&quot;', "'": '&apos;', '>': '&gt;', '}': '&#125;' };
+const jsxText = {
+  rules: {
+    'no-unescaped-entities': {
+      meta: { type: 'problem', schema: [], messages: { escape: '`{{character}}` in JSX text: write `{{entity}}`, or put the text in an expression.' } },
+      create(context) {
+        return {
+          JSXText(node) {
+            for (const character of new Set(node.raw.match(/["'>}]/g) ?? [])) {
+              context.report({ node, messageId: 'escape', data: { character, entity: jsxTextEntities[character] } });
+            }
+          },
+        };
+      },
+    },
+  },
+};
+
 const eslintConfig = defineConfig([
   {
     name: 'react',
     files: ['**/*.{js,jsx,mjs,ts,tsx,mts,cts}'],
-    plugins: { react, 'react-hooks': reactHooks, 'jsx-a11y': jsxA11y },
+    plugins: { '@eslint-react': eslintReact, 'react-hooks': reactHooks, 'jsx-a11y-x': jsxA11y, 'jsx-text': jsxText },
     languageOptions: {
       sourceType: 'module',
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
     settings: {
-      react: { version: 'detect' },
       // `eslint-plugin-boundaries` resolves each import through this setting to learn which layer it reaches; without
       // it the `@/` aliases resolve to nothing and the layer rules below pass on every file.
       'import/resolver': { typescript: { alwaysTryTypes: true, project: './tsconfig.app.json' } },
     },
     rules: {
-      ...react.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
-      'react/no-unknown-property': 'off',
-      'react/react-in-jsx-scope': 'off',
-      'react/prop-types': 'off',
-      'jsx-a11y/alt-text': 'warn',
-      'jsx-a11y/aria-props': 'warn',
-      'jsx-a11y/aria-proptypes': 'warn',
-      'jsx-a11y/aria-unsupported-elements': 'warn',
-      'jsx-a11y/role-has-required-aria-props': 'warn',
-      'jsx-a11y/role-supports-aria-props': 'warn',
-      'react/jsx-no-target-blank': 'off',
+      /*
+       * What `eslint-plugin-react`'s recommended set checked, rule for rule. TypeScript refuses the rest:
+       * duplicate props, undefined components, string refs, `isMounted` and a `render` with no return.
+       * ESLint 10 sees the variables JSX uses by itself.
+       */
+      '@eslint-react/no-missing-component-display-name': 'error',
+      '@eslint-react/no-missing-key': 'error',
+      '@eslint-react/jsx-no-comment-textnodes': 'error',
+      '@eslint-react/jsx-no-children-prop': 'error',
+      '@eslint-react/dom-no-dangerously-set-innerhtml-with-children': 'error',
+      '@eslint-react/no-component-will-mount': 'error',
+      '@eslint-react/no-component-will-receive-props': 'error',
+      '@eslint-react/no-component-will-update': 'error',
+      '@eslint-react/dom-no-render': 'error',
+      '@eslint-react/dom-no-hydrate': 'error',
+      '@eslint-react/no-direct-mutation-state': 'error',
+      '@eslint-react/dom-no-find-dom-node': 'error',
+      '@eslint-react/dom-no-render-return-value': 'error',
+      'jsx-text/no-unescaped-entities': 'error',
+      'jsx-a11y-x/alt-text': 'warn',
+      'jsx-a11y-x/aria-props': 'warn',
+      'jsx-a11y-x/aria-proptypes': 'warn',
+      'jsx-a11y-x/aria-unsupported-elements': 'warn',
+      'jsx-a11y-x/role-has-required-aria-props': 'warn',
+      'jsx-a11y-x/role-supports-aria-props': 'warn',
     },
   },
   // `src/` runs in a WebView: browser globals. Configs and scripts run in Node. A test of `src/` reads files and renders, so it holds both.

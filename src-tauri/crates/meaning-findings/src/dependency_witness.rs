@@ -214,15 +214,12 @@ fn words_of_specifier(specifier: &str) -> Vec<String> {
         } else {
             None
         };
-        match separator_width {
-            Some(width) => {
-                flush(&mut word);
-                index += width;
-            }
-            None => {
-                word.push(character);
-                index += 1;
-            }
+        if let Some(width) = separator_width {
+            flush(&mut word);
+            index += width;
+        } else {
+            word.push(character);
+            index += 1;
         }
     }
     flush(&mut word);

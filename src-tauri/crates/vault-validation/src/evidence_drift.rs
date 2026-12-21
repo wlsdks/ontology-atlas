@@ -291,6 +291,10 @@ pub struct Changes<'a> {
     pub cited: &'a HashMap<String, PathChange>,
 }
 
+#[expect(
+    clippy::implicit_hasher,
+    reason = "every caller passes the default hasher; a hasher parameter would add nothing"
+)]
 /// One concept judged by [`judge_evidence`] from what the history said.
 pub fn judge_concept(
     concept: &EvidenceConcept,
@@ -430,6 +434,10 @@ pub fn evidence_drift_root_missing() -> EvidenceDrift {
     )
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Why evidence was not dated, or the dating itself. `place` is where the history is read from,
 /// `Err(None)` when no repository root is known, or `Err(Some(reason))` for the reason Git cannot
 /// be read.

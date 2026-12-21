@@ -147,7 +147,7 @@ impl<'a> Ground<'a> {
 
     /// The standing doers, owners, deciders and promisers of document `at`.
     pub(crate) fn holders(&self, at: usize) -> &[&'a str] {
-        self.holders.get(at).map(Vec::as_slice).unwrap_or_default()
+        self.holders.get(at).map_or_default(Vec::as_slice)
     }
 
     /// Whether `speaker`, saying `claim` on the document `slug` at `at`, speaks on their own
@@ -201,7 +201,7 @@ fn voices_of(claims: &[&Claim], slug: &str, at: usize, ground: &Ground<'_>) -> V
         });
         voice.own_ground |= own_ground;
         if claim.when > voice.newest {
-            voice.newest = claim.when.clone();
+            voice.newest.clone_from(&claim.when);
         }
     }
     voices.into_values().collect()

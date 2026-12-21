@@ -1,4 +1,8 @@
 //! Points agents at the bundled MCP server: the web build cannot know where the app keeps it.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 #[cfg(any(target_os = "linux", test))]
 use std::ffi::OsStr;
@@ -144,6 +148,10 @@ fn path_for_agents(app: &tauri::AppHandle, bundled: PathBuf) -> Result<PathBuf, 
     Ok(path)
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the version for the other platforms can fail, and callers share one signature"
+)]
 #[cfg(not(target_os = "linux"))]
 fn path_for_agents(_app: &tauri::AppHandle, bundled: PathBuf) -> Result<PathBuf, String> {
     Ok(bundled)

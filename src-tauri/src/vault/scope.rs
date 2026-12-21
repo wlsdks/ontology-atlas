@@ -95,31 +95,11 @@ fn is_bundle_directory(root: &Path) -> bool {
     ];
     root.extension()
         .and_then(|e| e.to_str())
-        .map(|e| e.to_ascii_lowercase())
+        .map(str::to_ascii_lowercase)
         .is_some_and(|e| BUNDLE_EXTENSIONS.contains(&e.as_str()))
 }
 
 pub(crate) fn vault_root_rejection(root: &Path) -> Option<&'static str> {
-    // No parent means a filesystem root; callers canonicalize so a symlink cannot route around it.
-    if root.parent().is_none() {
-        return Some("filesystem-root");
-    }
-
-    // A macOS `.app` is a directory; `open` on it launches the program, and its inside
-    // is never a documents or agent working folder.
-    if is_bundle_directory(root) {
-        return Some("bundle-directory");
-    }
-
-    let home = crate::home::home_folder().and_then(|p| crate::verbatim::canonicalize(p).ok());
-    let root_directory = DirectoryIdentity::of(root);
-    if home
-        .as_deref()
-        .is_some_and(|home| root_directory.is_named(home))
-    {
-        return Some("home-directory");
-    }
-
     #[cfg(target_os = "macos")]
     const SYSTEM_DIRS: &[&str] = &[
         "/Applications",
@@ -151,6 +131,26 @@ pub(crate) fn vault_root_rejection(root: &Path) -> Option<&'static str> {
     ];
     #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     const SYSTEM_DIRS: &[&str] = &[];
+
+    // No parent means a filesystem root; callers canonicalize so a symlink cannot route around it.
+    if root.parent().is_none() {
+        return Some("filesystem-root");
+    }
+
+    // A macOS `.app` is a directory; `open` on it launches the program, and its inside
+    // is never a documents or agent working folder.
+    if is_bundle_directory(root) {
+        return Some("bundle-directory");
+    }
+
+    let home = crate::home::home_folder().and_then(|p| crate::verbatim::canonicalize(p).ok());
+    let root_directory = DirectoryIdentity::of(root);
+    if home
+        .as_deref()
+        .is_some_and(|home| root_directory.is_named(home))
+    {
+        return Some("home-directory");
+    }
 
     // Only that exact directory; places inside it can be valid.
     if SYSTEM_DIRS
@@ -343,7 +343,7 @@ mod tests {
         let _scope = grants::EnforcedScope::granting(std::slice::from_ref(&vault));
 
         for ungranted in [
-            elsewhere.clone(),
+            elsewhere,
             base.join("missing"),
             base.join("secret.txt"),
             vault.join("..").join("missing"),
@@ -560,7 +560,7 @@ mod tests {
         let write_error = write_vault_text_file(
             root_path.clone(),
             "linked.md".into(),
-            "changed".into(),
+            "changed",
             Over::NewFile,
         )
         .unwrap_err();
@@ -573,15 +573,13 @@ mod tests {
             "outside"
         );
 
-        let exists_error =
-            vault_path_exists(root_path.clone(), "linked.md".into(), "file".into()).unwrap_err();
+        let exists_error = vault_path_exists(&root_path, "linked.md", "file").unwrap_err();
         assert_eq!(
             exists_error,
             "resolved path must stay inside the selected vault"
         );
 
-        let mkdir_error =
-            ensure_vault_directory(root_path.clone(), "linked-dir/new".into()).unwrap_err();
+        let mkdir_error = ensure_vault_directory(&root_path, "linked-dir/new").unwrap_err();
         assert_eq!(
             mkdir_error,
             "resolved path must stay inside the selected vault"
@@ -591,7 +589,7 @@ mod tests {
         let nested_write_error = write_vault_text_file(
             root_path.clone(),
             "linked-dir/new/created-outside.md".into(),
-            "outside".into(),
+            "outside",
             Over::NewFile,
         )
         .unwrap_err();

@@ -57,11 +57,10 @@ describe('buildSettleRequest', () => {
     expect(text).not.toContain('Line 12.');
   });
 
-  it('asks for the read lines behind a stated rule and leaves a done item, never a plain sentence', () => {
+  it('asks for the read lines behind a stated rule in the cite form', () => {
     const text = buildSettleRequest({ rows: rows.slice(0, 1), vaultRoot: '/vault', today: '2026-12-04', locale: 'en' });
     expect(text).toContain('1 line is listed below.');
     expect(text).toContain('`path:L12-L30`');
-    expect(text).toContain('never a plain sentence');
   });
 
   it('adds the answer-language sentence only for a locale without its own request', () => {

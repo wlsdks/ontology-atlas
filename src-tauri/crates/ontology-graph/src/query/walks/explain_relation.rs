@@ -153,6 +153,10 @@ fn neighbor_edges<'a>(
         .collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn explain_relation<'a>(
     graph: &'a CompiledGraph,
     request: &QueryRequest,
@@ -184,8 +188,7 @@ pub fn explain_relation<'a>(
             .binary_search_by_key(&neighbor, |(node, _)| *node)
             .ok()
             .and_then(|at| neighbors.get(at))
-            .map(|(_, edges)| edges.clone())
-            .unwrap_or_default()
+            .map_or_default(|(_, edges)| edges.clone())
     };
     let common_rows: Vec<CommonNeighbor<'a>> = common
         .iter()

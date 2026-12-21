@@ -25,7 +25,7 @@ pub(crate) fn file_information(file: &File) -> io::Result<BY_HANDLE_FILE_INFORMA
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: the handle is open for the call (borrowed from `file`) and `info` is a live,
     // writable out pointer of the type the call fills.
-    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &raw mut info) } == 0 {
         return Err(io::Error::last_os_error());
     }
     Ok(info)
@@ -41,7 +41,7 @@ pub(crate) fn file_basic_information(file: &File) -> io::Result<FILE_BASIC_INFO>
         GetFileInformationByHandleEx(
             file.as_raw_handle(),
             FileBasicInfo,
-            (&mut basic as *mut FILE_BASIC_INFO).cast(),
+            (&raw mut basic).cast(),
             size,
         )
     };
@@ -104,7 +104,7 @@ pub(crate) fn try_lock_byte(file: &File, offset: u64) -> io::Result<bool> {
             0,
             1,
             0,
-            &mut overlapped,
+            &raw mut overlapped,
         )
     };
     if locked != 0 {
@@ -137,7 +137,7 @@ pub(crate) fn usn_record(file: &File) -> Option<([u64; 64], usize)> {
             0,
             record.as_mut_ptr().cast(),
             capacity,
-            &mut returned,
+            &raw mut returned,
             std::ptr::null_mut(),
         )
     };
@@ -171,8 +171,15 @@ pub(crate) fn process_creation(pid: u32) -> ProcessCreation {
     let mut kernel = FILETIME::default();
     let mut user = FILETIME::default();
     // SAFETY: the handle is open and every out pointer is a live, writable FILETIME.
-    let read =
-        unsafe { GetProcessTimes(handle, &mut created, &mut exited, &mut kernel, &mut user) };
+    let read = unsafe {
+        GetProcessTimes(
+            handle,
+            &raw mut created,
+            &raw mut exited,
+            &raw mut kernel,
+            &raw mut user,
+        )
+    };
     // SAFETY: the handle came from `OpenProcess` above and is closed exactly once.
     unsafe { CloseHandle(handle) };
     if read == 0 {
@@ -207,7 +214,7 @@ pub(crate) fn free_disk_space(path: &std::path::Path) -> io::Result<u64> {
     let ok = unsafe {
         windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
             wide.as_ptr(),
-            &mut available,
+            &raw mut available,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
         )

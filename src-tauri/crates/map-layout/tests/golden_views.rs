@@ -11,9 +11,9 @@
 
 mod view_goldens;
 
-use map_layout::hex::{lay_out_board, HexBoard, Lattice, LatticeNodeKind, TileKind};
+use map_layout::hex::{HexBoard, Lattice, LatticeNodeKind, TileKind, lay_out_board};
 use view_goldens::{
-    read_case, Case, ExpectedCanal, ExpectedLattice, ExpectedRegion, ExpectedTile, Record, CASES,
+    CASES, Case, ExpectedCanal, ExpectedLattice, ExpectedRegion, ExpectedTile, Record, read_case,
 };
 
 fn never() -> bool {

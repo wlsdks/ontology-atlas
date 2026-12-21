@@ -43,7 +43,7 @@ fn opened(vaults: &OpenVaults, graph: GraphSnapshot) -> OpenVaultIdentity {
     vaults
         .accept_snapshot(
             "main",
-            SnapshotMessage {
+            &SnapshotMessage {
                 open_id: 0,
                 snapshot: graph,
             },

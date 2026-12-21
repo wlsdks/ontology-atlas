@@ -30,10 +30,10 @@ would overturn it.
 | Layer | Version | What would overturn "keep" |
 |---|---|---|
 | Vite and TanStack Router | Vite 8, file routes, prerendered public pages | The prerender stops covering a public page this product needs, or the route plugin stops generating a committed route tree. Next.js was replaced because a static site needed none of its server features and its build was the slowest step of every check |
-| React | 19.2.8 | A performance measurement on the map renderer that the React Compiler would fix; that measurement is the gate for turning it on |
-| TypeScript | `typescript` aliased to `@typescript/typescript6` 6.0.2, plus `@typescript/native` 7.0.2 | ESLint and typescript-eslint supporting the native 7.0 API directly. The pair is on purpose and the names mislead: `typescript` (6.0) is the compiler API typescript-eslint loads and is never the one that checks types, while `@typescript/native` (7.0) provides the `tsc` that `pnpm typecheck` runs over the three projects (`tsconfig.app.json`, `tsconfig.node.json`, `tsconfig.test.json`) |
-| Tailwind | 4.3.3 | Losing `@theme` token stability, which the whole design system is built on |
-| ESLint | 9, flat config | An alternative that supports `eslint-plugin-boundaries`. Biome 2.5 does not, and that plugin is the gate enforcing FSD import direction — so today there is no alternative, not merely a preferred one |
+| React | 19.3.1 | A performance measurement on the map renderer that the React Compiler would fix; that measurement is the gate for turning it on |
+| TypeScript | `typescript` aliased to `@typescript/typescript6` 6.0.2, plus `@typescript/native` 7.1.2 | ESLint and typescript-eslint supporting the native 7.0 API directly. The pair is on purpose and the names mislead: `typescript` (6.0) is the compiler API typescript-eslint loads and is never the one that checks types, while `@typescript/native` (7.0) provides the `tsc` that `pnpm typecheck` runs over the three projects (`tsconfig.app.json`, `tsconfig.node.json`, `tsconfig.test.json`) |
+| Tailwind | 4.3.5 | Losing `@theme` token stability, which the whole design system is built on |
+| ESLint | 10, flat config; React rules from `@eslint-react/eslint-plugin` and accessibility rules from `eslint-plugin-jsx-a11y-x`, since `eslint-plugin-react` and `eslint-plugin-jsx-a11y` declare no ESLint 10 support | An alternative that supports `eslint-plugin-boundaries`. Biome 2.5 does not, and that plugin is the gate enforcing FSD import direction — so today there is no alternative, not merely a preferred one |
 | pnpm | 10.x | Bun publishing a roadmap after the Anthropic acquisition, and its Vite support maturing. Watching only |
 | use-intl | the version in `package.json` | A message format the catalogs outgrow. It is the formatter layer next-intl was built on, with no framework attached |
 
@@ -56,7 +56,7 @@ means hidden or an opaque token, low alpha is prohibited, and unit tests enforce
 | Module format | plain `.mjs` ESM, documented with JSDoc | A TypeScript conversion paying for the build pipeline it adds. If types are ever needed downstream, the cheaper path is `tsc --emit-declaration-only` |
 | Node | `>=24 <25` | Nothing pending. Root and MCP manifests share this one contract |
 | MCP server | The Rust `mcp-server` crate (`src-tauri/crates/mcp-server`): its own stdio JSON-RPC loop over `serde_json`, no MCP SDK; `mcp/src/index.js` only starts the built program | Stdio transport is settled. Re-check the registry and tool schemas whenever a published contract changes; an official Rust SDK that matches the answers byte for byte would be worth comparing |
-| Vitest, Playwright | 4.1.12, 1.62.0 | Nothing pending. Take major upgrades opportunistically, after reading the release notes |
+| Vitest, Playwright | 5.1.2, 1.66.1 | Nothing pending. Take major upgrades opportunistically, after reading the release notes |
 
 **npm publish preparation was retired on 2026-07-27.** npm is not a delivery channel for this
 product: the source checkout and the installed macOS app carry the MCP server, and nothing else

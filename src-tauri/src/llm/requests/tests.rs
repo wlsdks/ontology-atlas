@@ -73,7 +73,10 @@ fn completed_cycles_leave_no_request_entries() {
 fn an_expired_ticket_cannot_be_claimed_without_another_preparation() {
     let registry = Arc::new(Registry::default());
     let id = registry
-        .prepare("main", Instant::now() - PREPARE_LIFETIME)
+        .prepare(
+            "main",
+            Instant::now().checked_sub(PREPARE_LIFETIME).unwrap(),
+        )
         .unwrap();
     assert!(registry.claim("main", &id).is_err());
     assert!(registry.0.lock().unwrap().requests.is_empty());

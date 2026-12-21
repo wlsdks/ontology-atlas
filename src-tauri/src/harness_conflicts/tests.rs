@@ -240,7 +240,7 @@ fn read_naming(compared: &[&str]) -> Conflicts {
         read_at_ms: 7,
         base: "main".into(),
         branches: 2,
-        compared: compared.iter().map(|name| name.to_string()).collect(),
+        compared: compared.iter().map(ToString::to_string).collect(),
         pairs: vec![],
         clean: vec![],
         untried: vec![],

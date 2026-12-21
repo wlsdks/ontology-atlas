@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { it as test } from 'vitest';
+import { it as test, vi } from 'vitest';
+import { openAppDisk } from '../../../../tests/helpers/app-disk';
 import { readAnalysisHistory, serializeAnalysisRecord, type AnalysisRun } from '@/entities/analysis-record';
 import type { InvestigationPacket } from './investigation-record';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
@@ -62,12 +63,9 @@ test('restores a dated scoped history hint without claiming current source or cr
 
 test('roundtrips exact question provenance through the existing portable record without extending its schema',async()=>{
  const p=packet();const r=run(p);
- const markdown=serializeAnalysisRecord(r);
  const fileName='2026-10-04T00-00-00-000Z-95f4ba81-41f7-483b-a617-2a4be815be32.md';
- const directory={getDirectoryHandle:async()=>directory,
-   async *entries(){yield [fileName,{kind:'file'}];},
-   getFileHandle:async()=>({getFile:async()=>({size:markdown.length,text:async()=>markdown})})};
- const history=await readAnalysisHistory(directory as unknown as FileSystemDirectoryHandle);
+ const disk=openAppDisk({[`.ontology-atlas/analyses/${fileName}`]:serializeAnalysisRecord(r)});
+ const history=await readAnalysisHistory(disk.folder).finally(()=>vi.unstubAllGlobals());
  assert.deepEqual(history.problems,[]);assert.equal(history.records.length,1);
  const saved=history.records[0] as AnalysisRun;
  assert.deepEqual(parseInvestigationPacket(saved.request.text),p);

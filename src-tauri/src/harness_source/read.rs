@@ -24,7 +24,7 @@ pub(crate) fn open_no_follow(root: &Path, relative: &Path) -> Result<fs::File, S
         crate::confined_files::open_absolute_directory_no_follow(root).map_err(|_| changed())?;
     let parent = crate::confined_files::open_relative_directory(
         &root_fd,
-        relative.parent().unwrap_or(Path::new("")),
+        relative.parent().unwrap_or_else(|| Path::new("")),
     )
     .map_err(|_| changed())?
     .ok_or_else(changed)?;

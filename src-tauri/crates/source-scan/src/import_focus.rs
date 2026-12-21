@@ -290,23 +290,23 @@ mod tests {
     #[test]
     fn a_path_outside_the_repository_and_a_lost_cursor_are_refused_by_kind() {
         let edges = vec![edge("a.ts", "b.ts", ImportKind::Static)];
-        assert!(
+        assert_eq!(
             build_import_impact_focus(&edges, &request("../x.ts", None, 5))
                 .expect_err("outside")
-                .code()
-                == ScanErrorCode::Invalid
+                .code(),
+            ScanErrorCode::Invalid
         );
-        assert!(
+        assert_eq!(
             build_import_impact_focus(&edges, &request("/etc/x", None, 5))
                 .expect_err("rooted")
-                .code()
-                == ScanErrorCode::Invalid
+                .code(),
+            ScanErrorCode::Invalid
         );
-        assert!(
+        assert_eq!(
             build_import_impact_focus(&edges, &request("a.ts", Some("import-impact:0"), 5))
                 .expect_err("lost")
-                .code()
-                == ScanErrorCode::NotFound
+                .code(),
+            ScanErrorCode::NotFound
         );
     }
 

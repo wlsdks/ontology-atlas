@@ -35,7 +35,7 @@ fn the_inherited_lock_retry_budget_stays_bounded() {
 fn the_budget_is_spent_and_then_the_lock_still_fails_closed() {
     let _serialized = CONTENDING_TESTS
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let vault = temp_vault("budget-spent");
     let canonical = canonical_vault_dir(&vault).unwrap();
     let holder = open_audit_file(&canonical).expect("the first owner takes the lock");

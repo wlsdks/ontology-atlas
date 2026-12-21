@@ -53,6 +53,10 @@ pub struct DocumentIndex {
     documents: Vec<Arc<IndexedDocument>>,
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 fn prepared(document: SearchDocument) -> Arc<IndexedDocument> {
     let (title, others) = document
         .names
@@ -156,7 +160,7 @@ mod tests {
         SearchDocument {
             slug: slug.into(),
             path: format!("{slug}.md"),
-            names: names.iter().map(|name| name.to_string()).collect(),
+            names: names.iter().map(ToString::to_string).collect(),
             ..SearchDocument::default()
         }
     }

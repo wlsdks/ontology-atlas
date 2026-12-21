@@ -44,8 +44,8 @@ enum Ending {
 }
 
 impl Ending {
-    fn failed(code: TurnErrorCode, detail: Option<String>) -> Ending {
-        Ending::Failed { code, detail }
+    fn failed(code: TurnErrorCode, detail: Option<String>) -> Self {
+        Self::Failed { code, detail }
     }
 }
 

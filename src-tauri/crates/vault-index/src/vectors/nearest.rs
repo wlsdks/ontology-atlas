@@ -68,12 +68,12 @@ pub struct Searcher {
 impl Searcher {
     /// `None` while no store for `model` exists; never creates one. Loads every vector's sign
     /// bits: O(n · d / 64). A damaged file is set aside so the next `plan` rebuilds it.
-    pub fn open(root: &Path, model: &Model) -> Result<Option<Searcher>> {
+    pub fn open(root: &Path, model: &Model) -> Result<Option<Self>> {
         // Read before the file is opened, so a Delete in between is seen at the first search.
         let deletions = deletion_count(&dir_for(root)?);
         let opened = reader(root, model).and_then(|found| {
             found
-                .map(|(root, dir, conn)| Searcher::load(conn, root, dir, model, deletions))
+                .map(|(root, dir, conn)| Self::load(conn, root, dir, model, deletions))
                 .transpose()
         });
         if let Err(error) = &opened {
@@ -88,8 +88,8 @@ impl Searcher {
         dir: PathBuf,
         model: &Model,
         deletions: i64,
-    ) -> Result<Searcher> {
-        let mut searcher = Searcher {
+    ) -> Result<Self> {
+        let mut searcher = Self {
             released: false,
             store_id: read_meta(&conn, META_STORE_ID)?,
             file: FileIdentity::of(&dir.join(VECTORS_FILE)),
@@ -411,17 +411,17 @@ struct FileIdentity {
 
 impl FileIdentity {
     #[cfg(unix)]
-    fn of(path: &Path) -> Option<FileIdentity> {
+    fn of(path: &Path) -> Option<Self> {
         use std::os::unix::fs::MetadataExt;
-        std::fs::metadata(path).ok().map(|meta| FileIdentity {
+        std::fs::metadata(path).ok().map(|meta| Self {
             device: meta.dev(),
             inode: meta.ino(),
         })
     }
 
     #[cfg(not(unix))]
-    fn of(path: &Path) -> Option<FileIdentity> {
-        path.is_file().then_some(FileIdentity {
+    fn of(path: &Path) -> Option<Self> {
+        path.is_file().then_some(Self {
             device: 0,
             inode: 0,
         })

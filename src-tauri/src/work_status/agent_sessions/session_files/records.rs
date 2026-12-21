@@ -157,6 +157,10 @@ struct Message {
     usage: Option<Usage>,
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 /// The token counts of an assistant record; every other key skipped.
 #[derive(Deserialize)]
 struct Usage {

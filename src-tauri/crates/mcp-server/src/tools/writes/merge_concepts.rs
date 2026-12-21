@@ -30,8 +30,7 @@ use crate::write_checkpoint::{Permit, UnaskedVault};
 fn kind_text(fields: &NodeFields) -> String {
     fields
         .text("kind")
-        .map(|kind| answer_format::whitespace::trim(kind).to_string())
-        .unwrap_or_default()
+        .map_or_default(|kind| answer_format::whitespace::trim(kind).to_string())
 }
 
 /// What the call asks for, each argument checked.
@@ -68,6 +67,10 @@ pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<
         .or_else(|| too_much_before_asking(&call.from_guard, &from_slug, &from))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let Call {
         from_name,
@@ -204,7 +207,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     // The survivor's revision is worth something only to a caller that had read the survivor.
     let into_revision = into_guard.answered(Revision::of(identity_text.as_bytes()));
     entries.push(entered(
-        PlanEntry::write(into_path.clone(), identity_text),
+        PlanEntry::write(into_path, identity_text),
         &into.raw,
         into.modified,
     ));

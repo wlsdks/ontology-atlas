@@ -167,7 +167,7 @@ describe("SourcesOverview", () => {
     await waitFor(() => expect(rowNames()).toEqual(["few", "many", "mid"]));
     const domOrder = screen.getAllByTestId("sources-row");
     expect(domOrder.map((element) => within(element).getByRole("button").textContent)).toEqual(["many", "mid", "few"]);
-    expect(domOrder.map((element) => element.style.translate)).toEqual(["0 48px", "0 96px", "0 0px"]);
+    expect(domOrder.map((element) => element.style.translate)).toEqual(["0px 48px", "0px 96px", "0px"]);
   });
 
   it("holds the row order while counts change and rows are not arriving", async () => {
@@ -195,7 +195,7 @@ describe("SourcesOverview", () => {
     await update(folder("a", 0, 2));
     const leaving = await screen.findByTestId("sources-row-leaving");
     expect(leaving.getAttribute("aria-hidden")).toBe("true");
-    expect(leaving.style.translate).toBe("0 48px");
+    expect(leaving.style.translate).toBe("0px 48px");
     expect(rowNames()).toEqual(["a"]);
   });
 

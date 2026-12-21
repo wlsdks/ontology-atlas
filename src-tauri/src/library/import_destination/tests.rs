@@ -84,7 +84,7 @@ fn an_offered_landing_path_cannot_climb_out_of_sources() {
         );
         keys.push(key);
     }
-    let results = import_sources(&vault, keys, &ImportControl::default()).unwrap();
+    let results = import_sources(&vault, &keys, &ImportControl::default()).unwrap();
     assert_eq!(results.len(), 5);
     for row in &results {
         assert_eq!(row.reason.as_deref(), Some("unusable-file-name"), "{row:?}");

@@ -5,13 +5,13 @@
 use std::collections::BTreeMap;
 use std::path::{Component, Path};
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use confined_files::VaultRoot;
 use project_source::{
-    declared_source, measure_project_source, propose_project_source, read_project_source,
-    read_project_source_bindings, ProjectSourceScope, SourceKind, SourceProbe,
-    SOURCE_STATE_RELATIVE_PATH,
+    ProjectSourceScope, SOURCE_STATE_RELATIVE_PATH, SourceKind, SourceProbe, declared_source,
+    measure_project_source, propose_project_source, read_project_source,
+    read_project_source_bindings,
 };
 use serde::{Deserialize, Serialize};
 use tempfile::TempDir;

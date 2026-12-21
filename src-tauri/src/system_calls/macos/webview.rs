@@ -70,7 +70,7 @@ fn turn_off_feature(platform_webview: &tauri::webview::PlatformWebview, name: &s
         let Some(preferences_class) = AnyClass::get(c"WKPreferences") else {
             return;
         };
-        let class_object = preferences_class as *const AnyClass as *mut AnyObject;
+        let class_object = std::ptr::from_ref::<AnyClass>(preferences_class) as *mut AnyObject;
         let class_responds: Bool = msg_send![&*class_object, respondsToSelector: sel!(_features)];
         let instance_responds: Bool = msg_send![
             &*preferences,

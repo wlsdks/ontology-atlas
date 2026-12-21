@@ -28,6 +28,10 @@ fn rows<'a>(value: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> + us
     value[key].as_array().into_iter().flatten()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The reference model's output.
 pub fn reference_facts(reference: &Value) -> Facts {
     let why = |text: &str| {
@@ -142,6 +146,10 @@ pub fn reference_facts(reference: &Value) -> Facts {
     facts
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// This crate's answer on the same folder.
 pub fn crate_facts(folder: &FolderRead, overview: &Overview) -> Facts {
     let value = serde_json::to_value(overview).expect("the overview is JSON");

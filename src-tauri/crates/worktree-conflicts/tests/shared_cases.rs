@@ -156,7 +156,7 @@ fn check(case: &Case) {
     let [ours, theirs] = case
         .compare
         .clone()
-        .unwrap_or(["a".to_string(), "b".to_string()]);
+        .unwrap_or_else(|| ["a".to_string(), "b".to_string()]);
     assert_eq!(
         real_merge_stops(&repository, &ours, &theirs),
         case.collides,
@@ -182,16 +182,13 @@ fn check(case: &Case) {
     assert_eq!(files, case.files, "{name}");
     // A pair not known to collide is never left without a word when it shares a file.
     let pending = untried.iter().find(|row| row.id == id);
-    match case.uncommitted.keys().next() {
-        Some(branch) => {
-            let row = pending.expect(name);
-            assert_eq!(row.reason, UntriedReason::Uncommitted, "{name}");
-            assert_eq!(row.branch.as_ref(), Some(branch), "{name}");
-        }
-        None => {
-            assert!(pending.is_none(), "{name}");
-            let is_clean = clean.iter().any(|row| row.id == id);
-            assert_eq!(is_clean, !case.collides, "{name}");
-        }
+    if let Some(branch) = case.uncommitted.keys().next() {
+        let row = pending.expect(name);
+        assert_eq!(row.reason, UntriedReason::Uncommitted, "{name}");
+        assert_eq!(row.branch.as_ref(), Some(branch), "{name}");
+    } else {
+        assert!(pending.is_none(), "{name}");
+        let is_clean = clean.iter().any(|row| row.id == id);
+        assert_eq!(is_clean, !case.collides, "{name}");
     }
 }

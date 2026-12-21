@@ -463,7 +463,10 @@ fn table(writing: &[&str], pick: Option<TablePick>) -> TableAsked {
     TableAsked {
         grouping: None,
         has_read_all: true,
-        writing: writing.iter().map(|path| path.to_string()).collect(),
+        writing: writing
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect(),
         sort: TableSort {
             column: TableColumn::Waiting,
             descending: true,

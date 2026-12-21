@@ -137,14 +137,14 @@ mod tests {
                     [web](HTTPS://a.b/c.md) [self](n.md) [pdf](a.pdf) []() [x]() ![i](b.md)";
         let targets: Vec<String> = targets(body, "notes/n")
             .iter()
-            .map(|t| t.to_string())
+            .map(ToString::to_string)
             .collect();
         assert_eq!(targets, ["notes/b", "x/y", "name"]);
     }
 
     #[test]
     fn a_name_inside_a_nested_vault_or_the_wiki_is_named_from_there() {
-        let name = |from: &str, body: &str| targets(body, from).first().map(|t| t.to_string());
+        let name = |from: &str, body: &str| targets(body, from).first().map(ToString::to_string);
         assert_eq!(name("ontology/a", "[[b]]").as_deref(), Some("ontology/b"));
         assert_eq!(name("wiki/a", "[[b]]").as_deref(), Some("wiki/b"));
         assert_eq!(name("wiki/a", "[[c/b]]").as_deref(), Some("c/b"));

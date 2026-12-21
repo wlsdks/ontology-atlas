@@ -96,13 +96,13 @@ impl Terms {
     }
 
     /// O(text).
-    fn of(text: &str) -> Terms {
+    fn of(text: &str) -> Self {
         let prose = LINKS.replace_all(text, " ");
         let prose = LINK_TARGETS.replace_all(&prose, "]");
         let prose = ComposingNormalizerBorrowed::new_nfkc()
             .normalize(&prose)
             .to_lowercase();
-        let mut terms = Terms::default();
+        let mut terms = Self::default();
         for word in WORDS.find_iter(&prose).map(|found| found.as_str()) {
             if !TERM_CHARS.contains(&utf16::len(word))
                 || !LETTER.is_match(word)

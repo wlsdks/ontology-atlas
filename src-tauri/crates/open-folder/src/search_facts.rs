@@ -45,6 +45,10 @@ fn add_once(list: &mut Vec<u32>, item: u32) {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub(crate) fn search_facts(rows: &HeldRows) -> SearchFacts {
     let concepts: &[std::sync::Arc<ConceptRow>] = &rows.graph.concepts;
     let count = concepts.len();

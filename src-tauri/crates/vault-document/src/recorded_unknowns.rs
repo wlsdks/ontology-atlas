@@ -146,7 +146,9 @@ pub fn recorded_unknown_counts(root: &VaultRoot) -> RecordedUnknownCounts {
         match document {
             DocumentUnknowns::Concept(states) => {
                 counts.documents_read += 1;
-                states.into_iter().for_each(|state| counts.count(state));
+                for state in states {
+                    counts.count(state);
+                }
             }
             DocumentUnknowns::Unreadable => counts.documents_unreadable += 1,
             DocumentUnknowns::Gone | DocumentUnknowns::NotAConcept => {}
@@ -234,8 +236,7 @@ fn document_unknowns(slug: &str, bytes: Vec<u8>) -> DocumentUnknowns<Vec<Unknown
             line: None,
             statement: frontmatter
                 .truthy(REVIEW_NOTE_KEY)
-                .map(|note| note.display_text())
-                .unwrap_or_default(),
+                .map_or_default(crate::frontmatter::Value::display_text),
             state: UnknownState::Raised,
             paths: Vec::new(),
         });
@@ -417,7 +418,9 @@ mod tests {
         };
         assert_eq!(states, rows.iter().map(|row| row.state).collect::<Vec<_>>());
         let mut counts = RecordedUnknownCounts::default();
-        states.into_iter().for_each(|state| counts.count(state));
+        for state in states {
+            counts.count(state);
+        }
         assert_eq!(
             serde_json::to_value(&counts).expect("json"),
             serde_json::json!({

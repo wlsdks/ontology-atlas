@@ -11,8 +11,8 @@
 
 use std::collections::BTreeMap;
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use name_match::{DocumentBody, DocumentMatch, Mark};
 use serde::{Deserialize, Serialize};
 
@@ -97,7 +97,7 @@ pub(crate) struct RankDocumentsReply {
 pub(crate) fn rank_documents(
     snapshots: &HeldSnapshots,
     snapshot: u32,
-    request: RankDocumentsRequest,
+    request: &RankDocumentsRequest,
     files: &BTreeMap<String, String>,
 ) -> Result<RankDocumentsReply, &'static str> {
     let prepared = snapshots.held_as(snapshot)?;

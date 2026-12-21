@@ -75,7 +75,7 @@ fn a_closing_line_that_cannot_be_written_is_reported_not_dropped() {
         "http://127.0.0.1:11434",
         "bge-m3",
         &loopback_resolver,
-        fake.clone(),
+        fake,
         Timeouts {
             line_wait: Duration::from_millis(100),
             ..FAST

@@ -183,7 +183,7 @@ fn external_changes_are_seen() {
     let root = vault.root.clone();
     let check = |word: &str, expected: &[&str]| {
         sync_all(&vault, Check::IfInterrupted);
-        let expected: BTreeSet<String> = expected.iter().map(|path| path.to_string()).collect();
+        let expected: BTreeSet<String> = expected.iter().map(ToString::to_string).collect();
         assert_eq!(found(&root, word), expected, "{word}");
         assert_consistent(&vault, &vault.files());
     };
@@ -501,7 +501,7 @@ mod windows {
         while dir.to_string_lossy().len() <= 280 {
             dir = dir.join("a-folder-name-long-enough-to-pass-the-limit");
         }
-        let vault = TempVault::at(dir);
+        let vault = TempVault::at(&dir);
         assert!(vault.root.to_string_lossy().len() > 260);
         let files = write_corpus(&vault.root, 50, 31);
         sync_all(&vault, Check::Always);
@@ -511,7 +511,7 @@ mod windows {
     #[test]
     fn windows_a_non_ascii_folder_is_indexed() {
         let parent = tempfile::tempdir().unwrap();
-        let vault = TempVault::at(parent.path().join("볼트 노트 ünï"));
+        let vault = TempVault::at(&parent.path().join("볼트 노트 ünï"));
         let files = write_corpus(&vault.root, 50, 37);
         sync_all(&vault, Check::Always);
         assert_consistent(&vault, &files);
@@ -520,7 +520,7 @@ mod windows {
     #[test]
     fn windows_one_root_spelled_in_two_cases_maps_to_one_index() {
         let parent = tempfile::tempdir().unwrap();
-        let vault = TempVault::at(parent.path().join("Vault-Case"));
+        let vault = TempVault::at(&parent.path().join("Vault-Case"));
         let files = write_corpus(&vault.root, 50, 41);
         let lower = std::path::PathBuf::from(vault.root.to_string_lossy().to_lowercase());
         let upper = std::path::PathBuf::from(vault.root.to_string_lossy().to_uppercase());

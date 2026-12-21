@@ -102,13 +102,13 @@ fn role_for_kind(kind: &str) -> &'static str {
 /// The app's graph id of a document, `kind:` and the last slug segment.
 fn graph_node_id(document: &LoadedDocument) -> String {
     let frontmatter = document.frontmatter();
-    let kind = frontmatter.text("kind").map(trim).unwrap_or("");
-    let declared = frontmatter.text("slug").map(trim).unwrap_or("");
+    let kind = frontmatter.text("kind").map_or("", trim);
+    let declared = frontmatter.text("slug").map_or("", trim);
     let tail = document
         .slug()
         .rsplit('/')
         .next()
-        .unwrap_or(document.slug());
+        .unwrap_or_else(|| document.slug());
     let tail = if tail.is_empty() {
         document.slug()
     } else {

@@ -160,6 +160,10 @@ pub fn run_embed_worker() -> i32 {
     llm::embed::builtin::worker::run()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn run() {
     #[cfg(target_os = "macos")]
     raise_open_file_limit();
@@ -187,7 +191,7 @@ pub fn run() {
     let isolated_window_count =
         isolate_verify_webview_storage(context.config_mut(), verify_webview);
     if verify_webview {
-        write_verify_line(format!(
+        write_verify_line(&format!(
             "[ontology-atlas-webview-storage] mode=incognito windows={isolated_window_count}"
         ));
     }
@@ -315,7 +319,7 @@ pub fn run() {
 
             update_install::grant_in_place_install(
                 app.handle(),
-                tauri::utils::platform::bundle_type(),
+                tauri::utils::platform::bundle_type().as_ref(),
             )?;
 
             #[cfg(target_os = "macos")]
@@ -340,7 +344,7 @@ pub fn run() {
             apply_verify_window_size(app.handle());
 
             // The payload contract asserts this line.
-            write_verify_line(format!(
+            write_verify_line(&format!(
                 "[ontology-atlas-window-verify] state_plugin={}",
                 if verify_webview {
                     "disabled"
@@ -709,7 +713,7 @@ pub fn run() {
     });
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Shutdown {
     None,
     /// Adapters and their children must not outlive the window.

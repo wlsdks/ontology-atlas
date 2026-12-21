@@ -78,7 +78,7 @@ pub(super) struct Week {
 
 impl Week {
     pub fn of(rows: &[&SessionRow]) -> Self {
-        Week {
+        Self {
             context_tokens: rows
                 .iter()
                 .map(|row| row.context_tokens)
@@ -173,7 +173,7 @@ fn problem(kind: Kind, recent: &[Unit<'_>], shown: &[&Unit<'_>]) -> ProblemArgs 
             tool: largest_instance.map(|(instance, _)| instance.name.clone()),
             ..ProblemArgs::default()
         },
-        Kind::RepeatCommand => ProblemArgs {
+        Kind::RepeatCommand | Kind::Overlap => ProblemArgs {
             sessions,
             minutes: Some(cost),
             ..ProblemArgs::default()
@@ -211,11 +211,6 @@ fn problem(kind: Kind, recent: &[Unit<'_>], shown: &[&Unit<'_>]) -> ProblemArgs 
                 ..ProblemArgs::default()
             }
         }
-        Kind::Overlap => ProblemArgs {
-            sessions,
-            minutes: Some(cost),
-            ..ProblemArgs::default()
-        },
     }
 }
 

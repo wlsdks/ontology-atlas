@@ -152,10 +152,7 @@ fn a_document_made_for_one_call_reads_its_file_once_and_the_cached_one_reads_it_
     fs::remove_file(vault.root.path().join("pay.md")).expect("remove");
 
     assert_eq!(for_the_call.body().expect("remembered"), first);
-    assert_eq!(
-        for_the_call.clone().body().expect("a clone shares it"),
-        first
-    );
+    assert_eq!(for_the_call.body().expect("a clone shares it"), first);
     assert!(
         matches!(kept.body(), Err(FileReadError::Changed { .. })),
         "what the cache holds keeps no text, so the next call reads the file as it is then"

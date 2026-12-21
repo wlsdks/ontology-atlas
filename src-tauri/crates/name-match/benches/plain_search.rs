@@ -210,8 +210,7 @@ fn palette(prepared: &PreparedSnapshot, words: &Arc<OfferWords>, query: &str) ->
     };
     prepared
         .narrowed(&ask, || false)
-        .map(|page| page.page.hits.iter().map(|hit| hit.node).collect())
-        .unwrap_or_default()
+        .map_or_default(|page| page.page.hits.iter().map(|hit| hit.node).collect())
 }
 
 fn keystrokes() -> Vec<String> {

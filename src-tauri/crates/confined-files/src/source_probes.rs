@@ -238,7 +238,7 @@ mod windows_look {
             GetFileInformationByHandleEx(
                 file.as_raw_handle(),
                 T::CLASS,
-                (&mut info as *mut T).cast(),
+                (&raw mut info).cast(),
                 size,
             )
         };
@@ -353,7 +353,7 @@ impl WalkNotes {
         let looked_at = now_nanoseconds();
         match look_at(path) {
             Ok(look) if look.is_settled_at(looked_at) => {
-                self.looks.push((path.to_path_buf(), look))
+                self.looks.push((path.to_path_buf(), look));
             }
             _ => self.vouch_for_nothing(),
         }

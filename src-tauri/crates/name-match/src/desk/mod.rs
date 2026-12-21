@@ -271,6 +271,10 @@ pub struct WordLeads {
     pub read_pages: usize,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The claims of the pages read and the units of the sources read that hold a term, each scored by
 /// the share of the question it covers with every term weighed by its rarity among them. The best
 /// [`WORD_LEADS`] claims; the best [`HITS_PER_FILE`] passages of each source, then the best

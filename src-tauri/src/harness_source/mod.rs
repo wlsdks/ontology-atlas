@@ -120,8 +120,8 @@ pub(crate) fn is_missing(error: &std::io::Error) -> bool {
         || error.raw_os_error() == Some(if cfg!(windows) { 267 } else { 20 })
 }
 
-fn resolve_inside(root: &Path, relative_path: &str, want: Want) -> Result<Resolved, String> {
-    check_class(&want, relative_path)?;
+fn resolve_inside(root: &Path, relative_path: &str, want: &Want) -> Result<Resolved, String> {
+    check_class(want, relative_path)?;
     let requested =
         normalize_relative_path(relative_path).map_err(|_| "harness-path-invalid".to_string())?;
     let canonical = crate::verbatim::canonicalize(root.join(&requested)).map_err(|error| {
@@ -137,7 +137,7 @@ fn resolve_inside(root: &Path, relative_path: &str, want: Want) -> Result<Resolv
         .to_path_buf();
     // The canonical target also catches case folding that the request check cannot see.
     let target = relative_text(&relative).ok_or("harness-path-invalid")?;
-    let class = check_class(&want, &target)?;
+    let class = check_class(want, &target)?;
     Ok(Resolved {
         canonical,
         relative,
@@ -149,7 +149,7 @@ pub(crate) fn list_directory(
     root: &Path,
     relative_path: &str,
 ) -> Result<Vec<HarnessSourceEntry>, String> {
-    let target = resolve_inside(root, relative_path, Want::List)?;
+    let target = resolve_inside(root, relative_path, &Want::List)?;
     if !target.canonical.is_dir() {
         return Err("harness-not-a-directory".into());
     }
@@ -185,7 +185,7 @@ pub(crate) fn list_directory(
 }
 
 pub(crate) fn read_text(root: &Path, relative_path: &str) -> Result<HarnessSourceText, String> {
-    let target = resolve_inside(root, relative_path, Want::Read)?;
+    let target = resolve_inside(root, relative_path, &Want::Read)?;
     // An experiment file's text leaves only through `read_experiment_text`, which first checks that
     // the file declares itself a record; this general read would send any `.md` there.
     if target.class == ReadClass::ExperimentRecord

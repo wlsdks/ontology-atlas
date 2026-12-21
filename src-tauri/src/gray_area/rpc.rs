@@ -191,12 +191,13 @@ impl InputNamespace {
     fn new() -> Result<Self, String> {
         #[cfg(unix)]
         {
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
             use std::os::unix::fs::DirBuilderExt;
             let nonce = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_err(|_| "reader_unavailable")?
                 .as_nanos();
-            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
             let serial = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let path = std::env::temp_dir().join(format!(
                 "atlas-source-namespace-{}-{nonce}-{serial}",

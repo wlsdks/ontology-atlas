@@ -14,8 +14,8 @@ pub enum Json {
     Bool(bool),
     Number(f64),
     Text(String),
-    List(Vec<Json>),
-    Object(IndexMap<String, Json>),
+    List(Vec<Self>),
+    Object(IndexMap<String, Self>),
 }
 
 impl Json {
@@ -30,7 +30,7 @@ impl Json {
         Self::parse(&without_comments_and_trailing_commas(text))
     }
 
-    pub fn get(&self, key: &str) -> Option<&Json> {
+    pub fn get(&self, key: &str) -> Option<&Self> {
         match self {
             Self::Object(members) => members.get(key),
             _ => None,
@@ -44,14 +44,14 @@ impl Json {
         }
     }
 
-    pub fn as_object(&self) -> Option<&IndexMap<String, Json>> {
+    pub fn as_object(&self) -> Option<&IndexMap<String, Self>> {
         match self {
             Self::Object(members) => Some(members),
             _ => None,
         }
     }
 
-    pub fn as_list(&self) -> Option<&[Json]> {
+    pub fn as_list(&self) -> Option<&[Self]> {
         match self {
             Self::List(items) => Some(items),
             _ => None,

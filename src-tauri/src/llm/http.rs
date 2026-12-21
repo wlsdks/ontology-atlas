@@ -178,18 +178,22 @@ pub(crate) enum Failure {
 
 impl Failure {
     /// The codes the screen already branches on (`messages/<locale>/failures.json`).
+    #[expect(
+        clippy::use_self,
+        reason = "agent-notice-codes.contract.test.ts reads the timeout arms by their type name"
+    )]
     pub(crate) fn coded(&self) -> String {
         use crate::coded_error::coded;
         match self {
-            Failure::Invalid(detail) => coded("request-failed", detail),
-            Failure::HostNotFound => coded("host-not-found", ""),
-            Failure::ConnectionRefused => coded("connection-refused", ""),
-            Failure::Tls => coded("tls-failed", ""),
+            Self::Invalid(detail) => coded("request-failed", detail),
+            Self::HostNotFound => coded("host-not-found", ""),
+            Self::ConnectionRefused => coded("connection-refused", ""),
+            Self::Tls => coded("tls-failed", ""),
             Failure::TimedOut => format!("{TIMED_OUT_PREFIX} request limit"),
             Failure::Deadline => format!("{TIMED_OUT_PREFIX} deadline"),
-            Failure::Cancelled => coded("cancelled", ""),
-            Failure::TooLarge => coded("no-response", "body_limit_bytes"),
-            Failure::Broken(detail) => coded("no-response", detail),
+            Self::Cancelled => coded("cancelled", ""),
+            Self::TooLarge => coded("no-response", "body_limit_bytes"),
+            Self::Broken(detail) => coded("no-response", detail),
         }
     }
 }
@@ -473,6 +477,10 @@ fn block_on<F: Future>(work: F) -> F::Output {
 }
 
 /// The screen's categories, told apart by the error's causes rather than its wording.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "a `map_err` adapter takes the error it is handed"
+)]
 fn classify(error: reqwest::Error) -> Failure {
     if error.is_timeout() {
         return Failure::TimedOut;
@@ -545,8 +553,7 @@ fn is_cut_off(cause: &(dyn std::error::Error + 'static)) -> bool {
 fn innermost(error: &(dyn std::error::Error + 'static)) -> String {
     causes(error)
         .last()
-        .map(|cause| crate::coded_error::squeeze(&cause.to_string()))
-        .unwrap_or_default()
+        .map_or_default(|cause| crate::coded_error::squeeze(&cause.to_string()))
 }
 
 #[cfg(test)]

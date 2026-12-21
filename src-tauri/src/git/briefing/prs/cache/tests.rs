@@ -281,7 +281,7 @@ fn restore_rechecks_current_local_introduction_and_does_not_key_on_head() {
             .current_dir(&root)
             .output()
             .unwrap();
-        assert!(out.status.success(), "{:?}", args);
+        assert!(out.status.success(), "{args:?}");
         String::from_utf8_lossy(&out.stdout).trim().to_string()
     };
     git(&["init", "-q"]);

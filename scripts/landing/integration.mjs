@@ -26,6 +26,16 @@ export const REPO_WIDE_LANES = ['pnpm knip', 'pnpm typecheck'];
 /** A fresh worktree has no `node_modules` and no generated message types; both come from the store. */
 export const WORKTREE_SETUP = ['pnpm install --frozen-lockfile --offline', 'pnpm messages:build'];
 
+const INSTALL_INPUTS = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
+
+/**
+ * The install a merge needs before any check: a merged lockfile leaves `node_modules` on the old
+ * versions, so checks would judge the new code against packages it no longer uses.
+ */
+export function installAfterMerge(paths) {
+  return paths.some((path) => INSTALL_INPUTS.has(path)) ? WORKTREE_SETUP[0] : null;
+}
+
 export function integrationBranch(topic, now = new Date()) {
   if (!TOPIC.test(topic ?? '')) throw new Error('name the topic in lowercase words joined by hyphens, such as library-sources');
   const pad = (n) => String(n).padStart(2, '0');
@@ -200,6 +210,11 @@ export function runIntegration(argv, { cwd = process.cwd(), io = console, exec =
       return 1;
     }
     io.log(`merged ${args[0]} @ ${result.head.slice(0, 9)} with --no-ff in ${result.merge.slice(0, 9)}; running its light slice checks (integration:pr runs the slow ones once)`);
+    const install = installAfterMerge(result.paths);
+    if (install && exec(install, cwd) !== 0) {
+      io.log(`${install} failed on the merged tree; fix it, then run pnpm integration:add ${args[0]} again`);
+      return 1;
+    }
     const checks = checksChangedCommand(cwd, result.paths, ' --slice --keep-going');
     if (checks && exec(checks, cwd) !== 0) {
       io.log(`slice checks failed on the merged tree; fix it here, commit, and run pnpm integration:add ${args[0]} again`);
@@ -219,6 +234,11 @@ export function runIntegration(argv, { cwd = process.cwd(), io = console, exec =
       if (merged.status !== 0) {
         io.log(`conflict merging ${BASE}; resolve, git commit --no-edit, then run pnpm integration:pr again:`);
         for (const file of lines(git.out('diff', '--name-only', '--diff-filter=U'))) io.log(`  ${file}`);
+        return 1;
+      }
+      const install = installAfterMerge(changedPaths(git, ['HEAD^1', 'HEAD']));
+      if (install && exec(install, cwd) !== 0) {
+        io.log(`${install} failed after merging ${BASE}; fix it, then run pnpm integration:pr again`);
         return 1;
       }
     }

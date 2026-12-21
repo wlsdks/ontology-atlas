@@ -83,14 +83,13 @@ fn load_tools() -> Vec<VaultAgentTool> {
     let mut names: Vec<String> = registry
         .get("constructionTools")
         .and_then(Value::as_array)
-        .map(|names| {
+        .map_or_default(|names| {
             names
                 .iter()
                 .filter_map(Value::as_str)
                 .map(str::to_string)
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     names.push(EXTRA_TOOL.to_string());
     let Some(rows) = surface.as_array() else {
         return Vec::new();
@@ -325,7 +324,7 @@ impl ToolChild {
         started.request(
             Asked::Start,
             "initialize",
-            json!({"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":program.client,"version":"1"}}),
+            &json!({"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":program.client,"version":"1"}}),
             START_DEADLINE,
         )?;
         started.send_line(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}))?;
@@ -352,7 +351,7 @@ impl ToolChild {
         &mut self,
         asked: Asked,
         method: &str,
-        params: Value,
+        params: &Value,
         within: Duration,
     ) -> Result<Value, String> {
         let id = self.next_id;
@@ -390,11 +389,11 @@ impl ToolChild {
         }
     }
 
-    pub(crate) fn call(&mut self, name: &str, arguments: Value) -> Result<Value, String> {
+    pub(crate) fn call(&mut self, name: &str, arguments: &Value) -> Result<Value, String> {
         self.request(
             Asked::Change,
             "tools/call",
-            json!({"name": name, "arguments": arguments}),
+            &json!({"name": name, "arguments": arguments}),
             CALL_DEADLINE,
         )
     }
@@ -456,7 +455,7 @@ pub(crate) struct Conversations {
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn conversation_key(window: &str, conversation: &str) -> String {
@@ -467,14 +466,13 @@ fn reply_text(result: &Value) -> String {
     result
         .get("content")
         .and_then(Value::as_array)
-        .map(|parts| {
+        .map_or_default(|parts| {
             parts
                 .iter()
                 .filter_map(|part| part.get("text").and_then(Value::as_str))
                 .collect::<Vec<_>>()
                 .join("\n")
         })
-        .unwrap_or_default()
 }
 
 /// Every revision the reply's JSON gives under a key such as `revision` or `currentRevision`. A quote
@@ -539,7 +537,7 @@ impl Conversations {
         conversation: &str,
         vault_path: &str,
         name: &str,
-        arguments: Value,
+        arguments: &Value,
     ) -> Result<VaultAgentToolReply, String> {
         if !is_allowed(name) {
             return Err(coded("tool-not-allowed", name));
@@ -685,7 +683,7 @@ impl Conversations {
             conversation,
             vault_path,
             &write.name,
-            arguments,
+            &arguments,
         )?;
         if stopped_unexpectedly(&write.name, &reply) {
             return Err(coded("tools-ended", "the tool stopped unexpectedly"));
@@ -783,6 +781,10 @@ pub(crate) fn applied_reply(reply: VaultAgentToolReply) -> ApplyHeldReply {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 #[tauri::command]
 pub fn vault_agent_tools_close(window: tauri::WebviewWindow, conversation_id: String) {
     CONVERSATIONS.close(window.label(), &conversation_id);
