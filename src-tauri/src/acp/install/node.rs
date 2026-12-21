@@ -4,8 +4,6 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::acp::bounded_command::bounded_output;
-
 /// Change the hash and file names with the version; contract tests catch a mismatch.
 pub(crate) const MANAGED_NODE_VERSION: &str = "v24.22.1";
 
@@ -87,9 +85,16 @@ pub(crate) fn managed_node_bin_dir_for(
     }
 }
 
+/// Every program a run needs: `node`, and the `npm` and `npx` the installs and the agents start.
+/// On Unix the two are links into `lib/node_modules/npm`, so a folder whose unpack stopped
+/// part-way has them dangling, and `exists` answers no.
 fn node_present_at(bin: &Path) -> bool {
-    bin.join(if cfg!(windows) { "node.exe" } else { "node" })
-        .exists()
+    let programs: [&str; 3] = if cfg!(windows) {
+        ["node.exe", "npm.cmd", "npx.cmd"]
+    } else {
+        ["node", "npm", "npx"]
+    };
+    programs.iter().all(|program| bin.join(program).exists())
 }
 
 pub(crate) fn managed_node_present_for(
@@ -276,11 +281,21 @@ pub(crate) fn remove_node_install(
     }
 }
 
+/// Only the exit status proves the unpack: `tar` stopped by a full disk prints its reason to the
+/// error stream and leaves a partial folder.
 fn run_extract(command: std::process::Command) -> Result<(), String> {
-    bounded_output(command, std::time::Duration::from_secs(300))
-        .ok_or_else(|| "node-extract-failed".to_string())?;
-    Ok(())
+    match crate::child_process::command_output::run(
+        command,
+        std::time::Duration::from_secs(300),
+        EXTRACT_OUTPUT_BYTES,
+    ) {
+        Ok((true, _)) => Ok(()),
+        _ => Err("node-extract-failed".to_string()),
+    }
 }
+
+/// What the unpack may print before it is cut off; `tar -x` prints nothing on success.
+const EXTRACT_OUTPUT_BYTES: u64 = 1024 * 1024;
 
 /// The archive's own limit; `limit` is the whole step's.
 const NODE_DOWNLOAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);
@@ -478,11 +493,17 @@ mod tests {
         let Some(artifact) = MANAGED_NODE else { return };
         let app_data_temp = tempfile::tempdir().expect("a temporary folder");
         let app_data = app_data_temp.path().join("atlas-node-pinned");
-        let node = if cfg!(windows) { "node.exe" } else { "node" };
+        let programs: [&str; 3] = if cfg!(windows) {
+            ["node.exe", "npm.cmd", "npx.cmd"]
+        } else {
+            ["node", "npm", "npx"]
+        };
         let place = |dir: PathBuf| {
             let bin = if cfg!(windows) { dir } else { dir.join("bin") };
             std::fs::create_dir_all(&bin).unwrap();
-            std::fs::write(bin.join(node), b"").unwrap();
+            for program in programs {
+                std::fs::write(bin.join(program), b"").unwrap();
+            }
         };
         let root = managed_node_root(&app_data);
         place(root.join(artifact.platform));
@@ -493,6 +514,56 @@ mod tests {
         );
         place(root.join(MANAGED_NODE_VERSION).join(artifact.platform));
         assert!(managed_node_present(&app_data));
+    }
+
+    /// An unpack that exits non-zero, a full disk part-way say, is a failed install.
+    #[cfg(unix)]
+    #[test]
+    fn an_unpack_that_fails_fails_the_install() {
+        assert_eq!(
+            run_extract(std::process::Command::new("/usr/bin/false")),
+            Err("node-extract-failed".to_string())
+        );
+        assert_eq!(
+            run_extract(std::process::Command::new("/usr/bin/true")),
+            Ok(())
+        );
+    }
+
+    /// A Node folder holding `node` without npm or npx is not installed: Install runs again and
+    /// repairs it instead of answering "installed" from `node` alone.
+    #[test]
+    fn node_without_npm_or_npx_is_not_installed_and_install_runs_again() {
+        let artifact = ManagedNodeArtifact {
+            platform: "test-platform",
+            filename: "node-test.tar.gz",
+            sha256: "0000000000000000000000000000000000000000000000000000000000000000",
+            bytes: 1_000,
+        };
+        let app_data_temp = tempfile::tempdir().expect("a temporary folder");
+        let app_data = app_data_temp.path();
+        let bin = managed_node_bin_dir_for(app_data, &artifact);
+        std::fs::create_dir_all(&bin).unwrap();
+        let node = if cfg!(windows) { "node.exe" } else { "node" };
+        std::fs::write(bin.join(node), b"").unwrap();
+        assert!(!managed_node_present_for(app_data, &artifact));
+
+        let fetched = std::cell::Cell::new(false);
+        let fetch = |_: &str, _: &Path, _: &std::sync::atomic::AtomicBool| {
+            fetched.set(true);
+            Err("node-download-failed".to_string())
+        };
+        let run = |_: std::process::Command| Ok(());
+        let outcome = install_node(
+            app_data,
+            &artifact,
+            &fetch,
+            &run,
+            &std::sync::atomic::AtomicBool::new(false),
+            &|_, _, _| {},
+        );
+        assert_eq!(outcome, Err("node-download-failed".to_string()));
+        assert!(fetched.get(), "a half Node folder was taken as installed");
     }
 
     #[test]

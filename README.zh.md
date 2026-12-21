@@ -195,7 +195,7 @@ pnpm checks:changed -- --run
 
 如何选择检查、推送前检查与 CI、合并、各通道的时间预算以及全部仓库命令，见[开发检查](docs/DEVELOPMENT-CHECKS.md)。
 
-安装时会拒绝发布不到 7 天的依赖版本；安装设置，以及紧急安全修复如何跳过这段等待，见 [SECURITY.md](SECURITY.md#dependency-installs)。
+安装时会拒绝信任凭据少于同一包早先版本的发布版本，以及从 Git 或 URL 获取的依赖；安装设置，以及如何引入紧急安全修复，见 [SECURITY.md](SECURITY.md#dependency-installs)。
 
 ## Moru
 

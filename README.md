@@ -209,9 +209,10 @@ pnpm checks:changed -- --run
 
 `pnpm desktop:dev` runs the app and needs the Rust toolchain ([Desktop](docs/DESKTOP-MACOS.md)). `pnpm dev` serves only the website's pages in a browser; every app address there shows the page that says Atlas runs in the installed app.
 
-Installs refuse dependency versions published less than seven days ago;
+Installs refuse a version published with less trust evidence than an earlier
+release of the same package, and a dependency fetched from Git or a URL;
 [SECURITY.md](SECURITY.md#dependency-installs) explains the install settings
-and how an urgent security fix skips the wait.
+and how an urgent security fix is taken.
 
 [Development checks](docs/DEVELOPMENT-CHECKS.md) covers choosing checks,
 pre-push and CI, merging, lane budgets, and every repository command.

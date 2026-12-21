@@ -15,6 +15,7 @@ use super::run::{Effects, Progress, run_plan};
 use super::{Facts, Plan, StepKind, StepSize};
 use crate::acp;
 use crate::acp::install::adapter::{self, AdapterFetches, CacheCheck, FetchPlan};
+use crate::acp::session::agent_process::read_bounded_line;
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -271,6 +272,25 @@ pub(crate) fn acp_setup_remove(app: tauri::AppHandle, runtime_id: String) -> Res
     })
 }
 
+/// Doctor's install of an agent program, run as Install runs its commands: with the time limit,
+/// and registered as this runtime's job, so the existing Stop (`acp_setup_stop`) and quit end it.
+/// A press while an Install of this runtime runs waits for that one instead.
+pub(crate) fn run_doctor_install(
+    app: &tauri::AppHandle,
+    runtime_id: &str,
+    command: Command,
+    line: &dyn Fn(&str),
+) -> Result<(), String> {
+    let jobs = app.try_state::<SetupJobs>().ok_or("unsupported")?;
+    let (job, owner) = jobs.claim(runtime_id);
+    if !owner {
+        return job.wait();
+    }
+    let outcome = run_install_command(command, &job, &job.stop, COMMAND_DEADLINE, line);
+    jobs.finish(runtime_id, &job, outcome.clone());
+    outcome
+}
+
 struct AppEffects {
     app: tauri::AppHandle,
     job: Arc<SetupJob>,
@@ -280,6 +300,8 @@ struct AppEffects {
 /// npm's install was measured at 30-90 s; past this it is stuck.
 const COMMAND_DEADLINE: Duration = Duration::from_secs(20 * 60);
 const POLL: Duration = Duration::from_millis(200);
+/// A longer error line is skipped whole rather than held in memory.
+const MAX_ERROR_LINE_BYTES: usize = 4096;
 
 impl Effects for AppEffects {
     fn online(&self, hosts: &[&str]) -> bool {
@@ -328,73 +350,8 @@ impl Effects for AppEffects {
         )
     }
 
-    fn run(
-        &self,
-        mut command: Command,
-        stop: &AtomicBool,
-        line: &dyn Fn(&str),
-    ) -> Result<(), String> {
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            // Its own group, so Stop ends npm and everything npm started.
-            command.process_group(0);
-        }
-        let mut child = command
-            .spawn()
-            .map_err(|err| format!("install-failed:{err}"))?;
-        *self.job.pid.lock().unwrap_or_else(PoisonError::into_inner) = Some(child.id());
-        let lines = Arc::new(Mutex::new(Vec::<String>::new()));
-        let (sender, receiver) = std::sync::mpsc::channel::<String>();
-        let pump = child.stderr.take().map(|pipe| {
-            let lines = Arc::clone(&lines);
-            std::thread::spawn(move || {
-                use std::io::BufRead;
-                for text in std::io::BufReader::new(pipe).lines().map_while(Result::ok) {
-                    let text = text.trim().to_string();
-                    if text.is_empty() {
-                        continue;
-                    }
-                    let mut kept = lines.lock().unwrap_or_else(PoisonError::into_inner);
-                    if kept.len() == 50 {
-                        kept.remove(0);
-                    }
-                    kept.push(text.clone());
-                    let _ = sender.send(text);
-                }
-            })
-        });
-        let started = Instant::now();
-        let status = loop {
-            while let Ok(text) = receiver.try_recv() {
-                line(&text);
-            }
-            match child.try_wait() {
-                Ok(Some(status)) => break Ok(status),
-                Ok(None) => {}
-                Err(err) => break Err(format!("install-failed:{err}")),
-            }
-            if stop.load(Ordering::SeqCst) || started.elapsed() > COMMAND_DEADLINE {
-                let _ = acp::session::agent_process::terminate_tree(child.id());
-                let _ = child.wait();
-                break Err(if stop.load(Ordering::SeqCst) {
-                    "stopped".to_string()
-                } else {
-                    "install-failed:timed out".to_string()
-                });
-            }
-            std::thread::sleep(POLL);
-        };
-        *self.job.pid.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        if let Some(handle) = pump {
-            let _ = handle.join();
-        }
-        let status = status?;
-        if status.success() {
-            return Ok(());
-        }
-        let kept = lines.lock().unwrap_or_else(PoisonError::into_inner);
-        Err(format!("install-failed:{}", adapter::failure_line(&kept)))
+    fn run(&self, command: Command, stop: &AtomicBool, line: &dyn Fn(&str)) -> Result<(), String> {
+        run_install_command(command, &self.job, stop, COMMAND_DEADLINE, line)
     }
 
     fn fetch_connector(&self, plan: FetchPlan, stop: &AtomicBool) -> Result<(), String> {
@@ -430,5 +387,161 @@ impl Effects for AppEffects {
             return Err("stopped".to_string());
         }
         outcome.map(|_| ())
+    }
+}
+
+/// Runs one install command to its end: in its own process group, with Stop and `deadline`, its
+/// error stream passed on line by line and the last lines kept for the failure.
+fn run_install_command(
+    mut command: Command,
+    job: &SetupJob,
+    stop: &AtomicBool,
+    deadline: Duration,
+    line: &dyn Fn(&str),
+) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // Its own group, so Stop ends npm and everything npm started.
+        command.process_group(0);
+    }
+    // Nobody reads the standard stream: piped, npm's own output would fill it and hold npm.
+    command
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped());
+    let mut child = command
+        .spawn()
+        .map_err(|err| format!("install-failed:{err}"))?;
+    *job.pid.lock().unwrap_or_else(PoisonError::into_inner) = Some(child.id());
+    let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+    let (sender, receiver) = std::sync::mpsc::channel::<String>();
+    let pump = child.stderr.take().map(|pipe| {
+        let lines = Arc::clone(&lines);
+        std::thread::spawn(move || {
+            // Bytes, made text with a replacement where they are not UTF-8: a code-page line must
+            // not end the reading, or the pipe fills and npm waits on it.
+            let mut reader = std::io::BufReader::new(pipe);
+            loop {
+                let text = match read_bounded_line(&mut reader, MAX_ERROR_LINE_BYTES) {
+                    Ok(Some(bytes)) => String::from_utf8_lossy(&bytes).trim().to_string(),
+                    Ok(None) => break,
+                    Err(err) if err.kind() == std::io::ErrorKind::InvalidData => continue,
+                    Err(_) => break,
+                };
+                if text.is_empty() {
+                    continue;
+                }
+                let mut kept = lines.lock().unwrap_or_else(PoisonError::into_inner);
+                if kept.len() == 50 {
+                    kept.remove(0);
+                }
+                kept.push(text.clone());
+                let _ = sender.send(text);
+            }
+        })
+    });
+    let started = Instant::now();
+    let status = loop {
+        while let Ok(text) = receiver.try_recv() {
+            line(&text);
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => break Ok(status),
+            Ok(None) => {}
+            Err(err) => break Err(format!("install-failed:{err}")),
+        }
+        if stop.load(Ordering::SeqCst) || started.elapsed() > deadline {
+            let _ = acp::session::agent_process::terminate_tree(child.id());
+            let _ = child.wait();
+            break Err(if stop.load(Ordering::SeqCst) {
+                "stopped".to_string()
+            } else {
+                "install-failed:timed out".to_string()
+            });
+        }
+        std::thread::sleep(POLL);
+    };
+    *job.pid.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    if let Some(handle) = pump {
+        let _ = handle.join();
+    }
+    let status = status?;
+    if status.success() {
+        return Ok(());
+    }
+    let kept = lines.lock().unwrap_or_else(PoisonError::into_inner);
+    Err(format!("install-failed:{}", adapter::failure_line(&kept)))
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    fn shell(script: &str) -> Command {
+        let mut command = Command::new("/bin/sh");
+        command
+            .arg("-c")
+            .arg(script)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        command
+    }
+
+    /// A line that is not UTF-8 (npm in a Windows code page) keeps the error stream read: the
+    /// reason printed after it reaches the failure.
+    #[test]
+    fn a_line_that_is_not_utf8_never_ends_the_reading() {
+        let job = SetupJob::default();
+        let failed = run_install_command(
+            shell("printf 'caf\\351\\n' >&2; echo 'npm error code E404' >&2; exit 1"),
+            &job,
+            &AtomicBool::new(false),
+            Duration::from_secs(60),
+            &|_| {},
+        );
+        assert_eq!(
+            failed,
+            Err("install-failed:npm error code E404".to_string())
+        );
+    }
+
+    /// Output on the standard stream, which nobody reads, never fills a pipe and holds npm: the
+    /// install ends when npm does, not at the time limit.
+    #[test]
+    fn output_nobody_reads_never_holds_the_install() {
+        let job = SetupJob::default();
+        let started = Instant::now();
+        let outcome = run_install_command(
+            shell(
+                "head -c 400000 /dev/zero; printf 'x\\377\\n' >&2; head -c 400000 /dev/zero | tr '\\0' 'y' >&2",
+            ),
+            &job,
+            &AtomicBool::new(false),
+            Duration::from_secs(20),
+            &|_| {},
+        );
+        assert_eq!(outcome, Ok(()));
+        assert!(started.elapsed() < Duration::from_secs(20));
+    }
+
+    #[test]
+    fn stop_ends_the_command_and_answers_stopped() {
+        let job = SetupJob::default();
+        let stop = Arc::new(AtomicBool::new(false));
+        let pressed = Arc::clone(&stop);
+        let presser = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            pressed.store(true, Ordering::SeqCst);
+        });
+        let outcome = run_install_command(
+            shell("sleep 30"),
+            &job,
+            &stop,
+            Duration::from_secs(60),
+            &|_| {},
+        );
+        presser.join().unwrap();
+        assert_eq!(outcome, Err("stopped".to_string()));
     }
 }

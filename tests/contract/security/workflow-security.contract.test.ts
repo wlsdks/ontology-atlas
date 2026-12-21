@@ -1038,7 +1038,7 @@ function linuxBuildProblems(release: string): string[] {
   check(stepNamed(block, "Let Git read the checkout as the container's root").includes('git config --global --add safe.directory "$GITHUB_WORKSPACE"\n'), "Git may refuse the checkout as dubious ownership");
   check(secretsIn(block).length === 0 && !block.includes("TAURI_SIGNING"), "build-linux reads a secret or names the updater key");
   check(JSON.stringify(usesOf(block)) === JSON.stringify(["actions/checkout", "actions/setup-node", "dtolnay/rust-toolchain", "actions/download-artifact", "actions/upload-artifact"]), `build-linux uses ${usesOf(block).join(", ")}`);
-  check(stepNamed(block, "Build the Linux packages").includes("        run: pnpm tauri build --bundles appimage,deb,rpm\n"), "the Linux build command changed");
+  check(stepNamed(block, "Build the Linux packages").includes("        run: pnpm tauri build --bundles appimage,deb,rpm -- --locked\n"), "the Linux build command changed");
   check(!/createUpdaterArtifacts|--config/.test(stepNamed(block, "Build the Linux packages")), "the Linux build overrides the config");
   check(inOrder(block, ["Embed the static MCP program as the sidecar", "Seed the AppImage tools pinned by SHA-256", "Build the Linux packages", "Repack the AppImage to use the host's libwayland", "Stage the Linux packages under their public names", "Refuse a program that needs a glibc newer than 2.35", "Upload the unsigned Linux packages"]), "build-linux steps are out of order or missing");
 
@@ -1237,7 +1237,7 @@ describe("Linux release jobs", () => {
     ["the smoke runs its steps under sh", linuxSmokeProblems, (s) => plant(s, /(smoke-linux:[\s\S]*?)    defaults: \{ run: \{ shell: bash \} \}\n/, "$1")],
     ["the build moves to Ubuntu 24.04", linuxBuildProblems, (s) => plant(s, /(build-linux:[\s\S]*?image: )ubuntu:22\.04/, "$1ubuntu:24.04")],
     ["the build receives the updater key", linuxBuildProblems, (s) => plant(s, "          XDG_CACHE_HOME: /opt/appimage-tools\n", "          XDG_CACHE_HOME: /opt/appimage-tools\n          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n")],
-    ["the build turns updater artifacts on", linuxBuildProblems, (s) => plant(s, "run: pnpm tauri build --bundles appimage,deb,rpm\n", "run: pnpm tauri build --bundles appimage,deb,rpm --config '{\"bundle\":{\"createUpdaterArtifacts\":true}}'\n")],
+    ["the build turns updater artifacts on", linuxBuildProblems, (s) => plant(s, "run: pnpm tauri build --bundles appimage,deb,rpm -- --locked\n", "run: pnpm tauri build --bundles appimage,deb,rpm --config '{\"bundle\":{\"createUpdaterArtifacts\":true}}' -- --locked\n")],
     ["a seeded tool goes unchecked", linuxBuildProblems, (s) => plant(s, 'echo "$3  $2" | sha256sum --check --strict', "true")],
     ["a tool loses its pin", linuxBuildProblems, (s) => plant(s, /("\$tools\/linuxdeploy-plugin-gtk\.sh") [0-9a-f]{64}/, "$1")],
     ["a tool comes from master", linuxBuildProblems, (s) => plant(s, "linuxdeploy-plugin-gtk/dda522bce37387f1b853d9095713bfaa924c8423/", "linuxdeploy-plugin-gtk/master/")],

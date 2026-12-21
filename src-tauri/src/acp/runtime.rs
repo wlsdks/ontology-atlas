@@ -303,54 +303,24 @@ pub(crate) fn acp_install_cli(
         command
             .args(acp::install::cli::managed_install_args(package, &app_data))
             .env("PATH", &child_path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        // Stream stderr instead of `.output()`, which returns only at exit; the tool's own
-        // lines are pushed, never invented percentages.
-        let mut child = command
-            .spawn()
-            .map_err(|err| format!("install-failed:{err}"))?;
-        let stderr_pipe = child.stderr.take();
-        let tail = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
-        let pump = stderr_pipe.map(|pipe| {
-            let app = app.clone();
-            let runtime_id = runtime_id.clone();
-            let tail = std::sync::Arc::clone(&tail);
-            std::thread::spawn(move || {
-                use std::io::BufRead;
-                for line in std::io::BufReader::new(pipe).lines().map_while(Result::ok) {
-                    let trimmed = line.trim();
-                    if trimmed.is_empty() {
-                        continue;
-                    }
-                    if let Ok(mut slot) = tail.lock() {
-                        slot.clear();
-                        slot.push_str(trimmed);
-                    }
-                    emit_install_progress(
-                        &app,
-                        &runtime_id,
-                        "cli",
-                        "installing",
-                        None,
-                        None,
-                        Some(trimmed.to_string()),
-                    );
-                }
-            })
-        });
-        let status = child
-            .wait()
-            .map_err(|err| format!("install-failed:{err}"))?;
-        if let Some(handle) = pump {
-            let _ = handle.join();
-        }
-        if !status.success() {
-            // Only the last line; hundreds of npm lines are not guidance.
-            let last = tail.lock().map(|slot| slot.clone()).unwrap_or_default();
+            .stdin(Stdio::null());
+        // The tool's own lines are pushed as they come, never invented percentages.
+        let line = |text: &str| {
+            emit_install_progress(
+                &app,
+                &runtime_id,
+                "cli",
+                "installing",
+                None,
+                None,
+                Some(text.to_string()),
+            );
+        };
+        if let Err(failure) =
+            acp::install::setup::commands::run_doctor_install(&app, &runtime_id, command, &line)
+        {
             emit_install_progress(&app, &runtime_id, "cli", "failed", None, None, None);
-            return Err(format!("install-failed:{last}"));
+            return Err(failure);
         }
 
         // Report re-verifying, then the verified value.
