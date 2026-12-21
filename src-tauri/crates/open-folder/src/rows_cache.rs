@@ -135,7 +135,7 @@ impl KeptRows {
         if unasked.is_empty() {
             return;
         }
-        let asked: Vec<String> = unasked.iter().map(|path| path.to_string()).collect();
+        let asked: Vec<String> = unasked.iter().map(ToString::to_string).collect();
         for (path, looked) in unasked.into_iter().zip(store.look_up(&asked)) {
             match looked {
                 Looked::Hit(value) => {
@@ -249,7 +249,7 @@ fn stored(row: &DocumentRow) -> Option<StoredRow> {
         slug: row.slug.to_string(),
         title: row.title.to_string(),
         description: row.description.as_deref().map(str::to_string),
-        tags: row.tags.iter().map(|tag| tag.to_string()).collect(),
+        tags: row.tags.iter().map(ToString::to_string).collect(),
         frontmatter,
         definition_preview: row.definition_preview.as_deref().map(str::to_string),
         definition_unread: row.definition_unread,
@@ -267,7 +267,7 @@ fn stored(row: &DocumentRow) -> Option<StoredRow> {
                 areas.abilities_total,
             ]
         }),
-        links_out: row.links_out.iter().map(|link| link.to_string()).collect(),
+        links_out: row.links_out.iter().map(ToString::to_string).collect(),
         mtime: row.mtime,
     })
 }

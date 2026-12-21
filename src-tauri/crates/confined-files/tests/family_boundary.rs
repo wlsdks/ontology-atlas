@@ -646,6 +646,15 @@ const PLANTED: [(&str, &str); 11] = [
 const CLEAN: &str = "use std::path::{Path, PathBuf};\nuse std::io::Write;\n\
 pub fn f(p: &Path) -> PathBuf { let mut out = Vec::new(); let _ = out.write(b\"x\"); p.join(\"a\") }\n";
 
+/// The workspace's own XML crate version, so `--offline` finds it in every target's cache.
+fn workspace_xml_version() -> &'static str {
+    include_str!("../../raw-source-text/Cargo.toml")
+        .lines()
+        .find_map(|line| line.strip_prefix("quick-xml = \""))
+        .and_then(|rest| rest.strip_suffix('"'))
+        .expect("raw-source-text names its quick-xml version")
+}
+
 #[test]
 fn clippy_with_the_shared_file_refuses_every_planted_way_to_reach_the_disk() {
     let work = tempfile::tempdir().expect("temp dir");
@@ -654,9 +663,11 @@ fn clippy_with_the_shared_file_refuses_every_planted_way_to_reach_the_disk() {
     fs::create_dir_all(source.join("elsewhere")).expect("folders");
     fs::write(
         krate.join("Cargo.toml"),
-        // The version the workspace locks, taken from the local cache (`--offline` below).
-        "[package]\nname = \"planted\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n\
-[dependencies]\nquick-xml = \"=0.41.0\"\n\n[workspace]\n",
+        format!(
+            "[package]\nname = \"planted\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n\
+[dependencies]\nquick-xml = \"={}\"\n\n[workspace]\n",
+            workspace_xml_version()
+        ),
     )
     .expect("manifest");
     let mut lib = String::new();
@@ -1071,7 +1082,7 @@ fn structure_offences(metadata: &Value) -> Vec<String> {
     offences
 }
 
-fn placed_package(name: &str, atlas: Value, dependencies: &[(&str, Option<&str>)]) -> Value {
+fn placed_package(name: &str, atlas: &Value, dependencies: &[(&str, Option<&str>)]) -> Value {
     let mut placed = package(name, dependencies);
     if let Some(fields) = placed.as_object_mut() {
         fields.insert("metadata".to_string(), json!({ "atlas": atlas }));
@@ -1087,7 +1098,7 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
     let foundation = json!({ "kind": "foundation", "domain": "vault" });
 
     let no_kind = json!({ "packages": [
-        placed_package("brand-new-rule", json!({ "domain": "vault" }), &[]),
+        placed_package("brand-new-rule", &json!({ "domain": "vault" }), &[]),
         package("no-table-at-all", &[]),
     ]});
     let offences = structure_offences(&no_kind);
@@ -1106,8 +1117,8 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
     );
 
     let service_to_service = json!({ "packages": [
-        placed_package("turn-engine", service.clone(), &[("standing-work", None)]),
-        placed_package("standing-work", service.clone(), &[]),
+        placed_package("turn-engine", &service.clone(), &[("standing-work", None)]),
+        placed_package("standing-work", &service, &[]),
     ]});
     let offences = structure_offences(&service_to_service);
     assert_eq!(offences.len(), 1, "{offences:?}");
@@ -1117,8 +1128,8 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
     );
 
     let unlisted_rule_edge = json!({ "packages": [
-        placed_package("source-scan", rule("connected-source"), &[("wiki-pages", None)]),
-        placed_package("wiki-pages", rule("library"), &[]),
+        placed_package("source-scan", &rule("connected-source"), &[("wiki-pages", None)]),
+        placed_package("wiki-pages", &rule("library"), &[]),
     ]});
     let offences = structure_offences(&unlisted_rule_edge);
     assert_eq!(offences.len(), 1, "{offences:?}");
@@ -1130,24 +1141,24 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
     );
 
     let upward = json!({ "packages": [
-        placed_package("confined-files", foundation.clone(), &[("source-scan", None)]),
-        placed_package("source-scan", rule("connected-source"), &[]),
+        placed_package("confined-files", &foundation, &[("source-scan", None)]),
+        placed_package("source-scan", &rule("connected-source"), &[]),
     ]});
     assert_eq!(structure_offences(&upward).len(), 1);
 
     let unknown = json!({ "packages": [
-        placed_package("odd", json!({ "kind": "helper", "domain": "elsewhere" }), &[]),
+        placed_package("odd", &json!({ "kind": "helper", "domain": "elsewhere" }), &[]),
     ]});
     assert_eq!(structure_offences(&unknown).len(), 2);
 
     let fine = json!({ "packages": [
-        placed_package("source-reads", rule("connected-source"), &[("source-scan", None), ("confined-files", None)]),
-        placed_package("source-scan", rule("connected-source"), &[("wiki-pages", Some("dev"))]),
-        placed_package("wiki-pages", rule("library"), &[]),
-        placed_package("confined-files", foundation, &[("confined-files", Some("dev"))]),
-        placed_package("agent-undo", json!({ "kind": "foundation", "domain": "record" }), &[("confined-files", None)]),
-        placed_package("turn-engine", service, &[("source-reads", None), ("confined-files", None)]),
-        placed_package("ontology-atlas", json!({ "kind": "program", "domain": "shell" }), &[("turn-engine", None), ("tauri", None)]),
+        placed_package("source-reads", &rule("connected-source"), &[("source-scan", None), ("confined-files", None)]),
+        placed_package("source-scan", &rule("connected-source"), &[("wiki-pages", Some("dev"))]),
+        placed_package("wiki-pages", &rule("library"), &[]),
+        placed_package("confined-files", &foundation, &[("confined-files", Some("dev"))]),
+        placed_package("agent-undo", &json!({ "kind": "foundation", "domain": "record" }), &[("confined-files", None)]),
+        placed_package("turn-engine", &service, &[("source-reads", None), ("confined-files", None)]),
+        placed_package("ontology-atlas", &json!({ "kind": "program", "domain": "shell" }), &[("turn-engine", None), ("tauri", None)]),
     ]});
     assert_eq!(structure_offences(&fine), Vec::<String>::new());
 }
@@ -1320,7 +1331,7 @@ fn the_register_in_the_architecture_document_is_generated() {
         register_span(&document).expect("docs/ARCHITECTURE.md has the register's two markers");
     let expected = register(&workspace_metadata(), &root);
     if std::env::var_os("ATLAS_WRITE_REGISTER").is_some() {
-        let mut written = document.clone();
+        let mut written = document;
         written.replace_range(span, &expected);
         fs::write(&path, written).expect("write docs/ARCHITECTURE.md");
         return;

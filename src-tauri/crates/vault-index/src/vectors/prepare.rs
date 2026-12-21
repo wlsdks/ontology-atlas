@@ -48,10 +48,7 @@ impl PrepareProgress {
     }
     /// The file being read now, relative to the vault root.
     pub fn reading(&self) -> String {
-        self.reading
-            .lock()
-            .map(|path| path.clone())
-            .unwrap_or_default()
+        self.reading.lock().map_or_default(|path| path.clone())
     }
     /// Stops the run: `plan` before its next file batch, `prepare` before its next batch is sent;
     /// everything already written stays.
@@ -85,15 +82,15 @@ pub enum PrepareError<E> {
 
 impl<E> From<Error> for PrepareError<E> {
     fn from(error: Error) -> Self {
-        PrepareError::Index(error)
+        Self::Index(error)
     }
 }
 
 impl<E> From<WriteError> for PrepareError<E> {
     fn from(error: WriteError) -> Self {
         match error {
-            WriteError::Deleted => PrepareError::Deleted,
-            WriteError::Index(error) => PrepareError::Index(error),
+            WriteError::Deleted => Self::Deleted,
+            WriteError::Index(error) => Self::Index(error),
         }
     }
 }
@@ -101,11 +98,11 @@ impl<E> From<WriteError> for PrepareError<E> {
 impl<E: std::fmt::Display> std::fmt::Display for PrepareError<E> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            PrepareError::Index(error) => error.fmt(f),
-            PrepareError::Embed(error) => write!(f, "search by meaning: {error}"),
-            PrepareError::Refused(refusal) => write!(f, "search by meaning refused {refusal}"),
-            PrepareError::Stopped => f.write_str("search by meaning: stopped"),
-            PrepareError::Deleted => f.write_str("search by meaning: deleted while preparing"),
+            Self::Index(error) => error.fmt(f),
+            Self::Embed(error) => write!(f, "search by meaning: {error}"),
+            Self::Refused(refusal) => write!(f, "search by meaning refused {refusal}"),
+            Self::Stopped => f.write_str("search by meaning: stopped"),
+            Self::Deleted => f.write_str("search by meaning: deleted while preparing"),
         }
     }
 }
@@ -128,10 +125,10 @@ static PREPARING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 pub(super) struct PreparingGuard(PathBuf);
 
 impl PreparingGuard {
-    pub(super) fn take(dir: &Path) -> crate::Result<PreparingGuard> {
+    pub(super) fn take(dir: &Path) -> crate::Result<Self> {
         let mut running = PREPARING
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if running.iter().any(|folder| folder == dir) {
             return Err(Error::Io(io::Error::new(
                 io::ErrorKind::ResourceBusy,
@@ -139,7 +136,7 @@ impl PreparingGuard {
             )));
         }
         running.push(dir.to_path_buf());
-        Ok(PreparingGuard(dir.to_path_buf()))
+        Ok(Self(dir.to_path_buf()))
     }
 }
 
@@ -147,7 +144,7 @@ impl Drop for PreparingGuard {
     fn drop(&mut self) {
         PREPARING
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .retain(|folder| folder != &self.0);
     }
 }

@@ -22,7 +22,7 @@ pub(crate) const MANAGED_NODE: Option<ManagedNodeArtifact> = Some(ManagedNodeArt
     platform: "darwin-arm64",
     filename: "node-v24.22.1-darwin-arm64.tar.gz",
     sha256: "89c682593d76cd44233fa53b1563264e7de9cbb189cad169135c5b4fadfbc0a7",
-    bytes: 53062778,
+    bytes: 53_062_778,
 });
 
 #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
@@ -30,7 +30,7 @@ pub(crate) const MANAGED_NODE: Option<ManagedNodeArtifact> = Some(ManagedNodeArt
     platform: "darwin-x64",
     filename: "node-v24.22.1-darwin-x64.tar.gz",
     sha256: "d132557e7ee2b85af08b0c8c34338e65c6430f2238d01f727728ef42dc83b035",
-    bytes: 54382566,
+    bytes: 54_382_566,
 });
 
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
@@ -38,7 +38,7 @@ pub(crate) const MANAGED_NODE: Option<ManagedNodeArtifact> = Some(ManagedNodeArt
     platform: "win-x64",
     filename: "node-v24.22.1-win-x64.zip",
     sha256: "d2046d28c2c3dcd211ac5145c0bf30e2047ef9dfb306693c8c6e2eccd8b95fa5",
-    bytes: 37748064,
+    bytes: 37_748_064,
 });
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -46,7 +46,7 @@ pub(crate) const MANAGED_NODE: Option<ManagedNodeArtifact> = Some(ManagedNodeArt
     platform: "linux-x64",
     filename: "node-v24.22.1-linux-x64.tar.gz",
     sha256: "eb6728e77c576a35162c122c45ccadf224d89ff00abc8dae46cc2897c6002d7c",
-    bytes: 58290700,
+    bytes: 58_290_700,
 });
 
 #[cfg(not(any(
@@ -140,7 +140,7 @@ pub(crate) fn ensure_managed_node(
             url,
             dest,
             artifact.bytes,
-            std::time::Duration::from_secs(660),
+            std::time::Duration::from_mins(11),
             stop,
             report,
         )

@@ -106,9 +106,10 @@ fn has_kind(document: &LoadedDocument, wanted: &str) -> bool {
 fn filter_refusal(error: FilterError) -> ToolError {
     match error {
         // A filter that cannot be read is the call's to fix, like a name the filter does not allow.
-        FilterError::Unreadable(message) => ToolError::invalid(message),
         // A filter too large to read safely names the argument, like any refused argument.
-        FilterError::TooLarge(message) => ToolError::invalid(message),
+        FilterError::Unreadable(message) | FilterError::TooLarge(message) => {
+            ToolError::invalid(message)
+        }
         FilterError::NotAllowed {
             what,
             received,
@@ -126,6 +127,10 @@ fn count(number: f64) -> usize {
     number as usize
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutput, ToolError> {
     let kind = optional_non_blank_text(arguments, "kind")?;
     let kind = match &kind {
@@ -177,15 +182,14 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         })
         .collect();
     // The best mention first; without `mentions`, the slug order alone.
-    let ranked: Vec<(&LoadedDocument, Option<Found>)> = match &mentions {
-        Some(text) => mentions_ranking::rank(documents, &selected, text)?
+    let ranked: Vec<(&LoadedDocument, Option<Found>)> = if let Some(text) = &mentions {
+        mentions_ranking::rank(documents, &selected, text)?
             .into_iter()
             .map(|(document, found)| (document, Some(found)))
-            .collect(),
-        None => {
-            selected.sort_by(|left, right| compare_text(left.slug(), right.slug()));
-            selected.iter().map(|document| (*document, None)).collect()
-        }
+            .collect()
+    } else {
+        selected.sort_by(|left, right| compare_text(left.slug(), right.slug()));
+        selected.iter().map(|document| (*document, None)).collect()
     };
     if offset > ranked.len() {
         return Err(ToolError::invalid(format!(

@@ -343,7 +343,7 @@ fn named_concept(
 ) -> ConceptRow {
     let in_folder = folder_reference(reference)
         .filter(|found| key.kind().is_none_or(|kind| kind == found.kind));
-    let kind = key.kind().unwrap_or(match (key, &in_folder) {
+    let kind = key.kind().unwrap_or_else(|| match (key, &in_folder) {
         (RelationKey::Relates, _) => "unknown",
         (_, Some(found)) => found.kind,
         (RelationKey::Dependencies | RelationKey::Broader, None) => {

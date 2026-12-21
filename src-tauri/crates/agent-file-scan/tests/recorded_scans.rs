@@ -130,7 +130,7 @@ fn every_recorded_repository_scans_to_the_recorded_answer() {
                 }
             }
             (Err(refusal), None) => {
-                assert_eq!(Some(refusal.code()), case.error.as_deref(), "{}", case.name)
+                assert_eq!(Some(refusal.code()), case.error.as_deref(), "{}", case.name);
             }
             _ => panic!("{}: {scan:?}", case.name),
         }

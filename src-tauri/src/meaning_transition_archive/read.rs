@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use super::confined::read_confined;
 use super::envelope::{artifact_file_name, digest_hex, validate_digest, validate_record_file_name};
 use super::{

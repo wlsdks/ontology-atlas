@@ -320,8 +320,7 @@ pub fn summary_freshness(
         )
     } else {
         format!(
-            "{} summary node(s) declare a membership that changed after their description was last written. Nothing is blocked; read each against the nodes it contains and re-judge the body.{unread}",
-            behind
+            "{behind} summary node(s) declare a membership that changed after their description was last written. Nothing is blocked; read each against the nodes it contains and re-judge the body.{unread}"
         )
     };
     SummaryFreshness {

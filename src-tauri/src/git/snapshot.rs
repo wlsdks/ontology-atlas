@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use serde::Serialize;
 use std::path::Path;
 
@@ -42,6 +46,10 @@ pub struct PushOnlyOutcome {
     guidance: Option<String>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Push exactly the displayed commit to its displayed branch destination, without recording files.
 #[tauri::command(async)]
 pub fn git_push_only(
@@ -151,8 +159,7 @@ pub fn git_push_only(
                 &repo_root,
                 &["branch", "--set-upstream-to", &tracking, &expected_branch],
             )
-            .map(|result| result.success)
-            .unwrap_or(false)
+            .is_ok_and(|result| result.success)
         } else {
             true
         };

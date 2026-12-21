@@ -214,9 +214,10 @@ fn hash_changed_file(
 }
 
 fn head_commit(root: &Path) -> String {
-    run(root, &["rev-parse", "--quiet", "--verify", "HEAD"])
-        .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_string())
-        .unwrap_or_else(|_| NO_COMMITS_YET.to_string())
+    run(root, &["rev-parse", "--quiet", "--verify", "HEAD"]).map_or_else(
+        |_| NO_COMMITS_YET.to_string(),
+        |bytes| String::from_utf8_lossy(&bytes).trim().to_string(),
+    )
 }
 
 pub fn inspect_git_state(

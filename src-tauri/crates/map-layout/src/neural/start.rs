@@ -106,7 +106,7 @@ impl Tree {
         for list in &mut held {
             list.sort_by(|&a, &b| by_id(concepts[a].0, concepts[b].0));
         }
-        Tree {
+        Self {
             held,
             weight: vec![None; concepts.len()],
         }

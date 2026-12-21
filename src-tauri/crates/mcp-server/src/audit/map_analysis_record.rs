@@ -180,13 +180,14 @@ impl MapAnalysisRecorder {
         let counts = match &self.current {
             Some(current) => current.counts.clone(),
             None => pressed
-                .or(analyses.last())
-                .map(counts_of)
-                .unwrap_or_default(),
+                .or_else(|| analyses.last())
+                .map_or_default(counts_of),
         };
         let number = pressed
-            .map(|analysis| analysis.number)
-            .unwrap_or_else(|| analyses.last().map_or(0, |analysis| analysis.number) + 1)
+            .map_or_else(
+                || analyses.last().map_or(0, |analysis| analysis.number) + 1,
+                |analysis| analysis.number,
+            )
             .min(COUNT_MAX);
         let resumed = press
             .and_then(|id| {
@@ -351,12 +352,7 @@ mod tests {
             }),
             read_press: {
                 let press = Arc::clone(&press);
-                Box::new(move |_, _| {
-                    press
-                        .lock()
-                        .map(|held| held.clone())
-                        .unwrap_or(PressRead::Unknown)
-                })
+                Box::new(move |_, _| press.lock().map_or(PressRead::Unknown, |held| held.clone()))
             },
         };
         let recorder =
@@ -394,7 +390,7 @@ mod tests {
             }),
             areas: None,
         };
-        let measured = counted.clone();
+        let measured = counted;
         assert_eq!(
             rig.recorder
                 .record(

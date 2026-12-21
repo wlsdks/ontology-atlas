@@ -40,7 +40,7 @@ fn an_offered_file_swapped_for_a_link_to_a_secret_copies_nothing() {
 
     fs::remove_file(&spec).unwrap();
     std::os::unix::fs::symlink(&secret, &spec).unwrap();
-    let results = import_offered(&vault, vec![offer.files[0].path.clone()]);
+    let results = import_offered(&vault, &[offer.files[0].path.clone()]);
     assert_eq!(
         results[0].reason.as_deref(),
         Some("source-changed-since-offered")
@@ -67,7 +67,7 @@ fn an_offered_files_folder_swapped_for_a_link_copies_nothing() {
 
     fs::remove_dir_all(dropped.join("inner")).unwrap();
     std::os::unix::fs::symlink(planted.parent().unwrap(), dropped.join("inner")).unwrap();
-    let results = import_offered(&vault, vec![offer.files[0].path.clone()]);
+    let results = import_offered(&vault, &[offer.files[0].path.clone()]);
     assert_eq!(
         results[0].reason.as_deref(),
         Some("source-changed-since-offered")
@@ -98,7 +98,7 @@ fn a_fifo_is_never_offered_and_one_swapped_in_never_hangs_the_copy() {
     let offer = dropped::offer_dropped_paths(std::slice::from_ref(&spec));
     fs::remove_file(&spec).unwrap();
     make_fifo(&spec);
-    let results = import_offered(&vault, vec![offer.files[0].path.clone()]);
+    let results = import_offered(&vault, &[offer.files[0].path.clone()]);
     assert_eq!(
         results[0].reason.as_deref(),
         Some("source-changed-since-offered")

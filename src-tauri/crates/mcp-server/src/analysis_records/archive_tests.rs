@@ -81,8 +81,7 @@ fn a_metadata_line_the_format_cannot_hold_is_refused_in_the_one_sentence_whateve
     let refusal = |text: &str| {
         parse_record(text)
             .err()
-            .map(|fault| fault.to_string())
-            .unwrap_or_default()
+            .map_or_default(|fault| fault.to_string())
     };
     let unsupported = "Analysis metadata must use the supported JSON flow values.";
     assert_eq!(
@@ -104,10 +103,7 @@ fn a_metadata_line_the_format_cannot_hold_is_refused_in_the_one_sentence_whateve
 fn a_basis_of_five_thousand_documents_is_allowed() {
     let documents: Vec<String> = (0..5000)
         .map(|index| {
-            format!(
-                "{{\"slug\":\"capabilities/n{index:04}\",\"digest\":\"sha256:{:064x}\"}}",
-                index
-            )
+            format!("{{\"slug\":\"capabilities/n{index:04}\",\"digest\":\"sha256:{index:064x}\"}}")
         })
         .collect();
     let basis = format!(

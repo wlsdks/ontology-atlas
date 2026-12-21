@@ -90,7 +90,7 @@ impl RawSourcePath {
                 path: spelled.clone(),
             },
         })?;
-        Ok(Self { plain, spelled })
+        Ok(Self { spelled, plain })
     }
 
     /// The vault-relative path as the answer spells it.

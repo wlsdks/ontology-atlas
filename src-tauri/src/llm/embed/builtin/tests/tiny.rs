@@ -237,7 +237,7 @@ pub(super) fn encoder_from(vb: VarBuilder, tokenizer: &Path, max_tokens: usize) 
     let config = config();
     let model = XLMRobertaModel::new(&config, vb).unwrap();
     Encoder::from_parts(
-        infer::tokenizer(tokenizer, max_tokens).unwrap(),
+        infer::tokenizer(tokenizer).unwrap(),
         model,
         Device::Cpu,
         config.pad_token_id,
@@ -254,7 +254,7 @@ pub(super) fn encoder(tiny: &Tiny) -> Encoder {
 pub(super) fn sentences() -> Vec<String> {
     (0..23)
         .map(|n| {
-            (0..(1 + n * 3 % 17))
+            (0..=(n * 3 % 17))
                 .map(|k| WORDS[(n * 7 + k * 5) % WORDS.len()])
                 .collect::<Vec<_>>()
                 .join(" ")

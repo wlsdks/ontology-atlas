@@ -57,11 +57,10 @@ fn decomposed_hangul_embeds_exactly_like_composed_hangul() {
     let tiny = tiny::tiny("nfc");
     let encoder = tiny::encoder(&tiny);
     let composed = "검색 의미 문서 찾기 한국어";
-    let decomposed: String = {
-        let mut normalized = tokenizers::NormalizedString::from(composed);
-        normalized.nfd();
-        normalized.get().to_string()
-    };
+    let decomposed =
+        tokenizers::pipeline::Normalize::normalize(&tokenizers::normalizers::NFD, composed)
+            .unwrap()
+            .into_owned();
     assert_ne!(decomposed, composed);
     assert_eq!(nfc(&decomposed), composed);
     let ids = encoder.encode(&[composed, &decomposed]).unwrap();

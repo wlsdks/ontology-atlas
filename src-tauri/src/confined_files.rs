@@ -32,6 +32,10 @@ pub(crate) fn open_absolute_directory_no_follow(path: &Path) -> Result<fs::File,
     })
 }
 
+#[expect(
+    clippy::unnecessary_debug_formatting,
+    reason = "the quoted form keeps spaces and odd bytes in the path visible"
+)]
 pub(crate) fn open_or_create_relative_directory(
     root: &fs::File,
     relative_path: &Path,
@@ -65,10 +69,7 @@ pub(crate) fn open_or_create_relative_directory(
         }
         current = open_folder_at(&current, name.as_c_str(), FolderOpening::Listable).map_err(
             |(_, error)| {
-                format!(
-                    "target directory {:?} is a link or is not a directory: {error}",
-                    part
-                )
+                format!("target directory {part:?} is a link or is not a directory: {error}")
             },
         )?;
     }
@@ -288,18 +289,15 @@ pub(crate) fn write_entry_atomically_with_guard<T>(
         // Cannot fail for a `&CStr` name, but stays an error: a panic on the macOS main
         // thread aborts the app.
         // Shortened when the file's own name is long, so a name near 255 bytes still gets one.
-        let temporary_name = match std::ffi::CString::new(::confined_files::atomic_temporary_name(
+        let Ok(temporary_name) = std::ffi::CString::new(::confined_files::atomic_temporary_name(
             &printable_name,
             std::process::id(),
             nonce,
             sequence,
-        )) {
-            Ok(name) => name,
-            Err(_) => {
-                return Err(String::from(
-                    "temporary file name contained an unsupported NUL byte",
-                ));
-            }
+        )) else {
+            return Err(String::from(
+                "temporary file name contained an unsupported NUL byte",
+            ));
         };
         match create_new_file_at(parent, temporary_name.as_c_str(), create_mode) {
             Ok(file) => {
@@ -332,7 +330,7 @@ pub(crate) fn write_entry_atomically_with_guard<T>(
     if result.is_err() {
         let _ = remove_file_at(parent, &temporary_name);
     }
-    result.map_err(|error| format!("could not atomically replace {}: {error}", printable_name))
+    result.map_err(|error| format!("could not atomically replace {printable_name}: {error}"))
 }
 
 #[cfg(test)]
@@ -403,7 +401,7 @@ mod tests {
             create_first_free_entry_with(&parent, names, 0o600, |file| file.write_all(b"made"));
         fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
 
-        let (_, name) = published
+        let ((), name) = published
             .expect("the create answers success")
             .expect("the file was published");
         assert_eq!(name.to_str().unwrap(), "notes/new.md");

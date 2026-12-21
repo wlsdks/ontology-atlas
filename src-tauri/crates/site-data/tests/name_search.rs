@@ -9,9 +9,9 @@
     reason = "a test file: a bad case should fail the test loudly"
 )]
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use serde_json::{json, Value};
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
 
 const FIXTURE: &str =
     include_str!("../../../../src/shared/lib/open-vault/search-parity-fixture.json");

@@ -18,7 +18,7 @@ fn folder(files: &[(&str, &str)]) -> TestFolder {
     folder
 }
 
-fn request(root: &Path, page: &str, input: serde_json::Value) -> PageWriteRequest {
+fn request(root: &Path, page: &str, input: &serde_json::Value) -> PageWriteRequest {
     let root_path = root.to_string_lossy().to_string();
     PageWriteRequest {
         file_path: Some(format!("{root_path}/{page}")),
@@ -42,9 +42,13 @@ fn codes(request: &PageWriteRequest) -> Vec<String> {
 #[test]
 fn a_page_that_fits_and_cites_a_source_on_disk_is_ok() {
     let vault = folder(&[("sources/plan.pdf", "pdf")]);
-    let verdict = judge(&request(&vault, "wiki/plan.md", json!({ "content": GOOD })))
-        .unwrap()
-        .unwrap();
+    let verdict = judge(&request(
+        &vault,
+        "wiki/plan.md",
+        &json!({ "content": GOOD }),
+    ))
+    .unwrap()
+    .unwrap();
     assert!(verdict.ok, "{:?}", verdict.problems);
     assert_eq!(verdict.path, "wiki/plan.md");
     assert_eq!(verdict.text, GOOD);
@@ -54,7 +58,7 @@ fn a_page_that_fits_and_cites_a_source_on_disk_is_ok() {
 #[test]
 fn a_cited_source_deleted_from_the_folder_is_reported() {
     let vault = folder(&[("wiki/other.md", "x")]);
-    let asked = request(&vault, "wiki/plan.md", json!({ "content": GOOD }));
+    let asked = request(&vault, "wiki/plan.md", &json!({ "content": GOOD }));
     assert_eq!(codes(&asked), ["citation-target-missing"]);
 }
 
@@ -64,7 +68,7 @@ fn an_edit_is_applied_to_the_page_on_disk_at_the_request() {
     let asked = request(
         &vault,
         "wiki/plan.md",
-        json!({ "old_string": " [[src:sources/plan.pdf#p1]]", "new_string": "." }),
+        &json!({ "old_string": " [[src:sources/plan.pdf#p1]]", "new_string": "." }),
     );
     assert_eq!(codes(&asked), ["uncited-fact"]);
     assert_eq!(
@@ -75,7 +79,7 @@ fn an_edit_is_applied_to_the_page_on_disk_at_the_request() {
     let missing = request(
         &vault,
         "wiki/gone.md",
-        json!({ "old_string": "a", "new_string": "b" }),
+        &json!({ "old_string": "a", "new_string": "b" }),
     );
     assert!(judge(&missing).unwrap().is_none());
 }
@@ -99,11 +103,11 @@ fn describes_names_are_judged_against_the_documents_on_disk() {
     let fits = request(
         &vault,
         "wiki/next.md",
-        json!({ "content": linked("capabilities/login") }),
+        &json!({ "content": linked("capabilities/login") }),
     );
     assert!(codes(&fits).is_empty());
     for slug in ["capabilities/gone", "wiki/plan"] {
-        let asked = request(&vault, "wiki/next.md", json!({ "content": linked(slug) }));
+        let asked = request(&vault, "wiki/next.md", &json!({ "content": linked(slug) }));
         assert_eq!(codes(&asked), ["describes-target-missing"], "{slug}");
     }
     fs::write(
@@ -114,7 +118,7 @@ fn describes_names_are_judged_against_the_documents_on_disk() {
     let later = request(
         &vault,
         "wiki/next.md",
-        json!({ "content": linked("capabilities/gone") }),
+        &json!({ "content": linked("capabilities/gone") }),
     );
     assert!(codes(&later).is_empty(), "a concept written since is seen");
 }
@@ -122,7 +126,7 @@ fn describes_names_are_judged_against_the_documents_on_disk() {
 #[test]
 fn a_pass_judges_against_its_own_view_of_the_page_and_sources() {
     let vault = folder(&[("wiki/plan.md", "on disk")]);
-    let mut asked = request(&vault, "wiki/plan.md", json!({ "content": GOOD }));
+    let mut asked = request(&vault, "wiki/plan.md", &json!({ "content": GOOD }));
     asked.held = Some(HeldPageView {
         page: Some("held".to_string()),
         sources: vec!["sources/plan.pdf".to_string()],
@@ -135,15 +139,15 @@ fn a_pass_judges_against_its_own_view_of_the_page_and_sources() {
 #[test]
 fn a_read_a_file_outside_the_wiki_and_an_unknowable_edit_give_no_verdict() {
     let vault = folder(&[]);
-    let mut read = request(&vault, "wiki/plan.md", json!({ "content": GOOD }));
+    let mut read = request(&vault, "wiki/plan.md", &json!({ "content": GOOD }));
     read.tool_kind = Some("read".to_string());
     assert!(judge(&read).unwrap().is_none());
-    let note = request(&vault, "capabilities/x.md", json!({ "content": GOOD }));
+    let note = request(&vault, "capabilities/x.md", &json!({ "content": GOOD }));
     assert!(judge(&note).unwrap().is_none());
-    let mut elsewhere = request(&vault, "wiki/plan.md", json!({ "content": GOOD }));
+    let mut elsewhere = request(&vault, "wiki/plan.md", &json!({ "content": GOOD }));
     elsewhere.file_path = Some("/elsewhere/wiki/plan.md".to_string());
     assert!(judge(&elsewhere).unwrap().is_none());
-    let nothing = request(&vault, "wiki/plan.md", json!({ "content": 3 }));
+    let nothing = request(&vault, "wiki/plan.md", &json!({ "content": 3 }));
     assert!(judge(&nothing).unwrap().is_none());
 }
 
@@ -152,7 +156,7 @@ fn a_folder_the_person_did_not_grant_is_refused_before_anything_is_read() {
     let vault = folder(&[("sources/plan.pdf", "pdf")]);
     let other = TestFolder::canonical("page-judgement-granted");
     let scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&*other));
-    let asked = request(&vault, "wiki/plan.md", json!({ "content": GOOD }));
+    let asked = request(&vault, "wiki/plan.md", &json!({ "content": GOOD }));
     assert_eq!(
         judge(&asked).unwrap_err(),
         PageJudgementError::VaultRootNotGranted
@@ -168,7 +172,7 @@ fn a_page_that_is_not_text_is_unreadable_rather_than_new() {
     let asked = request(
         &vault,
         "wiki/plan.md",
-        json!({ "old_string": "a", "new_string": "b" }),
+        &json!({ "old_string": "a", "new_string": "b" }),
     );
     assert_eq!(
         judge(&asked).unwrap_err(),

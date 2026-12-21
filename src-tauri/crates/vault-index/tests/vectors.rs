@@ -67,7 +67,7 @@ fn prepare_all(vault: &TempVault, asked: &mut Vec<String>) -> Prepared {
         plan(vault),
         &PrepareProgress::default(),
         |texts: &[&str]| {
-            asked.extend(texts.iter().map(|text| text.to_string()));
+            asked.extend(texts.iter().map(ToString::to_string));
             Ok::<_, Infallible>(texts.iter().map(|text| fake(text)).collect())
         },
     )
@@ -682,7 +682,7 @@ fn a_stopped_build_resumes_wiki_first_without_asking_twice() {
     let progress = PrepareProgress::default();
     let mut asked: Vec<String> = Vec::new();
     let outcome = vectors::prepare(plan_taken, &progress, |texts: &[&str]| {
-        asked.extend(texts.iter().map(|text| text.to_string()));
+        asked.extend(texts.iter().map(ToString::to_string));
         progress.request_stop();
         assert!(progress.reading().starts_with("wiki/"));
         Ok::<_, Infallible>(texts.iter().map(|text| fake(text)).collect())
@@ -889,7 +889,7 @@ fn a_file_changed_between_plan_and_prepare_sends_only_what_it_holds() {
     write(&vault, "a.md", &format!("{one}\n\n{new}\n"));
     let mut asked = Vec::new();
     let prepared = vectors::prepare(taken, &PrepareProgress::default(), |texts: &[&str]| {
-        asked.extend(texts.iter().map(|text| text.to_string()));
+        asked.extend(texts.iter().map(ToString::to_string));
         Ok::<_, Infallible>(texts.iter().map(|text| fake(text)).collect())
     })
     .unwrap();
@@ -1347,7 +1347,7 @@ fn a_removal_after_another_plan_gave_its_id_to_a_new_file_leaves_that_file() {
         }
     }
     let other = store.clone();
-    let kept_by_other = kept.clone();
+    let kept_by_other = kept;
     pause::at(Point::AfterPlanBatch, &dir, move || {
         let conn = rusqlite::Connection::open(&other).unwrap();
         conn.execute(

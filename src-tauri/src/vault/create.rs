@@ -20,9 +20,9 @@ pub(crate) async fn create_vault_text_file(
     run_blocking(move || {
         crate::agent_undo::person_write(&root_path, &relative_path, || {
             create_vault_text_file_after_validation(
-                root_path.clone(),
-                relative_path.clone(),
-                content,
+                &root_path.clone(),
+                &relative_path.clone(),
+                &content,
                 || {},
             )
         })
@@ -31,17 +31,17 @@ pub(crate) async fn create_vault_text_file(
 }
 
 fn create_vault_text_file_after_validation(
-    root_path: String,
-    relative_path: String,
-    content: String,
+    root_path: &str,
+    relative_path: &str,
+    content: &str,
     after_validation: impl FnOnce(),
 ) -> Result<bool, String> {
     #[cfg(unix)]
     {
-        let root = canonical_root(&root_path)?;
-        let relative = normalize_relative_path(&relative_path)?;
+        let root = canonical_root(root_path)?;
+        let relative = normalize_relative_path(relative_path)?;
         let parent_relative = relative.parent().unwrap_or_else(|| Path::new(""));
-        resolve_directory_target_inside(&root_path, &parent_relative.to_string_lossy())?;
+        resolve_directory_target_inside(root_path, &parent_relative.to_string_lossy())?;
         let target = root.join(&relative);
         match fs::symlink_metadata(&target) {
             Ok(metadata) if metadata.file_type().is_symlink() => {
@@ -52,15 +52,15 @@ fn create_vault_text_file_after_validation(
             Err(error) => return Err(error.to_string()),
         }
         let root_handle = confined_files::open_absolute_directory_no_follow(&root)?;
-        let (parent, file_name) = confined_files::open_entry_parent(&root_handle, &relative_path)?;
+        let (parent, file_name) = confined_files::open_entry_parent(&root_handle, relative_path)?;
         after_validation();
-        confined_files::create_entry_atomically(&parent, &file_name, &content, 0o666)
+        confined_files::create_entry_atomically(&parent, &file_name, content, 0o666)
     }
     #[cfg(not(unix))]
     {
-        let path = resolve_write_target_inside(&root_path, &relative_path)?;
+        let path = resolve_write_target_inside(root_path, relative_path)?;
         after_validation();
-        create_text_exclusively(&path, &content)
+        create_text_exclusively(&path, content)
     }
 }
 
@@ -100,7 +100,7 @@ fn create_text_exclusively_with(
                 created = Some((temporary, file));
                 break;
             }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error.to_string()),
         }
     }
@@ -140,9 +140,9 @@ mod create_only_tests {
         let target = vault.join("wiki/answers/answer.md");
         let create = |text: &str| {
             create_vault_text_file_after_validation(
-                vault.to_string_lossy().into_owned(),
-                "wiki/answers/answer.md".into(),
-                text.into(),
+                &vault.to_string_lossy(),
+                "wiki/answers/answer.md",
+                text,
                 || {},
             )
         };
@@ -162,9 +162,9 @@ mod create_only_tests {
         let vault = base.join("vault");
         let target = vault.join("wiki/answers/answer.md");
         let created = create_vault_text_file_after_validation(
-            vault.to_string_lossy().into_owned(),
-            "wiki/answers/answer.md".into(),
-            "late writer".into(),
+            &vault.to_string_lossy(),
+            "wiki/answers/answer.md",
+            "late writer",
             || fs::write(&target, "racing writer").unwrap(),
         )
         .unwrap();
@@ -186,9 +186,9 @@ mod create_only_tests {
                 let barrier = barrier.clone();
                 std::thread::spawn(move || {
                     create_vault_text_file_after_validation(
-                        root,
-                        "wiki/answers/answer.md".into(),
-                        text.into(),
+                        &root,
+                        "wiki/answers/answer.md",
+                        text,
                         || {
                             barrier.wait();
                         },
@@ -221,18 +221,18 @@ mod create_only_tests {
         symlink(outside.join("answer.md"), vault.join("linked.md")).unwrap();
         assert!(
             create_vault_text_file_after_validation(
-                vault.to_string_lossy().into_owned(),
-                "linked.md".into(),
-                "must not land".into(),
+                &vault.to_string_lossy(),
+                "linked.md",
+                "must not land",
                 || {}
             )
             .is_err()
         );
         assert!(
             create_vault_text_file_after_validation(
-                vault.to_string_lossy().into_owned(),
-                "../outside/answer.md".into(),
-                "must not land".into(),
+                &vault.to_string_lossy(),
+                "../outside/answer.md",
+                "must not land",
                 || {}
             )
             .is_err()
@@ -241,9 +241,9 @@ mod create_only_tests {
         let parked = vault.join("wiki/parked");
         assert!(
             create_vault_text_file_after_validation(
-                vault.to_string_lossy().into_owned(),
-                "wiki/answers/answer.md".into(),
-                "inside complete".into(),
+                &vault.to_string_lossy(),
+                "wiki/answers/answer.md",
+                "inside complete",
                 || {
                     fs::rename(&parent, &parked).unwrap();
                     symlink(&outside, &parent).unwrap();

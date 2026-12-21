@@ -246,8 +246,7 @@ impl Store {
 
     pub(crate) fn dismissed(&self, key: &str) -> Vec<Dismissed> {
         read_json::<DismissedFile>(&self.repo_dir(key).join(DISMISSED))
-            .map(|file| file.dismissed)
-            .unwrap_or_default()
+            .map_or_default(|file| file.dismissed)
     }
 
     pub(crate) fn save_dismissed(&self, key: &str, dismissed: Vec<Dismissed>) -> io::Result<()> {

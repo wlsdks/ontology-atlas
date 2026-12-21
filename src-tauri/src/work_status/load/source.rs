@@ -43,7 +43,7 @@ pub(crate) struct CpuTicks {
 
 impl CpuTicks {
     /// The cores busy on average between `earlier` and this read. O(1).
-    pub(crate) fn cores_since(&self, earlier: &CpuTicks) -> Option<f64> {
+    pub(crate) fn cores_since(&self, earlier: &Self) -> Option<f64> {
         let busy: u64 = self
             .busy
             .iter()

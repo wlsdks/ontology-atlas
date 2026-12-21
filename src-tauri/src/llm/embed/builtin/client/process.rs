@@ -17,7 +17,7 @@ pub(crate) trait Process: Send {
 
 impl Process for Child {
     fn kill(&mut self) {
-        let _ = Child::kill(self);
+        let _ = Self::kill(self);
     }
 
     fn exited_within(&mut self, within: Duration) -> bool {
@@ -32,7 +32,7 @@ impl Process for Child {
     }
 
     fn id(&self) -> u32 {
-        Child::id(self)
+        Self::id(self)
     }
 }
 
@@ -40,7 +40,7 @@ impl Process for Child {
 pub(super) fn reap(process: &Mutex<Box<dyn Process>>, grace: Duration) {
     let mut process = process
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if !process.exited_within(grace) {
         process.kill();
         process.exited_within(Duration::from_secs(10));
@@ -81,16 +81,15 @@ pub(crate) fn spawn_piped(mut command: Command) -> Result<Spawned, EmbedError> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     let mut child = command.spawn().map_err(start_error)?;
-    match (child.stdin.take(), child.stdout.take()) {
-        (Some(input), Some(output)) => Ok(Spawned {
+    if let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) {
+        Ok(Spawned {
             input: Box::new(input),
             output: Box::new(output),
             process: Box::new(child),
-        }),
-        _ => {
-            let _ = child.kill();
-            let _ = child.wait();
-            Err(EmbedError::WorkerStart("pipes".into()))
-        }
+        })
+    } else {
+        let _ = child.kill();
+        let _ = child.wait();
+        Err(EmbedError::WorkerStart("pipes".into()))
     }
 }

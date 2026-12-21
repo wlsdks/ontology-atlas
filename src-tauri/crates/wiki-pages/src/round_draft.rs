@@ -177,6 +177,10 @@ mod tests {
         draft_problem(text, before).map(|problem| (problem.reason, problem.key))
     }
 
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "its signature matches the functions it stands beside, which can fail"
+    )]
     fn keyed(reason: DraftFault, key: &str) -> Option<(DraftFault, Option<String>)> {
         Some((reason, Some(key.to_string())))
     }

@@ -434,12 +434,12 @@ impl<'a> Reading<'a> {
                 claim.quote.as_str(),
                 claim.when.as_str(),
             );
-            match seen.get(&key).and_then(|at| utterances.get_mut(*at)) {
-                Some((_, _, also_backs)) => *also_backs += 1,
-                None => {
-                    seen.insert(key, utterances.len());
-                    utterances.push((slug, claim, 0));
-                }
+            if let Some((_, _, also_backs)) = seen.get(&key).and_then(|at| utterances.get_mut(*at))
+            {
+                *also_backs += 1;
+            } else {
+                seen.insert(key, utterances.len());
+                utterances.push((slug, claim, 0));
             }
         }
         utterances
@@ -449,7 +449,7 @@ impl<'a> Reading<'a> {
         Word {
             slug: slug.to_string(),
             title: self.title_of(slug).to_string(),
-            says: claim.says.to_string(),
+            says: claim.says.clone(),
             answer: self.answer_text(&claim.answer, claim.is_link),
             to: claim.is_link.then(|| claim.answer.clone()),
             claim: OverviewClaim::from(claim),
@@ -485,6 +485,10 @@ fn naming_commitments<'a, 'b>(
         .collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The brief of the folder on `today` for the seats named in `room`. Linear in the folder's
 /// claims for the reading, then in seats times the overview's lists for each seat's line count.
 pub fn meeting_brief(folder: &FolderRead, room: &[String], today: &Day) -> MeetingBrief {
@@ -661,7 +665,7 @@ mod tests {
     }
 
     /// `claim` as heard in `source` in the words `quote`.
-    fn spoken(claim: String, source: &str, quote: &str) -> String {
+    fn spoken(claim: &str, source: &str, quote: &str) -> String {
         claim
             .lines()
             .map(|line| {
@@ -676,7 +680,7 @@ mod tests {
             .collect()
     }
 
-    fn ruled_out(claim: String) -> String {
+    fn ruled_out(claim: &str) -> String {
         format!("{claim}    ruled_out: 2026-11-21\n")
     }
 
@@ -738,7 +742,7 @@ mod tests {
     }
 
     fn brief(folder: &FolderRead, room: &[&str]) -> MeetingBrief {
-        let room: Vec<String> = room.iter().map(|slug| slug.to_string()).collect();
+        let room: Vec<String> = room.iter().map(ToString::to_string).collect();
         meeting_brief(folder, &room, &day(TODAY))
     }
 
@@ -886,7 +890,7 @@ mod tests {
                     "role",
                     "Old",
                     &[
-                        ruled_out(written("ended", "2026-01-01")),
+                        ruled_out(&written("ended", "2026-01-01")),
                         written("held_by", "Rui"),
                         written("in", TEAM),
                     ],
@@ -1242,7 +1246,7 @@ mod tests {
                     "goal",
                     slug,
                     &[spoken(
-                        claim("wanted_by", TEAM, Some(LEAD), when),
+                        &claim("wanted_by", TEAM, Some(LEAD), when),
                         "sources/notes.md",
                         slug,
                     )],
@@ -1263,7 +1267,7 @@ mod tests {
                 document(
                     "goal",
                     "Ruled",
-                    &[ruled_out(claim(
+                    &[ruled_out(&claim(
                         "wanted_by",
                         TEAM,
                         Some(LEAD),
@@ -1308,7 +1312,7 @@ mod tests {
         const WORDS: &str = "I will send the report by December 1.";
         let meeting = |says: &str, answer: &str, by: &str, when: &str| {
             spoken(
-                claim(says, answer, Some(by), when),
+                &claim(says, answer, Some(by), when),
                 "sources/meeting.md",
                 WORDS,
             )
@@ -1336,7 +1340,7 @@ mod tests {
             goal(
                 "organization/goals/a-another-file",
                 vec![spoken(
-                    claim("wanted_by", TEAM, Some(LEAD), "2026-11-12"),
+                    &claim("wanted_by", TEAM, Some(LEAD), "2026-11-12"),
                     "sources/call.md",
                     WORDS,
                 )],
@@ -1440,7 +1444,7 @@ mod tests {
                     &[
                         said("threshold", "500", LEAD),
                         written("threshold", "700"),
-                        ruled_out(written("threshold", "900")),
+                        ruled_out(&written("threshold", "900")),
                     ],
                     &[],
                 ),

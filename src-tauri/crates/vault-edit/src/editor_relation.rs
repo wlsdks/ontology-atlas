@@ -169,8 +169,8 @@ pub fn editor_relation_change(
         let name = held
             .iter()
             .find(|note| note.name == to.target)
-            .or(held.first())
-            .map_or(to.target.to_string(), |note| note.name.clone());
+            .or_else(|| held.first())
+            .map_or_else(|| to.target.to_string(), |note| note.name.clone());
         text = edit_notes(&text, &|_: &str| Kept::Same, Some((&name, why)))?.text;
     }
     Ok(text)

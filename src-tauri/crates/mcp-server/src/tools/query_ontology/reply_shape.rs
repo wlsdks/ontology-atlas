@@ -21,8 +21,8 @@ use crate::error::ToolError;
 /// JSON with its keys in the order they were written and its scalars as written.
 #[derive(Clone)]
 enum Json {
-    Object(Vec<(String, Json)>),
-    List(Vec<Json>),
+    Object(Vec<(String, Self)>),
+    List(Vec<Self>),
     Leaf(Box<RawValue>),
 }
 
@@ -289,6 +289,10 @@ const LAYER_NODES: &[Step] = &[Step::Key("layers"), Step::Each, Step::Key("nodes
 const PATH_ROWS: &[Step] = &[Step::Key("paths"), Step::Key("rows")];
 const EDGE_ROWS: &[Step] = &[Step::Key("edges"), Step::Key("rows")];
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn shape_of(operation: &str) -> Option<Shape> {
     let shape = match operation {
         "project_scope" => Shape {

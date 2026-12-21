@@ -67,6 +67,10 @@ fn the_neighbour_every_case_starts_from_is_accepted() {
     assert_eq!(refusals_of(&text), []);
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[test]
 fn each_refusal_names_the_block_and_the_field() {
     let chain = ["go -> read", "read -> think", "think -> today"];
@@ -386,7 +390,7 @@ fn a_make_writes_one_safe_file_name_under_deliverables_only() {
         ("deliverables", "\"a: b\"", name(Field::Name)),
         ("automations", "x", not_writable.clone()),
         ("organization/roles", "x", not_writable.clone()),
-        ("sources", "x", not_writable.clone()),
+        ("sources", "x", not_writable),
         ("deliverables/../organization", "x", name(Field::Folder)),
         ("deliverables/.git", "x", name(Field::Folder)),
         (

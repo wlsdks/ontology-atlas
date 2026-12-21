@@ -242,10 +242,7 @@ fn pointed_at(
         }
         let path =
             node_path(document).map(|path| normalize_path(&path).trim_end_matches('/').to_string());
-        let body = document
-            .body()
-            .map(std::borrow::Cow::into_owned)
-            .unwrap_or_default();
+        let body = document.body().map_or_default(std::borrow::Cow::into_owned);
         let cited: Vec<String> = line_cites(&body, Some(source))
             .into_iter()
             .map(|mut cite| {
@@ -289,6 +286,14 @@ pub(crate) fn measure_areas<'a>(
     reads: Option<&ReadsUnder>,
     source: &dyn SourceFiles,
 ) -> Option<AreaCoverage<'a>> {
+    struct Counted<'a> {
+        area: &'a AreaRow,
+        index: usize,
+        abilities: usize,
+        uncovered: usize,
+        uncovered_files: Vec<&'a AbilityFile>,
+    }
+
     let areas = areas?;
     let locator = AreaLocator::of_rows(areas);
     let placed: HashSet<usize> = documents
@@ -299,22 +304,10 @@ pub(crate) fn measure_areas<'a>(
     let domains: String = documents
         .iter()
         .filter(|document| kind_of(document) == "domain")
-        .map(|document| {
-            document
-                .body()
-                .map(std::borrow::Cow::into_owned)
-                .unwrap_or_default()
-        })
+        .map(|document| document.body().map_or_default(std::borrow::Cow::into_owned))
         .collect::<Vec<_>>()
         .join("\n");
     let excludes = exclusion_text(documents);
-    struct Counted<'a> {
-        area: &'a AreaRow,
-        index: usize,
-        abilities: usize,
-        uncovered: usize,
-        uncovered_files: Vec<&'a AbilityFile>,
-    }
     let mut counted: Vec<Counted<'a>> = Vec::new();
     for (index, area) in areas.iter().enumerate() {
         if area_named_by(leaves_out_path, &excludes, area) {

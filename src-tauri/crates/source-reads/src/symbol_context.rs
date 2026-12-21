@@ -383,6 +383,10 @@ struct Queued {
     parent: usize,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The candidates around one symbol read, ranked, then the parts that fit.
 pub fn symbol_context(
     environment: &ReadEnvironment<'_>,
@@ -392,6 +396,36 @@ pub fn symbol_context(
     body_text: &str,
     budget: i64,
 ) -> SymbolContext {
+    struct CallerRow {
+        key: String,
+        file: Rc<OpenedFile>,
+        caller: OutlineDeclaration,
+        sites: Vec<usize>,
+    }
+
+    struct Expandable {
+        file: Rc<OpenedFile>,
+        target: OutlineDeclaration,
+        end: usize,
+        node: usize,
+    }
+
+    fn reach(
+        nodes: &mut Vec<Reached>,
+        reached: &mut HashMap<String, usize>,
+        key: String,
+        weak: bool,
+        candidate: Option<usize>,
+    ) -> usize {
+        nodes.push(Reached {
+            weak,
+            parts: candidate.into_iter().collect(),
+            next: Vec::new(),
+        });
+        reached.insert(key, nodes.len() - 1);
+        nodes.len() - 1
+    }
+
     let path = own.path.as_str();
     let lines = own.lines();
     let declarations = own.declarations();
@@ -486,12 +520,6 @@ pub fn symbol_context(
 
     // The callers: the guard around each call, or the whole caller when it is short.
     let found_sites = call_sites_of(environment.products(), &own_name, CALLER_SITES);
-    struct CallerRow {
-        key: String,
-        file: Rc<OpenedFile>,
-        caller: OutlineDeclaration,
-        sites: Vec<usize>,
-    }
     let mut caller_rows: Vec<CallerRow> = Vec::new();
     for (site_path, site_line) in &found_sites.sites {
         if site_path == path && *site_line >= declaration.line && *site_line <= body_end {
@@ -589,32 +617,11 @@ pub fn symbol_context(
     for callee in &callees {
         seen.insert(format!("{}\0{}", callee.path, callee.line));
     }
-    struct Expandable {
-        file: Rc<OpenedFile>,
-        target: OutlineDeclaration,
-        end: usize,
-        node: usize,
-    }
     let mut expandable: Vec<Expandable> = Vec::new();
     // A part is by name only when every path that reaches it has a by-name link: an exact arrival
     // found later clears the mark on it and on what it passes through to.
     let mut nodes: Vec<Reached> = Vec::new();
     let mut reached: HashMap<String, usize> = HashMap::new();
-    fn reach(
-        nodes: &mut Vec<Reached>,
-        reached: &mut HashMap<String, usize>,
-        key: String,
-        weak: bool,
-        candidate: Option<usize>,
-    ) -> usize {
-        nodes.push(Reached {
-            weak,
-            parts: candidate.into_iter().collect(),
-            next: Vec::new(),
-        });
-        reached.insert(key, nodes.len() - 1);
-        nodes.len() - 1
-    }
     for callee in &callees {
         let Some(file) = builder.open(&callee.path) else {
             continue;

@@ -40,9 +40,10 @@ pub(crate) fn path_without_vault_node_modules_bin(
         .filter(|entry| !entry.as_os_str().is_empty() && entry.has_root())
         .filter(|entry| !is_node_modules_bin(entry) || !under_untrusted_root(entry, &roots))
         .collect();
-    std::env::join_paths(kept)
-        .map(|joined| joined.to_string_lossy().into_owned())
-        .unwrap_or_else(|_| path_env.to_string())
+    std::env::join_paths(kept).map_or_else(
+        |_| path_env.to_string(),
+        |joined| joined.to_string_lossy().into_owned(),
+    )
 }
 
 /// One PATH serves Git in every vault and repository, so no project's

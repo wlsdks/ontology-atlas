@@ -65,11 +65,11 @@ pub(crate) enum CompileSourceRefusal {
 impl CompileSourceRefusal {
     pub(crate) fn code(self) -> &'static str {
         match self {
-            CompileSourceRefusal::NeedsAParser => "needs-a-parser",
-            CompileSourceRefusal::UnknownFormat => "unknown-format",
-            CompileSourceRefusal::NotInThisFolder => "not-in-this-folder",
-            CompileSourceRefusal::PathRefused => "path-refused",
-            CompileSourceRefusal::Unreadable => "unreadable",
+            Self::NeedsAParser => "needs-a-parser",
+            Self::UnknownFormat => "unknown-format",
+            Self::NotInThisFolder => "not-in-this-folder",
+            Self::PathRefused => "path-refused",
+            Self::Unreadable => "unreadable",
         }
     }
 }

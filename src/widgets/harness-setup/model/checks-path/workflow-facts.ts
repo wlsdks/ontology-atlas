@@ -276,8 +276,3 @@ export function workflowFacts(path: string, text: string, reader: CommandReader)
     jobs,
   };
 }
-
-/** A path filter as a reader names it: `src-tauri/**` reads `src-tauri/`. */
-export function pathLabel(glob: string): string {
-  return glob.replace(/\/\*\*(?:\/\*)?$|\/\*$/, '/');
-}

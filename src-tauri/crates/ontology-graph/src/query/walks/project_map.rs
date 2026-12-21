@@ -265,12 +265,12 @@ fn written_length(answer: &ProjectMapAnswer<'_>) -> usize {
 
 /// The map of `project` with every per-domain list as long as `requested` allows while the answer
 /// stays within [`MAP_TEXT_CHARS`]; `narrowed_to_fit` says how far the lists were cut.
-pub fn fitted_map<'a>(
-    graph: &'a CompiledGraph,
+pub fn fitted_map(
+    graph: &CompiledGraph,
     project: NodeId,
     limit: usize,
     requested: usize,
-) -> ProjectMapAnswer<'a> {
+) -> ProjectMapAnswer<'_> {
     let facts = MapFacts::gather(graph, project, limit, requested);
     let mut item_limit = requested;
     let mut map = facts.render(graph, limit, item_limit);

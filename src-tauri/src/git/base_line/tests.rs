@@ -57,6 +57,10 @@ impl Repository {
     }
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 fn line(branch: &str, reference: &str) -> Option<(String, String)> {
     Some((branch.to_string(), reference.to_string()))
 }

@@ -97,7 +97,7 @@ impl AuditLog {
         for write in writes {
             let activity_result = activity_log::append(
                 &self.sidecar,
-                write.activity.logged_as.unwrap_or(tool.name()),
+                write.activity.logged_as.unwrap_or_else(|| tool.name()),
                 &write.activity,
                 agent.as_deref(),
                 now_ms(),

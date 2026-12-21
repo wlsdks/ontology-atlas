@@ -143,9 +143,9 @@ fn a_shallow_clone_dates_what_its_history_holds() {
     assert_eq!(
         history.facts.documents["pay.md"].last_changed_at,
         super::super::git_paths_last_change(
-            clone.join("docs").to_string_lossy().into_owned(),
-            Vec::new(),
-            vec!["pay.md".to_string()],
+            &clone.join("docs").to_string_lossy(),
+            &Vec::new(),
+            &["pay.md".to_string()],
         )
         .unwrap()[0]
             .last_changed_at

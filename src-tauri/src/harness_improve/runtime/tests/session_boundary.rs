@@ -319,6 +319,10 @@ fn team_of(lead: &str) -> String {
     format!("session-{}", &lead[..8])
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[test]
 fn a_teammate_is_a_run_of_its_leads_session_not_a_session_of_its_own() {
     let world = World::new("teammates");

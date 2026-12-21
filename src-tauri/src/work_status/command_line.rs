@@ -927,10 +927,9 @@ fn body_program(commands: &[Command]) -> Option<&str> {
 fn inline_option(program: &str) -> Option<&'static [&'static str]> {
     let base = program.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
     match base {
-        "python" | "pypy" => Some(&["-c"]),
         "node" | "nodejs" | "bun" | "tsx" | "ts-node" => Some(&["-e", "--eval", "-p", "--print"]),
         "ruby" | "perl" | "lua" | "Rscript" => Some(&["-e", "-E"]),
-        "bash" | "sh" | "zsh" | "dash" | "fish" | "ksh" => Some(&["-c"]),
+        "python" | "pypy" | "bash" | "sh" | "zsh" | "dash" | "fish" | "ksh" => Some(&["-c"]),
         "osascript" => Some(&["-e"]),
         "php" => Some(&["-r"]),
         "deno" => Some(&["eval"]),
@@ -1140,6 +1139,10 @@ fn subcommand<'a>(args: &'a [String], valued: &[&str]) -> Option<(usize, &'a str
     None
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The kind a command's values make certain: test, build, typecheck, lint or install.
 fn kind_of(values: &[String]) -> Option<StepKind> {
     let program = file_name(values.first()?);
@@ -1209,12 +1212,10 @@ fn kind_of(values: &[String]) -> Option<StepKind> {
             _ => None,
         },
         "make" | "gmake" => match subcommand(args, &["-C", "-f", "-j"]) {
-            None => Some(StepKind::Build),
             Some((_, "test" | "tests" | "check")) => Some(StepKind::Test),
-            Some((_, "build" | "all")) => Some(StepKind::Build),
+            None | Some((_, "build" | "all")) => Some(StepKind::Build),
             Some((_, "lint")) => Some(StepKind::Lint),
-            Some((_, "install")) => None,
-            Some(_) => None,
+            Some((_, "install") | _) => None,
         },
         "xcodebuild" => {
             if args

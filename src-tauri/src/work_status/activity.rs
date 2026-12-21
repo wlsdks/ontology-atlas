@@ -258,8 +258,7 @@ fn commit_facts<'a>(
             .as_ref()
             .map(|paths| u32::try_from(paths.len()).unwrap_or(u32::MAX)),
         committed_files: committed
-            .map(|paths| paths.into_iter().take(COMMITTED_LISTED).collect())
-            .unwrap_or_default(),
+            .map_or_default(|paths| paths.into_iter().take(COMMITTED_LISTED).collect()),
     };
     if let Ok(mut guard) = COMMIT_FACTS.lock() {
         let held = guard.get_or_insert_with(HashMap::new);
@@ -458,7 +457,7 @@ fn uncommitted(folder: &Path) -> WorktreeActivity {
         ],
     )
     .ok();
-    let paths = status.as_deref().map(parse_status).unwrap_or_default();
+    let paths = status.as_deref().map_or_default(parse_status);
     let files = last_changed_first(folder, &paths);
     WorktreeActivity {
         stamp: String::new(),

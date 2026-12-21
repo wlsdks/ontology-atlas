@@ -403,7 +403,7 @@ fn a_patch_from_a_read_is_refused_when_the_file_was_rewritten_keeping_its_time()
     assert_eq!(answer["errorCode"], "vault_conflict");
     assert_eq!(vault.file("notes.md").as_deref(), Some(edited.as_str()));
 
-    let listed = vault.call("list_concepts", r#"{}"#);
+    let listed = vault.call("list_concepts", r"{}");
     let row = listed["nodes"]
         .as_array()
         .and_then(|rows| rows.iter().find(|row| row["slug"] == "other"))

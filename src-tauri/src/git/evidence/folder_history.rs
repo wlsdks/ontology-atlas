@@ -79,7 +79,7 @@ fn folder_history_by(
             .dates_under(&repository, &wanted, walk)
             .map_err(|error| coded("git-not-runnable", error))?;
         if let Some(under) = under {
-            return Ok(Some(places.history(&wanted, under, uncommitted)));
+            return Ok(Some(places.history(&wanted, &under, uncommitted)));
         }
     }
     Ok(None)
@@ -105,7 +105,7 @@ impl EvidencePlaces {
     fn history(
         self,
         wanted: &[WantedPath],
-        under: DatesUnder,
+        under: &DatesUnder,
         uncommitted: Option<HashSet<String>>,
     ) -> FolderHistory {
         let mut facts = GitFacts {

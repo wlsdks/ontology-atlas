@@ -68,22 +68,6 @@ describe('native audit pull transport',()=>{
     expect(prepares).toBe(2);
     expect(owned).toBe(false);
   });
-  it('preserves existing native file transport only when the host declares chunking unsupported', async () => {
-    const raw = '{"v":1,"at":"now","provider":"local"}\n';
-    const body = new TextEncoder().encode(raw);
-    const bytes = new Uint8Array(8 + body.length);
-    new DataView(bytes.buffer).setBigUint64(0, BigInt(1), true);
-    bytes.set(body, 8);
-    runtime.invoke.mockImplementation(async (command: string) => {
-      if (command === 'audit_read_prepare') return null;
-      if (command === 'read_vault_binary_file') return bytes.buffer;
-      if (command === 'vault_path_exists') return true;
-      throw new Error(`unexpected ${command}`);
-    });
-    expect(await readLlmAuditSummary(createTauriVaultHandle('/vault'))).toEqual({ total: 1, entries: parseLlmAuditLog(raw) });
-    expect(runtime.invoke.mock.calls.some(([command]) => command === 'audit_read_begin')).toBe(false);
-    expect(runtime.invoke.mock.calls.some(([command]) => command === 'read_vault_binary_file')).toBe(true);
-  });
   it('rejects a JSON byte-array response instead of assuming raw IPC delivery',async()=>{
     transport('x');runtime.invoke.mockImplementation(async(command:string)=>{
       if(command==='audit_read_prepare')return'id';if(command==='audit_read_begin')return{missing:false,size:1};if(command==='audit_read_pull')return[120];return;

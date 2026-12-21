@@ -296,33 +296,13 @@ export async function readLlmAuditSummary(
   if (signal?.aborted) return empty();
   let native: Awaited<ReturnType<typeof openTauriAuditSource>> = null;
   try {
+    // No source: a handle that is no folder of the app's; no stream: the folder has no log yet.
     native = await openTauriAuditSource(handle, signal);
-    if (native?.missing) return empty();
-    let file: File | null = null;
-    if (!native) {
-      const directory = await handle.getDirectoryHandle('.ontology-atlas');
-      if (signal?.aborted) return empty();
-      const fileHandle = await directory.getFileHandle('llm-audit.jsonl');
-      if (signal?.aborted) return empty();
-      file = await fileHandle.getFile();
-    }
-    if (signal?.aborted) return empty();
+    if (!native?.stream || signal?.aborted) return empty();
     const collector = new SummaryCollector(limit);
-    if (file && typeof file.stream !== 'function') {
-      const raw = await file.text();
-      if (signal?.aborted) return empty();
-      let sliceStart = performance.now();
-      for (let offset = 0; offset < raw.length; offset += DECODE_CHUNK_BYTES) {
-        if (signal?.aborted) return empty();
-        collector.push(raw.slice(offset, offset + DECODE_CHUNK_BYTES));
-        if (performance.now() - sliceStart >= WORK_SLICE_MS) { await yieldToFrame(); sliceStart = performance.now(); }
-      }
-      return collector.finish();
-    }
-    const reader = (native?.stream ?? file!.stream()).getReader();
+    const reader = native.stream.getReader();
     const abort = () => { void reader.cancel(); };
     signal?.addEventListener('abort', abort, { once: true });
-    if (signal?.aborted) abort();
     const decoder = new TextDecoder();
     let sliceStart = performance.now();
     try {
@@ -340,7 +320,7 @@ export async function readLlmAuditSummary(
         }
       }
       collector.push(decoder.decode());
-      await native?.finish();
+      await native.finish();
       return collector.finish();
     } finally {
       signal?.removeEventListener('abort', abort);
@@ -349,7 +329,6 @@ export async function readLlmAuditSummary(
     }
   } catch (error) {
     if (signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) return empty();
-    if (!native && error instanceof DOMException && error.name === 'NotFoundError') return empty();
     const message = String(error);
     throw new AuditReadError(message.includes('audit-read-changed') ? 'changed' : message.includes('audit-read-expired') ? 'expired' : 'failed');
   } finally { await native?.cancel(); }

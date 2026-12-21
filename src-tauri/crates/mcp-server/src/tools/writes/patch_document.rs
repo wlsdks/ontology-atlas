@@ -57,6 +57,10 @@ pub fn source_refusal(view: &VaultView<'_>, slug: &str, refusal: SourceRefusal) 
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 /// A line edit refused: what a file holds is the file's fault, not the caller's.
 pub fn edit_refusal(refusal: EditRefusal) -> ToolError {
     ToolError::failed(refusal.to_string())
@@ -126,12 +130,12 @@ pub fn plan_text(
     view: &VaultView<'_>,
     slug: &str,
     opened: OpenedNode,
-    text: String,
+    text: &str,
 ) -> Result<PlannedPatch, ToolError> {
     let previous = NodeFields::from_frontmatter(opened.source.document.frontmatter());
-    let mut next = NodeFields::from_frontmatter(Document::from_text(&text).frontmatter());
+    let mut next = NodeFields::from_frontmatter(Document::from_text(text).frontmatter());
     let minted_uid = mint_identity(view, slug, &previous, &mut next)?;
-    let text = patch_frontmatter(&text, &key_changes(&Vec::new(), minted_uid.as_deref()))
+    let text = patch_frontmatter(text, &key_changes(&Vec::new(), minted_uid.as_deref()))
         .map_err(edit_refusal)?
         .text;
     Ok(planned(opened, text, minted_uid))

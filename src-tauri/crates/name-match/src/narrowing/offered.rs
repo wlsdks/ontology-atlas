@@ -180,19 +180,16 @@ pub(crate) fn offered(
             named.retain(|value| !active.values.contains(value) && git.unknown(value).is_none());
             (!named.is_empty()).then_some((length, named))
         });
-        match found {
-            Some((length, named)) => {
-                for value in named {
-                    if !values.contains(&value) {
-                        values.push(value);
-                    }
+        if let Some((length, named)) = found {
+            for value in named {
+                if !values.contains(&value) {
+                    values.push(value);
                 }
-                at += length;
             }
-            None => {
-                rest.extend(typed.get(at));
-                at += 1;
-            }
+            at += length;
+        } else {
+            rest.extend(typed.get(at));
+            at += 1;
         }
     }
     (!values.is_empty()).then(|| OfferedValues {

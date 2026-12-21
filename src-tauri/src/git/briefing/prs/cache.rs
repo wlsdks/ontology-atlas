@@ -1,3 +1,11 @@
+#![allow(
+    clippy::wildcard_imports,
+    reason = "a file split out of its parent reads the parent names as its own; `expect` here is reported unfulfilled"
+)]
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use super::*;
 #[cfg(unix)]
 use serde::{Deserialize, Deserializer};
@@ -254,7 +262,7 @@ pub fn git_briefing_saved_pull_descriptions(
         {
             return Err("stale".into());
         }
-        Ok(result.unwrap_or(SavedPulls {
+        Ok(result.unwrap_or_else(|_| SavedPulls {
             status: if cfg!(unix) {
                 "unavailable"
             } else {

@@ -88,6 +88,10 @@ fn outline_row(file: &OpenedFile) -> SourceRow {
     })
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The row `selector` asks for, or the row that says why it has none.
 pub fn read_one(
     environment: &ReadEnvironment<'_>,

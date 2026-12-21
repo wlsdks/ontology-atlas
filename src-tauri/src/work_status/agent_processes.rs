@@ -402,6 +402,13 @@ fn own_processes() -> Vec<ProcessFacts> {
 /// press: a folder any of them works in, an idle shell's included, is never removed. `None` when
 /// the kernel refuses the listing or the system cannot tell a process's working folder.
 #[cfg(not(windows))]
+#[cfg_attr(
+    target_os = "linux",
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "the macOS listing can be refused; one signature"
+    )
+)]
 pub(crate) fn processes_with_folders() -> Option<Vec<ProcessFacts>> {
     #[cfg(target_os = "macos")]
     {
@@ -493,6 +500,8 @@ fn own_processes() -> Vec<ProcessFacts> {
     entries
         .flatten()
         .filter_map(|entry| {
+            /// `ppid` is field 4; the fields after `comm`'s closing parenthesis begin at field 3.
+            const PARENT_FIELD_AFTER_COMM: usize = 4 - 3;
             let pid: u32 = entry.file_name().to_str()?.parse().ok()?;
             if entry.metadata().ok()?.uid() != own_uid {
                 return None;
@@ -501,10 +510,7 @@ fn own_processes() -> Vec<ProcessFacts> {
             let name = stat
                 .split_once('(')
                 .and_then(|(_, rest)| rest.rsplit_once(')'))
-                .map(|(name, _)| name.to_string())
-                .unwrap_or_default();
-            /// `ppid` is field 4; the fields after `comm`'s closing parenthesis begin at field 3.
-            const PARENT_FIELD_AFTER_COMM: usize = 4 - 3;
+                .map_or_else(String::new, |(name, _)| name.to_string());
             let parent = stat
                 .rsplit_once(')')?
                 .1

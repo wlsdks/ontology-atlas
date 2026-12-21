@@ -5,13 +5,22 @@ import { useAiConnection } from './use-ai-connection';
 
 vi.mock('@/shared/lib/llm-connection/tauri-secrets', () => ({ SECRET_PROVIDERS: [] }));
 vi.mock('@/shared/lib/llm-connection/tauri-jev', () => ({ jevSecretStatus: vi.fn() }));
+const audit = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-audit-source', () => ({ openTauriAuditSource: audit.open }));
+
+/** The app's audit source for one folder, streaming `stream`. */
+const opened = (stream: ReadableStream<Uint8Array>) => ({ missing: false, stream, finish: async () => {}, cancel: async () => {} });
+const lines = (text: string) => new ReadableStream<Uint8Array>({ start(controller) {
+  controller.enqueue(new TextEncoder().encode(text));
+  controller.close();
+} });
 
 describe('audit loading lifecycle', () => {
   it('reads a different same-name folder and exposes failure without inventing zero', async () => {
-    const folder = (provider: string, fail = false) => ({ name: 'same', getDirectoryHandle: async () => ({ getFileHandle: async () => ({ getFile: async () => ({ text: async () => {
-      if (fail) throw new Error('read denied');
-      return JSON.stringify({ v: 1, at: 'now', provider });
-    } }) }) }) }) as unknown as FileSystemDirectoryHandle;
+    const folder = (provider: string, fail = false) => ({ name: 'same', rootPath: `/${provider}/same`, provider, fail }) as unknown as FileSystemDirectoryHandle;
+    audit.open.mockImplementation(async ({ provider, fail }: { provider: string; fail: boolean }) => opened(fail
+      ? new ReadableStream<Uint8Array>({ pull(controller) { controller.error(new Error('read denied')); } })
+      : lines(JSON.stringify({ v: 1, at: 'now', provider }))));
     const { result, rerender } = renderHook(({ vaultHandle }) => useAiConnection({ vaultHandle }), { initialProps: { vaultHandle: folder('first') } });
     await waitFor(() => expect(result.current.auditEntries[0]?.provider).toBe('first'));
     rerender({ vaultHandle: folder('second') });
@@ -26,16 +35,13 @@ describe('audit loading lifecycle', () => {
   });
   it('releases a superseded reader and shows only the completed current count', async () => {
     const cancel = vi.fn();
-    const stream = vi.fn()
-      .mockImplementationOnce(() => new ReadableStream<Uint8Array>({ cancel }))
-      .mockImplementationOnce(() => new ReadableStream<Uint8Array>({ start(controller) {
-        controller.enqueue(new TextEncoder().encode('{"v":1,"at":"now","provider":"local"}\n'));
-        controller.close();
-      } }));
-    const vaultHandle = { name: 'vault', getDirectoryHandle: async () => ({ getFileHandle: async () => ({ getFile: async () => ({ stream }) }) }) } as unknown as FileSystemDirectoryHandle;
+    audit.open.mockReset()
+      .mockResolvedValueOnce(opened(new ReadableStream<Uint8Array>({ cancel })))
+      .mockResolvedValueOnce(opened(lines('{"v":1,"at":"now","provider":"local"}\n')));
+    const vaultHandle = { name: 'vault', rootPath: '/vault' } as unknown as FileSystemDirectoryHandle;
     const { result, rerender } = renderHook(({ vaultHandle }) => useAiConnection({ vaultHandle }), { initialProps: { vaultHandle: vaultHandle as FileSystemDirectoryHandle | null } });
     expect(result.current.auditTotal).toBeNull();
-    await waitFor(() => expect(stream).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(audit.open).toHaveBeenCalledTimes(1));
     act(() => result.current.refreshAudit());
     await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(result.current.auditTotal).toBe(1));

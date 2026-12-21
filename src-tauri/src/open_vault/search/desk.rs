@@ -368,7 +368,7 @@ pub(crate) fn answer_desk(
     for (source, read) in planned.iter().zip(&source_reads) {
         match read {
             SourceRead::Read(passages) => {
-                sources.push((source.path.as_str(), Arc::clone(passages)))
+                sources.push((source.path.as_str(), Arc::clone(passages)));
             }
             SourceRead::Unreadable => unreadable += 1,
             SourceRead::Changed => changed += 1,

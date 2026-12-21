@@ -115,13 +115,12 @@ pub(crate) fn read_appended(path: &Path, cursor: &mut Cursor, limit: u64) -> Opt
 
     // A read past skipped bytes may begin inside a line; that line is dropped whole.
     let first_whole = if skipped || cursor.in_line {
-        match bytes.iter().position(|byte| *byte == b'\n') {
-            Some(end) => end + 1,
-            None => {
-                cursor.offset = start + bytes_read;
-                cursor.in_line = true;
-                return Some(appended);
-            }
+        if let Some(end) = bytes.iter().position(|byte| *byte == b'\n') {
+            end + 1
+        } else {
+            cursor.offset = start + bytes_read;
+            cursor.in_line = true;
+            return Some(appended);
         }
     } else {
         0

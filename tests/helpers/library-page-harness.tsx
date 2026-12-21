@@ -28,11 +28,11 @@ import koMessages from '../../messages/ko.json';
 import { renderScreenInRouter } from './app-router';
 import { createLibraryBridge, LIBRARY_VAULT_ROOT, type LibraryBridge, type LibraryBridgeOptions } from './library-bridge';
 
-// jsdom has no pointer capture, and the toast region captures the pointer on a press inside it.
+// The toast region captures the pointer on a press inside it. jsdom knows only its mouse (pointer 1)
+// and refuses capture for the pointer 0 a dispatched press carries, so capture is a no-op here.
 for (const name of ['setPointerCapture', 'releasePointerCapture'] as const) {
-  if (!(name in Element.prototype)) Object.defineProperty(Element.prototype, name, { configurable: true, value: () => undefined });
+  Object.defineProperty(Element.prototype, name, { configurable: true, value: () => undefined });
 }
-if (!('hasPointerCapture' in Element.prototype)) Object.defineProperty(Element.prototype, 'hasPointerCapture', { configurable: true, value: () => false });
 import { FixedLocalVault, type FixedVault } from './fixed-local-vault';
 
 type Runtime = {

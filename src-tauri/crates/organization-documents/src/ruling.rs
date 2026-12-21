@@ -76,11 +76,7 @@ pub fn rule_out(
         return Err(RulingRefusal::NoDocument(slug.to_string()));
     };
     let signals = folder_signals(folder, today);
-    let status = signals
-        .status
-        .get(at)
-        .map(Vec::as_slice)
-        .unwrap_or_default();
+    let status = signals.status.get(at).map_or_default(Vec::as_slice);
     let standing: Vec<_> = read
         .judgement
         .claims

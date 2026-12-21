@@ -184,7 +184,7 @@ const EDITS: [Edit; 9] = [
             let receipt = serde_json::from_value(receipt["receipt"].clone())
                 .map_err(|error| error.to_string())?;
             block_on(organization_undo_hand_write(asked.root.clone(), receipt))
-                .map(|_| String::new())
+                .map(|()| String::new())
         },
     },
 ];

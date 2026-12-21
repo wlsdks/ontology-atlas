@@ -76,9 +76,9 @@ impl Seen {
         )
     }
 
-    fn parse(token: &str) -> Option<Seen> {
+    fn parse(token: &str) -> Option<Self> {
         let mut parts = token.split(':').map(|part| part.parse::<i64>().ok());
-        let seen = Seen {
+        let seen = Self {
             stamp: Stamp {
                 mtime_ns: parts.next()??,
                 size: parts.next()??,
@@ -94,8 +94,7 @@ impl Seen {
 fn unix_ms() -> u128 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|since| since.as_millis())
-        .unwrap_or(0)
+        .map_or(0, |since| since.as_millis())
 }
 
 /// Milliseconds as the app's file reads report them: whole milliseconds since 1970, rounded down.
@@ -505,7 +504,7 @@ pub struct PutRequest {
 
 #[cfg(feature = "test-hooks")]
 impl PutRequest {
-    pub fn decode(body: &[u8]) -> Result<PutRequest> {
+    pub fn decode(body: &[u8]) -> Result<Self> {
         let text = std::str::from_utf8(body).map_err(|_| invalid("a rows request is UTF-8"))?;
         let mut lines = text.split('\n');
         let mut next = |what: &str| {
@@ -544,7 +543,7 @@ impl PutRequest {
                 value,
             });
         }
-        Ok(PutRequest {
+        Ok(Self {
             root,
             namespace,
             retain,

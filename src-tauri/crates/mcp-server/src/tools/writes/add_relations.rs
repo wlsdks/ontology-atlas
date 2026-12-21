@@ -132,6 +132,10 @@ fn revision_text(revision: Revision) -> Setting {
     Setting::text(revision.to_string())
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// `batch_row` names the row of a batch (`relations[2]`); the retired `add_relation` has none.
 fn add_relation(
     permit: &Permit<'_>,
@@ -227,7 +231,7 @@ fn add_relation(
                 from: canonical_from,
                 to: canonical_to,
                 changed: false,
-                why: why.clone(),
+                why,
             });
         }
         if let Some(existing) = fields.text("domain").filter(|text| !trim(text).is_empty()) {
@@ -248,7 +252,7 @@ fn add_relation(
                 from: canonical_from,
                 to: canonical_to,
                 changed: false,
-                why: why.clone(),
+                why,
             });
         }
         if relation == "depends_on" && why.is_none() {
@@ -291,7 +295,7 @@ fn add_relation(
         }
         (text, notice)
     };
-    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
+    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, &text)?)?;
     known.left_by(&patched);
     let left = known.tokens_of(&guard);
     let findings = if batch_row.is_some() {
@@ -340,6 +344,10 @@ fn failed_relation(
     failed_row(fields, &error.naming_row(label))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let Some(raw_rows) = arguments
         .elements("relations")

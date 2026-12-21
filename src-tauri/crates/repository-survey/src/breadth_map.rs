@@ -288,6 +288,10 @@ fn unread_counts(collection: &Collection) -> (usize, usize) {
         })
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The same map as plain rows, which is what the agent reads: one line per unit (or per area)
 /// instead of an indented object per field keeps a 400-file repository near 12 KB. Main files are
 /// written relative to their unit or area; join them to its path.
@@ -634,9 +638,8 @@ fn area_map(map: &BreadthMap, collection: &Collection, found: &[AbilityRow]) -> 
                     })
                     .collect()
             };
-            let ability_files: Vec<AbilityFile> = held_abilities
-                .get(index)
-                .map(|files| {
+            let ability_files: Vec<AbilityFile> =
+                held_abilities.get(index).map_or_default(|files| {
                     files
                         .iter()
                         .map(|(path, abilities)| AbilityFile {
@@ -644,8 +647,7 @@ fn area_map(map: &BreadthMap, collection: &Collection, found: &[AbilityRow]) -> 
                             abilities: *abilities,
                         })
                         .collect()
-                })
-                .unwrap_or_default();
+                });
             AreaRow {
                 path: area.path.clone(),
                 files: area.files,
@@ -684,7 +686,7 @@ fn bytes_of(map: &BreadthMap) -> usize {
     render_breadth_map(map).len()
 }
 
-fn fit_breadth_map(map: BreadthMap, collection: &Collection, found: &[AbilityRow]) -> BreadthMap {
+fn fit_breadth_map(map: &BreadthMap, collection: &Collection, found: &[AbilityRow]) -> BreadthMap {
     let budget = bytes_of(&BreadthMap {
         abilities: Vec::new(),
         abilities_omitted: 0,
@@ -692,12 +694,12 @@ fn fit_breadth_map(map: BreadthMap, collection: &Collection, found: &[AbilityRow
     });
     if budget <= BREADTH_TEXT_BUDGET {
         return cap_abilities(
-            &map,
+            map,
             &|candidate| bytes_of(candidate) <= MAP_TEXT_LIMIT,
             keep_fair_shares,
         );
     }
-    let by_area = area_map(&map, collection, found);
+    let by_area = area_map(map, collection, found);
     cap_abilities(
         &by_area,
         &|candidate| {
@@ -707,6 +709,10 @@ fn fit_breadth_map(map: BreadthMap, collection: &Collection, found: &[AbilityRow
     )
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The default `analyze_repo_structure` response: one flat map of every unit when it fits, else
 /// the map by area.
 pub fn build_breadth_map(files: &SurveyFiles<'_>, request: &SurveyRequest<'_>) -> Survey {
@@ -740,8 +746,7 @@ pub fn build_breadth_map(files: &SurveyFiles<'_>, request: &SurveyRequest<'_>) -
             let (main_files, exports) = unit_main_files(files, &unit.path, unit.scope, &unit.files);
             let mut sorted: Vec<String> = imports
                 .get(index)
-                .map(|listed: &BTreeSet<String>| listed.iter().cloned().collect())
-                .unwrap_or_default();
+                .map_or_default(|listed: &BTreeSet<String>| listed.iter().cloned().collect());
             answer_format::utf16::sort(&mut sorted);
             let omitted = sorted.len().saturating_sub(IMPORTS_PER_UNIT);
             sorted.truncate(IMPORTS_PER_UNIT);
@@ -822,7 +827,7 @@ pub fn build_breadth_map(files: &SurveyFiles<'_>, request: &SurveyRequest<'_>) -
         next: String::new(),
     };
     map.next = flat_next(&map, abilities.rows.len());
-    let fitted = fit_breadth_map(map, &collection, &abilities.found);
+    let fitted = fit_breadth_map(&map, &collection, &abilities.found);
     let text = render_breadth_map(&fitted);
     Survey {
         map: fitted,

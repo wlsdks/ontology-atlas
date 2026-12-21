@@ -10,6 +10,10 @@
 //!
 //! The project's code source is inspected by the page around this call (`tauri-task-baseline.ts`),
 //! so its two inspections still bracket both reads.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::path::{Component, Path, PathBuf};
 

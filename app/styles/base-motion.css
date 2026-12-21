@@ -135,42 +135,6 @@
     pointer-events: none;
   }
 
-  /*
-   * Pages enter from the right going deeper and from the left returning, reusing
-   * `--overlay-enter-translate`; not attached on first mount, since the panel owns the opening motion.
-   */
-  @keyframes settingsViewPushIn {
-    from {
-      opacity: 0;
-      transform: translateX(var(--overlay-enter-translate));
-    }
-
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-
-  @keyframes settingsViewPopIn {
-    from {
-      opacity: 0;
-      transform: translateX(calc(var(--overlay-enter-translate) * -1));
-    }
-
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-
-  .settings-view-push-in {
-    animation: settingsViewPushIn var(--motion-base) var(--motion-ease) both;
-  }
-
-  .settings-view-pop-in {
-    animation: settingsViewPopIn var(--motion-base) var(--motion-ease) both;
-  }
-
   .agent-panel-stage-swap {
     animation: panelCrossfadeIn var(--motion-base) var(--motion-ease) both;
   }

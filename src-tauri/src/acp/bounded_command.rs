@@ -16,8 +16,7 @@ pub(crate) fn bounded_output(
 #[cfg(any(target_os = "macos", test))]
 pub(super) fn bounded_success(command: std::process::Command, limit: std::time::Duration) -> bool {
     crate::child_process::command_output::run(command, limit, MAX_PROBE_OUTPUT_BYTES)
-        .map(|(success, _)| success)
-        .unwrap_or(false)
+        .is_ok_and(|(success, _)| success)
 }
 
 /// A multiple of the measured times (claude 300ms, codex 45ms).

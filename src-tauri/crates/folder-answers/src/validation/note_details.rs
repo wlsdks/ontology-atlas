@@ -128,17 +128,14 @@ fn link_texts(heading: &str) -> String {
         let link = opened
             .split_once(']')
             .and_then(|(text, after)| Some((text, after.strip_prefix('(')?.split_once(')')?.1)));
-        match link {
-            Some((text, after)) => {
-                kept.push_str(before.strip_suffix('!').unwrap_or(before));
-                kept.push_str(text);
-                rest = after;
-            }
-            None => {
-                kept.push_str(before);
-                kept.push('[');
-                rest = opened;
-            }
+        if let Some((text, after)) = link {
+            kept.push_str(before.strip_suffix('!').unwrap_or(before));
+            kept.push_str(text);
+            rest = after;
+        } else {
+            kept.push_str(before);
+            kept.push('[');
+            rest = opened;
         }
     }
     kept.push_str(rest);

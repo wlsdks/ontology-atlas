@@ -90,7 +90,7 @@ impl PageClaims {
             .frontmatter()
             .get("source_hash")
             .and_then(|value| value.as_map())
-            .map(|members| {
+            .map_or_default(|members| {
                 members
                     .iter()
                     .filter_map(|(path, hash)| match hash {
@@ -98,8 +98,7 @@ impl PageClaims {
                         Scalar::Number(_) | Scalar::Bool(_) => None,
                     })
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         Self {
             body_offset,
             recorded_hashes,

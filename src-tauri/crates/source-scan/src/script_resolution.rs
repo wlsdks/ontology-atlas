@@ -89,7 +89,7 @@ impl<'facts, 'files> ScriptResolver<'facts, 'files> {
         match placement {
             Placement::File(target) => self.edge(findings, ignore, from, &target, import),
             Placement::Missing => {
-                findings.could_not_place(from, spec, UnresolvedReason::AliasNotFound)
+                findings.could_not_place(from, spec, UnresolvedReason::AliasNotFound);
             }
             Placement::Package | Placement::NotMine => findings.leads_outside(from, spec),
         }

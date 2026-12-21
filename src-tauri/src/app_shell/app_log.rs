@@ -61,7 +61,10 @@ fn panic_logger(
 ) -> PanicHook {
     Box::new(move |info| {
         let thread = std::thread::current();
-        let withheld = withholds_message(thread.name(), info.location().map(|at| at.file()));
+        let withheld = withholds_message(
+            thread.name(),
+            info.location().map(std::panic::Location::file),
+        );
         let message = if withheld {
             "layout panic".to_string()
         } else {
@@ -71,10 +74,10 @@ fn panic_logger(
                 .or_else(|| info.payload().downcast_ref::<String>().cloned())
                 .unwrap_or_else(|| "unknown panic payload".to_string())
         };
-        let location = info
-            .location()
-            .map(|at| format!("{}:{}:{}", at.file(), at.line(), at.column()))
-            .unwrap_or_else(|| "unknown location".to_string());
+        let location = info.location().map_or_else(
+            || "unknown location".to_string(),
+            |at| format!("{}:{}:{}", at.file(), at.line(), at.column()),
+        );
         let report = format_panic_report(thread.name().unwrap_or("unnamed"), &location, &message);
         write(PanicSink::PanicLog, &report);
         write(PanicSink::Stderr, &report);
@@ -144,8 +147,7 @@ fn append_panic_report_file(report: &str) {
     {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
+            .map_or(0, |d| d.as_secs());
         let _ = writeln!(file, "[unix {stamp}] {report}");
     }
 }

@@ -19,6 +19,6 @@ pub fn reservation_in(path: &Path, text: &str) -> Option<ReservedForPerson> {
             .map_or_else(|| path.display().to_string(), str::to_string),
         note: frontmatter
             .truthy("review_note")
-            .map(|note| note.display_text()),
+            .map(vault_document::frontmatter::Value::display_text),
     })
 }

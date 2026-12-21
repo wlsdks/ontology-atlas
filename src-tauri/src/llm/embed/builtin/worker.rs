@@ -18,7 +18,7 @@ use std::time::Duration;
 
 pub(crate) const WORKER_FLAG: &str = "--embed-worker";
 /// Ollama's default keep-alive.
-pub(crate) const WORKER_IDLE: Duration = Duration::from_secs(5 * 60);
+pub(crate) const WORKER_IDLE: Duration = Duration::from_mins(5);
 /// The bundle identifier in `tauri.conf.json`; Tauri's `app_data_dir` joins it.
 const APP_IDENTIFIER: &str = "dev.jinan.ontology-atlas";
 
@@ -39,7 +39,7 @@ impl Model for Encoder {
     }
 
     fn runtime(&self) -> Runtime {
-        Encoder::runtime(self)
+        Self::runtime(self)
     }
 }
 
@@ -121,7 +121,10 @@ const MAX_QUEUED_STOPS: usize = 64;
 
 impl Stops {
     fn begin(&self, id: u64) {
-        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         state.0 = id;
         let stopped = state.1.contains(&id);
         state.1.retain(|queued| *queued > id);
@@ -130,13 +133,19 @@ impl Stops {
     }
 
     fn close(&self) {
-        let _state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        let _state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.closed.store(true, Ordering::SeqCst);
         self.flag.store(true, Ordering::SeqCst);
     }
 
     fn stop(&self, id: u64) {
-        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if state.0 == id {
             self.flag.store(true, Ordering::SeqCst);
         } else if id > state.0 && state.1.len() < MAX_QUEUED_STOPS {
@@ -169,6 +178,10 @@ fn checked_texts(texts: &[String], question: bool) -> Result<Vec<&str>, EmbedErr
 /// means a client that does not wait; the reader then stops reading until one is taken.
 const REQUESTS_QUEUED: usize = 8;
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Serves requests until `exit`, the end of `input`, or `idle` without one.
 pub(crate) fn serve(
     input: impl Read + Send + 'static,

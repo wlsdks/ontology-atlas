@@ -126,7 +126,7 @@ fn a_linked_folder_inside_sources_is_refused_not_followed() {
         )
         .unwrap(),
     );
-    let results = import_sources(&vault, vec![key], &ImportControl::default()).unwrap();
+    let results = import_sources(&vault, &[key], &ImportControl::default()).unwrap();
     assert_eq!(
         results[0].reason.as_deref(),
         Some("import-destination-not-a-folder")
@@ -148,7 +148,7 @@ fn a_copy_never_replaces_a_source_in_a_folder_named_in_another_case() {
     fs::create_dir_all(&dropped).unwrap();
     fs::write(dropped.join("weekly.md"), [b'n'; 300]).unwrap();
     let offer = dropped::offer_dropped_paths(std::slice::from_ref(&dropped));
-    let results = import_offered(&vault, vec![offer.files[0].path.clone()]);
+    let results = import_offered(&vault, &[offer.files[0].path.clone()]);
     assert_eq!(results[0].status, "renamed", "{results:?}");
     assert_eq!(
         results[0].relative_path.as_deref(),

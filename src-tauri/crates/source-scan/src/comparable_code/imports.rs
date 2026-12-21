@@ -22,7 +22,7 @@ pub(super) fn names_brought_in(parsed: &ParsedSource<'_>, node: Node<'_>) -> Opt
     }
 }
 
-fn children<'tree>(node: Node<'tree>) -> Vec<Node<'tree>> {
+fn children(node: Node<'_>) -> Vec<Node<'_>> {
     node.children(&mut node.walk()).collect()
 }
 
@@ -93,8 +93,7 @@ fn attributes(parsed: &ParsedSource<'_>, parts: &[Node<'_>]) -> Vec<String> {
 fn last_name<'text>(parsed: &ParsedSource<'text>, node: Node<'_>) -> &'text str {
     children(node)
         .last()
-        .map(|name| parsed.text_of(*name))
-        .unwrap_or_default()
+        .map_or_default(|name| parsed.text_of(*name))
 }
 
 /// The names between braces, or the braces themselves when they hold none.
@@ -129,11 +128,13 @@ fn rust_use(parsed: &ParsedSource<'_>, node: Node<'_>) -> Option<Vec<String>> {
     let prefix = children(node)
         .into_iter()
         .find(|part| part.kind() == "visibility_modifier")
-        .map(|part| {
-            let visibility: String = parsed.text_of(part).split_whitespace().collect();
-            format!("{visibility} use ")
-        })
-        .unwrap_or_else(|| "use ".to_string());
+        .map_or_else(
+            || "use ".to_string(),
+            |part| {
+                let visibility: String = parsed.text_of(part).split_whitespace().collect();
+                format!("{visibility} use ")
+            },
+        );
     let mut names = Vec::new();
     // A tree still to read, and the segment a `self` in its braces stands for.
     let mut trees = vec![(node.child_by_field_name("argument")?, "")];

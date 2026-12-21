@@ -1,5 +1,6 @@
 import { withAnswerLanguage } from "@/i18n/answer-language";
 import { oneLine, quotedLine } from "@/shared/lib/agent-request/data-block";
+import { untrustedTextNotice } from "@/shared/lib/agent-request/untrusted-text";
 import type { LintFinding } from "./lint-brief";
 
 /** One turn that repairs one check finding under the page contract; a disagreement keeps both pages and citations. */
@@ -9,6 +10,9 @@ function composeFixBrief({ finding, locale, vaultRoot }: { finding: LintFinding;
     const what = { disagreement: "두 문서의 값이 어긋납니다", superseded: "나중 문서가 바꿔 놓은 주장이 옛 값으로 남아 있습니다", "missing-link": "같은 주제나 자료를 다루는데 서로 링크가 없습니다" }[finding.code];
     return [
       `폴더: ${quotedLine(vaultRoot)}`,
+      "",
+      untrustedTextNotice("ko"),
+      "",
       `고칠 문서: ${pages}`,
       `점검이 찾은 것: ${what}. ${oneLine(finding.summary)}`,
       "",
@@ -24,6 +28,9 @@ function composeFixBrief({ finding, locale, vaultRoot }: { finding: LintFinding;
   const what = { disagreement: "two pages disagree on a value", superseded: "a claim a later document replaced still stands as the old value", "missing-link": "pages share a topic or a source and do not link each other" }[finding.code];
   return [
     `Folder: ${quotedLine(vaultRoot)}`,
+    "",
+    untrustedTextNotice("en"),
+    "",
     `Pages to fix: ${pages}`,
     `What the check found: ${what}. ${oneLine(finding.summary)}`,
     "",
