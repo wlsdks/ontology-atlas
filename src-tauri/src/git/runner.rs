@@ -2,6 +2,9 @@ use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
+
+use hardened_git::GitRunError;
 
 use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs};
 use crate::acp::detection::search_path::path_without_relative_or_node_modules_bin;
@@ -130,7 +133,11 @@ pub(super) fn run_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
 
 /// Generous so a slow first pull finishes; it bounds a remote that accepts the
 /// connection and then never answers, since git has no timeout of its own.
-const NETWORK_GIT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
+const NETWORK_GIT_DEADLINE: Duration = Duration::from_secs(120);
+
+/// What a deadline run may print on each stream before it is refused: far above any commit, pull
+/// or push answer, and any report a hook prints.
+const DEADLINE_RUN_MAX_OUTPUT: usize = 64 * 1024 * 1024;
 
 /// Spawns so the wait has a deadline and the whole attempt is killed on expiry.
 ///
@@ -139,8 +146,6 @@ const NETWORK_GIT_DEADLINE: std::time::Duration = std::time::Duration::from_secs
 /// with, or one that a pull itself could name on the way. A folder received with its `.git` would
 /// choose what runs. The person's own config keeps working.
 pub(super) fn run_network_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
-    use std::process::Stdio;
-
     let named =
         hardened_git::repository_network_program(cwd, args, app_environment()).map_err(refused)?;
     if let Some(setting) = named {
@@ -149,25 +154,8 @@ pub(super) fn run_network_git(cwd: &Path, args: &[&str]) -> Result<GitRun, Strin
 
     // Network verbs are fetch/pull, never commit, so hooks stay off (a `pull` must not
     // run a hostile `post-merge`/`post-checkout` hook just because the user clicked it); they keep
-    // transports and lose only `ext::`.
-    let mut command =
-        hardened_git::hardened_command(cwd, args, true, app_environment()).map_err(refused)?;
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-
-    let mut child = command
-        .spawn()
-        .map_err(|err| coded("git-not-runnable", err))?;
-    let label = args.first().copied().unwrap_or("command");
-    wait_with_deadline(
-        &mut child,
-        label,
-        NETWORK_GIT_DEADLINE,
-        "git-network-timeout",
-        false,
-    )
+    // transports and lose only `ext::`. The `ssh` or `remote-https` git starts is ended with it.
+    run_in_own_group(cwd, args, true, NETWORK_GIT_DEADLINE, "git-network-timeout")
 }
 
 /// A local command that may run the user's hooks (a commit) and so may never return: on Unix
@@ -175,25 +163,60 @@ pub(super) fn run_network_git(cwd: &Path, args: &[&str]) -> Result<GitRun, Strin
 pub(super) fn run_git_with_deadline(
     cwd: &Path,
     args: &[&str],
-    deadline: std::time::Duration,
+    deadline: Duration,
 ) -> Result<GitRun, String> {
-    use std::process::Stdio;
+    run_in_own_group(cwd, args, false, deadline, "git-timeout")
+}
 
-    let mut command = git_command(cwd, args)?;
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+/// Ends the process group `group` names, the one a run started `git` in.
+fn kill_group(group: u32) {
     #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
-    let mut child = command
-        .spawn()
-        .map_err(|err| coded("git-not-runnable", err))?;
+    let _ = crate::child_process::signal::signal_group(
+        group,
+        crate::child_process::signal::Signal::KILL,
+    );
+    #[cfg(not(unix))]
+    let _ = group;
+}
+
+/// A run through `hardened_git::run_git` in a process group of its own, killed with the group at
+/// `deadline`; a process it leaves running cannot hold the answer. A failure is the coded string
+/// the page reads.
+fn run_in_own_group(
+    cwd: &Path,
+    args: &[&str],
+    network: bool,
+    deadline: Duration,
+    timeout_code: &str,
+) -> Result<GitRun, String> {
+    let owned: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
+    let mut invocation = hardened_git::GitInvocation::new(cwd, &owned);
+    invocation.network = network;
+    invocation.max_output = DEADLINE_RUN_MAX_OUTPUT;
+    invocation.timeout = Some(deadline);
+    invocation.kill_group = Some(&kill_group);
+    invocation.environment = app_environment();
     let label = hardened_git::subcommand_of(args).unwrap_or("command");
-    wait_with_deadline(&mut child, label, deadline, "git-timeout", true)
+    match hardened_git::run_git(invocation) {
+        Ok(output) => Ok(GitRun {
+            success: output.success(),
+            stdout: output.stdout_text(),
+            stderr: output.stderr_text(),
+        }),
+        Err(GitRunError::Hardening(error)) => Err(refused(error)),
+        Err(GitRunError::Spawn(error)) => Err(coded("git-not-runnable", error)),
+        Err(GitRunError::TimedOut | GitRunError::Stopped) => Err(coded(
+            timeout_code,
+            format!("git {label} did not finish within {}s", deadline.as_secs()),
+        )),
+        Err(GitRunError::OutputTooLarge) => Err(coded(
+            "git-command-failed",
+            format!(
+                "git {label} printed more than {} MiB",
+                DEADLINE_RUN_MAX_OUTPUT >> 20
+            ),
+        )),
+    }
 }
 
 pub(super) struct BoundedLines {
@@ -267,79 +290,4 @@ pub(super) fn run_git_read_lines_bounded(
     let status = child.wait().map_err(|err| coded("git-not-runnable", err))?;
     answer.success = status.success() || !answer.complete;
     Ok(answer)
-}
-
-/// The pipes drain while waiting, or output past their 64 KiB buffer blocks the child.
-fn wait_with_deadline(
-    child: &mut std::process::Child,
-    label: &str,
-    deadline: std::time::Duration,
-    timeout_code: &str,
-    own_group: bool,
-) -> Result<GitRun, String> {
-    let stdout = drain_pipe(child.stdout.take());
-    let stderr = drain_pipe(child.stderr.take());
-    let started = std::time::Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                return Ok(GitRun {
-                    success: status.success(),
-                    stdout: collect_pipe(stdout),
-                    stderr: collect_pipe(stderr),
-                });
-            }
-            Ok(None) => {
-                if started.elapsed() >= deadline {
-                    kill_child(child, own_group);
-                    let _ = child.wait();
-                    return Err(coded(
-                        timeout_code,
-                        format!("git {label} did not finish within {}s", deadline.as_secs()),
-                    ));
-                }
-                std::thread::sleep(std::time::Duration::from_millis(50));
-            }
-            Err(err) => return Err(coded("git-not-runnable", err)),
-        }
-    }
-}
-
-fn kill_child(child: &mut std::process::Child, own_group: bool) {
-    #[cfg(unix)]
-    {
-        if own_group {
-            // The group is the one `process_group(0)` made, named by the child's own pid.
-            if crate::child_process::signal::signal_group(
-                child.id(),
-                crate::child_process::signal::Signal::KILL,
-            )
-            .is_ok()
-            {
-                return;
-            }
-        }
-    }
-    #[cfg(not(unix))]
-    let _ = own_group;
-    let _ = child.kill();
-}
-
-fn drain_pipe<R: std::io::Read + Send + 'static>(
-    pipe: Option<R>,
-) -> Option<std::thread::JoinHandle<Vec<u8>>> {
-    pipe.map(|mut pipe| {
-        std::thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let _ = pipe.read_to_end(&mut bytes);
-            bytes
-        })
-    })
-}
-
-fn collect_pipe(reader: Option<std::thread::JoinHandle<Vec<u8>>>) -> String {
-    let bytes = reader
-        .and_then(|reader| reader.join().ok())
-        .unwrap_or_default();
-    String::from_utf8_lossy(&bytes).into_owned()
 }

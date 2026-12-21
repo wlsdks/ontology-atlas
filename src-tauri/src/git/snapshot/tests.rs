@@ -514,3 +514,35 @@ fn a_snapshot_records_a_name_with_a_space_and_reads_its_concept() {
     assert_eq!(file.slug, "meeting-notes");
     assert!(scratch.git(&["status", "--porcelain"]).is_empty());
 }
+
+/// A pre-commit hook that never finishes left the snapshot waiting with it. Past the deadline the
+/// commit is stopped with every process the hook started, nothing is recorded, and the person is
+/// told Git did not finish in time.
+#[cfg(unix)]
+#[test]
+fn a_hook_that_does_not_finish_is_stopped_at_the_deadline() {
+    let scratch = Scratch::new("snapshot-hook-hangs");
+    scratch.hook("pre-commit", "echo $$ > .git/hook-pid\nsleep 45");
+    fs::write(scratch.work.join("two.md"), "two").unwrap();
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+
+    let started = std::time::Instant::now();
+    let error = git_snapshot(scratch.vault(), None, None, None).unwrap_err();
+
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(35),
+        "the snapshot waited {:?} for the hook",
+        started.elapsed()
+    );
+    assert!(error.starts_with("git-timeout"), "{error}");
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), head);
+    let hook = scratch.written_pid("hook-pid");
+    let gone = std::time::Instant::now();
+    while crate::child_process::signal::process_is_signallable(hook) {
+        assert!(
+            gone.elapsed() < std::time::Duration::from_secs(10),
+            "the hook outlived its commit"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}

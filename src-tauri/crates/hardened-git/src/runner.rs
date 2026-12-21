@@ -4,6 +4,7 @@ use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use crate::HardeningError;
@@ -11,6 +12,11 @@ use crate::argv::{hardened_git_argv, subcommand_of};
 use crate::environment::git_env;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(2);
+
+/// How long the output streams may stay open once `git` has exited. Only a process it left
+/// running holds them then (a hook's background job, an ssh connection kept for reuse), and what
+/// that writes is not git's answer: waiting for it would last as long as that process does.
+const STREAM_CLOSE_GRACE: Duration = Duration::from_secs(2);
 
 /// What to run, and what to bound.
 pub struct GitInvocation<'a> {
@@ -32,6 +38,10 @@ pub struct GitInvocation<'a> {
     pub stop: Option<&'a dyn Fn() -> bool>,
     /// Bytes written to standard input; `None` closes it.
     pub stdin: Option<&'a [u8]>,
+    /// On Unix, `git` starts in a process group of its own, and a run ended by its timeout or its
+    /// stop is ended by calling this with that group's id, so every hook, `ssh` or helper it
+    /// started ends with it. `None` keeps `git` in the caller's group and kills `git` alone.
+    pub kill_group: Option<&'a dyn Fn(u32)>,
     /// The environment to start from. `None` is this process's own; callers that must not
     /// depend on it (tests, a spawned child's chosen environment) pass theirs.
     pub environment: Option<Vec<(OsString, OsString)>>,
@@ -48,6 +58,7 @@ impl<'a> GitInvocation<'a> {
             timeout: None,
             stop: None,
             stdin: None,
+            kill_group: None,
             environment: None,
         }
     }
@@ -106,26 +117,69 @@ pub(crate) fn hide_console(command: &mut Command) {
     }
 }
 
-/// Reads to the end of `stream`, keeping at most `limit` bytes. Past the limit the rest is read and
-/// dropped, so the child never blocks on a full pipe, and the second value says it happened.
-fn read_bounded(mut stream: impl Read, limit: usize) -> (Vec<u8>, bool) {
-    let mut bytes = Vec::new();
-    let mut over = false;
+/// What one output stream gave so far, and whether it passed its limit.
+type Collected = Arc<Mutex<(Vec<u8>, bool)>>;
+
+/// Reads to the end of `stream` into `collected`, keeping at most `limit` bytes. Past the limit
+/// the rest is read and dropped, so the child never blocks on a full pipe, and the flag says it
+/// happened.
+fn read_bounded(mut stream: impl Read, limit: usize, collected: &Collected) {
     let mut chunk = [0u8; 16 * 1024];
     loop {
         match stream.read(&mut chunk) {
-            Ok(0) | Err(_) => return (bytes, over),
+            Ok(0) | Err(_) => return,
             Ok(count) => {
                 let take = chunk.get(..count).unwrap_or(&[]);
-                if over || bytes.len() + take.len() > limit {
-                    over = true;
-                    bytes = Vec::new();
+                let mut guard = collected.lock().unwrap_or_else(PoisonError::into_inner);
+                let (bytes, over) = &mut *guard;
+                if *over || bytes.len() + take.len() > limit {
+                    *over = true;
+                    *bytes = Vec::new();
                 } else {
                     bytes.extend_from_slice(take);
                 }
             }
         }
     }
+}
+
+/// One output stream read on a thread of its own.
+struct StreamReader {
+    collected: Collected,
+    ended: mpsc::Receiver<()>,
+}
+
+impl StreamReader {
+    fn start(stream: impl Read + Send + 'static, limit: usize) -> Self {
+        let collected = Collected::default();
+        let (sender, ended) = mpsc::channel();
+        let target = Arc::clone(&collected);
+        std::thread::spawn(move || {
+            read_bounded(stream, limit, &target);
+            let _ = sender.send(());
+        });
+        Self { collected, ended }
+    }
+
+    /// What the stream gave, once it ended or `until` passed: a process `git` left running may
+    /// hold it open, and its reader then ends when that process does.
+    fn finish(self, until: Instant) -> (Vec<u8>, bool) {
+        let _ = self
+            .ended
+            .recv_timeout(until.saturating_duration_since(Instant::now()));
+        std::mem::take(&mut *self.collected.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
+/// Starts `command` in a process group of its own when the run can end that group.
+fn own_group(command: &mut Command, kill_group: Option<&dyn Fn(u32)>) {
+    #[cfg(unix)]
+    if kill_group.is_some() {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    #[cfg(not(unix))]
+    let _ = (command, kill_group);
 }
 
 /// The one way to start a hardened `git`: the argument list of [`hardened_git_argv`] and the
@@ -174,24 +228,26 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    own_group(&mut command, invocation.kill_group);
     let mut child = command.spawn().map_err(GitRunError::Spawn)?;
 
     let input = invocation.stdin.map(<[u8]>::to_vec);
-    let writer = child.stdin.take().zip(input).map(|(mut pipe, bytes)| {
+    // Not waited for: a `git` that exits before reading everything closes the pipe, and that is
+    // its answer; a process it left holding the pipe must not hold the run.
+    if let Some((mut pipe, bytes)) = child.stdin.take().zip(input) {
         std::thread::spawn(move || {
-            // A `git` that exits before reading everything closes the pipe; that is its answer.
             let _ = pipe.write_all(&bytes);
-        })
-    });
+        });
+    }
     let limit = invocation.max_output;
     let stdout_reader = child
         .stdout
         .take()
-        .map(|pipe| std::thread::spawn(move || read_bounded(pipe, limit)));
+        .map(|pipe| StreamReader::start(pipe, limit));
     let stderr_reader = child
         .stderr
         .take()
-        .map(|pipe| std::thread::spawn(move || read_bounded(pipe, limit)));
+        .map(|pipe| StreamReader::start(pipe, limit));
 
     let deadline = invocation.timeout.map(|timeout| Instant::now() + timeout);
     let status = loop {
@@ -208,20 +264,22 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
                 .then_some(GitRunError::TimedOut)
         };
         if let Some(ended) = ended {
+            // Off Unix git has no group of its own, so only git itself is killed.
+            if let Some(kill_group) = invocation.kill_group.filter(|_| cfg!(unix)) {
+                kill_group(child.id());
+            }
             let _ = child.kill();
             let _ = child.wait();
             return Err(ended);
         }
         std::thread::sleep(POLL_INTERVAL);
     };
-    if let Some(handle) = writer {
-        let _ = handle.join();
-    }
+    let until = Instant::now() + STREAM_CLOSE_GRACE;
     let (stdout, stdout_over) = stdout_reader
-        .and_then(|handle| handle.join().ok())
+        .map(|reader| reader.finish(until))
         .unwrap_or_default();
     let (stderr, stderr_over) = stderr_reader
-        .and_then(|handle| handle.join().ok())
+        .map(|reader| reader.finish(until))
         .unwrap_or_default();
     if stdout_over || stderr_over {
         return Err(GitRunError::OutputTooLarge);
