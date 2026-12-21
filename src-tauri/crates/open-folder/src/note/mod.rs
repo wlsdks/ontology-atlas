@@ -9,7 +9,7 @@ mod prose;
 use std::sync::Arc;
 
 use answer_format::whitespace::{is_whitespace, trim};
-use vault_document::schema::folder_for_kind;
+use vault_document::schema::{folder_for_kind, review_currentness};
 use vault_document::{Document, body_findings, first_heading, lead_paragraph, recorded_titles};
 
 use crate::rows::DocumentRow;
@@ -56,6 +56,7 @@ pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
             .then(|| not_mapped::areas(&body))
             .flatten(),
         links_out: links::targets(&body, &slug),
+        review: review_currentness(frontmatter, &body),
         definition_preview: definition_preview.map(Arc::from),
         path: path.into(),
         slug,

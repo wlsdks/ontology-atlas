@@ -13,6 +13,7 @@ use indexmap::IndexMap;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use vault_document::frontmatter::{Frontmatter, ReadEntry, Scalar, Value};
+use vault_document::schema::{Currentness, review_currentness};
 
 use crate::rows::{DocumentRow, NotMappedAreas};
 
@@ -205,6 +206,9 @@ struct StoredRow {
     not_mapped_areas: Option<[u64; 4]>,
     links_out: Vec<String>,
     mtime: i64,
+    /// Whether a bound approval still holds, for a row whose approval carries a binding; the rest
+    /// is read off the frontmatter again.
+    review_current: Option<bool>,
 }
 
 /// A number keeps its bits, so it comes back exactly whatever the JSON reader's float mode.
@@ -258,6 +262,11 @@ fn stored(row: &DocumentRow) -> Option<StoredRow> {
         }),
         links_out: row.links_out.iter().map(|link| link.to_string()).collect(),
         mtime: row.mtime,
+        review_current: match row.review {
+            Currentness::Current => Some(true),
+            Currentness::ChangedSinceReview => Some(false),
+            Currentness::NotConfirmed | Currentness::Unknown => None,
+        },
     })
 }
 
@@ -325,13 +334,20 @@ fn restored(row: StoredRow) -> Option<DocumentRow> {
             value: Some(restored_value(value)),
         })
         .collect();
+    let frontmatter = Frontmatter::from_entries(entries);
+    // Without a bound approval, the frontmatter alone says how the review stands.
+    let review = match row.review_current {
+        Some(true) => Currentness::Current,
+        Some(false) => Currentness::ChangedSinceReview,
+        None => review_currentness(&frontmatter, ""),
+    };
     Some(DocumentRow {
         slug: row.slug.into(),
         path: row.path.into(),
         title: row.title.into(),
         description: row.description.map(Into::into),
         tags: row.tags.into_iter().map(Into::into).collect(),
-        frontmatter: Frontmatter::from_entries(entries),
+        frontmatter,
         diagnostics: Vec::new(),
         definition_preview: row.definition_preview.map(Into::into),
         definition_unread: row.definition_unread,
@@ -348,5 +364,6 @@ fn restored(row: StoredRow) -> Option<DocumentRow> {
         ),
         links_out: row.links_out.into_iter().map(Into::into).collect(),
         mtime: row.mtime,
+        review,
     })
 }

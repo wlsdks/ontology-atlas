@@ -13,6 +13,7 @@ use crate::graph::{kind_of, readable_locale_names};
 use crate::held_rows::HeldRows;
 use crate::message::{RowChanges, Splice};
 use crate::rows::{ConceptRow, DocumentRow, ProjectRow};
+use crate::search_facts::search_facts;
 use crate::splices::position;
 
 #[derive(Debug, Clone)]
@@ -123,14 +124,17 @@ impl Names {
             .notes
             .iter()
             .map(|note| (document_kind(note), search_document(note)));
+        let prepared =
+            PreparedSnapshot::with_documents(&snapshot, documents).with_facts(search_facts(rows));
         Self {
-            prepared: Arc::new(PreparedSnapshot::with_documents(&snapshot, documents)),
+            prepared: Arc::new(prepared),
             project_ids,
         }
     }
 
     /// These names after `changes` led to `rows`: O(bytes of the rows that came) and a pointer for
-    /// each other row. A folder past what one change may hold is prepared whole.
+    /// each other row, and the filters' facts of `rows` again, O(concepts + relations). A folder
+    /// past what one change may hold is prepared whole.
     pub fn after(&self, changes: &RowChanges, rows: &HeldRows) -> Self {
         if changes.concepts.is_empty()
             && changes.documents.is_empty()
@@ -138,10 +142,11 @@ impl Names {
         {
             return self.clone();
         }
-        self.changed(changes).unwrap_or_else(|_| Self::of(rows))
+        self.changed(changes, rows)
+            .unwrap_or_else(|_| Self::of(rows))
     }
 
-    fn changed(&self, changes: &RowChanges) -> Result<Self, SnapshotMalformed> {
+    fn changed(&self, changes: &RowChanges, held: &HeldRows) -> Result<Self, SnapshotMalformed> {
         let mut project_ids = self.project_ids.clone();
         let mut body = Body(vec![SNAPSHOT_CHANGE_VERSION]);
         // The open and the revision, which only a body that travels is checked for.
@@ -181,8 +186,12 @@ impl Names {
             body.text(id);
         }
         body.0.append(&mut rows.0);
+        let prepared = self
+            .prepared
+            .changed(&body.0)?
+            .with_facts(search_facts(held));
         Ok(Self {
-            prepared: Arc::new(self.prepared.changed(&body.0)?),
+            prepared: Arc::new(prepared),
             project_ids,
         })
     }
@@ -358,9 +367,12 @@ mod tests {
         let mut names = Names::of(&HeldRows::default());
         let mut held = HeldRows::default();
         for next in folders {
-            names = names.changed(&next.changes_from(&held)).expect("a change");
+            names = names
+                .changed(&next.changes_from(&held), &next)
+                .expect("a change");
             let whole = Names::of(&next).prepared;
             assert_eq!(answers(&names.prepared), answers(&whole));
+            assert_eq!(names.prepared.facts(), whole.facts());
             for query in ["pays", "billing"] {
                 assert_eq!(ranked(&names.prepared, query), ranked(&whole, query));
             }
