@@ -493,3 +493,24 @@ fn a_registered_remote_is_told_apart_and_the_first_send_sets_the_upstream() {
     assert!(!refused.pushed);
     assert!(refused.message.unwrap().starts_with("push-detached-head"));
 }
+
+/// Git quotes a name holding a space in its line-based status, so the add matched no file and the
+/// snapshot failed as a rejected commit.
+#[test]
+fn a_snapshot_records_a_name_with_a_space_and_reads_its_concept() {
+    let scratch = Scratch::new("name-with-space");
+    fs::write(
+        scratch.work.join("Meeting notes.md"),
+        "---\nkind: document\nslug: meeting-notes\n---\n",
+    )
+    .unwrap();
+
+    let result = git_snapshot(scratch.vault(), None, None, None).unwrap();
+
+    assert!(result.committed);
+    let file = &result.files[0];
+    assert_eq!(file.path, "Meeting notes.md");
+    assert_eq!(file.kind.as_deref(), Some("document"));
+    assert_eq!(file.slug, "meeting-notes");
+    assert!(scratch.git(&["status", "--porcelain"]).is_empty());
+}

@@ -14,54 +14,52 @@ pub(super) struct PorcelainRow {
     pub(super) index: char,
     pub(super) worktree: char,
     pub(super) path: String,
-    renamed_from: Option<String>,
+    pub(super) renamed_from: Option<String>,
 }
 
-fn parse_porcelain(out: &str) -> Vec<PorcelainRow> {
-    out.lines()
-        .filter_map(|line| {
-            // Read with `get`, not sliced, so an unrecognized line is skipped, not a panic.
-            let bytes = line.as_bytes();
-            let index = *bytes.first()? as char;
-            let worktree = *bytes.get(1)? as char;
-            let rest = line.get(3..)?;
-            let mut renamed_from = None;
-            let mut path = rest.to_string();
-            if let Some(arrow) = rest.find(" -> ")
-                && let (Some(before), Some(after)) = (rest.get(..arrow), rest.get(arrow + 4..))
-            {
-                renamed_from = Some(before.to_string());
-                path = after.to_string();
-            }
-            Some(PorcelainRow {
-                index,
-                worktree,
-                path,
-                renamed_from,
-            })
-        })
-        .collect()
+/// The arguments of a `status` whose rows [`parse_porcelain`] reads. With `-z` Git prints every
+/// name as it is on disk; the line form quotes one holding a space, a tab or a quote.
+pub(super) const PORCELAIN_STATUS: [&str; 3] = ["status", "--porcelain=v1", "-z"];
+
+/// Reads `git status --porcelain=v1 -z`: each row is `XY name` ended by a NUL, and a renamed or
+/// copied row is followed by its source name as one more NUL-ended field.
+pub(super) fn parse_porcelain(out: &str) -> Vec<PorcelainRow> {
+    let mut rows = Vec::new();
+    let mut fields = out.split('\0');
+    while let Some(field) = fields.next() {
+        // Read with `get`, not sliced, so an unrecognized field is skipped, not a panic.
+        let bytes = field.as_bytes();
+        let (Some(&index), Some(&worktree), Some(path)) =
+            (bytes.first(), bytes.get(1), field.get(3..))
+        else {
+            continue;
+        };
+        let (index, worktree) = (index as char, worktree as char);
+        let renamed_from = if matches!(index, 'R' | 'C') || matches!(worktree, 'R' | 'C') {
+            fields.next().map(str::to_string)
+        } else {
+            None
+        };
+        if path.is_empty() {
+            continue;
+        }
+        rows.push(PorcelainRow {
+            index,
+            worktree,
+            path: path.to_string(),
+            renamed_from,
+        });
+    }
+    rows
 }
 
 pub(super) fn get_porcelain_status(
     repo_root: &Path,
     pathspec: &str,
 ) -> Result<Vec<PorcelainRow>, String> {
-    let out = run_git(
-        repo_root,
-        &[
-            // Raw UTF-8 paths; the default core.quotePath C-quotes non-ASCII names and every
-            // consumer would mangle them. The newline+arrow form stays because the Rust
-            // mirror's tests pin it.
-            "-c",
-            "core.quotepath=false",
-            "status",
-            "--porcelain",
-            "--untracked-files=all",
-            "--",
-            pathspec,
-        ],
-    )?;
+    let mut args = PORCELAIN_STATUS.to_vec();
+    args.extend(["--untracked-files=all", "--", pathspec]);
+    let out = run_git(repo_root, &args)?;
     if !out.success {
         return Err(coded(
             "git-status-failed",
@@ -73,16 +71,9 @@ pub(super) fn get_porcelain_status(
 
 /// Whole-repo status for the staged-outside-vault guard; empty on failure.
 pub(super) fn get_full_porcelain_status(repo_root: &Path) -> Vec<PorcelainRow> {
-    match run_git(
-        repo_root,
-        &[
-            "-c",
-            "core.quotepath=false",
-            "status",
-            "--porcelain",
-            "--untracked-files=all",
-        ],
-    ) {
+    let mut args = PORCELAIN_STATUS.to_vec();
+    args.push("--untracked-files=all");
+    match run_git(repo_root, &args) {
         Ok(out) if out.success => parse_porcelain(&out.stdout),
         _ => Vec::new(),
     }
