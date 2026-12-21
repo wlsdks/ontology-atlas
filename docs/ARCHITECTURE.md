@@ -396,7 +396,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 `src-tauri/crates/vault-index` keeps one SQLite file per vault, `search.sqlite`,
 under `<OS cache dir>/dev.jinan.ontology-atlas/vault-index/<index format>/<hash
 of the canonical vault path>/`, opened only by the app. The index format
-(`INDEX_FORMAT`, `location.rs`) rises with any of its files' versions, so a build
+(`INDEX_FORMAT`, `location.rs`) is the sum of its files' versions, so it rises with any of them and a build
 of another format keeps its own folder beside this one and neither discards the
 other's index; an index a build from before format folders left at
 `vault-index/<hash>/`, of this build's versions, is moved in rather than rebuilt. It is a full-text index of
@@ -425,13 +425,16 @@ folder Rust holds with the crates the MCP server runs (`folder-answers`,
 
 The crate decides what it reads: only `.md` files under the canonical vault
 root, reached through real folders, never through a symlink or a component
-that starts with a dot. It deletes only folders that carry its marker file and
-hold nothing but index file names, and a release build ignores
+that starts with a dot. It deletes only real folders, never through a link, that
+carry its marker file and hold nothing but index file names, each under its
+writer lock, and a release build ignores
 `OATLAS_INDEX_DIR`. A query is read up to 512 bytes and 16 terms. A folder's
 index is deleted when the folder is taken off the app's folder list, when the
 folder is gone, or after fourteen days unopened; another format's folder goes
-once its `last-opened` stamp is 30 days old (Q53). Delete in Settings removes
-the open folder's index, or every folder's of this format when none is open.
+once its `last-opened` stamp is 30 days old (Q53). Delete in Settings, turning
+the index off and taking a folder off the list remove that folder's index from
+every format's folder and the shared path, or every folder's when none is open;
+the sizes Settings shows count them all.
 
 The folder watcher, the slow poll and vault open each start a stamp pass on a
 background thread. A schema version that differs in either direction
@@ -511,8 +514,8 @@ while the app was closed. The audit and activity logs are
 never tracked. One turn is open per vault at a time; a conversation is kept 14
 days after its last change, the copies within 1 GiB, and copies only dropped
 records named are swept. A record of a larger `format` was written by a newer
-Atlas: it is never read, pruned or written over, and while one is in the store
-no copy is swept. Taking the folder off the app's list deletes the
+Atlas: it is never read, pruned or written over, and every copy name it holds
+is kept when the copies are swept. Taking the folder off the app's list deletes the
 store. On 20,000 notes (31 MB, release build) the first snapshot took 669 ms
 and later ones 56 ms. Tests stop an undo, a snapshot, a sweep and every write
 tool at each file operation in turn
@@ -602,10 +605,13 @@ count and opens Improve while it is above zero
 Stored on this computer, which holds the history's size, Delete, the background switch and the
 retention (`StoredHereSettingsHarness`). The stored switch is off until someone chooses: the
 first-check notice rendering is the consent that writes it on, unless the person already turned
-it; until then it shows on, as the notice will turn it on. A store file of a larger `schema` was
-written by a newer Atlas: no write replaces it, and settings of one keep Improve off. Settings
-that do not parse are set aside as `settings.damaged-<time>.json`; keys this build does not know
-are kept on rewrite.
+it; until then it shows on, as the notice will turn it on, and `settings.json` holds `notAsked`
+beside an `enabled` that builds before it read as their default. A notice a build before that
+showed, with no settings written, counts as the consent. A consent that could not be written
+shows checks off with that reason, and the next notice writes it. A store file of a larger
+`schema` was written by a newer Atlas: no write replaces it, and settings of one keep Improve
+off. Settings that do not parse are set aside (`confined_files::set_aside`, removed after 30
+days); keys this build does not know are kept on rewrite.
 
 ### Workarounds lens and fix worktrees (installed app)
 
@@ -1022,8 +1028,9 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   `kind: "mapCheck"`, which runs Rust's `run_map_check` with no agent; Changes › To recheck
   (`src/views/change-briefing/`) lists what it found. A recheck run's commit keeps a journal in
   the app data folder (`recheck-pending/`, `src-tauri/src/git/recheck.rs`) until Git holds it; a
-  journal a newer Atlas wrote is left for it and refuses a run here, and one that cannot be read
-  is set aside, never deleted. Its Documents lane opens the existing
+  journal a newer Atlas wrote is left for it and refuses a run here, as does a run that did not
+  finish until its rounds put it back, and one that cannot be read is set aside, never deleted
+  (removed after 30 days). Its Documents lane opens the existing
   Library round registration and draws the pass ledger (`src/widgets/round-ledger/`). The Automations destination opens on the
   Ontology lane (the map no longer repeats it as a toolbar chip, 2026-09-24); the retired
   `/library/?tab=rounds` address replaces itself with the Documents lane. No scheduler runs while no folder
