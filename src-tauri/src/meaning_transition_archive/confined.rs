@@ -110,7 +110,7 @@ pub(super) fn publish_in_open_parent(
             Err(error) => Err(error.to_string()),
         }
     })();
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     after_the_link();
     // A member once linked is published, so a temporary that cannot be removed now fails nothing:
     // it is left to the vault-open sweep, and the readers do not count its link.
@@ -144,7 +144,7 @@ fn links_besides_leftovers(parent: &fs::File, metadata: &fs::Metadata) -> Result
     Ok(links.saturating_sub(leftovers))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 thread_local! {
     /// A test's change made once a member is linked and before its temporary is removed.
     static AFTER_THE_LINK: std::cell::Cell<Option<Box<dyn FnOnce()>>> =
@@ -152,12 +152,12 @@ thread_local! {
 }
 
 /// Makes `change` once, on this thread, between the next link and its temporary's removal.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(super) fn on_the_next_link(change: impl FnOnce() + 'static) {
     AFTER_THE_LINK.set(Some(Box::new(change)));
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 fn after_the_link() {
     if let Some(change) = AFTER_THE_LINK.take() {
         change();
