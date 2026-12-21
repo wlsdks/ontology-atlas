@@ -690,6 +690,28 @@ jobs:
           --partition hash:${{ matrix.part }}/3 --no-tests=warn
           $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
+      # The key store against the runner's own Credential Manager. `ATLAS_REAL_KEY_STORE=1` lets the
+      # tests in `secrets.rs` `real_key_store` write under the `ontology-atlas-ci-probe` service
+      # alone; in the step above they skip. The same crates as that step, so nothing builds again.
+      # `--no-capture` prints each `ran` line, and fewer than two fails the step, so a test that
+      # skipped cannot pass for one that ran.
+      - name: Run the key-store tests against the Windows Credential Manager
+        if: env.PLANNED == 'true' && matrix.part == 1 && needs.plan.outputs.app == 'true'
+        shell: bash
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
+          ATLAS_REAL_KEY_STORE: "1"
+        run: |
+          log="$(mktemp)"
+          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci --no-capture \
+            $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed) \
+            real_key_store 2>&1 | tee "$log"
+          ran="$(grep -c '^real key store: ran ' "$log" || true)"
+          if [ "$ran" -lt 2 ]; then
+            echo "::error::$ran of the 2 key-store tests ran against the Credential Manager"
+            exit 1
+          fi
+
       # Not planned on this push, and main lacks this job's exact key: build what the tests build.
       # Nothing runs, so the JavaScript dependencies stay uninstalled.
       - name: Refresh main's Rust cache with the Windows test build

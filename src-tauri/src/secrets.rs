@@ -30,21 +30,38 @@ fn entry(provider: &str) -> Result<StoredKey<'static>, String> {
     Ok(StoredKey::new(SERVICE, validate_provider(provider)?))
 }
 
+type StoreOpener = fn() -> keyring_core::Result<Arc<CredentialStore>>;
+
 /// One key in the system store, named by service and account. Each operation builds the store
 /// and its entry afresh and drops both after: on Linux that is one Secret Service connection per
 /// call, so a provider restarted since the last call still answers. No default store is set.
 pub(crate) struct StoredKey<'a> {
     service: &'a str,
     account: &'a str,
+    store: StoreOpener,
 }
 
 impl<'a> StoredKey<'a> {
     pub(crate) fn new(service: &'a str, account: &'a str) -> Self {
-        Self { service, account }
+        Self {
+            service,
+            account,
+            store: key_store,
+        }
+    }
+
+    /// The same key in the system's store inside a test build, for the real-store tests alone.
+    #[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
+    fn in_system_store(service: &'a str, account: &'a str) -> Self {
+        Self {
+            service,
+            account,
+            store: system_store,
+        }
     }
 
     fn entry(&self) -> keyring_core::Result<Entry> {
-        Entry::new_in_store(&key_store()?, self.service, self.account)
+        Entry::new_in_store(&(self.store)()?, self.service, self.account)
     }
 
     pub(crate) fn get_password(&self) -> keyring_core::Result<String> {
@@ -61,8 +78,9 @@ impl<'a> StoredKey<'a> {
 }
 
 /// The system's store. Building it touches no key; on Linux it opens the D-Bus session. A test
-/// build compiles this only on Linux, where CI's runtime-worker probe needs the real store.
-#[cfg(any(not(test), target_os = "linux"))]
+/// build compiles this only on Linux and Windows, for CI's runtime-worker probe and the
+/// real-store tests, which write only when `ATLAS_REAL_KEY_STORE=1`; never on macOS.
+#[cfg(any(not(test), target_os = "linux", target_os = "windows"))]
 fn system_store() -> keyring_core::Result<Arc<CredentialStore>> {
     #[cfg(target_os = "macos")]
     let store = apple_native_keyring_store::keychain::Store::new()?;
@@ -78,8 +96,9 @@ fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
     system_store()
 }
 
-/// Every key operation in a test build reaches only this in-memory store; no macOS or Windows
-/// test build compiles `system_store`, so no test there can touch this machine's keychain.
+/// Every key operation in a test build reaches only this in-memory store, unless a real-store
+/// test asks for `StoredKey::in_system_store`. No macOS test build compiles `system_store`, so no
+/// test there can touch this machine's keychain.
 #[cfg(test)]
 fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
     static MOCK: std::sync::LazyLock<Arc<keyring_core::mock::Store>> =
@@ -313,8 +332,9 @@ mod tests {
     }
 
     /// The real store on a runtime worker, as Tauri runs a key read: a store that starts its own
-    /// runtime there panics. CI has no Secret Service, so an error or a missing key is fine. The
-    /// account is no person's key, and nothing is written.
+    /// runtime there panics. CI runs it once without a Secret Service and once with one
+    /// (`linux-check.yml`), so an error or a missing key is fine. The account is no person's key,
+    /// and nothing is written.
     #[cfg(target_os = "linux")]
     #[test]
     fn the_system_store_read_on_a_runtime_worker_never_panics() {
@@ -488,5 +508,342 @@ mod tests {
             3,
             "set, status and clear must be inventoried"
         );
+    }
+}
+
+/// The app's key path against this computer's real store, on Linux (the Secret Service) and
+/// Windows (the Credential Manager): a key saved, read back and deleted, and an item written the
+/// way keyring 3.6.3 wrote it before the move to keyring-core, which must be read, updated in
+/// place and deleted. The old item is written with the system's own tool, never with keyring 3.
+/// They write only under `PROBE_SERVICE`, which no person's key uses, and only when
+/// `ATLAS_REAL_KEY_STORE=1`, which a step of `linux-check.yml` and of `windows-beta-check.yml`
+/// sets; without it each prints why it skipped. Each prints a `ran` line the step counts.
+#[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
+mod real_key_store {
+    use super::*;
+
+    const SWITCH: &str = "ATLAS_REAL_KEY_STORE";
+    const PROBE_SERVICE: &str = "ontology-atlas-ci-probe";
+
+    /// The probe items a system tool lists for one service and account.
+    struct Listing {
+        count: usize,
+        text: String,
+    }
+
+    fn may_write(test: &str) -> bool {
+        if std::env::var(SWITCH).as_deref() == Ok("1") {
+            let vendor = system_store()
+                .map_or_else(|err| format!("no store ({err})"), |store| store.vendor());
+            println!("real key store: ran {test} against {vendor}");
+            true
+        } else {
+            println!(
+                "real key store: skipped {test}: {SWITCH}=1 lets it write a probe key in this computer's store"
+            );
+            false
+        }
+    }
+
+    fn listed(service: &str, account: &str) -> Listing {
+        let listing = system_tool::items(service, account);
+        println!("{} probe item(s):\n{}", listing.count, listing.text);
+        listing
+    }
+
+    fn read(key: &StoredKey<'_>) -> Result<String, String> {
+        key.get_password().map_err(|err| format!("{err:?}"))
+    }
+
+    /// Removes what an earlier, interrupted run may have left.
+    fn clear(key: &StoredKey<'_>) {
+        let cleared = key.delete_credential();
+        assert!(
+            matches!(cleared, Ok(()) | Err(keyring_core::Error::NoEntry)),
+            "the probe key could not be cleared before the test: {cleared:?}"
+        );
+    }
+
+    #[test]
+    fn a_key_saved_through_the_app_reads_back_and_deletes() {
+        if !may_write("a_key_saved_through_the_app_reads_back_and_deletes") {
+            return;
+        }
+        const ACCOUNT: &str = "round-trip";
+        const SECRET: &str = "probe-secret-round-trip";
+        clear(&StoredKey::in_system_store(PROBE_SERVICE, ACCOUNT));
+        // On a runtime worker, as Tauri runs a key command.
+        let worker = tauri::async_runtime::spawn(async {
+            let key = StoredKey::in_system_store(PROBE_SERVICE, ACCOUNT);
+            let saved = key.set_password(SECRET).map_err(|err| format!("{err:?}"));
+            let items_after_save = listed(PROBE_SERVICE, ACCOUNT).count;
+            let read_back = read(&key);
+            let deleted = key.delete_credential().map_err(|err| format!("{err:?}"));
+            let read_after_delete = key.get_password();
+            (
+                saved,
+                items_after_save,
+                read_back,
+                deleted,
+                read_after_delete,
+            )
+        });
+        let (saved, items_after_save, read_back, deleted, read_after_delete) =
+            tauri::async_runtime::block_on(worker).expect("a key-store call panicked on a worker");
+        assert_eq!(saved, Ok(()), "the app could not save a key");
+        assert_eq!(
+            items_after_save, 1,
+            "the saved key is not one item in the store"
+        );
+        assert_eq!(
+            read_back.as_deref(),
+            Ok(SECRET),
+            "the saved key read back differently"
+        );
+        assert_eq!(deleted, Ok(()), "the app could not delete the key");
+        assert!(
+            matches!(read_after_delete, Err(keyring_core::Error::NoEntry)),
+            "a deleted key did not read as missing: {read_after_delete:?}"
+        );
+        assert_eq!(
+            listed(PROBE_SERVICE, ACCOUNT).count,
+            0,
+            "the store still lists the key"
+        );
+    }
+
+    #[test]
+    fn a_key_keyring_3_wrote_is_read_updated_in_place_and_deleted() {
+        if !may_write("a_key_keyring_3_wrote_is_read_updated_in_place_and_deleted") {
+            return;
+        }
+        const ACCOUNT: &str = "continuity";
+        const OLD_SECRET: &str = "probe-secret-written-by-keyring-3";
+        const NEW_SECRET: &str = "probe-secret-updated-by-keyring-core";
+        let key = StoredKey::in_system_store(PROBE_SERVICE, ACCOUNT);
+        clear(&key);
+        assert_eq!(
+            listed(PROBE_SERVICE, ACCOUNT).count,
+            0,
+            "a probe item is left over"
+        );
+
+        system_tool::write_keyring_3_item(PROBE_SERVICE, ACCOUNT, OLD_SECRET);
+        assert_eq!(
+            listed(PROBE_SERVICE, ACCOUNT).count,
+            1,
+            "the system tool did not write one old-format item"
+        );
+        assert_eq!(
+            read(&key).as_deref(),
+            Ok(OLD_SECRET),
+            "the app did not read the key keyring 3.6.3 wrote"
+        );
+
+        key.set_password(NEW_SECRET)
+            .expect("the app could not update the key keyring 3.6.3 wrote");
+        let updated = listed(PROBE_SERVICE, ACCOUNT);
+        assert_eq!(
+            updated.count, 1,
+            "updating the old key left two items, not one"
+        );
+        // Only keyring 3 wrote `application = rust-keyring`; keyring-core never does, so the item
+        // still carrying it is the old one, updated, not a new one beside a deleted one.
+        #[cfg(target_os = "linux")]
+        assert!(
+            updated.text.contains("rust-keyring"),
+            "the old item was replaced, not updated in place"
+        );
+        assert_eq!(
+            read(&key).as_deref(),
+            Ok(NEW_SECRET),
+            "the updated key read back differently"
+        );
+
+        key.delete_credential()
+            .expect("the app could not delete the key keyring 3.6.3 wrote");
+        assert_eq!(
+            listed(PROBE_SERVICE, ACCOUNT).count,
+            0,
+            "the old key is still listed"
+        );
+        let gone = key.get_password();
+        assert!(
+            matches!(gone, Err(keyring_core::Error::NoEntry)),
+            "the deleted old key did not read as missing: {gone:?}"
+        );
+    }
+
+    /// libsecret's `secret-tool`, in the default collection as keyring 3.6.3 used it.
+    #[cfg(target_os = "linux")]
+    mod system_tool {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+
+        use super::Listing;
+
+        /// keyring 3.6.3's item (`secret_service.rs`, `SsCredential::new_with_target(None, ..)`
+        /// and `set_secret`): created in the default collection with the attributes `service`,
+        /// `username`, `target = default` and `application = rust-keyring`, and the label
+        /// `{user}@{service}:{target} (keyring v3.6.3)`. `secret-tool store` reads the secret from
+        /// standard input and stores into the default collection.
+        pub(super) fn write_keyring_3_item(service: &str, account: &str, secret: &str) {
+            let label = format!("--label={account}@{service}:default (keyring v3.6.3)");
+            let mut child = Command::new("secret-tool")
+                .args([
+                    "store",
+                    label.as_str(),
+                    "service",
+                    service,
+                    "username",
+                    account,
+                    "target",
+                    "default",
+                    "application",
+                    "rust-keyring",
+                ])
+                .stdin(Stdio::piped())
+                .spawn()
+                .expect("secret-tool did not start (libsecret-tools)");
+            child
+                .stdin
+                .take()
+                .expect("secret-tool's input is piped")
+                .write_all(secret.as_bytes())
+                .expect("secret-tool did not take the secret");
+            let status = child.wait().expect("secret-tool did not end");
+            assert!(status.success(), "secret-tool store failed: {status}");
+        }
+
+        /// Every item with this service and account, in every collection: `secret-tool search
+        /// --all` opens each with its D-Bus path in brackets.
+        pub(super) fn items(service: &str, account: &str) -> Listing {
+            let output = Command::new("secret-tool")
+                .args(["search", "--all", "service", service, "username", account])
+                .output()
+                .expect("secret-tool did not start (libsecret-tools)");
+            let text = format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let count = text.lines().filter(|line| line.starts_with("[/")).count();
+            Listing { count, text }
+        }
+    }
+
+    /// Windows PowerShell calling `CredWriteW`, and `cmdkey /list`.
+    #[cfg(target_os = "windows")]
+    mod system_tool {
+        use std::process::Command;
+
+        use super::Listing;
+
+        /// keyring 3.6.3's item (`windows.rs`, `WinCredential::new_with_target(None, ..)`,
+        /// `set_password` and `save_credential`): a generic credential (type 1) named
+        /// `{user}.{service}`, user name the account, comment `keyring v3.6.3`, an empty target
+        /// alias, no attributes, Enterprise persistence (3), and the password as UTF-16LE bytes,
+        /// which .NET's `Encoding.Unicode` is.
+        const WRITE_KEYRING_3_ITEM: &str = r#"$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class Keyring3Probe {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct Credential {
+        public uint Flags;
+        public uint Type;
+        public string TargetName;
+        public string Comment;
+        public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
+        public uint CredentialBlobSize;
+        public IntPtr CredentialBlob;
+        public uint Persist;
+        public uint AttributeCount;
+        public IntPtr Attributes;
+        public string TargetAlias;
+        public string UserName;
+    }
+    [DllImport("advapi32.dll", EntryPoint = "CredWriteW", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CredWrite(ref Credential credential, uint flags);
+    public static int Write(string target, string user, string comment, string secret) {
+        byte[] blob = System.Text.Encoding.Unicode.GetBytes(secret);
+        IntPtr buffer = Marshal.AllocHGlobal(blob.Length);
+        try {
+            Marshal.Copy(blob, 0, buffer, blob.Length);
+            Credential credential = new Credential();
+            credential.Flags = 0;
+            credential.Type = 1;
+            credential.TargetName = target;
+            credential.Comment = comment;
+            credential.CredentialBlobSize = (uint)blob.Length;
+            credential.CredentialBlob = buffer;
+            credential.Persist = 3;
+            credential.AttributeCount = 0;
+            credential.Attributes = IntPtr.Zero;
+            credential.TargetAlias = "";
+            credential.UserName = user;
+            return CredWrite(ref credential, 0) ? 0 : Marshal.GetLastWin32Error();
+        } finally {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+}
+'@
+$code = [Keyring3Probe]::Write($env:PROBE_TARGET, $env:PROBE_USER, $env:PROBE_COMMENT, $env:PROBE_SECRET)
+if ($code -ne 0) { [Console]::Error.WriteLine("CredWriteW failed with Windows error $code"); exit 1 }
+"#;
+
+        pub(super) fn write_keyring_3_item(service: &str, account: &str, secret: &str) {
+            let script = std::env::temp_dir().join(format!(
+                "ontology-atlas-keyring-3-probe-{}.ps1",
+                std::process::id()
+            ));
+            std::fs::write(&script, WRITE_KEYRING_3_ITEM)
+                .expect("the probe script was not written");
+            let status = Command::new("powershell.exe")
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                ])
+                .arg(&script)
+                .env("PROBE_TARGET", format!("{account}.{service}"))
+                .env("PROBE_USER", account)
+                .env("PROBE_COMMENT", "keyring v3.6.3")
+                .env("PROBE_SECRET", secret)
+                .status();
+            let _ = std::fs::remove_file(&script);
+            let status = status.expect("powershell.exe did not start");
+            assert!(
+                status.success(),
+                "writing the keyring 3.6.3 item failed: {status}"
+            );
+        }
+
+        /// The `cmdkey /list` lines naming this credential: its target name is the last word,
+        /// after `target=` for a generic credential. Only those lines are kept, so the run never
+        /// prints another credential's name.
+        pub(super) fn items(service: &str, account: &str) -> Listing {
+            let target = format!("{account}.{service}");
+            let output = Command::new("cmdkey")
+                .arg("/list")
+                .output()
+                .expect("cmdkey did not start");
+            let listing = String::from_utf8_lossy(&output.stdout);
+            let lines: Vec<&str> = listing
+                .lines()
+                .map(str::trim)
+                .filter(|line| {
+                    line.ends_with(&format!("={target}")) || line.ends_with(&format!(" {target}"))
+                })
+                .collect();
+            Listing {
+                count: lines.len(),
+                text: lines.join("\n"),
+            }
+        }
     }
 }
