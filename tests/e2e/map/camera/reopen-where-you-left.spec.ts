@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  chooseDesktopFolder,
   DESKTOP_VAULT_ROOT,
   installDesktopRailRuntime,
   lastPlaceWrites,
@@ -408,4 +409,47 @@ test("a wheel gesture sends one write within 150 ms and a frame of its end, with
   const selection = (await lastPlaceWrites(page))[before + 1]!;
   expect(selection.record.place.p).toBe(chosen);
   expect(selection.at - selectedAt, "a selection is sent at once").toBeLessThan(100);
+});
+
+/** A second folder of three concepts none of the sample's ids name. */
+const SECOND_ROOT = "/Users/probe/second-folder";
+const SECOND_FOLDER = {
+  "second.md": "---\nuid: 20000000-0000-4000-8000-000000000001\nkind: project\nslug: second\ntitle: Second Folder Project\ncontains: [domains/ledger]\n---\n\n# Second Folder Project\n",
+  "domains/ledger.md": "---\nuid: 20000000-0000-4000-8000-000000000002\nkind: domain\nslug: domains/ledger\ntitle: Ledger\ncapabilities: [capabilities/post-entry]\n---\n\n# Ledger\n",
+  "capabilities/post-entry.md": "---\nuid: 20000000-0000-4000-8000-000000000003\nkind: capability\nslug: capabilities/post-entry\ntitle: Post Entry\ndomain: domains/ledger\n---\n\n# Post Entry\n",
+};
+
+test("a switch opens the next folder at its own place: none of the last folder's keys stay, toast, or are stored as its", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1400, height: 860 });
+  const secondRecord = { v: 1, savedAt: Date.now(), place: { open: "domain:ledger" }, cameras: {} };
+  await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, {
+    replaceFixture: true,
+    folders: { [DESKTOP_VAULT_ROOT]: storefrontSampleFiles(), [SECOND_ROOT]: SECOND_FOLDER },
+    lastPlaces: { [SECOND_ROOT]: secondRecord },
+  });
+  await preferView(page, "flat");
+  await page.addInitScript(recordFrames);
+  await mountDesktopVault(page, "en");
+  await page.goto(BARE);
+  await mapAtRest(page, "flat");
+  await expandOrder(page);
+  const chosen = await clickADomain(page);
+  await expect.poll(async () => (await recordOf(page))?.place.p ?? null, { timeout: 10_000 }).toBe(chosen);
+
+  await chooseDesktopFolder(page, SECOND_ROOT);
+  await page.getByTestId("vault-switch-chip").click();
+  await page.getByTestId("vault-switch-pick-other").click();
+  await expect(page.getByTestId("vault-switch-chip")).toContainText("second-folder", { timeout: 30_000 });
+  await expect.poll(() => search(page).get("open"), { timeout: 30_000 }).toBe("domain:ledger");
+  expect(search(page).get("p"), "the last folder's selection left with it").toBeNull();
+  await mapAtRest(page, "flat");
+  // A move in the second folder is stored as its own.
+  await drag(page, await bareGround(page, "flat"), { x: 80, y: 40 });
+  await expect.poll(async () => (await lastPlaceWrites(page)).some((write) => write.rootPath === SECOND_ROOT), { timeout: 10_000 }).toBe(true);
+  await expect(page.getByText(/Concept not found/)).toHaveCount(0);
+  const leaked = (await lastPlaceWrites(page))
+    .filter((write) => write.rootPath === SECOND_ROOT)
+    .filter((write) => write.record.place.p === chosen || (write.record.place.open ?? "").includes("domain:order"));
+  expect(leaked, "no write stores the first folder's keys as the second's").toEqual([]);
 });

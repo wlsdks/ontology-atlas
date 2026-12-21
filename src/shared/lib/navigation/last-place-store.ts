@@ -93,6 +93,12 @@ export function lastPlaceArrivedBefore(root: string): boolean {
   return folderOf(root).arrived;
 }
 
+/** Whether a folder other than `root` arrived in this run, so `root` arrives by a switch. */
+export function otherLastPlaceArrived(root: string): boolean {
+  for (const [other, folder] of folders) if (other !== root && folder.arrived) return true;
+  return false;
+}
+
 /** Marks the folder's arrival as handled; `applied` is the stored record when its place was put on the address. */
 export function arriveAtLastPlace(root: string, applied: LastPlaceRecord | null): void {
   const folder = folderOf(root);

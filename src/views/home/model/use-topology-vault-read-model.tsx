@@ -39,7 +39,7 @@ export function useTopologyVaultReadModel({
   const { selectedProject } = topologyRouteControls;
   const { t } = topologyPreferences;
 
-  const vault = useLocalVault("acpWorkReceipts", "agentActivityStatus", "agentConfigStatus", "example", "fileHandles", "handle", "isReloadingSameVault", "manifest", "mapAnalysisRecord", "openedInsidePickedFolder", "partialTotal", "restoreAttempted", "selfEditTimestamps", "status");
+  const vault = useLocalVault("acpWorkReceipts", "agentActivityStatus", "agentConfigStatus", "example", "fileHandles", "handle", "isReloadingSameVault", "manifest", "mapAnalysisRecord", "openedInsidePickedFolder", "partialTotal", "restoreAttempted", "selfEditTimestamps", "shownHandle", "status");
   const tAgent = useTranslations("vaultAgentPanel");
   const arrivingInsight = useArrivingOntologyInsight();
   const { insight: settledInsight } = useOntologyInsight();
@@ -151,8 +151,9 @@ export function useTopologyVaultReadModel({
     deeplinkMissNotifiedRef.current = null;
     setRouteState(clearVaultScopedRouteState, { replace: true });
   }, [deeplinkSourceReady, vaultIdentity, setRouteState]);
-  // The person's own folder, whose last place a relaunch may have put on the address.
-  const placeRoot = !vault.example && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
+  // The person's own folder on screen, whose last place a relaunch may have put on the address; a
+  // folder still being read is not yet the one a move on the map belongs to.
+  const placeRoot = !vault.example && vault.shownHandle ? getTauriVaultRootPath(vault.shownHandle) ?? null : null;
   const resolvedSlugRef = useRef<string | null>(null);
   useEffect(() => {
     if (selectedSlug && (selectedOntologyNode || selectedProject)) resolvedSlugRef.current = selectedSlug;

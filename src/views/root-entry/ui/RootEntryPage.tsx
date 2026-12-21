@@ -15,7 +15,7 @@ import { useLastPlaceArrival } from "../model/use-last-place-arrival";
  * rail hidden on the same signal.
  */
 export function RootEntryPage({ search }: { search: HomeSearch }) {
-  const vault = useLocalVaultState("awaitingVaultChoice", "example", "handle", "manifest", "partialTotal", "restoreAttempted", "status");
+  const vault = useLocalVaultState("awaitingVaultChoice", "example", "handle", "manifest", "partialTotal", "restoreAttempted", "shownHandle", "status");
   const { openExample } = useLocalVaultActions();
   const views = useRootWorkbenchViews();
   const clientReady = useSyncExternalStore(
@@ -35,8 +35,9 @@ export function RootEntryPage({ search }: { search: HomeSearch }) {
   useEffect(() => {
     if (workbenchLikely) requestRootWorkbench();
   }, [workbenchLikely]);
-  // The person's own verified folder, whose last place may reopen; never the example.
-  const placeRoot = desktop && vaultOpen && !vault.example && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
+  // The person's own folder whose contents are on screen, whose last place may reopen; never the
+  // example, and never a folder still being read while another one's contents are drawn.
+  const placeRoot = desktop && vaultOpen && !vault.example && vault.shownHandle ? getTauriVaultRootPath(vault.shownHandle) ?? null : null;
   const placeSettled = useLastPlaceArrival(placeRoot);
 
   // Not yet known whether this is the installed app.

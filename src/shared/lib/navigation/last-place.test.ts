@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isBareMapAddress, lastPlaceApplies, placeOfSearch, type LastPlaceArrival } from "./last-place";
+import { isBareMapAddress, lastPlaceApplies, placeOfSearch, withoutFolderKeys, type LastPlaceArrival } from "./last-place";
 
 const arrival = (change: Partial<LastPlaceArrival> = {}): LastPlaceArrival => ({
   recorded: true,
@@ -87,5 +87,17 @@ describe("placeOfSearch", () => {
     expect(placeOfSearch({ mode: "path", p: "domain:a", lens: "workarounds" })).toEqual({ lens: "workarounds" });
     expect(placeOfSearch({ mode: "path", pathFrom: "domain:a" })).toEqual({});
     expect(placeOfSearch({ pathFrom: "domain:a", pathTo: "domain:b" })).toEqual({});
+  });
+});
+
+describe("withoutFolderKeys", () => {
+  it("drops what names one folder's concepts and keeps the rest", () => {
+    expect(
+      withoutFolderKeys({ p: "domain:a", open: "domain:a", realm: "domain:a", c: "x", hub: "h", constellation: "k", edit: "domain:a", workbench: "edit", mode: "path", pathFrom: "a", pathTo: "b", from: "a", to: "b", lens: "workarounds", view: "hex", recent: "7d", e2e: "1" }),
+    ).toEqual({ lens: "workarounds", view: "hex", recent: "7d", e2e: "1" });
+  });
+
+  it("keeps a mode that is not a path and a create panel", () => {
+    expect(withoutFolderKeys({ mode: "health", workbench: "create" })).toEqual({ mode: "health", workbench: "create" });
   });
 });

@@ -2,16 +2,20 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { installLinkAskedAtLaunch } from "@/shared/lib/desktop-shell/tauri-install-link";
-import { isBareMapAddress, lastPlaceApplies } from "@/shared/lib/navigation/last-place";
-import { arriveAtLastPlace, lastPlaceArrivedBefore, readLastPlace } from "@/shared/lib/navigation/last-place-store";
+import { isBareMapAddress, lastPlaceApplies, withoutFolderKeys } from "@/shared/lib/navigation/last-place";
+import { arriveAtLastPlace, lastPlaceArrivedBefore, otherLastPlaceArrived, readLastPlace } from "@/shared/lib/navigation/last-place-store";
 import { stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 
 /**
  * Puts the folder's stored place on the map's address before the map draws its first frame, once
  * per folder per run, and only while the address is still the bare map address: a link, a query or a
- * press made while the folder opened wins. `root` is the verified folder the person opened, null for
- * the example or no folder. Returns false while the arrival is still deciding, so the page holds its
+ * press made while the folder opened wins. `root` is the person's folder on screen, null for the
+ * example or no folder. Returns false while the arrival is still deciding, so the page holds its
  * neutral frame and no frame draws the overview first.
+ *
+ * A switch remounts the map (the shell shows the opening folder in its place), so the address still
+ * carries the last folder's concepts: they leave first, and the next folder's place applies when
+ * nothing else remains.
  */
 export function useLastPlaceArrival(root: string | null): boolean {
   const router = useRouter();
@@ -34,20 +38,25 @@ export function useLastPlaceArrival(root: string | null): boolean {
         return;
       }
       const location = router.latestLocation;
+      // Another folder arrived earlier in this run: what the address names of a folder is that one's.
+      const switched = otherLastPlaceArrived(root);
+      const own = (search: object) => (switched ? withoutFolderKeys(search as Record<string, string | undefined>) : search);
+      const left = own(location.search) as Record<string, string | undefined>;
       const applies = lastPlaceApplies({
         recorded: record !== null,
         folderVerified: true,
-        bareAddress: stripLocalePrefix(location.pathname).replace(/\/+$/, "") === "" && isBareMapAddress(location.search as Record<string, string | undefined>),
+        bareAddress: stripLocalePrefix(location.pathname).replace(/\/+$/, "") === "" && isBareMapAddress(left),
         installLinkWaiting: false,
         arrivedBefore: false,
       });
       arriveAtLastPlace(root, applies ? record : null);
-      if (applies && record) {
+      if ((applies && record) || Object.keys(left).length !== Object.keys(location.search).length) {
+        const place = applies && record ? record.place : {};
         await router.navigate({
           to: "./",
           params: (current) => current,
           // The home route's own parse narrows each stored value on the way in, as it does a typed address.
-          search: (current) => ({ ...current, ...record.place }) as typeof current,
+          search: (current) => ({ ...own(current), ...place }) as typeof current,
           hash: true,
           replace: true,
           resetScroll: false,

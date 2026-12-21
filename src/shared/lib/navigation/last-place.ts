@@ -55,6 +55,33 @@ export function isBareMapAddress(search: AddressSearch): boolean {
 }
 
 /**
+ * The address keys that name one folder's concepts, as a switch clears them
+ * (`clearVaultScopedRouteState`): they never carry into another folder.
+ */
+const FOLDER_KEYS: readonly string[] = [
+  HOME_QUERY_KEYS.project,
+  HOME_QUERY_KEYS.category,
+  HOME_QUERY_KEYS.hub,
+  HOME_QUERY_KEYS.pathSource,
+  HOME_QUERY_KEYS.pathTarget,
+  HOME_QUERY_KEYS.pathSourceAlias,
+  HOME_QUERY_KEYS.pathTargetAlias,
+  HOME_QUERY_KEYS.open,
+  HOME_QUERY_KEYS.realm,
+  HOME_QUERY_KEYS.constellation,
+  HOME_QUERY_KEYS.edit,
+];
+
+/** The address without another folder's concepts: their keys, a path mode and an open editor go. */
+export function withoutFolderKeys(search: AddressSearch): Partial<Record<string, string | undefined>> {
+  const kept: Partial<Record<string, string | undefined>> = { ...search };
+  for (const key of FOLDER_KEYS) delete kept[key];
+  if (kept[HOME_QUERY_KEYS.mode] === "path") delete kept[HOME_QUERY_KEYS.mode];
+  if (kept[HOME_QUERY_KEYS.workbench] === "edit") delete kept[HOME_QUERY_KEYS.workbench];
+  return kept;
+}
+
+/**
  * The place an address holds. A path is a place only when it is finished: `mode=path` with both
  * ends; one end is a pick half made, so it, its mode and the selection it started from are left out.
  */
