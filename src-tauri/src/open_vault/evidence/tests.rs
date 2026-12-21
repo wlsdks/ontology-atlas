@@ -112,3 +112,60 @@ fn a_folder_in_no_repository_is_unreadable_unless_no_note_cites_code() {
         EvidenceReply::Unreadable
     );
 }
+
+/// The palette's Code changed asks the read the screens share the recheck line's own question and
+/// nothing else: it marks exactly the concepts whose notes `StaleNotes` lists, and a read with no
+/// history is not compared rather than asked again.
+#[test]
+fn code_changed_marks_what_the_recheck_line_lists_from_the_same_read() {
+    let root = crate::test_folder::TestFolder::canonical("evidence-code-changed");
+    git(&root, 0, &["init", "-q", "-b", "main"]);
+    commit(
+        &root,
+        1,
+        &[("src/pay.ts", "pay(1)\n"), ("src/ship.ts", "ship(1)\n")],
+    );
+    commit(&root, 2, &[("docs/pay.md", PAY), ("docs/ship.md", SHIP)]);
+    commit(&root, 3, &[("src/pay.ts", "pay(2)\n")]);
+    let kept = KeptDates::default();
+    let vault = root.join("docs");
+    let mut folder = OpenFolder::new(VaultRoot::open(&vault).unwrap(), 1);
+    folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
+    let sources: Vec<Option<Arc<str>>> = folder
+        .concepts()
+        .iter()
+        .map(|concept| concept.has_own_document.then(|| concept.source.clone()))
+        .collect();
+    let titles: Vec<&str> = folder.concepts().iter().map(|c| &*c.title).collect();
+    let read = GitRead::of(&kept, &vault, EvidenceRows::of(&folder)).expect("history stood still");
+
+    let EvidenceReply::StaleNotes { notes } = evidence(&kept, &read, &EvidenceQuestion::StaleNotes)
+    else {
+        panic!("stale notes");
+    };
+    let listed: Vec<&str> = notes.iter().map(|note| note.slug.as_str()).collect();
+    let marked = code_changed(&kept, &read, &sources).expect("compared");
+    let kept_titles: Vec<&str> = titles
+        .iter()
+        .zip(marked.iter())
+        .filter_map(|(title, marked)| marked.then_some(*title))
+        .collect();
+    assert_eq!(kept_titles, ["Pay"]);
+    assert_eq!(
+        sources
+            .iter()
+            .zip(marked.iter())
+            .filter_map(|(source, marked)| marked.then(|| source.as_deref()).flatten())
+            .collect::<Vec<_>>(),
+        listed
+    );
+
+    let loose = GitRead {
+        history: None,
+        ..read
+    };
+    assert_eq!(
+        code_changed(&kept, &loose, &sources),
+        Err(GitUnknown::NotCompared)
+    );
+}
