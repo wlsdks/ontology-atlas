@@ -184,10 +184,11 @@ local model); `package-download-busy`, `package-download-failed`, `package-downl
    card shows the `agent-turn-running` sentence in the hint's place, with Ask again.
 5. When the question with its context is over the limit, the agent card or Build from code's failed
    card shows `request-too-large`; the byte limit is under Details only.
-6. When some held writes fail on Apply, each failed row is marked; the reason shows once on the
-   outcome line when every failed row shares it, per row otherwise. The outcome line counts
-   "not written" and "not confirmed" apart and never calls an unconfirmed write "not written";
-   written rows are listed as today.
+6. When some held writes fail on Apply, the outcome takes the header's place at the top of the
+   settled card: the counts of "not written" and "may or may not be written" apart, never calling
+   an unconfirmed write "not written", and under them, once, a reason several rows share. Each
+   failed row carries its state word where "Exactly what will be sent" stood, and a reason only it
+   has; written rows are listed as today.
 7. When the tool server refuses the held write, or the write is no longer held, Atlas does not
    retry and says nothing was written: ask the agent again. When the server stops answering or
    ends after the write was sent (`tools-timed-out`, `tools-ended`), Atlas says the change is not
@@ -226,7 +227,9 @@ shows it; and "not written" only where no request went out.
 | `failures.tools-timed-out` | approval card | Atlas's MCP server did not answer in time, so the change is not confirmed: it may or may not be written. Check the document, and ask the agent again only if the change is missing. |
 | `failures.tools-ended` (new code) | approval card | Atlas's MCP server ended the call without confirming the change, so it may or may not be written. Check the document, and ask the agent again only if the change is missing. |
 | `failures.reveal-failed` | Show in Finder toast, four sites | Could not show it in its folder. Nothing was changed. It may have moved or been deleted; check that it is still there, then try again. |
-| `vaultAgentPanel.approval.callFailed` (new) | approval card, listed codes | This change was not written and is no longer waiting. Ask the agent to make it again. |
+| `vaultAgentPanel.approval.callFailed` (new) | approval card, listed codes, once under the counts | No longer waiting to be applied. Ask the agent again. |
+| `vaultAgentPanel.approval.rowNotWritten` (new) | a failed row's state word | Not written |
+| `vaultAgentPanel.approval.rowUnconfirmed` (new) | an unconfirmed row's state word | Maybe written |
 | `vaultAgentPanel.approval.unconfirmed` (new) | approval outcome line | {count, plural, one {# change may or may not be written.} other {# changes may or may not be written.}} |
 | `vaultAgentPanel.approval.failed` (scope narrows) | approval outcome line | {count, plural, one {# change was not written.} other {# changes were not written.}}; counts only writes that were not sent or were refused |
 | `library.sources.revealFailed` (drops `{reason}`) | reveal fallback | Could not show it in {fileManagerName}. |
@@ -340,3 +343,4 @@ renaming the namespace, restoring the parentheses, or moving the data file.
 - 2026-12-21: the two approval count lines only count; neither says where the reason is.
 - 2026-12-21: `update-key-unreadable` left the source with pull request #4853, so 16 codes are
   listed; the gate's stale-entry check caught the list entry when `main` was merged.
+- 2026-12-21: a settled approval card puts its outcome at the top and marks each failed row with a state word; callFailed loses its subject, shown once under a plural count.

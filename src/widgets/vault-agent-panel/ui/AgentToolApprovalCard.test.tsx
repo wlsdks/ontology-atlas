@@ -20,6 +20,8 @@ const LABELS: AgentToolApprovalLabels = {
   cancelled: 'cancelled',
   failed: (count) => `${count} failed`,
   unconfirmed: (count) => `${count} unconfirmed`,
+  rowNotWritten: 'not written',
+  rowUnconfirmed: 'maybe written',
 };
 
 const catalogue: Record<string, string> = failures;
@@ -76,14 +78,25 @@ describe('AgentToolApprovalCard', () => {
     // A settled card no longer says its writes wait.
     expect(screen.queryByText('2 wait')).toBeNull();
     expect(screen.queryByTestId('agent-tool-approval-reason')).toBeNull();
-    expect(screen.getByRole('alert')).toHaveTextContent('concept-not-found');
+    expect(screen.getByRole('alert')).toHaveTextContent('1 failed');
+    expect(screen.getByTestId('agent-tool-approval-row-reason')).toHaveTextContent('concept-not-found');
+  });
+
+  it.each(['applied', 'cancelled'] as const)('once %s, says so first and leaves every row without a label', (status) => {
+    render(<Card state={approval({ status })} />);
+    const card = screen.getByTestId('agent-tool-approval');
+    expect(card.firstElementChild).toBe(screen.getByTestId('agent-tool-approval-settled'));
+    expect(screen.getByTestId('agent-tool-approval-outcome')).toHaveTextContent(status);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(card).not.toHaveTextContent(/preview|arguments/);
+    expect(screen.queryAllByTestId('agent-tool-approval-row-state')).toEqual([]);
   });
 
   it('shows why a write was refused without the file the refusal carries for the agent', () => {
     const message = 'Error: x needs expected_revision: this call replaces its body.\nRead it first.';
     const current = JSON.stringify({ currentRevision: '0123456789abcdef', current: { body: 'Words of the file.' } });
     render(<Card state={approval({ status: 'failed', failures: [{ id: 'c2', text: `${message}\n${current}`, from: 'tool' }] })} />);
-    expect(screen.getByRole('alert').textContent).toBe(message);
+    expect(screen.getByTestId('agent-tool-approval-row-reason').textContent).toBe(message);
   });
 
   it('says which writes were not written and which are unconfirmed, with no code or detail on any line', () => {
@@ -99,8 +112,17 @@ describe('AgentToolApprovalCard', () => {
     expect(screen.getAllByText(CALL_FAILED)).toHaveLength(1);
     expect(screen.getByTestId('agent-tool-approval-shared-reason')).toHaveTextContent(CALL_FAILED);
     const rows = screen.getAllByTestId('agent-tool-approval-call');
-    expect(within(rows[2]!).getByRole('alert')).toHaveTextContent(catalogue['tools-timed-out']!);
-    expect(within(rows[3]!).getByRole('alert')).toHaveTextContent(catalogue['tools-ended']!);
+    expect(within(rows[2]!).getByTestId('agent-tool-approval-row-reason')).toHaveTextContent(catalogue['tools-timed-out']!);
+    expect(within(rows[3]!).getByTestId('agent-tool-approval-row-reason')).toHaveTextContent(catalogue['tools-ended']!);
+    // Each row's reason describes that row; the one alert is the answer, which comes before the rows.
+    for (const row of rows.slice(2)) {
+      expect(row.getAttribute('aria-describedby')).toBe(within(row).getByTestId('agent-tool-approval-row-reason').id);
+    }
+    expect(rows.slice(0, 2).map((row) => row.getAttribute('aria-describedby'))).toEqual([null, null]);
+    expect(screen.getAllByRole('alert')).toEqual([screen.getByTestId('agent-tool-approval-settled')]);
+    expect(card.firstElementChild).toBe(screen.getByTestId('agent-tool-approval-settled'));
+    expect(card).not.toHaveTextContent('arguments');
+    expect(screen.getAllByTestId('agent-tool-approval-row-state').map((word) => word.textContent)).toEqual(['not written', 'not written', 'maybe written', 'maybe written']);
     expect(rows.map((row) => [row.dataset.callFailed, row.dataset.callUnconfirmed, row.dataset.errorCode])).toEqual([
       ['true', undefined, 'held-write-unknown'],
       ['true', undefined, 'tools-refused'],

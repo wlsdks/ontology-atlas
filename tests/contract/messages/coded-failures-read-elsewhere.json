@@ -7,7 +7,7 @@
         "sentence": "vaultAgentPanel.approval.callFailed"
       }
     ],
-    "why": "The held id is spent before any send, so the tool did not run and the write is no longer held: the approval card's own sentence is true."
+    "why": "The held id is spent before any send, so the tool did not run: the row counts as not written, and callFailed (no longer waiting, ask again) is true."
   },
   "no-key": {
     "reader": "screen",
@@ -130,7 +130,7 @@
         "sentence": "vaultAgentPanel.approval.callFailed"
       }
     ],
-    "why": "Held arguments that no longer parse never reach the tool, so nothing was written and the write is no longer held; inside a turn the model reads it as the tool's result."
+    "why": "Held arguments that no longer parse never reach the tool: the row counts as not written, and callFailed (no longer waiting, ask again) is true; inside a turn the model reads it as the tool's result."
   },
   "tool-not-allowed": {
     "reader": "model",
@@ -149,7 +149,7 @@
         "sentence": "vaultAgentPanel.approval.callFailed"
       }
     ],
-    "why": "A JSON-RPC error means the tool did not run, and the held id was spent before the send: nothing was written and the write is no longer held."
+    "why": "A JSON-RPC error means the tool did not run, and the held id was spent before the send: the row counts as not written, and callFailed (no longer waiting, ask again) is true."
   },
   "vault-unreadable": {
     "reader": "background",

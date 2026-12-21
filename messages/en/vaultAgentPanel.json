@@ -83,8 +83,10 @@
     "applied": "Applied. Each change is listed under Changed this conversation.",
     "cancelled": "Cancelled. Nothing was written.",
     "failed": "{count, plural, one {# change was not written.} other {# changes were not written.}}",
-    "callFailed": "This change was not written and is no longer waiting. Ask the agent to make it again.",
-    "unconfirmed": "{count, plural, one {# change may or may not be written.} other {# changes may or may not be written.}}"
+    "callFailed": "No longer waiting to be applied. Ask the agent again.",
+    "unconfirmed": "{count, plural, one {# change may or may not be written.} other {# changes may or may not be written.}}",
+    "rowNotWritten": "Not written",
+    "rowUnconfirmed": "Maybe written"
   },
   "construction": {
     "action": "Build from code",

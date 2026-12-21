@@ -83,8 +83,10 @@
     "applied": "적용했어요. 바뀐 것은 '이 대화에서 바뀐 파일'에 하나씩 있어요.",
     "cancelled": "취소했어요. 아무것도 써지지 않았어요.",
     "failed": "{count, plural, other {변경 #개는 써지지 않았어요.}}",
-    "callFailed": "이 변경은 써지지 않았고 더 이상 적용을 기다리지 않아요. 에이전트에게 다시 요청해 주세요.",
-    "unconfirmed": "{count, plural, other {변경 #개는 써졌는지 알 수 없어요.}}"
+    "callFailed": "더 이상 적용을 기다리지 않아요. 에이전트에게 다시 요청해 주세요.",
+    "unconfirmed": "{count, plural, other {변경 #개는 써졌는지 알 수 없어요.}}",
+    "rowNotWritten": "써지지 않음",
+    "rowUnconfirmed": "써졌는지 모름"
   },
   "construction": {
     "action": "코드에서 만들기",

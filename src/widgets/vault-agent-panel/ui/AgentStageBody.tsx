@@ -35,6 +35,7 @@ export function AgentStageBody({
   onHoverSlug,
   onPrefill,
   onOpenModels,
+  onDecide,
   answererSelect,
   onAcceptScope,
   onOpenFolder,
@@ -58,6 +59,8 @@ export function AgentStageBody({
   onHoverSlug?: (slug: string | null) => void;
   onPrefill: (text: string) => void;
   onOpenModels: () => void;
+  /** Apply or Cancel was pressed: the card's buttons are about to go. */
+  onDecide: () => void;
   /** The picker of who answers, offered on the consent sheet too. */
   answererSelect: ReactNode;
   onAcceptScope: () => void;
@@ -124,8 +127,14 @@ export function AgentStageBody({
             <AgentToolApprovalCard
               approval={agent.approval}
               outcome={approvalOutcome(agent.approval.failures, { lookup: failureLookup, callFailed: t('approval.callFailed') })}
-              onApply={() => void agent.apply()}
-              onCancel={agent.cancelApproval}
+              onApply={() => {
+                onDecide();
+                void agent.apply();
+              }}
+              onCancel={() => {
+                onDecide();
+                agent.cancelApproval();
+              }}
               labels={{
                 title: (count) => t('approval.title', { count }),
                 reason: {
@@ -142,6 +151,8 @@ export function AgentStageBody({
                 cancelled: t('approval.cancelled'),
                 failed: (count) => t('approval.failed', { count }),
                 unconfirmed: (count) => t('approval.unconfirmed', { count }),
+                rowNotWritten: t('approval.rowNotWritten'),
+                rowUnconfirmed: t('approval.rowUnconfirmed'),
               }}
             />
           ) : null}

@@ -83,8 +83,10 @@
     "applied": "適用しました。変更はひとつずつ「この会話で変わったファイル」にあります。",
     "cancelled": "キャンセルしました。何も書き込まれていません。",
     "failed": "{count, plural, other {#件の変更は書き込まれませんでした。}}",
-    "callFailed": "この変更は書き込まれておらず、もう適用待ちではありません。エージェントにもう一度依頼してください。",
-    "unconfirmed": "{count, plural, other {#件の変更は書き込まれたかどうか分かりません。}}"
+    "callFailed": "もう適用待ちではありません。エージェントにもう一度依頼してください。",
+    "unconfirmed": "{count, plural, other {#件の変更は書き込まれたかどうか分かりません。}}",
+    "rowNotWritten": "未書き込み",
+    "rowUnconfirmed": "書き込み不明"
   },
   "construction": {
     "action": "コードから作成",
