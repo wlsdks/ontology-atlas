@@ -31,7 +31,7 @@ vault-validation = { path = "../vault-validation" }
 wiki-pages = { path = "../wiki-pages" }
 serde = { version = "1", features = ["derive"] }
 # The map summary is bytes in a JSON record; MIT OR Apache-2.0, already in the app's graph.
-base64 = "0.22"
+base64 = "0.23"
 # Control and format characters leave a name in the map summary; already in the graph.
 icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # MIT; the copy the app's own test build links.
