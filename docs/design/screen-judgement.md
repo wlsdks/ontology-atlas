@@ -60,6 +60,8 @@ when a new rejection teaches something the list does not already say.
 - **Never invent a figure.** The planner rules first on what each source really holds. A mockup
   marks sample values as samples. A build renders nothing where data is absent: no dash, no
   placeholder.
+- **Except proof.** Where a screen says work is finished and no check of it is known, it says "not
+  checked". Silence there reads as success.
 
 ## Words
 
