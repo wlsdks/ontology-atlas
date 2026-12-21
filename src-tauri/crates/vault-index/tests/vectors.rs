@@ -1316,6 +1316,68 @@ fn a_stop_between_plan_batches_keeps_what_was_written_and_the_next_plan_reads_th
     assert_eq!(status.files, 1);
 }
 
+/// Another process's plan may run between this plan's stamp pass and its removals, forget the same
+/// files and write new ones, and SQLite gives a new file the id a forgotten one had. A removal by
+/// the id the stamp pass read then took the new file's row: here, of the 75 ids in the second
+/// removal batch.
+#[test]
+fn a_removal_after_another_plan_gave_its_id_to_a_new_file_leaves_that_file() {
+    let vault = TempVault::new("vectors-plan-reused-id");
+    for page in 0..1_100 {
+        write(
+            &vault,
+            &format!("notes/page-{page}.md"),
+            &format!("Page {page}\n"),
+        );
+    }
+    let dir = vault_index::index_dir(&vault.root).unwrap();
+    plan(&vault);
+    let store = vectors_file(&vault);
+    // The file with the lowest id stays, so every other id is free to be given again.
+    let kept: String = rusqlite::Connection::open(&store)
+        .unwrap()
+        .query_row("SELECT path FROM files ORDER BY id LIMIT 1", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    for page in 0..1_100 {
+        let path = format!("notes/page-{page}.md");
+        if path != kept {
+            std::fs::remove_file(vault.root.join(path)).unwrap();
+        }
+    }
+    let other = store.clone();
+    let kept_by_other = kept.clone();
+    pause::at(Point::AfterPlanBatch, &dir, move || {
+        let conn = rusqlite::Connection::open(&other).unwrap();
+        conn.execute(
+            "DELETE FROM passages WHERE file_id IN (SELECT id FROM files WHERE path <> ?1)",
+            [&kept_by_other],
+        )
+        .unwrap();
+        conn.execute("DELETE FROM files WHERE path <> ?1", [&kept_by_other])
+            .unwrap();
+        for new in 0..1_100 {
+            conn.execute(
+                "INSERT INTO files(path, mtime_ns, size, ctime_ns, read_at_ns, sha256, over_cap)
+                 VALUES (?1, 0, 0, 0, 0, x'00', 0)",
+                [format!("new/page-{new}.md")],
+            )
+            .unwrap();
+        }
+    });
+    plan(&vault);
+    let new_held: i64 = rusqlite::Connection::open(&store)
+        .unwrap()
+        .query_row(
+            "SELECT count(*) FROM files WHERE path LIKE 'new/%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(new_held, 1_100);
+}
+
 /// A real second handle on `vectors.sqlite`, as the desk's searcher keeps: Windows then refuses
 /// to remove or rename the file, and every retire resets it in place.
 #[cfg(windows)]

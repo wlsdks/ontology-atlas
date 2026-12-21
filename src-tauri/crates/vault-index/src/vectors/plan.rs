@@ -13,7 +13,7 @@ use crate::lifecycle::{
 use crate::passage::{self, Passage};
 use crate::stamps::{Sha, Volume, now_ns, sha256};
 use crate::{
-    Error, Result, Stamp, TEXT_CAP_BYTES, Work, canonical_vault_root, confine, index_dir,
+    Error, Removed, Result, Stamp, TEXT_CAP_BYTES, Work, canonical_vault_root, confine, index_dir,
     lock_index_dir, read_hashing, stamp_pass, worker_count,
 };
 use rusqlite::{Connection, OptionalExtension, params};
@@ -166,7 +166,7 @@ fn plan_files(
 
 struct Stamped<'a> {
     work: Vec<Work<'a>>,
-    removed: Vec<i64>,
+    removed: Vec<Removed>,
 }
 
 /// Once every listed file was read again under a new passage rule, the vectors no passage holds
@@ -347,14 +347,18 @@ fn refresh(
     progress: &PrepareProgress,
 ) -> Result<()> {
     let now = now_ms();
-    for ids in stamped.removed.chunks(FORGET_BATCH_FILES) {
+    for removed in stamped.removed.chunks(FORGET_BATCH_FILES) {
         if progress.stopped() {
             return Err(Error::Cancelled);
         }
         writer.locked(|tx| {
             let mut dropped = HashSet::new();
-            for id in ids {
-                forget_file(tx, *id, &mut dropped)?;
+            for gone in removed {
+                // By path, not by the stamp pass's id: another process's plan may have forgotten
+                // the row since, and SQLite may have given its id to a new file.
+                if let Some(id) = row_id(tx, &gone.path)? {
+                    forget_file(tx, id, &mut dropped)?;
+                }
             }
             let marked = mark_unheld(tx, &dropped, now)?;
             count_held_changes(tx, marked)
@@ -381,6 +385,13 @@ fn refresh(
         crate::pause::reached(crate::pause::Point::AfterPlanBatch, &writer.dir);
     }
     Ok(())
+}
+
+/// The id of `path`'s row as the store holds it now.
+fn row_id(tx: &Connection, path: &str) -> rusqlite::Result<Option<i64>> {
+    tx.prepare_cached("SELECT id FROM files WHERE path = ?1")?
+        .query_row([path], |row| row.get(0))
+        .optional()
 }
 
 fn forget_file(tx: &Connection, id: i64, dropped: &mut HashSet<Sha>) -> rusqlite::Result<()> {
@@ -426,10 +437,7 @@ fn write_read(
     dropped: &mut HashSet<Sha>,
 ) -> rusqlite::Result<u64> {
     // Looked up now, not taken from the stamp pass: another writer may have run since.
-    let row_id: Option<i64> = tx
-        .prepare_cached("SELECT id FROM files WHERE path = ?1")?
-        .query_row([item.path], |row| row.get(0))
-        .optional()?;
+    let row_id = row_id(tx, item.path)?;
     let (stamp, sha, read_at_ns, passages, over_cap) = match read {
         FileRead::Gone => {
             if let Some(id) = row_id {
