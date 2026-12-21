@@ -228,8 +228,8 @@ shows it; and "not written" only where no request went out.
 | `failures.tools-ended` (new code) | approval card | Atlas's MCP server ended the call without confirming the change, so it may or may not be written. Check the document, and ask the agent again only if the change is missing. |
 | `failures.reveal-failed` | Show in Finder toast, four sites | Could not show it in its folder. Nothing was changed. It may have moved or been deleted; check that it is still there, then try again. |
 | `vaultAgentPanel.approval.callFailed` (new) | approval card, listed codes | This change was not written and is no longer waiting. Ask the agent to make it again. |
-| `vaultAgentPanel.approval.unconfirmed` (new) | approval outcome line | {count, plural, one {# change was not confirmed; check the document.} other {# changes were not confirmed; check the documents.}} |
-| `vaultAgentPanel.approval.failed` (scope narrows) | approval outcome line | unchanged; counts only writes that were not sent or were refused |
+| `vaultAgentPanel.approval.unconfirmed` (new) | approval outcome line | {count, plural, one {# change may or may not be written.} other {# changes may or may not be written.}} |
+| `vaultAgentPanel.approval.failed` (scope narrows) | approval outcome line | {count, plural, one {# change was not written.} other {# changes were not written.}}; counts only writes that were not sent or were refused |
 | `library.sources.revealFailed` (drops `{reason}`) | reveal fallback | Could not show it in {fileManagerName}. |
 | 90 `nativeErrors.*` | moved to `failures.*` | unchanged |
 
@@ -338,3 +338,4 @@ renaming the namespace, restoring the parentheses, or moving the data file.
   English strings; `library.sources.revealFailed` gains no remedy the source does not support;
   `agent-turn-running` is raised for the same window, not another; `update-key-unreadable` leaves
   with pull request #4853.
+- 2026-12-21: the two approval count lines only count; neither says where the reason is.

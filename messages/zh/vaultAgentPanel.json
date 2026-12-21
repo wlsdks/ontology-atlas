@@ -82,9 +82,9 @@
     "cancel": "取消",
     "applied": "已应用。每项修改都列在“本次对话改动的文件”中。",
     "cancelled": "已取消。没有写入任何内容。",
-    "failed": "{count, plural, other {# 项修改没有写入，原因见上方。}}",
+    "failed": "{count, plural, other {# 项修改没有写入。}}",
     "callFailed": "这项修改没有写入，也不再等待应用。请让智能体重新提出。",
-    "unconfirmed": "{count, plural, other {# changes were not confirmed; check the documents.}}"
+    "unconfirmed": "{count, plural, other {无法确定 # 项修改是否已写入。}}"
   },
   "construction": {
     "action": "从代码创建",

@@ -58,11 +58,12 @@ describe('AgentToolApprovalCard', () => {
     expect(screen.getByTestId('agent-tool-approval-reason')).toHaveTextContent('policy');
   });
 
-  it('applies or cancels on the person\'s press only, and shows the outcome once settled', () => {
+  it('applies or cancels on the person\'s press only, and once settled shows the outcome instead of the wait', () => {
     const onApply = vi.fn();
     const onCancel = vi.fn();
     const pending = approval();
     const view = render(<AgentToolApprovalCard approval={pending} outcome={outcomeOf(pending)} labels={LABELS} onApply={onApply} onCancel={onCancel} />);
+    expect(screen.getByText('2 wait')).toBeInTheDocument();
     expect(onApply).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('agent-tool-approval-apply'));
     expect(onApply).toHaveBeenCalledTimes(1);
@@ -72,6 +73,9 @@ describe('AgentToolApprovalCard', () => {
     view.rerender(<Card state={approval({ status: 'failed', failures: [{ id: 'c2', text: 'concept-not-found', from: 'tool' }] })} />);
     expect(screen.queryByTestId('agent-tool-approval-apply')).toBeNull();
     expect(screen.getByTestId('agent-tool-approval-outcome')).toHaveTextContent('1 failed');
+    // A settled card no longer says its writes wait.
+    expect(screen.queryByText('2 wait')).toBeNull();
+    expect(screen.queryByTestId('agent-tool-approval-reason')).toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent('concept-not-found');
   });
 
@@ -104,7 +108,7 @@ describe('AgentToolApprovalCard', () => {
       [undefined, 'true', 'tools-ended'],
     ]);
     // A write that may be on disk is never counted as not written.
-    expect(screen.getByTestId('agent-tool-approval-outcome')).toHaveTextContent(/^2 failed 2 unconfirmed$/);
+    expect([...screen.getByTestId('agent-tool-approval-outcome').children].map((count) => count.textContent)).toEqual(['2 failed', '2 unconfirmed']);
     expect(screen.getByTestId('agent-tool-approval-shared-reason').textContent).not.toContain(catalogue['tools-ended']!);
   });
 });
