@@ -238,6 +238,9 @@ pub enum OffReason {
     /// A first-check notice rendered and the consent it gives could not be written; the next
     /// notice tries again.
     ConsentNotSaved,
+    /// `settings.json` did not parse and was set aside; checks stay off until the person turns
+    /// them on, as what they had chosen is not known.
+    DamagedSettings,
 }
 
 /// A kind's cost over the last 7 days: tokens or minutes, never both; both `None` reads

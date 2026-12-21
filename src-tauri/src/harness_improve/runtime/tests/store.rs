@@ -582,3 +582,37 @@ fn a_consent_that_could_not_be_written_shows_off_and_the_next_notice_writes_it()
     runtime.run_pending();
     assert_eq!(world.rows(), 1);
 }
+
+#[test]
+fn damaged_settings_never_read_as_the_notices_consent() {
+    let world = World::new("damaged-not-consent");
+    world.session(&id(1), T0 - 2 * HOUR_MS);
+    let runtime = world.runtime();
+    actions::set_enabled(&runtime, false).expect("the person turned checks off");
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    let path = world.data.join(FOLDER).join("settings.json");
+    std::fs::write(&path, b"{ cut short").expect("damaged settings");
+
+    let off = |world: &World| {
+        assert!(!world.store().settings().checks_run());
+        assert!(!actions::settings(&runtime).enabled);
+        assert_eq!(world.state().status.kind, Status::Off);
+        assert_eq!(
+            world.state().status.off_reason,
+            Some(OffReason::DamagedSettings)
+        );
+    };
+    off(&world);
+    actions::set_interval(&runtime, CheckInterval::H24).expect("a rewrite sets it aside");
+    off(&world);
+    actions::notice_shown(&runtime, &world.repo).expect("another notice");
+    off(&world);
+    assert!(!actions::check_now(&runtime, &world.repo));
+    let written: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("settings")).expect("json");
+    assert_eq!(written["enabled"], false);
+
+    actions::set_enabled(&runtime, true).expect("the person turns them on");
+    assert!(world.store().settings().checks_run());
+    assert_eq!(world.state().status.off_reason, None);
+}

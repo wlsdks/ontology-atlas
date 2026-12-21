@@ -40,6 +40,9 @@ enum Choice {
     NotAsked,
     /// A notice rendered, or the person turned the switch.
     Chosen,
+    /// Settings that did not parse were set aside: off until the person turns the switch, as
+    /// what they had chosen is not known.
+    SetAside,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -68,6 +71,8 @@ struct SettingsFile {
     enabled: Option<bool>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     not_asked: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    set_aside: bool,
     retention: Retention,
     /// Settings written before it existed read the default.
     #[serde(default)]
@@ -80,6 +85,7 @@ struct SettingsFile {
 impl From<SettingsFile> for Settings {
     fn from(file: SettingsFile) -> Self {
         let choice = match file.enabled {
+            _ if file.set_aside => Choice::SetAside,
             Some(_) if !file.not_asked => Choice::Chosen,
             _ => Choice::NotAsked,
         };
@@ -102,6 +108,7 @@ impl From<Settings> for SettingsFile {
             schema: settings.schema,
             enabled: Some(not_asked || settings.enabled),
             not_asked,
+            set_aside: settings.choice == Choice::SetAside,
             retention: settings.retention,
             interval: settings.interval,
             salt: settings.salt,
@@ -120,6 +127,13 @@ impl Settings {
             salt: String::new(),
             choice: Choice::NotAsked,
             kept: Map::new(),
+        }
+    }
+
+    fn set_aside() -> Self {
+        Self {
+            choice: Choice::SetAside,
+            ..Self::defaults()
         }
     }
 
@@ -156,6 +170,9 @@ impl StoredSettings {
     /// Why checks are off when the person did not turn them off.
     pub(crate) fn off_reason(&self) -> Option<OffReason> {
         match self {
+            Self::Readable(settings) if settings.choice == Choice::SetAside => {
+                Some(OffReason::DamagedSettings)
+            }
             Self::Readable(_) => None,
             Self::ConsentNotSaved(_) => Some(OffReason::ConsentNotSaved),
             Self::KeptForNewerAtlas => Some(OffReason::NewerSettings),
@@ -347,7 +364,8 @@ impl Store {
         let settings = match read_stored(&self.root.join(SETTINGS)) {
             Stored::Current(settings) => settings,
             Stored::Newer => return StoredSettings::KeptForNewerAtlas,
-            Stored::Absent | Stored::Damaged => self.unstored(),
+            Stored::Damaged => Settings::set_aside(),
+            Stored::Absent => self.unstored(),
         };
         if settings.choice == Choice::NotAsked && self.consent_not_saved.load(Ordering::Relaxed) {
             StoredSettings::ConsentNotSaved(settings)
@@ -380,7 +398,7 @@ impl Store {
             Stored::Newer => return Err(io::Error::other(WrittenByNewerAtlas(path))),
             Stored::Damaged => {
                 confined_files::set_aside(&path)?;
-                self.unstored()
+                Settings::set_aside()
             }
             Stored::Absent => self.unstored(),
         };
@@ -399,7 +417,7 @@ impl Store {
         let stored = self.settings();
         if stored
             .values()
-            .is_none_or(|settings| settings.choice == Choice::Chosen)
+            .is_none_or(|settings| settings.choice != Choice::NotAsked)
         {
             return Ok(());
         }

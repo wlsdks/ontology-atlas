@@ -105,6 +105,7 @@ function StatusStrip({ state, inBar = false, t }: { state: HarnessImproveState; 
     if (kind === 'never') return t('status.before');
     if (kind === 'off' && state.status.offReason === 'newerSettings') return t('status.offNewerSettings');
     if (kind === 'off' && state.status.offReason === 'consentNotSaved') return t('status.offConsentNotSaved');
+    if (kind === 'off' && state.status.offReason === 'damagedSettings') return t('status.offDamagedSettings');
     return t(`status.${kind}`);
   })();
   const after = finished
