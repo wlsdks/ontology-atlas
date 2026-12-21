@@ -4,7 +4,7 @@ import { layOutHexBoard } from "../../../../../tests/helpers/view-layouts";
 import { hexRestCamera, type MapChrome } from "../../morph/hex-marks";
 import { HEX_MAX_RADIUS, HEX_MIN_RADIUS } from "./face/hex-bands";
 import type { HexBoardLayout } from "./hex-board-shapes";
-import { clampHexCamera, focusShift, regionFitCamera, restCameraAboveFooter, routeFrameOf, sameHexCamera } from "./hex-camera";
+import { cameraOfKept, clampHexCamera, focusShift, keptOfCamera, regionFitCamera, restCameraAboveFooter, routeFrameOf, sameHexCamera } from "./hex-camera";
 
 function board(): HexBoardLayout {
   const nodes: MapConcept[] = [
@@ -146,5 +146,30 @@ describe("focusShift", () => {
     const low = { ...cam, oy: cam.oy + 5000 };
     const shift = focusShift(layout, low, free, FLAT, selected.id, [], noLift)!;
     expect(shift.dy).toBeLessThan(0);
+  });
+});
+
+describe("a kept Hex camera", () => {
+  const rest = hexRestCamera(layout, room);
+  const centre = { x: room.x + room.width / 2, y: room.y + room.height / 2 };
+
+  it("reads back the camera it was kept from", () => {
+    const cam = { R: Math.min(HEX_MAX_RADIUS, rest.R * 1.6), ox: rest.ox - 120, oy: rest.oy + 40 };
+    const back = cameraOfKept(keptOfCamera(cam, rest, centre), rest, centre);
+    expect(back.R).toBeCloseTo(cam.R, 6);
+    expect(back.ox).toBeCloseTo(cam.ox, 6);
+    expect(back.oy).toBeCloseTo(cam.oy, 6);
+  });
+
+  it("keeps the same board point centred in a room of another size", () => {
+    const cam = { R: rest.R * 0.9, ox: rest.ox - 200, oy: rest.oy - 60 };
+    const kept = keptOfCamera(cam, rest, centre);
+    const wider = { x: 0, y: 0, width: 1500, height: 900 };
+    const wideRest = hexRestCamera(layout, wider);
+    const wideCentre = { x: 750, y: 450 };
+    const there = cameraOfKept(kept, wideRest, wideCentre);
+    expect(there.R / wideRest.R).toBeCloseTo(0.9, 6);
+    expect((wideCentre.x - there.ox) / there.R).toBeCloseTo((centre.x - cam.ox) / cam.R, 6);
+    expect((wideCentre.y - there.oy) / there.R).toBeCloseTo((centre.y - cam.oy) / cam.R, 6);
   });
 });

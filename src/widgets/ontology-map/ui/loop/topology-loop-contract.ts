@@ -22,6 +22,7 @@ import type { HoverAvoidRect } from "../input/topology-pointer-types";
 import type { ArrangeFailure } from "../world/lifecycle/use-topology-world-lifecycle";
 
 import type { OntologyMapProps } from "../OntologyMap";
+import type { HeldMapCamera } from "../camera/held-camera";
 
 export interface UseTopologyLoopArgs {
   nodes: OntologyMapProps["nodes"];
@@ -45,6 +46,10 @@ export interface UseTopologyLoopArgs {
    */
   overviewFit?: "spine" | "full";
   fitViewToken: number;
+  /** See the same name on `OntologyMapProps`. */
+  heldCamera?: HeldMapCamera | null;
+  /** See the same name on `OntologyMapProps`. */
+  onFreeCameraMove?: OntologyMapProps["onFreeCameraMove"];
   /**
    * Bump to toggle a growth replay (`model/ambient/growth-replay.ts`); a bump while one runs stops it.
    * Ignored under reduced motion.

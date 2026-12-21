@@ -120,7 +120,7 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
     assembleOnOpen: true, arrivingDocuments: 0, fittedDataSourceKeyRef: ref(null), pendingFlatCameraRef: ref(null),
     dialLabels: null, loadProgress: null, placingTierRead: false,
     openBranchRootRef: ref(null), mapModelSource: () => Promise.reject("unused"),
-    flatLayoutSource: () => Promise.resolve({ outcome: "settled" } as FlatLayoutReply), onArrangeFailureChange: () => {},
+    flatLayoutSource: () => Promise.resolve({ outcome: "settled" } as FlatLayoutReply), onArrangeFailureChange: () => {}, heldCamera: { target: () => null, neural: () => null, letGo: () => {} },
   };
 }
 
