@@ -121,7 +121,10 @@ impl Cameras {
 impl LastPlace {
     fn valid(&self) -> bool {
         self.v == VERSION
-            && self.place.keys().all(|key| PLACE_KEYS.contains(&key.as_str()))
+            && self
+                .place
+                .keys()
+                .all(|key| PLACE_KEYS.contains(&key.as_str()))
             && self.cameras.valid()
     }
 
