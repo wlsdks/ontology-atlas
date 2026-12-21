@@ -27,6 +27,8 @@ mod background_workers;
 mod confined_file_read;
 mod durable_write;
 pub mod fault_points;
+#[cfg(windows)]
+mod held_folder;
 // Public only because `mcp-server` imports `confined_files::confined_root::...` by this path;
 // the same names are re-exported at the root below, and the module closes once it moves there.
 pub mod confined_root;
@@ -68,6 +70,8 @@ pub use atomic_write::{
 pub use background_workers::background_worker_count;
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with};
+#[cfg(windows)]
+pub use held_folder::{HeldFolder, HeldFolderError};
 pub use markdown_walk::utf16_order;
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};
 pub use modified_time::ModifiedTime;
