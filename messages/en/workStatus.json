@@ -48,7 +48,7 @@
     "details": "How each one is read",
     "list": {
       "label": "Session status",
-      "caption": "Shows which session waits for your answer."
+      "caption": "Shows which agent waits for your answer."
     },
     "names": {
       "label": "Session names",
@@ -56,15 +56,15 @@
     },
     "pulse": {
       "label": "File changes",
-      "caption": "Lights the room and counts changes as files change."
+      "caption": "Shows when files last changed in each worktree."
     },
     "load": {
       "label": "Memory, CPU, GPU",
-      "caption": "Shows use per room and for this whole computer."
+      "caption": "Shows use per agent and for this whole computer."
     },
     "live": {
       "label": "What each agent is doing",
-      "caption": "Shows on each row the newest tool its agent ran and what it works on, such as a command or a file."
+      "caption": "Shows each agent's and subagent's step now, how long it has run, and its last steps."
     }
   },
   "names": {
@@ -149,7 +149,7 @@
   },
   "pulse": {
     "status": "While Running is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
-    "off": "Atlas does not watch for file changes. A room shows a change the next time Atlas reads Git, up to a minute and a half later.",
+    "off": "Atlas does not watch for file changes. A worktree shows a change the next time Atlas reads Git.",
     "lastMinute": "{count, plural, one {# file change} other {# file changes}} in the last minute",
     "lastHour": "{count, plural, one {# file change} other {# file changes}} in the last hour",
     "onlyOpen": "Atlas counts only while Running is open.",
@@ -160,7 +160,7 @@
   },
   "load": {
     "status": "Every 5 seconds while Running is open, Atlas reads how much memory and CPU each agent and the commands it started are using, the memory and CPU of a Java program outside them, such as a Gradle daemon, and how busy this Mac's memory, CPU and GPU are. It reads each program's name, never its command line. Nothing is written and nothing leaves this Mac.",
-    "off": "Atlas does not read memory, CPU or GPU use, so no room or heading shows them.",
+    "off": "Atlas does not read memory, CPU or GPU use, so This computer shows none.",
     "room": "Memory {memory} · CPU {cores} of {total} cores",
     "fact": "{memory} · CPU {cores} cores",
     "groupLine": "{tool} ×{count} · {memory} · CPU {cores}",
@@ -201,7 +201,7 @@
   },
   "empty": {
     "title": "Only <code>{branch}</code> for now",
-    "body": "Each new worktree opens a room here. When Claude Code or Codex starts working, you see it."
+    "body": "Start Claude Code or Codex in a folder of {repo}. What it is doing shows here."
   },
   "quiet": {
     "title": "Nothing in {repo} is at work",
@@ -295,9 +295,12 @@
   "age": {
     "minutes": "{minutes} min",
     "underMinute": "under a minute",
-    "hours": "{hours} h {minutes} min",
+    "hours": "{minutes, plural, =0 {{hours} h} other {{hours} h {minutes} min}}",
     "about": "about {age}",
-    "ago": "{age} ago"
+    "ago": "{age} ago",
+    "for": "{age}",
+    "seconds": "{seconds} s",
+    "minutesSeconds": "{minutes} min {seconds} s"
   },
   "path": {
     "computer": "This computer",
@@ -341,11 +344,31 @@
     },
     "capacity": "{cores} cores",
     "gap": "While Running was closed",
-    "gapShort": "Closed"
+    "gapShort": "Closed",
+    "title": "This computer",
+    "cores": "<figure>{used}</figure> / {total} cores",
+    "memory": "<figure>{used}</figure> / {total} GB",
+    "rowCores": "{cores} cores",
+    "recorded": "{age} recorded",
+    "holder": {
+      "none": "No agent",
+      "unknown": "Not known who started it"
+    },
+    "keep": {
+      "inUse": "In use by its agent",
+      "agent": "The agent's own program",
+      "notAgents": "Not started by an agent"
+    },
+    "worktrees": "Worktrees {count}",
+    "worktreesSummary": "{free} without an agent, {merged} merged"
   },
   "group": {
     "working": "Working",
-    "resting": "Resting"
+    "resting": "Resting",
+    "needsYou": "Needs you",
+    "trouble": "Failed or quiet",
+    "finished": "Finished, not looked at",
+    "idle": "Idle"
   },
   "withoutAgent": "Worktrees without an agent ({count, number})",
   "withoutAgentMerged": " · {merged, number} merged into {branch}",
@@ -357,7 +380,23 @@
     "subagent": {
       "quiet": "quiet for {age}",
       "ended": "ended {age} ago"
-    }
+    },
+    "noStep": "No step running for {age}",
+    "noCpu": "no CPU for {age}",
+    "still": "No sign of work, no CPU",
+    "endedWithWork": "Ended {age} ago, {files, plural, one {# file} other {# files}} not committed",
+    "moreFiles": "+{count}",
+    "script": "script, {count, plural, one {# line} other {# lines}}",
+    "programs": "Running {programs}",
+    "stepFailed": "failed",
+    "subagents": "Longest of {count} subagents",
+    "foldClose": "Fold {count} subagents",
+    "waitsForSubagents": "Waiting while {count, plural, one {# subagent works} other {# subagents work}}",
+    "subagentWaits": "Its subagent is waiting: {name}",
+    "shares": "Shares its folder with {who}",
+    "seen": "Seen",
+    "sub": "sub {number}",
+    "notCommitted": "{count} not committed"
   },
   "start": {
     "line": "{count, plural, one {# place to start} other {# places to start}}",
@@ -400,7 +439,8 @@
     "changed": "Nothing was stopped: it changed after Atlas listed it. The list is updated."
   },
   "live": {
-    "status": "A row shows the newest tool its agent ran and one thing it works on: the command, the file, the search pattern, the address or the subagent type; for any other tool, its name alone. Atlas reads it from {tool}'s own session file on this computer, keeps only that one line in memory, never writes it down or sends it, and drops it when you switch this off."
+    "status": "Every 5 seconds while Running is open, Atlas reads from {tool}'s own session files on this computer each agent's and subagent's steps: the command or tool and what it works on, when each started and ended, whether it failed, the last 8 steps, the question it asks, a subagent's task, a script's description and the context size. It keeps them in memory only, never writes them down or sends them, and drops them when you switch this off.",
+    "off": "Atlas reads no step, so each row shows only its state."
   },
   "preview": {
     "title": "See where your agents work",
@@ -471,5 +511,69 @@
     },
     "cancel": "Cancel",
     "failed": "Atlas could not read this repository's worktrees. Press Clean up merged again."
+  },
+  "head": {
+    "agents": "Agents {count}",
+    "subagents": "Subagents {count}",
+    "worktrees": "Worktrees {count}"
+  },
+  "clock": {
+    "start": "15 min ago",
+    "mark": "{minutes} min",
+    "now": "now",
+    "keyLabel": "What the clock shows",
+    "keyHands": "Working at once",
+    "keyNow": "Doing now",
+    "keyDone": "Step done"
+  },
+  "ask": {
+    "push": "Push {count, plural, one {# commit} other {# commits}} to {remote}?",
+    "notPushed": "{count, plural, one {# file not committed is not pushed} other {# files not committed are not pushed}}",
+    "answeredThere": "Already answered in its conversation. Nothing was sent.",
+    "reviewThere": "Its change shows in the conversation. Answer it there.",
+    "openThere": "Open there",
+    "answerIn": "Answer in {tool} in {terminal}",
+    "answerWhere": "Answer in {tool}"
+  },
+  "terminal": {
+    "terminal": "Terminal",
+    "iterm": "iTerm",
+    "ghostty": "Ghostty",
+    "vscode": "VS Code",
+    "cursor": "Cursor",
+    "warp": "Warp",
+    "wezterm": "WezTerm",
+    "kitty": "kitty",
+    "alacritty": "Alacritty"
+  },
+  "kind": {
+    "test": "test",
+    "build": "build",
+    "compiling": "compiling",
+    "typecheck": "type check",
+    "lint": "lint",
+    "install": "install"
+  },
+  "side": {
+    "steps": "Last steps",
+    "files": "Files",
+    "jobs": "In the background",
+    "context": "{tokens, number} tokens in context"
+  },
+  "onMap": {
+    "none": "No concept on the open map cites these files.",
+    "noMap": "No map is open, so the files stand alone.",
+    "otherRepository": "The open map is of another repository, so the files stand alone."
+  },
+  "worktree": {
+    "ahead": "{count, plural, one {# commit ahead} other {# commits ahead}}",
+    "merged": "merged",
+    "missing": "folder missing",
+    "noCommits": "no commits"
+  },
+  "state": {
+    "waitingApproval": "Waiting for your approval",
+    "waitingAnswer": "Waiting for your answer",
+    "failed": "Failed"
   }
 }

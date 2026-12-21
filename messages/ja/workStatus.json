@@ -48,7 +48,7 @@
     "details": "それぞれの読み方",
     "list": {
       "label": "セッションの状態",
-      "caption": "どのセッションがあなたの返事を待っているかを部屋に表示します。"
+      "caption": "どのエージェントがあなたの返事を待っているかを表示します。"
     },
     "names": {
       "label": "セッション名",
@@ -56,15 +56,15 @@
     },
     "pulse": {
       "label": "ファイルの変更",
-      "caption": "ファイルが変わると部屋が光り、回数を数えます。"
+      "caption": "ワークツリーごとに、ファイルが最後に変わった時刻を表示します。"
     },
     "load": {
       "label": "メモリ・CPU・GPU",
-      "caption": "部屋ごとと、このコンピュータ全体の使用量を表示します。"
+      "caption": "エージェントごとと、このコンピュータ全体の使用量を表示します。"
     },
     "live": {
       "label": "各エージェントがしていること",
-      "caption": "各エージェントの最新のツールと、その対象（コマンドやファイルなど）をその行に表示します。"
+      "caption": "エージェントとサブエージェントが今しているステップ、かかった時間、最近のステップを表示します。"
     }
   },
   "names": {
@@ -149,7 +149,7 @@
   },
   "pulse": {
     "status": "実行中画面を開いている間、このリポジトリのワークツリーでファイルが変わるたびにmacOSがAtlasに知らせ、Atlasは変更の回数を数えます。ファイルは開かず、ファイル名も残しません。.gitの中の変更と、Gitが無視するファイルの変更は数えません。数えた回数は1時間だけメモリに残ります。",
-    "off": "Atlasはファイルの変更を見守りません。部屋は、Atlasが次にGitを読んだとき、最大1分30秒後に変更を表示します。",
+    "off": "Atlasはファイルの変更を見守りません。ワークツリーの変更は、Atlasが次にGitを読んだときに表示されます。",
     "lastMinute": "直近1分のファイル変更{count}件",
     "lastHour": "直近1時間のファイル変更{count}件",
     "onlyOpen": "Atlasは実行中画面を開いている間だけ数えます。",
@@ -160,7 +160,7 @@
   },
   "load": {
     "status": "実行中画面を開いている間、Atlasは5秒ごとに、各エージェントとそれが起動したコマンドが使うメモリとCPU、その外で動くGradleデーモンのようなJavaプログラムのメモリとCPU、そしてこのMacのメモリ、CPU、GPUの混み具合を読み取ります。各プログラムの名前は読みますが、コマンドラインは読みません。何も書き込まず、何もこのMacの外に出ません。",
-    "off": "Atlasはメモリ、CPU、GPUの使用量を読み取らないので、部屋にも見出しにも表示されません。",
+    "off": "Atlasはメモリ、CPU、GPUの使用量を読み取らないので、「このコンピュータ」には表示されません。",
     "room": "メモリ{memory} · CPU {total}コア中{cores}コア",
     "fact": "{memory} · CPU {cores}コア",
     "groupLine": "{tool} {count}個 · {memory} · CPU {cores}コア",
@@ -201,7 +201,7 @@
   },
   "empty": {
     "title": "今は<code>{branch}</code>だけです",
-    "body": "ワークツリーができるたびに部屋が1つ開きます。Claude CodeやCodexが作業を始めると、ここに表示されます。"
+    "body": "{repo}のフォルダでClaude CodeかCodexを起動してください。していることがここに表示されます。"
   },
   "quiet": {
     "title": "{repo}で作業中の場所はありません",
@@ -295,9 +295,12 @@
   "age": {
     "minutes": "{minutes}分",
     "underMinute": "1分未満",
-    "hours": "{hours}時間{minutes}分",
+    "hours": "{minutes, plural, =0 {{hours}時間} other {{hours}時間{minutes}分}}",
     "about": "約{age}",
-    "ago": "{age}前"
+    "ago": "{age}前",
+    "for": "{age}",
+    "seconds": "{seconds}秒",
+    "minutesSeconds": "{minutes}分{seconds}秒"
   },
   "path": {
     "computer": "このコンピュータ",
@@ -341,11 +344,31 @@
     },
     "capacity": "{cores}コア",
     "gap": "実行中画面を閉じていた間",
-    "gapShort": "閉じていた"
+    "gapShort": "閉じていた",
+    "title": "このコンピュータ",
+    "cores": "<figure>{used}</figure> / {total}コア",
+    "memory": "<figure>{used}</figure> / {total} GB",
+    "rowCores": "{cores}コア",
+    "recorded": "{age}記録",
+    "holder": {
+      "none": "エージェントなし",
+      "unknown": "誰が起動したか不明"
+    },
+    "keep": {
+      "inUse": "エージェントが使用中",
+      "agent": "エージェント本体",
+      "notAgents": "エージェント外"
+    },
+    "worktrees": "ワークツリー{count}",
+    "worktreesSummary": "エージェントなし{free}、マージ済み{merged}"
   },
   "group": {
     "working": "作業中",
-    "resting": "休止中"
+    "resting": "休止中",
+    "needsYou": "あなた待ち",
+    "trouble": "失敗または停止",
+    "finished": "完了、未確認",
+    "idle": "待機中"
   },
   "withoutAgent": "エージェントのいないワークツリー（{count, number}）",
   "withoutAgentMerged": " · {branch}にマージ済み{merged, number}",
@@ -357,7 +380,23 @@
     "subagent": {
       "quiet": "{age}静か",
       "ended": "{age}前に終了"
-    }
+    },
+    "noStep": "{age}、実行中のステップなし",
+    "noCpu": "{age}、CPU未使用",
+    "still": "動きなし、CPU未使用",
+    "endedWithWork": "{age}前に終了、未コミットのファイル{files}個",
+    "moreFiles": "+{count}",
+    "script": "スクリプト、{count}行",
+    "programs": "{programs}を実行中",
+    "stepFailed": "失敗",
+    "subagents": "サブエージェント{count}個のうち最長",
+    "foldClose": "サブエージェント{count}個を畳む",
+    "waitsForSubagents": "サブエージェント{count}個の作業を待っています",
+    "subagentWaits": "サブエージェントが待っています：{name}",
+    "shares": "{who}とフォルダを共有",
+    "seen": "確認済み",
+    "sub": "サブ{number}",
+    "notCommitted": "未コミット{count}"
   },
   "start": {
     "line": "開始できる場所{count}",
@@ -400,7 +439,8 @@
     "changed": "何も止めていません。Atlasが一覧を作った後に変わりました。一覧を更新しました。"
   },
   "live": {
-    "status": "各行に、そのエージェントが最後に実行したツールと、その対象を1つ表示します。対象はコマンド、ファイル、検索パターン、アドレス、サブエージェントの種類のいずれかで、ほかのツールは名前だけを表示します。このコンピュータにある{tool}のセッションファイルから読みます。Atlasはその1行だけをメモリに置き、書き留めたり送ったりせず、これをオフにするとすぐ消します。"
+    "status": "実行中画面が開いている間、5秒ごとに、このコンピュータにある{tool}のセッションファイルから、エージェントとサブエージェントのステップを読みます。コマンドやツールとその対象、開始と終了の時刻、失敗したかどうか、最近の8ステップ、尋ねている質問、サブエージェントのタスク、スクリプトの説明、コンテキストの大きさです。メモリにだけ置き、書き留めたり送ったりせず、これをオフにするとすぐ消します。",
+    "off": "ステップを読まないので、各行には状態だけを表示します。"
   },
   "preview": {
     "title": "エージェントが働く場所をひと目で見る",
@@ -471,5 +511,69 @@
     },
     "cancel": "キャンセル",
     "failed": "このリポジトリのワークツリーを読めませんでした。もう一度「マージ済みを片付ける」を押してください。"
+  },
+  "head": {
+    "agents": "エージェント{count}",
+    "subagents": "サブエージェント{count}",
+    "worktrees": "ワークツリー{count}"
+  },
+  "clock": {
+    "start": "15分前",
+    "mark": "{minutes}分",
+    "now": "今",
+    "keyLabel": "時計が示すもの",
+    "keyHands": "同時に作業した数",
+    "keyNow": "今していること",
+    "keyDone": "終わったステップ"
+  },
+  "ask": {
+    "push": "コミット{count}個を{remote}にプッシュしますか？",
+    "notPushed": "コミットしていないファイル{count}個はプッシュされません",
+    "answeredThere": "会話の中ですでに返答済みです。何も送っていません。",
+    "reviewThere": "変更内容は会話に表示されます。そこで返答してください。",
+    "openThere": "そこで開く",
+    "answerIn": "{terminal}の{tool}で返答します",
+    "answerWhere": "{tool}で返答します"
+  },
+  "terminal": {
+    "terminal": "ターミナル",
+    "iterm": "iTerm",
+    "ghostty": "Ghostty",
+    "vscode": "VS Code",
+    "cursor": "Cursor",
+    "warp": "Warp",
+    "wezterm": "WezTerm",
+    "kitty": "kitty",
+    "alacritty": "Alacritty"
+  },
+  "kind": {
+    "test": "テスト",
+    "build": "ビルド",
+    "compiling": "コンパイル",
+    "typecheck": "型チェック",
+    "lint": "リント",
+    "install": "インストール"
+  },
+  "side": {
+    "steps": "最近のステップ",
+    "files": "ファイル",
+    "jobs": "バックグラウンド",
+    "context": "コンテキスト{tokens, number}トークン"
+  },
+  "onMap": {
+    "none": "開いているマップには、これらのファイルを引用する概念がありません。",
+    "noMap": "マップが開いていないので、ファイルだけを表示します。",
+    "otherRepository": "開いているマップは別のリポジトリのものなので、ファイルだけを表示します。"
+  },
+  "worktree": {
+    "ahead": "{count}コミット先行",
+    "merged": "マージ済み",
+    "missing": "フォルダなし",
+    "noCommits": "コミットなし"
+  },
+  "state": {
+    "waitingApproval": "承認待ち",
+    "waitingAnswer": "返答待ち",
+    "failed": "失敗しました"
   }
 }

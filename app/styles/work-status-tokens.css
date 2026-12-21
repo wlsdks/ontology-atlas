@@ -1,70 +1,39 @@
 /*
- * Work status (src/widgets/work-tracks), and Workshop's measure forms below. One ink per agent
- * session, so a session's floor, name tags and the accents of its Moru read as one; each ink
- * clears 3:1 on the room walls and none borrows a signal tone (warning, error, success). The
- * server ground and seam stay for the web notice's art.
+ * Running (src/views/work-status, src/widgets/workshop-tower), and Workshop's measure forms below.
+ * The ground, seam and two inks stay for the stage's art, drawn while no repository is read.
  */
 @layer base {
   :root {
     --work-ground-server: #0f1420;
     --work-seam: rgba(143, 176, 234, 0.34);
-
-    /* In start order, so the first sessions are the furthest apart: blue, pink, teal, lavender, sand. */
     --work-session-1: #79b6ff;
-    --work-session-2: #f095c9;
-    --work-session-3: #62d2da;
-    --work-session-4: #b9a4ff;
-    --work-session-5: #d9c69c;
     --work-unheld: #8d8b84;
 
     /*
-     * The rooms are drawn on Moru's pixel grid with flat neutral fills, on the page's own canvas:
-     * a room's wall is one step above the page and its screen is the page's black again, so the
-     * screen reads as a window and the page keeps two greys. Steel is the cart and the stop at the
-     * end of a room's rail. A session's ink marks names, states, the last hour's changes and the
-     * rail of a room at work, never a surface. None of these is Moru's own raster ink; the crate is a warm
-     * neutral paper, outlined in the pit's black.
+     * Running's shared clock: the figure takes `-figure-share` of the panel (0.30 under 1200 px), the
+     * lane number sits in `-figure-gutter`, and one time per line stands right-aligned in `-time-col`.
+     * Marks are `-mark-h` tall on a lead's lane and `-lane-mark-h` on a subagent's; a wait is an
+     * amber bar `-wait-bar-h` tall. A life line that began before the clock enters through `-fade`.
+     * Every ink is a mix of the text ramp, so the figure stays one quiet value under the words:
+     * `-silhouette` is how many hands worked, `-live` the spell running now, `-trail-*` finished
+     * steps from just ended to fifteen minutes old, `-life-*` the lines, `-fold-*` a fold's marks.
      */
-    --work-room-pit: #0c0c0b;
-    --work-room-wall: #111110;
-    --work-room-wall-lit: #151514;
-    --work-room-steel-light: #3a3935;
-    --work-room-sign: #2d2c27;
-    --work-room-sign-edge: #201f1b;
-    --work-room-screen: #0b0b0a;
-    --work-room-screen-off: #0d0d0c;
-    --work-room-led-off: #5a2a2c;
-    --work-room-crate: #c9c5ba;
-    --work-room-crate-shade: #a9a59a;
-    --work-room-crate-taped: #77746b;
-    --work-room-crate-taped-shade: #5c5952;
-    --work-room-crate-dusty: #5f5d56;
-    --work-room-crate-dusty-shade: #4a4843;
-    --work-room-crate-ghost: #6b3a3c;
-    --work-room-outline: #0a0a0c;
-    --work-room-dark: rgba(12, 12, 11, 0.58);
-    --work-shelf-crate: #8c897f;
-    --work-shelf-crate-old: #4d4b46;
-
-    /*
-     * A room's light, mixed into its light colour (its session's ink, warning amber, or success
-     * emerald for a merge). `-glow-*` is the soft light inside the frame, reaching `-glow-reach` in
-     * and painted under the room's words; `-rim-*` is the frame's hairline, brightest along the top
-     * and fading down the sides. Rest levels hold still; a counted change adds `-fresh` to the glow
-     * for a minute, a pulse flares to `-flare` and a merge to `-complete`, the brightest on the page.
-     * `-spark-length` is the light that runs once around the frame for each counted change.
-     */
-    --work-room-glow-reach: 36px;
-    --work-room-glow-rest: 9%;
-    --work-room-glow-fresh: 13%;
-    --work-room-glow-alert: 13%;
-    --work-room-glow-flare: 26%;
-    --work-room-glow-complete: 40%;
-    --work-room-rim-top: 64%;
-    --work-room-rim-foot: 6%;
-    --work-room-rim-alert-top: 92%;
-    --work-room-rim-alert-foot: 30%;
-    --work-room-spark-length: 160px;
+    --work-run-figure-share: 0.36;
+    --work-run-figure-gutter: 28px;
+    --work-run-time-col: 96px;
+    --work-run-wait-bar-h: 12px;
+    --work-run-mark-h: 4px;
+    --work-run-lane-mark-h: 3px;
+    --work-run-fade: 32px;
+    --work-run-silhouette: color-mix(in srgb, var(--color-text-secondary) 8%, transparent);
+    --work-run-live: color-mix(in srgb, var(--color-text-secondary) 40%, transparent);
+    --work-run-trail-new: color-mix(in srgb, var(--color-text-tertiary) 28%, transparent);
+    --work-run-trail-old: color-mix(in srgb, var(--color-text-tertiary) 14%, transparent);
+    --work-run-life-lead: color-mix(in srgb, var(--color-text-quaternary) 55%, transparent);
+    --work-run-life: color-mix(in srgb, var(--color-text-quaternary) 40%, transparent);
+    --work-run-fold-old: color-mix(in srgb, var(--color-text-tertiary) 10%, transparent);
+    --work-run-fold-recent: color-mix(in srgb, var(--color-text-tertiary) 18%, transparent);
+    --work-run-fold-live: color-mix(in srgb, var(--color-text-secondary) 30%, transparent);
 
     /*
      * Workshop's measure forms (src/shared/ui/measure, src/widgets/workshop-tower). Fine is grey;
@@ -81,5 +50,11 @@
     --workshop-watch: var(--color-status-warning);
     --workshop-act: var(--color-status-danger);
     --workshop-act-text: #f09090;
+  }
+
+  @media (max-width: 1199.98px) {
+    :root {
+      --work-run-figure-share: 0.3;
+    }
   }
 }

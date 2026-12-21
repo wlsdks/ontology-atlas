@@ -48,7 +48,7 @@
     "details": "어떻게 읽는지 자세히",
     "list": {
       "label": "세션 상태",
-      "caption": "어느 세션이 내 답을 기다리는지 방에 표시해요."
+      "caption": "어느 에이전트가 내 답을 기다리는지 보여 줘요."
     },
     "names": {
       "label": "세션 이름",
@@ -56,15 +56,15 @@
     },
     "pulse": {
       "label": "파일 변경",
-      "caption": "파일이 바뀌면 방에 불이 들어오고 횟수를 세요."
+      "caption": "워크트리마다 파일이 마지막으로 바뀐 때를 보여 줘요."
     },
     "load": {
       "label": "메모리·CPU·GPU",
-      "caption": "방별 사용량과 이 컴퓨터 전체 사용량을 보여 줘요."
+      "caption": "에이전트별 사용량과 이 컴퓨터 전체 사용량을 보여 줘요."
     },
     "live": {
       "label": "에이전트가 하는 일",
-      "caption": "에이전트마다 가장 최근 도구와 그 대상(명령이나 파일 등)을 그 줄에 보여 줘요."
+      "caption": "에이전트와 서브에이전트가 지금 하는 단계, 걸린 시간, 최근 단계를 보여 줘요."
     }
   },
   "names": {
@@ -149,7 +149,7 @@
   },
   "pulse": {
     "status": "실행 중 화면이 열려 있는 동안 이 저장소의 워크트리에서 파일이 바뀔 때마다 macOS가 Atlas에 알려 주고, Atlas는 바뀐 횟수를 세요. 파일을 열지 않고 파일 이름도 남기지 않아요. .git 안의 변경과 Git이 무시하는 파일의 변경은 세지 않아요. 센 횟수는 1시간 동안 메모리에만 있어요.",
-    "off": "Atlas가 파일 변경을 지켜보지 않아요. 방은 Atlas가 다음에 Git을 읽을 때, 길게는 1분 30초 뒤에 변경을 보여 줘요.",
+    "off": "Atlas가 파일 변경을 지켜보지 않아요. 워크트리의 변경은 Atlas가 다음에 Git을 읽을 때 보여요.",
     "lastMinute": "지난 1분 파일 변경 {count}건",
     "lastHour": "지난 1시간 파일 변경 {count}건",
     "onlyOpen": "Atlas는 실행 중 화면이 열려 있는 동안만 세요.",
@@ -160,7 +160,7 @@
   },
   "load": {
     "status": "실행 중 화면이 열려 있는 동안 5초마다 Atlas가 각 에이전트와 그 에이전트가 시작한 명령이 메모리와 CPU를 얼마나 쓰는지, 그 밖에서 도는 Gradle 데몬 같은 Java 프로그램의 메모리와 CPU, 이 Mac의 메모리, CPU, GPU가 얼마나 바쁜지 읽어요. 프로그램 이름은 읽지만 명령줄은 읽지 않아요. 아무것도 쓰지 않고, 아무것도 이 Mac 밖으로 나가지 않아요.",
-    "off": "Atlas가 메모리, CPU, GPU 사용량을 읽지 않아서 어느 방이나 머리글에도 나오지 않아요.",
+    "off": "Atlas가 메모리, CPU, GPU 사용량을 읽지 않아서 이 컴퓨터 칸에 나오지 않아요.",
     "room": "메모리 {memory} · CPU {total}코어 중 {cores}코어",
     "fact": "{memory} · CPU {cores}코어",
     "groupLine": "{tool} {count}개 · {memory} · CPU {cores}코어",
@@ -201,7 +201,7 @@
   },
   "empty": {
     "title": "지금은 <code>{branch}</code> 하나뿐이에요",
-    "body": "워크트리가 생기면 방이 하나씩 열려요. Claude Code나 Codex가 일을 시작하면 여기서 보여요."
+    "body": "{repo}의 폴더에서 Claude Code나 Codex를 시작하세요. 하는 일이 여기 보여요."
   },
   "quiet": {
     "title": "{repo}에서 작업 중인 곳이 없어요",
@@ -295,9 +295,12 @@
   "age": {
     "minutes": "{minutes}분",
     "underMinute": "1분 미만",
-    "hours": "{hours}시간 {minutes}분",
+    "hours": "{minutes, plural, =0 {{hours}시간} other {{hours}시간 {minutes}분}}",
     "about": "약 {age}",
-    "ago": "{age} 전"
+    "ago": "{age} 전",
+    "for": "{age}째",
+    "seconds": "{seconds}초",
+    "minutesSeconds": "{minutes}분 {seconds}초"
   },
   "path": {
     "computer": "이 컴퓨터",
@@ -341,11 +344,31 @@
     },
     "capacity": "{cores}코어",
     "gap": "실행 중 화면을 닫아 둔 동안",
-    "gapShort": "닫아 둠"
+    "gapShort": "닫아 둠",
+    "title": "이 컴퓨터",
+    "cores": "<figure>{used}</figure> / {total}코어",
+    "memory": "<figure>{used}</figure> / {total} GB",
+    "rowCores": "{cores}코어",
+    "recorded": "{age} 기록",
+    "holder": {
+      "none": "에이전트 없음",
+      "unknown": "누가 열었는지 몰라요"
+    },
+    "keep": {
+      "inUse": "에이전트가 쓰는 중",
+      "agent": "에이전트 본체",
+      "notAgents": "에이전트가 안 띄움"
+    },
+    "worktrees": "워크트리 {count}",
+    "worktreesSummary": "에이전트 없는 것 {free}, 머지된 것 {merged}"
   },
   "group": {
     "working": "작업 중",
-    "resting": "쉬는 중"
+    "resting": "쉬는 중",
+    "needsYou": "나를 기다려요",
+    "trouble": "실패했거나 멈춤",
+    "finished": "끝남, 아직 안 봄",
+    "idle": "쉬는 중"
   },
   "withoutAgent": "에이전트 없는 워크트리 ({count, number})",
   "withoutAgentMerged": " · {branch}에 머지됨 {merged, number}",
@@ -357,7 +380,23 @@
     "subagent": {
       "quiet": "조용한 지 {age}",
       "ended": "{age} 전 끝남"
-    }
+    },
+    "noStep": "{age}째 실행 중인 단계 없음",
+    "noCpu": "{age}째 CPU 안 씀",
+    "still": "움직임 없음, CPU 안 씀",
+    "endedWithWork": "{age} 전에 끝남, 커밋 안 한 파일 {files}개",
+    "moreFiles": "+{count}",
+    "script": "스크립트, {count}줄",
+    "programs": "{programs} 실행 중",
+    "stepFailed": "실패",
+    "subagents": "서브에이전트 {count}개 중 가장 긴",
+    "foldClose": "서브에이전트 {count}개 접기",
+    "waitsForSubagents": "서브에이전트 {count}개가 일하는 동안 기다려요",
+    "subagentWaits": "서브에이전트가 기다려요: {name}",
+    "shares": "{who}와 폴더를 함께 써요",
+    "seen": "봤어요",
+    "sub": "서브 {number}",
+    "notCommitted": "커밋 안 함 {count}"
   },
   "start": {
     "line": "시작할 수 있는 곳 {count}",
@@ -400,7 +439,8 @@
     "changed": "아무것도 멈추지 않았어요. Atlas가 목록을 그린 뒤 바뀌었어요. 목록을 새로 고쳤어요."
   },
   "live": {
-    "status": "줄마다 그 에이전트가 가장 최근에 실행한 도구와 그 대상 하나를 보여 줘요. 대상은 명령, 파일, 검색 패턴, 주소, 서브에이전트 종류 중 하나이고, 그 밖의 도구는 이름만 보여 줘요. 이 컴퓨터에 있는 {tool}의 세션 파일에서 읽어요. Atlas는 그 한 줄만 메모리에 두고, 적어 두거나 밖으로 보내지 않으며, 이 설정을 끄면 바로 지워요."
+    "status": "Running이 열려 있는 동안 5초마다 이 컴퓨터에 있는 {tool}의 세션 파일에서 에이전트와 서브에이전트의 단계를 읽어요. 명령이나 도구와 그 대상, 시작하고 끝난 때, 실패 여부, 최근 8단계, 묻는 질문, 서브에이전트의 작업, 스크립트 설명, 컨텍스트 크기예요. 메모리에만 두고, 적어 두거나 밖으로 보내지 않으며, 이 설정을 끄면 바로 지워요.",
+    "off": "단계를 읽지 않아서 줄마다 상태만 보여요."
   },
   "preview": {
     "title": "에이전트가 일하는 곳을 한눈에 봐요",
@@ -471,5 +511,69 @@
     },
     "cancel": "취소",
     "failed": "이 저장소의 워크트리를 읽지 못했어요. 머지된 것 정리를 다시 누르세요."
+  },
+  "head": {
+    "agents": "에이전트 {count}",
+    "subagents": "서브에이전트 {count}",
+    "worktrees": "워크트리 {count}"
+  },
+  "clock": {
+    "start": "15분 전",
+    "mark": "{minutes}분",
+    "now": "지금",
+    "keyLabel": "시계가 보여 주는 것",
+    "keyHands": "동시에 일한 수",
+    "keyNow": "지금 하는 일",
+    "keyDone": "끝난 단계"
+  },
+  "ask": {
+    "push": "커밋 {count}개를 {remote}에 올릴까요?",
+    "notPushed": "커밋하지 않은 파일 {count}개는 올라가지 않아요",
+    "answeredThere": "대화에서 이미 답했어요. 보낸 것은 없어요.",
+    "reviewThere": "바뀌는 내용은 대화에서 보여요. 거기서 답해요.",
+    "openThere": "거기서 열기",
+    "answerIn": "{terminal}의 {tool}에서 답해요",
+    "answerWhere": "{tool}에서 답해요"
+  },
+  "terminal": {
+    "terminal": "터미널",
+    "iterm": "iTerm",
+    "ghostty": "Ghostty",
+    "vscode": "VS Code",
+    "cursor": "Cursor",
+    "warp": "Warp",
+    "wezterm": "WezTerm",
+    "kitty": "kitty",
+    "alacritty": "Alacritty"
+  },
+  "kind": {
+    "test": "테스트",
+    "build": "빌드",
+    "compiling": "컴파일",
+    "typecheck": "타입 검사",
+    "lint": "린트",
+    "install": "설치"
+  },
+  "side": {
+    "steps": "최근 단계",
+    "files": "파일",
+    "jobs": "백그라운드",
+    "context": "컨텍스트 {tokens, number}토큰"
+  },
+  "onMap": {
+    "none": "열린 지도에서 이 파일을 인용하는 개념이 없어요.",
+    "noMap": "열린 지도가 없어서 파일만 보여요.",
+    "otherRepository": "열린 지도는 다른 저장소의 지도라서 파일만 보여요."
+  },
+  "worktree": {
+    "ahead": "커밋 {count}개 앞섬",
+    "merged": "머지됨",
+    "missing": "폴더 없음",
+    "noCommits": "커밋 없음"
+  },
+  "state": {
+    "waitingApproval": "허락을 기다려요",
+    "waitingAnswer": "답을 기다려요",
+    "failed": "실패했어요"
   }
 }

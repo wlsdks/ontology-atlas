@@ -1,6 +1,6 @@
 import { cn } from '@/shared/lib/cn';
 
-/** How many closing characters stay when a branch name is cut, so `…-tile` still tells rooms apart. */
+/** How many closing characters stay when a branch name is cut, so `…-tile` still tells two branches apart. */
 const TAIL_CHARS = 8;
 
 /** Splits `feat/vault-switch-tile` into its kind, the cuttable middle and the tail that always shows. */

@@ -48,7 +48,7 @@
     "details": "每项如何读取",
     "list": {
       "label": "会话状态",
-      "caption": "在房间中显示哪个会话正在等待你的回复。"
+      "caption": "显示哪个智能体在等待你的回复。"
     },
     "names": {
       "label": "会话名称",
@@ -56,15 +56,15 @@
     },
     "pulse": {
       "label": "文件变更",
-      "caption": "文件变化时房间会亮起并计数。"
+      "caption": "显示每个工作树中文件最后一次改动的时间。"
     },
     "load": {
       "label": "内存·CPU·GPU",
-      "caption": "显示每个房间和这台电脑的整体使用量。"
+      "caption": "显示每个智能体和这台电脑的整体使用量。"
     },
     "live": {
       "label": "每个代理在做什么",
-      "caption": "在每个代理的行上显示它最新的工具及其对象（如命令或文件）。"
+      "caption": "显示智能体和子智能体当前的步骤、已用时间和最近的步骤。"
     }
   },
   "names": {
@@ -149,7 +149,7 @@
   },
   "pulse": {
     "status": "运行中页面打开期间，每当这个仓库的工作树中有文件改动，macOS 都会通知 Atlas，Atlas 会统计改动次数。它不打开文件，也不保留文件名。.git 内的改动和 Git 忽略的文件的改动不计入。统计结果只在内存中保留一小时。",
-    "off": "Atlas 不监视文件改动。房间会在 Atlas 下次读取 Git 时显示改动，最多晚一分半钟。",
+    "off": "Atlas 不监视文件改动。工作树的改动会在 Atlas 下次读取 Git 时显示。",
     "lastMinute": "最近 1 分钟有 {count} 处文件改动",
     "lastHour": "最近 1 小时有 {count} 处文件改动",
     "onlyOpen": "Atlas 只在运行中页面打开期间统计。",
@@ -160,7 +160,7 @@
   },
   "load": {
     "status": "运行中页面打开期间，Atlas 每 5 秒读取一次每个代理及其启动的命令使用了多少内存和 CPU，在它们之外运行的 Java 程序（如 Gradle 守护进程）的内存和 CPU，以及这台 Mac 的内存、CPU 和 GPU 有多忙。它读取每个程序的名称，从不读取其命令行。不写入任何内容，也没有任何内容离开这台 Mac。",
-    "off": "Atlas 不读取内存、CPU 和 GPU 使用情况，所以房间和标题中都不会显示。",
+    "off": "Atlas 不读取内存、CPU 和 GPU 使用情况，所以“这台电脑”中不会显示。",
     "room": "内存 {memory} · CPU {cores} / {total} 核",
     "fact": "{memory} · CPU {cores} 核",
     "groupLine": "{tool} {count} 个 · {memory} · CPU {cores} 核",
@@ -201,7 +201,7 @@
   },
   "empty": {
     "title": "现在只有 <code>{branch}</code>",
-    "body": "每建一个工作树，这里就开一个房间。Claude Code 或 Codex 开始工作时，会显示在这里。"
+    "body": "在 {repo} 的某个文件夹中启动 Claude Code 或 Codex，它正在做的事会显示在这里。"
   },
   "quiet": {
     "title": "{repo} 中没有正在工作的地方",
@@ -295,9 +295,12 @@
   "age": {
     "minutes": "{minutes} 分钟",
     "underMinute": "不到 1 分钟",
-    "hours": "{hours} 小时 {minutes} 分钟",
+    "hours": "{minutes, plural, =0 {{hours} 小时} other {{hours} 小时 {minutes} 分钟}}",
     "about": "约 {age}",
-    "ago": "{age} 前"
+    "ago": "{age} 前",
+    "for": "{age}",
+    "seconds": "{seconds} 秒",
+    "minutesSeconds": "{minutes} 分 {seconds} 秒"
   },
   "path": {
     "computer": "这台电脑",
@@ -341,11 +344,31 @@
     },
     "capacity": "{cores} 核",
     "gap": "运行中页面关闭期间",
-    "gapShort": "已关闭"
+    "gapShort": "已关闭",
+    "title": "这台电脑",
+    "cores": "<figure>{used}</figure> / {total} 核",
+    "memory": "<figure>{used}</figure> / {total} GB",
+    "rowCores": "{cores} 核",
+    "recorded": "已记录 {age}",
+    "holder": {
+      "none": "没有智能体",
+      "unknown": "不知道是谁启动的"
+    },
+    "keep": {
+      "inUse": "智能体正在用",
+      "agent": "智能体本身",
+      "notAgents": "非智能体启动"
+    },
+    "worktrees": "工作树 {count}",
+    "worktreesSummary": "没有智能体 {free}，已合并 {merged}"
   },
   "group": {
     "working": "工作中",
-    "resting": "空闲"
+    "resting": "空闲",
+    "needsYou": "等你处理",
+    "trouble": "失败或停滞",
+    "finished": "已完成，未查看",
+    "idle": "空闲"
   },
   "withoutAgent": "没有智能体的工作树（{count, number}）",
   "withoutAgentMerged": " · 已合并到 {branch} {merged, number}",
@@ -357,7 +380,23 @@
     "subagent": {
       "quiet": "已安静 {age}",
       "ended": "{age} 前结束"
-    }
+    },
+    "noStep": "{age} 没有正在运行的步骤",
+    "noCpu": "{age} 未使用 CPU",
+    "still": "没有动静，未使用 CPU",
+    "endedWithWork": "{age} 前结束，{files} 个文件未提交",
+    "moreFiles": "+{count}",
+    "script": "脚本，{count} 行",
+    "programs": "正在运行 {programs}",
+    "stepFailed": "失败",
+    "subagents": "{count} 个子智能体中最长的",
+    "foldClose": "收起 {count} 个子智能体",
+    "waitsForSubagents": "等待 {count} 个子智能体完成",
+    "subagentWaits": "子智能体在等待：{name}",
+    "shares": "与 {who} 共用文件夹",
+    "seen": "已查看",
+    "sub": "子 {number}",
+    "notCommitted": "未提交 {count}"
   },
   "start": {
     "line": "可开始的位置 {count}",
@@ -400,7 +439,8 @@
     "changed": "什么都没有停止：Atlas 列出后它发生了变化。列表已更新。"
   },
   "live": {
-    "status": "每一行显示该代理最近运行的工具及其一个对象：命令、文件、搜索模式、地址或子代理类型；其他工具只显示名称。读取自这台电脑上 {tool} 自己的会话文件。Atlas 只在内存中保留这一行，从不记录或发送，关闭此项后立即丢弃。"
+    "status": "运行中页面打开时，Atlas 每 5 秒从这台电脑上 {tool} 自己的会话文件读取智能体和子智能体的步骤：命令或工具及其对象、开始和结束时间、是否失败、最近 8 个步骤、提出的问题、子智能体的任务、脚本说明和上下文大小。只保存在内存中，从不记录或发送，关闭此项后立即丢弃。",
+    "off": "不读取步骤，所以每一行只显示状态。"
   },
   "preview": {
     "title": "一眼看到智能体在哪里工作",
@@ -471,5 +511,69 @@
     },
     "cancel": "取消",
     "failed": "Atlas 无法读取此仓库的工作树。请再按一次「清理已合并」。"
+  },
+  "head": {
+    "agents": "智能体 {count}",
+    "subagents": "子智能体 {count}",
+    "worktrees": "工作树 {count}"
+  },
+  "clock": {
+    "start": "15 分钟前",
+    "mark": "{minutes} 分钟",
+    "now": "现在",
+    "keyLabel": "时钟显示的内容",
+    "keyHands": "同时工作的数量",
+    "keyNow": "正在做的事",
+    "keyDone": "已完成的步骤"
+  },
+  "ask": {
+    "push": "要把 {count} 个提交推送到 {remote} 吗？",
+    "notPushed": "{count} 个未提交的文件不会被推送",
+    "answeredThere": "已在对话中回答。没有发送任何内容。",
+    "reviewThere": "改动显示在对话中。请在那里回答。",
+    "openThere": "在那里打开",
+    "answerIn": "在 {terminal} 的 {tool} 中回答",
+    "answerWhere": "在 {tool} 中回答"
+  },
+  "terminal": {
+    "terminal": "终端",
+    "iterm": "iTerm",
+    "ghostty": "Ghostty",
+    "vscode": "VS Code",
+    "cursor": "Cursor",
+    "warp": "Warp",
+    "wezterm": "WezTerm",
+    "kitty": "kitty",
+    "alacritty": "Alacritty"
+  },
+  "kind": {
+    "test": "测试",
+    "build": "构建",
+    "compiling": "编译",
+    "typecheck": "类型检查",
+    "lint": "代码检查",
+    "install": "安装"
+  },
+  "side": {
+    "steps": "最近的步骤",
+    "files": "文件",
+    "jobs": "后台",
+    "context": "上下文 {tokens, number} 个令牌"
+  },
+  "onMap": {
+    "none": "打开的地图中没有引用这些文件的概念。",
+    "noMap": "没有打开地图，所以只显示文件。",
+    "otherRepository": "打开的地图属于另一个仓库，所以只显示文件。"
+  },
+  "worktree": {
+    "ahead": "领先 {count} 个提交",
+    "merged": "已合并",
+    "missing": "文件夹不存在",
+    "noCommits": "没有提交"
+  },
+  "state": {
+    "waitingApproval": "等待批准",
+    "waitingAnswer": "等待回答",
+    "failed": "失败了"
   }
 }
