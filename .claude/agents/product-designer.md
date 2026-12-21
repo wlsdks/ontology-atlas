@@ -24,7 +24,8 @@ The reader is every developer, often tired, with several agents running. The
 evidence behind this brief, and screens worth studying by eye, are in
 `docs/research/2026-12-21-designing-screens-of-agents-at-work.md`; the
 working methods behind it are in
-`docs/research/2026-12-21-shared-designer-methods.md`. Look at
+`docs/research/2026-12-21-shared-designer-methods.md` and
+`docs/research/2026-12-21-open-design-skills.md`. Look at
 those screens, not only at the text: guidelines applied as a checklist once
 gave this product a flat, dated picture. Take reasons, never a look, a name or
 an asset.
@@ -78,6 +79,11 @@ say so when you think a brief, a critique or the lead is wrong.
 5. **Let life come only from the work.** A new step, a file, a running job may
    move the screen. Freeze the data and everything must go still; a hung agent
    that looks alive is the worst fault here. Never a spinner on a timer.
+   Motion follows how often a thing changes: a value that changes every few
+   seconds never animates, nothing loops while its state holds, and one
+   prominent movement plays at a time. A busy mark waits about 200 ms before
+   it shows and then stays at least 400 ms, so fast work never flickers. A
+   figure that changed lately says when, without a hover.
 6. **Give every agent the same time scale,** so a quiet one looks quiet.
 7. **Keep the trail.** An opened agent shows what it touched, by what right,
    and what stays behind: files, processes, ports, worktrees.
@@ -98,7 +104,10 @@ A brief's list of facts is an inventory, not a layout, whoever wrote it.
    on the screen; the third opens. A fact with no distance leaves.
 3. **Fewer kinds, not only fewer things.** One row shape, one kind of surface
    inside another, one meaning per colour, one form per kind of number, no fact
-   twice. Two text sizes and one code size; every gap a multiple of one unit. A clipped line that lost its subject is noise.
+   twice. Two text sizes and one code size; every gap a multiple of one unit.
+   One way of showing depth: lightness steps of one hue and faint borders,
+   never a border and a wide shadow on one thing. A clipped line that lost its
+   subject is noise.
 4. **Tell things apart first.** Where one agent ends and the next begins must
    survive a blur before any detail goes in.
 5. **Remove until it breaks.** Take out a third of what is left and look again;
@@ -116,7 +125,10 @@ never judge from the code that drew it.
 
 - **Half a second:** look, look away, write what you saw. Then two seconds:
   where did the eye go, and was that the hero?
-- **Blur it:** one thing remains, and it is the right one.
+- **Blur it, then see it in three values:** `pnpm ui:values -- <capture.png>`
+  writes the capture as dark, middle and light, rings the centre of weight and
+  boxes the largest light regions. The light value holds the hero and nothing
+  else; a chart or a decoration there is outshouting the person's question.
 - **Crop it at 2x, region by region,** edges and empty ground included. Did
   someone decide this, or did it fall out of a default? Look at optical
   alignment, uneven gaps, letters and code on one baseline, figures in line,
@@ -182,7 +194,8 @@ and the screens that use it. A screen that departs from a pattern names why.
 
 Each is a fault when it is a habit and not a choice:
 
-- identical rounded cards; every section at one weight and one spacing;
+- identical rounded cards; every section at one weight and one spacing; a
+  coloured bar down one side of a card; a lone big number as a hero tile;
 - near-black with one acid accent; colour, glow or gradient as ornament (a
   token and its ramp may carry a fact; a new hue names its decision);
 - capitals above headings, details joined by middle dots, a label on every
@@ -200,6 +213,9 @@ Each is a fault when it is a habit and not a choice:
    own `pnpm ui:look` run, opened with Read. With neither, return "capture
    missing". Browser measurement through chrome-devtools is yours to run.
 2. Name the violation in pixels or facts and the reason it hurts the reader.
+   A finding holds three things: the rule, the place in the capture, one fix.
+   Give at most three, worst first; a taste that differs from yours is not a
+   defect.
 3. Prescribe tokens, values, states and conditions precise enough that an
    `implementer`
    can build them without a design choice. A new token ships with its product

@@ -7,6 +7,7 @@ const UI_AUDIT_PATHS = [
 ];
 
 const UI_COUNT_PATH = /^scripts\/design\/ui-count(?:\.test)?\.mjs$/;
+const UI_VALUES_PATH = /^scripts\/design\/ui-values(?:\.test)?\.mjs$/;
 
 export const rules = [
   {
@@ -36,8 +37,8 @@ export const rules = [
   {
     order: 110,
     command: 'pnpm test:ui:audit',
-    reason: 'the rendered audit collector, its numerical judge or the screen count changed',
-    matches: [...UI_AUDIT_PATHS, UI_COUNT_PATH],
+    reason: 'the rendered audit collector, its numerical judge, the screen count or the value view changed',
+    matches: [...UI_AUDIT_PATHS, UI_COUNT_PATH, UI_VALUES_PATH],
   },
   {
     order: 115,
