@@ -66,8 +66,7 @@ for Node's compile cache, and pnpm's shared store, which is experimental (S14).
   what a task read with what it declared (S4). A traced run now and then would
   show what our kept passes do not name.
 - Next.js has an experimental setting that fills a new worktree's cache once from
-  the newest one (S20). Cursor prepares an environment every hour, and one that
-  failed to build never becomes the active one (S21).
+  the newest one (S20).
 - Turborepo restores files unchanged, absolute paths included (S3).
 
 ## What stays unproven
@@ -101,4 +100,3 @@ machines.
 | S18 | [Vitest issue 11244](https://github.com/vitest-dev/vitest/issues/11244) | Vitest users, 2026-09-11 | 2026-12-19, part | GitHub terms; facts only | No sharing between checkouts | ours | asserted |
 | S19 | [BuildXL cache lookup](https://github.com/microsoft/BuildXL/blob/main/Documentation/Wiki/Advanced-Features/Two-Phase-Cache-Lookup.md) | Microsoft, undated | 2026-12-19, part | MIT | Keys from observed reads | ours | rule |
 | S20 | [Next.js worktree seed](https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopackSeedCacheFromWorktree) | Vercel, 2026-12-07 | 2026-12-19, part | no licence seen; ideas only | A new worktree's cache is filled once | ours | rule |
-| S21 | [Cursor builds](https://cursor.com/blog/builds) | Cursor, 2026-08-13 | 2026-12-19, part | no licence seen; ideas only | Prepared environments; a failed one is not used | ours | asserted |
