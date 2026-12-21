@@ -10,6 +10,7 @@ pub mod desk;
 mod document_filter;
 mod document_rank;
 mod hangul;
+pub mod narrowing;
 mod node_name;
 mod ontology_search;
 mod project_search;

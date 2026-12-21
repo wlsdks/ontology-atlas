@@ -184,6 +184,18 @@ impl NodeNames {
         (0..self.count()).map(|slot| self.raw(slot))
     }
 
+    /// Whether some name says all of `words` (normalised): written out, or as the initials of every
+    /// syllable when `words` are initials alone. O(k * |name|).
+    pub(crate) fn is_named(&self, words: &str) -> bool {
+        let initials = is_chosung_query(words).then(|| words.replace(' ', ""));
+        (0..self.count()).any(|slot| {
+            self.name(slot) == words
+                || initials
+                    .as_deref()
+                    .is_some_and(|initials| self.initials(slot) == initials)
+        })
+    }
+
     /// The best match across every name, with the slot of the name that matched. O(k * |name| *
     /// |query|) for k names.
     pub fn find(&self, query: &NameQuery) -> Option<NameMatch> {

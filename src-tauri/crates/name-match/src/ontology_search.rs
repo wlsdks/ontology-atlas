@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use crate::Stopped;
+use crate::narrowing::Seen;
 use crate::node_name::{NameQuery, NodeNames, id_search_text};
 use crate::splice::{Splice, spliced};
 use crate::text::normalize_for_match;
@@ -292,6 +293,117 @@ impl OntologyIndex {
                 Self::carrier(node, &query)
             };
             if let Some((score, carrier)) = found {
+                matches.push((position, score, carrier));
+                if let Some(count) = per_kind.get_mut(node.kind) {
+                    *count += 1;
+                }
+            }
+        }
+        let colon = query.normalized().contains(':');
+        matches.sort_by_key(|&(_, score, _)| std::cmp::Reverse(score));
+        let hits = matches
+            .iter()
+            .take(limit)
+            .filter_map(|&(position, score, carrier)| {
+                let node = self.nodes.get(position)?;
+                Some(SearchHit {
+                    node: position,
+                    score,
+                    matched: Self::evidence(node, carrier, colon),
+                })
+            })
+            .collect();
+        let total_by_kind = self
+            .kinds
+            .iter()
+            .zip(per_kind)
+            .filter(|(_, count)| *count > 0)
+            .map(|(kind, count)| (kind.clone(), count))
+            .collect();
+        Some(SearchPage {
+            hits,
+            total: matches.len(),
+            total_by_kind,
+        })
+    }
+}
+
+/// What a filtered pass does with one concept that matches the query.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Visit {
+    /// It is a row of the page.
+    pub listed: bool,
+    /// It is handed to the pass's tally.
+    pub counted: bool,
+}
+
+impl OntologyIndex {
+    /// The names of node `position`, as prepared.
+    pub(crate) fn names_at(&self, position: usize) -> Option<&NodeNames> {
+        self.nodes.get(position).map(|node| &node.names)
+    }
+
+    /// The id of node `position`, as written.
+    pub(crate) fn id_at(&self, position: usize) -> Option<&str> {
+        self.nodes.get(position).map(|node| node.id.as_str())
+    }
+
+    /// The position of the node `id` names. O(n).
+    pub(crate) fn position_of(&self, id: &str) -> Option<usize> {
+        self.nodes.iter().position(|node| node.id == id)
+    }
+
+    /// Every kind the nodes have, in the order they first appear.
+    pub(crate) fn kinds(&self) -> &[String] {
+        &self.kinds
+    }
+
+    /// [`Self::search_until`] where `visit` decides, per node `filter` lets through, whether it
+    /// is listed and whether it is counted: a counted node that matches the query is handed to
+    /// `tally`. One pass, the cost of a search plus `visit` per node.
+    pub(crate) fn scan_until(
+        &self,
+        query: &str,
+        limit: usize,
+        filter: &SearchFilter,
+        mut visit: impl FnMut(Seen<'_>) -> Visit,
+        mut tally: impl FnMut(Seen<'_>),
+        mut is_cancelled: impl FnMut() -> bool,
+    ) -> Option<SearchPage> {
+        let query = NameQuery::new(query);
+        let empty = query.normalized().is_empty();
+        let allowed_kinds = self.allowed_kinds(filter);
+        let mut matches: Vec<(usize, u8, Carrier)> = Vec::new();
+        let mut per_kind = vec![0usize; self.kinds.len()];
+        for (position, node) in self.nodes.iter().enumerate() {
+            if position % NODES_PER_CANCELLATION_CHECK == 0 && is_cancelled() {
+                return None;
+            }
+            if !Self::passes(node, allowed_kinds.as_deref(), filter) {
+                continue;
+            }
+            let kind = self.kinds.get(node.kind).map_or("", String::as_str);
+            let seen = || Seen {
+                position,
+                kind,
+                project_ids: &node.project_ids,
+            };
+            let decided = visit(seen());
+            if !decided.listed && !decided.counted {
+                continue;
+            }
+            let found = if empty {
+                Some((0, Carrier::Unmatched))
+            } else {
+                Self::carrier(node, &query)
+            };
+            let Some((score, carrier)) = found else {
+                continue;
+            };
+            if decided.counted {
+                tally(seen());
+            }
+            if decided.listed {
                 matches.push((position, score, carrier));
                 if let Some(count) = per_kind.get_mut(node.kind) {
                     *count += 1;

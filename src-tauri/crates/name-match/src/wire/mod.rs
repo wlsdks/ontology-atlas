@@ -20,6 +20,7 @@ use std::sync::Arc;
 use crate::Stopped;
 use crate::document_filter::{DocumentIndex, SearchDocument};
 use crate::document_rank::{DocumentBody, DocumentMatch};
+use crate::narrowing::{NarrowedAsk, NarrowedPage, SearchFacts, narrowed_until};
 use crate::ontology_search::{OntologyIndex, SearchFilter, SearchNode, SearchPage};
 use crate::project_search::{ProjectIndex, ProjectPage};
 use crate::similar_title::{DEFAULT_MIN_SCORE, SimilarNodeMatch, closest_name_until};
@@ -39,6 +40,8 @@ pub struct PreparedSnapshot {
     project_ids: Vec<Arc<str>>,
     /// What a whole body of this revision takes, which the caps of a body also hold a change to.
     size: SnapshotSize,
+    /// What the filters read of each concept; none for a snapshot that came as bytes.
+    facts: Arc<SearchFacts>,
 }
 
 /// Which list a name filter or near-title check reads.
@@ -141,7 +144,51 @@ impl PreparedSnapshot {
             projects: ProjectIndex::new(snapshot.projects.iter().cloned()),
             project_ids,
             size: size_with(snapshot, document_sizes),
+            facts: Arc::default(),
         }
+    }
+
+    /// This revision with `facts` for its concepts, which the held folder works out beside the
+    /// names (`open-folder`'s `search_facts.rs`).
+    #[must_use]
+    pub fn with_facts(mut self, facts: SearchFacts) -> Self {
+        self.facts = Arc::new(facts);
+        self
+    }
+
+    pub fn facts(&self) -> &SearchFacts {
+        &self.facts
+    }
+
+    /// The position of the concept `id` names. O(concepts).
+    pub fn concept_position(&self, id: &str) -> Option<usize> {
+        self.concepts.position_of(id)
+    }
+
+    /// The id of the concept at `position`, as written.
+    pub fn concept_id(&self, position: usize) -> Option<&str> {
+        self.concepts.id_at(position)
+    }
+
+    /// The ids concepts name their projects by, in the order the Project filter lists them.
+    pub fn project_ids(&self) -> &[Arc<str>] {
+        &self.project_ids
+    }
+
+    /// The filtered palette's page (`narrowing`): one pass over the concepts, and one more to
+    /// count an offered row.
+    pub fn narrowed(
+        &self,
+        ask: &NarrowedAsk,
+        is_cancelled: impl FnMut() -> bool,
+    ) -> Result<NarrowedPage, Stopped> {
+        narrowed_until(
+            &self.concepts,
+            &self.project_ids,
+            &self.facts,
+            ask,
+            is_cancelled,
+        )
     }
 
     pub fn concept_count(&self) -> usize {
