@@ -19,6 +19,7 @@ pub(crate) use registry::AcpSessions;
 pub(crate) use stream::AcpStreamEvent;
 
 use crate::acp;
+#[cfg(test)]
 use crate::child_process::process_key::ProcessKey;
 use crate::vault::scope::{canonical_root, vault_root_rejection};
 use crate::{connectors, git};
@@ -190,22 +191,7 @@ pub(crate) fn acp_start(
             command.envs(start.env.iter().map(|(name, value)| (name, value)));
         }
 
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            command.process_group(0);
-        }
-        let mut child = command
-            .spawn()
-            .map_err(|err| format!("spawn-failed:{err}"))?;
-        let key = match ProcessKey::of_child(&child) {
-            Ok(key) => key,
-            Err(err) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(format!("spawn-failed:{err}"));
-            }
-        };
+        let (mut child, key) = acp::session::agent_process::start(&mut command)?;
         let seq = ACP_SESSION_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let session_id = format!("acp-{seq}-{}", key.pid());
 

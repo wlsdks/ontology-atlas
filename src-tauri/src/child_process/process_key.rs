@@ -46,7 +46,9 @@ impl fmt::Display for KeyError {
     }
 }
 
-/// Why an act on a key reached no process.
+/// Why an act on a key reached no process. Only Unix acts on a number; Windows ends a child's
+/// tree through the job that holds it (`child_process::job`).
+#[cfg(unix)]
 #[derive(Debug)]
 pub(crate) enum ActError {
     /// The process ended and no process holds its number.
@@ -56,24 +58,25 @@ pub(crate) enum ActError {
     /// The number's start time could not be read, so nothing proves it is the same process.
     Unreadable,
     /// The system refused the act on the verified process.
-    #[cfg(unix)]
     Refused(io::Error),
 }
 
+#[cfg(unix)]
 impl fmt::Display for ActError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Gone => KeyError::Gone.fmt(f),
             Self::Reused => f.write_str("another process now holds the number"),
             Self::Unreadable => KeyError::Unreadable.fmt(f),
-            #[cfg(unix)]
             Self::Refused(error) => error.fmt(f),
         }
     }
 }
 
+#[cfg(unix)]
 impl std::error::Error for ActError {}
 
+#[cfg(unix)]
 impl From<KeyError> for ActError {
     fn from(error: KeyError) -> Self {
         match error {
@@ -166,23 +169,6 @@ impl ProcessKey {
         }
     }
 
-    /// Opens the process and compares its creation time on the open handle, which the answer
-    /// keeps: while it is open Windows gives the number to no other process.
-    #[cfg(windows)]
-    pub(crate) fn pin(self) -> Result<Pinned, ActError> {
-        use crate::system_calls::windows::{OpenRefusal, ProcessHandle};
-        let handle = ProcessHandle::open_query(self.pid).map_err(|refusal| match refusal {
-            OpenRefusal::Gone => ActError::Gone,
-            OpenRefusal::Denied => ActError::Unreadable,
-        })?;
-        let created = handle.creation_time().map_err(|_| ActError::Unreadable)?;
-        if StartTime(created) == self.started {
-            Ok(Pinned { _handle: handle })
-        } else {
-            Err(ActError::Reused)
-        }
-    }
-
     #[cfg(test)]
     pub(crate) const fn fixture(pid: u32) -> Self {
         Self {
@@ -190,12 +176,6 @@ impl ProcessKey {
             started: StartTime(0),
         }
     }
-}
-
-/// A verified process kept open until this is dropped.
-#[cfg(windows)]
-pub(crate) struct Pinned {
-    _handle: crate::system_calls::windows::ProcessHandle,
 }
 
 #[cfg(target_os = "macos")]
@@ -343,72 +323,47 @@ mod kernel {
     }
 }
 
+#[cfg(unix)]
 #[cfg(test)]
 mod tests {
     use super::{ActError, ProcessKey, StartTime};
+    use crate::child_process::signal::Signal;
+    use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
     use std::time::Duration;
 
-    fn long_running_child() -> std::process::Child {
-        #[cfg(unix)]
-        let mut command = {
-            use std::os::unix::process::CommandExt;
-            let mut command = Command::new("sleep");
-            command.arg("30").process_group(0);
-            command
-        };
-        #[cfg(windows)]
-        let mut command = {
-            let mut command = Command::new("ping");
-            command.args(["-n", "30", "127.0.0.1"]);
-            command
-        };
-        command
+    #[test]
+    fn a_key_whose_start_time_differs_from_the_live_process_is_refused_before_any_signal() {
+        let mut child = Command::new("sleep")
+            .arg("30")
+            .process_group(0)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
-            .expect("the stand-in starts")
-    }
-
-    #[test]
-    fn a_key_whose_start_time_differs_from_the_live_process_is_refused_before_any_signal() {
-        let mut child = long_running_child();
+            .expect("the stand-in starts");
         let key = ProcessKey::of_child(&child).expect("a child's own start is readable");
         let earlier = ProcessKey {
             pid: key.pid,
             started: StartTime(key.started.0 - 1),
         };
-        #[cfg(unix)]
-        {
-            use crate::child_process::signal::Signal;
-            assert!(matches!(
-                earlier.signal(Signal::KILL),
-                Err(ActError::Reused)
-            ));
-            assert!(matches!(
-                earlier.signal_group(Signal::KILL),
-                Err(ActError::Reused)
-            ));
-        }
-        #[cfg(windows)]
-        assert!(matches!(earlier.pin(), Err(ActError::Reused)));
+        assert!(matches!(
+            earlier.signal(Signal::KILL),
+            Err(ActError::Reused)
+        ));
+        assert!(matches!(
+            earlier.signal_group(Signal::KILL),
+            Err(ActError::Reused)
+        ));
         std::thread::sleep(Duration::from_millis(200));
         let survived = child.try_wait().expect("the child can be asked").is_none();
 
-        #[cfg(unix)]
-        key.signal(crate::child_process::signal::Signal::KILL)
+        key.signal(Signal::KILL)
             .expect("the true key reaches the child");
-        #[cfg(windows)]
-        {
-            let _pinned = key.pin().expect("the true key opens the child");
-            let _ = child.kill();
-        }
         let _ = child.wait();
         assert!(
             survived,
             "a key with another start time reached the process"
         );
-        #[cfg(unix)]
         assert!(matches!(
             key.verify(),
             Err(ActError::Gone | ActError::Reused)

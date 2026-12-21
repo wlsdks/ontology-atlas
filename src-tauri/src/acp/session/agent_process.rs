@@ -1,4 +1,6 @@
-use crate::child_process::process_key::{ActError, ProcessKey};
+#[cfg(unix)]
+use crate::child_process::process_key::ActError;
+use crate::child_process::process_key::ProcessKey;
 
 /// Bounded so an adapter that never writes a newline cannot grow the buffer until the
 /// app dies; an oversized line is dropped and reported, never truncated into bad JSON.
@@ -105,8 +107,73 @@ fn signal_group_or_leader(
     }
 }
 
-/// SIGTERM, up to one second, then SIGKILL. Windows uses `taskkill /T` without a
-/// Job Object, so a grandchild may remain there.
+/// Starts an agent where its End reaches every program it starts: on Unix as the leader of a
+/// process group of its own, on Windows suspended and then in a job kept here under its key, so
+/// even a grandchild whose agent has exited is found. The key is read before anything can wait
+/// for the child.
+pub(crate) fn start(
+    command: &mut std::process::Command,
+) -> Result<(std::process::Child, ProcessKey), String> {
+    #[cfg(unix)]
+    let mut child = {
+        use std::os::unix::process::CommandExt;
+        command
+            .process_group(0)
+            .spawn()
+            .map_err(|err| format!("spawn-failed:{err}"))?
+    };
+    #[cfg(windows)]
+    let (mut child, job) = crate::child_process::job::spawn_held(command)
+        .map_err(|err| format!("spawn-failed:{err}"))?;
+    #[cfg(not(any(unix, windows)))]
+    let mut child = command
+        .spawn()
+        .map_err(|err| format!("spawn-failed:{err}"))?;
+    match ProcessKey::of_child(&child) {
+        Ok(key) => {
+            #[cfg(windows)]
+            agent_jobs::keep(key, job);
+            Ok((child, key))
+        }
+        Err(err) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            Err(format!("spawn-failed:{err}"))
+        }
+    }
+}
+
+/// The job of each agent [`start`] spawned on Windows, until its End or until nothing in it runs.
+#[cfg(windows)]
+mod agent_jobs {
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+
+    use crate::child_process::job::TreeJob;
+    use crate::child_process::process_key::ProcessKey;
+
+    static JOBS: Mutex<Vec<(ProcessKey, TreeJob)>> = Mutex::new(Vec::new());
+
+    fn jobs() -> MutexGuard<'static, Vec<(ProcessKey, TreeJob)>> {
+        JOBS.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps `job` under `key`, and lets go of each job whose processes have all exited, so an
+    /// agent that ended alone leaves no handle behind.
+    pub(super) fn keep(key: ProcessKey, job: TreeJob) {
+        let mut jobs = jobs();
+        jobs.retain(|(_, kept)| !kept.is_empty());
+        jobs.push((key, job));
+    }
+
+    pub(super) fn take(key: ProcessKey) -> Option<TreeJob> {
+        let mut jobs = jobs();
+        let at = jobs.iter().position(|(kept, _)| *kept == key)?;
+        Some(jobs.swap_remove(at).1)
+    }
+}
+
+/// SIGTERM, up to one second, then SIGKILL. On Windows the agent's job ends at once with every
+/// process in it.
 pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     #[cfg(unix)]
     {
@@ -122,23 +189,10 @@ pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     }
     #[cfg(windows)]
     {
-        use crate::child_process::no_console::hide_console;
-
-        // Held open across `taskkill`, so the number it is given cannot pass to another process.
-        let _pinned = match target.pin() {
-            Ok(pinned) => pinned,
-            Err(ActError::Gone | ActError::Reused) => return Ok(()),
-            Err(err) => return Err(format!("failed to open process {}: {err}", target.pid())),
-        };
-        let status = hide_console(&mut std::process::Command::new("taskkill"))
-            .args(["/PID", &target.pid().to_string(), "/T", "/F"])
-            .status()
-            .map_err(|err| format!("taskkill failed: {err}"))?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("taskkill exited with {status}"))
-        }
+        agent_jobs::take(target).map_or(Ok(()), |job| {
+            job.end()
+                .map_err(|err| format!("failed to end the job of {}: {err}", target.pid()))
+        })
     }
     #[cfg(not(any(unix, windows)))]
     {

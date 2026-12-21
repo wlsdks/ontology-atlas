@@ -704,3 +704,51 @@ fn a_commit_hook_runs_in_the_callers_locale() {
         run.stderr
     );
 }
+
+/// A commit hook starts a program and then waits, so the commit runs past its deadline. The run
+/// ends, and so does the program the hook started: killing `git` alone, as Windows does without a
+/// job, leaves the hook and its program running. The program marks four seconds after the
+/// deadline unless it was ended.
+#[cfg(windows)]
+#[test]
+fn on_windows_a_timed_out_git_leaves_no_program_behind() {
+    let scratch = crate::git::test_support::Scratch::new("windows-timeout-tree");
+    let hooks = scratch.work.join(".git").join("test-hooks");
+    fs::create_dir_all(&hooks).unwrap();
+    let running = scratch.work.join(".git").join("running");
+    let late = scratch.work.join(".git").join("late");
+    fs::write(
+        hooks.join("pre-commit"),
+        format!(
+            "#!/bin/sh\necho up > '{}'\n(sleep 8; echo late > '{}') &\nsleep 60\n",
+            shell_path(&running),
+            shell_path(&late)
+        ),
+    )
+    .unwrap();
+    scratch.git(&["config", "core.hooksPath", &shell_path(&hooks)]);
+    fs::write(scratch.work.join("two.md"), "two").unwrap();
+    scratch.git(&["add", "two.md"]);
+
+    let started = std::time::Instant::now();
+    let run = run_git_with_deadline(
+        &scratch.work,
+        &["commit", "-q", "-m", "two"],
+        std::time::Duration::from_secs(4),
+    );
+
+    assert!(
+        matches!(&run, Err(code) if code.starts_with("git-timeout")),
+        "the hook should hold the commit past its deadline: {:?}",
+        run.as_ref().map(|done| &done.stderr)
+    );
+    assert!(
+        running.exists(),
+        "the hook never ran, so the test proves nothing"
+    );
+    std::thread::sleep(std::time::Duration::from_secs(14).saturating_sub(started.elapsed()));
+    assert!(
+        !late.exists(),
+        "a program the timed-out commit's hook started outlived the run"
+    );
+}
