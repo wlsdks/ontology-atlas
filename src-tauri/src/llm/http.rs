@@ -178,6 +178,10 @@ pub(crate) enum Failure {
 
 impl Failure {
     /// The codes the screen already branches on (`messages/<locale>/failures.json`).
+    #[expect(
+        clippy::use_self,
+        reason = "agent-notice-codes.contract.test.ts reads the timeout arms by their type name"
+    )]
     pub(crate) fn coded(&self) -> String {
         use crate::coded_error::coded;
         match self {
@@ -185,8 +189,8 @@ impl Failure {
             Self::HostNotFound => coded("host-not-found", ""),
             Self::ConnectionRefused => coded("connection-refused", ""),
             Self::Tls => coded("tls-failed", ""),
-            Self::TimedOut => format!("{TIMED_OUT_PREFIX} request limit"),
-            Self::Deadline => format!("{TIMED_OUT_PREFIX} deadline"),
+            Failure::TimedOut => format!("{TIMED_OUT_PREFIX} request limit"),
+            Failure::Deadline => format!("{TIMED_OUT_PREFIX} deadline"),
             Self::Cancelled => coded("cancelled", ""),
             Self::TooLarge => coded("no-response", "body_limit_bytes"),
             Self::Broken(detail) => coded("no-response", detail),
