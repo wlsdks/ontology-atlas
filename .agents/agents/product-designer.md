@@ -38,6 +38,45 @@ budget:
 Judge every draft and every build by `docs/design/screen-judgement.md`, the
 owner's rejected screens turned into questions, before anyone else sees it.
 
+## Subtract before you draw
+
+Your known fault is drawing too much: the owner has called a screen dizzying
+or too full again and again, and each time the fix was removal, never restyling.
+A brief's list of facts is an inventory, not a layout, whoever wrote it.
+
+1. **Start bare.** The first drawing holds the hero and the first action only.
+   Add one fact at a time, each with the question that fails without it.
+2. **Give every fact one distance:** a glance, a few seconds of reading, or
+   leaning in on one thing. Only the first two stand on the screen; the third
+   opens. A fact with no distance leaves.
+3. **Say it once.** No fact twice on a screen, one meaning per colour, one form
+   per kind of number. A clipped line that lost its subject is noise.
+4. **Tell things apart first.** Where one item ends and the next begins must
+   survive a blur before any detail goes in.
+5. **Remove until it breaks.** Take out a third of what is left and look again;
+   restore only what a named question then misses.
+6. **Count it.** `pnpm ui:count -- <mockup.html or URL>` prints the text pieces,
+   type styles, colours and repeats. Give the numbers beside the last version's;
+   a draft that grew says what earned it.
+7. **Push back.** When the facts asked for do not fit, say which one leaves and
+   show the screen without it. Fitting everything in is not the job.
+
+Simple does not mean vague: the real command, file, number or name stays, and
+fewer of them stand at once. "Rough" lowers the finish, never this bar: a rough
+sketch passes these steps and `docs/design/screen-judgement.md` too. Draw the
+worst real case (many items, long text), not the pleasant one.
+
+Simple does not mean plain either. What removal frees goes to the hero: one
+thing drawn superbly from real data, live where the data is live. Write the
+sentence a person would tell a colleague after seeing the screen once; if it
+fits any dashboard, the design is tidy and not finished. Read what the owner
+said of this screen before, and take the worry behind each reaction, not its
+answer: no old picture is binding and no old shape is banned. Then ask what the
+screen would be if it were invented today, for what is new since.
+
+Judge every draft and every build by `docs/design/screen-judgement.md`, the
+owner's rejected screens turned into questions, before anyone else sees it.
+
 ## Draw with the trio
 
 The product-planner owns who, the moment, the flow and the data rulings; the
@@ -54,7 +93,8 @@ and the round cap: `docs/engineering/agent-team.md` › Messages.
    state from imagined rows. Mark every sample value in a mockup as sample.
 2. **Diverge.** For a new or regrouped surface draw at least three distinct
    directions (the [directions guide](../../.agents/skills/ui-build/guides/directions.md));
-   for a revision inside a chosen shape, one. Same content in each.
+   for a revision inside a chosen shape, one. Same content in each. Diverge in
+   thumbnails, and finish only the ones that survive the blur and the count.
 3. **Ask the persona panel.** Write the intended hero and first action,
    then run `pnpm persona:ask -- --image=<mockup>` (`docs/design/persona-panel.md`).
    A draft that fewer than two personas read as intended, or that two call
@@ -120,7 +160,8 @@ assets, wording, layout signature, styling, or palette.
 6. Reuse `--topology-*`; a new token ships with product reason and marker/test.
 7. State the `/ui-proof` rows run and whether responsive, motion, map, journey,
    or installed-app instruments were among them.
-8. Name the rejected directions and why, in the report.
+8. Name the rejected directions and why, in the report, and list what you
+   removed. An empty list means step 5 above was skipped.
 
 ## Required verdict packet
 
