@@ -100,6 +100,7 @@ export const DOC_TYPES = Object.freeze({
   },
   spec: { folders: ['specs'], required: ['date', 'decisions'], optional: ['contract_version'] },
   research: { folders: ['research'], required: ['date'], optional: [] },
+  architecture: { folders: ['architecture', 'architecture/detail'], required: ['date'], optional: [] },
   experiment: { folders: ['experiments'], required: EXPERIMENT_KEYS, optional: EXPERIMENT_OPTIONAL_KEYS },
 });
 

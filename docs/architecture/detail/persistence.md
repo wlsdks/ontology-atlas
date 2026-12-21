@@ -1,0 +1,289 @@
+---
+title: "Persistence: who writes where, and how a write survives a crash"
+doc_type: architecture
+status: draft
+area: architecture
+date: 2026-12-21
+---
+
+# Persistence: who writes where, and how a write survives a crash
+
+**In one minute.**
+
+- Atlas writes in five places, and each holds one kind of thing: the **vault** (the truth), **app
+  data** (consent, records, what can be rebuilt), the **cache** (only what can be rebuilt), the
+  **log folder** and a **scratch folder**. Every file has one writer, named in one list.
+- A file is written in one of two ways, and no third. **Replace**: a new file beside the old one,
+  flushed, checked, renamed over it. **Append**: one whole line in one write, to a file that only
+  grows.
+- A write to the person's file **names the version it read**. If the file changed, the write is a
+  failure of class `changed`, never an overwrite.
+- A crash leaves the old file or the new one, never half. An append leaves at most one torn last
+  line, which every reader skips.
+- A lock keeps two writers apart on one computer. It is never what makes a write correct.
+- Atlas's own files are UTF-8 with line feeds. The person's files are never normalised.
+
+Words: `glossary.md`. Failure shape: `errors.md`. Numbers: provisional ids at the end.
+
+## 1. Today, measured
+
+The helpers below exist and are right. The rules of this file make them the only way.
+
+| What exists | Where |
+|---|---|
+| Replace by a new file beside the target: created with `create_new`, written, `sync_all`, the expectation checked, renamed, the folder flushed | VERIFIED `crates/confined-files/src/atomic_write.rs:1-4,310,334,359,369-376,384` |
+| A write names what it read: `Expectation` (a modified time or the text), and a mismatch is a `VaultConflict` | `atomic_write.rs:21,38,410,429` |
+| Temporary names in fixed shapes, each starting with a dot, and one recogniser the vault-open sweep removes debris by | VERIFIED `crates/confined-files/src/temporary_name.rs:1-14,30,62` |
+| An advisory exclusive lock for a file two programs append to | VERIFIED `crates/confined-files/src/plain_file.rs:89-101`; `src/llm_audit/log_file.rs:143`; `src/directory_handles.rs:299-300` |
+| A log of acts: a line before and a line after, trimmed past a size | VERIFIED `src/work_status/cleanup/act_log.rs:1-9` |
+| The person's Markdown is not normalised: byte-order mark, CRLF and comments are kept; a file with one CRLF is written with CRLF | VERIFIED `crates/vault-document/src/document.rs:5,196-204` |
+
+What is not held (MEASURED at `7cfd84fb46`, production text of each file, lower bounds):
+
+| What | App crate | Other crates |
+|---|---|---|
+| plain `fs::write(` (no temporary, no flush) | 8 | 12 |
+| `from_utf8_lossy` | 28 | 60 |
+| scratch files made by hand under the system's temporary folder | 4 sites (`lib.rs:879`, `gray_area/rpc.rs:201`, `agent_setup.rs:121`, `agent_setup/stable_copy.rs:162`) | |
+
+What a flush costs on this Mac (MEASURED: 200 appends of one 200-byte line, Python, in the
+scratchpad): no flush 0.003 ms; `fsync` 0.03 ms at the median; a full flush to the disk
+(`F_FULLFSYNC`) 4.0 ms at the median, 7.1 ms at the 95th percentile, 11.1 ms at most.
+
+## 2. Five places
+
+**R-PERS-1. Atlas writes in five places, and each file has one writer on one list.**
+
+| Place | Holds | May it be deleted? | Who writes |
+|---|---|---|---|
+| **The vault** (a granted folder) | the person's Markdown; under `.ontology-atlas/`: the ledger, `llm-audit.jsonl`, `activity.jsonl` | never by Atlas, except by an act the person pressed | only an act of authority class Vault, through `confined-files` |
+| **App data** | consent (grants, allowances, switches); records (the act log); what can be rebuilt (the line per live hosted agent, the agent undo store, folder records) | the rebuildable part, yes; Atlas then reads again | the one module that owns each file |
+| **The cache** | the derived index, models, generated previews | always | its owner |
+| **The log folder** | the app log, `panic.log`, a keeper's counts | always | the log sink; a keeper |
+| **Scratch** | files that live for one operation | always | whoever asked `scratch-files` for one |
+
+- The list is a committed file, `app-files.toml`: path pattern, owner module, kind (consent,
+  record, rebuildable, log, scratch), format number, size cap. The inventory test of invariant I11
+  reads it: a file the app process can write that is not on the list fails the test.
+- Nothing is written outside these five except through a section of `surface-exceptions.md`.
+- A secret is never in any of them: it is in the keychain.
+
+```toml
+[[file]]
+path  = "act-log.jsonl"          # under app data
+owner = "act_door::log"
+kind  = "record"
+format = 1
+cap   = "1 MiB"                  # Q13
+```
+
+*Why.* (a) Today: each feature picks a folder; ten places call `app_data_dir()` and nobody can list
+what Atlas keeps. (b) One "storage service" every write passes through: a service every crate would
+depend on, against the layering. (c) Chosen: a list and a test. A new file is one line in a diff a
+reviewer sees.
+*Held by.* Generated-and-compared: the test walks the write calls of the app's crates and compares
+with the list ("this path is not in app-files.toml: add its line with an owner and a kind").
+
+## 3. Two ways to write
+
+**R-PERS-2. A file is replaced whole or appended to. Nothing else.** No write in place, no seek and
+write, no truncate and rewrite.
+
+### 3.1 Replace
+
+```rust
+write_atomically(&target, text.as_bytes(), Expectation::ModifiedAt(read_at), options)?;
+// 1 a new file beside the target, created with create_new (a name clash is refused, not shared)
+// 2 the bytes written
+// 3 flushed to the disk                       (sync_all)
+// 4 the expectation checked again             (the file is still what the caller read)
+// 5 renamed over the target                   (atomic within one file system)
+// 6 the folder flushed, best effort
+```
+
+- The temporary is **beside** the target, so the rename never crosses a file system.
+- The target's permission bits are kept (`atomic_write.rs:221`).
+- A failure at any step removes the temporary and leaves the target as it was.
+
+**R-PERS-3. A write to a file Atlas did not just create names the version it read.** The caller
+passes what it saw; a mismatch is a failure of class `changed` (`vault-conflict`), and nothing is
+written. This is today's `expected_mtime` and `patch_concept(expected_revision)`, made the only
+form.
+
+*Why.* (a) Lock the file while the person edits: an editor does not take Atlas's lock. (b) Last
+writer wins: an agent's write silently eats the person's edit. (c) Chosen: the check costs one
+`stat`, works across programs and on a network folder, and turns a race into a sentence.
+*Held by.* The type: `write_atomically` has no form without an `Expectation`; `Expectation::Absent`
+is for a new file. Clippy `disallowed-methods` for `std::fs::write` and `File::create` in service
+crates ("write through confined_files::write_atomically: it keeps the old file whole on a crash").
+
+### 3.2 Append
+
+```rust
+let mut line = serde_json::to_vec(&entry)?;      // one object, no line break inside
+line.push(b'\n');
+log.append(&line, Durable::Yes)?;                 // one write of the whole line; then a flush
+```
+
+**R-PERS-4. An append is one whole line in one write, to a file opened for appending.**
+
+- The line is built in memory first, ends with a line feed, and is at most 4 KiB (ps-3). One
+  `write_all` on a descriptor opened with `O_APPEND`.
+- A file more than one program appends to (the two logs in the vault) is appended under the
+  exclusive advisory lock that exists today (`plain_file.rs:89-101`).
+- Each line carries its format number, `"v"`.
+
+**How durable each append is:**
+
+| Line | Flush | Why |
+|---|---|---|
+| the act log's "will do" | full flush to the disk before the effect | invariant I6; costs 4 ms at the median here, once per act |
+| the act log's outcome | none | if it is lost, the next start finds "will do" with no outcome and answers `unsettled`, which is safe |
+| a run's counters (replaced whole, not appended) | full flush | a claim must be on disk before its step (`crash-table.md`) |
+| the ledger's lines; `llm-audit.jsonl`; `activity.jsonl` | none | a record. A lost ledger line is written again from a receipt; a lost log line costs only the line |
+| the app log; a keeper's counts | none | evidence, not state |
+
+MEASURED: Rust's `sync_all` and `sync_data` both cost 4.1 ms at the median here, which is the cost
+of the full flush (`attack-fixes.md`, I4). So `Durable::Yes` is `sync_all`, and there are two
+levels, not three: flushed to the disk, or handed to the operating system. An app crash loses
+neither; only a power cut can lose the second.
+
+*Why.* (a) A database for the logs: a second store and a new format the person cannot read.
+(b) Rewrite the file on every line: a crash in the rewrite loses all of it. (c) Flush nothing: after
+a power cut an act could have happened with no line. (d) Chosen: appends that cannot tear more than
+their own last line, and a flush only where a lost line would let something run twice.
+
+## 4. After a crash
+
+**R-PERS-5. Every reader of an Atlas file accepts what a crash can leave.**
+
+| Left behind | By | What the next reader does |
+|---|---|---|
+| a temporary beside a target | a crash between steps 1 and 5 of a replace | nothing reads it: its name starts with a dot and has a fixed shape. The vault-open sweep removes names of exactly those shapes (`temporary_name.rs:1-14`), never a file that merely mentions the marker |
+| the old file | a crash before the rename | reads the old file. The act that was writing is `unsettled` or "did not", by its own observe function |
+| a last line with no line feed, or one that does not parse | a crash or a full disk inside an append | skips it and counts it. The next append first writes a line feed if the file does not end with one. The file is never rewritten to repair it |
+| a log over its size | normal growth | trimmed by writing the kept lines to a new file and renaming it; an open "will do" is always kept (`failure-modes.md` 7.2) |
+| some files of a change that touches several | a crash in the middle of an act on several files | there is no transaction across files. Each file is whole. The act writes in an order in which every prefix is valid (the new file before the link to it; the link removed before the file), and its receipt lists what was done per file. The agent undo store restores a turn's files |
+| a file from a newer Atlas | a downgrade | shown as "written by a newer Atlas" and never rewritten |
+| a file that is not what its format says | damage | consent: the safe default (nothing granted), said to the person. A record: the damaged part is skipped and counted. Rebuildable: deleted and rebuilt |
+
+How the act log and the ledger agree after a crash between their lines is one table of its own:
+`crash-table.md`.
+
+*Why no transaction across files.* It needs a journal, which is a second store, for a case the door
+already handles: the receipt says per target what happened, and `Unsettled` covers the rest.
+*Held by.* One suite, the same for every file on the list: write, cut the write at each step (a
+test double of the file port fails at step n), start again, read. A file kind with no entry in that
+suite fails ("add app-files.toml's new kind to the crash suite").
+
+## 5. Locks
+
+**R-PERS-6. A lock keeps two writers of one computer apart; it is never what makes a write
+correct.**
+
+| Lock | Kind | Held for | If it cannot be taken |
+|---|---|---|---|
+| the act log's writer | exclusive `flock`, never released while the app runs | the life of the app process (Q43) | this process refuses every act with `cannot-record` and says another Atlas is running |
+| a keeper's lock file | kernel record lock (core spec 7.9) | the life of the keeper | a second keeper for that agent exits |
+| an append to a file two programs write | exclusive `flock` | one write | waits at most 2 s (ps-4), then the append fails with a code of class `not-now` |
+| a replace | none | | the expectation check decides |
+
+- A lock is never held across a wait on another program, a network call or a message to another
+  actor. It is taken, the bytes are written, it is released.
+- Taking a lock has a deadline. The two loops that wait for one today (`llm_audit/log_file.rs:143`,
+  `git/briefing/prs/cache/confined.rs:48`) move to the one helper with the deadline.
+- **A lock file is never deleted.** Deleting it while another program holds it gives two programs
+  "the" lock.
+- Advisory locks are not reliable on a network or cloud folder, and an editor ignores them. So a
+  vault write is protected by R-PERS-3, and a vault lock only spares two Atlas programs a wasted
+  write.
+
+*Why.* (a) No locks: two tool servers interleave half lines in one log. (b) Locks as the guard:
+false safety on exactly the folders people sync. (c) Chosen: locks for politeness, the expectation
+for truth.
+
+## 6. Encoding and line endings
+
+**R-PERS-7. Atlas's own files have one form; the person's files keep theirs.**
+
+| | Atlas's own files (app data, cache, `.ontology-atlas/`) | The person's files |
+|---|---|---|
+| Encoding | UTF-8, no byte-order mark | read as UTF-8. A byte-order mark is kept. A file that is not UTF-8 is not read: the code `not-utf8`, which exists today |
+| Line ending | line feed; the file ends with one | kept: a file with any CRLF is written with CRLF (`document.rs:196-204`). A new file gets line feeds |
+| Shape | a log is JSON Lines: one object a line. A settings file is JSON with two-space indent and sorted keys, so a diff is small | nothing is normalised: comments, blank lines and key order are kept (`document.rs:5`) |
+| Time | whole milliseconds since 1970 in UTC, as a number (`"at"`, as `act_log.rs:13` has) | as the person wrote it |
+| Text Atlas did not make | never stored (a name is a `Label` with control characters removed; a path is relative to its grant) | |
+
+- `from_utf8_lossy` is allowed in one place: the process port, for a program's output that is
+  shown and never written back. Anywhere else it would write replacement characters into a person's
+  file.
+- A path is compared and stored through `confined_files::real_path`, as `clippy.toml` already
+  requires in place of `canonicalize`.
+
+*Why not normalise the person's files.* A changed line ending or a removed byte-order mark shows as
+a whole-file diff in Git, for a change the person did not ask for (trust promise 4: the data stays
+ordinary Markdown).
+*Held by.* Clippy `disallowed-methods` for `String::from_utf8_lossy` outside the process port ("this
+text may be written back: read it as UTF-8 and fail with not-utf8"). The crash suite's round-trip
+case: a CRLF file with a byte-order mark is read, patched and written with every other byte equal.
+
+## 7. Permissions, scratch and size
+
+**R-PERS-8. What Atlas creates, only the person can read.** App data, cache, log and scratch
+folders are mode `0700`; files in them `0600`; a socket `0600` in a `0700` folder. A replaced vault
+file keeps the mode it had.
+
+**R-PERS-9. A scratch file comes from `scratch-files`, never from a path built by hand.**
+
+```rust
+let scratch = scratch.dir("nvidia-probe")?;      // <cache>/scratch/<start id>/nvidia-probe-<n>/
+```
+
+- One folder per start of the app. A new start removes the folders of earlier starts. So a crash
+  needs no cleanup code of its own: cleanup happens at the next start, where it always runs.
+- A scratch file never holds vault text longer than the operation that made it.
+
+**R-PERS-10. Every file Atlas grows has a cap on the list, and something that enforces it.** The act
+log is trimmed (Q13); the app log rotates (`observability.md`); a keeper's counts file is replaced,
+not grown; the ledger is cut into one file per run when its fold at start becomes slow (`bot.md`).
+
+*Held by.* The inventory test: a file of kind record or log with no cap fails ("add a cap to
+app-files.toml, and name what trims it").
+
+## 8. Across the joints
+
+| Joint | How this file's rules cross it |
+|---|---|
+| an operation → the disk | through a port (`confined-files`, the log port, `scratch-files`); an operation holds no path it built itself |
+| a write failure → the caller | `WriteError` already has a class and a public code (`atomic_write.rs:47,58`); each maps to one failure code: a conflict is `changed`; permission denied, disk full and read-only are `outside` with `what: disk` and the OS number |
+| the page | reads no file and writes none; it sends an act and shows a failure sentence |
+| the tool server | the same `confined-files` helpers and the same temporary names, so the app's sweep knows its debris |
+| a keeper | writes its lock file and its counts file, nothing else (invariant I12) |
+| tests | one in-memory double of the file port that can fail at each step; no test writes outside a folder the test owns |
+
+## 9. Rules
+
+| Id | Rule | Why | Mechanism | Failure message | State |
+|---|---|---|---|---|---|
+| R-PERS-1 | Atlas writes in five places; each file has one writer, on one committed list | persistence.md 2 | generated-and-compared (inventory test against `app-files.toml`) | "this path is not in app-files.toml: add its line with an owner and a kind" | planned: S04 |
+| R-PERS-2 | A file is replaced whole or appended to; never written in place | persistence.md 3 | lint (`disallowed-methods`: `std::fs::write`, `File::create`, `set_len`, `seek` on a writer, in service crates) | "write through confined_files::write_atomically or the log port" | ratcheted: ps-1 |
+| R-PERS-3 | A write to an existing file names the version it read; a mismatch is `changed`, never an overwrite | persistence.md 3.1 | type (`write_atomically` takes an `Expectation`) | "say what you read: Expectation::ModifiedAt(..) or ::Text(..)" | enforced in `confined-files` (`atomic_write.rs:21,384`) |
+| R-PERS-4 | An append is one whole line in one write, with the flush its kind needs | persistence.md 3.2 | type (the log port takes a finished line and a `Durable`), suite (crash suite) | "build the whole line, then append once" | planned: S10 |
+| R-PERS-5 | Every reader accepts what a crash can leave: a temporary, the old file, a torn last line | persistence.md 4 | suite (one crash suite over every file kind on the list) | "add app-files.toml's new kind to the crash suite" | planned: S10; the sweep is enforced (`temporary_name.rs`) |
+| R-PERS-6 | A lock is advisory, short, never held across a wait, never deleted, and never the only guard | persistence.md 5 | lint (no lock guard alive across `.await`, in the service lint file); review for "never the only guard", because it is a property of a design, not of a line | "release the lock before waiting; correctness comes from the expectation check" | planned: S05 |
+| R-PERS-7 | Atlas's own files are UTF-8, line feeds, JSON Lines or sorted JSON; the person's files are never normalised | persistence.md 6 | suite (round-trip case), lint (`from_utf8_lossy` outside the process port) | "this text may be written back: read it as UTF-8 and fail with not-utf8" | enforced for the vault's Markdown (`document.rs` tests); ratcheted: ps-2 |
+| R-PERS-8 | What Atlas creates is readable only by the person (`0700`, `0600`) | persistence.md 7 | suite (the inventory test checks the mode of every file it finds) | "create this file through the port: it sets 0600" | planned: S04 |
+| R-PERS-9 | A scratch file comes from `scratch-files`; earlier starts' scratch is removed at start | persistence.md 7 | lint (`disallowed-methods`: `std::env::temp_dir` outside `scratch-files`) | "ask scratch-files for a folder: it is removed at the next start" | ratcheted: ps-7 |
+| R-PERS-10 | Every file that grows has a cap and something that enforces it | persistence.md 7 | generated-and-compared (inventory test) | "add a cap to app-files.toml, and name what trims it" | planned: S04 |
+
+## 10. Numbers this file needs
+
+| Provisional id | What | Value today or proposed | Kind |
+|---|---|---|---|
+| ps-1 | plain `fs::write(` outside tests: app crate, other crates | 8, 12 (lower bounds) | ratchet, to 0 in service crates |
+| ps-2 | `from_utf8_lossy` outside tests: app crate, other crates | 28, 60 (lower bounds) | ratchet; allowed only in the process port |
+| ps-3 | one appended line | at most 4 KiB (*proposed*) | budget |
+| ps-4 | wait for an append lock | at most 2 s (*proposed*) | budget |
+| ps-5 | cost of one act's "will do" line with a full flush | 4.0 ms median, 7.1 ms at the 95th percentile, measured here; budget 15 ms at the 95th percentile (*proposed*) | measured, budget |
+| ps-6 | cost of an append with no flush | 0.003 ms at the median, measured here | measured |
+| ps-7 | scratch files made by hand under the system's temporary folder | 4 sites | ratchet, to 0 |

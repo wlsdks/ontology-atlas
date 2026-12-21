@@ -1,0 +1,205 @@
+---
+title: "The turn engine: every conversation runs in Rust"
+doc_type: architecture
+status: draft
+area: architecture
+date: 2026-12-21
+---
+
+# The turn engine: every conversation runs in Rust
+
+**In one minute.** A conversation with an agent is run by one Rust service, the *turn engine*,
+whatever kind of agent it is. Each conversation is one actor that owns its state. A *runner* speaks
+to the agent: the protocol runner to an agent program over its pipes, the API runner to a model API.
+Every request an agent makes is answered by one pure function, the *judge*, from the turn's
+*mandate*: allow, refuse, or ask the person. The page draws the conversation and sends acts; it
+holds no rule and no protocol. Words: [glossary.md](glossary.md). Numbers:
+[quality-and-budgets.md](quality-and-budgets.md).
+
+## 1. What is wrong today
+
+| Fault | Evidence |
+|---|---|
+| A conversation with an agent program lives in the page | 6,644 lines of TypeScript outside tests hold its protocol, state and rules (N7); Rust holds only the pipes (`acp/session.rs`, N8) |
+| A page reload loses the conversation and leaves its agent running | on reload Rust ends the API runner's turns and forgets the window's folders, but not the agent programs: VERIFIED `src-tauri/src/lib.rs:276-297` |
+| Permission is decided in two languages | 1,345 lines under `permissions/` in the page (N7), and 252 lines in `acp/session/permission_verdict.rs` (N8) |
+| The page composes what the agent receives | `acp_send(line: String)`: VERIFIED `acp/session.rs:763-775` |
+| Nothing but the page can run a conversation | a run of a bot, and Running's "start one here", have no way in |
+| Four threads per conversation | N9 |
+| Two engines | the API runner already runs in Rust with its own loop and state (`llm/agent_turn/`, N8), apart from the protocol client in the page |
+
+What is already right: the API runner's loop reaches everything outside itself through four traits,
+`Outbound`, `Server`, `Gate` and `Sink` (VERIFIED `llm/agent_turn/rounds.rs:60-79`), and its
+behaviour is pinned by goldens taken from the TypeScript loop it replaced. That is the seam the
+engine is built on, and the method the protocol runner's move repeats.
+
+## 2. The design
+
+```
+  page ── acts: agent_start · agent_prompt · turn_cancel · request_answer · agent_end ──► act door
+       ◄─ stream: conversation { id } (a snapshot first, then items; bounded, Q27)
+                                        │
+  ┌─────────────────────────────────────▼────────────────────────────────────────────┐
+  │ turn-engine (service crate)                                                      │
+  │   one actor per conversation                                                     │
+  │   ┌───────────────┐   request    ┌─────────┐  ask   ┌──────────────────────┐     │
+  │   │ conversation  │─────────────►│ JUDGE   │───────►│ card (kept as a level │     │
+  │   │ state: a fold │◄─────────────│ (pure)  │        │ until answered)       │     │
+  │   │ of items      │   verdict    └────▲────┘        └──────────────────────┘     │
+  │   └───────┬───────┘                   │ mandate                                  │
+  │           │ Runner trait                                                         │
+  │   ┌───────▼────────┐        ┌────────────────┐                                   │
+  │   │ protocol runner│        │ API runner     │                                   │
+  │   └───────┬────────┘        └───────┬────────┘                                   │
+  └───────────┼─────────────────────────┼────────────────────────────────────────────┘
+              │ AgentLink (port)        │ Outbound (port)        observations ──► agent-facts
+       holder, later a keeper     the one logged send
+              │                         │
+        agent program              model provider
+```
+
+### 2.1 One actor per conversation
+
+The actor owns the conversation's state: its items (what was said, tool calls, their results), the
+open turn, the open requests, the mandate. The state is a fold of items, so a consumer that
+attaches late gets a snapshot and then the items after it. Nothing outside the actor changes it.
+The actor is never restarted by the restart guard: if it fails, the conversation ends as failed and
+says so (Q11).
+
+It publishes two things. A **stream**, `conversation { id }`, for whoever draws it. And
+**observations** to `agent-facts` (turn open, waiting for the person, last sign), so Running knows
+the state of an Atlas conversation without reading any file. The engine is the strongest source the
+resolver has.
+
+### 2.2 Two runners behind one trait
+
+| Runner | Speaks to | Through | Today |
+|---|---|---|---|
+| protocol runner | an agent program, in the agent protocol (JSON-RPC lines) | the `AgentLink` port: send a line, receive lines, the agent's process key. Implemented first by the holder in the app process, later by a keeper ([processes.md](processes.md)) | the page's `acp-client.ts` and its folders |
+| API runner | a model provider | the `Outbound` port, the one logged send | `llm/agent_turn/rounds.rs`, already Rust |
+
+A new kind of agent is a new runner or, far more often, a new adapter for the protocol runner
+([ai-extension.md](ai-extension.md), section 2.5). The runner knows the wire; it knows no rule and
+names no agent program.
+
+**Agent programs differ in how they ask.** One names a tool-server call `mcp__server__tool`, another
+`server: tool`; one sends a field no other sends; the argument that holds a path differs; sign-in is
+repaired differently. Today 21 files of the page's conversation code name a program for these
+reasons (N30; VERIFIED, for example `tool-calls/atlas-tool-call.ts:34-36`,
+`permissions/permission-request.ts:63`, `trouble/auth-repair.ts:17-18`). In the engine all of it
+lives in the adapter's *requests* part: pure functions from that program's lines to the one
+`Request` the judge sees. The actor, the runner and the judge name no program, and test T13 fails
+if one does.
+
+The engine composes every line an agent receives. `acp_send(line)` is deleted: the page can no
+longer hand Rust text to pass on, and connector secrets are resolved inside the engine, at the last
+step before the link.
+
+### 2.3 The mandate and the judge
+
+A **mandate** is fixed when a turn starts and cannot widen during it, across a restart included: who started the turn (a
+person, a run), the vault and worktree it may write in, the answer rule (ask before every write, or
+allow writes in the vault while undo is ready, as `AGENTS.md` states today's rule), the turn tools
+it is offered (Q25), and its ceilings.
+
+The **judge** is one pure function:
+
+```rust
+pub fn judge(mandate: &Mandate, request: &Request, facts: &JudgeFacts) -> Verdict
+// Verdict: Allow(once) | Refuse(code) | AskPerson(card)
+```
+
+It lives in the rule crate `turn-judge` and grows from `permission_verdict.rs`, which already
+answers the file-path part in Rust. It has no I/O: `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the
+actor before the call. So every rule is a table test, and the same function answers for the
+protocol runner, the API runner and a run's task agents (invariant I8).
+
+Two rules are fixed in the judge and cannot be set by a mandate: no lasting allow is ever chosen
+for the person, and an agent started elsewhere is never answered (record `0b5b52b6`).
+
+### 2.4 A request that needs the person
+
+`AskPerson` creates a card. The card is a level: it stays in the conversation until answered,
+whatever the page does (invariant I16). The conversation screen and Running's *Needs you* both draw it from the
+same state, and both answer through the same act, `request_answer`, whose verify step checks that
+the request is still open and that the hash of what was shown matches ([acts.md](acts.md),
+section 4). Whichever answer arrives first wins; the second gets `already-so`.
+
+**Stopping never queues.** `turn_cancel` and `agent_end` do not wait in the conversation's inbox
+behind the agent's output; [processes.md](processes.md), section 4, owns the rule.
+
+### 2.5 After an interruption
+
+If the app process stops under a turn, the turn ends as *interrupted*. What happens next is owned by
+[processes.md](processes.md) (what a keeper held) and [state-and-recovery.md](state-and-recovery.md)
+(what Atlas says). The engine's part: history comes from the agent's own session load, which the
+page client already uses today (VERIFIED `acp-client.ts:366-368`, `connection/open-session.ts:113`),
+and a request the agent made before the interruption is answered "interrupted" unless its act is
+proven not to have started; it is never run a second time.
+
+## 3. What moves out of the page, and what stays
+
+Line counts are non-test TypeScript at `7cfd84fb46`, under `src/features/acp-session/model/`.
+
+| Folder | Lines | Goes to |
+|---|---|---|
+| `permissions/` | 1,345 | the judge and the mandate; what differs by agent program goes to its adapter. **Deleted from the page** (ratchet R6) |
+| `tool-calls/` | 765 | the conversation actor's fold; how each program names a tool call goes to its adapter |
+| `session-updates/` | 361 | the protocol runner |
+| `turns/` | 312 | the conversation actor |
+| `runtime-wiring/` | 280 | the composition root in Rust |
+| `connection/` | 229 | the protocol runner and the adapters |
+| `trouble/` | 146 | failure codes in the catalogue; sign-in repair goes to the adapter; the words stay in the page |
+| `acp-client.ts`, `use-acp-session.ts` | the client and an 803-line hook | the protocol runner; the hook shrinks to "open the stream, send acts" |
+
+Stays in the page, because it is drawing and choice of words: `map-presentation/`,
+`session-choices/`, `chat-suggestions/`, the view parts of `analysis-capture/`, and every
+component.
+
+**Every feature is kept.** The port follows the rule the API runner's port followed: goldens are
+recorded from the TypeScript client first (S14), the Rust runner must reproduce them, and both run
+behind a switch until the walk passes (S16). No feature is retired to make the port smaller.
+
+## 4. Why
+
+**Problem.** A conversation lives in the page, so it dies with a reload, cannot be started by
+anything but a screen, and its permission rules exist twice.
+
+| Alternative | Failure | Cost | Migration | Test | Speed |
+|---|---|---|---|---|---|
+| **A. Keep today's**: the protocol client in the page | −− a reload loses the conversation and orphans the agent; no run can use it | 0 | ++ | − needs a page and a fake bridge | − every agent feature is written in two languages |
+| **B. Keep the client in the page, move only the rules** | − still dies with the page; a run still cannot start one | 0 | + | 0 | − |
+| **C. One engine in Rust, two runners, one judge** (chosen) | ++ survives reload and a closed window; one place decides; every line composed in Rust | + four threads a conversation become none (Q17) | − the largest move in this package: five slices (S14 to S18), with goldens and a switch | ++ a scripted agent and a table of judge cases, no window | ++ an agent program is one adapter file; a rule is one judge case |
+| **D. Adopt the protocol's published Rust library for the wire** | + | 0 | + less code to write | + | + |
+
+**Evidence.** Section 1, each VERIFIED. The API runner's four traits show the seam exists and holds
+14,878 lines with tests today (N8). The port method is proven in this repository: that loop was
+moved from TypeScript against goldens. `AGENTS.md` assigns rules the app and agents share to Rust
+and says to add no new TypeScript copy. SOURCE runtime S9: a runtime that runs with no window, with the
+screens as its clients, is what lets anything but a screen drive an agent.
+
+SOURCE systems S8: in the agent protocol the host starts the agent, hands it the tool servers and
+answers its permission requests, so the host is where the rule belongs. SOURCE systems S22: one
+agent toolkit names two processes holding one conversation, which diverged or crashed apart, as a
+reason for its rewrite into one state object with immutable definitions; a mandate fixed at the
+start of a turn is the same choice.
+
+**Why C wins.** It is the only one in which a run can start and steer an agent, and the only one
+where invariant I8 can be true. Which process holds the engine is decided in
+[processes.md](processes.md), section 8.1.
+
+**On D.** It was not evaluated: nobody read the library's code, licence or release history for this
+package. The wire types are therefore planned as hand-written `serde` types pinned by the goldens.
+Evaluating the library is the first task of S14, and adopting it changes no other file of this
+package (assumption A5).
+
+**What would make us switch.** Goldens that the Rust runner cannot match after S16's walk: then the
+switch stays on the page client for that agent program and the engine serves the API runner and
+runs only. A measured cost of the stream to the page above Q27: then the page reads items by fetch.
+
+## 5. Language and cost
+
+Rust, because the engine holds rules, shared by the page, runs and agents, and because it must live
+longer than the page. What it buys, counted: no dedicated thread per conversation (Q17, today N9),
+one judge instead of two rule sets, and about 3,400 lines of TypeScript that hold protocol and rules
+removed from the page (the first seven rows of section 3).
