@@ -159,6 +159,8 @@ export type StepKind = 'test' | 'build' | 'compiling' | 'typecheck' | 'lint' | '
 export interface CommandLineRead {
   line: StepLine;
   push: { remote: string; refspecs: string[] } | null;
+  /** The line shows the whole command, nothing cut or masked: only then may another screen allow it. */
+  whole: boolean;
 }
 
 /** Tool uses in one 20-second step: `atMs` is the step's start. */

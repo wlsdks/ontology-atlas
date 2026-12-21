@@ -197,7 +197,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
      * shown as whole words, and a `git push` read for its remote and refspecs.
      */
     const commandLineOf = (command: string) => {
-      if (commandLines[command]) return structuredClone(commandLines[command]);
+      if (commandLines[command]) return { whole: true, ...structuredClone(commandLines[command]) };
       const parts = command.split("&&").map((part) => part.trim()).filter(Boolean);
       const shown = parts.find((part) => !/^(cd|export)\s/.test(part)) ?? parts.at(-1) ?? command;
       const words = shown.split(/\s+/).filter(Boolean);
@@ -206,7 +206,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         const named = words.slice(2).filter((word) => !word.startsWith("-"));
         if (named.length > 0) push = { remote: named[0]!, refspecs: named.slice(1) };
       }
-      return { line: { words, full: command, description: null, scriptLines: null, kind: null }, push };
+      // Whole only when one plain command is shown as sent: nothing dropped, cut or folded.
+      const whole = parts.length === 1 && shown === command && !/[\n<>|;`$]/.test(command);
+      return { line: { words, full: command, description: null, scriptLines: null, kind: null }, push, whole };
     };
 
     const cleanupItem = (branch: string, index: number, worktree = true) => ({

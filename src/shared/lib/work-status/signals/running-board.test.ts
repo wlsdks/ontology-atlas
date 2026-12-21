@@ -267,7 +267,7 @@ describe('a session with 18 subagents', () => {
 });
 
 describe('asks', () => {
-  const push: CommandLineRead = { line: line('git push -u origin x'), push: { remote: 'origin', refspecs: ['x'] } };
+  const push: CommandLineRead = { line: line('git push -u origin x'), push: { remote: 'origin', refspecs: ['x'] }, whole: true };
   const tree = [worktree('main', { path: '/repo', branch: 'main', mainCheckout: true, standing: 'base' }), worktree('x', { branch: 'x', acpPid: 50 })];
   const wait = (patch: Partial<RunningWait> = {}): RunningWait => ({
     key: 'session-1:request-1',
@@ -293,19 +293,30 @@ describe('asks', () => {
   });
 
   it('uses the card\u2019s own title, with no consequence, for any other command', () => {
-    const reads = new Map([['git push origin main:release', { line: line('git push origin main:release'), push: { remote: 'origin', refspecs: ['main:release'] } }]]);
+    const reads = new Map([['git push origin main:release', { line: line('git push origin main:release'), push: { remote: 'origin', refspecs: ['main:release'] }, whole: true }]]);
     const agent = only({ worktrees: tree, waits: [wait({ answer: { kind: 'command', command: 'git push origin main:release', cwd: null }, folderRoot: '/repo/.claude/worktrees/x' })], commandReads: reads, activity: files });
     expect(agent.ask).toMatchObject({ question: { kind: 'command' }, notCommitted: null, choices: ['allow_once', 'reject_once'] });
   });
 
+  it('allows here only a command its row shows whole, and sends the rest to be answered there', () => {
+    const chained = 'git status && git push --force origin HEAD:main';
+    const cut: CommandLineRead = { line: line('git status'), push: null, whole: false };
+    const cutAgent = only({ worktrees: tree, waits: [wait({ answer: { kind: 'command', command: chained, cwd: null }, folderRoot: '/repo/.claude/worktrees/x' })], commandReads: new Map([[chained, cut]]), activity: files });
+    expect(cutAgent.ask).toMatchObject({ choices: [], openThere: true });
+    const unread = only({ worktrees: tree, waits: [wait()], activity: files });
+    expect(unread.ask).toMatchObject({ choices: [], openThere: true, line: null });
+    const whole = only({ worktrees: tree, waits: [wait()], commandReads: new Map([['git push -u origin x', push]]), activity: files });
+    expect(whole.ask).toMatchObject({ choices: ['allow_once', 'reject_once'], openThere: false });
+  });
+
   it('asks a push only with an explicit remote and the worktree\u2019s own commits', () => {
-    const read = (remote: string, refspecs: string[]): CommandLineRead => ({ line: line('git push'), push: { remote, refspecs } });
+    const read = (remote: string, refspecs: string[]): CommandLineRead => ({ line: line('git push'), push: { remote, refspecs }, whole: true });
     expect(plainPushRemote(read('origin', []), 'x')).toBe('origin');
     expect(plainPushRemote(read('origin', ['HEAD']), 'x')).toBe('origin');
     expect(plainPushRemote(read('origin', ['x']), 'x')).toBe('origin');
     expect(plainPushRemote(read('origin', ['y']), 'x')).toBeNull();
     expect(plainPushRemote(read('', []), 'x')).toBeNull();
-    expect(plainPushRemote({ line: line('git status'), push: null }, 'x')).toBeNull();
+    expect(plainPushRemote({ line: line('git status'), push: null, whole: true }, 'x')).toBeNull();
   });
 
   it('opens a write there with no answer', () => {
