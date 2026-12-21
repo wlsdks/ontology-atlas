@@ -1,13 +1,16 @@
 ---
 title: Atlas core architecture for every screen and domain
 doc_type: spec
-status: draft
+status: superseded
+superseded_by: [docs/architecture/README.md]
 area: architecture
 date: 2026-12-01
 decisions: [b6aa98bb-dbd1-4ab4-9d92-86d7fcd5e2e5]
 ---
 
 # Atlas core architecture for every screen and domain
+
+> Superseded on 2026-12-22 by [the architecture package](../architecture/README.md), whose README section 6 says where each section went.
 
 **In one minute.** Atlas is about to grow in two directions: agent terminals inside Workshop first,
 and bots a person makes later. This document gives the one structure both are built in, so that
@@ -2738,3 +2741,4 @@ named step.
   the allowance's keyed hash come from aws-lc-rs, whose `aead` and `hmac` modules follow `ring`'s;
   the per-MiB figures in the frame-locking section were taken with `ring` and are retaken when the
   keeper is built. The `ring` and `untrusted` rows of the library table stand as measured then.
+- 2026-12-22: superseded by `docs/architecture/`; its experiments stay evidence there.

@@ -40,7 +40,7 @@ better approach exists, say so in one sentence and continue as asked. Reuse
 decisions and approval while their content and conditions still hold.
 
 Check `git status`; preserve unrelated changes and active processes. Use native
-search and targeted file reads for source and change-impact questions.
+search and targeted reads for source and impact questions.
 
 Use `pnpm checks:changed` for candidates; run only checks needed for the
 change and its risks. Escalate on evidence, keep required CI, and do not repeat
@@ -83,8 +83,8 @@ media the product ships
 | Returned or ready branches | Parallel slices: `/integrate`; one branch: `/merge`, then `pnpm pr:land` |
 
 Delegate only large, independent, parallelizable work; finish what a handful of
-tool calls can do yourself, and never delegate to verify or double-check your
-own work, except research links (`citation-checker`). Agent models and effort: `docs/engineering/agent-effort.md` (Opus
+tool calls can do yourself, and never delegate a check of your own
+work, except research links (`citation-checker`). Agent models and effort: `docs/engineering/agent-effort.md` (Opus
 judges and builds; lookups run cheaper; Fable needs the owner's yes per task).
 Disclose shared-context reviews. Subagents do not stash,
 delete worktrees, or run `git add -A`.
@@ -103,7 +103,7 @@ Read the named authority only for its subject:
 | Subject | Authority |
 |---|---|
 | Product and inventory | `docs/PRODUCT-DIRECTION.md`, `docs/FEATURES.md` |
-| Architecture/routes/module ownership | `docs/ARCHITECTURE.md`, `.claude/rules/architecture.md` |
+| Architecture/routes/module ownership | `docs/ARCHITECTURE.md`, target `docs/architecture/`, `.claude/rules/architecture.md` |
 | UI values and the rendered-work loop | `docs/DESIGN-SYSTEM.md`, `docs/PRODUCT-DESIGN-OPERATING-SYSTEM.md`, `.claude/rules/design.md` |
 | Gates | `.claude/rules/design-gates.md` |
 | Storage/surface boundaries | `.claude/rules/local-first.md`, `surfaces.md` (exceptions: `surface-exceptions.md`, `surface-exceptions-workshop.md`), `forbidden.md` |

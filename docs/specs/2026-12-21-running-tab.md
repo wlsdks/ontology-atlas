@@ -420,7 +420,8 @@ opens no repository`.
 | Panel rows per agent (slice 1); per job (after question 3) | Out of scope — same | holder `computer.holder.*`, cores, memory; `computer.keep.*` in place of Stop |
 | Load off, or a failed sample | Out of scope — same | the panel says so, with no old figure; the lanes rest on records and files |
 | Slice 3: asked, stopping, stopped, still running, back again, changed | Out of scope — same | `act.*` in the row, Cancel focused; `act.devServer.again`; `act.changed` with the new list |
-| Windows, Linux | Out of scope — same | worktrees and agents without steps, names or load; the panel says `tower.windows` |
+| Linux | Out of scope — same | worktrees and agents without steps, names or load |
+| Windows | Out of scope — same | worktrees only, since no process source reads agents there; the panel says `tower.windows` |
 
 ## Copy
 
@@ -691,3 +692,4 @@ answer to an outside agent.
   round put the question first at title size, not display size, and dropped the state word on a waiting row: the
   question and its buttons say it (`docs/research/2026-12-21-readability-beyond-type-size.md`). Seconds show only
   within an active first minute.
+- 2026-12-22: Windows shows worktrees only. The code reads no agents there (`src-tauri/src/work_status/agent_processes.rs`), and slice S26 of `docs/architecture/migration.md` makes the screen say why.
