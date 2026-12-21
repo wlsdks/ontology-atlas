@@ -187,9 +187,11 @@ against the real OS.** A scripted fake and the real implementation run one share
 ## 5. Time and programs
 
 **R-TEST-6. No test reads a real clock or sleeps. Time is the clock port's, and a test owns it.**
-There is one `Clock` port, in `actor-kit` (invariant I17), with two readings: the awake clock for
-ages and deadlines, the wall clock for display and due times. `TestClock` moves only when the test
-says, and can move the two apart, which is how a sleep of the computer is tested.
+There is one `Clock` port, in `actor-kit` (invariant I17), with three readings: the awake clock for
+ages and deadlines, the wall clock for display and due times, the continuous clock for noticing a
+sleep. `TestClock` moves only when the test
+says, and can move them apart, which is how a sleep of the computer and a clock set by hand are tested
+apart.
 *Why.* 68 sleeps today, the longest waiting 2.2 s for the file system's time grain; a sleep is
 either too short on a loaded machine or too long everywhere. *Not covered:* a foundation crate's
 test of the real OS may wait on a **condition** with a deadline (the existing timing rule), never

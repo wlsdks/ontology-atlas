@@ -22,9 +22,9 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | The page drives every read with its own timers | five timers (N6); 102 calls an idle minute (N17) |
 | One source is read several times for one screen | the process listing runs inside three commands with no shared result: VERIFIED `work_status/mod.rs:80,110,137`, `agent_processes.rs:176-177` |
 | Caches are one per process, not one per repository | VERIFIED `agent_sessions.rs:114` (`READER`), `load.rs:270` (`SAMPLER`), `file_pulse.rs:72` (`WATCHER`), `agent_processes.rs:173` (`RECENT`). The load sampler answers a second repository with the first one's sample inside its gap (`load.rs:298`) |
-| Every read command takes one repository path | VERIFIED `work_status/mod.rs:69-276`: eleven commands, each `repository_path: String` |
-| A Git read can hang for ever | VERIFIED `work_status/git_read.rs:23-28`: `.output()` with no deadline, while a runner with one exists at `git/runner.rs:175-196` |
-| One stuck read silences a whole kind of fact | the `READING` flag has no guard: a panic between its swap and its store, or a hung Git read, turns every later activity read into "none" for the life of the app. VERIFIED `work_status/activity.rs:37,101,122` |
+| Every read command takes one repository path | VERIFIED at `abd83933b4` `work_status/mod.rs:72-290`: fourteen commands, seven of them (the reads) take `repository_path: String`, the other seven are switches or `work_status_command_line` |
+| A Git read can hang for ever | VERIFIED `work_status/git_read.rs:23-28`: `.output()` with no deadline, while a runner with one exists at `git/runner.rs:185-248` |
+| One stuck read silences a whole kind of fact | the `READING` flag has no guard: a panic between its swap and its store, or a hung Git read, turns every later activity read into "none" for the life of the app. VERIFIED at `abd83933b4` `work_status/activity.rs:47,137,170` |
 | The page joins the facts and decides the state | audit finding 4; ratchet R7 |
 | The lease exists, but only by accident | the file watcher stops when the page stops asking: VERIFIED `file_pulse.rs:35` (`ASK_LAPSE_MS`) |
 
@@ -47,7 +47,7 @@ identity (`tail.rs:13-21`), "an ask that finds a read in flight answers at once"
        │               │                │               │
    process table   git, on file     session files   the agent tool's   ◄── sources (outside)
    + exit notices  notices                          own list program
-       │ one snapshot, to both          │               │
+       │ one full read, to both          │               │
    ┌───▼────────┐  ┌──────────────┐  ┌──▼───────────────▼──┐   observations pushed by the
    │ machine-   │  │ repository-  │  │ agent-facts          │◄─ turn engine and the keepers
    │ facts      │  │ state        │  │ (holds the resolver) │   (no read needed)
@@ -65,7 +65,7 @@ identity (`tail.rs:13-21`), "an ask that finds a read in flight answers at once"
 | `repository-state` | `Worktrees { repository }` (list, branch, status, ahead, merged, conflicts, lock) | one Git lane per repository; file notices | pushed by notices, then a bounded read; one full pass when a lease opens |
 | `agent-facts` | `Agents { repository }`, `AgentsElsewhere` (agents in folders not granted) | the process lane, the session-file lane, the session-list lane | sampled; conversations and terminal sessions push their own observations |
 
-The owners never call each other (invariant I13). The process lane hands the same snapshot to
+The owners never call each other (invariant I13). The process lane hands the same full read to
 `machine-facts` and `agent-facts`, so both speak of the same instant. Where one answer needs two
 owners, as the Running board does, a composition in the app crate joins two queries' answers.
 
@@ -137,7 +137,7 @@ engine pushes their observations, hidden or not.
 **Exit notices end with the lease.** A registered exit notice for an outside agent is a standing
 subscription in the kernel. Kept while Running is hidden, it would tell Atlas of an outside agent's
 end while hidden, which record `236a2b21` rules out. So the notices are dropped with the lease. On
-return the snapshot and one probe per tracked process key settle each
+return the full read and one probe per tracked process key settle each
 ([state-and-recovery.md](state-and-recovery.md), section 5.1).
 
 ### 2.4 Reaching a consumer
@@ -200,8 +200,8 @@ one renewal timer.
 |---|---|---|
 | `work_status/agent_processes.rs`, `load.rs`, `system_calls/macos/processes.rs` | `machine-calls` (foundation: the only crate that lists or signals a process), the process lane and `machine-facts` | S05 |
 | the page's timers as the thing that keeps a watcher alive | leases | S06 |
-| `work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs`, `merged_count.rs` | the Git lanes and `repository-state` | S07 |
-| eleven `work_status_*` commands | queries in the catalogue; the old names answer from the owners until their callers move | S04, S08 |
+| `work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs` | the Git lanes and `repository-state` | S07 |
+| fourteen `work_status_*` commands (and four cleanup commands) | queries in the catalogue; the old names answer from the owners until their callers move | S04, S08 |
 | the page's five timers and its joins (`running-board.ts`, `work-tracks.ts`, `use-for-you-sources.ts`) | the lease renewal, the page's store of fact sheets, and the resolver in Rust | S08, S09 |
 | `work_status/agent_sessions/` | the two session lanes and `agent-facts`; the reads stay under the fifth written exception, unchanged | S09 |
 

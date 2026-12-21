@@ -82,11 +82,18 @@ most once for one request id, **and the second program asks about that id** (the
 | Lost | Then | Result |
 |---|---|---|
 | L "will start" (step 2), with A "will do" on disk | row 1's files, but the door holds a receipt | the supervisor reads the receipt of its newest reservation before calling it lost, and adopts what it says. The boot's id on the "will do" line differs from this boot's, which proves every earlier process is gone, so `settled` says `Failed(did-not-start)` or `Done` |
-| A outcome or carrier (steps 6, 8) | row 4's files | as row 4 |
+| A outcome or carrier (steps 6, 8) | row 4's files | as row 4, with one difference: an agent may have started at step 5 and died with the machine. The boot's id says nothing of an earlier boot runs, so attempt n is spent as "ended with the machine; whether it started is not known", never `did-not-start`, and n+1 may start |
 | L "started" (step 10) | rows 8, 9 | as rows 8, 9 |
 | L "started" (step 10) with A "acknowledged" on disk | cannot happen: step 10 is flushed before step 11 | |
 | A "acknowledged" (step 11) | row 10 | acknowledged again |
 | C (step 1) | cannot be lost after step 2 began: its flush returns first | |
+
+So the last column of section 3 holds for a process crash. After a power cut between steps 5 and 8
+it is **at most one agent alive, two started in total**, under two attempt ids, never both alive;
+the second counts against the limit (Q20) like any attempt. Making it one would need a flush of the
+carrier before the agent can do anything, which the agent's own start does not wait for. The model
+of [joints.md](joints.md), J8, enumerates 864 crash and power-cut scenarios: none runs an id twice,
+loses a finished act or passes the limit; 104 power cuts start two agents in total.
 
 ## 4. When the files disagree for another reason
 
@@ -94,7 +101,7 @@ most once for one request id, **and the second program asks about that id** (the
 |---|---|---|
 | the mark is ahead of the ledger by its newest reservation only, and the door has no receipt | a crash at step 1 to 3, **or** lines removed after the pair was trimmed. The two cannot be told apart | the reservation is spent. Nothing is sent again. Removing lines bought nothing |
 | the ledger lacks a line that a receipt still records | lines removed, or the file rolled back, soon after the act | the run pauses: "The ledger of this run changed outside Atlas." The person can end the run and keep its branches, or restore the file and check again |
-| the ledger explains fewer attempts than the mark by more than the newest reservation; or a run the counters call ended is in flight in the ledger | lines removed; a checkout, a pull or a reset rolled the file back | the same pause. The counters win: no attempt past Q20, no second report, no second run for a claimed due time |
+| the ledger explains fewer attempts than the mark by more than the newest reservation; or a run the counters call ended is in flight in the ledger | lines removed; a checkout, a pull or a reset rolled the file back | the same pause. The counters win: no attempt past Q20, no second report, no second run for a reserved due time |
 | a hosted agent of this run is alive and no ledger line explains it | lines removed while it ran | the same pause; the person can end the agent. The door's verify step already refuses a second agent in that worktree, whatever the files say |
 | lines with another installation's id | a vault shared by two computers | ignored for state, shown as that computer's record. Nothing is resumed from them |
 | the ledger changed while the supervisor ran | Git wrote the file under it | every append names the size and identity the supervisor last saw (`persistence.md` R-PERS-3); a mismatch makes it fold again, and the rows above apply |

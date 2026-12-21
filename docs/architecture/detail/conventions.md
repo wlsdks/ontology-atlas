@@ -8,10 +8,10 @@ date: 2026-12-21
 
 # Conventions: names, places, sizes, comments, switches and the checks an agent runs
 
-**In one minute.** A person or a coding agent who opens any file of Atlas's backend should be able to
+**In one minute.** A person or a coding agent who opens any Rust file of Atlas should be able to
 guess its neighbours' names, where a new piece goes, and which check will say so if they guess
 wrong. This file fixes those answers. Most of them are today's habits written down and given a
-check: all 36 crates are already kebab-case, all 290 command names are snake_case, one test in 4,588
+check: all 36 crates are already kebab-case, all 293 command names are snake_case, one test in 4,588
 starts with `test_`, and no file is called `utils`. What is new is the grammar of an operation's
 name, one closed list of verbs for acts, one way to opt out of a lint, and the rule that Atlas has
 no feature flags.
@@ -32,12 +32,12 @@ command on 2026-12-21.
 | Thing | Today | Evidence |
 |---|---|---|
 | crate names | 36 of 36 kebab-case; suffixes in use: `-format`, `-record` | MEASURED `ls src-tauri/crates` |
-| command names | 290 of 290 snake_case, none one word. Most start with the domain (`git_` 39, `vault_` 28, `organization_` 22, `acp_` 22, `work_status_` 17); 21 start with `read_` and about 30 with another verb | MEASURED over `src-tauri/src/lib.rs:382-671` |
+| command names | 293 of 293 snake_case, none one word. Most start with the domain (`git_` 39, `vault_` 28, `organization_` 22, `acp_` 22, `work_status_` 18); 21 start with `read_` and about 30 with another verb | MEASURED at `abd83933b4` over `src-tauri/src/lib.rs:389-681` (`about 30 with another verb` is not recounted) |
 | event names | 7, kebab-case; one is a bare literal with no constant (`vault/watch.rs:284`) | MEASURED |
 | Rust test names | sentences: `a_line_the_agent_never_reads_fails_at_its_deadline_instead_of_blocking`. 1 of 4,588 starts with `test_`; the average name is about 11 words | MEASURED |
 | files named for a kind | 1 in Rust (`vault/vectors/types.rs`), 0 in TypeScript; no file carries `v2`, `new` or `old` | MEASURED `find` |
 | type names ending in Manager, Service, Handler, Helper, Util, Impl | 1 (`HookHandler`) | MEASURED |
-| failure codes | kebab-case, held by a test for 15 named files | VERIFIED `src-tauri/src/coded_error.rs:1-4`, its test `every_code_this_crate_mints_is_kebab_case` |
+| failure codes | kebab-case, held by a contract test over every shipped Rust file under `src-tauri/src` | VERIFIED at `abd83933b4` `src-tauri/src/coded_error.rs:1-5`, its test `tests/contract/messages/coded-failure-sentences.contract.test.ts:235-238` (`mints only kebab-case codes`) |
 | module files | 65 `mod.rs` files beside the `name.rs` plus `name/` form | MEASURED |
 | the naming rules themselves | prose only; no check reads a file, crate, command or test name | VERIFIED `.claude/rules/architecture.md:33-40,84-93`; a search of `tests/contract`, `scripts/` and `.githooks` found none |
 
@@ -54,7 +54,7 @@ which is cheap exactly because today's code already passes.
 | **R-NAME-4** | An operation's name is snake_case, at least two words, **subject first**. A query or a fetch is a noun phrase for what it returns (`listening_ports`, `git_history`); it never starts with `get_`, `read_`, `list_` or `fetch_`. An act is `<target>_<verb>` (`dev_server_end`, `worktree_remove`) | Subject first sorts a domain's operations together in the catalogue, in a diff and in an agent's tool list, and today's largest families already do it (1.1). A query's kind is known from its trait, so a verb in front adds nothing and `read_` would suggest I/O a query never does. Rejected: verb first (`end_dev_server`), which scatters one subject over the alphabet; a dotted form (`agent.ports`), which is not a Rust identifier and would change today's names | test T4 in the generator: "`get_listening_ports` starts with a verb: a query is named for what it returns, `listening_ports`" |
 | **R-NAME-5** | An act's last word is one of a closed list of verbs, each with one meaning: `start`, `end` (a program or an agent); `add`, `remove` (a thing in Git or on disk); `write` (a vault file); `set`, `clear` (a setting); `grant`, `withdraw` (consent); `prompt`, `cancel`, `answer` (a turn and its requests); `pause`, `resume` (a run); `report` (a task agent's one report); `seen`, `dismiss` (Atlas's own view); `put_back` (undo of a removal) | One verb, one meaning (`architecture.md:89-93`), made checkable. An agent choosing among tools reads the verb first, so `stop`, `kill`, `end` and `terminate` for one thing is four chances to pick wrong. Rejected: free verbs with review; a verb per authority class (too coarse: `set` and `grant` differ in what the person is asked) | T4: "`dev_server_kill` ends in `kill`, which is not an act verb: use `end`, or add the verb to `ACT_VERBS` in `atlas-contract` with its one meaning" |
 | **R-NAME-6** | An operation's types are named from its name: the type `ListeningPorts`, its input `ListeningPortsInput`, its failures `ListeningPortsFailure`. Its output is a domain noun (`PortRow`) | The scaffold writes them, a reader finds them without a search, and the generated TypeScript gets the same names for free. Rejected: `Request` and `Response` suffixes (they describe transport, and one operation has four transports); free naming | T4: "`ListeningPorts::NAME` is `agent_port_list`: the name is the type in snake_case, `listening_ports`" |
-| **R-NAME-7** | A failure code is kebab-case and names what is wrong as `<thing>-<state>` (`agent-unknown`, `worktree-dirty`). It never contains `error`, `failed` or `invalid` alone, never names a remedy, and never reuses a door-level code | The page turns a code into a sentence and an agent reads the code first; "what is wrong" is stable while "what to do" changes with the caller. Kept from `coded_error.rs:1-4`. The shape of a failure is `errors.md`'s | the catalogue suite (testing.md): "`ListeningPortsFailure::Failed` has the code `failed`: say what is wrong, as `<thing>-<state>`" |
+| **R-NAME-7** | A failure code is kebab-case and names what is wrong as `<thing>-<state>` (`agent-unknown`, `worktree-dirty`). It never contains `error`, `failed` or `invalid` alone, never names a remedy, and never reuses a door-level code | The page turns a code into a sentence and an agent reads the code first; "what is wrong" is stable while "what to do" changes with the caller. Kept from `coded_error.rs:1-4` (at `abd83933b4`). The shape of a failure is `errors.md`'s | the catalogue suite (testing.md): "`ListeningPortsFailure::Failed` has the code `failed`: say what is wrong, as `<thing>-<state>`" |
 | **R-NAME-8** | A topic is an UpperCamel noun for the facts it covers (`Machine`, `Worktrees`); a stream is the singular of what flows (`conversation`). Nothing is announced to the page by a named event | A signal is declared only through `topics!` (invariant I7). The seven event names of today are the old road; a new one is a second way to do one thing. Rejected: keeping named events for "small" notices, which is how seven of them appeared | architecture test: "`emit(\"x-changed\")` outside the signal hub: declare a topic in `topics!`". A count that only falls for the 7 |
 | **R-NAME-9** | An id is a newtype whose name ends in `Id` (`AgentId`, `WorktreeId`); a process is a `ProcessKey`. A signature or a wire type never carries an id as a bare `String` or integer | Two ids of different things cannot be swapped when they are different types, and invariant I5 depends on a process never being a bare number. Rejected: type aliases (they do not stop a swap); bare strings with careful naming | the generator test: "field `agentId: String` in a wire type: use `AgentId`" |
 | **R-NAME-10** | A port is a trait named for what is needed, as a noun (`Grants`, `Clock`, `AgentLink`), with no `I` prefix and no `Port`, `Trait` or `Impl` suffix. Its real implementation is named for the thing behind it (`KernelProcesses`, `SystemClock`); its one fake is `Scripted<Port>` | A reader should see the need at the call site and the mechanism at the wiring. One fake per port needs one predictable name (testing.md). Rejected: `FooPort` and `FooImpl`, which name the pattern instead of the thing | architecture test over `ports.rs` and the fakes: "trait `ClockPort`: name the need, `Clock`" |
@@ -145,11 +145,11 @@ extracting helpers that are called once, which `architecture.md:102-103` forbids
 
 | Id | Rule | Why, and what was rejected | Held by, and what it prints |
 |---|---|---|---|
-| **R-DOC-1** | Every Rust file starts with a `//!` comment of at most three lines that says what the file owns | It is what a person or an agent reads to decide whether to open the file. 851 of 886 files in the crates already have one; 264 of 371 non-test files in the app crate do. Rejected: `missing_docs` on everything (it produces "Returns the foo" on every getter); nothing | architecture test: "`x.rs` has no `//!` line: say in one sentence what this file owns". All files of a new crate; a count that only falls in the app crate (107 today) |
-| **R-DOC-2** | Every field of a wire type and every variant of a failure has a `///` line. An operation has no other description than its `SUMMARY` | The generator copies these lines into the tool definition, so they are what an agent reads to fill in a field. Written once, in the place that cannot drift from the field. Rejected: a separate description file per operation (a second place to keep in step) | the generator test: "field `agent` of `ListeningPortsInput` has no doc line: an agent reads it to fill the field in" |
-| **R-DOC-3** | A comment states a present constraint or a reason the code cannot show, in at most three lines. It never restates the code, tells history, or keeps code that was commented out | Kept word for word from `architecture.md:104-110`. History lives in a record, cited by its path | review; `pnpm docs:comment-refs` holds cited paths; `pnpm source:language` holds the language. Listed in the rulebook as held by review: a tool cannot tell a reason from a restatement |
+| **R-DOC-1** | Withdrawn. A file says what it owns by its place: one operation per file under `operations/`, the crate's kind and domain in its manifest ([layers.md](../layers.md), 4.3) | `.claude/rules/architecture.md` keeps a doc comment only when the name and signature leave a caller guessing; a `//!` in every file is the restating comment that rule deletes. Rejected: keeping both rules, which would make one of them a lie in every file | none |
+| **R-DOC-2** | Every field of a type an agent reads (a tool's input or output) has a `///` line, which the generator publishes as the field's description. An operation has no other description than its `SUMMARY` | The agent is the caller the repository's comment rule names: it sees only the schema, so the name and type alone leave it guessing. Written once, in the place that cannot drift from the field. Rejected: a separate description file per operation (a second place to keep in step); a `///` on every wire field, which the page's generated types do not need | the generator test: "[R-DOC-2] field `agent` of `ListeningPortsInput` has no doc line: an agent reads it to fill the field in" |
+| **R-DOC-3** | A comment states a present constraint or a reason the code cannot show, in at most three lines. It never restates the code, tells history, or keeps code that was commented out | Kept from `.claude/rules/architecture.md:105-116` (at `abd83933b4` it reads: no comment by default; a comment stays for a safety argument, a license marker, a marker a gate reads, or a constraint or reason no name or type can express, in at most three lines). History lives in a record, cited by its path | review; `pnpm docs:comment-refs` holds cited paths; `pnpm source:language` holds the language. Listed in the rulebook as held by review: a tool cannot tell a reason from a restatement |
 | **R-DOC-4** | An `unsafe` block says why it is sound, and `unsafe` exists only in the crates that touch the OS | Today's rule, kept: `undocumented_unsafe_blocks = "deny"` (VERIFIED `src-tauri/Cargo.toml:62-72`) and `unsafe_confined.rs`. New: every new crate except `machine-calls` states `#![forbid(unsafe_code)]` | the lint; `family_boundary.rs`: "crate `x` does not forbid unsafe code: add `#![forbid(unsafe_code)]`, or add it to the list of crates that touch the OS, with a record" |
-| **R-DOC-5** | Text that reaches a person is never written in Rust. Rust sends a code and details; the page owns the words in four locales | Kept from `coded_error.rs:1-4`: "Rust cannot know the reader's locale". The one English sentence Rust holds per failure code is for an agent caller, and it is fixed text | the catalogue suite: every failure code has page words in all four locales (testing.md) |
+| **R-DOC-5** | Text that reaches a person is never written in Rust. Rust sends a code and details; the page owns the words in four locales | Kept from `coded_error.rs:1-4` (at `abd83933b4`): "Rust cannot know the reader's locale". The one English sentence Rust holds per failure code is for an agent caller, and it is fixed text | the catalogue suite: every failure code has page words in all four locales (testing.md) |
 
 **Example.**
 
@@ -265,7 +265,7 @@ day its check lands.
 | R-NAME-4 | An operation is subject first; a query is a noun phrase | generator test (T4) | planned, S04 | new |
 | R-NAME-5 | An act ends in a verb from the closed list | generator test (T4) | planned, S10 | new |
 | R-NAME-6 | An operation's types are named from its name | generator test (T4) | planned, S04 | new |
-| R-NAME-7 | A failure code is `<thing>-<state>` in kebab-case | suite | enforced for 15 files (`coded_error.rs`); the catalogue suite from S04 | new |
+| R-NAME-7 | A failure code is `<thing>-<state>` in kebab-case | suite | enforced for every shipped file under `src-tauri/src` (`coded-failure-sentences.contract.test.ts:167-171,235-238`); the catalogue suite from S04 | new |
 | R-NAME-8 | No named event; topics only | architecture test | planned, S04; ratchet from 7 | new |
 | R-NAME-9 | An id is a newtype ending in `Id` | generator test | planned, S04 | new |
 | R-NAME-10 | A port is a noun; its fake is `Scripted<Port>` | architecture test | planned, S05 | new |
@@ -282,8 +282,8 @@ day its check lands.
 | R-SIZE-2 | One operation per file | T3 | planned, S04 | new |
 | R-SIZE-3 | At most seven arguments | clippy | enforced | all |
 | R-SIZE-4 | A definition stays under its byte budget | generator test | planned, S16 | new |
-| R-DOC-1 | Every Rust file starts with `//!` | architecture test | planned, S04; ratchet from 107 in the app crate | new, then touched |
-| R-DOC-2 | Every wire field and failure variant has a doc line | generator test | planned, S04 | new |
+| R-DOC-1 | Withdrawn: a file says what it owns by its place | none | withdrawn | none |
+| R-DOC-2 | Every field of a type an agent reads has a doc line | generator test | planned, S04 | new |
 | R-DOC-3 | A comment gives a reason, in three lines at most | review | enforced in part (`docs:comment-refs`, `source:language`) | all |
 | R-DOC-4 | `unsafe` is explained and confined | lint, `unsafe_confined.rs`; `forbid` in new crates | enforced; the `forbid` check planned, S04 | all |
 | R-DOC-5 | No sentence for a person is written in Rust | suite | planned, S04 | new |
@@ -309,7 +309,6 @@ Provisional ids; the integrator assigns final ones in `quality-and-budgets.md`.
 | Id | What | Value | Source |
 |---|---|---|---|
 | cv-1 | `mod.rs` files | 65 today; only falls | MEASURED |
-| cv-2 | non-test Rust files in the app crate with no `//!` line | 107 today; only falls | MEASURED (264 of 371 have one) |
 | cv-3 | `#[allow]` attributes | 86 today (11 in the app crate, 75 in the crates), 16 with a reason; only falls | MEASURED |
 | cv-4 | migration switches at once | at most 3 | *proposed* |
 | cv-5 | event names sent to the page | 7 today; only falls (N20 holds the same count) | MEASURED |

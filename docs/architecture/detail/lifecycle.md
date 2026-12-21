@@ -31,7 +31,7 @@ Words: `glossary.md`. Failure shape: `errors.md`. Files: `persistence.md`. Budge
 | Single instance by a plugin | VERIFIED `src-tauri/src/lib.rs:199` |
 | Grants are seeded "before any command can run" | VERIFIED `lib.rs:297-309` |
 | At quit, blocking work is drained for a bounded time | `lib.rs:718-731` (N29) |
-| A helper program runs in its own process group, with stdin and stderr closed, a deadline and a byte cap; the group is killed at the deadline | VERIFIED `src-tauri/src/child_process/command_output.rs:12-60`; `git/runner.rs:170-196` |
+| A helper program runs in its own process group, with stdin and stderr closed, a deadline and a byte cap; the group is killed at the deadline | VERIFIED at `abd83933b4` `src-tauri/src/child_process/command_output.rs:12-60` (unchanged: stdin and stderr closed); a Git run keeps stdin closed but pipes both streams under a 64 MiB cap: `git/runner.rs:166-248`, `crates/hardened-git/src/runner.rs:179-188,217-293` |
 | Git runs with a hardened, rebuilt environment | VERIFIED `crates/hardened-git/src/environment.rs:9-49,85-107` |
 | An agent program and the tool server start from a cleared environment | VERIFIED `acp/launch/runtime_environment.rs:127-142`; `vault_agent_tools.rs:216-224` |
 | A hosted agent is ended by TERM to its group, a wait of 1 s, then KILL, at every caller: the person's stop, quit and a failed start | VERIFIED `acp/session/agent_process.rs:59,114-127`; callers `acp/session.rs:482`, `:819`, `:833-835`. Section 7 keeps the KILL only where no person can act |
@@ -75,7 +75,7 @@ let owners  = stage6_owners(&kit, &consent);
 *Why.* (a) Start everything at once and let each part wait for what it needs: the order then
 depends on timing, and a part can read consent before it is checked. (b) A dependency container
 that resolves the order at run time: the order is no longer readable in one place. (c) Chosen: one
-function whose lines are the order (systems S19: a supervisor starts its children in a stated order
+function whose lines are the order (systems S19: a restart guard starts its children in a stated order
 and stops them in reverse).
 *Held by.* The type: each stage's constructor takes the earlier stages' values, so a wrong order
 does not compile. A test starts the app with each stage made to fail and compares the result with

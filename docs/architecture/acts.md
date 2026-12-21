@@ -22,12 +22,12 @@ The catalogue and what is generated from it: [ai-extension.md](ai-extension.md).
 |---|---|
 | One act has the full shape; the others each have their own | Cleanup: a plan id from a press, a log line first, Put back (VERIFIED `work_status/cleanup.rs:1-6`, `:47`, `:49`). A fix's worktree has its own remover with its own checks (VERIFIED `workarounds/fix_worktree.rs:335-352`): no offer, no act log line, and force only when the person chose Discard |
 | A process is signalled by its id alone | VERIFIED `child_process/signal.rs:20-22`: `signal_process(raw: u32, …)`; 61 sites signal or end a program (N11) |
-| Stopping a conversation checks only its session id | VERIFIED `acp/session.rs:778-787` |
+| Stopping a conversation checks only its session id | VERIFIED at `abd83933b4` `acp/session.rs:813-818,227-237` |
 | The page can send an agent any line, and Rust puts secrets into it | VERIFIED `acp/session.rs:763-775` (`acp_send(line: String)`, `resolve_secret_refs`) |
 | "Not sent" can be false | a send answers `write-timeout` after 45 s while the writer may still be writing that line: VERIFIED `acp/session.rs:20`, `:196-204`. The page is told it failed; the agent may get it; a retry sends it twice |
 | Three logs, three shapes | N12 |
 | Nothing says who may ask for what | no caller appears in any command's signature; app commands from the app's own page are not gated by Tauri's permission list (VERIFIED `src-tauri/capabilities/default.json:4`); the framework refuses them only from a remote origin that no capability names (VERIFIED `tauri-2.13.1/src/webview/mod.rs:2228-2236`) |
-| Three ways to choose a thread, for acts alone | `in_place` at `acp/session.rs:778`, the blocking pool at `workarounds.rs:80-91`, a spawned thread in `work_status/cleanup.rs`; N10 |
+| Three ways to choose a thread, for acts alone | `in_place` at `acp/session.rs:813`, the blocking pool at `workarounds.rs:80-91`, a spawned thread in `work_status/cleanup.rs`; N10 |
 | A second caller needs a second copy | the API runner parses the tool server's two JSON files with its own parser: VERIFIED `vault_agent_tools.rs:38-39`, `:80-117` |
 
 What is already right: the tool server has one path for every tool call, with checks in a fixed
@@ -56,8 +56,8 @@ process the same thing.
   function of an invoke as its handler (VERIFIED `Builder::invoke_handler`,
   `tauri-2.13.1/src/app.rs:1852-1858`); the handler reads the name and the body
   (`src/ipc/mod.rs:543`, `:561`) and answers through the resolver (`:392`). The fakes of the browser
-  tests answer by name in JavaScript before Rust is reached (VERIFIED
-  `tests/e2e/work-status-bridge.ts:154-195`).
+  tests answer by name in JavaScript before Rust is reached (VERIFIED at
+  `abd83933b4`, `tests/e2e/work-status-bridge.ts:233-321`).
 - **A shell command is not an operation.** A command that needs the window, the tray or the app
   itself stays an ordinary Tauri command on a named list. Only the page can call it.
 - **A run calls typed.** The typed form and the name-and-JSON form reach the same code; a test calls
@@ -224,8 +224,8 @@ which answers one of three things:
 | did not | the target is untouched **and** what carried the effect is proven gone: an effect inside the app died with the app; a program named in a step line has an exit proof | failed, "not done" |
 | cannot tell | anything else, including a program that is still running, and a "will do" of an act whose port starts a program but with no step line | unsettled, shown with what is there now |
 
-"Untouched" alone is not enough. A Git effect runs as a program in its own process group (VERIFIED
-`git/runner.rs:175-196`), so it outlives a crashed app: the worktree can read "still there" while
+"Untouched" alone is not enough. A Git effect runs as a program the app started, with no group of its own (VERIFIED at `abd83933b4`
+`work_status/cleanup/act.rs:66-79,213`: `git worktree remove` runs through `.status()`, with no deadline), so it outlives a crashed app: the worktree can read "still there" while
 that program is still removing it. The log is never read to answer a fact about the world.
 [failure-modes.md](failure-modes.md), section 2.1, walks each point where the crash can fall, and
 test T21 holds it for every act.
@@ -332,7 +332,14 @@ started; that is the trust the person already gave the agent, and the mandate bo
 **How a turn tool reaches an agent.** The tool server the agent started connects to the turn socket
 and asks for the turn tools of its conversation. The app process answers from the generated
 catalogue, filtered by the mandate (Q25). So the tool server holds no list of app operations and
-links none of the app's crates.
+links none of the app's crates. In the tool server a turn tool is a second branch beside its
+compiled vault tools (`mcp-server/src/dispatch.rs:173`): a name learned from the socket is forwarded
+as conversation, tool and input after the server's own argument checks, and the reply comes back as
+the tool's result. The peer is taken as a handle the kernel pins to one process, the audit token on
+macOS and a process descriptor on Linux, so a process id reused between the connect and the check
+cannot pass. Shown on macOS with three processes: the agent's own tool server is answered; a request
+naming another conversation, one that carries a `caller` field, and the same request from a program
+not under the agent are each refused ([detail/joints.md](detail/joints.md), J12).
 
 ## 7. One log
 
@@ -419,7 +426,7 @@ learn "Atlas may have done this", which no source outside Atlas can say.
 
 | Today | Becomes | Slice |
 |---|---|---|
-| the handler list at `lib.rs:382-671` | the dispatcher in front of it; each domain lists its own operations; the old list shrinks to the shell commands (R1) | S04 onward |
+| the handler list at `lib.rs:389-681` | the dispatcher in front of it; each domain lists its own operations; the old list shrinks to the shell commands (R1) | S04 onward |
 | `work_status/cleanup/` (plan, act, log) | the door's first act family; its plan id is the offer, its log the act log | S10 |
 | `child_process/signal.rs` | `machine-calls::signal(Verified<ProcessKey>, Logged)`; the bare-id function is deleted | S03, S11 |
 | stop leftovers, stop a dev server (decided in `ed30a160`, `80f8a6cb`, not built) | acts, built once on the door | S11 |

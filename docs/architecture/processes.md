@@ -36,13 +36,13 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | Each conversation costs four threads | N9; VERIFIED `acp/session.rs:70,455,567` (writer, exit watcher, line pump) |
 | One panic while the registry's lock is held makes every later call answer `session-registry-poisoned` | VERIFIED `acp/session.rs:101,118,132` |
 | State is spread over static locks, with no owner that can be restarted | N10 |
-| One Git read with no deadline can stop a kind of read for the life of the app | VERIFIED `work_status/git_read.rs:23-28`; `work_status/activity.rs:37,101,122` (a flag set and cleared with no guard between) |
+| One Git read with no deadline can stop a kind of read for the life of the app | VERIFIED `work_status/git_read.rs:23-28`; `work_status/activity.rs:47,137,170` (a flag set and cleared with no guard between) |
 | A process is signalled by its number alone | VERIFIED `child_process/signal.rs:19-21` |
 | Nothing survives the app: every hosted agent ends at quit, crash and update | VERIFIED `lib.rs:681-698` (the exit path ends every conversation at `:687`) |
 
 What is right today and is kept: one place refuses new blocking work at exit and gives running work
 3 s to finish its rename (VERIFIED `blocking.rs:12`, `lib.rs:731`); a Git runner with a deadline
-that ends the whole process group exists (`git/runner.rs:175-196`); the tool server starts with a
+that ends the whole process group on Unix exists (`git/runner.rs:185-248`, through `hardened_git::run_git`, `crates/hardened-git/src/runner.rs:217-293`); the tool server starts with a
 cleared environment (VERIFIED `vault_agent_tools.rs:222`); one app instance
 (VERIFIED `lib.rs:199`).
 
@@ -62,9 +62,9 @@ login.
 
 ## 3. Actors in the app process
 
-A query never waits on an actor. Each fact owner publishes its present as an immutable snapshot; a
+A query never waits on an actor. Each fact owner publishes its present as an immutable value; a
 query reads the last one published. So a busy, restarting or failed owner still answers at once, and
-when it has failed the snapshot says *unknown* (a query never blocks).
+when it has failed its present says *unknown* (a query never blocks).
 
 | Actor | Owns | Inbox and overflow rule | Lives | If it fails |
 |---|---|---|---|---|
@@ -73,7 +73,7 @@ when it has failed the snapshot says *unknown* (a query never blocks).
 | **Act log writer** | the log file | Q10 (256), `Refuse` | the app's life | restarted; the door refuses acts with `cannot-record` while it is down (stop acts: [failure-modes.md](failure-modes.md), "Disk full") |
 | **Door** | receipts; one act at a time per target | not an actor: admit, offer and verify run on the caller's task; from the log step on the act runs on a task the door owns (section 4). It takes a *claim* on each target (an entry in a table, never a lock held across a wait). A second act on a claimed target waits at most Q32 | | a panic inside one act fails that act as `Unsettled` and releases its claim |
 | **Conversation**, one per conversation | the connection, the turn, the open cards, the mandate being enforced | Q10; a prompt or an answer is `Refuse`; the agent's lines are read only as fast as they are folded | from start to end of the conversation | **not restarted** (Q11): it ends as failed, its agent is ended by process key, and the row says "Atlas's conversation code failed" (core spec 14, decision 5) |
-| **Supervisor**, one per run (S22) | the run's position in its plan; the report queue, which is a fold of ledger lines ([bot.md](bot.md), 2.2) | Q10, `Refuse` for reports beyond the bound: the task agent's turn tool is told `busy` and tries again | from claim to closing line | restarted from the plan and the ledger; attempts in flight are found again by their ids |
+| **Supervisor**, one per run (S22) | the run's position in its plan; the report queue, which is a fold of ledger lines ([bot.md](bot.md), 2.2) | Q10, `Refuse` for reports beyond the bound: the task agent's turn tool is told `busy` and tries again | from first reservation to closing line | restarted from the plan and the ledger; attempts in flight are found again by their ids |
 | **Clock of standing work** | the next due time | 1, `Coalesce` | while a standing job is allowed | restarted; what is due is a function of the files |
 | **Keeper link**, one per hosted agent | the socket to one keeper; the last acknowledged number | Q10; lines from the keeper are read only as fast as the conversation takes them | while that keeper lives | restarted; it connects and proves again, and the keeper sends from the first unacknowledged number |
 | **Page link**, one per window | that window's signal stream and attachments | per stream, Q27 | from page load to the next page load | restarted; the page opens its streams again and starts from the present |
@@ -112,7 +112,7 @@ of I10 refuses `output()`, `wait()` and a blocking receive with no deadline in s
 
 Who cancels what:
 
-| Event | Reads (lanes, fetches, streams) | Acts |
+| When | Reads (lanes, fetches, streams) | Acts |
 |---|---|---|
 | the last lease on a topic ends | cancelled; the lane sleeps (Q2) | not touched |
 | the page reloads or the window closes | that window's streams and fetches are closed; its leases are dropped | **not cancelled.** An act runs to its receipt, and the page that returns gets the receipt by its request id |
@@ -132,9 +132,13 @@ Two mechanisms make that rule true:
   reloaded, a supervisor restarted by the restart guard) the act still reaches its record step. A
   panic inside it is caught at that task's edge and recorded as `Unsettled`.
 - **A stop never waits in a queue.** Each conversation and each run has a cancel handle beside its
-  inbox. Cancel and End set the handle and signal by process key; they do not pass through the
-  inbox or the agent's pipe, so a stuck agent, a full inbox or a busy actor cannot hold them. The
-  log line still comes first. A protocol used by many notebook front ends puts stop and interrupt on
+  inbox. Cancel and End go in a fixed order: set the handle, write the synced log line, signal
+  by process key. They do not pass through the inbox or the agent's pipe, so a stuck agent, a full
+  inbox or a busy actor cannot hold them. The handle only marks the turn as stopping; the signal is
+  what ends it, because an actor blocked writing to a full pipe stays in that write until the pipe
+  breaks. Shown with a real child that never reads and a writer stuck on a full pipe: gone within Q22
+  in every round, where a stop sent through the inbox never arrived in time
+  ([detail/joints.md](detail/joints.md), J6). A protocol used by many notebook front ends puts stop and interrupt on
   a channel of their own for the same reason (SOURCE systems S15).
 
 ## 5. What survives what
@@ -195,10 +199,17 @@ answered with a code, and a hand-written committed frame for every message of ev
 |---|---|
 | proof and greeting | proof and greeting: wire number, channel, the agent's process key, alive or its wait status, the first unacknowledged number, the checkpoint |
 | `write`: bytes for the agent's input | `line`: a sequence number and one inbound line |
-| `ack`: every line up to this number is done | `exited`: the wait status, once, and again in every greeting |
-| `checkpoint`: replace the stored bytes | `written`: the write with this number reached the agent's pipe |
+| `checkpoint { upto, bytes }`: every line up to `upto` is folded into these bytes, which replace the stored ones; the keeper may drop those lines | `exited`: the wait status, once, and again in every greeting |
+| | `written`: the write with this number reached the agent's pipe |
 | `end`: close the pipes, then end the agent by the rule of core spec 7.7 | `ended`: how many programs were ended and how many still run |
 | (terminal sessions) `resize`, `attach`, `detach` | (terminal sessions) bytes with their position |
+
+**One frame acknowledges and checkpoints.** The checkpoint names `upto`, the last line it folds,
+and is the only acknowledgement. An engine that restarts takes the stored checkpoint and skips any
+redelivered line at or below `upto`, so a death at any moment neither repeats nor loses a line. Two
+separate frames, an acknowledgement and a checkpoint, were measured and fail at the moment between
+them: folding every redelivered line duplicates some, and acknowledging first loses some. The one
+frame was exact under every kill ([detail/joints.md](detail/joints.md), J10).
 
 **Flow.** The keeper reads the agent's output only while its unacknowledged lines are under Q18. At
 the cap it stops reading; the pipe fills and the agent waits. Nothing is dropped, so there is never
@@ -237,10 +248,11 @@ keeper's lock file (core spec 7.9, "End all agents", kept per keeper).
    ▼
  conversation actor is made from the checkpoint:
    the agent's own session id · the id of the open prompt, if any · the ids of requests it was answering
-   │ keeper sends every unacknowledged line again, oldest first
+   │ keeper sends every line after the checkpoint's `upto` again, oldest first; a line at or
+   │ below `upto` is skipped
    ▼
  for each line
-   ├ a notification            → folded; acknowledged
+   ├ a notification            → folded; the next checkpoint covers it
    ├ a request from the agent
    │    ├ its act has a "will do" with no result → answered "interrupted"; never run again
    │    └ otherwise                              → judged as any request: allowed, refused, or a card
@@ -396,7 +408,7 @@ hidden.
 
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
-| **A. Keep today's**: shared static locks, no restart | − a poisoned lock fails every later call (`acp/session.rs:101`); a stuck flag blocks reads for ever (`activity.rs:101-122`) | 0 | ++ | − | − each author chooses (N10) |
+| **A. Keep today's**: shared static locks, no restart | − a poisoned lock fails every later call (`acp/session.rs:101`); a stuck flag blocks reads for ever (`activity.rs:137-170`) | 0 | ++ | − | − each author chooses (N10) |
 | **B. Any panic ends the app** | − one bad session file ends forty agents | ++ | + | + | + |
 | **C. Actors under a restart guard with a limit** (chosen) | ++ one part fails; its facts say unknown; the limit shows a defect instead of looping | + | 0 arrives with S05, one owner at a time | ++ a planted panic in each actor, counted restarts | + one pattern |
 | **D. Restart for ever** | − hides a defect; burns a core | − | 0 | 0 | + |

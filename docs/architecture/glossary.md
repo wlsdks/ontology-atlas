@@ -55,7 +55,7 @@ One word per thing. Every file of this package uses only these words. A word the
 | **Lane** | the one worker that reads one source, one read at a time, with its own deadline | single-flight worker |
 | **Gap** | a source's statement that it may have missed something: an overflow, a skipped stretch of a file, a sleep, a restart | loss marker |
 | **Lease** | a renewable claim that says "someone the person allowed needs this topic now". A source is read only while a lease on it is alive | subscription with a time limit |
-| **Observation** | one source's claim about one agent at one time | sample |
+| **Observation** | one source's statement about one agent at one time | sample |
 | **Resolver** | the one pure function that turns an agent's observations into its status | state reducer |
 | **Status** | what Atlas says of an agent: its life, what it is doing, what it waits for, and which source said so | session state |
 | **Unknown** | the status value for "Atlas cannot tell". It is a value, never an error, and never shown as ended, sent or done | indeterminate |

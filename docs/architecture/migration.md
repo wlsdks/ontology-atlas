@@ -114,7 +114,7 @@ make the common case cheap.
 
 | | **S05. One process listing per round: `actor-kit`, `machine-calls`, the process lane, `machine-facts`** |
 |---|---|
-| Does | creates `actor-kit` (actor start, restart guard, inbox constructor, clock port, `run_blocking`, lane, lease table) and `machine-calls`; moves the process listing and load sampling behind one lane; `machine-facts` owns load, long programs and the snapshot. The old commands answer from the owner |
+| Does | creates `actor-kit` (actor start, restart guard, inbox constructor, clock port, `run_blocking`, lane, lease table) and `machine-calls`; moves the process listing and load sampling behind one lane; `machine-facts` owns load, long programs and the process table's present. The old commands answer from the owner |
 | Owns | three new crates; `work_status/agent_processes.rs`, `load.rs`, `system_calls/macos/processes.rs` move |
 | Keeps | every figure Running shows; the read caps (N16) |
 | Fails today | a counting process source: one board ask causes exactly one listing (Q3). Today it causes up to three (`work_status/mod.rs:80,110,137`). A planted panic in a read: the next read still answers, and the restart is counted (Q11) |
@@ -133,7 +133,7 @@ make the common case cheap.
 | | **S07. `repository-state`: Git by notice, keyed by repository** |
 |---|---|
 | Does | one Git lane per repository; file notices mark worktrees dirty; `RepositoryId` minted by Consent; the per-process statics of `file_pulse.rs` and `activity.rs` are deleted |
-| Owns | new crate `repository-state`; `work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs`, `merged_count.rs` move |
+| Owns | new crate `repository-state`; `work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs` move |
 | Keeps | every worktree fact; Trash and Cleanup still work on the same rows |
 | Fails today | a fixture of two repositories: an ask for B never returns A's value. Today the load sampler can (`load.rs:298`). A fixture of 50 worktrees: one file notice causes at most two Git processes, and a full board at most 51 (Q4) |
 | Rollback | revert |

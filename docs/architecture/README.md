@@ -1,15 +1,17 @@
 ---
-title: Atlas backend architecture
+title: Atlas architecture
 doc_type: architecture
 status: draft
 area: architecture
 date: 2026-12-21
 ---
 
-# Atlas backend architecture
+# Atlas architecture
 
-This package is the structure of Atlas's backend: the Rust app process, the programs beside it, and
-the rules that hold them together. It replaces
+This package is the structure of Atlas as one service: the Rust app process, the programs beside it
+(the tool server, the keeper), the page's side of the joint to Rust, and the rules that hold them
+together. The page's own layout (routes, its layers, the URL, languages) is
+[docs/ARCHITECTURE.md](../ARCHITECTURE.md), which points here for everything below the page. It replaces
 [the core architecture spec of 2026-12-01](../specs/2026-12-01-atlas-core-architecture.md);
 section 6 below says where each part of that spec went.
 
@@ -17,7 +19,7 @@ section 6 below says where each part of that spec went.
 
 **Why it exists.** Atlas is becoming an AI development environment with a control tower: it sees and
 manages every agent, every worktree and the computer, and later runs bots that hand work to agents.
-Until now it had no stated backend structure, so each feature wired itself from the page down to a
+Until now it had no stated structure below the page, so each feature wired itself from the page down to a
 system call. The first aim of this structure is that **adding an AI operation is one small, typed,
 tested addition behind one seam**, which a coding agent can make correctly without holding the whole
 system in its head. The second is that it stays **solid**: every rule below is held by a type, a lint
@@ -54,14 +56,13 @@ or a test, and every way it can fail is written down.
 Nothing here adds a server, a login, a database of truth or third-party plugin code. Files on disk
 stay the truth; the app process holds only what it can rebuild.
 
-**What kind of architecture this is.** No single named style fits a desktop app that hosts and
-supervises agents, so this is a combination, and each part is used only where it pays:
+**What kind of architecture this is.** No single named style fits a desktop app that hosts and runs agents, so this is a combination, and each part is used only where it pays:
 
 | Part | Style | Where |
 |---|---|---|
 | the outer shape | one program of crates with checked boundaries (a modular monolith) | [layers.md](layers.md) |
 | every outside thing: an agent program, a model provider, Git, the process table | ports and adapters | [ai-extension.md](ai-extension.md) |
-| everything that lives long | supervised actors | [concurrency.md](concurrency.md), [processes.md](processes.md) |
+| everything that lives long | actors under a restart guard | [concurrency.md](concurrency.md), [processes.md](processes.md) |
 | every change | one command path with fixed steps | [acts.md](acts.md) |
 | telling others that something changed | notification without content; the receiver reads again | [events.md](events.md) |
 | long work | one orchestrator in code with a journal in files | [bot.md](bot.md) |
@@ -197,7 +198,7 @@ stay evidence and are cited as PRIOR.
 | 5.9 Slug, lint and port | acts.md; the exception slug stays |
 | 5.10 Versions | processes.md |
 | 5.11 Should Atlas use RPC | acts.md. **Overturned:** a second caller exists, and a dispatcher in front of the handler list costs none of what 5.11 feared, because command names and their JSON do not change |
-| 6 Page architecture | stays a page matter: it moves to `docs/ARCHITECTURE.md` with the first page slice (S08). This package is the backend |
+| 6 Page architecture | the page's side of the joint (one client, generated types, one reply, what the page may hold) is [detail/page-joint.md](detail/page-joint.md); the page's own layout stays in `docs/ARCHITECTURE.md`. One package, so a seam is decided once on both sides |
 | 7 Workshop terminals | [the Workshop terminals spec](../specs/2026-12-01-workshop-terminals.md) owns it. Its keeper design (7.9) is processes.md |
 | 8 Bots | bot.md. **Changed:** a run can hand tasks to agents in worktrees |
 | 9 Testing | quality-and-budgets.md |

@@ -72,7 +72,7 @@ Where the crash falls inside one act:
 |---|---|---|---|
 | before the log line | nothing | nothing to do | unchanged |
 | after the log line, before the effect | "will do" | the target's owner is asked: still there, and nothing can still be doing it. Closed as "not done" | unchanged |
-| during an effect that a program carries (a Git removal) | "will do", and a step line with that program's process key | the program outlives the app (it runs in its own process group, VERIFIED `git/runner.rs:175-196`). While it lives: `Unsettled(TimedOut)` (its settle bound passed with the app), shown as "still being removed"; its exit proof and the owner's next read close it. Once it has an exit proof, the target is read | whatever the read shows; the line says exactly that |
+| during an effect that a program carries (a Git removal) | "will do", and a step line with that program's process key | the program outlives the app (it is a child the app started with no deadline and no group of its own, VERIFIED at `abd83933b4` `work_status/cleanup/act.rs:66-79,213`). While it lives: `Unsettled(TimedOut)` (its settle bound passed with the app), shown as "still being removed"; its exit proof and the owner's next read close it. Once it has an exit proof, the target is read | whatever the read shows; the line says exactly that |
 | after a program was started, before its step line | "will do", for an act whose effect port starts a program | the door cannot name the program, so it cannot prove it gone: `Unsettled` unless the target reads "gone as intended" | cannot tell yet |
 | after the effect, before the result line | "will do" | the target's owner is asked: gone as intended. Closed as "done, seen after the restart" | changed |
 | after a signal, the target still alive | "will do" | `Unsettled(TimedOut)`: "signalled; still running", until an exit proof | cannot tell yet |
@@ -231,14 +231,14 @@ negative step.
 
 | | |
 |---|---|
-| **The system** | The read passes Q5; its process group is ended (kept: `git/runner.rs:175-196`); the lane sends `TimedOut`; that worktree's Git facts become unknown; the lane backs off (Q40). Git processes at once are bounded (Q4), so a hung one holds one place for at most Q5 and the other worktrees are read meanwhile. Reads take no Git lock (kept: `GIT_OPTIONAL_LOCKS=0`, VERIFIED `crates/hardened-git/src/environment.rs:38`) |
+| **The system** | The read passes Q5; its process group is ended (kept: `git/runner.rs:195-248`, Unix only); the lane sends `TimedOut`; that worktree's Git facts become unknown; the lane backs off (Q40). Git processes at once are bounded (Q4), so a hung one holds one place for at most Q5 and the other worktrees are read meanwhile. Reads take no Git lock (kept: `GIT_OPTIONAL_LOCKS=0`, VERIFIED `crates/hardened-git/src/environment.rs:38`) |
 | **The person** | That row: "Git did not answer in 10 s. Atlas will ask again", with "Ask now". Every other row is live |
 | **Held by** | I10, I4 |
 | **Proved by** | *Git that never returns*: one scripted repository never answers; the other 49 worktrees' facts arrive within their pace; the stuck read is ended at Q5 on the test clock; no later read is blocked |
 
 Today this read has no deadline, and one stuck read leaves a flag set that makes every later
 activity read answer nothing for the life of the app (VERIFIED `work_status/git_read.rs:23-28`,
-`work_status/activity.rs:37,101,122`).
+`work_status/activity.rs:47,137,170`).
 
 ### 5.2 A session file is 100 MB
 
@@ -256,7 +256,7 @@ This is the usual case, not a rare one: M7 counts the session files on this Mac 
 | Source | The system | The person |
 |---|---|---|
 | Session list fails, times out or is switched off | "no list", never "an empty list"; `waiting` and `doing` of outside agents fall to the next source or to unknown | "Atlas cannot tell whether it waits: the session list did not answer" |
-| Process listing fails | no snapshot; `life` is unknown for outside agents | "Atlas cannot tell whether it is running" |
+| Process listing fails | no full read; `life` is unknown for outside agents | "Atlas cannot tell whether it is running" |
 | Hook words never come | the terminal session's `waiting` stays `Unknown(NotReadYet)` | "Look at its terminal" |
 | A lane is busy when its read is due | the read is skipped and counted (Q26) | the row's age grows and is shown: "as of 12 s ago" |
 | Any source past twice its pace | it no longer speaks; the next source decides | the reason names the source |

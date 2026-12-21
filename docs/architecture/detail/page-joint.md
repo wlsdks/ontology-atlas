@@ -34,13 +34,13 @@ Each line is VERIFIED at commit `7cfd84fb46` unless marked.
 |---|---|---|
 | 1 | The page calls Rust from 270 places in 69 files, and declares 348 types by hand in 61 bridge files (N4, N5). A bridge says so itself: "Mirrors `src-tauri/src/work_status/`, which owns the contract." | `src/shared/lib/work-status/tauri-work-status.ts:3` |
 | 2 | Generated types exist for one family only, written by a Rust test that fails while the committed copy differs. | `src-tauri/src/open_vault/bindings_tests.rs:34-35`, `:60`; `ts-rs` is a test-only dependency, `src-tauri/Cargo.toml:96-98` |
-| 3 | A failure arrives as a rejected promise holding a bare string, `<code>` or `<code>: <detail>`. TypeScript types a caught value as `unknown`, so every caller parses it again. | `src-tauri/src/coded_error.rs:1-16`; `src/shared/lib/desktop-shell/native-error.ts:12`, `:30-35` |
-| 4 | Seven helpers turn a failure into text, used from 5 to 40 files each (pj-1). Two sentence tables exist: `failures` with 22 sentences and `nativeErrors` with 90 (pj-2). | `src/shared/lib/failures/`, `native-error.ts`; `messages/en.json` |
-| 5 | The page guesses a code by matching the operating system's English text against four lists. | `src/shared/lib/failures/failure-code.ts:12-34`, `:75-83` |
+| 3 | A failure arrives as a rejected promise holding a bare string, `<code>` or `<code>: <detail>`. TypeScript types a caught value as `unknown`, so every caller parses it again. | `src-tauri/src/coded_error.rs:1-17`; `src/shared/lib/desktop-shell/native-error.ts:12`, `:30-35` |
+| 4 | Seven helpers turn a failure into text, used from 5 to 40 files each (pj-1). One sentence table exists: `failures`, with 122 sentences (pj-2). | `src/shared/lib/failures/`, `native-error.ts`; `messages/en.json` |
+| 5 | The page guesses a code by matching the operating system's English text against four lists. | `src/shared/lib/failures/failure-code.ts:31-53`, `:88-96` |
 | 6 | A code with no sentence shows the machine's English detail to the person. | `native-error.ts:45` (`return detail \|\| raw`) |
 | 7 | "A newer request answers instead" is a set of three code strings kept by one hook. | `src/shared/lib/open-vault/use-held-answer.ts:17` |
 | 8 | One command answers `null` for five different reasons, and the page cannot tell them apart: the folder is not granted, the app data folder is missing, another read is running, a lock is poisoned, the person switched the read off. | `src-tauri/src/work_status/mod.rs:128-129`; `work_status/agent_sessions.rs:132-136` |
-| 9 | When that ask is rejected, the page writes the status `'failed'` itself, the same word Rust uses for "the program failed", and keeps the old rows on screen with no bound. | `src/shared/lib/work-status/use-agent-sessions.ts:81-89` |
+| 9 | When that ask is rejected, the page writes the status `'failed'` itself, the same word Rust uses for "the program failed", and keeps the old rows on screen with no bound. | `src/shared/lib/work-status/use-agent-sessions.ts:87-95` |
 | 10 | A field typed `number \| null` cannot say whether `null` means "none" or "could not be read". One bridge has 23 such lines (pj-3). | `tauri-work-status.ts` |
 | 11 | The page asks on timers: 18 of them (N5). The session list is asked every 2 s, and the timer keeps running while the window is hidden. | `use-agent-sessions.ts:13`, `:80` |
 | 12 | Nine page modules compute a fact from facts: a verdict on the computer, wait ages, a session board. | `src/shared/lib/work-status/signals/` |
@@ -73,7 +73,7 @@ Line 15 is the pattern this file makes general. Lines 1 to 14 are what it remove
 | `call(name, input)` | one fetch, or a query outside a component | `Promise<Reply<Output, Code>>` |
 | `useFact(name, input)` | a query a screen draws | `Held<Output, Code>` (section 7) |
 | `useAct(name)` | an act a person presses | `{ press(input), state }` (section 9) |
-| `openStream(name, input, onFrame)` | content that flows: a terminal, a turn's events | a handle to close (section 10) |
+| `openStream(name, input, onFrame)` | content that flows: a terminal, a turn's items | a handle to close (section 10) |
 | `whenKnown(value, arms)` | reading a `Known<T>` | what the arm returns (section 6) |
 
 Nothing else on the page speaks to Rust for an operation. A *shell command* (the window, the tray,
@@ -293,8 +293,8 @@ target a code cannot be missing, so the fallback argument goes.
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
 | **A. Keep today's**: two tables, seven helpers, a fallback to English detail | −− a person reads machine English (line 6 of section 1); a code can lack a sentence in one locale | 0 | ++ | − | − |
-| **B. Rust sends the finished sentence** | − Rust cannot know the reader's locale (`coded_error.rs:1-3`); an agent would be handed prose to parse | + | − | − | + |
-| **C. One table keyed by generated codes, typed details** (chosen) | ++ a missing sentence fails the build in every locale; a placeholder that is not a detail fails it too | + | + `nativeErrors` folds in family by family | ++ generated, then compared | ++ a new code is one line per locale |
+| **B. Rust sends the finished sentence** | − Rust cannot know the reader's locale (`coded_error.rs:1-3`, unchanged lines); an agent would be handed prose to parse | + | − | − | + |
+| **C. One table keyed by generated codes, typed details** (chosen) | ++ a missing sentence fails the build in every locale; a placeholder that is not a detail fails it too | + | + the one `failures` catalogue is keyed by code family by family | ++ generated, then compared | ++ a new code is one line per locale |
 | **D. A sentence per screen** | − the same failure reads differently in two places | − | + | −− | − |
 
 **Switch condition.** If a locale needs a sentence whose structure no placeholder set can give
@@ -305,7 +305,9 @@ table; the table does not split.
 `failures.worktree-busy` to `messages/ko/failures.json`"; "sentence `x` names `{count}`, which is
 not a detail of `x`: use one of `agent`, `worktree`"; "`failures.y` is no code of any operation:
 delete it". Ratchets: files that derive a code from text (pj-1, to 0, when the four lists of
-`failure-code.ts:12-34` are deleted); sentences in `nativeErrors` (pj-2, 90 to 0).
+`failure-code.ts:31-53` are deleted). The page already holds its sentences in one `failures`
+catalogue of 122 (VERIFIED at `abd83933b4`, commit `3c4068b626`), so what remains is keying it by
+generated codes.
 
 ### R-PAGE-7. A screen treats a failure by its failure class, through one function
 
@@ -452,8 +454,7 @@ lays out and translates. The one thing the page derives from a clock is the word
 
 **Example.** "This computer is under load" is `machine.verdict` in the fact sheet, a closed enum
 the page translates. Today `signals/computer-verdict.ts` computes it on the page. How long a
-session has waited is an age Rust sends; today `signals/wait-ages.ts` remembers on the page when it
-first saw each state, so a reload resets every wait to zero.
+session has waited is an age Rust sends.
 
 **Why.** A rule the app and agents share lives in Rust (`AGENTS.md`). A run and an agent in a turn
 read the same fact sheet through the same query ([events.md](../events.md), section 6); a verdict
@@ -536,7 +537,7 @@ held fact is marked `unconfirmed` and asked again, and no old revision is compar
 page's slot. The frame `[(Agents{r}, 41)]` arrives; `useFact('agent_sessions')` holds `from`
 `Agents{r}: 40`, so it asks; the reply carries 41 and replaces the sheet. A second screen that asks
 the same question shares the one ask. Today's hand-made form of this is the `readSerial` the page
-sends back so that an unchanged answer carries no rows (`work_status/mod.rs:118-119`); the signal
+sends back so that an unchanged answer carries no rows (`work_status/mod.rs:122-123`); the signal
 replaces it, because the page no longer asks when nothing changed.
 
 **Why.** [events.md](../events.md), section 11.1, decided signals over levels against a content
@@ -828,7 +829,7 @@ Their home is [quality-and-budgets.md](../quality-and-budgets.md), section 8.
 | Id | Kind | What | Today | Target | Counted by |
 |---|---|---|---|---|---|
 | pj-1 | count, ratchet | page files, tests excluded, that name a helper turning a failure into text: `codedFailure` 40, `failureCodeOf` 33, `useFailureSentence` 24, `useNativeErrorLookup` 10, `parseNativeError` 8, `toErrorMessage` 5, `nativeErrorMessage` 5 | as listed | one road: `useFailureSentence` and `FailureLine` | `grep -rl` under `src` |
-| pj-2 | count, ratchet | sentences in `nativeErrors`; in `failures` | 90; 22 | 0; all | keys of `messages/en.json` |
+| pj-2 | count | sentences in the `failures` catalogue | 122 (VERIFIED at `abd83933b4`) | one per failure code | keys of `messages/en.json` |
 | pj-3 | count | lines typed `number \| null` in `tauri-work-status.ts` (357 lines) | 23 | the file is gone | `grep -c` |
 | pj-4 | ratchet | page files that read the window's visibility | 27 | 1 | `grep -rl` for `visibilitychange`, `document.visibilityState` |
 | pj-5 | ratchet | `invoke` call sites outside the client | 270 in 69 files (N5) | shell bridges only | N5's count |
@@ -865,7 +866,7 @@ to the old handler list: part of the probe of assumption A2.
 | R-PAGE-3 | The page validates no reply at run time; compiled examples prove the types. | page-joint.md 3 | generated-and-compared; type | "`<operation>` has no example of code `<code>`: add it to the examples in its operation's file" | planned: S04 |
 | R-PAGE-4 | An answer is one tagged value (ok, failed, and for acts unsettled or waiting), and no screen catches an operation's rejection. | page-joint.md 4 | type; lint | "the `failed` arm of `Reply` is not handled: show it with `FailureLine` or `treatmentOf`" | planned: S04 |
 | R-PAGE-5 | A failure the page makes comes from the closed page list. | page-joint.md 4 | architecture test; ratchet | "`codedFailure('x', …)` builds a failure outside the page list: return it from the operation in Rust, or add `x` to `page-failures.ts` with its failure class" | ratcheted: 40 files, pj-1 |
-| R-PAGE-6 | A failure's sentence comes from its code and details through one table. | page-joint.md 5 | generated-and-compared; ratchet | "code `<code>` has no sentence in `<locale>`: add `failures.<code>` to `messages/<locale>/failures.json`" | ratcheted: 90 sentences in `nativeErrors`, pj-2 |
+| R-PAGE-6 | A failure's sentence comes from its code and details through one table. | page-joint.md 5 | generated-and-compared | "[R-PAGE-6] code `<code>` has no sentence in `<locale>`: add `failures.<code>` to `messages/<locale>/failures.json`" | planned, S04 |
 | R-PAGE-7 | A screen treats a failure by its failure class, through `treatmentOf`. | page-joint.md 5 | lint | "the failure class is read in one place: use `treatmentOf(failure)` or `FailureLine`" | planned: S04 |
 | R-PAGE-8 | Only the client repeats a call, and only as `retry` says. | page-joint.md 5 | architecture test; suite | "a screen does not repeat a call: `retry` in the failure decides, and the client does it" | planned: S04 |
 | R-PAGE-9 | A `Known` value is read through `whenKnown` or `KnownValue`, both arms given. | page-joint.md 6 | lint; type | "a `Known` value is read with `whenKnown` or `KnownValue`, so the unknown arm cannot be skipped" | planned: S08 |

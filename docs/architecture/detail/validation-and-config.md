@@ -8,7 +8,7 @@ date: 2026-12-21
 
 # Validation, wire types and settings
 
-**In one minute.** Everything that enters Atlas's backend passes one sequence of checks, in one
+**In one minute.** Everything that enters Atlas's Rust code passes one sequence of checks, in one
 order, at every transport, and a bad input is always the same failure: the code `invalid-input`
 with the field, the rule it broke and the limit, never the value. A type that crosses a transport
 is spelled by ten rules, so the page, an agent and a log line read the same JSON. A setting has one
@@ -29,7 +29,7 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 | what a command returns on a bad input | 231 of 294 commands return `Result<_, String>`; many strings are prose ("relative path must stay inside the selected vault", `vault/scope.rs:12`) | MEASURED; VERIFIED |
 | limits on inputs | about 40 named constants in about 25 files, each with its own failure code (`search-malformed`, `request-too-large`, `vectors-prefix-too-long`, `too-many-files`); the tool server uses `too_large` and `invalid_arguments` | MEASURED |
 | an input over its limit | refused in most places; **clamped** in search (`open_vault/search.rs:32`, `.min`); **cut short** in two (`git/recheck.rs:34,37`, `work_status/load.rs:39`) | VERIFIED |
-| the size of one page call | no ceiling found; `write_vault_text_file` takes content of any size (`vault/write.rs:200-217`) | VERIFIED |
+| the size of one page call | no ceiling found; `write_vault_text_file` takes content of any size (`vault/write.rs:232-242,246-269`; `write_vault_text_file` passes to `write_vault_text_file_checked`, neither checks the size) | VERIFIED |
 | paths | 153 of 294 commands take a path as a `String`, none as a typed path; one gate (`vault/scope.rs`, 66 uses of `canonical_root`) resolves and checks the grant | MEASURED |
 | the grant gate before start-up finishes | allows everything until `initialize` runs (`vault/grants.rs:17,342,368`) | VERIFIED |
 | 64-bit numbers | 22 fields forced to a TypeScript `number` by hand, each trusting "far below 2^53" | MEASURED `ts(type = "number")` |
@@ -282,20 +282,8 @@ direct `localStorage` call (2 files today, counted down).
 
 ## 6. Files that outlive a build
 
-**R-SER-11. A file Atlas reads back states its format, and its kind decides what a reader does
-with a format it does not know. There are three kinds and no fourth.**
-
-| Kind of file | Another format means | Unknown fields | Today |
-|---|---|---|---|
-| **derived** (an index, a cache) | discard and rebuild | not kept | the vault index (`lifecycle.rs:419-421`), the PR cache |
-| **record** (the person's or the folder's truth) | refuse to write, keep the file, say so | kept on rewrite | `project-meaning.json` ("Malformed, not overwritten"), frontmatter (every unknown key kept, `vault-edit/document_edit.rs:1-5`) |
-| **log** (lines appended) | skip the line and count it; an unknown "will do" line of the act log is shown as unsettled, never skipped | kept, since lines are not rewritten | `activity.jsonl`, `llm-audit.jsonl` |
-
-A new file names its format in a field called `format`, a whole number from 1. The five spellings
-that exist stay in their files. *Why three kinds:* each existing reader already behaves as one of
-them; the rule is that the kind is declared (in persistence.md's list of files) instead of being
-found by reading the reader. *Held by.* The inventory test of persistence.md: "[R-SER-11]
-`recheck-pending/*.json` declares no kind: say derived, record or log".
+**R-SER-11. Withdrawn: folded into R-PERS-1, whose list declares each file's kind; what each kind
+does with another format is [persistence.md](persistence.md), section 2.1.**
 
 ---
 

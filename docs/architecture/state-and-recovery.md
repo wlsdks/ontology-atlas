@@ -50,7 +50,7 @@ An agent is named by an **agent key** that cannot be confused after a restart or
 | Kind | Agent key | Made by |
 |---|---|---|
 | Conversation, terminal session | Atlas's own agent id, with the process key of its program | the act that starts it |
-| Outside agent | the process key of its program; and, held only in Rust, the agent tool's own session id when its list gives one (`agent_sessions.rs:5-7`) | `agent-facts`, when a source first names it |
+| Outside agent | the process key of its program; and, held only in Rust, the agent tool's own session id when its list gives one (`agent_sessions.rs:5-7`, unchanged lines) | `agent-facts`, when a source first names it |
 
 - A **process key** is a process id with its start time, read from the kernel. A process id alone
   names nothing: here they run up to 99,999 and start again, and the highest one alive during this
@@ -71,7 +71,7 @@ A source never states a status. It states what it saw.
 | **Hook words** | the terminal session's fold (core spec 3.7, kept) | edge | a reason opened or closed; a turn began or finished; a subagent started or finished | words swap, repeat or never come; no word before the folder is trusted |
 | **Session list** | the session-list lane | level | per session: process id, start time, folder, one of five states (`parse.rs:59-65`) | the call fails, times out, is switched off; the list may lag the truth by its pace (Q7) |
 | **Session files** | the session-files lane | edge, made a level by "the last record" | steps with their times, a question's text, subagents, the model | a tail skips bytes (M7: one file in a hundred here is over 100 MiB); a line is still being written |
-| **Process table** | the process lane, one snapshot a beat | level | which process keys exist; CPU of a step's programs; children | the listing fails (then no snapshot, never an empty one) |
+| **Process table** | the process lane, one full read a beat | level | which process keys exist; CPU of a step's programs; children | the listing fails (then nothing is published, never an empty table) |
 | **Exit notice** | the process lane, pushed by the kernel (M4) | edge, kept as a level in `life` | this process key ended | the registration fails, or the inbox overflows: then the gap `Overflow`, which the next full read closes |
 | **File notices, Git** | the Git lane | edge, made a level by the dirty mark | a file changed in this worktree | the watcher drops a batch: the gap `Overflow`, and every worktree of that repository is marked dirty |
 
@@ -112,7 +112,10 @@ give "known as of" (basis `Behind` or `Woke`); a source that cannot vouch for a 
 read among them, gives unknown with its reason. `AsOf` lasts at most its source's
 bound, then it is `Unknown(Silent)`. The same list of reasons is used by an act that cannot say
 whether it happened (`Outcome::Unsettled(why)`), and a session list that could not be read is
-`Unknown(why)`, never an empty list. The page has three treatments and no more: the value; the
+`Unknown(why)`, never an empty list. **R-STATE-6. A source with no implementation on this
+operating system answers `Unknown(NoSource)` for every fact it feeds, never an empty list or
+`None`, and a feature not offered on it says so once, where the person would look for it**
+([layers.md](layers.md), section 8, lists them). The page has three treatments and no more: the value; the
 value with "as of 12 s ago"; "Atlas cannot tell", with the sentence of its reason. On the wire:
 `{ kind: "known", value } | { kind: "as-of", value, sinceAt, basis } | { kind: "unknown", why }`.
 
@@ -143,7 +146,7 @@ clock (Q7, Q34) and no gap it raised is still open: a gap is open from the obser
 | L1 | any | an exit proof exists for the agent's process key | `Ended(proof)`. Final: no later observation changes it |
 | L2 | conversation, terminal session | the engine, the holder or the keeper holds the program and has seen no exit | `Alive` |
 | L3 | any | the process lane speaks and its listing holds the process key in a running state. A process that has exited and waits to be collected by its parent is an exit proof, not alive | `Alive` |
-| L4 | any | the process lane speaks and its snapshot does not hold the key | probe that key once. No such process, or another start time: that is an exit proof, so `Ended`. The probe itself fails: `Unknown(Silent)` |
+| L4 | any | the process lane speaks and its full read does not hold the key | probe that key once. No such process, or another start time: that is an exit proof, so `Ended`. The probe itself fails: `Unknown(Silent)` |
 | L5 | any | the process lane does not speak | `Unknown`, with the lane's reason |
 | L6 | any | nothing was read yet | `Unknown(NotReadYet)` |
 
@@ -178,7 +181,7 @@ The process table never says working or replied. It feeds `last_sign` only.
 ### 5.4 Sign of work
 
 `last_sign` is the newest of: a step record's own start or end; the CPU of a step's programs at or
-above the threshold in two snapshots in a row; a file notice in the agent's worktree. Never the
+above the threshold in two full reads in a row; a file notice in the agent's worktree. Never the
 agent program's own CPU (record `236a2b21`). Its age is counted on the awake clock (section 7.2).
 
 **The limits are the Running spec's, not this file's.** When a sign counts as recent, when a row
@@ -225,7 +228,7 @@ present. Tests: the wake test; and known "working", unknown, then "needs you" ri
 | Proof | From | Certain because |
 |---|---|---|
 | **Wait status** | the engine or the holder collected its own child | the kernel gives a parent its child's exit, once |
-| **Exit notice** | the kernel's notice for a process key Atlas registered for (M4: one event at the exit, no polling) | the registration is attached to the process, not to its number |
+| **Exit notice** | the kernel's notice for a process key Atlas registered for (M4: one notice at the exit, no polling) | the registration is attached to the process, not to its number |
 | **Probe** | asking the kernel for that process id and finding none, or one with another start time | a process key names one process for ever |
 | **Keeper's line** | the keeper's `exited`, over a proven link | the keeper is the agent's parent |
 
@@ -257,7 +260,7 @@ Nothing is loaded from a saved status, because none is saved ([events.md](events
 |---|---|---|
 | 1 | the door reads the act log once; an act with no result becomes a receipt `Unsettled`, and its target is read once | a line in "Needs you": "Atlas stopped while removing worktree X. It is still there", or "…it is gone" |
 | 2 | every owner starts empty; its topics are `Unknown(NotReadYet)` | rows appear as their sources answer; none is drawn as "replied" or "ended" before a source says so |
-| 3 | the first process snapshot (2.4 ms, M1) gives `life` for every outside agent | "running" within the first beat |
+| 3 | the first full read of the process table (2.4 ms, M1) gives `life` for every outside agent | "running" within the first beat |
 | 4 | the session list and one tail of each session file give `waiting` and `doing`; a first tail of a large file starts with a `Skipped` gap | "working" or "replied"; for a step that began before the tail: "Atlas cannot tell what it is doing" until a record closes it |
 | 5 | hosted agents without a keeper: each line of a hosted agent that was alive is probed | "Ended while Atlas was closed", or "Interrupted. Resume" |
 | 5a | hosted agents with a keeper: the link connects and proves ([processes.md](processes.md) 6.4, 6.5). `life` is `Alive` at once, from the keeper. `doing` and `waiting` are `Unknown(Restarted)` until the engine has taken every line the keeper held | "Running. Atlas is reading what it did while Atlas was closed" |
@@ -280,21 +283,30 @@ which agents ended while nobody watched (step 6).
 
 ### 7.2 After the computer sleeps
 
-Two clocks come through the `Clock` port (I17):
+Three readings come through the `Clock` port (I17):
 
 - the **awake clock** stops while the computer sleeps. Every age, pace, deadline and back-off uses
   it.
 - the **wall clock** is what a person reads. It is used to show a time, and to decide whether a
   standing job's due time has come (record `0e82da66`: a schedule is a time of day, not an age).
   Nowhere else.
+- the **continuous clock** runs through sleep and is never set: `CLOCK_MONOTONIC` on macOS,
+  `CLOCK_BOOTTIME` on Linux, `QueryInterruptTime` on Windows. It is used for one thing: noticing a
+  sleep.
 
 They differ on this Mac by 1.21 hours after 37.85 hours up (M8). Counting "quiet for ten minutes" on
 the wall clock, as the page does today, turns every closed lid into a quiet agent and, with
 notifications, into a ring at the moment the lid opens.
 
-The clock port compares the two clocks each round. When the wall clock has run ahead of the awake
-clock since the last round by more than Q33, the computer slept, and the port tells every lane and
-owner: what each source feeds becomes "known as of", with the basis `Woke`.
+The clock port compares the continuous and awake clocks each round. When the continuous clock has
+run ahead of the awake clock since the last round by more than Q33, the computer slept, and the port tells every lane and
+owner: what each source feeds becomes "known as of", with the basis `Woke`. The wall clock is not
+used for this, because a person or the network setting it forward would read as a sleep. On macOS
+the awake clock is Rust's `Instant` and the runtime's, equal to `CLOCK_UPTIME_RAW` to the
+nanosecond, and on Linux `Instant` is `CLOCK_MONOTONIC`, which stops in suspend
+([detail/joints.md](detail/joints.md), J15). On Windows `Instant` is the performance counter, whose behaviour
+across sleep is not specified, so the Windows awake reading is `QueryUnbiasedInterruptTime`, and
+whether the runtime's own timers stop in sleep there is risk A18.
 
 | | What the system does | What the person sees |
 |---|---|---|
@@ -314,7 +326,7 @@ async runtime's own timer, and resolver tests own both clocks.
 
 | | What the system does | What the person sees |
 |---|---|---|
-| Observing | the snapshot is keyed by process key. The old key is absent, so row L4 probes it: another start time is an exit proof. The new process is a new key | the old row says "ended"; if the newcomer is an agent it gets its own row |
+| Observing | the full read is keyed by process key. The old key is absent, so row L4 probes it: another start time is an exit proof. The new process is a new key | the old row says "ended"; if the newcomer is an agent it gets its own row |
 | Acting | the offer names the process key. Verify registers the exit notice, reads the start time and compares (section 6). A mismatch refuses the act with `target-gone` | "It already ended. Nothing was signalled" |
 | A reuse between verify and the signal | not preventable on macOS for a process that is not Atlas's child. The window is the few instructions between two system calls, and a reuse needs the number space to wrap inside it | accepted and written in [assumptions-and-risks.md](assumptions-and-risks.md); the settle step still reports truthfully: no exit notice for the key means `Unsettled` |
 | A hosted agent | the engine, holder or keeper does not collect the program until it has been signalled, so its number cannot be reused | nothing |

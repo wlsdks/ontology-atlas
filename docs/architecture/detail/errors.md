@@ -50,11 +50,11 @@ lower bound (MEASURED, a Python scan over `src-tauri/src` and `src-tauri/crates`
 
 - **The app crate's errors are strings.** A helper already fixes their form: `<code>` or
   `<code>: <detail>`, the code kebab-case and the detail a machine fact (VERIFIED
-  `src-tauri/src/coded_error.rs:1-4`, used 313 times). But of the 193 string literals returned as an
+  `src-tauri/src/coded_error.rs:1-5`, used 313 times (count not redone)). But of the 193 string literals returned as an
   error, 75 are such codes, 110 are English sentences and 8 are a code with a detail.
 - **The page guesses.** With no code it matches the operating system's English, for example
-  `'os error 13)'` (VERIFIED `src/shared/lib/failures/failure-code.ts:11-16,75-83`). Sentences live
-  in two tables, `failures` (22 codes) and `nativeErrors`.
+  `'os error 13)'` (VERIFIED `src/shared/lib/failures/failure-code.ts:31-36,88-96`). Sentences live
+  in one catalogue, `failures` (122 sentences, `messages/en/failures.json`).
 - **The tool server already has the target shape**: a closed `ErrorCode` of 15 codes, a message and
   typed details (VERIFIED `crates/mcp-server/src/error.rs:27-51,73-79`), answered as a result with
   `isError` and "the structure that lets an agent repair it" (`answer.rs:56-75`).
@@ -204,7 +204,7 @@ because only their sentence differs.
 in failure modules). The generated suite of `testing.md` checks each code is kebab-case, unique, not
 a reserved name, and present in a committed golden, so a renamed code fails.
 *Across joints.* The same seven words are in the catalogue an agent reads, in the page's generated
-union and in a log event's `class` field.
+union and in a log line's `class` field.
 
 ### 3.2 Details
 
@@ -234,7 +234,7 @@ person's own screen.
 
 **R-ERR-4. Every ask has one request id, and it is on everything that ask causes.** The page mints
 it per ask; a run derives it; the dispatcher mints one for a caller that gave none. It is on the
-reply, on every log event of that ask and on the act log's lines (`observability.md`). "Copy
+reply, on every log line of that ask and on the act log's lines (`observability.md`). "Copy
 details" on any failure copies the code, the failure class, the request id and the app's version.
 
 ## 4. Inside Rust
@@ -315,10 +315,10 @@ does, and the count only falls.
 
 | Edge | Catches a panic in | What the caller gets | What is logged |
 |---|---|---|---|
-| the dispatcher | a query or a fetch | `atlas-defect` | one `error` event with the request id |
-| the door's own task | an act | before its log step: `atlas-defect` (nothing happened). After it: `unsettled` | one `error` event; the act log's outcome line says `unsettled` |
-| the restart guard | an actor | nothing directly: its topics say `Unknown(Restarted)`; past Q11 the actor is failed | one `error` event per restart |
-| `run_blocking` | a blocking job | `atlas-defect` from the operation that asked | one `error` event |
+| the dispatcher | a query or a fetch | `atlas-defect` | one `error` log line with the request id |
+| the door's own task | an act | before its log step: `atlas-defect` (nothing happened). After it: `unsettled` | one `error` log line; the act log's outcome line says `unsettled` |
+| the restart guard | an actor | nothing directly: its topics say `Unknown(Restarted)`; past Q11 the actor is failed | one `error` log line per restart |
+| `run_blocking` | a blocking job | `atlas-defect` from the operation that asked | one `error` log line |
 
 `panic.log` is still written by the existing hook. No other `catch_unwind` exists in a service
 crate.
@@ -337,8 +337,7 @@ crate.
 
 *Why not `abort`.* It saves 1.7 MB and "takes the whole app down" for one bug (`Cargo.toml:335-337`).
 *Why not catch at every call.* Each extra catch is a place that can swallow a defect; four named
-edges can each be tested with one planted panic (styles S6: a supervisor restarts by a declared
-rule and gives up upward past a bound).
+edges can each be tested with one planted panic (styles S6: a restart guard restarts by a declared rule and gives up upward past a bound).
 
 ## 6. Handled exactly once
 
@@ -372,7 +371,7 @@ A function that returns an error does not log it.
 | `invalid` from an agent | counted only | agents err often and are told how to repair |
 | `changed`, `superseded`, `not-now` | counted only | normal life |
 
-What an error event may hold is `observability.md`'s rule: the code, the failure class, the request
+What an error log line may hold is `observability.md`'s rule: the code, the failure class, the request
 id, the operation, the caller kind, the lower error's *variant name* and an OS error number. Never
 its `Display` text.
 
@@ -466,8 +465,8 @@ protocol error is often shown to nobody (systems S25). The tool server already w
 - A family's errors become the reply object in the slice that moves its page callers to generated
   types. Until then a legacy command keeps `<code>` or `<code>: <detail>`, and the page helper reads
   both.
-- The table that guesses a code from OS text (`failure-code.ts:75-83`) may not grow, and is deleted
-  with the last legacy command. The two sentence tables become one.
+- The table that guesses a code from OS text (`failure-code.ts:88-96`) may not grow, and is deleted
+  with the last legacy command. The page's sentences are already one `failures` catalogue.
 - The 110 English sentences returned as errors are a ratchet that only falls.
 
 ## 12. Why, in one table
@@ -498,7 +497,7 @@ identically for a year (then they merge).
 | R-ERR-7 | No `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, indexing or slicing outside tests | errors.md 5 | lint (Clippy with `-D warnings`) | Clippy's own message, then "return defect!(\"what\") for an impossible state" | enforced for `unwrap_used`, `indexing_slicing`, `panic` (`Cargo.toml:62-65`); ratcheted for `expect_used`: er-2 |
 | R-ERR-8 | The app unwinds; a panic stops at one of four named edges | errors.md 5 | suite (one planted panic per edge), architecture test (no other `catch_unwind` in a service crate) | "catch_unwind belongs to the four edges of errors.md R-ERR-8" | planned: S05, S10 |
 | R-ERR-9 | A `Result` is returned, turned into a value, or dropped through `ignore` with a reason | errors.md 6 | lint (`let_underscore_must_use`), ratchet | "a dropped Result needs a reason: use ignore(result, Dropped::…)" | ratcheted: er-3 |
-| R-ERR-10 | An error is logged once, at the edge where it stops being an error | errors.md 6 | review: "logged on the way" is not a shape a lint can name; the event macro makes the edge the short path | "log at the edge that answers, not here" | planned: S04 |
+| R-ERR-10 | An error is logged once, at the edge where it stops being an error | errors.md 6 | review: "logged on the way" is not a shape a lint can name; the `log_line!` macro makes the edge the short path | "log at the edge that answers, not here" | planned: S04 |
 | R-ERR-11 | Only the outermost caller retries, by failure class; a failure before the log step leaves no receipt | errors.md 7 | suite (scripted run, door suite) | "retry belongs to the caller: return the failure" | planned: S10, S22 |
 | R-ERR-12 | The person reads a sentence the page owns, in three parts; Rust sends none | errors.md 8 | generated-and-compared (a sentence and an agent line per code, four locales) | "code X has no sentence in ko: add failures.X" | planned: S04 |
 | R-ERR-13 | An operation's failure reaches an agent as a readable result, never a protocol error | errors.md 10 | suite (engine suite, the tool server's contract tests) | "answer isError with the failure object: a protocol error is for a malformed message" | enforced for the public tools (`answer.rs`); planned for turn tools: S16 |
@@ -515,5 +514,5 @@ identically for a year (then they merge).
 | er-6 | `afterMs` when no detail gives a number | 1,000 ms (*proposed*) | budget |
 | er-7 | outside text | at most 512 bytes, one line (*proposed*) | budget |
 | er-8 | a `Label` | at most 120 characters (*proposed*) | budget |
-| er-9 | signatures in the page's table that guesses a code from OS text | 4 lists (`failure-code.ts:11-34`) | ratchet, to 0 |
+| er-9 | signatures in the page's table that guesses a code from OS text | 4 lists (`failure-code.ts:31-53`) | ratchet, to 0 |
 | er-10 | places that catch a panic in a service crate | 4 named edges | count held by an architecture test |

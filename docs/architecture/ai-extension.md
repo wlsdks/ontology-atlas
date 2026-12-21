@@ -53,7 +53,7 @@ follows from the trait its file implements, and the trait decides what its code 
 | Fetch | `Fetch`, answered by `Fetches<F>` | one read port, a deadline, a ceiling per page, a cancel handle | on the blocking pool; a newer call of the same kind cancels an older one | Git history, a note's text, the ledger |
 | Act | `Act`, done by `Performs<A>` ([acts.md](acts.md)) | for `offer`, a read context; for `settled`, the owner's fresh read of the target; for `perform`, the ports of its authority class, a verified target and the proof that the log line is written | inside the act door | end one dev server |
 | Topic | a line in `topics!` | ids only | never: it is a name for signals | `Machine` |
-| Stream | `Stream` | a sink with a cap on bytes not yet acknowledged (Q27) | on its owner's actor | a conversation's events |
+| Stream | `Stream` | a sink with a cap on bytes not yet acknowledged (Q27) | on its owner's actor | a conversation's turn items |
 
 A command that needs the window, the tray or the app handle is not an operation. It is a **shell
 command**: an ordinary Tauri command that only the page can call.
@@ -256,10 +256,10 @@ page. It is listed here because extension depends on it in three ways:
   dispatcher, every such fact would need a second wrapper for agents, which is today's shape again
   for half the catalogue.
 - **Nothing changes for the page when a family moves.** Command names and their JSON stay, so no
-  call site and no browser fake is touched (VERIFIED `tests/e2e/work-status-bridge.ts:154-165,195`).
+  call site and no browser fake is touched (VERIFIED at `abd83933b4`, `tests/e2e/work-status-bridge.ts:287-298,321`).
 - **The author never picks a thread, a deadline or a cancel handle.** The kind of operation does.
   Today each author picks: N10 counts the styles, and the three acts that exist use three (VERIFIED
-  `acp/session.rs:778`; `workarounds.rs:80-91`; `work_status/cleanup.rs`).
+  `acp/session.rs:813`; `workarounds.rs:80-91`; `work_status/cleanup.rs`).
 
 A stream can be an operation too: a channel can be rebuilt from its id outside the framework's
 command macro (VERIFIED `tauri-2.11.6/src/ipc/channel.rs:163-178`).
@@ -279,11 +279,11 @@ command macro (VERIFIED `tauri-2.11.6/src/ipc/channel.rs:163-178`).
 
 - Against A. Of the three acts today, one has an offer, a log line and an undo, one removes a
   worktree with force and has no log, and one checks only a session id (audit finding 2; VERIFIED
-  `work_status/cleanup.rs:47,49`; `workarounds/fix_worktree.rs:5-6`; `acp/session.rs:778-788`). The
+  `work_status/cleanup.rs:47,49`; `workarounds/fix_worktree.rs:5-6`; `acp/session.rs:813-819`). The
   shared signal helper checks a bare process id (VERIFIED `child_process/signal.rs:19-44`).
 - Against B. The core spec tried it and found that "a handler that declares 'reads Atlas state' and
   starts a program compiles", and that labels typed by hand go stale (core spec 5.9 and 12).
-- Against C. 290 lists to keep, and a new caller kind means editing every one.
+- Against C. 293 lists to keep, and a new caller kind means editing every one.
 - For D. The repository already holds this kind of rule with tests that can fail: a family crate may
   not name `std::fs` or `std::process::Command` (VERIFIED `family_boundary.rs:578-720`), and a tool
   server write that goes around its permit is refused (VERIFIED `family_boundary.rs:824-900`).
@@ -561,11 +561,11 @@ architecture does not remove it and should not.
 
 | | Today (a Running read, traced on `work_status_load`) | Target |
 |---|---|---|
-| Rust | the reader (`work_status/load.rs` and two helpers); a `mod` line and two commands (`work_status/mod.rs:14,248-275`); two names in the handler list (`lib.rs:662-663`) | `operations/<name>.rs`; its test file; one line in `operations.rs` |
-| Page types | copied by hand (`tauri-work-status.ts:266-349`) | generated |
-| How it is fetched | a hook with its own 5-second timer (`use-worktree-load.ts:9,43`) | the fact-sheet store refetches on the topic's signal; no timer |
-| Join | in the page (`WorkStatusPage.tsx:91,122,130,334`; `room-live.ts:24-28`) | in Rust, by its fact owner |
-| Fake | by hand, required (`work-status-bridge.ts:154-165`) | typed helper; the compiler checks the reply |
+| Rust | the reader (`work_status/load.rs` and two helpers); a `mod` line and two commands (`work_status/mod.rs:19,257-290`); two names in the handler list (`lib.rs:672-673`) | `operations/<name>.rs`; its test file; one line in `operations.rs` |
+| Page types | copied by hand (`tauri-work-status.ts:352-453`) | generated |
+| How it is fetched | a hook with its own 5-second timer (`use-worktree-load.ts:9,54`) | the fact-sheet store refetches on the topic's signal; no timer |
+| Join | in the page (`WorkStatusPage.tsx:158-165,176-177`) | in Rust, by its fact owner |
+| Fake | by hand, required (`work-status-bridge.ts:287-298`) | typed helper; the compiler checks the reply |
 | For agents | not available | available: any playbook may name it |
 | Policy | exception text, feature document, record | the same, only when it reads a new source |
 | **By hand** | **9 files at least; about 20 with its own switch** | section 5.8 |

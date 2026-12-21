@@ -27,7 +27,7 @@ kernel and change nothing.
 | **M1** | one process listing, as Atlas takes it | 1,037 processes, 683 the person's own. Ids and basic facts for all: 0.46 ms. Usage for the 683: 1.1 ms more. Working folder for the 683: 0.8 ms more. **Whole listing: 2.4 ms of CPU** | `proc_listallpids`, `proc_pidinfo`, `proc_pid_rusage`, 50 rounds, twice |
 | **M2** | Git reads | `git status --porcelain=v2 --branch`: 94 ms median in one worktree; the same over 15 worktrees one after another: 1,244 ms; `git worktree list`: 20 ms; starting `git` at all: 23 ms. A second run by another architect, plain `git status --porcelain`: 50 ms, 11 ms and 9 ms | timing of `git`, 5 runs each, two runs an hour apart on a loaded machine |
 | **M3** | the installed app, one reading | 72 threads, 135 MB resident | `ps -M`, `ps -o rss` on the running app |
-| **M4** | does the kernel report the exit of a process that is not Atlas's child, with no polling? | yes: one event, at the exit, 0 polls | `kqueue` with `EVFILT_PROC`, `NOTE_EXIT`, on a re-parented `sleep` |
+| **M4** | does the kernel report the exit of a process that is not Atlas's child, with no polling? | yes: one notice, at the exit, 0 polls | `kqueue` with `EVFILT_PROC`, `NOTE_EXIT`, on a re-parented `sleep` |
 | **M5** | does a local socket tell the listener who connected? | yes: the connecting process id; its parent and start time can then be read | `getsockopt(LOCAL_PEERPID)` on an accepted connection |
 | **M7** | how large are agent session files on this Mac? | 4,308 files; median 2.6 MiB; 99th percentile 100.8 MiB; largest 414 MiB; 44 over 100 MiB | file sizes only, nothing opened |
 | **M8** | do the two system clocks differ? | by 1.21 h after 37.85 h up: one stops while the computer sleeps, one does not | `clock_gettime` on both |
@@ -52,7 +52,7 @@ At commit `7cfd84fb46`. The audit read `cd01eb2bc9`; where it differs, both are 
 
 | Id | Count | Today | Where |
 |---|---|---|---|
-| **N1** | Tauri commands, in one handler list | 290 names in the list; 294 definitions, because four cleanup commands are defined once per platform | the list is `lib.rs:382-671`; `#[tauri::command]` at line starts under `src-tauri/src`. That one file changed in 189 commits in 30 days |
+| **N1** | Tauri commands, in one handler list | 293 names in the list; 297 definitions, because four cleanup commands are defined once per platform | the list is `lib.rs:389-681`; `#[tauri::command]` at line starts under `src-tauri/src`. That one file changed in 198 commits in the 30 days to 2026-12-22 (`git log --since=2026-11-21 --until=2026-12-22 abd83933b4 -- src-tauri/src/lib.rs`) |
 | **N2** | crates by kind | 36 beside the app: 6 foundation, 28 rule, 2 program, **0 service**. The app crate is a third program. 26 allowed edges between rule crates | `[package.metadata.atlas]` in each manifest; `family_boundary.rs:930-962` |
 | **N3** | Rust files with generated TypeScript types | 63, none under `work_status/` | `derive(TS)` |
 | **N4** | page bridges, and types declared in them by hand | 61 files, 348 exported types; 29 of them in `tauri-work-status.ts` | `src/**/tauri-*.ts` |
@@ -83,7 +83,7 @@ At commit `7cfd84fb46`. The audit read `cd01eb2bc9`; where it differs, both are 
 | **N25** | places that state whether one tool is a query or an act; places that pin the tool count | 5; at least 4 | `registry.json:4`, `tools.json`, `write_tool.rs:31`, `atlas-tool-policy.ts:2-21`, `inventory.mjs:1,17`; `surface.rs:240`, `mcp/package.json:4`, `mcp/README.md:329`, `vault_agent_tools/tests.rs:172` |
 | **N26** | the tool definitions an agent is handed today | 24 tools: 64,054 bytes of JSON, median 2,396 a tool, largest 7,312. The API runner's 16: 48,002 bytes | `mcp-server/surface/tools.json`, each entry written compactly |
 | **N27** | test files that reach the stand-in for Tauri | 188 | `grep` over `tests/` and `src/` |
-| **N18** | module edges inside the app crate | 223 between 51 top-level modules, 11 of them mutual pairs; no test reads them | `crate::` paths between top-level modules of `src-tauri/src` |
+| **N18** | module edges inside the app crate | 247 between 51 top-level modules on 2026-12-21, 14 of them mutual pairs, and 260 a day later; 4 modules have no edge; no test reads them | every `crate::<module>` path in one top-level module of `src-tauri/src` naming another, counted once per ordered pair; from S04 the counting command is R11's contract test, which writes the list it compares |
 | **N19** | scaffolds for a command, a route or a feature | 0 (`doc:new`, `record:new`, `brief:new` exist for documents) | `package.json` |
 
 ## 3. Budgets
@@ -124,12 +124,12 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q30** | keepers | one per hosted agent. An idle keeper's resident memory at most 4 MiB (*proposed*, from M10's figure for a program of the same size); a holding keeper adds what it holds, at most Q18 or one line of at most N21. So at most 160 MiB idle at Q16. Measured in S20 with a scripted agent that sends one N21 line while the app is stopped | S20 |
 | **Q31** | a keeper whose agent has ended | waits at most 1 hour of awake time for the app to collect the result, then exits (*proposed*) | S20 |
 | **Q32** | the door's claim on a target | a second act on the same target waits at most 2 s, then is refused with `busy`, its detail naming the request id that holds the claim. *Proposed*: long enough for one signal and one listing many times over, short enough that a person sees an answer | S10 |
-| **Q33** | how a sleep is noticed | the wall clock ran more than 5 s ahead of the awake clock within one round of the clock port's grid. *Proposed*: larger than any pause of a loaded machine within one round, smaller than any real sleep; measured in S05 on the test clock and in the walk on a real sleep | S05 |
+| **Q33** | how a sleep is noticed | the continuous clock ran more than 5 s ahead of the awake clock within one round of the clock port's grid. *Proposed*: larger than any pause of a loaded machine within one round, smaller than any real sleep; measured in S05 on the test clock and in the walk on a real sleep | S05 |
 | **Q34** | when a source counts as speaking | its last good read is younger than twice its pace (Q7), on the awake clock, and it is in no gap | S09 |
 | **Q35** | bytes the architecture adds to the instructions every agent always loads | 0 (M11 leaves 3) | S04 |
 | **Q36** | what an agent is handed | an operation's one-line summary: at most 160 bytes. One operation's whole definition: at most 4 KiB (*proposed*; N26). All definitions under one mandate: at most 48 KiB, today's figure for the API runner (N26) | S04, S17 |
 | **Q37** | generated files one operation's change rewrites | its own domain's two: types and catalogue entry | S04 |
-| **Q38** | crates rebuilt by adding one operation | its domain's crate and the programs that link it; no other service crate. A count from the build's own list, not a time (*proposed*) | S04 |
+| **Q38** | withdrawn: "adding an operation rebuilds only its own domain crate and the programs that link it" is what invariant I13 makes true by construction, so a budget would count what a dependency check already refuses | | |
 | **Q39** | when a sign of work is recent, when a row reads "no new sign", when it is quiet | not this package's: `docs/specs/2026-12-21-running-tab.md`, "Working right now" (60 s, 10 min, and 2 min for a step whose programs are gone). The resolver takes them as one committed table that cites that spec | S09 |
 | **Q40** | back-off of a lane whose read timed out | doubles each time, up to one minute, on the awake clock (*proposed*) | S05 |
 | **Q41** | a line or a tail parsed off the async tasks | larger than 256 KiB (*proposed*; the same size as one tail read, N16) | S05, S15 |
@@ -144,6 +144,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q50** | a session-file or vault read on the blocking pool | 5 s, then `deadline-passed` to a fetch or the gap `TimedOut` from a lane; the pool's slot stays held until the read returns ([concurrency.md](concurrency.md), section 2.3). *Proposed*: the size cap (N16) bounds bytes, not time | S05 |
 | **Q51** | a due-time sleep of standing work | at most 60 s of awake time; then the clock port reads the wall clock again, so a missed start is seen within this after a wake. *Proposed*: one clock read a minute costs nothing | S22 |
 | **Q52** | flushed writes per reserved step of a run | 3: the reservation, the act log's "will do", the ledger's "started" ([detail/crash-table.md](detail/crash-table.md), section 2) | S19 |
+| **Q53** | a derived folder of another format number | removed when no build has opened it for 30 days. *Proposed*: long enough for a person who tries a beta for a month, short enough that a model or an index is not kept twice for long | S25 |
 | **Q25** | turn tools offered under one mandate | at most 24, chosen by the mandate, never the whole catalogue (today's largest set is 24; the API runner is given 16) | S17 |
 
 ## 4. Counts that may only fall
@@ -152,7 +153,7 @@ Each ratchet starts in the slice that first lowers it. A count nobody has moved 
 
 | Id | Count | Today | Target | First lowered by |
 |---|---|---|---|---|
-| **R1** | command names answered by the old handler list instead of the catalogue | 290 (N1) | the shell commands only, each on a named list | S04 |
+| **R1** | command names answered by the old handler list instead of the catalogue | 293 (N1) | the shell commands only, each on a named list | S04 |
 | **R2** | types declared by hand in bridges | 348 (N4) | 0 | S04 |
 | **R3** | page timers that ask for facts | 18 (N5) | 1, the lease renewal | S08 |
 | **R4** | files that run a process listing, `git status` or a session-file read outside their fact owner | counted by S05 | 0 | S05 |
@@ -162,12 +163,31 @@ Each ratchet starts in the slice that first lowers it. A count nobody has moved 
 | **R8** | `in_place` calls; thread spawns; static locks; unbounded channels | 132; 49; 78; 31 (N10) | each falls; new code adds none | S05 |
 | **R9** | app-crate files over 800 lines | 16 (N13) | falls as a family moves. A file may stay on a committed list for good, with one line saying why it is one job (`architecture.md` forbids splitting for length alone); what fails is a file that crosses the line without being added by name | S15 |
 | **R10** | logs of acts | 3 (N12) | 1 for the app process, 1 for the tool server, one line shape | S10 |
-| **R11** | module edges inside the app crate; mutual pairs | 223; 11 (N18) | each falls; a new edge or a new mutual pair fails at once; a listed edge that is gone fails until its line is removed | S04 |
+| **R11** | the app crate's module graph, in one committed file: its top-level modules outside the shell, the transports and the compositions; the edges between its modules; mutual pairs | 51; 247; 14 (N18) | each falls, the first to 0; a new module outside the four places, a new edge or a new mutual pair fails at once; a listed module or edge that is gone fails until its line is removed | S04 |
 | **R12** | lists of agent programs outside `agent-programs` | about 29 (N23) | 0 | S17 |
 | **R13** | lists of model providers outside `model-providers` | 12 (N24) | 0 | S23 |
 | **R14** | places that state a tool's kind | 5 (N25) | 1, its line in `tools.json` | S23 |
 | **R15** | test files that answer a catalogue operation by name outside the typed helper | counted when the first family moves | 0 | S04 |
-| **R16** | top-level modules of the app crate that are not the shell, the transports or the compositions | 51 (N18) | 0 | S04 |
+| **R16** | withdrawn: merged into R11, which counts the same modules in the same file | | | |
+
+**Why one ratchet for the app crate, and no rebuild budget.** *Problem:* the review asked whether
+two counts each solve an Atlas problem the other does not. *Alternatives:* keep R11, R16 and Q38;
+merge R16 into R11 and drop Q38 (chosen); keep only R16.
+
+| Alternative | Failure | Cost | Migration | Test | Speed |
+|---|---|---|---|---|---|
+| **A. Keep all three** | 0 | − two committed lists of the same modules, one budget that re-measures I13 | 0 | − three checks over one graph | − a moved module edits two lists |
+| **B. R11 over the whole module graph; Q38 withdrawn** (chosen) | 0: a new module outside the four places still fails at once | + one file, one test | + | + | + a moved module removes its own lines from one file |
+| **C. R16 only** | − a new edge inside the app crate is no longer seen | + | + | 0 | 0 |
+
+*Evidence:* R16's modules are the nodes of the graph whose edges R11 already lists (N18), so one
+committed file holds both, with the four modules that have no edge listed as nodes; in a model of
+the crate graph one added operation rebuilt only its domain's crate and the app, while I13's check
+passed. A word added to `atlas-contract` rebuilds every crate: that is a change of the contract,
+which is rare and reviewed as one-way, not the addition of an operation; I13 is held by `family_boundary.rs` today, so a service crate that
+depended on another would fail before any build was counted. *Would make us switch:* a change that
+rebuilds a service crate it does not touch while I13's check passes; then Q38 returns as a count
+from the build's own list.
 
 ## 5. The fleet fixture
 
@@ -217,6 +237,12 @@ tests that hold the catalogue (T1 to T16, and T21 for acts) are listed in
 | T18 | a composition has no window | a file under `compositions/` names `tauri` | "pass what you need in as a port" |
 | T19 | a service crate is closed | a service crate has a public item its `lib.rs` does not export by name | "make it private, or export it from lib.rs" |
 | T20 | a new domain is a crate | a new top-level module appears in the app crate outside the named places | "a new domain starts as a crate: `pnpm operation:new --domain=<new>`" |
+
+One more holds the files of [detail/persistence.md](detail/persistence.md), section 2.1:
+
+| # | Test | Fails when | Its message says |
+|---|---|---|---|
+| T22 | a file meets another build | for a line of `app-files.toml`, a committed file of format number +1 read by this build is rewritten or deleted (record), its folder is touched (derived), or its lines are dropped without a count (log) | "[T22] `<path>` is a <kind>: a newer file is kept as it is; see persistence.md 2.1" |
 
 Each new gate is proven as `/gate-probe` requires: one planted case that must fail, one that must
 pass, and a check that the inventory it reads is not empty.

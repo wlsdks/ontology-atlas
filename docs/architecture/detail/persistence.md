@@ -62,8 +62,9 @@ scratchpad): no flush 0.003 ms; `fsync` 0.03 ms at the median; a full flush to t
 | **The log folder** | the app log, `panic.log`, a keeper's counts | always | the log sink; a keeper |
 | **Scratch** | files that live for one operation | always | whoever asked `scratch-files` for one |
 
-- The list is a committed file, `app-files.toml`: path pattern, owner module, kind (consent,
-  record, rebuildable, log, scratch), format number, size cap. The inventory test of invariant I11
+- The list is a committed file, `app-files.toml`: path pattern, owner module, kind (record,
+  derived, log, scratch; section 2.1), whether it holds the person's consent, format number, size
+  cap. The inventory test of invariant I11
   reads it: a file the app process can write that is not on the list fails the test.
 - Nothing is written outside these five except through a section of `surface-exceptions.md`.
 - A secret is never in any of them: it is in the keychain.
@@ -82,7 +83,56 @@ what Atlas keeps. (b) One "storage service" every write passes through: a servic
 depend on, against the layering. (c) Chosen: a list and a test. A new file is one line in a diff a
 reviewer sees.
 *Held by.* Generated-and-compared: the test walks the write calls of the app's crates and compares
-with the list ("this path is not in app-files.toml: add its line with an owner and a kind").
+with the list ("[R-PERS-1] this path is not in app-files.toml: add its line with an owner and a
+kind: record, derived, log or scratch").
+
+### 2.1 A file another build of Atlas meets
+
+Stable, beta and development builds share one identifier (`tauri.conf.json:5`), so one app data
+folder, one cache and one keychain item; and an update replaces the app's files while the old
+process runs until relaunch. So a file written by a newer build being read by an older one is an
+ordinary day, not a corner. A file's kind decides what any build does with a format it does not
+know. There are four kinds and no fifth.
+
+| Kind | Another format number means | Unknown fields | Which files |
+|---|---|---|---|
+| **record**: the person's or the folder's truth, consent among it | a larger number: read nothing, write nothing, delete nothing, keep the file and say "written by a newer Atlas". A smaller number: read by its own reader, and rewritten in the new format only by an act the person can see | kept on rewrite | grants, allowances, switches, settings, the act log, the ledger, crash journals, undo records, the vault's sidecar records, frontmatter |
+| **derived**: rebuilt from records or sources | the file lives under a folder named by its format number, so two builds keep two copies and neither discards the other's; a folder no build has opened for 30 days is removed (Q53) | not kept | the derived index, caches, models, a window's place |
+| **log**: lines appended | a line of a larger number is kept and **counted**: the reader shows "N lines from a newer Atlas" beside what it can read, never a shorter log in silence; an unknown "will do" line of the act log is unsettled, never skipped | kept, lines are not rewritten | `activity.jsonl`, `llm-audit.jsonl`, `map-analysis.jsonl`, `rounds-ledger.jsonl`, the act log's lines |
+| **scratch** | not read by another build | not kept | per operation |
+
+A new file names its format in a field called `format`, a whole number from 1. The six spellings
+that exist (`v`, `version`, `schema` as a number and as a string, `contractVersion`, SQLite
+`user_version`) stay in their files, each named in its line of the list.
+
+*Why.* (a) One rule for every file, "a newer file is never rewritten": it is wrong for derived
+files, which must be rebuilt, and for logs, whose new lines are appended beside old ones. (b) A
+separate data folder per channel: a person moving from beta to stable would lose every grant and
+setting, and the update between them would no longer be a downgrade Atlas can meet. (c) Chosen:
+the kind is declared once in the list, and each kind has one behaviour that holds whichever build
+is older. The derived folder per format number is what stops two builds from discarding each
+other's index on every switch, at the price of one more copy on disk.
+*Held by.* The older-build suite (T22): for each line of the list, a committed file of format
+number +1 is read by this build and the kind's behaviour is asserted (bytes unchanged for a record,
+the other folder untouched for derived, the count shown for a log).
+
+**Today, file by file.** Twelve vault sidecar files, four sidecar folders and ten app data kinds
+are written; these break the kind they belong to and change in the slice named:
+
+| File | Kind | Today | Slice |
+|---|---|---|---|
+| `harness-improve/settings.json` | record | another `schema` reads as absent, so defaults with the feature on and a fresh salt are written over the newer file (`harness_improve/runtime/store.rs:186-203`) | S25 |
+| `recheck-pending/<hash>.json` | record | a journal that does not parse is deleted and the documents it would restore stay changed (`git/recheck.rs:802-807`) | S25 |
+| `agent-undo/` records | record | a record this build cannot parse is skipped, so its copies leave the keep set and the next sweep deletes them (`agent-undo/src/undo_store.rs:926-941,996-1004`) | S25 |
+| `last-places.json` | derived | another `v` reads as none, then the next save writes the whole file from that empty read (`vault/last_place.rs:183-206`) | S25 |
+| `project-meaning.json`, `project-sources.json` | record | an added key is malformed, and `repair` of the bindings drops every project's binding (`project-source/src/source_bindings.rs:253-258`) | S25 |
+| the derived index | derived | another `user_version` discards and rebuilds, so two builds rebuild on every switch (`vault-index/src/lifecycle.rs:419-421`) | S25 |
+| `llm-audit.jsonl`, `activity.jsonl` | log | the page skips a line of another `v` with no count, so what left the computer reads shorter (`src/shared/lib/llm-connection/llm-audit-log.ts:172`, `agent-activity-log.ts:37-57`); `llm-audit` also rewrites its last line in place (`llm_audit.rs:293-307`), against R-PERS-2 | S25 |
+| `workshop-cleanup.log` | log | today's act log has no format and no reader; the act log replaces it, and the first build with the act log reads the old file once into it as settled lines | S10 |
+| `connectors.json`, `rounds.json`, `map-check-schedule.json`, `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | record, log | written and parsed by the page, each with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), against "the page reads no note" | S08 |
+
+A file the list does not name yet is named by S04, which writes `app-files.toml` from today's write
+calls; its inventory test fails on day one for each file this table and S04's walk find.
 
 ## 3. Two ways to write
 

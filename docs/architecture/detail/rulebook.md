@@ -8,7 +8,7 @@ date: 2026-12-21
 
 # The rulebook
 
-**Read this first.** Coding agents and people read this file before they change the backend. It
+**Read this first.** Coding agents and people read this file before they change Atlas below the page or the page's joint to it. It
 holds every rule of the architecture in one form: an id, one sentence, where its reason is argued,
 what enforces it, the exact message a violation prints, its state today, and what code it binds.
 A rule is argued in one other file and listed here; no other file restates a rule, it links to
@@ -113,7 +113,7 @@ list.
 | R-CHECK-4 | A pull request names the rules it weakens | the tool lists every new opt-out, list entry and switch; whether the pull request explains each is a person's reading |
 | R-VAL-3 | An input over a limit is refused; a cut output says so | a `.min(` or `.take(` on an input has the same shape as an honest one on other data; the output half is held by the generator test |
 | R-TEST-12 | A property test names its law | whether a name states the law is a judgement |
-| R-ERR-10 | An error is logged once, at the edge where it stops being an error | review: "logged on the way" is not a shape a lint can name; the event macro makes the edge the short path |
+| R-ERR-10 | An error is logged once, at the edge where it stops being an error | review: "logged on the way" is not a shape a lint can name; the `log_line!` macro makes the edge the short path |
 | R-JOINT-1 | Every joint between two parts has a row in this file with its status. | review, because the list of parts is prose today; an architecture test is on the open list |
 | R-JOINT-2 | A joint is called shown only when something supports the joint itself, not its two sides. | review |
 | R-JOINT-3 | One question has one decider; a second part that needs the answer asks the first. | review; the door suite and the fleet gate for the two named cases |
@@ -238,7 +238,7 @@ should only point to it.
 | R-ERR-7 | No `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, indexing or slicing outside tests | errors.md 5 | lint (Clippy with `-D warnings`) | Clippy's own message, then "return defect!(\"what\") for an impossible state" | enforced for `unwrap_used`, `indexing_slicing`, `panic` (`Cargo.toml:62-65`); ratcheted for `expect_used`: er-2 | all |
 | R-ERR-8 | The app unwinds; a panic stops at one of four named edges | errors.md 5 | suite (one planted panic per edge), architecture test (no other `catch_unwind` in a service crate) | "catch_unwind belongs to the four edges of errors.md R-ERR-8" | planned: S05, S10 | new |
 | R-ERR-9 | A `Result` is returned, turned into a value, or dropped through `ignore` with a reason | errors.md 6 | lint (`let_underscore_must_use`), ratchet | "a dropped Result needs a reason: use ignore(result, Dropped::…)" | ratcheted: er-3 | new, then touched |
-| R-ERR-10 | An error is logged once, at the edge where it stops being an error | errors.md 6 | review: "logged on the way" is not a shape a lint can name; the event macro makes the edge the short path | "log at the edge that answers, not here" | planned: S04 | new |
+| R-ERR-10 | An error is logged once, at the edge where it stops being an error | errors.md 6 | review: "logged on the way" is not a shape a lint can name; the `log_line!` macro makes the edge the short path | "log at the edge that answers, not here" | planned: S04 | new |
 | R-ERR-11 | Only the outermost caller retries, by failure class; a failure before the log step leaves no receipt | errors.md 7 | suite (scripted run, door suite) | "retry belongs to the caller: return the failure" | planned: S10, S22 | new |
 | R-ERR-12 | The person reads a sentence the page owns, in three parts; Rust sends none | errors.md 8 | generated-and-compared (a sentence and an agent line per code, four locales) | "code X has no sentence in ko: add failures.X" | planned: S04 | new |
 | R-ERR-13 | An operation's failure reaches an agent as a readable result, never a protocol error | errors.md 10 | suite (engine suite, the tool server's contract tests) | "answer isError with the failure object: a protocol error is for a malformed message" | enforced for the public tools (`answer.rs`); planned for turn tools: S16 | all |
@@ -259,10 +259,10 @@ should only point to it.
 
 | Id | Rule | Why | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|---|
-| R-OBS-1 | A log line is an event: a fixed code and typed fields; free text cannot be logged | observability.md 2 | type (`LogValue`), lint (`disallowed-macros` for the `log` macros and `println!`) | "use event!: free text may carry the person's data" | ratcheted: ob-4 | new, then touched |
+| R-OBS-1 | A log line is an event: a fixed code and typed fields; free text cannot be logged | observability.md 2 | type (`LogValue`), lint (`disallowed-macros` for the `log` macros and `println!`) | "use log_line!: free text may carry the person's data" | ratcheted: ob-4 | new, then touched |
 | R-OBS-2 | Four levels with fixed meanings; an idle app writes no line; a repeated event is counted | observability.md 3 | suite (an idle fixture writes 0 lines in 60 s; a program failing each second writes 2 lines in 10 s) | "this event fires per beat: lower it to debug or count it" | planned: S05 | new |
 | R-OBS-3 | Every log has a cap and is on the list of files | observability.md 4 | generated-and-compared (`app-files.toml`, `persistence.md` R-PERS-10) | "add a cap to app-files.toml, and name what trims it" | enforced for the app log's size (`lib.rs:111`); planned for the rest: S04 | all |
-| R-OBS-4 | Every event an ask causes carries its request id | observability.md 5 | suite (the dispatcher's suite, per operation), type (`event!` inside an ask takes the id from `Ask`) | "this event has no request id: raise it through ask.event!" | planned: S04 | new |
+| R-OBS-4 | Every event an ask causes carries its request id | observability.md 5 | suite (the dispatcher's suite, per operation), type (`log_line!` inside an ask takes the id from `Ask`) | "this event has no request id: raise it through ask.log_line!" | planned: S04 | new |
 | R-OBS-5 | Counts live in memory and are read by one query; nothing is exported | observability.md 6 | architecture test (no outbound host for counters: the outbound inventory test that exists), suite | "counters stay on this computer: read them through diagnostics.counters" | enforced for "no export" (`outbound-inventory.contract.test.ts`); planned for the query: S05 | all |
 | R-OBS-6 | A secret, vault text, a name, a path, a program's error output and an error's text are never logged | observability.md 2 | type (no `LogValue` for text); a contract test greps the generated event list for a field named like text | "this field is text: log an id Atlas made" | planned: S04 | new |
 

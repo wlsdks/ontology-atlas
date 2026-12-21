@@ -11,9 +11,9 @@ date: 2026-12-21
 **In one minute.**
 
 - Everything here stays on the person's computer. Nothing is sent anywhere.
-- A log line is an **event**: a fixed code and typed fields. Free text cannot be logged, so a
+- A log line has a fixed code and typed fields. Free text cannot be logged, so a
   secret, a file's text, a name or a path cannot reach the log by accident.
-- One **request id** joins everything one ask causes: the page's ask, the dispatcher's event, the
+- One **request id** joins everything one ask causes: the page's ask, the dispatcher's log line, the
   door's steps, the act log's lines, the receipt.
 - Four levels with fixed meanings. An idle app writes no line.
 - The log has a size cap and keeps a few old files. Counters live in memory and are read through
@@ -36,12 +36,12 @@ MEASURED at `7cfd84fb46`, app crate, production text: 15 `log::error!`, 37 `warn
 1 `debug!`, each a free format string. `tracing` is in the lock file once, through a dependency;
 no Atlas crate uses it.
 
-## 2. An event, not a sentence
+## 2. A coded line, not a sentence
 
-**R-OBS-1. A log line is an event with a fixed code and typed fields.**
+**R-OBS-1. A log line has a fixed code and typed fields.**
 
 ```rust
-event!(Warn, "lane-read-timed-out", source = SourceKind::SessionList, after_ms = 10_000, request_id);
+log_line!(Warn, "lane-read-timed-out", source = SourceKind::SessionList, after_ms = 10_000, request_id);
 // 2026-12-21T16:40:03.120+09:00 WARN lane-read-timed-out source=session-list after_ms=10000 request_id=0193b2e4…
 ```
 
@@ -50,7 +50,7 @@ event!(Warn, "lane-read-timed-out", source = SourceKind::SessionList, after_ms =
 - A field's type must implement `LogValue`: numbers, booleans, closed enums, ids, codes, durations,
   counts, an OS error number, a process key. It is not implemented for `&str`, `String`, `Path` or
   any error type.
-- One event is one line. A value never contains a line break, by its type.
+- One `log_line!` call is one log line. A value never contains a line break, by its type.
 
 **What is never logged**, and why the type holds it:
 
@@ -68,11 +68,11 @@ knows patterns, not meaning, and misses a name. (c) Chosen: what cannot be passe
 cost is that a developer cannot log an arbitrary string, and that is the point.
 *Held by.* The trait bound ("a log field must be a LogValue: log an id or a closed enum, not
 text"). Clippy `disallowed-macros` for `log::info!`, `warn!`, `error!`, `debug!`, `println!` and
-`eprintln!` in service crates ("use event!: free text may carry the person's data"); a ratchet in
+`eprintln!` in service crates ("use log_line!: free text may carry the person's data"); a ratchet in
 the app crate.
 
 **Why not `tracing`.** It would add spans, subscribers and a second way to log beside the plugin's
-sink, for one need: joining lines. A request id on each event does that. Systems this size that
+sink, for one need: joining lines. A request id on each log line does that. Systems this size that
 keep logs local write flat lines with an id; what would make us switch is a measured need for
 timing nested work across threads that counters cannot show.
 
@@ -89,7 +89,7 @@ timing nested work across threads that counters cannot show.
 
 - **An idle app writes no line.** Nothing at `info` or above is raised per pace of a lane, per read or per
   observation (the same rule as Q2: idle costs nothing).
-- **A repeated event is counted, not repeated.** The same code within 10 s (ob-3) is written once,
+- **A repeated log line is counted, not repeated.** The same code within 10 s (ob-3) is written once,
   then once more as "repeated N times" when it stops or the window ends. A program that fails every
   second cannot fill the file.
 - The level of a failure follows its failure class (`errors.md` R-ERR-10): nobody chooses it.
@@ -100,7 +100,7 @@ timing nested work across threads that counters cannot show.
 
 | Log | Where | Cap | Holds |
 |---|---|---|---|
-| the app log | the system's log folder, `ontology-atlas.log` | 5 MiB a file, 3 old files kept (ob-1, ob-2): 20 MiB at most | events |
+| the app log | the system's log folder, `ontology-atlas.log` | 5 MiB a file, 3 old files kept (ob-1, ob-2): 20 MiB at most | log lines |
 | `panic.log` | the same folder | the last panics, trimmed at start | the panic's place and message as the hook gives it; shown only on this computer |
 | a keeper's file | the same folder, one small file per keeper | replaced, not grown (4 KiB) | counts and codes: bytes held, lines dropped, links made |
 | the act log | app data (it is a record, not a log: `persistence.md`) | Q13 | what the door did, by request id |
@@ -112,7 +112,7 @@ Keeping one old file (today) means a burst erases the lines that explain it. Thr
 
 ## 5. Following one act from press to receipt
 
-**R-OBS-4. Every event an ask causes carries that ask's request id.**
+**R-OBS-4. Every log line an ask causes carries that ask's request id.**
 
 | Step | Who | What is written, with the request id |
 |---|---|---|
@@ -164,7 +164,7 @@ hand.
 - The query `diagnostics.counters` is an ordinary query in the catalogue. Settings shows it under
   "Copy details", next to the button that opens the log folder, which exists today. No route is
   added: `/diagnostics/*` is retired and stays retired.
-- At a clean exit one `info` event writes the totals, so a log tells a session's story.
+- At a clean exit one `info` log line writes the totals, so a log tells a session's story.
 - Counters are numbers and closed labels only. They hold no id of a person's thing.
 - Nothing is exported. There is no telemetry.
 
@@ -176,10 +176,10 @@ integers in memory cost nothing to keep and one query to read.
 
 | Joint | How these rules cross it |
 |---|---|
-| the page | writes no log. A page error reaches Rust as one event with a code and the request id; its text stays in the page's console |
+| the page | writes no log. A page error reaches Rust as one report with a code and the request id; its text stays in the page's console |
 | a run, an agent | their asks carry request ids like any other; the caller kind is a field |
-| a keeper | cannot use the app's sink; writes its own small file with the same event form |
-| the tool server | the same `event!` form on its error output; `activity.jsonl` is its public record |
+| a keeper | cannot use the app's sink; writes its own small file with the same log-line form |
+| the tool server | the same `log_line!` form on its error output; `activity.jsonl` is its public record |
 | failures | the level comes from the failure class; the fields from `errors.md` R-ERR-10 |
 | tests | an in-memory sink; a test asserts on codes and fields, never on text |
 
@@ -187,12 +187,12 @@ integers in memory cost nothing to keep and one query to read.
 
 | Id | Rule | Why | Mechanism | Failure message | State |
 |---|---|---|---|---|---|
-| R-OBS-1 | A log line is an event: a fixed code and typed fields; free text cannot be logged | observability.md 2 | type (`LogValue`), lint (`disallowed-macros` for the `log` macros and `println!`) | "use event!: free text may carry the person's data" | ratcheted: ob-4 |
+| R-OBS-1 | A log line has a fixed code and typed fields; free text cannot be logged | observability.md 2 | type (`LogValue`), lint (`disallowed-macros` for the `log` macros and `println!`) | "use log_line!: free text may carry the person's data" | ratcheted: ob-4 |
 | R-OBS-2 | Four levels with fixed meanings; an idle app writes no line; a repeated event is counted | observability.md 3 | suite (an idle fixture writes 0 lines in 60 s; a program failing each second writes 2 lines in 10 s) | "this event fires per beat: lower it to debug or count it" | planned: S05 |
 | R-OBS-3 | Every log has a cap and is on the list of files | observability.md 4 | generated-and-compared (`app-files.toml`, `persistence.md` R-PERS-10) | "add a cap to app-files.toml, and name what trims it" | enforced for the app log's size (`lib.rs:111`); planned for the rest: S04 |
-| R-OBS-4 | Every event an ask causes carries its request id | observability.md 5 | suite (the dispatcher's suite, per operation), type (`event!` inside an ask takes the id from `Ask`) | "this event has no request id: raise it through ask.event!" | planned: S04 |
+| R-OBS-4 | Every event an ask causes carries its request id | observability.md 5 | suite (the dispatcher's suite, per operation), type (`log_line!` inside an ask takes the id from `Ask`) | "this event has no request id: raise it through ask.log_line!" | planned: S04 |
 | R-OBS-5 | Counts live in memory and are read by one query; nothing is exported | observability.md 6 | architecture test (no outbound host for counters: the outbound inventory test that exists), suite | "counters stay on this computer: read them through diagnostics.counters" | enforced for "no export" (`outbound-inventory.contract.test.ts`); planned for the query: S05 |
-| R-OBS-6 | A secret, vault text, a name, a path, a program's error output and an error's text are never logged | observability.md 2 | type (no `LogValue` for text); a contract test greps the generated event list for a field named like text | "this field is text: log an id Atlas made" | planned: S04 |
+| R-OBS-6 | A secret, vault text, a name, a path, a program's error output and an error's text are never logged | observability.md 2 | type (no `LogValue` for text); a contract test greps the generated log-line list for a field named like text | "this field is text: log an id Atlas made" | planned: S04 |
 
 ## 9. Numbers this file needs
 
@@ -200,7 +200,7 @@ integers in memory cost nothing to keep and one query to read.
 |---|---|---|---|
 | ob-1 | the app log's size per file | 5 MiB (today, `lib.rs:111`) | budget |
 | ob-2 | old app log files kept | 3 (*proposed*; today 1) | budget |
-| ob-3 | the window in which a repeated event is counted | 10 s (*proposed*) | budget |
+| ob-3 | the window in which a repeated log line is counted | 10 s (*proposed*) | budget |
 | ob-4 | free-text log calls in the app crate | 79 (15 error, 37 warn, 26 info, 1 debug) | ratchet, to 0 |
 | ob-5 | lines an idle app writes in 60 s | 0 | budget, test |
 | ob-6 | a keeper's counts file | 4 KiB, replaced (*proposed*) | budget |

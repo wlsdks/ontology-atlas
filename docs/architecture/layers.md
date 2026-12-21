@@ -181,7 +181,7 @@ a dependency that turns two domains into one.
   it is that it only shrinks (VERIFIED `family_boundary.rs:927-929`). Service crates start at zero
   edges (N2); the cheapest moment to keep zero is before the first one.
 - Against C. A crate that depends on every domain is rebuilt by every change and is edited by every
-  act's author: it is the 290-name handler list again (N1), with 189 changes in 30 days to one file.
+  act's author: it is the 293-name handler list again (N1), with 198 changes in 30 days to one file.
 - For D. The core spec decided the three ways domains meet (fact, composition, port; core spec 3.4),
   and they are enough for acts too, as the precisions below show.
 
@@ -332,9 +332,74 @@ One table for a person or an agent, with the test that says so if it is put else
   section 3).
 - **A crate is added by its first user.** No crate in section 3 is created empty.
 
-## 7. What stays open
+## 7. The programs and the page
 
-| Open | Settled by |
+Atlas is one service in four programs and one bundle. Each has one place in this structure.
+
+| Part | What it is | What it may link | How it reaches the rest |
+|---|---|---|---|
+| **The app process** | the Tauri program; the root, the four named places of 4.4, every service crate | everything in section 3 | it owns the window and every fact; the other parts reach it only through a transport of [acts.md](acts.md), section 6 |
+| **The page** | the Vite bundle the window shows | its generated types and the one client of [detail/page-joint.md](detail/page-joint.md) | `invoke` through the dispatcher; signals through one listener. It renders, holds what the person is doing (a selection, an open panel, a draft before it is sent), routes and words. It never computes a fact, reads a note or holds a second copy of an owner's present |
+| **The tool server** (`ontology-atlas-mcp`, crate `mcp-server`) | the program an agent starts for vault tools; shipped inside the app bundle beside the app (`tauri.conf.json:51-53`) | the vault crates it links today (13 of them), `confined-files`, `atlas-contract` for the turn socket's messages; no service crate | an outside agent speaks MCP to it over standard input. It writes vault files itself, through `confined-files` and R-PERS-3's expectation, because the app may not be running; inside a hosted conversation it also forwards turn tools over the turn socket (acts.md 6). `mcp/src/index.js` only starts it |
+| **The keeper** (`agent-keeper`, S20) | one small program per hosted agent | `atlas-contract`, `actor-kit` | the keeper wire ([processes.md](processes.md), 6.3) |
+| **Build programs** | `site-data` and the generators | what they generate from | they run in a build, never on the person's computer, and ship nowhere |
+
+There is no command-line program. A person reaches Atlas through the app, an agent through the
+tool server. If one is added, it is a transport with a caller kind of its own and a row in acts.md's
+table of transports, and it links what the tool server links; no other rule changes.
+
+*Why the page's side is here.* (a) The page's whole architecture in `docs/ARCHITECTURE.md`, this
+package Rust only: the reply's shape, the generated types and what the page may hold are then
+decided in two places, which is how today's 269 direct `invoke` lines and the page's own copies of
+facts came about (N1, N8). (b) The whole page here: routes, its layers and its words are the page's
+own matter and change with screens, not with seams. (c) Chosen: the joint is decided once, on both
+sides, in this package; the page's layout stays where its readers look for it, and points here.
+
+## 8. Each port on each operating system
+
+Atlas ships on macOS, Linux and Windows. A port is one trait with one implementation per operating
+system, in a foundation crate; nothing above it knows which. A port with no implementation on an
+operating system answers `Unknown(NoSource)` (R-STATE-6, in
+[state-and-recovery.md](state-and-recovery.md), section 4).
+
+| Port | macOS | Linux | Windows |
+|---|---|---|---|
+| process key: id and start time | `pbi_start_tvsec` (`work_status/worktrees/lock.rs:118-119`) | `/proc/<pid>/stat` field 22 and `btime`, with the tick rate read from `sysconf(_SC_CLK_TCK)` rather than assumed to be 100 (`lock.rs:152-181`) | `GetProcessTimes` (`lock.rs:134-149`) |
+| signal by key | read the start time, then signal; a window of one system call remains, closed by the exit notice's registration on the same key | `pidfd_open`, compare, `pidfd_send_signal` on the same descriptor: no window | `OpenProcess`, compare, end through the same handle: an open handle stops the id being reused |
+| exit notice | `kqueue` `EVFILT_PROC` `NOTE_EXIT`; the lease owns the registration | a `pidfd` becomes readable at exit | the process handle, waited on by the runtime; dropping the lease unregisters and closes it |
+| ending what a program started | its process group | its process group | **one job object per started program**, closed to end every process in it; the Git runner and the agent start both use it |
+| a graceful end | the terminate signal, then Q22 | the same | none for a console program: the first End is the hard end, and the button says so before the press |
+| the peer of a local socket | `LOCAL_PEERTOKEN`, which pins one process | `SO_PEERPIDFD` (Linux 6.5 and later), else `SO_PEERCRED` and the start time | a named pipe's client process id, opened as a handle and checked for membership of the agent's job object |
+| "under the agent" | parent links in the process table | parent links in `/proc` | membership of the agent's job object; Windows parent ids are not kept current and prove nothing |
+| the awake clock | [detail/joints.md](detail/joints.md), J15 | [detail/joints.md](detail/joints.md), J15 | [detail/joints.md](detail/joints.md), J15 |
+| file notices | FSEvents | inotify; reaching the watch limit is the gap `Overflow` and a full read each pace | `ReadDirectoryChangesW`; a lost batch is the gap `Overflow` |
+| a flushed line | `F_FULLFSYNC` (M14) | `fsync` ([detail/joints.md](detail/joints.md), DC3) | `FlushFileBuffers`; a folder is not flushed (`durable_write.rs:101-104`) |
+| a confined vault write | each path part opened no-follow from held folder handles | the same | the file is opened with reparse points refused, then the open handle's final path (`GetFinalPathNameByHandleW`) is checked inside the granted folder, and the write goes through that handle. The check is on what is written, not on a path opened later |
+| the keychain | the login keychain | the Secret Service; a desktop without one has no keeper and says so | the Credential Manager |
+| machine load | today's sampler | not read: `Unknown(NoSource)` | not read: `Unknown(NoSource)` |
+
+**Not offered yet, and said so.** On Windows: the turn socket and therefore turn tools in a hosted
+conversation, until its pipe peer check exists ("This agent cannot use Atlas's tools on Windows
+yet", in the conversation's header); the keeper, so conversations end when Atlas closes. On Linux,
+the AppImage runs from a mount that goes away when the app exits, so the keeper is copied to app
+data before it starts, as the tool server's stable copy already is (`agent_setup/stable_copy.rs`).
+
+*Why one job object for every started program on Windows.* (a) `taskkill /T` as today: it follows
+parent links, which miss a grandchild whose parent has ended, and a timed-out Git read kills nothing
+(`git/runner.rs:202-203`). (b) A job object for agents only: Git keeps a slot of Q4 held for as long
+as a stuck Git runs (concurrency.md 2.3). (c) Chosen: one mechanism, in `machine-calls`, used by
+every start. *Would make us switch:* a program Atlas must start that refuses to run inside a job.
+
+*Why the Windows vault write is checked after the open.* (a) Port the Unix walk by handle: Windows
+has no `openat`, and doing it through `NtCreateFile` relative handles is native code no other part
+needs. (b) Keep today's path check, then a separate open: a link swapped between the two is
+followed (`vault/write.rs:164-172`). (c) Chosen: refuse reparse points at the open, then check the
+handle itself. *Would make us switch:* a write that passes the final-path check but lands outside
+the granted folder, which the planted-junction test of S27 tries.
+
+## 9. What would change a decision here
+
+| Decision | What would change it |
 |---|---|
 | Whether building and testing an operation in a small crate is faster than in the app crate, and by how much | S04 measures both once; it has not been measured |
 | Whether a composition becomes a crate | core spec 3.4, unchanged: the day a second program needs one |

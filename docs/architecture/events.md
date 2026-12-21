@@ -48,11 +48,11 @@ with a `reset` instead of a partial list (`.claude/rules/surfaces.md`, "Folder w
 
 | Kind | Direction | Carries | May it be lost? | May it arrive twice? |
 |---|---|---|---|---|
-| **Observation** | a source → its lane → a fact owner | one claim about one thing at one time | yes, by the source. A loss is declared as a gap (I16) | yes. The owner's fold gives the same result (section 4) |
+| **Observation** | a source → its lane → a fact owner | one statement about one thing at one time | yes, by the source. A loss is declared as a gap (I16) | yes. The owner's fold gives the same result (section 4) |
 | **Signal** | a fact owner → every subscriber | a topic and a revision (I7, Q8) | yes, and it does not matter: the newest revision replaces older ones | yes; the same revision is ignored |
 | **Query**, **fetch** | a caller → the dispatcher → an owner or a read port | typed input and output | the caller sees a failure or a timeout and may ask again | yes; they change nothing |
 | **Act** | a caller → the dispatcher → the door | typed input, a request id | the caller sees a failure, or a receipt | yes. The request id returns the first receipt (section 5) |
-| **Stream item** | an owner → one attachment | content: terminal bytes, a conversation's events, a folder's rows | no. An item is a body or, when it is larger than Q27, a marker whose body the page reads by a fetch. If the consumer falls behind, the stream stops and resumes from the last acknowledged position, or from a snapshot when the owner no longer holds it | no; items carry a position |
+| **Stream item** | an owner → one attachment | content: terminal bytes, a conversation's turn items, a folder's rows | no. An item is a body or, when it is larger than Q27, a marker whose body the page reads by a fetch. If the consumer falls behind, the stream stops and resumes from the last acknowledged position, or from a snapshot when the owner no longer holds it | no; items carry a position |
 
 A query and a fetch differ only in whether they wait. A **query** reads an owner's present,
 never blocks and needs no thread rule. A **fetch** (Git history, a change list, a note's text, audit
@@ -86,13 +86,13 @@ and is never lost while both ends live.
 
 | Message | From → to | Delivery | Order | Where idempotence comes from | When the receiver is slow or gone |
 |---|---|---|---|---|---|
-| Process snapshot | process lane → `machine-facts`, `agent-facts` | at most once | newest wins | a snapshot replaces the last one | the inbox keeps only the newest (`Coalesce`) |
-| Exit notice | the kernel → process lane → owner | at most once, pushed (M4) | none needed | "ended" is set once and never unset for a process key | the inbox must not lose it: on overflow the lane sends a gap and the next snapshot settles each tracked key |
+| Process full read | process lane → `machine-facts`, `agent-facts` | at most once | newest wins | a full read replaces the last one | the inbox keeps only the newest (`Coalesce`) |
+| Exit notice | the kernel → process lane → owner | at most once, pushed (M4) | none needed | "ended" is set once and never unset for a process key | the inbox must not lose it: on overflow the lane sends a gap and the next full read settles each tracked key |
 | File notice | the watcher → Git lane | at most once; the watcher may drop | none | a dirty mark is a set | a dropped batch is a gap: every worktree of that repository is marked dirty |
 | Session-file record | session lane → `agent-facts` | exactly once per byte range, by the tail cursor (VERIFIED `tail.rs:15-25`: offset and file identity) | file order | the cursor never re-reads a whole line | a tail that skipped bytes says so (`tail.rs:32-34`), which is a gap |
 | Session list | session-list lane → `agent-facts` | at most once | newest wins | a list replaces the last one | a read that fails or times out is "no list", never "an empty list" |
 | Hook word | notice helper → the fold | at most once; two words may swap (core spec 7.6) | none promised | reasons are a set; counts are corrected by a level source ([state-and-recovery.md](state-and-recovery.md) 5) | an unknown word is ignored and counted |
-| Engine event | a conversation's actor → `agent-facts` | at least once, in process | actor order | each carries the conversation's own counter | the inbox keeps the newest status per conversation (`Coalesce`) |
+| Engine status | a conversation's actor → `agent-facts` | at least once, in process | actor order | each carries the conversation's own counter | the inbox keeps the newest status per conversation (`Coalesce`) |
 | Signal | owner → hub → subscriber | at most once per revision; coalesced | revisions only rise | a revision not newer than the one seen is ignored | the hub keeps one slot per topic per subscriber (section 6) |
 | Query reply (fact sheet) | owner → caller | once per ask | the reply names the revisions it was built from | a reply older than what the caller has seen is dropped | the caller's ask fails; nothing is queued |
 | Act | caller → door | at least once from the caller, **effectively once** | per target: one act at a time | the request id and the receipt; the target verified again; the "will do" line | the door answers `busy`; it never queues an act |
@@ -107,7 +107,7 @@ A lane stamps each observation with the awake clock and the wall clock as it arr
 folds it into its present. Three rules make the fold safe:
 
 1. **The same observation twice gives the same present.** Reasons, dirty marks and tracked keys are
-   sets; snapshots and lists replace.
+   sets; full reads and lists replace.
 2. **Two observations a few milliseconds apart give the same present in either order**, except for
    pairs on a committed list with the reason each cannot swap (core spec 3.7 already keeps this list
    for hook words; it becomes the resolver's).
@@ -187,7 +187,7 @@ Nothing in Atlas waits without a bound for a slower party.
 | File | Where | What it is | Read when | Why it is not a second truth |
 |---|---|---|---|---|
 | **Act log** | app data, one file (Q13, R10) | a record: one line before each act, one after | by the person, in the record view; and once at start, to find acts with no result | no fact about the world is ever answered from it. A test reads the code's structure: only the record reader and the door's start step may open it |
-| **Ledger** | the vault, `.ontology-atlas/` | a file of the vault: what standing jobs reserved and did | by the supervisor, to know what is due and what was claimed | it is a vault file, so it is the truth by Atlas's own rule (`surfaces.md`, "Only the vault is shared") |
+| **Ledger** | the vault, `.ontology-atlas/` | a file of the vault: what standing jobs reserved and did | by the supervisor, to know what is due and what was reserved | it is a vault file, so it is the truth by Atlas's own rule (`surfaces.md`, "Only the vault is shared") |
 | **A line per live hosted agent** | app data | which worktrees have a hosted agent now | at start, to find keepers and to say what stopped | already one of the things `local-first.md` lets Atlas keep; a cache, for display only: keepers are found from their sockets |
 | Consent and settings | app data, keychain | the person's choices | always | choices are not facts about the world |
 
@@ -327,7 +327,7 @@ keep anything that could disagree with the person's files.
 | **D. One act log read once at start, and the vault's ledger for runs** (chosen) | ++ an unknown result becomes `Unsettled` and is never repeated | + one file trimmed to Q13 | + cleanup's log is already this shape (`act_log.rs:1-2`) | ++ kill the door after the log line in a test; the next start must not repeat | + the door writes the lines; an act's author writes none |
 
 **Evidence.** Cleanup already writes one line before and one after (`act_log.rs:1-2`). The ledger
-already claims a due time before anything is sent (record `0e82da66`; core spec 8.2). Receipts kept
+already reserves a due time before anything is sent (record `0e82da66`; core spec 8.2). Receipts kept
 only in memory (Q12) do not survive the crash they are needed for. SOURCE runtime S2, S25 and S34 state the same rule from another product: a stop or a delivery counts once it can be
 shown, and a send that is not settled is not sent again.
 
@@ -347,7 +347,7 @@ tells a lie.
 | **C. Bounded, and the oldest is dropped silently** | −− a dropped edge is a wrong status with no trace | + | 0 | − nothing to assert | + |
 | **D. Bounded, with one of three declared rules: coalesce, gap, refuse** (chosen) | ++ a drop is visible as unknown; an act is never queued behind a stall | + | 0 the constructor replaces channel calls as code moves (R8) | ++ fill each inbox in a test and assert its rule | ++ the rule is an argument the author cannot leave out |
 
-**Evidence.** N10 and R8 for today's counts. `activity.rs:101` sets a flag that `:122` clears with
+**Evidence.** N10 and R8 for today's counts. `activity.rs:137` sets a flag that `:170` clears with
 no guard between them, and `git_read.rs:23-28` has no deadline, so one hung Git read makes every
 later activity read answer `None`. SOURCE runtime S4: a bounded queue and a writer per session,
 reads that stop under pressure, and an exit that is never dropped.

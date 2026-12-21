@@ -113,7 +113,7 @@ the cost shows up as hung commands, unbounded memory and state nobody owns.
 | **A. Keep today's mix** | − a hang or a panic can silence a fact for good; memory can grow without bound | − threads per conversation; 72 threads in one reading | ++ | − timing-dependent | − each author chooses again |
 | **B. Shared state behind locks, async everywhere** | − a lock across a wait deadlocks or stalls; ownership stays unclear | + | 0 | − hard to test orderings | 0 |
 | **C. Actors on the existing runtime, one blocking pool, deadlines** (chosen) | ++ bounded everywhere; expiry is an outcome; a failed actor is restarted or its topics say unknown | ++ no thread per conversation or agent; the runtime is the one Tauri already runs | + new crates start under the lint; old code falls by ratchet (R8) | ++ an actor is driven by messages and a test clock | ++ one pattern to learn |
-| **D. An actor framework from a library** (one with supervision exists, SOURCE styles S29) | + | 0 a new dependency in every service crate | 0 | + | 0 its own ideas to learn |
+| **D. An actor framework from a library** (one that restarts failed actors exists, SOURCE styles S29) | + | 0 a new dependency in every service crate | 0 | + | 0 its own ideas to learn |
 | **E. One OS thread per component** | + simple to reason about | −− threads grow with agents | + | 0 | 0 |
 
 **Evidence.** N10's counts. The flag at `activity.rs:37`. The runtime and its parts are already
@@ -129,10 +129,8 @@ Outside evidence for the pattern and for its two sharpest rules:
   bounded sender. The same source names the two hazards rules C3 and C6 exist for: two actors each
   waiting to send into the other's full queue block for ever, and actors that keep each other's
   senders alive never end.
-- SOURCE styles S6, systems S19: a supervisor restarts a child by a declared rule, caps restarts in
-  a window, and then gives up upward instead of looping. Q11 is that cap.
-- SOURCE styles S29: with panics set to abort, a panic ends the program before any supervisor sees
-  it. The release profile keeps unwinding on purpose (VERIFIED `src-tauri/Cargo.toml:335-337`: "a
+- SOURCE styles S6, systems S19: a restart guard (the source calls it a supervisor) restarts a child by a declared rule, caps restarts in a window, and then gives up upward instead of looping. Q11 is that cap.
+- SOURCE styles S29: with panics set to abort, a panic ends the program before any restart guard sees it. The release profile keeps unwinding on purpose (VERIFIED `src-tauri/Cargo.toml:335-337`: "a
   panic inside one command fails that command and leaves the window standing"). The restart guard
   depends on that line; a test that plants a panic in an actor fails if the profile ever changes.
 
