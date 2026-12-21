@@ -314,16 +314,6 @@
       "witness": "openSurfaces"
     },
     {
-      "key": "scripts:runtime:unresolved:scripts/lib/verify-macos/process-lock.mjs:/usr/libexec/PlistBuddy",
-      "reason": "The macOS property-list reader uses an absolute system executable that is absent on non-macOS CI hosts.",
-      "consumer": "scripts/lib/verify-macos/process-lock.mjs",
-      "witness": "/usr/libexec/PlistBuddy",
-      "platforms": [
-        "linux",
-        "win32"
-      ]
-    },
-    {
       "key": "scripts:verification:binaries:scripts/benchmark/benchmark-change-flow.mjs:codex",
       "reason": "Knip follows root script declarations while the verification lane isolates test symbols.",
       "consumer": "scripts/benchmark/benchmark-change-flow.mjs",

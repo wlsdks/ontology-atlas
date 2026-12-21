@@ -256,7 +256,7 @@ mod volume {
         let mut info: libc::statfs = unsafe { std::mem::zeroed() };
         // SAFETY: `path` is NUL-terminated and outlives the call, and `info` is the statfs buffer
         // the call fills.
-        if unsafe { libc::statfs(path.as_ptr(), &mut info) } != 0 {
+        if unsafe { libc::statfs(path.as_ptr(), &raw mut info) } != 0 {
             return false;
         }
         #[allow(
