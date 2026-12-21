@@ -43,9 +43,11 @@ const MARKS_MAX: usize = 4096;
 const DOCUMENT_MAX_BYTES: u64 = 1024 * 1024;
 const EVIDENCE_CHECKED_KEY: &str = "evidence_checked:";
 /// The journal format this build writes; a journal names it in `format`, and one without it is 1.
-const JOURNAL_FORMAT: u64 = 1;
+const JOURNAL_FORMAT: u32 = 1;
 const NEWER_JOURNAL: &str = "recheck-journal-newer: a run journal written by a newer Atlas is kept \
     as it is; open this folder in that Atlas to finish its run";
+const UNRECOVERED_JOURNAL: &str = "recheck-journal-unrecovered: a run that did not finish is put \
+    back before another starts; open the folder's rounds to put it back";
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -410,17 +412,9 @@ enum Journal {
     Damaged,
 }
 
-#[derive(Deserialize)]
-struct JournalFormat {
-    #[serde(default)]
-    format: Option<u64>,
-}
-
 impl Journal {
     fn parse(text: &str) -> Self {
-        let newer = serde_json::from_str::<JournalFormat>(text)
-            .is_ok_and(|named| named.format.is_some_and(|format| format > JOURNAL_FORMAT));
-        if newer {
+        if ::confined_files::written_by_newer_atlas(text, "format", JOURNAL_FORMAT) {
             return Self::Newer;
         }
         serde_json::from_str(text).map_or(Self::Damaged, Self::Run)
@@ -488,6 +482,7 @@ fn open_vault_with_journal(vault_path: &str, journal_dir: &Path) -> Result<Vault
     let mut vault = open_vault(vault_path)?;
     let name = crate::lower_hex::lower_hex(&Sha256::digest(vault.root.as_bytes()));
     vault.journal = Some(journal_dir.join(format!("{name}.json")));
+    ::confined_files::prune_set_aside(journal_dir, std::time::SystemTime::now());
     Ok(vault)
 }
 
@@ -607,8 +602,11 @@ impl Vault {
 
     fn write_pending(&self, pending: &PendingRun) -> Result<(), String> {
         let journal = self.journal.as_ref().ok_or("recheck-journal-missing")?;
-        if matches!(self.read_journal(), Journal::Newer) {
-            return Err(NEWER_JOURNAL.into());
+        match self.read_journal() {
+            Journal::Absent => {}
+            Journal::Newer => return Err(NEWER_JOURNAL.into()),
+            Journal::Run(_) => return Err(UNRECOVERED_JOURNAL.into()),
+            Journal::Damaged => self.set_aside_pending(),
         }
         if let Some(parent) = journal.parent() {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
@@ -631,11 +629,7 @@ impl Vault {
         let Some(journal) = &self.journal else {
             return;
         };
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| since.as_millis());
-        let aside = journal.with_extension(format!("damaged-{stamp}"));
-        if let Err(error) = std::fs::rename(journal, &aside) {
+        if let Err(error) = ::confined_files::set_aside(journal) {
             log::warn!("a recheck journal this build cannot read was left in place: {error}");
         }
     }

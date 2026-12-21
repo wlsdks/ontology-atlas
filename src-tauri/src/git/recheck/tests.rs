@@ -917,3 +917,39 @@ fn a_damaged_recheck_journal_is_set_aside_and_never_deleted() {
         .collect();
     assert_eq!(aside, vec![b"{ cut short".to_vec()]);
 }
+
+#[test]
+fn a_commit_before_recovery_keeps_a_damaged_journal_and_an_unfinished_run() {
+    let (scratch, vault) = vault_in_repository("recheck-commit-before-recovery");
+    let opened = journaled(&scratch, &vault);
+    let journal = opened.journal.clone().unwrap();
+    let folder = journal.parent().unwrap().to_path_buf();
+    fs::create_dir_all(&folder).unwrap();
+    let commit = |pass: &str| {
+        let head = scratch.git(&["rev-parse", "HEAD"]).trim().to_string();
+        commit_documents(
+            &opened,
+            "round-2",
+            pass,
+            &head,
+            "docs: recheck concepts against the code",
+            vec![document("capabilities/pay.md", "pay")],
+            || {},
+        )
+    };
+
+    let unfinished = br#"{"roundId":"round-1","passId":"pass-1","documents":[]}"#;
+    fs::write(&journal, unfinished).unwrap();
+    let refused = commit("pass-2").unwrap_err();
+    assert!(refused.contains("did not finish"), "{refused}");
+    assert_eq!(fs::read(&journal).unwrap(), unfinished);
+
+    fs::write(&journal, b"{ cut short").unwrap();
+    assert!(commit("pass-3").is_ok());
+    let held: Vec<Vec<u8>> = fs::read_dir(&folder)
+        .unwrap()
+        .flatten()
+        .map(|entry| fs::read(entry.path()).unwrap())
+        .collect();
+    assert_eq!(held, vec![b"{ cut short".to_vec()]);
+}
