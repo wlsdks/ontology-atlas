@@ -313,3 +313,78 @@ fn a_relation_batch_reads_every_row_before_it_writes_one() {
         "{lines:?}"
     );
 }
+
+fn revised_answers() -> Value {
+    ["scope", "domains", "abilities", "evidence", "impact"]
+        .map(|id| json!({"id": id, "status": "visible-gap", "answer": "Still open.", "gap": "not read yet"}))
+        .into()
+}
+
+/// A finalize whose receipt cannot be written after its answers landed says what is written, what
+/// is not, and the call that finishes it; that call, made once the receipt file is repaired, is not
+/// refused for the answers this one wrote. Once for the first answers, once over answers a guard
+/// names.
+#[test]
+fn a_finalize_stopped_after_its_body_names_what_landed_and_the_call_that_finishes_it() {
+    for over_answers in [false, true] {
+        let code = tempfile::tempdir().expect("code");
+        std::fs::write(code.path().join("README.md"), "# Shop\n").expect("plant");
+        let mut vault = Vault::start(&[("shop.md", SHOP), ("domains/sales.md", SALES)], &[]);
+        let bound = vault.call(
+            "connect_project_source",
+            &json!({"projectSlug": "shop", "rootPath": code.path().to_string_lossy(), "confirm": true}),
+        );
+        assert_eq!(bound.body["ok"], true, "{:?}", bound.body);
+        let mut arguments = json!({"projectSlug": "shop", "answers": open_answers()});
+        if over_answers {
+            let first = vault.call("finalize_project_meaning", &arguments);
+            assert_eq!(first.body["ok"], true, "{:?}", first.body);
+            arguments = json!({
+                "projectSlug": "shop",
+                "answers": revised_answers(),
+                "expected_revision": revision(&mut vault, "shop"),
+            });
+        }
+        let before = activity_lines(&vault).len();
+        vault.plant("vault/.ontology-atlas/project-meaning.json", "{");
+
+        let stopped = vault.call("finalize_project_meaning", &arguments);
+        let message = stopped.body["error"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        let text = vault.file("vault/shop.md").expect("the project");
+        let landed = if over_answers {
+            "Still open."
+        } else {
+            "Not answered yet."
+        };
+        assert!(text.contains(landed), "{text}");
+        assert!(stopped.is_error, "{:?}", stopped.body);
+        for said in [
+            "Written: the `## Competency answers` section of \"shop\"",
+            "Not written: its meaning receipt",
+        ] {
+            assert!(message.contains(said), "{over_answers}: {message}");
+        }
+        let lines = activity_lines(&vault);
+        assert_eq!(lines.len(), before + 1, "{lines:?}");
+        assert_eq!(lines[before]["tool"], "finalize_project_meaning");
+
+        // A guarded call is handed the revision it wrote; the first answers, read again.
+        let now = revision(&mut vault, "shop");
+        let named = now.as_str().is_some_and(|now| message.contains(now));
+        assert_eq!(named, over_answers, "{over_answers}: {message}");
+        std::fs::remove_file(vault.path("vault/.ontology-atlas/project-meaning.json"))
+            .expect("repair");
+        let finished = vault.call(
+            "finalize_project_meaning",
+            &json!({"projectSlug": "shop", "expected_revision": now}),
+        );
+        assert_eq!(
+            finished.body["ok"], true,
+            "{over_answers}: {:?}",
+            finished.body
+        );
+    }
+}

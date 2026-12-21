@@ -4,8 +4,9 @@
 //!
 //! Given `answers`, the server renders the section itself and replaces only that section of the
 //! body as it is now; without them it certifies the body as it stands. A call that certifies the body
-//! or replaces answers already there names the revision of the text it read. Every refusal is made before anything is written, except one that cannot be:
-//! once the body is on disk the audit line is left, whatever the receipt write then does.
+//! or replaces answers already there names the revision of the text it read. Every refusal is made
+//! before anything is written, except the binding's and the receipt's after the body is on disk:
+//! the audit line is left, and the failure says what is written and the call that finishes.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -422,6 +423,67 @@ fn read_call(arguments: &Arguments) -> Result<Call, ToolError> {
     })
 }
 
+/// The write a finalize stopped at, after the project's body may have been written.
+enum Stopped {
+    AtBinding,
+    AtReceipt { binding_written: bool },
+}
+
+/// What a finalize had written when its binding or its receipt could not be: the body or not, and
+/// the revision the call may answer for it.
+struct Unfinished<'a> {
+    slug: &'a str,
+    /// `Some` once this call wrote the body, with its revision where a guard proved it was read.
+    body: Option<Option<Revision>>,
+}
+
+impl Unfinished<'_> {
+    /// `cause`, with what is written, what is not, and the call that finishes the finalize. A call
+    /// that wrote the body names the revision it left or the read that gives it, so the call that
+    /// finishes is not refused for the answers this one wrote.
+    fn answer(&self, cause: &ToolError, stopped: Stopped) -> ToolError {
+        let slug = self.slug;
+        let mut written: Vec<String> = Vec::new();
+        if self.body.is_some() {
+            written.push(format!("the `## Competency answers` section of \"{slug}\""));
+        }
+        if matches!(
+            stopped,
+            Stopped::AtReceipt {
+                binding_written: true
+            }
+        ) {
+            written.push("its source binding, measured again".to_string());
+        }
+        let written = if written.is_empty() {
+            "nothing".to_string()
+        } else {
+            written.join(" and ")
+        };
+        let not_written = match stopped {
+            Stopped::AtBinding => "its source binding and its meaning receipt",
+            Stopped::AtReceipt { .. } => "its meaning receipt",
+        };
+        let next = match self.body {
+            None => format!("call {TOOL} again as sent."),
+            Some(Some(revision)) => format!(
+                "call {TOOL} with {{\"projectSlug\":\"{slug}\",\"expected_revision\":\"{revision}\"}} and no `answers`: the body holds them."
+            ),
+            Some(None) => format!(
+                "read \"{slug}\" with get_concepts and call {TOOL} with its revision as `expected_revision` and no `answers`: the body holds them."
+            ),
+        };
+        let cause_text = cause.message().trim_end();
+        let stop = if cause_text.ends_with('.') { "" } else { "." };
+        ToolError::new(
+            cause.code(),
+            format!(
+                "{cause_text}{stop} {TOOL} stopped before it was done. Written: {written}. Not written: {not_written}, so \"{slug}\" is not finalized. Once that is repaired, {next}"
+            ),
+        )
+    }
+}
+
 /// What a finalize stands for of `source`: the body it certifies, or the answers it replaces. `None`
 /// for the first answers of a project, which replace no text.
 fn replaced_by(answers: Option<&SentAnswers>, source: &SourceDocument) -> Option<Replaced> {
@@ -651,13 +713,20 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             body_landed = Some(landed);
         }
     }
+    // The body is on disk; the finalize is done once the binding and the receipt are too, and a
+    // failure of either says what landed and the call that finishes it.
+    let unfinished = Unfinished {
+        slug: &slug,
+        body: body_landed.as_ref().map(|_| left_revision),
+    };
     if let Some(measured) = &remeasured {
         #[expect(
             clippy::disallowed_methods,
             reason = "`call` holds this write's Permit"
         )]
-        write_source_binding(vault, &measured.binding(&slug), false)
-            .map_err(|failure| binding_failure(TOOL, failure))?;
+        write_source_binding(vault, &measured.binding(&slug), false).map_err(|failure| {
+            unfinished.answer(&binding_failure(TOOL, failure), Stopped::AtBinding)
+        })?;
     }
     let source_fingerprint = remeasured
         .as_ref()
@@ -680,7 +749,12 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             measured_at: &measured_at,
         },
     )
-    .map_err(|failure| ToolError::failed(failure.0))?;
+    .map_err(|failure| {
+        let stopped = Stopped::AtReceipt {
+            binding_written: remeasured.is_some(),
+        };
+        unfinished.answer(&ToolError::failed(failure.0), stopped)
+    })?;
 
     let assessment = if remeasured.is_some() {
         // The vault as the writes left it; the documents the answers were judged with, which hold
@@ -738,4 +812,49 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         output: landed_output(&answer),
         record,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Stopped, Unfinished};
+    use crate::error::ToolError;
+
+    #[test]
+    fn a_finalize_stopped_at_its_binding_says_nothing_landed_and_to_call_again_as_sent() {
+        let unfinished = Unfinished {
+            slug: "shop",
+            body: None,
+        };
+        let said = unfinished.answer(&ToolError::failed("disk full"), Stopped::AtBinding);
+        let message = said.message();
+        assert!(message.starts_with("disk full. "), "{message}");
+        assert!(message.contains("Written: nothing."), "{message}");
+        assert!(
+            message.contains("Not written: its source binding and its meaning receipt"),
+            "{message}"
+        );
+        assert!(
+            message.ends_with("call finalize_project_meaning again as sent."),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_finalize_stopped_at_its_receipt_names_the_binding_it_measured_again() {
+        let unfinished = Unfinished {
+            slug: "shop",
+            body: Some(None),
+        };
+        let stopped = Stopped::AtReceipt {
+            binding_written: true,
+        };
+        let message = unfinished.answer(&ToolError::failed("x."), stopped);
+        assert!(
+            message.message().contains(
+                "Written: the `## Competency answers` section of \"shop\" and its source binding, measured again."
+            ),
+            "{}",
+            message.message()
+        );
+    }
 }
