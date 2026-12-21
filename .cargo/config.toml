@@ -1,0 +1,7 @@
+# Supply-chain setting; SECURITY.md, "Dependency installs", explains it.
+#
+# Cargo resolves no crate version published less than seven days ago, the cool-down
+# `minimumReleaseAge` gives the pnpm lockfiles. A build from the committed `Cargo.lock` resolves
+# nothing and is not affected.
+[registry]
+global-min-publish-age = "7 days"

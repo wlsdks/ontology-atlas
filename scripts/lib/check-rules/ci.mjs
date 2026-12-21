@@ -45,6 +45,27 @@ export const CI_PLANNER_SURFACE_PATTERNS = Object.freeze([
   /^\.github\/actions\/setup-playwright\/action\.yml$/,
 ]);
 
+/**
+ * Every path the CI planner has a namespace for. `classify-change.mjs` plans the whole set and its
+ * own test fails for a tracked path outside this list, so a new root file or top-level folder is
+ * named here in the change that adds it.
+ */
+export const PLANNED_PATHS = Object.freeze([
+  /^(?:app|assets|docs|docs-i18n|examples|mcp|messages|patches|public|samples|script|scripts|src|src-tauri|templates|tests)\//,
+  /^\.(?:agents|claude|codex|github|githooks)\//,
+  /^\.(?:env\.example|gitattributes|gitignore|mcp\.json(?:\.example)?|nvmrc)$/,
+  /^(?:AGENTS|CLAUDE|CODE_OF_CONDUCT|CONTRIBUTING|NOTICE|README(?:\.(?:ja|ko|zh))?|SECURITY)\.md$/,
+  /^LICENSE$/,
+  /^(?:eslint\.config\.mjs|index\.html|package\.json|playwright\.config\.ts|pnpm-lock\.yaml|pnpm-workspace\.yaml|rust-toolchain\.toml|tsconfig(?:\.[^/]+)?\.json|vite\.config\.ts|vitest\.config\.ts|vitest\.setup\.ts)$/,
+  // Cargo's settings for every crate; `rust-impact.mjs` starts each Rust lane on it.
+  /^\.cargo\/config\.toml$/,
+  // A third-party directory reads this at the repository root and nothing here builds from it,
+  // so it is known and drives no lane. `glama.json` names who may maintain the Glama listing.
+  /^glama\.json$/,
+]);
+
+const OUTSIDE_THE_PLANNED_PATHS = new RegExp(`^(?!${PLANNED_PATHS.map((known) => `(?:${known.source})`).join('|')})`);
+
 export const rules = [
   {
     order: 50,
@@ -70,6 +91,12 @@ export const rules = [
     command: 'pnpm test:ci:impact',
     reason: 'CI impact planner, executor, or workflow wiring changed',
     matches: [...CI_PLANNER_SURFACE_PATTERNS, ...BROWSER_EXECUTION_SURFACE_PATTERNS],
+  },
+  {
+    order: 71,
+    command: 'pnpm test:ci:impact',
+    reason: 'the CI planner names no namespace for this path, so its test fails in CI: add the path to PLANNED_PATHS',
+    matches: [OUTSIDE_THE_PLANNED_PATHS],
   },
   {
     order: 75,
