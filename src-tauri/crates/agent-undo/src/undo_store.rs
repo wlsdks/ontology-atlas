@@ -17,7 +17,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use confined_files::fault_points::{Operation, perform};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::content_store::{ContentStore, content_hash};
 use crate::conversation_record::{
@@ -50,6 +50,53 @@ const STORE_KEY_HEX: usize = 16;
 const MAX_CONVERSATION_ID_CHARS: usize = 200;
 /// How many times a turn's start scans again when the state moved during its scan.
 const BEGIN_ATTEMPTS: usize = 4;
+/// The record format this build writes; a record names it in `format`, and one without it is 1.
+const RECORD_FORMAT: u64 = 1;
+
+/// A conversation record of a larger `format`: this build reads, rewrites and sweeps none of it.
+#[derive(Debug)]
+struct WrittenByNewerAtlas;
+
+impl std::fmt::Display for WrittenByNewerAtlas {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("the record was written by a newer Atlas and is kept as it is")
+    }
+}
+
+impl std::error::Error for WrittenByNewerAtlas {}
+
+#[derive(Deserialize)]
+struct RecordFormat {
+    #[serde(default)]
+    format: Option<u64>,
+}
+
+enum StoredRecord {
+    Readable(ConversationRecord),
+    Newer,
+    Damaged(serde_json::Error),
+}
+
+impl StoredRecord {
+    fn parse(bytes: &[u8]) -> Self {
+        let newer = serde_json::from_slice::<RecordFormat>(bytes)
+            .is_ok_and(|named| named.format.is_some_and(|format| format > RECORD_FORMAT));
+        if newer {
+            return Self::Newer;
+        }
+        match serde_json::from_slice(bytes) {
+            Ok(record) => Self::Readable(record),
+            Err(error) => Self::Damaged(error),
+        }
+    }
+}
+
+/// The records a prune judges. A newer build's record names copies this build cannot read, so
+/// while one is here no copy is swept.
+struct Records {
+    readable: Vec<(PathBuf, ConversationRecord)>,
+    holds_newer: bool,
+}
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -577,7 +624,13 @@ impl UndoStore {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error.into()),
         };
-        let record: ConversationRecord = serde_json::from_slice(&text)?;
+        let record = match StoredRecord::parse(&text) {
+            StoredRecord::Readable(record) => record,
+            StoredRecord::Newer => {
+                return Err(std::io::Error::other(WrittenByNewerAtlas).into());
+            }
+            StoredRecord::Damaged(error) => return Err(error.into()),
+        };
         Ok((record.conversation_id == conversation_id).then_some(record))
     }
 
@@ -922,24 +975,39 @@ impl UndoStore {
         self.prune(&mut state)
     }
 
-    fn records(&self) -> Vec<(PathBuf, ConversationRecord)> {
-        let Ok(entries) = fs::read_dir(self.dir.join(CONVERSATIONS_FOLDER)) else {
-            return Vec::new();
+    fn records(&self) -> Records {
+        let mut records = Records {
+            readable: Vec::new(),
+            holds_newer: false,
         };
-        entries
+        let Ok(entries) = fs::read_dir(self.dir.join(CONVERSATIONS_FOLDER)) else {
+            return records;
+        };
+        for path in entries
             .flatten()
-            .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
-            .filter_map(|entry| {
-                let record = serde_json::from_slice(&fs::read(entry.path()).ok()?).ok()?;
-                Some((entry.path(), record))
-            })
-            .collect()
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        {
+            let Ok(bytes) = fs::read(&path) else {
+                continue;
+            };
+            match StoredRecord::parse(&bytes) {
+                StoredRecord::Readable(record) => records.readable.push((path, record)),
+                StoredRecord::Newer => records.holds_newer = true,
+                StoredRecord::Damaged(_) => {}
+            }
+        }
+        records
     }
 
     /// Keeps the newest record always, then each next-newest while it changed within the kept days
-    /// and the copies the kept records name beyond the vault as it stands fit the byte budget.
+    /// and the copies the kept records name beyond the vault as it stands fit the byte budget. A
+    /// newer build's record is never pruned, and while one is here no copy is swept.
     fn prune(&self, state: &mut VaultState) -> Result<(), UndoError> {
-        let mut records = self.records();
+        let Records {
+            readable: mut records,
+            holds_newer,
+        } = self.records();
         records.sort_by_key(|(_, record)| std::cmp::Reverse(record.updated_at_ms));
         let content = self.content(state);
         let kept = {
@@ -975,7 +1043,7 @@ impl UndoStore {
         for (path, _) in &dropped {
             perform(Operation::Remove, path, || fs::remove_file(path))?;
         }
-        if dropped.is_empty() && state.dropped_versions < SWEEP_AFTER_DROPPED {
+        if holds_newer || (dropped.is_empty() && state.dropped_versions < SWEEP_AFTER_DROPPED) {
             return Ok(());
         }
         let mut keep: HashSet<&str> = records
@@ -1284,5 +1352,51 @@ impl UndoStore {
     /// Whether the file at `path` holds the bytes named `hash` now, `None` meaning it is absent.
     fn holds(&self, path: &str, hash: Option<&String>) -> bool {
         current_hash(&self.root, path, None).is_ok_and(|held| held.as_ref() == hash)
+    }
+}
+
+#[cfg(test)]
+mod newer_record_tests {
+    use super::*;
+
+    const NEWER_RECORD: &[u8] =
+        include_bytes!("../../../tests/fixtures/format-plus-one/agent-undo/conversation.json");
+    const NEWER_TURN_TEXT: &str = "written in a newer Atlas turn\n";
+
+    fn agent_turn(store: &UndoStore, vault: &Path, conversation: &str, path: &str, text: &str) {
+        let turn = store.begin_turn(conversation, false).unwrap().turn_id;
+        fs::write(vault.join(path), text).unwrap();
+        store.end_turn(conversation, &turn, false).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+
+    #[test]
+    fn a_newer_undo_record_is_kept_as_it_is() {
+        let vault_dir = tempfile::tempdir().unwrap();
+        let stores = tempfile::tempdir().unwrap();
+        let vault = fs::canonicalize(vault_dir.path()).unwrap();
+        fs::write(vault.join("a.md"), "start\n").unwrap();
+        let store = UndoStore::new(stores.path(), &vault).with_retention(0, u64::MAX);
+        agent_turn(&store, &vault, "older", "c.md", "c\n");
+        agent_turn(&store, &vault, "newer", "a.md", NEWER_TURN_TEXT);
+        let newer = store.record_path("newer");
+        fs::write(&newer, NEWER_RECORD).unwrap();
+        agent_turn(&store, &vault, "middle", "e.md", "e\n");
+        fs::write(vault.join("a.md"), "a person's text\n").unwrap();
+        agent_turn(&store, &vault, "latest", "d.md", "d\n");
+
+        assert_eq!(fs::read(&newer).unwrap(), NEWER_RECORD);
+        let content = ContentStore::open(store.dir.join(CONTENT_FOLDER));
+        for kept in ["start\n", NEWER_TURN_TEXT] {
+            assert!(
+                content.keeps(&content_hash(kept.as_bytes())),
+                "the copy the newer record names is kept: {kept:?}"
+            );
+        }
+        assert!(matches!(
+            store.changes("newer"),
+            Err(UndoError::Io(error)) if error.to_string().contains("newer Atlas")
+        ));
+        assert_eq!(fs::read(&newer).unwrap(), NEWER_RECORD);
     }
 }

@@ -3,7 +3,8 @@
 //! The file holds the absolute folder; the sidecar's own `.gitignore`, which `confined-files` puts
 //! there with the folder, keeps it out of the repository.
 //! A file that does not parse is never treated as empty: replacing it would destroy another
-//! project's measurement.
+//! project's measurement. One of a larger `contractVersion` was written by a newer Atlas and is
+//! never replaced, not even by `repair`.
 
 use std::path::Path;
 
@@ -95,15 +96,26 @@ fn read_binding(value: &Value, kept: OrderedJson) -> Option<StoredBinding> {
     })
 }
 
-struct Parsed {
-    bindings: Vec<StoredBinding>,
+enum Parsed {
+    Current(Vec<StoredBinding>),
+    Newer,
+    Malformed,
 }
 
-fn parse_state(text: &str) -> Option<Parsed> {
-    let value: Value = serde_json::from_str(text).ok()?;
-    if value.get("contractVersion")?.as_u64() != Some(u64::from(SOURCE_RECEIPT_VERSION)) {
-        return None;
+fn parse_state(text: &str) -> Parsed {
+    let Ok(value) = serde_json::from_str::<Value>(text) else {
+        return Parsed::Malformed;
+    };
+    match value.get("contractVersion").and_then(Value::as_u64) {
+        Some(version) if version > u64::from(SOURCE_RECEIPT_VERSION) => Parsed::Newer,
+        Some(version) if version == u64::from(SOURCE_RECEIPT_VERSION) => {
+            current_bindings(&value, text).map_or(Parsed::Malformed, Parsed::Current)
+        }
+        _ => Parsed::Malformed,
     }
+}
+
+fn current_bindings(value: &Value, text: &str) -> Option<Vec<StoredBinding>> {
     let listed = value.get("bindings")?.as_array()?;
     let OrderedJson::List(kept) = serde_json::from_str::<OrderedJson>(text)
         .ok()?
@@ -112,12 +124,11 @@ fn parse_state(text: &str) -> Option<Parsed> {
     else {
         return None;
     };
-    let bindings = listed
+    listed
         .iter()
         .zip(kept)
         .map(|(binding, kept)| read_binding(binding, kept))
-        .collect::<Option<Vec<_>>>()?;
-    Some(Parsed { bindings })
+        .collect()
 }
 
 /// The file's text before it is judged, for a reader with its own rule of what it trusts.
@@ -137,8 +148,16 @@ pub(crate) fn read_source_state_text(vault: &Path) -> SourceStateText {
     }
 }
 
+/// Which build's format the file holds; a newer one's is replaced by no write of this build.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Format {
+    ThisBuilds,
+    Newer,
+}
+
 struct Snapshot {
     read: BindingsRead,
+    format: Format,
     /// What a write made from this read replaces.
     replaces: Replaces,
 }
@@ -150,12 +169,14 @@ fn snapshot(vault: &Path) -> Snapshot {
         Err(SidecarError::Unsafe(_)) => {
             return Snapshot {
                 read: BindingsRead::UnsafePath,
+                format: Format::ThisBuilds,
                 replaces: Replaces::Unreadable,
             };
         }
         Err(_) => {
             return Snapshot {
                 read: BindingsRead::Malformed,
+                format: Format::ThisBuilds,
                 replaces: Replaces::Unreadable,
             };
         }
@@ -163,15 +184,18 @@ fn snapshot(vault: &Path) -> Snapshot {
     let Some(stored) = stored else {
         return Snapshot {
             read: BindingsRead::Missing,
+            format: Format::ThisBuilds,
             replaces: Replaces::NoFile,
         };
     };
-    let read = match parse_state(&stored.text) {
-        Some(parsed) => BindingsRead::Ok(parsed.bindings),
-        None => BindingsRead::Malformed,
+    let (read, format) = match parse_state(&stored.text) {
+        Parsed::Current(bindings) => (BindingsRead::Ok(bindings), Format::ThisBuilds),
+        Parsed::Newer => (BindingsRead::Malformed, Format::Newer),
+        Parsed::Malformed => (BindingsRead::Malformed, Format::ThisBuilds),
     };
     Snapshot {
         read,
+        format,
         replaces: Replaces::Read(stored.revision),
     }
 }
@@ -241,13 +265,16 @@ fn commit(
 }
 
 /// Replaces this project's binding and keeps every other. A malformed file blocks the write unless
-/// `repair` states the intent to discard it.
+/// `repair` states the intent to discard it; a newer build's file blocks it always.
 pub fn write_source_binding(
     vault: &Path,
     binding: &NewBinding,
     repair: bool,
 ) -> Result<(), BindingWriteFailure> {
     let current = snapshot(vault);
+    if current.format == Format::Newer {
+        return Err(BindingWriteFailure::Malformed);
+    }
     let kept: Vec<&StoredBinding> = match &current.read {
         BindingsRead::UnsafePath => return Err(BindingWriteFailure::UnsafePath),
         BindingsRead::Malformed if !repair => return Err(BindingWriteFailure::Malformed),
@@ -388,5 +415,33 @@ mod tests {
         );
         write_source_binding(vault.path(), &binding("a"), true).expect("repair writes");
         assert_eq!(read_source_bindings(vault.path()).bound_to("a").len(), 1);
+    }
+
+    const NEWER_SOURCES: &[u8] =
+        include_bytes!("../../../tests/fixtures/format-plus-one/project-sources.json");
+
+    #[test]
+    fn a_newer_project_sources_file_is_kept_as_it_is() {
+        let vault = tempfile::tempdir().expect("vault");
+        let sidecar = vault.path().join(".ontology-atlas");
+        std::fs::create_dir(&sidecar).expect("folder");
+        let path = sidecar.join(SOURCE_STATE_FILENAME);
+        std::fs::write(&path, NEWER_SOURCES).expect("a newer build's bindings");
+        assert!(matches!(
+            read_source_bindings(vault.path()),
+            BindingsRead::Malformed
+        ));
+        for repair in [false, true] {
+            assert_eq!(
+                write_source_binding(vault.path(), &binding("a"), repair),
+                Err(BindingWriteFailure::Malformed),
+                "repair: {repair}"
+            );
+        }
+        assert_eq!(
+            remove_source_bindings(vault.path(), "atlas"),
+            Err(BindingWriteFailure::Malformed)
+        );
+        assert_eq!(std::fs::read(&path).expect("kept"), NEWER_SOURCES);
     }
 }
