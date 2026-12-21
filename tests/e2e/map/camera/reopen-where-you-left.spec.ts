@@ -226,6 +226,7 @@ for (const view of ["flat", "hex", "neural"] as const) {
     await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.5);
     await page.mouse.wheel(0, -300);
     await expect.poll(async () => Boolean((await recordOf(page))?.cameras[view]), { timeout: 10_000 }).toBe(true);
+    // measurement window: criterion 3 waits 200 ms after the gesture, past the 150 ms write rule.
     await page.waitForTimeout(200);
     if (view !== "hex") await waitForMapStill(page, { what: view === "neural" ? "dome" : "camera" });
     const stored = (await recordOf(page))!;
@@ -393,6 +394,7 @@ test("a wheel gesture sends one write within 150 ms and a frame of its end, with
   const lastInput = await page.evaluate(() => performance.now());
   const target = await page.evaluate(() => (window as unknown as { __atlasMap: { cameraTarget: () => { x: number; y: number; scale: number } } }).__atlasMap.cameraTarget());
   await expect.poll(async () => (await lastPlaceWrites(page)).length, { timeout: 5_000 }).toBe(before + 1);
+  // measurement window: "exactly one write" needs a span after the first in which a second could land.
   await page.waitForTimeout(300);
   const writes = (await lastPlaceWrites(page)).slice(before);
   expect(writes, "exactly one write for the gesture").toHaveLength(1);
