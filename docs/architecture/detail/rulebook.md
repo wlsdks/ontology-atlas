@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-271 rows: 20 enforced, 13 ratcheted, 228 planned, 10 withdrawn
+273 rows: 20 enforced, 13 ratcheted, 230 planned, 10 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
@@ -42,7 +42,7 @@ from its rows:
 | FACT | 0 | 0 | 11 | 0 | 11 |
 | EVT | 0 | 0 | 10 | 0 | 10 |
 | PROC | 0 | 0 | 12 | 0 | 12 |
-| TURN | 0 | 0 | 13 | 0 | 13 |
+| TURN | 0 | 0 | 15 | 0 | 15 |
 | BOT | 0 | 0 | 13 | 0 | 13 |
 | invariant | 1 | 0 | 16 | 0 | 17 |
 | concurrency | 0 | 0 | 6 | 0 | 6 |
@@ -113,15 +113,16 @@ column; a row that names two slices is listed under both.
 | S09 | R-EVT-2, R-EVT-4, I4, R7 |
 | S10 | R-NAME-5, R-CFG-2, R-ERR-1, R-ERR-8, R-ERR-11, R-LIFE-3, R-PERS-4, R-PERS-5, R-STATE-2, R-PAGE-16, R-PAGE-17, R-PAGE-18, R-PAGE-19, R-PAGE-20, R-JOINT-3, R-FACT-5, R-EVT-6, R-EVT-10, R-PROC-3, I2, I5, I6, I14, C6, T7, T9, T10, T21, R5, R10 |
 | S11 | R5 |
+| S13 | R-TURN-14 |
 | S14 | R-FLAG-3 |
 | S15 | R-SIZE-1, R-PAGE-22, R-TURN-1, R-TURN-2, R9 |
-| S16 | R-ERR-13, R-LIFE-8, R-PROC-4, R-TURN-4, R-TURN-5, R-TURN-6, R-TURN-7, R-TURN-8, R-TURN-9, R-TURN-11, R-TURN-13, I8, R6 |
-| S17 | R-NAME-15, R-VAL-1, R-EVT-9, R-TURN-3, T11, T13, R12 |
+| S16 | R-ERR-13, R-LIFE-8, R-PROC-4, R-TURN-4, R-TURN-5, R-TURN-6, R-TURN-7, R-TURN-8, R-TURN-9, R-TURN-11, R-TURN-14, R-TURN-13, I8, R6 |
+| S17 | R-NAME-15, R-VAL-1, R-EVT-9, R-TURN-3, R-TURN-14, R-TURN-15, T11, T13, R12 |
 | S18 | I8 |
 | S19 | R-TEST-2, R-STATE-3, R-TURN-11, R-BOT-1, R-BOT-3, R-BOT-7, R-BOT-8, R-BOT-11, I15 |
 | S20 | R-LIFE-4, R-PROC-5, R-PROC-6, R-PROC-9, R-PROC-12, R-TURN-11, R-TURN-12, I12 |
 | S21 | R-PROC-7, R-PROC-8, R-PROC-10, R-PROC-11, R-TURN-10 |
-| S22 | R-ERR-11, R-STATE-1, R-STATE-4, R-STATE-5, R-FACT-6, R-BOT-2, R-BOT-4, R-BOT-5, R-BOT-6, R-BOT-9, R-BOT-10, R-BOT-12 |
+| S22 | R-ERR-11, R-STATE-1, R-STATE-4, R-STATE-5, R-FACT-6, R-TURN-14, R-BOT-2, R-BOT-4, R-BOT-5, R-BOT-6, R-BOT-9, R-BOT-10, R-BOT-12 |
 | S23 | R-BOT-13, T12, T14, R13, R14 |
 | S25 | I11, T22 |
 
@@ -438,6 +439,8 @@ commit.
 | R-TURN-10 | [turn-engine.md 2.5](../turn-engine.md) | suite: a restart under a turn with an open request | "[R-TURN-10] request `r7` ran again after a restart: answer it interrupted" | planned, S21 | new |
 | R-TURN-11 | [turn-engine.md 2.3.1](../turn-engine.md) | suite: one case per row of 2.3.1's table, each narrowing first | "[R-TURN-11] turn `t1` was restored with a wider mandate than it last had: restore it as last narrowed, then narrow by today's settings" | planned, S16 (live), S19 (resume), S20 (reattach) | new |
 | R-TURN-12 | [turn-engine.md 2.3.1](../turn-engine.md) | suite: a crash injected after the switch and before the stored mandate's write | "[R-TURN-12] a narrowing took effect before the stored mandate held it: write the mandate and the checkpoint's hash first" | planned, S20 | new |
+| R-TURN-14 | [turn-engine.md 2.3.2](../turn-engine.md) | suite: one case per row of 2.3.2's table, each with a live holder of every kind it names | "[R-TURN-14] turn `t1` still held folder `notes` after it was unlisted: send `revoke` to every live holder before the act returns" | planned, S16 (turns), S17 (places, End), S22 (bots), S13 (connectors, outbound) | new |
+| R-TURN-15 | [turn-engine.md 2.3.2](../turn-engine.md) | type: a writer of a removable file takes a `Listed` proof the unlisting act withdraws first; suite: unlist during a turn, then the turn writes | "[R-TURN-15] the line of hosted agent `a1` was written after its folder was unlisted: write nothing for a removed place" | planned, S17 | new |
 | R-TURN-13 | [turn-engine.md 2.3.1](../turn-engine.md) | type: the answer line's writer takes the `JudgedAllow` and the mandate's current revision; suite: narrow between verify and do | "[R-TURN-13] an answer judged under revision 3 was written under revision 4: settle it did-not and ask the judge again" | planned, S16 | new |
 
 ### Bots ([bot.md](../bot.md))
@@ -448,7 +451,7 @@ commit.
 | R-BOT-2 | [bot.md 2.1](../bot.md) | the authority table: the planner's caller kind has no act cell | that of T7 | planned, S22 | new |
 | R-BOT-3 | [bot.md 2.2](../bot.md) | type (a closed enum in `run-plan`); table test of `fires` | "[R-BOT-3] trigger `every-minute` starts its own timer: a trigger is a topic and a condition" | planned, S19 | new |
 | R-BOT-4 | [bot.md 2.2](../bot.md) | suite: a scripted job due with no lease gives zero source reads, zero task agents, one history line and one card; after a lease opens, one start | "[R-BOT-4] a time-triggered run read `session-files` with no lease: record the due start and wait for a lease" | planned, S22 | new |
-| R-BOT-5 | [bot.md 2.2](../bot.md) | suite: one byte changed in a named playbook refuses the run | "[R-BOT-5] run `nightly` started under a changed playbook: a changed file has no allowance until the person gives one" | planned, S22 | new |
+| R-BOT-5 | [bot.md 2.2](../bot.md) | suite: one byte changed in a named playbook refuses the run; a bot withdrawn mid-run reserves no further step | "[R-BOT-5] run `nightly` reserved a step under a changed or withdrawn allowance: a changed file has no allowance until the person gives one" | planned, S22 | new |
 | R-BOT-6 | [bot.md 2.2](../bot.md) | suite on the fleet fixture (Q20, Q21) | "[R-BOT-6] an attempt started while the computer was overloaded: admit it first, and let the task wait" | planned, S22 | new |
 | R-BOT-7 | [bot.md 2.2](../bot.md) | suite: a scripted planner asking for a second attempt while one lives | "[R-BOT-7] attempt 3 of task 2 started while attempt 2 lived: end it and wait for its exit proof first" | planned, S19 | new |
 | R-BOT-8 | [bot.md 2.2](../bot.md) | suite: a crash before and after the line; a second report is refused | "[R-BOT-8] `report` answered received before its ledger line was on disk: append the line, then answer" | planned, S19 | new |

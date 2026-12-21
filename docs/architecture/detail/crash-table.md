@@ -63,7 +63,7 @@ counter only rises.** *Held by.* The type: the supervisor can build a request id
 
 | # | Who | Step | Durable? |
 |---|---|---|---|
-| 1 | supervisor | the keychain: raise the generation of this run's counters file; then C: raise the mark to (n, start, try 1), carrying that generation. Refused in code if n is past Q20 or the breaker is open | the keychain write returns, then full flush |
+| 1 | supervisor | the keychain: raise the generation of this run's counters file; then C: raise the mark to (n, start, try 1), carrying that generation. Refused in code if n is past Q20, the breaker is open, or the allowance no longer covers the bot's current bytes and generation (R-BOT-5) | the keychain write returns, then full flush |
 | 2 | supervisor | L: "will start", with the request id | written, not flushed |
 | 3 | door | admit, offer if any, verify. Verify asks the owners: no hosted agent of this run lives in that worktree, and no program runs in it | |
 | 4 | door | A: "will do", with this boot's id | full flush, before the effect |

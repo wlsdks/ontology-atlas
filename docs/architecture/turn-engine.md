@@ -176,6 +176,45 @@ between verify and the line lets nothing through.
 | a new turn, and a turn interrupted without a keeper | the mandate is made from today's settings; nothing earlier is restored | S16: a turn after a restart starts under today's settings |
 | a run: a resumed attempt, and a supervisor restarted by the restart guard | the task agent's mandate is made from the allowance and the playbook, each narrowing only, then today's settings; the supervisor holds no mandate, so its restart carries none; a changed playbook has no allowance ([bot.md](bot.md) 2.5) | S19: narrow the setting, resume an attempt; its next write gets a card. S22: a supervisor restart leaves each task agent's mandate as it was |
 
+### 2.3.2 Whenever the person takes authority back
+
+The dual of 2.3.1: a person's action that takes authority back from something already live. The
+live holders are the turns (one conversation actor each, with its mandate and its proofs), a run's
+supervisor and its task agents, the tool server started beside a hosted agent, a keeper holding an
+agent, the cards waiting for an answer, an LLM request on its way out, and the clock of standing
+work.
+
+**R-TURN-14. A revocation reaches every live holder before the person's action returns: each holder
+is narrowed, or ended when it cannot be narrowed, within Q56.** **R-TURN-15. A holder never
+recreates what the person removed.** Each revocation is one act of class Consent. Its do step sends
+`revoke(scope)` to the owner of each kind of holder, and each answers once it holds no more than the
+scope leaves, so the act settles `Done` only when all have answered; a holder that does not answer
+within Q56 is ended, and the act says so. A narrowed turn follows R-TURN-4 and R-TURN-13, so a proof
+judged before the revocation is not written. A writer of anything the person can remove (the line
+per live hosted agent, a folder's undo store, last place and index, the ledger) takes proof that its
+place is still listed, which the unlisting act withdraws first, so it writes nothing once the place
+is gone, and R-TURN-12 writes a narrowing only into a line that still exists.
+
+Every action that takes authority back today, read from the code at `4584c9ce63`:
+
+| Action | Today | In the target, the live holders it reaches | Its test |
+|---|---|---|---|
+| Ask before every write, on | each request re-reads the setting (`ask-permission.ts:120`, `:224`, `:234`), but the API runner's turn reads it once at its start (`use-vault-agent.ts:178,206`), and an open card or a card in its settle delay is not re-checked (`ask-permission.ts:277-281`) | every live turn, the API runner's included, narrowed at once (R-TURN-4); a proof judged before it is refused (R-TURN-13); a waiting card stays for the person and is never answered automatically; the tool server already asks before every write in a hosted conversation, and its question is judged under the narrowed mandate | S16 |
+| Plan mode, an investigation turn | read at each request's arrival (`ask-permission.ts:120`, `:220`) | the turn's mandate narrowed at once, as above | S16 |
+| A Running read switched off: session list, steps, names, file pulse, load | each drops what it holds and stops its reads at once (`agent_sessions.rs:318-333`, `:339-344`, `:348-359`; `file_pulse.rs:290-300`; `load.rs:407-415`); the walk that names an agent's terminal runs before the session-list check and is not switched off with it (`agent_processes.rs:7,91`; `work_status/mod.rs:80,110,139`) | the owner of that source drops its lease and its held data before the act returns, and its topics read `Unknown(SwitchedOff)`; the terminal walk is part of the session-list read and stops with it | S09 |
+| Unlist a folder (Privacy, the recent list) | deletes the folder's undo store, last place, index and records (`vault/index.rs:752-768`); agents, tool servers and turns in it run on, and its grant stays for the launch (`vault/index.rs:771`) | every live turn and task agent loses that folder from its mandate at once; a turn left with no place to write is interrupted; a run of that vault pauses; a waiting card for a write there is refused "this folder is no longer listed"; the tool server's next write or read there is judged under the narrowed mandate and refused; no writer recreates what was deleted (R-TURN-15) | S17: unlist during a turn; the next write there is refused, and no undo store, index or hosted line comes back |
+| Ungrant a folder | no such action exists: a grant is kept for the launch and only a missing root is forgotten (`vault/grants.rs:331-338`) | none today. An ungrant added later is a row of this table with the holders of unlisting | S17's test, when it exists |
+| Dismiss a hosted session's line | memory only (`running-board.ts:864-880`); a hosted line is never kept once it departs (`:806`) | dismissing a live hosted session is End first (next row), then the line is removed; no holder writes the line again | S17 |
+| Stop a turn; End an agent; a fix worktree's Discard | Stop refuses the open card, cancels, and ends the process after 5 s (`use-acp-session.ts:692-705`); End ends the process group, the tool server child with it (`acp/session.rs:815-821`, `:449`); Discard ends every agent of the fix, then deletes the worktree and branch, and stops if an end fails (`workarounds/fix_worktree.rs:107-124`) | `turn_cancel`, `agent_end` and the worktree act: the open cards are refused at once, the tool server ends with its agent's group (a job object on Windows), a keeper holding the agent ends it; an End of a run's task agent pauses that task, and the supervisor starts no new attempt for it until the person allows it | S17; S22 for a run's task agent; S12 for Discard |
+| Withdraw, change or switch off a bot (an allowance, a round's switch, an edited definition) | a running pass stops at once through a subscription (`use-rounds-runner.ts:427`, `:502-504`), and the pass's next turn is refused (`:644`) | every live task agent of its runs narrowed at once to ask the person; the run pauses; the supervisor checks the allowance's hash and generation before every reserved step (R-BOT-5), so nothing more is reserved; the run's waiting cards are refused "this bot was withdrawn"; the clock of standing work starts no due run. Today's at-once stop is kept | S22: withdraw during a live run; no step is reserved after it, the next write of a task agent gets a card, no due run starts |
+| Remove a connector, its key, or switch it off | a hosted agent already started keeps the values it was given at session start (`acp/session.rs:805-810`); the next session fails without them | the offer names every live conversation and run given that connector's values; the act ends them (`agent_end`), because a value cannot be taken back from a process; new sessions are not given it | S13 with S17 |
+| Clear an LLM key; switch a connection off | the key is read at each send (`llm/agent_turn/outbound.rs:60-72`); a request already sent is not cancelled | a request on its way out on that connection is cancelled; an API runner turn on it ends as interrupted; the next send has no key | S15 |
+| Turn the update check off | read at each check and each 30-minute tick (`use-app-update.ts:210`, `:371-381`); a check in flight is not cancelled | a check in flight is cancelled; a download the person started is the person's and goes on | S13 |
+| Turn an outbound path off | no such switch: the list of outbound paths is shown, not switched (`outbound-paths.ts:27-118`) | none today; a switch added later is a row here, reaching every holder of that path | S13, when it exists |
+
+There is no lasting allow to take back: Atlas never chooses one for the person (R-TURN-8; the page
+already never picks `allow_always`, `acp-client.ts:3`).
+
 ### 2.4 A request that needs the person
 
 `AskPerson` creates a card, owned by whoever asked: the conversation, or the run for a run's task

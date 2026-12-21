@@ -84,7 +84,11 @@ checks.** *Held by.* The authority table.
    against the current bytes of the definition and of every playbook it names: a changed definition or
    a changed playbook has no allowance (core spec 8). **R-BOT-3. A trigger is one of a closed list,
    decided by `fires`, and adds no timer and no watcher of its own.** **R-BOT-5. An allowance covers
-   the current bytes of the definition and of every playbook it names.**
+   the current bytes of the definition and of every playbook it names, checked at a run's start and
+   again before every reserved step.** A run already live when the person withdraws or changes its
+   bot is reached at once ([turn-engine.md](turn-engine.md) 2.3.2): its task agents are narrowed to
+   ask the person and the run pauses; the check before each step means nothing more is reserved
+   even if that reach were missed.
 
    **R-BOT-4. A trigger is never a reason to read.** A topic trigger fires only from topics something else
    already holds a lease on: a visible screen, or another allowed run of that repository; the bot's

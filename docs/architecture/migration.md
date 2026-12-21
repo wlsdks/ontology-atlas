@@ -246,7 +246,7 @@ make the common case cheap.
 | Does | the rule crate `agent-status` (the resolver) and the owner `agent-facts`; the session-file and session-list lanes; the three places in the page that decide a status are deleted |
 | Owns | two new crates; `work_status/agent_sessions/` moves; `src/shared/lib/work-status/signals/running-board.ts`, `src/shared/lib/work-status/work-tracks.ts` and `src/views/for-you/model/use-for-you-sources.ts` lose their rules |
 | Keeps | every state Running shows; thresholds stay those of the Running spec, now in one place |
-| Fails today | the property test of I4: every script of the fleet fixture is run with each single source removed, and no status becomes "ended". Today an agent missing from one read is drawn as departed (audit finding 4). Ratchet R7 reads 1 |
+| Fails today | the property test of I4: every script of the fleet fixture is run with each single source removed, and no status becomes "ended". Today an agent missing from one read is drawn as departed (audit finding 4). Ratchet R7 reads 1; the session-list switch turned off stops the walk that names an agent's terminal too, and every topic of a switched-off source reads `Unknown(SwitchedOff)` before the act returns (turn-engine.md 2.3.2) |
 | Rides on it | Running's slice 7 (programs no agent started; a second agent program's records), as an adapter |
 | Rollback | revert |
 | Deletes | the status rules in `running-board.ts`, `work-tracks.ts` and `use-for-you-sources.ts` |
@@ -284,7 +284,7 @@ make the common case cheap.
 | Does | add, remove and move-to-Trash of a worktree as acts with a worktree target; the fix worktree's own remover (no offer, no act log line, force only when the person chose Discard) goes through the door. Cleanup's `git worktree remove` (`work_status/cleanup/act.rs:66-79,213`) and the fix worktree's removal, which deletes its folder itself and then runs `git branch -d` or `-D` (`workarounds/fix_worktree.rs:336-352`), both run Git through `git/runner.rs` with a deadline (Q5) and their own process group; today neither has a deadline (`workarounds/fix_worktree/repository.rs:106-117`) |
 | Owns | `repository-state/src/operations/`; `src-tauri/src/workarounds/fix_worktree/`; `work_status/cleanup/act.rs` |
 | Needs | S07, S10 |
-| Fails today | a worktree with unmerged work: the offer says so, and a caller of kind "run" is refused. Today the fix worktree is removed with `--force` and no log line |
+| Fails today | a worktree with unmerged work: the offer says so, and a caller of kind "run" is refused. Today the fix worktree is removed with `--force` and no log line; Discard of a fix worktree ends its agents first and stops if an end fails, and no later turn recreates the worktree (turn-engine.md 2.3.2) |
 | Rides on it | Running's slice 4 (worktrees managed) and slice 6 (review one unmerged branch, as a fetch) |
 | Rollback | revert |
 | Deletes | the fix worktree's own remover; Cleanup's unbounded `git worktree remove` and the fix worktree's Git calls with no deadline |
@@ -295,7 +295,7 @@ make the common case cheap.
 |---|---|
 | Does | the switches the page sets today (`work_status_set_*`) and grants become acts of class Consent |
 | Owns | the consent module's `operations/` |
-| Fails today | the authority table's test: every caller kind but a person is refused every Consent act. Today no command knows its caller |
+| Fails today | the authority table's test: every caller kind but a person is refused every Consent act. Today no command knows its caller; removing a connector offers the live conversations and runs given its values and ends them; turning the update check off cancels a check in flight (turn-engine.md 2.3.2) |
 | Rollback | revert |
 | Deletes | the `work_status_set_*` commands' own writes |
 | On Linux, Windows | the same; on Windows a grant's file write is the handle-checked write of S27 |
@@ -319,7 +319,7 @@ make the common case cheap.
 | Does | creates `turn-engine` and `turn-judge`; the conversation actor; the API runner's loop moves in behind its four traits; the conversation stream starts with a snapshot and holds at most Q27 unacknowledged |
 | Owns | two new crates; `src-tauri/src/llm/agent_turn/` moves |
 | Keeps | every feature of the built-in agent; its existing goldens must pass unchanged |
-| Fails today | (1) reload the page during an API-runner turn: the turn goes on and the page attaches to it again. Today the reload ends it (`lib.rs:276-297`); (2) a page that stops acknowledging: the app's memory for that stream stays under Q27 and the stream restarts from a snapshot. Today the transport holds everything (N20) |
+| Fails today | (1) reload the page during an API-runner turn: the turn goes on and the page attaches to it again. Today the reload ends it (`lib.rs:276-297`); (2) a page that stops acknowledging: the app's memory for that stream stays under Q27 and the stream restarts from a snapshot. Today the transport holds everything (N20); clearing the key or switching the connection off cancels a request on its way out and ends an API runner turn on it as interrupted (turn-engine.md 2.3.2) |
 | Record | D2 |
 | Rollback | revert |
 | Deletes | the API runner's loop under `llm/agent_turn/` once moved |
@@ -332,7 +332,7 @@ make the common case cheap.
 | Owns | `turn-engine/src/protocol/`; `turn-judge`; `acp/session.rs` becomes the holder |
 | Needs | S10, S14, S15 |
 | Keeps | every feature: the goldens of S14 must pass on the Rust runner |
-| Fails today | the engine's suite, with no page running: a request outside the mandate is refused; a card stays open across a page reload and is answered once from either screen; the judge's automatic Allow leaves one `request_answer` line in the act log, carrying its `JudgedAllow` and with no second judge call; `get_concepts` asked on both roads (the tool server's tool behind the protocol runner's permission question, and the API runner's turn tool) gets one verdict, one judge call each; the person switches to Ask before every write in the middle of a turn, and the turn's next write gets a card, while a `JudgedAllow` made before the switch is refused at verify and its request becomes a card (today the page obeys the switch at once, `ask-permission.ts:120`, `:224`, `:234`); a narrowing between verify and do: the answer line is not written, the act settles "did not", and one card follows; a card made under the wider mandate gets no automatic answer after the narrowing; a turn after a restart starts under today's settings; a vault write of the tool server reaches the judge on the first road only; a `request_answer` from the turn socket is refused even when the mandate names it. Thread count per conversation is 0 (Q17) |
+| Fails today | the engine's suite, with no page running: a request outside the mandate is refused; a card stays open across a page reload and is answered once from either screen; the judge's automatic Allow leaves one `request_answer` line in the act log, carrying its `JudgedAllow` and with no second judge call; `get_concepts` asked on both roads (the tool server's tool behind the protocol runner's permission question, and the API runner's turn tool) gets one verdict, one judge call each; the person switches to Ask before every write in the middle of a turn, and the turn's next write gets a card, while a `JudgedAllow` made before the switch is refused at verify and its request becomes a card (today the page obeys the switch at once, `ask-permission.ts:120`, `:224`, `:234`); a narrowing between verify and do: the answer line is not written, the act settles "did not", and one card follows; a card made under the wider mandate gets no automatic answer after the narrowing; a turn after a restart starts under today's settings; Ask before every write switched on during an API runner turn narrows it at once (today it is read once at the turn's start, `use-vault-agent.ts:178,206`); each revocation of turn-engine.md 2.3.2 reaches every live turn before it returns (Q56); a vault write of the tool server reaches the judge on the first road only; a `request_answer` from the turn socket is refused even when the mandate names it. Thread count per conversation is 0 (Q17) |
 | Walk | each supported agent program, switch on, a full conversation with a permission card |
 | Rollback | the switch, per agent program |
 | Deletes | nothing until S18; `acp/session.rs` keeps only the holder |
@@ -344,7 +344,7 @@ make the common case cheap.
 | Does | `agent_start`, `agent_prompt`, `turn_cancel`, `agent_end` as acts; the turn socket with its peer check; turn tools offered from the catalogue by the mandate (Q25); `acp_send(line)` is deleted; `agent-programs` gets its first adapters and the page's lists of agent programs become generated. Adds T11 and T13 |
 | Owns | `turn-engine/src/operations/`; `src-tauri/src/transports/turn_socket.rs`; new crate `agent-programs` |
 | Needs | S10, S16 |
-| Fails today | (1) a peer that is not under the conversation's agent is refused, with the right token or without; (2) the 41st hosted agent is refused by name (Q16); (3) ending an agent whose program ignores the signal answers `Unsettled` after Q22; (4) a send whose write passed its deadline mid-line is `Unsettled`, where today it is reported "not sent" (`acp/session.rs:196-204`); (5) the tool server mints the request id of each forwarded call, and a reply lost on the socket is answered from the receipt by that id |
+| Fails today | (1) a peer that is not under the conversation's agent is refused, with the right token or without; (2) the 41st hosted agent is refused by name (Q16); (3) ending an agent whose program ignores the signal answers `Unsettled` after Q22; (4) a send whose write passed its deadline mid-line is `Unsettled`, where today it is reported "not sent" (`acp/session.rs:196-204`); (5) the tool server mints the request id of each forwarded call, and a reply lost on the socket is answered from the receipt by that id; (6) unlist the folder during a turn: the next write there is refused, a waiting card for it is refused, and no undo store, index or hosted line for it is written again; End and dismiss of a live hosted session end its tool server and leave no line (turn-engine.md 2.3.2) |
 | Record | D5 (the part about a person starting and ending agents from Running), D8 |
 | Rides on it | Running's slice 5 (end one; start one here) |
 | Rollback | revert; S16's switch still chooses the client |
@@ -403,7 +403,7 @@ make the common case cheap.
 |---|---|
 | Does | the bot's definition file and allowance (core spec 8); the supervisor starts task agents through the door, with admission (Q21) and every guardrail of [bot.md](bot.md), section 2.4; a run holds a lease |
 | Needs | S12, S17, S19 |
-| Fails today | on the fleet fixture with a scripted planner: Q20 holds; the breaker opens after the third failed attempt and no operation closes it; with an empty report queue no model is called; the restart guard restarts the supervisor and each task agent's mandate is as it was (turn-engine.md 2.3.1) |
+| Fails today | on the fleet fixture with a scripted planner: Q20 holds; the breaker opens after the third failed attempt and no operation closes it; with an empty report queue no model is called; the restart guard restarts the supervisor and each task agent's mandate is as it was (turn-engine.md 2.3.1); withdraw the bot during a live run: no step is reserved after it, a task agent's next write gets a card, the run's waiting cards are refused, and no due run starts (R-BOT-5, turn-engine.md 2.3.2) |
 | Record | D3 (decided). D5 as decided keeps today's scope, so in this slice every act a run asks for but a vault Markdown write is a card. Widening a cell needs a record of its own, decided when this slice is built |
 | Rollback | bots are off unless a person allows one; revert |
 | Deletes | nothing |
