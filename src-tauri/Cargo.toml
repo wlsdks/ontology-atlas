@@ -272,6 +272,10 @@ rustix = { version = "1", default-features = false, features = ["std", "fs", "pr
 # not exist for mobile targets.
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = { version = "2.5.5", features = ["deep-link"] }
+# Key storage: keyring-core with one store crate per system below, MIT OR Apache-2.0. `secrets.rs`
+# builds the store inside each key operation and never sets a process-wide default, so on Linux
+# every call opens its own Secret Service session and a restarted provider stays reachable.
+keyring-core = "1.1"
 # Registers `ontology-atlas://` with the OS so a vendor page's "Add to Atlas" button can reach the
 # installed app. Official Tauri plugin, MIT OR Apache-2.0, same workspace and release train as the
 # updater, process, log, window-state and single-instance plugins already here — no new publisher.
@@ -295,29 +299,29 @@ tauri-plugin-notification = "2.8.1"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale"] }
-keyring = { version = "3", features = ["apple-native"] }
+# The file-based login keychain, where the keys earlier releases saved must stay found; the
+# `protected` store needs entitlements and is a different keychain.
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
 # The built-in model's GPU (Metal) and CPU (Accelerate) paths; Windows and Linux run candle on the CPU.
 candle-core = { version = "=0.11.1", features = ["metal", "accelerate"] }
 candle-nn = { version = "=0.11.1", features = ["metal", "accelerate"] }
 candle-transformers = { version = "=0.11.1", features = ["metal", "accelerate"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-keyring = { version = "3", features = ["windows-native"] }
+# Credential Manager under the target name `{account}.{service}` (the default delimiters), where
+# the keys earlier releases saved must stay found. No `search`: the app looks keys up by name.
+windows-native-keyring-store = { version = "1.1", default-features = false }
 # Already in the resolved graph (0.61.2, through tokio, tauri and others): no new crate. The audit
 # log needs `LockFileEx`, `GetFinalPathNameByHandleW` and `GetFileInformationByHandle`, which std
 # does not expose, to hold the same before-send guarantee on Windows as `openat` does on Unix.
 # Work status reads one locked pid's creation time with `OpenProcess` and `GetProcessTimes`.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Threading"] }
 
-# The Secret Service over D-Bus (GNOME Keyring, KDE Wallet), the one store every desktop offers.
-# It has no per-app access: any program running as the person reads the key, and the key-box copy
-# says so (`docs/specs/2026-12-11-linux-release.md`, Decisions). It brings zbus 4 beside the
-# notification plugin's zbus 5, with its own crates. keyring blocks on zbus for every call, and
-# its `tokio` runtime panics on the Tauri worker that runs a key read, so zbus runs on `async-io`.
-# `crypto-rust` encrypts the session without linking OpenSSL. Changing the backend later loses every
-# stored key.
+# The Secret Service (GNOME Keyring, KDE Wallet): no per-app access, which the key box says. zbus
+# runs on async-io, since a key read blocks on it and a tokio runtime panics on that Tauri worker;
+# `crypto-rust` avoids OpenSSL. Another backend would lose every stored key.
 [target.'cfg(target_os = "linux")'.dependencies]
-keyring = { version = "3", features = ["async-secret-service", "async-io", "crypto-rust"] }
+zbus-secret-service-keyring-store = { version = "1", features = ["rt-async-io-crypto-rust"] }
 
 # "Show in Explorer" and its Linux equivalent: the official opener plugin's Rust function
 # `reveal_item_in_dir`, called only from commands that have already resolved the path inside

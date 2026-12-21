@@ -2,7 +2,9 @@
 // browser storage is exposed to XSS: the frontend stores a key once, and
 // only presence and the last four characters ever come back.
 
-use keyring::Entry;
+use std::sync::Arc;
+
+use keyring_core::{CredentialStore, Entry};
 use serde::Serialize;
 
 use crate::blocking::run_blocking;
@@ -24,9 +26,61 @@ pub(crate) fn validate_provider(provider: &str) -> Result<&'static str, String> 
         .ok_or_else(|| coded("unsupported-provider", provider))
 }
 
-fn entry(provider: &str) -> Result<Entry, String> {
-    let account = validate_provider(provider)?;
-    Entry::new(SERVICE, account).map_err(|err| keyring_failure("keychain-unavailable", &err))
+fn entry(provider: &str) -> Result<StoredKey<'static>, String> {
+    Ok(StoredKey::new(SERVICE, validate_provider(provider)?))
+}
+
+/// One key in the system store, named by service and account. Each operation builds the store
+/// and its entry afresh and drops both after: on Linux that is one Secret Service connection per
+/// call, so a provider restarted since the last call still answers. No default store is set.
+pub(crate) struct StoredKey<'a> {
+    service: &'a str,
+    account: &'a str,
+}
+
+impl<'a> StoredKey<'a> {
+    pub(crate) fn new(service: &'a str, account: &'a str) -> Self {
+        Self { service, account }
+    }
+
+    fn entry(&self) -> keyring_core::Result<Entry> {
+        Entry::new_in_store(&key_store()?, self.service, self.account)
+    }
+
+    pub(crate) fn get_password(&self) -> keyring_core::Result<String> {
+        self.entry()?.get_password()
+    }
+
+    pub(crate) fn set_password(&self, secret: &str) -> keyring_core::Result<()> {
+        self.entry()?.set_password(secret)
+    }
+
+    pub(crate) fn delete_credential(&self) -> keyring_core::Result<()> {
+        self.entry()?.delete_credential()
+    }
+}
+
+/// The system's store. Building it touches no key; on Linux it opens the D-Bus session.
+#[cfg(not(test))]
+fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
+    #[cfg(target_os = "macos")]
+    let store = apple_native_keyring_store::keychain::Store::new()?;
+    #[cfg(target_os = "windows")]
+    let store = windows_native_keyring_store::Store::new()?;
+    #[cfg(target_os = "linux")]
+    let store = zbus_secret_service_keyring_store::Store::new()?;
+    Ok(store)
+}
+
+/// Unit tests reach only this in-memory store, shared across the test binary: the system
+/// stores above are not compiled into it, so no test can touch this machine's keychain.
+#[cfg(test)]
+fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
+    static MOCK: std::sync::LazyLock<Arc<keyring_core::mock::Store>> =
+        std::sync::LazyLock::new(|| {
+            keyring_core::mock::Store::new().expect("the mock store always builds")
+        });
+    Ok(MOCK.clone())
 }
 
 /// On Linux the store is the Secret Service, which a session may lack or hold locked; the
@@ -40,9 +94,9 @@ pub(crate) const CLEAR_FAILED: &str = if STORE_IS_SECRET_SERVICE {
     "keychain-clear-failed"
 };
 
-/// The coded error for a failed keyring call. Only the two failures that mean no store
-/// answered become `keyring-unavailable`; every other one keeps the caller's code.
-pub(crate) fn keyring_failure(code: &'static str, err: &keyring::Error) -> String {
+/// The coded error for a failed keyring call. Only the failures that mean no store answered
+/// become `keyring-unavailable`; every other one keeps the caller's code.
+pub(crate) fn keyring_failure(code: &'static str, err: &keyring_core::Error) -> String {
     coded(
         keyring_failure_code(code, err, STORE_IS_SECRET_SERVICE),
         err,
@@ -51,11 +105,13 @@ pub(crate) fn keyring_failure(code: &'static str, err: &keyring::Error) -> Strin
 
 fn keyring_failure_code(
     code: &'static str,
-    err: &keyring::Error,
+    err: &keyring_core::Error,
     secret_service: bool,
 ) -> &'static str {
     match err {
-        keyring::Error::NoStorageAccess(_) | keyring::Error::PlatformFailure(_)
+        keyring_core::Error::NoStorageAccess(_)
+        | keyring_core::Error::PlatformFailure(_)
+        | keyring_core::Error::NoDefaultStore
             if secret_service =>
         {
             "keyring-unavailable"
@@ -146,13 +202,13 @@ fn secret_clear_blocking(provider: String) -> Result<SecretStatus, String> {
     };
     let deleted = match handle.delete_credential() {
         Ok(()) => Step::Done,
-        Err(keyring::Error::NoEntry) => Step::Missing,
+        Err(keyring_core::Error::NoEntry) => Step::Missing,
         Err(_) => Step::Failed,
     };
     let readback = if deleted == Step::Done {
         match handle.get_password() {
             Ok(_) => Step::Done,
-            Err(keyring::Error::NoEntry) => Step::Missing,
+            Err(keyring_core::Error::NoEntry) => Step::Missing,
             Err(_) => Step::Failed,
         }
     } else {
@@ -199,8 +255,8 @@ mod tests {
     #[test]
     fn an_absent_or_locked_secret_service_reads_as_keyring_unavailable() {
         for err in [
-            keyring::Error::NoStorageAccess(store_error("no secret service")),
-            keyring::Error::PlatformFailure(store_error("dbus refused")),
+            keyring_core::Error::NoStorageAccess(store_error("no secret service")),
+            keyring_core::Error::PlatformFailure(store_error("dbus refused")),
         ] {
             assert_eq!(
                 keyring_failure_code("keychain-write-failed", &err, true),
@@ -211,12 +267,12 @@ mod tests {
 
     #[test]
     fn other_keyring_failures_keep_the_callers_code() {
-        let too_long = keyring::Error::TooLong("password".into(), 4096);
+        let too_long = keyring_core::Error::TooLong("password".into(), 4096);
         assert_eq!(
             keyring_failure_code("keychain-write-failed", &too_long, true),
             "keychain-write-failed"
         );
-        let locked = keyring::Error::NoStorageAccess(store_error("locked keychain"));
+        let locked = keyring_core::Error::NoStorageAccess(store_error("locked keychain"));
         assert_eq!(
             keyring_failure_code("keychain-unavailable", &locked, false),
             "keychain-unavailable",
@@ -226,7 +282,8 @@ mod tests {
 
     #[test]
     fn the_unavailable_code_carries_the_store_detail() {
-        let err = keyring::Error::NoStorageAccess(store_error("org.freedesktop.secrets missing"));
+        let err =
+            keyring_core::Error::NoStorageAccess(store_error("org.freedesktop.secrets missing"));
         let expected = if STORE_IS_SECRET_SERVICE {
             "keyring-unavailable: "
         } else {
@@ -235,22 +292,84 @@ mod tests {
         assert!(keyring_failure("keychain-write-failed", &err).starts_with(expected));
     }
 
-    /// Tauri runs a sync `async` command's body on a runtime worker; a keyring that starts its own
-    /// runtime there panics, and Agents › Models never finishes loading. No Secret Service has to
-    /// answer: an error is fine, a panic is not.
-    #[cfg(target_os = "linux")]
     #[test]
-    fn reading_the_keyring_on_a_runtime_worker_never_panics() {
+    fn a_store_that_never_answered_reads_as_keyring_unavailable() {
+        let err = keyring_core::Error::NoDefaultStore;
+        assert_eq!(
+            keyring_failure_code("keychain-write-failed", &err, true),
+            "keyring-unavailable"
+        );
+        assert_eq!(
+            keyring_failure_code("keychain-write-failed", &err, false),
+            "keychain-write-failed"
+        );
+    }
+
+    /// The next operation on this key fails with `err`, once (the mock store's own switch).
+    fn fail_next(service: &str, account: &str, err: keyring_core::Error) {
+        let entry = Entry::new_in_store(&key_store().unwrap(), service, account).unwrap();
+        let mock: &keyring_core::mock::Cred = entry.as_any().downcast_ref().unwrap();
+        mock.set_error(err);
+    }
+
+    /// Tauri runs a sync `async` command's body on a runtime worker; a key read there must
+    /// return, never panic, or Agents › Models never finishes loading.
+    #[test]
+    fn reading_a_key_on_a_runtime_worker_never_panics() {
         let read = tauri::async_runtime::spawn(async {
             let status = secret_status("anthropic".into()).map(|status| status.stored);
             let secret = read_secret("anthropic").map(|secret| secret.len());
             (status, secret)
         });
         let joined = tauri::async_runtime::block_on(read);
+        assert!(joined.is_ok(), "a key read panicked on a runtime worker");
+    }
+
+    #[test]
+    fn a_key_saved_shows_its_tail_is_read_back_and_clears_once() {
+        let saved = secret_set_blocking("gemini".into(), "  AIza-key-wxyz \n".into()).unwrap();
+        assert_eq!(saved.last4.as_deref(), Some("wxyz"));
+        assert_eq!(read_secret("gemini").unwrap(), "AIza-key-wxyz");
+        let status = tauri::async_runtime::block_on(async {
+            tauri::async_runtime::spawn(async { secret_status("gemini".into()) })
+                .await
+                .unwrap()
+        })
+        .unwrap();
+        assert!(status.stored);
+        assert!(!secret_clear_blocking("gemini".into()).unwrap().stored);
+        assert_eq!(read_secret("gemini").unwrap_err(), "secret-missing");
         assert!(
-            joined.is_ok(),
-            "a keyring read panicked on a runtime worker"
+            secret_clear_blocking("gemini".into()).is_ok(),
+            "clearing an absent key is not an error"
         );
+    }
+
+    #[test]
+    fn a_refused_delete_is_reported_not_claimed() {
+        secret_set_blocking("openai".into(), "sk-openai-1234".into()).unwrap();
+        fail_next(
+            SERVICE,
+            "openai",
+            keyring_core::Error::NoStorageAccess(store_error("locked")),
+        );
+        assert_eq!(
+            secret_clear_blocking("openai".into()).unwrap_err(),
+            CLEAR_FAILED
+        );
+        assert_eq!(read_secret("openai").unwrap(), "sk-openai-1234");
+        fail_next(
+            SERVICE,
+            "openai",
+            keyring_core::Error::PlatformFailure(store_error("refused")),
+        );
+        let refused = secret_set_blocking("openai".into(), "sk-new".into()).unwrap_err();
+        let code = if STORE_IS_SECRET_SERVICE {
+            "keyring-unavailable: "
+        } else {
+            "keychain-write-failed: "
+        };
+        assert!(refused.starts_with(code), "{refused}");
     }
 
     #[test]
