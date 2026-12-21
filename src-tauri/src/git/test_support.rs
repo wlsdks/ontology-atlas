@@ -55,6 +55,38 @@ impl Scratch {
         self.git(&["commit", "-qm", body]);
     }
 
+    /// Installs `body` as the hook `name` in a hooks folder inside `.git`, named by an absolute
+    /// `core.hooksPath` so no global setting decides which hooks run.
+    #[cfg(unix)]
+    pub(super) fn hook(&self, name: &str, body: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        let hooks = self.work.join(".git").join("test-hooks");
+        fs::create_dir_all(&hooks).unwrap();
+        let hook = hooks.join(name);
+        fs::write(&hook, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        self.git(&["config", "core.hooksPath", &hooks.to_string_lossy()]);
+    }
+
+    /// The process id a hook wrote to `.git/<file>`, once it has.
+    #[cfg(unix)]
+    pub(super) fn written_pid(&self, file: &str) -> u32 {
+        let path = self.work.join(".git").join(file);
+        let started = std::time::Instant::now();
+        loop {
+            if let Ok(text) = fs::read_to_string(&path)
+                && let Ok(pid) = text.trim().parse()
+            {
+                return pid;
+            }
+            assert!(
+                started.elapsed() < std::time::Duration::from_secs(30),
+                "no pid in {file}"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
     pub(super) fn add_origin(&self) {
         let origin = self.origin.to_string_lossy().into_owned();
         self.git(&["remote", "add", "origin", &origin]);

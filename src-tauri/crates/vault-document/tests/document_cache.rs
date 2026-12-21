@@ -195,6 +195,48 @@ mod unix {
         assert!(named.to_string().contains("EACCES"), "{named}");
     }
 
+    /// A folder the walk could not list is not a folder without notes. A disk error or a run out
+    /// of open files ends with no name and no time changed, so a listing that missed a folder is
+    /// never kept: the next call walks again and finds the notes once the folder reads. The root
+    /// that could not be listed is told as a missed folder, not as an empty vault.
+    #[test]
+    fn a_listing_that_could_not_read_a_folder_is_never_kept() {
+        if can_read_anything() {
+            return;
+        }
+        let planted = ["", "domains"].map(|locked| {
+            let vault = vault(&[("a.md", &note("A"))]);
+            fs::create_dir(vault.root.path().join("domains")).expect("folder");
+            fs::write(vault.root.path().join("domains/b.md"), note("B")).expect("b");
+            let folder = if locked.is_empty() {
+                vault.root.path().to_path_buf()
+            } else {
+                vault.root.path().join(locked)
+            };
+            fs::set_permissions(&folder, fs::Permissions::from_mode(0o000)).expect("lock");
+            (vault, folder)
+        });
+        // Past the window, so the folders' own looks are settled and could vouch.
+        sleep(PAST_THE_RACY_WINDOW);
+        let seen: Vec<(usize, bool)> = planted
+            .iter()
+            .map(|(vault, _)| {
+                let cache = DocumentCache::new();
+                let first = LoadedVault::load(&vault.root, &cache).expect("first load");
+                LoadedVault::load(&vault.root, &cache).expect("second load");
+                (cache.counts().walks, first.walk_notice().missed_a_folder())
+            })
+            .collect();
+        for (_, folder) in &planted {
+            fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).expect("unlock");
+        }
+        assert_eq!(
+            seen,
+            [(2, true), (2, true)],
+            "(walks over two calls, a missed folder told) with the root, then a folder, locked"
+        );
+    }
+
     #[test]
     fn a_pipe_named_like_a_note_is_left_out_and_does_not_hang() {
         let vault = vault(&[("a.md", &note("A"))]);

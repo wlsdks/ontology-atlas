@@ -2,10 +2,14 @@
 //! `fixtures/organization-report.json`, and the report's one hard rule held over every spoken and
 //! seen claim of that folder and every file one cites.
 
+#[path = "support/day.rs"]
+mod day;
+
 use std::collections::BTreeSet;
 use std::path::Path;
 
 use confined_files::VaultRoot;
+use day::day;
 use organization_documents::{Basis, FolderRead, organization_report, read_folder};
 
 fn fixture_folder() -> FolderRead {
@@ -18,7 +22,7 @@ fn fixture_folder() -> FolderRead {
 #[test]
 fn the_fixture_folders_report_is_the_golden_file() {
     let report =
-        serde_json::to_value(organization_report(&fixture_folder(), "2026-11-25")).unwrap();
+        serde_json::to_value(organization_report(&fixture_folder(), &day("2026-11-25"))).unwrap();
     let golden: serde_json::Value =
         serde_json::from_str(include_str!("fixtures/organization-report.json")).unwrap();
     assert_eq!(report, golden);
@@ -27,7 +31,7 @@ fn the_fixture_folders_report_is_the_golden_file() {
 #[test]
 fn no_quote_of_a_spoken_or_seen_claim_and_no_source_they_cite_is_in_the_fixture_folders_report() {
     let folder = fixture_folder();
-    let report = serde_json::to_string(&organization_report(&folder, "2026-11-25")).unwrap();
+    let report = serde_json::to_string(&organization_report(&folder, &day("2026-11-25"))).unwrap();
     let claims = || {
         folder
             .documents
@@ -60,8 +64,11 @@ fn measures_folder() -> FolderRead {
 }
 
 fn measures_report() -> serde_json::Value {
-    serde_json::to_value(organization_report(&measures_folder(), MEASURES_TODAY))
-        .expect("the report is JSON")
+    serde_json::to_value(organization_report(
+        &measures_folder(),
+        &day(MEASURES_TODAY),
+    ))
+    .expect("the report is JSON")
 }
 
 /// The line of the measure named `name`.
@@ -165,7 +172,7 @@ fn a_measure_that_cannot_say_is_a_line_with_its_reason_and_one_with_no_value_is_
 #[test]
 fn a_measure_lines_counted_claims_join_the_spoken_ones_left_out_and_no_spoken_words_appear() {
     let folder = measures_folder();
-    let report = organization_report(&folder, MEASURES_TODAY);
+    let report = organization_report(&folder, &day(MEASURES_TODAY));
     let counted: usize = report
         .measures
         .iter()

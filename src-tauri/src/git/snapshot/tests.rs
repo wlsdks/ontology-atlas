@@ -493,3 +493,70 @@ fn a_registered_remote_is_told_apart_and_the_first_send_sets_the_upstream() {
     assert!(!refused.pushed);
     assert!(refused.message.unwrap().starts_with("push-detached-head"));
 }
+
+/// Git quotes a name holding a space in its line-based status, so the add matched no file and the
+/// snapshot failed as a rejected commit.
+#[test]
+fn a_snapshot_records_a_name_with_a_space_and_reads_its_concept() {
+    let scratch = Scratch::new("name-with-space");
+    fs::write(
+        scratch.work.join("Meeting notes.md"),
+        "---\nkind: document\nslug: meeting-notes\n---\n",
+    )
+    .unwrap();
+
+    let result = git_snapshot(scratch.vault(), None, None, None).unwrap();
+
+    assert!(result.committed);
+    let file = &result.files[0];
+    assert_eq!(file.path, "Meeting notes.md");
+    assert_eq!(file.kind.as_deref(), Some("document"));
+    assert_eq!(file.slug, "meeting-notes");
+    assert!(scratch.git(&["status", "--porcelain"]).is_empty());
+}
+
+/// A pre-commit hook that never finishes left the snapshot waiting with it. Past the deadline the
+/// commit is stopped with every process the hook started, nothing is recorded, and the person is
+/// told Git did not finish in time.
+#[cfg(unix)]
+#[test]
+fn a_hook_that_does_not_finish_is_stopped_at_the_deadline() {
+    let scratch = Scratch::new("snapshot-hook-hangs");
+    scratch.hook("pre-commit", "echo $$ > .git/hook-pid\nsleep 45");
+    fs::write(scratch.work.join("two.md"), "two").unwrap();
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+
+    let started = std::time::Instant::now();
+    let error = git_snapshot(scratch.vault(), None, None, None).unwrap_err();
+
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(35),
+        "the snapshot waited {:?} for the hook",
+        started.elapsed()
+    );
+    assert!(error.starts_with("git-timeout"), "{error}");
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), head);
+    let hook = scratch.written_pid("hook-pid");
+    let gone = std::time::Instant::now();
+    while crate::child_process::signal::process_is_signallable(hook) {
+        assert!(
+            gone.elapsed() < std::time::Duration::from_secs(10),
+            "the hook outlived its commit"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+/// Git's own words for a commit it could not sign are still classified while the commit keeps the
+/// person's locale for its hooks.
+#[test]
+fn a_commit_git_could_not_sign_is_named_as_a_signing_failure() {
+    let scratch = Scratch::new("snapshot-gpg");
+    scratch.git(&["config", "commit.gpgsign", "true"]);
+    scratch.git(&["config", "gpg.program", "/dev/null/no-signer"]);
+    fs::write(scratch.work.join("two.md"), "two").unwrap();
+
+    let error = git_snapshot(scratch.vault(), None, None, None).unwrap_err();
+
+    assert!(error.starts_with("gpg-sign-failed"), "{error}");
+}

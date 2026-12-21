@@ -352,6 +352,35 @@ mod tests {
         );
     }
 
+    /// The blank lines after a `|` text are not its value, so setting or removing it keeps them.
+    #[test]
+    fn a_changed_block_text_keeps_the_blank_lines_after_it() {
+        for indicator in ["|", ">", "|-", "|+"] {
+            let raw = format!("---\nsummary: {indicator}\n  one\n\n\nkind: capability\n---\n");
+            let cases = [
+                (
+                    KeyChange::set("summary", Setting::text("New")),
+                    "---\nsummary: New\n\n\nkind: capability\n---\n",
+                ),
+                (
+                    KeyChange::set("summary", Setting::text("a\nb")),
+                    "---\nsummary: |-\n  a\n  b\n\n\nkind: capability\n---\n",
+                ),
+                (
+                    KeyChange::remove("summary"),
+                    "---\n\n\nkind: capability\n---\n",
+                ),
+            ];
+            for (change, expected) in cases {
+                assert_eq!(
+                    edit_frontmatter(&raw, std::slice::from_ref(&change)),
+                    Ok(expected.to_string()),
+                    "{change:?} on {raw:?}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_new_file_has_one_blank_line_before_the_body() {
         let text = new_file(

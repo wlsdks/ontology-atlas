@@ -1,5 +1,7 @@
 //! The text that replaces the source once its rules are nodes. It destroys nothing: every section
-//! not absorbed is repeated verbatim below the notice, and the original is kept in a backup.
+//! not absorbed is repeated verbatim below the notice, byte for byte from its heading line to its
+//! last line holding more than white space, one blank line apart, and the original is kept in a
+//! backup. The lines Atlas writes around them use the source's line break.
 
 use answer_format::whitespace::trim;
 
@@ -85,18 +87,24 @@ pub fn slim_pointer(plan: &AbsorptionPlan) -> String {
     }
     if !kept.is_empty() {
         lines.push("---".to_string());
-        lines.push(String::new());
-        for section in &kept {
-            lines.push(format!("## {}", section.heading));
-            lines.push(String::new());
-            lines.push(section.body.clone());
-            lines.push(String::new());
-        }
     }
-    format!("{}\n", trim(&collapse_blank_runs(&lines.join("\n"))))
+    let line_break = if kept.iter().any(|section| section.raw.contains("\r\n")) {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let mut pointer = trim(&collapse_blank_runs(&lines.join("\n"))).replace('\n', line_break);
+    for section in &kept {
+        pointer.push_str(line_break);
+        pointer.push_str(line_break);
+        pointer.push_str(&section.raw);
+    }
+    pointer.push_str(line_break);
+    pointer
 }
 
-/// Three or more line breaks in a row become two.
+/// Three or more line breaks in a row become two, in the lines Atlas writes; a kept section is
+/// appended after this, byte for byte.
 fn collapse_blank_runs(text: &str) -> String {
     let mut collapsed = String::with_capacity(text.len());
     let mut run = 0usize;
@@ -132,10 +140,29 @@ mod tests {
             pointer
                 .contains("- **Git rules** \u{2192} `t-git-rules` (document \u{b7} role: policy)")
         );
-        assert!(pointer.contains("---\n\n## Notes\n\nplain\n\nmore\n"));
+        assert!(pointer.ends_with("---\n\n## Notes\nplain\n\n\n\nmore\n"));
         assert!(
             !pointer.contains("Be kind."),
             "an absorbed body lives in its node now"
         );
+    }
+
+    /// The notice says every section not absorbed is repeated verbatim: a kept section reads byte
+    /// for byte as the source wrote it, its line breaks, blank runs, fenced code and heading
+    /// spacing included, and the lines around it use the source's line break.
+    #[test]
+    fn a_kept_section_is_repeated_byte_for_byte_in_the_sources_line_breaks() {
+        let kept = "##  Notes \r\nplain\r\n\r\n\r\n\r\n```sh\r\na\r\n\r\n\r\n\r\nb\r\n```  \r\n\r\n## Ideas\r\nx";
+        let source = format!("# T\r\n\r\nintro\r\n\r\n## Git rules\r\nBe kind.\r\n\r\n{kept}\r\n");
+        let pointer = slim_pointer(&plan_absorption(&source, "t", &|_| false));
+        assert!(
+            pointer.ends_with(&format!("---\r\n\r\n{kept}\r\n")),
+            "{pointer:?}"
+        );
+        assert!(
+            !pointer.replace("\r\n", "").contains('\n'),
+            "every line ends as the source's do: {pointer:?}"
+        );
+        assert!(!pointer.contains("Be kind."));
     }
 }

@@ -44,6 +44,7 @@
     "otherConversation": "다른 대화가 지금 이 폴더를 바꾸는 중이에요",
     "turnRunning": "에이전트가 아직 작업 중이에요. 턴이 끝나면 다시 시도하세요",
     "tooLarge": "폴더의 Markdown 파일이 되돌리기가 복사할 수 있는 수보다 많아요",
+    "folderUnreadable": "폴더를 읽을 수 없어 무엇이 바뀌었는지 알 수 없어요",
     "keptChanging": "복사하는 동안 파일이 계속 바뀌었어요",
     "copyDamaged": "보관한 사본이 없거나 손상되었어요",
     "notGranted": "이 폴더는 더 이상 Atlas에서 열려 있지 않아요",

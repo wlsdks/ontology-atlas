@@ -25,34 +25,92 @@ fn code_outside_docstring(
     line: &str,
     open: Option<&'static str>,
 ) -> (String, Option<&'static str>) {
+    code_outside_docstring_with(line, open, &mut |rest, pattern| rest.find(pattern))
+}
+
+/// [`code_outside_docstring`] with the search it makes passed in, so a test can count the bytes
+/// it looks at.
+///
+/// Each opener's next place is kept until the scan passes it, and one that is not ahead is never
+/// searched for again, so every byte of the line is searched at most once per quote kind and once
+/// for the closing quote: a 1 MiB line of `"""a"""` is no longer searched once per docstring.
+fn code_outside_docstring_with(
+    line: &str,
+    open: Option<&'static str>,
+    find: &mut impl FnMut(&str, &str) -> Option<usize>,
+) -> (String, Option<&'static str>) {
+    let mut ahead = [NextQuote::new("\"\"\""), NextQuote::new("'''")];
     let mut text = String::new();
     let mut quote = open;
     let mut at = 0;
     while at < line.len() {
         if let Some(held) = quote {
-            let Some(close) = line.get(at..).and_then(|rest| rest.find(held)) else {
+            let Some(close) = line.get(at..).and_then(|rest| find(rest, held)) else {
                 return (text, quote);
             };
             at += close + 3;
             quote = None;
             continue;
         }
-        let rest = line.get(at..).unwrap_or("");
-        let double = rest.find("\"\"\"").map(|found| (found, "\"\"\""));
-        let single = rest.find("'''").map(|found| (found, "'''"));
-        let next = match (double, single) {
-            (Some(a), Some(b)) => Some(if b.0 < a.0 { b } else { a }),
-            (a, b) => a.or(b),
-        };
+        let next = ahead
+            .iter_mut()
+            .filter_map(|opener| {
+                opener
+                    .from(line, at, find)
+                    .map(|found| (found, opener.quote))
+            })
+            .min_by_key(|(found, _)| *found);
         let Some((found, opener)) = next else {
-            text.push_str(rest);
+            text.push_str(line.get(at..).unwrap_or(""));
             return (text, None);
         };
-        text.push_str(rest.get(..found).unwrap_or(""));
+        text.push_str(line.get(at..found).unwrap_or(""));
         quote = Some(opener);
-        at += found + 3;
+        at = found + 3;
     }
     (text, quote)
+}
+
+/// Where one kind of triple quote next starts in a line, searched for only when the scan has
+/// passed the place last found.
+struct NextQuote {
+    quote: &'static str,
+    found: Ahead,
+}
+
+#[derive(Clone, Copy)]
+enum Ahead {
+    Unsearched,
+    At(usize),
+    Nowhere,
+}
+
+impl NextQuote {
+    fn new(quote: &'static str) -> Self {
+        Self {
+            quote,
+            found: Ahead::Unsearched,
+        }
+    }
+
+    fn from(
+        &mut self,
+        line: &str,
+        at: usize,
+        find: &mut impl FnMut(&str, &str) -> Option<usize>,
+    ) -> Option<usize> {
+        match self.found {
+            Ahead::Nowhere => return None,
+            Ahead::At(found) if found >= at => return Some(found),
+            Ahead::At(_) | Ahead::Unsearched => {}
+        }
+        let found = line
+            .get(at..)
+            .and_then(|rest| find(rest, self.quote))
+            .map(|offset| at + offset);
+        self.found = found.map_or(Ahead::Nowhere, Ahead::At);
+        found
+    }
 }
 
 pub fn call_sites_of(products: &ProductIndex, name: &str, limit: usize) -> CallSites {
@@ -101,4 +159,48 @@ fn js_lines_for_call_sites(text: &str) -> Vec<&str> {
     text.split('\n')
         .map(|line| line.strip_suffix('\r').unwrap_or(line))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The bytes each search is handed, summed: what one line costs, whatever the machine's load.
+    fn scanned(line: &str) -> (String, usize) {
+        let mut bytes = 0;
+        let (code, _) = code_outside_docstring_with(line, None, &mut |rest, pattern| {
+            let found = rest.find(pattern);
+            bytes += found.map_or(rest.len(), |at| at + pattern.len());
+            found
+        });
+        (code, bytes)
+    }
+
+    #[test]
+    fn a_long_line_of_docstrings_is_scanned_a_bounded_number_of_times() {
+        let line = format!("{}charge(order)", "\"\"\"a\"\"\"".repeat(1024 * 1024 / 7));
+        let (code, bytes) = scanned(&line);
+        assert_eq!(code, "charge(order)");
+        assert!(
+            bytes <= 4 * line.len(),
+            "{bytes} bytes searched for a line of {}",
+            line.len()
+        );
+    }
+
+    #[test]
+    fn code_between_both_quote_kinds_is_kept_and_a_quote_left_open_is_carried() {
+        assert_eq!(
+            code_outside_docstring("a(\"\"\"x\"\"\") + b('''y''') + c(", None),
+            ("a() + b() + c(".to_string(), None)
+        );
+        assert_eq!(
+            code_outside_docstring("run() '''starts", None),
+            ("run() ".to_string(), Some("'''"))
+        );
+        assert_eq!(
+            code_outside_docstring("ends''' then(x)", Some("'''")),
+            (" then(x)".to_string(), None)
+        );
+    }
 }

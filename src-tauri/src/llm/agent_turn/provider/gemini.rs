@@ -20,14 +20,18 @@ const ALLOWED_SCHEMA_KEYS: [&str; 7] = [
 ];
 
 fn map_stop(reason: Option<&Json>, has_tool_call: bool) -> NormalizedStop {
+    let reason = reason.and_then(Json::as_str);
+    // A call cut at the output limit may hold half its arguments: the limit wins over the call.
+    if reason == Some("MAX_TOKENS") {
+        return NormalizedStop::Length;
+    }
     if has_tool_call {
         return NormalizedStop::Tool;
     }
-    match reason.and_then(Json::as_str) {
+    match reason {
         Some("STOP") => NormalizedStop::End,
-        Some("MAX_TOKENS") => NormalizedStop::Length,
         Some("SAFETY" | "PROHIBITED_CONTENT" | "BLOCKLIST") => NormalizedStop::Refusal,
-        _ => NormalizedStop::Other,
+        other => NormalizedStop::other(other),
     }
 }
 
@@ -254,15 +258,16 @@ pub(super) fn parse_response(body: &str) -> NormalizedResponse {
     let raw = first_candidate(&answer.raw)
         .map(content_or_default)
         .unwrap_or(Json::Null);
+    let error_message = if stop == NormalizedStop::Refusal {
+        finish_reason.and_then(Json::as_str).map(str::to_string)
+    } else {
+        None
+    };
     NormalizedResponse {
         text,
         tool_calls,
         stop,
         raw,
-        error_message: if stop == NormalizedStop::Refusal {
-            finish_reason.and_then(Json::as_str).map(str::to_string)
-        } else {
-            None
-        },
+        error_message,
     }
 }

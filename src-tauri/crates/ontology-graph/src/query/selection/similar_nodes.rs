@@ -143,6 +143,14 @@ struct Candidate {
     signals: [f64; 5],
 }
 
+/// The higher score first, then the node first in slug order.
+fn by_score(left: &Candidate, right: &Candidate) -> std::cmp::Ordering {
+    right
+        .score
+        .total_cmp(&left.score)
+        .then_with(|| left.node.cmp(&right.node))
+}
+
 fn non_empty(text: Option<&String>) -> Option<String> {
     text.filter(|text| !text.is_empty()).cloned()
 }
@@ -229,13 +237,7 @@ pub fn similar_nodes<'a>(
             ],
         });
     }
-    candidates.sort_by(|left, right| {
-        right
-            .score
-            .partial_cmp(&left.score)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| left.node.cmp(&right.node))
-    });
+    candidates.sort_by(by_score);
     let total = candidates.len();
     let matches: Vec<SimilarRow<'a>> = candidates
         .iter()
@@ -294,4 +296,28 @@ pub fn similar_nodes<'a>(
         limited: total > limit,
         matches,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A score that is not a number takes no part in the order of the others: before, it compared
+    /// equal to every score, so the node order decided and a 0.1 stayed above a 0.9.
+    #[test]
+    fn a_score_that_is_not_a_number_leaves_the_others_in_score_order() {
+        let candidate = |index: usize, score: f64| Candidate {
+            node: NodeId::from_index(index),
+            score,
+            signals: [0.0; 5],
+        };
+        let mut candidates = [candidate(0, 0.1), candidate(1, f64::NAN), candidate(2, 0.9)];
+        candidates.sort_by(by_score);
+        let finite: Vec<usize> = candidates
+            .iter()
+            .filter(|candidate| !candidate.score.is_nan())
+            .map(|candidate| candidate.node.index())
+            .collect();
+        assert_eq!(finite, [2, 0]);
+    }
 }

@@ -291,7 +291,7 @@ fn add_relation(
         }
         (text, notice)
     };
-    let patched = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
+    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
     known.left_by(&patched);
     let left = known.tokens_of(&guard);
     let findings = if batch_row.is_some() {
@@ -324,7 +324,7 @@ fn failed_relation(
     members: Option<&[(String, Setting)]>,
     label: &str,
     error: ToolError,
-) -> Result<Setting, ToolError> {
+) -> Setting {
     let text = |key: &str| {
         members
             .and_then(|members| member(members, key))
@@ -361,14 +361,19 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             raw_rows.len()
         )));
     }
+    // Every row is read before the first is written, so a row that cannot be read refuses the
+    // call while nothing is on disk.
+    let rows: Vec<Setting> = raw_rows
+        .iter()
+        .map(|raw| setting_of(raw))
+        .collect::<Result<_, _>>()?;
     let context = permit.context();
     let mut sources = KnownSources::default();
     let mut results: Vec<Setting> = Vec::new();
     let mut done: Vec<Option<RelationRow>> = Vec::new();
-    for (index, raw) in raw_rows.iter().enumerate() {
+    for (index, parsed) in rows.iter().enumerate() {
         let label = format!("relations[{index}]");
-        let parsed = setting_of(raw)?;
-        let outcome = plain_object(&parsed, &label).and_then(|members| {
+        let outcome = plain_object(parsed, &label).and_then(|members| {
             allowed_keys(members, &label, &ROW_KEYS)?;
             add_relation(permit, &mut sources, members, Some(&label))
         });
@@ -378,11 +383,11 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 done.push(Some(row));
             }
             Err(error) => {
-                let members = match &parsed {
+                let members = match parsed {
                     Setting::Map(members) => Some(members.as_slice()),
                     _ => None,
                 };
-                results.push(failed_relation(members, &label, error)?);
+                results.push(failed_relation(members, &label, error));
                 done.push(None);
             }
         }

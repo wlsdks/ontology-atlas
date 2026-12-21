@@ -18,6 +18,17 @@ pub enum SourceClass {
     Docs,
     Tooling,
     Migration,
+    /// A source file the survey listed and could not read, so what it is stays unknown.
+    Unread(UnreadReason),
+}
+
+/// Why the survey holds no text of a source file it listed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum UnreadReason {
+    /// Larger than the read allows.
+    OverSizeLimit,
+    /// The read failed: no permission, the file went away, or it is no text.
+    Failed,
 }
 
 impl SourceClass {
@@ -32,6 +43,7 @@ impl SourceClass {
             Self::Docs => "docs",
             Self::Tooling => "tooling",
             Self::Migration => "migration",
+            Self::Unread(_) => "not read",
         }
     }
 }

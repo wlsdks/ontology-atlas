@@ -138,8 +138,7 @@ pub fn fuse_scored_lists<T>(
     }
     fused.sort_by(|a, b| {
         b.score
-            .partial_cmp(&a.score)
-            .unwrap_or(Ordering::Equal)
+            .total_cmp(&a.score)
             .then_with(|| tie_break(&a.item, &b.item))
             .then_with(|| utf16_order(&a.key, &b.key))
     });

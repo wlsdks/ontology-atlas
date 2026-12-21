@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use crate::document_judgement::Claim;
 use crate::shape::{
-    Basis, DUE, DocumentType, ENDED, ENDED_WITHOUT_DATE, HELD_BY, IN, STANCES, STATE,
+    Basis, DUE, Day, DocumentType, ENDED, ENDED_WITHOUT_DATE, HELD_BY, IN, STANCES, STATE,
     commitment_state_rank, is_closed_state, relation,
 };
 
@@ -118,7 +118,7 @@ fn ended_on<'a>(documents: &[SignalDocument<'a>]) -> HashMap<&'a str, &'a str> {
 fn roles_with_one_holder<'a>(
     documents: &[SignalDocument<'a>],
     ended: &HashMap<&str, &str>,
-    today: &str,
+    today: &Day,
 ) -> HashSet<&'a str> {
     documents
         .iter()
@@ -132,7 +132,7 @@ fn roles_with_one_holder<'a>(
                 .iter()
                 .filter(|claim| claim.relation == held_by)
                 .collect();
-            let status = standing_of(&claims, true, ended, today, &HashSet::new());
+            let status = standing_of(&claims, true, ended, today.as_str(), &HashSet::new());
             let holders: BTreeSet<&str> = claims
                 .iter()
                 .zip(&status)
@@ -149,7 +149,7 @@ fn roles_with_one_holder<'a>(
 /// older one.
 pub(crate) fn speakers_with_one_holder<'a>(
     documents: &[SignalDocument<'a>],
-    today: &str,
+    today: &Day,
 ) -> HashSet<&'a str> {
     roles_with_one_holder(documents, &ended_on(documents), today)
 }
@@ -160,7 +160,8 @@ pub(crate) fn speakers_with_one_holder<'a>(
 /// For a relation with one answer at a time: a commitment's state is its newest claim, and on
 /// one day the furthest along; a claim with `since` on or before today replaces every claim older
 /// than it; and the newest word of a speaker in `one_holder` (a role one known person holds)
-/// replaces that speaker's earlier word. Linear in the claims.
+/// replaces that speaker's earlier word. Linear in the claims. `today` is a [`Day`]'s text, or the
+/// measures' text that sorts just before a claim's day.
 pub(crate) fn standing_of(
     claims: &[&Claim],
     one_at_a_time: bool,
@@ -329,10 +330,10 @@ pub(crate) fn commitment_closed(state: &[&Claim]) -> bool {
 pub(crate) fn past_due(
     due: &[&Claim],
     state: &[&Claim],
-    today: &str,
+    today: &Day,
 ) -> Option<(String, Option<String>)> {
     let latest = latest_due(due)?;
-    (latest < today && !commitment_closed(state)).then(|| {
+    (latest < today.as_str() && !commitment_closed(state)).then(|| {
         (
             latest.to_string(),
             state.first().map(|claim| claim.answer.clone()),
@@ -341,7 +342,7 @@ pub(crate) fn past_due(
 }
 
 /// The signals of `documents`, given in slug order, on `today` (`YYYY-MM-DD`).
-pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
+pub fn signals(documents: &[SignalDocument<'_>], today: &Day) -> Signals {
     let ended = ended_on(documents);
     let one_holder = roles_with_one_holder(documents, &ended, today);
     let mut result = Signals {
@@ -374,7 +375,7 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
             continue;
         };
         let (says, one_at_a_time) = (first.says.as_str(), first.one_at_a_time());
-        let status = standing_of(&claims, one_at_a_time, &ended, today, &one_holder);
+        let status = standing_of(&claims, one_at_a_time, &ended, today.as_str(), &one_holder);
         if let Some(slots) = result.status.get_mut(*at) {
             for (position, why) in positions.iter().zip(&status) {
                 if let Some(slot) = slots.get_mut(*position) {
@@ -444,7 +445,10 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
             }
         }
         let Some(kind) = document.kind else { continue };
-        if !ended.get(document.slug).is_some_and(|day| *day <= today) {
+        if !ended
+            .get(document.slug)
+            .is_some_and(|day| *day <= today.as_str())
+        {
             for says in kind.expected() {
                 if standing_named(at, says).is_empty() {
                     let last_answer_ended = document
@@ -479,6 +483,7 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shape::day;
 
     const TODAY: &str = "2026-11-25";
 
@@ -560,7 +565,7 @@ mod tests {
                 claims,
             })
             .collect();
-        signals(&documents, TODAY)
+        signals(&documents, &day(TODAY))
     }
 
     use Basis::{Said, Seen, Written};

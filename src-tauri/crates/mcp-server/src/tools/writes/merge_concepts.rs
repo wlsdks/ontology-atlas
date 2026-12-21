@@ -17,11 +17,11 @@ use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warni
 use super::removed_file::{too_much_before_asking, unread_notice};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
-use super::write_aftermath::{counts_after, post_write_maintenance};
+use super::write_aftermath::post_write_maintenance;
 use super::write_gates::{PreviewState, require_not_reserved};
 use super::write_guard::{NODE, Replaced, SURVIVOR, SentGuard, joined, revision_of};
 use crate::arguments::Arguments;
-use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
+use crate::audit::{ActivityContent, WriteDone, WriteRecord};
 use crate::error::ToolError;
 use crate::revision::Revision;
 use crate::tools::argument_checks::{optional_boolean, required_non_blank_text};
@@ -213,21 +213,21 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         &from.raw,
         from.modified,
     ));
-    permit.apply(
+    let landed = permit.apply(
         entries,
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&into_slug));
-    let counts = counts_after(permit)?;
     let answer = head(true, false, true)
         .with_bool("changed", true)
         .with("capturedFrom", captured)
         .with_some("intoRevision", into_revision)
         .with_some("notice", notice)
         .with("postWriteMaintenance", after);
-    Ok(WriteDone {
-        output: output(answer)?,
-        record: WriteRecord::Wrote {
+    let share = landed.share();
+    Ok(landed.done(
+        answer,
+        WriteRecord::Wrote {
             activity: ActivityContent {
                 target: into_slug.clone(),
                 summary: format!("merge {from_slug} → {into_slug}"),
@@ -235,7 +235,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 logged_as: None,
             },
             concepts: effect(&[], &[&into_slug], &[&from_slug]),
-            share: ShareMeasure::Measure(Box::new(move || counts)),
+            share,
         },
-    })
+    ))
 }

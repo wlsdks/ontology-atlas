@@ -13,6 +13,7 @@ use indexmap::IndexMap;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use vault_document::frontmatter::{Frontmatter, ReadEntry, Scalar, Value};
+use vault_document::schema::{Currentness, review_currentness};
 
 use crate::rows::{DocumentRow, NotMappedAreas};
 
@@ -207,6 +208,16 @@ struct StoredRow {
     mtime: i64,
 }
 
+/// Whether judging a person's approval needs the note's text: only one bound to the text by a
+/// digest does. The kept rows hold no verdict, so such a row is kept but never restored, and its
+/// file is read again on each open; the store is still asked once.
+fn review_needs_body(review: Currentness) -> bool {
+    matches!(
+        review,
+        Currentness::Current | Currentness::ChangedSinceReview
+    )
+}
+
 /// A number keeps its bits, so it comes back exactly whatever the JSON reader's float mode.
 #[derive(Serialize, Deserialize)]
 enum StoredValue {
@@ -325,13 +336,19 @@ fn restored(row: StoredRow) -> Option<DocumentRow> {
             value: Some(restored_value(value)),
         })
         .collect();
+    let frontmatter = Frontmatter::from_entries(entries);
+    // Without an approval bound to the text, the frontmatter alone says how the review stands.
+    let review = review_currentness(&frontmatter, "");
+    if review_needs_body(review) {
+        return None;
+    }
     Some(DocumentRow {
         slug: row.slug.into(),
         path: row.path.into(),
         title: row.title.into(),
         description: row.description.map(Into::into),
         tags: row.tags.into_iter().map(Into::into).collect(),
-        frontmatter: Frontmatter::from_entries(entries),
+        frontmatter,
         diagnostics: Vec::new(),
         definition_preview: row.definition_preview.map(Into::into),
         definition_unread: row.definition_unread,
@@ -348,5 +365,6 @@ fn restored(row: StoredRow) -> Option<DocumentRow> {
         ),
         links_out: row.links_out.into_iter().map(Into::into).collect(),
         mtime: row.mtime,
+        review,
     })
 }

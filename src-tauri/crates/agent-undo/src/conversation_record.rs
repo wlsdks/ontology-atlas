@@ -1,11 +1,11 @@
 //! What one conversation's turns changed, kept as the write groups an undo puts back whole.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
 use crate::cut_short_turn::CutShortTurn;
-use crate::vault_scan::VaultScan;
+use crate::vault_scan::{VaultScan, below_any};
 
 /// One file of a write group: its hash before the group and after it, `None` where the file did
 /// not exist.
@@ -54,6 +54,18 @@ pub(crate) struct ConversationRecord {
     /// The latest turn the app's end cut short with writes no group lists.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) cut_short: Option<CutShortTurn>,
+    /// Each turn some scan of which could not list a folder whole, with those folders.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) not_seen: Vec<NotSeen>,
+}
+
+/// Folders (below the vault's root, `/` separated) one of a turn's scans could not list whole.
+/// For the rest of that turn nothing below them is recorded, so its undo leaves them as they are.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotSeen {
+    pub turn: u32,
+    pub folders: Vec<String>,
 }
 
 impl ConversationRecord {
@@ -64,7 +76,35 @@ impl ConversationRecord {
             turns: 0,
             groups: Vec::new(),
             cut_short: None,
+            not_seen: Vec::new(),
         }
+    }
+
+    /// The folders `turn`'s scans could not list whole so far.
+    pub(crate) fn not_seen_in(&self, turn: u32) -> BTreeSet<String> {
+        self.not_seen
+            .iter()
+            .filter(|not_seen| not_seen.turn == turn)
+            .flat_map(|not_seen| not_seen.folders.iter().cloned())
+            .collect()
+    }
+
+    /// Adds `folders` to what `turn` could not see; whether one was not named yet.
+    pub(crate) fn note_not_seen(&mut self, turn: u32, folders: &BTreeSet<String>) -> bool {
+        let known = self.not_seen_in(turn);
+        if folders.is_subset(&known) {
+            return false;
+        }
+        let all: Vec<String> = known.union(folders).cloned().collect();
+        match self
+            .not_seen
+            .iter_mut()
+            .find(|not_seen| not_seen.turn == turn)
+        {
+            Some(not_seen) => not_seen.folders = all,
+            None => self.not_seen.push(NotSeen { turn, folders: all }),
+        }
+        true
     }
 
     /// Adds `files` as a new group of `turn`, or, with `join_latest`, into the turn's latest group
@@ -110,8 +150,19 @@ impl ConversationRecord {
     }
 }
 
-/// The files whose hash differs between two scans, in path order.
-pub(crate) fn changed_files(before: &VaultScan, after: &VaultScan) -> Vec<GroupFile> {
+/// The files whose hash differs between two scans, in path order, leaving out every file below a
+/// folder in `unseen`: one of the scans knows nothing of what is there.
+pub(crate) fn changed_files(
+    before: &VaultScan,
+    after: &VaultScan,
+    unseen: &BTreeSet<String>,
+) -> Vec<GroupFile> {
+    let mut changed = changes_between(before, after);
+    changed.retain(|file| !below_any(&file.path, unseen));
+    changed
+}
+
+fn changes_between(before: &VaultScan, after: &VaultScan) -> Vec<GroupFile> {
     let mut changed = Vec::new();
     for (path, version) in &before.files {
         let now = after.files.get(path).map(|version| version.hash.as_str());

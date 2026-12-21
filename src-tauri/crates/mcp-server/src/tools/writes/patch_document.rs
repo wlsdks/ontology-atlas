@@ -16,7 +16,7 @@ use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use crate::error::ToolError;
 use crate::revision::Revision;
-use crate::write_checkpoint::Permit;
+use crate::write_checkpoint::{Landed, Permit};
 
 pub struct Patched {
     pub minted_uid: Option<String>,
@@ -180,32 +180,37 @@ fn planned(opened: OpenedNode, text: String, minted_uid: Option<String>) -> Plan
 }
 
 /// Applies planned patches all or nothing, refusing a file reserved for a person.
-pub fn apply_patches(permit: &Permit<'_>, planned: Vec<PlanEntry>) -> Result<(), ToolError> {
-    permit
-        .apply(
-            planned,
-            confined_files::Reservations::Refuse(&|path, text| {
-                vault_edit::reservation_in(path, text)
-            }),
-        )
-        .map(|_| ())
+pub fn apply_patches<'p>(
+    permit: &'p Permit<'p>,
+    planned: Vec<PlanEntry>,
+) -> Result<Landed<'p>, ToolError> {
+    permit.apply(
+        planned,
+        confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
+    )
 }
 
-/// Applies one planned patch, unless it leaves every byte as it was.
-pub fn write_patch(permit: &Permit<'_>, planned: PlannedPatch) -> Result<Patched, ToolError> {
+/// Applies one planned patch, unless it leaves every byte as it was: then nothing landed.
+pub fn write_patch<'p>(
+    permit: &'p Permit<'p>,
+    planned: PlannedPatch,
+) -> Result<(Patched, Option<Landed<'p>>), ToolError> {
     let revision = planned.revision;
     let minted_uid = planned.minted_uid.clone();
     let taken = planned.taken.clone();
     let changed = !planned.unchanged;
     let (entry, file) = planned.into_parts();
-    if changed {
-        apply_patches(permit, vec![entry])?;
-    }
-    Ok(Patched {
+    let landed = if changed {
+        Some(apply_patches(permit, vec![entry])?)
+    } else {
+        None
+    };
+    let patched = Patched {
         minted_uid,
         taken,
         changed,
         modified_ms: modified_ms(&file),
         revision,
-    })
+    };
+    Ok((patched, landed))
 }

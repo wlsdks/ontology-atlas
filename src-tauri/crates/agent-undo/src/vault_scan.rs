@@ -3,7 +3,7 @@
 //! was already settled when it was read, is not read again; on a volume that keeps no trustworthy
 //! change time every file is read every time.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
@@ -71,6 +71,19 @@ impl FileVersion {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct VaultScan {
     pub(crate) files: BTreeMap<String, FileVersion>,
+    /// Folders below the root (`/` separated) the scan could not list whole. It knows nothing of
+    /// the files below them, so no change below them is ever recorded against it.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub(crate) unseen: BTreeSet<String>,
+}
+
+/// Whether `path` lies below one of `folders` (all `/` separated, below the root).
+pub(crate) fn below_any(path: &str, folders: &BTreeSet<String>) -> bool {
+    !folders.is_empty()
+        && path.match_indices('/').any(|(at, _)| {
+            path.get(..at)
+                .is_some_and(|folder| folders.contains(folder))
+        })
 }
 
 /// What a scan cost, as a snapshot reports it.
@@ -90,7 +103,8 @@ pub struct ScanCost {
     /// knew of it, so no group names it and no undo writes over it.
     pub oversized_files: usize,
     /// Why the vault walk listed part of the vault, as every walk of it says. A walk past its
-    /// entry budget refuses the scan instead (`VaultTooLarge`).
+    /// entry budget refuses the scan instead (`VaultTooLarge`), and so does one that could not list
+    /// the root (`FolderUnreadable`); a folder below it that could not be listed is `unseen`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub partial: Option<WalkPartial>,
 }
@@ -124,7 +138,7 @@ pub(crate) fn scan(
     let volume = Volume::of(root);
     let mut files = BTreeMap::new();
     let mut to_read = Vec::new();
-    let (tracked, partial) = tracked_files(root)?;
+    let (tracked, partial, unseen) = tracked_files(root)?;
     for relative in tracked {
         let Some(stamp) = volume.stamp(&root.join(&relative)) else {
             continue;
@@ -175,7 +189,7 @@ pub(crate) fn scan(
     }
     cost.files = files.len();
     cost.partial = partial;
-    Ok((VaultScan { files }, cost))
+    Ok((VaultScan { files, unseen }, cost))
 }
 
 type ReadPart = (Vec<(String, FileVersion)>, ScanCost);
@@ -310,8 +324,9 @@ fn mode_of(_metadata: &fs::Metadata) -> Option<u32> {
 
 /// Whether a scan copies the file at `relative` (below the vault root, `/` or `\` separated),
 /// so an undo can put it back: the vault walk lists it as a note (or a Markdown raw source), or it
-/// is a binding file, and it is no larger than a note the walk reads. A write the store would not
-/// copy must ask, so this is the rule the no-card path asks before it applies.
+/// is a binding file, it is no larger than a note the walk reads, and every folder on the way that
+/// exists can be listed now. A write the store would not copy must ask, so this is the rule the
+/// no-card path asks before it applies; `UndoStore::tracks` adds what the open turn could not see.
 pub fn tracks(root: &Path, relative: &str) -> bool {
     if BINDING_FILES.contains(&relative) {
         return true;
@@ -324,11 +339,39 @@ pub fn tracks(root: &Path, relative: &str) -> bool {
     copied
         && fs::symlink_metadata(root.join(relative))
             .map_or(true, |metadata| metadata.len() <= VAULT_NOTE_MAX_BYTES)
+        && every_folder_on_the_way_lists(root, relative)
 }
 
-/// Every Markdown file the vault walk lists, then the binding files that exist, and why the walk
-/// listed part of the vault. A walk stopped by its entry budget is refused rather than half copied.
-fn tracked_files(root: &Path) -> Result<(Vec<String>, Option<WalkPartial>), UndoError> {
+/// Whether each folder on the way to `relative` that exists can be listed now. A scan leaves what
+/// is below a folder it cannot list out of the turn, so a write there could not be undone. A
+/// folder not made yet is made by the write, as one the scan lists.
+fn every_folder_on_the_way_lists(root: &Path, relative: &str) -> bool {
+    let mut folders: Vec<&str> = relative.split(['/', '\\']).collect();
+    folders.pop();
+    let mut folder = root.to_path_buf();
+    for name in std::iter::once(None).chain(folders.into_iter().map(Some)) {
+        if let Some(name) = name {
+            folder.push(name);
+        }
+        match fs::read_dir(&folder) {
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return true,
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
+/// What a scan copies: every Markdown file the vault walk lists, then the binding files that exist;
+/// why the walk listed part of the vault; and the folders it could not list whole.
+type Tracked = (Vec<String>, Option<WalkPartial>, BTreeSet<String>);
+
+/// The files a scan copies. A walk stopped by its entry budget is refused rather than half copied.
+/// A folder the walk could not list hides its files, which read as deleted and, once it reads
+/// again, as created: it is named `unseen`, so no change below it is recorded and an undo never
+/// deletes a note the turn did not touch. A root that could not be listed whole leaves nothing
+/// exact, so that scan is refused.
+fn tracked_files(root: &Path) -> Result<Tracked, UndoError> {
     let mut found = Vec::new();
     let outcome = walk_vault_files(root, &mut |file| {
         let copied = match file.kind {
@@ -339,14 +382,26 @@ fn tracked_files(root: &Path) -> Result<(Vec<String>, Option<WalkPartial>), Undo
         if copied {
             found.push(file.relative.to_string());
         }
-    })?;
+    })
+    .map_err(|_| UndoError::FolderUnreadable)?;
     if outcome.partial == Some(WalkPartial::Entries) {
         return Err(UndoError::VaultTooLarge);
+    }
+    if outcome
+        .unreadable_folders
+        .iter()
+        .any(|folder| folder == ".")
+    {
+        return Err(UndoError::FolderUnreadable);
     }
     for binding in BINDING_FILES {
         if Stamp::of_regular_file(&root.join(binding)).is_some() {
             found.push(binding.to_string());
         }
     }
-    Ok((found, outcome.partial))
+    Ok((
+        found,
+        outcome.partial,
+        outcome.unreadable_folders.into_iter().collect(),
+    ))
 }

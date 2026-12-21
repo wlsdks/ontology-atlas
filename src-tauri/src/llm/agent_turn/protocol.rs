@@ -19,6 +19,18 @@ pub(crate) enum ProviderName {
     Local,
 }
 
+impl ProviderName {
+    /// The provider as the audit line, the key store and the tool server's client name spell it.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            ProviderName::Anthropic => "anthropic",
+            ProviderName::Openai => "openai",
+            ProviderName::Gemini => "gemini",
+            ProviderName::Local => crate::llm::local_endpoint::LOCAL_PROVIDER,
+        }
+    }
+}
+
 /// One question to the agent. `model` is read for `local` only; a vendor uses its default model.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[cfg_attr(test, derive(TS))]
@@ -167,6 +179,8 @@ pub(crate) enum ShownKind {
 pub(crate) enum NoticeCode {
     RoundCap,
     NoToolCall,
+    /// The model stopped at its output limit, so the answer above is cut short.
+    OutputLimit,
 }
 
 /// Why a turn failed; the panel chooses the sentence (`vaultAgentPanel.notice.*`).
@@ -174,14 +188,33 @@ pub(crate) enum NoticeCode {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum TurnErrorCode {
+    /// The request never reached the host, or the exchange broke off.
     NetworkFailed,
     TimedOut,
     RateLimited,
     Rejected,
+    /// The host answered with another error status; the detail holds the status and the
+    /// provider's own short message when it is safe to show.
+    ProviderError,
+    /// The provider's error says it does not know this model.
+    ModelUnknown,
+    /// Nothing was sent: the key store gave no key, and could not tell why (none saved, the
+    /// prompt denied, or the store locked). Stays the could-not-tell case once the store names
+    /// the others.
+    KeyUnreadable,
+    /// Nothing was sent: the model name is empty or holds characters it may not.
+    ModelInvalid,
+    /// Nothing was sent: the audit line could not be written.
     AuditBlocked,
+    /// The provider answered, but the audit line could not be finished, so the answer is not
+    /// shown.
+    AnswerUnrecorded,
     CloudModel,
     CloudModelUnconfirmed,
     ProviderRefused,
+    /// The model stopped for a reason that is neither an answer nor a tool call, with nothing to
+    /// show; the detail is the provider's stop reason.
+    ModelStopped,
     Failed,
 }
 

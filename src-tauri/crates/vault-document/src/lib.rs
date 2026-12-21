@@ -53,7 +53,9 @@ mod vault_issues;
 mod vault_names;
 mod walk_notice;
 
-pub use backlinks::{AmbiguousReferences, Backlink, ReferrerTable, names_a_document};
+pub use backlinks::{
+    AmbiguousReferences, Backlink, BacklinkError, ReferrerTable, names_a_document,
+};
 pub use body_delivery::{
     BodyDelivery, BodyInfo, BodyMode, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS,
     FULL_BODY_MAX_DOCUMENTS, SUMMARY_MAX_CHARS, describe_body_delivery, summary_excerpt,
@@ -74,7 +76,7 @@ pub use lead_paragraph::{LeadParagraph, lead_paragraph};
 pub use loaded_document::{DisplayTitle, FileReadError, LoadedDocument, body_reads};
 pub use loaded_vault::{LoadedVault, NamedReadError};
 pub use matched_nodes::{MatchFilter, MatchedNode, match_nodes_from_files};
-pub use query_filter::{FilterError, QueryFilter};
+pub use query_filter::{CreatedBy, FilterError, QueryFilter, created_by_is, kind_is, value_equals};
 pub use read_hints::{GrowthHint, Reference, slug_not_found_hint};
 pub use recorded_unknowns::{
     RecordedUnknownCounts, RecordedUnknowns, UnknownRow, recorded_unknown_counts,

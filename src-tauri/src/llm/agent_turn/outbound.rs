@@ -10,31 +10,22 @@ use std::sync::{Condvar, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use super::command::TurnControl;
+use super::notice::failure_code;
 use super::ordered_json::{self, Json};
 use super::protocol::ProviderName;
 use super::rounds::{Echo, Outbound, OutboundSend, SendFailure};
 use crate::llm::chat::{
-    AgentRoute, AuditScopeInput, CHAT_TIMEOUT, LOCAL_CHAT_TIMEOUT, SHOW_TIMEOUT, agent_draft,
-    agent_outcome, agent_route, refuse_remote_local_model, verify_draft, verify_outcome,
+    AgentRoute, AuditScopeInput, CHAT_TIMEOUT, LOCAL_CHAT_TIMEOUT, LocalModelRefusal,
+    RequestRefusal, SHOW_TIMEOUT, agent_draft, agent_outcome, agent_route,
+    refuse_remote_local_model, verify_draft, verify_outcome,
 };
+use crate::llm::host_of;
 use crate::llm::http::{self, Answer, Call, Failure, Stop};
-use crate::llm::local_endpoint::LOCAL_PROVIDER;
 use crate::llm::verify::Target;
-use crate::llm::{AUDIT_BLOCKED_PREFIX, host_of};
 use crate::llm_audit::{self, AuditOutcome, AuditReservation, AuditToolRef};
 
 /// How often a send that waits for another send on its vault looks again.
 const WAIT_POLL: Duration = Duration::from_millis(20);
-
-/// The provider as the audit line, the key store and the tool server's client name spell it.
-pub(super) fn provider_word(provider: ProviderName) -> &'static str {
-    match provider {
-        ProviderName::Anthropic => "anthropic",
-        ProviderName::Openai => "openai",
-        ProviderName::Gemini => "gemini",
-        ProviderName::Local => LOCAL_PROVIDER,
-    }
-}
 
 /// Carries one call to its host. `line` is the call's audit line, already on disk: nothing can
 /// ask for a send without holding one.
@@ -67,23 +58,52 @@ impl Transport for Network {
     }
 }
 
-/// Where a vendor's key is read, once for each send.
+/// Where a vendor's key is read, once for each send. `Err` is the store's failure code.
 pub(super) trait Keys: Send + Sync {
-    fn key(&self, provider: &'static str) -> Result<String, String>;
+    fn key(&self, provider: ProviderName) -> Result<String, String>;
 }
 
 /// The OS key store.
 pub(super) struct Keychain;
 
 impl Keys for Keychain {
-    fn key(&self, provider: &'static str) -> Result<String, String> {
-        crate::secrets::read_secret(provider)
+    fn key(&self, provider: ProviderName) -> Result<String, String> {
+        crate::secrets::read_secret(provider.word())
     }
 }
 
-/// What came back from one send: its status and text, or why there was none. The outer `Err` is
-/// a line that could not be finalized.
-type Sent = Result<Result<(u16, String), Failure>, String>;
+/// What came back from one send, its status and text or why there was none, and whether its
+/// line was finished: an answer whose line could not be finished is never read.
+#[derive(Debug)]
+pub(super) struct Sent {
+    pub answer: Result<(u16, String), Failure>,
+    /// `Err` is the code the audit log's finalize gave.
+    pub closed: Result<(), String>,
+}
+
+/// What a transport failure means for the turn.
+fn transport_failure(failure: Failure) -> SendFailure {
+    match failure {
+        Failure::Cancelled => SendFailure::Cancelled,
+        Failure::HostNotFound | Failure::ConnectionRefused | Failure::Tls | Failure::Broken(_) => {
+            SendFailure::Unreachable
+        }
+        Failure::TimedOut | Failure::Deadline => SendFailure::TimedOut,
+        Failure::Invalid(_) | Failure::TooLarge => SendFailure::Failed(failure.coded()),
+    }
+}
+
+/// What a request refused before it was built means for the turn.
+fn refused(refusal: RequestRefusal) -> SendFailure {
+    match refusal {
+        RequestRefusal::ModelEmpty | RequestRefusal::ModelInvalid(_) => SendFailure::ModelInvalid,
+        RequestRefusal::CloudModel => SendFailure::CloudModel,
+        RequestRefusal::Refused(code) => SendFailure::Failed(code),
+    }
+}
+
+/// The first characters of a key, by which an error that quotes any of it is never shown.
+const KEY_PART_CHARS: usize = 8;
 
 /// The outcome a finalized line records for a status, a response length and a duration.
 type LineOutcome = fn(Option<u16>, usize, u64) -> AuditOutcome;
@@ -115,8 +135,8 @@ fn send_logged(
         Ok((status, text)) => (Some(*status), text.chars().count()),
         Err(_) => (None, 0),
     };
-    llm_audit::finalize(line, &outcome(status, response_chars, duration_ms))?;
-    Ok(answer)
+    let closed = llm_audit::finalize(line, &outcome(status, response_chars, duration_ms));
+    Sent { answer, closed }
 }
 
 static SENDING: LazyLock<(Mutex<HashSet<PathBuf>>, Condvar)> =
@@ -222,62 +242,87 @@ impl<'a> LoggedOutbound<'a> {
         }
     }
 
-    fn failed(&self, message: String) -> SendFailure {
+    /// A failure as the turn reads it: any failure once Stop was pressed is the stop.
+    fn failed(&self, failure: SendFailure) -> SendFailure {
         if self.control.is_halted() {
             SendFailure::Cancelled
         } else {
-            SendFailure::Failed(message)
+            failure
         }
     }
 
     /// The model check of a local send, logged as a `verify` line like every request to a model
-    /// server.
-    fn check_model(&self, url: &str, body: &str) -> Result<(u16, String), String> {
+    /// server. Only the model's name goes out, so a check whose line could not be written or
+    /// finished sent nothing of the question: the audit is what blocked it.
+    fn check_model(&self, url: &str, body: &str) -> Result<(u16, String), SendFailure> {
         let line = llm_audit::reserve(self.vault, verify_draft(url, body))
-            .map_err(|error| format!("{AUDIT_BLOCKED_PREFIX}{error}"))?;
+            .map_err(|_| SendFailure::AuditBlocked)?;
         let headers = [("content-type".to_string(), "application/json".to_string())];
         let call = Call::post(url, body.as_bytes())
             .headers(&headers)
             .total(SHOW_TIMEOUT);
         let mut stopped = self.control.arm_send();
-        send_logged(
+        let sent = send_logged(
             line,
             &call,
             self.transport,
             Stop::Signal(&mut stopped),
             verify_outcome,
-        )?
-        .map_err(|failure| failure.coded())
+        );
+        match sent {
+            Sent {
+                answer: Ok(answer),
+                closed: Ok(()),
+            } => Ok(answer),
+            Sent {
+                answer: Err(failure),
+                ..
+            } => Err(transport_failure(failure)),
+            Sent { closed: Err(_), .. } => Err(SendFailure::AuditBlocked),
+        }
     }
 
     fn send_local(&self, send: &OutboundSend<'_>) -> Result<Echo, SendFailure> {
         let base_url = self.base_url.unwrap_or_default();
+        // The name is checked before the runner is asked anything about it.
+        let route = agent_route(
+            ProviderName::Local,
+            send.model,
+            &Target::Address { base_url },
+        )
+        .map_err(|refusal| self.failed(refused(refusal)))?;
         refuse_remote_local_model(base_url, send.model, |url, body| {
             self.check_model(url, body)
         })
-        .map_err(|message| self.failed(message))?;
-        let route = agent_route(LOCAL_PROVIDER, send.model, &Target::Address { base_url })
-            .map_err(|message| self.failed(message))?;
-        self.send_agent(LOCAL_PROVIDER, &route, send, LOCAL_CHAT_TIMEOUT, None)
+        .map_err(|refusal| {
+            self.failed(match refusal {
+                LocalModelRefusal::Address(code) => SendFailure::Failed(code),
+                LocalModelRefusal::CloudModel => SendFailure::CloudModel,
+                LocalModelRefusal::Unconfirmed => SendFailure::CloudModelUnconfirmed,
+                LocalModelRefusal::Check(failure) => failure,
+            })
+        })?;
+        self.send_agent(ProviderName::Local, &route, send, LOCAL_CHAT_TIMEOUT, None)
     }
 
     fn send_vendor(
         &self,
-        provider: &'static str,
+        provider: ProviderName,
         send: &OutboundSend<'_>,
     ) -> Result<Echo, SendFailure> {
+        // Today the store answers one code for no key, a denied prompt and a locked store alike.
         let key = self
             .keys
             .key(provider)
-            .map_err(|message| self.failed(message))?;
+            .map_err(|_| self.failed(SendFailure::KeyUnreadable))?;
         let route = agent_route(provider, send.model, &Target::Vendor { secret: &key })
-            .map_err(|message| self.failed(message))?;
+            .map_err(|refusal| self.failed(refused(refusal)))?;
         self.send_agent(provider, &route, send, CHAT_TIMEOUT, Some(&key))
     }
 
     fn send_agent(
         &self,
-        provider: &str,
+        provider: ProviderName,
         route: &AgentRoute,
         send: &OutboundSend<'_>,
         timeout: Duration,
@@ -298,28 +343,51 @@ impl<'a> LoggedOutbound<'a> {
                 .collect(),
         };
         let draft = agent_draft(provider, route, Some(send.question), scope, send.body);
-        let line = llm_audit::reserve(self.vault, draft)
-            .map_err(|error| SendFailure::Failed(format!("{AUDIT_BLOCKED_PREFIX}{error}")))?;
+        let line = llm_audit::reserve(self.vault, draft).map_err(|_| SendFailure::AuditBlocked)?;
         let call = Call::post(&route.url, send.body.as_bytes())
             .headers(&route.headers)
             .total(timeout);
         let mut stopped = self.control.arm_send();
-        let answer = send_logged(
+        let sent = send_logged(
             line,
             &call,
             self.transport,
             Stop::Signal(&mut stopped),
             agent_outcome,
-        )
-        .map_err(|message| self.failed(message))?;
-        match answer {
-            Ok((status, body)) => Ok(Echo {
-                status,
-                key_echoed: repeats_key(&body, key),
-                body,
-            }),
-            Err(Failure::Cancelled) => Err(SendFailure::Cancelled),
-            Err(failure) => Err(self.failed(failure.coded())),
+        );
+        match sent {
+            Sent {
+                answer: Ok((status, body)),
+                closed: Ok(()),
+            } => {
+                let key_part = key.map(|key| {
+                    let end = key
+                        .char_indices()
+                        .nth(KEY_PART_CHARS)
+                        .map_or(key.len(), |(at, _)| at);
+                    &key[..end]
+                });
+                Ok(Echo {
+                    status,
+                    key_echoed: repeats_key(&body, key),
+                    mentions_key: repeats_key(&body, key_part),
+                    body,
+                })
+            }
+            // The provider answered, so it was reached: the record is what failed.
+            Sent {
+                answer: Ok(_),
+                closed: Err(why),
+            } => Err(self.failed(SendFailure::AnswerUnrecorded(
+                failure_code(&why)
+                    .unwrap_or("audit-log-write-failed")
+                    .to_string(),
+            ))),
+            // With no answer the request's own failure is what the person can act on.
+            Sent {
+                answer: Err(failure),
+                ..
+            } => Err(self.failed(transport_failure(failure))),
         }
     }
 }
@@ -331,7 +399,9 @@ impl Outbound for LoggedOutbound<'_> {
         };
         match self.provider {
             ProviderName::Local => self.send_local(send),
-            vendor => self.send_vendor(provider_word(vendor), send),
+            vendor @ (ProviderName::Anthropic | ProviderName::Openai | ProviderName::Gemini) => {
+                self.send_vendor(vendor, send)
+            }
         }
     }
 }

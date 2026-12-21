@@ -318,3 +318,75 @@ fn an_open_keeps_the_history_it_was_given_for_every_later_question() {
     let counted: Vec<usize> = [1, 3, 4, 5].map(|at: usize| dated(&answers[at])).to_vec();
     assert_eq!(counted, [0, 2, 1, 2]);
 }
+
+/// The Storefront sample's notes as the browser specs send them, by relative path.
+fn storefront() -> Value {
+    fn walk(root: &std::path::Path, at: &std::path::Path, files: &mut Vec<Value>) {
+        for entry in fs::read_dir(at).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(root, &path, files);
+            } else if path.extension().is_some_and(|ext| ext == "md") {
+                let relative = path
+                    .strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                files.push(file(&relative, Some(&fs::read_to_string(&path).unwrap())));
+            }
+        }
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../samples/storefront");
+    let mut files = Vec::new();
+    walk(&root, &root, &mut files);
+    json!({ "command": "open_vault_start", "files": files })
+}
+
+/// The map's filters through `serve` answer as the app's command does on the same sample: the
+/// Review counts the specification names, Code changed not compared rather than 0, Payments
+/// offered for "payments", and a domain the folder lost set aside.
+#[test]
+fn the_map_filters_answer_on_storefront_as_the_app_does() {
+    let opened = serve(&[storefront()]);
+    let snapshot = opened[0]["ok"]["snapshot"].clone();
+    let stamp = json!({ "openId": 1, "revision": 1, "request": 1 });
+    let ask = |extra: Value| {
+        let mut request = json!({
+            "stamp": stamp, "query": "", "kinds": [], "projectIds": [], "limit": 200,
+        });
+        for (key, value) in extra.as_object().unwrap() {
+            request[key] = value.clone();
+        }
+        json!({ "command": "open_vault_search", "snapshot": snapshot, "request": request })
+    };
+    let answers = serve(&[
+        storefront(),
+        ask(json!({ "count": "review" })),
+        ask(json!({ "query": "payments", "offer": [] })),
+        ask(json!({ "filters": { "domains": ["domain:gone"], "review": ["checked"] } })),
+    ]);
+    let counts = &answers[1]["ok"];
+    assert_eq!(counts["conceptCount"], 125);
+    let count = |at: usize| counts["counts"][at].clone();
+    assert_eq!(
+        count(0),
+        json!({ "value": { "key": "review", "value": "needs-decision" }, "count": 1 })
+    );
+    assert_eq!(count(1)["count"], 1);
+    assert_eq!(count(2)["count"], 1);
+    assert_eq!(count(3)["count"], 122);
+    assert_eq!(
+        count(4),
+        json!({ "value": { "key": "review", "value": "code-changed" }, "unknown": "not-compared" })
+    );
+    assert_eq!(
+        answers[2]["ok"]["offered"],
+        json!({ "values": [{ "key": "domain", "value": "domain:payment" }], "count": 15, "rest": "" })
+    );
+    let narrowed = &answers[3]["ok"];
+    assert_eq!(narrowed["total"], 1);
+    assert_eq!(
+        narrowed["setAside"],
+        json!([{ "value": { "key": "domain", "value": "domain:gone" }, "reason": "missing" }])
+    );
+}

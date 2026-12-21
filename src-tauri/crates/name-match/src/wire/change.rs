@@ -204,6 +204,8 @@ impl PreparedSnapshot {
                 documents: spliced(&self.size.documents, &documents.splices, document_sizes),
                 projects: spliced(&self.size.projects, &projects.splices, project_sizes),
             },
+            // Positions move with a change: whoever holds the folder tells the facts again.
+            facts: Arc::default(),
         })
     }
 }

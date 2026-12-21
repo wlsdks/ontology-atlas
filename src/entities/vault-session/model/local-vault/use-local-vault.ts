@@ -589,6 +589,11 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
   return {
     status: state.status,
     handle: state.handle,
+    /**
+     * The folder whose contents are on screen: the one read whole, or the one arriving in parts. While
+     * a switch reads the next folder before its first part, this is still the one drawn.
+     */
+    shownHandle: state.manifestHandle ?? (arrivingTotal > 0 ? state.handle : null),
     manifest: state.manifest,
     agentConfigStatus: state.agentConfigStatus,
     agentActivityStatus: state.agentActivityStatus,

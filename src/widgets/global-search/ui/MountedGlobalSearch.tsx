@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
+import { HOME_QUERY_KEYS } from "@/shared/lib/navigation/screen-searches";
+import { useGitLook } from "@/shared/lib/open-vault/git-look";
 import {
   ontologyNodeAddress,
   type KnowledgeGraphNode,
 } from "@/entities/knowledge-graph";
 import { type Project, projectDetailAddress } from "@/entities/project";
 import { useProjects } from "@/features/project-data-source";
-import { useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
+import { useAdaptiveRecentChanges, useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
 import { useLocalVaultState, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useGlobalSearchHotkey } from "../lib/use-global-search-hotkey";
@@ -56,11 +58,19 @@ export function MountedGlobalSearch({
   const textSearchRoot = handle ? getTauriVaultRootPath(handle) ?? null : null;
 
   useGlobalSearchHotkey(open, setOpen, { disabled: isControlled && !bindHotkey });
+  // The map's selection, which Relations reads, and the Git read Changed and Code changed wait on.
+  const selected = useRouterState({ select: (state) => (state.location.search as Record<string, unknown>)[HOME_QUERY_KEYS.project] });
+  const gitLook = useGitLook();
+  const recent = useAdaptiveRecentChanges();
 
   return (
     <GlobalSearch
       onSelectionFocus={onSelectionFocus}
       onMap={onMap}
+      selectedConceptId={onMap && typeof selected === "string" && selected !== "" ? selected : null}
+      gitLook={gitLook}
+      gitRead={onMap && !recent.reading}
+      onOpenReview={() => void navigate({ to: "/$locale/changes/" })}
       open={open}
       onOpenChange={setOpen}
       nodes={nodes}

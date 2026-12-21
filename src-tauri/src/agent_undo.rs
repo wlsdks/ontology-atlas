@@ -155,12 +155,12 @@ pub(crate) async fn agent_undo_tracks(
     paths: Vec<String>,
 ) -> Result<Vec<bool>, String> {
     run_blocking(move || {
-        let root = canonical_root(&root_path)?;
+        let (store, root) = store_of(&root_path)?;
         Ok(paths
             .iter()
             .map(|path| {
                 vault_relative(&root_path, &root, path)
-                    .is_some_and(|relative| agent_undo::tracks(&root, &relative))
+                    .is_some_and(|relative| store.tracks(&relative))
             })
             .collect())
     })

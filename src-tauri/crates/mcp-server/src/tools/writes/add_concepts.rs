@@ -31,7 +31,7 @@ use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::{NameClashDetails, ToolError};
 use crate::revision::Revision;
-use crate::write_checkpoint::Permit;
+use crate::write_checkpoint::{Landed, Permit};
 
 const BATCH_ROWS_MAX: usize = 50;
 const GRAPH_REF_ARRAY_MAX_ITEMS: usize = 500;
@@ -167,7 +167,7 @@ fn new_node_of(row: &Row<'_>, created_by: String) -> Result<NewNode, ToolError> 
     }
     let kind = one_of(row.get("kind"), "kind", &CREATABLE_KINDS)?.to_string();
     if domains.is_some() && kind != "project" {
-        return Err(ToolError::failed(format!(
+        return Err(ToolError::invalid(format!(
             "domains lists a project's domains; a {kind} names its one parent domain in `domain`."
         )));
     }
@@ -224,7 +224,7 @@ fn partial_locale_warning(
 }
 
 /// What one written row reports.
-struct Landed {
+struct WrittenRow {
     slug: String,
     title: String,
     kind: String,
@@ -238,12 +238,12 @@ enum TitlePool<'a> {
     Batch(&'a [KnownTitle]),
 }
 
-fn add_one(
-    permit: &Permit<'_>,
+fn add_one<'p>(
+    permit: &'p Permit<'p>,
     row: &Row<'_>,
     vault_locales: &BTreeSet<String>,
     pool: &TitlePool<'_>,
-) -> Result<Landed, ToolError> {
+) -> Result<(WrittenRow, Landed<'p>), ToolError> {
     let context = permit.context();
     let node = new_node_of(row, created_by(context))?;
     let body = row.get("body").and_then(Setting::as_text);
@@ -274,7 +274,7 @@ fn add_one(
         ));
     }
     if let Some(issue) = flat_slug_issue(&node.kind, &node.slug) {
-        return Err(ToolError::failed(issue));
+        return Err(ToolError::invalid(issue));
     }
     check_node_identity(view.documents(), &node.slug, &fields)
         .map_err(|refusal| identity_refusal(&refusal))?;
@@ -283,7 +283,7 @@ fn add_one(
     let text = new_file(fields.entries(), body.unwrap_or(&default_body));
     let revision = Revision::of(text.as_bytes());
     let file = writable.as_confined().clone();
-    permit.apply(
+    let landed = permit.apply(
         vec![PlanEntry::write(writable, text).expecting_absent()],
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
@@ -308,12 +308,13 @@ fn add_one(
         .with_texts_if_any("warnings", warnings)
         .with_texts_if_any("findings", findings)
         .into_setting();
-    Ok(Landed {
+    let written = WrittenRow {
         slug: node.slug,
         title: node.title,
         kind: node.kind,
         row,
-    })
+    };
+    Ok((written, landed))
 }
 
 fn duplicate_in_batch(index: usize, slug: &str, first: usize) -> ToolError {
@@ -330,17 +331,17 @@ fn duplicate_in_batch(index: usize, slug: &str, first: usize) -> ToolError {
     )
 }
 
-fn batch_row(
-    permit: &Permit<'_>,
+fn batch_row<'p>(
+    permit: &'p Permit<'p>,
     raw: &Setting,
     index: usize,
     seen: &mut Vec<(String, usize)>,
     vault_locales: &BTreeSet<String>,
     known: &[KnownTitle],
-) -> Result<Landed, (String, ToolError)> {
+) -> Result<(WrittenRow, Landed<'p>), (String, ToolError)> {
     let label = format!("concepts[{index}]");
     let mut slug = String::new();
-    let mut attempt = || -> Result<Landed, ToolError> {
+    let mut attempt = || -> Result<(WrittenRow, Landed<'p>), ToolError> {
         let members = plain_object(raw, &label)?;
         slug = member(members, "slug")
             .and_then(Setting::as_text)
@@ -413,42 +414,39 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let mut seen: Vec<(String, usize)> = Vec::new();
     let mut results: Vec<Setting> = Vec::new();
     let mut written: Vec<String> = Vec::new();
+    let mut last_landed: Option<Landed<'_>> = None;
     for (index, raw) in rows.iter().enumerate() {
         match batch_row(permit, raw, index, &mut seen, &vault_locales, &known) {
-            Ok(landed) => {
+            Ok((row, landed)) => {
                 known.push(KnownTitle {
-                    slug: landed.slug.clone(),
-                    held_title: landed.title.clone(),
-                    kind: landed.kind.clone(),
+                    slug: row.slug.clone(),
+                    held_title: row.title.clone(),
+                    kind: row.kind.clone(),
                 });
-                written.push(landed.slug);
-                results.push(landed.row);
+                written.push(row.slug);
+                results.push(row.row);
+                last_landed = Some(landed);
             }
             Err((slug, error)) => {
                 let fields = Fields::new()
                     .with_text("slug", &slug)
                     .with_bool("ok", false);
-                results.push(failed_row(fields, &error)?);
+                results.push(failed_row(fields, &error));
             }
         }
     }
     let findings = findings_on_written(context, &written);
-    let after_view = VaultView::read(permit)?;
-    let after = (!written.is_empty())
-        .then(|| measure_coverage(context, after_view.documents()))
-        .flatten();
-    let change = if written.is_empty() {
-        None
-    } else {
-        coverage_change(before.as_ref(), after.as_ref())
+    let Some(landed) = last_landed else {
+        let answer = Fields::new()
+            .with("concepts", Setting::List(results))
+            .with_texts_if_any("findings", findings);
+        return nothing_written(output(answer)?);
     };
+    let after = landed.coverage();
     let answer = Fields::new()
         .with("concepts", Setting::List(results))
         .with_texts_if_any("findings", findings)
-        .with_some("coverage", change);
-    if written.is_empty() {
-        return nothing_written(output(answer)?);
-    }
+        .with_some("coverage", coverage_change(before.as_ref(), after.as_ref()));
     let counts = share_counts(after.as_ref(), source_state(context));
     let summary = format!("add_concepts {} rows written", written.len());
     let target = match written.as_slice() {
@@ -456,9 +454,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         _ => "(batch)".to_string(),
     };
     let added: Vec<&str> = written.iter().map(String::as_str).collect();
-    Ok(WriteDone {
-        output: output(answer)?,
-        record: WriteRecord::Wrote {
+    Ok(landed.done(
+        answer,
+        WriteRecord::Wrote {
             activity: ActivityContent {
                 target,
                 summary,
@@ -468,7 +466,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             concepts: effect(&added, &[], &[]),
             share: ShareMeasure::Measure(Box::new(move || counts)),
         },
-    })
+    ))
 }
 
 fn nothing_written(output: crate::answer::ToolOutput) -> Result<WriteDone, ToolError> {
@@ -489,7 +487,7 @@ pub fn call_one(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone,
     let view = VaultView::read(permit)?;
     let vault_locales = locale_codes_of_vault(&view);
     drop(view);
-    let landed = add_one(
+    let (written, landed) = add_one(
         permit,
         &Row {
             members: &members,
@@ -498,24 +496,21 @@ pub fn call_one(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone,
         &vault_locales,
         &TitlePool::Vault,
     )?;
-    let context = permit.context();
-    let after_view = VaultView::read(permit)?;
-    let coverage = measure_coverage(context, after_view.documents());
-    let counts = share_counts(coverage.as_ref(), source_state(context));
     let kind = member(&members, "kind")
         .and_then(Setting::as_text)
         .unwrap_or_default();
-    Ok(WriteDone {
-        output: crate::answer::ToolOutput::json(&Answer(&landed.row))?,
-        record: WriteRecord::Wrote {
+    let share = landed.share();
+    Ok(landed.done_as(
+        &Answer(&written.row),
+        WriteRecord::Wrote {
             activity: ActivityContent {
-                target: landed.slug.clone(),
-                summary: format!("add_concept {kind}:{}", landed.slug),
+                target: written.slug.clone(),
+                summary: format!("add_concept {kind}:{}", written.slug),
                 why: None,
                 logged_as: None,
             },
-            concepts: effect(&[&landed.slug], &[], &[]),
-            share: ShareMeasure::Measure(Box::new(move || counts)),
+            concepts: effect(&[&written.slug], &[], &[]),
+            share,
         },
-    })
+    ))
 }

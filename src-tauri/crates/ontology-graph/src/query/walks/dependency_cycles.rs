@@ -22,7 +22,7 @@ use crate::query::node_summary::{NodeSummary, summaries};
 use crate::query::operation_defaults::{CYCLES_LIMIT, CYCLES_MAX_HOPS, CYCLES_SEARCH_BUDGET};
 use crate::query::query_error::QueryError;
 use crate::query::relation_set::{RelationSet, allowed};
-use crate::query::request::QueryRequest;
+use crate::query::request::{DEPTH_MAX, QueryRequest};
 use crate::query::walks::strong_components::strong_components;
 
 /// A loop of dependencies, rotated to start at its lowest node and closed by repeating it.
@@ -430,10 +430,12 @@ pub fn cycles<'a>(
     request: &QueryRequest,
 ) -> Result<CyclesAnswer<'a>, QueryError> {
     let limit = request.limit.unwrap_or(CYCLES_LIMIT);
+    // The search recurses once per step, so the cap is kept here, not only by the tool layer.
     let max_depth = request
         .max_hops
         .or(request.depth)
-        .unwrap_or(CYCLES_MAX_HOPS);
+        .unwrap_or(CYCLES_MAX_HOPS)
+        .min(DEPTH_MAX);
     let types = RelationSet::dependencies_unless_named(request.types.as_deref())?;
     let search_budget = request.search_budget(CYCLES_SEARCH_BUDGET);
 

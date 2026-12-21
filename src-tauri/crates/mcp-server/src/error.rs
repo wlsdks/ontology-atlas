@@ -159,6 +159,29 @@ impl From<source_scan::SourceScanError> for ToolError {
     }
 }
 
+/// The one place a file the vault could not read becomes a code: one that changed while the call
+/// read it is a `vault_conflict` (read it again), one that cannot be read at all a `tool_error`.
+impl From<vault_document::FileReadError> for ToolError {
+    fn from(error: vault_document::FileReadError) -> Self {
+        let code = match &error {
+            vault_document::FileReadError::Changed { .. } => ErrorCode::VaultConflict,
+            vault_document::FileReadError::Unreadable { .. } => ErrorCode::ToolError,
+        };
+        Self::new(code, error.to_string())
+    }
+}
+
+/// A backlink table asked about another read or target is a programming error in the caller,
+/// so it is a `tool_error`; a file it could not read keeps that read's own code.
+impl From<vault_document::BacklinkError> for ToolError {
+    fn from(error: vault_document::BacklinkError) -> Self {
+        match error {
+            vault_document::BacklinkError::Read(read) => read.into(),
+            other => Self::new(ErrorCode::ToolError, other.to_string()),
+        }
+    }
+}
+
 /// A failed row of a batch answer: the words and code of the failure and the fields its code
 /// derives, written after the row's own `ok` and the name it was asked for.
 #[derive(Serialize)]
@@ -208,6 +231,21 @@ mod tests {
                 ErrorCode::ToolError
             ]
         );
+    }
+
+    #[test]
+    fn a_file_that_changed_while_it_was_read_is_a_conflict_and_one_that_cannot_be_read_is_not() {
+        use vault_document::FileReadError;
+        let changed = ToolError::from(FileReadError::Changed {
+            slug: "notes".to_string(),
+        });
+        let unreadable = ToolError::from(FileReadError::Unreadable {
+            slug: "notes".to_string(),
+            reason: "permission denied".to_string(),
+        });
+        assert_eq!(changed.code(), ErrorCode::VaultConflict);
+        assert_eq!(unreadable.code(), ErrorCode::ToolError);
+        assert!(changed.message().contains("changed on disk"));
     }
 
     #[test]

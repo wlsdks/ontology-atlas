@@ -2,10 +2,14 @@
 //! to `fixtures/organization-measures.json`: the answer the Measures screen can be pointed at.
 //! Between them its goals give every verdict and every caution.
 
+#[path = "support/day.rs"]
+mod day;
+
 use std::collections::BTreeSet;
 use std::path::Path;
 
 use confined_files::VaultRoot;
+use day::day;
 use organization_documents::{FolderRead, organization_measures, read_folder};
 
 const TODAY: &str = "2026-12-20";
@@ -18,7 +22,7 @@ fn fixture_folder() -> FolderRead {
 }
 
 fn answer() -> serde_json::Value {
-    serde_json::to_value(organization_measures(&fixture_folder(), TODAY))
+    serde_json::to_value(organization_measures(&fixture_folder(), &day(TODAY)))
         .expect("the answer is JSON")
 }
 

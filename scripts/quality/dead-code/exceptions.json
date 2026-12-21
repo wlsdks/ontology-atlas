@@ -546,6 +546,18 @@
       "witness": "scripts/mcp/server-build/run-server-build.mjs"
     },
     {
+      "key": "frontend:runtime:exports:src/shared/lib/open-vault/open-vault-protocol.ts:FILTER_VALUES_MAX",
+      "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
+      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "witness": "FILTER_VALUES_MAX"
+    },
+    {
+      "key": "frontend:runtime:types:src/shared/lib/open-vault/open-vault-protocol.ts:SearchRequest",
+      "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the palette now sends FilteredSearchRequest, which flattens this one, and only tests name it.",
+      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "witness": "SearchRequest"
+    },
+    {
       "key": "frontend:runtime:exports:src/shared/lib/open-vault/open-vault-protocol.ts:SEARCH_LIMIT_MAX",
       "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
       "consumer": "src-tauri/src/open_vault/bindings_tests.rs",

@@ -274,3 +274,29 @@ fn status_claims_no_commits_only_here_on_a_detached_head_or_a_branch_with_no_com
         (None, None, None)
     );
 }
+
+/// Git quotes a staged name holding a space or a tab in its line-based status, which then no
+/// longer started with the vault's folder and was warned about as staged outside it.
+#[test]
+fn a_staged_name_with_a_space_inside_the_vault_is_not_warned_about() {
+    let scratch = Scratch::new("staged-space-inside");
+    fs::create_dir_all(scratch.work.join("docs")).unwrap();
+    scratch.commit("docs/base.md", "base");
+    // Windows refuses a tab in a file name.
+    let names: &[&str] = if cfg!(windows) {
+        &["docs/a b.md", "docs/c d.md"]
+    } else {
+        &["docs/a b.md", "docs/tab\there.md"]
+    };
+    for name in names {
+        fs::write(scratch.work.join(name), "x").unwrap();
+        scratch.git(&["add", name]);
+    }
+    fs::write(scratch.work.join("out side.md"), "x").unwrap();
+    scratch.git(&["add", "out side.md"]);
+
+    let status = git_status(scratch.work.join("docs").to_string_lossy().into_owned()).unwrap();
+
+    assert_eq!(status.staged_outside_vault, vec!["out side.md".to_string()]);
+    assert_eq!(status.changed_count, 2);
+}

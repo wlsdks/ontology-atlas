@@ -34,9 +34,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
             AmbiguousReferences::Ignore,
         ))
     })?;
-    let mut matches = table
-        .find_backlinks(documents, &names, &slug)
-        .map_err(|error| ToolError::failed(error.to_string()))?;
+    let mut matches = table.find_backlinks(documents, &names, &slug)?;
     matches.sort_by(|left, right| compare_text(left.slug, right.slug));
     ToolOutput::json(&Backlinks {
         target: &slug,

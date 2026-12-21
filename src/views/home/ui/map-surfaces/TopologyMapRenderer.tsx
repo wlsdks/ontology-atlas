@@ -37,6 +37,7 @@ import { useMapEvidenceStates } from "@/features/vault-ontology";
 import { useMapLayoutMorph } from "../../model/map-canvas/use-map-layout-morph";
 import { TopologyNeuralLegend, useNeuralLabels } from "../map-readouts/TopologyNeuralLegend";
 import { useSelectionImpact } from "../../model/map-canvas/use-selection-impact";
+import { useLastPlaceCameras } from "../../model/route-state/use-last-place";
 import { TopologyFlatKey } from "../map-readouts/TopologyScopeReadout";
 import type { WorkaroundLensMark } from "../../lib/workarounds/lens-marks";
 
@@ -77,7 +78,7 @@ export interface TopologyMapRendererProps {
   >;
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
-    "deeplinkSourceReady" | "vaultIdentity" | "spotlightFitToken" | "selectedOntologyNode" | "ontologyInsight" | "vault"
+    "deeplinkSourceReady" | "vaultIdentity" | "spotlightFitToken" | "selectedOntologyNode" | "ontologyInsight" | "vault" | "placeRoot"
   >;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
@@ -133,7 +134,7 @@ export function TopologyMapRenderer({
 }: TopologyMapRendererProps) {
   const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, glyphSet, canvasBackground, neural, footprint, expand, navigationSpeed } = topologyPreferences;
   const { ontologyMapGraph, mapModel, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
-  const { deeplinkSourceReady, vaultIdentity, spotlightFitToken, selectedOntologyNode, ontologyInsight, vault } = topologyVaultReadModel;
+  const { deeplinkSourceReady, vaultIdentity, spotlightFitToken, selectedOntologyNode, ontologyInsight, vault, placeRoot } = topologyVaultReadModel;
   const arrivingDocuments = vault.partialTotal;
   const arriving = arrivingDocuments > 0;
   const dataSourceKey = deeplinkSourceReady || arriving ? vaultIdentity : null;
@@ -176,6 +177,10 @@ export function TopologyMapRenderer({
   }, []);
   const [hexFailed, setHexFailed] = useState(false);
   const layoutView: MapLayoutView = hexBoard && !hexFailed ? "hex" : neural ? "neural" : "flat";
+  // Each view reopens on the free camera the person left it at, until they move it or press Fit.
+  const lastPlace = useLastPlaceCameras(placeRoot, canvasSelectedSlug !== null);
+  const { held: heldCameras, moved: onFreeCameraMove } = lastPlace;
+  const heldMapCamera = useMemo(() => ({ flat: heldCameras.flat ?? null, neural: heldCameras.neural ?? null }), [heldCameras]);
   const expandedParents =
     pathExpandedParents ?? (expandAllActive ? allExpandedParentIds : null) ?? spotlightExpandedParents ?? expandedParentSet;
   const overviewFit = expandAllActive ? "full" : "spine";
@@ -259,6 +264,9 @@ export function TopologyMapRenderer({
                   reducedMotion={reducedMotion}
                   arrivedByMorph={morph.arrivedByMorph}
                   navigationSpeed={navigationSpeed}
+                  fitViewToken={combinedFitToken}
+                  heldCamera={heldCameras.hex ?? null}
+                  onFreeCameraMove={onFreeCameraMove}
                 />
               </SilentSuspense>
             </ErrorBoundary>
@@ -282,6 +290,8 @@ export function TopologyMapRenderer({
             arrivingDocuments={arrivingDocuments}
             overviewFit={overviewFit}
             fitViewToken={combinedFitToken}
+            heldCamera={heldMapCamera}
+            onFreeCameraMove={onFreeCameraMove}
             growthReplayToken={growthReplayToken}
             onGrowthReplayingChange={setGrowthReplaying}
             spotlightFitToken={spotlightFitToken + constellationFitToken}

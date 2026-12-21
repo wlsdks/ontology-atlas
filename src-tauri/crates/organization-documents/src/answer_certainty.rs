@@ -11,7 +11,7 @@ use crate::document_judgement::Claim;
 use crate::folder_read::FolderRead;
 use crate::folder_reading::Reading;
 use crate::organization_chart::days_between;
-use crate::shape::{Basis, DocumentType, IN, STANCES};
+use crate::shape::{Basis, Day, DocumentType, IN, STANCES};
 
 /// How many days old the newest claim behind an answer may be and still be fresh: a claim
 /// written exactly this many days before `today` is fresh, one a day older is not. One figure
@@ -105,7 +105,7 @@ pub struct OrganizationCertainty {
 
 /// How sure every standing answer of `folder` is on `today` (`YYYY-MM-DD`). Linear in the
 /// folder's claims: the signals once, then each standing claim grouped once.
-pub fn organization_certainty(folder: &FolderRead, today: &str) -> OrganizationCertainty {
+pub fn organization_certainty(folder: &FolderRead, today: &Day) -> OrganizationCertainty {
     let reading = Reading::new(folder, today);
     OrganizationCertainty {
         today: today.to_string(),
@@ -225,7 +225,7 @@ fn step_of(voices: &[Voice], fresh: bool) -> Step {
 /// Every standing answer of the folder `reading` reads, with its step, in
 /// [`OrganizationCertainty::answers`]' order. Linear in the claims; a document's answers are
 /// gathered through a map keyed by relation and answer.
-pub(crate) fn certainty_of(reading: &Reading<'_>, today: &str) -> Vec<AnswerCertainty> {
+pub(crate) fn certainty_of(reading: &Reading<'_>, today: &Day) -> Vec<AnswerCertainty> {
     let folder = reading.folder;
     let ground = Ground::new(reading);
     let differ: HashSet<(&str, &str)> = reading

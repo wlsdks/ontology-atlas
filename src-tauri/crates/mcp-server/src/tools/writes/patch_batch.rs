@@ -21,7 +21,7 @@ use super::removed_file::length_given_back;
 use super::sent_setting::Sent;
 use super::size_caps::{Refused, grouped, require_replacement_fits, require_title_fits};
 use super::vault_view::VaultView;
-use super::write_aftermath::{findings_on_written, measure_coverage, share_counts, source_state};
+use super::write_aftermath::findings_on_written;
 use super::write_gates::{require_not_reserved, require_valid_frontmatter_patch};
 use super::write_guard::{
     REVISION, Replaced, SentGuard, TIME, WHAT_STILL_WORKS, chars_past_a_read, joined,
@@ -389,9 +389,11 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     if let Some(refusal) = too_much_taken(&patches, &touched) {
         return Err(refusal);
     }
-    if !entries.is_empty() {
-        apply_patches(permit, entries).map_err(|failed| failed_in_batch(&failed, ""))?;
-    }
+    let landed = if entries.is_empty() {
+        None
+    } else {
+        Some(apply_patches(permit, entries).map_err(|failed| failed_in_batch(&failed, ""))?)
+    };
 
     let slugs: Vec<String> = patches.iter().map(|patch| patch.slug.clone()).collect();
     let rows: Vec<Setting> = patches
@@ -410,15 +412,13 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .filter(|(_, touched)| touched.changed)
         .map(|(slug, _)| slug)
         .collect();
-    if written.is_empty() {
+    let Some(landed) = landed else {
         return Ok(WriteDone {
             output: output(answer)?,
             record: WriteRecord::Nothing,
         });
-    }
-    let documents = VaultView::read(permit)?;
-    let coverage = measure_coverage(context, documents.documents());
-    let counts = share_counts(coverage.as_ref(), source_state(context));
+    };
+    let counts = landed.share_counts();
     let writes = written
         .into_iter()
         .map(|slug| {
@@ -435,8 +435,5 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             }
         })
         .collect();
-    Ok(WriteDone {
-        output: output(answer)?,
-        record: WriteRecord::WroteEach(writes),
-    })
+    Ok(landed.done(answer, WriteRecord::WroteEach(writes)))
 }

@@ -105,9 +105,8 @@ fn has_kind(document: &LoadedDocument, wanted: &str) -> bool {
 
 fn filter_refusal(error: FilterError) -> ToolError {
     match error {
-        // A filter that cannot be read is a failure of the tool's own language, as it always was
-        // answered; only a name the filter does not allow is an invalid argument.
-        FilterError::Unreadable(message) => ToolError::failed(message),
+        // A filter that cannot be read is the call's to fix, like a name the filter does not allow.
+        FilterError::Unreadable(message) => ToolError::invalid(message),
         // A filter too large to read safely names the argument, like any refused argument.
         FilterError::TooLarge(message) => ToolError::invalid(message),
         FilterError::NotAllowed {
@@ -208,9 +207,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
             if !found.is_node {
                 pages_beside_nodes += 1;
             }
-            let body = document
-                .body()
-                .map_err(|error| ToolError::failed(error.to_string()))?;
+            let body = document.body()?;
             let excerpt = vault_document::describe_body_delivery(
                 &body,
                 vault_document::BodyMode::Excerpt,
@@ -227,9 +224,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
             nodes.push(row);
             continue;
         }
-        let body = document
-            .body()
-            .map_err(|error| ToolError::failed(error.to_string()))?;
+        let body = document.body()?;
         let delivery = vault_document::describe_body_delivery(
             &body,
             vault_document::BodyMode::Excerpt,

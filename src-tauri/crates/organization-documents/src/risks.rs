@@ -13,7 +13,7 @@ use crate::answer_certainty::{AnswerCertainty, Ground, Step, certainty_of};
 use crate::folder_read::FolderRead;
 use crate::folder_reading::{DocumentReference, Reading};
 use crate::organization_chart::days_between;
-use crate::shape::{DUE, DocumentType, IN, STATE};
+use crate::shape::{DUE, Day, DocumentType, IN, STATE};
 
 /// An open promise due within this many days of today (today itself counting as zero) is
 /// blocked. The plan's first figure.
@@ -129,7 +129,7 @@ pub struct Risk {
 
 /// What might break in `folder` on `today` (`YYYY-MM-DD`), in [`risks_of`]'s order. Linear in
 /// the folder's claims, each link's target found by a binary search over the documents.
-pub fn organization_risks(folder: &FolderRead, today: &str) -> Vec<Risk> {
+pub fn organization_risks(folder: &FolderRead, today: &Day) -> Vec<Risk> {
     let reading = Reading::new(folder, today);
     let certainty = certainty_of(&reading, today);
     risks_of(&reading, &certainty, today)
@@ -257,7 +257,7 @@ impl<'r, 'a> RiskReading<'r, 'a> {
     /// Open promises past due, or due within [`DUE_SOON_DAYS`]; latest first, then those due
     /// soonest. The state words hold no step between `promised` and `done`, so every open promise
     /// is one whose state has not moved.
-    fn blocked(&self, today: &str) -> Vec<Risk> {
+    fn blocked(&self, today: &Day) -> Vec<Risk> {
         let mut risks: Vec<(i64, Risk)> = Vec::new();
         for commitment in self.reading.open_commitments(today) {
             let Some(due) = commitment.due else { continue };
@@ -578,7 +578,7 @@ impl<'r, 'a> RiskReading<'r, 'a> {
 pub(crate) fn risks_of(
     reading: &Reading<'_>,
     certainty: &[AnswerCertainty],
-    today: &str,
+    today: &Day,
 ) -> Vec<Risk> {
     let found = RiskReading::new(reading, certainty);
     let mut risks = found.blocked(today);

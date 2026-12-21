@@ -55,6 +55,7 @@ import { createDialPlacement, dialPlacementLine, dialPlacementOf, setDialPlaceme
 import type { DialLabels, DialWorld, DialWorldInput } from "../../../dial/dial-shapes";
 import { holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import { whenIdle } from "@/shared/lib/scheduling/when-idle";
+import type { HeldCameraSeam } from "../../camera/held-camera";
 
 interface Dependencies {
   worldRef: RefObject<TopologyWorld | null>;
@@ -113,6 +114,17 @@ interface Dependencies {
   radialLayoutSource: RadialLayoutSource;
   view3dRef: RefObject<boolean>;
   onArrangeFailureChange: (failure: ArrangeFailure | null) => void;
+  /** The reopened camera every automatic fit lands on until the person moves the map. */
+  heldCamera: HeldCameraSeam;
+}
+
+/** A camera standing still on `target`. */
+function axesAt(target: CameraTarget): CameraAxes {
+  return {
+    x: { value: target.tx, velocity: 0 },
+    y: { value: target.ty, velocity: 0 },
+    scale: { value: target.tscale, velocity: 0 },
+  };
 }
 
 /** The settle after the tier assembly before the drag simulation is built. */
@@ -248,6 +260,7 @@ export function useTopologyWorldLifecycle({
   radialLayoutSource,
   view3dRef,
   onArrangeFailureChange,
+  heldCamera,
 }: Dependencies) {
   const arriving = arrivingDocuments > 0;
   const arrivingRef = useRef(arriving);
@@ -272,13 +285,30 @@ export function useTopologyWorldLifecycle({
   /** Names were written into the drawn world and no face has finished loading since. */
   const namesAwaitFaceRef = useRef(false);
 
+  /**
+   * The reopened camera of the view drawn, or null. A flat one that shows no concept once the whole
+   * folder is read is let go; a part still arriving may not have reached it yet. A Neural one is in
+   * the cloud's units, so its first fit checks it against the cloud (`topology-dome-frame-stage.ts`).
+   */
+  const heldThatShows = useCallback((world: TopologyWorld, width: number, height: number): CameraTarget | null => {
+    const held = heldCamera.target();
+    if (held === null || view3dRef.current || arrivingRef.current) return held;
+    if (hasAnyNodeOnScreen(axesAt(held), width, height, world.nodes)) return held;
+    heldCamera.letGo();
+    return null;
+  }, [heldCamera, view3dRef]);
+
   const rescueCameraIfEverythingOffscreen = useCallback((tokens: OntologyMapTokens) => {
     const world = worldRef.current;
     const { width, height } = viewportRef.current;
     if (!world || width <= 0 || height <= 0) return;
     // The frame stage keeps a concept of an active dome in view; the Flat places and overview here are not what it draws.
     if (domeRuntimeRef.current?.active) return;
+    // A reopened Neural camera is in the cloud's units, not these places; its first fit checks it.
+    if (heldCamera.target() !== null && view3dRef.current) return;
     if (hasAnyNodeOnScreen(cameraRef.current, width, height, world.nodes)) return;
+    // A reopened camera that shows nothing is no place to come back to.
+    heldCamera.letGo();
     const fitBounds = overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current);
     const target = computeOverviewCameraTarget(
       fitBounds,
@@ -287,7 +317,7 @@ export function useTopologyWorldLifecycle({
       overviewFitTokens(cameraTokens(tokens)), world.nodes.length, dialOverviewFit(world));
     cameraTargetRef.current = { tx: target.tx, ty: target.ty, tscale: target.tscale };
     userDrivenCameraRef.current = false;
-  }, [cameraRef, cameraTargetRef, cameraTokens, clusteredIdsRef, domeRuntimeRef, expandedParentsRef, overviewFitRef, userDrivenCameraRef, viewportRef, worldRef]);
+  }, [cameraRef, cameraTargetRef, cameraTokens, clusteredIdsRef, domeRuntimeRef, expandedParentsRef, heldCamera, overviewFitRef, userDrivenCameraRef, view3dRef, viewportRef, worldRef]);
 
   const trySnapInitialCamera = useCallback((tokens: OntologyMapTokens) => {
     if (hasInitializedRef.current) return;
@@ -303,18 +333,16 @@ export function useTopologyWorldLifecycle({
     const fitBounds = overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current);
     const measuredTokens = overviewFitTokens(cameraTokens(tokens));
         const dialFit = dialOverviewFit(world);
-    const target = computeOverviewCameraTarget(
+    const overview = computeOverviewCameraTarget(
       fitBounds,
       width,
       height,
       measuredTokens,
       world.nodes.length,
       dialFit);
-    cameraRef.current = {
-      x: { value: target.tx, velocity: 0 },
-      y: { value: target.ty, velocity: 0 },
-      scale: { value: target.tscale, velocity: 0 },
-    };
+    // A reopened map opens on the camera the person left.
+    const target = heldThatShows(world, width, height) ?? overview;
+    cameraRef.current = axesAt(target);
     cameraTargetRef.current = target;
     userDrivenCameraRef.current = false;
     overviewScaleRef.current = computeOverviewFitScale(
@@ -329,7 +357,7 @@ export function useTopologyWorldLifecycle({
     if (pendingSpotlightFitRef.current && runSpotlightFitRef.current?.()) {
       pendingSpotlightFitRef.current = false;
     }
-  }, [cameraAngularFreqRef, cameraRef, cameraTargetRef, cameraTokens, clusteredIdsRef, expandedParentsRef, domeRuntimeRef, hasInitializedRef, overviewFitRef, overviewScaleRef, pendingSpotlightFitRef, runSpotlightFitRef, userDrivenCameraRef, viewportRef, worldRef]);
+  }, [cameraAngularFreqRef, cameraRef, cameraTargetRef, cameraTokens, clusteredIdsRef, expandedParentsRef, domeRuntimeRef, hasInitializedRef, heldThatShows, overviewFitRef, overviewScaleRef, pendingSpotlightFitRef, runSpotlightFitRef, userDrivenCameraRef, viewportRef, worldRef]);
 
   /** The camera target that fits `world`'s overview in the free map, and the scale that anchors zoom there. */
   const overviewFitOf = useCallback((world: TopologyWorld, tokens: OntologyMapTokens, width: number, height: number) => {
@@ -346,17 +374,13 @@ export function useTopologyWorldLifecycle({
   const aimOverview = useCallback((world: TopologyWorld, tokens: OntologyMapTokens, still: boolean) => {
     const { width, height } = viewportRef.current;
     if (userDrivenCameraRef.current || domeRuntimeRef.current?.active || width <= 0 || height <= 0) return;
-    const { target, scale } = overviewFitOf(world, tokens, width, height);
+    const { target: overview, scale } = overviewFitOf(world, tokens, width, height);
+    // The progressive map's refits keep a reopened camera where it stands.
+    const target = heldThatShows(world, width, height) ?? overview;
     cameraTargetRef.current = target;
     overviewScaleRef.current = scale;
-    if (still) {
-      cameraRef.current = {
-        x: { value: target.tx, velocity: 0 },
-        y: { value: target.ty, velocity: 0 },
-        scale: { value: target.tscale, velocity: 0 },
-      };
-    }
-  }, [cameraRef, cameraTargetRef, domeRuntimeRef, overviewFitOf, overviewScaleRef, userDrivenCameraRef, viewportRef]);
+    if (still) cameraRef.current = axesAt(target);
+  }, [cameraRef, cameraTargetRef, domeRuntimeRef, heldThatShows, overviewFitOf, overviewScaleRef, userDrivenCameraRef, viewportRef]);
 
   /** Whether the camera still rests where `world`'s overview put it: no gesture, selection or lens has framed anything else since. */
   const restsOnOverviewOf = (world: TopologyWorld, tokens: OntologyMapTokens) => {

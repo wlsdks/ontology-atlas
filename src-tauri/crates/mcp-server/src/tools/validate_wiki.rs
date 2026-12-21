@@ -31,6 +31,8 @@ use crate::error::ToolError;
 
 const DEFAULT_LIMIT: usize = 100;
 const MAXIMUM_LIMIT: f64 = 500.0;
+/// The pages one call may name in `paths`, as the tool's schema says.
+const PATHS_MAX: usize = 50;
 /// Problems shown per page; the rest are counted, so one page cannot fill a reply.
 const PROBLEMS_PER_PAGE: usize = 20;
 /// Longest message shown: a longer one names repository text (a page or source path) at length.
@@ -224,7 +226,7 @@ struct Named {
 }
 
 fn invalid_cursor() -> ToolError {
-    ToolError::failed(
+    ToolError::invalid(
         "validate_wiki: `afterPath` is a page path, copied from the last reply's `nextCall`.",
     )
 }
@@ -249,6 +251,12 @@ fn count(number: f64) -> usize {
 pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutput, ToolError> {
     let paths = match argument(arguments, "paths")? {
         None => None,
+        Some(Value::Array(items)) if items.len() > PATHS_MAX => {
+            return Err(ToolError::invalid(format!(
+                "validate_wiki: `paths` names {} pages; name at most {PATHS_MAX} per call, or page the whole folder with `limit` and `afterPath`.",
+                items.len()
+            )));
+        }
         Some(Value::Array(items)) => Some(items.iter().map(path_text).collect::<Vec<_>>()),
         Some(_) => {
             return Err(ToolError::invalid(
@@ -264,12 +272,12 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         Some(_) => return Err(invalid_cursor()),
     };
     if cursor.is_some() && offset.is_some() {
-        return Err(ToolError::failed(
+        return Err(ToolError::invalid(
             "validate_wiki: `afterPath` resumes where the last reply stopped and `offset` counts from the start; pass one or the other.",
         ));
     }
     if paths.is_some() && (offset.is_some() || limit.is_some() || cursor.is_some()) {
-        return Err(ToolError::failed(
+        return Err(ToolError::invalid(
             "validate_wiki: `offset`, `limit` and `afterPath` page the whole folder; with `paths` every named page is returned, so pass one or the other.",
         ));
     }

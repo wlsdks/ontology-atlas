@@ -37,9 +37,7 @@ fn neighbour_list(bodies: &[Body], gap: f64, reach: f64, stop: &Stop<'_>) -> Opt
     let mut by_left: Vec<usize> = (0..n).collect();
     by_left.sort_by(|&a, &b| {
         let (left_a, left_b) = (bodies[a].x - bodies[a].r, bodies[b].x - bodies[b].r);
-        left_a
-            .partial_cmp(&left_b)
-            .unwrap_or(std::cmp::Ordering::Equal)
+        left_a.total_cmp(&left_b)
     });
     let mut keys: Vec<u64> = Vec::new();
     for s in 0..n {
@@ -196,7 +194,7 @@ fn separate_pairs(bodies: &mut [Body], gap: f64, rounds: u32, stop: &Stop<'_>) {
 fn separate_near(bodies: &mut [Body], gap: f64, rounds: u32, stop: &Stop<'_>) {
     let n = bodies.len();
     let mut diameters: Vec<f64> = bodies.iter().map(|b| 2.0 * b.r + gap).collect();
-    diameters.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    diameters.sort_by(f64::total_cmp);
     let skin = SEPARATION_SKIN * diameters[n >> 1];
     let limit = (skin / 2.0) * (skin / 2.0);
     let mut built_x = vec![0.0_f64; n];
@@ -321,6 +319,40 @@ mod tests {
         let asked = || never.ask();
         separate_unless_stopped(&mut column.clone(), 0.1, 1, &Stop::new(&asked));
         assert!(never.calls() >= 2 * count, "{} checks", never.calls());
+    }
+
+    /// A body at no number leaves the sweep's order of the others: before, it compared equal to
+    /// every body, so a far body stayed between two that touch and the sweep stopped at it.
+    #[test]
+    fn a_body_at_no_number_leaves_the_sweep_s_pairs_of_the_others() {
+        let bodies = [
+            disc("a", 0.0, 0.0, false),
+            disc("far", 100.0, 0.0, false),
+            disc("lost", f64::NAN, 0.0, false),
+            disc("b", 0.5, 0.0, false),
+        ];
+        let list = neighbour_list(&bodies, 0.1, 0.5, &Stop::never()).expect("never stopped");
+        assert_eq!(&list.to[list.start[0]..list.start[1]], [3]);
+    }
+
+    /// A body of no size leaves the median diameter, and so the skin, a number: before, it could
+    /// land in the middle, and a skin of no number listed no pair, so nothing was pushed apart.
+    #[test]
+    fn a_body_of_no_size_leaves_the_others_pushed_apart() {
+        let mut bodies = vec![
+            Body {
+                r: 3.0,
+                ..disc("a", 0.0, 0.0, false)
+            },
+            Body {
+                r: f64::NAN,
+                ..disc("lost", 100.0, 0.0, false)
+            },
+            disc("b", 0.5, 0.0, false),
+        ];
+        separate_near(&mut bodies, 0.1, 50, &Stop::never());
+        let d = (bodies[2].x - bodies[0].x).hypot(bodies[2].y - bodies[0].y);
+        assert!(d >= 4.1 - 1e-9, "a and b overlap at {d}");
     }
 
     #[test]

@@ -195,7 +195,9 @@ fn read_entry_at(lines: &[Line<'_>], index: usize, block: &mut ReadBlock) -> usi
             indent,
             &indicator,
         );
-        let owned = owned_end(lines, scalar.next, end, indent);
+        // From the key's next line, as for a list or a mapping: the text's own lines are indented
+        // past the key, and the blank lines after its last one stay out of the entry.
+        let owned = owned_end(lines, index + 1, end, indent);
         let span = EntryLines::block(index, owned);
         block.finish_entry(
             key.clone(),

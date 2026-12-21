@@ -108,6 +108,12 @@ fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
     Ok(MOCK.clone())
 }
 
+/// The in-memory store a test build reads, for a test that makes its next read fail.
+#[cfg(test)]
+pub(crate) fn test_key_store() -> Arc<CredentialStore> {
+    key_store().expect("the mock store always builds")
+}
+
 /// On Linux the store is the Secret Service, which a session may lack or hold locked; the
 /// screen then names the desktop's keyring instead of the macOS Keychain words.
 const STORE_IS_SECRET_SERVICE: bool = cfg!(target_os = "linux");
@@ -143,6 +149,96 @@ fn keyring_failure_code(
         }
         _ => code,
     }
+}
+
+/// Why a key store answered a read with no key, when the answer is not "no item": only `NoEntry`
+/// means no key is saved, so only it may be told as missing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StoreFailure {
+    /// The person denied access, or closed the store's prompt.
+    Refused,
+    /// The store is locked, or no store answered.
+    Locked,
+    /// Any other failure: the key may be saved, and the store did not say why it gave none.
+    Unreadable,
+}
+
+/// `None` when the store has no item under the name; otherwise why it gave none.
+pub(crate) fn store_failure(err: &keyring_core::Error) -> Option<StoreFailure> {
+    match err {
+        keyring_core::Error::NoEntry => None,
+        keyring_core::Error::NoStorageAccess(platform) => {
+            Some(platform_answer(platform).unwrap_or(StoreFailure::Locked))
+        }
+        keyring_core::Error::PlatformFailure(platform) => {
+            Some(
+                platform_answer(platform).unwrap_or(if STORE_IS_SECRET_SERVICE {
+                    // No Secret Service answered on the session bus.
+                    StoreFailure::Locked
+                } else {
+                    StoreFailure::Unreadable
+                }),
+            )
+        }
+        _ => Some(StoreFailure::Unreadable),
+    }
+}
+
+/// The store's own reason, where its error names one. The stores box their native errors and this
+/// crate links none of their types, so the reason is read from the box's debug form: the macOS
+/// store's is `Error { code: <OSStatus>, .. }`, the Secret Service's the variant's name. A form
+/// not recognised answers `None` and keeps the variant's outcome, never "missing".
+fn platform_answer(platform: &keyring_core::error::PlatformError) -> Option<StoreFailure> {
+    let shown = format!("{platform:?}");
+    match shown.as_str() {
+        "Prompt" | "PromptDisconnected" => return Some(StoreFailure::Refused),
+        "Locked" => return Some(StoreFailure::Locked),
+        _ => {}
+    }
+    let status: i32 = shown
+        .strip_prefix("Error { code")?
+        .strip_prefix(": ")?
+        .split([',', ' '])
+        .next()?
+        .parse()
+        .ok()?;
+    match status {
+        // errSecUserCanceled: a prompt closed, the unlock prompt included; errSecAuthFailed: a
+        // wrong password or a denied access prompt; wrPermErr and errSecInvalidOwnerEdit: the
+        // item's access list leaves Atlas out.
+        -128 | -25293 | -61 | -25244 => Some(StoreFailure::Refused),
+        // errSecInteractionNotAllowed: locked, and no prompt may be shown.
+        -25308 => Some(StoreFailure::Locked),
+        _ => None,
+    }
+}
+
+impl StoreFailure {
+    fn code(self) -> &'static str {
+        match self {
+            StoreFailure::Refused => "key-refused",
+            StoreFailure::Locked => "key-store-locked",
+            StoreFailure::Unreadable => "key-unreadable",
+        }
+    }
+}
+
+/// The coded error of a key read that gave no key: the caller's own `missing` when the store has
+/// no item, else the store's failure. `detail` names what was read, never the key or a path.
+pub(crate) fn key_read_error(
+    err: &keyring_core::Error,
+    detail: &str,
+    missing: impl FnOnce() -> String,
+) -> String {
+    match store_failure(err) {
+        None => missing(),
+        Some(failure) => store_failure_error(failure, detail),
+    }
+}
+
+/// The coded error of one store failure.
+pub(crate) fn store_failure_error(failure: StoreFailure, detail: &str) -> String {
+    coded(failure.code(), detail)
 }
 
 fn tail4(secret: &str) -> String {
@@ -206,7 +302,7 @@ pub(crate) fn read_secret(provider: &str) -> Result<String, String> {
     let known = validate_provider(provider)?;
     entry(known)?
         .get_password()
-        .map_err(|_| coded("secret-missing", ""))
+        .map_err(|err| key_read_error(&err, "", || coded("secret-missing", "")))
 }
 
 /// Absent counts as success, but any other failure is reported: claiming a
@@ -387,6 +483,119 @@ mod tests {
             secret_clear_blocking("gemini".into()).is_ok(),
             "clearing an absent key is not an error"
         );
+    }
+
+    /// Stand-ins for the stores' boxed native errors, with the same debug forms: the macOS
+    /// store's `Error { code: <OSStatus>, .. }` and the Secret Service's bare variant names.
+    #[derive(Debug)]
+    struct Error {
+        code: i32,
+    }
+    #[derive(Debug)]
+    enum SecretService {
+        Prompt,
+        Locked,
+        Bus,
+    }
+    impl std::fmt::Display for Error {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "status {}", self.code)
+        }
+    }
+    impl std::error::Error for Error {}
+    impl std::fmt::Display for SecretService {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "{self:?}")
+        }
+    }
+    impl std::error::Error for SecretService {}
+
+    #[test]
+    fn only_no_item_reads_as_missing_and_each_other_answer_has_its_outcome() {
+        use StoreFailure::{Locked, Refused, Unreadable};
+        let platform = |code: i32| keyring_core::Error::PlatformFailure(Box::new(Error { code }));
+        let no_access = |code: i32| keyring_core::Error::NoStorageAccess(Box::new(Error { code }));
+        let other = if STORE_IS_SECRET_SERVICE {
+            Locked
+        } else {
+            Unreadable
+        };
+        for (err, expected) in [
+            (keyring_core::Error::NoEntry, None),
+            (platform(-128), Some(Refused)),
+            (platform(-25293), Some(Refused)),
+            (no_access(-61), Some(Refused)),
+            (no_access(-25244), Some(Refused)),
+            (platform(-25308), Some(Locked)),
+            (no_access(-25294), Some(Locked)),
+            (platform(-25299), Some(other)),
+            (
+                keyring_core::Error::NoStorageAccess(Box::new(SecretService::Prompt)),
+                Some(Refused),
+            ),
+            (
+                keyring_core::Error::NoStorageAccess(Box::new(SecretService::Locked)),
+                Some(Locked),
+            ),
+            (
+                keyring_core::Error::PlatformFailure(Box::new(SecretService::Bus)),
+                Some(other),
+            ),
+            (
+                keyring_core::Error::PlatformFailure(store_error("Windows error code 5")),
+                Some(other),
+            ),
+            (
+                keyring_core::Error::BadEncoding(vec![0xff]),
+                Some(Unreadable),
+            ),
+            (
+                keyring_core::Error::Invalid("service".into(), "empty".into()),
+                Some(Unreadable),
+            ),
+        ] {
+            assert_eq!(store_failure(&err), expected, "{err:?}");
+        }
+    }
+
+    #[test]
+    fn each_outcome_has_its_own_code_and_names_only_what_was_read() {
+        let missing = || coded("secret-missing", "");
+        let refused = keyring_core::Error::PlatformFailure(Box::new(Error { code: -128 }));
+        let locked = keyring_core::Error::PlatformFailure(Box::new(Error { code: -25308 }));
+        let other = keyring_core::Error::BadEncoding(b"sk-secret".to_vec());
+        assert_eq!(
+            key_read_error(&keyring_core::Error::NoEntry, "Jev", missing),
+            "secret-missing"
+        );
+        assert_eq!(key_read_error(&refused, "Jev", missing), "key-refused: Jev");
+        assert_eq!(key_read_error(&locked, "", missing), "key-store-locked");
+        let unreadable = key_read_error(&other, "", missing);
+        assert_eq!(unreadable, "key-unreadable");
+        assert!(!unreadable.contains("sk-secret"));
+    }
+
+    /// A saved key behind a locked or refusing store is not "no key saved": the person would
+    /// re-enter a key that exists.
+    #[test]
+    fn a_key_the_store_will_not_give_is_never_told_as_missing() {
+        secret_set_blocking("anthropic".into(), "sk-ant-saved-1234".into()).unwrap();
+        for (err, code) in [
+            (
+                keyring_core::Error::NoStorageAccess(store_error("locked")),
+                "key-store-locked",
+            ),
+            (
+                keyring_core::Error::BadEncoding(vec![0xff]),
+                "key-unreadable",
+            ),
+        ] {
+            fail_next(SERVICE, "anthropic", err);
+            let told = read_secret("anthropic").unwrap_err();
+            assert!(told.starts_with(code), "{told}");
+        }
+        assert_eq!(read_secret("anthropic").unwrap(), "sk-ant-saved-1234");
+        secret_clear_blocking("anthropic".into()).unwrap();
     }
 
     #[test]

@@ -10,11 +10,11 @@ use super::patch_document::{OpenedNode, plan_patch, taken_notice, write_patch};
 use super::sent_setting::Sent;
 use super::size_caps::{Refused, require_replacement_fits, require_title_fits};
 use super::vault_view::VaultView;
-use super::write_aftermath::{findings_on_written, measure_coverage, share_counts, source_state};
+use super::write_aftermath::findings_on_written;
 use super::write_gates::{require_not_reserved, require_valid_frontmatter_patch};
 use super::write_guard::{NODE, Replaced, SentGuard, joined};
 use crate::arguments::Arguments;
-use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
+use crate::audit::{ActivityContent, WriteDone, WriteRecord};
 use crate::error::ToolError;
 use crate::tools::argument_checks::{argument, required_non_blank_text};
 use crate::write_checkpoint::{Permit, UnaskedVault};
@@ -108,7 +108,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         &opened.source,
     )?;
     require_replacement_fits(&view, &slug, body.as_deref(), "body")?;
-    let patched = write_patch(
+    let (patched, landed) = write_patch(
         permit,
         plan_patch(&view, &slug, opened, &patch, body.as_deref())?,
     )?;
@@ -134,18 +134,16 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             joined([notice, guard.notice(), taken_notice(&slug, &patched.taken)]),
         )
         .with_texts_if_any("findings", findings);
-    if !patched.changed {
+    let Some(landed) = landed else {
         return Ok(WriteDone {
             output: output(answer)?,
             record: WriteRecord::Nothing,
         });
-    }
-    let documents = VaultView::read(permit)?;
-    let coverage = measure_coverage(context, documents.documents());
-    let counts = share_counts(coverage.as_ref(), source_state(context));
-    Ok(WriteDone {
-        output: output(answer)?,
-        record: WriteRecord::Wrote {
+    };
+    let share = landed.share();
+    Ok(landed.done(
+        answer,
+        WriteRecord::Wrote {
             activity: ActivityContent {
                 target: slug.clone(),
                 summary: format!("patch_concept {slug}"),
@@ -153,7 +151,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 logged_as: None,
             },
             concepts: effect(&[], &[&slug], &[]),
-            share: ShareMeasure::Measure(Box::new(move || counts)),
+            share,
         },
-    })
+    ))
 }

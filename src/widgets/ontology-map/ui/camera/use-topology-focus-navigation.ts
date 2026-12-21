@@ -1,4 +1,5 @@
 import { measureEdgeFitObstacle, measureNameObstacles, type PanelInsets } from "../../interaction/free-area";
+import type { HeldCameraSeam } from "./held-camera";
 import {
   useCallback,
   useEffect,
@@ -86,6 +87,8 @@ interface Dependencies {
   selectionSourceRef: RefObject<{ slug: string; source: SelectionSource; } | null>;
   /** Bumped when side chrome settles at a new width, so a selection it now covers slides clear. */
   selectionReframeToken: number;
+  /** A reopened camera, where a deselect returns until the person moves the map. */
+  heldCamera: HeldCameraSeam;
 }
 
 function leashFor(width: number, height: number, tokens: OntologyMapTokens): FocusLeashPx {
@@ -127,6 +130,7 @@ export function useTopologyFocusNavigation({
   selectionCameraRef,
   selectionSourceRef,
   selectionReframeToken,
+  heldCamera,
 }: Dependencies) {
   const handledInitialFocus = useRef(false);
   const handledReframeTokenRef = useRef(selectionReframeToken);
@@ -243,6 +247,12 @@ export function useTopologyFocusNavigation({
       if (!realmActive && focusedSlug === null) {
         selectionCameraRef.current = null;
         focusLeashPxRef.current = null;
+        // A reopened map's deselect returns to the free camera the person left it at.
+        const reopened = heldCamera.target();
+        if (reopened !== null) {
+          moveCamera(reopened, tokens, memory?.framed ? undefined : "spring");
+          return true;
+        }
         // A view the reader moved since the selection framed it is theirs and stays; an untouched one goes back.
         // On the Flat graph a selection no memory describes has no view to go back to and stays.
         const back = memory === null && world.dial?.scene.graph ? { kind: "stay" as const } : deselectCamera(memory, cameraTargetRef.current, gesture, userDrivenCameraRef.current);
@@ -351,7 +361,7 @@ export function useTopologyFocusNavigation({
     observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["inert", "aria-hidden"] });
     wake();
     return stop;
-  }, [focusedSlug, pendingFocusRef, panelInsetsRef, flyToNode, holdsOverviewFit, overviewFitTarget, beginCameraTween, cameraTokens, constellationFocusId, lastFocusedSlugRef, egoRevealBatchesRef, selectionPulseRef, view3dRef, realmTransitionRef, domeRuntimeRef, worldRef, viewportRef, overviewScaleRef, realmDataRef, cameraTargetRef, cameraGestureRevisionRef, userDrivenCameraRef, dampingRef, cameraAngularFreqRef, lastActiveMsRef, focusedSlugRef, canvasRef, expandedParentsRef, focusLeashPxRef, overviewFitRef, clusteredIdsRef, mapLensKindRef, spotlightIdsRef, selectionCameraRef, selectionSourceRef, cameraRef, moveCamera]);
+  }, [focusedSlug, pendingFocusRef, panelInsetsRef, flyToNode, holdsOverviewFit, overviewFitTarget, beginCameraTween, cameraTokens, constellationFocusId, lastFocusedSlugRef, egoRevealBatchesRef, selectionPulseRef, view3dRef, realmTransitionRef, domeRuntimeRef, worldRef, viewportRef, overviewScaleRef, realmDataRef, cameraTargetRef, cameraGestureRevisionRef, userDrivenCameraRef, dampingRef, cameraAngularFreqRef, lastActiveMsRef, focusedSlugRef, canvasRef, expandedParentsRef, focusLeashPxRef, overviewFitRef, clusteredIdsRef, mapLensKindRef, spotlightIdsRef, selectionCameraRef, selectionSourceRef, cameraRef, moveCamera, heldCamera]);
 
   // Chrome that widened over the selection (the code reader taking its seat) slides it clear, as a
   // click would frame it; a selection already in the free map stays where it is.

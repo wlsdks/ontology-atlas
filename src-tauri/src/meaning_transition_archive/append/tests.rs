@@ -46,6 +46,67 @@ fn bundle_is_artifact_first_record_last_and_idempotent() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// The member is linked and its temporary cannot be removed (the folder turned read-only in
+/// between): the bundle is published, so the call says so, the member reads back, and the same
+/// bundle again finds the identical bytes rather than an identity conflict. The leftover is the
+/// vault-open sweep's.
+#[cfg(unix)]
+#[test]
+fn a_temporary_left_after_publication_leaves_the_bundle_published_and_retryable() {
+    use std::os::unix::fs::PermissionsExt;
+    let (root, name, body, artifact) = fixture();
+    let id = identity(&root);
+    let path = root.to_string_lossy().into_owned();
+    let digest = artifact.digest.clone();
+    let folder = root.join(".ontology-atlas/meaning-transitions/artifacts");
+    let locked = folder.clone();
+    super::super::confined::on_the_next_link(move || {
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+    });
+    let first = append_meaning_transition_bundle(
+        path.clone(),
+        id.clone(),
+        name.clone(),
+        body.clone(),
+        vec![artifact],
+    );
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    let first = first.unwrap();
+    assert!(first.record_created && first.artifacts[0].created);
+    let leftovers = fs::read_dir(&folder)
+        .unwrap()
+        .filter(|entry| {
+            let name = entry.as_ref().unwrap().file_name();
+            ::confined_files::is_atlas_temporary(&name.to_string_lossy())
+        })
+        .count();
+    assert_eq!(leftovers, 1);
+
+    let again = MeaningTransitionArtifactInput {
+        digest: digest.clone(),
+        content: "proposal bytes".into(),
+    };
+    let retry = append_meaning_transition_bundle(
+        path.clone(),
+        id.clone(),
+        name.clone(),
+        body.clone(),
+        vec![again],
+    )
+    .unwrap();
+    assert!(!retry.record_created && !retry.artifacts[0].created);
+    let read = || read_meaning_transition_artifact_text(path.clone(), id.clone(), digest.clone());
+    assert_eq!(read().unwrap(), "proposal bytes");
+    // Only a leftover in the member's own folder is discounted: another name still refuses it.
+    fs::hard_link(
+        folder.join(&first.artifacts[0].file_name),
+        root.join("another-name.md"),
+    )
+    .unwrap();
+    assert!(read().is_err(), "a member with another name is refused");
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[cfg(unix)]
 #[test]
 fn v2_envelope_retains_three_exact_artifacts_without_changing_v1() {

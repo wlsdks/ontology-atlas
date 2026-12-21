@@ -44,6 +44,7 @@
     "otherConversation": "another conversation is changing this folder right now",
     "turnRunning": "the agent is still working; try again when its turn ends",
     "tooLarge": "the folder holds more Markdown files than undo copies",
+    "folderUnreadable": "the folder could not be read, so undo cannot tell what changed in it",
     "keptChanging": "a file kept changing while it was copied",
     "copyDamaged": "a kept copy is missing or damaged",
     "notGranted": "this folder is no longer open in Atlas",

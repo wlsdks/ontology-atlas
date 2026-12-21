@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Changed — each error code means one thing (2026-12-21)
+
+- A mistake in a call's arguments answers `invalid_arguments`, no longer
+  `tool_error`, in 13 places, among them `infer_imports` with a `rootPath` that
+  is no folder, `connect_project_source` with the wrong kind, `list_concepts`
+  with a filter it cannot read and `analyze_repo_structure` with `sourceReads`.
+- `validate_wiki` refuses more than 50 `paths`, as its schema says.
+- A file that changes while a call reads it answers `vault_conflict`.
+- A write whose files landed answers success even when reading the vault
+  afterwards fails; a rollback that cannot finish answers `tool_error` and
+  names the files left changed.
+- `add_relations` reads every row before it writes any.
+
 ### Fixed — a write of several files that is cut short (2026-12-19)
 
 - A full disk or a failed write during `rename_concept`, `merge_concepts` or a

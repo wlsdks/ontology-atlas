@@ -848,3 +848,23 @@ fn a_huge_diff_is_read_only_up_to_the_ceiling() {
     assert!(read.lines < 5000);
     assert_eq!(read.kept.lines().count(), 10);
 }
+
+/// A rename row carries its source name as a second field; read as a row of its own, the source
+/// `zz/one.md` lost its first three bytes and named the untouched `one.md` as changed.
+#[test]
+fn a_renamed_files_source_name_marks_no_other_path_changed() {
+    let scratch = Scratch::new("recheck-uncommitted-rename");
+    fs::create_dir_all(scratch.work.join("zz")).unwrap();
+    scratch.commit("zz/one.md", "moved");
+    scratch.git(&["mv", "zz/one.md", "new.md"]);
+    let named = git_uncommitted_paths(
+        scratch.vault(),
+        Vec::new(),
+        vec!["one.md".into(), "zz/one.md".into(), "new.md".into()],
+    )
+    .unwrap();
+    assert_eq!(
+        named.changed,
+        vec!["zz/one.md".to_string(), "new.md".to_string()]
+    );
+}

@@ -91,17 +91,25 @@ pub fn output(fields: Fields) -> Result<ToolOutput, ToolError> {
     ToolOutput::json(&Answer(&fields.into_setting()))
 }
 
-/// A batch row: its own fields first, then the failure the row carries.
-pub fn failed_row(fields: Fields, error: &ToolError) -> Result<Setting, ToolError> {
+/// A batch row: its own fields first, then the failure the row carries. It never fails: a row is
+/// answered beside rows that may already be written.
+pub fn failed_row(fields: Fields, error: &ToolError) -> Setting {
     let failure = serde_json::to_string(&error.as_row())
-        .map_err(|cause| ToolError::failed(cause.to_string()))?;
-    let parsed = super::sent_setting::parse(&failure)?;
-    let Setting::Map(members) = parsed else {
-        return Ok(fields.into_setting());
+        .ok()
+        .and_then(|text| super::sent_setting::parse(&text).ok());
+    let members = match failure {
+        Some(Setting::Map(members)) => members,
+        _ => {
+            let code = serde_json::to_value(error.code()).ok();
+            let code = code.as_ref().and_then(serde_json::Value::as_str);
+            let mut members = vec![("error".to_string(), Setting::text(error.message()))];
+            members.extend(code.map(|code| ("errorCode".to_string(), Setting::text(code))));
+            members
+        }
     };
     let Setting::Map(mut own) = fields.into_setting() else {
-        return Ok(Setting::Map(members));
+        return Setting::Map(members);
     };
     own.extend(members);
-    Ok(Setting::Map(own))
+    Setting::Map(own)
 }

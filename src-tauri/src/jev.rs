@@ -296,9 +296,9 @@ pub fn jev_judge(vault_path: String, payload: String) -> Result<JevJudgment, Str
         // the vault must be a granted root — checked before the keychain is touched.
         let vault = crate::canonical_root(&vault_path)?;
         validate_payload(&payload)?;
-        let secret = entry()
-            .get_password()
-            .map_err(|_| coded("secret-missing", "Jev"))?;
+        let secret = entry().get_password().map_err(|err| {
+            crate::secrets::key_read_error(&err, "Jev", || coded("secret-missing", "Jev"))
+        })?;
         if secret.contains(['\r', '\n']) {
             return Err(coded("secret-has-newline", ""));
         }

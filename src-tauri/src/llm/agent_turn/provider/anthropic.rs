@@ -12,15 +12,19 @@ use crate::llm::agent_turn::js_text::trim;
 const MAX_TOKENS: &str = "8192";
 
 fn map_stop(reason: Option<&Json>, has_tool_call: bool) -> NormalizedStop {
+    let reason = reason.and_then(Json::as_str);
+    // A call cut at the output limit may hold half its arguments: the limit wins over the call.
+    if reason == Some("max_tokens") {
+        return NormalizedStop::Length;
+    }
     if has_tool_call {
         return NormalizedStop::Tool;
     }
-    match reason.and_then(Json::as_str) {
+    match reason {
         Some("end_turn" | "stop_sequence") => NormalizedStop::End,
         Some("tool_use") => NormalizedStop::Tool,
-        Some("max_tokens") => NormalizedStop::Length,
         Some("refusal") => NormalizedStop::Refusal,
-        _ => NormalizedStop::Other,
+        other => NormalizedStop::other(other),
     }
 }
 

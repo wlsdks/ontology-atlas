@@ -4,6 +4,7 @@ use serde::Serialize;
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 use vault_document::frontmatter::{Diagnostic, Frontmatter};
+use vault_document::schema::Currentness;
 
 /// A note as lists, the graph and the map need it; its text stays on disk. Its own modification
 /// time travels apart when nothing else of the row changed (`RowChanges::saved`).
@@ -57,6 +58,11 @@ pub struct DocumentRow {
     /// to notice an edit made elsewhere. `updatedAt` is this time written as ISO.
     #[cfg_attr(feature = "typescript", ts(type = "number"))]
     pub mtime: i64,
+    /// Whether a person's approval still describes the note, judged on the text the row was read
+    /// from (`review_currentness`); the palette's Review filter reads it. The page reads none.
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript", ts(skip))]
+    pub review: Currentness,
 }
 
 impl DocumentRow {
@@ -79,6 +85,7 @@ impl DocumentRow {
             not_mapped_areas,
             links_out,
             mtime: _,
+            review,
         } = self;
         *slug == other.slug
             && *path == other.path
@@ -94,6 +101,7 @@ impl DocumentRow {
             && *cites_read_lines == other.cites_read_lines
             && *not_mapped_areas == other.not_mapped_areas
             && *links_out == other.links_out
+            && *review == other.review
     }
 }
 

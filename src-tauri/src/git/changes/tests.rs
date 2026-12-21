@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn parse_porcelain_reads_status_codes_and_paths() {
-    let rows = parse_porcelain("?? docs/new.md\n M docs/edit.md\nD  docs/gone.md\n");
+    let rows = parse_porcelain("?? docs/new.md\0 M docs/edit.md\0D  docs/gone.md\0");
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0].index, '?');
     assert_eq!(rows[0].worktree, '?');
@@ -14,11 +14,13 @@ fn parse_porcelain_reads_status_codes_and_paths() {
 
 #[test]
 fn parse_porcelain_reads_rename_source() {
-    let rows = parse_porcelain("R  docs/old.md -> docs/new.md\n");
-    assert_eq!(rows.len(), 1);
+    let rows = parse_porcelain("R  docs/new name.md\0docs/old -> name.md\0 M docs/b.md\0");
+    assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].index, 'R');
-    assert_eq!(rows[0].renamed_from.as_deref(), Some("docs/old.md"));
-    assert_eq!(rows[0].path, "docs/new.md");
+    assert_eq!(rows[0].renamed_from.as_deref(), Some("docs/old -> name.md"));
+    assert_eq!(rows[0].path, "docs/new name.md");
+    assert_eq!(rows[1].path, "docs/b.md");
+    assert_eq!(rows[1].renamed_from, None);
 }
 
 #[test]
@@ -39,14 +41,14 @@ fn classify_change_maps_status_codes() {
 
 #[test]
 fn find_staged_outside_vault_flags_staged_paths_beyond_pathspec() {
-    let rows = parse_porcelain("M  src/other.rs\nM  docs/inside.md\n?? docs/untracked.md\n");
+    let rows = parse_porcelain("M  src/other.rs\0M  docs/inside.md\0?? docs/untracked.md\0");
     let outside = find_staged_outside_vault(&rows, "docs");
     assert_eq!(outside, vec!["src/other.rs".to_string()]);
 }
 
 #[test]
 fn find_staged_outside_vault_dot_pathspec_never_flags() {
-    let rows = parse_porcelain("M  src/other.rs\n");
+    let rows = parse_porcelain("M  src/other.rs\0");
     assert!(find_staged_outside_vault(&rows, ".").is_empty());
 }
 

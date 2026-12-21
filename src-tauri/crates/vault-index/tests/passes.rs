@@ -138,3 +138,37 @@ fn a_note_past_the_size_cap_is_reported_and_left_out_unread() {
     assert_eq!(report.oversized, ["huge.md"]);
     assert_eq!((report.files, report.indexed), (1, 1));
 }
+
+/// A new note past the cap gets no row, so a changed pass must not count it as one the index now
+/// keeps: before, it counted toward the new rows and the count of kept rows went below zero.
+#[test]
+fn a_changed_pass_over_a_new_note_past_the_size_cap_keeps_every_count() {
+    let vault = TempVault::new("passes-changed-oversized");
+    plant(&vault.root, "a.md", "alpha");
+    let progress = Progress::default();
+    sync(&vault.root, &vault.files(), &progress, Check::Always).unwrap();
+    let big = std::fs::File::create(vault.root.join("huge.md")).unwrap();
+    big.set_len(VAULT_NOTE_MAX_BYTES + 1).unwrap();
+
+    let alone = sync_changed(
+        &vault.root,
+        &["huge.md".to_string()],
+        &progress,
+        Check::IfInterrupted,
+    )
+    .unwrap();
+    assert_eq!(alone.oversized, ["huge.md"]);
+    assert_eq!((alone.files, alone.unchanged, alone.indexed), (1, 1, 0));
+
+    plant(&vault.root, "b.md", "beta");
+    let beside = sync_changed(
+        &vault.root,
+        &["huge.md".to_string(), "b.md".into()],
+        &progress,
+        Check::IfInterrupted,
+    )
+    .unwrap();
+    assert_eq!(beside.oversized, ["huge.md"]);
+    assert_eq!((beside.files, beside.unchanged, beside.indexed), (2, 1, 1));
+    assert_eq!(hits(&vault, "beta"), ["b.md"]);
+}

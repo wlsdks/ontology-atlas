@@ -8,11 +8,12 @@ use serde::Serialize;
 use crate::document_judgement::{Claim, Problem};
 use crate::folder_read::FolderRead;
 use crate::organization_document::OpenQuestion;
-use crate::shape::{Basis, DocumentType};
+use crate::shape::{Basis, Day, DocumentType};
 use crate::signals::{
     AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand, SignalDocument,
     Signals, signals,
 };
+use crate::source_text::composed_path;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -93,7 +94,7 @@ pub struct Overview {
 }
 
 /// The signals of a judged folder on `today`.
-pub fn folder_signals(folder: &FolderRead, today: &str) -> Signals {
+pub fn folder_signals(folder: &FolderRead, today: &Day) -> Signals {
     let documents: Vec<SignalDocument<'_>> = folder
         .documents
         .iter()
@@ -107,23 +108,25 @@ pub fn folder_signals(folder: &FolderRead, today: &str) -> Signals {
 }
 
 /// The files under `sources/` that no claim cites and no read entry of the log names, in name
-/// order. Linear in the claims and the files.
+/// order, every name compared composed ([`composed_path`]). Linear in the claims and the files.
 pub(crate) fn sources_unread(folder: &FolderRead) -> Vec<String> {
-    let cited: BTreeSet<&str> = folder
+    let known: BTreeSet<String> = folder
         .documents
         .iter()
         .flat_map(|read| crate::document_judgement::cited_sources(&read.document))
+        .chain(folder.logged_sources.iter().map(String::as_str))
+        .map(|path| composed_path(path).into_owned())
         .collect();
     folder
         .source_files
         .iter()
-        .filter(|path| !cited.contains(path.as_str()) && !folder.logged_sources.contains(*path))
+        .filter(|path| !known.contains(composed_path(path).as_ref()))
         .cloned()
         .collect()
 }
 
 /// The overview of a judged folder on `today`.
-pub fn overview(folder: &FolderRead, today: &str) -> Overview {
+pub fn overview(folder: &FolderRead, today: &Day) -> Overview {
     let signals = folder_signals(folder, today);
     let title_of = |slug: &str| folder.title_of(slug).to_string();
     let documents = folder
@@ -275,6 +278,7 @@ mod tests {
     use super::*;
     use crate::folder_read::judge_folder;
     use crate::organization_document::OrganizationDocument;
+    use crate::shape::day;
     use crate::source_text::SourceText;
 
     const TODAY: &str = "2026-11-25";
@@ -339,7 +343,7 @@ mod tests {
                 .count(),
             0
         );
-        overview(&folder, TODAY)
+        overview(&folder, &day(TODAY))
     }
 
     fn differing(overview: &Overview) -> Vec<(&str, &str, &[String])> {
@@ -504,5 +508,106 @@ mod tests {
             ]),
             Vec::<String>::new()
         );
+    }
+
+    /// A `due` read from a file that is not a calendar day written `YYYY-MM-DD` is the claim's
+    /// problem (an empty one has no value at all), and the claim is left out: as text each of these sorts before today, yet the
+    /// commitment is never past due on it. Written right, the same day is past due.
+    #[test]
+    fn a_due_day_not_written_yyyy_mm_dd_is_a_problem_and_never_past_due() {
+        const COMMITMENT: &str = "organization/commitments/refunds";
+        let commitment = |due: &str| {
+            let claim = |says: &str, value: &str| {
+                format!(
+                    "  - says: {says}\n    value: \"{value}\"\n    basis: written\n    when: 2025-06-01\n    source: sources/notes.md\n    quote: \"as the notes say\"\n"
+                )
+            };
+            document(
+                "commitment",
+                &[claim("state", "promised"), claim("due", due)],
+            )
+        };
+        let read = |text: String| {
+            judge_folder(
+                vec![(
+                    COMMITMENT.to_string(),
+                    OrganizationDocument::read(text).map_err(|reason| reason.to_string()),
+                )],
+                |cited| {
+                    cited
+                        .into_iter()
+                        .map(|path| (path, SourceText::NotReadableHere))
+                        .collect()
+                },
+                Vec::new(),
+                BTreeSet::new(),
+            )
+        };
+        let right = read(commitment("2026-01-05"));
+        let past_due = |folder: &FolderRead| -> Vec<String> {
+            overview(folder, &day(TODAY))
+                .past_due
+                .into_iter()
+                .map(|row| row.slug)
+                .collect()
+        };
+        assert_eq!(past_due(&right), [COMMITMENT]);
+        for (wrong, code) in [
+            ("2026-1-5", "bad-date-value"),
+            ("2025/01/05", "bad-date-value"),
+            ("2026-01-05Z", "bad-date-value"),
+            ("12025-01-05", "bad-date-value"),
+            ("2026-01-0\u{665}", "bad-date-value"),
+            ("", "claim-value"),
+        ] {
+            assert!(wrong < TODAY, "{wrong:?} sorts before today as text");
+            let folder = read(commitment(wrong));
+            let codes: Vec<&str> = folder.documents[0]
+                .judgement
+                .problems
+                .iter()
+                .map(|problem| problem.code.as_str())
+                .collect();
+            assert_eq!(codes, [code], "{wrong:?}");
+            assert_eq!(past_due(&folder), Vec::<String>::new(), "{wrong:?}");
+        }
+    }
+
+    /// macOS lists a Korean file name decomposed (NFD) while a claim's `source:` and a typed log
+    /// line are composed (NFC): a file cited, or named by the log, in the other form is not
+    /// offered as new.
+    #[test]
+    fn a_source_cited_or_logged_in_another_unicode_form_is_not_offered_as_new() {
+        let decomposed = |text: &str| {
+            icu_normalizer::DecomposingNormalizerBorrowed::new_nfd()
+                .normalize(text)
+                .into_owned()
+        };
+        let cited = "sources/회의록.md";
+        let logged = "sources/메모.md";
+        assert_ne!(decomposed(cited), cited);
+        let held_by = format!(
+            "  - says: held_by\n    value: Dana\n    basis: written\n    when: 2025-06-01\n    source: {cited}\n    quote: \"Dana leads\"\n"
+        );
+        let folder = judge_folder(
+            vec![(
+                LEAD.to_string(),
+                OrganizationDocument::read(document("role", &[held_by]))
+                    .map_err(|reason| reason.to_string()),
+            )],
+            |paths| {
+                paths
+                    .into_iter()
+                    .map(|path| (path, SourceText::NotReadableHere))
+                    .collect()
+            },
+            vec![
+                decomposed(cited),
+                decomposed(logged),
+                "sources/plain.md".to_string(),
+            ],
+            BTreeSet::from([logged.to_string()]),
+        );
+        assert_eq!(sources_unread(&folder), ["sources/plain.md"]);
     }
 }

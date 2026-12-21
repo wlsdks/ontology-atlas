@@ -21,6 +21,7 @@ import { realmCameraTarget, realmVisibleBounds, type RealmRuntimeData } from "..
 import { dialOverviewFit } from "../world/framing/dial-world-framing";
 import { type TopologyWorld } from "../world/topology-world";
 import { branchFocusTarget } from "./branch-frame/target";
+import type { HeldCameraSeam } from "./held-camera";
 
 interface Dependencies {
   worldRef: RefObject<TopologyWorld | null>;
@@ -43,6 +44,8 @@ interface Dependencies {
     clusteredIdsRef: RefObject<ReadonlySet<string>>;
   cameraTokens: <T extends { safeInsetLeft: number; safeInsetRight: number; }>(tokens: T) => T;
   overviewScaleRef: RefObject<number>;
+  /** A reopened camera: a fit the page raised lands on it until the person moves the map or presses Fit. */
+  heldCamera: HeldCameraSeam;
 }
 
 /** Provide the stable overview-fit command used by replay, keyboard, and fit controls. */
@@ -67,6 +70,7 @@ export function useTopologyOverviewNavigation({
   clusteredIdsRef,
   cameraTokens,
   overviewScaleRef,
+  heldCamera,
 }: Dependencies) {
 
   // --- relayoutToken / fitViewToken — both mean "spring back to the full overview fit" ---
@@ -102,6 +106,14 @@ export function useTopologyOverviewNavigation({
       dampingRef.current = tokens.cameraDampingDefault;
       cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
       beginCameraTween(target);
+      return;
+    }
+    // A fit the page raised by itself (the index folding, a lens) keeps a reopened camera; Fit and
+    // the `0` key let it go before they get here.
+    const held = heldCamera.target();
+    if (held !== null) {
+      cameraTargetRef.current = held;
+      beginCameraTween(held);
       return;
     }
     // 3D "reset" — the way back after spinning the dome until you are lost.
@@ -152,6 +164,6 @@ export function useTopologyOverviewNavigation({
     // whatever a preceding wheel gesture left in interactive mode.
     cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
     beginCameraTween(overviewTarget);
-  }, [beginCameraTween, cameraAngularFreqRef, cameraTargetRef, cameraTokens, clusteredIdsRef, dampingRef, domeFitTarget, domeRuntimeRef, expandedParentsRef, hasInitializedRef, lastActiveMsRef, overviewFitRef, overviewScaleRef, realmDataRef, realmTransitionRef, runSpotlightFitRef, spotlightIdsRef, userDrivenCameraRef, viewportRef, worldRef]);
+  }, [beginCameraTween, cameraAngularFreqRef, cameraTargetRef, cameraTokens, clusteredIdsRef, dampingRef, domeFitTarget, domeRuntimeRef, expandedParentsRef, hasInitializedRef, heldCamera, lastActiveMsRef, overviewFitRef, overviewScaleRef, realmDataRef, realmTransitionRef, runSpotlightFitRef, spotlightIdsRef, userDrivenCameraRef, viewportRef, worldRef]);
   return { runOverviewFit };
 }

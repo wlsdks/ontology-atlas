@@ -16,7 +16,7 @@ use crate::document_judgement::Claim;
 use crate::folder_read::FolderRead;
 use crate::folder_reading::Reading;
 use crate::organization_report::{bare_words, repeats_a_bare_quote};
-use crate::shape::{Basis, DocumentType, HELD_BY, fact_name, fact_name_key};
+use crate::shape::{Basis, Day, DocumentType, HELD_BY, fact_name, fact_name_key};
 use crate::source_text::squash;
 
 /// What a line rests on, weakest first.
@@ -197,7 +197,7 @@ struct DeliverableReading<'a> {
 }
 
 impl<'a> DeliverableReading<'a> {
-    fn new(folder: &'a FolderRead, today: &str) -> Self {
+    fn new(folder: &'a FolderRead, today: &Day) -> Self {
         let reading = Reading::new(folder, today);
         let differ = reading
             .signals
@@ -550,7 +550,7 @@ fn names(text: &str, name: &str) -> bool {
 }
 
 /// Every deliverable of the folder on `today`, newest first, each judged whole.
-pub fn deliverables(folder: &FolderRead, today: &str) -> Deliverables {
+pub fn deliverables(folder: &FolderRead, today: &Day) -> Deliverables {
     let reading = DeliverableReading::new(folder, today);
     let mut documents: Vec<Deliverable> = folder
         .deliverable_files
@@ -585,13 +585,13 @@ mod tests {
     use super::*;
     use crate::folder_read::judge_folder;
     use crate::organization_document::OrganizationDocument;
-    use crate::shape::type_of_document_slug;
+    use crate::shape::{day, type_of_document_slug};
     use crate::source_text::SourceText;
 
     const TODAY: &str = "2026-11-25";
 
     /// The deliverable at `path` as the folder's one read judges it.
-    fn deliverable(folder: &FolderRead, path: &str, today: &str) -> Option<Deliverable> {
+    fn deliverable(folder: &FolderRead, path: &str, today: &Day) -> Option<Deliverable> {
         deliverables(folder, today)
             .documents
             .into_iter()
@@ -776,7 +776,7 @@ mod tests {
     fn judged(kind: &str, stating: &[&str], proposing: &[&str]) -> Vec<DeliverableLine> {
         let path = "deliverables/2026-11-25-weekly.md";
         let folder = folder_with(&[(path, drafted(kind, stating, proposing))]);
-        let found = deliverable(&folder, path, TODAY).unwrap();
+        let found = deliverable(&folder, path, &day(TODAY)).unwrap();
         assert_eq!(found.problem, None, "{:?}", found.text);
         found
             .sections
@@ -1016,7 +1016,7 @@ mod tests {
             let text = drafted(kind, &[&format!("x [[{WORK}#fact:backlog]]")], &[])
                 .replace("title: T", &format!("title: {title}"))
                 .replace("## Two", &format!("## {heading}"));
-            let found = deliverable(&folder_with(&[(path, text)]), path, TODAY).unwrap();
+            let found = deliverable(&folder_with(&[(path, text)]), path, &day(TODAY)).unwrap();
             let headings: Vec<bool> = found
                 .sections
                 .iter()
@@ -1056,7 +1056,7 @@ mod tests {
                 good.replace("2026-11-25", "2026-11-24"),
             ),
         ]);
-        let list = deliverables(&folder, TODAY);
+        let list = deliverables(&folder, &day(TODAY));
         let rows: Vec<(&str, Option<&str>, usize, usize)> = list
             .items
             .iter()
@@ -1078,12 +1078,12 @@ mod tests {
                 ("deliverables/d.md", None, 1, 1),
             ]
         );
-        let broken = deliverable(&folder, "deliverables/a.md", TODAY).unwrap();
+        let broken = deliverable(&folder, "deliverables/a.md", &day(TODAY)).unwrap();
         assert_eq!(broken.text.as_deref(), Some(unknown_key.as_str()));
         assert!(broken.sections.is_empty());
-        let valid = deliverable(&folder, "deliverables/d.md", TODAY).unwrap();
+        let valid = deliverable(&folder, "deliverables/d.md", &day(TODAY)).unwrap();
         assert_eq!(valid.text, None);
         assert_eq!(valid.flagged, 0);
-        assert!(deliverable(&folder, "deliverables/none.md", TODAY).is_none());
+        assert!(deliverable(&folder, "deliverables/none.md", &day(TODAY)).is_none());
     }
 }

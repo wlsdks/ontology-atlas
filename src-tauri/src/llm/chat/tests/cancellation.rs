@@ -11,7 +11,7 @@ fn cancellation_finalizes_the_reserved_audit_before_the_next_send() {
     };
     let (sender, mut receiver) = tokio::sync::oneshot::channel();
     let result = chat_with(
-        LOCAL_PROVIDER,
+        ProviderName::Local,
         &vault,
         "fixture",
         Some("stop"),
@@ -30,7 +30,7 @@ fn cancellation_finalizes_the_reserved_audit_before_the_next_send() {
     );
     assert_eq!(result.unwrap_err(), "cancelled");
     chat_with(
-        LOCAL_PROVIDER,
+        ProviderName::Local,
         &vault,
         "fixture",
         Some("replacement"),

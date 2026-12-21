@@ -56,6 +56,7 @@ import { dialOverviewFit } from "../world/framing/dial-world-framing";
 import { radiusForKind } from "../world/geometry/node-radius";
 import type { ArrangeFailure } from "../world/lifecycle/use-topology-world-lifecycle";
 import { type TopologyWorld } from "../world/topology-world";
+import type { HeldCameraSeam } from "../camera/held-camera";
 
 type SourceRef<T> = { current: T; };
 
@@ -107,6 +108,15 @@ export interface DomeFrameStageSources {
   ) => CameraTarget | null;
   /** A cloud Rust did not give, and `null` once one is drawn, it is asked for again or 3D is off. */
   onCloudFailureChange: (failure: ArrangeFailure | null) => void;
+  /** A reopened Neural camera: the first cloud stands at its turn and tilt, and its fit lands on it. */
+  heldCamera: HeldCameraSeam;
+}
+
+/** Whether a viewport at `target` sees any of `bounds`, in the same world units. */
+function seesBounds(target: CameraTarget, bounds: { minX: number; minY: number; maxX: number; maxY: number }, width: number, height: number): boolean {
+  const halfW = width / 2 / target.tscale;
+  const halfH = height / 2 / target.tscale;
+  return target.tx + halfW >= bounds.minX && target.tx - halfW <= bounds.maxX && target.ty + halfH >= bounds.minY && target.ty - halfH <= bounds.maxY;
 }
 
 function sameTarget(a: CameraTarget, b: CameraTarget): boolean {
@@ -160,6 +170,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
     cameraTokens,
     domeFitTarget,
     onCloudFailureChange,
+    heldCamera,
   } = sources;
   let orbitCadence: OrbitCadence | null = null;
   /** The world Rust gave no cloud for, not asked about again until Arrange again or 3D turned off and on. */
@@ -248,6 +259,14 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             if (dome === null) {
               dome = createDomeRuntime({ ...flatAnchorOf(world.nodes), coords });
               domeRuntimeRef.current = dome;
+              // A reopened map stands at the turn and tilt the person left, with no entry sweep to
+              // swing it there: the first frame is the stored picture.
+              const held = heldCamera.neural();
+              if (held !== null) {
+                dome.yaw = dome.yawTarget = held.yaw;
+                dome.pitch = dome.pitchTarget = clampDomePitch(held.pitch);
+                dome.entryArmed = false;
+              }
               // When the map loads with 3D already on (a saved preference on
               // revisit) the toggle effect never runs, so the first fit is
               // scheduled here.
@@ -284,21 +303,38 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
         dome.active = domeTargetOn;
         if (domeFitPendingRef.current && domeTargetOn) {
           domeFitPendingRef.current = false;
-          const target = domeFitTarget(dome.model, dome.yaw, dome.pitch, width, height, tokens);
-          if (target !== null) {
+          const fit = domeFitTarget(dome.model, dome.yaw, dome.pitch, width, height, tokens);
+          if (fit !== null) {
+            // A reopened camera stands in for the fit, unless it would see none of the cloud.
+            let held = heldCamera.target();
+            const cloud = domeWorldBounds(dome.model, dome.yaw, dome.pitch);
+            if (held !== null && cloud !== null && !seesBounds(held, cloud, width, height)) {
+              heldCamera.letGo();
+              held = null;
+            }
+            const target = held ?? fit;
             cameraTargetRef.current = target;
             // If the fit scale is below the 2D floor, lower the floor to it.
             // Otherwise target ≠ value persists and the wheel anchor computes
             // against a zoom that does not exist (see the `fitScale` JSDoc).
-            restDomeAtFit(dome, target, dome.yaw, dome.pitch);
+            restDomeAtFit(dome, fit, dome.yaw, dome.pitch);
             userDrivenCameraRef.current = false;
             dampingRef.current = tokens.cameraDampingDefault;
             cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
-            /*
-             * The fit rides the choreography clock: entry takes the assembly length, a refit the morph
-             * length (`domeFitDurationRef`).
-             */
-            beginCameraTween(target, domeFitDurationRef.current);
+            if (held !== null) {
+              // Already where the flat frames before the cloud stood; nothing to travel.
+              cameraRef.current = {
+                x: { value: held.tx, velocity: 0 },
+                y: { value: held.ty, velocity: 0 },
+                scale: { value: held.tscale, velocity: 0 },
+              };
+            } else {
+              /*
+               * The fit rides the choreography clock: entry takes the assembly length, a refit the morph
+               * length (`domeFitDurationRef`).
+               */
+              beginCameraTween(target, domeFitDurationRef.current);
+            }
             domeFitDurationRef.current = undefined;
           }
         }

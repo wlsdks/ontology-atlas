@@ -5,9 +5,10 @@
 mod request;
 pub(crate) mod source;
 
+use super::agent_turn::protocol::ProviderName;
 use super::cloud_model::{
-    CLOUD_MODEL_REFUSED, has_remote_marker, ollama_api_url, refuse_cloud_name, refuse_shown_remote,
-    show_request_body,
+    CLOUD_MODEL_REFUSED, Shown, has_remote_marker, ollama_api_url, refuse_cloud_name,
+    show_request_body, shown_placement,
 };
 use super::http::{self, Call, Stop, send_text};
 use super::local_endpoint::{
@@ -18,6 +19,7 @@ use super::verify::{AUTH_DENIED_STATUSES, Target};
 use super::{AUDIT_BLOCKED_PREFIX, host_of};
 use crate::coded_error::coded;
 use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope, AuditToolRef};
+pub(in crate::llm) use request::RequestRefusal;
 use request::{ChatRequest, chat_request, model_placement, validate_model_id};
 use serde::Serialize;
 use std::path::Path;
@@ -91,24 +93,44 @@ fn send_chat(
     })
 }
 
+/// Why a local model was not asked: `E` is how the model check itself failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::llm) enum LocalModelRefusal<E> {
+    /// The address could not be read, as its code.
+    Address(String),
+    /// The model runs on the runner's servers.
+    CloudModel,
+    /// The runner did not confirm where the model runs.
+    Unconfirmed,
+    /// The model check itself failed.
+    Check(E),
+}
+
 /// The screen says a loopback chat never leaves this computer; a cloud model copied
 /// under a plain name is told apart only by asking Ollama, before anything is sent.
-pub(in crate::llm) fn refuse_remote_local_model<S>(
+pub(in crate::llm) fn refuse_remote_local_model<S, E>(
     base_url: &str,
     model: &str,
     show: S,
-) -> Result<(), String>
+) -> Result<(), LocalModelRefusal<E>>
 where
-    S: FnOnce(&str, &str) -> Result<(u16, String), String>,
+    S: FnOnce(&str, &str) -> Result<(u16, String), E>,
 {
-    let base = normalize_base_url(base_url)?;
+    let base = normalize_base_url(base_url).map_err(LocalModelRefusal::Address)?;
     if !is_loopback_url(&base) {
         return Ok(());
     }
-    refuse_cloud_name(model)?;
+    if refuse_cloud_name(model).is_err() {
+        return Err(LocalModelRefusal::CloudModel);
+    }
     let url = ollama_api_url(&base, "show");
-    let (status, body) = show(&url, &show_request_body(model.trim()))?;
-    refuse_shown_remote(status, &body)
+    let (status, body) =
+        show(&url, &show_request_body(model.trim())).map_err(LocalModelRefusal::Check)?;
+    match shown_placement(status, &body) {
+        Shown::OnThisComputer => Ok(()),
+        Shown::Remote => Err(LocalModelRefusal::CloudModel),
+        Shown::Unconfirmed => Err(LocalModelRefusal::Unconfirmed),
+    }
 }
 
 /// The `verify` line of a model check: only the model name is sent, so it carries no scope.
@@ -162,13 +184,17 @@ pub(in crate::llm) struct AgentRoute {
 /// The address, headers and checked model of an agent round trip; a cloud model named for this
 /// computer is refused here, before anything is recorded or sent.
 pub(in crate::llm) fn agent_route(
-    provider: &str,
+    provider: ProviderName,
     model: &str,
     target: &Target<'_>,
-) -> Result<AgentRoute, String> {
+) -> Result<AgentRoute, RequestRefusal> {
     let ChatRequest { url, headers, .. } = chat_request(provider, model, target, "")?;
-    if provider == LOCAL_PROVIDER && is_loopback_url(&url) {
-        refuse_cloud_name(model)?;
+    let on_this_computer = match provider {
+        ProviderName::Local => is_loopback_url(&url),
+        ProviderName::Anthropic | ProviderName::Openai | ProviderName::Gemini => false,
+    };
+    if on_this_computer && refuse_cloud_name(model).is_err() {
+        return Err(RequestRefusal::CloudModel);
     }
     Ok(AgentRoute {
         host: host_of(&url).to_string(),
@@ -180,7 +206,7 @@ pub(in crate::llm) fn agent_route(
 
 /// The `agent` line of one round trip, before it is sent.
 pub(in crate::llm) fn agent_draft(
-    provider: &str,
+    provider: ProviderName,
     route: &AgentRoute,
     question: Option<&str>,
     scope: AuditScopeInput,
@@ -189,7 +215,7 @@ pub(in crate::llm) fn agent_draft(
     AuditDraft {
         v: 1,
         at: llm_audit::now_iso(),
-        provider: provider.to_string(),
+        provider: provider.word().to_string(),
         host: route.host.clone(),
         model: Some(route.model.clone()),
         purpose: "agent".into(),
@@ -236,7 +262,7 @@ pub(in crate::llm) fn agent_outcome(
     reason = "the command's fields, the audit scope and the send, each used once"
 )]
 fn chat_with<S>(
-    provider: &str,
+    provider: ProviderName,
     vault_dir: &Path,
     model: &str,
     question: Option<&str>,

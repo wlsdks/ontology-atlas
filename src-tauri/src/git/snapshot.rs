@@ -11,8 +11,15 @@ use super::repo::{
     get_current_branch, get_head_hash, get_remote_url, get_upstream_ref, is_head_detached,
     require_repo_root, vault_pathspec,
 };
-use super::runner::{run_git, run_network_git, validate_vault_dir};
+use super::runner::{run_git, run_git_with_deadline, run_network_git, validate_vault_dir};
 use crate::coded_error::coded;
+
+/// The snapshot commit runs the person's own hooks, which may lint or test for minutes. Past this
+/// it is stopped with every process it started, and the person is told Git did not finish in time.
+#[cfg(not(test))]
+const SNAPSHOT_COMMIT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(300);
+#[cfg(test)]
+const SNAPSHOT_COMMIT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
 
 #[cfg(test)]
 mod tests;
@@ -248,9 +255,10 @@ pub fn git_snapshot(
             }
         }
 
-        let commit_run = run_git(
+        let commit_run = run_git_with_deadline(
             &repo_root,
             &["commit", "-m", &full_message, "--", &pathspec],
+            SNAPSHOT_COMMIT_DEADLINE,
         )?;
         if !commit_run.success {
             let info = classify_git_error(&git_error_text(&commit_run), "commit");

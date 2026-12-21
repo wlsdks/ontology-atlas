@@ -1,7 +1,6 @@
 use crate::coded_error::coded;
-use crate::llm::local_endpoint::{
-    LOCAL_CHAT_PATH, LOCAL_PROVIDER, local_endpoint, normalize_base_url,
-};
+use crate::llm::agent_turn::protocol::ProviderName;
+use crate::llm::local_endpoint::{LOCAL_CHAT_PATH, local_endpoint, normalize_base_url};
 use crate::llm::verify::{ANTHROPIC_VERSION, Target, checked_secret, wrong_target};
 
 /// Same host as the verify URL, or chat goes somewhere key registration never promised.
@@ -27,18 +26,48 @@ pub(super) enum ModelPlacement {
     UrlPath,
 }
 
-pub(super) fn model_placement(provider: &str) -> ModelPlacement {
-    if provider == "gemini" {
-        ModelPlacement::UrlPath
-    } else {
-        ModelPlacement::Body
+pub(super) fn model_placement(provider: ProviderName) -> ModelPlacement {
+    match provider {
+        // Gemini names the model in the URL path.
+        ProviderName::Gemini => ModelPlacement::UrlPath,
+        ProviderName::Anthropic | ProviderName::Openai | ProviderName::Local => {
+            ModelPlacement::Body
+        }
     }
 }
 
-pub(super) fn validate_model_id(model: &str, placement: ModelPlacement) -> Result<&str, String> {
+/// Why a request was not built; nothing was recorded or sent. Callers that answer with a
+/// `<code>: <detail>` string take it through `From`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::llm) enum RequestRefusal {
+    ModelEmpty,
+    /// The model name as given, trimmed.
+    ModelInvalid(String),
+    /// A loopback address names a model that runs on the runner's servers.
+    CloudModel,
+    /// Any other refusal, as its code: a key with a newline, an address the provider may not
+    /// take, an unreadable base URL.
+    Refused(String),
+}
+
+impl From<RequestRefusal> for String {
+    fn from(refusal: RequestRefusal) -> String {
+        match refusal {
+            RequestRefusal::ModelEmpty => coded("model-empty", ""),
+            RequestRefusal::ModelInvalid(model) => coded("model-invalid", model),
+            RequestRefusal::CloudModel => crate::llm::cloud_model::CLOUD_MODEL_REFUSED.to_string(),
+            RequestRefusal::Refused(code) => code,
+        }
+    }
+}
+
+pub(super) fn validate_model_id(
+    model: &str,
+    placement: ModelPlacement,
+) -> Result<&str, RequestRefusal> {
     let trimmed = model.trim();
     if trimmed.is_empty() {
-        return Err(coded("model-empty", ""));
+        return Err(RequestRefusal::ModelEmpty);
     }
     let allowed = |ch: char| {
         ch.is_ascii_alphanumeric()
@@ -46,57 +75,58 @@ pub(super) fn validate_model_id(model: &str, placement: ModelPlacement) -> Resul
             || (placement == ModelPlacement::Body && matches!(ch, ':' | '/'))
     };
     if trimmed.len() > 100 || !trimmed.chars().all(allowed) {
-        return Err(coded("model-invalid", trimmed));
+        return Err(RequestRefusal::ModelInvalid(trimmed.to_string()));
     }
     Ok(trimmed)
 }
 
 pub(super) fn chat_request(
-    provider: &str,
+    provider: ProviderName,
     model: &str,
     target: &Target<'_>,
     body: &str,
-) -> Result<ChatRequest, String> {
+) -> Result<ChatRequest, RequestRefusal> {
     let model = validate_model_id(model, model_placement(provider))?;
     let json = ("content-type".to_string(), "application/json".to_string());
+    let secret = |secret| checked_secret(secret).map_err(RequestRefusal::Refused);
     match (provider, target) {
-        ("anthropic", Target::Vendor { secret }) => Ok(ChatRequest {
+        (ProviderName::Anthropic, Target::Vendor { secret: key }) => Ok(ChatRequest {
             url: ANTHROPIC_CHAT_URL.to_string(),
             headers: vec![
-                ("x-api-key".into(), checked_secret(secret)?.to_string()),
+                ("x-api-key".into(), secret(key)?.to_string()),
                 ("anthropic-version".into(), ANTHROPIC_VERSION.into()),
                 json,
             ],
             body: body.to_string(),
         }),
-        ("openai", Target::Vendor { secret }) => Ok(ChatRequest {
+        (ProviderName::Openai, Target::Vendor { secret: key }) => Ok(ChatRequest {
             url: OPENAI_CHAT_URL.to_string(),
             headers: vec![
-                (
-                    "authorization".into(),
-                    format!("Bearer {}", checked_secret(secret)?),
-                ),
+                ("authorization".into(), format!("Bearer {}", secret(key)?)),
                 json,
             ],
             body: body.to_string(),
         }),
-        ("gemini", Target::Vendor { secret }) => Ok(ChatRequest {
+        (ProviderName::Gemini, Target::Vendor { secret: key }) => Ok(ChatRequest {
             url: format!("{GEMINI_CHAT_URL_PREFIX}{model}:generateContent"),
-            headers: vec![
-                ("x-goog-api-key".into(), checked_secret(secret)?.to_string()),
-                json,
-            ],
+            headers: vec![("x-goog-api-key".into(), secret(key)?.to_string()), json],
             body: body.to_string(),
         }),
         // The OpenAI-compatible endpoint rather than Ollama's `/api/chat`, so any runner
         // works.
-        (LOCAL_PROVIDER, Target::Address { base_url }) => Ok(ChatRequest {
-            url: local_endpoint(&normalize_base_url(base_url)?, LOCAL_CHAT_PATH),
+        (ProviderName::Local, Target::Address { base_url }) => Ok(ChatRequest {
+            url: local_endpoint(
+                &normalize_base_url(base_url).map_err(RequestRefusal::Refused)?,
+                LOCAL_CHAT_PATH,
+            ),
             headers: vec![json],
             body: body.to_string(),
         }),
-        (LOCAL_PROVIDER, _) | ("anthropic" | "openai" | "gemini", _) => Err(wrong_target(provider)),
-        (other, _) => Err(coded("unsupported-provider", other)),
+        (ProviderName::Local, Target::Vendor { .. })
+        | (
+            ProviderName::Anthropic | ProviderName::Openai | ProviderName::Gemini,
+            Target::Address { .. },
+        ) => Err(RequestRefusal::Refused(wrong_target(provider.word()))),
     }
 }
 

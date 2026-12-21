@@ -220,8 +220,10 @@ pub struct WalkOutcome {
     /// Build output folders left unentered that hold a `.md` file, or that the walk ran out of
     /// [`VAULT_SKIPPED_PROBE_MAX_ENTRIES`] before it could tell; below the root, `/` separated.
     pub skipped_with_notes: Vec<String>,
-    /// Whether a folder the walk enters could not be listed.
-    pub met_unreadable_folder: bool,
+    /// Folders the walk entered and could not list, or listed only in part because one of their
+    /// entries could not be read; below the root, `/` separated, `.` for the root. Their files
+    /// are missing from the walk though they may be on disk.
+    pub unreadable_folders: Vec<String>,
 }
 
 /// What a walk left out that a person or an agent must be told of: why it listed part of the
@@ -233,8 +235,8 @@ pub struct WalkNotice {
     pub partial: Option<WalkPartial>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub skipped_folders_with_notes: Vec<String>,
-    /// [`WalkOutcome::met_unreadable_folder`]; agents are not told it, and `is_empty` is about what
-    /// they are told.
+    /// [`WalkOutcome::met_unreadable_folder`], or a root that could not be listed; agents are not
+    /// told it, and `is_empty` is about what they are told.
     #[serde(skip)]
     pub met_unreadable_folder: bool,
 }
@@ -256,8 +258,13 @@ impl WalkOutcome {
         WalkNotice {
             partial: self.partial,
             skipped_folders_with_notes: self.skipped_with_notes.clone(),
-            met_unreadable_folder: self.met_unreadable_folder,
+            met_unreadable_folder: self.met_unreadable_folder(),
         }
+    }
+
+    /// Whether a folder the walk entered could not be listed whole.
+    pub fn met_unreadable_folder(&self) -> bool {
+        !self.unreadable_folders.is_empty()
     }
 }
 
@@ -298,7 +305,8 @@ struct Walker<'v> {
 /// folder the walk reads to `on_folder` before it reads it. Siblings are visited in byte order of
 /// their names, so the files a partial walk lists do not depend on the file system. A link is
 /// neither followed nor listed, and a name that is not UTF-8 is skipped: no note could be named by
-/// it. A folder below the root that cannot be listed is skipped; the root failing is an error.
+/// it. A folder below the root that cannot be listed is skipped and named
+/// ([`WalkOutcome::unreadable_folders`]); the root failing is an error.
 pub fn walk_vault(
     root: &Path,
     on_folder: &mut dyn FnMut(&Path),
@@ -351,6 +359,43 @@ pub(crate) fn walk_vault_sources(
     Ok(walker.outcome)
 }
 
+/// [`Walker::children`] read from the entries a folder's listing gives: no more than `most`, and
+/// whether one of them could not be read. Such an entry is not skipped in silence, since it may be
+/// a note; its folder is then listed in part, which the walk reports.
+fn disk_children(
+    entries: impl Iterator<Item = io::Result<DirEntry>>,
+    most: usize,
+) -> (Vec<Child>, bool) {
+    let mut children = Vec::new();
+    let mut cut = false;
+    for entry in entries {
+        if children.len() == most {
+            break;
+        }
+        let Ok(entry) = entry else {
+            cut = true;
+            continue;
+        };
+        // `DirEntry::file_type` does not follow a link, so a link is neither.
+        let kind = match entry.file_type() {
+            Ok(kind) => Some(kind),
+            // Gone since the folder was listed: nothing is missing.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            Err(_) => {
+                cut = true;
+                None
+            }
+        };
+        children.push(Child {
+            name: entry.file_name().into_string().ok(),
+            is_dir: kind.is_some_and(|kind| kind.is_dir()),
+            is_file: kind.is_some_and(|kind| kind.is_file()),
+            entry: ChildEntry::Disk(entry),
+        });
+    }
+    (children, cut)
+}
+
 impl<'v> Walker<'v> {
     fn new(
         held: Option<Arc<MemoryFolder>>,
@@ -375,7 +420,7 @@ impl<'v> Walker<'v> {
         while let Some((dir, prefix)) = pending.pop() {
             (self.on_folder)(&plain_path(&dir));
             // One past the budget, so a folder that ends the budget is told from one that has more.
-            let Ok(children) = self.children(&dir, &prefix, self.probe_budget + 1) else {
+            let Ok((children, _)) = self.children(&dir, &prefix, self.probe_budget + 1) else {
                 continue;
             };
             for child in children {
@@ -401,13 +446,14 @@ impl<'v> Walker<'v> {
     }
 
     /// The entries of the folder at `dir` (`prefix` below the root), links and other kinds too; no
-    /// more than `most` are read, whichever the disk lists first.
-    fn children(&self, dir: &Path, prefix: &str, most: usize) -> io::Result<Vec<Child>> {
+    /// more than `most` are read, whichever the disk lists first. With them, whether an entry of
+    /// the listing could not be read, so the folder was listed only in part.
+    fn children(&self, dir: &Path, prefix: &str, most: usize) -> io::Result<(Vec<Child>, bool)> {
         if let Some(held) = &self.held {
             let children = held
                 .children(prefix)
                 .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
-            return Ok(children
+            let children = children
                 .into_iter()
                 .take(most)
                 .map(|child| Child {
@@ -416,33 +462,33 @@ impl<'v> Walker<'v> {
                     is_file: child.kind == HeldKind::File,
                     entry: ChildEntry::Held(child.file.map(|file| file.stamp)),
                 })
-                .collect());
+                .collect();
+            return Ok((children, false));
         }
-        Ok(fs::read_dir(dir)?
-            .flatten()
-            .take(most)
-            .map(|entry| {
-                // `DirEntry::file_type` does not follow a link, so a link is neither.
-                let kind = entry.file_type().ok();
-                Child {
-                    name: entry.file_name().into_string().ok(),
-                    is_dir: kind.is_some_and(|kind| kind.is_dir()),
-                    is_file: kind.is_some_and(|kind| kind.is_file()),
-                    entry: ChildEntry::Disk(entry),
-                }
-            })
-            .collect())
+        Ok(disk_children(fs::read_dir(dir)?, most))
     }
 
     /// `dir` is `depth` folders below the root and `prefix` is its path there.
     fn folder(&mut self, dir: &Path, prefix: &str, depth: usize) -> io::Result<()> {
         (self.on_folder)(&plain_path(dir));
+        let named = || {
+            if prefix.is_empty() {
+                ".".to_string()
+            } else {
+                prefix.to_string()
+            }
+        };
         let entries = match self.children(dir, prefix, usize::MAX) {
-            Ok(entries) => entries,
+            Ok((entries, cut)) => {
+                if cut {
+                    self.outcome.unreadable_folders.push(named());
+                }
+                entries
+            }
             Err(error) if depth == 0 => return Err(error),
-            // A folder that cannot be listed holds no file anyone can name.
+            // Its files are left out, and the walk says a folder was: they may still be on disk.
             Err(_) => {
-                self.outcome.met_unreadable_folder = true;
+                self.outcome.unreadable_folders.push(named());
                 return Ok(());
             }
         };
@@ -456,11 +502,7 @@ impl<'v> Walker<'v> {
             .filter_map(|child| Some((child.name.clone()?, child)))
             .collect();
         if tagged {
-            self.outcome.pruned.push(if prefix.is_empty() {
-                ".".into()
-            } else {
-                prefix.into()
-            });
+            self.outcome.pruned.push(named());
             return Ok(());
         }
         children.sort_unstable_by(|left, right| left.0.cmp(&right.0));
@@ -603,7 +645,11 @@ mod tests {
             let mut walker = Walker::new(held, &mut on_folder, &mut on_file);
             let build = root.join("build");
             let read = |walker: &Walker<'_>, most| {
-                walker.children(&build, "build", most).expect("read").len()
+                walker
+                    .children(&build, "build", most)
+                    .expect("read")
+                    .0
+                    .len()
             };
             assert_eq!(read(&walker, 11), 11);
             assert_eq!(read(&walker, usize::MAX), 40);
@@ -754,6 +800,51 @@ mod tests {
         }
         let (_, outcome) = listed(root);
         assert_eq!(outcome.skipped_with_notes, ["dist"]);
+    }
+
+    /// An entry a listing could not read may be a note: the folder counts as listed in part, and
+    /// the entries read with it are kept.
+    #[test]
+    fn an_entry_the_listing_could_not_read_marks_its_folder_listed_in_part() {
+        let vault = tempfile::tempdir().expect("vault");
+        plant(vault.path(), "a.md");
+        let planted = std::iter::once(Err(io::Error::other("an entry that could not be read")));
+        let (children, cut) = disk_children(
+            fs::read_dir(vault.path()).expect("list").chain(planted),
+            usize::MAX,
+        );
+        assert!(cut);
+        assert_eq!(children.len(), 1);
+        let (_, whole) = disk_children(fs::read_dir(vault.path()).expect("list"), usize::MAX);
+        assert!(!whole);
+    }
+
+    /// A folder below the root that cannot be listed is named, and the rest is walked.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_cannot_be_listed_is_named_and_the_rest_is_walked() {
+        use std::os::unix::fs::PermissionsExt;
+        let vault = tempfile::tempdir().expect("vault");
+        let root = vault.path();
+        plant(root, "a.md");
+        plant(root, "notes/b.md");
+        plant(root, "z/c.md");
+        let notes = root.join("notes");
+        fs::set_permissions(&notes, fs::Permissions::from_mode(0o000)).expect("lock");
+        let walked = walk_vault_files(root, &mut |_| {});
+        let readable_anyway = fs::read_dir(&notes).is_ok();
+        fs::set_permissions(&notes, fs::Permissions::from_mode(0o755)).expect("unlock");
+        if readable_anyway {
+            // This process reads a folder with no permission bits (root): nothing to plant.
+            return;
+        }
+        let outcome = walked.expect("walk");
+        assert_eq!(outcome.unreadable_folders, ["notes"]);
+        assert!(outcome.notice().missed_a_folder());
+        assert_eq!(outcome.listed, 2);
+        let (found, whole) = listed(root);
+        assert_eq!(found, ["a.md", "notes/b.md", "z/c.md"]);
+        assert!(whole.unreadable_folders.is_empty());
     }
 
     #[test]

@@ -28,30 +28,27 @@ fn a_remote_host_in_the_shown_model_refuses_it() {
         r#"{"remote_host":"https://ollama.com:443","remote_model":"gpt-oss:120b"}"#,
         r#"{"details":{"remote_host":"https://ollama.com:443"}}"#,
     ] {
-        assert_eq!(
-            refuse_shown_remote(200, shown).unwrap_err(),
-            CLOUD_MODEL_REFUSED,
-            "{shown}"
-        );
+        assert_eq!(shown_placement(200, shown), Shown::Remote, "{shown}");
     }
     for shown in [
         r#"{"details":{"family":"qwen3"}}"#,
         r#"{"remote_host":"","remote_model":null}"#,
         r#"{"error":"Unexpected endpoint or method. (POST /api/show)"}"#,
     ] {
-        assert!(refuse_shown_remote(200, shown).is_ok(), "{shown}");
+        assert_eq!(
+            shown_placement(200, shown),
+            Shown::OnThisComputer,
+            "{shown}"
+        );
     }
 }
 
 #[test]
 fn a_runner_that_does_not_answer_the_question_sends_nothing() {
-    assert!(refuse_shown_remote(404, "").is_ok());
-    assert!(refuse_shown_remote(405, "").is_ok());
+    assert_eq!(shown_placement(404, ""), Shown::OnThisComputer);
+    assert_eq!(shown_placement(405, ""), Shown::OnThisComputer);
     for status in [302, 400, 500, 503] {
-        assert_eq!(
-            refuse_shown_remote(status, "").unwrap_err(),
-            format!("{CLOUD_MODEL_UNCONFIRMED}: {status}")
-        );
+        assert_eq!(shown_placement(status, ""), Shown::Unconfirmed, "{status}");
     }
 }
 

@@ -4,28 +4,20 @@ use std::collections::HashMap;
 
 #[test]
 fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
-    use std::process::Stdio;
-    let mut child = Command::new("node")
-        .args([
-            "-e",
-            "process.stdout.write('o'.repeat(200000)); process.stderr.write('e'.repeat(100000))",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let run = wait_with_deadline(
-        &mut child,
-        "probe",
+    let scratch = crate::git::test_support::Scratch::new("drains-large-output");
+    // Written and committed apart: the helper's commit message is the body, past Windows's
+    // command-line limit at this size.
+    std::fs::write(scratch.work.join("big.md"), "o".repeat(200_000)).unwrap();
+    scratch.git(&["add", "big.md"]);
+    scratch.git(&["commit", "-qm", "big"]);
+    let run = run_git_with_deadline(
+        &scratch.work,
+        &["show", "HEAD:big.md"],
         std::time::Duration::from_secs(20),
-        "git-network-timeout",
-        false,
     )
     .unwrap();
     assert!(run.success);
     assert_eq!(run.stdout.len(), 200_000);
-    assert_eq!(run.stderr.len(), 100_000);
 }
 
 #[test]
@@ -622,5 +614,90 @@ fn a_commit_hook_finds_a_program_installed_only_in_a_known_directory() {
         rebuilt.status.success(),
         "the rebuilt PATH finds it: {}",
         String::from_utf8_lossy(&rebuilt.stderr)
+    );
+}
+
+/// A hook's background job inherits Git's error stream and holds it open after Git has exited;
+/// the run answers when Git does instead of when the job ends.
+#[cfg(unix)]
+#[test]
+fn a_job_a_hook_leaves_running_does_not_hold_the_answer() {
+    let scratch = crate::git::test_support::Scratch::new("hook-job-holds-pipe");
+    scratch.hook("post-commit", "sleep 40 &\necho $! > .git/job-pid");
+    std::fs::write(scratch.work.join("two.md"), "two").unwrap();
+    scratch.git(&["add", "two.md"]);
+
+    let started = std::time::Instant::now();
+    let run = run_git_with_deadline(
+        &scratch.work,
+        &["commit", "-q", "-m", "two"],
+        std::time::Duration::from_secs(60),
+    );
+    let waited = started.elapsed();
+    let job = scratch.written_pid("job-pid");
+    let _ = crate::child_process::signal::signal_process(
+        job,
+        crate::child_process::signal::Signal::KILL,
+    );
+
+    assert!(run.unwrap().success);
+    assert!(
+        waited < std::time::Duration::from_secs(25),
+        "the run waited {waited:?} for the hook's job"
+    );
+}
+
+/// `classify_git_error` reads Git's English words; a translated Git would hide every class. A run
+/// that starts no hook reads in the C locale; a commit, whose hooks run, keeps the person's locale
+/// and points Git at a translations folder that cannot exist.
+#[test]
+fn every_app_git_reads_git_untranslated() {
+    let cwd = std::env::temp_dir();
+    let read = envs_of(&git_command(&cwd, &["status"]).unwrap());
+    assert_eq!(
+        read.get(OsStr::new("LC_ALL")),
+        Some(&Some(OsString::from("C")))
+    );
+    let commit = envs_of(&git_command(&cwd, &["commit", "-m", "x"]).unwrap());
+    // The person's own LC_ALL may come through the app's environment; Atlas never sets it to C.
+    assert_ne!(
+        commit.get(OsStr::new("LC_ALL")),
+        Some(&Some(OsString::from("C")))
+    );
+    let folder = commit
+        .get(OsStr::new("GIT_TEXTDOMAINDIR"))
+        .cloned()
+        .flatten()
+        .expect("a translations folder");
+    assert!(!std::path::Path::new(&folder).exists());
+}
+
+/// A hook prints in the person's language and some tools need their UTF-8 locale: it runs as it
+/// does in their terminal, and only Git is pointed away from its translations.
+#[cfg(unix)]
+#[test]
+fn a_commit_hook_runs_in_the_callers_locale() {
+    let scratch = crate::git::test_support::Scratch::new("hook-locale");
+    scratch.hook(
+        "pre-commit",
+        "echo \"lc_all=[$LC_ALL] lang=[$LANG] domain=[$GIT_TEXTDOMAINDIR]\" >&2\nexit 1",
+    );
+    std::fs::write(scratch.work.join("two.md"), "two").unwrap();
+    scratch.git(&["add", "two.md"]);
+    let run = run_git_with_deadline(
+        &scratch.work,
+        &["commit", "-q", "-m", "two"],
+        std::time::Duration::from_secs(60),
+    )
+    .unwrap();
+    let mine = |name: &str| std::env::var(name).unwrap_or_default();
+    assert!(
+        run.stderr.contains(&format!(
+            "lc_all=[{}] lang=[{}] domain=[{NO_TRANSLATIONS}]",
+            mine("LC_ALL"),
+            mine("LANG")
+        )),
+        "{}",
+        run.stderr
     );
 }

@@ -12,7 +12,7 @@ use crate::folder_read::FolderRead;
 use crate::folder_reading::{DocumentReference, OpenCommitment, Reading, only_answer};
 use crate::organization_document::OpenQuestion;
 use crate::overview::OverviewClaim;
-use crate::shape::{Basis, DocumentType, ENDED, HELD_BY, IN, is_order_word};
+use crate::shape::{Basis, Day, DocumentType, ENDED, HELD_BY, IN, is_order_word};
 
 /// The relations whose answer decides, owns or does what their document is about.
 const DECIDES: [&str; 3] = ["decided_by", "owned_by", "done_by"];
@@ -487,7 +487,7 @@ fn naming_commitments<'a, 'b>(
 
 /// The brief of the folder on `today` for the seats named in `room`. Linear in the folder's
 /// claims for the reading, then in seats times the overview's lists for each seat's line count.
-pub fn meeting_brief(folder: &FolderRead, room: &[String], today: &str) -> MeetingBrief {
+pub fn meeting_brief(folder: &FolderRead, room: &[String], today: &Day) -> MeetingBrief {
     let reading = Reading::new(folder, today);
     let seats = reading.seats();
     let places = reading.disputed_places();
@@ -626,6 +626,7 @@ mod tests {
     use super::*;
     use crate::folder_read::judge_folder;
     use crate::organization_document::OrganizationDocument;
+    use crate::shape::day;
     use crate::source_text::SourceText;
 
     const TODAY: &str = "2026-11-25";
@@ -738,7 +739,7 @@ mod tests {
 
     fn brief(folder: &FolderRead, room: &[&str]) -> MeetingBrief {
         let room: Vec<String> = room.iter().map(|slug| slug.to_string()).collect();
-        meeting_brief(folder, &room, TODAY)
+        meeting_brief(folder, &room, &day(TODAY))
     }
 
     fn person<'a>(brief: &'a MeetingBrief, seat: &str) -> &'a Person {

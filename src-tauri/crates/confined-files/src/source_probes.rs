@@ -355,11 +355,15 @@ impl WalkNotes {
             Ok(look) if look.is_settled_at(looked_at) => {
                 self.looks.push((path.to_path_buf(), look))
             }
-            _ => {
-                self.vouches = false;
-                self.looks.clear();
-            }
+            _ => self.vouch_for_nothing(),
         }
+    }
+
+    /// The walk missed what a look cannot see change (a folder it could not list): the set never
+    /// holds.
+    pub(crate) fn vouch_for_nothing(&mut self) {
+        self.vouches = false;
+        self.looks.clear();
     }
 
     pub(crate) fn into_probes(self) -> SourceProbes {

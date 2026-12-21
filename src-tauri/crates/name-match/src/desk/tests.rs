@@ -176,3 +176,18 @@ fn a_passage_meaning_found_folds_into_its_claim_and_counts_for_it() {
     assert_eq!(leads.len(), 1);
     assert_eq!(leads[0].reason, LeadReason::Both);
 }
+
+/// A score or line that is not a number takes no part in the order of the others: before, it
+/// compared equal to every one, so the finite ones stayed as they came.
+#[test]
+fn a_score_or_line_that_is_not_a_number_leaves_the_others_in_order() {
+    let finite = |sorted: Vec<f64>| -> Vec<f64> {
+        sorted.into_iter().filter(|value| !value.is_nan()).collect()
+    };
+    let mut scores = vec![0.1, f64::NAN, 0.9];
+    scores.sort_by(|a, b| by_score(*a, *b));
+    assert_eq!(finite(scores), [0.9, 0.1]);
+    let mut lines = vec![9.0, f64::NAN, 1.0];
+    lines.sort_by(|a, b| by_line(*a, *b));
+    assert_eq!(finite(lines), [1.0, 9.0]);
+}

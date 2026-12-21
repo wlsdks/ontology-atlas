@@ -16,13 +16,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::document_judgement::Problem;
 use crate::folder_read::{FolderRead, ReadDocument};
+use crate::frontmatter_lines::{RegionLines, only_claims_differ};
 use crate::measures::organization_measures;
 use crate::organization_document::{ClaimsField, OrganizationDocument};
 use crate::read_log::{READ_LOG_PATH, append_read_entry};
 use crate::shape::{
-    AnswerKind, Basis, DocumentType, FACT_NAME_MAX_CHARS, FACT_NAME_MIN_CHARS, JUDGED, MeasureWord,
-    ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, SAMPLE, fact_name_key, is_date,
-    plain_number, positive_whole_number, type_of_document_slug, visible_text,
+    AnswerKind, Basis, Day, DocumentType, FACT_NAME_MAX_CHARS, FACT_NAME_MIN_CHARS, JUDGED,
+    MeasureWord, ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, SAMPLE,
+    fact_name_key, is_date, plain_number, positive_whole_number, type_of_document_slug,
+    visible_text,
 };
 use crate::source_text::{SourceText, squash};
 use crate::write_judgement::{CurrentFile, judge_write};
@@ -396,13 +398,10 @@ pub fn new_document(
     folder: &FolderRead,
     kind: &str,
     title: &str,
-    today: &str,
+    today: &Day,
     taken: impl Fn(&str) -> bool,
 ) -> Result<NewDocument, HandRefusal> {
     let kind = DocumentType::parse(kind).ok_or_else(|| HandRefusal::Type(kind.to_string()))?;
-    if !is_date(today) {
-        return Err(HandRefusal::When(today.to_string()));
-    }
     let title = visible_text(title);
     let length = title.chars().count();
     if length == 0 {
@@ -488,7 +487,7 @@ pub struct RelationRequest<'a> {
     pub by: Option<&'a str>,
     pub when: &'a str,
     pub sentence: &'a str,
-    pub today: &'a str,
+    pub today: &'a Day,
 }
 
 /// The note a relation rests on, and the write: the note created, `from`'s document with the
@@ -645,9 +644,9 @@ fn basis_and_speaker<'a>(
     Ok((basis, speaker))
 }
 
-/// `when` is a date on or before `today`, itself a date.
-fn day_up_to_today(when: &str, today: &str) -> Result<(), HandRefusal> {
-    if !is_date(today) || !is_date(when) || when > today {
+/// `when` is a date on or before `today`.
+fn day_up_to_today(when: &str, today: &Day) -> Result<(), HandRefusal> {
+    if !is_date(when) || when > today.as_str() {
         return Err(HandRefusal::When(when.to_string()));
     }
     Ok(())
@@ -689,7 +688,7 @@ fn claim_with_note(
     log: Option<&str>,
     note: ClaimNote<'_>,
     fields: &[(&str, String)],
-    today: &str,
+    today: &Day,
 ) -> Result<HandWrite, HandRefusal> {
     let ClaimNote {
         path: note,
@@ -712,7 +711,7 @@ fn claim_with_note(
         &read.judgement.problems,
         sources,
     )?;
-    let log_text = append_read_entry(log, today, &[note.to_string()], HAND_WRITER);
+    let log_text = append_read_entry(log, today.as_str(), &[note.to_string()], HAND_WRITER);
     Ok(HandWrite {
         files: vec![
             FileWrite {
@@ -747,7 +746,7 @@ pub struct ReadingRequest<'a> {
     pub when: &'a str,
     pub sample: Option<&'a str>,
     pub sentence: &'a str,
-    pub today: &'a str,
+    pub today: &'a Day,
 }
 
 /// The note a reading rests on, the measure's name as the reading carries it, and the write: the
@@ -861,7 +860,7 @@ pub struct TargetRequest<'a> {
     pub basis: &'a str,
     pub by: Option<&'a str>,
     pub sentence: &'a str,
-    pub today: &'a str,
+    pub today: &'a Day,
 }
 
 /// The note a target rests on, the measure's name as the target carries it, and the write: the
@@ -909,9 +908,6 @@ pub fn new_target(
         .find(|claim| fact_name_key(&claim.name) == key)
         .map(|claim| claim.name.clone())
         .ok_or_else(|| HandRefusal::NotAMeasure(name.to_string()))?;
-    if !is_date(today) {
-        return Err(HandRefusal::When(today.to_string()));
-    }
     let has_target = organization_measures(folder, today)
         .goals
         .iter()
@@ -935,7 +931,7 @@ pub fn new_target(
     };
     let (basis, speaker) = basis_and_speaker(folder, basis, by)?;
     let sentence = sentence_of(sentence)?;
-    let note = free_note(folder, today, &taken)?;
+    let note = free_note(folder, today.as_str(), &taken)?;
     let mut fields: Vec<(&str, String)> = vec![
         ("says", word.name().to_string()),
         ("name", double_quoted(&name)),
@@ -959,7 +955,7 @@ pub fn new_target(
         log,
         ClaimNote {
             path: &note,
-            when: today,
+            when: today.as_str(),
             speaker: speaker.as_ref().map(|speaker| speaker.title.as_str()),
             sentence,
         },
@@ -969,17 +965,6 @@ pub fn new_target(
     Ok(NewTarget { note, name, write })
 }
 
-/// The frontmatter's lines: each line's byte range in the file, its ending included.
-fn region_lines(document: &OrganizationDocument) -> Vec<std::ops::Range<usize>> {
-    let mut lines = Vec::new();
-    let mut start = document.region.start;
-    for line in document.region_text().split_inclusive('\n') {
-        lines.push(start..start + line.len());
-        start += line.len();
-    }
-    lines
-}
-
 /// `document`'s text with one claim of `fields` (keys and YAML scalars, in order) appended to its
 /// `claims` list, in the list's own indentation and the file's line ending. Every other byte stays,
 /// but for `[]` of an empty `claims: []`, which a block item cannot follow.
@@ -987,26 +972,10 @@ fn append_claim(
     document: &OrganizationDocument,
     fields: &[(&str, String)],
 ) -> Result<String, HandRefusal> {
-    let raw = document.raw.as_str();
-    let lines = region_lines(document);
-    let line_text = |line: usize| {
-        line.checked_sub(1)
-            .and_then(|at| lines.get(at))
-            .and_then(|range| raw.get(range.clone()))
-            .unwrap_or_default()
-            .trim_end_matches(['\n', '\r'])
-    };
-    let is_content = |line: usize| {
-        let trimmed = line_text(line).trim();
-        !trimmed.is_empty() && !trimmed.starts_with('#')
-    };
-    let end_of = |line: usize| {
-        line.checked_sub(1)
-            .and_then(|at| lines.get(at))
-            .map_or(document.region.end, |range| range.end)
-    };
+    let lines = RegionLines::of(document);
     let ending = document.line_ending;
     let layout = |why: &str| HandRefusal::ClaimsLayout(why.to_string());
+    let unplaced = || layout("edit-not-exact");
     let claim_text = |dash: &str, column: usize| {
         fields
             .iter()
@@ -1021,46 +990,38 @@ fn append_claim(
             })
             .collect::<String>()
     };
-    let mut edited = raw.to_string();
+    let mut edited = document.raw.clone();
     match (&document.claims, document.claims().last()) {
         (ClaimsField::List(_), Some(last)) => {
-            let first = line_text(last.line);
+            let first = lines.text(last.line).ok_or_else(unplaced)?;
             let dash: String = first.chars().take(last.column).collect();
             let is_block_item = dash.trim() == "-" && dash.chars().all(|c| c == ' ' || c == '-');
             if !is_block_item || last.fields.is_none() {
                 return Err(layout("not-a-block-list"));
             }
-            let indent = |line: usize| {
-                let text = line_text(line);
-                text.len() - text.trim_start_matches(' ').len()
-            };
-            let mut end = last.line + 1;
-            while end <= lines.len() && (!is_content(end) || indent(end) >= last.column) {
-                end += 1;
-            }
-            let last_content = (last.line..end)
-                .rev()
-                .find(|line| is_content(*line))
-                .unwrap_or(last.line);
-            edited.insert_str(end_of(last_content), &claim_text(&dash, last.column));
+            let last_content = lines.last_content(lines.item_lines(last.line, last.column));
+            let at = lines.end_of(last_content).ok_or_else(unplaced)?;
+            edited.insert_str(at, &claim_text(&dash, last.column));
         }
         (ClaimsField::List(_), None) => {
-            let line = (1..=lines.len())
-                .find(|line| line_text(*line).starts_with("claims:"))
+            let (line, text) = (1..=lines.count())
+                .find_map(|line| {
+                    lines
+                        .text(line)
+                        .filter(|text| text.starts_with("claims:"))
+                        .map(|text| (line, text))
+                })
                 .ok_or_else(|| layout("no-claims-key"))?;
-            let text = line_text(line);
             let value = text.trim_start_matches("claims:");
             let value_only = value.split(" #").next().unwrap_or_default().trim();
-            let start = lines
-                .get(line - 1)
-                .map_or(document.region.start, |range| range.start);
+            let range = lines.range(line).ok_or_else(unplaced)?;
             match value_only {
-                "" => edited.insert_str(end_of(line), &claim_text("  - ", 4)),
+                "" => edited.insert_str(range.end, &claim_text("  - ", 4)),
                 "[]" => {
                     let rest = value.split_once("[]").map(|(_, rest)| rest).unwrap_or("");
                     let new_line = format!("claims:{rest}{ending}");
-                    edited.replace_range(start..end_of(line), &new_line);
-                    edited.insert_str(start + new_line.len(), &claim_text("  - ", 4));
+                    edited.replace_range(range.clone(), &new_line);
+                    edited.insert_str(range.start + new_line.len(), &claim_text("  - ", 4));
                 }
                 _ => return Err(layout("not-a-block-list")),
             }
@@ -1080,14 +1041,6 @@ fn check_only_the_claim_was_added(
 ) -> Result<(), HandRefusal> {
     let not_exact = || HandRefusal::ClaimsLayout("edit-not-exact".into());
     let after = OrganizationDocument::read(edited).map_err(|_| not_exact())?;
-    let other_keys = |document: &OrganizationDocument| {
-        document
-            .keys
-            .iter()
-            .filter(|(key, _)| key != "claims")
-            .cloned()
-            .collect::<Vec<_>>()
-    };
     let (Some((added, kept)), old) = (after.claims().split_last(), before.claims()) else {
         return Err(not_exact());
     };
@@ -1106,13 +1059,9 @@ fn check_only_the_claim_was_added(
         .iter()
         .map(|(key, value)| (*key, Some(scalar_value(value))))
         .collect();
-    let outside_unchanged = before.raw.get(..before.region.start)
-        == after.raw.get(..after.region.start)
-        && before.raw.get(before.region.end..) == after.raw.get(after.region.end..);
     let exact = same_claims
         && added_fields.as_deref() == Some(intended.as_slice())
-        && other_keys(before) == other_keys(&after)
-        && outside_unchanged;
+        && only_claims_differ(before, &after);
     if exact { Ok(()) } else { Err(not_exact()) }
 }
 

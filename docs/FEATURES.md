@@ -96,8 +96,15 @@ The full project editor confirms leaving unsaved changes inside the app, so Canc
 Primary navigation and the G M shortcut restore the selected map concept after
 visiting another screen. The Concepts search also survives panel and route
 remounts. Both stay in memory for the same opened folder handle; a different
-folder or an app restart starts a separate reading context. Explicit concept
-links still open their own target.
+folder starts a separate reading context. Quitting the app and starting it again
+reopens each folder's map where it was left: the selection, expanded parents,
+realm, lens, mode and path on the address, and the camera of the view drawn (flat,
+Hex or Neural), from the first frame, with no press. It applies once per folder
+per run, only while the address is bare; a link, a query or a press made while
+the folder opens wins, and the example is never kept. A kept concept the folder
+no longer holds is dropped quietly, and a camera that shows nothing fits the
+map. Fit returns to the whole map, and the next launch opens there too. Explicit
+concept links still open their own target.
 
 Ordinary unsent ACP chat text survives screen changes in memory for the same
 opened folder. Prepared evidence requests remain within their originating review
@@ -200,6 +207,7 @@ The desktop rail's order and hrefs come from
 | Destination | Route | Feature file |
 |---|---|---|
 | Map | `/` (with a loaded vault), `/topology`, and its Documents view `/docs` | [`features/map/`](features/map/README.md), [Documents view](features/map/documents-view.md), [first run](features/first-run.md), [gateway](features/gateway.md) |
+| Map search (`⌘K`) narrowed by filter pills (Domain, Kind, Review, Created by, Changed, Relations; Project with two or more projects): every value counted before it applies, typed value words offered as a first row, "{shown} of {total}" with Clear filters and Open in Review | `/` (map) | [`search-palettes.md`](features/cross-cutting/search-palettes.md) |
 | Harness: what an agent meets in a connected repository, in tabs: Improve (proposals to keep, app only), Context (what each agent reads and what it costs), Guardrails (what stops, asks, or skips asking before an action; in the app, which Claude Code settings let a session skip asking and which file sets each), Checks (what checks the work after) and, with two or more worktrees, Conflicts (branches that will collide, app only) and, once `docs/experiments/` declares a record, Experiments (what earlier tests of the agents found, app only) | `/architecture` | [`harness.md`](features/harness.md) |
 | Wiki (formerly Library; sources are a place inside it) | `/library` | [`features/library/`](features/library/workspace.md) — source import feedback, an Obsidian vault's notes copied in as sources and brought again to update (app), local Wiki questions (by words, and by meaning in the app once set up), cited ACP reports, document export, and optional Jev advice |
 | Needs input (formerly For you, then Your turn): what only the person decides, in one list from every agent and screen (an agent stopped on a permission, a Claude Code session waiting, a concept kept for a decision, a document's question, a Harness proposal); each row opens where it is decided, and its tile carries the rail's one count (installed app, code folders) | `/for-you` | [`for-you.md`](features/for-you.md) |

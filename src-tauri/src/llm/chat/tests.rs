@@ -44,7 +44,7 @@ fn a_loopback_chat_refuses_a_cloud_model_name_before_anything_is_recorded_or_sen
         let vault = temp_vault("chat-cloud-name");
         let sent = Cell::new(false);
         let result = chat_with(
-            LOCAL_PROVIDER,
+            ProviderName::Local,
             &vault,
             model,
             Some("question"),
@@ -83,7 +83,7 @@ fn a_loopback_chat_refuses_a_model_ollama_marks_as_remote() {
         ))
         },
     );
-    assert_eq!(result.unwrap_err(), CLOUD_MODEL_REFUSED);
+    assert_eq!(result.unwrap_err(), LocalModelRefusal::<String>::CloudModel);
     let (url, body) = asked.take().expect("Ollama was asked about the model");
     assert_eq!(url, "http://127.0.0.1:11434/api/show");
     assert_eq!(body, r#"{"model":"team-model"}"#);
@@ -94,22 +94,22 @@ fn a_loopback_chat_goes_ahead_for_a_model_on_this_computer_or_a_runner_that_is_n
     let local = r#"{"details":{"family":"qwen3"},"model_info":{"general.architecture":"qwen3"}}"#;
     assert!(
         refuse_remote_local_model("http://localhost:11434", "qwen3:8b", |_, _| {
-            Ok((200, local.into()))
+            Ok::<_, String>((200, local.into()))
         })
         .is_ok()
     );
     for status in [404, 405] {
         assert!(
             refuse_remote_local_model("http://localhost:1234/v1", "qwen3-8b", |_, _| {
-                Ok((status, String::new()))
+                Ok::<_, String>((status, String::new()))
             })
             .is_ok()
         );
     }
     let unanswered = refuse_remote_local_model("http://localhost:11434", "qwen3:8b", |_, _| {
-        Ok((500, "".into()))
+        Ok::<_, String>((500, "".into()))
     });
-    assert_eq!(unanswered.unwrap_err(), "cloud-model-unconfirmed: 500");
+    assert_eq!(unanswered.unwrap_err(), LocalModelRefusal::Unconfirmed);
 }
 
 #[cfg(unix)]
@@ -122,7 +122,7 @@ fn a_remote_address_keeps_every_model_and_is_not_asked() {
             "gpt-oss:120b-cloud",
             |_, _| {
                 asked.set(true);
-                Ok((200, r#"{"remote_host":"https://ollama.com:443"}"#.into()))
+                Ok::<_, String>((200, r#"{"remote_host":"https://ollama.com:443"}"#.into()))
             }
         )
         .is_ok()
@@ -132,7 +132,7 @@ fn a_remote_address_keeps_every_model_and_is_not_asked() {
     let vault = temp_vault("chat-remote-cloud");
     let sent = Cell::new(false);
     chat_with(
-        LOCAL_PROVIDER,
+        ProviderName::Local,
         &vault,
         "gpt-oss:120b-cloud",
         Some("question"),
@@ -160,7 +160,7 @@ fn a_chat_round_trip_refuses_to_send_when_the_audit_line_cannot_be_written() {
     fs::write(vault.join(".ontology-atlas"), b"not a directory").unwrap();
     let sent = Cell::new(false);
     let result = chat_with(
-        "anthropic",
+        ProviderName::Anthropic,
         &vault,
         "claude-sonnet-4-5",
         Some("빠진 관계 이어줘"),
@@ -194,7 +194,7 @@ fn a_chat_round_trip_records_purpose_scope_and_the_tools_that_rode_along() {
     let vault = temp_vault("chat-ok");
     let body = r#"{"model":"claude-sonnet-4-5","messages":[]}"#;
     let result = chat_with(
-        "anthropic",
+        ProviderName::Anthropic,
         &vault,
         "claude-sonnet-4-5",
         Some("이 노드에 빠진 관계 이어줘"),
@@ -257,7 +257,7 @@ fn the_agent_line_this_module_writes_matches_the_shared_reader_fixture() {
 
     let vault = temp_vault("chat-fixture");
     chat_with(
-        "anthropic",
+        ProviderName::Anthropic,
         &vault,
         "claude-sonnet-4-5",
         Some("이 노드에 빠진 관계 이어줘"),
@@ -302,7 +302,7 @@ fn the_agent_line_this_module_writes_matches_the_shared_reader_fixture() {
 fn a_failed_chat_is_still_recorded_before_the_error_surfaces() {
     let vault = temp_vault("chat-neterr");
     let result = chat_with(
-        "openai",
+        ProviderName::Openai,
         &vault,
         "gpt-4.1",
         None,
@@ -330,7 +330,7 @@ fn a_failed_chat_is_still_recorded_before_the_error_surfaces() {
 fn a_rejected_chat_key_is_recorded_as_denied() {
     let vault = temp_vault("chat-denied");
     let result = chat_with(
-        "openai",
+        ProviderName::Openai,
         &vault,
         "gpt-4.1",
         None,
@@ -393,7 +393,7 @@ fn a_local_chat_round_trip_goes_to_the_compatible_endpoint_and_logs_localhost() 
     let vault = temp_vault("local-chat");
     let body = r#"{"model":"qwen3:8b","messages":[]}"#;
     let result = chat_with(
-        LOCAL_PROVIDER,
+        ProviderName::Local,
         &vault,
         "qwen3:8b",
         Some("빠진 관계 이어줘"),
@@ -441,7 +441,7 @@ fn a_tool_reply_the_body_carries_is_recorded_even_when_the_scope_leaves_it_out()
     crate::vault_agent_tools::tests::remember_globally("read_source", &reply);
     let body = serde_json::json!({"messages":[{"role":"user","content":[{"type":"tool_result","content": reply}]}]}).to_string();
     chat_with(
-        "anthropic",
+        ProviderName::Anthropic,
         &vault,
         "claude-sonnet-4-5",
         Some("read it"),
@@ -496,7 +496,7 @@ fn a_local_turn_carrying_bridge_replies_refuses_a_cloud_model_and_logs_them_for_
             .to_string();
     let send = |model: &str, vault: &Path, sent: &Cell<bool>| {
         chat_with(
-            LOCAL_PROVIDER,
+            ProviderName::Local,
             vault,
             model,
             Some("Build the map from the connected code."),

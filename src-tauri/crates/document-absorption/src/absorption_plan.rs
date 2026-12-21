@@ -33,6 +33,8 @@ impl Action {
 pub struct PlannedSection {
     pub heading: String,
     pub body: String,
+    /// The section as the source wrote it ([`crate::sections::RawSection::raw`]).
+    pub raw: String,
     pub class: SectionClass,
     pub injection: InjectionScan,
     pub action: Action,
@@ -105,6 +107,7 @@ pub fn plan_absorption(
             PlannedSection {
                 heading: section.heading,
                 body: section.body,
+                raw: section.raw,
                 class,
                 injection,
                 action,
@@ -162,6 +165,24 @@ mod tests {
                 injection_suspect: 1,
                 unclassified: 1
             }
+        );
+    }
+
+    #[test]
+    fn a_slug_never_joins_the_source_and_heading_with_a_doubled_or_trailing_hyphen() {
+        let plan = plan_absorption(
+            "## Commit rules -\na\n## - Testing\nb\n## Rules\nc",
+            "AGENTS-",
+            &|_| false,
+        );
+        let slugs: Vec<_> = plan
+            .sections
+            .iter()
+            .filter_map(|section| section.target_slug.as_deref())
+            .collect();
+        assert_eq!(
+            slugs,
+            ["agents-commit-rules", "agents-testing", "agents-rules"]
         );
     }
 

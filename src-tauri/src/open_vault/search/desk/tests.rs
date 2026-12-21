@@ -278,6 +278,8 @@ fn a_request_past_a_bound_or_with_the_wrong_bits_is_refused_before_any_read() {
     assert!(progress.lock().unwrap().is_empty());
 }
 
+/// Refused as an open of the same folder is: `vault-root-not-granted`, and `read-failed` for a
+/// folder that is not there.
 #[test]
 fn a_folder_without_a_grant_is_refused() {
     let folder = Folder::new();
@@ -285,14 +287,20 @@ fn a_folder_without_a_grant_is_refused() {
     let desks = QuestionDesks::default();
     let identity = opened(&vaults);
     let mut asked = request(&folder, identity, 1, Some("refund"));
-    asked.root_path = folder
+    asked.root_path = folder.folder.to_string_lossy().to_string();
+    assert_eq!(
+        answered(&vaults, &desks, &asked, &Mutex::new(Vec::new())),
+        Err(OpenVaultError::VaultRootNotGranted)
+    );
+    let mut missing = request(&folder, identity, 2, Some("refund"));
+    missing.root_path = folder
         .folder
         .join("elsewhere")
         .to_string_lossy()
         .to_string();
     assert_eq!(
-        answered(&vaults, &desks, &asked, &Mutex::new(Vec::new())),
-        Err(OpenVaultError::ReadFailed)
+        answered(&vaults, &desks, &missing, &Mutex::new(Vec::new())),
+        Err(OpenVaultError::VaultRootNotGranted)
     );
 }
 

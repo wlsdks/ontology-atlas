@@ -17,7 +17,9 @@ use folder_answers::evidence::{
     CitingNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply, EvidenceRows,
     GitFacts, cited_by, doc_dates,
 };
+use name_match::narrowing::{ChangedWindow, GitMarks, GitUnknown};
 use tauri::Manager as _;
+use tokio::sync::OnceCell;
 
 use self::shared_reads::{Look, SharedReads};
 use super::protocol::OpenVaultIdentity;
@@ -34,6 +36,9 @@ struct GitRead {
     citing: CitingNotes,
     /// `None` for a folder in no repository, and on a computer without Git.
     history: Option<FolderHistory>,
+    /// Per concept, whether the recheck walk finds its cited code changed after its note: worked
+    /// out once per read, the first time the palette asks.
+    code_changed: OnceCell<Result<Arc<Vec<bool>>, GitUnknown>>,
 }
 
 /// Answers how the notes of the folder held at `at` stand on the code they cite. `look` is the
@@ -125,12 +130,115 @@ impl GitRead {
             rows,
             citing,
             history,
+            code_changed: OnceCell::new(),
         })
     }
 
     fn facts(&self) -> Option<&GitFacts> {
         self.history.as_ref().map(|history| &history.facts)
     }
+}
+
+/// What Git said of the folder held at `at` for the palette's Changed and Code changed values,
+/// from the read the window's other screens share at `look`. With `wait`, a read not made yet is
+/// made and waited for; without, both values read `reading` until one has finished. A folder with
+/// no history reads `no-history` for Changed; Code changed reads `not-compared` while no concept
+/// cites code or Git cannot compare it, as the recheck line reads it.
+pub(crate) async fn search_marks(
+    webview: &tauri::Webview,
+    at: OpenVaultIdentity,
+    look: super::search::filters::GitLook,
+    wait: bool,
+) -> Result<GitMarks, String> {
+    let folders = webview.state::<HeldFolders>();
+    let read = if wait {
+        read_git(webview, &folders, at, look.look).await?
+    } else {
+        let shared = Look {
+            open_id: at.open_id,
+            revision: at.revision,
+            look: look.look,
+        };
+        READS.finished(webview.label(), shared)
+    };
+    let Some(read) = read else {
+        return Ok(GitMarks::reading());
+    };
+    let code_changed = read
+        .code_changed
+        .get_or_init(|| async {
+            let sources = folders
+                .ask(webview.label(), at, |folder| {
+                    Ok(folder
+                        .concepts()
+                        .iter()
+                        .map(|concept| concept.has_own_document.then(|| concept.source.clone()))
+                        .collect::<Vec<_>>())
+                })
+                .await;
+            let Ok(sources) = sources else {
+                return Err(GitUnknown::Reading);
+            };
+            let app = webview.app_handle().clone();
+            let read = Arc::clone(&read);
+            run_blocking(move || Ok(code_changed(&app.state::<KeptDates>(), &read, &sources)))
+                .await
+                .unwrap_or(Err(GitUnknown::Reading))
+        })
+        .await
+        .clone();
+    let changed = match read.facts() {
+        None => Err(GitUnknown::NoHistory),
+        Some(facts) => Ok(ChangedWindow::ALL.map(|window| {
+            let question = DocDatesQuestion::Recent {
+                now_ms: look.now_ms,
+                days: Some(window.days()),
+            };
+            // A concept past the end changed in no window.
+            let mut flags: Vec<bool> = Vec::new();
+            if let DocDatesReply::Recent { concepts, .. } =
+                doc_dates(&read.rows, Some(facts), &question)
+            {
+                for recent in concepts {
+                    let at = recent.concept as usize;
+                    if flags.len() <= at {
+                        flags.resize(at + 1, false);
+                    }
+                    if let Some(flag) = flags.get_mut(at) {
+                        *flag = true;
+                    }
+                }
+            }
+            flags
+        })),
+    };
+    Ok(GitMarks {
+        changed,
+        code_changed: code_changed.map(|flags| flags.to_vec()),
+    })
+}
+
+/// Per concept, whether the recheck walk finds the code its own note cites changed after the
+/// note; `not-compared` when no note cites code or Git cannot compare.
+fn code_changed(
+    kept: &KeptDates,
+    read: &GitRead,
+    sources: &[Option<Arc<str>>],
+) -> Result<Arc<Vec<bool>>, GitUnknown> {
+    if read.citing.cited_paths().is_empty() || read.history.is_none() {
+        return Err(GitUnknown::NotCompared);
+    }
+    let EvidenceReply::StaleNotes { notes } = evidence(kept, read, &EvidenceQuestion::StaleNotes)
+    else {
+        return Err(GitUnknown::NotCompared);
+    };
+    let stale: HashSet<&str> = notes.iter().map(|note| note.slug.as_str()).collect();
+    Ok(Arc::new(
+        sources
+            .iter()
+            .map(|source| source.as_deref().is_some_and(|slug| stale.contains(slug)))
+            .collect(),
+    ))
 }
 
 fn evidence(kept: &KeptDates, read: &GitRead, question: &EvidenceQuestion) -> EvidenceReply {
